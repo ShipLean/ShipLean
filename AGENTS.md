@@ -49,6 +49,8 @@ shiplean-test src/ShipLean.AcceptanceTests --filter "FullyQualifiedName~ShipLean
 cd src/ShipLean.Client && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm test && pnpm run test-ct
 ```
 
+**C# language server.** Claude Code's `csharp-lsp` plugin runs `csharp-ls` from PATH. If `command -v csharp-ls` finds nothing, install it with `dotnet tool install --global csharp-ls --version 0.28.0` (0.29+ needs .NET 11) and put `~/.dotnet/tools` on PATH.
+
 To check your work in a running app: `dotnet run --project src/ShipLean.LocalHost -- --database shiplean_<name> --port 0` (a name of your own, lowercase letters, digits and `_` only) and wait for `SHIPLEAN_LOCAL_URL=`.
 
 ## Experiment and Measure
