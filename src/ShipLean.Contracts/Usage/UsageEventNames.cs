@@ -199,6 +199,7 @@ public static class UsageEventNames
 
     public const string MeetingAdded = "meeting.added";
     public const string MeetingUpdated = "meeting.updated";
+    public const string MeetingsListed = "meetings.listed";
     public const string MeetingTranscriptEdited = "meeting.transcript_edited";
     public const string MeetingAttendeeResolved = "meeting.attendee_resolved";
     public const string MeetingsSettingChanged = "meetings.setting_changed";

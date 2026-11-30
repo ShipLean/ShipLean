@@ -67,5 +67,7 @@ public static class ToolUsageMap
         ["prompts"] = UsageEventNames.PromptsMcpRead,
         ["save_prompt"] = UsageEventNames.PromptMcpSaveCalled,
         ["use_prompt_version"] = UsageEventNames.PromptMcpVersionUsed,
+        ["list_meetings"] = UsageEventNames.MeetingsListed,
+        ["update_meeting"] = UsageEventNames.MeetingUpdated,
     };
 }

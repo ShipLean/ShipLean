@@ -78,6 +78,9 @@ public class BauToolCoverageTests
         ["prompts"] = Kind.NoItems,
         ["save_prompt"] = Kind.NoItems,
         ["use_prompt_version"] = Kind.NoItems,
+        // Lists meetings, never work items.
+        ["list_meetings"] = Kind.NoItems,
+        ["update_meeting"] = Kind.ByKeyOnly,
     };
 
     private static IReadOnlyList<string> ToolNames()
