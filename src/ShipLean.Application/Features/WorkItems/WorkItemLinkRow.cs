@@ -22,25 +22,37 @@ internal sealed record WorkItemLinkRow(
     string? CardTitle,
     DateTimeOffset? CardAsOf,
     string? CardSource,
-    bool Incoming)
+    bool Incoming,
+    DateTimeOffset? MeetingStartedAt)
 {
-    // Two parts in one query: the links each item owns, and (Incoming) the Caused by links other items made to it, which read as
+    // Three parts in one query: the links each item owns, the Related links to a meeting that the other end made (they read as the
+    // anchor's own links, so a meeting and the item it is linked to list each other whichever way the link was made; MeetingStartedAt
+    // is set when the end shown is a meeting), and (Incoming) the Caused by links other items made to it, which read as
     // rows of the item they point at (sourceId = the Task, targetId = the Bug) so a Task's read can list the Bugs it caused.
     public const string Select =
         """
         SELECT x.id, x.sourceId, x.typeText, x.targetId, x.targetKey, x.targetTitle, x.url, x.title, x.addedVia, x.matchedOn,
-               x.cardState, x.cardTitle, x.cardAsOf, x.cardSource, x.incoming
+               x.cardState, x.cardTitle, x.cardAsOf, x.cardSource, x.incoming, x.meetingStartedAt
         FROM (
             SELECT l.id, l.source_id AS sourceId, l.link_type AS typeText, l.target_id AS targetId, t.key AS targetKey,
                    t.title AS targetTitle, l.url, l.title, l.added_via AS addedVia, l.matched_on AS matchedOn,
-                   ls.state AS cardState, ls.title AS cardTitle, ls.as_of AS cardAsOf, ls.source AS cardSource, false AS incoming, l.created_at AS createdAt
+                   ls.state AS cardState, ls.title AS cardTitle, ls.as_of AS cardAsOf, ls.source AS cardSource, false AS incoming, mt.started_at AS meetingStartedAt, l.created_at AS createdAt
             FROM work_item_link l
             LEFT JOIN work_item t ON t.id = l.target_id
+            LEFT JOIN meeting mt ON mt.work_item_id = l.target_id
             LEFT JOIN link_state ls ON l.link_type = 'url' AND ls.url_key = link_url_key(l.url)
             WHERE l.source_id = ANY(@ids) AND l.archived_at IS NULL
             UNION ALL
+            SELECT l.id, l.target_id, l.link_type, l.source_id, o.key, o.title, NULL, NULL, NULL, NULL,
+                   NULL, NULL, NULL::timestamptz, NULL, false, ms.started_at, l.created_at
+            FROM work_item_link l
+            JOIN work_item o ON o.id = l.source_id
+            LEFT JOIN meeting ms ON ms.work_item_id = l.source_id
+            WHERE l.target_id = ANY(@ids) AND l.link_type = 'related' AND l.archived_at IS NULL
+              AND (ms.work_item_id IS NOT NULL OR EXISTS (SELECT 1 FROM meeting mx WHERE mx.work_item_id = l.target_id))
+            UNION ALL
             SELECT l.id, l.target_id, l.link_type, l.source_id, b.key, b.title, NULL, NULL, NULL, NULL,
-                   NULL, NULL, NULL::timestamptz, NULL, true, l.created_at
+                   NULL, NULL, NULL::timestamptz, NULL, true, NULL::timestamptz, l.created_at
             FROM work_item_link l
             JOIN work_item b ON b.id = l.source_id
             WHERE l.target_id = ANY(@ids) AND l.link_type = 'causedBy' AND l.archived_at IS NULL
@@ -68,5 +80,6 @@ internal sealed record WorkItemLinkRow(
             : null,
         AddedVia is not null && MatchedOn is not null
             ? new AutoLinkDto(Enum.Parse<WebhookProvider>(AddedVia, ignoreCase: true), Enum.Parse<AutoLinkMatch>(MatchedOn, ignoreCase: true))
-            : null);
+            : null,
+        MeetingStartedAt is { } startedAt ? DisplayDate.DayTime(startedAt, zone) : null);
 }

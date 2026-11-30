@@ -1,5 +1,8 @@
 import type { DraftLink } from '../form/draft';
 import { LinkCardBadge } from './LinkCardBadge';
+import { Link } from 'react-router-dom';
+import { TypeIcon } from '../../../components/TypeIcon';
+import { routePath } from '../../../routes';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { workItemTestIds as ids } from '../testIds';
 import { isWebUrl, linkTypeLabels } from './linkTypes';
@@ -41,6 +44,15 @@ export function LinkRow({
       <>
         {link.key === null ? (
           <span className="font-semibold touch:whitespace-nowrap">{link.key}</span>
+        ) : link.meetingAt ? (
+          <Link
+            data-testid={ids.linkMeeting}
+            to={routePath('meeting', { key: projectKey, meetingKey: link.key })}
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-signal hover:underline touch:min-h-[var(--touch-target)] touch:whitespace-nowrap"
+          >
+            <TypeIcon type="meeting" />
+            {link.key}
+          </Link>
         ) : (
           <ItemLink
             projectKey={projectKey}
@@ -56,6 +68,14 @@ export function LinkRow({
         >
           {link.title}
         </span>
+        {link.meetingAt ? (
+          <span
+            data-testid={ids.linkMeetingAt}
+            className="shrink-0 text-[length:var(--text-xs)] text-ink-muted"
+          >
+            {link.meetingAt}
+          </span>
+        ) : null}
       </>
     );
   return (

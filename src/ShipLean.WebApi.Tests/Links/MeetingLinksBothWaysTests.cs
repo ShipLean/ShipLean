@@ -1,0 +1,145 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Dapper;
+using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.WorkItems;
+using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Hosting;
+using Shouldly;
+
+namespace ShipLean.WebApi.Tests.Links;
+
+// A related link between a meeting and a work item (or another meeting) lists on both ends of the link, whichever end made it.
+[TestFixture]
+public class MeetingLinksBothWaysTests : ApiFixture
+{
+    private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
+    private static readonly DateTimeOffset Started = new(2026, 10, 19, 9, 10, 0, TimeSpan.Zero);
+
+    private async Task<(Guid Id, string Key)> FeatureAsync()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var id = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("feature").WithTitle("Meeting target").InsertAsync(connection);
+        return (id, await connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @id", new { id }));
+    }
+
+    private async Task<(Guid Id, string Key)> MeetingAsync(string title, Guid? projectId = null)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        return await new MeetingBuilder(projectId ?? SeedIds.Projects.Ship).WithTitle(title).StartedAt(Started).InsertAsync(connection);
+    }
+
+    private Task<HttpResponseMessage> LinkAsync(Guid from, string toKey) => Api.PostJsonAsync($"api/work-items/{from}/work-item-links", new { targetKey = toKey, type = "related" });
+
+    private async Task<IReadOnlyList<LinkDto>> LinksOfAsync(string key)
+    {
+        using var response = await Api.GetAsync($"api/projects/{SeedIds.Projects.Ship}/work-items/by-key/{key}");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<WorkItemDto>(Wire))!.Links;
+    }
+
+    [Test]
+    public async Task Link_WhenMeetingToFeature_ShouldShowOnBothItems()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+
+        using var response = await LinkAsync(meeting.Id, feature.Key);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        var onFeature = (await LinksOfAsync(feature.Key)).ShouldHaveSingleItem();
+        (onFeature.Type, onFeature.Key, onFeature.Title, onFeature.MeetingAt).ShouldBe((LinkType.Related, meeting.Key, "Kickoff", "Mon 19 Oct, 09:10"));
+        var onMeeting = (await LinksOfAsync(meeting.Key)).ShouldHaveSingleItem();
+        (onMeeting.Key, onMeeting.MeetingAt).ShouldBe((feature.Key, null));
+    }
+
+    [Test]
+    public async Task Link_WhenFeatureToMeeting_ShouldShowOnBothItems()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Retro");
+
+        using var response = await LinkAsync(feature.Id, meeting.Key);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        var onFeature = (await LinksOfAsync(feature.Key)).ShouldHaveSingleItem();
+        (onFeature.Key, onFeature.Title, onFeature.MeetingAt).ShouldBe((meeting.Key, "Retro", "Mon 19 Oct, 09:10"));
+        var onMeeting = (await LinksOfAsync(meeting.Key)).ShouldHaveSingleItem();
+        (onMeeting.Key, onMeeting.Title, onMeeting.MeetingAt).ShouldBe((feature.Key, "Meeting target", null));
+    }
+
+    [Test]
+    public async Task Link_WhenMeetingToMeeting_ShouldShowOnBothMeetings()
+    {
+        var first = await MeetingAsync("First");
+        var second = await MeetingAsync("Second");
+
+        using var response = await LinkAsync(first.Id, second.Key);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        (await LinksOfAsync(first.Key)).ShouldHaveSingleItem().Key.ShouldBe(second.Key);
+        var onSecond = (await LinksOfAsync(second.Key)).ShouldHaveSingleItem();
+        (onSecond.Key, onSecond.MeetingAt).ShouldBe((first.Key, "Mon 19 Oct, 09:10"));
+    }
+
+    [Test]
+    public async Task Update_WhenMeetingLinkRemovedFromItemSide_ShouldRemoveTheOneLinkRow()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(meeting.Id, feature.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var link = (await LinksOfAsync(feature.Key)).ShouldHaveSingleItem();
+        var revision = await ReadRevisionAsync(feature.Key);
+
+        using var response = await Api.PatchJsonAsync($"api/work-items/{feature.Id}", new { expectedRevision = revision, changes = new { removeLinkIds = new[] { link.Id } } });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await LinksOfAsync(feature.Key)).ShouldBeEmpty();
+        (await LinksOfAsync(meeting.Key)).ShouldBeEmpty();
+        await using var connection = await OpenDatabaseAsync();
+        (await connection.QuerySingleAsync<int>("SELECT count(*)::int FROM work_item_link WHERE id = @id AND archived_at IS NOT NULL", new { link.Id })).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Link_WhenSameMeetingLinkedTwice_ShouldReturnLinkDuplicate()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(feature.Id, meeting.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        using var response = await LinkAsync(feature.Id, meeting.Key);
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.Conflict);
+        error.Code.ShouldBe(ApiErrorCodes.LinkDuplicate);
+        (await LinksOfAsync(feature.Key)).ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task Link_WhenMeetingInAnotherProject_ShouldReturnNotFound()
+    {
+        var feature = await FeatureAsync();
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Pay);
+        }
+
+        var other = await MeetingAsync("Elsewhere", SeedIds.Projects.Pay);
+
+        using var response = await LinkAsync(feature.Id, other.Key);
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound);
+        error.Code.ShouldBe(ApiErrorCodes.NotFound);
+        (await LinksOfAsync(feature.Key)).ShouldBeEmpty();
+    }
+
+    private async Task<int> ReadRevisionAsync(string key)
+    {
+        using var response = await Api.GetAsync($"api/projects/{SeedIds.Projects.Ship}/work-items/by-key/{key}");
+        return (await response.Content.ReadFromJsonAsync<WorkItemDto>(Wire))!.Revision;
+    }
+}

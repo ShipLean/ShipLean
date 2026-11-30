@@ -22,6 +22,8 @@ export interface DraftLink {
   /** What a webhook reported about the pull or merge request behind a saved url link; the server's, never edited. */
   card: LinkCardDto | null;
   autoLinked: AutoLinkDto | null;
+  /** The meeting's start label when the other end is a meeting. */
+  meetingAt?: string | null;
 }
 
 let newLinks = 0;

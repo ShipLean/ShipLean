@@ -68,6 +68,8 @@ export interface LinkDto {
   url: string | null;
   card: LinkCardDto | null;
   autoLinked: AutoLinkDto | null;
+  /** The meeting's start label when the other end is a meeting. */
+  meetingAt?: string | null;
 }
 
 export interface ChildSummaryDto {
