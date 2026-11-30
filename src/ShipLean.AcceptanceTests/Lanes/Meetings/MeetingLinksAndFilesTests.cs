@@ -2,6 +2,7 @@ using System.Text;
 using Npgsql;
 using ShipLean.AcceptanceTests.Harness;
 using ShipLean.AcceptanceTests.Pages.Meetings;
+using ShipLean.AcceptanceTests.Pages.WorkItem;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.TestIds;
@@ -91,6 +92,24 @@ public class MeetingLinksAndFilesTests : SeededAcceptanceTest
 
         await page.AddLinkAsync(id, "related", "SHIP-147");
 
+        await Expect(page.UnlinkedBanner).ToHaveCountAsync(0);
+    }
+
+    [Test, Order(6)]
+    public async Task Links_WhenAStoryLinksToTheMeeting_ShouldShowTheStoryOnTheMeetingPageToo()
+    {
+        var story = new WorkItemScreen(Page);
+        var storyLinks = new LinksPanel(Page);
+        await story.OpenAsync("SHIP", "SHIP-144");
+        await storyLinks.AddWorkItemLinkAsync("related", "SHIP-88");
+        var saved = await story.SaveAsync(SeedIds.WorkItems.Ship144);
+        saved.Ok.ShouldBeTrue(await saved.TextAsync());
+
+        var page = new MeetingLinksPage(Page);
+        await Page.GotoAsync(MeetingsShell.MeetingPath("SHIP", "SHIP-88"));
+
+        await Expect(page.LinkRows.Filter(new() { HasText = "SHIP-144" })).ToHaveCountAsync(1);
+        await Expect(page.LinkRows.Filter(new() { HasText = "SHIP-101" })).ToHaveCountAsync(1);
         await Expect(page.UnlinkedBanner).ToHaveCountAsync(0);
     }
 }

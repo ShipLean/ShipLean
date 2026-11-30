@@ -34,4 +34,6 @@ export const meetingsListTestIds = {
   rowAttendee: 'meetings-row-attendee',
   rowLinks: 'meetings-row-links',
   rowAttachments: 'meetings-row-attachments',
+  rowMark: 'meetings-row-mark',
+  docsLink: 'meetings-docs-link',
 } as const;

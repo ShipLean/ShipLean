@@ -6,6 +6,7 @@ public static class MeetingsTestIds
     public const string MenuItem = "meetings-menu-item";
     public const string MeetingsPage = "page-meetings";
     public const string MeetingPage = "page-meeting";
+    public const string Split = "meeting-split";
     public const string Disabled = "meetings-disabled";
     // Slots of the list page
     public const string SlotMeetingsFilters = "slot-meetingsFilters";
@@ -18,4 +19,5 @@ public static class MeetingsTestIds
     public const string SlotMeetingLinksPanel = "slot-meetingLinksPanel";
     public const string SlotMeetingAttachments = "slot-meetingAttachments";
     public const string SlotMeetingTranscript = "slot-meetingTranscript";
+    public const string SlotMeetingHistory = "slot-meetingHistory";
 }
