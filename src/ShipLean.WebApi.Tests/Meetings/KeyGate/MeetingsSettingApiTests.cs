@@ -107,4 +107,18 @@ public class MeetingsSettingApiTests : ApiFixture
         off.StatusCode.ShouldBe(HttpStatusCode.OK);
         Changes(project).ShouldBe(2);
     }
+
+    [Test]
+    public async Task Update_WhenSwitchTurnedOnAndOff_ShouldTrackEnabledTrueThenFalse()
+    {
+        var project = await ArrangeAsync();
+
+        using var on = await PutAsync(project, await LoadAsync(project), true);
+        on.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var off = await PutAsync(project, await LoadAsync(project), false);
+        off.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        Recorder.Events.Where(e => e.Name == UsageEventNames.MeetingsSettingChanged && e.ProjectId == project.Id)
+            .Select(e => e.Properties[UsageProps.Enabled]).ShouldBe([true, false]);
+    }
 }

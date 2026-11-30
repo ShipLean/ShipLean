@@ -62,16 +62,16 @@ public sealed partial class ProjectSettingsService
 
         if (general.MeetingsEnabled != current.MeetingsEnabled)
         {
-            TrackMeetingsSetting(projectId);
+            TrackMeetingsSetting(projectId, general.MeetingsEnabled ?? current.MeetingsEnabled);
         }
 
         return saved;
     }
 
-    private void TrackMeetingsSetting(Guid projectId)
+    private void TrackMeetingsSetting(Guid projectId, bool enabled)
         => usage.Track(new UsageEvent(
             UsageEventNames.MeetingsSettingChanged, UsageSurface.Web, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
-            "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object>()));
+            "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Enabled] = enabled }));
 
     // One transaction, the work item store's. Items can only move into a state that exists, and the store runs its patches
     // before the InTransaction hook: so the states added in this save are inserted first, in BeforePatch, under temporary
