@@ -4,6 +4,7 @@ import { story } from '../ct/fixtures';
 import { stubApi } from '../ct/stubApi';
 import { WorkItemFormHarness } from '../ct/WorkItemFormHarness';
 import { workItemTestIds as ids } from '../testIds';
+import { MEETING_TYPE } from './linkTypes';
 
 const route = { hooksConfig: { route: '/p/SHIP/items/SHIP-141' } };
 const meeting = {
@@ -11,7 +12,7 @@ const meeting = {
   id: 'm1',
   key: 'SHIP-2400',
   title: 'Card vault kickoff',
-  type: { id: 'meeting' as const, name: 'Meeting' },
+  type: { id: MEETING_TYPE as typeof MEETING_TYPE, name: 'Meeting' },
 };
 const saved: LinkDto = {
   id: 'l9',

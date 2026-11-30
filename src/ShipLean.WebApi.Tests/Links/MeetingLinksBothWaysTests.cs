@@ -183,6 +183,22 @@ public class MeetingLinksBothWaysTests : ApiFixture
         (await LinksOfAsync(feature.Key)).Count.ShouldBe(2);
     }
 
+    [Test]
+    public async Task List_WhenItemIsLinkedToAMeeting_ShouldNotNameTheMeeting()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(feature.Id, meeting.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        using var response = await Api.GetAsync($"api/projects/{SeedIds.Projects.Ship}/work-items");
+
+        var body = await response.Content.ReadAsStringAsync();
+        body.ShouldContain(feature.Key);
+        body.ShouldNotContain(meeting.Key);
+        body.ShouldNotContain("Kickoff");
+        (await LinksOfAsync(feature.Key)).ShouldHaveSingleItem().Key.ShouldBe(meeting.Key);
+    }
+
     private async Task SetMeetingsAsync(bool enabled)
     {
         await using var connection = await OpenDatabaseAsync();
