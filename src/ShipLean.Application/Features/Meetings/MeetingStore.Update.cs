@@ -22,7 +22,13 @@ public sealed partial class MeetingStore
         FOR UPDATE OF w, m
         """;
 
-    private const string AttendeesSql = "SELECT sort_order AS Position, user_id AS MemberId FROM meeting_attendee WHERE work_item_id = @id";
+    private const string AttendeesSql = """
+        SELECT t.sort_order AS Position, t.user_id AS MemberId, t.name_text AS Name, u.name AS MemberName
+        FROM meeting_attendee t LEFT JOIN app_user u ON u.id = t.user_id
+        WHERE t.work_item_id = @id
+        """;
+
+    private const string MemberNamesSql = "SELECT id, name FROM app_user WHERE id = ANY(@ids)";
 
     private const string MembersSql = "SELECT user_id FROM project_member WHERE project_id = @projectId AND archived_at IS NULL AND user_id = ANY(@ids)";
 
@@ -71,8 +77,9 @@ public sealed partial class MeetingStore
                 throw ApiException.Conflict("This meeting was changed by someone else. Read it again and repeat your change.");
             }
 
-            resolvedMembers.AddRange(await ApplyAttendeesAsync(connection, transaction, current, request.Attendees, cancellationToken));
-            await WriteAsync(connection, transaction, current, request, cancellationToken);
+            var applied = await ApplyAttendeesAsync(connection, transaction, current, request.Attendees, cancellationToken);
+            resolvedMembers.AddRange(applied.Resolved);
+            await WriteAsync(connection, transaction, current, request, applied.Changes, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             TrackEdits(current.ProjectId, request, current, resolvedMembers.Count);
         }
@@ -80,7 +87,7 @@ public sealed partial class MeetingStore
         return await ReadDtoAsync(key, false, cancellationToken);
     }
 
-    private async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LockedMeeting current, UpdateMeetingRequest request, CancellationToken cancellationToken)
+    private async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LockedMeeting current, UpdateMeetingRequest request, IReadOnlyList<FieldChange> attendeeChanges, CancellationToken cancellationToken)
     {
         var at = time.GetUtcNow();
         var newTitle = request.Title?.Trim() ?? current.Title;
@@ -102,6 +109,7 @@ public sealed partial class MeetingStore
             changes.Add(Edited(SummaryField));
         }
 
+        changes.AddRange(attendeeChanges);
         var started = request.StartedAt ?? current.StartedAt;
         var duration = request.DurationMinutes ?? current.DurationMinutes;
         var source = request.Source ?? current.Source;
@@ -137,13 +145,14 @@ public sealed partial class MeetingStore
         }
     }
 
-    // Sets or clears user_id by position; name_text never changes. Returns the members an attendee newly resolved to.
-    private static async Task<IReadOnlyList<Guid>> ApplyAttendeesAsync(
+    // Sets or clears user_id by position; name_text never changes. Returns the members an attendee newly resolved to, and one history
+    // change per attendee whose member changed: "Attendee 1", "T. Okafor" to "Tom Okafor (member)" (a member shows as "<name> (member)").
+    private static async Task<(IReadOnlyList<Guid> Resolved, IReadOnlyList<FieldChange> Changes)> ApplyAttendeesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, LockedMeeting current, IReadOnlyList<MeetingAttendeeChange>? changes, CancellationToken cancellationToken)
     {
         if (changes is not { Count: > 0 })
         {
-            return [];
+            return ([], []);
         }
 
         var existing = (await connection.QueryAsync<StoredAttendee>(new CommandDefinition(AttendeesSql, new { id = current.Id }, transaction, cancellationToken: cancellationToken))).ToDictionary(a => a.Position);
@@ -162,12 +171,25 @@ public sealed partial class MeetingStore
             throw ApiException.Validation("An attendee can only be resolved to a member of this project.", "attendees");
         }
 
+        var names = wanted.Length == 0
+            ? []
+            : (await connection.QueryAsync<(Guid Id, string Name)>(new CommandDefinition(MemberNamesSql, new { ids = wanted }, transaction, cancellationToken: cancellationToken))).ToDictionary(n => n.Id, n => n.Name);
+        var history = new List<FieldChange>();
         foreach (var change in changes)
         {
             await connection.ExecuteAsync(new CommandDefinition(SetAttendeeSql, new { id = current.Id, position = change.Position, memberId = change.MemberId }, transaction, cancellationToken: cancellationToken));
+            var before = existing[change.Position];
+            if (before.MemberId != change.MemberId)
+            {
+                var from = before.MemberName is null ? before.Name : $"{before.MemberName} (member)";
+                var to = change.MemberId is { } id ? $"{names[id]} (member)" : before.Name;
+                history.Add(new FieldChange(
+                    $"Attendee {change.Position}", JsonSerializer.SerializeToElement(before.MemberId, PersistedJson.Options),
+                    JsonSerializer.SerializeToElement(change.MemberId, PersistedJson.Options), from, to));
+            }
         }
 
-        return [.. changes.Where(c => c.MemberId is not null && existing[c.Position].MemberId is null).Select(c => c.MemberId!.Value)];
+        return ([.. changes.Where(c => c.MemberId is not null && existing[c.Position].MemberId is null).Select(c => c.MemberId!.Value)], history);
     }
 
     private void TrackEdits(Guid projectId, UpdateMeetingRequest request, LockedMeeting current, int attendeesResolved)
@@ -203,5 +225,5 @@ public sealed partial class MeetingStore
 
     private sealed record LockedMeeting(Guid Id, Guid ProjectId, int Revision, string Title, DateTimeOffset StartedAt, int? DurationMinutes, string? Source, string Summary, string Transcript);
 
-    private sealed record StoredAttendee(int Position, Guid? MemberId);
+    private sealed record StoredAttendee(int Position, Guid? MemberId, string Name, string? MemberName);
 }

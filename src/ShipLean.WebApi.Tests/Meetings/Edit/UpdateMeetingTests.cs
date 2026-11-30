@@ -89,6 +89,24 @@ public class UpdateMeetingTests : McpFixture
     }
 
     [Test]
+    public async Task UpdateMeeting_WhenAttendeeBecomesMemberAndTextAgain_ShouldRecordEachInHistory()
+    {
+        var (id, key) = await AddMeetingAsync("History me", attendee: "P. Shah (guest)");
+        await using var connection = await OpenDatabaseAsync();
+
+        (await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = SeedIds.Users.Priya } } })).IsToolError().ShouldBeFalse();
+        (await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = (Guid?)null } } })).IsToolError().ShouldBeFalse();
+
+        var history = (await connection.QueryAsync<(string Changes, int Rev)>("SELECT changes::text, rev FROM revision WHERE work_item_id = @id AND rev > 1 ORDER BY rev", new { id })).ToList();
+        history.Count.ShouldBe(2);
+        var first = JsonDocument.Parse(history[0].Changes).RootElement[0];
+        var second = JsonDocument.Parse(history[1].Changes).RootElement[0];
+        (first.GetProperty("field").GetString(), first.GetProperty("fromLabel").GetString(), first.GetProperty("toLabel").GetString())
+            .ShouldBe(("Attendee 1", "P. Shah (guest)", "Priya Shah (member)"));
+        (second.GetProperty("fromLabel").GetString(), second.GetProperty("toLabel").GetString()).ShouldBe(("Priya Shah (member)", "P. Shah (guest)"));
+    }
+
+    [Test]
     public async Task UpdateMeeting_AttendeeToMemberAndBack()
     {
         var (id, key) = await AddMeetingAsync("Resolve me", attendee: "Speaker 1");
