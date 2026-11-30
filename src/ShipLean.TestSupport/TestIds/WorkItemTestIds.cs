@@ -64,6 +64,7 @@ public static class WorkItemTestIds
     public const string LinkRow = "work-item-link-row";
     public const string LinkMeeting = "work-item-link-meeting";
     public const string LinkMeetingAt = "work-item-link-meeting-at";
+    public const string LinkMeetingsGroup = "work-item-link-meetings-group";
     public const string LinkEdit = "work-item-link-edit";
     public const string LinkRemove = "work-item-link-remove";
     public const string LinkAdd = "work-item-link-add";
