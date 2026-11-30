@@ -89,6 +89,25 @@ test('MeetingHeader_WhenCopyLinkIsPressed_ShouldCopyTheMeetingAddressAndSayWhenD
   expect(copied).toBe(new URL('/p/SHIP/meetings/SHIP-2400', page.url()).href);
 });
 
+test('MeetingHeader_WhenTheClipboardRefuses_ShouldSayTheLinkCouldNotBeCopied', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, meeting);
+  await mount(<MeetingHeaderHarness />);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+    });
+  });
+
+  await page.getByTestId(ids.headerCopy).click();
+
+  await expect(page.getByText('Could not copy the link')).toBeVisible();
+  await expect(page.getByText('Copied a link to SHIP-2400')).toHaveCount(0);
+});
+
 test('MeetingHeader_WhenEditDetailsIsSaved_ShouldSendTheRevisionAndTheLocalStartAndClose', async ({
   mount,
   page,
@@ -144,6 +163,73 @@ test('MeetingHeader_WhenTheRevisionIsStale_ShouldSayAndReloadAndKeepTheDialogOpe
   await expect(page.getByTestId(ids.detailsConflict)).toHaveText(CONFLICT_MESSAGE);
   await expect(page.getByTestId(ids.detailsDialog)).toBeVisible();
   await expect.poll(() => calls.reads()).toBeGreaterThan(readsBefore);
+});
+
+test('MeetingHeader_WhenOnlyTheTitleChanged_ShouldSendNoStartFields', async ({ mount, page }) => {
+  const calls = await serveEditable(page);
+  await mount(<MeetingHeaderHarness />);
+  await page.getByTestId(ids.headerEdit).click();
+  await page.getByTestId(ids.detailsTitle).fill('Sprint 24 kickoff');
+
+  await page.getByTestId(ids.detailsSave).click();
+
+  await expect(page.getByTestId(ids.detailsDialog)).toHaveCount(0);
+  expect(calls.patches).toEqual([
+    {
+      revision: 3,
+      title: 'Sprint 24 kickoff',
+      startedAt: null,
+      startedLocalDate: null,
+      startedLocalTime: null,
+      durationMinutes: null,
+      source: null,
+      summary: null,
+      transcript: null,
+      attendees: null,
+    },
+  ]);
+});
+
+test('MeetingHeader_WhenNothingChanged_ShouldCloseWithoutARequest', async ({ mount, page }) => {
+  const calls = await serveEditable(page);
+  await mount(<MeetingHeaderHarness />);
+  await page.getByTestId(ids.headerEdit).click();
+
+  await page.getByTestId(ids.detailsSave).click();
+
+  await expect(page.getByTestId(ids.detailsDialog)).toHaveCount(0);
+  expect(calls.patches).toHaveLength(0);
+});
+
+test('MeetingHeader_WhenTheMeetingIsRefetchedUnderTheDialog_ShouldSaveAtTheOpenedRevisionAndGetAConflict', async ({
+  mount,
+  page,
+}) => {
+  let served: MeetingDto = meeting;
+  const patches: Record<string, unknown>[] = [];
+  await page.route('**/api/meetings/SHIP-2400*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON() as { revision: number };
+      patches.push(body);
+      return body.revision === served.revision
+        ? route.fulfill({ json: served })
+        : route.fulfill({ status: 409, json: { error: 'stale', code: 'conflict' } });
+    }
+    return route.fulfill({ json: served });
+  });
+  await mount(<MeetingHeaderHarness />);
+  await page.getByTestId(ids.headerEdit).click();
+  await page.getByTestId(ids.detailsTitle).fill('Mine');
+
+  served = { ...meeting, title: 'Theirs', revision: meeting.revision + 1 };
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByTestId(ids.headerTitle)).toHaveText('Theirs');
+  await page.getByTestId(ids.detailsSave).click();
+
+  expect(patches).toHaveLength(1);
+  expect(patches[0]?.revision).toBe(meeting.revision);
+  await expect(page.getByTestId(ids.detailsConflict)).toHaveText(CONFLICT_MESSAGE);
+  await expect(page.getByTestId(ids.detailsTitle)).toHaveValue('Theirs');
 });
 
 test('MeetingHeader_WhenEditDetailsIsCancelled_ShouldCloseWithoutSaving', async ({

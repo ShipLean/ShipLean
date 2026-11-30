@@ -8,8 +8,19 @@ import { meetingsViewTestIds as ids } from '../viewTestIds';
 
 const fieldClass = 'field w-full min-w-0 touch:h-10';
 
+function snapshot(meeting: MeetingDto) {
+  return {
+    revision: meeting.revision,
+    title: meeting.title,
+    date: meeting.startedDate,
+    time: meeting.startedTime,
+    duration: meeting.durationMinutes?.toString() ?? '',
+    source: meeting.source ?? '',
+  };
+}
+
 // Edit details: title, start (a date and a time as the viewer reads them; the server reads them in the viewer's zone, so the
-// browser never builds an instant), duration and source. Saves with the revision read; a stale one is answered with a message and
+// browser never builds an instant), duration and source. Saves the revision it opened at and only what changed (nothing changed: no request); a stale one is answered with a message and
 // the meeting reloaded under the dialog.
 export function MeetingDetailsDialog({
   projectId,
@@ -22,21 +33,26 @@ export function MeetingDetailsDialog({
 }) {
   const { touch } = useTouchShell();
   const update = useUpdateMeeting(projectId, meeting.key);
-  const [title, setTitle] = useState(meeting.title);
-  const [date, setDate] = useState(meeting.startedDate);
-  const [time, setTime] = useState(meeting.startedTime);
-  const [duration, setDuration] = useState(meeting.durationMinutes?.toString() ?? '');
-  const [source, setSource] = useState(meeting.source ?? '');
+  // What the dialog opened with, revision included: a refetch under the open dialog never moves it, so a save is judged against what
+  // the person saw (a newer revision is a 409), and only what they changed is sent.
+  const [base, setBase] = useState(() => snapshot(meeting));
+  const [title, setTitle] = useState(base.title);
+  const [date, setDate] = useState(base.date);
+  const [time, setTime] = useState(base.time);
+  const [duration, setDuration] = useState(base.duration);
+  const [source, setSource] = useState(base.source);
   const [conflict, setConflict] = useState<string | null>(null);
-  // The revision a save was refused at: once the reload brings a newer one the fields show the latest values again.
+  // The revision a save was refused at: once the reload brings a newer one the dialog opens afresh on the latest values.
   const [conflictAt, setConflictAt] = useState<number | null>(null);
   if (conflictAt !== null && meeting.revision !== conflictAt) {
+    const latest = snapshot(meeting);
     setConflictAt(null);
-    setTitle(meeting.title);
-    setDate(meeting.startedDate);
-    setTime(meeting.startedTime);
-    setDuration(meeting.durationMinutes?.toString() ?? '');
-    setSource(meeting.source ?? '');
+    setBase(latest);
+    setTitle(latest.title);
+    setDate(latest.date);
+    setTime(latest.time);
+    setDuration(latest.duration);
+    setSource(latest.source);
   }
 
   const minutes = duration.trim() === '' ? null : Number(duration);
@@ -49,15 +65,25 @@ export function MeetingDetailsDialog({
   const save = () => {
     if (!valid || update.isPending) return;
     setConflict(null);
+    const newTitle = title.trim();
+    const newSource = source.trim();
+    const startChanged = date !== base.date || time !== base.time;
+    const changes = {
+      title: newTitle !== base.title ? newTitle : null,
+      startedLocalDate: startChanged ? date : null,
+      startedLocalTime: startChanged ? time : null,
+      durationMinutes: duration.trim() !== base.duration ? minutes : null,
+      source: newSource !== base.source ? newSource : null,
+    };
+    if (Object.values(changes).every((value) => value === null)) {
+      onClose();
+      return;
+    }
     update.mutate(
       {
-        revision: meeting.revision,
-        title: title.trim(),
+        revision: base.revision,
         startedAt: null,
-        startedLocalDate: date,
-        startedLocalTime: time,
-        durationMinutes: minutes,
-        source: source.trim() === '' ? null : source.trim(),
+        ...changes,
         summary: null,
         transcript: null,
         attendees: null,
@@ -66,7 +92,7 @@ export function MeetingDetailsDialog({
         onSuccess: (result) => {
           if (result.kind === 'conflict') {
             setConflict(CONFLICT_MESSAGE);
-            setConflictAt(meeting.revision);
+            setConflictAt(base.revision);
           } else onClose();
         },
       },

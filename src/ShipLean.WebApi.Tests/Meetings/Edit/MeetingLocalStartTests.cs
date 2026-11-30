@@ -1,3 +1,4 @@
+using System.Net;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Application.Features.Meetings;
@@ -6,6 +7,7 @@ using ShipLean.Contracts.Meetings;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Identity;
 
 namespace ShipLean.WebApi.Tests.Meetings.Edit;
@@ -93,5 +95,34 @@ public class MeetingLocalStartTests : ApiFixture
         await using var connection = await OpenDatabaseAsync();
         var title = await connection.ExecuteScalarAsync<string>("SELECT title FROM work_item WHERE key = @key", new { key });
         title.ShouldBe("Rest local start");
+    }
+
+    [TestCase("2031-03-04", null, "startedLocalTime", "The start time must be a time as HH:mm.")]
+    [TestCase(null, "10:00", "startedLocalDate", "The start date must be a day as yyyy-MM-dd.")]
+    [TestCase("4 March", "10:00", "startedLocalDate", "The start date must be a day as yyyy-MM-dd.")]
+    [TestCase("2031-03-04", "10am", "startedLocalTime", "The start time must be a time as HH:mm.")]
+    public async Task Patch_WhenTheLocalStartIsIncompleteOrMalformed_ShouldReturnValidationNamingTheField(string? date, string? time, string field, string message)
+    {
+        var key = await AddAsync($"Rest bad local start {date}{time}");
+
+        using var response = await Api.PatchJsonAsync($"api/meetings/{key}", new { revision = 1, startedLocalDate = date, startedLocalTime = time });
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+        error.Field.ShouldBe(field);
+        error.Error.ShouldBe(message);
+    }
+
+    [Test]
+    public async Task Patch_WhenBothAnInstantAndALocalStartAreSent_ShouldReturnValidationNamingTheField()
+    {
+        var key = await AddAsync("Rest both starts");
+
+        using var response = await Api.PatchJsonAsync($"api/meetings/{key}", new { revision = 1, startedAt = Day, startedLocalDate = "2031-03-04", startedLocalTime = "10:00" });
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+        error.Field.ShouldBe("startedLocalDate");
+        error.Error.ShouldBe("Send the start as startedAt, or as startedLocalDate with startedLocalTime, not both.");
     }
 }
