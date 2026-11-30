@@ -69,7 +69,7 @@ test('MeetingView_WhenMeetingLoads_ShouldShowHeaderSummaryAndMixedAttendees', as
   await mount(<MeetingViewHarness />);
 
   await expect(page.getByTestId(ids.headerTitle)).toHaveText('Sprint 24 planning');
-  await expect(page.getByTestId(ids.headerDate)).toHaveText('Mon 19 Oct, 09:10');
+  await expect(page.getByTestId(ids.headerDate)).toHaveText('Mon 19 Oct 2026');
   await expect(page.getByTestId(ids.headerDuration)).toHaveText('45 min');
   await expect(page.getByTestId(ids.headerSource)).toHaveText('Plaud');
   await expect(page.getByTestId(ids.summaryText)).toHaveText(

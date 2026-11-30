@@ -16,6 +16,10 @@ export interface MeetingDto {
   title: string;
   startedAt: string;
   startedAtLabel: string;
+  /** The day with its year in the viewer's zone ("Wed 21 Oct 2026"). */
+  startedDayLabel: string;
+  /** Start and end ("14:10–14:55"); the end is the start plus `durationMinutes`, absent without one. */
+  timeRangeLabel: string;
   durationMinutes: number | null;
   source: string | null;
   /** Markdown. */
@@ -24,8 +28,15 @@ export interface MeetingDto {
   transcript: string | null;
   hasTranscript: boolean;
   transcriptEditedAt: string | null;
+  /** When it was overwritten, in the viewer's zone ("Tue 20 Oct, 08:30"). */
+  transcriptEditedAtLabel: string | null;
   /** Display name of whoever last overwrote the transcript. */
   transcriptEditedBy: string | null;
+  /** Who recorded the meeting: the person, or the agent's name when an agent did. */
+  addedByName: string | null;
+  /** The MCP tool it arrived through (`add_meeting`); null when added over the API. */
+  addedVia: string | null;
+  addedAtLabel: string;
   attendees: MeetingAttendeeDto[];
   linkCount: number;
   attachmentCount: number;

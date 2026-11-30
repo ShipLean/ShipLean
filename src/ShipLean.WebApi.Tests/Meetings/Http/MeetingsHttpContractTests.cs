@@ -26,8 +26,8 @@ public class MeetingsHttpContractTests : ApiFixture
 
     private static readonly string[] MeetingProperties =
     [
-        "key", "title", "startedAt", "startedAtLabel", "durationMinutes", "source", "summary", "transcript", "hasTranscript", "transcriptEditedAt",
-        "transcriptEditedBy", "attendees", "linkCount", "attachmentCount", "revision", "openUrl",
+        "key", "title", "startedAt", "startedAtLabel", "startedDayLabel", "timeRangeLabel", "durationMinutes", "source", "summary", "transcript", "hasTranscript",
+        "transcriptEditedAt", "transcriptEditedAtLabel", "transcriptEditedBy", "addedByName", "addedVia", "addedAtLabel", "attendees", "linkCount", "attachmentCount", "revision", "openUrl",
     ];
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)

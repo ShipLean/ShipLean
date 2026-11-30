@@ -133,6 +133,9 @@ public static class DisplayDate
     // An instant as a day label in the viewer's zone ("Mon 5 Oct"), for the timeline's days and key dates.
     public static string DayLabel(DateTimeOffset value, TimeZoneInfo zone) => WeekdayDay(DayOf(value, zone));
 
+    // An instant as a day with its year in the viewer's zone ("Mon 5 Oct 2026"), for headers that stand alone.
+    public static string DayYear(DateTimeOffset value, TimeZoneInfo zone) => $"{DayLabel(value, zone)} {DayOf(value, zone).Year}";
+
     // An instant as a day and time in the viewer's zone ("Mon 5 Oct, 09:10"), for the timeline's starts, ends and periods.
     public static string DayTime(DateTimeOffset value, TimeZoneInfo zone) =>
         $"{DayLabel(value, zone)}, {TimeZoneInfo.ConvertTime(value, zone).ToString("HH:mm", CultureInfo.InvariantCulture)}";
