@@ -165,12 +165,11 @@ export const MeetingTranscript: FunctionComponent<MeetingTranscriptProps> = ({
             )}
           </header>
           {data.transcriptEditedBy ? (
-            // TODO: add the date label once the meeting DTO carries a server-made label for transcriptEditedAt.
             <p
               data-testid={editIds.transcriptEditedLine}
               className="m-0 text-[length:var(--text-xs)] text-ink-muted"
             >
-              {`Transcript edited by ${data.transcriptEditedBy}. The text before the edit can't be shown: it no longer exists.`}
+              {`Transcript edited by ${data.transcriptEditedBy}${data.transcriptEditedAtLabel === null ? '' : `, ${data.transcriptEditedAtLabel}`}. The text before the edit can't be shown: it no longer exists.`}
             </p>
           ) : null}
           {open || editing ? (

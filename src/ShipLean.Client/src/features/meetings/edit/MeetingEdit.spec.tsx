@@ -62,7 +62,7 @@ test('Transcript_WhenNotExpanded_ShouldNotBeFetchedUntilExpanded', async ({ moun
   await expect(screen.getByTestId(ids.transcriptText)).toContainText('Joel Dickson: Let');
   expect(transcriptReads(calls.reads)).toHaveLength(1);
   await expect(screen.getByTestId(ids.transcriptEditedLine)).toContainText(
-    'Transcript edited by Joel Dickson',
+    'Transcript edited by Joel Dickson, Tue 20 Oct, 08:30',
   );
 });
 
@@ -324,6 +324,6 @@ test('Save_WhenTheTranscriptWasRedacted_ShouldShowTheRedactedViewAndEditedLine',
   await expect(screen.getByTestId(ids.transcriptInput)).toHaveCount(0);
   await expect(screen.getByTestId(ids.redactedMark)).toHaveText('[redacted]');
   await expect(screen.getByTestId(ids.transcriptEditedLine)).toContainText(
-    "Transcript edited by Joel Dickson. The text before the edit can't be shown: it no longer exists.",
+    "Transcript edited by Joel Dickson, Tue 20 Oct, 08:30. The text before the edit can't be shown: it no longer exists.",
   );
 });
