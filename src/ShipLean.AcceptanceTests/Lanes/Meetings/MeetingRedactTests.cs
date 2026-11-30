@@ -25,6 +25,7 @@ public class MeetingRedactTests : SeededAcceptanceTest
         await edit.TranscriptSave.ClickAsync();
         await Expect(edit.WarningText).ToHaveTextAsync(Warning);
         await edit.WarningConfirm.ClickAsync();
+        await Expect(edit.WarningConfirm).ToBeHiddenAsync();
 
         await Page.ReloadAsync();
         await edit.TranscriptToggle.ClickAsync();
