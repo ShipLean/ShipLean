@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 
 namespace ShipLean.WebApi.Tests.Meetings.Http;
@@ -10,6 +11,15 @@ namespace ShipLean.WebApi.Tests.Meetings.Http;
 [TestFixture]
 public class MeetingsWaveOneContractTests : ApiFixture
 {
+    private string _key = null!;
+
+    [OneTimeSetUp]
+    public async Task ArrangeAsync()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        _key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Wave one").WithTranscript("Original words").InsertAsync(connection)).Key;
+    }
+
     [Test]
     public async Task Post_WhenAttendeeNamesAMember_ShouldMatchItSHIP2348()
     {
@@ -22,10 +32,10 @@ public class MeetingsWaveOneContractTests : ApiFixture
     [Test]
     public async Task Patch_WhenTranscriptSent_ShouldOverwriteItSHIP2349()
     {
-        using var patch = await Api.PatchJsonAsync("api/meetings/SHIP-88", new { revision = 1, transcript = "Redacted" });
+        using var patch = await Api.PatchJsonAsync($"api/meetings/{_key}", new { revision = 1, transcript = "Redacted" });
         patch.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var get = await Api.GetAsync("api/meetings/SHIP-88?includeTranscript=true");
+        using var get = await Api.GetAsync($"api/meetings/{_key}?includeTranscript=true");
 
         (await get.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("transcript").GetString().ShouldBe("Redacted");
     }

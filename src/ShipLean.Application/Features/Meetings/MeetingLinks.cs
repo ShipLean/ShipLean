@@ -13,7 +13,8 @@ public sealed class MeetingLinks(NpgsqlDataSource dataSource, IViewerZone viewer
         FROM meeting m
         JOIN work_item w ON w.id = m.work_item_id
         JOIN state s ON s.id = w.state_id AND s.category <> 'removed'
-        WHERE EXISTS (
+        WHERE w.project_id = (SELECT a.project_id FROM work_item a WHERE a.id = @workItemId)
+          AND EXISTS (
             SELECT 1 FROM work_item_link l
             WHERE l.archived_at IS NULL AND l.link_type = 'related'
               AND ((l.source_id = @workItemId AND l.target_id = w.id) OR (l.target_id = @workItemId AND l.source_id = w.id)))

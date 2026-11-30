@@ -3,16 +3,26 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ShipLean.Contracts.Errors;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 
 namespace ShipLean.WebApi.Tests.Meetings.Http;
 
-// POST, GET, list and PATCH answer in the pinned meeting shapes on SHIP (Meetings on, seeded meeting SHIP-88).
+// POST, GET, list and PATCH answer in the pinned meeting shapes on SHIP (Meetings on, on meetings the test builds).
 [TestFixture]
 public class MeetingsHttpContractTests : ApiFixture
 {
     private static readonly string ListUrl = $"api/projects/{SeedIds.Projects.Ship}/meetings";
+
+    private string _key = null!;
+
+    [OneTimeSetUp]
+    public async Task ArrangeAsync()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        _key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Contract meeting").WithTranscript("Spoken words").WithAttendee("Joel", SeedIds.Users.Joel).InsertAsync(connection)).Key;
+    }
 
     private static readonly string[] MeetingProperties =
     [
@@ -29,12 +39,12 @@ public class MeetingsHttpContractTests : ApiFixture
     [Test]
     public async Task Get_WhenSeededMeeting_ShouldAnswerTheMeetingShape()
     {
-        using var response = await Api.GetAsync("api/meetings/SHIP-88");
+        using var response = await Api.GetAsync($"api/meetings/{_key}");
 
         var meeting = await ReadAsync(response);
         meeting.EnumerateObject().Select(p => p.Name).ShouldBe(MeetingProperties, ignoreOrder: true);
-        meeting.GetProperty("title").GetString().ShouldBe("Sprint planning");
-        meeting.GetProperty("openUrl").GetString().ShouldBe("/p/SHIP/meetings/SHIP-88");
+        meeting.GetProperty("title").GetString().ShouldBe("Contract meeting");
+        meeting.GetProperty("openUrl").GetString().ShouldBe($"/p/SHIP/meetings/{_key}");
         meeting.GetProperty("transcript").ValueKind.ShouldBe(JsonValueKind.Null);
         meeting.GetProperty("hasTranscript").GetBoolean().ShouldBeTrue();
     }
@@ -45,7 +55,7 @@ public class MeetingsHttpContractTests : ApiFixture
         using var response = await Api.GetAsync(ListUrl);
 
         var list = await ReadAsync(response);
-        var item = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("key").GetString() == "SHIP-88");
+        var item = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("key").GetString() == _key);
         item.EnumerateObject().Select(p => p.Name).ShouldBe(["key", "title", "startedAt", "startedAtLabel", "attendees", "linkCount", "attachmentCount"], ignoreOrder: true);
         list.GetProperty("total").GetInt32().ShouldBe(list.GetProperty("items").GetArrayLength());
     }
@@ -64,7 +74,7 @@ public class MeetingsHttpContractTests : ApiFixture
     [Test]
     public async Task Patch_WhenValid_ShouldAnswerTheMeetingShape()
     {
-        using var response = await Api.PatchJsonAsync("api/meetings/SHIP-88", new { revision = 1, title = "Renamed" });
+        using var response = await Api.PatchJsonAsync($"api/meetings/{_key}", new { revision = 1, title = "Renamed" });
 
         var meeting = await ReadAsync(response);
         meeting.EnumerateObject().Select(p => p.Name).ShouldBe(MeetingProperties, ignoreOrder: true);
@@ -89,7 +99,7 @@ public class MeetingsHttpContractTests : ApiFixture
     [Test]
     public async Task Get_WhenNotMember_ShouldReturnNotFound()
     {
-        using var response = await Api.ActingAs(TestUser.Kai).GetAsync("api/meetings/SHIP-88");
+        using var response = await Api.ActingAs(TestUser.Kai).GetAsync($"api/meetings/{_key}");
 
         (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
     }
@@ -97,7 +107,7 @@ public class MeetingsHttpContractTests : ApiFixture
     [Test]
     public async Task Patch_WhenNotMember_ShouldReturnNotFound()
     {
-        using var response = await Api.ActingAs(TestUser.Kai).PatchJsonAsync("api/meetings/SHIP-88", new { revision = 1 });
+        using var response = await Api.ActingAs(TestUser.Kai).PatchJsonAsync($"api/meetings/{_key}", new { revision = 1 });
 
         (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
     }

@@ -52,4 +52,17 @@ public class MeetingLinksQueryTests : ApiFixture
 
         linked.ShouldBeEmpty();
     }
+
+    [Test]
+    public async Task LinkedTo_WhenMeetingIsInAnotherProject_ShouldLeaveItOut()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var feature = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("feature").InsertAsync(connection);
+        await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Other project").LinkedTo(feature).InsertAsync(connection);
+        await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Other project target").LinkedTo(feature, meetingIsSource: false).InsertAsync(connection);
+
+        var linked = await Links.LinkedToAsync(feature);
+
+        linked.ShouldBeEmpty();
+    }
 }

@@ -17,6 +17,15 @@ public class MeetingsGateTests : ApiFixture
 
     private static readonly string ListUrl = $"api/projects/{SeedIds.Projects.Ship}/meetings";
 
+    private string _key = null!;
+
+    [OneTimeSetUp]
+    public async Task ArrangeAsync()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        _key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Gate meeting").InsertAsync(connection)).Key;
+    }
+
     private async Task SetAsync(bool enabled)
     {
         await using var connection = await OpenDatabaseAsync();
@@ -54,7 +63,7 @@ public class MeetingsGateTests : ApiFixture
     {
         await SetAsync(false);
 
-        using var response = await Api.GetAsync("api/meetings/SHIP-88");
+        using var response = await Api.GetAsync($"api/meetings/{_key}");
 
         (await RefusalAsync(response)).ShouldBe((ApiErrorCodes.MeetingsDisabled, Message));
     }
@@ -64,7 +73,7 @@ public class MeetingsGateTests : ApiFixture
     {
         await SetAsync(false);
 
-        using var response = await Api.PatchJsonAsync("api/meetings/SHIP-88", new { revision = 1 });
+        using var response = await Api.PatchJsonAsync($"api/meetings/{_key}", new { revision = 1 });
 
         (await RefusalAsync(response)).ShouldBe((ApiErrorCodes.MeetingsDisabled, Message));
     }
@@ -75,10 +84,11 @@ public class MeetingsGateTests : ApiFixture
         await SetAsync(true);
 
         using var list = await Api.GetAsync(ListUrl);
-        using var get = await Api.GetAsync("api/meetings/SHIP-88");
+        using var get = await Api.GetAsync($"api/meetings/{_key}");
+        using var post = await Api.PostJsonAsync(ListUrl, new { title = "On", startedAt = "2026-10-19T09:10:00+00:00" });
+        using var patch = await Api.PatchJsonAsync($"api/meetings/{_key}", new { revision = 1 });
 
-        list.StatusCode.ShouldBe(HttpStatusCode.OK);
-        get.StatusCode.ShouldBe(HttpStatusCode.OK);
+        new[] { list.StatusCode, get.StatusCode, post.StatusCode, patch.StatusCode }.ShouldAllBe(c => c == HttpStatusCode.OK);
     }
 
     [Test]
@@ -86,7 +96,7 @@ public class MeetingsGateTests : ApiFixture
     {
         await SetAsync(false);
 
-        using var response = await Api.ActingAs(TestUser.Kai).GetAsync("api/meetings/SHIP-88");
+        using var response = await Api.ActingAs(TestUser.Kai).GetAsync($"api/meetings/{_key}");
 
         (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
     }
