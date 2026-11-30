@@ -23,6 +23,7 @@ import {
 import { InspectionSubmenu } from './InspectionSubmenu';
 import { inspectionMetricsTestIds } from '../../inspectionMetrics/testIds';
 import { meetingsTestIds } from '../../meetings/testIds';
+import { MeetingsIcon } from './MeetingsIcon';
 import { RetrosSubmenu } from './RetrosSubmenu';
 import { SprintsSubmenu } from './SprintsSubmenu';
 
@@ -167,7 +168,7 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
           ) : null}
           {project?.meetingsEnabled ? (
             <NavItem
-              icon="◉"
+              icon={<MeetingsIcon />}
               testId={meetingsTestIds.menuItem}
               to={routePath('meetings', { key })}
               active={is(meetingsRoutes)}

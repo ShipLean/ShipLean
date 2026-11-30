@@ -16,12 +16,14 @@ public class MeetingsHttpContractTests : ApiFixture
     private static readonly string ListUrl = $"api/projects/{SeedIds.Projects.Ship}/meetings";
 
     private string _key = null!;
+    private string _textKey = null!;
 
     [OneTimeSetUp]
     public async Task ArrangeAsync()
     {
         await using var connection = await OpenDatabaseAsync();
         _key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Contract meeting").WithTranscript("Spoken words").WithAttendee("Joel", SeedIds.Users.Joel).InsertAsync(connection)).Key;
+        _textKey = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Contoso sync").WithAttendee("Zed (Contoso text)").InsertAsync(connection)).Key;
     }
 
     private static readonly string[] MeetingProperties =
@@ -58,7 +60,22 @@ public class MeetingsHttpContractTests : ApiFixture
         var list = await ReadAsync(response);
         var item = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("key").GetString() == _key);
         item.EnumerateObject().Select(p => p.Name).ShouldBe(["key", "title", "startedAt", "startedAtLabel", "weekLabel", "summaryLine", "durationMinutes", "source", "attendees", "linkCount", "attachmentCount"], ignoreOrder: true);
+        list.EnumerateObject().Select(p => p.Name).ShouldBe(["items", "total", "textAttendees"], ignoreOrder: true);
         list.GetProperty("total").GetInt32().ShouldBe(list.GetProperty("items").GetArrayLength());
+    }
+
+    [Test]
+    public async Task List_WhenAMeetingKeepsATextAttendee_ShouldOfferTheNameAndFilterByIt()
+    {
+        using var all = await Api.GetAsync(ListUrl);
+        using var filtered = await Api.GetAsync($"{ListUrl}?attendee={Uri.EscapeDataString("zed (CONTOSO text)")}");
+
+        var names = (await ReadAsync(all)).GetProperty("textAttendees").EnumerateArray().Select(n => n.GetString()).ToArray();
+        var list = await ReadAsync(filtered);
+        names.ShouldContain("Zed (Contoso text)");
+        names.ShouldNotContain("Joel");
+        list.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("key").GetString()).ShouldBe([_textKey]);
+        list.GetProperty("textAttendees").EnumerateArray().Select(n => n.GetString()).ShouldContain("Zed (Contoso text)");
     }
 
     [Test]

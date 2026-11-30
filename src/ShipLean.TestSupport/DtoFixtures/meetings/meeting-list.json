@@ -30,5 +30,6 @@
       "attachmentCount": 1
     }
   ],
-  "total": 2
+  "total": 2,
+  "textAttendees": ["Matt (Contoso)", "Speaker 3"]
 }

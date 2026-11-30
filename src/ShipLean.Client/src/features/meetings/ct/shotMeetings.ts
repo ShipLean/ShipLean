@@ -51,6 +51,15 @@ const item = (
 
 export const shotList: MeetingListDto = {
   total: 6,
+  textAttendees: [
+    'Alex',
+    'Jordan (UX research)',
+    'Matt (Contoso)',
+    'Rosa Delgado',
+    'Speaker 3',
+    'Speaker 4',
+    'T. Okafor',
+  ],
   items: [
     item(
       'SHIP-183',

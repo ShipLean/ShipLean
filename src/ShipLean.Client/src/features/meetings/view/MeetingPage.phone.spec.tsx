@@ -47,6 +47,18 @@ test('MeetingPage_At390Wide_ShouldBandEverySectionAndKeepTheSummaryToggleAtTheRi
   }
 });
 
+test('MeetingPage_At390Wide_ShouldFlowAsOnePageWithNoColumnScrollers', async ({ mount, page }) => {
+  await stubMeetingPage(page);
+  await mount(<AppRoutes />, MEETING_ROUTE);
+  await expect(page.getByTestId(itemIds.linkRow)).toContainText('SHIP-144');
+
+  const split = page.getByTestId(ids.split);
+  expect(await split.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+  const last = (await page.getByTestId(ids.slotMeetingHistory).boundingBox())!;
+  const box = (await split.boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThanOrEqual(last.y + last.height - 1);
+});
+
 for (const colour of ['light', 'dark'] as const) {
   test(`MeetingPage_At390Wide_ShouldBeOneColumnInReadingOrder_${colour}`, async ({
     mount,

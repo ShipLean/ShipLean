@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { AppRoutes } from '../../../AppRoutes';
+import { appTestIds } from '../../../testIds';
 import { componentTestIds } from '../../../components/testIds';
 import { workItemTestIds as itemIds } from '../../workItem/testIds';
 import { shotMeeting, shotMeetingWithTranscript } from '../ct/shotMeetings';
@@ -34,6 +35,32 @@ test('MeetingPage_OnDesktop_ShouldSplitIntoAMainColumnAndARail', async ({ mount,
   expect(links.y).toBeGreaterThan(attendees.y);
   expect(files.y).toBeGreaterThan(links.y);
   expect(history.y).toBeGreaterThan(files.y);
+});
+
+test('MeetingPage_OnDesktop_ShouldFillTheWindowSoTheRailBorderRunsToTheBottom', async ({
+  mount,
+  page,
+}) => {
+  await stubMeetingPage(page);
+  await mount(<AppRoutes />, MEETING_ROUTE);
+  await expect(page.getByTestId(itemIds.linkRow)).toContainText('SHIP-144');
+
+  const split = await box(page, ids.split);
+  const main = await box(page, appTestIds.shellMain);
+  expect(split.y + split.height).toBeCloseTo(main.y + main.height, 0);
+  // The page itself does not scroll: the columns do.
+  expect(
+    await page
+      .getByTestId(appTestIds.shellMain)
+      .evaluate((el) => el.scrollHeight - el.clientHeight),
+  ).toBeLessThanOrEqual(0);
+  const column = page.getByTestId(ids.split).locator('> div').first();
+  const rail = page.getByTestId(ids.split).locator('> aside');
+  for (const scroller of [column, rail]) {
+    await expect(scroller).toHaveCSS('overflow-y', 'auto');
+    const { height } = (await scroller.boundingBox())!;
+    expect(height).toBeCloseTo(split.height, 0);
+  }
 });
 
 test('SideMenu_OnTheMeetingPage_ShouldShowMeetingsAsTheActiveItem', async ({ mount, page }) => {

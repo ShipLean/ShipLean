@@ -8,6 +8,8 @@ public static class MeetingsListTestIds
     public const string From = "meetings-filter-from";
     public const string To = "meetings-filter-to";
     public const string Attendee = "meetings-filter-attendee";
+    public const string AttendeeText = "meetings-filter-attendee-text";
+    public const string AttendeeStray = "meetings-filter-attendee-stray";
     public const string All = "meetings-filter-all";
     public const string RowSummary = "meetings-row-summary";
     public const string RowLength = "meetings-row-length";

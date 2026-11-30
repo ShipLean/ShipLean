@@ -26,6 +26,29 @@ test('MeetingsListPhone_WhenLoaded_ShouldShowTwoLineCardsWithThreeAvatarsAndOver
   await expect(page.getByTestId(ids.count)).toBeHidden();
 });
 
+test('MeetingsListPhone_WhenAKeptAsTextNameIsPicked_ShouldSendItFromTheFiltersSheet', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  const asked: URLSearchParams[] = [];
+  await page.route(/\/api\/projects\/[^/]+\/meetings(\?.*)?$/, (route) => {
+    asked.push(new URL(route.request().url()).searchParams);
+    return route.fulfill({ json: shotList });
+  });
+  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/meetings' } });
+  await expect(page.getByTestId(ids.row)).toHaveCount(6);
+
+  await page.getByTestId(ids.filtersButton).click();
+  await expect(page.getByTestId(ids.attendeeText)).toHaveAttribute('label', 'Kept as text');
+  await page.getByTestId(ids.attendee).selectOption('Matt (Contoso)');
+
+  await expect(page.getByTestId(ids.attendee)).toHaveValue('Matt (Contoso)');
+  await expect
+    .poll(() => asked.some((params) => params.get('attendee') === 'Matt (Contoso)'))
+    .toBe(true);
+});
+
 for (const colour of ['light', 'dark'] as const) {
   test(`MeetingsListPhone_WhenOpened_ShouldFitAndMatchItsScreenshot_meetings-list-phone_${colour}`, async ({
     mount,
@@ -38,7 +61,11 @@ for (const colour of ['light', 'dark'] as const) {
         contentType: 'application/json',
         body: JSON.stringify(
           route.request().url().includes('unlinked=true')
-            ? { items: shotList.items.filter((i) => i.linkCount === 0), total: 2 }
+            ? {
+                items: shotList.items.filter((i) => i.linkCount === 0),
+                total: 2,
+                textAttendees: [],
+              }
             : shotList,
         ),
       }),
