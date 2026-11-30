@@ -1,5 +1,6 @@
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 
 namespace ShipLean.Application.Fakes.WorkItems;
@@ -26,7 +27,7 @@ internal static class InMemoryLinks
         foreach (var value in changes.AddLinks)
         {
             var normalised = Normalise(world, itemId, value);
-            if (links.Any(l => l.Value == normalised))
+            if (links.Any(l => l.Value == normalised) || ReverseMeetingLinkExists(world, itemId, normalised))
             {
                 continue;
             }
@@ -44,6 +45,13 @@ internal static class InMemoryLinks
         world.ArchivedLinks[itemId] = history;
         return [.. links.OrderBy(l => history.ToList().FindIndex(h => h.Id == l.Id))];
     }
+
+    // A Related link to or from a meeting lists on both ends, so one made from the other end is the same link: skip it like a repeat (Postgres does).
+    private static bool ReverseMeetingLinkExists(InMemoryWorld world, Guid itemId, LinkValue value)
+        => value is { Type: LinkType.Related, WorkItemId: { } targetId }
+            && world.Items.TryGetValue(targetId, out var target)
+            && (target.Type == WorkItemTypeId.Meeting || (world.Items.TryGetValue(itemId, out var item) && item.Type == WorkItemTypeId.Meeting))
+            && target.Links.Any(l => l.Value is { Type: LinkType.Related } v && v.WorkItemId == itemId);
 
     private static LinkValue Normalise(InMemoryWorld world, Guid itemId, LinkValue value)
     {

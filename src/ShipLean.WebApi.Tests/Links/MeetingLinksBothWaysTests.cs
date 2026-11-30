@@ -3,7 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Links;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
@@ -209,5 +212,203 @@ public class MeetingLinksBothWaysTests : ApiFixture
     {
         using var response = await Api.GetAsync($"api/projects/{SeedIds.Projects.Ship}/work-items/by-key/{key}");
         return (await response.Content.ReadFromJsonAsync<WorkItemDto>(Wire))!.Revision;
+    }
+
+    private async Task<IReadOnlyList<WorkItemLinkRowDto>> CardsOfAsync(Guid id)
+    {
+        using var response = await Api.GetAsync($"api/work-items/{id}/link-cards");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<LinkCardsDto>(Wire))!.WorkItems;
+    }
+
+    private async Task<int> LiveLinkRowsAsync(Guid first, Guid second)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        return await connection.QuerySingleAsync<int>(
+            "SELECT count(*)::int FROM work_item_link WHERE link_type = 'related' AND archived_at IS NULL AND ((source_id = @first AND target_id = @second) OR (source_id = @second AND target_id = @first))",
+            new { first, second });
+    }
+
+    [Test]
+    public async Task Link_WhenMeetingToItemThenItemToMeeting_ShouldReturnLinkDuplicateAndKeepOneRow()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(meeting.Id, feature.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        using var response = await LinkAsync(feature.Id, meeting.Key);
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.Conflict)).Code.ShouldBe(ApiErrorCodes.LinkDuplicate);
+        (await LiveLinkRowsAsync(feature.Id, meeting.Id)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Link_WhenItemToMeetingThenMeetingToItem_ShouldReturnLinkDuplicateAndKeepOneRow()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Retro");
+        (await LinkAsync(feature.Id, meeting.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        using var response = await LinkAsync(meeting.Id, feature.Key);
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.Conflict)).Code.ShouldBe(ApiErrorCodes.LinkDuplicate);
+        (await LiveLinkRowsAsync(feature.Id, meeting.Id)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Link_WhenMeetingLinkWasArchivedAndMadeFromTheOtherEnd_ShouldCreateIt()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(meeting.Id, feature.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var card = (await CardsOfAsync(meeting.Id)).ShouldHaveSingleItem();
+        using var archived = await Api.PostJsonAsync($"api/link-cards/{card.Id}/archive", new { });
+        archived.StatusCode.ShouldBe(HttpStatusCode.NoContent, await archived.Content.ReadAsStringAsync());
+
+        using var response = await LinkAsync(feature.Id, meeting.Key);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+    }
+
+    [Test]
+    public async Task Link_WhenTwoItemsLinkedBothWays_ShouldKeepBothRows()
+    {
+        var first = await FeatureAsync();
+        var second = await FeatureAsync();
+        (await LinkAsync(first.Id, second.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        using var response = await LinkAsync(second.Id, first.Key);
+
+        // Only links to or from a meeting list on both ends, so only they are one link whichever end made them.
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+    }
+
+    [Test]
+    public async Task Cards_WhenMeetingLinkedToItem_ShouldListOnBothEnds()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(meeting.Id, feature.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var onFeature = (await CardsOfAsync(feature.Id)).ShouldHaveSingleItem();
+        var onMeeting = (await CardsOfAsync(meeting.Id)).ShouldHaveSingleItem();
+
+        (onFeature.Key, onFeature.Title, onFeature.Type).ShouldBe((meeting.Key, "Kickoff", LinkType.Related));
+        (onMeeting.Key, onMeeting.Title, onMeeting.Type).ShouldBe((feature.Key, "Meeting target", LinkType.Related));
+        onFeature.Id.ShouldBe(onMeeting.Id);
+        (onFeature.Meeting?.StartedAtLabel, onFeature.Meeting?.Summary).ShouldBe(("Mon 19 Oct, 09:10", null));
+        onMeeting.Meeting.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Cards_WhenItemLinkedToMeeting_ShouldListOnBothEnds()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Retro");
+        (await LinkAsync(feature.Id, meeting.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var onFeature = (await CardsOfAsync(feature.Id)).ShouldHaveSingleItem();
+        (onFeature.Key, onFeature.Meeting?.StartedAtLabel).ShouldBe((meeting.Key, "Mon 19 Oct, 09:10"));
+        var onMeeting = (await CardsOfAsync(meeting.Id)).ShouldHaveSingleItem();
+        (onMeeting.Key, onMeeting.Meeting).ShouldBe((feature.Key, null));
+    }
+
+    [Test]
+    public async Task Cards_WhenMeetingHasASummary_ShouldCarryItOnTheMeetingRowOfEitherEnd()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff", summary: "Agreed the scope.");
+        (await LinkAsync(feature.Id, meeting.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var other = await FeatureAsync();
+        (await LinkAsync(meeting.Id, other.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        (await CardsOfAsync(feature.Id)).ShouldHaveSingleItem().Meeting!.Summary.ShouldBe("Agreed the scope.");
+        (await CardsOfAsync(other.Id)).ShouldHaveSingleItem().Meeting!.Summary.ShouldBe("Agreed the scope.");
+    }
+
+    [Test]
+    public async Task Cards_WhenTwoItemsLinkedWithoutAMeeting_ShouldListOnTheSourceOnly()
+    {
+        var first = await FeatureAsync();
+        var second = await FeatureAsync();
+        (await LinkAsync(first.Id, second.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        (await CardsOfAsync(first.Id)).ShouldHaveSingleItem().Key.ShouldBe(second.Key);
+        (await CardsOfAsync(second.Id)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Cards_WhenMeetingsTurnedOff_ShouldHideMeetingLinksLikeTheWorkItemRead()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(meeting.Id, feature.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship, false);
+        }
+
+        try
+        {
+            (await CardsOfAsync(feature.Id)).ShouldBeEmpty();
+            (await LinksOfAsync(feature.Key)).ShouldBeEmpty();
+        }
+        finally
+        {
+            await using var connection = await OpenDatabaseAsync();
+            await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship);
+        }
+    }
+
+    // The invariant under concurrency: both ends add the same Related link at the same moment, and exactly one live row results.
+    [Test]
+    public async Task Link_WhenBothEndsAddTheMeetingLinkAtTheSameTime_ShouldKeepExactlyOneLiveRowEachTime()
+    {
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var feature = await FeatureAsync();
+            var meeting = await MeetingAsync($"Race {attempt}");
+
+            var responses = await Task.WhenAll(LinkAsync(feature.Id, meeting.Key), LinkAsync(meeting.Id, feature.Key));
+            var statuses = responses.Select(r => r.StatusCode).Order().ToArray();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+
+            statuses.ShouldBe([HttpStatusCode.Created, HttpStatusCode.Conflict], $"attempt {attempt}");
+            (await LiveLinkRowsAsync(feature.Id, meeting.Id)).ShouldBe(1, $"attempt {attempt}");
+        }
+    }
+
+    // Archiving from the end that did not make the link must tell both ends' open pages, since both list it.
+    [Test]
+    public async Task Archive_WhenMadeFromTheMeetingAndArchivedOnTheItem_ShouldPublishLinksChangedForBothEnds()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(meeting.Id, feature.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var card = (await CardsOfAsync(feature.Id)).ShouldHaveSingleItem();
+        var seen = new Dictionary<Guid, TaskCompletionSource>
+        {
+            [feature.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            [meeting.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously),
+        };
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var onTimeout = timeout.Token.Register(() => Array.ForEach([.. seen.Values], s => s.TrySetCanceled()));
+        using var subscription = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(SeedIds.Projects.Ship, e =>
+        {
+            if (e is LinksChanged changed && seen.TryGetValue(changed.WorkItemId, out var source))
+            {
+                source.TrySetResult();
+            }
+
+            return Task.CompletedTask;
+        });
+
+        using var response = await Api.PostJsonAsync($"api/link-cards/{card.Id}/archive", new { });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+        await Task.WhenAll(seen.Values.Select(s => s.Task));
     }
 }

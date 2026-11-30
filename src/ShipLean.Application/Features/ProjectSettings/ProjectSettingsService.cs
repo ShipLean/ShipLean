@@ -7,6 +7,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Holidays;
 using ShipLean.Contracts.Projects;
+using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Usage;
 using ShipLean.Contracts.Users;
@@ -28,8 +29,13 @@ public sealed partial class ProjectSettingsService(
         var project = await ReadProjectAsync(projectId, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var members = await connection.QueryAsync<MemberRow>(new CommandDefinition(MemberRow.Select, new { projectId, now = clock.GetUtcNow() }, cancellationToken: cancellationToken));
-        return new ProjectSettingsDto(project.General(await ReadAgentOptionsAsync(connection, project.AgentConnectionId, cancellationToken)), [.. members.Select(m => m.ToDto())], project.Forecast, await states.ListAsync(projectId, cancellationToken));
+        return new ProjectSettingsDto(project.General(await ReadAgentOptionsAsync(connection, project.AgentConnectionId, cancellationToken)), [.. members.Select(m => m.ToDto())], project.Forecast, await SettingsStatesAsync(projectId, cancellationToken));
     }
+
+    // A meeting's one state (Recorded) is not a setting: it can't be renamed, added to or removed, and the States tab has no Meeting tab.
+    // BAU stays listed, its tab is on the page.
+    private async Task<IReadOnlyList<StateDto>> SettingsStatesAsync(Guid projectId, CancellationToken cancellationToken)
+        => [.. (await states.ListAsync(projectId, cancellationToken)).Where(s => s.Type != WorkItemTypeId.Meeting)];
 
     // A member leaves a project. Throws ApiException.Validation when they are its only admin.
     public async Task LeaveAsync(Guid projectId, CancellationToken cancellationToken = default)
