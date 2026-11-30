@@ -79,6 +79,25 @@ public class MeetingLinksBothWaysTests : ApiFixture
     }
 
     [Test]
+    public async Task Read_WhenMeetingsAreOffAndTheItemLinksToAMeeting_ShouldNotListTheMeetingLink()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Hidden while off");
+        (await LinkAsync(feature.Id, meeting.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await LinksOfAsync(feature.Key)).ShouldHaveSingleItem().Key.ShouldBe(meeting.Key);
+        await using var connection = await OpenDatabaseAsync();
+        await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship, enabled: false);
+        try
+        {
+            (await LinksOfAsync(feature.Key)).ShouldBeEmpty();
+        }
+        finally
+        {
+            await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship);
+        }
+    }
+
+    [Test]
     public async Task Link_WhenMeetingToMeeting_ShouldShowOnBothMeetings()
     {
         var first = await MeetingAsync("First");

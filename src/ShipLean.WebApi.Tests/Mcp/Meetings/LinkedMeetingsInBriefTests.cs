@@ -143,6 +143,39 @@ public class LinkedMeetingsInBriefTests : McpFixture
         }
     }
 
+    [Test]
+    public async Task GetWorkItem_WhenAMeetingLinksToTheItem_ShouldListTheMeetingInLinks()
+    {
+        var (item, key) = await NewItemAsync("story");
+        string meetingKey;
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            meetingKey = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Links to the item").LinkedTo(item).InsertAsync(connection)).Key;
+        }
+
+        var result = await ReadAsync(key);
+
+        result.GetProperty("links").EnumerateArray().Select(l => l.GetProperty("key").GetString()).ShouldBe([meetingKey]);
+    }
+
+    [Test]
+    public async Task GetWorkItem_WhenMeetingsAreOffAndTheItemLinksToAMeeting_ShouldNotListTheMeetingLink()
+    {
+        var (item, key) = await NewItemAsync("story");
+        await using var connection = await OpenDatabaseAsync();
+        var meetingKey = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Hidden while off").LinkedTo(item, meetingIsSource: false).InsertAsync(connection)).Key;
+        (await ReadAsync(key)).GetProperty("links").EnumerateArray().Select(l => l.GetProperty("key").GetString()).ShouldBe([meetingKey]);
+        await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship, enabled: false);
+        try
+        {
+            (await ReadAsync(key)).GetProperty("links").GetArrayLength().ShouldBe(0);
+        }
+        finally
+        {
+            await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship);
+        }
+    }
+
     private static List<string?> TitlesOf(JsonElement result) => [.. result.GetProperty("meetings").EnumerateArray().Select(m => m.GetProperty("title").GetString())];
 
     private async Task<JsonElement> BriefAsync(string item)

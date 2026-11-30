@@ -72,7 +72,8 @@ internal sealed record WorkItemLinkRow(
 
     // What a write needs of an item's links (the snapshot it diffs and revises): only the links the item owns, whatever they point at,
     // with none of the read model's card state, meeting rows or incoming links. Same columns as Select, so the same row type reads it.
-    // A write runs this once per row (a 100-row bulk write runs it 100 times), so it stays a single indexed lookup on source_id.
+    // A bulk write runs this once for the whole batch (ids = ANY) and a single patch once, so it stays one indexed lookup on source_id.
+    // Writes only: a reader needs Select (meeting links both ways, behind the project's meetings-enabled gate).
     public const string OwnedSelect =
         """
         SELECT l.id, l.source_id AS sourceId, l.link_type AS typeText, l.target_id AS targetId, t.key AS targetKey,

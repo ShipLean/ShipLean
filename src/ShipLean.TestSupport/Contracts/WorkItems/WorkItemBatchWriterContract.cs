@@ -117,6 +117,23 @@ public abstract class WorkItemBatchWriterContract
         (await store.GetAsync(a.Id)).Points.ShouldBeNull();
     }
 
+    [Test]
+    public async Task WriteBatch_WhenOneRowIsFromAnotherProject_ShouldThrowNotFoundAndWriteNoRow()
+    {
+        var store = CreateStore(new PassThroughWorkItemRules(), Actor);
+        var project = await ArrangeProjectAsync();
+        var other = await ArrangeProjectAsync();
+        var mine = await CreateAsync(store, project, WorkItemTypeId.Story, "Mine");
+        var theirs = await CreateAsync(store, other, WorkItemTypeId.Story, "Theirs");
+
+        var error = await Should.ThrowAsync<ApiException>(() => ((IWorkItemBatchWriter)store).WriteBatchAsync(
+            [new(mine.Id, 1, Points(5), null), new(theirs.Id, 1, Points(8), null)], WriteOptions.User with { Bulk = true }, project.ProjectId));
+
+        error.Code.ShouldBe(ApiErrorCodes.NotFound);
+        (await store.GetAsync(mine.Id)).Points.ShouldBeNull();
+        (await store.GetAsync(theirs.Id)).Points.ShouldBeNull();
+    }
+
     private static async Task<List<Guid>> OrderAsync(IWorkItemStore store, params WriteResult[] items)
     {
         var order = new List<(Guid Id, string Order)>();
