@@ -14,13 +14,15 @@ public class LinkedMeetingsInBriefTests : McpFixture
 {
     private const string Transcript = "Priya: the transcript line that must never be shown";
     private PlanSeedKeys _keys = null!;
-    private int _taken;
+    private const string FeatureMeeting = "Feature meeting";
 
     [OneTimeSetUp]
     public async Task SeedPlanAsync()
     {
         Host.ActAs(SeedIds.Users.Joel);
         _keys = await PlanTreeSeed.SeedAsync(Host.Services, SeedIds.Projects.Ship, PlanFixture.FeatureEditor);
+        await using var connection = await OpenDatabaseAsync();
+        await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle(FeatureMeeting).StartedAt(new(2026, 10, 21, 9, 10, 0, TimeSpan.Zero)).WithSummary("Feature summary").LinkedTo(_keys.Ids[_keys.Feature], meetingIsSource: false).InsertAsync(connection);
     }
 
     [Test]
@@ -71,21 +73,19 @@ public class LinkedMeetingsInBriefTests : McpFixture
     [Test]
     public async Task GetBriefTask_ListsMeetingsOfTaskStoryAndFeatureOnce()
     {
-        var task = NextTask();
-        var taskId = _keys.Ids[task];
+        var storyId = _keys.Ids[_keys.Stories.Values.First()];
+        string task;
         await using (var connection = await OpenDatabaseAsync())
         {
-            var storyId = await connection.ExecuteScalarAsync<Guid>("SELECT parent_id FROM work_item WHERE id = @taskId", new { taskId });
-            var featureId = _keys.Ids[_keys.Feature];
-            await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Task meeting").StartedAt(new(2026, 10, 19, 9, 10, 0, TimeSpan.Zero)).WithSummary(new string('x', 700)).WithTranscript(Transcript).LinkedTo(taskId).LinkedTo(featureId).InsertAsync(connection);
+            task = await connection.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE parent_id = @storyId ORDER BY key LIMIT 1", new { storyId }) ?? throw new InvalidOperationException("No task in the first story.");
+            var taskId = _keys.Ids[task];
+            await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Task meeting").StartedAt(new(2026, 10, 19, 9, 10, 0, TimeSpan.Zero)).WithSummary(new string('x', 700)).WithTranscript(Transcript).LinkedTo(taskId).LinkedTo(storyId).InsertAsync(connection);
             await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Story meeting").StartedAt(new(2026, 10, 20, 9, 10, 0, TimeSpan.Zero)).LinkedTo(storyId).InsertAsync(connection);
-            await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Feature meeting").StartedAt(new(2026, 10, 21, 9, 10, 0, TimeSpan.Zero)).WithSummary("Feature summary").LinkedTo(featureId, meetingIsSource: false).InsertAsync(connection);
         }
 
         var result = await BriefAsync(task);
 
-        var titles = result.GetProperty("meetings").EnumerateArray().Select(m => m.GetProperty("title").GetString()).ToList();
-        titles.Where(title => title != "Feature only").ShouldBe(["Task meeting", "Story meeting", "Feature meeting"]);
+        TitlesOf(result).ShouldBe(["Task meeting", "Story meeting", FeatureMeeting]);
         var markdown = result.GetProperty("markdown").GetString()!;
         markdown.ShouldContain("## Meetings");
         markdown.ShouldContain("Task meeting (Mon 19 Oct, 09:10)");
@@ -97,28 +97,36 @@ public class LinkedMeetingsInBriefTests : McpFixture
     }
 
     [Test]
-    public async Task GetBriefFeature_ListsItsMeetings()
+    public async Task GetBriefStory_ListsOnlyItsOwnMeetings()
     {
-        var featureId = _keys.Ids[_keys.Feature];
+        var story = _keys.Stories.Values.Last();
         await using (var connection = await OpenDatabaseAsync())
         {
-            await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Feature only").LinkedTo(featureId).InsertAsync(connection);
+            await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Own story meeting").LinkedTo(_keys.Ids[story]).InsertAsync(connection);
         }
 
+        var result = await BriefAsync(story);
+
+        TitlesOf(result).ShouldBe(["Own story meeting"]);
+    }
+
+    [Test]
+    public async Task GetBriefFeature_ListsOnlyItsOwnMeetings()
+    {
         var result = await BriefAsync(_keys.Feature);
 
-        result.GetProperty("meetings").EnumerateArray().Select(m => m.GetProperty("title").GetString()).ShouldContain("Feature only");
+        TitlesOf(result).ShouldBe([FeatureMeeting]);
         result.GetProperty("markdown").GetString()!.ShouldContain("## Meetings");
     }
 
     [Test]
     public async Task GetBrief_MeetingsOff_LeavesMeetingsOut()
     {
-        var task = NextTask();
-        var taskId = _keys.Ids[task];
-        await using var connection = await OpenDatabaseAsync();
-        await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Hidden while off").LinkedTo(taskId).InsertAsync(connection);
+        var storyId = _keys.Ids[_keys.Stories.Values.Last()];
         var (_, itemKey) = await NewItemAsync("story");
+        await using var connection = await OpenDatabaseAsync();
+        var task = await connection.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE parent_id = @storyId ORDER BY key LIMIT 1", new { storyId }) ?? throw new InvalidOperationException("No task in the last story.");
+        await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Hidden while off").LinkedTo(_keys.Ids[task]).InsertAsync(connection);
         await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship, enabled: false);
         try
         {
@@ -135,7 +143,7 @@ public class LinkedMeetingsInBriefTests : McpFixture
         }
     }
 
-    private string NextTask() => _keys.Tasks.Values.ElementAt(_taken++);
+    private static List<string?> TitlesOf(JsonElement result) => [.. result.GetProperty("meetings").EnumerateArray().Select(m => m.GetProperty("title").GetString())];
 
     private async Task<JsonElement> BriefAsync(string item)
     {

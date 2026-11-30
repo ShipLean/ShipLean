@@ -24,7 +24,7 @@ public static class BriefMarkdown
         {
             return markdown;
         }
-        var text = new StringBuilder(markdown).AppendLine().AppendLine().AppendLine("## Meetings");
+        var text = new StringBuilder(markdown.TrimEnd()).AppendLine().AppendLine().AppendLine("## Meetings");
         foreach (var meeting in meetings)
         {
             text.AppendLine().Append("- ").Append(Line(meeting.Title)).Append(" (").Append(meeting.StartedAtLabel).Append(") · ").AppendLine(meeting.Key);

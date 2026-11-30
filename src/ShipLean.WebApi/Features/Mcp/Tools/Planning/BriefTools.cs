@@ -67,13 +67,11 @@ internal sealed class BriefTools(ItemResolver items, IPlanReads plans, IAttachme
         {
             return result;
         }
+        // A story and a feature list their own meetings; a task also rolls up those of its story and feature.
         var ids = new List<Guid> { itemId };
-        if (StoryId(tree, itemId) is { } storyId && storyId != itemId)
+        if (itemId != tree.Feature.Id && StoryId(tree, itemId) is { } storyId && storyId != itemId)
         {
             ids.Add(storyId);
-        }
-        if (itemId != tree.Feature.Id)
-        {
             ids.Add(tree.Feature.Id);
         }
         var linked = new List<MeetingLine>();
