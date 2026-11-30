@@ -39,6 +39,7 @@ public class MeetingShapesTests
         MeetingDtoFixture.SurvivesRoundTrip<MeetingListDto>(node).ShouldBeTrue();
         list.Items.Select(i => i.StartedAt).ShouldBeInOrder(SortDirection.Descending);
         list.Total.ShouldBe(list.Items.Count);
+        list.TextAttendees.ShouldBe(["Matt (Contoso)", "Speaker 3"]);
     }
 
     [Test]

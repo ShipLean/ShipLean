@@ -62,6 +62,7 @@ test('meetings_ShouldTypeEveryFixture', () => {
   expect(full.attendees.map((a) => a.memberId === null)).toEqual([false, false, true]);
   expect(bare.hasTranscript).toBe(false);
   expect(meetings.total).toBe(meetings.items.length);
+  expect(meetings.textAttendees).toEqual(['Matt (Contoso)', 'Speaker 3']);
   expect(result.attendeeMatches.map((m) => m.matched)).toEqual([true, false, false]);
   expect(links).toHaveLength(2);
   expect(refusal.code).toBe('meetings_disabled');

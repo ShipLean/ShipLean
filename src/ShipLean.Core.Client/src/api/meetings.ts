@@ -66,10 +66,14 @@ export interface MeetingListItemDto {
   attachmentCount: number;
 }
 
-/** Newest first; `total` counts every match. */
+/**
+ * Newest first; `total` counts every match. `textAttendees` are the distinct names kept as text across the project's meetings
+ * (not just the matches), A to Z, at most 200: the attendee filter's "kept as text" group, sent back as `attendee`.
+ */
 export interface MeetingListDto {
   items: MeetingListItemDto[];
   total: number;
+  textAttendees: string[];
 }
 
 export interface AddMeetingRequest {

@@ -22,7 +22,8 @@ public sealed partial class MeetingStore
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var rows = await connection.QueryAsync<MeetingRow>(new CommandDefinition(ListSql, parameters, cancellationToken: cancellationToken));
         var total = await connection.QuerySingleAsync<int>(new CommandDefinition(CountSql, parameters, cancellationToken: cancellationToken));
+        var textAttendees = await connection.QueryAsync<string>(new CommandDefinition(TextAttendeesSql, new { projectId, limit = TextAttendeeLimit }, cancellationToken: cancellationToken));
         var now = time.GetUtcNow();
-        return new MeetingListDto([.. rows.Select(r => r.ToListItem(viewerZone, now))], total);
+        return new MeetingListDto([.. rows.Select(r => r.ToListItem(viewerZone, now))], total, [.. textAttendees]);
     }
 }

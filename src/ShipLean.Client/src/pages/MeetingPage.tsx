@@ -32,7 +32,7 @@ const railSection =
 export function MeetingPage() {
   const { meetingKey = '' } = useParams();
   return (
-    <ProjectScreen routeId={pageRouteIds.meeting} testId={meetingsTestIds.meetingPage}>
+    <ProjectScreen routeId={pageRouteIds.meeting} testId={meetingsTestIds.meetingPage} fill>
       {(project) => <MeetingBody project={project} meetingKey={meetingKey} />}
     </ProjectScreen>
   );
@@ -52,14 +52,15 @@ function MeetingBody({ project, meetingKey }: { project: ProjectDto; meetingKey:
         <MeetingHeader {...slots.meetingHeader} />
       </div>
       <MeetingUnlinkedBanner {...slots.meetingUnlinked} onAddLink={() => setAddLinkOpen(true)} />
-      {/* The work item form's split: a main column and a rail, full width with a border between them. On a phone both
-          columns dissolve (contents) and the slots fall into reading order through `order`: summary, attendees,
+      {/* The work item form's split: a main column and a rail, full width with a border between them. It fills what is
+          left of the window below the header, so the rail's border runs to the bottom, and each column scrolls on its
+          own (the mock-up's .split > .scroll and .rail). On a phone the page flows and both columns dissolve (contents) and the slots fall into reading order through `order`: summary, attendees,
           links, files, transcript, discussion, history (design/screens/meeting.html). */}
       <div
         data-testid={meetingsTestIds.split}
-        className="-mx-4 -mb-4 grid grid-cols-[minmax(0,1fr)_calc(var(--rail-width)+72px)] touch:flex touch:flex-col"
+        className="-mx-4 -mb-4 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_calc(var(--rail-width)+72px)] grid-rows-[minmax(0,1fr)] touch:flex touch:flex-none touch:flex-col"
       >
-        <div className="grid grid-cols-[minmax(0,1fr)] content-start border-r border-edge bg-panel touch:contents">
+        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] content-start overflow-auto border-r border-edge bg-panel touch:contents">
           <div className={`${mainSection} touch:order-1`}>
             <MeetingSummary
               {...slots.meetingSummary}
@@ -81,7 +82,7 @@ function MeetingBody({ project, meetingKey }: { project: ProjectDto; meetingKey:
         </div>
         <aside
           aria-label="Attendees, links, attachments and history"
-          className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 bg-canvas px-4 py-3 touch:contents"
+          className="grid min-h-0 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-auto bg-canvas px-4 py-3 touch:contents"
         >
           <div className={`${railSection} touch:order-2`}>
             <MeetingAttendees {...slots.meetingAttendees} />

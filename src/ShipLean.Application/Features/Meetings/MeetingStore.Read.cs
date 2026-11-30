@@ -78,6 +78,21 @@ public sealed partial class MeetingStore
 
     private const string CountSql = "SELECT count(*)::int " + From + Filters;
 
+    // The distinct names kept as text across the project's meetings that are not removed (one name per spelling ignoring case), A to Z, at most TextAttendeeLimit.
+    private const int TextAttendeeLimit = 200;
+
+    private const string TextAttendeesSql = """
+        SELECT min(a.name_text)
+        FROM meeting_attendee a
+        JOIN meeting m ON m.work_item_id = a.work_item_id
+        JOIN work_item w ON w.id = m.work_item_id
+        JOIN state s ON s.id = w.state_id AND s.category <> 'removed'
+        WHERE w.project_id = @projectId AND a.user_id IS NULL AND btrim(a.name_text) <> ''
+        GROUP BY lower(a.name_text)
+        ORDER BY lower(a.name_text), min(a.name_text)
+        LIMIT @limit
+        """;
+
     // The one read every meeting DTO comes from. The transcript is selected only when asked for.
     private async Task<MeetingRow> ReadAsync(string key, bool includeTranscript, CancellationToken cancellationToken)
     {

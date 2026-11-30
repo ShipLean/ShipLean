@@ -48,7 +48,9 @@ test('SideMenu_WhenProjectHasMeetingsOn_ShouldShowMeetingsAndLightItOnTheList', 
   await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/meetings' } });
 
   const item = page.getByTestId(ids.menuItem);
-  await expect(item).toHaveText('◉Meetings');
+  await expect(item).toHaveText('Meetings');
+  // The speech bubble of the mock-up, an svg (not a text glyph like the other items).
+  await expect(item.locator('svg')).toHaveCount(1);
   await expect(item).toHaveAttribute('href', '/p/SHIP/meetings');
   await expect(item).toHaveAttribute('aria-current', 'page');
 });

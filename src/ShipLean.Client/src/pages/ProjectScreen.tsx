@@ -15,6 +15,9 @@ interface ProjectScreenProps {
   testId: string;
   // The sprint tabs' 12px side gutter at touch (design sprint-backlog.html, --m-pad); other pages keep 16px.
   tightGutter?: boolean;
+  // A page whose columns scroll on their own (the meeting page): the screen is as tall as the main area, so a child
+  // can flex to fill it. On a phone the page flows and scrolls as a whole, as every page does.
+  fill?: boolean;
   children: (project: ProjectDto) => ReactNode;
 }
 
@@ -24,6 +27,7 @@ export function ProjectScreen({
   routeId,
   testId,
   tightGutter = false,
+  fill = false,
   children,
 }: ProjectScreenProps) {
   useScreenPresence(routeId);
@@ -34,8 +38,12 @@ export function ProjectScreen({
   if (project.data === undefined) {
     return project.isError ? <QueryFailure error={project.error} /> : null;
   }
+  const gutter = tightGutter ? 'p-4 touch:p-3' : 'p-4';
   return (
-    <div data-testid={testId} className={tightGutter ? 'p-4 touch:p-3' : 'p-4'}>
+    <div
+      data-testid={testId}
+      className={fill ? `flex h-full flex-col ${gutter} touch:block touch:h-auto` : gutter}
+    >
       <ScreenViewReporter routeId={routeId} projectId={project.data.id} />
       {children(project.data)}
       <UnsavedGuardHost />

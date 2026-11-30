@@ -28,8 +28,8 @@ public class MeetingReadsTests : ApiFixture
         _early = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Kickoff").StartedAt(Day).WithSummary("Agreed the **vault** contract").WithTranscript("Zebra crossing secret")
             .WithDuration(45).WithSource("Plaud").WithAttendee("Joel", SeedIds.Users.Joel).WithAttendee("Speaker 3").InsertAsync(connection)).Key;
         _middle = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Vendor call").StartedAt(Day.AddDays(1).AddHours(5)).LinkedTo(feature).WithAttendee("Priya Shah").InsertAsync(connection)).Key;
-        _late = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Retro").StartedAt(Day.AddDays(3)).LinkedTo(feature, meetingIsSource: false).InsertAsync(connection)).Key;
-        _removed = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Deleted one").StartedAt(Day.AddDays(2)).Removed().InsertAsync(connection)).Key;
+        _late = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Retro").StartedAt(Day.AddDays(3)).LinkedTo(feature, meetingIsSource: false).WithAttendee("speaker 3").WithAttendee("alex lower").InsertAsync(connection)).Key;
+        _removed = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Deleted one").StartedAt(Day.AddDays(2)).WithAttendee("Ghost Writer").Removed().InsertAsync(connection)).Key;
     }
 
     private async Task<string[]> KeysAsync(MeetingFilter filter) => [.. (await _store.ListAsync(SeedIds.Projects.Pay, filter, CancellationToken.None)).Items.Select(i => i.Key)];
@@ -165,5 +165,31 @@ public class MeetingReadsTests : ApiFixture
         var list = await _store.ListAsync(SeedIds.Projects.Mob, Filter(), CancellationToken.None);
 
         list.Items.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task List_WhenListed_ShouldCarryTheDistinctTextAttendeesSortedIgnoringCaseWithoutMembersOrRemovedMeetings()
+    {
+        var list = await _store.ListAsync(SeedIds.Projects.Pay, Filter(), CancellationToken.None);
+
+        // "Speaker 3" and "speaker 3" are one name; Joel is a member; Ghost Writer is only on the removed meeting.
+        list.TextAttendees.Select(n => n.ToLowerInvariant()).ShouldBe(["alex lower", "priya shah", "speaker 3"]);
+    }
+
+    [Test]
+    public async Task List_WhenFiltered_ShouldStillCarryEveryTextAttendeeOfTheProject()
+    {
+        var list = await _store.ListAsync(SeedIds.Projects.Pay, Filter(words: "kickoff"), CancellationToken.None);
+
+        list.Items.Count.ShouldBe(1);
+        list.TextAttendees.Count.ShouldBe(3);
+    }
+
+    [Test]
+    public async Task List_WhenOtherProject_ShouldNotCarryThesePayTextAttendees()
+    {
+        var list = await _store.ListAsync(SeedIds.Projects.Mob, Filter(), CancellationToken.None);
+
+        list.TextAttendees.ShouldNotContain("Speaker 3");
     }
 }

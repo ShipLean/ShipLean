@@ -60,7 +60,7 @@ test('MeetingsList_WhenLoaded_ShouldShowRowsInOrderWithAttendeesAndCounts', asyn
 
 test('MeetingsList_WhenThereAreNone_ShouldSayHowToAddOne', async ({ mount, page }) => {
   await stubShell(page, meetingsOnShell);
-  await stubMeetings(page, { items: [], total: 0 });
+  await stubMeetings(page, { items: [], total: 0, textAttendees: [] });
   await mount(<AppRoutes />, open());
 
   await expect(page.getByTestId(ids.empty)).toContainText('add_meeting');
@@ -68,7 +68,7 @@ test('MeetingsList_WhenThereAreNone_ShouldSayHowToAddOne', async ({ mount, page 
 
 test('MeetingsList_WhenThereAreNone_ShouldLinkToTheDocsPage', async ({ mount, page }) => {
   await stubShell(page, meetingsOnShell);
-  await stubMeetings(page, { items: [], total: 0 });
+  await stubMeetings(page, { items: [], total: 0, textAttendees: [] });
   await mount(<AppRoutes />, open());
 
   const link = page.getByTestId(ids.docsLink);
@@ -98,7 +98,7 @@ test('MeetingsList_WhenATitleHoldsMarkupAndRegexCharacters_ShouldShowItAsTextAnd
 }) => {
   await stubShell(page, meetingsOnShell);
   const item = { ...listFixture.items[0], title: '<b>x</b> Vault (v2) [draft]' };
-  await stubMeetings(page, { items: [item], total: 1 });
+  await stubMeetings(page, { items: [item], total: 1, textAttendees: [] });
   await mount(<AppRoutes />, open('?words=vault%20(v2'));
 
   const title = page.getByTestId(ids.rowTitle);
@@ -118,7 +118,7 @@ test('MeetingsList_WhenNotSearched_ShouldMarkNothing', async ({ mount, page }) =
 
 test('MeetingsList_WhenFilteredToNothing_ShouldSayNoneMatch', async ({ mount, page }) => {
   await stubShell(page, meetingsOnShell);
-  await stubMeetings(page, { items: [], total: 0 });
+  await stubMeetings(page, { items: [], total: 0, textAttendees: [] });
   await mount(<AppRoutes />, open('?unlinked=true'));
 
   await expect(page.getByTestId(ids.noMatch)).toContainText('SHIP-2340');
@@ -204,6 +204,49 @@ test('MeetingsFilters_WhenTheAddressHoldsFilters_ShouldFillTheControlsAndKeepThe
       ),
     )
     .toBe(true);
+});
+
+test('MeetingsFilters_WhenTheListCarriesTextAttendees_ShouldOfferThemAfterTheMembersAndSendTheName', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  const asked = await stubMeetings(page);
+  await mount(<AppRoutes />, open());
+  await expect(page.getByTestId(ids.row)).toHaveCount(2);
+
+  const group = page.getByTestId(ids.attendeeText);
+  await expect(group).toHaveAttribute('label', 'Kept as text');
+  await expect(group.locator('option')).toHaveText(['Matt (Contoso)', 'Speaker 3']);
+  await page.getByTestId(ids.attendee).selectOption('Matt (Contoso)');
+
+  await expect(page.getByTestId(ids.attendee)).toHaveValue('Matt (Contoso)');
+  await expect
+    .poll(() => asked.some((params) => params.get('attendee') === 'Matt (Contoso)'))
+    .toBe(true);
+});
+
+test('MeetingsFilters_WhenTheAddressHoldsATextAttendee_ShouldKeepItSelected', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  await stubMeetings(page);
+  await mount(<AppRoutes />, open('?attendee=Speaker%203'));
+
+  await expect(page.getByTestId(ids.attendee)).toHaveValue('Speaker 3');
+});
+
+test('MeetingsFilters_WhenTheListHasNoTextAttendees_ShouldOfferOnlyMembers', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  await stubMeetings(page, { ...listFixture, textAttendees: [] });
+  await mount(<AppRoutes />, open());
+  await expect(page.getByTestId(ids.row)).toHaveCount(2);
+
+  await expect(page.getByTestId(ids.attendeeText)).toHaveCount(0);
 });
 
 test('SideMenu_OnTheMeetingsList_ShouldShowMeetingsAsTheActiveItem', async ({ mount, page }) => {
@@ -297,7 +340,11 @@ for (const colour of ['light', 'dark'] as const) {
   test(`screenshot: MeetingsList_${colour}_unlinked`, async ({ mount, page }) => {
     await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
     await stubShell(page, meetingsOnShell);
-    const queue = { items: shotList.items.filter((i) => i.linkCount === 0), total: 2 };
+    const queue = {
+      items: shotList.items.filter((i) => i.linkCount === 0),
+      total: 2,
+      textAttendees: [],
+    };
     await page.route(/\/api\/projects\/[^/]+\/meetings\?.*unlinked=true/, (route) =>
       route.fulfill({ json: queue }),
     );
@@ -319,9 +366,9 @@ for (const colour of ['light', 'dark'] as const) {
       const asked = new URL(route.request().url()).searchParams;
       return route.fulfill({
         json: asked.has('words')
-          ? { items: [], total: 0 }
+          ? { items: [], total: 0, textAttendees: [] }
           : asked.has('unlinked')
-            ? { items: [], total: 2 }
+            ? { items: [], total: 2, textAttendees: [] }
             : shotList,
       });
     });
@@ -358,7 +405,7 @@ for (const colour of ['light', 'dark'] as const) {
   test(`screenshot: MeetingsList_${colour}_empty`, async ({ mount, page }) => {
     await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
     await stubShell(page, meetingsOnShell);
-    await stubMeetings(page, { items: [], total: 0 });
+    await stubMeetings(page, { items: [], total: 0, textAttendees: [] });
     await mount(<AppRoutes />, open());
     await expect(page.getByTestId(ids.docsLink)).toBeVisible();
     await expect(page).toHaveScreenshot(`meetings-empty-${colour}.png`, { animations: 'disabled' });
