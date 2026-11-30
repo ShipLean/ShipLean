@@ -121,6 +121,24 @@ export function GeneralTab({
       </Panel>
       <HolidaysPanel {...tab} />
       <SeverityWeightsPanel {...tab} />
+      <Panel title="Meetings">
+        <label className="flex items-start gap-2 text-[length:var(--text-sm)] font-medium text-ink">
+          <input
+            type="checkbox"
+            data-testid={settingsTestIds.generalMeetings}
+            className="mt-0.5 touch:size-[var(--touch-target)]"
+            checked={draft.meetingsEnabled}
+            disabled={readOnly}
+            onChange={(e) => setDraft((d) => ({ ...d, meetingsEnabled: e.target.checked }))}
+          />
+          <span className="grid gap-1">
+            Meetings
+            <span className="font-normal text-ink-muted">
+              Keep meeting transcripts, summaries and files with the work they&apos;re about
+            </span>
+          </span>
+        </label>
+      </Panel>
     </>
   );
 }

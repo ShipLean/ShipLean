@@ -24,6 +24,7 @@ export const settingsTestIds = {
   generalDescription: 'settings-general-description',
   generalKey: 'settings-general-key',
   generalNextNumber: 'settings-general-next-number',
+  generalMeetings: 'settings-general-meetings',
   holidaysPanel: 'settings-holidays-panel',
   holidayCountry: 'settings-holiday-country',
   holidaysUnavailable: 'settings-holidays-unavailable',
