@@ -87,6 +87,7 @@ public static class SeedIds
             public static readonly Guid BauActive = new("00000003-0000-4000-8001-000000000702");
             public static readonly Guid BauClosed = new("00000003-0000-4000-8001-000000000703");
             public static readonly Guid BauRemoved = new("00000003-0000-4000-8001-000000000704");
+            public static readonly Guid MeetingRecorded = new("00000003-0000-4000-8001-000000000801");
         }
 
         public static class Pay
@@ -124,6 +125,7 @@ public static class SeedIds
             public static readonly Guid BauActive = new("00000003-0000-4000-8002-000000000702");
             public static readonly Guid BauClosed = new("00000003-0000-4000-8002-000000000703");
             public static readonly Guid BauRemoved = new("00000003-0000-4000-8002-000000000704");
+            public static readonly Guid MeetingRecorded = new("00000003-0000-4000-8002-000000000801");
         }
 
         public static class Mob
@@ -161,6 +163,7 @@ public static class SeedIds
             public static readonly Guid BauActive = new("00000003-0000-4000-8003-000000000702");
             public static readonly Guid BauClosed = new("00000003-0000-4000-8003-000000000703");
             public static readonly Guid BauRemoved = new("00000003-0000-4000-8003-000000000704");
+            public static readonly Guid MeetingRecorded = new("00000003-0000-4000-8003-000000000801");
         }
 
         public static class Data
@@ -198,6 +201,7 @@ public static class SeedIds
             public static readonly Guid BauActive = new("00000003-0000-4000-8004-000000000702");
             public static readonly Guid BauClosed = new("00000003-0000-4000-8004-000000000703");
             public static readonly Guid BauRemoved = new("00000003-0000-4000-8004-000000000704");
+            public static readonly Guid MeetingRecorded = new("00000003-0000-4000-8004-000000000801");
         }
 
         public static class Ops
@@ -235,6 +239,7 @@ public static class SeedIds
             public static readonly Guid BauActive = new("00000003-0000-4000-8005-000000000702");
             public static readonly Guid BauClosed = new("00000003-0000-4000-8005-000000000703");
             public static readonly Guid BauRemoved = new("00000003-0000-4000-8005-000000000704");
+            public static readonly Guid MeetingRecorded = new("00000003-0000-4000-8005-000000000801");
         }
 
         public static class Part
@@ -272,6 +277,7 @@ public static class SeedIds
             public static readonly Guid BauActive = new("00000003-0000-4000-8006-000000000702");
             public static readonly Guid BauClosed = new("00000003-0000-4000-8006-000000000703");
             public static readonly Guid BauRemoved = new("00000003-0000-4000-8006-000000000704");
+            public static readonly Guid MeetingRecorded = new("00000003-0000-4000-8006-000000000801");
         }
 
         public static class Arch
@@ -309,6 +315,7 @@ public static class SeedIds
             public static readonly Guid BauActive = new("00000003-0000-4000-8007-000000000702");
             public static readonly Guid BauClosed = new("00000003-0000-4000-8007-000000000703");
             public static readonly Guid BauRemoved = new("00000003-0000-4000-8007-000000000704");
+            public static readonly Guid MeetingRecorded = new("00000003-0000-4000-8007-000000000801");
         }
 
         public static class Empt
@@ -346,6 +353,7 @@ public static class SeedIds
             public static readonly Guid BauActive = new("00000003-0000-4000-8008-000000000702");
             public static readonly Guid BauClosed = new("00000003-0000-4000-8008-000000000703");
             public static readonly Guid BauRemoved = new("00000003-0000-4000-8008-000000000704");
+            public static readonly Guid MeetingRecorded = new("00000003-0000-4000-8008-000000000801");
         }
     }
 
@@ -363,6 +371,7 @@ public static class SeedIds
 
     public static class WorkItems
     {
+        public static readonly Guid ShipMeeting = new("00000005-0000-4000-8001-000000000088");
         public static readonly Guid Ship89 = new("00000005-0000-4000-8001-000000000089");
         public static readonly Guid Ship90 = new("00000005-0000-4000-8001-000000000090");
         public static readonly Guid Ship91 = new("00000005-0000-4000-8001-000000000091");
@@ -455,6 +464,14 @@ public static class SeedIds
     {
         public static readonly Guid Ship101Pull = new("00000005-0000-4000-8004-000000000101");
         public static readonly Guid Ship101PageToArchive = new("00000005-0000-4000-8004-000000000102");
+        public static readonly Guid ShipMeetingRelated = new("00000005-0000-4000-8004-000000000201");
+    }
+
+    // The attendees of the seeded SHIP meeting (db/seed/0015_ship_meeting.sql): Joel is a member, Matt (Contoso) is plain text.
+    public static class MeetingAttendees
+    {
+        public static readonly Guid ShipMeetingJoel = new("0000000e-0000-4000-8001-000000000001");
+        public static readonly Guid ShipMeetingMatt = new("0000000e-0000-4000-8001-000000000002");
     }
 
     // On SHIP-124, Tom's Story (db/seed/0012_asks.sql), all open: the access sweep's asks rows (D1 confirm, D2 change, D3 withdraw,
