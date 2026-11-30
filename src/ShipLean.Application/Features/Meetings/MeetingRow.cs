@@ -21,13 +21,26 @@ internal sealed record MeetingRow(
     int AttachmentCount,
     int Revision,
     string ProjectKey,
+    DateTimeOffset AddedAt,
+    string? AddedByName,
+    string? AddedByAgent,
     string Attendees)
 {
     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web);
 
+    // An agent adds a meeting over MCP through add_meeting; a person adds it over the API, which has no tool name to show.
+    private const string AddMeetingTool = "add_meeting";
+
     public MeetingDto ToDto(IViewerZone zone) => new(
-        Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
-        TranscriptEditedAt, TranscriptEditedBy, ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}");
+        Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.DayYear(StartedAt, zone.Zone), TimeRangeLabel(zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
+        TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
+        AddedByName, AddedByAgent is null ? null : AddMeetingTool, DisplayDate.DayTime(AddedAt, zone.Zone),
+        ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}");
+
+    // "14:10–14:55": the end is the start plus the duration; just the start when the duration is unknown.
+    private string TimeRangeLabel(IViewerZone zone) => DurationMinutes is { } minutes
+        ? $"{DisplayDate.Time(StartedAt, zone.Zone)}–{DisplayDate.Time(StartedAt.AddMinutes(minutes), zone.Zone)}"
+        : DisplayDate.Time(StartedAt, zone.Zone);
 
     private const int SummaryLineLength = 140;
 

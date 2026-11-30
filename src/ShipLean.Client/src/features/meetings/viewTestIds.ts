@@ -5,6 +5,11 @@ export const meetingsViewTestIds = {
   // Header
   headerTitle: 'meeting-header-title',
   headerDate: 'meeting-header-date',
+  headerTime: 'meeting-header-time',
+  headerAdded: 'meeting-header-added',
+  headerAddedBy: 'meeting-header-added-by',
+  headerAddedVia: 'meeting-header-added-via',
+  headerAddedAt: 'meeting-header-added-at',
   headerDuration: 'meeting-header-duration',
   headerSource: 'meeting-header-source',
   // Summary

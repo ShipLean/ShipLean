@@ -9,6 +9,16 @@ public static class MeetingsViewTestIds
 
     public const string HeaderDate = "meeting-header-date";
 
+    public const string HeaderTime = "meeting-header-time";
+
+    public const string HeaderAdded = "meeting-header-added";
+
+    public const string HeaderAddedBy = "meeting-header-added-by";
+
+    public const string HeaderAddedVia = "meeting-header-added-via";
+
+    public const string HeaderAddedAt = "meeting-header-added-at";
+
     public const string HeaderDuration = "meeting-header-duration";
 
     public const string HeaderSource = "meeting-header-source";
