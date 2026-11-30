@@ -222,7 +222,9 @@ test('MeetingsList_WhenLoaded_ShouldHeadTheColumnsAndKeepTheCountOnTheFilterBar'
   await stubMeetings(page, shotList);
   await mount(<AppRoutes />, open());
 
-  await expect(page.getByTestId(ids.head).getByRole('columnheader')).toHaveText([
+  // Visual headings only: each row is one link that reads its own columns.
+  await expect(page.getByTestId(ids.head)).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.getByTestId(ids.head).locator('span')).toHaveText([
     'Date',
     'Meeting',
     'Attendees',

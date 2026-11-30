@@ -32,7 +32,11 @@ export function transcriptOpening(preview: string): string {
   const first = preview.split('\n').find((line) => line.trim() !== '') ?? '';
   const match = openingShape.exec(first.trim());
   const speaker = match ? match[1] : null;
-  const text = (match ? match[2] : first.trim()).slice(0, OPENING_LENGTH).trimEnd();
+  // By code point, so an emoji or other astral character is never cut in half.
+  const text = Array.from(match ? match[2] : first.trim())
+    .slice(0, OPENING_LENGTH)
+    .join('')
+    .trimEnd();
   return `${speaker ?? 'It'} opens with “${text}…”`;
 }
 

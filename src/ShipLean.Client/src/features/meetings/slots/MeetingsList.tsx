@@ -39,18 +39,17 @@ export const MeetingsList: FunctionComponent<MeetingsListProps> = ({ project }) 
 
 const HEADINGS = ['Date', 'Meeting', 'Attendees', 'Links', 'Files', 'Length'];
 
-// The column headings above the rows (a desktop table; the phone shows cards, which need none).
+// The column headings above the rows (a desktop table; the phone shows cards, which need none). Visual only: each row is
+// one link whose text already reads date, title, attendees and counts in order, so there is no ARIA table to head.
 function Head() {
   return (
     <div
       data-testid={ids.head}
-      role="row"
+      aria-hidden="true"
       className={`hidden min-h-9 items-center gap-x-3 border-b border-edge bg-panel px-4 text-xs font-medium text-ink-muted ${MEETING_COLUMNS}`}
     >
       {HEADINGS.map((heading) => (
-        <span key={heading} role="columnheader">
-          {heading}
-        </span>
+        <span key={heading}>{heading}</span>
       ))}
     </div>
   );
