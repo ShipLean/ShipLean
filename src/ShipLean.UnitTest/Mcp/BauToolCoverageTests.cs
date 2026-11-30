@@ -42,6 +42,7 @@ public class BauToolCoverageTests
         ["refine_work_item"] = Kind.ByKeyOnly,
         ["comment"] = Kind.ByKeyOnly,
         ["link"] = Kind.ByKeyOnly,
+        ["get_meeting"] = Kind.ByKeyOnly,
         ["add_commits"] = Kind.ByKeyOnly,
         ["set_status"] = Kind.ByKeyOnly,
         ["pick_up"] = Kind.ByKeyOnly,
@@ -65,6 +66,7 @@ public class BauToolCoverageTests
         ["answer_decision"] = Kind.ByKeyOnly,
         ["answer_question"] = Kind.ByKeyOnly,
         ["create_sprint"] = Kind.NoItems,
+        ["add_meeting"] = Kind.NoItems,
         ["create_sprint_demo"] = Kind.NoItems,
         ["list_projects"] = Kind.NoItems,
         // Names no project and no item: it lists commit links and sets their times, instance admins only.

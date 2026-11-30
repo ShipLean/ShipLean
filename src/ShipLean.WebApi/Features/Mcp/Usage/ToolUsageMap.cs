@@ -42,6 +42,8 @@ public static class ToolUsageMap
         ["read_attachment"] = UsageEventNames.AttachmentViewed,
         ["create_payload_upload"] = UsageEventNames.PayloadUploadIssued,
         ["link"] = UsageEventNames.LinkAdded,
+        ["add_meeting"] = UsageEventNames.MeetingAdded,
+        ["get_meeting"] = UsageEventNames.MeetingViewed,
         ["add_commits"] = UsageEventNames.TaskCommitsAdded,
         ["report_link_state"] = UsageEventNames.LinkStateReported,
         ["create_sprint"] = UsageEventNames.SprintCreated,

@@ -198,6 +198,7 @@ public static class UsageEventNames
     public const string BackupRunStarted = "backup.run_started";
 
     public const string MeetingAdded = "meeting.added";
+    public const string MeetingViewed = "meeting.viewed";
     public const string MeetingUpdated = "meeting.updated";
     public const string MeetingTranscriptEdited = "meeting.transcript_edited";
     public const string MeetingAttendeeResolved = "meeting.attendee_resolved";
