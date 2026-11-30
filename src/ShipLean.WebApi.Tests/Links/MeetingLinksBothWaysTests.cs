@@ -139,6 +139,56 @@ public class MeetingLinksBothWaysTests : ApiFixture
         (await LinksOfAsync(feature.Key)).ShouldBeEmpty();
     }
 
+    [Test]
+    public async Task Read_WhenLinkedMeetingIsRemoved_ShouldNotListIt()
+    {
+        var feature = await FeatureAsync();
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Gone").StartedAt(Started).LinkedTo(feature.Id).Removed().InsertAsync(connection);
+            await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Gone too").StartedAt(Started).LinkedTo(feature.Id, meetingIsSource: false).Removed().InsertAsync(connection);
+        }
+
+        (await LinksOfAsync(feature.Key)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Read_WhenLinkedMeetingIsInAnotherProject_ShouldNotListIt()
+    {
+        var feature = await FeatureAsync();
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Pay);
+            await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Elsewhere").StartedAt(Started).LinkedTo(feature.Id).InsertAsync(connection);
+            await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Elsewhere too").StartedAt(Started).LinkedTo(feature.Id, meetingIsSource: false).InsertAsync(connection);
+        }
+
+        (await LinksOfAsync(feature.Key)).ShouldBeEmpty();
+    }
+
+    // D17: with Meetings off the meeting links are omitted from the item (like get_work_item omits meetings); the rows are kept, so they list again once it is on.
+    [Test]
+    public async Task Read_WhenMeetingsAreOff_ShouldOmitMeetingLinksAndKeepOtherLinks()
+    {
+        var feature = await FeatureAsync();
+        var other = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(feature.Id, meeting.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await LinkAsync(feature.Id, other.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await SetMeetingsAsync(false);
+
+        (await LinksOfAsync(feature.Key)).ShouldHaveSingleItem().Key.ShouldBe(other.Key);
+
+        await SetMeetingsAsync(true);
+        (await LinksOfAsync(feature.Key)).Count.ShouldBe(2);
+    }
+
+    private async Task SetMeetingsAsync(bool enabled)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship, enabled);
+    }
+
     private async Task<int> ReadRevisionAsync(string key)
     {
         using var response = await Api.GetAsync($"api/projects/{SeedIds.Projects.Ship}/work-items/by-key/{key}");
