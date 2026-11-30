@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Meetings;
 using ShipLean.TestSupport;
@@ -73,7 +75,7 @@ public class MeetingShapesTests
 
         var value = node.Deserialize(shape, MeetingDtoFixture.Options);
 
-        System.Text.Json.Nodes.JsonNode.DeepEquals(node, System.Text.Json.JsonSerializer.SerializeToNode(value, shape, MeetingDtoFixture.Options)).ShouldBeTrue();
+        JsonNode.DeepEquals(node, JsonSerializer.SerializeToNode(value, shape, MeetingDtoFixture.Options)).ShouldBeTrue();
     }
 
     [Test]
