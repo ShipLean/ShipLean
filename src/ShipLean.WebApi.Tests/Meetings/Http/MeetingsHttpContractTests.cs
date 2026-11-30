@@ -1,0 +1,140 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ShipLean.Contracts.Errors;
+using ShipLean.TestSupport;
+using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Hosting;
+
+namespace ShipLean.WebApi.Tests.Meetings.Http;
+
+// POST, GET, list and PATCH answer in the pinned meeting shapes on SHIP (Meetings on, seeded meeting SHIP-88).
+[TestFixture]
+public class MeetingsHttpContractTests : ApiFixture
+{
+    private static readonly string ListUrl = $"api/projects/{SeedIds.Projects.Ship}/meetings";
+
+    private static readonly string[] MeetingProperties =
+    [
+        "key", "title", "startedAt", "startedAtLabel", "durationMinutes", "source", "summary", "transcript", "hasTranscript", "transcriptEditedAt",
+        "transcriptEditedBy", "attendees", "linkCount", "attachmentCount", "revision", "openUrl",
+    ];
+
+    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<JsonElement>());
+    }
+
+    [Test]
+    public async Task Get_WhenSeededMeeting_ShouldAnswerTheMeetingShape()
+    {
+        using var response = await Api.GetAsync("api/meetings/SHIP-88");
+
+        var meeting = await ReadAsync(response);
+        meeting.EnumerateObject().Select(p => p.Name).ShouldBe(MeetingProperties, ignoreOrder: true);
+        meeting.GetProperty("title").GetString().ShouldBe("Sprint planning");
+        meeting.GetProperty("openUrl").GetString().ShouldBe("/p/SHIP/meetings/SHIP-88");
+        meeting.GetProperty("transcript").ValueKind.ShouldBe(JsonValueKind.Null);
+        meeting.GetProperty("hasTranscript").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task List_WhenSeededMeeting_ShouldAnswerTheListShape()
+    {
+        using var response = await Api.GetAsync(ListUrl);
+
+        var list = await ReadAsync(response);
+        var item = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("key").GetString() == "SHIP-88");
+        item.EnumerateObject().Select(p => p.Name).ShouldBe(["key", "title", "startedAt", "startedAtLabel", "attendees", "linkCount", "attachmentCount"], ignoreOrder: true);
+        list.GetProperty("total").GetInt32().ShouldBe(list.GetProperty("items").GetArrayLength());
+    }
+
+    [Test]
+    public async Task Post_WhenValid_ShouldAnswerTheResultShape()
+    {
+        using var response = await Api.PostJsonAsync(ListUrl, new { title = "Retro", startedAt = "2026-10-19T09:10:00+00:00", attendees = new[] { "Joel" } });
+
+        var result = await ReadAsync(response);
+        result.EnumerateObject().Select(p => p.Name).ShouldBe(["meeting", "attendeeMatches"], ignoreOrder: true);
+        result.GetProperty("meeting").GetProperty("title").GetString().ShouldBe("Retro");
+        result.GetProperty("attendeeMatches")[0].EnumerateObject().Select(p => p.Name).ShouldBe(["name", "matched", "memberId", "memberName", "candidates"], ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task Patch_WhenValid_ShouldAnswerTheMeetingShape()
+    {
+        using var response = await Api.PatchJsonAsync("api/meetings/SHIP-88", new { revision = 1, title = "Renamed" });
+
+        var meeting = await ReadAsync(response);
+        meeting.EnumerateObject().Select(p => p.Name).ShouldBe(MeetingProperties, ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task Get_WhenUnknownKey_ShouldReturnNotFound()
+    {
+        using var response = await Api.GetAsync("api/meetings/SHIP-999999");
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    [Test]
+    public async Task Get_WhenKeyIsAWorkItem_ShouldReturnNotFound()
+    {
+        using var response = await Api.GetAsync("api/meetings/SHIP-89");
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    [Test]
+    public async Task Get_WhenNotMember_ShouldReturnNotFound()
+    {
+        using var response = await Api.ActingAs(TestUser.Kai).GetAsync("api/meetings/SHIP-88");
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    [Test]
+    public async Task Patch_WhenNotMember_ShouldReturnNotFound()
+    {
+        using var response = await Api.ActingAs(TestUser.Kai).PatchJsonAsync("api/meetings/SHIP-88", new { revision = 1 });
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    [Test]
+    public async Task List_WhenNotMember_ShouldReturnNotFound()
+    {
+        using var response = await Api.ActingAs(TestUser.Kai).GetAsync(ListUrl);
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    [Test]
+    public async Task Post_WhenNotMember_ShouldReturnNotFound()
+    {
+        using var response = await Api.ActingAs(TestUser.Kai).PostJsonAsync(ListUrl, new { title = "x", startedAt = "2026-10-19T09:10:00+00:00" });
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    [Test]
+    public async Task Post_WhenTitleMissing_ShouldReturnValidation()
+    {
+        using var response = await Api.PostJsonAsync(ListUrl, new { startedAt = "2026-10-19T09:10:00+00:00" });
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+        error.Field.ShouldBe("title");
+    }
+
+    [Test]
+    public async Task Post_WhenStartTimeMissing_ShouldReturnValidation()
+    {
+        using var response = await Api.PostJsonAsync(ListUrl, new { title = "No start" });
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+        error.Field.ShouldBe("startedAt");
+    }
+}
