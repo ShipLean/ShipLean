@@ -1,8 +1,24 @@
 namespace ShipLean.TestSupport.TestIds.Meetings;
 
-// Test ids of the c3 task: it fills this class and the block in features/meetings/editTestIds.ts.
+// Test ids of the c3 task: the transcript view and the text editors. Mirrors features/meetings/editTestIds.ts.
 public static class MeetingsEditTestIds
 {
-    // The area's marker: the one id here until the task adds its own (a class cannot be empty, S2094).
     public const string Area = "meetings-edit";
+    public const string TranscriptToggle = "meeting-transcript-toggle";
+    public const string TranscriptText = "meeting-transcript-text";
+    public const string TranscriptEdit = "meeting-transcript-edit";
+    public const string TranscriptEditedLine = "meeting-transcript-edited";
+    public const string SummaryEdit = "meeting-summary-edit";
+    public const string TranscriptInput = "meeting-transcript-input";
+    public const string TranscriptSave = "meeting-transcript-save";
+    public const string TranscriptCancel = "meeting-transcript-cancel";
+    public const string SummaryInput = "meeting-summary-input";
+    public const string SummarySave = "meeting-summary-save";
+    public const string SummaryCancel = "meeting-summary-cancel";
+    public const string WarningDialog = "meeting-edit-warning";
+    public const string WarningText = "meeting-edit-warning-text";
+    public const string WarningConfirm = "meeting-edit-warning-confirm";
+    public const string WarningCancel = "meeting-edit-warning-cancel";
+    public const string ConflictMessage = "meeting-edit-conflict";
+    public const string SaveError = "meeting-edit-error";
 }
