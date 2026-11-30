@@ -60,6 +60,13 @@ export function MeetingTextEditor({
   const [draft, setDraft] = useState(text);
   const [selected, setSelected] = useState('');
   const [conflict, setConflict] = useState<string | null>(null);
+  // The revision a save was refused at. Once the refetch brings a newer one, the draft is replaced by the latest text.
+  const [conflictAt, setConflictAt] = useState<number | null>(null);
+  if (conflictAt !== null && revision !== conflictAt) {
+    setConflictAt(null);
+    setDraft(text);
+    setSelected('');
+  }
   const own = fieldIds[field];
   const noun = field === 'transcript' ? 'transcript' : 'summary';
 
@@ -90,8 +97,10 @@ export function MeetingTextEditor({
       {
         onSuccess: (result) => {
           setConfirming(false);
-          if (result.kind === 'conflict') setConflict(CONFLICT_MESSAGE);
-          else onClose();
+          if (result.kind === 'conflict') {
+            setConflict(CONFLICT_MESSAGE);
+            setConflictAt(revision);
+          } else onClose();
         },
         onError: () => setConfirming(false),
       },

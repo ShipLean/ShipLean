@@ -16,6 +16,7 @@ async function stubMeeting(
   patch: { status: number; body: unknown } | null = null,
   transcript: string | null = meeting.transcript,
 ) {
+  let revision = meeting.revision;
   const reads: string[] = [];
   const patches: UpdateMeetingRequest[] = [];
   await page.route('**/api/me', (r) => r.fulfill({ json: { id: 'u1', name: 'Priya Shah' } }));
@@ -24,21 +25,25 @@ async function stubMeeting(
     if (request.method() === 'PATCH') {
       const sent = request.postDataJSON() as UpdateMeetingRequest;
       patches.push(sent);
-      if (sent.transcript !== null) transcript = sent.transcript;
       const answer = patch ?? { status: 200, body: meeting };
+      if (answer.status === 200 && sent.transcript !== null) transcript = sent.transcript;
       await r.fulfill({
         status: answer.status,
-        json: answer.status === 200 ? { ...meeting, transcript } : answer.body,
+        json: answer.status === 200 ? { ...meeting, revision, transcript } : answer.body,
       });
       return;
     }
     const withTranscript = request.url().includes('includeTranscript=true');
     reads.push(request.url());
     await r.fulfill({
-      json: { ...meeting, transcript: withTranscript ? transcript : null },
+      json: { ...meeting, revision, transcript: withTranscript ? transcript : null },
     });
   });
-  return { reads, patches };
+  const changeOnServer = (next: { transcript: string; revision: number }) => {
+    transcript = next.transcript;
+    revision = next.revision;
+  };
+  return { reads, patches, changeOnServer };
 }
 
 const transcriptReads = (reads: string[]) =>
@@ -151,6 +156,32 @@ test('Edit_WhenTheRevisionIsStale_ShouldSayAndReload', async ({ mount, page }) =
 
   await expect(screen.getByTestId(ids.conflictMessage)).toHaveText(CONFLICT_MESSAGE);
   await expect.poll(() => transcriptReads(calls.reads).length).toBeGreaterThan(readsBefore);
+});
+
+test('Edit_AfterAConflict_ShouldShowTheLatestTextAndSaveItsRevision', async ({ mount, page }) => {
+  const calls = await stubMeeting(page, {
+    status: 409,
+    body: { error: 'stale', code: 'conflict' },
+  });
+  const screen = await mount(<MeetingEditHarness meetingKey="SHIP-2400" />);
+  await screen.getByTestId(ids.transcriptToggle).click();
+  await screen.getByTestId(ids.transcriptEdit).click();
+  await screen.getByTestId(ids.transcriptInput).fill('my stale draft');
+  await screen.getByTestId(ids.transcriptSave).click();
+  calls.changeOnServer({ transcript: 'their newer text', revision: meeting.revision + 1 });
+
+  await page.getByTestId(ids.warningConfirm).click();
+
+  await expect(screen.getByTestId(ids.conflictMessage)).toHaveText(CONFLICT_MESSAGE);
+  await expect(screen.getByTestId(ids.transcriptInput)).toHaveValue('their newer text');
+  await screen.getByTestId(ids.transcriptSave).click();
+  await page.getByTestId(ids.warningConfirm).click();
+
+  await expect.poll(() => calls.patches).toHaveLength(2);
+  expect(calls.patches[1]).toMatchObject({
+    revision: meeting.revision + 1,
+    transcript: 'their newer text',
+  });
 });
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -269,6 +300,9 @@ test('Dialog_ForASummaryChange_ShouldOfferOverwriteSummary', async ({ mount, pag
   await expect(page.getByTestId(ids.warningDiff).locator('ins')).toContainText('Redacted');
   await expect(page.getByTestId(ids.warningDialog)).toContainText(
     'Priya Shah edited the summary and when, not what changed.',
+  );
+  await expect(page.getByTestId(ids.warningDialog)).toContainText(
+    'Older ShipLean backups keep it until they age out',
   );
   await expect(page.getByTestId(ids.warningConfirm)).toHaveText('Overwrite summary');
 });
