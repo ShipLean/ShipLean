@@ -81,3 +81,55 @@ test('LinkForm_WhenAMeetingKeyIsTyped_ShouldAcceptItAndShowItsDate', async ({ mo
     },
   ]);
 });
+
+test('LinksEditor_WhenMeetingsAreOffForTheProject_ShouldNotShowMeetingLinks', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, { ...story, links: [saved] });
+  await page.route('**/api/projects', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'p1',
+          key: 'SHIP',
+          name: 'ShipLean',
+          role: 'admin',
+          memberCount: 1,
+          isOnlyAdmin: true,
+          meetingsEnabled: false,
+        },
+      ]),
+    }),
+  );
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" realLinks />, route);
+
+  await expect(screen.getByTestId(ids.linkAdd)).toBeVisible();
+  await expect(screen.getByTestId(ids.linkRow)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.linkMeetingsGroup)).toHaveCount(0);
+});
+
+test('LinkForm_WhenTheMeetingLookupIsNotFound_ShouldSayItIsNotAMeeting', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story, undefined, { others: [meeting] });
+  await page.route('**/api/meetings/SHIP-2400', (r) =>
+    r.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'not_found', message: 'Not found.' }),
+    }),
+  );
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" realLinks />, route);
+
+  await screen.getByTestId(ids.linkAdd).click();
+  await screen.getByTestId(ids.linkKey).fill('ship-2400');
+  await screen.getByTestId(ids.linkSubmit).click();
+
+  await expect(screen.getByTestId(ids.linkError)).toHaveText(
+    "SHIP-2400 isn't a meeting in this project.",
+  );
+});

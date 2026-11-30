@@ -3,6 +3,7 @@ import { LINK_TYPES, type LinkType } from '@shiplean/core/api/persisted';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { useDraftLinks } from '../form/DraftContext';
 import type { AddLinkType } from '../../../routes';
+import { useProjects } from '../../shell/useShellQueries';
 import { workItemTestIds as ids } from '../testIds';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { useWorkItem } from '../workItemApi';
@@ -40,8 +41,11 @@ export function LinksEditor({
   };
   // Grouped by type in the order of LINK_TYPES; within a type, in the order the draft holds them.
   // Linked meetings sit in their own group first, newest first.
+  // D17: with Meetings off for the project, meeting links are not shown (the server omits them too).
+  const meetingsOn =
+    useProjects().data?.find((summary) => summary.id === project.id)?.meetingsEnabled !== false;
   const meetings = links
-    .filter((link) => link.meeting)
+    .filter((link) => link.meeting && meetingsOn)
     .toSorted((a, b) => (b.meeting?.startedAt ?? '').localeCompare(a.meeting?.startedAt ?? ''));
   const grouped = LINK_TYPES.flatMap((type) =>
     links.filter((link) => link.type === type && !link.meeting),
@@ -66,7 +70,7 @@ export function LinksEditor({
           ) : null}
         </span>
         <span data-testid={ids.linksCount} className="text-[length:var(--text-xs)] text-ink-muted">
-          {links.length + caused.length}
+          {grouped.length + meetings.length + caused.length}
         </span>
         <button
           type="button"
@@ -113,7 +117,7 @@ export function LinksEditor({
           }}
         />
       ) : null}
-      {links.length === 0 && caused.length === 0 ? (
+      {grouped.length + meetings.length === 0 && caused.length === 0 ? (
         <span data-testid={ids.linksEmpty} className="text-[length:var(--text-sm)] text-ink-muted">
           No links.
         </span>

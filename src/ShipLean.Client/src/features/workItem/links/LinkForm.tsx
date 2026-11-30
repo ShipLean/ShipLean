@@ -7,7 +7,7 @@ import { linkSignature, newDraftLink, type DraftLink } from '../form/draft';
 import { workItemTestIds as ids } from '../testIds';
 import { getMeeting } from '@shiplean/core/api/meetings';
 import { fetchWorkItem } from '../workItemApi';
-import { isWebUrl, linkTypeLabels } from './linkTypes';
+import { isWebUrl, linkTypeLabels, MEETING_TYPE } from './linkTypes';
 
 const buttonClass =
   'inline-flex h-7 touch:h-[var(--touch-target)] items-center rounded-control border px-3 text-[length:var(--text-sm)] font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:opacity-50';
@@ -89,7 +89,19 @@ export function LinkForm({
         return;
       }
       // A meeting is hidden from search, so it is picked by its key; its start shows on the row.
-      const found = target.type.id === 'meeting' ? await getMeeting(target.key) : null;
+      let found: Awaited<ReturnType<typeof getMeeting>> | null = null;
+      if (target.type.id === MEETING_TYPE) {
+        try {
+          found = await getMeeting(target.key);
+        } catch (failure) {
+          setError(
+            failure instanceof ApiRequestError && failure.status === 404
+              ? `${wanted} isn't a meeting in this project.`
+              : (failure as Error).message,
+          );
+          return;
+        }
+      }
       const meeting = found
         ? {
             startedAt: found.startedAt,

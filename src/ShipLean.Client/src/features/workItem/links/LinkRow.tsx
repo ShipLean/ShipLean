@@ -5,7 +5,7 @@ import { TypeIcon } from '../../../components/TypeIcon';
 import { routePath } from '../../../routes';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { workItemTestIds as ids } from '../testIds';
-import { isWebUrl, linkTypeLabels } from './linkTypes';
+import { isWebUrl, linkTypeLabels, MEETING_TYPE } from './linkTypes';
 
 const rowButton =
   'size-6 touch:size-[var(--touch-target)] rounded-control text-ink-muted hover:bg-signal-soft focus-visible:outline-2 focus-visible:outline-signal';
@@ -31,7 +31,7 @@ export function LinkRow({
         data-link-type={link.type}
         className="flex items-center gap-2 text-[length:var(--text-sm)] touch:min-h-[var(--touch-target)]"
       >
-        <TypeIcon type="meeting" />
+        <TypeIcon type={MEETING_TYPE} />
         <span className="font-semibold touch:whitespace-nowrap">{link.key}</span>
         <Link
           data-testid={ids.linkMeeting}
