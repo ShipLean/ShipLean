@@ -23,6 +23,16 @@ public class McpScopeGateTests : McpFixture
     }
 
     [Test]
+    public async Task Mcp_WhenAddMeetingWithReadOnlyToken_ShouldAnswer403StepUp()
+    {
+        var token = await TokenAsync(TestUser.Mei, ReadOnly);
+
+        var reply = await CallToolAsync(token, "add_meeting", """{"title":"No","started_at":"2026-10-19T09:10:00Z"}""");
+
+        reply.Status.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
     public async Task Mcp_WhenPlanScopeMissing_ShouldNameAllThreeSorted()
     {
         var token = await TokenAsync(TestUser.Mei, ReadWrite);
