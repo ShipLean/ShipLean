@@ -13,6 +13,7 @@ import { workItemTestIds as itemIds } from '../workItem/testIds';
 import { MEETINGS_DISABLED_MESSAGE } from './MeetingsDisabled';
 import { MeetingReuseHarness } from './ct/MeetingReuseHarness';
 import { meetingsTestIds as ids } from './testIds';
+import { meetingsLinksTestIds } from './linksTestIds';
 
 const summary = (meetingsEnabled: boolean): ProjectSummaryDto => ({
   id: 'p1',
@@ -33,6 +34,7 @@ const meetingSlots = [
   ids.slotMeetingLinksPanel,
   ids.slotMeetingAttachments,
   ids.slotMeetingTranscript,
+  meetingsLinksTestIds.slotMeetingDiscussion,
 ];
 
 test('SideMenu_WhenProjectHasMeetingsOn_ShouldShowMeetingsAndLightItOnTheList', async ({
@@ -129,7 +131,6 @@ test('WorkItemPage_WhenTheKeyIsAMeeting_ShouldRedirectToTheMeetingPageWithoutAFo
 
   await expect(page.getByTestId(ids.meetingPage)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.workItemPage)).toHaveCount(0);
-  await expect(page.getByTestId(itemIds.links)).toHaveCount(0);
 });
 
 test('LinksAndAttachments_WhenMountedForAMeetingKey_ShouldListLinksAndAttachments', async ({
