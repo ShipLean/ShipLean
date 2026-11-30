@@ -130,7 +130,8 @@
             "title": "Card vault token service",
             "url": null,
             "card": null,
-            "autoLinked": null
+            "autoLinked": null,
+            "meeting": null
           },
           {
             "id": "00000008-0000-4000-8001-000000000002",
@@ -140,7 +141,8 @@
             "title": "Gift card balance check",
             "url": null,
             "card": null,
-            "autoLinked": null
+            "autoLinked": null,
+            "meeting": null
           },
           {
             "id": "00000008-0000-4000-8001-000000000003",
@@ -150,7 +152,8 @@
             "title": "Order summary redesign",
             "url": null,
             "card": null,
-            "autoLinked": null
+            "autoLinked": null,
+            "meeting": null
           },
           {
             "id": "00000008-0000-4000-8001-000000000004",
@@ -160,7 +163,8 @@
             "title": "Card vault API notes",
             "url": "https://wiki.example.com/payments/card-vault",
             "card": null,
-            "autoLinked": null
+            "autoLinked": null,
+            "meeting": null
           }
         ],
         "caused": [],

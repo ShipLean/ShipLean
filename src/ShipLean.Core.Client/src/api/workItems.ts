@@ -59,6 +59,12 @@ export interface CausedRefDto {
   title: string;
 }
 
+export interface LinkMeetingDto {
+  startedAt: string;
+  startedAtLabel: string;
+  summary: string | null;
+}
+
 export interface LinkDto {
   id: string;
   type: LinkType;
@@ -68,6 +74,8 @@ export interface LinkDto {
   url: string | null;
   card: LinkCardDto | null;
   autoLinked: AutoLinkDto | null;
+  /** Set when the other end is a meeting. */
+  meeting?: LinkMeetingDto | null;
 }
 
 export interface ChildSummaryDto {
