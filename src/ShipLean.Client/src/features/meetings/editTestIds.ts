@@ -8,8 +8,12 @@ export const meetingsEditTestIds = {
   transcriptText: 'meeting-transcript-text',
   transcriptEdit: 'meeting-transcript-edit',
   transcriptEditedLine: 'meeting-transcript-edited',
-  // The summary's Edit button.
+  // The summary's View | Edit toggle: the Edit side (summaryEdit) and the View side.
   summaryEdit: 'meeting-summary-edit',
+  summaryView: 'meeting-summary-view',
+  // The collapsed transcript's "<n> lines · <m> words" and its dashed opening line.
+  transcriptCounts: 'meeting-transcript-counts',
+  transcriptPreview: 'meeting-transcript-preview',
   // Each text editor (transcript, summary): the field, Save and Cancel.
   transcriptInput: 'meeting-transcript-input',
   transcriptSave: 'meeting-transcript-save',
