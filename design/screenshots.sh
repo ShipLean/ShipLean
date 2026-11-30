@@ -157,6 +157,19 @@ declare -A variants=(
   [inspection-no-backfill]="inspection.html?coverage=low"
   [inspection-wave1]="inspection.html?wave=1"
   [inspection-json]="inspection.html?view=json"
+  # SHIP-2339: Meetings (meetings.html is the list, meeting.html one meeting)
+  [meetings-unlinked]="meetings.html?unlinked"
+  [meetings-nomatch]="meetings.html?nomatch"
+  [meetings-empty]="meetings.html?empty"
+  [meetings-off]="meetings.html?off"
+  [meeting-open]="meeting.html?open"
+  [meeting-new]="meeting.html?key=SHIP-183"
+  [meeting-match]="meeting.html?resolve"
+  [meeting-redact]="meeting.html?edit"
+  [meeting-redact-confirm]="meeting.html?confirm"
+  [meeting-redacted]="meeting.html?redacted"
+  [feature-meetings]="feature.html?links&meetings"
+  [settings-meetings]="settings.html?tab=general&meetings&off"
 )
 
 names=("$@")
