@@ -32,6 +32,7 @@ export const MY_PROJECTS: ProjectSummaryDto[] = [
   role: role as 'admin' | 'member',
   memberCount: memberCount as number,
   isOnlyAdmin: false,
+  meetingsEnabled: false,
 }));
 
 export async function stubPhoto(page: Page) {

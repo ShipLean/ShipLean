@@ -17,10 +17,17 @@ public static class WorkItemTypeRules
 
     public static bool IsStoryLevel(WorkItemTypeId type) => type is WorkItemTypeId.Story or WorkItemTypeId.Bug or WorkItemTypeId.Action;
 
-    // A BAU item is made by ShipLean and never shows in a list or search result; it is reached by its key, its id or a link.
-    public const string HiddenDb = "bau";
+    // A BAU item is made by ShipLean and a meeting is added through Meetings; neither shows in a list or search result, and each is reached by its key, its id or a link.
+    public static IReadOnlyList<string> HiddenDb { get; } = ["bau", "meeting"];
 
-    public const string NotHiddenSql = "w.type <> 'bau'";
+    public const string NotHiddenSql = "w.type NOT IN ('bau', 'meeting')";
 
-    public static bool IsHidden(WorkItemTypeId type) => type is WorkItemTypeId.Bau;
+    public static bool IsHidden(WorkItemTypeId type) => type is WorkItemTypeId.Bau or WorkItemTypeId.Meeting;
+
+    // Why a hidden type is refused by the write that would create it by hand.
+    public static string NotByHandMessage(WorkItemTypeId type)
+        => type == WorkItemTypeId.Meeting ? "A meeting is added through Meetings, not as a work item." : "A BAU item is made by ShipLean, not by hand.";
+
+    public static string NotInSprintMessage(WorkItemTypeId type)
+        => type == WorkItemTypeId.Meeting ? "A meeting can't be in a sprint." : "A BAU item can't be in a sprint.";
 }

@@ -15,7 +15,7 @@ public sealed class WorkItemCommands(IProjectAccess access, IWorkItemStore store
         await access.RequireAsync(create.ProjectId, ProjectRole.Member, cancellationToken);
         if (WorkItemTypeRules.IsHidden(create.Type))
         {
-            throw ApiException.Validation("A BAU item is made by ShipLean, not by hand.", "type");
+            throw ApiException.Validation(WorkItemTypeRules.NotByHandMessage(create.Type), "type");
         }
 
         return await store.CreateAsync(create, WriteOptions.User, cancellationToken);

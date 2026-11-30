@@ -122,6 +122,7 @@ public class SchemaActionTypeTests
         var assembly = typeof(DatabaseScripts).Assembly;
         var resource = assembly.GetManifestResourceNames().Single(n => n.EndsWith(Script, StringComparison.Ordinal));
         using var reader = new StreamReader(assembly.GetManifestResourceStream(resource)!);
-        return reader.ReadToEnd();
+        // The meeting migration came after this script too, and the seeded meeting state and item are still there: keep 'meeting' in the check it puts back.
+        return reader.ReadToEnd().Replace("'task', 'action')", "'task', 'action', 'meeting')", StringComparison.Ordinal);
     }
 }

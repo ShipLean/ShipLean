@@ -6,6 +6,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Features.Mcp.Plan;
@@ -14,11 +15,11 @@ using ShipLean.WebApi.Tests.Mcp.Transport;
 
 namespace ShipLean.WebApi.Tests.WorkItems.Bau;
 
-// K2: a bau item never appears in a list or search result; it is reached only by its key, its id or a link to it.
-// One host. The bau item has a unique title, a comment and a Markdown attachment; a control story and feature carry the same
-// words, so a surface that returns nothing at all cannot pass. A bau item has no sprint and no parent (ck_work_item_bau_alone),
-// so the sprint-scoped rows (taskboard, sprint tools, find_work_to_pick_up, Retro views) cannot see it through a sprint and are
-// passing rows from the start: they pin that a new join cannot start to.
+// K2: a hidden item (bau or meeting) never appears in a list or search result; it is reached only by its key, its id or a link to it.
+// One host. Each hidden item has a unique title, a comment and a Markdown attachment; a control story and feature carry the same
+// words, so a surface that returns nothing at all cannot pass. A hidden item has no sprint and no parent (ck_work_item_bau_alone,
+// ck_work_item_meeting_alone), so the sprint-scoped rows (taskboard, sprint tools, find_work_to_pick_up, Retro views) cannot see it
+// through a sprint and are passing rows from the start: they pin that a new join cannot start to.
 [TestFixture]
 public class BauHiddenSweepTests : McpFixture
 {
@@ -31,9 +32,16 @@ public class BauHiddenSweepTests : McpFixture
     private const string SeededReadyTask = "SHIP-173";
     private const string ControlTheme = "Control theme";
 
+    // The meeting the seed puts on SHIP (db/seed/0015_ship_meeting.sql): it must stay out of every list too.
+    private const string SeededMeetingKey = "SHIP-88";
+    private const string SeededMeetingTitle = "Sprint planning";
+
     private Guid _bauId;
     private string _bauKey = string.Empty;
     private int _bauNumber;
+    private Guid _meetingId;
+    private string _meetingKey = string.Empty;
+    private int _meetingNumber;
     private string _controlFeatureKey = string.Empty;
     private string _controlStoryKey = string.Empty;
     private string _token = string.Empty;
@@ -61,8 +69,12 @@ public class BauHiddenSweepTests : McpFixture
 
         await using var connection = await OpenDatabaseAsync();
         _bauNumber = await connection.QuerySingleAsync<int>("SELECT number FROM work_item WHERE id = @id", new { id = _bauId });
+        // A meeting can only be added through IMeetingStore, which a later task writes; the arrangement writes the row it would have made.
+        _meetingId = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("meeting").WithTitle($"Standup {TitleWord} meeting").WithCreatedBy(SeedIds.Users.Joel).InsertAsync(connection);
+        await connection.ExecuteAsync("INSERT INTO meeting (work_item_id, started_at, summary) VALUES (@id, now(), @summary)", new { id = _meetingId, summary = $"The {TitleWord} summary." });
+        (_meetingKey, _meetingNumber) = await connection.QuerySingleAsync<(string, int)>("SELECT key, number FROM work_item WHERE id = @id", new { id = _meetingId });
         // The control is found through the same word in every leg, so each leg is proven able to find something.
-        foreach (var key in new[] { _bauKey, _controlStoryKey })
+        foreach (var key in new[] { _bauKey, _meetingKey, _controlStoryKey })
         {
             (await CallToolAsync(_token, "comment", $$"""{"item":"{{key}}","text":"A note about {{CommentWord}} here."}""")).IsToolError().ShouldBeFalse();
             (await CallToolAsync(_token, "attach_markdown", $$"""{"feature":"{{key}}","name":"notes.md","content":"The {{AttachmentWord}} handshake."}""")).IsToolError().ShouldBeFalse();
@@ -85,6 +97,8 @@ public class BauHiddenSweepTests : McpFixture
             await SearchAsync(AttachmentWord, _controlStoryKey),
             await SearchAsync(_bauKey, null),
             await SearchAsync(_bauNumber.ToString(), null, prefix: true),
+            await SearchAsync(_meetingKey, null),
+            await SearchAsync(_meetingNumber.ToString(), null, prefix: true),
         };
 
         bodies.ShouldAllBe(body => !LeaksBau(body));
@@ -97,6 +111,7 @@ public class BauHiddenSweepTests : McpFixture
         AssertHidden(all);
         all.ShouldContain(_controlStoryKey);
         AssertHidden(await GetAsync($"api/projects/{SeedIds.Projects.Ship}/work-items?type=bau"));
+        AssertHidden(await GetAsync($"api/projects/{SeedIds.Projects.Ship}/work-items?type=meeting"));
     }
 
     [Test]
@@ -236,9 +251,10 @@ public class BauHiddenSweepTests : McpFixture
     {
         await using var connection = await OpenDatabaseAsync();
         var expected = await connection.QuerySingleAsync<int>(
-            "SELECT count(*)::int FROM work_item w JOIN state s ON s.id = w.state_id WHERE w.project_id = @id AND s.category <> 'removed' AND w.type <> 'bau'", new { id = SeedIds.Projects.Ship });
+            "SELECT count(*)::int FROM work_item w JOIN state s ON s.id = w.state_id WHERE w.project_id = @id AND s.category <> 'removed' AND w.type NOT IN ('bau', 'meeting')", new { id = SeedIds.Projects.Ship });
         var bauCount = await connection.QuerySingleAsync<int>("SELECT count(*)::int FROM work_item WHERE project_id = @id AND type = 'bau'", new { id = SeedIds.Projects.Ship });
         bauCount.ShouldBeGreaterThan(0);
+        (await connection.QuerySingleAsync<int>("SELECT count(*)::int FROM work_item WHERE project_id = @id AND type = 'meeting'", new { id = SeedIds.Projects.Ship })).ShouldBeGreaterThan(1);
         expected.ShouldBeGreaterThan(0);
 
         var projects = System.Text.Json.JsonDocument.Parse(await GetAsync("api/instance/projects")).RootElement;
@@ -259,6 +275,17 @@ public class BauHiddenSweepTests : McpFixture
     }
 
     [Test]
+    public async Task GetWorkItem_WhenMeetingByKey_ShouldReturnIt()
+    {
+        var mcp = await McpAsync("get_work_item", $$"""{"key":"{{_meetingKey}}"}""");
+        mcp.ShouldContain(_meetingKey);
+        mcp.ShouldContain(TitleWord);
+
+        (await GetAsync($"api/work-items/{_meetingId}")).ShouldContain(TitleWord);
+        (await GetAsync($"api/projects/{SeedIds.Projects.Ship}/work-items/by-key/{_meetingKey}")).ShouldContain(TitleWord);
+    }
+
+    [Test]
     public async Task Attachments_WhenListedOnBau_ShouldWork()
     {
         var listed = await GetAsync($"api/work-items/{_bauId}/attachments");
@@ -275,6 +302,17 @@ public class BauHiddenSweepTests : McpFixture
         reply.Body.ShouldContain(ApiErrorCodes.Validation);
         reply.ResultText().ShouldBe("A BAU item can't be in a sprint.");
         await AssertBauAloneAsync();
+    }
+
+    [Test]
+    public async Task MoveToSprint_WhenMeeting_ShouldBeValidation()
+    {
+        var reply = await CallToolAsync(_token, "move_to_sprint", $$"""{"items_to_move":[{"item":"{{_meetingKey}}"}],"sprint":"current"}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        reply.Body.ShouldContain(ApiErrorCodes.Validation);
+        reply.ResultText().ShouldBe("A meeting can't be in a sprint.");
+        await AssertAloneAsync(_meetingId);
     }
 
     [Test]
@@ -303,6 +341,76 @@ public class BauHiddenSweepTests : McpFixture
 
         (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Code.ShouldBe(ApiErrorCodes.Validation);
         await AssertBauAloneAsync();
+    }
+
+    [Test]
+    public async Task PlanSprint_WhenMeetingKeyInPlan_ShouldBeValidation()
+    {
+        Host.ActAs(TestUser.Joel.Id);
+        var revision = await RevisionAsync(_meetingId);
+        string sealedPlan;
+        using (var scope = Host.Services.CreateScope())
+        {
+            sealedPlan = scope.ServiceProvider.GetRequiredService<PlanEnvelope>().Seal("plan_sprint", SeedIds.Projects.Ship, new PlanSprintPlan(SeedIds.Sprints.Sprint25, [new PlanItem(_meetingId, revision)]));
+        }
+
+        var reply = await CallToolAsync(_token, "plan_sprint", $$"""{"project":"SHIP","plan":"{{sealedPlan}}"}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        reply.Body.ShouldContain(ApiErrorCodes.Validation);
+        await AssertAloneAsync(_meetingId);
+    }
+
+    [Test]
+    public async Task Patch_WhenMeetingGetsAParent_ShouldBeValidation()
+    {
+        using var response = await Joel.PatchJsonAsync($"api/work-items/{_meetingId}", new { expectedRevision = await RevisionAsync(_meetingId), changes = new { parent = new { value = SeedIds.WorkItems.Ship101 } } });
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Code.ShouldBe(ApiErrorCodes.Validation);
+        await AssertAloneAsync(_meetingId);
+    }
+
+    [Test]
+    public async Task BreakDown_WhenMeetingParent_ShouldBeValidation()
+    {
+        var reply = await CallToolAsync(_token, "break_down", $$"""{"parent":"{{_meetingKey}}","children":[{"title":"A child"}]}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        reply.Body.ShouldContain(ApiErrorCodes.Validation);
+    }
+
+    [TestCase("meeting")]
+    [TestCase("Meeting")]
+    public async Task Capture_WhenTypeIsMeeting_ShouldBeValidationNamingIt(string type)
+    {
+        var reply = await CallToolAsync(_token, "capture_work", $$"""{"project":"SHIP","items":[{"type":"{{type}}","title":"Hand-made meeting"}]}""");
+
+        reply.IsToolError().ShouldBeTrue();
+        var error = reply.Structured().GetProperty("error");
+        error.GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Validation);
+        error.GetProperty("message").GetString().ShouldBe("A meeting is added through Meetings, not as a work item.");
+    }
+
+    [Test]
+    public async Task Create_WhenMeeting_ShouldBeValidation()
+    {
+        using var response = await Joel.PostJsonAsync("api/work-items", new { projectId = SeedIds.Projects.Ship, type = "meeting", title = "Hand-made meeting", parentId = (Guid?)null, sprintId = (Guid?)null, changes = (object?)null });
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+        error.Field.ShouldBe("type");
+        error.Error.ShouldBe("A meeting is added through Meetings, not as a work item.");
+    }
+
+    [Test]
+    public async Task BacklogAdd_WhenMeeting_ShouldBeValidation()
+    {
+        using var response = await Joel.PostJsonAsync($"api/projects/{SeedIds.Projects.Ship}/backlog/items", new { items = new[] { new { type = "meeting", title = "Hand-made meeting", description = (string?)null, points = (int?)null, parentId = (Guid?)null, tasks = Array.Empty<object>() } }, sprintId = (Guid?)null, placement = (object?)null });
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+        error.Field.ShouldBe("type");
+        error.Error.ShouldBe("A meeting is added through Meetings, not as a work item.");
     }
 
     [Test]
@@ -341,22 +449,33 @@ public class BauHiddenSweepTests : McpFixture
         return reply.Body;
     }
 
-    private void AssertHidden(string body) => LeaksBau(body).ShouldBeFalse($"{_bauKey} is in: {body}");
+    private void AssertHidden(string body) => LeaksBau(body).ShouldBeFalse($"{_bauKey} or {_meetingKey} is in: {body}");
 
+    // True when the body names the bau item or the arranged meeting (or the seeded SHIP meeting) by title, id or key.
     private bool LeaksBau(string body)
         => body.Contains(TitleWord + " bau", StringComparison.OrdinalIgnoreCase)
+            || body.Contains(TitleWord + " meeting", StringComparison.OrdinalIgnoreCase)
             || body.Contains(_bauId.ToString(), StringComparison.OrdinalIgnoreCase)
-            || Regex.IsMatch(body, $@"\b{Regex.Escape(_bauKey)}\b");
+            || body.Contains(_meetingId.ToString(), StringComparison.OrdinalIgnoreCase)
+            || body.Contains(SeedIds.WorkItems.ShipMeeting.ToString(), StringComparison.OrdinalIgnoreCase)
+            || body.Contains(SeededMeetingTitle, StringComparison.Ordinal)
+            || Regex.IsMatch(body, $@"\b{Regex.Escape(_bauKey)}\b")
+            || Regex.IsMatch(body, $@"\b{Regex.Escape(_meetingKey)}\b")
+            || Regex.IsMatch(body, $@"\b{Regex.Escape(SeededMeetingKey)}\b");
 
-    private async Task<int> RevisionAsync()
+    private Task<int> RevisionAsync() => RevisionAsync(_bauId);
+
+    private async Task<int> RevisionAsync(Guid id)
     {
         await using var connection = await OpenDatabaseAsync();
-        return await connection.QuerySingleAsync<int>("SELECT revision FROM work_item WHERE id = @id", new { id = _bauId });
+        return await connection.QuerySingleAsync<int>("SELECT revision FROM work_item WHERE id = @id", new { id });
     }
 
-    private async Task AssertBauAloneAsync()
+    private Task AssertBauAloneAsync() => AssertAloneAsync(_bauId);
+
+    private async Task AssertAloneAsync(Guid id)
     {
         await using var connection = await OpenDatabaseAsync();
-        (await connection.QuerySingleAsync<(Guid? Sprint, Guid? Parent)>("SELECT sprint_id, parent_id FROM work_item WHERE id = @id", new { id = _bauId })).ShouldBe((null, null));
+        (await connection.QuerySingleAsync<(Guid? Sprint, Guid? Parent)>("SELECT sprint_id, parent_id FROM work_item WHERE id = @id", new { id })).ShouldBe((null, null));
     }
 }

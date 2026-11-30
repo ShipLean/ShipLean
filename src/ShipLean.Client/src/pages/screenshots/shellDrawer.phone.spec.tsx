@@ -26,6 +26,7 @@ const summary = (id: string, key: string, name: string, memberCount: number) => 
   role: 'member' as const,
   memberCount,
   isOnlyAdmin: false,
+  meetingsEnabled: false,
 });
 
 const PROJECTS: ProjectSummaryDto[] = [

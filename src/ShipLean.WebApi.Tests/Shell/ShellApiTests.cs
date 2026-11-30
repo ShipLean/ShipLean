@@ -11,6 +11,7 @@ using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Sprints;
 using ShipLean.Core;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 
 namespace ShipLean.WebApi.Tests.Shell;
@@ -51,6 +52,35 @@ public class ShellApiTests : ApiFixture
 
         projects.Single(p => p.Id == SeedIds.Projects.Ship).IsOnlyAdmin.ShouldBeTrue();
         projects.Single(p => p.Id == SeedIds.Projects.Ops).IsOnlyAdmin.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Projects_WhenListed_ShouldFlagMeetingsOnForShipOnly()
+    {
+        var projects = await ReadAsync<List<ProjectSummaryDto>>("api/projects");
+
+        projects.Single(p => p.Id == SeedIds.Projects.Ship).MeetingsEnabled.ShouldBeTrue();
+        projects.Where(p => p.Id != SeedIds.Projects.Ship).ShouldAllBe(p => !p.MeetingsEnabled);
+    }
+
+    [Test]
+    public async Task Projects_WhenMeetingsTurnedOn_ShouldFlagThatProject()
+    {
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await ProjectMeetings.SetEnabledAsync(database, SeedIds.Projects.Ops);
+        }
+        try
+        {
+            var projects = await ReadAsync<List<ProjectSummaryDto>>("api/projects");
+
+            projects.Single(p => p.Id == SeedIds.Projects.Ops).MeetingsEnabled.ShouldBeTrue();
+        }
+        finally
+        {
+            await using var database = await OpenDatabaseAsync();
+            await ProjectMeetings.SetEnabledAsync(database, SeedIds.Projects.Ops, enabled: false);
+        }
     }
 
     [Test]
@@ -135,7 +165,7 @@ public class ShellApiTests : ApiFixture
         states.ShouldContain(s => s.Type == WorkItemTypeId.Bug && s.Name == "Triaged");
         states.ShouldContain(s => s.Type == WorkItemTypeId.Task && s.Name == "In review");
         states.ShouldContain(s => s.Category == StateCategory.Removed);
-        states.Select(s => s.Type).Distinct().ShouldBe([WorkItemTypeId.Epic, WorkItemTypeId.Feature, WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action, WorkItemTypeId.Bau]);
+        states.Select(s => s.Type).Distinct().ShouldBe([WorkItemTypeId.Epic, WorkItemTypeId.Feature, WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action, WorkItemTypeId.Bau, WorkItemTypeId.Meeting]);
         states.Where(s => s.Type == WorkItemTypeId.Action).Select(s => s.Name).ShouldBe(["New", "Active", "Closed", "Removed"]);
         foreach (var group in states.GroupBy(s => s.Type))
         {

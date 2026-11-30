@@ -6,8 +6,8 @@ import type {
   StateChanges,
   StateDto,
 } from '@shiplean/core/api/projects';
-import { WORK_ITEM_TYPE_IDS, type UserRef, type WorkItemTypeId } from '@shiplean/core/api/refs';
-import { TYPE_LABELS } from '../states/categories';
+import type { UserRef, WorkItemTypeId } from '@shiplean/core/api/refs';
+import { STATE_TAB_TYPES, TYPE_LABELS } from '../states/categories';
 import { rebaseStates, removeLabel, rowsOf, typeProblems } from '../states/stateModel';
 
 export type DraftTab = 'general' | 'states' | 'members' | 'sprints';
@@ -193,7 +193,7 @@ export function parse(
 
 /** What the server refuses on each type's list: a blank or repeated name (at the row), no Proposed or Completed state (at the type). */
 function stateErrors(states: StateDto[], changes: StateChanges): FieldError[] {
-  return WORK_ITEM_TYPE_IDS.flatMap((type) => {
+  return STATE_TAB_TYPES.flatMap((type) => {
     const { rowErrors, typeError } = typeProblems(rowsOf(states, changes, type));
     const rows = [...rowErrors].map(([id, message]): FieldError => ({
       tab: 'states',

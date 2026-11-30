@@ -97,6 +97,17 @@ const bauStates = (): StateDto[] => [
   },
 ];
 
+const meetingStates = (): StateDto[] => [
+  {
+    id: 'meeting-recorded',
+    type: 'meeting',
+    name: 'Recorded',
+    category: 'completed',
+    order: 1,
+    itemCount: 2,
+  },
+];
+
 const saved = (): ProjectSettingsDto => ({
   general: {
     key: 'SHIP',
@@ -119,6 +130,7 @@ const saved = (): ProjectSettingsDto => ({
     ...otherTypes(),
     ...actionStates(),
     ...bauStates(),
+    ...meetingStates(),
   ],
 });
 
@@ -464,6 +476,14 @@ test('States_WhenLoaded_ShouldShowStartChipAndBoardColumns', async ({ mount, pag
   await expect(rows.nth(2).getByTestId(ids.stateColumn)).toHaveText('Not mapped');
   await view.getByTestId(ids.stateTypeTask).click();
   await expect(rows.nth(0).getByTestId(ids.stateColumn)).toHaveText('New');
+});
+
+test('States_WhenProjectHasMeetings_ShouldNotOfferTheMeetingType', async ({ mount, page }) => {
+  await stub(page);
+  const view = await mountAdmin(mount);
+
+  await expect(view.getByTestId(ids.stateTypeBau)).toBeVisible();
+  await expect(view.getByTestId(ids.stateTypeRow)).not.toContainText('Meeting');
 });
 
 test('States_WhenStateAddedAndTypeEndsWithRemoved_ShouldGoBeforeRemoved', async ({

@@ -1,11 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useContext, useEffect, useState } from 'react';
 import type { StateDto } from '@shiplean/core/api/projects';
-import {
-  WORK_ITEM_TYPE_IDS,
-  type StateCategory,
-  type WorkItemTypeId,
-} from '@shiplean/core/api/refs';
+import type { StateCategory, WorkItemTypeId } from '@shiplean/core/api/refs';
 import { registerInvalidation } from '../../../realtime';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { showToast } from '../../../components/toastStore';
@@ -15,6 +11,7 @@ import { Panel } from '../draft/Panel';
 import { projectSettingsKey } from '../settingsApi';
 import { settingsTestIds } from '../testIds';
 import { AddStateForm } from './AddStateForm';
+import { STATE_TAB_TYPES, type StateTabType } from './categories';
 import { DeleteStateForm } from './DeleteStateForm';
 import { StateRow } from './StateRow';
 import {
@@ -33,7 +30,7 @@ import { TypeSegment, typeLabel } from './TypeSegment';
 import { AddStateTouch } from './touch/AddStateTouch';
 import { useStateColumns } from './useStateColumns';
 
-const BOARD_OF: Record<Exclude<WorkItemTypeId, 'task' | 'bau'>, string> = {
+const BOARD_OF: Record<Exclude<StateTabType, 'task' | 'bau'>, string> = {
   epic: 'Epics board',
   feature: 'Features board',
   story: 'Stories board',
@@ -43,7 +40,7 @@ const BOARD_OF: Record<Exclude<WorkItemTypeId, 'task' | 'bau'>, string> = {
 
 const columnHeading = (type: WorkItemTypeId) => {
   if (type === 'task') return 'Taskboard column';
-  if (type === 'bau') return 'Board';
+  if (type === 'bau' || type === 'meeting') return 'Board';
   return `Column on the ${BOARD_OF[type]}`;
 };
 
@@ -58,9 +55,10 @@ const EVENTS = [
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 const countsOf = (states: StateDto[], changes: Parameters<typeof rowsOf>[1]) =>
-  Object.fromEntries(
-    WORK_ITEM_TYPE_IDS.map((t) => [t, rowsOf(states, changes, t).length]),
-  ) as Record<WorkItemTypeId, number>;
+  Object.fromEntries(STATE_TAB_TYPES.map((t) => [t, rowsOf(states, changes, t).length])) as Record<
+    StateTabType,
+    number
+  >;
 
 // The States tab: the states of one work item type at a time, edited into the settings draft (never saved on their
 // own). Rename, recategorise, reorder, add and delete are changes in `draft.states`; Save applies them with the rest.

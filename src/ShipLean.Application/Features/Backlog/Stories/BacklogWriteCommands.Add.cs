@@ -35,7 +35,7 @@ public sealed partial class BacklogWriteCommands
 
         if (WorkItemTypeRules.IsHidden(item.Type))
         {
-            throw ApiException.Validation("A BAU item is made by ShipLean, not by hand.", "type");
+            throw ApiException.Validation(WorkItemTypeRules.NotByHandMessage(item.Type), "type");
         }
 
         if (string.IsNullOrWhiteSpace(item.Title) || item.Tasks.Any(t => string.IsNullOrWhiteSpace(t.Title)))
