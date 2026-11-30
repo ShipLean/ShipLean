@@ -17,6 +17,25 @@ public static class BriefMarkdown
     private const string NoBranch = "_(no shared branch set)_";
     private const string Dash = "-";
 
+    // The brief followed by a "Meetings" section, or the brief as it is when no meeting is linked.
+    public static string WithMeetings(string markdown, IReadOnlyList<MeetingLine> meetings)
+    {
+        if (meetings.Count == 0)
+        {
+            return markdown;
+        }
+        var text = new StringBuilder(markdown).AppendLine().AppendLine().AppendLine("## Meetings");
+        foreach (var meeting in meetings)
+        {
+            text.AppendLine().Append("- ").Append(Line(meeting.Title)).Append(" (").Append(meeting.StartedAtLabel).Append(") · ").AppendLine(meeting.Key);
+            if (!string.IsNullOrWhiteSpace(meeting.Summary))
+            {
+                text.Append("  ").AppendLine(Line(meeting.Summary));
+            }
+        }
+        return text.ToString().TrimEnd();
+    }
+
     // commonBrief is the Feature's live common-brief.md, null when it has none.
     public static string ForTask(PlanTree tree, PlanTask task, string? commonBrief, string reportTemplate, string briefTemplate)
         => PlanTemplate.Fill(briefTemplate, new Dictionary<string, string>
