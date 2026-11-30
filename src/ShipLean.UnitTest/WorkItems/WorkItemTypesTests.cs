@@ -22,6 +22,7 @@ public class WorkItemTypesTests
     [TestCase(WorkItemTypeId.Task, false)]
     [TestCase(WorkItemTypeId.Action, true)]
     [TestCase(WorkItemTypeId.Bau, false)]
+    [TestCase(WorkItemTypeId.Meeting, false)]
     public void IsStoryLevel_WhenEachType_ShouldMatchStoryBugAction(WorkItemTypeId type, bool expected)
     {
         WorkItemTypeRules.IsStoryLevel(type).ShouldBe(expected);
@@ -56,15 +57,23 @@ public class WorkItemTypesTests
     }
 
     [Test]
-    public void IsHidden_WhenEachType_ShouldBeTrueOnlyForBau()
+    public void Name_WhenMeeting_ShouldBeMeeting()
+    {
+        WorkItemTypeRules.Name(WorkItemTypeId.Meeting).ShouldBe("Meeting");
+        WorkItemTypes.Ref(WorkItemTypeId.Meeting).Name.ShouldBe("Meeting");
+        WorkItemTypes.Db(WorkItemTypeId.Meeting).ShouldBe("meeting");
+    }
+
+    [Test]
+    public void IsHidden_WhenEachType_ShouldBeTrueOnlyForBauAndMeeting()
     {
         foreach (var type in Enum.GetValues<WorkItemTypeId>())
         {
-            WorkItemTypeRules.IsHidden(type).ShouldBe(type == WorkItemTypeId.Bau, type.ToString());
+            WorkItemTypeRules.IsHidden(type).ShouldBe(type is WorkItemTypeId.Bau or WorkItemTypeId.Meeting, type.ToString());
         }
 
-        WorkItemTypeRules.HiddenDb.ShouldBe("bau");
-        WorkItemTypeRules.NotHiddenSql.ShouldBe("w.type <> 'bau'");
+        WorkItemTypeRules.HiddenDb.ShouldBe(["bau", "meeting"]);
+        WorkItemTypeRules.NotHiddenSql.ShouldBe("w.type NOT IN ('bau', 'meeting')");
     }
 
     [Test]
@@ -79,5 +88,18 @@ public class WorkItemTypesTests
         WorkItemTypes.BoardLevel(WorkItemTypeId.Bau).ShouldBeNull();
         WorkItemTypeRules.StoryLevelDb.ShouldBe(["story", "bug", "action"]);
         WorkItemTypeRules.IsStoryLevel(WorkItemTypeId.Bau).ShouldBeFalse();
+    }
+
+    [Test]
+    public void Meeting_WhenAskedWhereItSits_ShouldHaveNoParentNoBoardAndStayOutOfStoryLevelQueries()
+    {
+        foreach (var parent in Enum.GetValues<WorkItemTypeId>())
+        {
+            WorkItemTypes.IsAllowedParent(WorkItemTypeId.Meeting, parent).ShouldBeFalse(parent.ToString());
+            WorkItemTypes.IsAllowedParent(WorkItemTypeId.Task, WorkItemTypeId.Meeting).ShouldBeFalse();
+        }
+
+        WorkItemTypes.BoardLevel(WorkItemTypeId.Meeting).ShouldBeNull();
+        WorkItemTypeRules.IsStoryLevel(WorkItemTypeId.Meeting).ShouldBeFalse();
     }
 }
