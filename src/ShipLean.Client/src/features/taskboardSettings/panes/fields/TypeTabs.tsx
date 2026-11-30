@@ -10,6 +10,7 @@ const names: Record<WorkItemTypeId, string> = {
   task: 'Task',
   action: 'Action item',
   bau: 'BAU',
+  meeting: 'Meeting',
 };
 
 /** Which work item type's card the pane edits. Task cards are the Taskboard's cards; story and bug settings are the row headers'. */

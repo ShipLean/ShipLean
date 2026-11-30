@@ -16,6 +16,7 @@ const LETTERS = {
   action: 'A',
   // Business as usual has no letter in the mock-ups; U keeps it apart from Bug.
   bau: 'U',
+  meeting: 'M',
 } as const;
 
 // The small coloured square for a work item's type (app.css .type): 18 square, radius 5, one letter.

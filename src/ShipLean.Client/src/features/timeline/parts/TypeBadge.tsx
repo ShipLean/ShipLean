@@ -10,6 +10,7 @@ const letters: Record<WorkItemTypeId, string> = {
   task: 'T',
   action: 'A',
   bau: 'U',
+  meeting: 'M',
 };
 const names: Record<WorkItemTypeId, string> = {
   epic: 'Epic',
@@ -19,6 +20,7 @@ const names: Record<WorkItemTypeId, string> = {
   task: 'Task',
   action: 'Action',
   bau: 'BAU',
+  meeting: 'Meeting',
 };
 
 /** The timeline's own badge colours; any other type keeps its house type colour. */

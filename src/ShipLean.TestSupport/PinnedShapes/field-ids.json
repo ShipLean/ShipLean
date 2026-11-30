@@ -1,7 +1,7 @@
 [
   { "id": "id", "label": "ID", "kind": "workItem", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau"], "nullable": false, "usedIn": ["criteria"], "ops": ["=", "<>", "in"], "values": null },
   { "id": "key", "label": "Key", "kind": "text", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau"], "nullable": false, "usedIn": ["criteria"], "ops": ["=", "<>", "contains", "notContains"], "values": null },
-  { "id": "title", "label": "Title", "kind": "text", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau"], "nullable": false, "usedIn": ["criteria", "history"], "ops": ["=", "<>", "contains", "notContains"], "values": null },
+  { "id": "title", "label": "Title", "kind": "text", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau", "meeting"], "nullable": false, "usedIn": ["criteria", "history"], "ops": ["=", "<>", "contains", "notContains"], "values": null },
   { "id": "type", "label": "Work item type", "kind": "type", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau"], "nullable": false, "usedIn": ["criteria", "history"], "ops": ["=", "<>", "in"], "values": [
     { "value": "epic", "label": "Epic" },
     { "value": "feature", "label": "Feature" },
@@ -10,7 +10,7 @@
     { "value": "task", "label": "Task" },
     { "value": "action", "label": "Action item" }
   ] },
-  { "id": "state", "label": "State", "kind": "state", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau"], "nullable": false, "usedIn": ["criteria", "cardField", "history"], "ops": ["=", "<>", "in"], "values": null },
+  { "id": "state", "label": "State", "kind": "state", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau", "meeting"], "nullable": false, "usedIn": ["criteria", "cardField", "history"], "ops": ["=", "<>", "in"], "values": null },
   { "id": "stateCategory", "label": "State category", "kind": "stateCategory", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau"], "nullable": false, "usedIn": ["criteria"], "ops": ["=", "<>", "in"], "values": [
     { "value": "proposed", "label": "Proposed" },
     { "value": "inProgress", "label": "In Progress" },
@@ -48,7 +48,7 @@
     { "value": "atRisk", "label": "At risk" },
     { "value": "blocked", "label": "Blocked" }
   ] },
-  { "id": "links", "label": "Links", "kind": "links", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau"], "nullable": false, "usedIn": ["history"], "ops": [], "values": null },
+  { "id": "links", "label": "Links", "kind": "links", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau", "meeting"], "nullable": false, "usedIn": ["history"], "ops": [], "values": null },
   { "id": "commits", "label": "Commits", "kind": "text", "appliesTo": ["bug", "task"], "nullable": false, "usedIn": ["history"], "ops": [], "values": null },
   { "id": "review", "label": "Review", "kind": "text", "appliesTo": ["bug", "task"], "nullable": false, "usedIn": ["history"], "ops": [], "values": null },
   { "id": "createdAt", "label": "Created", "kind": "date", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau"], "nullable": false, "usedIn": ["criteria", "cardField"], "ops": [">", "<"], "values": null },

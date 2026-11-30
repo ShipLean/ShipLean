@@ -22,6 +22,8 @@ export interface ProjectSummaryDto {
   memberCount: number;
   /** The caller is the project's only admin, so leaving is refused. */
   isOnlyAdmin: boolean;
+  /** Meetings is turned on for the project (C#: ProjectSummaryDto.MeetingsEnabled). */
+  meetingsEnabled: boolean;
 }
 
 export interface ProjectDto {

@@ -55,6 +55,9 @@
       { "id": "00000003-0000-4000-8001-000000000702", "name": "Active", "category": "inProgress" },
       { "id": "00000003-0000-4000-8001-000000000703", "name": "Closed", "category": "completed" },
       { "id": "00000003-0000-4000-8001-000000000704", "name": "Removed", "category": "removed" }
+    ],
+    "meeting": [
+      { "id": "00000003-0000-4000-8001-000000000801", "name": "Recorded", "category": "completed" }
     ]
   },
   "sprintRefs": [

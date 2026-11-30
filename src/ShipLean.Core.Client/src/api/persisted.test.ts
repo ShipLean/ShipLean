@@ -200,9 +200,9 @@ test('persisted_ShouldTypeEveryFixture', () => {
     typed<SprintRef[]>()(refs.sprintRefs).map((sprint) => sprint.status),
     SPRINT_STATUSES,
   );
-  // A BAU item is made by ShipLean, so the seeded SHIP project has none and the pinned refs list no BAU type.
+  // A BAU item is made by ShipLean and a meeting is added through Meetings, so the pinned refs list neither type.
   expect(typed<TypeRef[]>()(refs.typeRefs).map((type) => type.id)).toEqual(
-    WORK_ITEM_TYPE_IDS.filter((id) => id !== 'bau'),
+    WORK_ITEM_TYPE_IDS.filter((id) => id !== 'bau' && id !== 'meeting'),
   );
 });
 
