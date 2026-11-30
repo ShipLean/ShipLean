@@ -27,4 +27,32 @@ public sealed class MeetingViewPage(IPage page)
     public ILocator MakeTextButtons => page.GetByTestId(MeetingsViewTestIds.AttendeeMakeText);
 
     public ILocator MemberAttendees => page.GetByTestId(MeetingsViewTestIds.AttendeeMember);
+
+    public ILocator BackLink => page.GetByTestId(MeetingsViewTestIds.HeaderBack);
+
+    public ILocator EditDetails => page.GetByTestId(MeetingsViewTestIds.HeaderEdit);
+
+    public ILocator CopyLink => page.GetByTestId(MeetingsViewTestIds.HeaderCopy);
+
+    public ILocator DetailsDialog => page.GetByTestId(MeetingsViewTestIds.DetailsDialog);
+
+    public ILocator DetailsTitle => page.GetByTestId(MeetingsViewTestIds.DetailsTitle);
+
+    public ILocator DetailsDate => page.GetByTestId(MeetingsViewTestIds.DetailsDate);
+
+    public ILocator DetailsTime => page.GetByTestId(MeetingsViewTestIds.DetailsTime);
+
+    public ILocator DetailsDuration => page.GetByTestId(MeetingsViewTestIds.DetailsDuration);
+
+    public ILocator DetailsSource => page.GetByTestId(MeetingsViewTestIds.DetailsSource);
+
+    public ILocator DetailsSave => page.GetByTestId(MeetingsViewTestIds.DetailsSave);
+
+    public ILocator HeaderDate => page.GetByTestId(MeetingsViewTestIds.HeaderDate);
+
+    public ILocator HeaderTime => page.GetByTestId(MeetingsViewTestIds.HeaderTime);
+
+    public ILocator HeaderDuration => page.GetByTestId(MeetingsViewTestIds.HeaderDuration);
+
+    public ILocator HeaderSource => page.GetByTestId(MeetingsViewTestIds.HeaderSource);
 }

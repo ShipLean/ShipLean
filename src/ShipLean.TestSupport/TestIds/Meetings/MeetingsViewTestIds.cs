@@ -23,6 +23,32 @@ public static class MeetingsViewTestIds
 
     public const string HeaderSource = "meeting-header-source";
 
+    public const string HeaderBack = "meeting-header-back";
+
+    public const string HeaderEdit = "meeting-header-edit";
+
+    public const string HeaderCopy = "meeting-header-copy";
+
+    public const string DetailsDialog = "meeting-details-dialog";
+
+    public const string DetailsTitle = "meeting-details-title";
+
+    public const string DetailsDate = "meeting-details-date";
+
+    public const string DetailsTime = "meeting-details-time";
+
+    public const string DetailsDuration = "meeting-details-duration";
+
+    public const string DetailsSource = "meeting-details-source";
+
+    public const string DetailsSave = "meeting-details-save";
+
+    public const string DetailsCancel = "meeting-details-cancel";
+
+    public const string DetailsConflict = "meeting-details-conflict";
+
+    public const string DetailsError = "meeting-details-error";
+
     public const string SummaryText = "meeting-summary-text";
 
     public const string SummaryEmpty = "meeting-summary-empty";
