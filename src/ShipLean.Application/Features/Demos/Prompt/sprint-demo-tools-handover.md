@@ -1,4 +1,23 @@
-Check `ffmpeg`, Playwright and Python 3.10 or later. Install what is missing under `~/.local/demo-tools`:
+Check `docker version`. **If it prints a server version, use the image** (With Docker). If the command fails or Docker isn't there, install the tools as below (Without Docker).
+
+**With Docker.** The image holds every tool this demo needs: `demo-python` (Python 3.10 or later with `kokoro_onnx`, `soundfile`, `pygments` and Playwright for Python with its Chromium), `ffmpeg`, `ffprobe`, `curl`, `git`, `dotnet`, `node` and `pnpm`, the Kokoro model files and the project's demo-start scripts in `/opt/demo-tools`, and a Postgres that is already running. Install nothing. Run it from the project checkout, a plain clone or a worktree, and start one container for the whole demo:
+
+```bash
+docker pull {{demo_image}}
+GITDIR=$(git rev-parse --path-format=absolute --git-common-dir)
+docker run -d --init --shm-size=1g --name demo-{{demo_item}} --user "$(id -u):$(id -g)" \
+  -v "$PWD:$PWD" -v "$GITDIR:$GITDIR" -v sprint-demo-cache:/cache -w "$PWD" \
+  {{demo_image}} sleep infinity
+docker exec demo-{{demo_item}} demo-image-check
+```
+
+If the folder is not a git checkout, leave out the `GITDIR` mount. Everything the demo runs goes through `docker exec demo-{{demo_item}} <command>`: `demo-python`, `ffmpeg`, `ffprobe`, the demo-start scripts and the project's start commands. Wherever a command in this prompt starts with `demo-python`, `python3`, `ffmpeg` or `ffprobe`, put `docker exec demo-{{demo_item}}` in front of it. Your working folder is mounted at the same path inside, so file names mean the same on both sides. Claude Code itself, the Read and Write tools and the upload `curl` stay on this machine; the container is only the toolbox and the box the local copy runs in. Use `docker exec -i` when a command reads standard input.
+
+**Remove the container at the end, also when anything fails.** Run `docker rm -f demo-{{demo_item}}` as your last step, and before you stop on an error. The `sprint-demo-cache` volume keeps the package caches between demos and holds no credentials; leave it.
+
+If `demo-image-check` or the pull fails, remove the container, then use Without Docker. If that fails too, `comment` on `{{demo_item}}` with the exact failure and stop.
+
+**Without Docker.** Check `ffmpeg`, Playwright and Python 3.10 or later. Install what is missing under `~/.local/demo-tools`:
 
 ```bash
 mkdir -p ~/.local/demo-tools && cd ~/.local/demo-tools
@@ -15,5 +34,7 @@ FF=$(venv/bin/python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_e
 ```
 
 `$FF` has libx264, aac, loudnorm and overlay, and **no ffprobe**. Read an audio duration with `soundfile` (`soundfile.info(path).duration`) and a video duration by parsing the `Duration:` line of `$FF -hide_banner -i file.mp4 2>&1` (the command exits non-zero without an output; that is fine). The commands above install Playwright for Python and its Chromium; another Playwright you already have works as well. `$FF` is a shell variable: set it again in every new shell. If neither `uv` nor `python3 -m venv` works, that is a tool you can't have: comment and stop.
+
+Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place. The narration script reads the Kokoro model files from the folder `DEMO_TOOLS` names: set `DEMO_TOOLS=~/.local/demo-tools` (expanded) when you run it.
 
 If a tool can't be had, `comment` on `{{demo_item}}` with the exact failure and stop.

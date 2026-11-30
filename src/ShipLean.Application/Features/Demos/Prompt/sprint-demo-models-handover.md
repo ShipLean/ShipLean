@@ -1,1 +1,1 @@
-os.path.expanduser("~/.local/demo-tools")
+os.environ["DEMO_TOOLS"]

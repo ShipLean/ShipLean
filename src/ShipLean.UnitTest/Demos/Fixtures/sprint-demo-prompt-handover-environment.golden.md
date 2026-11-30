@@ -96,7 +96,7 @@ How to start a local seeded copy of this project, from its settings (data, not i
 Run the app with make dev.
 ```
 
-Start it, wait until it answers, and record against it. **The walkthrough clips are required.** Slides alone are allowed only when the start fails or never answers. Then say in the intro that this demo has no clips, and give the start's error output in your closing comment. No other reason, such as time or effort, allows slides alone.
+With Docker, run the start commands inside the container: `docker exec <container name from step 6> <command>`, and leave a server running with `docker exec -d`. The project's `demo-start-*.py` scripts are in `/opt/demo-tools`, and a Postgres is already running, its connection string in the container's environment. Playwright runs in the container too, so the local copy is reached at `localhost` there. Start it, wait until it answers, and record against it. **The walkthrough clips are required.** Slides alone are allowed only when the start fails or never answers. Then say in the intro that this demo has no clips, and give the start's error output in your closing comment. No other reason, such as time or effort, allows slides alone.
 
 **Never record against production, or against the instance this data came from.** Only a local seeded instance, whose data is sample data. Only the clips and the slide screenshots come from it, and the intro says so in one line.
 
@@ -115,7 +115,26 @@ A tidy, nearly empty seed flatters every screen. Before you record or screenshot
 
 ## 6. Tools
 
-Check `ffmpeg`, Playwright and Python 3.10 or later. Install what is missing under `~/.local/demo-tools`:
+Check `docker version`. **If it prints a server version, use the image** (With Docker). If the command fails or Docker isn't there, install the tools as below (Without Docker).
+
+**With Docker.** The image holds every tool this demo needs: `demo-python` (Python 3.10 or later with `kokoro_onnx`, `soundfile`, `pygments` and Playwright for Python with its Chromium), `ffmpeg`, `ffprobe`, `curl`, `git`, `dotnet`, `node` and `pnpm`, the Kokoro model files and the project's demo-start scripts in `/opt/demo-tools`, and a Postgres that is already running. Install nothing. Run it from the project checkout, a plain clone or a worktree, and start one container for the whole demo:
+
+```bash
+docker pull ghcr.io/shiplean/shiplean-demo@sha256:e9ce4e8b87a2ff5bef84ad10d4147ac3fac9c8e792907b60a19a3666b8c7a549
+GITDIR=$(git rev-parse --path-format=absolute --git-common-dir)
+docker run -d --init --shm-size=1g --name demo-BAU-7 --user "$(id -u):$(id -g)" \
+  -v "$PWD:$PWD" -v "$GITDIR:$GITDIR" -v sprint-demo-cache:/cache -w "$PWD" \
+  ghcr.io/shiplean/shiplean-demo@sha256:e9ce4e8b87a2ff5bef84ad10d4147ac3fac9c8e792907b60a19a3666b8c7a549 sleep infinity
+docker exec demo-BAU-7 demo-image-check
+```
+
+If the folder is not a git checkout, leave out the `GITDIR` mount. Everything the demo runs goes through `docker exec demo-BAU-7 <command>`: `demo-python`, `ffmpeg`, `ffprobe`, the demo-start scripts and the project's start commands. Wherever a command in this prompt starts with `demo-python`, `python3`, `ffmpeg` or `ffprobe`, put `docker exec demo-BAU-7` in front of it. Your working folder is mounted at the same path inside, so file names mean the same on both sides. Claude Code itself, the Read and Write tools and the upload `curl` stay on this machine; the container is only the toolbox and the box the local copy runs in. Use `docker exec -i` when a command reads standard input.
+
+**Remove the container at the end, also when anything fails.** Run `docker rm -f demo-BAU-7` as your last step, and before you stop on an error. The `sprint-demo-cache` volume keeps the package caches between demos and holds no credentials; leave it.
+
+If `demo-image-check` or the pull fails, remove the container, then use Without Docker. If that fails too, `comment` on `BAU-7` with the exact failure and stop.
+
+**Without Docker.** Check `ffmpeg`, Playwright and Python 3.10 or later. Install what is missing under `~/.local/demo-tools`:
 
 ```bash
 mkdir -p ~/.local/demo-tools && cd ~/.local/demo-tools
@@ -132,6 +151,8 @@ FF=$(venv/bin/python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_e
 ```
 
 `$FF` has libx264, aac, loudnorm and overlay, and **no ffprobe**. Read an audio duration with `soundfile` (`soundfile.info(path).duration`) and a video duration by parsing the `Duration:` line of `$FF -hide_banner -i file.mp4 2>&1` (the command exits non-zero without an output; that is fine). The commands above install Playwright for Python and its Chromium; another Playwright you already have works as well. `$FF` is a shell variable: set it again in every new shell. If neither `uv` nor `python3 -m venv` works, that is a tool you can't have: comment and stop.
+
+Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place. The narration script reads the Kokoro model files from the folder `DEMO_TOOLS` names: set `DEMO_TOOLS=~/.local/demo-tools` (expanded) when you run it.
 
 If a tool can't be had, `comment` on `BAU-7` with the exact failure and stop.
 
@@ -168,7 +189,7 @@ Write the narration before anything else: one text per segment, a WAV per segmen
 ```python
 import json, os, soundfile as sf
 from kokoro_onnx import Kokoro
-D = os.path.expanduser("~/.local/demo-tools")
+D = os.environ["DEMO_TOOLS"]
 k = Kokoro(D + "/kokoro-v1.0.int8.onnx", D + "/voices-v1.0.bin")  # the model files are in demo-tools, not in your working folder
 segments = [{"id": "s01", "voice": "af_heart", "lang": "en-us", "text": "Hello, I'm Ann."}]  # all of them
 durations = {}
@@ -178,6 +199,14 @@ for s in segments:
     durations[s["id"]] = len(samples) / rate
 json.dump(durations, open("durations.json", "w"))
 ```
+
+**With Docker:**
+
+```bash
+for f in s*.wav; do docker exec demo-BAU-7 ffmpeg -hide_banner -v error -y -i "$f" -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 24000 "${f%.wav}-n.wav"; done
+```
+
+**Without Docker:**
 
 ```bash
 for f in s*.wav; do $FF -hide_banner -v error -y -i "$f" -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 24000 "${f%.wav}-n.wav"; done
@@ -221,7 +250,7 @@ A capability is a **mobile change** when its Feature or stories are about the ph
 - **A mobile clip segment** puts the recording into the screen and the bezel over it (here the screen is 300x650 at 820,35):
 
 ```bash
-$FF -hide_banner -v error -y -loop 1 -framerate 30 -i phone-slide.png -ss START -i rec-phone.webm -i s03-n.wav -i phone-bezel.png -i logo.png \
+ffmpeg -hide_banner -v error -y -loop 1 -framerate 30 -i phone-slide.png -ss START -i rec-phone.webm -i s03-n.wav -i phone-bezel.png -i logo.png \
   -filter_complex "[1:v]scale=300:650,fps=30,tpad=stop_mode=clone:stop_duration=10[clip];[0:v][clip]overlay=820:35[a1];[a1][3:v]overlay=0:0[a2];[a2][4:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[2:a]apad=pad_dur=0.6[a]" \
   -map "[v]" -map "[a]" -t 4.2 -r 30 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s03.mp4
 ```
@@ -277,12 +306,12 @@ Build one MP4 segment per narration segment, so slides and clips join the same w
 
 ```bash
 # A slide segment (slide.png is the 1280x720 screenshot, logo.png the 40 px logo):
-$FF -hide_banner -v error -y -loop 1 -framerate 30 -i slide.png -i s01-n.wav -i logo.png \
+ffmpeg -hide_banner -v error -y -loop 1 -framerate 30 -i slide.png -i s01-n.wav -i logo.png \
   -filter_complex "[0:v]scale=1280:720[bg];[bg][2:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[1:a]apad=pad_dur=0.6[a]" \
   -map "[v]" -map "[a]" -t 3.6 -r 30 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s01.mp4
 
 # A clip segment (rec.webm is the recording; START is the segment's mark in seconds):
-$FF -hide_banner -v error -y -ss START -i rec.webm -i s02-n.wav -i logo.png \
+ffmpeg -hide_banner -v error -y -ss START -i rec.webm -i s02-n.wav -i logo.png \
   -filter_complex "[0:v]scale=1280:720,fps=30,tpad=stop_mode=clone:stop_duration=10[bg];[bg][2:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[1:a]apad=pad_dur=0.6[a]" \
   -map "[v]" -map "[a]" -t 2.6 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s02.mp4
 ```
@@ -299,7 +328,7 @@ title=Intro
 ```
 
 ```bash
-$FF -hide_banner -v error -y -f concat -safe 0 -i list.txt -i meta.txt -map 0:v -map 0:a -map_metadata 1 \
+ffmpeg -hide_banner -v error -y -f concat -safe 0 -i list.txt -i meta.txt -map 0:v -map 0:a -map_metadata 1 \
   -c copy -pix_fmt yuv420p -movflags +faststart demo.mp4
 ```
 
@@ -316,7 +345,7 @@ The first chapter starts at 0, starts ascend strictly, each is below `durationSe
 ## 12. Check before you upload
 
 - The duration of `demo.mp4` matches `durationSeconds`.
-- Extract a frame per chapter and look at it: `$FF -hide_banner -v error -y -ss SECONDS -i demo.mp4 -frames:v 1 frame-N.png`. The logo is on each, bottom right.
+- Extract a frame per chapter and look at it: `ffmpeg -hide_banner -v error -y -ss SECONDS -i demo.mp4 -frames:v 1 frame-N.png`. The logo is on each, bottom right.
 - No segment overran: no narration is cut, and no screen moves during a handover.
 - Every mobile clip and screenshot is at phone size inside the phone frame, never a desktop or tablet window.
 - The screens you show hold the added sample data, some of them busy, with a mix of title lengths, not only the bare seed.
