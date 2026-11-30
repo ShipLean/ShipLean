@@ -194,7 +194,7 @@ public class UpdateMeetingTests : McpFixture
         (await KeysAsync(new { project = "SHIP", words = "zebra ROADMAP" })).ShouldBe([early]);
         (await KeysAsync(new { project = "SHIP", from = day.AddDays(1), to = day.AddDays(3) })).ShouldBe([middle]);
         (await KeysAsync(new { project = "SHIP", from = day.AddDays(1) })).ShouldBe([late, middle]);
-        (await KeysAsync(new { project = "SHIP", attendee = "zoltan" })).ShouldBe([early]);
+        (await KeysAsync(new { project = "SHIP", attendee = "ZOLTAN quux" })).ShouldBe([early]);
         (await KeysAsync(new { project = "SHIP", unlinked = true, from = day })).ShouldBe([late, early]);
     }
 
