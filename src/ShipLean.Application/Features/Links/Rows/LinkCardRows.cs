@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Plans;
@@ -25,14 +26,50 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
             new { workItemId }, cancellationToken: cancellationToken))];
     }
 
-    // The item's live links to other work items, oldest first.
+    // The item's live links to other work items, oldest first: the links it made, and the Related links a meeting and an item share
+    // that the other end made, so both ends list each other whichever way the link was made (the rule WorkItemDto.Links follows, in
+    // WorkItemLinkRow.Select). A link to or from a meeting lists only when the meeting is in the item's project, is not removed and
+    // the project has Meetings on. A reverse row carries the other end's own id, key, title, type and state, and the link's id.
     public async Task<IReadOnlyList<WorkItemLinkRowDto>> ListWorkItemLinksAsync(Guid workItemId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var rows = await connection.QueryAsync<WorkItemLinkQueryRow>(new CommandDefinition(
-            $"{WorkItemLinkSelect} WHERE l.source_id = @workItemId AND l.link_type <> 'url' AND l.archived_at IS NULL ORDER BY l.created_at, l.id",
+            $"""
+            SELECT x.id, x.typeText, x.workItemId, x.key, x.title, x.itemType, x.stateId, x.stateName, x.stateCategory
+            FROM (
+                SELECT l.id, l.link_type AS typeText, t.id AS workItemId, t.key, t.title, t.type AS itemType,
+                       s.id AS stateId, s.name AS stateName, s.category AS stateCategory, l.created_at AS createdAt
+                FROM work_item_link l
+                JOIN work_item a ON a.id = l.source_id
+                JOIN project ap ON ap.id = a.project_id
+                JOIN work_item t ON t.id = l.target_id
+                JOIN state s ON s.id = t.state_id
+                WHERE l.source_id = @workItemId AND l.link_type <> 'url' AND l.archived_at IS NULL
+                  AND (t.type <> 'meeting' OR (t.project_id = a.project_id AND s.category <> 'removed' AND ap.meetings_enabled))
+                UNION ALL
+                SELECT l.id, l.link_type, o.id, o.key, o.title, o.type, s.id, s.name, s.category, l.created_at
+                FROM work_item_link l
+                JOIN work_item o ON o.id = l.source_id
+                JOIN state s ON s.id = o.state_id
+                JOIN work_item a ON a.id = l.target_id
+                JOIN project ap ON ap.id = a.project_id
+                WHERE l.target_id = @workItemId AND l.link_type = 'related' AND l.archived_at IS NULL
+                  AND (o.type = 'meeting' OR a.type = 'meeting')
+                  AND (o.type <> 'meeting' OR (o.project_id = a.project_id AND s.category <> 'removed' AND ap.meetings_enabled))
+            ) x
+            ORDER BY x.createdAt, x.id
+            """,
             new { workItemId }, cancellationToken: cancellationToken));
         return [.. rows.Select(ToDto)];
+    }
+
+    // Whether a live link of this type already runs from source to target (any end may be a meeting; archived links do not count).
+    public async Task<bool> WorkItemLinkExistsAsync(Guid sourceId, Guid targetId, LinkType type, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM work_item_link WHERE source_id = @sourceId AND target_id = @targetId AND link_type = @type AND archived_at IS NULL)",
+            new { sourceId, targetId, type = JsonNamingPolicy.CamelCase.ConvertName(type.ToString()) }, cancellationToken: cancellationToken));
     }
 
     // One live link to another work item, as the work item list shows it. Null when it is archived, unknown or a URL link.
