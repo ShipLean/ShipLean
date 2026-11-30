@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
+import { Markdown } from '../../../components/Markdown';
+import { useItemMarkdown } from '../../feature/featureApi';
+import { useMeeting } from '../hooks/useMeeting';
 import { meetingsTestIds } from '../testIds';
+import { meetingsViewTestIds as ids } from '../viewTestIds';
 
 export interface MeetingSummaryProps {
   project: ProjectDto;
@@ -10,7 +14,27 @@ export interface MeetingSummaryProps {
   editor: ReactNode;
 }
 
-// TODO: replaced by the c2a task with the rendered summary text.
-export function MeetingSummary({ editor }: MeetingSummaryProps) {
-  return <div data-testid={meetingsTestIds.slotMeetingSummary}>{editor}</div>;
+// The summary as the server renders its Markdown, then the editor.
+export function MeetingSummary({ meetingKey, editor }: MeetingSummaryProps) {
+  const meeting = useMeeting(meetingKey).data;
+  const summary = meeting?.summary ?? '';
+  const rendered = useItemMarkdown(summary, undefined, summary !== '');
+  return (
+    <section data-testid={meetingsTestIds.slotMeetingSummary} className="grid gap-2">
+      {meeting && summary === '' ? (
+        <p
+          data-testid={ids.summaryEmpty}
+          className="m-0 text-[length:var(--text-sm)] text-ink-muted"
+        >
+          No summary yet.
+        </p>
+      ) : null}
+      {rendered.data ? (
+        <div data-testid={ids.summaryText}>
+          <Markdown html={rendered.data.html} />
+        </div>
+      ) : null}
+      {editor}
+    </section>
+  );
 }

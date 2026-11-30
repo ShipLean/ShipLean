@@ -1,0 +1,111 @@
+import { expect, test } from '@playwright/experimental-ct-react';
+import type { Page } from 'playwright';
+import type { MeetingDto, UpdateMeetingRequest } from '@shiplean/core/api/meetings';
+import type { MemberDto } from '@shiplean/core/api/projects';
+import fixture from '../../../../../ShipLean.TestSupport/DtoFixtures/meetings/meeting-with-transcript.json' with { type: 'json' };
+import { MeetingViewHarness } from '../ct/MeetingViewHarness';
+import { meetingsTestIds } from '../testIds';
+import { meetingsViewTestIds as ids } from '../viewTestIds';
+
+const meeting = fixture as MeetingDto;
+const joel = {
+  id: '0199f000-0000-7000-8000-000000000001',
+  name: 'Joel Dickson',
+  initials: 'JD',
+  avatarColour: '#5e81ac',
+  photoUrl: null,
+};
+const priya = {
+  id: '00000001-0000-4000-8000-000000000002',
+  name: 'Priya Shah',
+  initials: 'PS',
+  avatarColour: '#a3be8c',
+  photoUrl: null,
+};
+const members: MemberDto[] = [
+  { user: joel, email: 'j@example.com', role: 'admin', status: 'active' },
+  { user: priya, email: 'p@example.com', role: 'member', status: 'active' },
+];
+
+async function stub(
+  page: Page,
+  patch: (request: UpdateMeetingRequest) => { status: number; body: unknown },
+) {
+  const sent: UpdateMeetingRequest[] = [];
+  await page.route('**/api/projects/p1/members', (route) => route.fulfill({ json: members }));
+  await page.route('**/api/markdown/render', (route) =>
+    route.fulfill({
+      json: { html: '<p>Agreed to ship the <strong>vault contract</strong> first.</p>' },
+    }),
+  );
+  await page.route('**/api/meetings/SHIP-2400*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      const request = route.request().postDataJSON() as UpdateMeetingRequest;
+      sent.push(request);
+      const answer = patch(request);
+      return route.fulfill({ status: answer.status, json: answer.body });
+    }
+    return route.fulfill({ json: meeting });
+  });
+  return sent;
+}
+
+test('MeetingView_WhenMeetingLoads_ShouldShowHeaderSummaryAndMixedAttendees', async ({
+  mount,
+  page,
+}) => {
+  await stub(page, () => ({ status: 200, body: meeting }));
+  await mount(<MeetingViewHarness />);
+
+  await expect(page.getByTestId(ids.headerTitle)).toHaveText('Sprint 24 planning');
+  await expect(page.getByTestId(ids.headerDate)).toHaveText('Mon 19 Oct, 09:10');
+  await expect(page.getByTestId(ids.headerDuration)).toHaveText('45 min');
+  await expect(page.getByTestId(ids.headerSource)).toHaveText('Plaud');
+  await expect(page.getByTestId(ids.summaryText).locator('strong')).toHaveText('vault contract');
+  await expect(page.getByTestId(ids.attendeeMember)).toHaveCount(2);
+  await expect(page.getByTestId(ids.attendeeText)).toHaveText('Speaker 3');
+  await expect(page.getByTestId('editor-stub')).toBeAttached();
+  await expect(page.getByTestId(meetingsTestIds.slotMeetingAttendees)).toBeVisible();
+});
+
+test('Attendees_WhenTextAttendeeMatched_ShouldSendTheMemberAtThatPosition', async ({
+  mount,
+  page,
+}) => {
+  const sent = await stub(page, () => ({ status: 200, body: meeting }));
+  await mount(<MeetingViewHarness />);
+
+  await page.getByTestId(ids.attendeeMatch).selectOption(priya.id);
+
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({
+    revision: 3,
+    summary: null,
+    transcript: null,
+    attendees: [{ position: 3, memberId: priya.id }],
+  });
+});
+
+test('Attendees_WhenMemberMadeText_ShouldSendANullMember', async ({ mount, page }) => {
+  const sent = await stub(page, () => ({ status: 200, body: meeting }));
+  await mount(<MeetingViewHarness />);
+
+  await page.getByTestId(ids.attendeeMakeText).first().click();
+
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].attendees).toEqual([{ position: 1, memberId: null }]);
+});
+
+test('Attendees_WhenTheApiAnswers409_ShouldTellTheUserAndReload', async ({ mount, page }) => {
+  await stub(page, () => ({
+    status: 409,
+    body: { error: 'Someone else changed this meeting.', code: 'conflict' },
+  }));
+  await mount(<MeetingViewHarness />);
+
+  await page.getByTestId(ids.attendeeMatch).selectOption(priya.id);
+
+  await expect(page.getByTestId(ids.attendeesConflict)).toContainText(
+    'Someone else changed this meeting.',
+  );
+});
