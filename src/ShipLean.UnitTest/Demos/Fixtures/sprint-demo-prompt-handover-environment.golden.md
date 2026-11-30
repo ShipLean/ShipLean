@@ -120,12 +120,12 @@ Check `docker version`. **If it prints a server version, use the image** (With D
 **With Docker.** The image holds every tool this demo needs: `demo-python` (Python 3.10 or later with `kokoro_onnx`, `soundfile`, `pygments` and Playwright for Python with its Chromium), `ffmpeg`, `ffprobe`, `curl`, `git`, `dotnet`, `node` and `pnpm`, the Kokoro model files and the project's demo-start scripts in `/opt/demo-tools`, and a Postgres that is already running. Install nothing. Run it from the project checkout, a plain clone or a worktree, and start one container for the whole demo:
 
 ```bash
-docker pull ghcr.io/shiplean/shiplean-demo@sha256:e9ce4e8b87a2ff5bef84ad10d4147ac3fac9c8e792907b60a19a3666b8c7a549
+docker pull ghcr.io/shiplean/shiplean-demo@sha256:70ebd6b374cb5e82503649d36ab9c15a51dc8b1445c2b503663e08c4dd3d6a81
 docker rm -f demo-BAU-7 2>/dev/null || true
 GITDIR=$(git rev-parse --path-format=absolute --git-common-dir)
 docker run -d --init --shm-size=1g --name demo-BAU-7 --user "$(id -u):$(id -g)" \
   -v "$PWD:$PWD" -v "$GITDIR:$GITDIR" -v sprint-demo-cache:/cache -w "$PWD" \
-  ghcr.io/shiplean/shiplean-demo@sha256:e9ce4e8b87a2ff5bef84ad10d4147ac3fac9c8e792907b60a19a3666b8c7a549 sleep infinity
+  ghcr.io/shiplean/shiplean-demo@sha256:70ebd6b374cb5e82503649d36ab9c15a51dc8b1445c2b503663e08c4dd3d6a81 sleep infinity
 docker exec demo-BAU-7 demo-image-check
 ```
 

@@ -4,5 +4,5 @@ namespace ShipLean.Application.Features.Demos.Prompt;
 public static class DemoImage
 {
     // To update the image for handover demos, change this one line to the new published digest.
-    public const string Reference = "ghcr.io/shiplean/shiplean-demo@sha256:e9ce4e8b87a2ff5bef84ad10d4147ac3fac9c8e792907b60a19a3666b8c7a549";
+    public const string Reference = "ghcr.io/shiplean/shiplean-demo@sha256:70ebd6b374cb5e82503649d36ab9c15a51dc8b1445c2b503663e08c4dd3d6a81";
 }
