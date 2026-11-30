@@ -11,6 +11,7 @@ using ShipLean.Contracts.Holidays;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Usage;
 using ShipLean.Contracts.WorkItems;
 
 namespace ShipLean.Application.Features.ProjectSettings;
@@ -59,8 +60,18 @@ public sealed partial class ProjectSettingsService
             }
         }
 
+        if (general.MeetingsEnabled != current.MeetingsEnabled)
+        {
+            TrackMeetingsSetting(projectId);
+        }
+
         return saved;
     }
+
+    private void TrackMeetingsSetting(Guid projectId)
+        => usage.Track(new UsageEvent(
+            UsageEventNames.MeetingsSettingChanged, UsageSurface.Web, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
+            "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object>()));
 
     // One transaction, the work item store's. Items can only move into a state that exists, and the store runs its patches
     // before the InTransaction hook: so the states added in this save are inserted first, in BeforePatch, under temporary
@@ -165,7 +176,7 @@ public sealed partial class ProjectSettingsService
         }
 
         return new ProjectGeneralPut(
-            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights);
+            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled);
     }
 
     // Exactly the severities 1 (critical) to 4 (low), each a positive whole number: Inspection's weighted count reads all four.
@@ -197,6 +208,7 @@ public sealed partial class ProjectSettingsService
             HolidayCountry = general.Provided.HasFlag(ProvidedAgentFields.HolidayCountry) ? general.HolidayCountry : current.HolidayCountry,
             Provided = ProvidedAgentFields.All,
             BugSeverityWeights = general.BugSeverityWeights ?? current.Weights,
+            MeetingsEnabled = general.MeetingsEnabled ?? current.MeetingsEnabled,
         };
 
     // A connection can be picked only while it is not archived; keeping the one already chosen is always allowed.
@@ -335,12 +347,12 @@ public sealed partial class ProjectSettingsService
             UPDATE project SET name = @name, description = @description, working_days = @days::smallint[],
                                velocity_window = @window, velocity_override = @override, sprint_naming = @naming, updated_at = @now,
                                agent_connection_id = @agentConnectionId, repo_url = @repoUrl, repo_base_branch = @repoBaseBranch, holiday_country = @holidayCountry::char(2),
-                               bug_severity_weights = @weights::jsonb
+                               bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled
             WHERE id = @projectId
             """,
             new { projectId, name = general.Name, description = general.Description, days = general.WorkingDays.ToArray(), window = forecast.VelocityWindow, @override = forecast.VelocityOverride,
                 naming = forecast.SprintNaming == SprintNaming.YearQuarterNumber ? "yearQuarterNumber" : "number",
-                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, now = clock.GetUtcNow(),
+                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, now = clock.GetUtcNow(),
                 weights = JsonSerializer.Serialize(general.BugSeverityWeights!.ToDictionary(w => w.Key.ToString(CultureInfo.InvariantCulture), w => w.Value)) },
             transaction, cancellationToken: cancellationToken));
         if (updated == 0)

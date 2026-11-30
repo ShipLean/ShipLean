@@ -3,11 +3,13 @@ using Dapper;
 using Npgsql;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Refs;
 
 namespace ShipLean.WebApi.Features.Mcp.Resolve;
 
 // Turns a work item key ("ship-123") into an item the user may act on: key to id by SQL among the projects the user is in, then the access rule. An
-// unknown key and a key in a project the user is not in are both not_found.
+// unknown key and a key in a project the user is not in are both not_found. A meeting key in a project with Meetings off is refused
+// with meetings_disabled (after access, so a non-member still sees not_found) by IProjectAccess, whichever tool resolved it.
 public sealed partial class ItemResolver(NpgsqlDataSource dataSource, IProjectAccess access, ICurrentUser currentUser)
 {
     [GeneratedRegex("^[A-Z]{2,4}-[0-9]+$")]
@@ -33,6 +35,7 @@ public sealed partial class ItemResolver(NpgsqlDataSource dataSource, IProjectAc
             ?? throw ApiException.NotFound("No work item with that key was found.");
 
         var (projectId, role) = await access.RequireAsync(ProjectItem.WorkItem, id, minimum, cancellationToken);
+
         return project is { } expected && expected != projectId
             ? throw ApiException.Validation($"{wanted} is not in the project you named.", field)
             : new ResolvedItem(id, wanted, projectId, role);

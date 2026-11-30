@@ -42,6 +42,7 @@ const saved = (): ProjectSettingsDto => ({
     holidayCountry: null,
     agentConnections: [{ id: 'c-1', name: 'Home relay', archived: false }],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
+    meetingsEnabled: false,
   },
   members: [
     { user: joel, email: 'joel@shiplean.local', role: 'admin', status: 'active' },
