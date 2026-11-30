@@ -37,7 +37,7 @@ export function MeetingsSearchBox({
     <input
       data-testid={ids.search}
       type="search"
-      className="field min-w-[200px] flex-[1_1_280px] touch:h-[var(--touch-target)] touch:w-full"
+      className="field min-w-[200px] flex-[0_1_280px] touch:h-[var(--touch-target)] touch:w-full"
       placeholder="Search titles and summaries"
       aria-label="Search meetings"
       value={text}

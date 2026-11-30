@@ -1,11 +1,15 @@
 import { Link } from 'react-router-dom';
 import type { MeetingAttendeeDto, MeetingListItemDto } from '@shiplean/core/api/meetings';
+import type { MemberDto } from '@shiplean/core/api/projects';
 import { Avatar } from '../../../components/Avatar';
 import { routePath } from '../../../routes';
 import { meetingsListTestIds as ids } from '../listTestIds';
 import { Highlight } from './Highlight';
+import { MEETING_COLUMNS } from './meetingColumns';
 
 const MAX_MEMBERS = 4;
+// Two-line cards have less room: three avatars, then +n.
+const MAX_MEMBERS_PHONE = 3;
 
 const initialsOf = (name: string) =>
   name
@@ -23,17 +27,29 @@ const textInitial = (name: string) =>
 
 // Members as an overlapping avatar run, then the first name kept as text with a dashed initial (so it never reads as a
 // member) and +n for the rest.
-function Attendees({ attendees }: { attendees: MeetingAttendeeDto[] }) {
+function Attendees({
+  attendees,
+  members: projectMembers,
+}: {
+  attendees: MeetingAttendeeDto[];
+  members: MemberDto[];
+}) {
   const members = attendees.filter((attendee) => attendee.memberName !== null);
   const texts = attendees.filter((attendee) => attendee.memberName === null);
   const names = attendees.map((a) => a.memberName ?? `${a.name} (text)`).join(', ');
   return (
     <span className="flex min-w-0 items-center gap-0.5" title={names}>
-      {members.slice(0, MAX_MEMBERS).map((attendee) => (
-        <span key={attendee.position} data-testid={ids.rowAttendee} data-member="true">
+      {members.slice(0, MAX_MEMBERS).map((attendee, index) => (
+        <span
+          key={attendee.position}
+          data-testid={ids.rowAttendee}
+          data-member="true"
+          className={index >= MAX_MEMBERS_PHONE ? 'touch:hidden' : undefined}
+        >
           <Avatar
             name={attendee.memberName ?? undefined}
             initials={initialsOf(attendee.memberName ?? '')}
+            {...projectMembers.find((m) => m.user.id === attendee.memberId)?.user}
           />
         </span>
       ))}
@@ -57,7 +73,12 @@ function Attendees({ attendees }: { attendees: MeetingAttendeeDto[] }) {
         <span className="text-xs text-ink-muted">+{texts.length - 1}</span>
       ) : null}
       {members.length > MAX_MEMBERS ? (
-        <span className="text-xs text-ink-muted">+{members.length - MAX_MEMBERS}</span>
+        <span className="text-xs text-ink-muted touch:hidden">+{members.length - MAX_MEMBERS}</span>
+      ) : null}
+      {members.length > MAX_MEMBERS_PHONE ? (
+        <span className="hidden text-xs text-ink-muted touch:inline">
+          +{members.length - MAX_MEMBERS_PHONE}
+        </span>
       ) : null}
     </span>
   );
@@ -106,10 +127,13 @@ const CLIP_PATH =
 export function MeetingRow({
   projectKey,
   meeting,
+  members,
   words,
 }: {
   projectKey: string;
   meeting: MeetingListItemDto;
+  // The project's members: a matched attendee's avatar takes their colour and photo.
+  members: MemberDto[];
   // The search words to mark in the title and the summary line.
   words?: string;
 }) {
@@ -121,14 +145,21 @@ export function MeetingRow({
         data-testid={ids.row}
         data-key={meeting.key}
         to={routePath('meeting', { key: projectKey, meetingKey: meeting.key })}
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-edge px-4 py-2 text-ink hover:bg-panel min-[901px]:grid min-[901px]:min-h-[46px] min-[901px]:grid-cols-[150px_minmax(0,1fr)_260px_52px_52px_110px] touch:min-h-[var(--touch-target)] touch:py-2.5"
+        className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-edge px-4 py-2 text-ink hover:bg-canvas min-[901px]:min-h-[46px] touch:min-h-[var(--touch-target)] touch:py-2.5 ${MEETING_COLUMNS}`}
       >
         <span
           data-testid={ids.rowDate}
           className="whitespace-nowrap tabular-nums touch:order-2 touch:text-xs touch:text-ink-muted"
         >
           <span className="font-medium touch:font-normal">{day}</span>
-          {time ? <span className="ml-1.5 text-xs text-ink-muted">{time}</span> : null}
+          {time ? (
+            <span className="ml-1.5 text-xs text-ink-muted touch:ml-0">
+              <span aria-hidden className="hidden touch:inline">
+                {' · '}
+              </span>
+              {time}
+            </span>
+          ) : null}
         </span>
         <span className="flex min-w-0 flex-col touch:order-1 touch:w-full">
           <span className="flex min-w-0 items-center gap-1.5">
@@ -138,7 +169,7 @@ export function MeetingRow({
             >
               M
             </span>
-            <span data-testid={ids.rowTitle} className="truncate font-medium">
+            <span data-testid={ids.rowTitle} className="truncate font-medium touch:flex-1">
               <Highlight text={meeting.title} words={words} />
             </span>
             <span
@@ -166,8 +197,8 @@ export function MeetingRow({
             </span>
           ) : null}
         </span>
-        <span className="touch:order-3">
-          <Attendees attendees={meeting.attendees} />
+        <span className="min-w-0 touch:order-3 touch:flex-1 touch:basis-0">
+          <Attendees attendees={meeting.attendees} members={members} />
         </span>
         <span className="flex items-center gap-3 min-[901px]:contents touch:order-4 touch:ml-auto">
           <Count testId={ids.rowLinks} count={meeting.linkCount} noun="link">
