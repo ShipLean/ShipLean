@@ -48,7 +48,7 @@ test('AddLink_WhenGitHubUrlPasted_ShouldShowLivePreview', async ({ mount, page }
   await root.getByTestId(ids.addLinkSubmit).click();
 
   await expect(root.getByTestId(ids.addLinkForm)).toHaveCount(0);
-  await expect(screen.getByTestId(ids.linksCount)).toHaveText('6');
+  await expect(screen.getByTestId(ids.linksCount)).toHaveText('7');
   expect(calls.find((c) => c.call === 'addLinkCard')?.body).toEqual({
     url: linkPreview.url,
     note: 'Needs the picker',
