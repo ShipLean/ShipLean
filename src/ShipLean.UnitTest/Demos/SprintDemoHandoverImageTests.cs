@@ -98,6 +98,21 @@ public partial class SprintDemoHandoverImageTests
     }
 
     [Test]
+    public void HandoverPrompt_ShouldRemoveAStaleContainerBeforeDockerRun()
+    {
+        var text = Part("tools");
+        var remove = text.IndexOf("docker rm -f demo-{{demo_item}} 2>/dev/null || true", StringComparison.Ordinal);
+        var run = text.IndexOf("docker run -d", StringComparison.Ordinal);
+
+        remove.ShouldBeGreaterThan(-1);
+        run.ShouldBeGreaterThan(remove);
+        text.ShouldContain("If the pull, `docker run` or `demo-image-check` fails");
+        text.ShouldContain("export DEMO_TOOLS=\"$HOME/.local/demo-tools\"");
+        text.ShouldContain("docker exec -w \"$PWD\"");
+        text.ShouldContain("`docker exec demo-{{demo_item}} curl ...`");
+    }
+
+    [Test]
     public void SessionPrompt_ShouldNotMentionDocker()
     {
         var text = Render(DemoPromptChannel.Session);

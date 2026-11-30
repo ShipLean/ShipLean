@@ -115,6 +115,7 @@ Check `docker version`. **If it prints a server version, use the image** (With D
 
 ```bash
 docker pull ghcr.io/shiplean/shiplean-demo@sha256:e9ce4e8b87a2ff5bef84ad10d4147ac3fac9c8e792907b60a19a3666b8c7a549
+docker rm -f demo-BAU-7 2>/dev/null || true
 GITDIR=$(git rev-parse --path-format=absolute --git-common-dir)
 docker run -d --init --shm-size=1g --name demo-BAU-7 --user "$(id -u):$(id -g)" \
   -v "$PWD:$PWD" -v "$GITDIR:$GITDIR" -v sprint-demo-cache:/cache -w "$PWD" \
@@ -122,11 +123,11 @@ docker run -d --init --shm-size=1g --name demo-BAU-7 --user "$(id -u):$(id -g)" 
 docker exec demo-BAU-7 demo-image-check
 ```
 
-If the folder is not a git checkout, leave out the `GITDIR` mount. Everything the demo runs goes through `docker exec demo-BAU-7 <command>`: `demo-python`, `ffmpeg`, `ffprobe`, the demo-start scripts and the project's start commands. Wherever a command in this prompt starts with `demo-python`, `python3`, `ffmpeg` or `ffprobe`, put `docker exec demo-BAU-7` in front of it. Your working folder is mounted at the same path inside, so file names mean the same on both sides. Claude Code itself, the Read and Write tools and the upload `curl` stay on this machine; the container is only the toolbox and the box the local copy runs in. Use `docker exec -i` when a command reads standard input.
+If the folder is not a git checkout, leave out the `GITDIR` mount. Everything the demo runs goes through `docker exec demo-BAU-7 <command>`: `demo-python`, `ffmpeg`, `ffprobe`, the demo-start scripts and the project's start commands. Wherever a command in this prompt starts with `demo-python`, `python3`, `ffmpeg` or `ffprobe`, put `docker exec -w "$PWD" demo-BAU-7` in front of it, so it runs in your working folder. Your working folder is mounted at the same path inside, so file names mean the same on both sides. No port is published: every call to the local copy from your shell goes through `docker exec demo-BAU-7 curl ...`, and Playwright inside the container reaches it at `localhost`. Claude Code itself, the Read and Write tools and the upload `curl` stay on this machine; the container is only the toolbox and the box the local copy runs in. Use `docker exec -i` when a command reads standard input.
 
 **Remove the container at the end, also when anything fails.** Run `docker rm -f demo-BAU-7` as your last step, and before you stop on an error. The `sprint-demo-cache` volume keeps the package caches between demos and holds no credentials; leave it.
 
-If `demo-image-check` or the pull fails, remove the container, then use Without Docker. If that fails too, `comment` on `BAU-7` with the exact failure and stop.
+If the pull, `docker run` or `demo-image-check` fails, remove the container (`docker rm -f demo-BAU-7`), then use Without Docker. If that fails too, `comment` on `BAU-7` with the exact failure and stop.
 
 **Without Docker.** Check `ffmpeg`, Playwright and Python 3.10 or later. Install what is missing under `~/.local/demo-tools`:
 
@@ -146,7 +147,11 @@ FF=$(venv/bin/python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_e
 
 `$FF` has libx264, aac, loudnorm and overlay, and **no ffprobe**. Read an audio duration with `soundfile` (`soundfile.info(path).duration`) and a video duration by parsing the `Duration:` line of `$FF -hide_banner -i file.mp4 2>&1` (the command exits non-zero without an output; that is fine). The commands above install Playwright for Python and its Chromium; another Playwright you already have works as well. `$FF` is a shell variable: set it again in every new shell. If neither `uv` nor `python3 -m venv` works, that is a tool you can't have: comment and stop.
 
-Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place. The narration script reads the Kokoro model files from the folder `DEMO_TOOLS` names: set `DEMO_TOOLS=~/.local/demo-tools` (expanded) when you run it.
+Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place, never an `ffmpeg` that happens to be on your PATH. The narration script reads the Kokoro model files from the folder `DEMO_TOOLS` names, so set it in every new shell before you run Python:
+
+```bash
+export DEMO_TOOLS="$HOME/.local/demo-tools"
+```
 
 If a tool can't be had, `comment` on `BAU-7` with the exact failure and stop.
 
