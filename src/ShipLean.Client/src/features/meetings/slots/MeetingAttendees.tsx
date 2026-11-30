@@ -21,6 +21,10 @@ const optionClass =
 const smallButton =
   'inline-flex h-7 items-center rounded-control border border-edge bg-panel px-2 text-[length:var(--text-xs)] text-ink hover:bg-signal-soft touch:h-9 touch:min-h-[var(--touch-target)] touch:text-[length:var(--text-sm)]';
 
+// "Make text" is quiet: it shows on row hover and keyboard focus, and always on a touch screen, where there is no hover.
+const quietButton =
+  'inline-flex h-6 items-center rounded-control border border-edge bg-panel px-2 text-[length:var(--text-xs)] text-ink-muted opacity-0 hover:bg-signal-soft hover:text-ink focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 touch:h-9 touch:min-h-[var(--touch-target)] touch:border-transparent touch:bg-transparent touch:text-[length:var(--text-sm)] touch:text-ink touch:opacity-100';
+
 // A name kept as text: a dashed circle with its first letter.
 function TextInitial({ name }: { name: string }) {
   const letter = name
@@ -168,7 +172,7 @@ export const MeetingAttendees: FunctionComponent<MeetingAttendeesProps> = ({
               <li
                 key={attendee.position}
                 data-testid={ids.attendee}
-                className="flex flex-wrap items-center gap-2 bg-panel px-2 py-1 text-[length:var(--text-sm)] text-ink"
+                className="group flex min-h-8 flex-wrap items-center gap-2 bg-panel px-2 py-1 text-[length:var(--text-sm)] text-ink"
               >
                 {face(attendee)}
                 <span className="ml-auto inline-flex items-center gap-2">
@@ -189,7 +193,7 @@ export const MeetingAttendees: FunctionComponent<MeetingAttendeesProps> = ({
                       type="button"
                       data-testid={ids.attendeeMakeText}
                       aria-label={`Make ${attendee.name} text`}
-                      className={smallButton}
+                      className={quietButton}
                       disabled={update.isPending}
                       onClick={() => change(meeting, attendee.position, null)}
                     >

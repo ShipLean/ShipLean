@@ -9,6 +9,9 @@ public static class MeetingsEditTestIds
     public const string TranscriptEdit = "meeting-transcript-edit";
     public const string TranscriptEditedLine = "meeting-transcript-edited";
     public const string SummaryEdit = "meeting-summary-edit";
+    public const string SummaryView = "meeting-summary-view";
+    public const string TranscriptCounts = "meeting-transcript-counts";
+    public const string TranscriptPreview = "meeting-transcript-preview";
     public const string TranscriptInput = "meeting-transcript-input";
     public const string TranscriptSave = "meeting-transcript-save";
     public const string TranscriptCancel = "meeting-transcript-cancel";

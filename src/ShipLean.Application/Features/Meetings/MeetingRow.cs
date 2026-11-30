@@ -16,6 +16,9 @@ internal sealed record MeetingRow(
     string? Summary,
     string? Transcript,
     bool HasTranscript,
+    int? TranscriptLineCount,
+    int? TranscriptWordCount,
+    string? TranscriptPreview,
     DateTimeOffset? TranscriptEditedAt,
     string? TranscriptEditedBy,
     int LinkCount,
@@ -36,7 +39,8 @@ internal sealed record MeetingRow(
         Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.DayYear(StartedAt, zone.Zone), TimeRangeLabel(zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
         TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
         AddedByName, AddedByAgent is null ? null : AddMeetingTool, DisplayDate.DayTime(AddedAt!.Value, zone.Zone),
-        ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}");
+        ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}",
+        TranscriptLineCount, TranscriptWordCount, TranscriptPreview);
 
     // "14:10–14:55": the end is the start plus the duration; just the start when the duration is unknown.
     private string TimeRangeLabel(IViewerZone zone) => DurationMinutes is { } minutes

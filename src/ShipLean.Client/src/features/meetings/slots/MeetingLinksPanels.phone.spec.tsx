@@ -107,6 +107,9 @@ const meetingDto = (attendees: { name: string; memberId: string | null }[]) => (
   attachmentCount: 0,
   revision: 1,
   openUrl: '/p/SHIP/meetings/SHIP-2400',
+  transcriptLineCount: null,
+  transcriptWordCount: null,
+  transcriptPreview: null,
 });
 
 test('UnlinkedBanner_WhenTheMeetingHasNoLinks_ShouldRemindAndOpenThePicker', async ({

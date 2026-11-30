@@ -53,7 +53,7 @@ test('Transcript_WhenNotExpanded_ShouldNotBeFetchedUntilExpanded', async ({ moun
   const calls = await stubMeeting(page);
   const screen = await mount(<MeetingEditHarness meetingKey="SHIP-2400" />);
 
-  await expect(screen.getByTestId(ids.transcriptToggle)).toHaveText('Show transcript');
+  await expect(screen.getByTestId(ids.transcriptToggle)).toHaveText('Show');
   await expect(screen.getByTestId(ids.transcriptText)).toHaveCount(0);
   expect(transcriptReads(calls.reads)).toHaveLength(0);
 

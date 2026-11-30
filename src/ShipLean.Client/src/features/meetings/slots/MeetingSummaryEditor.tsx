@@ -1,7 +1,6 @@
-import { useState, type FunctionComponent } from 'react';
+import type { FunctionComponent } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { MeetingTextEditor } from '../edit/MeetingTextEditor';
-import { meetingsEditTestIds as ids } from '../editTestIds';
 import { useMeeting } from '../hooks/useMeeting';
 import { meetingsTestIds } from '../testIds';
 
@@ -10,13 +9,20 @@ export interface MeetingSummaryEditorProps {
   meetingKey: string;
 }
 
-// The summary's Edit button and editor. It owns its open state; MeetingSummary renders it below the summary text.
-export const MeetingSummaryEditor: FunctionComponent<MeetingSummaryEditorProps> = ({
+export interface MeetingSummaryEditorOpenProps extends MeetingSummaryEditorProps {
+  /** Whether the Summary header's Edit side is on (MeetingSummary owns it). */
+  editing: boolean;
+  onClose: () => void;
+}
+
+// The summary editor: the text editor and its overwrite dialog, shown while the Summary header's toggle is on Edit.
+export const MeetingSummaryEditor: FunctionComponent<MeetingSummaryEditorOpenProps> = ({
   project,
   meetingKey,
+  editing,
+  onClose,
 }) => {
   const meeting = useMeeting(meetingKey);
-  const [editing, setEditing] = useState(false);
   return (
     <div data-testid={meetingsTestIds.slotMeetingSummaryEditor}>
       {meeting.data && editing ? (
@@ -26,18 +32,8 @@ export const MeetingSummaryEditor: FunctionComponent<MeetingSummaryEditorProps> 
           field="summary"
           text={meeting.data.summary ?? ''}
           revision={meeting.data.revision}
-          onClose={() => setEditing(false)}
+          onClose={onClose}
         />
-      ) : null}
-      {meeting.data && !editing ? (
-        <button
-          type="button"
-          data-testid={ids.summaryEdit}
-          className="cursor-pointer rounded-control border border-edge bg-panel px-3 py-1 text-[length:var(--text-sm)] touch:min-h-(--touch-target)"
-          onClick={() => setEditing(true)}
-        >
-          Edit
-        </button>
       ) : null}
     </div>
   );

@@ -23,6 +23,19 @@ export function parseTranscript(text: string): TranscriptRow[] | null {
   return rows.length > 0 ? rows : null;
 }
 
+const openingShape = /^(?:\[\d{2}:\d{2}:\d{2}\] )?([^:]{1,60}): (.*)$/;
+const OPENING_LENGTH = 70;
+
+// The collapsed transcript's one-line opening, from the server's preview (about its first 100 characters): "Priya Shah
+// opens with “Okay, we're recording…”". A first line with no "Name:" reads "It opens with …".
+export function transcriptOpening(preview: string): string {
+  const first = preview.split('\n').find((line) => line.trim() !== '') ?? '';
+  const match = openingShape.exec(first.trim());
+  const speaker = match ? match[1] : null;
+  const text = (match ? match[2] : first.trim()).slice(0, OPENING_LENGTH).trimEnd();
+  return `${speaker ?? 'It'} opens with “${text}…”`;
+}
+
 export interface LineChange {
   before: string;
   removed: string;

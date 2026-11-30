@@ -3,6 +3,7 @@ import type { MeetingDto } from '@shiplean/core/api/meetings';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import fixture from '../../../../../ShipLean.TestSupport/DtoFixtures/meetings/meeting-with-transcript.json' with { type: 'json' };
 import { stubShell } from '../../../pages/screenshots/shellStub';
+import { meetingsOnShell } from './meetingsShell';
 import { priya, story } from '../../workItem/ct/fixtures';
 import { stubApi } from '../../workItem/ct/stubApi';
 import { comment, stubComments } from '../../workItem/ct/stubDetails';
@@ -31,9 +32,17 @@ export const meetingItem: WorkItemDto = {
 
 // Everything the whole meeting page reads: the shell, the meeting, its work item (links, comments), files and history,
 // with a transcript edit in the history.
-export async function stubMeetingPage(page: Page, links = meetingItem.links) {
-  await stubShell(page);
+export async function stubMeetingPage(
+  page: Page,
+  links = meetingItem.links,
+  meeting: MeetingDto = fixture as MeetingDto,
+) {
+  await stubShell(page, meetingsOnShell);
   await stubApi(page, { ...meetingItem, links });
+  // The work item stubs answer the members read with their own two people: the shell's members answer it instead.
+  await page.route('**/api/projects/p1/members', (route) =>
+    route.fulfill({ json: meetingsOnShell.members }),
+  );
   await stubSide(
     page,
     priya,
@@ -53,7 +62,5 @@ export async function stubMeetingPage(page: Page, links = meetingItem.links) {
       json: { html: '<p>Agreed to ship the <strong>vault contract</strong> first.</p>' },
     }),
   );
-  await page.route('**/api/meetings/SHIP-2400*', (route) =>
-    route.fulfill({ json: fixture as MeetingDto }),
-  );
+  await page.route('**/api/meetings/SHIP-2400*', (route) => route.fulfill({ json: meeting }));
 }

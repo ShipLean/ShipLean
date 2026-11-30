@@ -14,10 +14,25 @@ public sealed partial class MeetingStore
         JOIN state s ON s.id = w.state_id AND s.category <> 'removed'
         """;
 
-    private const string Columns = """
+    // What the meeting page shows of a collapsed transcript: its size and the opening, without sending the text (SHIP-2373).
+    // Only the single read pays for it; the list selects nulls so MeetingRow maps the same columns for both.
+    private const string TranscriptStatsForGet = """
+               CASE WHEN coalesce(m.transcript, '') <> '' THEN (SELECT count(*) FROM regexp_split_to_table(m.transcript, '\n') AS l(line) WHERE btrim(l.line) <> '')::int END AS TranscriptLineCount,
+               CASE WHEN coalesce(m.transcript, '') <> '' THEN (SELECT count(*) FROM regexp_split_to_table(m.transcript, '\s+') AS w(word) WHERE w.word <> '')::int END AS TranscriptWordCount,
+               nullif(left(regexp_replace(m.transcript, '^\s+', ''), 100), '') AS TranscriptPreview,
+        """;
+
+    private const string TranscriptStatsForList = """
+               NULL::int AS TranscriptLineCount, NULL::int AS TranscriptWordCount, NULL::text AS TranscriptPreview,
+        """;
+
+    private const string ColumnsHead = """
         SELECT w.key, w.title, m.started_at AS StartedAt, m.duration_minutes AS DurationMinutes, m.source, m.summary,
                CASE WHEN @includeTranscript THEN m.transcript END AS transcript,
                coalesce(m.transcript <> '', false) AS HasTranscript,
+        """;
+
+    private const string ColumnsTail = """
                m.transcript_edited_at AS TranscriptEditedAt, editor.name AS TranscriptEditedBy,
                (SELECT count(*) FROM work_item_link l WHERE l.archived_at IS NULL AND (l.source_id = w.id OR l.target_id = w.id))::int AS LinkCount,
                (SELECT count(*) FROM attachment a WHERE a.work_item_id = w.id AND a.archived_at IS NULL)::int AS AttachmentCount,
@@ -26,6 +41,10 @@ public sealed partial class MeetingStore
                          FROM meeting_attendee t LEFT JOIN app_user u ON u.id = t.user_id
                          WHERE t.work_item_id = m.work_item_id), '[]'::jsonb)::text AS Attendees
         """;
+
+    private const string ColumnsForGet = ColumnsHead + TranscriptStatsForGet + ColumnsTail;
+
+    private const string Columns = ColumnsHead + TranscriptStatsForList + ColumnsTail;
 
     private const string EditorJoin = " LEFT JOIN app_user editor ON editor.id = m.transcript_edited_by ";
 
@@ -39,7 +58,7 @@ public sealed partial class MeetingStore
          LEFT JOIN revision first_rev ON first_rev.work_item_id = w.id AND first_rev.rev = 1
         """;
 
-    private const string GetSql = Columns + GetAdded + " " + From + EditorJoin + AddedJoins + " WHERE w.key = @key";
+    private const string GetSql = ColumnsForGet + GetAdded + " " + From + EditorJoin + AddedJoins + " WHERE w.key = @key";
 
     private const string Filters = """
          WHERE w.project_id = @projectId

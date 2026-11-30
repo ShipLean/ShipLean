@@ -27,6 +27,7 @@ export const meetingsListTestIds = {
   total: 'meetings-total',
   row: 'meetings-row',
   week: 'meetings-week',
+  head: 'meetings-head',
   rowKey: 'meetings-row-key',
   rowNoLinks: 'meetings-row-no-links',
   rowTitle: 'meetings-row-title',

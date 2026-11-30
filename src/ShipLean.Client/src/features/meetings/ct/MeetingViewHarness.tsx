@@ -9,7 +9,7 @@ export function MeetingViewHarness() {
   return (
     <div className="grid gap-4 p-4">
       <MeetingHeader {...props} />
-      <MeetingSummary {...props} editor={<div data-testid="editor-stub" />} />
+      <MeetingSummary {...props} editor={() => <div data-testid="editor-stub" />} />
       <MeetingAttendees {...props} />
     </div>
   );

@@ -28,7 +28,7 @@ export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ proje
   return (
     <div
       data-testid={meetingsTestIds.slotMeetingsFilters}
-      className="flex flex-wrap items-center gap-2 border-b border-edge px-4 py-2"
+      className="flex flex-wrap items-center gap-2 border-b border-edge bg-panel px-4 py-2"
     >
       <MeetingsSearchBox value={query.words ?? ''} onWrite={(words) => change({ words })} />
       <span
@@ -40,7 +40,7 @@ export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ proje
           data-testid={ids.from}
           type="date"
           aria-label="From date"
-          className="field w-[140px] touch:h-[var(--touch-target)]"
+          className="field w-[132px] touch:h-[var(--touch-target)]"
           value={query.from ?? ''}
           max={query.to}
           onChange={(event) => change({ from: event.target.value || undefined })}
@@ -50,14 +50,14 @@ export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ proje
           data-testid={ids.to}
           type="date"
           aria-label="To date"
-          className="field w-[140px] touch:h-[var(--touch-target)]"
+          className="field w-[132px] touch:h-[var(--touch-target)]"
           value={query.to ?? ''}
           min={query.from}
           onChange={(event) => change({ to: event.target.value || undefined })}
         />
         <select
           data-testid={ids.attendee}
-          className="field w-[160px] touch:h-[var(--touch-target)] touch:w-full"
+          className="field w-[140px] touch:h-[var(--touch-target)] touch:w-full"
           aria-label="Attendee"
           value={members.some((m) => m.user.id === query.attendee) ? query.attendee : ''}
           onChange={(event) => change({ attendee: event.target.value || undefined })}
