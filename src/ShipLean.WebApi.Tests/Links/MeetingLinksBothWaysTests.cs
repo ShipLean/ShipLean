@@ -357,4 +357,25 @@ public class MeetingLinksBothWaysTests : ApiFixture
             await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship);
         }
     }
+
+    // The invariant under concurrency: both ends add the same Related link at the same moment, and exactly one live row results.
+    [Test]
+    public async Task Link_WhenBothEndsAddTheMeetingLinkAtTheSameTime_ShouldKeepExactlyOneLiveRowEachTime()
+    {
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var feature = await FeatureAsync();
+            var meeting = await MeetingAsync($"Race {attempt}");
+
+            var responses = await Task.WhenAll(LinkAsync(feature.Id, meeting.Key), LinkAsync(meeting.Id, feature.Key));
+            var statuses = responses.Select(r => r.StatusCode).Order().ToArray();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+
+            statuses.ShouldBe([HttpStatusCode.Created, HttpStatusCode.Conflict], $"attempt {attempt}");
+            (await LiveLinkRowsAsync(feature.Id, meeting.Id)).ShouldBe(1, $"attempt {attempt}");
+        }
+    }
 }

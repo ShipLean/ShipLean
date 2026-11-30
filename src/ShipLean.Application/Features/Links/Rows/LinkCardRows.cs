@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Database;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts.Links;
 using ShipLean.Contracts.Persisted;
@@ -67,15 +68,6 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
         return [.. rows.Select(r => ToDto(r, zone ?? TimeZoneInfo.Utc))];
     }
 
-    // Whether a live link of this type already runs from source to target (any end may be a meeting; archived links do not count).
-    public async Task<bool> WorkItemLinkExistsAsync(Guid sourceId, Guid targetId, LinkType type, CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            "SELECT EXISTS (SELECT 1 FROM work_item_link WHERE source_id = @sourceId AND target_id = @targetId AND link_type = @type AND archived_at IS NULL)",
-            new { sourceId, targetId, type = JsonNamingPolicy.CamelCase.ConvertName(type.ToString()) }, cancellationToken: cancellationToken));
-    }
-
     // One live link to another work item, as the work item list shows it. Null when it is archived, unknown or a URL link.
     public async Task<WorkItemLinkRowDto?> FindWorkItemLinkAsync(Guid id, CancellationToken cancellationToken, TimeZoneInfo? zone = null)
     {
@@ -122,17 +114,39 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
         return id;
     }
 
-    // Returns the new row's id. The database refuses a link to the item itself and a Url type; the caller checks first.
-    public async Task<Guid> InsertWorkItemLinkAsync(Guid sourceId, Guid targetId, LinkType type, Guid? createdBy, DateTimeOffset createdAt, CancellationToken cancellationToken)
+    // Inserts the link unless it is already there, and returns the new row's id, or null when it is. Already there: a live link of this
+    // type from source to target, or (for Related, with a meeting at either end) from target to source. The check and the insert run in
+    // one transaction under the pair's advisory lock, so two adds in opposite directions cannot both insert. The database refuses a link
+    // to the item itself and a Url type; the caller checks first.
+    public async Task<Guid?> InsertWorkItemLinkAsync(Guid sourceId, Guid targetId, LinkType type, Guid? createdBy, DateTimeOffset createdAt, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await LinkPairLock.AcquireAsync(connection, transaction, sourceId, targetId, cancellationToken);
+        var typeText = LinkCardRow.ToDb(type);
+        var exists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM work_item_link
+                WHERE link_type = @type AND archived_at IS NULL
+                  AND ((source_id = @sourceId AND target_id = @targetId)
+                       OR (@type = 'related' AND source_id = @targetId AND target_id = @sourceId
+                           AND EXISTS (SELECT 1 FROM meeting WHERE work_item_id IN (@sourceId, @targetId)))))
+            """,
+            new { sourceId, targetId, type = typeText }, transaction, cancellationToken: cancellationToken));
+        if (exists)
+        {
+            return null;
+        }
+
         var id = Guid.NewGuid();
         await connection.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO work_item_link (id, source_id, target_id, link_type, created_by, created_at)
             VALUES (@id, @sourceId, @targetId, @type, @createdBy, @createdAt)
             """,
-            new { id, sourceId, targetId, type = LinkCardRow.ToDb(type), createdBy, createdAt }, cancellationToken: cancellationToken));
+            new { id, sourceId, targetId, type = typeText, createdBy, createdAt }, transaction, cancellationToken: cancellationToken));
+        await transaction.CommitAsync(cancellationToken);
         return id;
     }
 

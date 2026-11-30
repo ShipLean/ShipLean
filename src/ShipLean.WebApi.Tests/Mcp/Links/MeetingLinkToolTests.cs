@@ -61,4 +61,23 @@ public class MeetingLinkToolTests : McpFixture
 
         (await RowsAsync(meeting.Id, feature.Id)).ShouldBe(1);
     }
+
+    [Test]
+    public async Task Link_WhenBothEndsLinkAtTheSameTime_ShouldKeepExactlyOneLiveRowEachTime()
+    {
+        var meeting = await MeetingAsync();
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var feature = await FeatureAsync();
+
+            var results = await Task.WhenAll(
+                CallToolAsync(token, "link", $$"""{"item":"{{meeting.Key}}","to":"{{feature.Key}}"}"""),
+                CallToolAsync(token, "link", $$"""{"item":"{{feature.Key}}","to":"{{meeting.Key}}"}"""));
+
+            results.ShouldAllBe(r => !r.IsToolError(), $"attempt {attempt}");
+            (await RowsAsync(meeting.Id, feature.Id)).ShouldBe(1, $"attempt {attempt}");
+        }
+    }
 }

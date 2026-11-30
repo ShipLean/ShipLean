@@ -1,4 +1,5 @@
 using Dapper;
+using ShipLean.Application.Database;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Links;
 using ShipLean.Contracts.Persisted;
@@ -31,6 +32,12 @@ internal static class WorkItemLinks
         foreach (var added in changes.AddLinks)
         {
             var value = await NormaliseAsync(scope, itemId, projectId, added, cancellationToken);
+            if (value.WorkItemId is { } other)
+            {
+                // Serialise with a writer from the other end, whose link is the same one when a meeting is at either end.
+                await LinkPairLock.AcquireAsync(scope.Connection, scope.Transaction, itemId, other, cancellationToken);
+            }
+
             if (live.Contains(value) || await ReverseMeetingLinkExistsAsync(scope, itemId, value, cancellationToken))
             {
                 continue;
