@@ -1,11 +1,11 @@
+using System.Text.RegularExpressions;
 using ShipLean.AcceptanceTests.Harness;
 using ShipLean.AcceptanceTests.Pages.Meetings;
 using ShipLean.AcceptanceTests.Pages.Shell;
 
 namespace ShipLean.AcceptanceTests.Lanes.Meetings;
 
-// Redacting a word from the seeded transcript. Stays red until the real Update lands (SHIP-2349): the stub PATCH
-// returns the meeting unchanged.
+// Redacting a word from the seeded transcript, then reading it back after a reload with who edited it and when.
 [TestFixture]
 public class MeetingRedactTests : SeededAcceptanceTest
 {
@@ -24,11 +24,14 @@ public class MeetingRedactTests : SeededAcceptanceTest
 
         await edit.TranscriptSave.ClickAsync();
         await Expect(edit.WarningText).ToHaveTextAsync(Warning);
-        await edit.WarningConfirm.ClickAsync();
+        var saved = await Page.RunAndWaitForResponseAsync(
+            async () => await edit.WarningConfirm.ClickAsync(),
+            response => response.Request.Method == "PATCH");
+        saved.Status.ShouldBe(200);
 
         await Page.ReloadAsync();
         await edit.TranscriptToggle.ClickAsync();
         await Expect(edit.TranscriptText).ToContainTextAsync("we only need the [redacted].");
-        await Expect(edit.TranscriptEditedLine).ToContainTextAsync("Transcript edited by");
+        await Expect(edit.TranscriptEditedLine).ToContainTextAsync(new Regex(@"Transcript edited by .+, \w{3} \d{1,2} \w{3}, \d{2}:\d{2}\."));
     }
 }
