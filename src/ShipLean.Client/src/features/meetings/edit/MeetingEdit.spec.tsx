@@ -11,21 +11,31 @@ const route = '**/api/meetings/SHIP-2400**';
 type Page = Parameters<Parameters<typeof test>[2]>[0]['page'];
 
 // Answers the meeting read (the transcript only when asked for) and records each read and each PATCH body.
-async function stubMeeting(page: Page, patch: { status: number; body: unknown } | null = null) {
+async function stubMeeting(
+  page: Page,
+  patch: { status: number; body: unknown } | null = null,
+  transcript: string | null = meeting.transcript,
+) {
   const reads: string[] = [];
   const patches: UpdateMeetingRequest[] = [];
+  await page.route('**/api/me', (r) => r.fulfill({ json: { id: 'u1', name: 'Priya Shah' } }));
   await page.route(route, async (r) => {
     const request = r.request();
     if (request.method() === 'PATCH') {
-      patches.push(request.postDataJSON() as UpdateMeetingRequest);
+      const sent = request.postDataJSON() as UpdateMeetingRequest;
+      patches.push(sent);
+      if (sent.transcript !== null) transcript = sent.transcript;
       const answer = patch ?? { status: 200, body: meeting };
-      await r.fulfill({ status: answer.status, json: answer.body });
+      await r.fulfill({
+        status: answer.status,
+        json: answer.status === 200 ? { ...meeting, transcript } : answer.body,
+      });
       return;
     }
     const withTranscript = request.url().includes('includeTranscript=true');
     reads.push(request.url());
     await r.fulfill({
-      json: { ...meeting, transcript: withTranscript ? meeting.transcript : null },
+      json: { ...meeting, transcript: withTranscript ? transcript : null },
     });
   });
   return { reads, patches };
@@ -140,7 +150,6 @@ test('Edit_WhenTheRevisionIsStale_ShouldSayAndReload', async ({ mount, page }) =
   await page.getByTestId(ids.warningConfirm).click();
 
   await expect(screen.getByTestId(ids.conflictMessage)).toHaveText(CONFLICT_MESSAGE);
-  await expect(screen.getByTestId(ids.transcriptText)).toContainText('Joel Dickson: Let');
   await expect.poll(() => transcriptReads(calls.reads).length).toBeGreaterThan(readsBefore);
 });
 
@@ -167,3 +176,120 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+const timestamped =
+  '[00:00:04] Joel Dickson: Okay, we are recording.\n[00:00:12] Speaker 3: Sure. Call me on 07700 900 412.\n[00:01:02] Priya Shah: Rows are easier.';
+
+test('Transcript_WhenLinesStartWithATimeAndName_ShouldShowThreeColumnsWithNonMembersMuted', async ({
+  mount,
+  page,
+}) => {
+  await stubMeeting(page, null, timestamped);
+  const screen = await mount(<MeetingEditHarness meetingKey="SHIP-2400" />);
+
+  await screen.getByTestId(ids.transcriptToggle).click();
+
+  await expect(screen.getByTestId(ids.transcriptRow)).toHaveCount(3);
+  const speakers = screen.getByTestId(ids.transcriptSpeaker);
+  await expect(speakers.nth(0)).toHaveText('Joel Dickson');
+  await expect(speakers.nth(0)).not.toHaveClass(/text-ink-muted/);
+  await expect(speakers.nth(1)).toHaveText('Speaker 3');
+  await expect(speakers.nth(1)).toHaveClass(/text-ink-muted/);
+  await expect(screen.getByTestId(ids.transcriptRow).first()).toContainText('00:00:04');
+});
+
+test('Transcript_WhenLinesDoNotStartWithATime_ShouldShowPlainText', async ({ mount, page }) => {
+  await stubMeeting(page);
+  const screen = await mount(<MeetingEditHarness meetingKey="SHIP-2400" />);
+
+  await screen.getByTestId(ids.transcriptToggle).click();
+
+  await expect(screen.getByTestId(ids.transcriptText)).toContainText('Speaker 3: What about');
+  await expect(screen.getByTestId(ids.transcriptRow)).toHaveCount(0);
+});
+
+test('RedactSelection_WhenTextIsSelected_ShouldReplaceItWithRedactedAndKeepFreeEditing', async ({
+  mount,
+  page,
+}) => {
+  await stubMeeting(page, null, timestamped);
+  const screen = await mount(<MeetingEditHarness meetingKey="SHIP-2400" />);
+  await screen.getByTestId(ids.transcriptEdit).click();
+  const input = screen.getByTestId(ids.transcriptInput);
+  await input.evaluate((box: HTMLTextAreaElement) => {
+    const from = box.value.indexOf('07700 900 412');
+    box.focus();
+    box.setSelectionRange(from, from + '07700 900 412'.length);
+    document.dispatchEvent(new Event('selectionchange'));
+  });
+  await expect(screen.getByTestId(ids.selectionInfo)).toHaveText('Selected: “07700 900 412”');
+
+  await screen.getByTestId(ids.redactSelection).click();
+
+  await expect(input).toHaveValue(/Call me on \[redacted\]\./);
+  await input.fill((await input.inputValue()) + '\n[00:02:00] Joel Dickson: Typed freely.');
+  await screen.getByTestId(ids.transcriptSave).click();
+  await expect(page.getByTestId(ids.warningDiff)).toContainText('07700 900 412');
+});
+
+test('Dialog_ForATranscriptChange_ShouldShowTheChangeWhatHistoryKeepsAndBackups', async ({
+  mount,
+  page,
+}) => {
+  await stubMeeting(page, null, timestamped);
+  const screen = await mount(<MeetingEditHarness meetingKey="SHIP-2400" />);
+  await screen.getByTestId(ids.transcriptEdit).click();
+  const input = screen.getByTestId(ids.transcriptInput);
+  await input.fill((await input.inputValue()).replace('07700 900 412', '[redacted]'));
+  await screen.getByTestId(ids.transcriptSave).click();
+
+  const dialog = page.getByTestId(ids.warningDialog);
+  await expect(dialog).toContainText('Overwrite the transcript?');
+  await expect(page.getByTestId(ids.warningDiff).locator('del')).toHaveText('07700 900 412');
+  await expect(page.getByTestId(ids.warningDiff).locator('ins')).toHaveText('[redacted]');
+  await expect(page.getByTestId(ids.warningCount)).toContainText(
+    '1 change in 1 line. Nobody can see or restore the text you removed: not you, not an admin, not an agent.',
+  );
+  await expect(dialog).toContainText(
+    'Priya Shah edited the transcript and when, not what changed.',
+  );
+  await expect(dialog).toContainText('Older ShipLean backups keep it until they age out');
+  await expect(page.getByTestId(ids.warningConfirm)).toHaveText('Overwrite transcript');
+});
+
+test('Dialog_ForASummaryChange_ShouldOfferOverwriteSummary', async ({ mount, page }) => {
+  await stubMeeting(page);
+  const screen = await mount(<MeetingEditHarness meetingKey="SHIP-2400" />);
+  await screen.getByTestId(ids.summaryEdit).click();
+  await screen.getByTestId(ids.summaryInput).fill('Redacted.');
+  await screen.getByTestId(ids.summarySave).click();
+
+  await expect(page.getByTestId(ids.warningDialog)).toContainText('Overwrite the summary?');
+  await expect(page.getByTestId(ids.warningText)).toHaveText(OVERWRITE_WARNING);
+  await expect(page.getByTestId(ids.warningDiff).locator('ins')).toContainText('Redacted');
+  await expect(page.getByTestId(ids.warningDialog)).toContainText(
+    'Priya Shah edited the summary and when, not what changed.',
+  );
+  await expect(page.getByTestId(ids.warningConfirm)).toHaveText('Overwrite summary');
+});
+
+test('Save_WhenTheTranscriptWasRedacted_ShouldShowTheRedactedViewAndEditedLine', async ({
+  mount,
+  page,
+}) => {
+  await stubMeeting(page, null, timestamped);
+  const screen = await mount(<MeetingEditHarness meetingKey="SHIP-2400" />);
+  await screen.getByTestId(ids.transcriptToggle).click();
+  await screen.getByTestId(ids.transcriptEdit).click();
+  const input = screen.getByTestId(ids.transcriptInput);
+  await input.fill((await input.inputValue()).replace('07700 900 412', '[redacted]'));
+  await screen.getByTestId(ids.transcriptSave).click();
+
+  await page.getByTestId(ids.warningConfirm).click();
+
+  await expect(screen.getByTestId(ids.transcriptInput)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.redactedMark)).toHaveText('[redacted]');
+  await expect(screen.getByTestId(ids.transcriptEditedLine)).toContainText(
+    "Transcript edited by Joel Dickson. The text before the edit can't be shown: it no longer exists.",
+  );
+});

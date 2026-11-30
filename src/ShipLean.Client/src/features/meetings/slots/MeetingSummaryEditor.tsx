@@ -1,6 +1,7 @@
-import type { FunctionComponent } from 'react';
+import { useState, type FunctionComponent } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { MeetingTextEditor } from '../edit/MeetingTextEditor';
+import { meetingsEditTestIds as ids } from '../editTestIds';
 import { useMeeting } from '../hooks/useMeeting';
 import { meetingsTestIds } from '../testIds';
 
@@ -15,16 +16,28 @@ export const MeetingSummaryEditor: FunctionComponent<MeetingSummaryEditorProps> 
   meetingKey,
 }) => {
   const meeting = useMeeting(meetingKey);
+  const [editing, setEditing] = useState(false);
   return (
     <div data-testid={meetingsTestIds.slotMeetingSummaryEditor}>
-      {meeting.data ? (
+      {meeting.data && editing ? (
         <MeetingTextEditor
           projectId={project.id}
           meetingKey={meetingKey}
           field="summary"
           text={meeting.data.summary ?? ''}
           revision={meeting.data.revision}
+          onClose={() => setEditing(false)}
         />
+      ) : null}
+      {meeting.data && !editing ? (
+        <button
+          type="button"
+          data-testid={ids.summaryEdit}
+          className="cursor-pointer rounded-control border border-edge bg-panel px-3 py-1 text-[length:var(--text-sm)]"
+          onClick={() => setEditing(true)}
+        >
+          Edit
+        </button>
       ) : null}
     </div>
   );

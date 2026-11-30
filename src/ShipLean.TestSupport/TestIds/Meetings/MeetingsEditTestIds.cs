@@ -19,6 +19,14 @@ public static class MeetingsEditTestIds
     public const string WarningText = "meeting-edit-warning-text";
     public const string WarningConfirm = "meeting-edit-warning-confirm";
     public const string WarningCancel = "meeting-edit-warning-cancel";
+    public const string TranscriptRow = "meeting-transcript-row";
+    public const string TranscriptSpeaker = "meeting-transcript-speaker";
+    public const string RedactedMark = "meeting-transcript-redacted";
+    public const string EditWarningBox = "meeting-edit-warning-box";
+    public const string RedactSelection = "meeting-edit-redact-selection";
+    public const string SelectionInfo = "meeting-edit-selection";
+    public const string WarningDiff = "meeting-edit-warning-diff";
+    public const string WarningCount = "meeting-edit-warning-count";
     public const string ConflictMessage = "meeting-edit-conflict";
     public const string SaveError = "meeting-edit-error";
 }
