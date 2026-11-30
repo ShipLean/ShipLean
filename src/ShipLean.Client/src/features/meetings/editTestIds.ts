@@ -22,6 +22,16 @@ export const meetingsEditTestIds = {
   warningText: 'meeting-edit-warning-text',
   warningConfirm: 'meeting-edit-warning-confirm',
   warningCancel: 'meeting-edit-warning-cancel',
+  // Display and editor extras: the rows, a speaker, a redaction chip, the editor's warning box, Redact selection and
+  // what is selected, the dialog's change preview and its change count.
+  transcriptRow: 'meeting-transcript-row',
+  transcriptSpeaker: 'meeting-transcript-speaker',
+  redactedMark: 'meeting-transcript-redacted',
+  editWarningBox: 'meeting-edit-warning-box',
+  redactSelection: 'meeting-edit-redact-selection',
+  selectionInfo: 'meeting-edit-selection',
+  warningDiff: 'meeting-edit-warning-diff',
+  warningCount: 'meeting-edit-warning-count',
   // What the editor says when it could not save.
   conflictMessage: 'meeting-edit-conflict',
   saveError: 'meeting-edit-error',
