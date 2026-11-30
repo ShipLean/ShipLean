@@ -26,11 +26,21 @@ internal static class WorkItemQueries
     public static async Task<IReadOnlyList<WorkItemRow>> RowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, object parameters, CancellationToken cancellationToken)
         => [.. await connection.QueryAsync<WorkItemRow>(new CommandDefinition(sql, parameters, transaction, cancellationToken: cancellationToken))];
 
+    // The read-model links (WorkItemLinkRow.Select): meeting rows and the meetings-enabled gate included. Every read, and any write whose
+    // result is served back, uses this one.
     public static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<LinkSnapshot>>> LinksAsync(
         NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid[] ids, CancellationToken cancellationToken)
     {
         var rows = await LinkRowsAsync(connection, transaction, ids, cancellationToken);
         return rows.Where(r => !r.Incoming).GroupBy(r => r.SourceId).ToDictionary(g => g.Key, g => (IReadOnlyList<LinkSnapshot>)[.. g.Select(r => r.ToSnapshot())]);
+    }
+
+    // Write path only (the snapshot a patch diffs and revises): the item's own links, via WorkItemLinkRow.OwnedSelect. Never serve this to a reader.
+    public static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<LinkSnapshot>>> OwnedLinksAsync(
+        NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await connection.QueryAsync<WorkItemLinkRow>(new CommandDefinition(WorkItemLinkRow.OwnedSelect, new { ids }, transaction, cancellationToken: cancellationToken));
+        return rows.GroupBy(r => r.SourceId).ToDictionary(g => g.Key, g => (IReadOnlyList<LinkSnapshot>)[.. g.Select(r => r.ToSnapshot())]);
     }
 
     public static async Task<IReadOnlyList<WorkItemLinkRow>> LinkRowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid[] ids, CancellationToken cancellationToken)
