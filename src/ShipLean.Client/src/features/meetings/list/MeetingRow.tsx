@@ -3,6 +3,7 @@ import type { MeetingAttendeeDto, MeetingListItemDto } from '@shiplean/core/api/
 import { Avatar } from '../../../components/Avatar';
 import { routePath } from '../../../routes';
 import { meetingsListTestIds as ids } from '../listTestIds';
+import { Highlight } from './Highlight';
 
 const MAX_MEMBERS = 4;
 
@@ -105,9 +106,12 @@ const CLIP_PATH =
 export function MeetingRow({
   projectKey,
   meeting,
+  words,
 }: {
   projectKey: string;
   meeting: MeetingListItemDto;
+  // The search words to mark in the title and the summary line.
+  words?: string;
 }) {
   // The server's label is "Mon 19 Oct, 09:10": the day, then the time.
   const [day, time] = meeting.startedAtLabel.split(', ');
@@ -135,7 +139,7 @@ export function MeetingRow({
               M
             </span>
             <span data-testid={ids.rowTitle} className="truncate font-medium">
-              {meeting.title}
+              <Highlight text={meeting.title} words={words} />
             </span>
             <span
               data-testid={ids.rowKey}
@@ -158,7 +162,7 @@ export function MeetingRow({
               data-testid={ids.rowSummary}
               className="truncate text-xs text-ink-muted touch:line-clamp-2 touch:text-sm touch:whitespace-normal"
             >
-              {meeting.summaryLine}
+              <Highlight text={meeting.summaryLine} words={words} />
             </span>
           ) : null}
         </span>

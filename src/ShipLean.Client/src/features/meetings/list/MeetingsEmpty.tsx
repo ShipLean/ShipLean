@@ -3,6 +3,9 @@ import { meetingsListTestIds as ids } from '../listTestIds';
 const PROMPT =
   'Add yesterday\'s Plaud recording "Checkout design review" to SHIP as a meeting with add_meeting: title, start time, transcript, summary and the speaker names.';
 
+// The ShipLean docs page for meetings (docs.shiplean.app/ui/meetings); the same host the agent setup guides link to.
+export const MEETINGS_DOCS_URL = 'https://docs.shiplean.app/ui/meetings/';
+
 const box =
   'mx-auto my-14 grid max-w-[560px] justify-items-start gap-3 rounded-lg border border-edge bg-panel p-5';
 
@@ -34,14 +37,25 @@ export function MeetingsEmpty({ filtered, onClear }: { filtered: boolean; onClea
       <pre className="w-full rounded-md border border-edge bg-canvas p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
         {PROMPT}
       </pre>
-      <button
-        type="button"
-        className="btn"
-        data-testid={ids.copyPrompt}
-        onClick={() => void navigator.clipboard.writeText(PROMPT)}
-      >
-        Copy prompt
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn"
+          data-testid={ids.copyPrompt}
+          onClick={() => void navigator.clipboard.writeText(PROMPT)}
+        >
+          Copy prompt
+        </button>
+        <a
+          className="btn-plain"
+          data-testid={ids.docsLink}
+          href={MEETINGS_DOCS_URL}
+          target="_blank"
+          rel="noreferrer"
+        >
+          How meetings work
+        </a>
+      </div>
     </div>
   );
 }

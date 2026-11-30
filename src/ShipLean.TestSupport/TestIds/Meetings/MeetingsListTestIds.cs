@@ -33,4 +33,6 @@ public static class MeetingsListTestIds
     public const string RowAttendee = "meetings-row-attendee";
     public const string RowLinks = "meetings-row-links";
     public const string RowAttachments = "meetings-row-attachments";
+    public const string RowMark = "meetings-row-mark";
+    public const string DocsLink = "meetings-docs-link";
 }

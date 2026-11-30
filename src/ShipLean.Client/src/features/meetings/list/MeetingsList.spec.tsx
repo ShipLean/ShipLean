@@ -61,6 +61,56 @@ test('MeetingsList_WhenThereAreNone_ShouldSayHowToAddOne', async ({ mount, page 
   await expect(page.getByTestId(ids.empty)).toContainText('add_meeting');
 });
 
+test('MeetingsList_WhenThereAreNone_ShouldLinkToTheDocsPage', async ({ mount, page }) => {
+  await stubShell(page);
+  await stubMeetings(page, { items: [], total: 0 });
+  await mount(<AppRoutes />, open());
+
+  const link = page.getByTestId(ids.docsLink);
+  await expect(link).toHaveText('How meetings work');
+  await expect(link).toHaveAttribute('href', 'https://docs.shiplean.app/ui/meetings/');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(page.getByTestId(ids.copyPrompt)).toBeVisible();
+});
+
+test('MeetingsList_WhenSearched_ShouldMarkTheWordsInTheTitleAndSummaryIgnoringCase', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  await stubMeetings(page);
+  await mount(<AppRoutes />, open('?words=PLANNING%20checkout'));
+
+  const row = page.getByTestId(ids.row).nth(1);
+  await expect(row.getByTestId(ids.rowTitle).getByTestId(ids.rowMark)).toHaveText('planning');
+  await expect(row.getByTestId(ids.rowSummary).getByTestId(ids.rowMark)).toHaveText('Checkout');
+  await expect(row.getByTestId(ids.rowTitle)).toHaveText('Sprint 24 planning');
+});
+
+test('MeetingsList_WhenATitleHoldsMarkupAndRegexCharacters_ShouldShowItAsTextAndMarkOnlyTheWord', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  const item = { ...listFixture.items[0], title: '<b>x</b> Vault (v2) [draft]' };
+  await stubMeetings(page, { items: [item], total: 1 });
+  await mount(<AppRoutes />, open('?words=vault%20(v2'));
+
+  const title = page.getByTestId(ids.rowTitle);
+  await expect(title).toHaveText('<b>x</b> Vault (v2) [draft]');
+  await expect(title.locator('b')).toHaveCount(0);
+  await expect(title.getByTestId(ids.rowMark)).toHaveText(['Vault', '(v2']);
+});
+
+test('MeetingsList_WhenNotSearched_ShouldMarkNothing', async ({ mount, page }) => {
+  await stubShell(page);
+  await stubMeetings(page);
+  await mount(<AppRoutes />, open());
+
+  await expect(page.getByTestId(ids.row)).toHaveCount(2);
+  await expect(page.getByTestId(ids.rowMark)).toHaveCount(0);
+});
+
 test('MeetingsList_WhenFilteredToNothing_ShouldSayNoneMatch', async ({ mount, page }) => {
   await stubShell(page);
   await stubMeetings(page, { items: [], total: 0 });
@@ -150,3 +200,25 @@ test('MeetingsFilters_WhenTheAddressHoldsFilters_ShouldFillTheControlsAndKeepThe
     )
     .toBe(true);
 });
+
+for (const colour of ['light', 'dark'] as const) {
+  test(`screenshot: MeetingsList_${colour}_searched`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
+    await stubShell(page);
+    await stubMeetings(page);
+    await mount(<AppRoutes />, open('?words=planning%20checkout'));
+    await expect(page.getByTestId(ids.rowMark)).toHaveCount(2);
+    await expect(page).toHaveScreenshot(`meetings-searched-${colour}.png`, {
+      animations: 'disabled',
+    });
+  });
+
+  test(`screenshot: MeetingsList_${colour}_empty`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
+    await stubShell(page);
+    await stubMeetings(page, { items: [], total: 0 });
+    await mount(<AppRoutes />, open());
+    await expect(page.getByTestId(ids.docsLink)).toBeVisible();
+    await expect(page).toHaveScreenshot(`meetings-empty-${colour}.png`, { animations: 'disabled' });
+  });
+}
