@@ -24,6 +24,10 @@ test('sameScreenIn_WhenWorkItemRoute_ShouldFallBackToTheStoriesBacklog', () => {
   );
 });
 
+test('sameScreenIn_WhenMeetingRoute_ShouldFallBackToTheMeetingsList', () => {
+  expect(sameScreenIn(matchRoute('/p/SHIP/meetings/SHIP-2400'), 'PAY')).toBe('/p/PAY/meetings');
+});
+
 test('sameScreenIn_WhenProjectScreen_ShouldKeepTheScreenAndItsQuery', () => {
   expect(sameScreenIn(matchRoute('/p/SHIP/backlogs/features', '?mode=tree'), 'PAY')).toBe(
     '/p/PAY/backlogs/features?mode=tree',
