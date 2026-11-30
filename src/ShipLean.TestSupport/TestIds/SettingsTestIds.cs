@@ -32,7 +32,6 @@ public static class SettingsTestIds
     public const string HolidaysPanel = "settings-holidays-panel";
     public const string HolidayCountry = "settings-holiday-country";
     public const string HolidaysUnavailable = "settings-holidays-unavailable";
-    public const string GeneralMeetings = "settings-general-meetings";
     public const string SeverityWeightsPanel = "settings-severity-weights-panel";
     public const string SeverityWeight1 = "settings-severity-weight-1";
     public const string SeverityWeight2 = "settings-severity-weight-2";
