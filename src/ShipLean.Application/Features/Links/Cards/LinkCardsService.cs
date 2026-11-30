@@ -122,6 +122,13 @@ public sealed class LinkCardsService(LinkCardRows rows, LinkSourceReader reader,
             throw ApiException.LinkDuplicate("That work item is already linked with this link type.", "targetKey");
         }
 
+        // A link to or from a meeting lists on both ends (WorkItemLinkRow.Select), so the same Related link made from the other end is the same link.
+        if (type == LinkType.Related && (types[workItemId] == WorkItemTypeId.Meeting || types[targetId] == WorkItemTypeId.Meeting)
+            && await rows.WorkItemLinkExistsAsync(targetId, workItemId, type, cancellationToken))
+        {
+            throw ApiException.LinkDuplicate("That work item is already linked with this link type.", "targetKey");
+        }
+
         var id = await rows.InsertWorkItemLinkAsync(workItemId, targetId, type, currentUser.Id, clock.GetUtcNow(), cancellationToken);
         await events.PublishAsync(new LinksChanged(projectId, workItemId));
         return (await rows.FindWorkItemLinkAsync(id, cancellationToken))!;
