@@ -27,6 +27,8 @@ public static class SettingsTestIds
     public const string GeneralDescription = "settings-general-description";
     public const string GeneralKey = "settings-general-key";
     public const string GeneralNextNumber = "settings-general-next-number";
+    public const string MeetingsPanel = "settings-meetings-panel";
+    public const string MeetingsEnabled = "settings-meetings-enabled";
     public const string HolidaysPanel = "settings-holidays-panel";
     public const string HolidayCountry = "settings-holiday-country";
     public const string HolidaysUnavailable = "settings-holidays-unavailable";
