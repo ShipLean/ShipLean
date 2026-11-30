@@ -16,7 +16,7 @@ ALTER TABLE work_item ADD CONSTRAINT ck_work_item_meeting_alone CHECK (type <> '
 INSERT INTO state (id, project_id, type, name, category, sort_order)
 SELECT gen_random_uuid(), p.id, 'meeting', 'Recorded', 'completed', 1
 FROM project p
-WHERE EXISTS (SELECT 1 FROM state st WHERE st.project_id = p.id AND st.type = 'story')
+WHERE EXISTS (SELECT 1 FROM state st WHERE st.project_id = p.id)
   AND NOT EXISTS (SELECT 1 FROM state a WHERE a.project_id = p.id AND a.type = 'meeting');
 
 ALTER TABLE project ADD COLUMN meetings_enabled boolean NOT NULL DEFAULT false;
