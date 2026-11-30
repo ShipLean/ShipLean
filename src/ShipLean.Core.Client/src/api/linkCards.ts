@@ -2,6 +2,7 @@
 // strings and labels are formatted by the server.
 import type { LinkType } from './persisted';
 import type { StateRef, TypeRef } from './refs';
+import type { LinkMeetingDto } from './workItems';
 
 export const LINK_KINDS = [
   'githubPull',
@@ -38,6 +39,8 @@ export interface WorkItemLinkRowDto {
   title: string;
   itemType: TypeRef;
   state: StateRef;
+  /** Set when the other item is a meeting: the same object a work item's links carry. */
+  meeting?: LinkMeetingDto | null;
 }
 
 export interface LinkCardDto {

@@ -21,7 +21,7 @@ public sealed class LinkCardsService(LinkCardRows rows, LinkSourceReader reader,
     public async Task<LinkCardsDto> ListAsync(Guid workItemId, CancellationToken cancellationToken = default)
     {
         _ = await rows.ProjectOfAsync(workItemId, cancellationToken) ?? throw ApiException.NotFound("That work item does not exist.");
-        var links = await rows.ListWorkItemLinksAsync(workItemId, cancellationToken);
+        var links = await rows.ListWorkItemLinksAsync(workItemId, cancellationToken, viewerZone.Zone);
         var cards = new List<LinkCardDto>();
         foreach (var row in await rows.ListAsync(workItemId, cancellationToken))
         {
@@ -131,7 +131,7 @@ public sealed class LinkCardsService(LinkCardRows rows, LinkSourceReader reader,
 
         var id = await rows.InsertWorkItemLinkAsync(workItemId, targetId, type, currentUser.Id, clock.GetUtcNow(), cancellationToken);
         await events.PublishAsync(new LinksChanged(projectId, workItemId));
-        return (await rows.FindWorkItemLinkAsync(id, cancellationToken))!;
+        return (await rows.FindWorkItemLinkAsync(id, cancellationToken, viewerZone.Zone))!;
     }
 
     public async Task<LinkCardDto> EditAsync(Guid linkId, string? title, string? note, CancellationToken cancellationToken = default)
