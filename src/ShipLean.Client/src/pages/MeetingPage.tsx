@@ -5,11 +5,13 @@ import { MeetingsDisabled } from '../features/meetings/MeetingsDisabled';
 import { useMeeting } from '../features/meetings/hooks/useMeeting';
 import { MeetingAttachments } from '../features/meetings/slots/MeetingAttachments';
 import { MeetingAttendees } from '../features/meetings/slots/MeetingAttendees';
+import { MeetingDiscussion } from '../features/meetings/slots/MeetingDiscussion';
 import { MeetingHeader } from '../features/meetings/slots/MeetingHeader';
 import { MeetingLinksPanel } from '../features/meetings/slots/MeetingLinksPanel';
 import { MeetingSummary } from '../features/meetings/slots/MeetingSummary';
 import { MeetingSummaryEditor } from '../features/meetings/slots/MeetingSummaryEditor';
 import { MeetingTranscript } from '../features/meetings/slots/MeetingTranscript';
+import { MeetingUnlinkedBanner } from '../features/meetings/slots/MeetingUnlinkedBanner';
 import { meetingsTestIds } from '../features/meetings/testIds';
 import { meetingSlots } from './meetingSlots';
 import { NotFoundState } from './NotFoundState';
@@ -35,6 +37,7 @@ function MeetingBody({ project, meetingKey }: { project: ProjectDto; meetingKey:
       {isMeetingsDisabled(meeting.error) ? <MeetingsDisabled /> : null}
       {isMeetingNotFound(meeting.error) ? <NotFoundState /> : null}
       <MeetingHeader {...slots.meetingHeader} />
+      <MeetingUnlinkedBanner {...slots.meetingUnlinked} />
       <MeetingSummary
         {...slots.meetingSummary}
         editor={<MeetingSummaryEditor {...slots.meetingSummaryEditor} />}
@@ -43,6 +46,7 @@ function MeetingBody({ project, meetingKey }: { project: ProjectDto; meetingKey:
       <MeetingLinksPanel {...slots.meetingLinksPanel} />
       <MeetingAttachments {...slots.meetingAttachments} />
       <MeetingTranscript {...slots.meetingTranscript} />
+      <MeetingDiscussion {...slots.meetingDiscussion} />
     </>
   );
 }

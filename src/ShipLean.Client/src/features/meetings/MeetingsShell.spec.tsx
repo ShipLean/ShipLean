@@ -129,7 +129,6 @@ test('WorkItemPage_WhenTheKeyIsAMeeting_ShouldRedirectToTheMeetingPageWithoutAFo
 
   await expect(page.getByTestId(ids.meetingPage)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.workItemPage)).toHaveCount(0);
-  await expect(page.getByTestId(itemIds.links)).toHaveCount(0);
 });
 
 test('LinksAndAttachments_WhenMountedForAMeetingKey_ShouldListLinksAndAttachments', async ({

@@ -7,4 +7,10 @@ public static class MeetingsLinksTestIds
     public const string Area = "meetings-links";
 
     public const string LinksSaveError = "meetings-links-save-error";
+
+    public const string UnlinkedBanner = "meeting-unlinked";
+
+    public const string UnlinkedAddLink = "meeting-unlinked-add-link";
+
+    public const string SlotMeetingDiscussion = "slot-meetingDiscussion";
 }

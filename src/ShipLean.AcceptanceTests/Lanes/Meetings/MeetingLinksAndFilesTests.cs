@@ -1,0 +1,95 @@
+using System.Text;
+using Npgsql;
+using ShipLean.AcceptanceTests.Harness;
+using ShipLean.AcceptanceTests.Pages.Meetings;
+using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.TestIds;
+
+namespace ShipLean.AcceptanceTests.Lanes.Meetings;
+
+// The meeting page's Links and Attachments: the work item editor and section bound to the meeting's key. The seeded SHIP
+// meeting (SHIP-88) has one outgoing link, to the Feature SHIP-101.
+[TestFixture]
+public class MeetingLinksAndFilesTests : SeededAcceptanceTest
+{
+    [Test]
+    public async Task Links_WhenOpenedOnTheSeededMeeting_ShouldShowItsFeatureLink()
+    {
+        var page = new MeetingLinksPage(Page);
+        await Page.GotoAsync(MeetingsShell.MeetingPath("SHIP", "SHIP-88"));
+
+        await Expect(page.LinkRows).ToHaveCountAsync(1);
+        await Expect(page.LinkRows).ToContainTextAsync("SHIP-101");
+        await Expect(page.UnlinkedBanner).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task Links_WhenALinkToAStoryIsAdded_ShouldSaveAndKeepItAfterReload()
+    {
+        var page = new MeetingLinksPage(Page);
+        await Page.GotoAsync(MeetingsShell.MeetingPath("SHIP", "SHIP-88"));
+        await Expect(page.LinkRows).ToHaveCountAsync(1);
+
+        await page.AddLinkAsync(SeedIds.WorkItems.ShipMeeting, "related", "SHIP-147");
+
+        await Expect(page.LinkRows).ToHaveCountAsync(2);
+        await Page.ReloadAsync();
+        await Expect(page.LinkRows).ToHaveCountAsync(2);
+        await Expect(page.Links).ToContainTextAsync("SHIP-147");
+    }
+
+    [Test]
+    public async Task Attachments_WhenAMarkdownFileIsAttached_ShouldReadBackAndBeRemoved()
+    {
+        var page = new MeetingLinksPage(Page);
+        await Page.GotoAsync(MeetingsShell.MeetingPath("SHIP", "SHIP-88"));
+        var bytes = Encoding.UTF8.GetBytes("# Notes from the call\n\n- ship it\n");
+        await Expect(page.Attachments).ToBeVisibleAsync();
+
+        var response = await page.AttachAsync(SeedIds.WorkItems.ShipMeeting, "call-notes.md", bytes, "text/markdown");
+
+        response.Ok.ShouldBeTrue(await response.TextAsync());
+        await Expect(page.AttachmentRows).ToHaveCountAsync(1);
+        await Expect(page.AttachmentNames).ToHaveTextAsync("call-notes.md");
+        var href = await page.AttachmentNames.GetAttributeAsync("href");
+        var download = await Page.Context.APIRequest.GetAsync(href!);
+        download.Ok.ShouldBeTrue();
+        (await download.BodyAsync()).ShouldBe(bytes);
+
+        await page.Attachments.GetByTestId(WorkItemTestIds.AttachmentArchive).ClickAsync();
+
+        await Expect(page.AttachmentRows).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task MeetingPage_WhenTheMeetingIsRemoved_ShouldShowTheNotFoundMessage()
+    {
+        var page = new MeetingLinksPage(Page);
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        var (_, key) = await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Removed call").Removed().InsertAsync(connection);
+
+        await Page.GotoAsync(MeetingsShell.MeetingPath("SHIP", key));
+
+        await Expect(page.NotFound).ToBeVisibleAsync();
+        await Expect(page.AttachmentRows).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task Banner_WhenTheMeetingHasNoLinks_ShouldShowUntilTheFirstLink()
+    {
+        var page = new MeetingLinksPage(Page);
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        var (id, key) = await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Fresh call").WithAttendee("Matt (Contoso)").InsertAsync(connection);
+        await Page.GotoAsync(MeetingsShell.MeetingPath("SHIP", key));
+
+        await Expect(page.UnlinkedBanner).ToContainTextAsync("Not linked to any work yet.");
+        await Expect(page.UnlinkedBanner).ToContainTextAsync("1 names kept as text");
+
+        await page.AddLinkAsync(id, "related", "SHIP-147");
+
+        await Expect(page.UnlinkedBanner).ToHaveCountAsync(0);
+    }
+}

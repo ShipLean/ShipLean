@@ -5,4 +5,8 @@ export const meetingsLinksTestIds = {
   area: 'meetings-links',
   // Shown under the Links editor when a link write is refused (a stale revision, Meetings turned off).
   linksSaveError: 'meetings-links-save-error',
+  // The banner on a meeting with no links, its + Add link, and the Discussion slot under the transcript.
+  unlinkedBanner: 'meeting-unlinked',
+  unlinkedAddLink: 'meeting-unlinked-add-link',
+  slotMeetingDiscussion: 'slot-meetingDiscussion',
 } as const;
