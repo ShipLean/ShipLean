@@ -22,10 +22,11 @@ public sealed class ShellReads(NpgsqlDataSource dataSource, ICurrentUser current
     private const string ProjectColumns =
         """
         p.id, p.key, p.name, p.description, m.role AS roleText,
-        (SELECT count(*) FROM project_member x WHERE x.project_id = p.id AND x.archived_at IS NULL)::int AS memberCount, p.meetings_enabled AS meetingsEnabled,
+        (SELECT count(*) FROM project_member x WHERE x.project_id = p.id AND x.archived_at IS NULL)::int AS memberCount,
         array_to_string(p.working_days, ',') AS workingDays, p.velocity_window AS velocityWindow, p.velocity_override AS velocityOverride,
         p.next_item_number AS nextItemNumber, p.holiday_country::text AS holidayCountry,
-        (m.role = 'admin' AND NOT EXISTS (SELECT 1 FROM project_member a WHERE a.project_id = p.id AND a.user_id <> m.user_id AND a.role = 'admin' AND a.archived_at IS NULL)) AS isOnlyAdmin
+        (m.role = 'admin' AND NOT EXISTS (SELECT 1 FROM project_member a WHERE a.project_id = p.id AND a.user_id <> m.user_id AND a.role = 'admin' AND a.archived_at IS NULL)) AS isOnlyAdmin,
+        p.meetings_enabled AS meetingsEnabled
         """;
 
     private const string MyMembership = "JOIN project_member m ON m.project_id = p.id AND m.user_id = @me AND m.archived_at IS NULL";
@@ -118,7 +119,7 @@ public sealed class ShellReads(NpgsqlDataSource dataSource, ICurrentUser current
 
     private sealed record ProjectRow(
         Guid Id, string Key, string Name, string Description, string RoleText, int MemberCount, string WorkingDays,
-        int VelocityWindow, decimal? VelocityOverride, int NextItemNumber, string? HolidayCountry, bool MeetingsEnabled, bool IsOnlyAdmin)
+        int VelocityWindow, decimal? VelocityOverride, int NextItemNumber, string? HolidayCountry, bool IsOnlyAdmin, bool MeetingsEnabled)
     {
         public ProjectRole Role => Enum.Parse<ProjectRole>(RoleText, true);
 

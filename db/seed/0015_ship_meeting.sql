@@ -5,16 +5,22 @@
 -- SHIP is the only project with Meetings turned on.
 UPDATE project SET meetings_enabled = true WHERE key = 'SHIP';
 
-INSERT INTO work_item (id, project_id, number, key, type, title, state_id, priority, revision, created_by, created_at, changed_by, changed_at, state_changed_at)
-SELECT '00000005-0000-4000-8001-000000000088', project.id, 88, 'SHIP-88', 'meeting', 'Sprint planning', state.id, 2, 1,
+INSERT INTO work_item (id, project_id, number, key, type, title, state_id, priority, backlog_order, revision, created_by, created_at, changed_by, changed_at, state_changed_at)
+SELECT '00000005-0000-4000-8001-000000000088', project.id, 88, 'SHIP-88', 'meeting', 'Sprint planning', state.id, 2, '90000088', 1,
        '0199f000-0000-7000-8000-000000000001', at.value, '0199f000-0000-7000-8000-000000000001', at.value, at.value
 FROM project
 JOIN state ON state.project_id = project.id AND state.type = 'meeting'
-CROSS JOIN LATERAL (SELECT (((now() AT TIME ZONE 'utc')::date - 2)::timestamp + interval '11 hours') AT TIME ZONE 'utc' AS value) AS at
+CROSS JOIN LATERAL (SELECT ((CASE extract(isodow FROM (now() AT TIME ZONE 'utc')::date - 1)::int
+                                                 WHEN 7 THEN (now() AT TIME ZONE 'utc')::date - 3
+                                                 WHEN 6 THEN (now() AT TIME ZONE 'utc')::date - 2
+                                                 ELSE (now() AT TIME ZONE 'utc')::date - 1 END)::timestamp + interval '11 hours') AT TIME ZONE 'utc' AS value) AS at
 WHERE project.key = 'SHIP';
 
 INSERT INTO meeting (work_item_id, started_at, duration_minutes, source, transcript, summary)
-SELECT '00000005-0000-4000-8001-000000000088', (((now() AT TIME ZONE 'utc')::date - 2)::timestamp + interval '9 hours') AT TIME ZONE 'utc', 45, 'Plaud',
+SELECT '00000005-0000-4000-8001-000000000088', ((CASE extract(isodow FROM (now() AT TIME ZONE 'utc')::date - 1)::int
+                                                 WHEN 7 THEN (now() AT TIME ZONE 'utc')::date - 3
+                                                 WHEN 6 THEN (now() AT TIME ZONE 'utc')::date - 2
+                                                 ELSE (now() AT TIME ZONE 'utc')::date - 1 END)::timestamp + interval '9 hours') AT TIME ZONE 'utc', 45, 'Plaud',
        E'Joel: Let''s start with checkout. Is the saved card picker ready for the sprint?\nMatt (Contoso): Our side is ready, we only need the sandbox keys.\nJoel: Good. Then Checkout v2 goes into this sprint and sign-in waits.',
        'Checkout v2 goes into the sprint once Contoso sends the sandbox keys; mobile sign-in waits for the next sprint.';
 

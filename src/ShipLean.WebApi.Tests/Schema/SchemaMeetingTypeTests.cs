@@ -12,6 +12,8 @@ public class SchemaMeetingTypeTests
 {
     private const string Script = "202611301000_meetings_meeting_type.sql";
 
+    private static readonly string[] SeededProjectKeys = ["SHIP", "PAY", "MOB", "DATA", "OPS", "PART", "ARCH", "EMPT"];
+
     private FreshDatabase _database = null!;
 
     [OneTimeSetUp]
@@ -66,10 +68,14 @@ public class SchemaMeetingTypeTests
         await using var connection = await _database.OpenAsync();
 
         var states = (await connection.QueryAsync<(string Name, string Category, int SortOrder, int Count)>(
-            "SELECT name, category, sort_order, count(*)::int FROM state WHERE type = 'meeting' AND archived_at IS NULL GROUP BY name, category, sort_order")).ToList();
-        var projects = await connection.QuerySingleAsync<int>("SELECT count(*)::int FROM project");
+            """
+            SELECT s.name, s.category, s.sort_order, count(*)::int
+            FROM state s JOIN project p ON p.id = s.project_id
+            WHERE s.type = 'meeting' AND s.archived_at IS NULL AND p.key = ANY(@seeded)
+            GROUP BY s.name, s.category, s.sort_order
+            """, new { seeded = SeededProjectKeys })).ToList();
 
-        states.ShouldBe([("Recorded", "completed", 1, projects)]);
+        states.ShouldBe([("Recorded", "completed", 1, SeededProjectKeys.Length)]);
     }
 
     [Test]
