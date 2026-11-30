@@ -169,4 +169,36 @@ public class MeetingKeyGateTests : McpFixture
             response.StatusCode.ShouldBe(HttpStatusCode.OK, route);
         }
     }
+
+    [Test]
+    public async Task LinkToAMeeting_WhenMeetingsOff_ShouldBeRefusedOverRestAndMcp()
+    {
+        await SetAsync(false);
+
+        using var rest = await Joel.PostJsonAsync($"api/work-items/{_featureId}/work-item-links", new { targetKey = _meeting, type = "related" });
+        (await ApiClient.ReadApiErrorAsync(rest)).Code.ShouldBe(ApiErrorCodes.MeetingsDisabled);
+        var mcp = await CallAsync("link", $$"""{"item":"{{_feature}}","to":"{{_meeting}}"}""");
+        mcp.IsToolError().ShouldBeTrue();
+        mcp.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.MeetingsDisabled);
+    }
+
+    [Test]
+    public async Task LinkToAMeeting_WhenMeetingsOn_ShouldWorkOverRest()
+    {
+        await SetAsync(true);
+
+        using var rest = await Joel.PostJsonAsync($"api/work-items/{_featureId}/work-item-links", new { targetKey = _meeting, type = "duplicate" });
+
+        rest.StatusCode.ShouldBe(HttpStatusCode.Created, await rest.Content.ReadAsStringAsync());
+    }
+
+    [Test]
+    public async Task AttachmentCheckBeforeUpload_WhenMeetingsOffOnAMeeting_ShouldBeRefused()
+    {
+        await SetAsync(false);
+
+        using var response = await Joel.PostJsonAsync($"api/work-items/{_meetingId}/attachments/check", new { });
+
+        (await ApiClient.ReadApiErrorAsync(response)).Code.ShouldBe(ApiErrorCodes.MeetingsDisabled);
+    }
 }

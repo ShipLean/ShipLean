@@ -3,14 +3,16 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Links;
+using ShipLean.Contracts.Meetings;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Refs;
 
 namespace ShipLean.Application.Features.Links.Cards;
 
 // ILinkCards over LinkCardRows. An address is read through the first ILinkCardSource (lowest Order) that handles it; when
 // none does, the card is built from the address alone. A source's title is stored as the preview title, never as the typed
 // title. agentStamp is not kept: work_item_link has no column for it and no card field reads it.
-public sealed class LinkCardsService(LinkCardRows rows, LinkSourceReader reader, ICurrentUser currentUser, TimeProvider clock, IProjectEvents events, IViewerZone viewerZone) : ILinkCards
+public sealed class LinkCardsService(LinkCardRows rows, LinkSourceReader reader, ICurrentUser currentUser, TimeProvider clock, IProjectEvents events, IViewerZone viewerZone, IMeetingsGate meetings) : ILinkCards
 {
     private const int MaxUrlLength = 2048;
 
@@ -103,9 +105,15 @@ public sealed class LinkCardsService(LinkCardRows rows, LinkSourceReader reader,
             throw ApiException.Validation("A work item can't link to itself.", "targetKey");
         }
 
+        var types = await rows.TypesOfAsync([workItemId, targetId], cancellationToken);
+        if (types[targetId] == WorkItemTypeId.Meeting)
+        {
+            // The source's access was checked by the caller; a meeting target in a project with Meetings off is refused like the meeting itself.
+            await meetings.RequireEnabledAsync(projectId, cancellationToken);
+        }
+
         if (type == LinkType.CausedBy)
         {
-            var types = await rows.TypesOfAsync([workItemId, targetId], cancellationToken);
             CausedByRule.Require(type, types[workItemId], types[targetId]);
         }
 
