@@ -5,6 +5,8 @@
   "startedAtLabel": "Mon 19 Oct, 09:10",
   "startedDayLabel": "Mon 19 Oct 2026",
   "timeRangeLabel": "09:10–09:55",
+  "startedDate": "2026-10-19",
+  "startedTime": "09:10",
   "durationMinutes": 45,
   "source": "Plaud",
   "summary": "Agreed to ship the **vault contract** first.\n\n- Priya owns the API\n- Review on Thursday",

@@ -6,6 +6,8 @@
     "startedAtLabel": "Thu 22 Oct, 10:00",
     "startedDayLabel": "Thu 22 Oct 2026",
     "timeRangeLabel": "10:00–10:30",
+    "startedDate": "2026-10-22",
+    "startedTime": "10:00",
     "durationMinutes": 30,
     "source": "Teams",
     "summary": null,

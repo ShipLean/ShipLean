@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Npgsql;
@@ -6,6 +7,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Meetings;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Usage;
+using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Meetings;
 
@@ -67,6 +69,7 @@ public sealed partial class MeetingStore
             throw ApiException.Validation("The duration must be more than zero minutes.", "durationMinutes");
         }
 
+        var started = ResolveStart(request);
         var resolvedMembers = new List<Guid>();
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         await using (var transaction = await connection.BeginTransactionAsync(cancellationToken))
@@ -80,7 +83,7 @@ public sealed partial class MeetingStore
 
             var applied = await ApplyAttendeesAsync(connection, transaction, current, request.Attendees, cancellationToken);
             resolvedMembers.AddRange(applied.Resolved);
-            await WriteAsync(connection, transaction, current, request, applied.Changes, cancellationToken);
+            await WriteAsync(connection, transaction, current, request, started, applied.Changes, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             TrackEdits(current.ProjectId, request, current, resolvedMembers.Count);
         }
@@ -88,7 +91,33 @@ public sealed partial class MeetingStore
         return await ReadDtoAsync(key, false, cancellationToken);
     }
 
-    private async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LockedMeeting current, UpdateMeetingRequest request, IReadOnlyList<FieldChange> attendeeChanges, CancellationToken cancellationToken)
+    // The new start: StartedAt as sent, or the local date and time read in the viewer's zone (both together, never with StartedAt).
+    private DateTimeOffset? ResolveStart(UpdateMeetingRequest request)
+    {
+        if (request.StartedLocalDate is null && request.StartedLocalTime is null)
+        {
+            return request.StartedAt;
+        }
+
+        if (request.StartedAt is not null)
+        {
+            throw ApiException.Validation("Send the start as startedAt, or as startedLocalDate with startedLocalTime, not both.", "startedLocalDate");
+        }
+
+        if (!DateOnly.TryParseExact(request.StartedLocalDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        {
+            throw ApiException.Validation("The start date must be a day as yyyy-MM-dd.", "startedLocalDate");
+        }
+
+        if (!TimeOnly.TryParseExact(request.StartedLocalTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var timeOfDay))
+        {
+            throw ApiException.Validation("The start time must be a time as HH:mm.", "startedLocalTime");
+        }
+
+        return DisplayDate.FromLocal(day, timeOfDay, viewerZone.Zone);
+    }
+
+    private async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LockedMeeting current, UpdateMeetingRequest request, DateTimeOffset? requestedStart, IReadOnlyList<FieldChange> attendeeChanges, CancellationToken cancellationToken)
     {
         var at = time.GetUtcNow();
         var newTitle = request.Title?.Trim() ?? current.Title;
@@ -111,9 +140,9 @@ public sealed partial class MeetingStore
         }
 
         changes.AddRange(attendeeChanges);
-        var started = request.StartedAt ?? current.StartedAt;
+        var started = requestedStart ?? current.StartedAt;
         var duration = request.DurationMinutes ?? current.DurationMinutes;
-        var source = request.Source ?? current.Source;
+        var source = SourceAfter(request.Source, current.Source);
         var fieldsChanged = changes.Count > 0 || started != current.StartedAt || duration != current.DurationMinutes || source != current.Source;
         if (!fieldsChanged)
         {
@@ -223,6 +252,17 @@ public sealed partial class MeetingStore
     }
 
     private static string? NullIfEmpty(string text) => text.Length == 0 ? null : text;
+
+    // A blank source clears it (the dialog's empty field); null leaves it as it is.
+    private static string? SourceAfter(string? requested, string? current)
+    {
+        if (requested is null)
+        {
+            return current;
+        }
+
+        return string.IsNullOrWhiteSpace(requested) ? null : requested.Trim();
+    }
 
     private sealed record LockedMeeting(Guid Id, Guid ProjectId, int Revision, string Title, DateTimeOffset StartedAt, int? DurationMinutes, string? Source, string Summary, string Transcript);
 
