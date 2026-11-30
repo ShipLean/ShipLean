@@ -32,6 +32,7 @@ public sealed partial class SprintDemoPrompt : ISprintDemoPrompt
             ["max_video_mb"] = (upload.MaxVideoBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture),
             ["curl_command"] = $"curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@demo.mp4 '{InUrl(upload.Url)}'",
             ["demo_item"] = InText(upload.ItemKey),
+            ["demo_image"] = DemoImage.Reference,
             ["sprint_name"] = InText(upload.SprintName),
             ["environment_block"] = EnvironmentBlock(data.Project.Environment, channel),
             ["logo_block"] = LogoBlock(brand),
