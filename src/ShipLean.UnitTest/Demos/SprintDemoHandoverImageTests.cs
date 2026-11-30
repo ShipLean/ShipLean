@@ -113,6 +113,20 @@ public partial class SprintDemoHandoverImageTests
     }
 
     [Test]
+    public void HandoverPrompt_ShouldWaitForPostgresBetweenDockerRunAndTheCheck()
+    {
+        var text = Part("tools");
+        var run = text.IndexOf("docker run -d", StringComparison.Ordinal);
+        var wait = text.IndexOf("pg_isready -q -h 127.0.0.1 -U postgres", StringComparison.Ordinal);
+        var check = text.IndexOf("demo-image-check\n", StringComparison.Ordinal);
+
+        run.ShouldBeGreaterThan(-1);
+        wait.ShouldBeGreaterThan(run);
+        check.ShouldBeGreaterThan(wait);
+        text.ShouldContain("--shm-size=1g --memory 8g");
+    }
+
+    [Test]
     public void SessionPrompt_ShouldNotMentionDocker()
     {
         var text = Render(DemoPromptChannel.Session);

@@ -6,9 +6,10 @@ Check `docker version`. **If it prints a server version, use the image** (With D
 docker pull {{demo_image}}
 docker rm -f demo-{{demo_item}} 2>/dev/null || true
 GITDIR=$(git rev-parse --path-format=absolute --git-common-dir)
-docker run -d --init --shm-size=1g --name demo-{{demo_item}} --user "$(id -u):$(id -g)" \
+docker run -d --init --shm-size=1g --memory 8g --name demo-{{demo_item}} --user "$(id -u):$(id -g)" \
   -v "$PWD:$PWD" -v "$GITDIR:$GITDIR" -v sprint-demo-cache:/cache -w "$PWD" \
   {{demo_image}} sleep infinity
+for i in $(seq 60); do docker exec demo-{{demo_item}} pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 1; done
 docker exec demo-{{demo_item}} demo-image-check
 ```
 
@@ -16,7 +17,7 @@ If the folder is not a git checkout, leave out the `GITDIR` mount. Everything th
 
 **Remove the container at the end, also when anything fails.** Run `docker rm -f demo-{{demo_item}}` as your last step, and before you stop on an error. The `sprint-demo-cache` volume keeps the package caches between demos and holds no credentials; leave it.
 
-If the pull, `docker run` or `demo-image-check` fails, remove the container (`docker rm -f demo-{{demo_item}}`), then use Without Docker. If that fails too, `comment` on `{{demo_item}}` with the exact failure and stop.
+If the pull, `docker run` or `demo-image-check` fails (the check runs only after Postgres answers, so a failure then is real), remove the container (`docker rm -f demo-{{demo_item}}`), then use Without Docker. If that fails too, `comment` on `{{demo_item}}` with the exact failure and stop.
 
 **Without Docker.** Check `ffmpeg`, Playwright and Python 3.10 or later. Install what is missing under `~/.local/demo-tools`:
 

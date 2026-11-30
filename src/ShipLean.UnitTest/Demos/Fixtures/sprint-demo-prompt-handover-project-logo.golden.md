@@ -123,9 +123,10 @@ Check `docker version`. **If it prints a server version, use the image** (With D
 docker pull ghcr.io/shiplean/shiplean-demo@sha256:70ebd6b374cb5e82503649d36ab9c15a51dc8b1445c2b503663e08c4dd3d6a81
 docker rm -f demo-BAU-7 2>/dev/null || true
 GITDIR=$(git rev-parse --path-format=absolute --git-common-dir)
-docker run -d --init --shm-size=1g --name demo-BAU-7 --user "$(id -u):$(id -g)" \
+docker run -d --init --shm-size=1g --memory 8g --name demo-BAU-7 --user "$(id -u):$(id -g)" \
   -v "$PWD:$PWD" -v "$GITDIR:$GITDIR" -v sprint-demo-cache:/cache -w "$PWD" \
   ghcr.io/shiplean/shiplean-demo@sha256:70ebd6b374cb5e82503649d36ab9c15a51dc8b1445c2b503663e08c4dd3d6a81 sleep infinity
+for i in $(seq 60); do docker exec demo-BAU-7 pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 1; done
 docker exec demo-BAU-7 demo-image-check
 ```
 
@@ -133,7 +134,7 @@ If the folder is not a git checkout, leave out the `GITDIR` mount. Everything th
 
 **Remove the container at the end, also when anything fails.** Run `docker rm -f demo-BAU-7` as your last step, and before you stop on an error. The `sprint-demo-cache` volume keeps the package caches between demos and holds no credentials; leave it.
 
-If the pull, `docker run` or `demo-image-check` fails, remove the container (`docker rm -f demo-BAU-7`), then use Without Docker. If that fails too, `comment` on `BAU-7` with the exact failure and stop.
+If the pull, `docker run` or `demo-image-check` fails (the check runs only after Postgres answers, so a failure then is real), remove the container (`docker rm -f demo-BAU-7`), then use Without Docker. If that fails too, `comment` on `BAU-7` with the exact failure and stop.
 
 **Without Docker.** Check `ffmpeg`, Playwright and Python 3.10 or later. Install what is missing under `~/.local/demo-tools`:
 
