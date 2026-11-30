@@ -147,8 +147,8 @@
   const teamCapacity = s => (Object.keys(s.capacity).length ? sum(s.capacity) : null); // null = no entries, use velocity
   const committed = id => items.filter(i => i.sprint === id).reduce((a, i) => a + i.points, 0);
 
-  const typeLetter = { epic: 'E', feature: 'F', story: 'S', bug: 'B', task: 'T', action: 'A' };
-  const typeName = { epic: 'Epic', feature: 'Feature', story: 'User Story', bug: 'Bug', task: 'Task', action: 'Action item' };
+  const typeLetter = { epic: 'E', feature: 'F', story: 'S', bug: 'B', task: 'T', action: 'A', meeting: 'M' };
+  const typeName = { epic: 'Epic', feature: 'Feature', story: 'User Story', bug: 'Bug', task: 'Task', action: 'Action item', meeting: 'Meeting' };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const tIcon = t => `<span class="ti ${t}" title="${typeName[t]}">${typeLetter[t]}</span>`;
   const st = s => `<span class="st ${stateCategory[s]}">${s}</span>`;
@@ -160,6 +160,9 @@
   // Shell: the side menu (project picker + navigation) and the top bar (where you are, who else is here, Live).
   // Pages keep calling SL.appBar(active) where the old top bar went; the rest of the page moves into .main.
   const page = (location.pathname.split('/').pop() || 'planning.html').replace('.html', '');
+  // Meetings (SHIP-2339) is off by default per project (D17), so the side menu shows it only on the meeting screens
+  // or with ?meetings; ?off is a project with it turned off.
+  const showMeetings = (['meetings', 'meeting'].includes(page) || new URLSearchParams(location.search).has('meetings')) && !new URLSearchParams(location.search).has('off');
   const crumbsFor = {
     backlog: ['Backlogs', 'Stories'], planning: ['Backlogs', 'Stories', 'Planning'], features: ['Backlogs', new URLSearchParams(location.search).get('level') === 'epics' ? 'Epics' : 'Features'],
     'sprint-backlog': ['Sprints', 'Sprint 24', 'Backlog'], capacity: ['Sprints', 'Sprint 24', 'Capacity'], sprints: ['Sprints', 'All sprints'], 'sprint-end': ['Sprints', 'Sprint 24'],
@@ -169,6 +172,7 @@
     inspection: ['Inspection', { leadtime: 'Lead time', period: 'Lead time', quality: 'Quality', cost: 'Cost', json: 'Overview' }[new URLSearchParams(location.search).get('view')] || 'Overview'],
     'new-project': ['New project'], instance: ['Instance settings'], profile: ['Your profile'],
     prompts: ['Ways of working'],
+    meetings: ['Meetings'], meeting: ['Meetings', new URLSearchParams(location.search).get('key') || 'SHIP-181'],
     decisions: new URLSearchParams(location.search).get('state') === 'feature' ? ['Backlogs', 'Features', 'SHIP-101'] : ['Backlogs', 'SHIP-141'],
   };
   // Detail pages: under 900px ‹ back takes the left of the top bar and Menu moves to the far right, after Search
@@ -176,7 +180,7 @@
   const backFor = {
     'work-item': ['backlog.html', 'Stories backlog'], feature: ['features.html', 'Features backlog'],
     decisions: new URLSearchParams(location.search).get('state') === 'feature' ? ['features.html', 'Features backlog'] : ['backlog.html', 'Stories backlog'],
-    attachment: ['feature.html', 'SHIP-101'], 'retro-item': ['retros-features.html', 'Features'],
+    attachment: ['feature.html', 'SHIP-101'], meeting: ['meetings.html', 'Meetings'], 'retro-item': ['retros-features.html', 'Features'],
   };
   // Pages that belong to the install or to you, not to a project: the breadcrumb starts at ShipLean and there's no Live dot.
   const instanceLevel = new Set(['new-project', 'instance', 'profile']);
@@ -218,6 +222,7 @@
       ${link('retros', '↺', 'Retrospectives', 'retros.html')}
       ${active === 'retros' ? `<div class="navgrp d-only">${link(page === 'retros' ? 'retros' : 'retros-search', '', 'Search', 'retros.html', true) + link(page === 'retro-item' ? 'retro-item' : 'retros-features', '', 'Features', 'retros-features.html', true) + link('retro-insights', '', 'Insights <span class="chip warn" style="height:16px;margin-left:auto">3 recurring</span>', 'retro-insights.html', true)}</div>` : ''}
       ${lvls('Retrospectives', [['Search', 'retros.html', page === 'retros'], ['Features', 'retros-features.html', page === 'retros-features' || page === 'retro-item'], ['Insights <span class="dot warn" title="3 recurring themes"></span>', 'retro-insights.html', page === 'retro-insights']])}
+      ${!showMeetings ? '' : link('meetings', '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><path d="M2.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2V9a2 2 0 0 1-2 2H7l-3 2.5V11a2 2 0 0 1-1.5-2z"/></svg>', 'Meetings', 'meetings.html')}
       ${link('inspection', '◔', 'Inspection', 'inspection.html')}
       ${active === 'inspection' ? `<div class="navgrp d-only">${inspectionSubs.map(([id, label, href]) => link(id, '', label, href, true)).join('')}</div>` : ''}
       ${lvls('Inspection', inspectionSubs.map(([id, label, href]) => [label, href, id === inspView]))}

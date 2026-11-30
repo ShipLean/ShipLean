@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates images/<name>.<theme>.png: the touch shell (SHIP-713), the work item page (SHIP-714, item-* and
 # feature-*), the boards (SHIP-719: board-*, features-board-*, epics-board-*) and the sprint Retro tab
-# (SHIP-727: sprint-retro-*), Retrospective insights (SHIP-731: insights-*), Retrospectives › Features (SHIP-728: retros-features-*), Your profile (SHIP-733: profile-*), Retrospectives search (SHIP-730: retro-search-*), the Feature board (SHIP-722: fboard-*) and the sprint Taskboard (SHIP-725: tboard-*) and All sprints (SHIP-1807: sprints-*), Sprint capacity (SHIP-1808: capacity-*), Project settings (SHIP-1809: settings-*, with the Stories board settings) and the Sprint demo tab (SHIP-1810: demo-*)
+# (SHIP-727: sprint-retro-*), Retrospective insights (SHIP-731: insights-*), Retrospectives › Features (SHIP-728: retros-features-*), Your profile (SHIP-733: profile-*), Retrospectives search (SHIP-730: retro-search-*), the Feature board (SHIP-722: fboard-*) and the sprint Taskboard (SHIP-725: tboard-*) and All sprints (SHIP-1807: sprints-*), Sprint capacity (SHIP-1808: capacity-*), Project settings (SHIP-1809: settings-*, with the Stories board settings), the Sprint demo tab (SHIP-1810: demo-*) and Meetings (SHIP-2339: meetings, meeting-*)
 # on the reference screens at 390 × 844,
 # 2× scale, and the page stories' phone screens kept in this folder
 # (an address starting ./, such as SHIP-715's attachment.html).
@@ -241,6 +241,11 @@ declare -A shots=(
   [tboard-settings]="taskboard.html?dialog=settings&pane=styles"
   [tboard-settings-fields]="taskboard.html?dialog=settings"
   [tboard-settings-tags]="taskboard.html?dialog=settings&pane=tags"
+  # Meetings (SHIP-2339): the list, one meeting, Match… as a bottom sheet, and the transcript editor
+  [meetings]="meetings.html"
+  [meeting]="meeting.html"
+  [meeting-match]="meeting.html?resolve"
+  [meeting-redact]="meeting.html?edit"
   # Decisions and questions on the work item page (SHIP-922). ?from=<row> with ?shot hides what is above that row.
   [decisions]="decisions.html?state=waiting"
   [decisions-section]="decisions.html?state=waiting&at=Decisions"

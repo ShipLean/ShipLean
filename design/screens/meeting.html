@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShipLean · Meeting (reference)</title>
+<!--
+  SHIP-2339 meeting page: /p/SHIP/meetings/SHIP-181 (and /items/SHIP-181 redirects here, D16).
+  Uses ../tokens.css, shiplean.css, shared.js, meetings-data.js and meetings.css; no build step.
+  A meeting is not a work item to the user (D1): no state, assignee, estimate, sprint or board. The layout borrows the
+  work item form's shape: a header, a main column (summary, transcript, discussion) and a rail (attendees, links,
+  attachments, history). Links, attachments and comments are the existing work item ones on the meeting's key (D12).
+  Transcript and summary edits are hard overwrites (D5): Save asks first, history records who and when, never the text.
+  Working: Summary View/Edit, Show/Hide transcript, Edit transcript, Redact selection, Save → the warning → Overwrite,
+  Match… on a text attendee (pick a member or keep as text), Make text on a member, + Add link.
+  States: ?key=SHIP-183 is the just-uploaded meeting (no links, three names kept as text); ?open shows the transcript;
+  ?edit opens the transcript editor with a redaction selected; ?confirm opens the overwrite warning; ?redacted is after
+  the save; ?resolve opens Match… on "T. Okafor" (SHIP-183); ?off is Meetings turned off.
+-->
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shiplean.css">
+<script src="shared.js"></script>
+<script src="meetings-data.js"></script>
+<link rel="stylesheet" href="meetings.css">
+<style>
+.mh { flex: none; display: grid; gap: 4px; padding: var(--space-2) var(--space-4) var(--space-3); background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.back { color: var(--color-muted); text-decoration: none; font-size: var(--text-sm); }
+.back:hover { color: var(--color-accent); text-decoration: underline; }
+.mh-title { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
+.mh-title h1 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-semibold); line-height: 1.3; min-width: 0; }
+.mh-title .ti { width: 20px; height: 20px; font-size: 11px; }
+.mh-meta { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; font-size: var(--text-sm); color: var(--color-muted); }
+.mh-meta b { color: var(--color-text); font-weight: var(--weight-medium); }
+.mh-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .6; }
+.wi-split { grid-template-columns: minmax(0, 1fr) calc(var(--rail-width) + 72px); }
+.wi-main { background: var(--color-surface); }
+.sec { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+.sec:last-child { border-bottom: 0; }
+.sec-h { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; flex-wrap: wrap; }
+.sec-h h2 { margin: 0; font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.sec-h .seg { height: 24px; } .sec-h .seg button { font-size: var(--text-xs); padding: 0 8px; }
+.md { max-width: 780px; font-size: var(--text-base); }
+.md p { margin: 0 0 6px; } .md ul { margin: 0 0 8px; padding-left: 20px; } .md li { margin: 1px 0; }
+.md > :last-child { margin-bottom: 0; }
+.md-edit textarea { width: 100%; max-width: 780px; min-height: 170px; font: var(--text-xs)/1.55 var(--font-mono); }
+
+.banner-unl { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; margin: var(--space-3) var(--space-4) 0; padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--color-warn) 45%, var(--color-border)); background: color-mix(in srgb, var(--color-warn) 10%, var(--color-surface)); border-radius: var(--radius-md); font-size: var(--text-sm); }
+.banner-unl b { font-weight: var(--weight-semibold); }
+.banner-unl .todo { display: flex; gap: 14px; flex-wrap: wrap; color: var(--color-muted); font-size: var(--text-xs); flex-basis: 100%; }
+.banner-unl .todo span::before { content: "○ "; }
+.banner-unl .todo span.ok::before { content: "✓ "; color: var(--color-ok); }
+
+/* Transcript: text with speaker names, kept exactly as given (D9). Display only bolds a leading "Name:" / time. */
+.tr-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-xs); color: var(--color-muted); }
+.tr { max-width: 860px; display: grid; gap: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg); max-height: 460px; overflow: auto; }
+.tr p { margin: 0; display: grid; grid-template-columns: 58px 150px minmax(0, 1fr); gap: var(--space-2); padding: 6px var(--space-3); font-size: var(--text-sm); line-height: 1.5; border-top: 1px solid color-mix(in srgb, var(--color-border) 45%, transparent); }
+.tr p:first-child { border-top: 0; }
+.tr .tm { font: var(--text-xs)/1.9 var(--font-mono); color: var(--color-muted); }
+.tr .sp { font-weight: var(--weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr .sp.txt { font-weight: var(--weight-medium); color: var(--color-muted); }
+.red { padding: 0 4px; border-radius: var(--radius-xs); background: var(--color-surface-2); color: var(--color-muted); font: var(--text-xs) var(--font-mono); }
+.collapsed { display: flex; align-items: center; gap: var(--space-2); max-width: 860px; padding: var(--space-2) var(--space-3); border: 1px dashed var(--color-border); border-radius: var(--radius-md); font-size: var(--text-sm); color: var(--color-muted); }
+.warnbox { display: flex; gap: var(--space-2); align-items: flex-start; max-width: 860px; padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--color-danger) 45%, var(--color-border)); background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface)); border-radius: var(--radius-md); font-size: var(--text-sm); }
+.warnbox .i { color: var(--color-danger); font-weight: 700; }
+.tr-edit { display: grid; gap: var(--space-2); max-width: 860px; }
+.tr-edit textarea { width: 100%; min-height: 300px; font: var(--text-xs)/1.7 var(--font-mono); }
+.tr-edit .row, .row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.btn.danger { background: var(--color-danger); border-color: var(--color-danger); color: #fff; }
+.btn.danger-o { color: var(--color-danger); }
+
+.comments { list-style: none; margin: 0; padding: 0; display: grid; max-width: 780px; }
+.cm { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+.cm:first-child { border-top: 0; padding-top: 0; }
+.cm-h { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--text-sm); }
+.cm-h b { font-weight: var(--weight-semibold); }
+.cm p { margin: 2px 0 0; font-size: var(--text-sm); }
+.av.agent { background: var(--color-surface-2); color: var(--color-text); }
+.wikey { font-family: var(--font-mono); font-size: var(--text-xs); }
+
+/* Rail */
+.wi-side { gap: var(--space-4); }
+.sec-h2 { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.lst { list-style: none; margin: 0; padding: 0; display: grid; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: visible; }
+.lst > li { position: relative; display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px 0 var(--space-2); border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); font-size: var(--text-sm); }
+.lst > li:first-child { border-top: 0; }
+.lst > li.lgrp { min-height: 22px; background: color-mix(in srgb, var(--color-surface-2) 50%, var(--color-surface)); font-size: var(--text-2xs); font-weight: var(--weight-semibold); color: var(--color-muted); text-transform: uppercase; letter-spacing: .05em; }
+.lst .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); text-decoration: none; }
+.lst a.t:hover { color: var(--color-accent); text-decoration: underline; }
+.lst .ext { width: 16px; text-align: center; color: var(--color-muted); flex: none; }
+.lst .meta { font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
+.lst .chip { height: 17px; font-size: var(--text-2xs); }
+.lst li.on { background: var(--color-accent-soft); }
+.empty-line { font-size: var(--text-sm); color: var(--color-muted); }
+.pop { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; width: 300px; display: grid; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-raised, 0 10px 30px rgb(0 0 0 / .2)); overflow: hidden; }
+.pop header { padding: var(--space-2) var(--space-3); font-size: var(--text-sm); border-bottom: 1px solid var(--color-border); display: grid; gap: 6px; }
+.pop header .field { width: 100%; }
+.pop ul { list-style: none; margin: 0; padding: 4px 0; }
+.pop li { display: flex; align-items: center; gap: 8px; padding: 6px var(--space-3); font-size: var(--text-sm); cursor: pointer; }
+.pop li:hover, .pop li.sug { background: var(--color-accent-soft); }
+.pop li .why { margin-left: auto; font-size: var(--text-2xs); color: var(--color-muted); }
+.pop footer { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--color-border); background: var(--color-bg); font-size: var(--text-xs); color: var(--color-muted); }
+.revs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.revs li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px; font-size: var(--text-sm); }
+.revs .w { font-size: var(--text-xs); color: var(--color-muted); }
+.revs .n { font-size: var(--text-xs); color: var(--color-muted); }
+.revs li.fresh b { background: color-mix(in srgb, var(--color-warn) 25%, transparent); }
+.dialog ul.facts { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--text-sm); }
+.dialog .big { font-size: var(--text-md); font-weight: var(--weight-semibold); margin: 0; }
+.dialog .diffline { font: var(--text-xs)/1.6 var(--font-mono); padding: 6px 10px; border-radius: var(--radius-sm); background: var(--color-bg); border: 1px solid var(--color-border); }
+.dialog .diffline del { color: var(--color-danger); }
+.dialog .diffline ins { text-decoration: none; color: var(--color-ok); }
+@media (min-width: 901px) { [data-untie] { opacity: 0; } .lst li:hover [data-untie], [data-untie]:focus { opacity: 1; } }
+@media (max-width: 900px) {
+  .wi-split { grid-template-columns: minmax(0, 1fr); }
+  /* Phone: one column in reading order: summary, attendees, links, files, then transcript, discussion, history */
+  .split.wi-split { overflow: auto; display: flex; flex-direction: column; }
+  .split.wi-split > .scroll, .rail.wi-side { display: contents; }
+  .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; } .o7 { order: 7; }
+  .rail.wi-side > section { padding: var(--space-3); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); background: var(--color-bg); }
+  .wi-main > .sec { background: var(--color-surface); }
+  .tr p { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .tr .sp { display: flex; gap: 8px; align-items: baseline; }
+  .tr .tm { order: 2; }
+  .pop { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .pop li { min-height: 44px; }
+  .mh-title h1 { flex-basis: 100%; order: 3; }
+}
+</style>
+</head>
+<body>
+<div id="appbar"></div>
+<div id="page" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+<script>
+(() => {
+  const { people, esc, av, tIcon, toast } = SL;
+  const params = new URLSearchParams(location.search);
+  const $ = id => document.getElementById(id);
+  const KEY = params.has('resolve') ? 'SHIP-183' : (MT.detail[params.get('key')] ? params.get('key') : 'SHIP-181');
+  document.getElementById('appbar').outerHTML = SL.appBar('meetings').replace('<b>SHIP-181</b>', `<b>${KEY}</b>`);
+  const m = MT.meetings.find(x => x.key === KEY), d = MT.detail[KEY];
+  const PHONE = '07700 900 412';
+  const ui = {
+    summary: 'view', open: params.has('open') || params.has('edit') || params.has('confirm') || params.has('redacted'),
+    editing: params.has('edit') || params.has('confirm'), confirm: params.has('confirm'),
+    redacted: params.has('redacted'), resolve: params.has('resolve') ? 1 : null,
+  };
+  const attendees = m.attendees.map(a => typeof a === 'string' ? { member: a, was: KEY === 'SHIP-181' && a === 'tom' ? 'T. Okafor' : people[a].name } : { text: a.text });
+  const links = [...d.links];
+  const history = [...d.history];
+  if (ui.redacted) history.unshift({ by: 'priya', when: 'Sat 24 Oct, 10:42', what: 'Transcript edited', note: 'Only who and when are kept.', fresh: true });
+  const agentAv = '<span class="av agent" title="Agent">⌁</span>';
+  const who = b => b === 'agent' ? [agentAv, 'Claude Code <span class="chip" style="height:16px">agent</span>'] : [av(b), people[b].name];
+  const txtAv = t => `<span class="av txt">${esc(t.replace(/[^A-Za-z0-9]/g, '').slice(0, 1).toUpperCase())}</span>`;
+  const mdLite = s => s.split('\n\n').map(b => b.startsWith('- ') ? `<ul>${b.split('\n').map(l => `<li>${l.slice(2)}</li>`).join('')}</ul>` : `<p>${b}</p>`).join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(SHIP-\d+)/g, '<a class="wikey" href="#">$1</a>');
+  const speakerIsMember = s => Object.values(people).some(p => p.name === s);
+  const words = d.transcript.reduce((n, [, , t]) => n + t.split(/\s+/).length, 0);
+  const rawText = () => d.transcript.map(([s, t, x]) => `[${t}] ${s}: ${x}`).join('\n');
+
+  function header() {
+    const [aAv, aName] = who(d.addedBy.startsWith('Claude') ? 'agent' : 'priya');
+    return `<section class="mh" aria-label="Meeting header">
+      <a class="back d-only" style="display:inline" href="meetings.html">← Meetings</a>
+      <div class="mh-title">${tIcon('meeting')}<span class="key">${KEY}</span><h1>${esc(m.title)}</h1><span class="spacer"></span>
+        <button class="btn" type="button">Edit details</button>
+        <button class="btn ghost" type="button" title="Copy link">Copy link</button></div>
+      <div class="mh-meta"><span><b>${m.day} 2026</b>, ${m.time}–${d.ended}</span><span class="dot"></span><span>${m.dur} min</span><span class="dot"></span><span>${m.source}</span><span class="dot"></span><span>Added by ${aName.replace(/<span.*$/, '')} through <code>${d.addedVia}</code>, ${d.addedWhen}</span></div>
+    </section>`;
+  }
+
+  function banner() {
+    if (links.length) return '';
+    const txt = attendees.filter(a => a.text).length;
+    return `<div class="banner-unl" role="note" data-testid="meeting-unlinked"><b>Not linked to any work yet.</b><span>Link it to the features, stories and bugs it touched, so they show this meeting and agents get its summary in their briefs.</span><span class="spacer"></span><button class="btn tiny primary" type="button" data-add-link>+ Add link</button>
+      <div class="todo"><span>Links</span><span class="${txt ? '' : 'ok'}">${txt ? `${txt} names kept as text` : 'Attendees'}</span><span>Files shared in the call</span><span>Anything to redact</span></div></div>`;
+  }
+
+  function summarySec() {
+    return `<section class="sec o1"><header class="sec-h"><h2>Summary</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Summary mode"><button type="button" data-sum="view" aria-pressed="${ui.summary === 'view'}">View</button><button type="button" data-sum="edit" aria-pressed="${ui.summary === 'edit'}">Edit</button></div></header>
+      ${ui.summary === 'view' ? `<div class="md">${mdLite(d.summaryMd)}</div>` : `<div class="md-edit"><textarea class="field" aria-label="Summary (Markdown)">${esc(d.summaryMd)}</textarea>
+        <div class="row"><button class="btn primary" type="button" data-save="summary">Save summary…</button><button class="btn ghost" type="button" data-sum="view">Cancel</button><span class="xs muted">Markdown. Saving overwrites the old summary for good.</span></div></div>`}
+    </section>`;
+  }
+
+  function transcriptSec() {
+    const head = `<header class="sec-h"><h2>Transcript</h2><span class="cnt">${d.transcript.length} lines · ${words} words</span><span class="xs muted">As ${m.source} gave it</span><span class="spacer"></span>
+      ${ui.editing ? '' : `<button class="btn tiny" type="button" data-toggle-tr>${ui.open ? 'Hide' : 'Show'}</button><button class="btn tiny" type="button" data-edit-tr>Edit</button>`}</header>`;
+    if (ui.editing) {
+      const raw = rawText();
+      return `<section class="sec o5" id="trSec">${head}
+        <div class="tr-edit">
+          <div class="warnbox"><span class="i">!</span><span><b>Saving overwrites the transcript.</b> The old text isn't kept anywhere: not in history, search or the backups ShipLean controls. History records only that you edited it. Select text and press Redact, or edit freely.</span></div>
+          <textarea class="field" id="trIn" aria-label="Transcript" spellcheck="false">${esc(raw)}</textarea>
+          <div class="row"><button class="btn" type="button" id="redact" title="Replace the selected text with [redacted]">Redact selection</button><span class="xs muted" id="selInfo">Selected: “${PHONE}”</span><span class="spacer"></span><button class="btn ghost" type="button" data-cancel-tr>Cancel</button><button class="btn primary" type="button" data-save="transcript">Save transcript…</button></div>
+        </div></section>`;
+    }
+    if (!ui.open) return `<section class="sec o5" id="trSec">${head}<div class="collapsed">Collapsed: transcripts are long. ${d.transcript[0][0]} opens with “${esc(d.transcript[0][2].slice(0, 70))}…”</div></section>`;
+    return `<section class="sec o5" id="trSec">${head}<div class="tr" role="log" aria-label="Transcript">${d.transcript.map(([s, t, x]) => {
+      const text = ui.redacted ? esc(x).replace(PHONE, '<span class="red">[redacted]</span>') : esc(x);
+      return `<p><span class="tm">${t}</span><span class="sp${speakerIsMember(s) ? '' : ' txt'}" title="${esc(s)}">${esc(s)}</span><span>${text}</span></p>`;
+    }).join('')}</div>
+      ${ui.redacted ? '<div class="tr-bar"><span>Edited by Priya Shah, Sat 24 Oct, 10:42. The text before the edit can\'t be shown: it no longer exists.</span></div>' : ''}</section>`;
+  }
+
+  function discussion() {
+    return `<section class="sec o6"><header class="sec-h"><h2>Discussion</h2><span class="cnt">${d.comments.length}</span><span class="xs muted">Agents note here what they did with the meeting</span></header>
+      ${d.comments.length ? `<ul class="comments">${d.comments.map(([b, w, t]) => { const [a, n] = who(b); return `<li class="cm">${a}<div><div class="cm-h"><b>${n}</b><span class="xs muted">${w}</span></div><p>${esc(t).replace(/(SHIP-\d+)/g, '<a class="wikey" href="#">$1</a>')}</p></div></li>`; }).join('')}</ul>` : '<span class="empty-line">No comments yet.</span>'}
+      <div class="row" style="max-width:780px"><textarea class="field" style="flex:1;min-height:40px" placeholder="Add a comment… @ to mention" aria-label="Comment"></textarea></div></section>`;
+  }
+
+  function attendeesSec() {
+    const rows = attendees.map((a, i) => {
+      if (a.member) return `<li data-i="${i}">${av(a.member)}<span class="t">${people[a.member].name}</span><button class="btn ghost tiny" type="button" data-untie="${i}" title="Turn back into the name as transcribed">Make text</button></li>`;
+      const pop = ui.resolve === i ? `<div class="pop" role="dialog" aria-label="Match ${esc(a.text)} to a member">
+          <header><span>Match <b>“${esc(a.text)}”</b> to a project member</span><input class="field" type="search" placeholder="Search members" value="" aria-label="Search members"></header>
+          <ul role="listbox">${Object.entries(people).map(([id, p]) => `<li role="option" data-pick="${id}" class="${id === 'tom' && a.text === 'T. Okafor' ? 'sug' : ''}">${av(id)}<span>${p.name}</span>${id === 'tom' && a.text === 'T. Okafor' ? '<span class="why">Surname matches</span>' : ''}</li>`).join('')}</ul>
+          <footer><span>Guests and unknown speakers can stay as text.</span><span class="spacer"></span><button class="btn tiny" type="button" data-close-pop>Keep as text</button></footer></div>` : '';
+      return `<li data-i="${i}"${ui.resolve === i ? ' class="on"' : ''}>${txtAv(a.text)}<span class="t" title="Kept as the transcript gave it">${esc(a.text)}</span><span class="chip">Text</span><button class="btn tiny" type="button" data-match="${i}">Match…</button>${pop}</li>`;
+    }).join('');
+    const nText = attendees.filter(a => a.text).length;
+    return `<section class="o2"><div class="sec-h2"><span class="overline">Attendees</span><span class="cnt">${attendees.length}</span></div>
+      <ul class="lst">${rows}</ul>
+      <p class="hint">${nText ? `${nText} name${nText > 1 ? 's' : ''} kept as text: no single member matched. Match one, or leave guests as text.` : 'Every name matched a member.'}</p></section>`;
+  }
+
+  function linksSec() {
+    const meetings = links.filter(l => l.type === 'meeting'), work = links.filter(l => l.type !== 'meeting');
+    const n = links.length + d.urls.length;
+    return `<section class="o3"><div class="sec-h2"><span class="overline">Links</span><span class="cnt">${n}</span><span class="spacer"></span><button class="btn ghost tiny" type="button" data-add-link>+ Add link</button></div>
+      ${n ? `<ul class="lst">
+        ${work.length ? `<li class="lgrp">Related work</li>${work.map(l => `<li>${tIcon(l.type)}<a class="wikey" href="#">${l.key}</a><a class="t" href="#">${esc(l.title)}</a><span class="st ${SL.stateCategory[l.state]}" title="${l.state}"></span><button class="ib rm" type="button" aria-label="Remove link">✕</button></li>`).join('')}` : ''}
+        ${meetings.length ? `<li class="lgrp">Meetings</li>${meetings.map(l => `<li>${tIcon('meeting')}<a class="t" href="meeting.html?key=${l.key}">${esc(l.title)}</a><span class="meta">${l.day}</span></li>`).join('')}` : ''}
+        ${d.urls.length ? `<li class="lgrp">External URL</li>${d.urls.map(u => `<li><span class="ext">↗</span><a class="t" href="#">${u.title}</a><span class="meta">${u.host}</span></li>`).join('')}` : ''}
+      </ul>` : '<span class="empty-line">No links yet.</span>'}</section>`;
+  }
+
+  function filesSec() {
+    return `<section class="o4"><div class="sec-h2"><span class="overline">Attachments</span><span class="cnt">${d.files.length}</span><span class="spacer"></span><button class="btn ghost tiny" type="button">+ Attach</button></div>
+      ${d.files.length ? `<ul class="lst">${d.files.map(([nm, sz]) => `<li><span class="ext">▤</span><a class="t" href="#">${nm}</a><span class="meta">${sz}</span></li>`).join('')}</ul>` : '<span class="empty-line">No files. Add the slides, documents and chat files shared in the call.</span>'}</section>`;
+  }
+
+  function historySec() {
+    return `<section class="o7"><div class="sec-h2"><span class="overline">History</span><span class="cnt">${history.length}</span></div>
+      <ol class="revs">${history.map(h => { const [a, n] = who(h.by); return `<li${h.fresh ? ' class="fresh"' : ''}>${a}<div><b>${h.what}</b><div class="w">${n.replace(/<span.*$/, '')} · ${h.when}</div>${h.note ? `<div class="n">${h.note}</div>` : ''}</div></li>`; }).join('')}</ol></section>`;
+  }
+
+  function dialog() {
+    if (!ui.confirm) return '';
+    return `<div class="backdrop"><div class="dialog" role="alertdialog" aria-labelledby="dlgT" style="width:min(520px,100%)">
+      <header><h2 id="dlgT">Overwrite the transcript?</h2></header>
+      <div class="body">
+        <p class="big">This can't be undone. The old text is gone for good.</p>
+        <div class="diffline">[00:02:10] Sam Rivera: … his personal mobile, <del>${PHONE}</del> <ins>[redacted]</ins>, and said …</div>
+        <ul class="facts">
+          <li>1 change in 1 line. Nobody can see or restore the text you removed: not you, not an admin, not an agent.</li>
+          <li>History will say <b>Priya Shah edited the transcript</b> and when, not what changed.</li>
+          <li>Older ShipLean backups keep it until they age out (<a href="#">how backups work</a>).</li>
+        </ul>
+      </div>
+      <footer><span class="spacer"></span><button class="btn ghost" type="button" data-no>Cancel</button><button class="btn danger" type="button" data-yes>Overwrite transcript</button></footer></div></div>`;
+  }
+
+  function render() {
+    if (params.has('off')) {
+      $('page').innerHTML = `<div class="scroll"><div class="emptybox"><span class="chip">Meetings are off</span><h2>Meetings are turned off for SHIP</h2><p>${KEY} is kept. A project admin can turn Meetings on in Settings › General to see it again.</p><div class="row"><a class="btn" href="settings.html?meetings">Open Settings</a></div></div></div>`;
+      return;
+    }
+    $('page').innerHTML = `${header()}${banner()}<div class="split wi-split"><div class="scroll wi-main">${summarySec()}${transcriptSec()}${discussion()}</div>
+      <aside class="rail wi-side" aria-label="Attendees, links, attachments and history">${attendeesSec()}${linksSec()}${filesSec()}${historySec()}</aside></div>${dialog()}`;
+    const ta = $('trIn');
+    if (ta) { const i = ta.value.indexOf(PHONE); if (i >= 0) { ta.focus(); ta.setSelectionRange(i, i + PHONE.length); const lineTop = ta.value.slice(0, i).split('\n').length - 3; ta.scrollTop = Math.max(0, lineTop * 20); } }
+  }
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button, li[data-pick]'); if (!t) return;
+    if (t.dataset.sum) { ui.summary = t.dataset.sum; render(); }
+    else if ('toggleTr' in t.dataset) { ui.open = !ui.open; render(); }
+    else if ('editTr' in t.dataset) { ui.editing = true; ui.open = true; render(); }
+    else if ('cancelTr' in t.dataset) { ui.editing = false; render(); }
+    else if (t.id === 'redact') { const ta = $('trIn'); const [a, b] = [ta.selectionStart, ta.selectionEnd]; if (a !== b) { ta.setRangeText('[redacted]', a, b, 'end'); $('selInfo').textContent = 'Replaced with [redacted]. Not saved yet.'; } }
+    else if (t.dataset.save) { ui.confirm = true; render(); }
+    else if ('no' in t.dataset) { ui.confirm = false; render(); }
+    else if ('yes' in t.dataset) { ui.confirm = false; ui.editing = false; ui.redacted = true; history.unshift({ by: 'priya', when: 'Sat 24 Oct, 10:42', what: 'Transcript edited', note: 'Only who and when are kept.', fresh: true }); render(); toast('Transcript overwritten. The old text is gone.'); }
+    else if (t.dataset.match) { ui.resolve = +t.dataset.match; render(); }
+    else if ('closePop' in t.dataset) { ui.resolve = null; render(); }
+    else if (t.dataset.pick) { const i = ui.resolve; attendees[i] = { member: t.dataset.pick, was: attendees[i].text }; ui.resolve = null; history.unshift({ by: 'priya', when: 'Sat 24 Oct, 10:40', what: `Attendee ${i + 1} · ${attendees[i].was} → ${people[t.dataset.pick].name} (member)`, fresh: true }); render(); toast(`${people[t.dataset.pick].name} is now an attendee as a member`); }
+    else if (t.dataset.untie) { const i = +t.dataset.untie; attendees[i] = { text: attendees[i].was }; toast(`Back to “${attendees[i].text}”, as transcribed`); render(); }
+    else if ('addLink' in t.dataset) { toast('Opens the usual Add link form'); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
