@@ -72,7 +72,8 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
             : await PatchOneAsync(scope, row, item.Changes, owned.GetValueOrDefault(item.Id) ?? [], cancellationToken);
     }
 
-    private static bool TouchesLinks(WorkItemChanges changes) => changes.AddLinks.Count > 0 || changes.RemoveLinkIds.Count > 0;
+    // Before Clean runs, so a list sent as an explicit null counts as empty here too.
+    private static bool TouchesLinks(WorkItemChanges changes) => changes.AddLinks is { Count: > 0 } || changes.RemoveLinkIds is { Count: > 0 };
 
     private static async Task PlaceBlocksAsync(WriteScope scope, IReadOnlyList<BatchWrite> live, IReadOnlyDictionary<Guid, WorkItemRow> rows, CancellationToken cancellationToken)
     {

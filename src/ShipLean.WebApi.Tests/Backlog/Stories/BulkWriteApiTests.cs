@@ -35,6 +35,22 @@ public class BulkWriteApiTests : ApiFixture
     }
 
     [Test]
+    public async Task Bulk_WhenLinkListsAreSentAsNull_ShouldTreatThemAsEmptyAndWrite()
+    {
+        var rows = await CreateManyAsync(Api, Project, 2, "NullLinks");
+        var changes = Points(3);
+        changes["addLinks"] = null;
+        changes["removeLinkIds"] = null;
+
+        var body = await BulkAsync(Api, Project, [.. rows.Select(r => Item(r.Id, r.Revision, (JsonObject)changes.DeepClone(), null))]);
+
+        Ids(body.GetProperty("written")).ShouldBe([rows[0].Id, rows[1].Id]);
+        await using var database = await OpenDatabaseAsync();
+        (await RowAsync(database, rows[0].Id)).Points.ShouldBe(3m);
+        (await RowAsync(database, rows[1].Id)).Points.ShouldBe(3m);
+    }
+
+    [Test]
     public async Task Bulk_WhenBlockMovedToTop_ShouldLandInRequestOrder()
     {
         var rows = await CreateManyAsync(Api, Project, 4, "Top");
