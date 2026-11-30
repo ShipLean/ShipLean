@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Links;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.WorkItems;
@@ -377,5 +379,36 @@ public class MeetingLinksBothWaysTests : ApiFixture
             statuses.ShouldBe([HttpStatusCode.Created, HttpStatusCode.Conflict], $"attempt {attempt}");
             (await LiveLinkRowsAsync(feature.Id, meeting.Id)).ShouldBe(1, $"attempt {attempt}");
         }
+    }
+
+    // Archiving from the end that did not make the link must tell both ends' open pages, since both list it.
+    [Test]
+    public async Task Archive_WhenMadeFromTheMeetingAndArchivedOnTheItem_ShouldPublishLinksChangedForBothEnds()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff");
+        (await LinkAsync(meeting.Id, feature.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var card = (await CardsOfAsync(feature.Id)).ShouldHaveSingleItem();
+        var seen = new Dictionary<Guid, TaskCompletionSource>
+        {
+            [feature.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            [meeting.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously),
+        };
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var onTimeout = timeout.Token.Register(() => Array.ForEach([.. seen.Values], s => s.TrySetCanceled()));
+        using var subscription = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(SeedIds.Projects.Ship, e =>
+        {
+            if (e is LinksChanged changed && seen.TryGetValue(changed.WorkItemId, out var source))
+            {
+                source.TrySetResult();
+            }
+
+            return Task.CompletedTask;
+        });
+
+        using var response = await Api.PostJsonAsync($"api/link-cards/{card.Id}/archive", new { });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+        await Task.WhenAll(seen.Values.Select(s => s.Task));
     }
 }

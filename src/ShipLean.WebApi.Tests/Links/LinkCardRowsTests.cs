@@ -90,7 +90,7 @@ public class LinkCardRowsTests
 
         var result = await _rows.ArchiveAsync(archived, Fetched.AddMinutes(3), CancellationToken.None);
 
-        result.ShouldBe((item, SeedIds.Projects.Ship));
+        result.ShouldBe((item, null, SeedIds.Projects.Ship));
         (await _rows.ListAsync(item, CancellationToken.None)).Select(r => r.Id).ShouldBe([first, second]);
         (await _rows.FindAsync(archived, CancellationToken.None)).ShouldBeNull();
         (await _rows.ArchiveAsync(archived, Fetched.AddMinutes(4), CancellationToken.None)).ShouldBeNull();

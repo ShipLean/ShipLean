@@ -138,8 +138,13 @@ public sealed class LinkCardsService(LinkCardRows rows, LinkSourceReader reader,
 
     public async Task ArchiveAsync(Guid linkId, CancellationToken cancellationToken = default)
     {
-        var (workItemId, projectId) = await rows.ArchiveAsync(linkId, clock.GetUtcNow(), cancellationToken) ?? throw ApiException.NotFound("That link does not exist.");
+        var (workItemId, targetId, projectId) = await rows.ArchiveAsync(linkId, clock.GetUtcNow(), cancellationToken) ?? throw ApiException.NotFound("That link does not exist.");
         await events.PublishAsync(new LinksChanged(projectId, workItemId));
+        if (targetId is { } other)
+        {
+            // A Related link with a meeting at either end lists on both ends, so the other end's list changed too.
+            await events.PublishAsync(new LinksChanged(projectId, other));
+        }
     }
 
     private async Task<LinkCardDto> CardAsync(Guid id, CancellationToken cancellationToken)

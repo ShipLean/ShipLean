@@ -16,7 +16,7 @@ namespace ShipLean.Application.Features.Links.Rows;
 // and every read skips archived rows. A write to an unknown or archived link changes nothing and answers false.
 public sealed class LinkCardRows(NpgsqlDataSource dataSource)
 {
-    private sealed record ArchivedRow(Guid WorkItemId, Guid ProjectId);
+    private sealed record ArchivedRow(Guid WorkItemId, Guid? TargetId, Guid ProjectId);
 
     private sealed record WorkItemLinkQueryRow(Guid Id, string TypeText, Guid WorkItemId, string Key, string Title, string ItemType, Guid StateId, string StateName, string StateCategory, DateTimeOffset? MeetingStartedAt, string? MeetingSummary);
 
@@ -201,8 +201,9 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
             new { workItemId, url, committedAt, prefix = PlanMarkers.CommitPrefix }, cancellationToken: cancellationToken)) > 0;
     }
 
-    // Hides a URL link or a link to a work item. Returns the work item it was on and that item's project, or null when it was unknown or already archived.
-    public async Task<(Guid WorkItemId, Guid ProjectId)?> ArchiveAsync(Guid id, DateTimeOffset at, CancellationToken cancellationToken)
+    // Hides a URL link or a link to a work item. Returns the work item it was on, the other end for a link to a work item (null for a URL link),
+    // and the project, or null when it was unknown or already archived.
+    public async Task<(Guid WorkItemId, Guid? TargetId, Guid ProjectId)?> ArchiveAsync(Guid id, DateTimeOffset at, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var row = await connection.QuerySingleOrDefaultAsync<ArchivedRow>(new CommandDefinition(
@@ -210,10 +211,10 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
             UPDATE work_item_link l SET archived_at = @at
             FROM work_item w
             WHERE l.id = @id AND l.archived_at IS NULL AND w.id = l.source_id
-            RETURNING l.source_id AS WorkItemId, w.project_id AS ProjectId
+            RETURNING l.source_id AS WorkItemId, l.target_id AS TargetId, w.project_id AS ProjectId
             """,
             new { id, at }, cancellationToken: cancellationToken));
-        return row is null ? null : (row.WorkItemId, row.ProjectId);
+        return row is null ? null : (row.WorkItemId, row.TargetId, row.ProjectId);
     }
 
     // The project of a work item, or null for an unknown one.
