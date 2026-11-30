@@ -8,7 +8,7 @@ namespace ShipLean.Application.Features.Backlog.Stories;
 
 // What the backlog write endpoints do: the access check first, then the checks every action shares, then the write.
 [RegisterPerRequest]
-public sealed partial class BacklogWriteCommands(IProjectAccess access, IWorkItemStore store, IWorkItemBatchWriter batch, IWorkItemBlockWriter blocks, IBacklogChecks checks)
+public sealed partial class BacklogWriteCommands(IProjectAccess access, IWorkItemBatchWriter batch, IWorkItemBlockWriter blocks, IBacklogChecks checks)
 {
     public async Task<BulkWriteResult> BulkAsync(Guid projectId, BulkWriteRequest request, CancellationToken cancellationToken)
     {
@@ -26,18 +26,9 @@ public sealed partial class BacklogWriteCommands(IProjectAccess access, IWorkIte
         }
 
         RequireNoBeforeWithinBlock(items);
-        foreach (var item in items)
-        {
-            var row = await store.GetAsync(item.Id, cancellationToken);
-            if (row.ProjectId != projectId)
-            {
-                throw ApiException.NotFound("Work item not found.");
-            }
-        }
-
         var options = items.Count > 1 ? WriteOptions.User with { Bulk = true } : WriteOptions.User;
         var writes = items.Select(i => new BatchWrite(i.Id, i.ExpectedRevision, i.Changes, i.Placement is { } p ? new BatchPlacement(p.Slot, p.BeforeItemId) : null)).ToList();
-        var outcome = await batch.WriteBatchAsync(writes, options, cancellationToken);
+        var outcome = await batch.WriteBatchAsync(writes, options, projectId, cancellationToken);
         return new BulkWriteResult(outcome.Written, outcome.Stale);
     }
 

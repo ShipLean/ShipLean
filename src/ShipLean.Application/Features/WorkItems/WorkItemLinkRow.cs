@@ -70,6 +70,21 @@ internal sealed record WorkItemLinkRow(
         ORDER BY x.createdAt, x.id
         """;
 
+    // What a write needs of an item's links (the snapshot it diffs and revises): only the links the item owns, whatever they point at,
+    // with none of the read model's card state, meeting rows or incoming links. Same columns as Select, so the same row type reads it.
+    // A write runs this once per row (a 100-row bulk write runs it 100 times), so it stays a single indexed lookup on source_id.
+    public const string OwnedSelect =
+        """
+        SELECT l.id, l.source_id AS sourceId, l.link_type AS typeText, l.target_id AS targetId, t.key AS targetKey,
+               t.title AS targetTitle, l.url, l.title, NULL AS addedVia, NULL AS matchedOn,
+               NULL AS cardState, NULL AS cardTitle, NULL::timestamptz AS cardAsOf, NULL AS cardSource, false AS incoming,
+               NULL::timestamptz AS meetingStartedAt, NULL AS meetingSummary
+        FROM work_item_link l
+        LEFT JOIN work_item t ON t.id = l.target_id
+        WHERE l.source_id = ANY(@ids) AND l.archived_at IS NULL
+        ORDER BY l.created_at, l.id
+        """;
+
     public static string TypeToDb(LinkType type) => JsonNamingPolicy.CamelCase.ConvertName(type.ToString());
 
     public LinkType Type => Enum.Parse<LinkType>(TypeText, ignoreCase: true);

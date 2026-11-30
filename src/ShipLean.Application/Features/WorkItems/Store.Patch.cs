@@ -58,9 +58,11 @@ public sealed partial class WorkItemStore
     }
 
     private async Task<WriteResult> PatchOneAsync(WriteScope scope, WorkItemRow row, WorkItemChanges changes, CancellationToken cancellationToken)
+        => await PatchOneAsync(scope, row, changes, (await WorkItemQueries.LinksAsync(scope.Connection, scope.Transaction, [row.Id], cancellationToken)).GetValueOrDefault(row.Id) ?? [], cancellationToken);
+
+    private async Task<WriteResult> PatchOneAsync(WriteScope scope, WorkItemRow row, WorkItemChanges changes, IReadOnlyList<LinkSnapshot> links, CancellationToken cancellationToken)
     {
-        var links = await WorkItemQueries.LinksAsync(scope.Connection, scope.Transaction, [row.Id], cancellationToken);
-        var before = row.ToSnapshot(links.GetValueOrDefault(row.Id) ?? []);
+        var before = row.ToSnapshot(links);
         var proposed = WorkItemProposals.Apply(WorkItemProposals.From(before), changes, scope.At);
         return await PersistAsync(scope, before, null, proposed, changes, true, null, cancellationToken);
     }
