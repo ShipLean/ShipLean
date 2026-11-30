@@ -20,6 +20,10 @@ export interface MeetingDto {
   startedDayLabel: string;
   /** Start and end ("14:10–14:55"); the end is the start plus `durationMinutes`, absent without one. */
   timeRangeLabel: string;
+  /** The start in the viewer's zone as a date input holds it ("2026-10-21"). */
+  startedDate: string;
+  /** The start in the viewer's zone as a time input holds it ("14:10"). */
+  startedTime: string;
   durationMinutes: number | null;
   source: string | null;
   /** Markdown. */
@@ -113,6 +117,12 @@ export interface UpdateMeetingRequest {
   summary: string | null;
   transcript: string | null;
   attendees: MeetingAttendeeChange[] | null;
+  /**
+   * The start as a day and time of day ("2026-10-21", "14:10") in the viewer's zone, for a form that holds no instant. Send both
+   * or neither, and not with `startedAt`.
+   */
+  startedLocalDate?: string | null;
+  startedLocalTime?: string | null;
 }
 
 /** A meeting on the other end of a link; never the transcript. */

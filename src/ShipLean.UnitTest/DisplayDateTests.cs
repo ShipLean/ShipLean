@@ -232,6 +232,28 @@ public class DisplayDateTests
             .ShouldBe(new DateTimeOffset(2026, 2, 21, 2, 0, 0, TimeSpan.Zero));
     }
 
+    [Test]
+    public void FromLocal_WhenNoTransition_ShouldReadTheTimeInTheZone()
+    {
+        DisplayDate.FromLocal(new DateOnly(2026, 6, 1), new TimeOnly(14, 30), MidnightTransitions())
+            .ShouldBe(new DateTimeOffset(2026, 6, 1, 17, 30, 0, TimeSpan.Zero));
+    }
+
+    [Test]
+    public void FromLocal_WhenTheTimeIsSkipped_ShouldReadItWithTheOffsetBeforeTheChange()
+    {
+        // 00:30 on 1 Nov does not exist (00:00 at -03 becomes 01:00 at -02).
+        DisplayDate.FromLocal(new DateOnly(2026, 11, 1), new TimeOnly(0, 30), MidnightTransitions())
+            .ShouldBe(new DateTimeOffset(2026, 11, 1, 3, 30, 0, TimeSpan.Zero));
+    }
+
+    [Test]
+    public void FromLocal_WhenTheTimeHappensTwice_ShouldBeTheFirstOne()
+    {
+        DisplayDate.FromLocal(new DateOnly(2026, 2, 21), new TimeOnly(0, 30), MidnightTransitions())
+            .ShouldBe(new DateTimeOffset(2026, 2, 21, 2, 30, 0, TimeSpan.Zero));
+    }
+
     // 23:02:05 UTC on 4 Oct 2026: Bangkok (+07) reads 06:02 on Mon 5 Oct; London is on summer time (+01).
     // 23:02:05 UTC on 4 Nov 2026: London is back on GMT (+00), so it reads 23:02 like UTC.
     [TestCase("Asia/Bangkok", "2026-10-04T23:02:05Z", "06:02", "06:02:05", "Mon")]
