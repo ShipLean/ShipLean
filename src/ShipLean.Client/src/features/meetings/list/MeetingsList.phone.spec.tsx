@@ -22,6 +22,9 @@ for (const colour of ['light', 'dark'] as const) {
     await expect(page.getByTestId(ids.dateFilters)).toBeHidden();
     await page.getByTestId(ids.filtersButton).click();
     await expect(page.getByTestId(ids.dateFilters)).toBeVisible();
+    for (const id of [ids.from, ids.to, ids.attendee, ids.all, ids.unlinked, ids.filtersButton]) {
+      expect((await page.getByTestId(id).boundingBox())?.height).toBeGreaterThanOrEqual(32);
+    }
     await page.getByTestId(ids.filtersButton).click();
     const wide = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

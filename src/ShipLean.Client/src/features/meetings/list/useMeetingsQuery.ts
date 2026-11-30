@@ -11,7 +11,7 @@ export function useMeetingsQuery() {
     change,
     clear: () =>
       change({
-        q: undefined,
+        words: undefined,
         from: undefined,
         to: undefined,
         attendee: undefined,

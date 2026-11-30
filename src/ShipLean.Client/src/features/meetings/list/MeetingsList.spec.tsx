@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import listFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/meetings/meeting-list.json' with { type: 'json' };
 import { AppRoutes } from '../../../AppRoutes';
-import { stubShell } from '../../../pages/screenshots/shellStub';
+import { SHELL_MEMBERS, stubShell } from '../../../pages/screenshots/shellStub';
 import { meetingsListTestIds as ids } from '../listTestIds';
 
 const open = (query = '') => ({ hooksConfig: { route: `/p/SHIP/meetings${query}` } });
@@ -41,7 +41,11 @@ test('MeetingsList_WhenLoaded_ShouldShowRowsInOrderWithAttendeesAndCounts', asyn
     '1 attachment',
   );
   await expect(rows.nth(0).getByTestId(ids.rowLinks)).toHaveAttribute('aria-label', '0 links');
-  await expect(page.getByTestId(ids.week)).toHaveText('19–25 Oct');
+  await expect(page.getByTestId(ids.week)).toHaveCount(1);
+  await expect(page.getByTestId(ids.week)).toHaveText('This week · 19–25 Oct');
+  await expect(rows.nth(1).getByTestId(ids.rowSummary)).toContainText('Committed 21 points');
+  await expect(rows.nth(0).getByTestId(ids.rowSummary)).toHaveCount(0);
+  await expect(rows.nth(1).getByTestId(ids.rowLength)).toHaveText('60 min · Plaud');
   await expect(rows.nth(0).getByTestId(ids.rowNoLinks)).toBeVisible();
   await expect(rows.nth(1).getByTestId(ids.rowNoLinks)).toHaveCount(0);
   await expect(page.getByTestId(ids.queueCount)).toHaveText('2');
@@ -91,11 +95,58 @@ test('MeetingsFilters_WhenEachControlChanges_ShouldChangeTheRequest', async ({ m
 
   await page.getByTestId(ids.unlinked).click();
   await expect.poll(saw({ unlinked: 'true' })).toBe(true);
-  await page.getByTestId(ids.attendee).fill('Joel');
-  await expect.poll(saw({ attendee: 'Joel', unlinked: 'true' })).toBe(true);
+  const member = SHELL_MEMBERS[1].user;
+  await page.getByTestId(ids.attendee).selectOption(member.id);
+  await expect.poll(saw({ attendee: member.id, unlinked: 'true' })).toBe(true);
   await page.getByTestId(ids.from).fill('2026-10-01');
   await page.getByTestId(ids.to).fill('2026-10-31');
   await expect.poll(saw({ from: '2026-10-01T00:00:00Z', to: '2026-10-31T23:59:59Z' })).toBe(true);
   await page.getByTestId(ids.search).fill('checkout');
   await expect.poll(saw({ words: 'checkout' })).toBe(true);
+});
+
+test('MeetingsFilters_WhenTheAddressHoldsFilters_ShouldFillTheControlsAndKeepThemWhenOneChanges', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  const asked = await stubMeetings(page);
+  const member = SHELL_MEMBERS[1].user;
+  await mount(
+    <AppRoutes />,
+    open(`?words=vault&from=2026-10-01&to=2026-10-31&attendee=${member.id}&unlinked=true`),
+  );
+
+  await expect(page.getByTestId(ids.search)).toHaveValue('vault');
+  await expect(page.getByTestId(ids.from)).toHaveValue('2026-10-01');
+  await expect(page.getByTestId(ids.to)).toHaveValue('2026-10-31');
+  await expect(page.getByTestId(ids.attendee)).toHaveValue(member.id);
+  await expect(page.getByTestId(ids.unlinked)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId(ids.all)).toHaveAttribute('aria-pressed', 'false');
+  await expect
+    .poll(() =>
+      asked.some(
+        (params) =>
+          params.get('words') === 'vault' &&
+          params.get('attendee') === member.id &&
+          params.get('unlinked') === 'true',
+      ),
+    )
+    .toBe(true);
+  await page.getByTestId(ids.all).click();
+  // Changing one filter keeps the others (the router's address is in memory in CT, so read it back from the controls
+  // and the next request).
+  await expect(page.getByTestId(ids.unlinked)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId(ids.search)).toHaveValue('vault');
+  await expect(page.getByTestId(ids.attendee)).toHaveValue(member.id);
+  await expect
+    .poll(() =>
+      asked.some(
+        (params) =>
+          params.get('words') === 'vault' &&
+          params.get('attendee') === member.id &&
+          !params.has('unlinked'),
+      ),
+    )
+    .toBe(true);
 });

@@ -1,9 +1,9 @@
 import type { MeetingFilter } from '@shiplean/core/api/meetings';
 
-// The filters the address holds: ?q&from&to&attendee&unlinked. `from` and `to` are the days as picked (YYYY-MM-DD); the
+// The filters the address holds: ?words&from&to&attendee&unlinked. `from` and `to` are the days as picked (YYYY-MM-DD); the
 // request carries them as UTC instants, the whole of each day.
 export interface MeetingsQuery {
-  q?: string;
+  words?: string;
   from?: string;
   to?: string;
   attendee?: string;
@@ -11,7 +11,7 @@ export interface MeetingsQuery {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const TEXT_PARAMS = ['q', 'attendee'] as const;
+const TEXT_PARAMS = ['words', 'attendee'] as const;
 const DAY_PARAMS = ['from', 'to'] as const;
 
 export function queryOf(params: URLSearchParams): MeetingsQuery {
@@ -41,7 +41,7 @@ export function paramsOf(query: MeetingsQuery, rest: URLSearchParams): URLSearch
 
 export function filterOf(query: MeetingsQuery): MeetingFilter {
   const filter: MeetingFilter = {};
-  if (query.q) filter.words = query.q;
+  if (query.words) filter.words = query.words;
   if (query.attendee) filter.attendee = query.attendee;
   if (query.from) filter.from = `${query.from}T00:00:00Z`;
   if (query.to) filter.to = `${query.to}T23:59:59Z`;

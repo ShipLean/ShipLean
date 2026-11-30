@@ -11,7 +11,7 @@ export function MeetingsSearchBox({
   onWrite,
 }: {
   value: string;
-  onWrite: (q: string | undefined) => void;
+  onWrite: (words: string | undefined) => void;
 }) {
   const [text, setText] = useState(value);
   const settled = useDebouncedValue(text, DEBOUNCE_MS);

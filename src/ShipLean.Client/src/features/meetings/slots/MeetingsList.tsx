@@ -2,7 +2,6 @@ import type { FunctionComponent } from 'react';
 import type { MeetingListItemDto } from '@shiplean/core/api/meetings';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { useMeetings } from '../hooks/useMeetings';
-import { whenOf } from '../list/meetingWeeks';
 import { filterOf, isFiltered } from '../list/meetingsQuery';
 import { MeetingRow } from '../list/MeetingRow';
 import { MeetingsEmpty } from '../list/MeetingsEmpty';
@@ -15,7 +14,7 @@ export interface MeetingsListProps {
   project: ProjectDto;
 }
 
-// The project's meetings, newest first (the order the API returns) and grouped by week. Loading, error (the turned-off
+// The project's meetings, newest first (the order the API returns) and grouped by the server's week label. Loading, error (the turned-off
 // message is the page's), no meetings yet, and no match states.
 export const MeetingsList: FunctionComponent<MeetingsListProps> = ({ project }) => {
   const { query, clear } = useMeetingsQuery();
@@ -62,25 +61,21 @@ function Body({
   }
   if (meetings.data.items.length === 0)
     return <MeetingsEmpty filtered={filtered} onClear={onClear} />;
-  const whens = meetings.data.items.map((meeting) =>
-    whenOf(meeting.startedAt, meeting.startedAtLabel),
-  );
   return (
     <>
       <ul>
-        {meetings.data.items.map((meeting: MeetingListItemDto, index) => {
-          const when = whens[index];
-          const heading = when !== null && when.week !== whens[index - 1]?.week ? when.week : null;
-          return (
-            <MeetingGroupedRow
-              key={meeting.key}
-              heading={heading}
-              projectKey={project.key}
-              meeting={meeting}
-              when={when}
-            />
-          );
-        })}
+        {meetings.data.items.map((meeting: MeetingListItemDto, index) => (
+          <MeetingGroupedRow
+            key={meeting.key}
+            heading={
+              meeting.weekLabel !== meetings.data.items[index - 1]?.weekLabel
+                ? meeting.weekLabel
+                : null
+            }
+            projectKey={project.key}
+            meeting={meeting}
+          />
+        ))}
       </ul>
       <p data-testid={ids.foot} className="px-4 py-2 text-xs text-ink-muted">
         {unlinked
@@ -95,12 +90,10 @@ function MeetingGroupedRow({
   heading,
   projectKey,
   meeting,
-  when,
 }: {
   heading: string | null;
   projectKey: string;
   meeting: MeetingListItemDto;
-  when: ReturnType<typeof whenOf>;
 }) {
   return (
     <>
@@ -112,7 +105,7 @@ function MeetingGroupedRow({
           {heading}
         </li>
       ) : null}
-      <MeetingRow projectKey={projectKey} meeting={meeting} when={when} />
+      <MeetingRow projectKey={projectKey} meeting={meeting} />
     </>
   );
 }

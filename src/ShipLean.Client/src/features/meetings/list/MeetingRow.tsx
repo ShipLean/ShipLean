@@ -3,7 +3,6 @@ import type { MeetingAttendeeDto, MeetingListItemDto } from '@shiplean/core/api/
 import { Avatar } from '../../../components/Avatar';
 import { routePath } from '../../../routes';
 import { meetingsListTestIds as ids } from '../listTestIds';
-import type { MeetingWhen } from './meetingWeeks';
 
 const MAX_MEMBERS = 4;
 
@@ -106,53 +105,60 @@ const CLIP_PATH =
 export function MeetingRow({
   projectKey,
   meeting,
-  when,
 }: {
   projectKey: string;
   meeting: MeetingListItemDto;
-  when: MeetingWhen | null;
 }) {
+  // The server's label is "Mon 19 Oct, 09:10": the day, then the time.
+  const [day, time] = meeting.startedAtLabel.split(', ');
   return (
     <li>
       <Link
         data-testid={ids.row}
         data-key={meeting.key}
         to={routePath('meeting', { key: projectKey, meetingKey: meeting.key })}
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-edge px-4 py-2 text-ink hover:bg-panel min-[901px]:grid min-[901px]:min-h-[46px] min-[901px]:grid-cols-[150px_minmax(0,1fr)_260px_52px_52px] touch:min-h-[var(--touch-target)] touch:py-2.5"
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-edge px-4 py-2 text-ink hover:bg-panel min-[901px]:grid min-[901px]:min-h-[46px] min-[901px]:grid-cols-[150px_minmax(0,1fr)_260px_52px_52px_110px] touch:min-h-[var(--touch-target)] touch:py-2.5"
       >
         <span
           data-testid={ids.rowDate}
           className="whitespace-nowrap tabular-nums touch:order-2 touch:text-xs touch:text-ink-muted"
         >
-          {when ? (
-            <>
-              <span className="font-medium touch:font-normal">{when.day}</span>
-              <span className="ml-1.5 text-xs text-ink-muted">{when.time}</span>
-            </>
-          ) : (
-            meeting.startedAtLabel
-          )}
+          <span className="font-medium touch:font-normal">{day}</span>
+          {time ? <span className="ml-1.5 text-xs text-ink-muted">{time}</span> : null}
         </span>
-        <span className="flex min-w-0 items-center gap-1.5 touch:order-1 touch:w-full">
-          <span
-            aria-hidden
-            className="inline-grid size-4 flex-none place-items-center rounded-sm bg-[var(--type-meeting)] text-[9px] font-bold text-signal-ink"
-          >
-            M
-          </span>
-          <span data-testid={ids.rowTitle} className="truncate font-medium">
-            {meeting.title}
-          </span>
-          <span data-testid={ids.rowKey} className="font-mono text-xs text-ink-muted touch:hidden">
-            {meeting.key}
-          </span>
-          {meeting.linkCount === 0 ? (
+        <span className="flex min-w-0 flex-col touch:order-1 touch:w-full">
+          <span className="flex min-w-0 items-center gap-1.5">
             <span
-              data-testid={ids.rowNoLinks}
-              title="Not linked to any work item yet"
-              className="rounded-full bg-[color-mix(in_srgb,var(--color-warn)_20%,transparent)] px-2 text-[11px] leading-[18px] whitespace-nowrap"
+              aria-hidden
+              className="inline-grid size-4 flex-none place-items-center rounded-sm bg-[var(--type-meeting)] text-[9px] font-bold text-signal-ink"
             >
-              No links
+              M
+            </span>
+            <span data-testid={ids.rowTitle} className="truncate font-medium">
+              {meeting.title}
+            </span>
+            <span
+              data-testid={ids.rowKey}
+              className="font-mono text-xs text-ink-muted touch:hidden"
+            >
+              {meeting.key}
+            </span>
+            {meeting.linkCount === 0 ? (
+              <span
+                data-testid={ids.rowNoLinks}
+                title="Not linked to any work item yet"
+                className="rounded-full bg-[color-mix(in_srgb,var(--color-warn)_20%,transparent)] px-2 text-[11px] leading-[18px] whitespace-nowrap"
+              >
+                No links
+              </span>
+            ) : null}
+          </span>
+          {meeting.summaryLine ? (
+            <span
+              data-testid={ids.rowSummary}
+              className="truncate text-xs text-ink-muted touch:line-clamp-2 touch:text-sm touch:whitespace-normal"
+            >
+              {meeting.summaryLine}
             </span>
           ) : null}
         </span>
@@ -167,6 +173,21 @@ export function MeetingRow({
             {CLIP_PATH}
           </Count>
         </span>
+        {meeting.durationMinutes !== null || meeting.source !== null ? (
+          <span
+            data-testid={ids.rowLength}
+            className="truncate text-xs whitespace-nowrap text-ink-muted touch:hidden"
+          >
+            {[
+              meeting.durationMinutes === null ? null : `${meeting.durationMinutes} min`,
+              meeting.source,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        ) : (
+          <span className="touch:hidden" />
+        )}
       </Link>
     </li>
   );

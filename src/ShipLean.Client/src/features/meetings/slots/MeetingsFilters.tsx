@@ -1,5 +1,6 @@
 import { useState, type FunctionComponent } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
+import { useProjectMembers } from '../../workItem/workItemApi';
 import { useMeetings } from '../hooks/useMeetings';
 import { filterOf } from '../list/meetingsQuery';
 import { MeetingsSearchBox } from '../list/MeetingsSearchBox';
@@ -14,7 +15,7 @@ export interface MeetingsFiltersProps {
 const seg =
   'cursor-pointer px-3 py-1 aria-pressed:bg-canvas aria-pressed:font-semibold touch:min-h-[var(--touch-target)]';
 
-// The search box over titles and summaries, a date range, an attendee, and All / No links (the post-processing queue:
+// The search box over titles and summaries, a date range, an attendee (a project member, sent as the member id), and All / No links (the post-processing queue:
 // meetings nobody has tied to work yet, with its size). Each writes its query parameter. On a phone the date and attendee
 // filters sit behind a Filters button.
 export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ project }) => {
@@ -23,12 +24,13 @@ export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ proje
   const everything = useMeetings(project.id);
   const queue = useMeetings(project.id, { unlinked: true });
   const shown = useMeetings(project.id, filterOf(query));
+  const members = useProjectMembers(project.id).data ?? [];
   return (
     <div
       data-testid={meetingsTestIds.slotMeetingsFilters}
       className="flex flex-wrap items-center gap-2 border-b border-edge px-4 py-2"
     >
-      <MeetingsSearchBox value={query.q ?? ''} onWrite={(q) => change({ q })} />
+      <MeetingsSearchBox value={query.words ?? ''} onWrite={(words) => change({ words })} />
       <span
         data-testid={ids.dateFilters}
         className={`items-center gap-2 text-xs text-ink-muted ${open ? 'flex touch:w-full touch:flex-wrap' : 'flex touch:hidden'}`}
@@ -53,15 +55,20 @@ export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ proje
           min={query.from}
           onChange={(event) => change({ to: event.target.value || undefined })}
         />
-        <input
+        <select
           data-testid={ids.attendee}
-          type="text"
           className="field w-[160px] touch:h-[var(--touch-target)] touch:w-full"
-          placeholder="Anyone"
           aria-label="Attendee"
-          value={query.attendee ?? ''}
+          value={members.some((m) => m.user.id === query.attendee) ? query.attendee : ''}
           onChange={(event) => change({ attendee: event.target.value || undefined })}
-        />
+        >
+          <option value="">Anyone</option>
+          {members.map((member) => (
+            <option key={member.user.id} value={member.user.id}>
+              {member.user.name}
+            </option>
+          ))}
+        </select>
       </span>
       <div
         role="group"
@@ -70,6 +77,7 @@ export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ proje
       >
         <button
           type="button"
+          data-testid={ids.all}
           className={seg}
           aria-pressed={query.unlinked !== true}
           onClick={() => change({ unlinked: undefined })}
