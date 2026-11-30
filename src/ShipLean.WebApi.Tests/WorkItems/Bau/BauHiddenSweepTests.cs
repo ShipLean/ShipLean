@@ -70,7 +70,7 @@ public class BauHiddenSweepTests : McpFixture
         await using var connection = await OpenDatabaseAsync();
         _bauNumber = await connection.QuerySingleAsync<int>("SELECT number FROM work_item WHERE id = @id", new { id = _bauId });
         // A meeting can only be added through IMeetingStore, which a later task writes; the arrangement writes the row it would have made.
-        _meetingId = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("meeting").WithTitle($"Standup {TitleWord} meeting").WithCreatedBy(TestUser.Joel.Id).InsertAsync(connection);
+        _meetingId = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("meeting").WithTitle($"Standup {TitleWord} meeting").WithCreatedBy(SeedIds.Users.Joel).InsertAsync(connection);
         await connection.ExecuteAsync("INSERT INTO meeting (work_item_id, started_at, summary) VALUES (@id, now(), @summary)", new { id = _meetingId, summary = $"The {TitleWord} summary." });
         (_meetingKey, _meetingNumber) = await connection.QuerySingleAsync<(string, int)>("SELECT key, number FROM work_item WHERE id = @id", new { id = _meetingId });
         // The control is found through the same word in every leg, so each leg is proven able to find something.
