@@ -1,4 +1,5 @@
 using ShipLean.AcceptanceTests.Harness;
+using ShipLean.AcceptanceTests.Pages.Meetings;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.TestIds;
 
@@ -54,6 +55,9 @@ public static class TouchRoutes
             [MobileSignInTestIds.SignIn]),
         ["projectSettingsIndex"] = new(_ => $"/p/{Project}/settings", [SettingsTestIds.SettingsIndexRow]),
         ["waysOfWorking"] = new(_ => Links.WaysOfWorking(Project, "brief"), [PromptsTestIds.DetailName]),
+        // The shell's page wrappers until the Meetings pages fill their slots (SHIP-2339), which then name a ready id each.
+        ["meetings"] = new(_ => MeetingsShell.ListPath(Project), [MeetingsTestIds.MeetingsPage]),
+        ["meeting"] = new(_ => MeetingsShell.MeetingPath(Project, "SHIP-88"), [MeetingsTestIds.MeetingPage]),
     };
 
     // Opens a route and checks it against the touch rules: a route in TouchPendingRoutes must still break them (so a

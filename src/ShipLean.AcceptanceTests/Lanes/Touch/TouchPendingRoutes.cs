@@ -21,8 +21,5 @@ public static class TouchPendingRoutes
         // SHIP-729
         // SHIP-732
         // SHIP-889
-        // The conductor moves both to TouchRoutes.cs once SHIP-2345 and SHIP-2346 are merged, before wave 1.
-        ["meetings"] = "SHIP-2353",
-        ["meeting"] = "SHIP-2350",
     };
 }
