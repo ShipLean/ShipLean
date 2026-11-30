@@ -104,7 +104,8 @@ test('useUpdateMeeting_WhenSaved_ShouldPatchAndInvalidateTheMeetingAndTheLists',
   client.setQueryData(meetingsKeys.one(meeting.key, true), meeting);
   client.setQueryData(meetingsKeys.list('p1', {}), listFixture);
   client.setQueryData(['projects', 'p1', 'retros'], 'untouched');
-  const hook = await render(() => useUpdateMeeting(meeting.key));
+  client.setQueryData(meetingsKeys.list('p2', {}), listFixture);
+  const hook = await render(() => useUpdateMeeting('p1', meeting.key));
 
   let result: unknown;
   await act(async () => {
@@ -117,13 +118,14 @@ test('useUpdateMeeting_WhenSaved_ShouldPatchAndInvalidateTheMeetingAndTheLists',
   expect(client.getQueryState(meetingsKeys.one(meeting.key, true))?.isInvalidated).toBe(true);
   expect(client.getQueryState(meetingsKeys.list('p1', {}))?.isInvalidated).toBe(true);
   expect(client.getQueryState(['projects', 'p1', 'retros'])?.isInvalidated).toBe(false);
+  expect(client.getQueryState(meetingsKeys.list('p2', {}))?.isInvalidated).toBe(false);
 });
 
 test('useUpdateMeeting_WhenTheRevisionIsStale_ShouldReturnAConflictResultInsteadOfThrowing', async () => {
   api.patch.mockRejectedValue(
     new ApiRequestError('Someone else changed this meeting.', 409, 'conflict', {}),
   );
-  const hook = await render(() => useUpdateMeeting(meeting.key));
+  const hook = await render(() => useUpdateMeeting('p1', meeting.key));
 
   let result: unknown;
   await act(async () => {
@@ -136,7 +138,7 @@ test('useUpdateMeeting_WhenTheRevisionIsStale_ShouldReturnAConflictResultInstead
 test('useUpdateMeeting_WhenRefusedForAnotherReason_ShouldThrow', async () => {
   const refusal = new ApiRequestError('Meetings are turned off.', 403, 'meetings_disabled');
   api.patch.mockRejectedValue(refusal);
-  const hook = await render(() => useUpdateMeeting(meeting.key));
+  const hook = await render(() => useUpdateMeeting('p1', meeting.key));
 
   await act(async () => {
     await expect(hook.current.mutateAsync(request)).rejects.toBe(refusal);

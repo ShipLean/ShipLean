@@ -10,9 +10,9 @@ import {
 export type UpdateMeetingResult =
   { kind: 'saved'; meeting: MeetingDto } | { kind: 'conflict'; message: string };
 
-// PATCH a meeting. Any other refusal throws (the mutation's error). Both reads of the meeting and every list refetch
+// PATCH a meeting. Any other refusal throws (the mutation's error). Both reads of the meeting and the project's lists refetch
 // after a save or a conflict.
-export function useUpdateMeeting(key: string) {
+export function useUpdateMeeting(projectId: string, key: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (request: UpdateMeetingRequest): Promise<UpdateMeetingResult> => {
@@ -28,10 +28,7 @@ export function useUpdateMeeting(key: string) {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['meetings', key] }),
-        queryClient.invalidateQueries({
-          predicate: (query) =>
-            query.queryKey[0] === 'projects' && query.queryKey[2] === 'meetings',
-        }),
+        queryClient.invalidateQueries({ queryKey: ['projects', projectId, 'meetings'] }),
       ]);
     },
   });
