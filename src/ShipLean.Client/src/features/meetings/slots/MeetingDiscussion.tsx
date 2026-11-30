@@ -14,6 +14,10 @@ export const MeetingDiscussion: FunctionComponent<MeetingDiscussionProps> = ({
   meetingKey,
 }) => (
   <div data-testid={meetingsLinksTestIds.slotMeetingDiscussion}>
-    <DiscussionSection project={project} itemKey={meetingKey} />
+    <DiscussionSection
+      project={project}
+      itemKey={meetingKey}
+      subtitle="Agents note here what they did with the meeting"
+    />
   </div>
 );
