@@ -13,12 +13,24 @@ const open = (query = '') => ({ hooksConfig: { route: `/p/SHIP/meetings${query}`
 
 type Page = Parameters<Parameters<typeof test>[2]>[0]['page'];
 
-// Answers the list read and records what each one asked.
+type ListBody = { items?: { linkCount: number }[]; total?: number };
+
+// Answers the list read and records what each one asked. The No links read (unlinked=true) gets only the rows with no
+// links, as the server does, so the queue count on the No links button is the real one.
 async function stubMeetings(page: Page, body: unknown = listFixture, status = 200) {
   const asked: URLSearchParams[] = [];
   await page.route(/\/api\/projects\/[^/]+\/meetings(\?.*)?$/, (route) => {
-    asked.push(new URL(route.request().url()).searchParams);
-    return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    const params = new URL(route.request().url()).searchParams;
+    asked.push(params);
+    const list = body as ListBody;
+    const answer =
+      params.get('unlinked') === 'true' && Array.isArray(list?.items)
+        ? (() => {
+            const items = list.items.filter((item) => item.linkCount === 0);
+            return { ...list, items, total: items.length };
+          })()
+        : body;
+    return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(answer) });
   });
   return asked;
 }
@@ -53,7 +65,8 @@ test('MeetingsList_WhenLoaded_ShouldShowRowsInOrderWithAttendeesAndCounts', asyn
   await expect(rows.nth(1).getByTestId(ids.rowLength)).toHaveText('60 min · Plaud');
   await expect(rows.nth(0).getByTestId(ids.rowNoLinks)).toBeVisible();
   await expect(rows.nth(1).getByTestId(ids.rowNoLinks)).toHaveCount(0);
-  await expect(page.getByTestId(ids.queueCount)).toHaveText('2');
+  // The No links read answers only Vendor call, the one meeting with no links.
+  await expect(page.getByTestId(ids.queueCount)).toHaveText('1');
   await expect(page.getByTestId(ids.count)).toHaveText('2 of 2 meetings');
   await expect(rows.nth(1)).toHaveAttribute('href', '/p/SHIP/meetings/SHIP-2400');
 });
