@@ -40,7 +40,7 @@ const BOARD_OF: Record<Exclude<StateTabType, 'task' | 'bau'>, string> = {
 
 const columnHeading = (type: WorkItemTypeId) => {
   if (type === 'task') return 'Taskboard column';
-  if (type === 'bau') return 'Board';
+  if (type === 'bau' || type === 'meeting') return 'Board';
   return `Column on the ${BOARD_OF[type]}`;
 };
 
