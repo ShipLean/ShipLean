@@ -11,7 +11,7 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
     // PatchMany takes). A row whose expected revision is out of date is left out and reported; the others are patched in request
     // order, then each block of equal placements is placed in request order. A bad value on any row throws and rolls everything back.
     // A position-only row (no changes) is not revision-checked, as a reorder isn't.
-    public Task<BatchWriteOutcome> WriteBatchAsync(IReadOnlyList<BatchWrite> items, WriteOptions options, CancellationToken cancellationToken = default)
+    public Task<BatchWriteOutcome> WriteBatchAsync(IReadOnlyList<BatchWrite> items, WriteOptions options, Guid? projectId = null, CancellationToken cancellationToken = default)
         => WriteAsync(options, async scope =>
         {
             if (items.Select(i => i.Id).Distinct().Count() != items.Count)
@@ -20,6 +20,11 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
             }
 
             var rows = await LockAsync(scope, [.. items.Select(i => i.Id)], cancellationToken);
+            if (projectId is { } only && rows.Values.Any(r => r.ProjectId != only))
+            {
+                throw ApiException.NotFound("Work item not found.");
+            }
+
             var stale = new List<ConflictDto>();
             var live = new List<BatchWrite>();
             foreach (var item in items)
@@ -41,11 +46,14 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
 
             await RunBeforePatchAsync(scope, options, cancellationToken);
             var written = new List<WriteResult>(live.Count);
+
+            // One read of every patched row's links, not one per row: a row's links are its own, so another row's patch can't change them.
+            var links = await WorkItemQueries.LinksAsync(scope.Connection, scope.Transaction, [.. live.Where(i => i.Changes is not null).Select(i => i.Id)], cancellationToken);
             foreach (var item in live)
             {
                 written.Add(item.Changes is null
                     ? new WriteResult(item.Id, rows[item.Id].Key, rows[item.Id].Revision, [], [])
-                    : await PatchOneAsync(scope, rows[item.Id], item.Changes, cancellationToken));
+                    : await PatchOneAsync(scope, rows[item.Id], item.Changes, links.GetValueOrDefault(item.Id) ?? [], cancellationToken));
             }
 
             await PlaceBlocksAsync(scope, live, rows, cancellationToken);

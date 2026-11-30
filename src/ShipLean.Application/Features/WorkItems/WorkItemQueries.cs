@@ -29,8 +29,8 @@ internal static class WorkItemQueries
     public static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<LinkSnapshot>>> LinksAsync(
         NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid[] ids, CancellationToken cancellationToken)
     {
-        var rows = await LinkRowsAsync(connection, transaction, ids, cancellationToken);
-        return rows.Where(r => !r.Incoming).GroupBy(r => r.SourceId).ToDictionary(g => g.Key, g => (IReadOnlyList<LinkSnapshot>)[.. g.Select(r => r.ToSnapshot())]);
+        var rows = await connection.QueryAsync<WorkItemLinkRow>(new CommandDefinition(WorkItemLinkRow.OwnedSelect, new { ids }, transaction, cancellationToken: cancellationToken));
+        return rows.GroupBy(r => r.SourceId).ToDictionary(g => g.Key, g => (IReadOnlyList<LinkSnapshot>)[.. g.Select(r => r.ToSnapshot())]);
     }
 
     public static async Task<IReadOnlyList<WorkItemLinkRow>> LinkRowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid[] ids, CancellationToken cancellationToken)

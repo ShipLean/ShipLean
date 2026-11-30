@@ -1,4 +1,5 @@
 using ShipLean.Application.Fakes.WorkItems;
+using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using Shouldly;
@@ -100,6 +101,20 @@ public abstract class WorkItemBatchWriterContract
 
         outcome.Stale.Select(s => s.Current.Id).ShouldBe([c.Id]);
         (await OrderAsync(store, a, b, c, d)).ShouldBe([d.Id, c.Id, a.Id, b.Id]);
+    }
+
+    [Test]
+    public async Task WriteBatch_WhenARowIsOutsideTheGivenProject_ShouldThrowNotFoundAndWriteNothing()
+    {
+        var store = CreateStore(new PassThroughWorkItemRules(), Actor);
+        var project = await ArrangeProjectAsync();
+        var a = await CreateAsync(store, project, WorkItemTypeId.Story, "A");
+
+        var error = await Should.ThrowAsync<ApiException>(() => ((IWorkItemBatchWriter)store).WriteBatchAsync(
+            [new(a.Id, 1, Points(5), null)], WriteOptions.User with { Bulk = true }, Guid.NewGuid()));
+
+        error.Code.ShouldBe(ApiErrorCodes.NotFound);
+        (await store.GetAsync(a.Id)).Points.ShouldBeNull();
     }
 
     private static async Task<List<Guid>> OrderAsync(IWorkItemStore store, params WriteResult[] items)
