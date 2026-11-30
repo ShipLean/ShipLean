@@ -372,6 +372,11 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `backup.connection_tested` |  | `Backups.Test` |
 | `backup.run_started` |  | `Backups.Run` |
 | `backup.run_finished` |  | system: the backup job (properties `provider`, `trigger`: `scheduled` or `manual`) |
+| `meeting.added` |  | from SHIP-2339: Meetings.Add and the `add_meeting` tool; counts meetings added per project per week, read next to `work_item.created` in the same projects |
+| `meeting.updated` |  | from SHIP-2339: Meetings.Update and the `update_meeting` tool, for any field change |
+| `meeting.transcript_edited` |  | from SHIP-2339: a transcript overwrite (redaction); never carries the text |
+| `meeting.attendee_resolved` |  | from SHIP-2339: a text attendee turned into a member; read against `meeting.added` in the same weeks |
+| `meetings.setting_changed` |  | from SHIP-2339: the Meetings switch on the General settings tab |
 
 `TaskChanges.Section` (the Task page's Changes section) is untracked: the Task page view already counts it. `task_commits.added` also counts commits sent by `report_task` once that tool adds them through the same writer.
 
