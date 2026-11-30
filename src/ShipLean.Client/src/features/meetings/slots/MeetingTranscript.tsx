@@ -2,7 +2,7 @@ import { Fragment, useState, type FunctionComponent } from 'react';
 import type { MeetingDto } from '@shiplean/core/api/meetings';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { MeetingTextEditor } from '../edit/MeetingTextEditor';
-import { parseTranscript, REDACTED } from '../edit/transcriptText';
+import { parseTranscript, REDACTED, transcriptOpening } from '../edit/transcriptText';
 import { meetingsEditTestIds as editIds } from '../editTestIds';
 import { useMeeting } from '../hooks/useMeeting';
 import { meetingsTestIds } from '../testIds';
@@ -13,7 +13,9 @@ export interface MeetingTranscriptProps {
 }
 
 const smallButton =
-  'cursor-pointer rounded-control border border-edge bg-panel px-2 py-0.5 text-[length:var(--text-xs)] touch:min-h-(--touch-target)';
+  'cursor-pointer rounded-control border border-edge bg-panel px-2 text-[length:var(--text-xs)] leading-[20px] touch:min-h-(--touch-target)';
+
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 // A redaction shows as a chip, so it reads as taken out and not as something somebody typed.
 function WithRedactions({ text }: { text: string }) {
@@ -52,7 +54,7 @@ function TranscriptText({ meeting, text }: { meeting: MeetingDto; text: string }
     return (
       <pre
         data-testid={editIds.transcriptText}
-        className="m-0 max-h-[460px] max-w-[860px] overflow-auto whitespace-pre-wrap break-words rounded-control border border-edge bg-panel p-3 font-[family-name:var(--font-mono)] text-[length:var(--text-sm)]"
+        className="m-0 max-h-[460px] max-w-[860px] overflow-auto whitespace-pre-wrap break-words rounded-control border border-edge bg-canvas p-3 font-[family-name:var(--font-mono)] text-[length:var(--text-sm)]"
       >
         <WithRedactions text={text} />
       </pre>
@@ -63,7 +65,7 @@ function TranscriptText({ meeting, text }: { meeting: MeetingDto; text: string }
       role="log"
       aria-label="Transcript"
       data-testid={editIds.transcriptText}
-      className="max-h-[460px] max-w-[860px] overflow-auto rounded-control border border-edge bg-panel"
+      className="max-h-[460px] max-w-[860px] overflow-auto rounded-control border border-edge bg-canvas"
     >
       {rows.map((row, index) => (
         <p
@@ -134,8 +136,16 @@ export const MeetingTranscript: FunctionComponent<MeetingTranscriptProps> = ({
     <div data-testid={meetingsTestIds.slotMeetingTranscript}>
       {data?.hasTranscript ? (
         <section className="grid gap-2">
-          <header className="flex flex-wrap items-center gap-2">
+          <header className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
             <h2 className="m-0 text-[length:var(--text-md)] font-semibold">Transcript</h2>
+            {data.transcriptLineCount !== null && data.transcriptWordCount !== null ? (
+              <span
+                data-testid={editIds.transcriptCounts}
+                className="text-[length:var(--text-xs)] text-ink-muted tabular-nums"
+              >
+                {`${plural(data.transcriptLineCount, 'line')} · ${plural(data.transcriptWordCount, 'word')}`}
+              </span>
+            ) : null}
             {data.source ? (
               <span className="text-[length:var(--text-xs)] text-ink-muted">
                 {`As ${data.source} gave it`}
@@ -148,10 +158,11 @@ export const MeetingTranscript: FunctionComponent<MeetingTranscriptProps> = ({
                   type="button"
                   data-testid={editIds.transcriptToggle}
                   aria-expanded={open}
+                  aria-label={open ? 'Hide transcript' : 'Show transcript'}
                   className={smallButton}
                   onClick={() => setOpen(!open)}
                 >
-                  {open ? 'Hide transcript' : 'Show transcript'}
+                  {open ? 'Hide' : 'Show'}
                 </button>
                 <button
                   type="button"
@@ -171,6 +182,14 @@ export const MeetingTranscript: FunctionComponent<MeetingTranscriptProps> = ({
               className="m-0 text-[length:var(--text-xs)] text-ink-muted"
             >
               {`Transcript edited by ${data.transcriptEditedBy}. The text before the edit can't be shown: it no longer exists.`}
+            </p>
+          ) : null}
+          {!open && !editing && data.transcriptPreview !== null ? (
+            <p
+              data-testid={editIds.transcriptPreview}
+              className="m-0 max-w-[860px] rounded-control border border-dashed border-edge px-3 py-2 text-[length:var(--text-sm)] text-ink-muted"
+            >
+              {`Collapsed: transcripts are long. ${transcriptOpening(data.transcriptPreview)}`}
             </p>
           ) : null}
           {open || editing ? (

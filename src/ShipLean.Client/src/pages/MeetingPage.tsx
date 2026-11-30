@@ -20,6 +20,13 @@ import { NotFoundState } from './NotFoundState';
 import { pageRouteIds } from './pageRouteIds';
 import { ProjectScreen } from './ProjectScreen';
 
+// A section of the main column: a hairline under it (not under the last), 12px by 16px of padding. On a phone every
+// section is its own band: the main ones on the surface, the rail ones on the canvas.
+const mainSection =
+  'border-b border-[color-mix(in_srgb,var(--color-border)_60%,transparent)] px-4 py-3 last:border-b-0 touch:bg-panel touch:px-3';
+const railSection =
+  'touch:border-b touch:border-[color-mix(in_srgb,var(--color-border)_60%,transparent)] touch:bg-canvas touch:px-3 touch:py-3';
+
 // One meeting. The slots render whatever the load state; the page adds the turned-off message when the API refuses with
 // meetings_disabled, and the not-found state for a key the project does not have.
 export function MeetingPage() {
@@ -40,47 +47,56 @@ function MeetingBody({ project, meetingKey }: { project: ProjectDto; meetingKey:
     <>
       {isMeetingsDisabled(meeting.error) ? <MeetingsDisabled /> : null}
       {isMeetingNotFound(meeting.error) ? <NotFoundState /> : null}
-      <MeetingHeader {...slots.meetingHeader} />
+      {/* The header bar runs edge to edge over the page's 16px gutter, with a border under it (design/screens/meeting.html .mh). */}
+      <div className="-mx-4 -mt-4 border-b border-edge bg-panel px-4 pt-3 pb-3">
+        <MeetingHeader {...slots.meetingHeader} />
+      </div>
       <MeetingUnlinkedBanner {...slots.meetingUnlinked} onAddLink={() => setAddLinkOpen(true)} />
-      {/* The work item form's split: a main column and a rail. On a phone both columns dissolve (contents) and the
-          slots fall into reading order through `order`: summary, attendees, links, files, transcript, discussion,
-          history (design/screens/meeting.html). */}
+      {/* The work item form's split: a main column and a rail, full width with a border between them. On a phone both
+          columns dissolve (contents) and the slots fall into reading order through `order`: summary, attendees,
+          links, files, transcript, discussion, history (design/screens/meeting.html). */}
       <div
         data-testid={meetingsTestIds.split}
-        className="grid grid-cols-[minmax(0,1fr)_calc(var(--rail-width)+72px)] gap-4 py-4 touch:flex touch:flex-col touch:gap-0 touch:py-0"
+        className="-mx-4 -mb-4 grid grid-cols-[minmax(0,1fr)_calc(var(--rail-width)+72px)] touch:flex touch:flex-col"
       >
-        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6 touch:contents">
-          <div className="touch:order-1 touch:py-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] content-start border-r border-edge bg-panel touch:contents">
+          <div className={`${mainSection} touch:order-1`}>
             <MeetingSummary
               {...slots.meetingSummary}
-              editor={<MeetingSummaryEditor {...slots.meetingSummaryEditor} />}
+              editor={({ editing, close }) => (
+                <MeetingSummaryEditor
+                  {...slots.meetingSummaryEditor}
+                  editing={editing}
+                  onClose={close}
+                />
+              )}
             />
           </div>
-          <div className="touch:order-5 touch:py-3">
+          <div className={`${mainSection} touch:order-5`}>
             <MeetingTranscript {...slots.meetingTranscript} />
           </div>
-          <div className="touch:order-6 touch:py-3">
+          <div className={`${mainSection} touch:order-6`}>
             <MeetingDiscussion {...slots.meetingDiscussion} />
           </div>
         </div>
         <aside
           aria-label="Attendees, links, attachments and history"
-          className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 touch:contents"
+          className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 bg-canvas px-4 py-3 touch:contents"
         >
-          <div className="touch:order-2 touch:py-3">
+          <div className={`${railSection} touch:order-2`}>
             <MeetingAttendees {...slots.meetingAttendees} />
           </div>
-          <div className="touch:order-3 touch:py-3">
+          <div className={`${railSection} touch:order-3`}>
             <MeetingLinksPanel
               {...slots.meetingLinksPanel}
               addOpen={addLinkOpen}
               onAddOpenChange={setAddLinkOpen}
             />
           </div>
-          <div className="touch:order-4 touch:py-3">
+          <div className={`${railSection} touch:order-4`}>
             <MeetingAttachments {...slots.meetingAttachments} />
           </div>
-          <div className="touch:order-7 touch:py-3">
+          <div className={`${railSection} touch:order-7`}>
             <MeetingHistory {...slots.meetingHistory} />
           </div>
         </aside>
