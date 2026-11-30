@@ -3,11 +3,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
+using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Projects;
+using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Usage;
 using ShipLean.WebApi.Features.ProjectSettings;
 using ShipLean.WebApi.Tests.ProjectSettings.Api;
 using ShipLean.WebApi.Tests.Sprints.Api;
@@ -78,5 +81,30 @@ public class MeetingsSettingApiTests : ApiFixture
 
         (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.Forbidden)).Code.ShouldBe(ApiErrorCodes.Forbidden);
         (await LoadAsync(project)).General.MeetingsEnabled.ShouldBeFalse();
+    }
+
+    private RecordingUsageEvents Recorder => (RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>();
+
+    private int Changes(ArrangedProject project)
+        => Recorder.Events.Count(e => e.Name == UsageEventNames.MeetingsSettingChanged && e.ProjectId == project.Id);
+
+    [Test]
+    public async Task Update_WhenSwitchChangedUnchangedOrOmitted_ShouldTrackOnlyTheChanges()
+    {
+        var project = await ArrangeAsync();
+
+        using var on = await PutAsync(project, await LoadAsync(project), true);
+        on.StatusCode.ShouldBe(HttpStatusCode.OK);
+        Changes(project).ShouldBe(1);
+
+        using var same = await PutAsync(project, await LoadAsync(project), true);
+        same.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var omitted = await PutAsync(project, await LoadAsync(project), null);
+        omitted.StatusCode.ShouldBe(HttpStatusCode.OK);
+        Changes(project).ShouldBe(1);
+
+        using var off = await PutAsync(project, await LoadAsync(project), false);
+        off.StatusCode.ShouldBe(HttpStatusCode.OK);
+        Changes(project).ShouldBe(2);
     }
 }
