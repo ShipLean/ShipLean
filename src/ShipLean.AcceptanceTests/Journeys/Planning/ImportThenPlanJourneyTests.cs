@@ -68,6 +68,8 @@ public class ImportThenPlanJourneyTests : SeededAcceptanceTest
         var sprintId = (await created.JsonAsync())!.Value.GetProperty("id").GetGuid().ToString();
         sprintName.ShouldBe("Sprint 14");
         await Expect(planning.Section(sprintName)).ToBeVisibleAsync();
+        // A sprint that has already started opens closed (you plan what is next), and a closed section shows no rows to check.
+        await planning.OpenSectionAsync(sprintName);
         foreach (var key in keys)
         {
             var moved = await dragging.DragOntoHeaderAsync(key, sprintName);
