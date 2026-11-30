@@ -1,8 +1,33 @@
 namespace ShipLean.TestSupport.TestIds.Meetings;
 
-// Test ids of the c2a task: it fills this class and the block in features/meetings/viewTestIds.ts.
+// Test ids of the c2a task: mirrors the block in features/meetings/viewTestIds.ts (MeetingTestIdsTests pins the two together).
 public static class MeetingsViewTestIds
 {
-    // The area's marker: the one id here until the task adds its own (a class cannot be empty, S2094).
     public const string Area = "meetings-view";
+
+    public const string HeaderTitle = "meeting-header-title";
+
+    public const string HeaderDate = "meeting-header-date";
+
+    public const string HeaderDuration = "meeting-header-duration";
+
+    public const string HeaderSource = "meeting-header-source";
+
+    public const string SummaryText = "meeting-summary-text";
+
+    public const string SummaryEmpty = "meeting-summary-empty";
+
+    public const string Attendee = "meeting-attendee";
+
+    public const string AttendeeMember = "meeting-attendee-member";
+
+    public const string AttendeeText = "meeting-attendee-text";
+
+    public const string AttendeeMatch = "meeting-attendee-match";
+
+    public const string AttendeeMakeText = "meeting-attendee-make-text";
+
+    public const string AttendeesConflict = "meeting-attendees-conflict";
+
+    public const string AttendeesError = "meeting-attendees-error";
 }
