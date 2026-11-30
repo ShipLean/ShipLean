@@ -19,6 +19,10 @@ for (const colour of ['light', 'dark'] as const) {
     const screen = await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/meetings' } });
     await expect(page.getByTestId(ids.row)).toHaveCount(2);
 
+    await expect(page.getByTestId(ids.dateFilters)).toBeHidden();
+    await page.getByTestId(ids.filtersButton).click();
+    await expect(page.getByTestId(ids.dateFilters)).toBeVisible();
+    await page.getByTestId(ids.filtersButton).click();
     const wide = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );

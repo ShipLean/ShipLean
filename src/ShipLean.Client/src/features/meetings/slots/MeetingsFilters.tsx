@@ -1,6 +1,7 @@
-import type { FunctionComponent } from 'react';
+import { useState, type FunctionComponent } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
-import { isFiltered } from '../list/meetingsQuery';
+import { useMeetings } from '../hooks/useMeetings';
+import { filterOf } from '../list/meetingsQuery';
 import { MeetingsSearchBox } from '../list/MeetingsSearchBox';
 import { useMeetingsQuery } from '../list/useMeetingsQuery';
 import { meetingsListTestIds as ids } from '../listTestIds';
@@ -10,65 +11,104 @@ export interface MeetingsFiltersProps {
   project: ProjectDto;
 }
 
-// The search box over title and summary, a date range, an attendee, and "Has no links" (the post-processing queue: meetings
-// nobody has tied to work yet). Each writes its query parameter.
-export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = () => {
-  const { query, change, clear } = useMeetingsQuery();
+const seg =
+  'cursor-pointer px-3 py-1 aria-pressed:bg-canvas aria-pressed:font-semibold touch:min-h-[var(--touch-target)]';
+
+// The search box over titles and summaries, a date range, an attendee, and All / No links (the post-processing queue:
+// meetings nobody has tied to work yet, with its size). Each writes its query parameter. On a phone the date and attendee
+// filters sit behind a Filters button.
+export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ project }) => {
+  const { query, change } = useMeetingsQuery();
+  const [open, setOpen] = useState(false);
+  const everything = useMeetings(project.id);
+  const queue = useMeetings(project.id, { unlinked: true });
+  const shown = useMeetings(project.id, filterOf(query));
   return (
     <div
       data-testid={meetingsTestIds.slotMeetingsFilters}
-      className="flex flex-wrap items-center gap-2 px-4 pt-3"
+      className="flex flex-wrap items-center gap-2 border-b border-edge px-4 py-2"
     >
       <MeetingsSearchBox value={query.q ?? ''} onWrite={(q) => change({ q })} />
-      <label className="flex items-center gap-1.5 text-ink-muted">
+      <span
+        data-testid={ids.dateFilters}
+        className={`items-center gap-2 text-xs text-ink-muted ${open ? 'flex touch:w-full touch:flex-wrap' : 'flex touch:hidden'}`}
+      >
         From
         <input
           data-testid={ids.from}
           type="date"
-          className="field touch:h-[var(--touch-target)]"
+          aria-label="From date"
+          className="field w-[140px] touch:h-[var(--touch-target)]"
           value={query.from ?? ''}
           max={query.to}
           onChange={(event) => change({ from: event.target.value || undefined })}
         />
-      </label>
-      <label className="flex items-center gap-1.5 text-ink-muted">
-        To
+        to
         <input
           data-testid={ids.to}
           type="date"
-          className="field touch:h-[var(--touch-target)]"
+          aria-label="To date"
+          className="field w-[140px] touch:h-[var(--touch-target)]"
           value={query.to ?? ''}
           min={query.from}
           onChange={(event) => change({ to: event.target.value || undefined })}
         />
-      </label>
-      <input
-        data-testid={ids.attendee}
-        type="text"
-        className="field w-[160px] touch:h-[var(--touch-target)] touch:w-full"
-        placeholder="Attendee"
-        aria-label="Attendee"
-        value={query.attendee ?? ''}
-        onChange={(event) => change({ attendee: event.target.value || undefined })}
-      />
-      <label className="flex items-center gap-1.5 touch:min-h-[var(--touch-target)]">
         <input
-          data-testid={ids.unlinked}
-          type="checkbox"
-          checked={query.unlinked === true}
-          onChange={() => change({ unlinked: query.unlinked ? undefined : true })}
+          data-testid={ids.attendee}
+          type="text"
+          className="field w-[160px] touch:h-[var(--touch-target)] touch:w-full"
+          placeholder="Anyone"
+          aria-label="Attendee"
+          value={query.attendee ?? ''}
+          onChange={(event) => change({ attendee: event.target.value || undefined })}
         />
-        Has no links (to process)
-      </label>
-      {isFiltered(query) ? (
+      </span>
+      <div
+        role="group"
+        aria-label="Links"
+        className="flex overflow-hidden rounded-control border border-edge bg-panel"
+      >
         <button
           type="button"
-          data-testid={ids.clear}
-          className="btn-ghost touch:min-h-[var(--touch-target)]"
-          onClick={clear}
+          className={seg}
+          aria-pressed={query.unlinked !== true}
+          onClick={() => change({ unlinked: undefined })}
         >
-          Clear
+          All
         </button>
+        <button
+          type="button"
+          data-testid={ids.unlinked}
+          className={`${seg} border-l border-edge`}
+          aria-pressed={query.unlinked === true}
+          title="Meetings not linked to any work item yet"
+          onClick={() => change({ unlinked: true })}
+        >
+          No links
+          {queue.data && queue.data.total > 0 ? (
+            <span
+              data-testid={ids.queueCount}
+              className="ml-1.5 inline-grid h-4 min-w-[18px] place-items-center rounded-full bg-[color-mix(in_srgb,var(--color-warn)_26%,transparent)] px-1.5 text-[10px] font-semibold"
+            >
+              {queue.data.total}
+            </span>
+          ) : null}
+        </button>
+      </div>
+      <button
+        type="button"
+        data-testid={ids.filtersButton}
+        className="btn hidden touch:inline-flex"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        Filters
+      </button>
+      <span className="flex-1" />
+      {everything.data && shown.data ? (
+        <span data-testid={ids.count} className="text-xs text-ink-muted touch:hidden">
+          {shown.data.total} of {everything.data.total} meetings
+        </span>
       ) : null}
     </div>
   );

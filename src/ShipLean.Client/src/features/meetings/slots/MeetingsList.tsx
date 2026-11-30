@@ -1,8 +1,11 @@
 import type { FunctionComponent } from 'react';
+import type { MeetingListItemDto } from '@shiplean/core/api/meetings';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { useMeetings } from '../hooks/useMeetings';
+import { whenOf } from '../list/meetingWeeks';
 import { filterOf, isFiltered } from '../list/meetingsQuery';
 import { MeetingRow } from '../list/MeetingRow';
+import { MeetingsEmpty } from '../list/MeetingsEmpty';
 import { useMeetingsQuery } from '../list/useMeetingsQuery';
 import { meetingsListTestIds as ids } from '../listTestIds';
 import { isMeetingsDisabled } from '../meetingsErrors';
@@ -12,14 +15,20 @@ export interface MeetingsListProps {
   project: ProjectDto;
 }
 
-// The project's meetings, newest first (the order the API returns). Loading, error (the turned-off message is the page's),
-// and empty states; the empty one says how a meeting gets added.
+// The project's meetings, newest first (the order the API returns) and grouped by week. Loading, error (the turned-off
+// message is the page's), no meetings yet, and no match states.
 export const MeetingsList: FunctionComponent<MeetingsListProps> = ({ project }) => {
-  const { query } = useMeetingsQuery();
+  const { query, clear } = useMeetingsQuery();
   const meetings = useMeetings(project.id, filterOf(query));
   return (
     <div data-testid={meetingsTestIds.slotMeetingsList}>
-      <Body project={project} meetings={meetings} filtered={isFiltered(query)} />
+      <Body
+        project={project}
+        meetings={meetings}
+        filtered={isFiltered(query)}
+        unlinked={query.unlinked === true}
+        onClear={clear}
+      />
     </div>
   );
 };
@@ -28,10 +37,14 @@ function Body({
   project,
   meetings,
   filtered,
+  unlinked,
+  onClear,
 }: {
   project: ProjectDto;
   meetings: ReturnType<typeof useMeetings>;
   filtered: boolean;
+  unlinked: boolean;
+  onClear: () => void;
 }) {
   if (meetings.data === undefined) {
     if (!meetings.isError) {
@@ -47,25 +60,59 @@ function Body({
       </p>
     );
   }
-  if (meetings.data.items.length === 0) {
-    return (
-      <p data-testid={ids.empty} className="p-4 text-ink-muted">
-        {filtered
-          ? 'No meetings match these filters.'
-          : 'No meetings yet. Add one from your agent over MCP with the add_meeting tool; it is listed here as soon as it is saved.'}
-      </p>
-    );
-  }
+  if (meetings.data.items.length === 0)
+    return <MeetingsEmpty filtered={filtered} onClear={onClear} />;
+  const whens = meetings.data.items.map((meeting) =>
+    whenOf(meeting.startedAt, meeting.startedAtLabel),
+  );
   return (
     <>
-      <p data-testid={ids.total} className="px-4 pt-3 text-ink-muted">
-        {meetings.data.total} {meetings.data.total === 1 ? 'meeting' : 'meetings'}
-      </p>
-      <ul className="mt-2">
-        {meetings.data.items.map((meeting) => (
-          <MeetingRow key={meeting.key} projectKey={project.key} meeting={meeting} />
-        ))}
+      <ul>
+        {meetings.data.items.map((meeting: MeetingListItemDto, index) => {
+          const when = whens[index];
+          const heading = when !== null && when.week !== whens[index - 1]?.week ? when.week : null;
+          return (
+            <MeetingGroupedRow
+              key={meeting.key}
+              heading={heading}
+              projectKey={project.key}
+              meeting={meeting}
+              when={when}
+            />
+          );
+        })}
       </ul>
+      <p data-testid={ids.foot} className="px-4 py-2 text-xs text-ink-muted">
+        {unlinked
+          ? 'The post-processing queue: meetings not linked to any work yet. Link each one from its page, or ask an agent to.'
+          : 'Search covers titles and summaries. Transcripts are searched with SHIP-2340.'}
+      </p>
+    </>
+  );
+}
+
+function MeetingGroupedRow({
+  heading,
+  projectKey,
+  meeting,
+  when,
+}: {
+  heading: string | null;
+  projectKey: string;
+  meeting: MeetingListItemDto;
+  when: ReturnType<typeof whenOf>;
+}) {
+  return (
+    <>
+      {heading ? (
+        <li
+          data-testid={ids.week}
+          className="bg-canvas px-4 py-1.5 text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
+        >
+          {heading}
+        </li>
+      ) : null}
+      <MeetingRow projectKey={projectKey} meeting={meeting} when={when} />
     </>
   );
 }

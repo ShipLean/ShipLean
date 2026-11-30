@@ -30,14 +30,22 @@ test('MeetingsList_WhenLoaded_ShouldShowRowsInOrderWithAttendeesAndCounts', asyn
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0).getByTestId(ids.rowTitle)).toHaveText('Vendor call');
   await expect(rows.nth(1).getByTestId(ids.rowTitle)).toHaveText('Sprint 24 planning');
-  await expect(rows.nth(1).getByTestId(ids.rowDate)).toHaveText('Mon 19 Oct, 09:10');
+  await expect(rows.nth(1).getByTestId(ids.rowDate)).toContainText('Mon 19 Oct');
   const attendees = rows.nth(1).getByTestId(ids.rowAttendee);
   await expect(attendees).toHaveCount(2);
   await expect(attendees.nth(0)).toHaveAttribute('data-member', 'true');
-  await expect(attendees.nth(1)).toHaveText('Speaker 3');
-  await expect(rows.nth(1).getByTestId(ids.rowLinks)).toHaveText('2 links');
-  await expect(rows.nth(1).getByTestId(ids.rowAttachments)).toHaveText('1 attachment');
-  await expect(rows.nth(0).getByTestId(ids.rowLinks)).toHaveText('0 links');
+  await expect(attendees.nth(1)).toContainText('Speaker 3');
+  await expect(rows.nth(1).getByTestId(ids.rowLinks)).toHaveAttribute('aria-label', '2 links');
+  await expect(rows.nth(1).getByTestId(ids.rowAttachments)).toHaveAttribute(
+    'aria-label',
+    '1 attachment',
+  );
+  await expect(rows.nth(0).getByTestId(ids.rowLinks)).toHaveAttribute('aria-label', '0 links');
+  await expect(page.getByTestId(ids.week)).toHaveText('19–25 Oct');
+  await expect(rows.nth(0).getByTestId(ids.rowNoLinks)).toBeVisible();
+  await expect(rows.nth(1).getByTestId(ids.rowNoLinks)).toHaveCount(0);
+  await expect(page.getByTestId(ids.queueCount)).toHaveText('2');
+  await expect(page.getByTestId(ids.count)).toHaveText('2 of 2 meetings');
   await expect(rows.nth(1)).toHaveAttribute('href', '/p/SHIP/meetings/SHIP-2400');
 });
 
@@ -54,7 +62,10 @@ test('MeetingsList_WhenFilteredToNothing_ShouldSayNoneMatch', async ({ mount, pa
   await stubMeetings(page, { items: [], total: 0 });
   await mount(<AppRoutes />, open('?unlinked=true'));
 
-  await expect(page.getByTestId(ids.empty)).toHaveText('No meetings match these filters.');
+  await expect(page.getByTestId(ids.noMatch)).toContainText('SHIP-2340');
+  await expect(page.getByTestId(ids.unlinked)).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId(ids.clear).click();
+  await expect(page.getByTestId(ids.unlinked)).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('MeetingsList_WhenTheReadFails_ShouldShowTheErrorState', async ({ mount, page }) => {
@@ -71,19 +82,20 @@ test('MeetingsFilters_WhenEachControlChanges_ShouldChangeTheRequest', async ({ m
   const asked = await stubMeetings(page);
   await mount(<AppRoutes />, open());
   await expect(page.getByTestId(ids.row)).toHaveCount(2);
-  const last = () => Object.fromEntries(asked.at(-1) ?? []);
+  // The page and its filters read the list several ways (the queue size, the total), so look for a request that carries
+  // the filters rather than at the last one.
+  const saw = (expected: Record<string, string>) => () =>
+    asked.some((params) =>
+      Object.entries(expected).every(([name, value]) => params.get(name) === value),
+    );
 
   await page.getByTestId(ids.unlinked).click();
-  await expect.poll(last).toMatchObject({ unlinked: 'true' });
+  await expect.poll(saw({ unlinked: 'true' })).toBe(true);
   await page.getByTestId(ids.attendee).fill('Joel');
-  await expect.poll(last).toMatchObject({ attendee: 'Joel', unlinked: 'true' });
+  await expect.poll(saw({ attendee: 'Joel', unlinked: 'true' })).toBe(true);
   await page.getByTestId(ids.from).fill('2026-10-01');
   await page.getByTestId(ids.to).fill('2026-10-31');
-  await expect
-    .poll(last)
-    .toMatchObject({ from: '2026-10-01T00:00:00Z', to: '2026-10-31T23:59:59Z' });
+  await expect.poll(saw({ from: '2026-10-01T00:00:00Z', to: '2026-10-31T23:59:59Z' })).toBe(true);
   await page.getByTestId(ids.search).fill('checkout');
-  await expect.poll(last).toMatchObject({ words: 'checkout' });
-  await page.getByTestId(ids.clear).click();
-  await expect.poll(() => Object.keys(last()).length).toBe(0);
+  await expect.poll(saw({ words: 'checkout' })).toBe(true);
 });
