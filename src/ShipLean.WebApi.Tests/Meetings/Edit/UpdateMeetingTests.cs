@@ -1,0 +1,144 @@
+using System.Text.Json;
+using Dapper;
+using ShipLean.Contracts.Errors;
+using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Hosting;
+using ShipLean.WebApi.Tests.Mcp.Transport;
+
+namespace ShipLean.WebApi.Tests.Meetings.Edit;
+
+// update_meeting and list_meetings over MCP, as Joel, against SHIP (Meetings on). Each test adds its own meeting.
+[TestFixture]
+public class UpdateMeetingTests : McpFixture
+{
+    private const string OldWords = "The budget is 4,200 euros";
+
+    protected override bool WithProbeTools => false;
+
+    protected override TestUser SignedInAs => TestUser.Joel;
+
+    private async Task<(Guid Id, string Key)> AddMeetingAsync(string title, string? transcript = null, string? attendee = null)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var builder = new MeetingBuilder(SeedIds.Projects.Ship).WithTitle(title);
+        if (transcript is not null)
+        {
+            builder.WithTranscript(transcript);
+        }
+
+        if (attendee is not null)
+        {
+            builder.WithAttendee(attendee);
+        }
+
+        return await builder.InsertAsync(connection);
+    }
+
+    private async Task<McpReply> UpdateAsync(object arguments)
+        => await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), "update_meeting", JsonSerializer.Serialize(arguments));
+
+    [Test]
+    public async Task UpdateMeeting_TranscriptOverwrite_LeavesNoOldText()
+    {
+        var (id, key) = await AddMeetingAsync("Redact me", OldWords);
+
+        var reply = await UpdateAsync(new { key, transcript = "Redacted", summary = "Short" });
+
+        reply.IsToolError().ShouldBeFalse(reply.ResultText());
+        reply.Structured().GetProperty("transcript_replaced").GetBoolean().ShouldBeTrue();
+        reply.ResultText().ShouldContain("Transcript replaced. The old text is gone for good.");
+        await using var connection = await OpenDatabaseAsync();
+        var inRevisions = await connection.ExecuteScalarAsync<int>("SELECT count(*)::int FROM revision WHERE changes::text LIKE '%budget%' OR changes::text LIKE '%Redacted%' OR changes::text LIKE '%Short%'");
+        var inSearch = await connection.ExecuteScalarAsync<int>("SELECT count(*)::int FROM search_doc s WHERE s::text LIKE '%budget%' OR s::text LIKE '%Redacted%'");
+        var changes = await connection.QuerySingleAsync<string>("SELECT changes::text FROM revision WHERE work_item_id = @id ORDER BY rev DESC LIMIT 1", new { id });
+        var editedAt = await connection.ExecuteScalarAsync<bool>("SELECT transcript_edited_at IS NOT NULL AND transcript_edited_by IS NOT NULL FROM meeting WHERE work_item_id = @id", new { id });
+        var stored = await connection.QuerySingleAsync<string>("SELECT transcript FROM meeting WHERE work_item_id = @id", new { id });
+        inRevisions.ShouldBe(0);
+        inSearch.ShouldBe(0);
+        editedAt.ShouldBeTrue();
+        using var parsed = JsonDocument.Parse(changes);
+        parsed.RootElement.EnumerateArray().Select(c => (c.GetProperty("field").GetString(), c.GetProperty("toLabel").GetString())).ShouldBe([("transcript", "edited"), ("summary", "edited")]);
+        stored.ShouldBe("Redacted");
+    }
+
+    [Test]
+    public async Task UpdateMeeting_AttendeeToMemberAndBack()
+    {
+        var (id, key) = await AddMeetingAsync("Resolve me", attendee: "Speaker 1");
+        await using var connection = await OpenDatabaseAsync();
+
+        var toMember = await UpdateAsync(new { key, attendees = new[] { new { position = 1, memberId = SeedIds.Users.Priya } } });
+        var member = await connection.QuerySingleAsync<StoredAttendee>("SELECT user_id AS UserId, name_text AS Name FROM meeting_attendee WHERE work_item_id = @id", new { id });
+        var toText = await UpdateAsync(new { key, attendees = new[] { new { position = 1, memberId = (Guid?)null } } });
+        var text = await connection.QuerySingleAsync<StoredAttendee>("SELECT user_id AS UserId, name_text AS Name FROM meeting_attendee WHERE work_item_id = @id", new { id });
+
+        toMember.IsToolError().ShouldBeFalse(toMember.ResultText());
+        toText.IsToolError().ShouldBeFalse(toText.ResultText());
+        member.ShouldBe(new StoredAttendee(SeedIds.Users.Priya, "Speaker 1"));
+        text.ShouldBe(new StoredAttendee(null, "Speaker 1"));
+    }
+
+    [Test]
+    public async Task UpdateMeeting_WhenRevisionIsStale_ShouldRefuseWithConflict()
+    {
+        var (_, key) = await AddMeetingAsync("Stale");
+        (await UpdateAsync(new { key, title = "First" })).IsToolError().ShouldBeFalse();
+
+        var reply = await UpdateAsync(new { key, title = "Second", revision = 1 });
+
+        reply.IsToolError().ShouldBeTrue();
+        reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Conflict);
+    }
+
+    [Test]
+    public async Task UpdateMeeting_WhenMemberIsOutsideTheProject_ShouldRefuseWithValidation()
+    {
+        var (_, key) = await AddMeetingAsync("Outsider", attendee: "Guest");
+        await using var connection = await OpenDatabaseAsync();
+        var outsider = await connection.QueryFirstAsync<Guid>(
+            "SELECT id FROM app_user WHERE id NOT IN (SELECT user_id FROM project_member WHERE project_id = @project AND archived_at IS NULL)", new { project = SeedIds.Projects.Ship });
+
+        var reply = await UpdateAsync(new { key, attendees = new[] { new { position = 1, memberId = outsider } } });
+
+        reply.IsToolError().ShouldBeTrue();
+        reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Validation);
+    }
+
+    [Test]
+    public async Task MeetingTools_WhenMeetingsAreOff_ShouldRefuseWithMeetingsDisabled()
+    {
+        var (_, key) = await AddMeetingAsync("Off");
+        await using var connection = await OpenDatabaseAsync();
+        await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship, false);
+        try
+        {
+            var update = await UpdateAsync(new { key, title = "Nope" });
+            var list = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), "list_meetings", """{"project":"SHIP"}""");
+
+            update.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.MeetingsDisabled);
+            list.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.MeetingsDisabled);
+        }
+        finally
+        {
+            await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship, true);
+        }
+    }
+
+    [Test]
+    public async Task ListMeetingsTool_FiltersLikeTheEndpoint()
+    {
+        var (_, key) = await AddMeetingAsync("Zebra roadmap review");
+        await AddMeetingAsync("Other talk");
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        var reply = await CallToolAsync(token, "list_meetings", """{"project":"SHIP","words":"zebra ROADMAP"}""");
+
+        reply.IsToolError().ShouldBeFalse(reply.ResultText());
+        reply.Structured().GetProperty("meetings").EnumerateArray().Select(m => m.GetProperty("key").GetString()).ShouldBe([key]);
+        reply.Structured().GetProperty("total").GetInt32().ShouldBe(1);
+    }
+
+    private sealed record StoredAttendee(Guid? UserId, string Name);
+}
