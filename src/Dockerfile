@@ -91,6 +91,8 @@ USER $APP_UID
 # UTC everywhere (.claude/skills/utc-everywhere): the process's local zone, and every Postgres session's TimeZone.
 ENV TZ=UTC PGTZ=UTC
 ENV SHIPLEAN_EMBEDDINGS_MODEL_PATH=/app/models/multilingual-e5-small
+# Attachments default to /data/blobs (made above for the app user): /app is root-owned, so the app's own default under it can't be written.
+ENV SHIPLEAN_BLOB_ROOT=/data/blobs
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=3 \

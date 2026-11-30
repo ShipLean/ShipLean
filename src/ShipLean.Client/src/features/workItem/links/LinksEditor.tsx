@@ -47,13 +47,13 @@ export function LinksEditor({
     onAddOpenChange?.(next === 'new');
   };
   // Grouped by type in the order of LINK_TYPES; within a type, in the order the draft holds them.
-  // Linked meetings sit in their own group first, newest first.
+  // Linked meetings sit in their own group first, newest first (filter copies, so sort is safe; toSorted is ES2023).
   // D17: with Meetings off for the project, meeting links are not shown (the server omits them too).
   const meetingsOn =
     useProjects().data?.find((summary) => summary.id === project.id)?.meetingsEnabled !== false;
   const meetings = links
     .filter((link) => link.meeting && meetingsOn)
-    .toSorted((a, b) => (b.meeting?.startedAt ?? '').localeCompare(a.meeting?.startedAt ?? ''));
+    .sort((a, b) => (b.meeting?.startedAt ?? '').localeCompare(a.meeting?.startedAt ?? ''));
   const grouped = LINK_TYPES.flatMap((type) =>
     links.filter((link) => link.type === type && !link.meeting),
   );
