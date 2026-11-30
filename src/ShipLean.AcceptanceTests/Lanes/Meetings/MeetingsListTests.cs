@@ -55,7 +55,7 @@ public class MeetingsListTests : SeededAcceptanceTest
 
         await list.SearchForAsync($"nomatch{Guid.NewGuid():N}");
 
-        await Expect(list.Empty).ToBeVisibleAsync();
+        await Expect(list.NoMatch).ToBeVisibleAsync();
         await Expect(list.Rows).ToHaveCountAsync(0);
     }
 

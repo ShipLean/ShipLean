@@ -16,6 +16,8 @@ public sealed class MeetingsListPage(IPage page)
 
     public ILocator Empty => page.GetByTestId(MeetingsListTestIds.Empty);
 
+    public ILocator NoMatch => page.GetByTestId(MeetingsListTestIds.NoMatch);
+
     public ILocator Rows => page.GetByTestId(MeetingsListTestIds.Row);
 
     public ILocator RowOf(string title) => Rows.Filter(new() { HasText = title });
