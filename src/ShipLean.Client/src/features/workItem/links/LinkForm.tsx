@@ -74,7 +74,7 @@ export function LinkForm({
     }
     const wanted = key.trim().toUpperCase();
     if (wanted === '') {
-      setError('Enter the key of a work item or meeting in this project.');
+      setError('Enter the key of a work item in this project.');
       return;
     }
     if (wanted === itemKey) {
@@ -110,7 +110,7 @@ export function LinkForm({
     } catch (failure) {
       setError(
         failure instanceof ApiRequestError && failure.status === 404
-          ? `${wanted} isn't a work item or meeting in this project.`
+          ? `${wanted} isn't a work item in this project.`
           : (failure as Error).message,
       );
     } finally {
