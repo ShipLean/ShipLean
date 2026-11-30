@@ -8,12 +8,13 @@ using ShipLean.TestSupport.TestIds;
 
 namespace ShipLean.AcceptanceTests.Lanes.Meetings;
 
+// The tests share one database in [Order]: the one that adds a link to SHIP-88 runs after the one that reads its seeded links.
 // The meeting page's Links and Attachments: the work item editor and section bound to the meeting's key. The seeded SHIP
 // meeting (SHIP-88) has one outgoing link, to the Feature SHIP-101.
 [TestFixture]
 public class MeetingLinksAndFilesTests : SeededAcceptanceTest
 {
-    [Test]
+    [Test, Order(1)]
     public async Task Links_WhenOpenedOnTheSeededMeeting_ShouldShowItsFeatureLink()
     {
         var page = new MeetingLinksPage(Page);
@@ -24,7 +25,7 @@ public class MeetingLinksAndFilesTests : SeededAcceptanceTest
         await Expect(page.UnlinkedBanner).ToHaveCountAsync(0);
     }
 
-    [Test]
+    [Test, Order(3)]
     public async Task Links_WhenALinkToAStoryIsAdded_ShouldSaveAndKeepItAfterReload()
     {
         var page = new MeetingLinksPage(Page);
@@ -39,7 +40,7 @@ public class MeetingLinksAndFilesTests : SeededAcceptanceTest
         await Expect(page.Links).ToContainTextAsync("SHIP-147");
     }
 
-    [Test]
+    [Test, Order(2)]
     public async Task Attachments_WhenAMarkdownFileIsAttached_ShouldReadBackAndBeRemoved()
     {
         var page = new MeetingLinksPage(Page);
@@ -62,7 +63,7 @@ public class MeetingLinksAndFilesTests : SeededAcceptanceTest
         await Expect(page.AttachmentRows).ToHaveCountAsync(0);
     }
 
-    [Test]
+    [Test, Order(4)]
     public async Task MeetingPage_WhenTheMeetingIsRemoved_ShouldShowTheNotFoundMessage()
     {
         var page = new MeetingLinksPage(Page);
@@ -76,7 +77,7 @@ public class MeetingLinksAndFilesTests : SeededAcceptanceTest
         await Expect(page.AttachmentRows).ToHaveCountAsync(0);
     }
 
-    [Test]
+    [Test, Order(5)]
     public async Task Banner_WhenTheMeetingHasNoLinks_ShouldShowUntilTheFirstLink()
     {
         var page = new MeetingLinksPage(Page);
