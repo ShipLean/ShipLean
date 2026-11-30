@@ -15,6 +15,9 @@ internal sealed record MeetingRow(
     string? Summary,
     string? Transcript,
     bool HasTranscript,
+    int? TranscriptLineCount,
+    int? TranscriptWordCount,
+    string? TranscriptPreview,
     DateTimeOffset? TranscriptEditedAt,
     string? TranscriptEditedBy,
     int LinkCount,
@@ -27,7 +30,8 @@ internal sealed record MeetingRow(
 
     public MeetingDto ToDto(IViewerZone zone) => new(
         Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
-        TranscriptEditedAt, TranscriptEditedBy, ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}");
+        TranscriptEditedAt, TranscriptEditedBy, ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}",
+        TranscriptLineCount, TranscriptWordCount, TranscriptPreview);
 
     private const int SummaryLineLength = 140;
 

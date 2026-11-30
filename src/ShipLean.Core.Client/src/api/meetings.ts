@@ -32,6 +32,11 @@ export interface MeetingDto {
   /** The revision a PATCH sends back. */
   revision: number;
   openUrl: string;
+  /** Non-blank lines of the transcript; null when there is none. Sent with the text left out. */
+  transcriptLineCount: number | null;
+  transcriptWordCount: number | null;
+  /** About the first 100 characters of the transcript, for the collapsed view. */
+  transcriptPreview: string | null;
 }
 
 export interface MeetingListItemDto {

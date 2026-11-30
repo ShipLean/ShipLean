@@ -19,7 +19,10 @@
     "linkCount": 0,
     "attachmentCount": 0,
     "revision": 1,
-    "openUrl": "/p/SHIP/meetings/SHIP-2402"
+    "openUrl": "/p/SHIP/meetings/SHIP-2402",
+    "transcriptLineCount": 3,
+    "transcriptWordCount": 17,
+    "transcriptPreview": "Joel: Recap of the retro actions.\nMatt: I will draft the follow-up.\nSpeaker 3: Fine by me."
   },
   "attendeeMatches": [
     {"name": "Joel", "matched": true, "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson", "candidates": 1},
