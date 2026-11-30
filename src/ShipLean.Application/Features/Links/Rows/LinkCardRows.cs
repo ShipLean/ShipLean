@@ -5,6 +5,8 @@ using ShipLean.Application.Plans;
 using ShipLean.Contracts.Links;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.WorkItems;
+using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Links.Rows;
 
@@ -15,7 +17,7 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
 {
     private sealed record ArchivedRow(Guid WorkItemId, Guid ProjectId);
 
-    private sealed record WorkItemLinkQueryRow(Guid Id, string TypeText, Guid WorkItemId, string Key, string Title, string ItemType, Guid StateId, string StateName, string StateCategory);
+    private sealed record WorkItemLinkQueryRow(Guid Id, string TypeText, Guid WorkItemId, string Key, string Title, string ItemType, Guid StateId, string StateName, string StateCategory, DateTimeOffset? MeetingStartedAt, string? MeetingSummary);
 
     // The item's live URL links, oldest first.
     public async Task<IReadOnlyList<LinkCardRow>> ListAsync(Guid workItemId, CancellationToken cancellationToken)
@@ -30,26 +32,28 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
     // that the other end made, so both ends list each other whichever way the link was made (the rule WorkItemDto.Links follows, in
     // WorkItemLinkRow.Select). A link to or from a meeting lists only when the meeting is in the item's project, is not removed and
     // the project has Meetings on. A reverse row carries the other end's own id, key, title, type and state, and the link's id.
-    public async Task<IReadOnlyList<WorkItemLinkRowDto>> ListWorkItemLinksAsync(Guid workItemId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<WorkItemLinkRowDto>> ListWorkItemLinksAsync(Guid workItemId, CancellationToken cancellationToken, TimeZoneInfo? zone = null)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var rows = await connection.QueryAsync<WorkItemLinkQueryRow>(new CommandDefinition(
             $"""
-            SELECT x.id, x.typeText, x.workItemId, x.key, x.title, x.itemType, x.stateId, x.stateName, x.stateCategory
+            SELECT x.id, x.typeText, x.workItemId, x.key, x.title, x.itemType, x.stateId, x.stateName, x.stateCategory, x.meetingStartedAt, x.meetingSummary
             FROM (
                 SELECT l.id, l.link_type AS typeText, t.id AS workItemId, t.key, t.title, t.type AS itemType,
-                       s.id AS stateId, s.name AS stateName, s.category AS stateCategory, l.created_at AS createdAt
+                       s.id AS stateId, s.name AS stateName, s.category AS stateCategory, mt.started_at AS meetingStartedAt, mt.summary AS meetingSummary, l.created_at AS createdAt
                 FROM work_item_link l
                 JOIN work_item a ON a.id = l.source_id
                 JOIN project ap ON ap.id = a.project_id
                 JOIN work_item t ON t.id = l.target_id
+                LEFT JOIN meeting mt ON mt.work_item_id = t.id
                 JOIN state s ON s.id = t.state_id
                 WHERE l.source_id = @workItemId AND l.link_type <> 'url' AND l.archived_at IS NULL
                   AND (t.type <> 'meeting' OR (t.project_id = a.project_id AND s.category <> 'removed' AND ap.meetings_enabled))
                 UNION ALL
-                SELECT l.id, l.link_type, o.id, o.key, o.title, o.type, s.id, s.name, s.category, l.created_at
+                SELECT l.id, l.link_type, o.id, o.key, o.title, o.type, s.id, s.name, s.category, mo.started_at, mo.summary, l.created_at
                 FROM work_item_link l
                 JOIN work_item o ON o.id = l.source_id
+                LEFT JOIN meeting mo ON mo.work_item_id = o.id
                 JOIN state s ON s.id = o.state_id
                 JOIN work_item a ON a.id = l.target_id
                 JOIN project ap ON ap.id = a.project_id
@@ -60,7 +64,7 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
             ORDER BY x.createdAt, x.id
             """,
             new { workItemId }, cancellationToken: cancellationToken));
-        return [.. rows.Select(ToDto)];
+        return [.. rows.Select(r => ToDto(r, zone ?? TimeZoneInfo.Utc))];
     }
 
     // Whether a live link of this type already runs from source to target (any end may be a meeting; archived links do not count).
@@ -73,12 +77,12 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
     }
 
     // One live link to another work item, as the work item list shows it. Null when it is archived, unknown or a URL link.
-    public async Task<WorkItemLinkRowDto?> FindWorkItemLinkAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<WorkItemLinkRowDto?> FindWorkItemLinkAsync(Guid id, CancellationToken cancellationToken, TimeZoneInfo? zone = null)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var row = await connection.QuerySingleOrDefaultAsync<WorkItemLinkQueryRow>(new CommandDefinition(
             $"{WorkItemLinkSelect} WHERE l.id = @id AND l.link_type <> 'url' AND l.archived_at IS NULL", new { id }, cancellationToken: cancellationToken));
-        return row is null ? null : ToDto(row);
+        return row is null ? null : ToDto(row, zone ?? TimeZoneInfo.Utc);
     }
 
     // One live URL link. Null when it is archived, unknown or a link to a work item.
@@ -217,9 +221,11 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
     private const string WorkItemLinkSelect =
         """
         SELECT l.id, l.link_type AS typeText, t.id AS workItemId, t.key, t.title, t.type AS itemType,
-               s.id AS stateId, s.name AS stateName, s.category AS stateCategory
+               s.id AS stateId, s.name AS stateName, s.category AS stateCategory,
+               mt.started_at AS meetingStartedAt, mt.summary AS meetingSummary
         FROM work_item_link l
         JOIN work_item t ON t.id = l.target_id
+        LEFT JOIN meeting mt ON mt.work_item_id = t.id
         JOIN state s ON s.id = t.state_id
         """;
 
@@ -232,13 +238,14 @@ public sealed class LinkCardRows(NpgsqlDataSource dataSource)
         return rows.ToDictionary(r => r.Id, r => Enum.Parse<WorkItemTypeId>(r.Type, ignoreCase: true));
     }
 
-    private static WorkItemLinkRowDto ToDto(WorkItemLinkQueryRow row)
+    private static WorkItemLinkRowDto ToDto(WorkItemLinkQueryRow row, TimeZoneInfo zone)
     {
         var type = Enum.Parse<WorkItemTypeId>(row.ItemType, ignoreCase: true);
         return new WorkItemLinkRowDto(
             row.Id, Enum.Parse<LinkType>(row.TypeText, ignoreCase: true), row.WorkItemId, row.Key, row.Title,
             new TypeRef(type, WorkItemTypeRules.Name(type)),
-            new StateRef(row.StateId, row.StateName, Enum.Parse<StateCategory>(row.StateCategory, ignoreCase: true)));
+            new StateRef(row.StateId, row.StateName, Enum.Parse<StateCategory>(row.StateCategory, ignoreCase: true)),
+            row.MeetingStartedAt is { } startedAt ? new LinkMeetingDto(startedAt, DisplayDate.DayTime(startedAt, zone), row.MeetingSummary) : null);
     }
 
     private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

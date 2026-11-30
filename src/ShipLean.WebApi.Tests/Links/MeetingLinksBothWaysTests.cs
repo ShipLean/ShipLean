@@ -294,6 +294,8 @@ public class MeetingLinksBothWaysTests : ApiFixture
         (onFeature.Key, onFeature.Title, onFeature.Type).ShouldBe((meeting.Key, "Kickoff", LinkType.Related));
         (onMeeting.Key, onMeeting.Title, onMeeting.Type).ShouldBe((feature.Key, "Meeting target", LinkType.Related));
         onFeature.Id.ShouldBe(onMeeting.Id);
+        (onFeature.Meeting?.StartedAtLabel, onFeature.Meeting?.Summary).ShouldBe(("Mon 19 Oct, 09:10", null));
+        onMeeting.Meeting.ShouldBeNull();
     }
 
     [Test]
@@ -303,8 +305,23 @@ public class MeetingLinksBothWaysTests : ApiFixture
         var meeting = await MeetingAsync("Retro");
         (await LinkAsync(feature.Id, meeting.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        (await CardsOfAsync(feature.Id)).ShouldHaveSingleItem().Key.ShouldBe(meeting.Key);
-        (await CardsOfAsync(meeting.Id)).ShouldHaveSingleItem().Key.ShouldBe(feature.Key);
+        var onFeature = (await CardsOfAsync(feature.Id)).ShouldHaveSingleItem();
+        (onFeature.Key, onFeature.Meeting?.StartedAtLabel).ShouldBe((meeting.Key, "Mon 19 Oct, 09:10"));
+        var onMeeting = (await CardsOfAsync(meeting.Id)).ShouldHaveSingleItem();
+        (onMeeting.Key, onMeeting.Meeting).ShouldBe((feature.Key, null));
+    }
+
+    [Test]
+    public async Task Cards_WhenMeetingHasASummary_ShouldCarryItOnTheMeetingRowOfEitherEnd()
+    {
+        var feature = await FeatureAsync();
+        var meeting = await MeetingAsync("Kickoff", summary: "Agreed the scope.");
+        (await LinkAsync(feature.Id, meeting.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var other = await FeatureAsync();
+        (await LinkAsync(meeting.Id, other.Key)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        (await CardsOfAsync(feature.Id)).ShouldHaveSingleItem().Meeting!.Summary.ShouldBe("Agreed the scope.");
+        (await CardsOfAsync(other.Id)).ShouldHaveSingleItem().Meeting!.Summary.ShouldBe("Agreed the scope.");
     }
 
     [Test]
