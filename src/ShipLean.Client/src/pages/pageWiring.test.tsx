@@ -422,6 +422,7 @@ test('meetingSlots_WhenGivenTheKey_ShouldPassProjectAndKeyToEverySlot', () => {
     'meetingTranscript',
     'meetingUnlinked',
     'meetingDiscussion',
+    'meetingHistory',
   ]);
   for (const props of Object.values(slots)) {
     expect(props).toEqual({ project, meetingKey: 'SHIP-2400' });

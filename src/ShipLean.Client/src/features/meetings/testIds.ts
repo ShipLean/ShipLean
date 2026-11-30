@@ -3,6 +3,7 @@ export const meetingsTestIds = {
   menuItem: 'meetings-menu-item',
   meetingsPage: 'page-meetings',
   meetingPage: 'page-meeting',
+  split: 'meeting-split',
   disabled: 'meetings-disabled',
   // Slots of the list page
   slotMeetingsFilters: 'slot-meetingsFilters',
@@ -15,4 +16,5 @@ export const meetingsTestIds = {
   slotMeetingLinksPanel: 'slot-meetingLinksPanel',
   slotMeetingAttachments: 'slot-meetingAttachments',
   slotMeetingTranscript: 'slot-meetingTranscript',
+  slotMeetingHistory: 'slot-meetingHistory',
 } as const;

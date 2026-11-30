@@ -9,6 +9,8 @@ import { bug, story } from '../workItem/ct/fixtures';
 import { stubApi } from '../workItem/ct/stubApi';
 import { attachment, stubSide } from '../workItem/ct/stubSide';
 import { priya } from '../workItem/ct/fixtures';
+import { shellTestIds } from '../shell/testIds';
+import { inspectionMetricsTestIds } from '../inspectionMetrics/testIds';
 import { workItemTestIds as itemIds } from '../workItem/testIds';
 import { MEETINGS_DISABLED_MESSAGE } from './MeetingsDisabled';
 import { MeetingReuseHarness } from './ct/MeetingReuseHarness';
@@ -48,6 +50,21 @@ test('SideMenu_WhenProjectHasMeetingsOn_ShouldShowMeetingsAndLightItOnTheList', 
   await expect(item).toHaveText('◉Meetings');
   await expect(item).toHaveAttribute('href', '/p/SHIP/meetings');
   await expect(item).toHaveAttribute('aria-current', 'page');
+});
+
+test('SideMenu_WhenProjectHasMeetingsOn_ShouldPlaceMeetingsAfterRetrospectivesAndBeforeInspection', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, { projects: [summary(true)] });
+  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+
+  const y = async (testId: string) => (await page.getByTestId(testId).boundingBox())!.y;
+  const retros = await y(shellTestIds.navRetrospectives);
+  const meetings = await y(ids.menuItem);
+  const inspection = await y(inspectionMetricsTestIds.menuItem);
+  expect(meetings).toBeGreaterThan(retros);
+  expect(inspection).toBeGreaterThan(meetings);
 });
 
 test('SideMenu_WhenProjectHasMeetingsOff_ShouldNotShowMeetings', async ({ mount, page }) => {

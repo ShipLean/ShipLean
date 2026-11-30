@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/experimental-ct-react';
+import { AppRoutes } from '../../../AppRoutes';
+import { workItemTestIds as itemIds } from '../../workItem/testIds';
+import { MEETING_ROUTE, stubMeetingPage } from '../ct/stubMeetingPage';
+import { meetingsLinksTestIds } from '../linksTestIds';
+import { meetingsTestIds as ids } from '../testIds';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const box = async (page: Parameters<Parameters<typeof test>[2]>[0]['page'], testId: string) =>
+  (await page.getByTestId(testId).boundingBox())!;
+
+test('MeetingPage_OnDesktop_ShouldSplitIntoAMainColumnAndARail', async ({ mount, page }) => {
+  await stubMeetingPage(page);
+  await mount(<AppRoutes />, MEETING_ROUTE);
+  await expect(page.getByTestId(itemIds.linkRow)).toContainText('SHIP-144');
+
+  const summary = await box(page, ids.slotMeetingSummary);
+  const transcript = await box(page, ids.slotMeetingTranscript);
+  const discussion = await box(page, meetingsLinksTestIds.slotMeetingDiscussion);
+  const attendees = await box(page, ids.slotMeetingAttendees);
+  const links = await box(page, ids.slotMeetingLinksPanel);
+  const files = await box(page, ids.slotMeetingAttachments);
+  const history = await box(page, ids.slotMeetingHistory);
+  expect(transcript.y).toBeGreaterThan(summary.y);
+  expect(discussion.y).toBeGreaterThan(transcript.y);
+  for (const railed of [attendees, links, files, history]) {
+    expect(railed.x).toBeGreaterThan(summary.x + summary.width - 1);
+  }
+  expect(links.y).toBeGreaterThan(attendees.y);
+  expect(files.y).toBeGreaterThan(links.y);
+  expect(history.y).toBeGreaterThan(files.y);
+});
+
+test('Discussion_OnAMeeting_ShouldSayWhatAgentsNoteThere', async ({ mount, page }) => {
+  await stubMeetingPage(page);
+  await mount(<AppRoutes />, MEETING_ROUTE);
+
+  await expect(
+    page
+      .getByTestId(meetingsLinksTestIds.slotMeetingDiscussion)
+      .getByText('Agents note here what they did with the meeting'),
+  ).toBeVisible();
+});
+
+test('History_OnAMeeting_ShouldShowEditedTranscriptWithoutWorkItemHints', async ({
+  mount,
+  page,
+}) => {
+  await stubMeetingPage(page);
+  await mount(<AppRoutes />, MEETING_ROUTE);
+
+  const history = page.getByTestId(ids.slotMeetingHistory);
+  await expect(history.getByTestId(itemIds.revision)).toHaveCount(2);
+  await expect(history.getByTestId(itemIds.revisionChange).first()).toHaveText('Transcriptedited');
+  await expect(history.getByTestId(itemIds.historyHint)).toContainText('not kept anywhere');
+  await expect(history.getByTestId(itemIds.historyHint)).not.toContainText('burndown');
+});
+
+for (const colour of ['light', 'dark'] as const) {
+  test(`screenshot: MeetingPage_${colour}_desktop`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
+    await stubMeetingPage(page);
+    await mount(<AppRoutes />, MEETING_ROUTE);
+    await expect(page.getByTestId(itemIds.linkRow)).toContainText('SHIP-144');
+    await expect(page).toHaveScreenshot(`meeting-page-${colour}.png`, { animations: 'disabled' });
+  });
+
+  test(`screenshot: MeetingPageUnlinked_${colour}_desktop`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
+    await stubMeetingPage(page, []);
+    await mount(<AppRoutes />, MEETING_ROUTE);
+    await expect(page.getByTestId(meetingsLinksTestIds.unlinkedBanner)).toBeVisible();
+    await expect(page).toHaveScreenshot(`meeting-page-unlinked-${colour}.png`, {
+      animations: 'disabled',
+    });
+  });
+}
+
+test('UnlinkedBanner_OnTheMeetingPage_ShouldSitBetweenTheHeaderAndTheSplit', async ({
+  mount,
+  page,
+}) => {
+  await stubMeetingPage(page, []);
+  await mount(<AppRoutes />, MEETING_ROUTE);
+
+  const header = await box(page, ids.slotMeetingHeader);
+  const banner = await box(page, meetingsLinksTestIds.unlinkedBanner);
+  const split = await box(page, ids.split);
+  expect(banner.y).toBeGreaterThanOrEqual(header.y + header.height);
+  expect(split.y).toBeGreaterThanOrEqual(banner.y + banner.height);
+});

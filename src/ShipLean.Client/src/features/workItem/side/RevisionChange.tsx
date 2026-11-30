@@ -2,8 +2,10 @@ import { FIELD_IDS } from '@shiplean/core/api/persisted';
 import type { FieldChange } from '@shiplean/core/api/persisted';
 import { workItemTestIds as ids } from '../testIds';
 
+// A meeting's transcript and summary are not work item fields: they get a name of their own here.
 const labelOf = (field: string): string =>
-  FIELD_IDS.find((definition) => definition.id === field)?.label ?? field;
+  FIELD_IDS.find((definition) => definition.id === field)?.label ??
+  field.charAt(0).toUpperCase() + field.slice(1);
 
 const SHORT = 60;
 
@@ -22,6 +24,8 @@ function plain(value: FieldChange['from']): string | null {
 // From → to for a change: the server's labels where it gave them (states, people, sprints), otherwise the values when
 // they are short. Long text, checklists and links have nothing short to show: they say "changed".
 function summary(change: FieldChange): string | null {
+  // An overwritten meeting text keeps no old or new value, only that it was edited (D5).
+  if (change.from === null && change.to === null && change.toLabel === 'edited') return 'edited';
   if (change.toLabel !== null) return `${change.fromLabel ?? 'none'} → ${change.toLabel}`;
   const from = plain(change.from);
   const to = plain(change.to);

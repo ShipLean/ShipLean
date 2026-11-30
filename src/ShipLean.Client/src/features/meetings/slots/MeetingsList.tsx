@@ -26,6 +26,7 @@ export const MeetingsList: FunctionComponent<MeetingsListProps> = ({ project }) 
         meetings={meetings}
         filtered={isFiltered(query)}
         unlinked={query.unlinked === true}
+        words={query.words}
         onClear={clear}
       />
     </div>
@@ -37,12 +38,14 @@ function Body({
   meetings,
   filtered,
   unlinked,
+  words,
   onClear,
 }: {
   project: ProjectDto;
   meetings: ReturnType<typeof useMeetings>;
   filtered: boolean;
   unlinked: boolean;
+  words: string | undefined;
   onClear: () => void;
 }) {
   if (meetings.data === undefined) {
@@ -74,6 +77,7 @@ function Body({
             }
             projectKey={project.key}
             meeting={meeting}
+            words={words}
           />
         ))}
       </ul>
@@ -90,10 +94,12 @@ function MeetingGroupedRow({
   heading,
   projectKey,
   meeting,
+  words,
 }: {
   heading: string | null;
   projectKey: string;
   meeting: MeetingListItemDto;
+  words: string | undefined;
 }) {
   return (
     <>
@@ -105,7 +111,7 @@ function MeetingGroupedRow({
           {heading}
         </li>
       ) : null}
-      <MeetingRow projectKey={projectKey} meeting={meeting} />
+      <MeetingRow projectKey={projectKey} meeting={meeting} words={words} />
     </>
   );
 }
