@@ -25,6 +25,18 @@ public static class MeetingsViewTestIds
 
     public const string AttendeeMatch = "meeting-attendee-match";
 
+    public const string AttendeeSearch = "meeting-attendee-search";
+
+    public const string AttendeeOption = "meeting-attendee-option";
+
+    public const string AttendeeSuggested = "meeting-attendee-suggested";
+
+    public const string AttendeeKeepText = "meeting-attendee-keep-text";
+
+    public const string AttendeesHint = "meeting-attendees-hint";
+
+    public const string HeaderKey = "meeting-header-key";
+
     public const string AttendeeMakeText = "meeting-attendee-make-text";
 
     public const string AttendeesConflict = "meeting-attendees-conflict";

@@ -21,6 +21,7 @@ export function MeetingSummary({ meetingKey, editor }: MeetingSummaryProps) {
   const rendered = useItemMarkdown(summary, undefined, summary !== '');
   return (
     <section data-testid={meetingsTestIds.slotMeetingSummary} className="grid gap-2">
+      <h2 className="m-0 text-[length:var(--text-lg)] font-semibold text-ink">Summary</h2>
       {meeting && summary === '' ? (
         <p
           data-testid={ids.summaryEmpty}

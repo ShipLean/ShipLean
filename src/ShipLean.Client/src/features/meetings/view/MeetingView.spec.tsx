@@ -8,6 +8,14 @@ import { meetingsTestIds } from '../testIds';
 import { meetingsViewTestIds as ids } from '../viewTestIds';
 
 const meeting = fixture as MeetingDto;
+const reads = { count: 0 };
+const withSuggestion: MeetingDto = {
+  ...meeting,
+  attendees: [
+    ...meeting.attendees.slice(0, 2),
+    { position: 3, name: 'P. Shah (guest)', memberId: null, memberName: null },
+  ],
+};
 const joel = {
   id: '0199f000-0000-7000-8000-000000000001',
   name: 'Joel Dickson',
@@ -30,8 +38,10 @@ const members: MemberDto[] = [
 async function stub(
   page: Page,
   patch: (request: UpdateMeetingRequest) => { status: number; body: unknown },
+  served: MeetingDto = meeting,
 ) {
   const sent: UpdateMeetingRequest[] = [];
+  reads.count = 0;
   await page.route('**/api/projects/p1/members', (route) => route.fulfill({ json: members }));
   await page.route('**/api/markdown/render', (route) =>
     route.fulfill({
@@ -45,7 +55,8 @@ async function stub(
       const answer = patch(request);
       return route.fulfill({ status: answer.status, json: answer.body });
     }
-    return route.fulfill({ json: meeting });
+    reads.count += 1;
+    return route.fulfill({ json: served });
   });
   return sent;
 }
@@ -61,7 +72,9 @@ test('MeetingView_WhenMeetingLoads_ShouldShowHeaderSummaryAndMixedAttendees', as
   await expect(page.getByTestId(ids.headerDate)).toHaveText('Mon 19 Oct, 09:10');
   await expect(page.getByTestId(ids.headerDuration)).toHaveText('45 min');
   await expect(page.getByTestId(ids.headerSource)).toHaveText('Plaud');
-  await expect(page.getByTestId(ids.summaryText).locator('strong')).toHaveText('vault contract');
+  await expect(page.getByTestId(ids.summaryText)).toHaveText(
+    'Agreed to ship the vault contract first.',
+  );
   await expect(page.getByTestId(ids.attendeeMember)).toHaveCount(2);
   await expect(page.getByTestId(ids.attendeeText)).toHaveText('Speaker 3');
   await expect(page.getByTestId('editor-stub')).toBeAttached();
@@ -75,7 +88,8 @@ test('Attendees_WhenTextAttendeeMatched_ShouldSendTheMemberAtThatPosition', asyn
   const sent = await stub(page, () => ({ status: 200, body: meeting }));
   await mount(<MeetingViewHarness />);
 
-  await page.getByTestId(ids.attendeeMatch).selectOption(priya.id);
+  await page.getByTestId(ids.attendeeMatch).click();
+  await page.getByTestId(ids.attendeeOption).filter({ hasText: priya.name }).click();
 
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({
@@ -102,10 +116,44 @@ test('Attendees_WhenTheApiAnswers409_ShouldTellTheUserAndReload', async ({ mount
     body: { error: 'Someone else changed this meeting.', code: 'conflict' },
   }));
   await mount(<MeetingViewHarness />);
+  await expect.poll(() => reads.count).toBe(1);
 
-  await page.getByTestId(ids.attendeeMatch).selectOption(priya.id);
+  await page.getByTestId(ids.attendeeMatch).click();
+  await page.getByTestId(ids.attendeeOption).filter({ hasText: priya.name }).click();
 
+  await expect.poll(() => reads.count).toBeGreaterThan(1);
   await expect(page.getByTestId(ids.attendeesConflict)).toContainText(
     'Someone else changed this meeting.',
   );
+});
+
+test('Match_WhenTheNameFitsOneSurname_ShouldHighlightThatMemberAndNotApplyIt', async ({
+  mount,
+  page,
+}) => {
+  const sent = await stub(page, () => ({ status: 200, body: meeting }), withSuggestion);
+  await mount(<MeetingViewHarness />);
+
+  await page.getByTestId(ids.attendeeMatch).click();
+
+  const options = page.getByTestId(ids.attendeeOption);
+  await expect(options.filter({ hasText: priya.name })).toHaveAttribute('data-suggested', 'true');
+  await expect(page.getByTestId(ids.attendeeSuggested)).toHaveText('Surname matches');
+  await expect(options.filter({ hasText: joel.name })).not.toHaveAttribute(
+    'data-suggested',
+    'true',
+  );
+  expect(sent).toHaveLength(0);
+});
+
+test('Match_WhenKeepAsTextChosen_ShouldCloseTheMenuAndSendNothing', async ({ mount, page }) => {
+  const sent = await stub(page, () => ({ status: 200, body: meeting }), withSuggestion);
+  await mount(<MeetingViewHarness />);
+
+  await page.getByTestId(ids.attendeeMatch).click();
+  await page.getByTestId(ids.attendeeKeepText).click();
+
+  await expect(page.getByTestId(ids.attendeeOption)).toHaveCount(0);
+  await expect(page.getByTestId(ids.attendeeText)).toHaveText('P. Shah (guest)');
+  expect(sent).toHaveLength(0);
 });

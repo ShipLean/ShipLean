@@ -20,7 +20,9 @@ public sealed class MeetingViewPage(IPage page)
 
     public ILocator AttendeeRows => page.GetByTestId(MeetingsViewTestIds.Attendee);
 
-    public ILocator MatchSelect => page.GetByTestId(MeetingsViewTestIds.AttendeeMatch);
+    public ILocator MatchButtons => page.GetByTestId(MeetingsViewTestIds.AttendeeMatch);
+
+    public ILocator MatchOptions => page.GetByTestId(MeetingsViewTestIds.AttendeeOption);
 
     public ILocator MakeTextButtons => page.GetByTestId(MeetingsViewTestIds.AttendeeMakeText);
 

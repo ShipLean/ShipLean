@@ -17,8 +17,9 @@ public class MeetingAttendeeResolveTests : SeededAcceptanceTest
         await shell.OpenAsync(MeetingsShell.MeetingPath("SHIP", "SHIP-88"));
         await Expect(view.MemberAttendees).ToHaveCountAsync(1);
 
+        await view.MatchButtons.ClickAsync();
         await Page.RunAndWaitForResponseAsync(
-            async () => await view.MatchSelect.SelectOptionAsync(new SelectOptionValue { Index = 1 }),
+            async () => await view.MatchOptions.First.ClickAsync(),
             response => response.Request.Method == "PATCH");
         await Expect(view.MemberAttendees).ToHaveCountAsync(2);
 
@@ -26,6 +27,6 @@ public class MeetingAttendeeResolveTests : SeededAcceptanceTest
             async () => await view.MakeTextButtons.Last.ClickAsync(),
             response => response.Request.Method == "PATCH");
         await Expect(view.MemberAttendees).ToHaveCountAsync(1);
-        await Expect(view.MatchSelect).ToHaveCountAsync(1);
+        await Expect(view.MatchButtons).ToHaveCountAsync(1);
     }
 }
