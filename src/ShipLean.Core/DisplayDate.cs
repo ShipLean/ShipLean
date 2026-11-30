@@ -88,6 +88,24 @@ public static class DisplayDate
         return new DateTimeOffset(midnight, offset).ToUniversalTime();
     }
 
+    // The inbound edge's conversion of an entered day and time of day to the UTC instant it is in the viewer's zone. A time skipped by a
+    // clock change reads with the offset in force before it; a time that happens twice is the first of the two (the larger offset).
+    public static DateTimeOffset FromLocal(DateOnly day, TimeOnly time, TimeZoneInfo zone)
+    {
+        var local = day.ToDateTime(time);
+        var offset = zone.GetUtcOffset(local);
+        if (zone.IsInvalidTime(local))
+        {
+            offset = zone.GetUtcOffset(local.AddDays(-1));
+        }
+        else if (zone.IsAmbiguousTime(local))
+        {
+            offset = zone.GetAmbiguousTimeOffsets(local).Max();
+        }
+
+        return new DateTimeOffset(local, offset).ToUniversalTime();
+    }
+
     // A calendar date with its weekday ("Thu 25 Dec"), for a holiday on a sprint's capacity screen.
     public static string WeekdayDay(DateOnly day) => day.ToString("ddd d MMM", CultureInfo.InvariantCulture);
 

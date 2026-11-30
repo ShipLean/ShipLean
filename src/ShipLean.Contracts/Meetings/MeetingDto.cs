@@ -4,7 +4,8 @@ namespace ShipLean.Contracts.Meetings;
 // TranscriptEditedBy is the display name of whoever last overwrote the transcript, TranscriptEditedAtLabel when (the viewer's zone).
 // StartedDayLabel ("Wed 21 Oct 2026") and TimeRangeLabel ("14:10–14:55") are the header's date. AddedByName is the person or agent that
 // recorded it, AddedVia the MCP tool when an agent did (add_meeting, else null), AddedAtLabel when. Revision is the work item revision a
-// PATCH sends back; openUrl is the page of the meeting.
+// PATCH sends back; StartedDate ("2026-10-21") and StartedTime ("14:10") are the start in the viewer's zone, the values a date and a time
+// input hold and what UpdateMeetingRequest.StartedLocalDate and StartedLocalTime take back; openUrl is the page of the meeting.
 public sealed record MeetingDto(
     string Key,
     string Title,
@@ -12,6 +13,8 @@ public sealed record MeetingDto(
     string StartedAtLabel,
     string StartedDayLabel,
     string TimeRangeLabel,
+    string StartedDate,
+    string StartedTime,
     int? DurationMinutes,
     string? Source,
     string? Summary,

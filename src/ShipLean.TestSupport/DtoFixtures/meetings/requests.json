@@ -28,6 +28,8 @@
     "attendees": [
       {"position": 2, "memberId": "00000001-0000-4000-8000-000000000002"},
       {"position": 1, "memberId": null}
-    ]
+    ],
+    "startedLocalDate": null,
+    "startedLocalTime": null
   }
 }

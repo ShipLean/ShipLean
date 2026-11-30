@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Meetings;
@@ -33,7 +34,8 @@ internal sealed record MeetingRow(
     private const string AddMeetingTool = "add_meeting";
 
     public MeetingDto ToDto(IViewerZone zone) => new(
-        Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.DayYear(StartedAt, zone.Zone), TimeRangeLabel(zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
+        Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.DayYear(StartedAt, zone.Zone), TimeRangeLabel(zone),
+        DisplayDate.DayOf(StartedAt, zone.Zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), DisplayDate.Time(StartedAt, zone.Zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
         TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
         AddedByName, AddedByAgent is null ? null : AddMeetingTool, DisplayDate.DayTime(AddedAt!.Value, zone.Zone),
         ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}");
