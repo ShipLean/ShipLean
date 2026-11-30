@@ -161,13 +161,16 @@ public sealed partial class WorkItemStore(
     {
         var beforeView = before is null ? WorkItemFieldView.Blank : WorkItemProposals.ViewOf(WorkItemProposals.From(before), before.Links);
         var afterView = WorkItemProposals.ViewOf(after, linksAfter);
-        var states = await NamesAsync(scope, "SELECT id, name FROM state WHERE id = ANY(@ids)", [beforeView.State, afterView.State], cancellationToken);
-        var users = await NamesAsync(scope, "SELECT id, name FROM app_user WHERE id = ANY(@ids)", [beforeView.Assignee, afterView.Assignee], cancellationToken);
-        var sprints = await NamesAsync(scope, "SELECT id, name FROM sprint WHERE id = ANY(@ids)", [beforeView.Sprint, afterView.Sprint], cancellationToken);
-        var items = await NamesAsync(scope, "SELECT id, title AS name FROM work_item WHERE id = ANY(@ids)", [beforeView.Parent, afterView.Parent], cancellationToken);
+        // A name is only shown for a field that changed, so a field that did not (a points-only write: state, sprint and parent) costs no lookup.
+        var states = await NamesAsync(scope, "SELECT id, name FROM state WHERE id = ANY(@ids)", Changed(beforeView.State, afterView.State), cancellationToken);
+        var users = await NamesAsync(scope, "SELECT id, name FROM app_user WHERE id = ANY(@ids)", Changed(beforeView.Assignee, afterView.Assignee), cancellationToken);
+        var sprints = await NamesAsync(scope, "SELECT id, name FROM sprint WHERE id = ANY(@ids)", Changed(beforeView.Sprint, afterView.Sprint), cancellationToken);
+        var items = await NamesAsync(scope, "SELECT id, title AS name FROM work_item WHERE id = ANY(@ids)", Changed(beforeView.Parent, afterView.Parent), cancellationToken);
         var labels = new WorkItemFieldLabels(id => states.GetValueOrDefault(id), id => users.GetValueOrDefault(id), id => sprints.GetValueOrDefault(id), id => items.GetValueOrDefault(id), DisplayDate.Format);
         return WorkItemFieldDiff.Between(beforeView, afterView, labels);
     }
+
+    private static Guid?[] Changed(Guid? before, Guid? after) => before == after ? [] : [before, after];
 
     private static async Task<Dictionary<Guid, string>> NamesAsync(WriteScope scope, string sql, IEnumerable<Guid?> ids, CancellationToken cancellationToken)
     {
