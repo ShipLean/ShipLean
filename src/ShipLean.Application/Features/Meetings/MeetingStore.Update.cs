@@ -172,7 +172,9 @@ public sealed partial class MeetingStore
 
     private void TrackEdits(Guid projectId, UpdateMeetingRequest request, LockedMeeting current, int attendeesResolved)
     {
-        if (request.Transcript is { } transcript && transcript != current.Transcript)
+        var textEdited = (request.Transcript is { } transcript && transcript != current.Transcript)
+            || (request.Summary is { } summary && summary != current.Summary);
+        if (textEdited)
         {
             Track(UsageEventNames.MeetingTranscriptEdited, projectId);
         }

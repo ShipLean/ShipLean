@@ -232,7 +232,7 @@ If `base_url` is blank and an agent request that reads the agent address (an OAu
 | Tool | Scope | Does |
 |---|---|---|
 | `list_meetings` | read | Lists a project's meetings, newest first, with the Meetings page's filters: `from`, `to`, `attendee`, `unlinked`, `words` (title and summary only). Never returns a transcript or summary. `meetings_disabled` when the project has Meetings off. |
-| `update_meeting` | write | Edits a meeting by `key`: `title`, `started_at`, `duration_minutes`, `source`, `summary`, `transcript`, `attendees` (a `position` and a `memberId`, or null for plain text) and an optional `revision` (stale: `conflict`). A transcript or summary change is a hard overwrite that can't be undone; the history says only "edited", and the result says "Transcript replaced. The old text is gone for good." Takes `payload` for large text. |
+| `update_meeting` | write | Edits a meeting by `key`: `title`, `started_at`, `duration_minutes`, `source`, `summary`, `transcript`, `attendees` (a `position` and a `member_id`, or null for plain text) and an optional `revision` (stale: `conflict`). A transcript or summary change is a hard overwrite that can't be undone; the history says only "edited", and the result says "Transcript replaced. The old text is gone for good." Takes `payload` for large text. |
 
 ## Adding a tool
 

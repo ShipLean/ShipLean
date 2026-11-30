@@ -28,7 +28,7 @@ internal sealed class UpdateMeetingTool(ItemResolver items, IMeetingsGate gate, 
         [Description("The new source, such as Plaud or Teams.")] string? source = null,
         [Description("The new summary, in Markdown. Replaces the old one for good.")] string? summary = null,
         [Description("The new transcript. Replaces the old one for good; send an empty string to remove it.")] string? transcript = null,
-        [Description("Attendee changes: each has a position and a memberId (a project member's id, or null for plain text).")] IReadOnlyList<MeetingAttendeeChange>? attendees = null,
+        [Description("Attendee changes: each has a position and a member_id (a project member's id, or null for plain text).")] IReadOnlyList<MeetingAttendeeInput>? attendees = null,
         [Description("The revision you read. Leave out to change the meeting as it is now; give it to be refused when someone changed it since.")] int? revision = null,
         [Description(McpPayloadTargets.ArgumentDescription)] string? payload = null,
         CancellationToken cancellationToken = default)
@@ -37,7 +37,7 @@ internal sealed class UpdateMeetingTool(ItemResolver items, IMeetingsGate gate, 
         await gate.RequireEnabledAsync(item.ProjectId, cancellationToken);
         var before = await store.GetAsync(item.Key, false, cancellationToken);
         var request = new UpdateMeetingRequest(
-            revision ?? before.Revision, title, MeetingToolArgs.Time(started_at, "started_at"), duration_minutes, source, summary, transcript, attendees);
+            revision ?? before.Revision, title, MeetingToolArgs.Time(started_at, "started_at"), duration_minutes, source, summary, transcript, attendees?.Select(a => a.ToChange()).ToList());
         var after = await store.UpdateAsync(item.Key, request, cancellationToken);
         var transcriptReplaced = after.TranscriptEditedAt != before.TranscriptEditedAt;
         var summaryReplaced = after.Summary != before.Summary;
