@@ -21,6 +21,8 @@ import { backlogRouteIds, boardRouteIds, pageRouteIds } from './pageRouteIds';
 import { projectSettingsSlots } from './projectSettingsSlots';
 import { retroFeaturesSlots } from './retroFeaturesSlots';
 import { retroInsightsSlots } from './retroInsightsSlots';
+import { meetingSlots } from './meetingSlots';
+import { meetingsSlots } from './meetingsSlots';
 import { retroItemSlots } from './retroItemSlots';
 import { retrosSlots } from './retrosSlots';
 import { sprintDemoSlots } from './sprintDemoSlots';
@@ -315,6 +317,8 @@ test('pageRouteIds_ShouldNameTheScreenEachPageReports', () => {
     retroFeatures: 'retroFeatures',
     retroItem: 'retroItem',
     retroInsights: 'retroInsights',
+    meetings: 'meetings',
+    meeting: 'meeting',
     inspectionMetrics: 'inspectionMetrics',
     waysOfWorking: 'waysOfWorking',
     importIntoProject: 'jiraImport',
@@ -396,4 +400,29 @@ test.each([
   const [next, options] = setParams.mock.calls[0] as [URLSearchParams, { replace: boolean }];
   expect(next.get('item')).toBe('SHIP-7');
   expect(options).toEqual({ replace });
+});
+
+test('meetingsSlots_WhenGivenTheProject_ShouldPassItToBothSlots', () => {
+  expect(meetingsSlots(project)).toEqual({
+    meetingsFilters: { project },
+    meetingsList: { project },
+  });
+  expect(pageRouteIds.meetings).toBe('meetings');
+});
+
+test('meetingSlots_WhenGivenTheKey_ShouldPassProjectAndKeyToEverySlot', () => {
+  const slots = meetingSlots(project, 'SHIP-2400');
+  expect(Object.keys(slots)).toEqual([
+    'meetingHeader',
+    'meetingSummary',
+    'meetingSummaryEditor',
+    'meetingAttendees',
+    'meetingLinksPanel',
+    'meetingAttachments',
+    'meetingTranscript',
+  ]);
+  for (const props of Object.values(slots)) {
+    expect(props).toEqual({ project, meetingKey: 'SHIP-2400' });
+  }
+  expect(pageRouteIds.meeting).toBe('meeting');
 });
