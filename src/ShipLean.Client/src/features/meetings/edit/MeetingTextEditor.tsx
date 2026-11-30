@@ -23,11 +23,11 @@ const fieldIds = {
 } as const;
 
 const buttonClass =
-  'cursor-pointer rounded-control border border-edge bg-panel px-3 py-1 text-[length:var(--text-sm)]';
+  'cursor-pointer rounded-control border border-edge bg-panel px-3 py-1 text-[length:var(--text-sm)] touch:min-h-(--touch-target)';
 const primaryClass =
-  'cursor-pointer rounded-control border border-edge bg-signal px-3 py-1 text-[length:var(--text-sm)] text-signal-ink disabled:opacity-50';
+  'cursor-pointer rounded-control border border-edge bg-signal px-3 py-1 text-[length:var(--text-sm)] text-signal-ink disabled:opacity-50 touch:min-h-(--touch-target)';
 const dangerClass =
-  'cursor-pointer rounded-control border border-transparent bg-danger px-3 py-1 text-[length:var(--text-sm)] text-white disabled:opacity-50';
+  'cursor-pointer rounded-control border border-transparent bg-danger px-3 py-1 text-[length:var(--text-sm)] text-white disabled:opacity-50 touch:min-h-(--touch-target)';
 
 export interface MeetingTextEditorProps {
   projectId: string;

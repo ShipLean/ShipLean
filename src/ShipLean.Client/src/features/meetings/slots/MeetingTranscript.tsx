@@ -13,7 +13,7 @@ export interface MeetingTranscriptProps {
 }
 
 const smallButton =
-  'cursor-pointer rounded-control border border-edge bg-panel px-2 py-0.5 text-[length:var(--text-xs)]';
+  'cursor-pointer rounded-control border border-edge bg-panel px-2 py-0.5 text-[length:var(--text-xs)] touch:min-h-(--touch-target)';
 
 // A redaction shows as a chip, so it reads as taken out and not as something somebody typed.
 function WithRedactions({ text }: { text: string }) {

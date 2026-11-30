@@ -33,7 +33,7 @@ export const MeetingSummaryEditor: FunctionComponent<MeetingSummaryEditorProps> 
         <button
           type="button"
           data-testid={ids.summaryEdit}
-          className="cursor-pointer rounded-control border border-edge bg-panel px-3 py-1 text-[length:var(--text-sm)]"
+          className="cursor-pointer rounded-control border border-edge bg-panel px-3 py-1 text-[length:var(--text-sm)] touch:min-h-(--touch-target)"
           onClick={() => setEditing(true)}
         >
           Edit
