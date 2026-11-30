@@ -5,7 +5,8 @@ using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Meetings;
 
-// One row of the shared meeting read, with its attendees as the JSON the query built. Maps to the two DTOs.
+// One row of the shared meeting read, with its attendees as the JSON the query built. Maps to the two DTOs. The Added fields are read
+// for a single meeting only (ToDto); a list row has them null.
 internal sealed record MeetingRow(
     string Key,
     string Title,
@@ -21,10 +22,10 @@ internal sealed record MeetingRow(
     int AttachmentCount,
     int Revision,
     string ProjectKey,
-    DateTimeOffset AddedAt,
+    string Attendees,
+    DateTimeOffset? AddedAt,
     string? AddedByName,
-    string? AddedByAgent,
-    string Attendees)
+    string? AddedByAgent)
 {
     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web);
 
@@ -34,7 +35,7 @@ internal sealed record MeetingRow(
     public MeetingDto ToDto(IViewerZone zone) => new(
         Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.DayYear(StartedAt, zone.Zone), TimeRangeLabel(zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
         TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
-        AddedByName, AddedByAgent is null ? null : AddMeetingTool, DisplayDate.DayTime(AddedAt, zone.Zone),
+        AddedByName, AddedByAgent is null ? null : AddMeetingTool, DisplayDate.DayTime(AddedAt!.Value, zone.Zone),
         ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}");
 
     // "14:10–14:55": the end is the start plus the duration; just the start when the duration is unknown.

@@ -52,6 +52,7 @@ public sealed partial class MeetingStore
     private const string SummaryField = "summary";
     private const string EditedLabel = "edited";
 
+    // A request that changes nothing (every value already as sent) leaves the revision and changed_at alone.
     // One transaction: the revision is checked, the changed fields written, and a transcript or summary overwritten for good. The history
     // entry for those two says "edited" and nothing else; the text is in no revision, no search row and no log line.
     public async Task<MeetingDto> UpdateAsync(string key, UpdateMeetingRequest request, CancellationToken cancellationToken = default)
@@ -114,7 +115,7 @@ public sealed partial class MeetingStore
         var duration = request.DurationMinutes ?? current.DurationMinutes;
         var source = request.Source ?? current.Source;
         var fieldsChanged = changes.Count > 0 || started != current.StartedAt || duration != current.DurationMinutes || source != current.Source;
-        if (!fieldsChanged && request.Attendees is not { Count: > 0 })
+        if (!fieldsChanged)
         {
             return;
         }

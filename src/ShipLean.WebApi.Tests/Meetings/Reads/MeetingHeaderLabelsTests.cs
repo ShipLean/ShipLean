@@ -1,5 +1,6 @@
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Core;
 using ShipLean.Application.Features.Meetings;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
@@ -66,6 +67,7 @@ public class MeetingHeaderLabelsTests : ApiFixture
         var meeting = await GetAsync(_agent, TimeZoneInfo.Utc);
 
         (meeting.AddedByName, meeting.AddedVia).ShouldBe(("Claude Code (claude.ai)", "add_meeting"));
+        meeting.AddedAtLabel.ShouldBe(DisplayDate.DayTime(LateNight, TimeZoneInfo.Utc));
     }
 
     [Test]

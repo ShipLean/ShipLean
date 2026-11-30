@@ -107,6 +107,22 @@ public class UpdateMeetingTests : McpFixture
     }
 
     [Test]
+    public async Task UpdateMeeting_WhenNothingEffectivelyChanges_ShouldKeepTheRevision()
+    {
+        var (id, key) = await AddMeetingAsync("Noop me", attendee: "Speaker 1");
+        await using var connection = await OpenDatabaseAsync();
+        (await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = SeedIds.Users.Priya } } })).IsToolError().ShouldBeFalse();
+        var revision = await connection.QuerySingleAsync<int>("SELECT revision FROM work_item WHERE id = @id", new { id });
+        var changedAt = await connection.QuerySingleAsync<DateTimeOffset>("SELECT changed_at FROM work_item WHERE id = @id", new { id });
+
+        var reply = await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = SeedIds.Users.Priya } } });
+
+        reply.IsToolError().ShouldBeFalse(reply.ResultText());
+        (await connection.QuerySingleAsync<int>("SELECT revision FROM work_item WHERE id = @id", new { id })).ShouldBe(revision);
+        (await connection.QuerySingleAsync<DateTimeOffset>("SELECT changed_at FROM work_item WHERE id = @id", new { id })).ShouldBe(changedAt);
+    }
+
+    [Test]
     public async Task UpdateMeeting_AttendeeToMemberAndBack()
     {
         var (id, key) = await AddMeetingAsync("Resolve me", attendee: "Speaker 1");
