@@ -37,7 +37,7 @@ public sealed partial class MeetingStore
 
     private const string SetAttendeeSql = "UPDATE meeting_attendee SET user_id = @memberId WHERE work_item_id = @id AND sort_order = @position";
 
-    private const string InsertRevisionSql = """
+    private const string InsertEditRevisionSql = """
         INSERT INTO revision (work_item_id, rev, changed_by, changed_at, agent_name, changes)
         VALUES (@id, @revision, @actor, @at, @agentName, @changes::jsonb)
         """;
@@ -131,7 +131,7 @@ public sealed partial class MeetingStore
         if (changes.Count > 0)
         {
             await connection.ExecuteAsync(new CommandDefinition(
-                InsertRevisionSql,
+                InsertEditRevisionSql,
                 new { id = current.Id, revision, actor, at, agentName = AgentStamp.Of(currentAgent), changes = JsonSerializer.Serialize(changes, PersistedJson.Options) },
                 transaction, cancellationToken: cancellationToken));
         }

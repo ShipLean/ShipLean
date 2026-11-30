@@ -34,8 +34,9 @@ internal sealed class UpdateMeetingTool(ItemResolver items, IMeetingsGate gate, 
         CancellationToken cancellationToken = default)
     {
         var item = await items.ResolveAsync(key, ProjectRole.Member, null, "key", cancellationToken);
-        await gate.RequireEnabledAsync(item.ProjectId, cancellationToken);
+        // The read answers not_found for a key that is not a meeting before the gate is asked.
         var before = await store.GetAsync(item.Key, false, cancellationToken);
+        await gate.RequireEnabledAsync(item.ProjectId, cancellationToken);
         var request = new UpdateMeetingRequest(
             revision ?? before.Revision, title, MeetingToolArgs.Time(started_at, "started_at"), duration_minutes, source, summary, transcript, attendees?.Select(a => a.ToChange()).ToList());
         var after = await store.UpdateAsync(item.Key, request, cancellationToken);

@@ -16,6 +16,8 @@ namespace ShipLean.WebApi.Tests.Meetings.Edit;
 [TestFixture]
 public class UpdateMeetingTests : McpFixture
 {
+    private static readonly DateTimeOffset Day = new(2031, 3, 3, 9, 0, 0, TimeSpan.Zero);
+
     private const string OldWords = "The budget is 4,200 euros";
 
     protected override bool WithProbeTools => false;
@@ -64,6 +66,11 @@ public class UpdateMeetingTests : McpFixture
         using var parsed = JsonDocument.Parse(changes);
         parsed.RootElement.EnumerateArray().Select(c => (c.GetProperty("field").GetString(), c.GetProperty("toLabel").GetString())).ShouldBe([("transcript", "edited"), ("summary", "edited")]);
         stored.ShouldBe("Redacted");
+        var get = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), "get_meeting", JsonSerializer.Serialize(new { key, include_transcript = true }));
+        get.IsToolError().ShouldBeFalse(get.ResultText());
+        get.Structured().GetProperty("transcript").GetString().ShouldBe("Redacted");
+        get.Structured().GetProperty("summary").GetString().ShouldBe("Short");
+        get.ResultText().ShouldNotContain("budget");
     }
 
     [Test]
@@ -145,17 +152,50 @@ public class UpdateMeetingTests : McpFixture
     }
 
     [Test]
+    public async Task UpdateMeeting_WhenMeetingsAreOffAndKeyIsNotAMeeting_ShouldAnswerNotFound()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var story = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("story").InsertAsync(connection);
+        var storyKey = await connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @story", new { story });
+        await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship, false);
+        try
+        {
+            var reply = await UpdateAsync(new { key = storyKey, title = "Nope" });
+
+            reply.IsToolError().ShouldBeTrue();
+            reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.NotFound);
+        }
+        finally
+        {
+            await ProjectMeetings.SetEnabledAsync(connection, SeedIds.Projects.Ship, true);
+        }
+    }
+
+    [Test]
     public async Task ListMeetingsTool_FiltersLikeTheEndpoint()
     {
-        var (_, key) = await AddMeetingAsync("Zebra roadmap review");
-        await AddMeetingAsync("Other talk");
+        var day = Day;
+        await using var connection = await OpenDatabaseAsync();
+        var feature = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("feature").InsertAsync(connection);
+        var early = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Zebra roadmap review").StartedAt(day).WithAttendee("Zoltan Quux").InsertAsync(connection)).Key;
+        var middle = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Other talk").StartedAt(day.AddDays(2)).LinkedTo(feature).WithAttendee("Speaker 9").InsertAsync(connection)).Key;
+        var late = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Late talk").StartedAt(day.AddDays(4)).WithAttendee("Speaker 8").InsertAsync(connection)).Key;
         var token = await TokenAsync(TestUser.Joel, ReadWrite);
 
-        var reply = await CallToolAsync(token, "list_meetings", """{"project":"SHIP","words":"zebra ROADMAP"}""");
+        async Task<string[]> KeysAsync(object arguments)
+        {
+            var reply = await CallToolAsync(token, "list_meetings", JsonSerializer.Serialize(arguments));
+            reply.IsToolError().ShouldBeFalse(reply.ResultText());
+            var meetings = reply.Structured().GetProperty("meetings").EnumerateArray().Select(m => m.GetProperty("key").GetString()!).ToArray();
+            reply.Structured().GetProperty("total").GetInt32().ShouldBe(meetings.Length);
+            return meetings;
+        }
 
-        reply.IsToolError().ShouldBeFalse(reply.ResultText());
-        reply.Structured().GetProperty("meetings").EnumerateArray().Select(m => m.GetProperty("key").GetString()).ShouldBe([key]);
-        reply.Structured().GetProperty("total").GetInt32().ShouldBe(1);
+        (await KeysAsync(new { project = "SHIP", words = "zebra ROADMAP" })).ShouldBe([early]);
+        (await KeysAsync(new { project = "SHIP", from = day.AddDays(1), to = day.AddDays(3) })).ShouldBe([middle]);
+        (await KeysAsync(new { project = "SHIP", from = day.AddDays(1) })).ShouldBe([late, middle]);
+        (await KeysAsync(new { project = "SHIP", attendee = "zoltan" })).ShouldBe([early]);
+        (await KeysAsync(new { project = "SHIP", unlinked = true, from = day })).ShouldBe([late, early]);
     }
 
     private sealed record StoredAttendee(Guid? UserId, string Name);

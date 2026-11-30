@@ -39,7 +39,7 @@ public sealed class MeetingsController(MeetingEndpoints endpoints) : ApiControll
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
-    [ProducesResponseType<ConflictDto>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status409Conflict)]
     public Task<MeetingDto> Update(string key, UpdateMeetingRequest request, CancellationToken cancellationToken)
         => endpoints.UpdateAsync(key, request, cancellationToken);
 }
