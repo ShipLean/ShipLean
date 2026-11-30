@@ -5,13 +5,14 @@ import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import { inputClass } from '../form/inputClasses';
 import { linkSignature, newDraftLink, type DraftLink } from '../form/draft';
 import { workItemTestIds as ids } from '../testIds';
+import { getMeeting } from '@shiplean/core/api/meetings';
 import { fetchWorkItem } from '../workItemApi';
 import { isWebUrl, linkTypeLabels } from './linkTypes';
 
 const buttonClass =
   'inline-flex h-7 touch:h-[var(--touch-target)] items-center rounded-control border px-3 text-[length:var(--text-sm)] font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:opacity-50';
 
-// Adds a link, or edits `initial`: a type, then a work item key of this project or a web address. A work item is looked
+// Adds a link, or edits `initial`: a type, then a work item or meeting key of this project or a web address. A work item is looked
 // up by key when the form is submitted, so the link carries the item's id.
 export function LinkForm({
   itemType,
@@ -73,7 +74,7 @@ export function LinkForm({
     }
     const wanted = key.trim().toUpperCase();
     if (wanted === '') {
-      setError('Enter the key of a work item in this project.');
+      setError('Enter the key of a work item or meeting in this project.');
       return;
     }
     if (wanted === itemKey) {
@@ -87,6 +88,9 @@ export function LinkForm({
         setError('Caused by links to the Task that introduced the bug.');
         return;
       }
+      // A meeting is hidden from search, so it is picked by its key; its start shows on the row.
+      const meetingAt =
+        target.type.id === 'meeting' ? (await getMeeting(target.key)).startedAtLabel : null;
       finish({
         type,
         workItemId: target.id,
@@ -95,11 +99,12 @@ export function LinkForm({
         title: target.title,
         card: null,
         autoLinked: null,
+        meetingAt,
       });
     } catch (failure) {
       setError(
         failure instanceof ApiRequestError && failure.status === 404
-          ? `${wanted} isn't a work item in this project.`
+          ? `${wanted} isn't a work item or meeting in this project.`
           : (failure as Error).message,
       );
     } finally {
