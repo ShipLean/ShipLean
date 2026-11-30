@@ -3,9 +3,10 @@ import type { FieldChange } from '@shiplean/core/api/persisted';
 import { workItemTestIds as ids } from '../testIds';
 
 // A meeting's transcript and summary are not work item fields: they get a name of their own here.
+const MEETING_LABELS: Record<string, string> = { transcript: 'Transcript', summary: 'Summary' };
+
 const labelOf = (field: string): string =>
-  FIELD_IDS.find((definition) => definition.id === field)?.label ??
-  field.charAt(0).toUpperCase() + field.slice(1);
+  FIELD_IDS.find((definition) => definition.id === field)?.label ?? MEETING_LABELS[field] ?? field;
 
 const SHORT = 60;
 

@@ -37,6 +37,7 @@ const meetingSlots = [
   ids.slotMeetingAttachments,
   ids.slotMeetingTranscript,
   meetingsLinksTestIds.slotMeetingDiscussion,
+  ids.slotMeetingHistory,
 ];
 
 test('SideMenu_WhenProjectHasMeetingsOn_ShouldShowMeetingsAndLightItOnTheList', async ({
