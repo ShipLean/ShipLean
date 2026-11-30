@@ -144,6 +144,8 @@ export const shotMeeting: MeetingDto = {
   startedAtLabel: 'Wed 21 Oct, 14:00',
   startedDayLabel: 'Wed 21 Oct 2026',
   timeRangeLabel: '14:00–14:55',
+  startedDate: '2026-10-21',
+  startedTime: '14:00',
   durationMinutes: 55,
   source: 'Zoom',
   summary:
