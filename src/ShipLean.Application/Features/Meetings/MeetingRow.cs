@@ -29,8 +29,23 @@ internal sealed record MeetingRow(
         Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
         TranscriptEditedAt, TranscriptEditedBy, ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}");
 
-    public MeetingListItemDto ToListItem(IViewerZone zone)
-        => new(Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), ParseAttendees(), LinkCount, AttachmentCount);
+    private const int SummaryLineLength = 140;
+
+    public MeetingListItemDto ToListItem(IViewerZone zone, DateTimeOffset now) => new(
+        Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.WeekLabel(StartedAt, now, zone.Zone), SummaryLine(),
+        DurationMinutes, Source, ParseAttendees(), LinkCount, AttachmentCount);
+
+    // The first non-blank line of the summary, cut to 140 characters.
+    private string? SummaryLine()
+    {
+        var line = (Summary ?? "").Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
+        if (line is null || line.Length <= SummaryLineLength)
+        {
+            return line;
+        }
+
+        return line[..(SummaryLineLength - 1)].TrimEnd() + "…";
+    }
 
     private IReadOnlyList<MeetingAttendeeDto> ParseAttendees() => JsonSerializer.Deserialize<List<MeetingAttendeeDto>>(Attendees, Wire)!;
 }

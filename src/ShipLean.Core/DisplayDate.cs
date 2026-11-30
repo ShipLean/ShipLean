@@ -109,6 +109,27 @@ public static class DisplayDate
         return day.ToString(format, CultureInfo.InvariantCulture);
     }
 
+    // The Monday-to-Sunday week an instant falls in, in the viewer's zone, as a heading: "19–25 Oct", "30 Nov – 6 Dec", the
+    // year added when the week's end is not in today's year ("30 Dec 2025 – 5 Jan 2026"), and prefixed "This week · " for
+    // the week that holds now.
+    public static string WeekLabel(DateTimeOffset value, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var first = WeekStart(DayOf(value, zone));
+        var last = first.AddDays(6);
+        var withYear = first.Year != Today(now, zone).Year || last.Year != Today(now, zone).Year;
+        var dayFormat = withYear ? "d MMM yyyy" : "d MMM";
+        var range = $"{first.ToString(dayFormat, CultureInfo.InvariantCulture)} – {last.ToString(dayFormat, CultureInfo.InvariantCulture)}";
+        if (first.Month == last.Month && first.Year == last.Year)
+        {
+            var monthFormat = withYear ? "MMM yyyy" : "MMM";
+            range = $"{first.Day}–{last.Day} {last.ToString(monthFormat, CultureInfo.InvariantCulture)}";
+        }
+
+        return WeekStart(Today(now, zone)) == first ? $"This week · {range}" : range;
+    }
+
+    private static DateOnly WeekStart(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+
     // An instant as a day label in the viewer's zone ("Mon 5 Oct"), for the timeline's days and key dates.
     public static string DayLabel(DateTimeOffset value, TimeZoneInfo zone) => WeekdayDay(DayOf(value, zone));
 

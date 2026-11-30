@@ -56,7 +56,7 @@ public class MeetingsHttpContractTests : ApiFixture
 
         var list = await ReadAsync(response);
         var item = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("key").GetString() == _key);
-        item.EnumerateObject().Select(p => p.Name).ShouldBe(["key", "title", "startedAt", "startedAtLabel", "attendees", "linkCount", "attachmentCount"], ignoreOrder: true);
+        item.EnumerateObject().Select(p => p.Name).ShouldBe(["key", "title", "startedAt", "startedAtLabel", "weekLabel", "summaryLine", "durationMinutes", "source", "attendees", "linkCount", "attachmentCount"], ignoreOrder: true);
         list.GetProperty("total").GetInt32().ShouldBe(list.GetProperty("items").GetArrayLength());
     }
 

@@ -5,6 +5,10 @@
       "title": "Vendor call",
       "startedAt": "2026-10-21T14:00:00+00:00",
       "startedAtLabel": "Wed 21 Oct, 14:00",
+      "weekLabel": "This week · 19–25 Oct",
+      "summaryLine": null,
+      "durationMinutes": null,
+      "source": null,
       "attendees": [],
       "linkCount": 0,
       "attachmentCount": 0
@@ -14,6 +18,10 @@
       "title": "Sprint 24 planning",
       "startedAt": "2026-10-19T09:10:00+00:00",
       "startedAtLabel": "Mon 19 Oct, 09:10",
+      "weekLabel": "This week · 19–25 Oct",
+      "summaryLine": "Committed 21 points. Checkout v2 first, passkey sign-in second.",
+      "durationMinutes": 60,
+      "source": "Plaud",
       "attendees": [
         {"position": 1, "name": "Joel", "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson"},
         {"position": 2, "name": "Speaker 3", "memberId": null, "memberName": null}
