@@ -69,6 +69,9 @@ public static class UsageProps
     // Why an agent session ended, on agent_session.finished: one of AgentEndReasons.
     public const string EndReason = "end_reason";
 
+    // Whether the switch was turned on, on meetings.setting_changed: true (Meetings turned on) or false (turned off).
+    public const string Enabled = "enabled";
+
     public static readonly IReadOnlySet<string> All = typeof(UsageProps)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.IsLiteral)
