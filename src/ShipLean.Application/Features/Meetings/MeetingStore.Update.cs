@@ -142,7 +142,7 @@ public sealed partial class MeetingStore
         changes.AddRange(attendeeChanges);
         var started = requestedStart ?? current.StartedAt;
         var duration = request.DurationMinutes ?? current.DurationMinutes;
-        var source = request.Source ?? current.Source;
+        var source = SourceAfter(request.Source, current.Source);
         var fieldsChanged = changes.Count > 0 || started != current.StartedAt || duration != current.DurationMinutes || source != current.Source;
         if (!fieldsChanged)
         {
@@ -252,6 +252,17 @@ public sealed partial class MeetingStore
     }
 
     private static string? NullIfEmpty(string text) => text.Length == 0 ? null : text;
+
+    // A blank source clears it (the dialog's empty field); null leaves it as it is.
+    private static string? SourceAfter(string? requested, string? current)
+    {
+        if (requested is null)
+        {
+            return current;
+        }
+
+        return string.IsNullOrWhiteSpace(requested) ? null : requested.Trim();
+    }
 
     private sealed record LockedMeeting(Guid Id, Guid ProjectId, int Revision, string Title, DateTimeOffset StartedAt, int? DurationMinutes, string? Source, string Summary, string Transcript);
 

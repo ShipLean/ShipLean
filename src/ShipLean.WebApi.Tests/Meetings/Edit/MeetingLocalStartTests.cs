@@ -43,6 +43,35 @@ public class MeetingLocalStartTests : ApiFixture
     }
 
     [Test]
+    public async Task Update_WhenTheSourceIsBlank_ShouldClearIt()
+    {
+        string key;
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Source cleared").WithSource("Zoom").StartedAt(Day).InsertAsync(connection)).Key;
+        }
+
+        var meeting = await StoreIn(TimeZoneInfo.Utc).UpdateAsync(key, new UpdateMeetingRequest(1, null, null, null, "  ", null, null, null, null, null));
+
+        meeting.Source.ShouldBeNull();
+        meeting.Revision.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Update_WhenTheSourceIsNull_ShouldKeepIt()
+    {
+        string key;
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Source kept").WithSource("Plaud").StartedAt(Day).InsertAsync(connection)).Key;
+        }
+
+        var meeting = await StoreIn(TimeZoneInfo.Utc).UpdateAsync(key, new UpdateMeetingRequest(1, "Source kept, renamed", null, null, null, null, null, null, null, null));
+
+        meeting.Source.ShouldBe("Plaud");
+    }
+
+    [Test]
     public async Task Get_WhenTheViewerZoneIsUtc_ShouldReturnTheStartAsDateAndTime()
     {
         var key = await AddAsync("Local start read");
