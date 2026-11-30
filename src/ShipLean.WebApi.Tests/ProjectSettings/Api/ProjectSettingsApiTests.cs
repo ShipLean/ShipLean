@@ -113,6 +113,19 @@ public class ProjectSettingsApiTests : ApiFixture
     }
 
     [Test]
+    public async Task Settings_WhenProjectHasMeetingStates_ShouldNotListThem()
+    {
+        var project = await ArrangeAsync();
+        await using var connection = await OpenDatabaseAsync();
+        (await connection.ExecuteScalarAsync<int>("SELECT count(*)::int FROM state WHERE project_id = @id AND type = 'meeting' AND archived_at IS NULL", new { id = project.Id })).ShouldBeGreaterThan(0);
+
+        var loaded = await LoadAsync(project);
+
+        loaded.States.ShouldNotContain(s => s.Type == WorkItemTypeId.Meeting);
+        loaded.States.ShouldContain(s => s.Type == WorkItemTypeId.Bau);
+    }
+
+    [Test]
     public async Task Settings_WhenKeyChanged_ShouldBeValidation()
     {
         var project = await ArrangeAsync();
