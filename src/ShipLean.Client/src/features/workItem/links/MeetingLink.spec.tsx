@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/experimental-ct-react';
+import type { LinkDto } from '@shiplean/core/api/workItems';
+import { story } from '../ct/fixtures';
+import { stubApi } from '../ct/stubApi';
+import { WorkItemFormHarness } from '../ct/WorkItemFormHarness';
+import { workItemTestIds as ids } from '../testIds';
+
+const route = { hooksConfig: { route: '/p/SHIP/items/SHIP-141' } };
+const meeting = {
+  ...story,
+  id: 'm1',
+  key: 'SHIP-2400',
+  title: 'Card vault kickoff',
+  type: { id: 'meeting' as const, name: 'Meeting' },
+};
+const saved: LinkDto = {
+  id: 'l9',
+  type: 'related',
+  workItemId: 'm1',
+  key: 'SHIP-2400',
+  title: 'Card vault kickoff',
+  url: null,
+  card: null,
+  autoLinked: null,
+  meetingAt: 'Mon 19 Oct, 09:10',
+};
+
+test('LinkRow_WhenLinkIsAMeeting_ShouldShowTitleDateAndGoToTheMeetingRoute', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, { ...story, links: [saved] });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" realLinks />, route);
+
+  const row = screen.getByTestId(ids.linkRow);
+  await expect(row).toContainText('Card vault kickoff');
+  await expect(row.getByTestId(ids.linkMeetingAt)).toHaveText('Mon 19 Oct, 09:10');
+  await expect(row.getByTestId(ids.linkMeeting)).toHaveAttribute(
+    'href',
+    '/p/SHIP/meetings/SHIP-2400',
+  );
+});
+
+test('LinkForm_WhenAMeetingKeyIsTyped_ShouldAcceptItAndShowItsDate', async ({ mount, page }) => {
+  const api = await stubApi(page, story, undefined, { others: [meeting] });
+  await page.route('**/api/meetings/SHIP-2400', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ key: 'SHIP-2400', startedAtLabel: 'Mon 19 Oct, 09:10' }),
+    }),
+  );
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" realLinks />, route);
+
+  await screen.getByTestId(ids.linkAdd).click();
+  await screen.getByTestId(ids.linkKey).fill('ship-2400');
+  await screen.getByTestId(ids.linkSubmit).click();
+
+  await expect(screen.getByTestId(ids.linkRow)).toContainText('Card vault kickoff');
+  await expect(screen.getByTestId(ids.linkMeetingAt)).toHaveText('Mon 19 Oct, 09:10');
+  await screen.getByTestId(ids.save).click();
+  await expect(screen.getByTestId(ids.saveState)).toHaveText('Saved · revision 8');
+  expect(api.patches[0].changes.addLinks).toEqual([
+    {
+      type: 'related',
+      workItemId: 'm1',
+      key: 'SHIP-2400',
+      title: 'Card vault kickoff',
+      url: null,
+    },
+  ]);
+});

@@ -60,6 +60,8 @@ export const workItemTestIds = {
   linksCount: 'work-item-links-count',
   linksEmpty: 'work-item-links-empty',
   linkRow: 'work-item-link-row',
+  linkMeeting: 'work-item-link-meeting',
+  linkMeetingAt: 'work-item-link-meeting-at',
   linkEdit: 'work-item-link-edit',
   linkRemove: 'work-item-link-remove',
   linkAdd: 'work-item-link-add',

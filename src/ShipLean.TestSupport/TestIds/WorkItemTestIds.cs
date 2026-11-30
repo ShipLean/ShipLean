@@ -62,6 +62,8 @@ public static class WorkItemTestIds
     public const string LinksCount = "work-item-links-count";
     public const string LinksEmpty = "work-item-links-empty";
     public const string LinkRow = "work-item-link-row";
+    public const string LinkMeeting = "work-item-link-meeting";
+    public const string LinkMeetingAt = "work-item-link-meeting-at";
     public const string LinkEdit = "work-item-link-edit";
     public const string LinkRemove = "work-item-link-remove";
     public const string LinkAdd = "work-item-link-add";
