@@ -372,6 +372,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `backup.connection_tested` |  | `Backups.Test` |
 | `backup.run_started` |  | `Backups.Run` |
 | `backup.run_finished` |  | system: the backup job (properties `provider`, `trigger`: `scheduled` or `manual`) |
+| `meeting.viewed` |  | from SHIP-2339: the `get_meeting` tool; read next to `meeting.added` in the same weeks |
 | `meeting.added` |  | from SHIP-2339: Meetings.Add and the `add_meeting` tool; counts meetings added per project per week, read next to `work_item.created` in the same projects |
 | `meeting.updated` |  | from SHIP-2339: Meetings.Update and the `update_meeting` tool, for any field change |
 | `meeting.transcript_edited` |  | from SHIP-2339: a transcript overwrite (redaction); never carries the text |

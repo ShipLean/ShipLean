@@ -87,19 +87,45 @@ public class MeetingToolsTests : McpFixture
             "SELECT string_agg(r.changes::text, ' ') FROM revision r JOIN work_item w ON w.id = r.work_item_id WHERE w.key = @key", new { key = reply.Structured().GetProperty("key").GetString() });
         changes.ShouldContain("Secret");
         changes.ShouldNotContain("zebra-7");
+        var changed = await CallToolAsync(token, "whats_changed_since", """{"project":"SHIP","since":"2019-12-31T00:00:00Z"}""");
+        changed.Json().ToString().ShouldNotContain("zebra-7");
+        (await connection.QuerySingleAsync<int>("SELECT count(*)::int FROM search_doc WHERE text ILIKE '%zebra-7%'")).ShouldBe(0);
     }
 
     [Test]
-    public async Task AddMeeting_LargeTranscript_IsStoredWhole()
+    public async Task AddMeeting_LargeTranscriptByPayload()
     {
         var token = await TokenAsync(TestUser.Joel, ReadWrite);
         var transcript = new StringBuilder().Insert(0, "Joel: a long line of talk.\n", 200 * 1024 / 27 + 1).ToString();
+        var asked = await CallToolAsync(token, "create_payload_upload", """{"tool":"add_meeting","field":"transcript"}""");
+        using var put = await Client.PutAsync(new Uri(asked.Structured().GetProperty("upload_url").GetString()!).AbsolutePath, new ByteArrayContent(Encoding.UTF8.GetBytes(transcript)));
 
-        var reply = await CallToolAsync(token, "add_meeting", System.Text.Json.JsonSerializer.Serialize(new { project = "SHIP", title = "Long", started_at = Started, transcript }));
+        var reply = await CallToolAsync(token, "add_meeting", $$"""{"project":"SHIP","title":"Long","started_at":"{{Started}}","payload":"{{asked.Structured().GetProperty("payload").GetString()}}"}""");
 
+        put.IsSuccessStatusCode.ShouldBeTrue();
         reply.IsToolError().ShouldBeFalse(reply.ResultText());
         var get = await CallToolAsync(token, "get_meeting", $$"""{"key":"{{reply.Structured().GetProperty("key").GetString()}}","include_transcript":true}""");
         get.Structured().GetProperty("transcript").GetString().ShouldBe(transcript);
+    }
+
+    [Test]
+    public async Task AddMeeting_WhenStartedAtHasNoOffset_ShouldRefuse()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        var reply = await CallToolAsync(token, "add_meeting", """{"project":"SHIP","title":"No offset","started_at":"2026-10-19T09:10:00"}""");
+
+        reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Validation);
+    }
+
+    [Test]
+    public async Task AddMeeting_WhenNotAMemberAndStartedAtBad_ShouldBeNotFound()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        var reply = await CallToolAsync(token, "add_meeting", """{"project":"PART","title":"x","started_at":"nonsense"}""");
+
+        reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.NotFound);
     }
 
     [Test]

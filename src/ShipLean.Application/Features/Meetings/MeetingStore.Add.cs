@@ -13,15 +13,17 @@ public sealed partial class MeetingStore
 {
     private const int MaxTitleLength = 255;
 
+    private static readonly string MeetingType = WorkItemTypeId.Meeting.ToString().ToLowerInvariant();
+
     // The key is taken with an UPDATE, which holds the project row until commit: concurrent adds queue here, so keys never repeat.
     private const string ReserveKeySql =
         "UPDATE project SET next_item_number = next_item_number + 1 WHERE id = @projectId RETURNING key || '-' || (next_item_number - 1) AS key, next_item_number - 1 AS number";
 
-    private const string RecordedStateSql = "SELECT id FROM state WHERE project_id = @projectId AND type = 'meeting' AND category <> 'removed' ORDER BY sort_order LIMIT 1";
+    private const string RecordedStateSql = "SELECT id FROM state WHERE project_id = @projectId AND type = @type AND category <> 'removed' ORDER BY sort_order LIMIT 1";
 
     private const string InsertWorkItemSql = """
         INSERT INTO work_item (id, project_id, number, key, type, title, state_id, backlog_order, created_by, created_at, changed_by, changed_at, state_changed_at)
-        VALUES (@id, @projectId, @number, @key, 'meeting', @title, @stateId, '9' || lpad(@number::text, 7, '0'), @actor, @at, @actor, @at, @at)
+        VALUES (@id, @projectId, @number, @key, @type, @title, @stateId, '9' || lpad(@number::text, 7, '0'), @actor, @at, @actor, @at, @at)
         """;
 
     private const string InsertMeetingSql =
@@ -67,11 +69,11 @@ public sealed partial class MeetingStore
             var reserved = await connection.QuerySingleOrDefaultAsync<ReservedKey>(new CommandDefinition(ReserveKeySql, new { projectId }, transaction, cancellationToken: cancellationToken))
                 ?? throw ApiException.NotFound("Project not found.");
             key = reserved.Key;
-            var stateId = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(RecordedStateSql, new { projectId }, transaction, cancellationToken: cancellationToken))
+            var stateId = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(RecordedStateSql, new { projectId, type = MeetingType }, transaction, cancellationToken: cancellationToken))
                 ?? throw ApiException.Validation("A meeting has no Recorded state.");
             var at = time.GetUtcNow();
             await connection.ExecuteAsync(new CommandDefinition(
-                InsertWorkItemSql, new { id, projectId, reserved.Number, key, title, stateId, actor = currentUser.Id, at }, transaction, cancellationToken: cancellationToken));
+                InsertWorkItemSql, new { id, projectId, reserved.Number, key, type = MeetingType, title, stateId, actor = currentUser.Id, at }, transaction, cancellationToken: cancellationToken));
             await connection.ExecuteAsync(new CommandDefinition(
                 InsertMeetingSql,
                 new { id, startedAt = request.StartedAt.ToUniversalTime(), durationMinutes = request.DurationMinutes, source = request.Source, transcript = request.Transcript, summary = request.Summary },
