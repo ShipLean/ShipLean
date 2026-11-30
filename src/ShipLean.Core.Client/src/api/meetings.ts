@@ -39,6 +39,12 @@ export interface MeetingListItemDto {
   title: string;
   startedAt: string;
   startedAtLabel: string;
+  /** The week heading in the viewer's zone ("This week · 30 Nov – 6 Dec", "23–29 Nov"); consecutive rows share it. */
+  weekLabel: string;
+  /** The summary's first line (at most 140 characters), null without a summary. */
+  summaryLine: string | null;
+  durationMinutes: number | null;
+  source: string | null;
   attendees: MeetingAttendeeDto[];
   linkCount: number;
   attachmentCount: number;
