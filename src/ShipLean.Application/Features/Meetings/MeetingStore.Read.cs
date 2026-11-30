@@ -29,7 +29,17 @@ public sealed partial class MeetingStore
 
     private const string EditorJoin = " LEFT JOIN app_user editor ON editor.id = m.transcript_edited_by ";
 
-    private const string GetSql = Columns + " " + From + EditorJoin + " WHERE w.key = @key";
+    // Who added the meeting and when: read for one meeting only, so list queries carry no extra joins (the list columns are NULL here).
+    private const string ListAdded = ", NULL::timestamptz AS AddedAt, NULL::text AS AddedByName, NULL::text AS AddedByAgent";
+
+    private const string GetAdded = ", w.created_at AS AddedAt, coalesce(first_rev.agent_name, creator.name) AS AddedByName, first_rev.agent_name AS AddedByAgent";
+
+    private const string AddedJoins = """
+         LEFT JOIN app_user creator ON creator.id = w.created_by
+         LEFT JOIN revision first_rev ON first_rev.work_item_id = w.id AND first_rev.rev = 1
+        """;
+
+    private const string GetSql = Columns + GetAdded + " " + From + EditorJoin + AddedJoins + " WHERE w.key = @key";
 
     private const string Filters = """
          WHERE w.project_id = @projectId
@@ -45,7 +55,7 @@ public sealed partial class MeetingStore
                 WHERE position(lower(t.word) in lower(w.title)) = 0 AND position(lower(t.word) in lower(coalesce(m.summary, ''))) = 0)
         """;
 
-    private const string ListSql = Columns + " " + From + EditorJoin + Filters + " ORDER BY m.started_at DESC, w.number DESC";
+    private const string ListSql = Columns + ListAdded + " " + From + EditorJoin + Filters + " ORDER BY m.started_at DESC, w.number DESC";
 
     private const string CountSql = "SELECT count(*)::int " + From + Filters;
 

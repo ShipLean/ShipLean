@@ -4,8 +4,7 @@ using ShipLean.AcceptanceTests.Pages.Shell;
 
 namespace ShipLean.AcceptanceTests.Lanes.Meetings;
 
-// Red until the real Update (SHIP-2349) lands: the seam answers a PATCH with the unchanged meeting. The conductor runs it
-// after wave 1.
+// Matching a text attendee to a member and back to text, each step saved by the real Update.
 [TestFixture]
 public class MeetingAttendeeResolveTests : SeededAcceptanceTest
 {
