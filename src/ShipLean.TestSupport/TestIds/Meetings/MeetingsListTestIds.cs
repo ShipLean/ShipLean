@@ -26,6 +26,7 @@ public static class MeetingsListTestIds
     public const string Total = "meetings-total";
     public const string Row = "meetings-row";
     public const string Week = "meetings-week";
+    public const string Head = "meetings-head";
     public const string RowKey = "meetings-row-key";
     public const string RowNoLinks = "meetings-row-no-links";
     public const string RowTitle = "meetings-row-title";

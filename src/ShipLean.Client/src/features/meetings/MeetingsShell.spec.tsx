@@ -12,7 +12,7 @@ import { priya } from '../workItem/ct/fixtures';
 import { shellTestIds } from '../shell/testIds';
 import { inspectionMetricsTestIds } from '../inspectionMetrics/testIds';
 import { workItemTestIds as itemIds } from '../workItem/testIds';
-import { MEETINGS_DISABLED_MESSAGE } from './MeetingsDisabled';
+import { MEETINGS_DISABLED_MESSAGE } from './meetingsDisabledMessage';
 import { MeetingReuseHarness } from './ct/MeetingReuseHarness';
 import { meetingsTestIds as ids } from './testIds';
 import { meetingsLinksTestIds } from './linksTestIds';

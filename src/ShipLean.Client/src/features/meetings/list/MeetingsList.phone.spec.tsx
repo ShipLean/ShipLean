@@ -1,23 +1,50 @@
 import { expect, test } from '@playwright/experimental-ct-react';
-import listFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/meetings/meeting-list.json' with { type: 'json' };
 import { AppRoutes } from '../../../AppRoutes';
 import { stubShell } from '../../../pages/screenshots/shellStub';
+import { meetingsOnShell } from '../ct/meetingsShell';
+import { shotList } from '../ct/shotMeetings';
 import { meetingsListTestIds as ids } from '../listTestIds';
 
 // The Meetings list at 390 wide: no sideways scroll, controls and rows at the touch size. Regenerate the baselines with
 // scripts/update-page-shots.sh src/features/meetings/list/MeetingsList.phone.spec.tsx.
+test('MeetingsListPhone_WhenLoaded_ShouldShowTwoLineCardsWithThreeAvatarsAndOverflow', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  await page.route(/\/api\/projects\/[^/]+\/meetings(\?.*)?$/, (route) =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(shotList) }),
+  );
+  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/meetings' } });
+
+  await expect(page.getByTestId(ids.head)).toBeHidden();
+  const card = page.locator('[data-key="SHIP-168"]');
+  await expect(card.getByTestId(ids.rowAttendee).locator('visible=true')).toHaveCount(3);
+  await expect(card).toContainText('+2');
+  await expect(card.getByTestId(ids.rowDate)).toContainText('Mon 12 Oct · 09:30');
+  await expect(card.getByTestId(ids.rowLength)).toBeHidden();
+  await expect(page.getByTestId(ids.count)).toBeHidden();
+});
+
 for (const colour of ['light', 'dark'] as const) {
   test(`MeetingsListPhone_WhenOpened_ShouldFitAndMatchItsScreenshot_meetings-list-phone_${colour}`, async ({
     mount,
     page,
   }) => {
     await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
-    await stubShell(page);
+    await stubShell(page, meetingsOnShell);
     await page.route(/\/api\/projects\/[^/]+\/meetings(\?.*)?$/, (route) =>
-      route.fulfill({ contentType: 'application/json', body: JSON.stringify(listFixture) }),
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(
+          route.request().url().includes('unlinked=true')
+            ? { items: shotList.items.filter((i) => i.linkCount === 0), total: 2 }
+            : shotList,
+        ),
+      }),
     );
     const screen = await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/meetings' } });
-    await expect(page.getByTestId(ids.row)).toHaveCount(2);
+    await expect(page.getByTestId(ids.row)).toHaveCount(6);
 
     await expect(page.getByTestId(ids.dateFilters)).toBeHidden();
     await page.getByTestId(ids.filtersButton).click();

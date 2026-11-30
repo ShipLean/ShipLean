@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import listFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/meetings/meeting-list.json' with { type: 'json' };
 import { AppRoutes } from '../../../AppRoutes';
 import { SHELL_MEMBERS, stubShell } from '../../../pages/screenshots/shellStub';
+import { meetingsOnShell } from '../ct/meetingsShell';
+import { shotList } from '../ct/shotMeetings';
+import { componentTestIds } from '../../../components/testIds';
+import { meetingsTestIds } from '../testIds';
+import disabledFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/meetings/meetings-disabled-error.json' with { type: 'json' };
 import { meetingsListTestIds as ids } from '../listTestIds';
 
 const open = (query = '') => ({ hooksConfig: { route: `/p/SHIP/meetings${query}` } });
@@ -22,7 +27,7 @@ test('MeetingsList_WhenLoaded_ShouldShowRowsInOrderWithAttendeesAndCounts', asyn
   mount,
   page,
 }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   await stubMeetings(page);
   await mount(<AppRoutes />, open());
 
@@ -54,7 +59,7 @@ test('MeetingsList_WhenLoaded_ShouldShowRowsInOrderWithAttendeesAndCounts', asyn
 });
 
 test('MeetingsList_WhenThereAreNone_ShouldSayHowToAddOne', async ({ mount, page }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   await stubMeetings(page, { items: [], total: 0 });
   await mount(<AppRoutes />, open());
 
@@ -62,7 +67,7 @@ test('MeetingsList_WhenThereAreNone_ShouldSayHowToAddOne', async ({ mount, page 
 });
 
 test('MeetingsList_WhenThereAreNone_ShouldLinkToTheDocsPage', async ({ mount, page }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   await stubMeetings(page, { items: [], total: 0 });
   await mount(<AppRoutes />, open());
 
@@ -77,7 +82,7 @@ test('MeetingsList_WhenSearched_ShouldMarkTheWordsInTheTitleAndSummaryIgnoringCa
   mount,
   page,
 }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   await stubMeetings(page);
   await mount(<AppRoutes />, open('?words=PLANNING%20checkout'));
 
@@ -91,7 +96,7 @@ test('MeetingsList_WhenATitleHoldsMarkupAndRegexCharacters_ShouldShowItAsTextAnd
   mount,
   page,
 }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   const item = { ...listFixture.items[0], title: '<b>x</b> Vault (v2) [draft]' };
   await stubMeetings(page, { items: [item], total: 1 });
   await mount(<AppRoutes />, open('?words=vault%20(v2'));
@@ -103,7 +108,7 @@ test('MeetingsList_WhenATitleHoldsMarkupAndRegexCharacters_ShouldShowItAsTextAnd
 });
 
 test('MeetingsList_WhenNotSearched_ShouldMarkNothing', async ({ mount, page }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   await stubMeetings(page);
   await mount(<AppRoutes />, open());
 
@@ -112,7 +117,7 @@ test('MeetingsList_WhenNotSearched_ShouldMarkNothing', async ({ mount, page }) =
 });
 
 test('MeetingsList_WhenFilteredToNothing_ShouldSayNoneMatch', async ({ mount, page }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   await stubMeetings(page, { items: [], total: 0 });
   await mount(<AppRoutes />, open('?unlinked=true'));
 
@@ -123,7 +128,7 @@ test('MeetingsList_WhenFilteredToNothing_ShouldSayNoneMatch', async ({ mount, pa
 });
 
 test('MeetingsList_WhenTheReadFails_ShouldShowTheErrorState', async ({ mount, page }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   await stubMeetings(page, { error: 'Boom', code: 'internal' }, 500);
   await mount(<AppRoutes />, open());
 
@@ -132,7 +137,7 @@ test('MeetingsList_WhenTheReadFails_ShouldShowTheErrorState', async ({ mount, pa
 });
 
 test('MeetingsFilters_WhenEachControlChanges_ShouldChangeTheRequest', async ({ mount, page }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   const asked = await stubMeetings(page);
   await mount(<AppRoutes />, open());
   await expect(page.getByTestId(ids.row)).toHaveCount(2);
@@ -159,7 +164,7 @@ test('MeetingsFilters_WhenTheAddressHoldsFilters_ShouldFillTheControlsAndKeepThe
   mount,
   page,
 }) => {
-  await stubShell(page);
+  await stubShell(page, meetingsOnShell);
   const asked = await stubMeetings(page);
   const member = SHELL_MEMBERS[1].user;
   await mount(
@@ -201,10 +206,145 @@ test('MeetingsFilters_WhenTheAddressHoldsFilters_ShouldFillTheControlsAndKeepThe
     .toBe(true);
 });
 
+test('SideMenu_OnTheMeetingsList_ShouldShowMeetingsAsTheActiveItem', async ({ mount, page }) => {
+  await stubShell(page, meetingsOnShell);
+  await stubMeetings(page);
+  await mount(<AppRoutes />, open());
+
+  await expect(page.getByTestId(meetingsTestIds.menuItem)).toHaveAttribute('aria-current', 'page');
+});
+
+test('MeetingsList_WhenLoaded_ShouldHeadTheColumnsAndKeepTheCountOnTheFilterBar', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  await stubMeetings(page, shotList);
+  await mount(<AppRoutes />, open());
+
+  await expect(page.getByTestId(ids.head).getByRole('columnheader')).toHaveText([
+    'Date',
+    'Meeting',
+    'Attendees',
+    'Links',
+    'Files',
+    'Length',
+  ]);
+  const count = (await page.getByTestId(ids.count).boundingBox())!;
+  const search = (await page.getByTestId(ids.search).boundingBox())!;
+  const unlinked = (await page.getByTestId(ids.unlinked).boundingBox())!;
+  expect(Math.abs(count.y - search.y)).toBeLessThan(search.height);
+  expect(count.x).toBeGreaterThan(unlinked.x + unlinked.width);
+  await expect(page.getByTestId(ids.count)).toHaveText('6 of 6 meetings');
+  const first = (await page.getByTestId(ids.row).first().boundingBox())!;
+  const head = (await page.getByTestId(ids.head).boundingBox())!;
+  expect(first.y).toBeGreaterThanOrEqual(head.y + head.height);
+  await expect(page.getByTestId(ids.week)).toHaveCount(3);
+});
+
+test('MeetingsList_WhenAMemberIsAnAttendee_ShouldDrawTheirColourAndOverflowAndTextNames', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  await stubMeetings(page, shotList);
+  await mount(<AppRoutes />, open());
+
+  const first = page.locator(`[data-key="SHIP-168"]`).getByTestId(ids.rowAttendee);
+  await expect(first).toHaveCount(4);
+  const colour = await first
+    .first()
+    .getByTestId(componentTestIds.avatar)
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(colour).toBe('rgb(47, 127, 216)');
+  await expect(page.locator(`[data-key="SHIP-168"]`)).toContainText('+1');
+  const withText = page.locator(`[data-key="SHIP-181"]`);
+  await expect(withText.getByTestId(ids.rowAttendee).last()).toContainText('Jordan (UX research)');
+  await expect(withText.getByTestId(ids.rowAttendee).last()).toHaveAttribute(
+    'data-member',
+    'false',
+  );
+});
+
+test('MeetingsList_OnAWideScreen_ShouldLetTheSummaryRunToTheAttendeesColumn', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  await stubMeetings(page, shotList);
+  await mount(<AppRoutes />, open());
+
+  const row = page.locator(`[data-key="SHIP-183"]`);
+  const summary = (await row.getByTestId(ids.rowSummary).boundingBox())!;
+  const attendees = (await row.getByTestId(ids.rowAttendee).first().boundingBox())!;
+  expect(summary.width).toBeGreaterThan(350);
+  expect(summary.x + summary.width).toBeLessThanOrEqual(attendees.x);
+  expect(attendees.x - (summary.x + summary.width)).toBeLessThan(40);
+});
+
 for (const colour of ['light', 'dark'] as const) {
-  test(`screenshot: MeetingsList_${colour}_searched`, async ({ mount, page }) => {
+  test(`screenshot: MeetingsList_${colour}_all`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
+    await stubShell(page, meetingsOnShell);
+    await stubMeetings(page, shotList);
+    await mount(<AppRoutes />, open());
+    await expect(page.getByTestId(ids.row)).toHaveCount(6);
+    await expect(page).toHaveScreenshot(`meetings-${colour}.png`, { animations: 'disabled' });
+  });
+
+  test(`screenshot: MeetingsList_${colour}_unlinked`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
+    await stubShell(page, meetingsOnShell);
+    const queue = { items: shotList.items.filter((i) => i.linkCount === 0), total: 2 };
+    await page.route(/\/api\/projects\/[^/]+\/meetings\?.*unlinked=true/, (route) =>
+      route.fulfill({ json: queue }),
+    );
+    await page.route(/\/api\/projects\/[^/]+\/meetings$/, (route) =>
+      route.fulfill({ json: shotList }),
+    );
+    await mount(<AppRoutes />, open('?unlinked=true'));
+    await expect(page.getByTestId(ids.row)).toHaveCount(2);
+    await expect(page).toHaveScreenshot(`meetings-unlinked-${colour}.png`, {
+      animations: 'disabled',
+    });
+  });
+
+  test(`screenshot: MeetingsList_${colour}_nomatch`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
+    await stubShell(page, meetingsOnShell);
+    // The search finds nothing, while the project still has its six meetings (two of them unlinked).
+    await page.route(/\/api\/projects\/[^/]+\/meetings(\?.*)?$/, (route) => {
+      const asked = new URL(route.request().url()).searchParams;
+      return route.fulfill({
+        json: asked.has('words')
+          ? { items: [], total: 0 }
+          : asked.has('unlinked')
+            ? { items: [], total: 2 }
+            : shotList,
+      });
+    });
+    await mount(<AppRoutes />, open('?words=refund'));
+    await expect(page.getByTestId(ids.noMatch)).toBeVisible();
+    await expect(page).toHaveScreenshot(`meetings-nomatch-${colour}.png`, {
+      animations: 'disabled',
+    });
+  });
+
+  test(`screenshot: MeetingsList_${colour}_off`, async ({ mount, page }) => {
     await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
     await stubShell(page);
+    await page.route('**/api/projects/p1/meetings*', (route) =>
+      route.fulfill({ status: 403, json: disabledFixture }),
+    );
+    await mount(<AppRoutes />, open());
+    await expect(page.getByTestId(meetingsTestIds.disabled)).toBeVisible();
+    await expect(page.getByTestId(meetingsTestIds.slotMeetingsFilters)).toBeHidden();
+    await expect(page).toHaveScreenshot(`meetings-off-${colour}.png`, { animations: 'disabled' });
+  });
+
+  test(`screenshot: MeetingsList_${colour}_searched`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
+    await stubShell(page, meetingsOnShell);
     await stubMeetings(page);
     await mount(<AppRoutes />, open('?words=planning%20checkout'));
     await expect(page.getByTestId(ids.rowMark)).toHaveCount(2);
@@ -215,7 +355,7 @@ for (const colour of ['light', 'dark'] as const) {
 
   test(`screenshot: MeetingsList_${colour}_empty`, async ({ mount, page }) => {
     await page.emulateMedia({ colorScheme: colour, reducedMotion: 'reduce' });
-    await stubShell(page);
+    await stubShell(page, meetingsOnShell);
     await stubMeetings(page, { items: [], total: 0 });
     await mount(<AppRoutes />, open());
     await expect(page.getByTestId(ids.docsLink)).toBeVisible();

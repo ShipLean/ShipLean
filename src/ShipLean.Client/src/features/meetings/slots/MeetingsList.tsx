@@ -1,8 +1,10 @@
 import type { FunctionComponent } from 'react';
 import type { MeetingListItemDto } from '@shiplean/core/api/meetings';
-import type { ProjectDto } from '@shiplean/core/api/projects';
+import type { MemberDto, ProjectDto } from '@shiplean/core/api/projects';
+import { useProjectMembers } from '../../workItem/workItemApi';
 import { useMeetings } from '../hooks/useMeetings';
 import { filterOf, isFiltered } from '../list/meetingsQuery';
+import { MEETING_COLUMNS } from '../list/meetingColumns';
 import { MeetingRow } from '../list/MeetingRow';
 import { MeetingsEmpty } from '../list/MeetingsEmpty';
 import { useMeetingsQuery } from '../list/useMeetingsQuery';
@@ -19,10 +21,12 @@ export interface MeetingsListProps {
 export const MeetingsList: FunctionComponent<MeetingsListProps> = ({ project }) => {
   const { query, clear } = useMeetingsQuery();
   const meetings = useMeetings(project.id, filterOf(query));
+  const members = useProjectMembers(project.id).data ?? [];
   return (
     <div data-testid={meetingsTestIds.slotMeetingsList}>
       <Body
         project={project}
+        members={members}
         meetings={meetings}
         filtered={isFiltered(query)}
         unlinked={query.unlinked === true}
@@ -33,8 +37,28 @@ export const MeetingsList: FunctionComponent<MeetingsListProps> = ({ project }) 
   );
 };
 
+const HEADINGS = ['Date', 'Meeting', 'Attendees', 'Links', 'Files', 'Length'];
+
+// The column headings above the rows (a desktop table; the phone shows cards, which need none).
+function Head() {
+  return (
+    <div
+      data-testid={ids.head}
+      role="row"
+      className={`hidden min-h-9 items-center gap-x-3 border-b border-edge bg-panel px-4 text-xs font-medium text-ink-muted ${MEETING_COLUMNS}`}
+    >
+      {HEADINGS.map((heading) => (
+        <span key={heading} role="columnheader">
+          {heading}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function Body({
   project,
+  members,
   meetings,
   filtered,
   unlinked,
@@ -42,6 +66,7 @@ function Body({
   onClear,
 }: {
   project: ProjectDto;
+  members: MemberDto[];
   meetings: ReturnType<typeof useMeetings>;
   filtered: boolean;
   unlinked: boolean;
@@ -66,7 +91,8 @@ function Body({
     return <MeetingsEmpty filtered={filtered} onClear={onClear} />;
   return (
     <>
-      <ul>
+      <Head />
+      <ul className="bg-panel">
         {meetings.data.items.map((meeting: MeetingListItemDto, index) => (
           <MeetingGroupedRow
             key={meeting.key}
@@ -77,6 +103,7 @@ function Body({
             }
             projectKey={project.key}
             meeting={meeting}
+            members={members}
             words={words}
           />
         ))}
@@ -94,11 +121,13 @@ function MeetingGroupedRow({
   heading,
   projectKey,
   meeting,
+  members,
   words,
 }: {
   heading: string | null;
   projectKey: string;
   meeting: MeetingListItemDto;
+  members: MemberDto[];
   words: string | undefined;
 }) {
   return (
@@ -106,12 +135,12 @@ function MeetingGroupedRow({
       {heading ? (
         <li
           data-testid={ids.week}
-          className="bg-canvas px-4 py-1.5 text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
+          className="border-b border-edge bg-canvas px-4 py-1.5 text-[11px] font-semibold tracking-wider text-ink-muted uppercase"
         >
           {heading}
         </li>
       ) : null}
-      <MeetingRow projectKey={projectKey} meeting={meeting} words={words} />
+      <MeetingRow projectKey={projectKey} meeting={meeting} members={members} words={words} />
     </>
   );
 }

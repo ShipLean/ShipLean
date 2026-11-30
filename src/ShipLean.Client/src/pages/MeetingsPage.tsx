@@ -22,11 +22,16 @@ export function MeetingsPage() {
 function MeetingsBody({ project }: { project: ProjectDto }) {
   const { meetingsFilters, meetingsList } = meetingsSlots(project);
   const meetings = useMeetings(project.id);
+  const off = isMeetingsDisabled(meetings.error);
   return (
-    <>
-      {isMeetingsDisabled(meetings.error) ? <MeetingsDisabled /> : null}
-      <MeetingsFilters {...meetingsFilters} />
-      <MeetingsList {...meetingsList} />
-    </>
+    // The filter bar and the table run edge to edge over the page's 16px gutter (design/screens/meetings.html).
+    <div className="-m-4">
+      {off ? <MeetingsDisabled /> : null}
+      {/* Turned off, the page is the message alone (design/screens/meetings-off.light.png); the slots stay mounted. */}
+      <div hidden={off}>
+        <MeetingsFilters {...meetingsFilters} />
+        <MeetingsList {...meetingsList} />
+      </div>
+    </div>
   );
 }
