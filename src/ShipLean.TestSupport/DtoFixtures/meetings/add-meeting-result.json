@@ -1,0 +1,29 @@
+{
+  "meeting": {
+    "key": "SHIP-2402",
+    "title": "Retro follow-up",
+    "startedAt": "2026-10-22T10:00:00+00:00",
+    "startedAtLabel": "Thu 22 Oct, 10:00",
+    "durationMinutes": 30,
+    "source": "Teams",
+    "summary": null,
+    "transcript": null,
+    "hasTranscript": true,
+    "transcriptEditedAt": null,
+    "transcriptEditedBy": null,
+    "attendees": [
+      {"position": 1, "name": "Joel", "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson"},
+      {"position": 2, "name": "Matt", "memberId": null, "memberName": null},
+      {"position": 3, "name": "Speaker 3", "memberId": null, "memberName": null}
+    ],
+    "linkCount": 0,
+    "attachmentCount": 0,
+    "revision": 1,
+    "openUrl": "/p/SHIP/meetings/SHIP-2402"
+  },
+  "attendeeMatches": [
+    {"name": "Joel", "matched": true, "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson", "candidates": 1},
+    {"name": "Matt", "matched": false, "memberId": null, "memberName": null, "candidates": 0},
+    {"name": "Speaker 3", "matched": false, "memberId": null, "memberName": null, "candidates": 0}
+  ]
+}

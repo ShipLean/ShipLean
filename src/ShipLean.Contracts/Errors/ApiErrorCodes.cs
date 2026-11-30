@@ -15,7 +15,8 @@ namespace ShipLean.Contracts.Errors;
 // is a narrower `conflict` or `validation` that the UI can tell apart by code, with the field at fault (slug, url,
 // targetKey, enabled, runAsUserId, repoUrl) in ApiError.Field where there is one. `not_task_or_bug` and `bad_sha` (400) and
 // `repo_unreadable` (422) are the commit commands' refusals: commits go only on a Task or Bug, a sha must be 7 to 64 hex
-// characters naming a commit that exists, and the instance token must be able to read the repository.
+// characters naming a commit that exists, and the instance token must be able to read the repository. `meetings_disabled`
+// (403) is a meeting tool or page used in a project that has Meetings off.
 public static class ApiErrorCodes
 {
     public const string NotFound = "not_found";
@@ -44,9 +45,10 @@ public static class ApiErrorCodes
     public const string NotTaskOrBug = "not_task_or_bug";
     public const string RepoUnreadable = "repo_unreadable";
     public const string BadSha = "bad_sha";
+    public const string MeetingsDisabled = "meetings_disabled";
 
     public static IReadOnlyList<string> All { get; } =
-        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha];
+        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled];
 
     // not_found 404; validation 400; out_of_scope and blocked 422 (understood, refused);
     // conflict, ambiguous, needs_confirmation, slug_taken and link_duplicate 409 (state must change or the caller must decide).
@@ -55,7 +57,7 @@ public static class ApiErrorCodes
         NotFound => 404,
         Validation or LinkInvalidUrl or NotMarkdown or MarkdownTooLarge or NoRepoUrl or NotMember or NotTaskOrBug or BadSha => 400,
         Unauthorized or SessionEnded => 401,
-        Forbidden or PasswordChangeRequired => 403,
+        Forbidden or PasswordChangeRequired or MeetingsDisabled => 403,
         RateLimited => 429,
         Internal => 500,
         NotConfigured => 503,

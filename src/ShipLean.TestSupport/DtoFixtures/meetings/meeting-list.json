@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "SHIP-2401",
+      "title": "Vendor call",
+      "startedAt": "2026-10-21T14:00:00+00:00",
+      "startedAtLabel": "Wed 21 Oct, 14:00",
+      "attendees": [],
+      "linkCount": 0,
+      "attachmentCount": 0
+    },
+    {
+      "key": "SHIP-2400",
+      "title": "Sprint 24 planning",
+      "startedAt": "2026-10-19T09:10:00+00:00",
+      "startedAtLabel": "Mon 19 Oct, 09:10",
+      "attendees": [
+        {"position": 1, "name": "Joel", "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson"},
+        {"position": 2, "name": "Speaker 3", "memberId": null, "memberName": null}
+      ],
+      "linkCount": 2,
+      "attachmentCount": 1
+    }
+  ],
+  "total": 2
+}

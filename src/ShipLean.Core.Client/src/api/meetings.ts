@@ -1,0 +1,147 @@
+// Meetings: a project's recorded meetings. C#: ShipLean.Contracts.Meetings. Nothing is omitted on the wire: absent values are
+// null and lists are []. Timestamps are ISO 8601 strings with a UTC offset, each next to a server-formatted label. A project with
+// Meetings off refuses every call here with the ApiError code `meetings_disabled`.
+import { api } from './client';
+
+/** One attendee. `name` is the speaker as transcribed; `memberId` and `memberName` are set together when a project member. */
+export interface MeetingAttendeeDto {
+  position: number;
+  name: string;
+  memberId: string | null;
+  memberName: string | null;
+}
+
+export interface MeetingDto {
+  key: string;
+  title: string;
+  startedAt: string;
+  startedAtLabel: string;
+  durationMinutes: number | null;
+  source: string | null;
+  /** Markdown. */
+  summary: string | null;
+  /** Null unless asked for (`includeTranscript`); `hasTranscript` says whether there is one. */
+  transcript: string | null;
+  hasTranscript: boolean;
+  transcriptEditedAt: string | null;
+  /** Display name of whoever last overwrote the transcript. */
+  transcriptEditedBy: string | null;
+  attendees: MeetingAttendeeDto[];
+  linkCount: number;
+  attachmentCount: number;
+  /** The revision a PATCH sends back. */
+  revision: number;
+  openUrl: string;
+}
+
+export interface MeetingListItemDto {
+  key: string;
+  title: string;
+  startedAt: string;
+  startedAtLabel: string;
+  attendees: MeetingAttendeeDto[];
+  linkCount: number;
+  attachmentCount: number;
+}
+
+/** Newest first; `total` counts every match. */
+export interface MeetingListDto {
+  items: MeetingListItemDto[];
+  total: number;
+}
+
+export interface AddMeetingRequest {
+  title: string;
+  startedAt: string;
+  durationMinutes: number | null;
+  source: string | null;
+  transcript: string | null;
+  summary: string | null;
+  /** Names as transcribed; the server matches each to a project member. */
+  attendees: string[] | null;
+}
+
+/** `matched` means exactly one member fit; `candidates` is how many fit (0 or 2 and more stay text). */
+export interface AttendeeMatchDto {
+  name: string;
+  matched: boolean;
+  memberId: string | null;
+  memberName: string | null;
+  candidates: number;
+}
+
+export interface AddMeetingResultDto {
+  meeting: MeetingDto;
+  attendeeMatches: AttendeeMatchDto[];
+}
+
+/** Sets the attendee at `position` to a project member, or back to text when `memberId` is null. */
+export interface MeetingAttendeeChange {
+  position: number;
+  memberId: string | null;
+}
+
+/** A null field is left as it is. A transcript or summary change is a hard overwrite that cannot be undone. */
+export interface UpdateMeetingRequest {
+  revision: number;
+  title: string | null;
+  startedAt: string | null;
+  durationMinutes: number | null;
+  source: string | null;
+  summary: string | null;
+  transcript: string | null;
+  attendees: MeetingAttendeeChange[] | null;
+}
+
+/** A meeting on the other end of a link; never the transcript. */
+export interface LinkedMeetingDto {
+  key: string;
+  title: string;
+  startedAt: string;
+  startedAtLabel: string;
+  summary: string | null;
+}
+
+export interface MeetingFilter {
+  /** UTC ISO instants. */
+  from?: string;
+  to?: string;
+  attendee?: string;
+  unlinked?: boolean;
+  words?: string;
+}
+
+export const meetingsKeys = {
+  list: (projectId: string, filter: MeetingFilter) =>
+    ['projects', projectId, 'meetings', filter] as const,
+  one: (key: string, includeTranscript: boolean) =>
+    ['meetings', key, { includeTranscript }] as const,
+};
+
+/** GET api/projects/{projectId}/meetings. */
+export const listMeetings = (projectId: string, filter: MeetingFilter = {}) => {
+  const params = new URLSearchParams();
+  for (const name of ['from', 'to', 'attendee', 'words'] as const) {
+    const value = filter[name];
+    if (value) params.set(name, value);
+  }
+  if (filter.unlinked === true) params.set('unlinked', 'true');
+  const search = params.toString();
+  return api.get<MeetingListDto>(
+    `/api/projects/${encodeURIComponent(projectId)}/meetings${search ? `?${search}` : ''}`,
+  );
+};
+
+/** POST api/projects/{projectId}/meetings. */
+export const addMeeting = (projectId: string, request: AddMeetingRequest) =>
+  api.post<AddMeetingResultDto>(`/api/projects/${encodeURIComponent(projectId)}/meetings`, request);
+
+/** GET api/meetings/{key}. */
+export const getMeeting = (key: string, includeTranscript = false) =>
+  api.get<MeetingDto>(
+    `/api/meetings/${encodeURIComponent(key)}${includeTranscript ? '?includeTranscript=true' : ''}`,
+  );
+
+/** PATCH api/meetings/{key}; a stale revision is a 409 ConflictDto. */
+export const updateMeeting = (key: string, request: UpdateMeetingRequest) =>
+  api.patch<MeetingDto>(`/api/meetings/${encodeURIComponent(key)}`, request);
