@@ -23,6 +23,42 @@ export function LinkRow({
   onEdit: () => void;
   onRemove: () => void;
 }) {
+  if (link.meeting && link.key !== null) {
+    // A linked meeting sits in the Meetings group: its date where other rows show a state, its summary on hover over the title.
+    return (
+      <li
+        data-testid={ids.linkRow}
+        data-link-type={link.type}
+        className="flex items-center gap-2 text-[length:var(--text-sm)] touch:min-h-[var(--touch-target)]"
+      >
+        <TypeIcon type="meeting" />
+        <span className="font-semibold touch:whitespace-nowrap">{link.key}</span>
+        <Link
+          data-testid={ids.linkMeeting}
+          to={routePath('meeting', { key: projectKey, meetingKey: link.key })}
+          title={link.meeting.summary ?? undefined}
+          className="truncate text-signal hover:underline touch:flex touch:min-h-[var(--touch-target)] touch:items-center touch:overflow-visible touch:whitespace-normal"
+        >
+          {link.title}
+        </Link>
+        <span
+          data-testid={ids.linkMeetingAt}
+          className="ml-auto shrink-0 text-[length:var(--text-xs)] whitespace-nowrap text-ink-muted tabular-nums"
+        >
+          {link.meeting.startedAtLabel}
+        </span>
+        <button
+          type="button"
+          data-testid={ids.linkRemove}
+          aria-label="Remove link"
+          className={rowButton}
+          onClick={onRemove}
+        >
+          ✕
+        </button>
+      </li>
+    );
+  }
   const target =
     link.type === 'url' ? (
       link.url !== null && isWebUrl(link.url) ? (
@@ -44,15 +80,6 @@ export function LinkRow({
       <>
         {link.key === null ? (
           <span className="font-semibold touch:whitespace-nowrap">{link.key}</span>
-        ) : link.meetingAt ? (
-          <Link
-            data-testid={ids.linkMeeting}
-            to={routePath('meeting', { key: projectKey, meetingKey: link.key })}
-            className="inline-flex shrink-0 items-center gap-1 font-semibold text-signal hover:underline touch:min-h-[var(--touch-target)] touch:whitespace-nowrap"
-          >
-            <TypeIcon type="meeting" />
-            {link.key}
-          </Link>
         ) : (
           <ItemLink
             projectKey={projectKey}
@@ -68,14 +95,6 @@ export function LinkRow({
         >
           {link.title}
         </span>
-        {link.meetingAt ? (
-          <span
-            data-testid={ids.linkMeetingAt}
-            className="shrink-0 text-[length:var(--text-xs)] text-ink-muted"
-          >
-            {link.meetingAt}
-          </span>
-        ) : null}
       </>
     );
   return (

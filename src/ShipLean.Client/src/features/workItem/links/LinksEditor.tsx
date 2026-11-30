@@ -39,7 +39,13 @@ export function LinksEditor({
     setPicked(next);
   };
   // Grouped by type in the order of LINK_TYPES; within a type, in the order the draft holds them.
-  const grouped = LINK_TYPES.flatMap((type) => links.filter((link) => link.type === type));
+  // Linked meetings sit in their own group first, newest first.
+  const meetings = links
+    .filter((link) => link.meeting)
+    .toSorted((a, b) => (b.meeting?.startedAt ?? '').localeCompare(a.meeting?.startedAt ?? ''));
+  const grouped = LINK_TYPES.flatMap((type) =>
+    links.filter((link) => link.type === type && !link.meeting),
+  );
   const editing = links.find((link) => link.uid === open) ?? null;
   return (
     <section
@@ -137,6 +143,23 @@ export function LinksEditor({
                 {bug.title}
               </span>
             </li>
+          ))}
+          {meetings.length > 0 ? (
+            <li
+              data-testid={ids.linkMeetingsGroup}
+              className="px-1 pt-1 text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase"
+            >
+              Meetings
+            </li>
+          ) : null}
+          {meetings.map((link) => (
+            <LinkRow
+              key={link.uid}
+              link={link}
+              projectKey={project.key}
+              onEdit={() => setOpen(link.uid)}
+              onRemove={() => setLinks(links.filter((existing) => existing.uid !== link.uid))}
+            />
           ))}
           {grouped.map((link, index) => (
             <Fragment key={link.uid}>
