@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { isMeetingNotFound, isMeetingsDisabled } from '../features/meetings/meetingsErrors';
@@ -32,18 +33,24 @@ export function MeetingPage() {
 function MeetingBody({ project, meetingKey }: { project: ProjectDto; meetingKey: string }) {
   const slots = meetingSlots(project, meetingKey);
   const meeting = useMeeting(meetingKey);
+  // The banner's + Add link opens the Links panel's picker through this state.
+  const [addLinkOpen, setAddLinkOpen] = useState(false);
   return (
     <>
       {isMeetingsDisabled(meeting.error) ? <MeetingsDisabled /> : null}
       {isMeetingNotFound(meeting.error) ? <NotFoundState /> : null}
       <MeetingHeader {...slots.meetingHeader} />
-      <MeetingUnlinkedBanner {...slots.meetingUnlinked} />
+      <MeetingUnlinkedBanner {...slots.meetingUnlinked} onAddLink={() => setAddLinkOpen(true)} />
       <MeetingSummary
         {...slots.meetingSummary}
         editor={<MeetingSummaryEditor {...slots.meetingSummaryEditor} />}
       />
       <MeetingAttendees {...slots.meetingAttendees} />
-      <MeetingLinksPanel {...slots.meetingLinksPanel} />
+      <MeetingLinksPanel
+        {...slots.meetingLinksPanel}
+        addOpen={addLinkOpen}
+        onAddOpenChange={setAddLinkOpen}
+      />
       <MeetingAttachments {...slots.meetingAttachments} />
       <MeetingTranscript {...slots.meetingTranscript} />
       <MeetingDiscussion {...slots.meetingDiscussion} />

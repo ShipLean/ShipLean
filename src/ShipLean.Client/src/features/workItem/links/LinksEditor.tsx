@@ -17,10 +17,16 @@ export function LinksEditor({
   project,
   itemKey,
   addLink,
+  addOpen,
+  onAddOpenChange,
 }: {
   project: ProjectDto;
   itemKey: string;
   addLink?: AddLinkType;
+  // Optional: a parent that wants to open the add-link picker (true) and hear when it opens or closes. Absent, the
+  // editor owns the picker alone.
+  addOpen?: boolean;
+  onAddOpenChange?: (open: boolean) => void;
 }) {
   const { links, changed, setLinks } = useDraftLinks();
   const item = useWorkItem(project.id, itemKey).data;
@@ -32,11 +38,12 @@ export function LinksEditor({
   // ?addLink=causedBy on a Bug opens the picker once, until it is closed or another opens.
   const [presetUsed, setPresetUsed] = useState(false);
   const fromAddress = isBug && addLink === 'causedBy' && !presetUsed && picked === null;
-  const open = fromAddress ? 'new' : picked;
+  const open = fromAddress || (addOpen === true && picked === null) ? 'new' : picked;
   const presetType = fromAddress ? 'causedBy' : preset;
   const setOpen = (next: string | null) => {
     setPresetUsed(true);
     setPicked(next);
+    onAddOpenChange?.(next === 'new');
   };
   // Grouped by type in the order of LINK_TYPES; within a type, in the order the draft holds them.
   const grouped = LINK_TYPES.flatMap((type) => links.filter((link) => link.type === type));

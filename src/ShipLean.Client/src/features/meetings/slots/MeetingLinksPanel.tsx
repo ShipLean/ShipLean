@@ -12,6 +12,9 @@ import { meetingsTestIds } from '../testIds';
 export interface MeetingLinksPanelProps {
   project: ProjectDto;
   meetingKey: string;
+  // The add-link picker's open state, owned by the page so the unlinked banner can open it (see useAddLinkOpen).
+  addOpen?: boolean;
+  onAddOpenChange?: (open: boolean) => void;
 }
 
 const NO_CHANGES: WorkItemChanges = {
@@ -37,16 +40,32 @@ const NO_CHANGES: WorkItemChanges = {
 export const MeetingLinksPanel: FunctionComponent<MeetingLinksPanelProps> = ({
   project,
   meetingKey,
+  addOpen,
+  onAddOpenChange,
 }) => {
   const item = useWorkItem(project.id, meetingKey).data;
   return (
     <div data-testid={meetingsTestIds.slotMeetingLinksPanel}>
-      {item ? <SavedLinks project={project} meetingKey={meetingKey} item={item} /> : null}
+      {item ? (
+        <SavedLinks
+          project={project}
+          meetingKey={meetingKey}
+          item={item}
+          addOpen={addOpen}
+          onAddOpenChange={onAddOpenChange}
+        />
+      ) : null}
     </div>
   );
 };
 
-function SavedLinks({ project, meetingKey, item }: MeetingLinksPanelProps & { item: WorkItemDto }) {
+function SavedLinks({
+  project,
+  meetingKey,
+  item,
+  addOpen,
+  onAddOpenChange,
+}: MeetingLinksPanelProps & { item: WorkItemDto }) {
   const queryClient = useQueryClient();
   const base = draftOf(item);
   const write = useMutation({
@@ -72,7 +91,12 @@ function SavedLinks({ project, meetingKey, item }: MeetingLinksPanelProps & { it
     <DraftContext.Provider
       value={{ links: base.links, changed: false, setLinks: (links) => write.mutate(links) }}
     >
-      <LinksEditor project={project} itemKey={meetingKey} />
+      <LinksEditor
+        project={project}
+        itemKey={meetingKey}
+        addOpen={addOpen}
+        onAddOpenChange={onAddOpenChange}
+      />
       {write.error ? (
         <p
           role="alert"

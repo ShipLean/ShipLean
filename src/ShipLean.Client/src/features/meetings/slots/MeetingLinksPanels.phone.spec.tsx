@@ -128,7 +128,9 @@ test('UnlinkedBanner_WhenTheMeetingHasNoLinks_ShouldRemindAndOpenThePicker', asy
   await expect(banner).toContainText('1 names kept as text');
   await expect(banner).toContainText('Files shared in the call');
   await expect(banner).toContainText('Anything to redact');
-  await page.getByTestId(meetingsLinksTestIds.unlinkedAddLink).tap();
+  const addLink = page.getByTestId(meetingsLinksTestIds.unlinkedAddLink);
+  expect((await addLink.boundingBox())!.height).toBeGreaterThanOrEqual(32);
+  await addLink.tap();
   await expect(page.getByTestId(itemIds.linkForm)).toBeVisible();
 });
 

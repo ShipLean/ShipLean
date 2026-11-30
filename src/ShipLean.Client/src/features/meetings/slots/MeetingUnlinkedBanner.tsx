@@ -7,11 +7,8 @@ import { useMeeting } from '../hooks/useMeeting';
 export interface MeetingUnlinkedBannerProps {
   project: ProjectDto;
   meetingKey: string;
-}
-
-// Opens the Links editor's picker: the editor owns its own state, so the banner presses its + Add link button.
-function openLinkPicker() {
-  document.querySelector<HTMLButtonElement>('section[aria-label="Links"] button')?.click();
+  // Opens the Links panel's add-link picker (the page wires it to MeetingLinksPanel's addOpen).
+  onAddLink: () => void;
 }
 
 // A meeting with no links says so until the first one, with four reminders for the post-processing. The reminders are
@@ -19,6 +16,7 @@ function openLinkPicker() {
 export const MeetingUnlinkedBanner: FunctionComponent<MeetingUnlinkedBannerProps> = ({
   project,
   meetingKey,
+  onAddLink,
 }) => {
   const item = useWorkItem(project.id, meetingKey).data;
   const meeting = useMeeting(meetingKey).data;
@@ -45,7 +43,7 @@ export const MeetingUnlinkedBanner: FunctionComponent<MeetingUnlinkedBannerProps
         type="button"
         data-testid={meetingsLinksTestIds.unlinkedAddLink}
         className="ml-auto h-7 rounded-control bg-signal px-3 text-[length:var(--text-xs)] text-white touch:h-[var(--touch-target)]"
-        onClick={openLinkPicker}
+        onClick={onAddLink}
       >
         + Add link
       </button>

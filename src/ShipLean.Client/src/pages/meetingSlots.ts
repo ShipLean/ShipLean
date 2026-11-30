@@ -22,7 +22,7 @@ export function meetingSlots(
   meetingLinksPanel: MeetingLinksPanelProps;
   meetingAttachments: MeetingAttachmentsProps;
   meetingTranscript: MeetingTranscriptProps;
-  meetingUnlinked: MeetingUnlinkedBannerProps;
+  meetingUnlinked: Omit<MeetingUnlinkedBannerProps, 'onAddLink'>;
   meetingDiscussion: MeetingDiscussionProps;
 } {
   const props = { project, meetingKey };
