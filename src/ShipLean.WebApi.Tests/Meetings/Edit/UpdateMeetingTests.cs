@@ -1,5 +1,8 @@
 using System.Text.Json;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Contracts.Usage;
+using ShipLean.TestSupport.Usage;
 using ShipLean.Contracts.Errors;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
@@ -64,14 +67,29 @@ public class UpdateMeetingTests : McpFixture
     }
 
     [Test]
+    public async Task UpdateMeeting_WhenTextOrAttendeeChanges_ShouldEmitTheSecondEvents()
+    {
+        var recorder = (RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>();
+        var (_, key) = await AddMeetingAsync("Events", "Old", "Speaker 1");
+        recorder.Clear();
+
+        (await UpdateAsync(new { key, summary = "New summary" })).IsToolError().ShouldBeFalse();
+        (await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = SeedIds.Users.Priya } } })).IsToolError().ShouldBeFalse();
+        (await UpdateAsync(new { key, duration_minutes = 30 })).IsToolError().ShouldBeFalse();
+
+        recorder.Events.Select(e => e.Name).Where(n => n != UsageEventNames.MeetingUpdated)
+            .ShouldBe([UsageEventNames.MeetingTranscriptEdited, UsageEventNames.MeetingAttendeeResolved]);
+    }
+
+    [Test]
     public async Task UpdateMeeting_AttendeeToMemberAndBack()
     {
         var (id, key) = await AddMeetingAsync("Resolve me", attendee: "Speaker 1");
         await using var connection = await OpenDatabaseAsync();
 
-        var toMember = await UpdateAsync(new { key, attendees = new[] { new { position = 1, memberId = SeedIds.Users.Priya } } });
+        var toMember = await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = SeedIds.Users.Priya } } });
         var member = await connection.QuerySingleAsync<StoredAttendee>("SELECT user_id AS UserId, name_text AS Name FROM meeting_attendee WHERE work_item_id = @id", new { id });
-        var toText = await UpdateAsync(new { key, attendees = new[] { new { position = 1, memberId = (Guid?)null } } });
+        var toText = await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = (Guid?)null } } });
         var text = await connection.QuerySingleAsync<StoredAttendee>("SELECT user_id AS UserId, name_text AS Name FROM meeting_attendee WHERE work_item_id = @id", new { id });
 
         toMember.IsToolError().ShouldBeFalse(toMember.ResultText());
@@ -100,7 +118,7 @@ public class UpdateMeetingTests : McpFixture
         var outsider = await connection.QueryFirstAsync<Guid>(
             "SELECT id FROM app_user WHERE id NOT IN (SELECT user_id FROM project_member WHERE project_id = @project AND archived_at IS NULL)", new { project = SeedIds.Projects.Ship });
 
-        var reply = await UpdateAsync(new { key, attendees = new[] { new { position = 1, memberId = outsider } } });
+        var reply = await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = outsider } } });
 
         reply.IsToolError().ShouldBeTrue();
         reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Validation);
