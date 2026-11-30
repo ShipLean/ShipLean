@@ -227,6 +227,13 @@ To leave `base_url` blank, do both of these:
 
 If `base_url` is blank and an agent request that reads the agent address (an OAuth or discovery call, or any request that builds an agent URL) falls back to a `*.svc` host, ShipLean logs one warning per process naming the cause (no `X-Forwarded-Host`, the peer is not in `SHIPLEAN_TRUSTED_PROXIES`, or the forwarded host is `*.svc`). From then on, until someone saves the instance settings with no cluster service name as the base URL, or a request arrives with `base_url` set, `GET /health` and `GET /api/health` report `publicOrigin` as `unknown: set base_url`, and the instance settings General tab shows a warning in words that agent links are on a cluster service name and that the base URL should be set, or the gateway should send `X-Forwarded-Host`. `attach_file` without `base64` and a `read_attachment` download URL fail. `open_url` still uses the cluster host until `base_url` is set.
 
+### Meeting list and edit tools
+
+| Tool | Scope | Does |
+|---|---|---|
+| `list_meetings` | read | Lists a project's meetings, newest first, with the Meetings page's filters: `from`, `to`, `attendee`, `unlinked`, `words` (title and summary only). Never returns a transcript or summary. `meetings_disabled` when the project has Meetings off. |
+| `update_meeting` | write | Edits a meeting by `key`: `title`, `started_at`, `duration_minutes`, `source`, `summary`, `transcript`, `attendees` (a `position` and a `member_id`, or null for plain text) and an optional `revision` (stale: `conflict`). A transcript or summary change is a hard overwrite that can't be undone; the history says only "edited", and the result says "Transcript replaced. The old text is gone for good." Takes `payload` for large text. |
+
 ## Adding a tool
 
 1. A class marked `[McpServerToolType]`, **internal**, under `Features/Mcp/Tools/<Area>/`, with `[McpScope]` on each tool or on the class.
