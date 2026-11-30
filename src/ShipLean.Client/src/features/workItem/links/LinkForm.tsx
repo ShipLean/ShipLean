@@ -89,8 +89,14 @@ export function LinkForm({
         return;
       }
       // A meeting is hidden from search, so it is picked by its key; its start shows on the row.
-      const meetingAt =
-        target.type.id === 'meeting' ? (await getMeeting(target.key)).startedAtLabel : null;
+      const found = target.type.id === 'meeting' ? await getMeeting(target.key) : null;
+      const meeting = found
+        ? {
+            startedAt: found.startedAt,
+            startedAtLabel: found.startedAtLabel,
+            summary: found.summary,
+          }
+        : null;
       finish({
         type,
         workItemId: target.id,
@@ -99,7 +105,7 @@ export function LinkForm({
         title: target.title,
         card: null,
         autoLinked: null,
-        meetingAt,
+        meeting,
       });
     } catch (failure) {
       setError(

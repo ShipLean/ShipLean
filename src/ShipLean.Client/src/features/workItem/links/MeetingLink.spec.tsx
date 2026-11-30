@@ -22,7 +22,11 @@ const saved: LinkDto = {
   url: null,
   card: null,
   autoLinked: null,
-  meetingAt: 'Mon 19 Oct, 09:10',
+  meeting: {
+    startedAt: '2026-10-19T09:10:00+00:00',
+    startedAtLabel: 'Mon 19 Oct, 09:10',
+    summary: 'Agreed the scope.',
+  },
 };
 
 test('LinkRow_WhenLinkIsAMeeting_ShouldShowTitleDateAndGoToTheMeetingRoute', async ({
@@ -34,6 +38,8 @@ test('LinkRow_WhenLinkIsAMeeting_ShouldShowTitleDateAndGoToTheMeetingRoute', asy
 
   const row = screen.getByTestId(ids.linkRow);
   await expect(row).toContainText('Card vault kickoff');
+  await expect(screen.getByTestId(ids.linkMeetingsGroup)).toHaveText('Meetings');
+  await expect(row.getByTestId(ids.linkMeeting)).toHaveAttribute('title', 'Agreed the scope.');
   await expect(row.getByTestId(ids.linkMeetingAt)).toHaveText('Mon 19 Oct, 09:10');
   await expect(row.getByTestId(ids.linkMeeting)).toHaveAttribute(
     'href',
@@ -47,7 +53,12 @@ test('LinkForm_WhenAMeetingKeyIsTyped_ShouldAcceptItAndShowItsDate', async ({ mo
     r.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ key: 'SHIP-2400', startedAtLabel: 'Mon 19 Oct, 09:10' }),
+      body: JSON.stringify({
+        key: 'SHIP-2400',
+        startedAt: '2026-10-19T09:10:00+00:00',
+        startedAtLabel: 'Mon 19 Oct, 09:10',
+        summary: null,
+      }),
     }),
   );
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" realLinks />, route);

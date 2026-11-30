@@ -28,10 +28,11 @@ public class MeetingLinksBothWaysTests : ApiFixture
         return (id, await connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @id", new { id }));
     }
 
-    private async Task<(Guid Id, string Key)> MeetingAsync(string title, Guid? projectId = null)
+    private async Task<(Guid Id, string Key)> MeetingAsync(string title, Guid? projectId = null, string? summary = null)
     {
         await using var connection = await OpenDatabaseAsync();
-        return await new MeetingBuilder(projectId ?? SeedIds.Projects.Ship).WithTitle(title).StartedAt(Started).InsertAsync(connection);
+        var builder = new MeetingBuilder(projectId ?? SeedIds.Projects.Ship).WithTitle(title).StartedAt(Started);
+        return await (summary is null ? builder : builder.WithSummary(summary)).InsertAsync(connection);
     }
 
     private Task<HttpResponseMessage> LinkAsync(Guid from, string toKey) => Api.PostJsonAsync($"api/work-items/{from}/work-item-links", new { targetKey = toKey, type = "related" });
@@ -47,15 +48,16 @@ public class MeetingLinksBothWaysTests : ApiFixture
     public async Task Link_WhenMeetingToFeature_ShouldShowOnBothItems()
     {
         var feature = await FeatureAsync();
-        var meeting = await MeetingAsync("Kickoff");
+        var meeting = await MeetingAsync("Kickoff", summary: "Agreed the scope.");
 
         using var response = await LinkAsync(meeting.Id, feature.Key);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         var onFeature = (await LinksOfAsync(feature.Key)).ShouldHaveSingleItem();
-        (onFeature.Type, onFeature.Key, onFeature.Title, onFeature.MeetingAt).ShouldBe((LinkType.Related, meeting.Key, "Kickoff", "Mon 19 Oct, 09:10"));
+        (onFeature.Type, onFeature.Key, onFeature.Title, onFeature.Meeting?.StartedAtLabel).ShouldBe((LinkType.Related, meeting.Key, "Kickoff", "Mon 19 Oct, 09:10"));
+        onFeature.Meeting!.Summary.ShouldBe("Agreed the scope.");
         var onMeeting = (await LinksOfAsync(meeting.Key)).ShouldHaveSingleItem();
-        (onMeeting.Key, onMeeting.MeetingAt).ShouldBe((feature.Key, null));
+        (onMeeting.Key, onMeeting.Meeting).ShouldBe((feature.Key, null));
     }
 
     [Test]
@@ -68,9 +70,9 @@ public class MeetingLinksBothWaysTests : ApiFixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         var onFeature = (await LinksOfAsync(feature.Key)).ShouldHaveSingleItem();
-        (onFeature.Key, onFeature.Title, onFeature.MeetingAt).ShouldBe((meeting.Key, "Retro", "Mon 19 Oct, 09:10"));
+        (onFeature.Key, onFeature.Title, onFeature.Meeting?.StartedAtLabel).ShouldBe((meeting.Key, "Retro", "Mon 19 Oct, 09:10"));
         var onMeeting = (await LinksOfAsync(meeting.Key)).ShouldHaveSingleItem();
-        (onMeeting.Key, onMeeting.Title, onMeeting.MeetingAt).ShouldBe((feature.Key, "Meeting target", null));
+        (onMeeting.Key, onMeeting.Title, onMeeting.Meeting).ShouldBe((feature.Key, "Meeting target", null));
     }
 
     [Test]
@@ -84,7 +86,7 @@ public class MeetingLinksBothWaysTests : ApiFixture
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         (await LinksOfAsync(first.Key)).ShouldHaveSingleItem().Key.ShouldBe(second.Key);
         var onSecond = (await LinksOfAsync(second.Key)).ShouldHaveSingleItem();
-        (onSecond.Key, onSecond.MeetingAt).ShouldBe((first.Key, "Mon 19 Oct, 09:10"));
+        (onSecond.Key, onSecond.Meeting?.StartedAtLabel).ShouldBe((first.Key, "Mon 19 Oct, 09:10"));
     }
 
     [Test]
