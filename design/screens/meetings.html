@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShipLean · Meetings (reference)</title>
+<!--
+  SHIP-2339 Meetings page: /p/SHIP/meetings. One row per meeting, newest first, grouped by week.
+  Uses ../tokens.css, shiplean.css, shared.js and meetings-data.js; no build step.
+  Filters (D7, D18): words in the title and summary, a date range, an attendee, and "No links", the post-processing
+  queue (meetings with zero links; a normal state after add_meeting, D4). The No links button shows the queue's size.
+  Working: type in Search (title + summary only, matches are marked), pick an attendee, toggle No links.
+  States: ?unlinked opens the queue, ?q=word searches, ?nomatch shows a search with no results, ?empty is a project
+  with no meetings yet, ?off is the project with Meetings turned off (no nav item; the page refuses, D17).
+-->
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shiplean.css">
+<script src="shared.js"></script>
+<script src="meetings-data.js"></script>
+<link rel="stylesheet" href="meetings.css">
+</head>
+<body>
+<div id="appbar"></div>
+<div id="page" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+<script>
+(() => {
+  const { people, esc, av } = SL;
+  const params = new URLSearchParams(location.search);
+  document.getElementById('appbar').outerHTML = SL.appBar('meetings');
+  const $ = id => document.getElementById(id);
+  const ui = { q: params.get('q') || (params.has('nomatch') ? 'refund' : ''), who: '', unlinked: params.has('unlinked'), from: '', to: '' };
+  const all = params.has('empty') ? [] : MT.meetings;
+
+  const linkIc = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"/></svg>';
+  const clipIc = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10.5 5l-4.6 4.6a1.3 1.3 0 0 0 1.8 1.8l5-5a2.6 2.6 0 0 0-3.7-3.7l-5 5a3.9 3.9 0 0 0 5.5 5.5l4-4"/></svg>';
+  const txtAv = t => `<span class="av txt" title="${esc(t)} · kept as text">${esc(t.replace(/[^A-Za-z0-9]/g, '').slice(0, 1).toUpperCase() || '?')}</span>`;
+  // Members as an overlapping avatar stack, then the first text name in words and +n for the rest (spec: avatars and text names).
+  function attendees(list, max = 4) {
+    const mem = list.filter(a => typeof a === 'string'), txt = list.filter(a => typeof a !== 'string').map(a => a.text);
+    const shown = mem.slice(0, max);
+    const names = list.map(a => typeof a === 'string' ? people[a].name : a.text + ' (text)').join(', ');
+    return `<span class="att-stack" title="${esc(names)}">${shown.map(av).join('')}${txt.length ? txtAv(txt[0]) : ''}${txt.length ? `<span class="tname">${esc(txt[0])}${txt.length > 1 ? ` +${txt.length - 1}` : ''}</span>` : ''}${mem.length > max ? `<span class="xs muted">+${mem.length - max}</span>` : ''}</span>`;
+  }
+  const hl = s => { const e = esc(s); return ui.q ? e.replace(new RegExp(`(${ui.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig'), '<mark>$1</mark>') : e; };
+  const week = d => ({ 'Fri 23 Oct': 'This week · 19–25 Oct', 'Thu 22 Oct': 'This week · 19–25 Oct', 'Wed 21 Oct': 'This week · 19–25 Oct', 'Mon 19 Oct': 'This week · 19–25 Oct', 'Mon 12 Oct': '12–18 Oct', 'Thu 8 Oct': '5–11 Oct' })[d];
+
+  function filtered() {
+    return all.filter(m => (!ui.unlinked || m.links === 0)
+      && (!ui.who || m.attendees.includes(ui.who))
+      && (!ui.q || (m.title + ' ' + m.summary).toLowerCase().includes(ui.q.toLowerCase())));
+  }
+
+  function render() {
+    if (params.has('off')) {
+      $('page').innerHTML = `<div class="scroll"><div class="emptybox" data-testid="meetings-disabled">
+        <span class="chip">Meetings are off</span>
+        <h2>Meetings are turned off for SHIP</h2>
+        <p>A project admin can turn them on in Settings › General. Meetings added before they were turned off are kept and come back when they're turned on again.</p>
+        <div class="row"><a class="btn" href="settings.html?meetings">Open Settings</a></div></div></div>`;
+      return;
+    }
+    const rows = filtered(), queue = all.filter(m => m.links === 0).length;
+    const tools = `<div class="toolbar mt-tools">
+      <input class="field q" type="search" id="q" placeholder="Search titles and summaries" aria-label="Search meetings" value="${esc(ui.q)}">
+      <span class="d-filters">
+        <span class="lbl-s">From</span><input class="field date" type="text" value="${ui.from || 'Any'}" aria-label="From date">
+        <span class="lbl-s">to</span><input class="field date" type="text" value="${ui.to || 'Today'}" aria-label="To date">
+        <select class="field" id="who" aria-label="Attendee"><option value="">Anyone</option>${Object.entries(people).map(([id, p]) => `<option value="${id}"${ui.who === id ? ' selected' : ''}>${p.name}</option>`).join('')}<option disabled>── kept as text ──</option><option>Matt (Contoso)</option><option>Jordan (UX research)</option></select>
+      </span>
+      <div class="seg" role="group" aria-label="Links"><button type="button" data-unl="0" aria-pressed="${!ui.unlinked}">All</button><button type="button" data-unl="1" aria-pressed="${ui.unlinked}" title="Meetings not linked to any work item yet">No links${queue ? `<span class="chipcount">${queue}</span>` : ''}</button></div>
+      <button class="btn m-filters-btn" type="button">Filters</button>
+      <span class="spacer"></span>
+      <span class="xs muted d-only" style="display:inline">${rows.length} of ${all.length} meetings</span>
+    </div>`;
+    if (!all.length) {
+      $('page').innerHTML = tools + `<div class="scroll"><div class="emptybox" data-testid="meetings-empty">
+        <h2>No meetings yet</h2>
+        <p>Meetings are added by an agent over MCP, usually straight after the call, with the transcript and summary from your transcription tool (Plaud, Teams, Otter, Zoom). They arrive with no links; you link them to work afterwards.</p>
+        <pre>Add yesterday's Plaud recording "Checkout design review" to SHIP as a meeting with add_meeting: title, start time, transcript, summary and the speaker names.</pre>
+        <div class="row"><button class="btn" type="button">Copy prompt</button><a class="btn ghost" href="#">How meetings work</a></div></div></div>`;
+      return;
+    }
+    let lastW = '', tr = '', cards = '';
+    rows.forEach(m => {
+      const w = week(m.day);
+      if (w !== lastW) { tr += `<tr class="grp"><td colspan="6">${w}</td></tr>`; cards += `<li class="grp">${w}</li>`; lastW = w; }
+      const unl = m.links === 0 ? '<span class="chip unl" title="Not linked to any work item yet">No links</span>' : '';
+      tr += `<tr class="item">
+        <td class="when"><span class="d">${m.day}</span><span class="t">${m.time}</span></td>
+        <td class="ttl"><div class="ttlrow"><span class="ti meeting">M</span><a class="t" href="meeting.html?key=${m.key}">${hl(m.title)}</a><span class="key">${m.key}</span>${unl}</div><span class="sum">${hl(m.summary)}</span></td>
+        <td>${attendees(m.attendees)}</td>
+        <td class="num"><span class="ic-cnt${m.links ? '' : ' n0'}" title="${m.links} links">${linkIc}${m.links}</span></td>
+        <td class="num"><span class="ic-cnt${m.files ? '' : ' n0'}" title="${m.files} attachments">${clipIc}${m.files}</span></td>
+        <td class="src">${m.dur} min · ${m.source}</td></tr>`;
+      cards += `<li><div class="l1"><span class="ti meeting">M</span><a href="meeting.html?key=${m.key}">${hl(m.title)}</a>${unl}</div>
+        <div class="sum">${hl(m.summary)}</div>
+        <div class="l2"><span>${m.day} · ${m.time}</span>${attendees(m.attendees, 3)}<span class="spacer"></span><span class="ic-cnt${m.links ? '' : ' n0'}">${linkIc}${m.links}</span><span class="ic-cnt${m.files ? '' : ' n0'}">${clipIc}${m.files}</span></div></li>`;
+    });
+    const none = !rows.length ? `<div class="emptybox" style="margin-top:32px"><h2>No meetings match</h2><p>Search looks at titles and summaries only, not transcripts. Searching inside transcripts comes with SHIP-2340.</p><div class="row"><button class="btn" type="button" id="clear">Clear filters</button></div></div>` : '';
+    $('page').innerHTML = tools + `<div class="scroll">${rows.length ? `<table class="list mt-list"><thead><tr><th>Date</th><th>Meeting</th><th>Attendees</th><th class="num">Links</th><th class="num">Files</th><th>Length</th></tr></thead><tbody>${tr}</tbody></table><ul class="m-cards">${cards}</ul>
+      <div class="mt-foot">${ui.unlinked ? 'The post-processing queue: meetings not linked to any work yet. Link each one from its page, or ask an agent to.' : 'Search covers titles and summaries. Transcripts are searched with SHIP-2340.'}</div>` : none}</div>`;
+    const q = $('q'); q.addEventListener('input', () => { ui.q = q.value; const pos = q.selectionStart; render(); const n = $('q'); n.focus(); n.setSelectionRange(pos, pos); });
+    $('who')?.addEventListener('change', e => { ui.who = e.target.value; render(); });
+    document.querySelectorAll('[data-unl]').forEach(b => b.addEventListener('click', () => { ui.unlinked = b.dataset.unl === '1'; render(); }));
+    $('clear')?.addEventListener('click', () => { ui.q = ''; ui.who = ''; ui.unlinked = false; render(); });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

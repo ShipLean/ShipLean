@@ -1,0 +1,63 @@
+/* SHIP-2339 Meetings: shared by meetings.html and meeting.html. Builds on tokens.css + shiplean.css only. */
+[hidden] { display: none !important; }
+.ti.meeting { background: var(--type-meeting, #0f8a9d); } /* --type-meeting arrives with SHIP-2339's C1 tokens */
+.btn.tiny { height: 22px; padding: 0 7px; font-size: var(--text-xs); }
+.cnt { font-size: var(--text-xs); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.key { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-muted); }
+
+/* An attendee kept as text (D6): a dashed initial disc so it never reads as a member. */
+.av.txt { background: transparent; border: 1px dashed var(--color-muted); color: var(--color-muted); font-weight: 600; }
+.att-stack { display: inline-flex; align-items: center; gap: 3px; min-width: 0; flex-wrap: nowrap; }
+.att-stack .av { width: 20px; height: 20px; }
+.att-stack { gap: 2px; }
+.att-stack .tname { font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.n0 { color: var(--color-muted); opacity: .55; }
+
+/* List page */
+.mt-tools { gap: var(--space-2); }
+.mt-tools .q { width: 280px; }
+.d-filters { display: contents; }
+.mt-tools .field.date { width: 128px; }
+.mt-tools .lbl-s { font-size: var(--text-xs); color: var(--color-muted); }
+.chipcount { display: inline-grid; place-items: center; min-width: 18px; height: 16px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: color-mix(in srgb, var(--color-warn) 26%, transparent); color: var(--color-text); font-size: var(--text-2xs); font-weight: 600; }
+.mt-list td.when { white-space: nowrap; font-variant-numeric: tabular-nums; width: 1%; }
+.mt-list td.when .d { font-weight: var(--weight-medium); }
+.mt-list td.when .t { color: var(--color-muted); font-size: var(--text-xs); margin-left: 6px; }
+.mt-list td.ttl { min-width: 0; }
+.mt-list .ttlrow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mt-list .ttlrow a.t { color: var(--color-text); text-decoration: none; font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-list .ttlrow a.t:hover { color: var(--color-accent); text-decoration: underline; }
+.mt-list .sum { display: block; font-size: var(--text-xs); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 620px; }
+.mt-list td { height: 46px; }
+.mt-list td.num { width: 64px; font-variant-numeric: tabular-nums; }
+.mt-list td.src { width: 1%; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); }
+.mt-list .grp td { height: 26px; background: var(--color-bg); font-size: var(--text-2xs); font-weight: var(--weight-semibold); color: var(--color-muted); text-transform: uppercase; letter-spacing: .05em; }
+.ic-cnt { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); }
+.ic-cnt svg { color: var(--color-muted); }
+.chip.unl { background: color-mix(in srgb, var(--color-warn) 20%, transparent); height: 18px; font-size: var(--text-2xs); }
+mark { background: color-mix(in srgb, var(--color-warn) 35%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+.mt-foot { padding: var(--space-2) var(--space-4); font-size: var(--text-xs); color: var(--color-muted); }
+
+.emptybox { max-width: 560px; margin: 56px auto; padding: var(--space-5); display: grid; gap: var(--space-3); justify-items: start; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.emptybox h2 { margin: 0; font-size: var(--text-lg); }
+.emptybox p { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.emptybox pre { margin: 0; width: 100%; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-bg); border: 1px solid var(--color-border); font: var(--text-xs)/1.6 var(--font-mono); white-space: pre-wrap; }
+.emptybox .row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+
+/* Phone: rows become two-line cards, the filters fold behind one button */
+.m-cards { display: none; }
+@media (max-width: 900px) {
+  .mt-tools .q { width: auto; flex: 1 1 100%; order: -1; height: 40px; }
+  .mt-tools .d-filters { display: none; }
+  .mt-list { display: none; }
+  .m-cards { display: grid; list-style: none; margin: 0; padding: 0; background: var(--color-surface); }
+  .m-cards li { display: grid; gap: 4px; padding: 10px var(--space-3); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+  .m-cards li.grp { padding: 6px var(--space-3); background: var(--color-bg); font-size: var(--text-2xs); font-weight: 600; color: var(--color-muted); text-transform: uppercase; letter-spacing: .05em; }
+  .m-cards .l1 { display: flex; gap: 6px; align-items: center; min-width: 0; }
+  .m-cards .l1 a { flex: 1; min-width: 0; color: var(--color-text); text-decoration: none; font-weight: var(--weight-medium); font-size: var(--text-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-cards .l2 > span:first-child { white-space: nowrap; }
+  .m-cards .l2 { display: flex; gap: 10px; align-items: center; font-size: var(--text-xs); color: var(--color-muted); min-width: 0; }
+  .m-cards .l2 .spacer { flex: 1; }
+  .m-cards .sum { font-size: var(--text-sm); color: var(--color-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+@media (min-width: 901px) { .m-filters-btn { display: none; } }

@@ -13,7 +13,8 @@
   puts everything back. Ctrl/⌘+S saves. Validation is inline; Save with errors jumps to the first one.
   Working:
     General: edit the name and description; the project key SHIP is read-only (locked, with why); the next
-      item number SHIP-184 is information only; toggle working days Mon–Sun (at least one).
+      item number SHIP-184 is information only; toggle working days Mon–Sun (at least one); the Meetings panel
+      (SHIP-2339 D17) is one admin-only checkbox. ?tab=general&meetings shows it outlined, and &off hides the nav item.
     States (opens here, on Bug, to show the custom state): pick a type, then rename a state in place, change
       its category (the dot's colour follows the category, never the name), drag ⠿ to reorder (or Alt+↑/↓
       on the grip), + Add state, and the ⋯ menu (Rename, Move up, Move down, Delete). Deleting a state that
@@ -401,6 +402,14 @@ dl.facts { display: grid; grid-template-columns: 180px minmax(0, 1fr); margin: 0
         <div class="ctl"><div class="seg" role="group" aria-label="Working days" data-field="days">${DAYS.map((n, i) => `<button type="button" data-day="${i}" aria-pressed="${d.days[i]}">${n}</button>`).join('')}</div>
           <div class="err" data-err="days"></div>
           <div class="hint">Used for working days left in a sprint, the days on the burndown, and the start of a new sprint (the next working day after the last one).</div></div>
+      </div>
+    </section>
+    <section class="panel" aria-label="Meetings" id="meetingsPanel"${new URLSearchParams(location.search).has('meetings') ? ' style="outline:2px solid var(--color-accent);outline-offset:2px"' : ''}>
+      <header><h2>Meetings</h2><span class="chip">Admins only</span></header>
+      <div class="form">
+        <div class="lbl">Meetings</div>
+        <div class="ctl"><label class="rad"><input type="checkbox" data-testid="settings-meetings-enabled"${new URLSearchParams(location.search).has('meetings') ? '' : ' checked'}> Keep meeting transcripts and summaries in SHIP</label>
+          <div class="hint">Adds Meetings to the navigation and turns on the meeting tools for agents (<code>add_meeting</code>, <code>get_meeting</code>, <code>list_meetings</code>, <code>update_meeting</code>). Meetings are visible to every project member. Turning this off hides them and makes the tools refuse; it never deletes a meeting, and turning it on again brings them all back.</div></div>
       </div>
     </section>`;
   }
