@@ -27,12 +27,21 @@ export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ proje
   const everything = useMeetings(project.id);
   const queue = useMeetings(project.id, { unlinked: true });
   const shown = useMeetings(project.id, filterOf(query));
-  const members = useProjectMembers(project.id).data ?? [];
+  const memberRead = useProjectMembers(project.id);
+  const members = memberRead.data ?? [];
   const kept = everything.data?.textAttendees ?? [];
   const chosen = query.attendee;
-  // A name in the address that the list does not carry (still loading, or past the cap) stays selectable so the select never shows "Anyone" for it.
-  const stray = chosen && !MEMBER_ID.test(chosen) && !kept.includes(chosen) ? [chosen] : [];
-  const textNames = [...kept, ...stray];
+  const isMember = !!chosen && members.some((m) => m.user.id === chosen);
+  // A value in the address that the options do not carry stays selected, so the select never shows "Anyone" while the
+  // list is filtered by it: a name (still loading, or past the cap) joins the names kept as text; an id that is no member
+  // once the members have loaded (someone who left the project, or a name that happens to look like an id) gets its own row.
+  const strayName =
+    chosen && !isMember && !kept.includes(chosen) && !MEMBER_ID.test(chosen) ? [chosen] : [];
+  const strayId =
+    chosen && !isMember && !kept.includes(chosen) && MEMBER_ID.test(chosen) && memberRead.data
+      ? chosen
+      : null;
+  const textNames = [...kept, ...strayName];
   return (
     <div
       data-testid={meetingsTestIds.slotMeetingsFilters}
@@ -68,9 +77,7 @@ export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ proje
           className="field w-[140px] touch:h-[var(--touch-target)] touch:w-full"
           aria-label="Attendee"
           value={
-            chosen && (members.some((m) => m.user.id === chosen) || textNames.includes(chosen))
-              ? chosen
-              : ''
+            chosen && (isMember || textNames.includes(chosen) || chosen === strayId) ? chosen : ''
           }
           onChange={(event) => change({ attendee: event.target.value || undefined })}
         >
@@ -80,6 +87,11 @@ export const MeetingsFilters: FunctionComponent<MeetingsFiltersProps> = ({ proje
               {member.user.name}
             </option>
           ))}
+          {strayId ? (
+            <option data-testid={ids.attendeeStray} value={strayId}>
+              Not in this project
+            </option>
+          ) : null}
           {textNames.length > 0 ? (
             <optgroup data-testid={ids.attendeeText} label="Kept as text">
               {textNames.map((name) => (

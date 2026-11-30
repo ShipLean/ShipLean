@@ -9,6 +9,7 @@ export const meetingsListTestIds = {
   to: 'meetings-filter-to',
   attendee: 'meetings-filter-attendee',
   attendeeText: 'meetings-filter-attendee-text',
+  attendeeStray: 'meetings-filter-attendee-stray',
   all: 'meetings-filter-all',
   unlinked: 'meetings-filter-unlinked',
   rowSummary: 'meetings-row-summary',

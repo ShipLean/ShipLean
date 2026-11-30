@@ -237,6 +237,31 @@ test('MeetingsFilters_WhenTheAddressHoldsATextAttendee_ShouldKeepItSelected', as
   await expect(page.getByTestId(ids.attendee)).toHaveValue('Speaker 3');
 });
 
+test('MeetingsFilters_WhenTheAddressHoldsAnIdThatIsNoMember_ShouldKeepItSelected', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  const asked = await stubMeetings(page);
+  const gone = '0b6f1c3e-9d2a-4c55-8e1f-3a7b9c2d4e60';
+  await mount(<AppRoutes />, open(`?attendee=${gone}`));
+
+  await expect(page.getByTestId(ids.attendee)).toHaveValue(gone);
+  await expect(page.getByTestId(ids.attendeeStray)).toHaveText('Not in this project');
+  await expect.poll(() => asked.some((params) => params.get('attendee') === gone)).toBe(true);
+});
+
+test('MeetingsFilters_WhenTheAddressHoldsANameMissingFromTheList_ShouldKeepItSelected', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, meetingsOnShell);
+  await stubMeetings(page);
+  await mount(<AppRoutes />, open('?attendee=Guest%20past%20the%20cap'));
+
+  await expect(page.getByTestId(ids.attendee)).toHaveValue('Guest past the cap');
+});
+
 test('MeetingsFilters_WhenTheListHasNoTextAttendees_ShouldOfferOnlyMembers', async ({
   mount,
   page,
