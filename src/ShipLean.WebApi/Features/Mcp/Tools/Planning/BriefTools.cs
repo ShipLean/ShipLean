@@ -11,6 +11,7 @@ using ShipLean.Contracts.Asks;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Comments;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Meetings;
 using ShipLean.Contracts.Prompts;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.TaskChanges;
@@ -23,8 +24,10 @@ using ShipLean.WebApi.Features.Mcp.Tools.Orient;
 namespace ShipLean.WebApi.Features.Mcp.Tools.Planning;
 
 [McpServerToolType]
-internal sealed class BriefTools(ItemResolver items, IPlanReads plans, IAttachmentStore attachments, ICommentStore comments, IAgentAddresses addresses, IItemAsks asks, ITaskCommits taskCommits, ICodeComments codeComments, IPromptResolver prompts)
+internal sealed class BriefTools(ItemResolver items, IPlanReads plans, IAttachmentStore attachments, ICommentStore comments, IAgentAddresses addresses, IItemAsks asks, ITaskCommits taskCommits, ICodeComments codeComments, IPromptResolver prompts, IMeetingLinks meetingLinks, IMeetingsGate meetingsGate)
 {
+    private const int SummaryLimit = 600;
+
     [McpServerTool(Name = "get_brief"), McpScope(McpScopes.Read)]
     [Description("The brief to work from for an item of a plan capture_plan created. For a task, the whole brief its agent follows: the common brief, the task's own brief, the shared branch and the report to send back with report_task. For a story, the lead's brief for that lane. For a feature, the conductor's view: its waves in order, each with its stories and whether they are done, and the first wave that can start.")]
     public async Task<CallToolResult> GetBrief(
@@ -53,7 +56,30 @@ internal sealed class BriefTools(ItemResolver items, IPlanReads plans, IAttachme
         {
             result = await TaskBriefAsync(tree, itemId, resolved.ProjectId, projectKey, openUrl, resolved.Key, prefix, asksMarkdown, cancellationToken);
         }
+        result = await WithMeetingsAsync(result, tree, itemId, resolved.ProjectId, cancellationToken);
         return PlanningReply.Of(result, $"The brief for {resolved.Key}; the Markdown follows.", result.Markdown);
+    }
+
+    // The meetings linked to the item and, below a feature, to its story and the feature, each once. Left out when the project has Meetings off.
+    private async Task<BriefResult> WithMeetingsAsync(BriefResult result, PlanTree tree, Guid itemId, Guid projectId, CancellationToken cancellationToken)
+    {
+        if (!await meetingsGate.IsEnabledAsync(projectId, cancellationToken))
+        {
+            return result;
+        }
+        // A story and a feature list their own meetings; a task also rolls up those of its story and feature.
+        var ids = new List<Guid> { itemId };
+        if (itemId != tree.Feature.Id && StoryId(tree, itemId) is { } storyId && storyId != itemId)
+        {
+            ids.Add(storyId);
+            ids.Add(tree.Feature.Id);
+        }
+        var linked = new List<MeetingLine>();
+        foreach (var id in ids)
+        {
+            linked.AddRange((await meetingLinks.LinkedToAsync(id, cancellationToken)).Where(m => linked.All(known => known.Key != m.Key)).Select(m => MeetingLine.From(m, SummaryLimit)));
+        }
+        return result with { Markdown = BriefMarkdown.WithMeetings(result.Markdown, linked), Meetings = linked };
     }
 
     private static Guid? StoryId(PlanTree tree, Guid itemId)
