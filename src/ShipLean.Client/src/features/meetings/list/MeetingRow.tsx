@@ -1,5 +1,9 @@
 import { Link } from 'react-router-dom';
-import type { MeetingAttendeeDto, MeetingListItemDto } from '@shiplean/core/api/meetings';
+import {
+  meetingSourceLabels,
+  type MeetingAttendeeDto,
+  type MeetingListItemDto,
+} from '@shiplean/core/api/meetings';
 import type { MemberDto } from '@shiplean/core/api/projects';
 import { Avatar } from '../../../components/Avatar';
 import { routePath } from '../../../routes';
@@ -215,7 +219,7 @@ export function MeetingRow({
           >
             {[
               meeting.durationMinutes === null ? null : `${meeting.durationMinutes} min`,
-              meeting.source,
+              meeting.source === null ? null : meetingSourceLabels[meeting.source],
             ]
               .filter(Boolean)
               .join(' · ')}

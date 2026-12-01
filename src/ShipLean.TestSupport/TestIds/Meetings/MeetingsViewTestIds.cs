@@ -23,6 +23,7 @@ public static class MeetingsViewTestIds
 
     public const string HeaderSource = "meeting-header-source";
     public const string HeaderExternalId = "meeting-header-external-id";
+    public const string HeaderExternalLink = "meeting-header-external-link";
 
     public const string HeaderBack = "meeting-header-back";
 

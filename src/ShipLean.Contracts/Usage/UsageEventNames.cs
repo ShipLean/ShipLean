@@ -204,6 +204,7 @@ public static class UsageEventNames
     public const string MeetingTranscriptEdited = "meeting.transcript_edited";
     public const string MeetingAttendeeResolved = "meeting.attendee_resolved";
     public const string MeetingDuplicateRefused = "meeting.duplicate_refused";
+    public const string MeetingSourceSet = "meeting.source_set";
     public const string MeetingsSettingChanged = "meetings.setting_changed";
 
     // System: the backup job emits it when a run ends, whatever started it.

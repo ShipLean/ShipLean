@@ -22,7 +22,7 @@
       "weekLabel": "This week · 19–25 Oct",
       "summaryLine": "Committed 21 points. Checkout v2 first, passkey sign-in second.",
       "durationMinutes": 60,
-      "source": "Plaud",
+      "source": "plaud",
       "externalId": "rec-41b9e0",
       "attendees": [
         {"position": 1, "name": "Joel", "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson"},

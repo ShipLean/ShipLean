@@ -28,7 +28,7 @@ public class MeetingsHttpContractTests : ApiFixture
 
     private static readonly string[] MeetingProperties =
     [
-        "key", "title", "startedAt", "startedAtLabel", "startedDayLabel", "timeRangeLabel", "startedDate", "startedTime", "durationMinutes", "source", "externalId", "summary", "transcript", "hasTranscript",
+        "key", "title", "startedAt", "startedAtLabel", "startedDayLabel", "timeRangeLabel", "startedDate", "startedTime", "durationMinutes", "source", "externalId", "externalUrl", "summary", "transcript", "hasTranscript",
         "transcriptEditedAt", "transcriptEditedAtLabel", "transcriptEditedBy", "addedByName", "addedVia", "addedAtLabel", "attendees", "linkCount", "attachmentCount", "revision", "openUrl",
         "transcriptLineCount", "transcriptWordCount", "transcriptPreview",
     ];
