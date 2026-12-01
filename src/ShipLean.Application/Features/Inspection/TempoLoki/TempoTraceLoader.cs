@@ -40,7 +40,8 @@ public sealed class TempoTraceLoader(IHttpClientFactory clients, InspectionOptio
             spans.AddRange(fetched.Spans.Where(s => s.Start <= query.To && s.End >= query.From).Where(s => s.Attributes.GetValueOrDefault(options.Fields.Project) == query.ProjectKey
                 && s.Attributes.GetValueOrDefault(options.Fields.Session, sessionId) == sessionId));
         }
-        return new TraceLoad([.. spans.OrderBy(s => s.Start).ThenBy(s => s.SpanId, StringComparer.Ordinal)], truncated);
+        // Tempo's ingest is at-least-once, so a batch can be stored twice and a trace come back with every span in it twice (SHIP-2425).
+        return new TraceLoad([.. spans.DistinctBy(s => (s.TraceId, s.SpanId)).OrderBy(s => s.Start).ThenBy(s => s.SpanId, StringComparer.Ordinal)], truncated);
     }
 
     private async Task<(List<string> TraceIds, bool Truncated)> SearchAsync(RunQuery query, string sessionId, CancellationToken ct)
