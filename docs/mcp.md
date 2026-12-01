@@ -70,7 +70,7 @@ Every tool result, errors included, is built by `McpToolResult.Of`. `content` is
 
 ## Tool errors
 
-A tool throws `ApiException` and never catches it. The call-tool filter turns it into a result with `isError: true`, `structuredContent` = `McpError` (`{ "ok": false, "error": { "code", "message", "field", "candidates" } }`, `field` and `candidates` from `ApiException.Field` and `.Candidates`), the message as the summary line and the `McpError` as the JSON block. Any other exception becomes `internal_error` with the fixed message and is logged; the detail never reaches the agent. A missing scope is not a tool error: it is the HTTP 403 above.
+A tool throws `ApiException` and never catches it. The call-tool filter turns it into a result with `isError: true`, `structuredContent` = `McpError` (`{ "ok": false, "error": { "code", "message", "field", "candidates" } }`, `field` and `candidates` from `ApiException.Field` and `.Candidates`), the message as the summary line and the `McpError` as the JSON block. A wrong argument name or shape answers `validation` with `field` set: when the SDK can't bind the arguments (it throws `ArgumentException` for a missing required one, `JsonException` for a wrong JSON type), `ToolArgumentCheck` compares them with the tool's input schema and names the missing or wrongly typed parameter with the type the schema expects, plus any names the schema doesn't define (``get_brief needs `item` (string). Unknown argument: `url`.``). If the arguments fit the schema, the exception was the tool's own and stays `internal_error`. Any other exception becomes `internal_error` with the fixed message and is logged; the detail never reaches the agent. A missing scope is not a tool error: it is the HTTP 403 above.
 
 ## Search
 

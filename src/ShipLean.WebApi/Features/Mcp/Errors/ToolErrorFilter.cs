@@ -10,7 +10,9 @@ using ShipLean.WebApi.Features.Mcp.Transport;
 namespace ShipLean.WebApi.Features.Mcp.Errors;
 
 // Wraps every tool call. An ApiException a tool throws (a tool never catches it) becomes an error result in the McpError
-// shape: IsError, the McpError as the result, and its message as the summary line (McpToolResult). Anything else becomes
+// shape: IsError, the McpError as the result, and its message as the summary line (McpToolResult). Arguments the SDK can't
+// bind (ArgumentException or JsonException on arguments that don't fit the input schema) become validation naming the
+// parameter and its expected type (ToolArgumentCheck). Anything else becomes
 // internal_error with the fixed message and is logged; cancellation and protocol errors pass through to the SDK.
 public static class ToolErrorFilter
 {
@@ -24,6 +26,14 @@ public static class ToolErrorFilter
             catch (ApiException e)
             {
                 return Result(e);
+            }
+            catch (Exception e) when (e is ArgumentException or JsonException
+                && request.MatchedPrimitive is McpServerTool tool
+                && ToolArgumentCheck.Check(tool.ProtocolTool.Name, tool.ProtocolTool.InputSchema, request.Params?.Arguments) is { } invalid)
+            {
+                // The SDK could not bind the arguments (a missing required one throws ArgumentException, a wrong shape
+                // JsonException): the caller's mistake, answered as validation naming the parameter and its type.
+                return Result(invalid);
             }
             catch (Exception e) when (e is not OperationCanceledException and not McpProtocolException)
             {
