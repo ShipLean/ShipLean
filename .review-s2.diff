@@ -1,0 +1,805 @@
+diff --git a/src/ShipLean.AcceptanceTests/Lanes/Meetings/MeetingAttendeeResolveTests.cs b/src/ShipLean.AcceptanceTests/Lanes/Meetings/MeetingAttendeeResolveTests.cs
+index d5372d99..550d71ec 100644
+--- a/src/ShipLean.AcceptanceTests/Lanes/Meetings/MeetingAttendeeResolveTests.cs
++++ b/src/ShipLean.AcceptanceTests/Lanes/Meetings/MeetingAttendeeResolveTests.cs
+@@ -4,8 +4,7 @@ using ShipLean.AcceptanceTests.Pages.Shell;
+ 
+ namespace ShipLean.AcceptanceTests.Lanes.Meetings;
+ 
+-// Red until the real Update (SHIP-2349) lands: the seam answers a PATCH with the unchanged meeting. The conductor runs it
+-// after wave 1.
++// Matching a text attendee to a member and back to text, each step saved by the real Update.
+ [TestFixture]
+ public class MeetingAttendeeResolveTests : SeededAcceptanceTest
+ {
+diff --git a/src/ShipLean.AcceptanceTests/Lanes/Meetings/MeetingRedactTests.cs b/src/ShipLean.AcceptanceTests/Lanes/Meetings/MeetingRedactTests.cs
+index 5c4dc894..badb3924 100644
+--- a/src/ShipLean.AcceptanceTests/Lanes/Meetings/MeetingRedactTests.cs
++++ b/src/ShipLean.AcceptanceTests/Lanes/Meetings/MeetingRedactTests.cs
+@@ -1,11 +1,11 @@
++using System.Text.RegularExpressions;
+ using ShipLean.AcceptanceTests.Harness;
+ using ShipLean.AcceptanceTests.Pages.Meetings;
+ using ShipLean.AcceptanceTests.Pages.Shell;
+ 
+ namespace ShipLean.AcceptanceTests.Lanes.Meetings;
+ 
+-// Redacting a word from the seeded transcript. Stays red until the real Update lands (SHIP-2349): the stub PATCH
+-// returns the meeting unchanged.
++// Redacting a word from the seeded transcript, then reading it back after a reload with who edited it and when.
+ [TestFixture]
+ public class MeetingRedactTests : SeededAcceptanceTest
+ {
+@@ -24,11 +24,14 @@ public class MeetingRedactTests : SeededAcceptanceTest
+ 
+         await edit.TranscriptSave.ClickAsync();
+         await Expect(edit.WarningText).ToHaveTextAsync(Warning);
+-        await edit.WarningConfirm.ClickAsync();
++        var saved = await Page.RunAndWaitForResponseAsync(
++            async () => await edit.WarningConfirm.ClickAsync(),
++            response => response.Request.Method == "PATCH");
++        saved.Status.ShouldBe(200);
+ 
+         await Page.ReloadAsync();
+         await edit.TranscriptToggle.ClickAsync();
+         await Expect(edit.TranscriptText).ToContainTextAsync("we only need the [redacted].");
+-        await Expect(edit.TranscriptEditedLine).ToContainTextAsync("Transcript edited by");
++        await Expect(edit.TranscriptEditedLine).ToContainTextAsync(new Regex(@"Transcript edited by .+, \w{3} \d{1,2} \w{3}, \d{2}:\d{2}\."));
+     }
+ }
+diff --git a/src/ShipLean.Application/Features/Meetings/MeetingRow.cs b/src/ShipLean.Application/Features/Meetings/MeetingRow.cs
+index e307d751..3ab2a459 100644
+--- a/src/ShipLean.Application/Features/Meetings/MeetingRow.cs
++++ b/src/ShipLean.Application/Features/Meetings/MeetingRow.cs
+@@ -21,13 +21,26 @@ internal sealed record MeetingRow(
+     int AttachmentCount,
+     int Revision,
+     string ProjectKey,
++    DateTimeOffset AddedAt,
++    string? AddedByName,
++    string? AddedByAgent,
+     string Attendees)
+ {
+     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web);
+ 
++    // An agent adds a meeting over MCP through add_meeting; a person adds it over the API, which has no tool name to show.
++    private const string AddMeetingTool = "add_meeting";
++
+     public MeetingDto ToDto(IViewerZone zone) => new(
+-        Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
+-        TranscriptEditedAt, TranscriptEditedBy, ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}");
++        Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.DayYear(StartedAt, zone.Zone), TimeRangeLabel(zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
++        TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
++        AddedByName, AddedByAgent is null ? null : AddMeetingTool, DisplayDate.DayTime(AddedAt, zone.Zone),
++        ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}");
++
++    // "14:10–14:55": the end is the start plus the duration; just the start when the duration is unknown.
++    private string TimeRangeLabel(IViewerZone zone) => DurationMinutes is { } minutes
++        ? $"{DisplayDate.Time(StartedAt, zone.Zone)}–{DisplayDate.Time(StartedAt.AddMinutes(minutes), zone.Zone)}"
++        : DisplayDate.Time(StartedAt, zone.Zone);
+ 
+     private const int SummaryLineLength = 140;
+ 
+diff --git a/src/ShipLean.Application/Features/Meetings/MeetingStore.Read.cs b/src/ShipLean.Application/Features/Meetings/MeetingStore.Read.cs
+index 5483182a..e21d1210 100644
+--- a/src/ShipLean.Application/Features/Meetings/MeetingStore.Read.cs
++++ b/src/ShipLean.Application/Features/Meetings/MeetingStore.Read.cs
+@@ -21,13 +21,17 @@ public sealed partial class MeetingStore
+                m.transcript_edited_at AS TranscriptEditedAt, editor.name AS TranscriptEditedBy,
+                (SELECT count(*) FROM work_item_link l WHERE l.archived_at IS NULL AND (l.source_id = w.id OR l.target_id = w.id))::int AS LinkCount,
+                (SELECT count(*) FROM attachment a WHERE a.work_item_id = w.id AND a.archived_at IS NULL)::int AS AttachmentCount,
+-               w.revision, p.key AS ProjectKey,
++               w.revision, p.key AS ProjectKey, w.created_at AS AddedAt, coalesce(first_rev.agent_name, creator.name) AS AddedByName, first_rev.agent_name AS AddedByAgent,
+                coalesce((SELECT jsonb_agg(jsonb_build_object('position', t.sort_order, 'name', t.name_text, 'memberId', t.user_id, 'memberName', u.name) ORDER BY t.sort_order)
+                          FROM meeting_attendee t LEFT JOIN app_user u ON u.id = t.user_id
+                          WHERE t.work_item_id = m.work_item_id), '[]'::jsonb)::text AS Attendees
+         """;
+ 
+-    private const string EditorJoin = " LEFT JOIN app_user editor ON editor.id = m.transcript_edited_by ";
++    private const string EditorJoin = """
++         LEFT JOIN app_user editor ON editor.id = m.transcript_edited_by
++         LEFT JOIN app_user creator ON creator.id = w.created_by
++         LEFT JOIN revision first_rev ON first_rev.work_item_id = w.id AND first_rev.rev = 1
++        """;
+ 
+     private const string GetSql = Columns + " " + From + EditorJoin + " WHERE w.key = @key";
+ 
+diff --git a/src/ShipLean.Application/Features/Meetings/MeetingStore.Update.cs b/src/ShipLean.Application/Features/Meetings/MeetingStore.Update.cs
+index 8862782d..46549dcb 100644
+--- a/src/ShipLean.Application/Features/Meetings/MeetingStore.Update.cs
++++ b/src/ShipLean.Application/Features/Meetings/MeetingStore.Update.cs
+@@ -22,7 +22,13 @@ public sealed partial class MeetingStore
+         FOR UPDATE OF w, m
+         """;
+ 
+-    private const string AttendeesSql = "SELECT sort_order AS Position, user_id AS MemberId FROM meeting_attendee WHERE work_item_id = @id";
++    private const string AttendeesSql = """
++        SELECT t.sort_order AS Position, t.user_id AS MemberId, t.name_text AS Name, u.name AS MemberName
++        FROM meeting_attendee t LEFT JOIN app_user u ON u.id = t.user_id
++        WHERE t.work_item_id = @id
++        """;
++
++    private const string MemberNamesSql = "SELECT id, name FROM app_user WHERE id = ANY(@ids)";
+ 
+     private const string MembersSql = "SELECT user_id FROM project_member WHERE project_id = @projectId AND archived_at IS NULL AND user_id = ANY(@ids)";
+ 
+@@ -71,8 +77,9 @@ public sealed partial class MeetingStore
+                 throw ApiException.Conflict("This meeting was changed by someone else. Read it again and repeat your change.");
+             }
+ 
+-            resolvedMembers.AddRange(await ApplyAttendeesAsync(connection, transaction, current, request.Attendees, cancellationToken));
+-            await WriteAsync(connection, transaction, current, request, cancellationToken);
++            var applied = await ApplyAttendeesAsync(connection, transaction, current, request.Attendees, cancellationToken);
++            resolvedMembers.AddRange(applied.Resolved);
++            await WriteAsync(connection, transaction, current, request, applied.Changes, cancellationToken);
+             await transaction.CommitAsync(cancellationToken);
+             TrackEdits(current.ProjectId, request, current, resolvedMembers.Count);
+         }
+@@ -80,7 +87,7 @@ public sealed partial class MeetingStore
+         return await ReadDtoAsync(key, false, cancellationToken);
+     }
+ 
+-    private async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LockedMeeting current, UpdateMeetingRequest request, CancellationToken cancellationToken)
++    private async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LockedMeeting current, UpdateMeetingRequest request, IReadOnlyList<FieldChange> attendeeChanges, CancellationToken cancellationToken)
+     {
+         var at = time.GetUtcNow();
+         var newTitle = request.Title?.Trim() ?? current.Title;
+@@ -102,6 +109,7 @@ public sealed partial class MeetingStore
+             changes.Add(Edited(SummaryField));
+         }
+ 
++        changes.AddRange(attendeeChanges);
+         var started = request.StartedAt ?? current.StartedAt;
+         var duration = request.DurationMinutes ?? current.DurationMinutes;
+         var source = request.Source ?? current.Source;
+@@ -137,13 +145,14 @@ public sealed partial class MeetingStore
+         }
+     }
+ 
+-    // Sets or clears user_id by position; name_text never changes. Returns the members an attendee newly resolved to.
+-    private static async Task<IReadOnlyList<Guid>> ApplyAttendeesAsync(
++    // Sets or clears user_id by position; name_text never changes. Returns the members an attendee newly resolved to, and one history
++    // change per attendee whose member changed: "Attendee 1", "T. Okafor" to "Tom Okafor (member)" (a member shows as "<name> (member)").
++    private static async Task<(IReadOnlyList<Guid> Resolved, IReadOnlyList<FieldChange> Changes)> ApplyAttendeesAsync(
+         NpgsqlConnection connection, NpgsqlTransaction transaction, LockedMeeting current, IReadOnlyList<MeetingAttendeeChange>? changes, CancellationToken cancellationToken)
+     {
+         if (changes is not { Count: > 0 })
+         {
+-            return [];
++            return ([], []);
+         }
+ 
+         var existing = (await connection.QueryAsync<StoredAttendee>(new CommandDefinition(AttendeesSql, new { id = current.Id }, transaction, cancellationToken: cancellationToken))).ToDictionary(a => a.Position);
+@@ -162,12 +171,25 @@ public sealed partial class MeetingStore
+             throw ApiException.Validation("An attendee can only be resolved to a member of this project.", "attendees");
+         }
+ 
++        var names = wanted.Length == 0
++            ? []
++            : (await connection.QueryAsync<(Guid Id, string Name)>(new CommandDefinition(MemberNamesSql, new { ids = wanted }, transaction, cancellationToken: cancellationToken))).ToDictionary(n => n.Id, n => n.Name);
++        var history = new List<FieldChange>();
+         foreach (var change in changes)
+         {
+             await connection.ExecuteAsync(new CommandDefinition(SetAttendeeSql, new { id = current.Id, position = change.Position, memberId = change.MemberId }, transaction, cancellationToken: cancellationToken));
++            var before = existing[change.Position];
++            if (before.MemberId != change.MemberId)
++            {
++                var from = before.MemberName is null ? before.Name : $"{before.MemberName} (member)";
++                var to = change.MemberId is { } id ? $"{names[id]} (member)" : before.Name;
++                history.Add(new FieldChange(
++                    $"Attendee {change.Position}", JsonSerializer.SerializeToElement(before.MemberId, PersistedJson.Options),
++                    JsonSerializer.SerializeToElement(change.MemberId, PersistedJson.Options), from, to));
++            }
+         }
+ 
+-        return [.. changes.Where(c => c.MemberId is not null && existing[c.Position].MemberId is null).Select(c => c.MemberId!.Value)];
++        return ([.. changes.Where(c => c.MemberId is not null && existing[c.Position].MemberId is null).Select(c => c.MemberId!.Value)], history);
+     }
+ 
+     private void TrackEdits(Guid projectId, UpdateMeetingRequest request, LockedMeeting current, int attendeesResolved)
+@@ -203,5 +225,5 @@ public sealed partial class MeetingStore
+ 
+     private sealed record LockedMeeting(Guid Id, Guid ProjectId, int Revision, string Title, DateTimeOffset StartedAt, int? DurationMinutes, string? Source, string Summary, string Transcript);
+ 
+-    private sealed record StoredAttendee(int Position, Guid? MemberId);
++    private sealed record StoredAttendee(int Position, Guid? MemberId, string Name, string? MemberName);
+ }
+diff --git a/src/ShipLean.Client/src/features/meetings/ct/MeetingHeaderHarness.tsx b/src/ShipLean.Client/src/features/meetings/ct/MeetingHeaderHarness.tsx
+new file mode 100644
+index 00000000..f49552d1
+--- /dev/null
++++ b/src/ShipLean.Client/src/features/meetings/ct/MeetingHeaderHarness.tsx
+@@ -0,0 +1,11 @@
++import { project } from '../../workItem/ct/WorkItemFormHarness';
++import { MeetingHeader } from '../slots/MeetingHeader';
++
++// The header slot alone, for the SHIP-2400 fixture.
++export function MeetingHeaderHarness() {
++  return (
++    <div className="p-4">
++      <MeetingHeader project={project} meetingKey="SHIP-2400" />
++    </div>
++  );
++}
+diff --git a/src/ShipLean.Client/src/features/meetings/edit/MeetingEdit.spec.tsx b/src/ShipLean.Client/src/features/meetings/edit/MeetingEdit.spec.tsx
+index dc30bca6..01623307 100644
+--- a/src/ShipLean.Client/src/features/meetings/edit/MeetingEdit.spec.tsx
++++ b/src/ShipLean.Client/src/features/meetings/edit/MeetingEdit.spec.tsx
+@@ -62,7 +62,7 @@ test('Transcript_WhenNotExpanded_ShouldNotBeFetchedUntilExpanded', async ({ moun
+   await expect(screen.getByTestId(ids.transcriptText)).toContainText('Joel Dickson: Let');
+   expect(transcriptReads(calls.reads)).toHaveLength(1);
+   await expect(screen.getByTestId(ids.transcriptEditedLine)).toContainText(
+-    'Transcript edited by Joel Dickson',
++    'Transcript edited by Joel Dickson, Tue 20 Oct, 08:30',
+   );
+ });
+ 
+@@ -324,6 +324,6 @@ test('Save_WhenTheTranscriptWasRedacted_ShouldShowTheRedactedViewAndEditedLine',
+   await expect(screen.getByTestId(ids.transcriptInput)).toHaveCount(0);
+   await expect(screen.getByTestId(ids.redactedMark)).toHaveText('[redacted]');
+   await expect(screen.getByTestId(ids.transcriptEditedLine)).toContainText(
+-    "Transcript edited by Joel Dickson. The text before the edit can't be shown: it no longer exists.",
++    "Transcript edited by Joel Dickson, Tue 20 Oct, 08:30. The text before the edit can't be shown: it no longer exists.",
+   );
+ });
+diff --git a/src/ShipLean.Client/src/features/meetings/slots/MeetingHeader.spec.tsx b/src/ShipLean.Client/src/features/meetings/slots/MeetingHeader.spec.tsx
+new file mode 100644
+index 00000000..b5e4a5f5
+--- /dev/null
++++ b/src/ShipLean.Client/src/features/meetings/slots/MeetingHeader.spec.tsx
+@@ -0,0 +1,64 @@
++import { expect, test } from '@playwright/experimental-ct-react';
++import type { MeetingDto } from '@shiplean/core/api/meetings';
++import fixture from '../../../../../ShipLean.TestSupport/DtoFixtures/meetings/meeting-with-transcript.json' with { type: 'json' };
++import withoutExtras from '../../../../../ShipLean.TestSupport/DtoFixtures/meetings/meeting-without-transcript.json' with { type: 'json' };
++import { meetingsViewTestIds as ids } from '../viewTestIds';
++import { MeetingHeaderHarness } from '../ct/MeetingHeaderHarness';
++
++const meeting = fixture as MeetingDto;
++
++async function serve(page: import('playwright').Page, dto: MeetingDto) {
++  await page.route('**/api/meetings/SHIP-2400*', (route) => route.fulfill({ json: dto }));
++}
++
++test('MeetingHeader_WhenAnAgentAddedIt_ShouldReadLikeTheMockUp', async ({ mount, page }) => {
++  await serve(page, meeting);
++  await mount(<MeetingHeaderHarness />);
++
++  await expect(page.getByTestId(ids.headerDate)).toHaveText('Mon 19 Oct 2026');
++  await expect(page.getByTestId(ids.headerTime)).toHaveText(', 09:10–09:55');
++  await expect(page.getByTestId(ids.headerDuration)).toHaveText('45 min');
++  await expect(page.getByTestId(ids.headerSource)).toHaveText('Plaud');
++  await expect(page.getByTestId(ids.headerAdded)).toHaveText(
++    'Added by Claude Code (claude.ai) through add_meeting, Mon 19 Oct, 10:02',
++  );
++  await expect(page.getByTestId(ids.headerAddedVia)).toHaveText('add_meeting');
++});
++
++test('MeetingHeader_WhenAPersonAddedIt_ShouldOmitTheTool', async ({ mount, page }) => {
++  await serve(page, { ...(withoutExtras as MeetingDto), key: 'SHIP-2400' });
++  await mount(<MeetingHeaderHarness />);
++
++  await expect(page.getByTestId(ids.headerTime)).toHaveText(', 14:00');
++  await expect(page.getByTestId(ids.headerAdded)).toHaveText(
++    'Added by Joel Dickson, Wed 21 Oct, 14:30',
++  );
++  await expect(page.getByTestId(ids.headerAddedVia)).toHaveCount(0);
++  await expect(page.getByTestId(ids.headerDuration)).toHaveCount(0);
++});
++
++for (const theme of ['light', 'dark'] as const) {
++  test.describe(`at 390 wide, ${theme}`, () => {
++    test.use({ viewport: { width: 390, height: 844 } });
++
++    test(`MeetingHeader_At390Wide_ShouldNotScrollSideways_${theme}`, async ({ mount, page }) => {
++      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
++      await serve(page, meeting);
++      await mount(<MeetingHeaderHarness />);
++      await expect(page.getByTestId(ids.headerAdded)).toBeVisible();
++
++      const overflow = await page.evaluate(
++        () => document.documentElement.scrollWidth - window.innerWidth,
++      );
++      expect(overflow).toBeLessThanOrEqual(0);
++    });
++
++    test(`screenshot: MeetingHeader_${theme}_390`, async ({ mount, page }) => {
++      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
++      await serve(page, meeting);
++      await mount(<MeetingHeaderHarness />);
++      await expect(page.getByTestId(ids.headerAdded)).toBeVisible();
++      await expect(page).toHaveScreenshot(`meeting-header-${theme}-390.png`);
++    });
++  });
++}
+diff --git a/src/ShipLean.Client/src/features/meetings/slots/MeetingHeader.tsx b/src/ShipLean.Client/src/features/meetings/slots/MeetingHeader.tsx
+index 12c342a0..1b8f7a31 100644
+--- a/src/ShipLean.Client/src/features/meetings/slots/MeetingHeader.tsx
++++ b/src/ShipLean.Client/src/features/meetings/slots/MeetingHeader.tsx
+@@ -13,7 +13,8 @@ const dot = (
+   <span aria-hidden="true" className="h-[3px] w-[3px] rounded-full bg-current opacity-60" />
+ );
+ 
+-// Key and title, then the date label (the viewer's zone), duration and source, as in the mock-up (design/screens/meeting.html).
++// Key and title, then "<day> 2026, <start>–<end> · <n> min · <source> · Added by <name> through add_meeting, <when>", as in the mock-up
++// (design/screens/meeting.html). Every label is made by the server in the viewer's zone.
+ export const MeetingHeader: FunctionComponent<MeetingHeaderProps> = ({ meetingKey }) => {
+   const meeting = useMeeting(meetingKey).data;
+   return (
+@@ -35,9 +36,12 @@ export const MeetingHeader: FunctionComponent<MeetingHeaderProps> = ({ meetingKe
+             </h1>
+           </div>
+           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[length:var(--text-sm)] text-ink-muted">
+-            <b data-testid={ids.headerDate} className="font-medium text-ink">
+-              {meeting.startedAtLabel}
+-            </b>
++            <span>
++              <b data-testid={ids.headerDate} className="font-medium text-ink">
++                {meeting.startedDayLabel}
++              </b>
++              <span data-testid={ids.headerTime}>, {meeting.timeRangeLabel}</span>
++            </span>
+             {meeting.durationMinutes === null ? null : (
+               <>
+                 {dot}
+@@ -50,6 +54,28 @@ export const MeetingHeader: FunctionComponent<MeetingHeaderProps> = ({ meetingKe
+                 <span data-testid={ids.headerSource}>{meeting.source}</span>
+               </>
+             )}
++            {dot}
++            <span data-testid={ids.headerAdded}>
++              Added
++              {meeting.addedByName === null ? null : (
++                <>
++                  {' by '}
++                  <span data-testid={ids.headerAddedBy}>{meeting.addedByName}</span>
++                </>
++              )}
++              {meeting.addedVia === null ? null : (
++                <>
++                  {' through '}
++                  <code
++                    data-testid={ids.headerAddedVia}
++                    className="font-[family-name:var(--font-mono)] text-[length:var(--text-sm)]"
++                  >
++                    {meeting.addedVia}
++                  </code>
++                </>
++              )}
++              , <span data-testid={ids.headerAddedAt}>{meeting.addedAtLabel}</span>
++            </span>
+           </p>
+         </>
+       ) : null}
+diff --git a/src/ShipLean.Client/src/features/meetings/slots/MeetingLinksPanels.phone.spec.tsx b/src/ShipLean.Client/src/features/meetings/slots/MeetingLinksPanels.phone.spec.tsx
+index c6e4e1ff..6c9fc5e9 100644
+--- a/src/ShipLean.Client/src/features/meetings/slots/MeetingLinksPanels.phone.spec.tsx
++++ b/src/ShipLean.Client/src/features/meetings/slots/MeetingLinksPanels.phone.spec.tsx
+@@ -89,13 +89,19 @@ const meetingDto = (attendees: { name: string; memberId: string | null }[]) => (
+   title: 'Sprint 24 planning',
+   startedAt: '2026-11-30T09:00:00+00:00',
+   startedAtLabel: 'Mon 30 Nov, 09:00',
++  startedDayLabel: 'Mon 30 Nov 2026',
++  timeRangeLabel: '09:00–09:30',
+   durationMinutes: 30,
+   source: null,
+   summary: null,
+   transcript: null,
+   hasTranscript: false,
+   transcriptEditedAt: null,
++  transcriptEditedAtLabel: null,
+   transcriptEditedBy: null,
++  addedByName: 'Joel Dickson',
++  addedVia: null,
++  addedAtLabel: 'Mon 30 Nov, 09:05',
+   attendees: attendees.map((a, position) => ({ position, ...a, memberName: null })),
+   linkCount: 0,
+   attachmentCount: 0,
+diff --git a/src/ShipLean.Client/src/features/meetings/slots/MeetingTranscript.tsx b/src/ShipLean.Client/src/features/meetings/slots/MeetingTranscript.tsx
+index a8db3e7c..c6123651 100644
+--- a/src/ShipLean.Client/src/features/meetings/slots/MeetingTranscript.tsx
++++ b/src/ShipLean.Client/src/features/meetings/slots/MeetingTranscript.tsx
+@@ -165,12 +165,11 @@ export const MeetingTranscript: FunctionComponent<MeetingTranscriptProps> = ({
+             )}
+           </header>
+           {data.transcriptEditedBy ? (
+-            // TODO: add the date label once the meeting DTO carries a server-made label for transcriptEditedAt.
+             <p
+               data-testid={editIds.transcriptEditedLine}
+               className="m-0 text-[length:var(--text-xs)] text-ink-muted"
+             >
+-              {`Transcript edited by ${data.transcriptEditedBy}. The text before the edit can't be shown: it no longer exists.`}
++              {`Transcript edited by ${data.transcriptEditedBy}${data.transcriptEditedAtLabel === null ? '' : `, ${data.transcriptEditedAtLabel}`}. The text before the edit can't be shown: it no longer exists.`}
+             </p>
+           ) : null}
+           {open || editing ? (
+diff --git a/src/ShipLean.Client/src/features/meetings/view/MeetingView.spec.tsx b/src/ShipLean.Client/src/features/meetings/view/MeetingView.spec.tsx
+index d7c68e5a..8a96bef7 100644
+--- a/src/ShipLean.Client/src/features/meetings/view/MeetingView.spec.tsx
++++ b/src/ShipLean.Client/src/features/meetings/view/MeetingView.spec.tsx
+@@ -69,7 +69,7 @@ test('MeetingView_WhenMeetingLoads_ShouldShowHeaderSummaryAndMixedAttendees', as
+   await mount(<MeetingViewHarness />);
+ 
+   await expect(page.getByTestId(ids.headerTitle)).toHaveText('Sprint 24 planning');
+-  await expect(page.getByTestId(ids.headerDate)).toHaveText('Mon 19 Oct, 09:10');
++  await expect(page.getByTestId(ids.headerDate)).toHaveText('Mon 19 Oct 2026');
+   await expect(page.getByTestId(ids.headerDuration)).toHaveText('45 min');
+   await expect(page.getByTestId(ids.headerSource)).toHaveText('Plaud');
+   await expect(page.getByTestId(ids.summaryText)).toHaveText(
+diff --git a/src/ShipLean.Client/src/features/meetings/viewTestIds.ts b/src/ShipLean.Client/src/features/meetings/viewTestIds.ts
+index d81b5394..ce58cf66 100644
+--- a/src/ShipLean.Client/src/features/meetings/viewTestIds.ts
++++ b/src/ShipLean.Client/src/features/meetings/viewTestIds.ts
+@@ -5,6 +5,11 @@ export const meetingsViewTestIds = {
+   // Header
+   headerTitle: 'meeting-header-title',
+   headerDate: 'meeting-header-date',
++  headerTime: 'meeting-header-time',
++  headerAdded: 'meeting-header-added',
++  headerAddedBy: 'meeting-header-added-by',
++  headerAddedVia: 'meeting-header-added-via',
++  headerAddedAt: 'meeting-header-added-at',
+   headerDuration: 'meeting-header-duration',
+   headerSource: 'meeting-header-source',
+   // Summary
+diff --git a/src/ShipLean.Contracts/Meetings/MeetingDto.cs b/src/ShipLean.Contracts/Meetings/MeetingDto.cs
+index 3e6d1bfe..ceb24282 100644
+--- a/src/ShipLean.Contracts/Meetings/MeetingDto.cs
++++ b/src/ShipLean.Contracts/Meetings/MeetingDto.cs
+@@ -1,20 +1,28 @@
+ namespace ShipLean.Contracts.Meetings;
+ 
+ // One meeting. Transcript is null unless the caller asked for it (HasTranscript says whether there is one). Summary is Markdown.
+-// TranscriptEditedBy is the display name of whoever last overwrote the transcript. Revision is the work item revision a
++// TranscriptEditedBy is the display name of whoever last overwrote the transcript, TranscriptEditedAtLabel when (the viewer's zone).
++// StartedDayLabel ("Wed 21 Oct 2026") and TimeRangeLabel ("14:10–14:55") are the header's date. AddedByName is the person or agent that
++// recorded it, AddedVia the MCP tool when an agent did (add_meeting, else null), AddedAtLabel when. Revision is the work item revision a
+ // PATCH sends back; openUrl is the page of the meeting.
+ public sealed record MeetingDto(
+     string Key,
+     string Title,
+     DateTimeOffset StartedAt,
+     string StartedAtLabel,
++    string StartedDayLabel,
++    string TimeRangeLabel,
+     int? DurationMinutes,
+     string? Source,
+     string? Summary,
+     string? Transcript,
+     bool HasTranscript,
+     DateTimeOffset? TranscriptEditedAt,
++    string? TranscriptEditedAtLabel,
+     string? TranscriptEditedBy,
++    string? AddedByName,
++    string? AddedVia,
++    string AddedAtLabel,
+     IReadOnlyList<MeetingAttendeeDto> Attendees,
+     int LinkCount,
+     int AttachmentCount,
+diff --git a/src/ShipLean.Core.Client/src/api/meetings.ts b/src/ShipLean.Core.Client/src/api/meetings.ts
+index 8105b9c3..67a32dc5 100644
+--- a/src/ShipLean.Core.Client/src/api/meetings.ts
++++ b/src/ShipLean.Core.Client/src/api/meetings.ts
+@@ -16,6 +16,10 @@ export interface MeetingDto {
+   title: string;
+   startedAt: string;
+   startedAtLabel: string;
++  /** The day with its year in the viewer's zone ("Wed 21 Oct 2026"). */
++  startedDayLabel: string;
++  /** Start and end ("14:10–14:55"); the end is the start plus `durationMinutes`, absent without one. */
++  timeRangeLabel: string;
+   durationMinutes: number | null;
+   source: string | null;
+   /** Markdown. */
+@@ -24,8 +28,15 @@ export interface MeetingDto {
+   transcript: string | null;
+   hasTranscript: boolean;
+   transcriptEditedAt: string | null;
++  /** When it was overwritten, in the viewer's zone ("Tue 20 Oct, 08:30"). */
++  transcriptEditedAtLabel: string | null;
+   /** Display name of whoever last overwrote the transcript. */
+   transcriptEditedBy: string | null;
++  /** Who recorded the meeting: the person, or the agent's name when an agent did. */
++  addedByName: string | null;
++  /** The MCP tool it arrived through (`add_meeting`); null when added over the API. */
++  addedVia: string | null;
++  addedAtLabel: string;
+   attendees: MeetingAttendeeDto[];
+   linkCount: number;
+   attachmentCount: number;
+diff --git a/src/ShipLean.Core/DisplayDate.cs b/src/ShipLean.Core/DisplayDate.cs
+index 429632d5..f617477f 100644
+--- a/src/ShipLean.Core/DisplayDate.cs
++++ b/src/ShipLean.Core/DisplayDate.cs
+@@ -133,6 +133,9 @@ public static class DisplayDate
+     // An instant as a day label in the viewer's zone ("Mon 5 Oct"), for the timeline's days and key dates.
+     public static string DayLabel(DateTimeOffset value, TimeZoneInfo zone) => WeekdayDay(DayOf(value, zone));
+ 
++    // An instant as a day with its year in the viewer's zone ("Mon 5 Oct 2026"), for headers that stand alone.
++    public static string DayYear(DateTimeOffset value, TimeZoneInfo zone) => $"{DayLabel(value, zone)} {DayOf(value, zone).Year}";
++
+     // An instant as a day and time in the viewer's zone ("Mon 5 Oct, 09:10"), for the timeline's starts, ends and periods.
+     public static string DayTime(DateTimeOffset value, TimeZoneInfo zone) =>
+         $"{DayLabel(value, zone)}, {TimeZoneInfo.ConvertTime(value, zone).ToString("HH:mm", CultureInfo.InvariantCulture)}";
+diff --git a/src/ShipLean.TestSupport/DtoFixtures/meetings/add-meeting-result.json b/src/ShipLean.TestSupport/DtoFixtures/meetings/add-meeting-result.json
+index 09bdbab9..b8262129 100644
+--- a/src/ShipLean.TestSupport/DtoFixtures/meetings/add-meeting-result.json
++++ b/src/ShipLean.TestSupport/DtoFixtures/meetings/add-meeting-result.json
+@@ -4,13 +4,19 @@
+     "title": "Retro follow-up",
+     "startedAt": "2026-10-22T10:00:00+00:00",
+     "startedAtLabel": "Thu 22 Oct, 10:00",
++    "startedDayLabel": "Thu 22 Oct 2026",
++    "timeRangeLabel": "10:00–10:30",
+     "durationMinutes": 30,
+     "source": "Teams",
+     "summary": null,
+     "transcript": null,
+     "hasTranscript": true,
+     "transcriptEditedAt": null,
++    "transcriptEditedAtLabel": null,
+     "transcriptEditedBy": null,
++    "addedByName": "Claude Code (claude.ai)",
++    "addedVia": "add_meeting",
++    "addedAtLabel": "Thu 22 Oct, 10:31",
+     "attendees": [
+       {"position": 1, "name": "Joel", "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson"},
+       {"position": 2, "name": "Matt", "memberId": null, "memberName": null},
+diff --git a/src/ShipLean.TestSupport/DtoFixtures/meetings/meeting-with-transcript.json b/src/ShipLean.TestSupport/DtoFixtures/meetings/meeting-with-transcript.json
+index 731fc9dd..2cbb5489 100644
+--- a/src/ShipLean.TestSupport/DtoFixtures/meetings/meeting-with-transcript.json
++++ b/src/ShipLean.TestSupport/DtoFixtures/meetings/meeting-with-transcript.json
+@@ -3,13 +3,19 @@
+   "title": "Sprint 24 planning",
+   "startedAt": "2026-10-19T09:10:00+00:00",
+   "startedAtLabel": "Mon 19 Oct, 09:10",
++  "startedDayLabel": "Mon 19 Oct 2026",
++  "timeRangeLabel": "09:10–09:55",
+   "durationMinutes": 45,
+   "source": "Plaud",
+   "summary": "Agreed to ship the **vault contract** first.\n\n- Priya owns the API\n- Review on Thursday",
+   "transcript": "Joel Dickson: Let's start with the vault contract.\nPriya Shah: I can take the API.\nSpeaker 3: What about the review?\nJoel Dickson: Thursday.",
+   "hasTranscript": true,
+   "transcriptEditedAt": "2026-10-20T08:30:00+00:00",
++  "transcriptEditedAtLabel": "Tue 20 Oct, 08:30",
+   "transcriptEditedBy": "Joel Dickson",
++  "addedByName": "Claude Code (claude.ai)",
++  "addedVia": "add_meeting",
++  "addedAtLabel": "Mon 19 Oct, 10:02",
+   "attendees": [
+     {"position": 1, "name": "Joel", "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson"},
+     {"position": 2, "name": "Priya Shah", "memberId": "00000001-0000-4000-8000-000000000002", "memberName": "Priya Shah"},
+diff --git a/src/ShipLean.TestSupport/DtoFixtures/meetings/meeting-without-transcript.json b/src/ShipLean.TestSupport/DtoFixtures/meetings/meeting-without-transcript.json
+index bfad77f7..239a7896 100644
+--- a/src/ShipLean.TestSupport/DtoFixtures/meetings/meeting-without-transcript.json
++++ b/src/ShipLean.TestSupport/DtoFixtures/meetings/meeting-without-transcript.json
+@@ -3,13 +3,19 @@
+   "title": "Vendor call",
+   "startedAt": "2026-10-21T14:00:00+00:00",
+   "startedAtLabel": "Wed 21 Oct, 14:00",
++  "startedDayLabel": "Wed 21 Oct 2026",
++  "timeRangeLabel": "14:00",
+   "durationMinutes": null,
+   "source": null,
+   "summary": null,
+   "transcript": null,
+   "hasTranscript": false,
+   "transcriptEditedAt": null,
++  "transcriptEditedAtLabel": null,
+   "transcriptEditedBy": null,
++  "addedByName": "Joel Dickson",
++  "addedVia": null,
++  "addedAtLabel": "Wed 21 Oct, 14:30",
+   "attendees": [],
+   "linkCount": 0,
+   "attachmentCount": 0,
+diff --git a/src/ShipLean.TestSupport/TestIds/Meetings/MeetingsViewTestIds.cs b/src/ShipLean.TestSupport/TestIds/Meetings/MeetingsViewTestIds.cs
+index 453cedbc..85188e2c 100644
+--- a/src/ShipLean.TestSupport/TestIds/Meetings/MeetingsViewTestIds.cs
++++ b/src/ShipLean.TestSupport/TestIds/Meetings/MeetingsViewTestIds.cs
+@@ -9,6 +9,16 @@ public static class MeetingsViewTestIds
+ 
+     public const string HeaderDate = "meeting-header-date";
+ 
++    public const string HeaderTime = "meeting-header-time";
++
++    public const string HeaderAdded = "meeting-header-added";
++
++    public const string HeaderAddedBy = "meeting-header-added-by";
++
++    public const string HeaderAddedVia = "meeting-header-added-via";
++
++    public const string HeaderAddedAt = "meeting-header-added-at";
++
+     public const string HeaderDuration = "meeting-header-duration";
+ 
+     public const string HeaderSource = "meeting-header-source";
+diff --git a/src/ShipLean.WebApi.Tests/Meetings/Edit/MeetingAttendeeHistoryTests.cs b/src/ShipLean.WebApi.Tests/Meetings/Edit/MeetingAttendeeHistoryTests.cs
+new file mode 100644
+index 00000000..a7a38671
+--- /dev/null
++++ b/src/ShipLean.WebApi.Tests/Meetings/Edit/MeetingAttendeeHistoryTests.cs
+@@ -0,0 +1,39 @@
++using System.Text.Json;
++using Dapper;
++using ShipLean.TestSupport;
++using ShipLean.TestSupport.Builders;
++using ShipLean.TestSupport.Fixtures;
++
++namespace ShipLean.WebApi.Tests.Meetings.Edit;
++
++// An attendee changed over REST (PATCH api/meetings/{key}) leaves a history entry the work item history reads.
++[TestFixture]
++public class MeetingAttendeeHistoryTests : ApiFixture
++{
++    [Test]
++    public async Task Patch_WhenAnAttendeeBecomesMember_ShouldRecordTheTextAndTheMemberInHistory()
++    {
++        await using var connection = await OpenDatabaseAsync();
++        var (id, key) = await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("REST history").WithAttendee("T. Okafor").InsertAsync(connection);
++
++        using var response = await Api.PatchJsonAsync($"api/meetings/{key}", new { revision = 1, attendees = new[] { new { position = 1, memberId = SeedIds.Users.Priya } } });
++
++        response.EnsureSuccessStatusCode();
++        var changes = await connection.QuerySingleAsync<string>("SELECT changes::text FROM revision WHERE work_item_id = @id AND rev = 2", new { id });
++        var change = JsonDocument.Parse(changes).RootElement[0];
++        (change.GetProperty("field").GetString(), change.GetProperty("fromLabel").GetString(), change.GetProperty("toLabel").GetString())
++            .ShouldBe(("Attendee 1", "T. Okafor", "Priya Shah (member)"));
++    }
++
++    [Test]
++    public async Task Patch_WhenTheAttendeeIsAlreadyThatMember_ShouldRecordNothing()
++    {
++        await using var connection = await OpenDatabaseAsync();
++        var (id, key) = await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("REST same").WithAttendee("Priya", SeedIds.Users.Priya).InsertAsync(connection);
++
++        using var response = await Api.PatchJsonAsync($"api/meetings/{key}", new { revision = 1, attendees = new[] { new { position = 1, memberId = SeedIds.Users.Priya } } });
++
++        response.EnsureSuccessStatusCode();
++        (await connection.ExecuteScalarAsync<int>("SELECT count(*)::int FROM revision WHERE work_item_id = @id AND rev > 1", new { id })).ShouldBe(0);
++    }
++}
+diff --git a/src/ShipLean.WebApi.Tests/Meetings/Edit/UpdateMeetingTests.cs b/src/ShipLean.WebApi.Tests/Meetings/Edit/UpdateMeetingTests.cs
+index ac4c86c7..4d205c0f 100644
+--- a/src/ShipLean.WebApi.Tests/Meetings/Edit/UpdateMeetingTests.cs
++++ b/src/ShipLean.WebApi.Tests/Meetings/Edit/UpdateMeetingTests.cs
+@@ -88,6 +88,24 @@ public class UpdateMeetingTests : McpFixture
+             .ShouldBe([UsageEventNames.MeetingTranscriptEdited, UsageEventNames.MeetingAttendeeResolved]);
+     }
+ 
++    [Test]
++    public async Task UpdateMeeting_WhenAttendeeBecomesMemberAndTextAgain_ShouldRecordEachInHistory()
++    {
++        var (id, key) = await AddMeetingAsync("History me", attendee: "P. Shah (guest)");
++        await using var connection = await OpenDatabaseAsync();
++
++        (await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = SeedIds.Users.Priya } } })).IsToolError().ShouldBeFalse();
++        (await UpdateAsync(new { key, attendees = new[] { new { position = 1, member_id = (Guid?)null } } })).IsToolError().ShouldBeFalse();
++
++        var history = (await connection.QueryAsync<(string Changes, int Rev)>("SELECT changes::text, rev FROM revision WHERE work_item_id = @id AND rev > 1 ORDER BY rev", new { id })).ToList();
++        history.Count.ShouldBe(2);
++        var first = JsonDocument.Parse(history[0].Changes).RootElement[0];
++        var second = JsonDocument.Parse(history[1].Changes).RootElement[0];
++        (first.GetProperty("field").GetString(), first.GetProperty("fromLabel").GetString(), first.GetProperty("toLabel").GetString())
++            .ShouldBe(("Attendee 1", "P. Shah (guest)", "Priya Shah (member)"));
++        (second.GetProperty("fromLabel").GetString(), second.GetProperty("toLabel").GetString()).ShouldBe(("Priya Shah (member)", "P. Shah (guest)"));
++    }
++
+     [Test]
+     public async Task UpdateMeeting_AttendeeToMemberAndBack()
+     {
+diff --git a/src/ShipLean.WebApi.Tests/Meetings/Http/MeetingsHttpContractTests.cs b/src/ShipLean.WebApi.Tests/Meetings/Http/MeetingsHttpContractTests.cs
+index 2fb38ee9..944b1088 100644
+--- a/src/ShipLean.WebApi.Tests/Meetings/Http/MeetingsHttpContractTests.cs
++++ b/src/ShipLean.WebApi.Tests/Meetings/Http/MeetingsHttpContractTests.cs
+@@ -26,8 +26,8 @@ public class MeetingsHttpContractTests : ApiFixture
+ 
+     private static readonly string[] MeetingProperties =
+     [
+-        "key", "title", "startedAt", "startedAtLabel", "durationMinutes", "source", "summary", "transcript", "hasTranscript", "transcriptEditedAt",
+-        "transcriptEditedBy", "attendees", "linkCount", "attachmentCount", "revision", "openUrl",
++        "key", "title", "startedAt", "startedAtLabel", "startedDayLabel", "timeRangeLabel", "durationMinutes", "source", "summary", "transcript", "hasTranscript",
++        "transcriptEditedAt", "transcriptEditedAtLabel", "transcriptEditedBy", "addedByName", "addedVia", "addedAtLabel", "attendees", "linkCount", "attachmentCount", "revision", "openUrl",
+     ];
+ 
+     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
+diff --git a/src/ShipLean.WebApi.Tests/Meetings/Reads/MeetingHeaderLabelsTests.cs b/src/ShipLean.WebApi.Tests/Meetings/Reads/MeetingHeaderLabelsTests.cs
+new file mode 100644
+index 00000000..1ddb5819
+--- /dev/null
++++ b/src/ShipLean.WebApi.Tests/Meetings/Reads/MeetingHeaderLabelsTests.cs
+@@ -0,0 +1,94 @@
++using Dapper;
++using Microsoft.Extensions.DependencyInjection;
++using ShipLean.Application.Features.Meetings;
++using ShipLean.TestSupport;
++using ShipLean.TestSupport.Builders;
++using ShipLean.TestSupport.Fixtures;
++using ShipLean.TestSupport.Identity;
++
++namespace ShipLean.WebApi.Tests.Meetings.Reads;
++
++// The header's server-made labels on MeetingDto (day with year, time range, added by/via/when, transcript edited when) in the viewer's zone.
++[TestFixture]
++public class MeetingHeaderLabelsTests : ApiFixture
++{
++    private static readonly TimeZoneInfo Bangkok = TimeZoneInfo.CreateCustomTimeZone("Test+07", TimeSpan.FromHours(7), "Test", "Test");
++    private static readonly DateTimeOffset LateNight = new(2026, 12, 31, 20, 30, 0, TimeSpan.Zero);
++
++    private string _agent = null!;
++    private string _person = null!;
++
++    [OneTimeSetUp]
++    public async Task ArrangeAsync()
++    {
++        await using var connection = await OpenDatabaseAsync();
++        var agent = await new MeetingBuilder(SeedIds.Projects.Arch).WithTitle("Header agent").StartedAt(LateNight).WithDuration(45).InsertAsync(connection);
++        _agent = agent.Key;
++        await connection.ExecuteAsync("UPDATE revision SET agent_name = 'Claude Code (claude.ai)' WHERE work_item_id = @id AND rev = 1", new { id = agent.Id });
++        await connection.ExecuteAsync(
++            "UPDATE meeting SET transcript = 'x', transcript_edited_at = @at, transcript_edited_by = @by WHERE work_item_id = @id",
++            new { id = agent.Id, at = LateNight.AddHours(2), by = SeedIds.Users.Priya });
++        var person = await new MeetingBuilder(SeedIds.Projects.Arch).WithTitle("Header person").StartedAt(LateNight).InsertAsync(connection);
++        _person = person.Key;
++        await connection.ExecuteAsync("UPDATE work_item SET created_by = @by WHERE id = @id", new { id = person.Id, by = SeedIds.Users.Priya });
++    }
++
++    private Task<ShipLean.Contracts.Meetings.MeetingDto> GetAsync(string key, TimeZoneInfo zone)
++        => ActivatorUtilities.CreateInstance<MeetingStore>(Host.Services, new FixedViewerZone(zone)).GetAsync(key, false, CancellationToken.None);
++
++    [Test]
++    public async Task Get_WhenViewerZoneIsAhead_ShouldLabelTheDayWithItsYearAndTheRangeInThatZone()
++    {
++        var meeting = await GetAsync(_agent, Bangkok);
++
++        (meeting.StartedDayLabel, meeting.TimeRangeLabel).ShouldBe(("Fri 1 Jan 2027", "03:30–04:15"));
++    }
++
++    [Test]
++    public async Task Get_WhenViewerZoneIsUtc_ShouldKeepTheSameMeetingOnItsUtcDay()
++    {
++        var meeting = await GetAsync(_agent, TimeZoneInfo.Utc);
++
++        (meeting.StartedDayLabel, meeting.TimeRangeLabel).ShouldBe(("Thu 31 Dec 2026", "20:30–21:15"));
++    }
++
++    [Test]
++    public async Task Get_WhenThereIsNoDuration_ShouldLabelTheStartAlone()
++    {
++        var meeting = await GetAsync(_person, TimeZoneInfo.Utc);
++
++        meeting.TimeRangeLabel.ShouldBe("20:30");
++    }
++
++    [Test]
++    public async Task Get_WhenAnAgentAddedIt_ShouldNameTheAgentAndTheTool()
++    {
++        var meeting = await GetAsync(_agent, TimeZoneInfo.Utc);
++
++        (meeting.AddedByName, meeting.AddedVia).ShouldBe(("Claude Code (claude.ai)", "add_meeting"));
++    }
++
++    [Test]
++    public async Task Get_WhenAPersonAddedIt_ShouldNameThemWithNoTool()
++    {
++        var meeting = await GetAsync(_person, TimeZoneInfo.Utc);
++
++        (meeting.AddedByName, meeting.AddedVia).ShouldBe(("Priya Shah", null));
++    }
++
++    [Test]
++    public async Task Get_WhenTheTranscriptWasEdited_ShouldLabelWhenInTheViewerZone()
++    {
++        var meeting = await GetAsync(_agent, Bangkok);
++
++        (meeting.TranscriptEditedBy, meeting.TranscriptEditedAtLabel).ShouldBe(("Priya Shah", "Fri 1 Jan, 05:30"));
++    }
++
++    [Test]
++    public async Task Get_WhenTheTranscriptWasNeverEdited_ShouldHaveNoEditedLabel()
++    {
++        var meeting = await GetAsync(_person, TimeZoneInfo.Utc);
++
++        meeting.TranscriptEditedAtLabel.ShouldBeNull();
++    }
++}

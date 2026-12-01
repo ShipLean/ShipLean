@@ -10,6 +10,7 @@ const testIdOf: Record<WorkItemTypeId, string | undefined> = {
   task: undefined,
   action: undefined,
   bau: undefined,
+  meeting: undefined,
 };
 
 /** The state one column means for one work item type. */

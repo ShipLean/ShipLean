@@ -1,0 +1,33 @@
+{
+  "key": "SHIP-2400",
+  "title": "Sprint 24 planning",
+  "startedAt": "2026-10-19T09:10:00+00:00",
+  "startedAtLabel": "Mon 19 Oct, 09:10",
+  "startedDayLabel": "Mon 19 Oct 2026",
+  "timeRangeLabel": "09:10–09:55",
+  "startedDate": "2026-10-19",
+  "startedTime": "09:10",
+  "durationMinutes": 45,
+  "source": "Plaud",
+  "summary": "Agreed to ship the **vault contract** first.\n\n- Priya owns the API\n- Review on Thursday",
+  "transcript": "Joel Dickson: Let's start with the vault contract.\nPriya Shah: I can take the API.\nSpeaker 3: What about the review?\nJoel Dickson: Thursday.",
+  "hasTranscript": true,
+  "transcriptEditedAt": "2026-10-20T08:30:00+00:00",
+  "transcriptEditedAtLabel": "Tue 20 Oct, 08:30",
+  "transcriptEditedBy": "Joel Dickson",
+  "addedByName": "Claude Code (claude.ai)",
+  "addedVia": "add_meeting",
+  "addedAtLabel": "Mon 19 Oct, 10:02",
+  "attendees": [
+    {"position": 1, "name": "Joel", "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson"},
+    {"position": 2, "name": "Priya Shah", "memberId": "00000001-0000-4000-8000-000000000002", "memberName": "Priya Shah"},
+    {"position": 3, "name": "Speaker 3", "memberId": null, "memberName": null}
+  ],
+  "linkCount": 2,
+  "attachmentCount": 1,
+  "revision": 3,
+  "openUrl": "/p/SHIP/meetings/SHIP-2400",
+  "transcriptLineCount": 4,
+  "transcriptWordCount": 24,
+  "transcriptPreview": "Joel Dickson: Let's start with the vault contract.\nPriya Shah: I can take the API.\nSpeaker 3: What a"
+}

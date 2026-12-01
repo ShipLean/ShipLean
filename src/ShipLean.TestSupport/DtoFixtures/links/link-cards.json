@@ -8,7 +8,18 @@
         "key": "SHIP-142",
         "title": "Saved-card picker",
         "itemType": { "id": "story", "name": "User Story" },
-        "state": { "id": "00000004-0000-4000-8001-000000000002", "name": "Active", "category": "inProgress" }
+        "state": { "id": "00000004-0000-4000-8001-000000000002", "name": "Active", "category": "inProgress" },
+        "meeting": null
+      },
+      {
+        "id": "00000009-0000-4000-8002-000000000002",
+        "type": "related",
+        "workItemId": "00000005-0000-4000-8001-000000000150",
+        "key": "SHIP-150",
+        "title": "Checkout kickoff",
+        "itemType": { "id": "meeting", "name": "Meeting" },
+        "state": { "id": "00000004-0000-4000-8001-000000000009", "name": "Recorded", "category": "completed" },
+        "meeting": { "startedAt": "2026-10-19T09:10:00+00:00", "startedAtLabel": "Mon 19 Oct, 09:10", "summary": "Agreed the scope." }
       }
     ],
     "code": [

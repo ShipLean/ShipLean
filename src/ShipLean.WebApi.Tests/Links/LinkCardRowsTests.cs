@@ -90,7 +90,7 @@ public class LinkCardRowsTests
 
         var result = await _rows.ArchiveAsync(archived, Fetched.AddMinutes(3), CancellationToken.None);
 
-        result.ShouldBe((item, SeedIds.Projects.Ship));
+        result.ShouldBe((item, null, SeedIds.Projects.Ship));
         (await _rows.ListAsync(item, CancellationToken.None)).Select(r => r.Id).ShouldBe([first, second]);
         (await _rows.FindAsync(archived, CancellationToken.None)).ShouldBeNull();
         (await _rows.ArchiveAsync(archived, Fetched.AddMinutes(4), CancellationToken.None)).ShouldBeNull();
@@ -114,7 +114,7 @@ public class LinkCardRowsTests
     public async Task WorkItemLinks_WhenAddedAndListed_ShouldCarryTheTargetsKeyTitleTypeAndState()
     {
         var item = await ArrangeWorkItemAsync();
-        var id = await _rows.InsertWorkItemLinkAsync(item, SeedIds.WorkItems.Ship90, LinkType.BlockedBy, SeedIds.Users.Joel, Fetched, CancellationToken.None);
+        var id = (await _rows.InsertWorkItemLinkAsync(item, SeedIds.WorkItems.Ship90, LinkType.BlockedBy, SeedIds.Users.Joel, Fetched, CancellationToken.None))!.Value;
 
         var links = await _rows.ListWorkItemLinksAsync(item, CancellationToken.None);
 

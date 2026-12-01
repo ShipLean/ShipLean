@@ -20,6 +20,7 @@ const projects: ProjectSummaryDto[] = [
     role: 'admin',
     memberCount: 3,
     isOnlyAdmin: false,
+    meetingsEnabled: false,
   },
   {
     id: 'id-PAY',
@@ -28,6 +29,7 @@ const projects: ProjectSummaryDto[] = [
     role: 'member',
     memberCount: 5,
     isOnlyAdmin: false,
+    meetingsEnabled: false,
   },
 ];
 

@@ -113,6 +113,55 @@ public class ProjectSettingsApiTests : ApiFixture
     }
 
     [Test]
+    public async Task Settings_WhenProjectHasMeetingStates_ShouldNotListThem()
+    {
+        var project = await ArrangeAsync();
+        await using var connection = await OpenDatabaseAsync();
+        (await connection.ExecuteScalarAsync<int>("SELECT count(*)::int FROM state WHERE project_id = @id AND type = 'meeting' AND archived_at IS NULL", new { id = project.Id })).ShouldBeGreaterThan(0);
+
+        var loaded = await LoadAsync(project);
+
+        loaded.States.ShouldNotContain(s => s.Type == WorkItemTypeId.Meeting);
+        loaded.States.ShouldContain(s => s.Type == WorkItemTypeId.Bau);
+    }
+
+    private static async Task<string> MeetingStatesAsync(System.Data.Common.DbConnection connection, Guid projectId)
+        => string.Join("|", await connection.QueryAsync<string>(
+            "SELECT id || ',' || name || ',' || category || ',' || sort_order || ',' || coalesce(archived_at::text, '') FROM state WHERE project_id = @projectId AND type = 'meeting' ORDER BY id",
+            new { projectId }));
+
+    [Test]
+    public async Task Settings_WhenSavedUnchanged_ShouldKeepTheProjectsMeetingStatesAsTheyWere()
+    {
+        var project = await ArrangeAsync();
+        await using var connection = await OpenDatabaseAsync();
+        var before = await MeetingStatesAsync(connection, project.Id);
+        before.ShouldNotBeEmpty();
+        var loaded = await LoadAsync(project);
+
+        using var response = await PutAsync(project, Request(loaded));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await MeetingStatesAsync(connection, project.Id)).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task Settings_WhenAStateIsEdited_ShouldKeepTheProjectsMeetingStatesAsTheyWere()
+    {
+        var project = await ArrangeAsync();
+        await using var connection = await OpenDatabaseAsync();
+        var before = await MeetingStatesAsync(connection, project.Id);
+        var loaded = await LoadAsync(project);
+        var story = loaded.States.First(s => s.Type == WorkItemTypeId.Story && s.Category == StateCategory.InProgress);
+
+        using var response = await PutAsync(project, Request(loaded, r => r with { States = new StateChanges([], [new StateUpdate(story.Id, "Doing", StateCategory.InProgress)], [], []) }));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await LoadAsync(project)).States.ShouldContain(s => s.Id == story.Id && s.Name == "Doing");
+        (await MeetingStatesAsync(connection, project.Id)).ShouldBe(before);
+    }
+
+    [Test]
     public async Task Settings_WhenKeyChanged_ShouldBeValidation()
     {
         var project = await ArrangeAsync();

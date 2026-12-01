@@ -54,7 +54,8 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
             """,
             new { projectId, type = type is { } t ? WorkItemTypes.Db(t) : null },
             cancellationToken);
-        return await BuildAsync(connection, null, rows, cancellationToken);
+        // A list names no meeting (they are hidden from lists, so are the links to them); the item's own read has them.
+        return await BuildAsync(connection, null, rows, cancellationToken, withMeetingLinks: false);
     }
 
     // The 409 body for a stale expectedRevision, read inside the writer's transaction.
@@ -76,7 +77,7 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
         return new ConflictDto("This work item was changed by someone else.", ApiErrorCodes.Conflict, item, dtos);
     }
 
-    private async Task<IReadOnlyList<WorkItemDto>> BuildAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IReadOnlyList<WorkItemRow> rows, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<WorkItemDto>> BuildAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IReadOnlyList<WorkItemRow> rows, CancellationToken cancellationToken, bool withMeetingLinks = true)
     {
         if (rows.Count == 0)
         {
@@ -93,6 +94,11 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
             """,
             new { ids }, transaction, cancellationToken: cancellationToken))).ToList();
         var links = await WorkItemQueries.LinkRowsAsync(connection, transaction, ids, cancellationToken);
+        if (!withMeetingLinks)
+        {
+            links = [.. links.Where(l => l.MeetingStartedAt is null)];
+        }
+
         // The live image attachments the descriptions' images are matched against, oldest first (the newest of a name wins).
         var images = (await connection.QueryAsync<AttachmentRow>(new CommandDefinition(
             $"""

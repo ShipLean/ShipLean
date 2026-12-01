@@ -9,6 +9,10 @@ public sealed class LinksSectionPanel(IPage page)
 
     public ILocator Count => Section.GetByTestId(FeatureTestIds.LinksCount);
 
+    public ILocator MeetingsGroup => Section.GetByTestId(FeatureTestIds.LinkMeetingsGroup);
+
+    public ILocator MeetingRows => Section.GetByTestId(FeatureTestIds.LinkMeetingRow);
+
     public ILocator Cards => Section.GetByTestId(FeatureTestIds.LinkCard);
 
     public ILocator CardTitled(string title) =>

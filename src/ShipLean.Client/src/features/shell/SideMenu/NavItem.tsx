@@ -12,7 +12,7 @@ export function NavItem({
   children,
 }: {
   to: string;
-  icon?: string;
+  icon?: ReactNode;
   active: boolean;
   sub?: boolean;
   testId: string;

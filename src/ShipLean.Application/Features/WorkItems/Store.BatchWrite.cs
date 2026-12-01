@@ -11,7 +11,7 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
     // PatchMany takes). A row whose expected revision is out of date is left out and reported; the others are patched in request
     // order, then each block of equal placements is placed in request order. A bad value on any row throws and rolls everything back.
     // A position-only row (no changes) is not revision-checked, as a reorder isn't.
-    public Task<BatchWriteOutcome> WriteBatchAsync(IReadOnlyList<BatchWrite> items, WriteOptions options, CancellationToken cancellationToken = default)
+    public Task<BatchWriteOutcome> WriteBatchAsync(IReadOnlyList<BatchWrite> items, WriteOptions options, Guid? projectId = null, CancellationToken cancellationToken = default)
         => WriteAsync(options, async scope =>
         {
             if (items.Select(i => i.Id).Distinct().Count() != items.Count)
@@ -20,6 +20,11 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
             }
 
             var rows = await LockAsync(scope, [.. items.Select(i => i.Id)], cancellationToken);
+            if (projectId is { } only && rows.Values.Any(r => r.ProjectId != only))
+            {
+                throw ApiException.NotFound("Work item not found.");
+            }
+
             var stale = new List<ConflictDto>();
             var live = new List<BatchWrite>();
             foreach (var item in items)
@@ -41,11 +46,13 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
 
             await RunBeforePatchAsync(scope, options, cancellationToken);
             var written = new List<WriteResult>(live.Count);
+
+            // One read of the links of every patched row that leaves its links alone, not one per row: a row's links are its own, so another
+            // row's patch can't change them. A row that adds or removes links reads them as any write does (a removal may name a meeting's link).
+            var owned = await WorkItemQueries.OwnedLinksAsync(scope.Connection, scope.Transaction, [.. live.Where(i => i.Changes is not null && !TouchesLinks(i.Changes)).Select(i => i.Id)], cancellationToken);
             foreach (var item in live)
             {
-                written.Add(item.Changes is null
-                    ? new WriteResult(item.Id, rows[item.Id].Key, rows[item.Id].Revision, [], [])
-                    : await PatchOneAsync(scope, rows[item.Id], item.Changes, cancellationToken));
+                written.Add(await WriteOneAsync(scope, item, rows[item.Id], owned, cancellationToken));
             }
 
             await PlaceBlocksAsync(scope, live, rows, cancellationToken);
@@ -53,6 +60,21 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
         }, cancellationToken);
 
     // Consecutive rows with an equal placement form a block, which lands in request order whichever slot it is for.
+    private async Task<WriteResult> WriteOneAsync(WriteScope scope, BatchWrite item, WorkItemRow row, IReadOnlyDictionary<Guid, IReadOnlyList<LinkSnapshot>> owned, CancellationToken cancellationToken)
+    {
+        if (item.Changes is null)
+        {
+            return new WriteResult(item.Id, row.Key, row.Revision, [], []);
+        }
+
+        return TouchesLinks(item.Changes)
+            ? await PatchOneAsync(scope, row, item.Changes, cancellationToken)
+            : await PatchOneAsync(scope, row, item.Changes, owned.GetValueOrDefault(item.Id) ?? [], cancellationToken);
+    }
+
+    // Before Clean runs, so a list sent as an explicit null counts as empty here too.
+    private static bool TouchesLinks(WorkItemChanges changes) => changes.AddLinks is { Count: > 0 } || changes.RemoveLinkIds is { Count: > 0 };
+
     private static async Task PlaceBlocksAsync(WriteScope scope, IReadOnlyList<BatchWrite> live, IReadOnlyDictionary<Guid, WorkItemRow> rows, CancellationToken cancellationToken)
     {
         // Runs over the live sequence: a row with no placement ends a block, a stale row (already left out) does not.

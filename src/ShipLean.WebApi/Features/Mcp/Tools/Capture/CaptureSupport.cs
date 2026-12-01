@@ -54,7 +54,7 @@ public sealed class CaptureSupport(ICurrentRequest request, AgentBaseUrl baseUrl
     {
         if (WorkItemTypeRules.IsHidden(type))
         {
-            throw ApiException.Validation("A BAU item is made by ShipLean, not by hand.", field);
+            throw ApiException.Validation(WorkItemTypeRules.NotByHandMessage(type), field);
         }
     }
 

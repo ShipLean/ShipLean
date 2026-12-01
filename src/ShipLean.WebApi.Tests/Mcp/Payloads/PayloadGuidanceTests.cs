@@ -9,7 +9,7 @@ namespace ShipLean.WebApi.Tests.Mcp.Payloads;
 [TestFixture]
 public class PayloadGuidanceTests : McpFixture
 {
-    private static readonly string[] PayloadTools = ["attach_markdown", "break_down", "capture_plan", "capture_work", "create_feature", "refine_work_item"];
+    private static readonly string[] PayloadTools = ["add_meeting", "attach_markdown", "break_down", "capture_plan", "capture_work", "create_feature", "refine_work_item", "update_meeting"];
 
     protected override bool WithProbeTools => false;
 

@@ -10,6 +10,7 @@ export const typeNames: Record<WorkItemTypeId, string> = {
   task: 'Task',
   action: 'Action item',
   bau: 'BAU',
+  meeting: 'Meeting',
 };
 
 export interface UnmappedState {

@@ -14,6 +14,7 @@ const NAMES: Record<WorkItemTypeId, string> = {
   task: 'Task',
   action: 'Action item',
   bau: 'BAU',
+  meeting: 'Meeting',
 };
 
 /** The display name of a type. */

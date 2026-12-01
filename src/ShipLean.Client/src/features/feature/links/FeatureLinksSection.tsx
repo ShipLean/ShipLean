@@ -1,4 +1,5 @@
 import type { FeatureRegionProps } from '../FeatureRegionProps';
+import { useProjects } from '../../shell/useShellQueries';
 import { useLinkCards } from '../featureApi';
 import { featureTestIds as ids } from '../testIds';
 import { AddLink } from './add/AddLink';
@@ -10,9 +11,11 @@ export function FeatureLinksSection(props: FeatureRegionProps) {
   const { item, projectKey } = props;
   const links = useLinkCards(item.projectId, item.key, item.id);
   useRefreshDue(item.projectId, item.key, item.id, links.data);
-  const count = links.data
-    ? links.data.workItems.length + links.data.code.length + links.data.pages.length
-    : null;
+  // D17: with Meetings off for the project, meeting links are not shown (the server omits them too).
+  const meetingsOn =
+    useProjects().data?.find((summary) => summary.id === item.projectId)?.meetingsEnabled !== false;
+  const shown = links.data?.workItems.filter((row) => meetingsOn || !row.meeting).length;
+  const count = links.data ? (shown ?? 0) + links.data.code.length + links.data.pages.length : null;
   return (
     <section
       data-testid={ids.links}
@@ -57,6 +60,7 @@ export function FeatureLinksSection(props: FeatureRegionProps) {
           projectKey={projectKey}
           projectId={item.projectId}
           itemKey={item.key}
+          meetingsOn={meetingsOn}
         />
       ) : null}
     </section>

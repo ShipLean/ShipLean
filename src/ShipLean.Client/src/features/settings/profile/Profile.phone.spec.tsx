@@ -37,6 +37,7 @@ const projects: ProjectSummaryDto[] = [
     role: 'admin',
     memberCount: 3,
     isOnlyAdmin: false,
+    meetingsEnabled: false,
   },
 ];
 

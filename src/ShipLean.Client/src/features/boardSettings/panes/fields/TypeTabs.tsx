@@ -10,6 +10,7 @@ const names: Record<WorkItemTypeId, string> = {
   task: 'Task',
   action: 'Action item',
   bau: 'BAU',
+  meeting: 'Meeting',
 };
 
 /** Which work item type's card the pane edits. */

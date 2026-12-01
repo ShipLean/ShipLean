@@ -8,6 +8,7 @@ export const WORK_ITEM_TYPE_IDS = [
   'task',
   'action',
   'bau',
+  'meeting',
 ] as const;
 export type WorkItemTypeId = (typeof WORK_ITEM_TYPE_IDS)[number];
 

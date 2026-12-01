@@ -22,6 +22,8 @@ export interface ProjectSummaryDto {
   memberCount: number;
   /** The caller is the project's only admin, so leaving is refused. */
   isOnlyAdmin: boolean;
+  /** Meetings is turned on for the project (C#: ProjectSummaryDto.MeetingsEnabled). */
+  meetingsEnabled: boolean;
 }
 
 export interface ProjectDto {
@@ -78,6 +80,8 @@ export interface ProjectGeneralSettings {
   agentConnections: AgentConnectionOption[];
   /** A bug's severity (1 critical to 4 low) to its weight in Inspection's weighted escaping-bug count (SHIP-1398 item D16), keyed '1' to '4'. */
   bugSeverityWeights: Record<string, number>;
+  /** The project's Meetings switch. */
+  meetingsEnabled: boolean;
 }
 
 /** How the project names the sprints it makes by default; changing it renames nothing. */
@@ -108,6 +112,8 @@ export interface ProjectGeneralPut {
   holidayCountry: string | null;
   /** Keys '1' to '4', each a whole number of at least 1. */
   bugSeverityWeights: Record<string, number>;
+  /** Null (or left out) keeps the saved switch. */
+  meetingsEnabled?: boolean | null;
 }
 
 export interface MemberPut {

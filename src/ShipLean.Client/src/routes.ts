@@ -29,6 +29,8 @@
 //     /p/:key/retros/features     Retrospectives by Feature
 //     /p/:key/retros/items/:itemKey   one item's retros   ?retro=&decide=open&point=
 //     /p/:key/retros/insights     Retrospective insights  ?view=themes|actions|impact&range=6|3|all|w6|w12
+//     /p/:key/meetings            Meetings list  ?from=&to=&attendee=&unlinked=&words= (only when the project has Meetings on)
+//     /p/:key/meetings/:meetingKey   one meeting, meetingKey like SHIP-2400 (/items/:itemKey of a meeting redirects here)
 //     /p/:key/inspection          Inspection (desktop only)  ?view=overview|leadtime|period|quality|json&range=&cut=&p=&select=&tab=tasks|features
 //     /p/:key/ways-of-working     Ways of working: the project's agent prompts  ?prompt=<key> (the prompt open, like planReviewer)
 //     /p/:key/import              Jira import
@@ -124,6 +126,8 @@ export interface RouteParams {
   retroFeatures: ProjectParams;
   retroItem: ProjectParams & { itemKey: string };
   retroInsights: ProjectParams;
+  meetings: ProjectParams;
+  meeting: ProjectParams & { meetingKey: string };
   inspectionMetrics: ProjectParams;
   waysOfWorking: ProjectParams;
   jiraImport: ProjectParams;
@@ -196,6 +200,11 @@ export interface RouteQuery {
   tab?: string;
   // Ways of working: the prompt open (its key, like planReviewer).
   prompt?: string;
+  // The Meetings list's filters (from, above, is the start; the others are text the list validates).
+  to?: string;
+  attendee?: string;
+  unlinked?: string;
+  words?: string;
 }
 
 interface RouteDef<I extends RouteId> {
@@ -383,6 +392,19 @@ const routeDefs: { [I in RouteId]: RouteDef<I> } = {
     query: ['view', 'range', 'item'],
     installLevel: false,
     crumbs: () => ['Retrospectives', 'Insights'],
+  },
+  // Meetings (SHIP-2339): the list and one meeting.
+  meetings: {
+    pattern: '/p/:key/meetings',
+    query: ['from', 'to', 'attendee', 'unlinked', 'words', 'item'],
+    installLevel: false,
+    crumbs: () => ['Meetings'],
+  },
+  meeting: {
+    pattern: '/p/:key/meetings/:meetingKey',
+    query: ['item'],
+    installLevel: false,
+    crumbs: (p) => ['Meetings', p.meetingKey],
   },
   // Inspection (SHIP-1398): one page, the view in ?view=; inspectionMetricsQuery.ts reads and validates the rest.
   inspectionMetrics: {

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { WORK_ITEM_TYPE_IDS, type WorkItemTypeId } from '@shiplean/core/api/refs';
+import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { settingsTestIds } from '../testIds';
-import { TYPE_LABELS } from './categories';
+import { STATE_TAB_TYPES, TYPE_LABELS, type StateTabType } from './categories';
 
-const testIds: Record<WorkItemTypeId, string> = {
+const testIds: Record<StateTabType, string> = {
   epic: settingsTestIds.stateTypeEpic,
   feature: settingsTestIds.stateTypeFeature,
   story: settingsTestIds.stateTypeStory,
@@ -27,7 +27,7 @@ export function TypeSegment({
   onPick,
 }: {
   active: WorkItemTypeId;
-  counts: Record<WorkItemTypeId, number>;
+  counts: Record<StateTabType, number>;
   /** Types with a problem Save found. */
   errored: ReadonlySet<WorkItemTypeId>;
   onPick(type: WorkItemTypeId): void;
@@ -50,7 +50,7 @@ export function TypeSegment({
       data-testid={settingsTestIds.stateTypeRow}
       className="flex gap-1 touch:relative touch:-mx-4 touch:gap-2 touch:overflow-x-auto touch:px-4 touch:[scrollbar-width:none]"
     >
-      {WORK_ITEM_TYPE_IDS.map((type) => (
+      {STATE_TAB_TYPES.map((type) => (
         <button
           key={type}
           type="button"

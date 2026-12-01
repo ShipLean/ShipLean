@@ -1,4 +1,5 @@
 using Dapper;
+using ShipLean.Application.Database;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Links;
 using ShipLean.Contracts.Persisted;
@@ -31,7 +32,13 @@ internal static class WorkItemLinks
         foreach (var added in changes.AddLinks)
         {
             var value = await NormaliseAsync(scope, itemId, projectId, added, cancellationToken);
-            if (live.Contains(value))
+            if (value.WorkItemId is { } other)
+            {
+                // Serialise with a writer from the other end, whose link is the same one when a meeting is at either end.
+                await LinkPairLock.AcquireAsync(scope.Connection, scope.Transaction, itemId, other, cancellationToken);
+            }
+
+            if (live.Contains(value) || await ReverseMeetingLinkExistsAsync(scope, itemId, value, cancellationToken))
             {
                 continue;
             }
@@ -76,6 +83,18 @@ internal static class WorkItemLinks
             cancellationToken);
         return true;
     }
+
+    // A Related link to or from a meeting lists on both ends (WorkItemLinkRow.Select), so one made from the other end is the same link: skip it like a repeat.
+    private static async Task<bool> ReverseMeetingLinkExistsAsync(WriteScope scope, Guid itemId, LinkValue value, CancellationToken cancellationToken)
+        => value is { Type: LinkType.Related, WorkItemId: { } targetId }
+            && await scope.Connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM work_item_link
+                    WHERE source_id = @targetId AND target_id = @itemId AND link_type = 'related' AND archived_at IS NULL
+                      AND EXISTS (SELECT 1 FROM meeting WHERE work_item_id IN (@itemId, @targetId)))
+                """,
+                new { itemId, targetId }, scope.Transaction, cancellationToken: cancellationToken));
 
     private static async Task<LinkValue> NormaliseAsync(WriteScope scope, Guid itemId, Guid projectId, LinkValue value, CancellationToken cancellationToken)
     {

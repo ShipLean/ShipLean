@@ -23,10 +23,13 @@ export function DiscussionSection({
   project,
   itemKey,
   log,
+  subtitle,
 }: {
   project: ProjectDto;
   itemKey: string;
   log?: LogMode;
+  // A line of help beside the title (the meeting page says what agents note here).
+  subtitle?: string;
 }) {
   const item = useWorkItem(project.id, itemKey).data;
   const me = useQuery({ queryKey: meKey, queryFn: fetchMe }).data;
@@ -56,6 +59,9 @@ export function DiscussionSection({
         >
           {list.length}
         </span>
+        {subtitle ? (
+          <span className="text-[length:var(--text-xs)] text-ink-muted">{subtitle}</span>
+        ) : null}
       </header>
       {comments.isError ? (
         <p

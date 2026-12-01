@@ -7,15 +7,15 @@ namespace ShipLean.Application.Features.ProjectSettings;
 internal sealed record ProjectRow(
     string Key, string Name, string Description, string WorkingDays, int VelocityWindow, decimal? VelocityOverride,
     Guid? AgentConnectionId, string? RepoUrl, string? RepoBaseBranch, string Naming, string? HolidayCountry,
-    string BugSeverityWeights)
+    string BugSeverityWeights, bool MeetingsEnabled)
 {
     public const string Select =
         "SELECT key, name, description, array_to_string(working_days, ',') AS workingDays, velocity_window AS velocityWindow, velocity_override AS velocityOverride, "
         + "agent_connection_id AS agentConnectionId, repo_url AS repoUrl, repo_base_branch AS repoBaseBranch, sprint_naming AS naming, holiday_country::text AS holidayCountry, "
-        + "bug_severity_weights::text AS bugSeverityWeights FROM project WHERE id = @projectId";
+        + "bug_severity_weights::text AS bugSeverityWeights, meetings_enabled AS meetingsEnabled FROM project WHERE id = @projectId";
 
     public ProjectGeneralSettings General(IReadOnlyList<AgentConnectionOption> agentConnections)
-        => new(Key, Name, Description, [.. WorkingDays.Split(',').Select(int.Parse).Order()], AgentConnectionId, RepoUrl, RepoBaseBranch, HolidayCountry, agentConnections, Weights);
+        => new(Key, Name, Description, [.. WorkingDays.Split(',').Select(int.Parse).Order()], AgentConnectionId, RepoUrl, RepoBaseBranch, HolidayCountry, agentConnections, Weights, MeetingsEnabled);
 
     // project.bug_severity_weights: severity (1-4, text keys in the jsonb) to weight (SHIP-1398 item D16).
     public IReadOnlyDictionary<int, int> Weights => JsonSerializer.Deserialize<Dictionary<int, int>>(BugSeverityWeights)!;

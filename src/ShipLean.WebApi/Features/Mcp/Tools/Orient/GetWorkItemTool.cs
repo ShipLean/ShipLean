@@ -12,6 +12,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Comments;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Meetings;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.TaskChanges;
@@ -41,7 +42,9 @@ internal sealed class GetWorkItemTool(
     ICodeComments codeComments,
     TimeProvider clock,
     IViewerZone viewerZone,
-    McpItemTypeSlot itemType)
+    McpItemTypeSlot itemType,
+    IMeetingLinks meetingLinks,
+    IMeetingsGate meetingsGate)
 {
     private const int CommentCount = 5;
     private const int HistoryCount = 10;
@@ -73,6 +76,7 @@ internal sealed class GetWorkItemTool(
         var sessions = await agentSessions.NewestAsync(item.Id, AgentSessionCount, cancellationToken);
         var (commits, openComments) = await ItemCodeReads.ReadAsync(taskCommits, codeComments, snapshot.Type, item.Id, cancellationToken);
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
+        var meetings = await MeetingsAsync(snapshot.Type, item, cancellationToken);
 
         var result = new WorkItemResult(
             names.ProjectKey,
@@ -121,8 +125,19 @@ internal sealed class GetWorkItemTool(
             isFeature ? VerifiedLine.Of(snapshot, VerifierName(snapshot, names), clock, viewerZone) : null,
             isFeature ? snapshot.Slug : null,
             StartedLabel(snapshot),
-            snapshot.Type == WorkItemTypeId.Bug ? snapshot.FoundBeforeRelease : null);
+            snapshot.Type == WorkItemTypeId.Bug ? snapshot.FoundBeforeRelease : null,
+            meetings);
         return OrientReply.Of(result, $"{result.Key} {result.Title}: {result.State}, revision {result.Revision}, {result.Children.Count} children, {result.Attachments.Count} attachments, {result.Comments.Count} recent comments{AsksSuffix(itemAsks)}.");
+    }
+
+    // Null for a meeting (get_meeting reads it) and when the project has Meetings off, so the field is left out.
+    private async Task<IReadOnlyList<MeetingLine>?> MeetingsAsync(WorkItemTypeId type, ResolvedItem item, CancellationToken cancellationToken)
+    {
+        if (type == WorkItemTypeId.Meeting || !await meetingsGate.IsEnabledAsync(item.ProjectId, cancellationToken))
+        {
+            return null;
+        }
+        return [.. (await meetingLinks.LinkedToAsync(item.Id, cancellationToken)).Select(meeting => MeetingLine.From(meeting))];
     }
 
     // " · 2 open questions · 4 decisions going with recommended": only the parts that are not zero.

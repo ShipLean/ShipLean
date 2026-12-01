@@ -10,6 +10,7 @@ test.each<[WorkItemTypeId, boolean]>([
   ['feature', false],
   ['task', false],
   ['bau', false],
+  ['meeting', false],
 ])('isStoryLevel_When%s_ShouldBe%s', (type, expected) => {
   expect(isStoryLevel(type)).toBe(expected);
 });
@@ -20,6 +21,10 @@ test('typeName_WhenAction_ShouldBeTheActionDisplayName', () => {
 
 test('typeName_WhenBau_ShouldBeBauInCapitals', () => {
   expect(typeName('bau')).toBe('BAU');
+});
+
+test('typeName_WhenMeeting_ShouldBeMeeting', () => {
+  expect(typeName('meeting')).toBe('Meeting');
 });
 
 test('typeName_WhenAnyType_ShouldBeNonEmpty', () => {

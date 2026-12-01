@@ -26,3 +26,4 @@ export const retrosRoutes: readonly RouteId[] = [
   'retroInsights',
 ];
 export const inspectionRoutes: readonly RouteId[] = ['inspectionMetrics'];
+export const meetingsRoutes: readonly RouteId[] = ['meetings', 'meeting'];

@@ -197,6 +197,14 @@ public static class UsageEventNames
     public const string BackupConnectionTested = "backup.connection_tested";
     public const string BackupRunStarted = "backup.run_started";
 
+    public const string MeetingAdded = "meeting.added";
+    public const string MeetingViewed = "meeting.viewed";
+    public const string MeetingUpdated = "meeting.updated";
+    public const string MeetingsListed = "meetings.listed";
+    public const string MeetingTranscriptEdited = "meeting.transcript_edited";
+    public const string MeetingAttendeeResolved = "meeting.attendee_resolved";
+    public const string MeetingsSettingChanged = "meetings.setting_changed";
+
     // System: the backup job emits it when a run ends, whatever started it.
     public const string BackupRunFinished = "backup.run_finished";
 

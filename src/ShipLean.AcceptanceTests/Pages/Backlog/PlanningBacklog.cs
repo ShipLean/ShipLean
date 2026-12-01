@@ -32,6 +32,20 @@ public sealed class PlanningBacklog(IPage page)
     public ILocator Section(string title) =>
         Sections.Filter(new() { Has = page.GetByTestId(BacklogTestIds.PlanningSectionTitle).Filter(new() { HasTextRegex = new Regex($"^{title}$") }) });
 
+    // Opens a section that is closed, the way a person does; one that is already open stays open. The running sprint starts
+    // closed, so whether a new sprint is closed depends on the day it starts on against today.
+    public async Task OpenSectionAsync(string title)
+    {
+        var toggle = Section(title).GetByTestId(BacklogTestIds.SectionToggle);
+        await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-expanded", new Regex("^(true|false)$"));
+        if (await toggle.GetAttributeAsync("aria-expanded") == "false")
+        {
+            await toggle.ClickAsync();
+        }
+
+        await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-expanded", "true");
+    }
+
     public ILocator CapacityBar(string title) => Section(title).GetByTestId(ComponentTestIds.CapacityBar);
 
     public ILocator Committed(string title) => Section(title).GetByTestId(BacklogTestIds.PlanningCommitted);

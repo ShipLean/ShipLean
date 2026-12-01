@@ -26,7 +26,10 @@ export interface Colors {
   // The dim over the screen behind a sheet.
   scrim: string;
   // The work item type chip fills (design/tokens.json type), by type id.
-  type: Record<'epic' | 'feature' | 'story' | 'bug' | 'task' | 'action' | 'bau', string>;
+  type: Record<
+    'epic' | 'feature' | 'story' | 'bug' | 'task' | 'action' | 'bau' | 'meeting',
+    string
+  >;
 }
 
 export type StateCategory = 'proposed' | 'inProgress' | 'resolved' | 'completed' | 'removed';

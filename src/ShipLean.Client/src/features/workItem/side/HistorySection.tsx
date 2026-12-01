@@ -34,7 +34,16 @@ function interleave(revisions: RevisionDto[], asks: AskHistoryLineDto[]): RailEn
 }
 
 // The item's field changes, newest first. The key sits under the item's, so the item's live refetch and Save reach it.
-export function HistorySection({ project, itemKey }: { project: ProjectDto; itemKey: string }) {
+export function HistorySection({
+  project,
+  itemKey,
+  hint,
+}: {
+  project: ProjectDto;
+  itemKey: string;
+  // The line under the title; a work item's by default. A meeting says its own, since it has no State or points.
+  hint?: string;
+}) {
   const item = useWorkItem(project.id, itemKey).data;
   const history = useQuery({
     queryKey: workItemHistoryKey(project.id, itemKey),
@@ -67,9 +76,10 @@ export function HistorySection({ project, itemKey }: { project: ProjectDto; item
         </span>
       </div>
       <p data-testid={ids.historyHint} className="m-0 text-[length:var(--text-xs)] text-ink-muted">
-        Every save is one revision, newest first. Velocity and burndown read State and Story points
+        {hint ??
+          `Every save is one revision, newest first. Velocity and burndown read State and Story points
         from this trail. Decisions and questions aren't fields, so they don't add a revision. Each
-        one raised, answered, changed or withdrawn is still a line here, with its D or Q badge.
+        one raised, answered, changed or withdrawn is still a line here, with its D or Q badge.`}
       </p>
       {history.isError ? (
         <p

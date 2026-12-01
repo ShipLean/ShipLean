@@ -15,6 +15,7 @@ const typeNames: Record<WorkItemTypeId, string> = {
   task: 'Task',
   action: 'Action item',
   bau: 'BAU',
+  meeting: 'Meeting',
 };
 
 const typeRef = (id: WorkItemTypeId): TypeRef => ({ id, name: typeNames[id] });
@@ -125,6 +126,15 @@ const samples: Record<WorkItemTypeId, PreviewSample> = {
   bau: {
     key: 'KEY-63',
     title: 'Rotate the on-call rota',
+    points: null,
+    childPoints: null,
+    tags: [],
+    parent: null,
+    fields: common,
+  },
+  meeting: {
+    key: 'KEY-64',
+    title: 'Sprint planning',
     points: null,
     childPoints: null,
     tags: [],
