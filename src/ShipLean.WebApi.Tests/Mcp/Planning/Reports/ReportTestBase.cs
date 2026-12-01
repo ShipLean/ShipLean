@@ -11,6 +11,9 @@ namespace ShipLean.WebApi.Tests.Mcp.Planning.Reports;
 // so tests do not see each other's reports.
 public abstract class ReportTestBase : McpFixture
 {
+    // The tests_run member a done report needs, for splicing into a call's JSON.
+    protected const string TestsRun = "\"tests_run\":[\"shiplean-test Reports - 1 pass, 0 fail - 1 s\"]";
+
     private static readonly PlanFixture Plan = PlanFixture.FeatureEditor;
     private int _taken;
 

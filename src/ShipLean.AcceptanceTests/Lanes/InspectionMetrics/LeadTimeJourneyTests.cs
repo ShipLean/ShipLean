@@ -79,6 +79,7 @@ public class LeadTimeJourneyTests : SeededAcceptanceTest
         {
             ["item"] = _task,
             ["status"] = "done",
+            ["tests_run"] = new[] { "LeadTimeJourneyTests — 1 passed — 1 s" },
             ["commits"] = new[]
             {
                 new Dictionary<string, string>
