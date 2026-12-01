@@ -19,7 +19,7 @@ const dot = (
 );
 
 // "← Meetings" (desktop only; the phone's top bar goes back), the type badge, key and title with Edit details and Copy link on the
-// right, then "<day> 2026, <start>–<end> · <n> min · <source> · Added by <name> through add_meeting, <when>", as in the mock-up
+// right, then "<day> 2026, <start>–<end> · <n> min · <source> · <external ID> · Added by <name> through add_meeting, <when>", as in the mock-up
 // (design/screens/meeting.html). Every label is made by the server in the viewer's zone.
 export const MeetingHeader: FunctionComponent<MeetingHeaderProps> = ({ project, meetingKey }) => {
   const meeting = useMeeting(meetingKey).data;
@@ -97,6 +97,18 @@ export const MeetingHeader: FunctionComponent<MeetingHeaderProps> = ({ project, 
               <>
                 {dot}
                 <span data-testid={ids.headerSource}>{meeting.source}</span>
+              </>
+            )}
+            {meeting.externalId === null ? null : (
+              <>
+                {dot}
+                <code
+                  data-testid={ids.headerExternalId}
+                  title={`External ID: ${meeting.externalId}`}
+                  className="max-w-[16rem] truncate font-[family-name:var(--font-mono)] text-[length:var(--text-sm)]"
+                >
+                  {meeting.externalId}
+                </code>
               </>
             )}
             {dot}

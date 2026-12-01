@@ -13,7 +13,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Meetings;
 internal sealed class GetMeetingTool(ItemResolver items, IMeetingsGate gate, IMeetingStore store, CaptureSupport support)
 {
     [McpServerTool(Name = "get_meeting"), McpScope(McpScopes.Read)]
-    [Description("Read one meeting by its key: title, start time, duration, source, summary, attendees (each a member or plain text), and how many links and attachments it has. The transcript is left out unless include_transcript is true, since it can be long.")]
+    [Description("Read one meeting by its key: title, start time, duration, source, external ID, summary, attendees (each a member or plain text), and how many links and attachments it has. The transcript is left out unless include_transcript is true, since it can be long.")]
     public async Task<CallToolResult> GetMeeting(
         [Description("The meeting's key, such as SHIP-2400.")] string key,
         [Description("Include the full transcript. Default false.")] bool include_transcript = false,

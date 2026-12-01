@@ -15,7 +15,7 @@ public sealed partial class MeetingStore
 {
     private const string LockSql = """
         SELECT w.id AS Id, w.project_id AS ProjectId, w.revision AS Revision, w.title AS Title,
-               m.started_at AS StartedAt, m.duration_minutes AS DurationMinutes, m.source AS Source,
+               m.started_at AS StartedAt, m.duration_minutes AS DurationMinutes, m.source AS Source, m.external_id AS ExternalId,
                coalesce(m.summary, '') AS Summary, coalesce(m.transcript, '') AS Transcript
         FROM work_item w
         JOIN meeting m ON m.work_item_id = w.id
@@ -38,7 +38,7 @@ public sealed partial class MeetingStore
 
     private const string UpdateMeetingSql = """
         UPDATE meeting SET
-            started_at = @startedAt, duration_minutes = @duration, source = @source, summary = @summary, transcript = @transcript,
+            started_at = @startedAt, duration_minutes = @duration, source = @source, external_id = @externalId, summary = @summary, transcript = @transcript,
             transcript_edited_at = coalesce(@transcriptEditedAt, transcript_edited_at), transcript_edited_by = coalesce(@transcriptEditedBy, transcript_edited_by)
         WHERE work_item_id = @id
         """;
@@ -143,10 +143,18 @@ public sealed partial class MeetingStore
         var started = requestedStart ?? current.StartedAt;
         var duration = request.DurationMinutes ?? current.DurationMinutes;
         var source = SourceAfter(request.Source, current.Source);
-        var fieldsChanged = changes.Count > 0 || started != current.StartedAt || duration != current.DurationMinutes || source != current.Source;
+        var externalId = request.ExternalId is null ? current.ExternalId : ExternalIdOf(request.ExternalId);
+        ValidateExternalId(externalId);
+        var fieldsChanged = changes.Count > 0 || started != current.StartedAt || duration != current.DurationMinutes || source != current.Source || externalId != current.ExternalId;
         if (!fieldsChanged)
         {
             return;
+        }
+
+        if (externalId is not null && externalId != current.ExternalId)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(LockProjectSql, new { projectId = current.ProjectId }, transaction, cancellationToken: cancellationToken));
+            await RequireExternalIdFreeAsync(connection, transaction, current.ProjectId, current.Id, externalId, UpdateAction, cancellationToken);
         }
 
         var revision = current.Revision + 1;
@@ -160,6 +168,7 @@ public sealed partial class MeetingStore
                 startedAt = started,
                 duration,
                 source,
+                externalId,
                 summary = summaryEdited ? NullIfEmpty(request.Summary!) : NullIfEmpty(current.Summary),
                 transcript = transcriptEdited ? NullIfEmpty(request.Transcript!) : NullIfEmpty(current.Transcript),
                 transcriptEditedAt = transcriptEdited ? at : (DateTimeOffset?)null,
@@ -228,21 +237,26 @@ public sealed partial class MeetingStore
             || (request.Summary is { } summary && summary != current.Summary);
         if (textEdited)
         {
-            Track(UsageEventNames.MeetingTranscriptEdited, projectId);
+            Track(UsageEventNames.MeetingTranscriptEdited, projectId, UpdateAction);
         }
 
         for (var resolved = 0; resolved < attendeesResolved; resolved++)
         {
-            Track(UsageEventNames.MeetingAttendeeResolved, projectId);
+            Track(UsageEventNames.MeetingAttendeeResolved, projectId, UpdateAction);
         }
     }
 
-    private void Track(string name, Guid projectId)
+    private const string AddAction = "add";
+    private const string UpdateAction = "update";
+
+    // The tool or API action that made the event: add_meeting or Meetings.Add, update_meeting or Meetings.Update.
+    private void Track(string name, Guid projectId, string action)
     {
         var viaAgent = AgentStamp.Of(currentAgent) is not null;
+        var apiAction = action == AddAction ? "Add" : "Update";
         usage.Track(new UsageEvent(
             name, viaAgent ? UsageSurface.Mcp : UsageSurface.Web, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
-            viaAgent ? "tool:update_meeting" : "api:Meetings.Update", time.GetUtcNow(), new Dictionary<string, object>()));
+            viaAgent ? $"tool:{action}_meeting" : $"api:Meetings.{apiAction}", time.GetUtcNow(), new Dictionary<string, object>()));
     }
 
     private static FieldChange Edited(string field)
@@ -264,7 +278,7 @@ public sealed partial class MeetingStore
         return string.IsNullOrWhiteSpace(requested) ? null : requested.Trim();
     }
 
-    private sealed record LockedMeeting(Guid Id, Guid ProjectId, int Revision, string Title, DateTimeOffset StartedAt, int? DurationMinutes, string? Source, string Summary, string Transcript);
+    private sealed record LockedMeeting(Guid Id, Guid ProjectId, int Revision, string Title, DateTimeOffset StartedAt, int? DurationMinutes, string? Source, string? ExternalId, string Summary, string Transcript);
 
     private sealed record StoredAttendee(int Position, Guid? MemberId, string Name, string? MemberName);
 }

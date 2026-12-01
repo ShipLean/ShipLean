@@ -30,6 +30,8 @@ public sealed class ApiException(string code, string message) : Exception(messag
 
     public static ApiException SlugTaken(string message) => new(ApiErrorCodes.SlugTaken, message) { Field = "slug" };
 
+    public static ApiException ExternalIdTaken(string message) => new(ApiErrorCodes.ExternalIdTaken, message) { Field = "externalId" };
+
     public static ApiException LinkInvalidUrl(string message) => new(ApiErrorCodes.LinkInvalidUrl, message) { Field = "url" };
 
     // `field` is `url` for a URL link and `targetKey` for a link to a work item.

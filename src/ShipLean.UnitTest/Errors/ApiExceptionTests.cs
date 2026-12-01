@@ -18,9 +18,15 @@ public class ApiExceptionTests
 
     [TestCase(ApiErrorCodes.SlugTaken, "slug")]
     [TestCase(ApiErrorCodes.LinkInvalidUrl, "url")]
+    [TestCase(ApiErrorCodes.ExternalIdTaken, "externalId")]
     public void Factory_WhenCodeNamesItsField_ShouldSetIt(string code, string field)
     {
-        var error = code == ApiErrorCodes.SlugTaken ? ApiException.SlugTaken("Taken.") : ApiException.LinkInvalidUrl("Bad.");
+        var error = code switch
+        {
+            ApiErrorCodes.SlugTaken => ApiException.SlugTaken("Taken."),
+            ApiErrorCodes.ExternalIdTaken => ApiException.ExternalIdTaken("Taken."),
+            _ => ApiException.LinkInvalidUrl("Bad."),
+        };
 
         error.Code.ShouldBe(code);
         error.Field.ShouldBe(field);

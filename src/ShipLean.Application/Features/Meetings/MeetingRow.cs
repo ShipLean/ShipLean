@@ -14,6 +14,7 @@ internal sealed record MeetingRow(
     DateTimeOffset StartedAt,
     int? DurationMinutes,
     string? Source,
+    string? ExternalId,
     string? Summary,
     string? Transcript,
     bool HasTranscript,
@@ -38,7 +39,7 @@ internal sealed record MeetingRow(
 
     public MeetingDto ToDto(IViewerZone zone) => new(
         Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.DayYear(StartedAt, zone.Zone), TimeRangeLabel(zone),
-        DisplayDate.DayOf(StartedAt, zone.Zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), DisplayDate.Time(StartedAt, zone.Zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
+        DisplayDate.DayOf(StartedAt, zone.Zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), DisplayDate.Time(StartedAt, zone.Zone), DurationMinutes, Source, ExternalId, Summary, Transcript, HasTranscript,
         TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
         AddedByName, AddedByAgent is null ? null : AddMeetingTool, DisplayDate.DayTime(AddedAt!.Value, zone.Zone),
         ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}",
@@ -53,7 +54,7 @@ internal sealed record MeetingRow(
 
     public MeetingListItemDto ToListItem(IViewerZone zone, DateTimeOffset now) => new(
         Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.WeekLabel(StartedAt, now, zone.Zone), SummaryLine(),
-        DurationMinutes, Source, ParseAttendees(), LinkCount, AttachmentCount);
+        DurationMinutes, Source, ExternalId, ParseAttendees(), LinkCount, AttachmentCount);
 
     // The first non-blank line of the summary, cut to 140 characters.
     private string? SummaryLine()

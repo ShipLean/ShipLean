@@ -17,6 +17,7 @@ public sealed partial class MeetingStore
             attendeeId = Guid.TryParse(attendee, out var memberId) ? memberId : (Guid?)null,
             attendeeText = string.IsNullOrEmpty(attendee) ? null : attendee,
             unlinked = filter.Unlinked,
+            externalId = ExternalIdOf(filter.ExternalId),
             words = (filter.Words ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
         };
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);

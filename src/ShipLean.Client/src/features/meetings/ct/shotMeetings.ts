@@ -44,6 +44,7 @@ const item = (
   summaryLine,
   durationMinutes,
   source,
+  externalId: null,
   attendees,
   linkCount,
   attachmentCount,
@@ -157,6 +158,7 @@ export const shotMeeting: MeetingDto = {
   startedTime: '14:00',
   durationMinutes: 55,
   source: 'Zoom',
+  externalId: null,
   summary:
     '**Decided**\n\n- Saved card picker uses **radio rows**, not cards\n- Expired cards stay visible, greyed out\n\n**Follow-ups**\n\n- Tom sets up a call with payments',
   transcript: null,
