@@ -54,6 +54,46 @@ public class McpToolErrorTests : McpFixture
     }
 
     [Test]
+    public async Task Mcp_WhenRequiredArgumentIsMisnamed_ShouldReturnValidationNamingTheParameterAndTheUnknownName()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+
+        var reply = await CallToolAsync(token, "get_brief", """{"url":"SHIP-1"}""");
+
+        reply.IsToolError().ShouldBeTrue();
+        var error = reply.Structured().GetProperty("error");
+        error.GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Validation);
+        error.GetProperty("field").GetString().ShouldBe("item");
+        error.GetProperty("message").GetString().ShouldBe("get_brief needs `item` (string). Unknown argument: `url`.");
+    }
+
+    [Test]
+    public async Task Mcp_WhenArgumentHasTheWrongType_ShouldReturnValidationNamingTheParameterAndTheExpectedType()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadWritePlan);
+
+        var reply = await CallToolAsync(token, "report_task", """{"item":"SHIP-1","status":"done","tests_run":"dotnet test: 3 passed"}""");
+
+        reply.IsToolError().ShouldBeTrue();
+        var error = reply.Structured().GetProperty("error");
+        error.GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Validation);
+        error.GetProperty("field").GetString().ShouldBe("tests_run");
+        error.GetProperty("message").GetString().ShouldBe("`tests_run` must be array of string, not a string.");
+    }
+
+    [Test]
+    public async Task Mcp_WhenToolThrowsArgumentExceptionOnArgumentsThatFit_ShouldReturnInternalErrorWithoutTheDetail()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+
+        var reply = await CallToolAsync(token, "probe_argument_explode", """{"item":"SHIP-1"}""");
+
+        reply.IsToolError().ShouldBeTrue();
+        reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Internal);
+        reply.Body.ShouldNotContain("hunter2");
+    }
+
+    [Test]
     public async Task Mcp_WhenToolSucceeds_ShouldNotBeAnError()
     {
         var token = await TokenAsync(TestUser.Joel, ReadOnly);

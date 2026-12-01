@@ -46,6 +46,10 @@ public sealed class ProbeTools(ProbeLog log)
 
     [McpServerTool(Name = "probe_explode"), McpScope(McpScopes.Read)]
     public string Explode() => throw new InvalidOperationException("connection string is hunter2");
+
+    // Its own ArgumentException on arguments that fit the schema: a server fault, not a binding failure.
+    [McpServerTool(Name = "probe_argument_explode"), McpScope(McpScopes.Read)]
+    public string ArgumentExplode(string item) => throw new ArgumentException("connection string is hunter2", nameof(item));
 }
 
 // A scope on the type covers its tools, and a method's own scope wins over it.
