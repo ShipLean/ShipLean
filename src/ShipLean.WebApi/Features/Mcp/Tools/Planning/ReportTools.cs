@@ -9,6 +9,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Comments;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Links;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Persisted;
@@ -39,16 +40,18 @@ internal sealed class ReportTools(
     ITaskCommits taskCommits,
     IRepoAddresses repoAddresses,
     ICurrentAgent agent,
+    ICurrentUser currentUser,
+    IProjectEvents events,
     TimeProvider clock)
 {
     [McpServerTool(Name = "report_task"), McpScope(McpScopes.Write)]
-    [Description("Hand in the report for a task of a plan when you stop work on it, in the shape its brief asks for. The report lands as a comment on the task, its commits are added to the task's Changes (each commit with repo and its full sha), the pull request becomes a link on it, and the task moves on. A commit that cannot be added, because its repository is unreadable or the commit is missing, stays a link and is listed in commits_not_added. answered_comments replies to open code comments and resolves them. Done moves it to the first Completed state. Blocked unassigns it and returns it to the first Proposed state, with your reason. Partial leaves it as it is, or moves it to the first InProgress state if it has not started or was Completed. Each left_undone item becomes an orphan task. A report on a Completed task is accepted: done leaves it there, blocked and partial reopen it. Send it once per stop, done or not. At most 25 commits and 25 left_undone items a call.")]
+    [Description("Hand in the report for a task of a plan when you stop work on it, in the shape its brief asks for. The report lands as a comment on the task, its commits are added to the task's Changes (each commit with repo and its full sha), the pull request becomes a link on it, and the task moves on. A commit that cannot be added, because its repository is unreadable or the commit is missing, stays a link and is listed in commits_not_added. answered_comments replies to open code comments and resolves them. Done needs tests_run (a done report without it is refused with nothing written) and moves it to the first Completed state. The report comment and the state move are saved together: if the comment can't be written, the task stays where it was. Blocked unassigns it and returns it to the first Proposed state, with your reason. Partial leaves it as it is, or moves it to the first InProgress state if it has not started or was Completed. Each left_undone item becomes an orphan task. A report on a Completed task is accepted: done leaves it there, blocked and partial reopen it. Send it once per stop, done or not. At most 25 commits and 25 left_undone items a call.")]
     public async Task<CallToolResult> ReportTask(
         [Description("The task's key, such as SHIP-12.")] string item,
         [Description("done, blocked or partial.")] string status,
         [Description("The commits you pushed, in order. Left out means none.")] IReadOnlyList<ReportCommit>? commits = null,
         [Description("The pull request's URL, when there is one.")] string? pr_url = null,
-        [Description("Each test command you ran, with its pass and fail counts and how long it took. Left out means none.")] IReadOnlyList<string>? tests_run = null,
+        [Description("Each test command you ran, with its pass and fail counts and how long it took. Required for done; otherwise left out means none.")] IReadOnlyList<string>? tests_run = null,
         [Description("The acceptance tests that define done, each with pass or fail. Left out means none.")] IReadOnlyList<string>? acceptance_tests = null,
         [Description("The open code comments on the task you answered, each with its id and a reply. Each is replied to and resolved; an id that is not on the task fails the report with nothing written.")] IReadOnlyList<AnsweredComment>? answered_comments = null,
         [Description("Config files you changed and why.")] string? config_files_changed = null,
@@ -70,6 +73,7 @@ internal sealed class ReportTools(
         ReportChecks.CheckLinks(commitList, pr_url);
         var commitTimes = ReportChecks.CommitTimes(commitList, clock.GetUtcNow());
         ReportChecks.CheckLists(tests_run, acceptance_tests);
+        ReportChecks.CheckDoneHasTests(parsedStatus, tests_run);
         var answers = ReportChecks.Answers(answered_comments);
         var blockedReason = parsedStatus == ReportStatus.Blocked ? ReportChecks.BlockedReason(constraint_not_met, undone) : null;
 
@@ -95,7 +99,10 @@ internal sealed class ReportTools(
         }
 
         // Answers first (atomic: a refusal writes nothing, and an empty list is skipped because it always publishes), then
-        // links, orphans, the comment and the state move: a call that fails part-way can be sent again.
+        // commits, links and orphans, each safe to send again (commits the task has and orphans it has are skipped). Then the
+        // report comment and the state move in one transaction: the task never moves without its report, and a call that fails
+        // part-way leaves the task where it was and can be sent again. Superseding the earlier reports comes last; a later
+        // report supersedes any it missed.
         if (answers.Count > 0)
         {
             await codeComments.AnswerAsync(taskId, answers, cancellationToken);
@@ -103,14 +110,24 @@ internal sealed class ReportTools(
         var (commitsAdded, notAdded) = await AddCommitsAsync(taskId, resolved, cancellationToken);
         var linksAdded = await AddLinksAsync(taskId, notAdded, pr_url, cancellationToken);
         var orphans = await AddOrphansAsync(snapshot.ProjectId, story, task, undone, cancellationToken);
-        var added = await comments.AddAsync(taskId, new CommentCreate(report), cancellationToken);
-        await SupersedeEarlierReportsAsync(taskId, added.Id, cancellationToken);
 
         var changes = StateMove(parsedStatus, snapshot, allStates, category);
-        if (changes is not null)
+        CommentDto added;
+        if (changes is null)
         {
-            await writes.PatchAsync(snapshot.Id, snapshot.Key, changes, snapshot.Revision, false, cancellationToken);
+            added = await comments.AddAsync(taskId, new CommentCreate(report), cancellationToken);
         }
+        else
+        {
+            CommentDto? inTransaction = null;
+            await writes.PatchAsync(
+                snapshot.Id, snapshot.Key, changes, snapshot.Revision, false, null,
+                async (transaction, ct) => inTransaction = await comments.AddInTransactionAsync(taskId, new CommentCreate(report), AgentStamp.Of(agent), currentUser.Id, transaction, ct),
+                cancellationToken);
+            added = inTransaction!;
+            await events.PublishAsync(new CommentsChanged(snapshot.ProjectId, taskId));
+        }
+        await SupersedeEarlierReportsAsync(taskId, added.Id, cancellationToken);
         var after = changes is null ? snapshot : await store.GetAsync(taskId, cancellationToken);
 
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
