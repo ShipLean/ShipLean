@@ -90,6 +90,14 @@ describe('meetings client', () => {
     expect(sent(fetchStub).method).toBe('GET');
   });
 
+  test('listMeetings_WhenFilteredByExternalId_ShouldSendIt', async () => {
+    const fetchStub = json(list);
+
+    await listMeetings('proj', { externalId: 'rec-41b9e0' });
+
+    expect(sent(fetchStub).url).toBe('/api/projects/proj/meetings?externalId=rec-41b9e0');
+  });
+
   test('addMeeting_ShouldPostTheRequestToTheProject', async () => {
     const fetchStub = json(added);
 

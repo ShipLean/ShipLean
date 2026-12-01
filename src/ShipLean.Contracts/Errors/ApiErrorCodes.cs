@@ -16,7 +16,8 @@ namespace ShipLean.Contracts.Errors;
 // targetKey, enabled, runAsUserId, repoUrl) in ApiError.Field where there is one. `not_task_or_bug` and `bad_sha` (400) and
 // `repo_unreadable` (422) are the commit commands' refusals: commits go only on a Task or Bug, a sha must be 7 to 64 hex
 // characters naming a commit that exists, and the instance token must be able to read the repository. `meetings_disabled`
-// (403) is a meeting tool or page used in a project that has Meetings off.
+// (403) is a meeting tool or page used in a project that has Meetings off. `external_id_taken` (409, field externalId) is a meeting
+// external ID another meeting of the project already has.
 public static class ApiErrorCodes
 {
     public const string NotFound = "not_found";
@@ -46,9 +47,10 @@ public static class ApiErrorCodes
     public const string RepoUnreadable = "repo_unreadable";
     public const string BadSha = "bad_sha";
     public const string MeetingsDisabled = "meetings_disabled";
+    public const string ExternalIdTaken = "external_id_taken";
 
     public static IReadOnlyList<string> All { get; } =
-        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled];
+        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken];
 
     // not_found 404; validation 400; out_of_scope and blocked 422 (understood, refused);
     // conflict, ambiguous, needs_confirmation, slug_taken and link_duplicate 409 (state must change or the caller must decide).
@@ -62,7 +64,7 @@ public static class ApiErrorCodes
         Internal => 500,
         NotConfigured => 503,
         OutOfScope or Blocked or RepoUnreadable => 422,
-        Conflict or Ambiguous or NeedsConfirmation or SlugTaken or LinkDuplicate or RepositoryTaken or IntakeOn => 409,
+        Conflict or Ambiguous or NeedsConfirmation or SlugTaken or LinkDuplicate or RepositoryTaken or IntakeOn or ExternalIdTaken => 409,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Unknown API error code."),
     };
 }

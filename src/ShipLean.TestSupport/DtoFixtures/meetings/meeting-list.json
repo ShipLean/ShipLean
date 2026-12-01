@@ -9,6 +9,7 @@
       "summaryLine": null,
       "durationMinutes": null,
       "source": null,
+      "externalId": null,
       "attendees": [],
       "linkCount": 0,
       "attachmentCount": 0
@@ -22,6 +23,7 @@
       "summaryLine": "Committed 21 points. Checkout v2 first, passkey sign-in second.",
       "durationMinutes": 60,
       "source": "Plaud",
+      "externalId": "rec-41b9e0",
       "attendees": [
         {"position": 1, "name": "Joel", "memberId": "0199f000-0000-7000-8000-000000000001", "memberName": "Joel Dickson"},
         {"position": 2, "name": "Speaker 3", "memberId": null, "memberName": null}

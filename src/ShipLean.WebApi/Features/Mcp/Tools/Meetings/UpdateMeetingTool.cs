@@ -19,13 +19,14 @@ internal sealed class UpdateMeetingTool(ItemResolver items, IMeetingsGate gate, 
     private const string SummaryReplaced = "Summary replaced. The old text is gone for good.";
 
     [McpServerTool(Name = "update_meeting"), McpScope(McpScopes.Write), McpPayload]
-    [Description("Edit a meeting: its title, start time, duration, source, summary, transcript and attendees. A transcript or summary change is a hard overwrite that can't be undone: the old text is not kept anywhere, and the history only says it was edited. An empty transcript or summary clears it. Fields you leave out stay as they are. An attendee change sets the attendee at a position to a project member (member_id) or back to plain text (member_id null); the name as transcribed never changes. Large text goes through create_payload_upload and `payload`.")]
+    [Description("Edit a meeting: its title, start time, duration, source, external ID, summary, transcript and attendees. A transcript or summary change is a hard overwrite that can't be undone: the old text is not kept anywhere, and the history only says it was edited. An empty transcript or summary clears it. Fields you leave out stay as they are. An attendee change sets the attendee at a position to a project member (member_id) or back to plain text (member_id null); the name as transcribed never changes. Large text goes through create_payload_upload and `payload`.")]
     public async Task<CallToolResult> UpdateMeeting(
         [Description("The meeting's key, such as SHIP-2400.")] string key,
         [Description("The new title.")] string? title = null,
         [Description("The new start time, an ISO 8601 time.")] string? started_at = null,
         [Description("The new duration in minutes.")] int? duration_minutes = null,
         [Description("The new source, such as Plaud or Teams.")] string? source = null,
+        [Description("The new external ID (the meeting's ID in the tool it came from); an empty string removes it. Refused when another meeting of the project has it.")] string? external_id = null,
         [Description("The new summary, in Markdown. Replaces the old one for good.")] string? summary = null,
         [Description("The new transcript. Replaces the old one for good; send an empty string to remove it.")] string? transcript = null,
         [Description("Attendee changes: each has a position and a member_id (a project member's id, or null for plain text).")] IReadOnlyList<MeetingAttendeeInput>? attendees = null,
@@ -38,7 +39,7 @@ internal sealed class UpdateMeetingTool(ItemResolver items, IMeetingsGate gate, 
         var before = await store.GetAsync(item.Key, false, cancellationToken);
         await gate.RequireEnabledAsync(item.ProjectId, cancellationToken);
         var request = new UpdateMeetingRequest(
-            revision ?? before.Revision, title, MeetingToolArgs.Time(started_at, "started_at"), duration_minutes, source, summary, transcript, attendees?.Select(a => a.ToChange()).ToList());
+            revision ?? before.Revision, title, MeetingToolArgs.Time(started_at, "started_at"), duration_minutes, source, summary, transcript, attendees?.Select(a => a.ToChange()).ToList(), ExternalId: external_id);
         var after = await store.UpdateAsync(item.Key, request, cancellationToken);
         var transcriptReplaced = after.TranscriptEditedAt != before.TranscriptEditedAt;
         var summaryReplaced = after.Summary != before.Summary;

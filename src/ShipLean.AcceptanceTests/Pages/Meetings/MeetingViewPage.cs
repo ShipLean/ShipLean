@@ -46,6 +46,8 @@ public sealed class MeetingViewPage(IPage page)
 
     public ILocator DetailsSource => page.GetByTestId(MeetingsViewTestIds.DetailsSource);
 
+    public ILocator DetailsExternalId => page.GetByTestId(MeetingsViewTestIds.DetailsExternalId);
+
     public ILocator DetailsSave => page.GetByTestId(MeetingsViewTestIds.DetailsSave);
 
     public ILocator HeaderDate => page.GetByTestId(MeetingsViewTestIds.HeaderDate);
@@ -55,4 +57,6 @@ public sealed class MeetingViewPage(IPage page)
     public ILocator HeaderDuration => page.GetByTestId(MeetingsViewTestIds.HeaderDuration);
 
     public ILocator HeaderSource => page.GetByTestId(MeetingsViewTestIds.HeaderSource);
+
+    public ILocator HeaderExternalId => page.GetByTestId(MeetingsViewTestIds.HeaderExternalId);
 }

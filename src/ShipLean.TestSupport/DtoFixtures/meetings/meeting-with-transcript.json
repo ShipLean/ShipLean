@@ -9,6 +9,7 @@
   "startedTime": "09:10",
   "durationMinutes": 45,
   "source": "Plaud",
+  "externalId": null,
   "summary": "Agreed to ship the **vault contract** first.\n\n- Priya owns the API\n- Review on Thursday",
   "transcript": "Joel Dickson: Let's start with the vault contract.\nPriya Shah: I can take the API.\nSpeaker 3: What about the review?\nJoel Dickson: Thursday.",
   "hasTranscript": true,

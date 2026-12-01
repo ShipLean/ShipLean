@@ -27,6 +27,25 @@ test('MeetingHeader_WhenAnAgentAddedIt_ShouldReadLikeTheMockUp', async ({ mount,
   await expect(page.getByTestId(ids.headerAddedVia)).toHaveText('add_meeting');
 });
 
+test('MeetingHeader_WhenItHasAnExternalId_ShouldShowItAfterTheSource', async ({ mount, page }) => {
+  await serve(page, { ...meeting, externalId: 'rec-41b9e0' });
+  await mount(<MeetingHeaderHarness />);
+
+  await expect(page.getByTestId(ids.headerExternalId)).toHaveText('rec-41b9e0');
+  await expect(page.getByTestId(ids.headerExternalId)).toHaveAttribute(
+    'title',
+    'External ID: rec-41b9e0',
+  );
+});
+
+test('MeetingHeader_WhenItHasNoExternalId_ShouldShowNone', async ({ mount, page }) => {
+  await serve(page, meeting);
+  await mount(<MeetingHeaderHarness />);
+
+  await expect(page.getByTestId(ids.headerSource)).toHaveText('Plaud');
+  await expect(page.getByTestId(ids.headerExternalId)).toHaveCount(0);
+});
+
 test('MeetingHeader_WhenAPersonAddedIt_ShouldOmitTheTool', async ({ mount, page }) => {
   await serve(page, { ...(withoutExtras as MeetingDto), key: 'SHIP-2400' });
   await mount(<MeetingHeaderHarness />);
@@ -138,6 +157,7 @@ test('MeetingHeader_WhenEditDetailsIsSaved_ShouldSendTheRevisionAndTheLocalStart
       startedLocalTime: '10:30',
       durationMinutes: 60,
       source: 'Zoom',
+      externalId: null,
       summary: null,
       transcript: null,
       attendees: null,
@@ -165,6 +185,58 @@ test('MeetingHeader_WhenTheRevisionIsStale_ShouldSayAndReloadAndKeepTheDialogOpe
   await expect.poll(() => calls.reads()).toBeGreaterThan(readsBefore);
 });
 
+test('MeetingHeader_WhenTheExternalIdIsEdited_ShouldSendOnlyIt', async ({ mount, page }) => {
+  const calls = await serveEditable(page);
+  await mount(<MeetingHeaderHarness />);
+  await page.getByTestId(ids.headerEdit).click();
+  await expect(page.getByTestId(ids.detailsExternalId)).toHaveValue('');
+
+  await page.getByTestId(ids.detailsExternalId).fill('  rec-41b9e0 ');
+  await page.getByTestId(ids.detailsSave).click();
+
+  await expect(page.getByTestId(ids.detailsDialog)).toHaveCount(0);
+  expect(calls.patches).toEqual([
+    {
+      revision: 3,
+      title: null,
+      startedAt: null,
+      startedLocalDate: null,
+      startedLocalTime: null,
+      durationMinutes: null,
+      source: null,
+      externalId: 'rec-41b9e0',
+      summary: null,
+      transcript: null,
+      attendees: null,
+    },
+  ]);
+});
+
+test('MeetingHeader_WhenTheExternalIdIsTaken_ShouldShowTheRefusalAndKeepTheDialogOpen', async ({
+  mount,
+  page,
+}) => {
+  await serveEditable(page, {
+    status: 409,
+    json: {
+      error: 'SHIP-2398 already has the external ID rec-41b9e0.',
+      code: 'external_id_taken',
+      field: 'externalId',
+    },
+  });
+  await mount(<MeetingHeaderHarness />);
+  await page.getByTestId(ids.headerEdit).click();
+  await page.getByTestId(ids.detailsExternalId).fill('rec-41b9e0');
+
+  await page.getByTestId(ids.detailsSave).click();
+
+  await expect(page.getByTestId(ids.detailsError)).toHaveText(
+    'SHIP-2398 already has the external ID rec-41b9e0.',
+  );
+  await expect(page.getByTestId(ids.detailsConflict)).toHaveCount(0);
+  await expect(page.getByTestId(ids.detailsDialog)).toBeVisible();
+});
+
 test('MeetingHeader_WhenOnlyTheTitleChanged_ShouldSendNoStartFields', async ({ mount, page }) => {
   const calls = await serveEditable(page);
   await mount(<MeetingHeaderHarness />);
@@ -183,6 +255,7 @@ test('MeetingHeader_WhenOnlyTheTitleChanged_ShouldSendNoStartFields', async ({ m
       startedLocalTime: null,
       durationMinutes: null,
       source: null,
+      externalId: null,
       summary: null,
       transcript: null,
       attendees: null,

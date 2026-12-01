@@ -12,6 +12,7 @@ public sealed record MeetingListItemDto(
     string? SummaryLine,
     int? DurationMinutes,
     string? Source,
+    string? ExternalId,
     IReadOnlyList<MeetingAttendeeDto> Attendees,
     int LinkCount,
     int AttachmentCount);

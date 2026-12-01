@@ -26,6 +26,8 @@ export interface MeetingDto {
   startedTime: string;
   durationMinutes: number | null;
   source: string | null;
+  /** The meeting's ID in the tool it came from, such as a recording ID; unique among a project's meetings. */
+  externalId: string | null;
   /** Markdown. */
   summary: string | null;
   /** Null unless asked for (`includeTranscript`); `hasTranscript` says whether there is one. */
@@ -65,6 +67,8 @@ export interface MeetingListItemDto {
   summaryLine: string | null;
   durationMinutes: number | null;
   source: string | null;
+  /** The meeting's ID in the tool it came from, such as a recording ID; unique among a project's meetings. */
+  externalId: string | null;
   attendees: MeetingAttendeeDto[];
   linkCount: number;
   attachmentCount: number;
@@ -85,6 +89,8 @@ export interface AddMeetingRequest {
   startedAt: string;
   durationMinutes: number | null;
   source: string | null;
+  /** Optional; one another meeting of the project already has is a 409 `external_id_taken` naming it. Blank clears it on an update. */
+  externalId?: string | null;
   transcript: string | null;
   summary: string | null;
   /** Names as transcribed; the server matches each to a project member. */
@@ -118,6 +124,8 @@ export interface UpdateMeetingRequest {
   startedAt: string | null;
   durationMinutes: number | null;
   source: string | null;
+  /** Optional; one another meeting of the project already has is a 409 `external_id_taken` naming it. Blank clears it on an update. */
+  externalId?: string | null;
   summary: string | null;
   transcript: string | null;
   attendees: MeetingAttendeeChange[] | null;
@@ -145,6 +153,8 @@ export interface MeetingFilter {
   attendee?: string;
   unlinked?: boolean;
   words?: string;
+  /** An exact match: finds the meeting an import already added. */
+  externalId?: string;
 }
 
 export const meetingsKeys = {
@@ -157,7 +167,7 @@ export const meetingsKeys = {
 /** GET api/projects/{projectId}/meetings. */
 export const listMeetings = (projectId: string, filter: MeetingFilter = {}) => {
   const params = new URLSearchParams();
-  for (const name of ['from', 'to', 'attendee', 'words'] as const) {
+  for (const name of ['from', 'to', 'attendee', 'words', 'externalId'] as const) {
     const value = filter[name];
     if (value) params.set(name, value);
   }

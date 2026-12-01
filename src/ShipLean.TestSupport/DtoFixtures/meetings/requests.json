@@ -4,6 +4,7 @@
     "startedAt": "2026-10-22T10:00:00+00:00",
     "durationMinutes": 30,
     "source": "Teams",
+    "externalId": "rec-7f3a2c",
     "transcript": "Joel: hello",
     "summary": null,
     "attendees": ["Joel", "Matt", "Speaker 3"]
@@ -13,6 +14,7 @@
     "startedAt": "2026-10-21T14:00:00+00:00",
     "durationMinutes": null,
     "source": null,
+    "externalId": null,
     "transcript": null,
     "summary": null,
     "attendees": null
@@ -23,6 +25,7 @@
     "startedAt": null,
     "durationMinutes": null,
     "source": null,
+    "externalId": null,
     "summary": "Redacted.",
     "transcript": "Joel Dickson: [redacted]",
     "attendees": [

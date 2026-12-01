@@ -27,7 +27,7 @@ public sealed partial class MeetingStore
         """;
 
     private const string InsertMeetingSql =
-        "INSERT INTO meeting (work_item_id, started_at, duration_minutes, source, transcript, summary) VALUES (@id, @startedAt, @durationMinutes, @source, @transcript, @summary)";
+        "INSERT INTO meeting (work_item_id, started_at, duration_minutes, source, external_id, transcript, summary) VALUES (@id, @startedAt, @durationMinutes, @source, @externalId, @transcript, @summary)";
 
     private const string InsertAttendeeSql =
         "INSERT INTO meeting_attendee (id, work_item_id, sort_order, name_text, user_id) VALUES (gen_random_uuid(), @id, @sortOrder, @name, @userId)";
@@ -60,6 +60,8 @@ public sealed partial class MeetingStore
             throw ApiException.Validation("A meeting's duration must be more than zero minutes.", "durationMinutes");
         }
 
+        var externalId = ExternalIdOf(request.ExternalId);
+        ValidateExternalId(externalId);
         var matches = await matcher.MatchAsync(projectId, request.Attendees ?? [], cancellationToken);
         var id = Guid.NewGuid();
         string key;
@@ -69,6 +71,11 @@ public sealed partial class MeetingStore
             var reserved = await connection.QuerySingleOrDefaultAsync<ReservedKey>(new CommandDefinition(ReserveKeySql, new { projectId }, transaction, cancellationToken: cancellationToken))
                 ?? throw ApiException.NotFound("Project not found.");
             key = reserved.Key;
+            if (externalId is not null)
+            {
+                await RequireExternalIdFreeAsync(connection, transaction, projectId, id, externalId, AddAction, cancellationToken);
+            }
+
             var stateId = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(RecordedStateSql, new { projectId, type = MeetingType }, transaction, cancellationToken: cancellationToken))
                 ?? throw ApiException.Validation("A meeting has no Recorded state.");
             var at = time.GetUtcNow();
@@ -76,7 +83,7 @@ public sealed partial class MeetingStore
                 InsertWorkItemSql, new { id, projectId, reserved.Number, key, type = MeetingType, title, stateId, actor = currentUser.Id, at }, transaction, cancellationToken: cancellationToken));
             await connection.ExecuteAsync(new CommandDefinition(
                 InsertMeetingSql,
-                new { id, startedAt = request.StartedAt.ToUniversalTime(), durationMinutes = request.DurationMinutes, source = request.Source, transcript = request.Transcript, summary = request.Summary },
+                new { id, startedAt = request.StartedAt.ToUniversalTime(), durationMinutes = request.DurationMinutes, source = request.Source, externalId, transcript = request.Transcript, summary = request.Summary },
                 transaction, cancellationToken: cancellationToken));
             for (var i = 0; i < matches.Count; i++)
             {

@@ -38,4 +38,25 @@ public class MeetingDetailsTests : SeededAcceptanceTest
         await Expect(view.DetailsDate).ToHaveValueAsync("2026-11-18");
         await Expect(view.DetailsTime).ToHaveValueAsync("16:20");
     }
+
+    [Test]
+    public async Task EditDetails_WhenTheExternalIdIsSet_ShouldShowItInTheHeaderAfterReload()
+    {
+        var shell = new ShellFrame(Page);
+        var view = new MeetingViewPage(Page);
+        await shell.OpenAsync(MeetingsShell.MeetingPath("SHIP", "SHIP-88"));
+
+        await view.EditDetails.ClickAsync();
+        await view.DetailsExternalId.FillAsync("rec-41b9e0");
+        var saved = await Page.RunAndWaitForResponseAsync(
+            async () => await view.DetailsSave.ClickAsync(),
+            response => response.Request.Method == "PATCH");
+        saved.Status.ShouldBe(200);
+        await Expect(view.DetailsDialog).ToHaveCountAsync(0);
+
+        await Page.ReloadAsync();
+        await Expect(view.HeaderExternalId).ToHaveTextAsync("rec-41b9e0");
+        await view.EditDetails.ClickAsync();
+        await Expect(view.DetailsExternalId).ToHaveValueAsync("rec-41b9e0");
+    }
 }

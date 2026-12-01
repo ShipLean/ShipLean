@@ -31,6 +31,7 @@ export const apiErrorCodes = [
   'repo_unreadable',
   'bad_sha',
   'meetings_disabled',
+  'external_id_taken',
 ] as const;
 
 export type ApiErrorCode = (typeof apiErrorCodes)[number];
