@@ -44,7 +44,7 @@ def csharp_ids(model_dir: Path, max_tokens: int) -> list[list[int]]:
         texts.write_text(json.dumps(TEXTS))
         cmd = ["dotnet", "run", "--project", str(root / "spikes/search-embeddings"), "--", "--ranker", "tokenize",
                "--inputs", str(texts), "--model-dir", str(model_dir), "--chunk-size", str(max_tokens), "--out", str(Path(tmp) / "unused.json")]
-        subprocess.run(["flock", "/tmp/shiplean-test.lock", "nice", "-n", "10", "timeout", "300", *cmd], check=True, stdout=subprocess.DEVNULL, cwd=root)
+        subprocess.run([str(root / "scripts/host-lock"), "dotnet", "300", "--", *cmd], check=True, stdout=subprocess.DEVNULL, cwd=root)
         return json.loads(Path(str(texts) + ".ids.json").read_text())
 
 

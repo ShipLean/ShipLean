@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Runs a command under a host-wide lock, so agents sharing one machine take turns at builds and tests.
+# Usage: host-lock <name> <timeout-seconds> -- <command> [args...]
+#   host-lock dotnet 300 -- dotnet test src/ShipLean.UnitTest
+#
+# The lock is always taken with `flock -o`: flock closes the lock's file descriptor before it runs the command, so a
+# process the command leaves behind (an idle VBCSCompiler or MSBuild server, a background job) cannot keep holding the
+# lock after the command ends. Plain `flock <file> <cmd>` passes the descriptor on and has stalled every agent.
+# The command runs under `nice -n 10` and `timeout <seconds>`; host-lock exits with the command's status (124 on
+# timeout, 2 on a usage error).
+#
+# Install on PATH: `ln -sf "$PWD/scripts/host-lock" ~/.local/bin/host-lock`, or for every user and throwaway-HOME runs
+# `sudo install -m 755 scripts/host-lock /usr/local/bin/host-lock`.
+# HOST_LOCK_DIR (default /tmp) is where the lock files live; tests point it at a temporary folder.
+set -euo pipefail
+
+usage() {
+  echo "usage: host-lock <name> <timeout-seconds> -- <command> [args...]" >&2
+  exit 2
+}
+
+# The lock file for a lock name. `dotnet` keeps the file agents already lock by hand, so callers that still run
+# `flock /tmp/shiplean-test.lock` and callers of host-lock wait for each other.
+lock_file() { # <name>
+  local dir="${HOST_LOCK_DIR:-/tmp}"
+  case "$1" in
+    dotnet) echo "$dir/shiplean-test.lock" ;;
+    *) echo "$dir/host-lock-$1.lock" ;;
+  esac
+}
+
+[ $# -ge 4 ] || usage
+name="$1" seconds="$2"
+[ "$3" = "--" ] || usage
+shift 3
+[[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "host-lock: bad lock name '$name'" >&2; usage; }
+[[ "$seconds" =~ ^[1-9][0-9]*$ ]] || { echo "host-lock: bad timeout '$seconds'" >&2; usage; }
+
+exec flock -o "$(lock_file "$name")" nice -n 10 timeout "$seconds" "$@"
