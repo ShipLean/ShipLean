@@ -1,8 +1,13 @@
 # Testing
 
 Run `source ~/.local/shiplean-env.sh` first on the shared agent host. It sets `SHIPLEAN_TEST_DB` (the long-lived local
-Postgres) and defines `shiplean-test`, a `flock`ed `timeout 300 dotnet test "$@"`: only one `dotnet test` runs on the host
-at a time, so always run .NET tests through it. Without `SHIPLEAN_TEST_DB` (CI), tests start a `postgres:18` Testcontainers
+Postgres) and defines `shiplean-test() { host-lock dotnet 300 -- dotnet test "$@"; }`: only one `dotnet test` runs on the
+host at a time, so always run .NET tests through it, and run builds and other long commands as
+`host-lock dotnet <seconds> -- <command>`. [`scripts/host-lock`](../scripts/host-lock) takes the lock with `flock -o`, so an
+idle compiler or MSBuild server the build leaves behind cannot keep the lock; never call `flock /tmp/shiplean-test.lock`
+yourself. Install it on PATH once per host with `sudo install -m 755 scripts/host-lock /usr/local/bin/host-lock` (which
+throwaway-`HOME` runs also see) or `ln -sf "$PWD/scripts/host-lock" ~/.local/bin/host-lock`; its tests are
+`scripts/host-lock_test.sh`. Without `SHIPLEAN_TEST_DB` (CI), tests start a `postgres:18` Testcontainers
 container. The multi-instance realtime tests also need Redis: `SHIPLEAN_TEST_REDIS` (`host:port`), else a `redis:7.4`
 container (`RedisServer`; each test class takes its own channel prefix, so they can share one server).
 
