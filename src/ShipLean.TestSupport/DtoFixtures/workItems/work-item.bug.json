@@ -71,7 +71,8 @@
       "title": "Remember this device",
       "url": null,
       "card": null,
-      "autoLinked": null
+      "autoLinked": null,
+      "meeting": null
     },
     {
       "id": "00000008-0000-4000-8001-000000000012",
@@ -81,7 +82,8 @@
       "title": "App closes on Face ID cancel",
       "url": null,
       "card": null,
-      "autoLinked": null
+      "autoLinked": null,
+      "meeting": null
     },
     {
       "id": "00000008-0000-4000-8001-000000000013",
@@ -91,7 +93,8 @@
       "title": "Crash report 881-4471",
       "url": "https://crash.example.com/ios/881-4471",
       "card": null,
-      "autoLinked": null
+      "autoLinked": null,
+      "meeting": null
     }
   ],
   "caused": [],

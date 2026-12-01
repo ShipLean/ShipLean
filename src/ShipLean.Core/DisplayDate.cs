@@ -88,6 +88,24 @@ public static class DisplayDate
         return new DateTimeOffset(midnight, offset).ToUniversalTime();
     }
 
+    // The inbound edge's conversion of an entered day and time of day to the UTC instant it is in the viewer's zone. A time skipped by a
+    // clock change reads with the offset in force before it; a time that happens twice is the first of the two (the larger offset).
+    public static DateTimeOffset FromLocal(DateOnly day, TimeOnly time, TimeZoneInfo zone)
+    {
+        var local = day.ToDateTime(time);
+        var offset = zone.GetUtcOffset(local);
+        if (zone.IsInvalidTime(local))
+        {
+            offset = zone.GetUtcOffset(local.AddDays(-1));
+        }
+        else if (zone.IsAmbiguousTime(local))
+        {
+            offset = zone.GetAmbiguousTimeOffsets(local).Max();
+        }
+
+        return new DateTimeOffset(local, offset).ToUniversalTime();
+    }
+
     // A calendar date with its weekday ("Thu 25 Dec"), for a holiday on a sprint's capacity screen.
     public static string WeekdayDay(DateOnly day) => day.ToString("ddd d MMM", CultureInfo.InvariantCulture);
 
@@ -109,8 +127,32 @@ public static class DisplayDate
         return day.ToString(format, CultureInfo.InvariantCulture);
     }
 
+    // The Monday-to-Sunday week an instant falls in, in the viewer's zone, as a heading: "19–25 Oct", "30 Nov – 6 Dec", the
+    // year added when the week's end is not in today's year ("30 Dec 2025 – 5 Jan 2026"), and prefixed "This week · " for
+    // the week that holds now.
+    public static string WeekLabel(DateTimeOffset value, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var first = WeekStart(DayOf(value, zone));
+        var last = first.AddDays(6);
+        var withYear = first.Year != Today(now, zone).Year || last.Year != Today(now, zone).Year;
+        var dayFormat = withYear ? "d MMM yyyy" : "d MMM";
+        var range = $"{first.ToString(dayFormat, CultureInfo.InvariantCulture)} – {last.ToString(dayFormat, CultureInfo.InvariantCulture)}";
+        if (first.Month == last.Month && first.Year == last.Year)
+        {
+            var monthFormat = withYear ? "MMM yyyy" : "MMM";
+            range = $"{first.Day}–{last.Day} {last.ToString(monthFormat, CultureInfo.InvariantCulture)}";
+        }
+
+        return WeekStart(Today(now, zone)) == first ? $"This week · {range}" : range;
+    }
+
+    private static DateOnly WeekStart(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+
     // An instant as a day label in the viewer's zone ("Mon 5 Oct"), for the timeline's days and key dates.
     public static string DayLabel(DateTimeOffset value, TimeZoneInfo zone) => WeekdayDay(DayOf(value, zone));
+
+    // An instant as a day with its year in the viewer's zone ("Mon 5 Oct 2026"), for headers that stand alone.
+    public static string DayYear(DateTimeOffset value, TimeZoneInfo zone) => $"{DayLabel(value, zone)} {DayOf(value, zone).Year}";
 
     // An instant as a day and time in the viewer's zone ("Mon 5 Oct, 09:10"), for the timeline's starts, ends and periods.
     public static string DayTime(DateTimeOffset value, TimeZoneInfo zone) =>

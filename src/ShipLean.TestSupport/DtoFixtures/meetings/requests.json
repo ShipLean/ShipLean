@@ -1,0 +1,35 @@
+{
+  "add": {
+    "title": "Retro follow-up",
+    "startedAt": "2026-10-22T10:00:00+00:00",
+    "durationMinutes": 30,
+    "source": "Teams",
+    "transcript": "Joel: hello",
+    "summary": null,
+    "attendees": ["Joel", "Matt", "Speaker 3"]
+  },
+  "addMinimal": {
+    "title": "Vendor call",
+    "startedAt": "2026-10-21T14:00:00+00:00",
+    "durationMinutes": null,
+    "source": null,
+    "transcript": null,
+    "summary": null,
+    "attendees": null
+  },
+  "update": {
+    "revision": 3,
+    "title": null,
+    "startedAt": null,
+    "durationMinutes": null,
+    "source": null,
+    "summary": "Redacted.",
+    "transcript": "Joel Dickson: [redacted]",
+    "attendees": [
+      {"position": 2, "memberId": "00000001-0000-4000-8000-000000000002"},
+      {"position": 1, "memberId": null}
+    ],
+    "startedLocalDate": null,
+    "startedLocalTime": null
+  }
+}

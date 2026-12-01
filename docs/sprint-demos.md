@@ -93,6 +93,14 @@ When ShipLean starts the agent, the session is marked as a demo: `agent_session.
 
 **The final response is the comment.** agent-relay posts the session's final response as a comment on the demo item, so the session prompt ends the run with the closing comment as that response. The agent has no `comment` tool. It is told never to write the upload link, or any part of its query or token, in its messages or its final response, because relay activities show its messages. If the session ends without uploading, the Demo tab shows Failed with the start of that response (see [The statuses](#the-statuses)).
 
+## Demos handed over with `create_sprint_demo`
+
+The handover channel is the prompt an agent on someone's own machine runs. It offers the **demo image** first: the prompt tells the agent to run `docker version`, and when Docker answers, to pull the image, start one long-lived container for the demo (`demo-<demo item key>`, with `--init --shm-size=1g`, the agent's own `uid:gid`, the project checkout and its git common directory mounted at their host paths, and the `sprint-demo-cache` volume at `/cache`) and run every tool through `docker exec`: `demo-python`, `ffmpeg`, `ffprobe`, the demo-start scripts in `/opt/demo-tools`, and the project's start commands. The image carries Python with Kokoro, Playwright and Chromium, the model files, ffmpeg, Claude Code, the .NET 10 SDK, Node 24, pnpm, git and a running Postgres, so a local seeded ShipLean starts inside it. Claude Code, the Read and Write tools and the upload `curl` stay on the agent's machine. The agent removes the container at the end of the run, also on failure.
+
+Without Docker, the prompt keeps today's install under `~/.local/demo-tools`. The session channel does not mention Docker.
+
+The image is built from the `ShipLean/demo-image` repository and published as `ghcr.io/shiplean/shiplean-demo`. ShipLean names it in one place, `DemoImage.Reference` in `Features/Demos/Prompt/DemoImage.cs`, always by digest; the prompt parts read it through the `{{demo_image}}` placeholder. To give handover demos a new image, change that one line. The package caches live in the `sprint-demo-cache` Docker volume: clear them with `docker volume rm sprint-demo-cache` while no demo container is running. `SprintDemoHandoverImageTests` checks the prompt.
+
 ## BAU explained
 
 BAU means **Business As Usual**: background work that just gets done and is never planned into a sprint. ShipLean has one BAU work item type, and sprint demos are its first use.

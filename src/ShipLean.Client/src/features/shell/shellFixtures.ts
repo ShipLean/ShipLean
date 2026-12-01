@@ -24,7 +24,15 @@ export function meDto(overrides: Partial<MeDto> = {}): MeDto {
 }
 
 export function summary(key: string, name: string, memberCount = 3): ProjectSummaryDto {
-  return { id: `id-${key}`, key, name, role: 'member', memberCount, isOnlyAdmin: false };
+  return {
+    id: `id-${key}`,
+    key,
+    name,
+    role: 'member',
+    memberCount,
+    isOnlyAdmin: false,
+    meetingsEnabled: false,
+  };
 }
 
 export const shellProjects = [

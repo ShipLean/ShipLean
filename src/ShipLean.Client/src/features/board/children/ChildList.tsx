@@ -22,6 +22,7 @@ const HEADINGS: Record<WorkItemTypeId, string> = {
   task: 'Tasks',
   action: 'Action items',
   bau: 'BAU items',
+  meeting: 'Meetings',
 };
 
 const WIDTH = 320;

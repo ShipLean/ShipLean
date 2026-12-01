@@ -6,8 +6,8 @@ import type {
   StateChanges,
   StateDto,
 } from '@shiplean/core/api/projects';
-import { WORK_ITEM_TYPE_IDS, type UserRef, type WorkItemTypeId } from '@shiplean/core/api/refs';
-import { TYPE_LABELS } from '../states/categories';
+import type { UserRef, WorkItemTypeId } from '@shiplean/core/api/refs';
+import { STATE_TAB_TYPES, TYPE_LABELS } from '../states/categories';
 import { rebaseStates, removeLabel, rowsOf, typeProblems } from '../states/stateModel';
 
 export type DraftTab = 'general' | 'states' | 'members' | 'sprints';
@@ -37,6 +37,7 @@ export interface SettingsDraft {
   holidayCountry: string;
   /** Severity 1 (critical) to 4 (low) to its weight, as typed; each must be a whole number of at least 1. */
   bugSeverityWeights: Record<SeverityKey, string>;
+  meetingsEnabled: boolean;
   members: DraftMember[];
   velocityWindow: string;
   velocityOverride: string;
@@ -94,6 +95,7 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
       '3': String(settings.general.bugSeverityWeights['3']),
       '4': String(settings.general.bugSeverityWeights['4']),
     },
+    meetingsEnabled: settings.general.meetingsEnabled,
     members: settings.members.map((m) => ({
       email: m.email,
       user: m.user,
@@ -193,7 +195,7 @@ export function parse(
 
 /** What the server refuses on each type's list: a blank or repeated name (at the row), no Proposed or Completed state (at the type). */
 function stateErrors(states: StateDto[], changes: StateChanges): FieldError[] {
-  return WORK_ITEM_TYPE_IDS.flatMap((type) => {
+  return STATE_TAB_TYPES.flatMap((type) => {
     const { rowErrors, typeError } = typeProblems(rowsOf(states, changes, type));
     const rows = [...rowErrors].map(([id, message]): FieldError => ({
       tab: 'states',
@@ -224,6 +226,7 @@ export function toPut(draft: SettingsDraft, parsed: ParsedDraft): ProjectSetting
       repoBaseBranch: draft.repoBaseBranch.trim() === '' ? null : draft.repoBaseBranch.trim(),
       holidayCountry: draft.holidayCountry === '' ? null : draft.holidayCountry,
       bugSeverityWeights: parsed.bugSeverityWeights,
+      meetingsEnabled: draft.meetingsEnabled,
     },
     members: draft.members.filter((m) => !m.removed).map((m) => ({ email: m.email, role: m.role })),
     sprints: {
@@ -274,6 +277,7 @@ export function rebase(
       repoBaseBranch: mine('repoBaseBranch'),
       holidayCountry: mine('holidayCountry'),
       bugSeverityWeights: mine('bugSeverityWeights'),
+      meetingsEnabled: mine('meetingsEnabled'),
       velocityWindow: mine('velocityWindow'),
       velocityOverride: mine('velocityOverride'),
       sprintNaming: mine('sprintNaming'),
@@ -308,6 +312,9 @@ export function changesBetween(
   }
   if (JSON.stringify(base.bugSeverityWeights) !== JSON.stringify(draft.bugSeverityWeights)) {
     changes.push({ tab: 'general', label: 'Bug severity weights' });
+  }
+  if (base.meetingsEnabled !== draft.meetingsEnabled) {
+    changes.push({ tab: 'general', label: 'Meetings' });
   }
   for (const member of draft.members) {
     const saved = base.members.find((m) => m.user.id === member.user.id);

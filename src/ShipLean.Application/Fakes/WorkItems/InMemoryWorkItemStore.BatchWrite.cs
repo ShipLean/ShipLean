@@ -5,7 +5,7 @@ namespace ShipLean.Application.Fakes.WorkItems;
 
 public sealed partial class InMemoryWorkItemStore : IWorkItemBatchWriter
 {
-    public async Task<BatchWriteOutcome> WriteBatchAsync(IReadOnlyList<BatchWrite> items, WriteOptions options, CancellationToken cancellationToken = default)
+    public async Task<BatchWriteOutcome> WriteBatchAsync(IReadOnlyList<BatchWrite> items, WriteOptions options, Guid? projectId = null, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
         try
@@ -18,6 +18,11 @@ public sealed partial class InMemoryWorkItemStore : IWorkItemBatchWriter
             foreach (var item in items)
             {
                 var before = Load(world, item.Id);
+                if (projectId is { } only && before.ProjectId != only)
+                {
+                    throw ApiException.NotFound("Work item not found.");
+                }
+
                 if (item.Changes is not null && before.Revision != item.ExpectedRevision)
                 {
                     stale.Add(BuilderFor(world).Conflict(before, item.ExpectedRevision));

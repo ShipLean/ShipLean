@@ -2,6 +2,7 @@ using Agoda.IoC.Core;
 using Dapper;
 using Npgsql;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Meetings;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 
@@ -9,7 +10,7 @@ namespace ShipLean.Application.Features.WorkItems.Endpoints;
 
 // What the work item read endpoints do: the access check first, then the read model (and the project's tags).
 [RegisterPerRequest]
-public sealed class WorkItemViews(IProjectAccess access, WorkItemReads reads, NpgsqlDataSource dataSource)
+public sealed class WorkItemViews(IProjectAccess access, WorkItemReads reads, NpgsqlDataSource dataSource, IMeetingsGate meetings)
 {
     public async Task<IReadOnlyList<WorkItemDto>> ListAsync(Guid projectId, WorkItemTypeId? type, CancellationToken cancellationToken)
     {
@@ -20,7 +21,13 @@ public sealed class WorkItemViews(IProjectAccess access, WorkItemReads reads, Np
     public async Task<WorkItemDto> ByKeyAsync(Guid projectId, string itemKey, CancellationToken cancellationToken)
     {
         await access.RequireAsync(projectId, ProjectRole.Member, cancellationToken);
-        return await reads.GetByKeyAsync(projectId, itemKey, cancellationToken);
+        var item = await reads.GetByKeyAsync(projectId, itemKey, cancellationToken);
+        if (item.Type.Id == WorkItemTypeId.Meeting)
+        {
+            await meetings.RequireEnabledAsync(projectId, cancellationToken);
+        }
+
+        return item;
     }
 
     public async Task<WorkItemDto> GetAsync(Guid id, CancellationToken cancellationToken)

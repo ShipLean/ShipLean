@@ -15,6 +15,7 @@ const TYPE_NAMES: Record<WorkItemTypeId, string> = {
   task: 'Task',
   action: 'Action item',
   bau: 'BAU',
+  meeting: 'Meeting',
 };
 
 // What a column means: the state each type takes there, the WIP rule, and its Definition of done as the server

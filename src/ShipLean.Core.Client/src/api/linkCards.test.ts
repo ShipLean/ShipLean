@@ -72,3 +72,16 @@ test('linkPreview_ShouldTypeEveryFixture', () => {
     expect(preview.message.length).toBeGreaterThan(0);
   }
 });
+
+test('a work item row of a meeting carries the meeting object a work item link carries', () => {
+  const cards = fixture.linkCards as LinkCardsDto;
+  const meeting = cards.workItems.find((row) => row.itemType.id === 'meeting');
+  expect(meeting?.meeting).toEqual({
+    startedAt: '2026-10-19T09:10:00+00:00',
+    startedAtLabel: 'Mon 19 Oct, 09:10',
+    summary: 'Agreed the scope.',
+  });
+  expect(
+    cards.workItems.filter((row) => row.itemType.id !== 'meeting').every((row) => !row.meeting),
+  ).toBe(true);
+});

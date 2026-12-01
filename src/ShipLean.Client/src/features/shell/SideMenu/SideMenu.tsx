@@ -16,11 +16,14 @@ import {
   backlogsRoutes,
   boardsRoutes,
   inspectionRoutes,
+  meetingsRoutes,
   retrosRoutes,
   sprintsRoutes,
 } from './sections';
 import { InspectionSubmenu } from './InspectionSubmenu';
 import { inspectionMetricsTestIds } from '../../inspectionMetrics/testIds';
+import { meetingsTestIds } from '../../meetings/testIds';
+import { MeetingsIcon } from './MeetingsIcon';
 import { RetrosSubmenu } from './RetrosSubmenu';
 import { SprintsSubmenu } from './SprintsSubmenu';
 
@@ -162,6 +165,16 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
               route={route}
               counted={is(retrosRoutes)}
             />
+          ) : null}
+          {project?.meetingsEnabled ? (
+            <NavItem
+              icon={<MeetingsIcon />}
+              testId={meetingsTestIds.menuItem}
+              to={routePath('meetings', { key })}
+              active={is(meetingsRoutes)}
+            >
+              Meetings
+            </NavItem>
           ) : null}
           <NavItem
             icon="◔"

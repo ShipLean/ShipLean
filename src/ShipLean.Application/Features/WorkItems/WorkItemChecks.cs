@@ -37,7 +37,7 @@ internal static class WorkItemChecks
 
         if (change.SprintId is not null && WorkItemTypeRules.IsHidden(change.Type))
         {
-            throw ApiException.Validation("A BAU item can't be in a sprint.", "sprint");
+            throw ApiException.Validation(WorkItemTypeRules.NotInSprintMessage(change.Type), "sprint");
         }
 
         // FOR KEY SHARE holds the sprint until this write commits, so a sprint delete (FOR UPDATE, SprintStore.DeleteAsync)

@@ -103,6 +103,7 @@
   --type-task: #c9951a;
   --type-action: #1f8f6a;
   --type-bau: #5f6f82; /* BAU (made by ShipLean, SHIP-303) */
+  --type-meeting: #0f8a9d;
 
   /* Charts (validated for CVD separation against --color-surface) */
   --chart-committed: #16a089;
@@ -156,6 +157,7 @@
     --type-task: #e6b84a;
     --type-action: #4cc79a;
     --type-bau: #a3b1c2;
+    --type-meeting: #4cc3d6;
     --chart-committed: #1fa88c;
     --chart-completed: #3b82e0;
     --progress-current-sprint: #4a8fef;
@@ -194,6 +196,7 @@
   --type-task: #e6b84a;
   --type-action: #4cc79a;
   --type-bau: #a3b1c2;
+  --type-meeting: #4cc3d6;
   --chart-committed: #1fa88c;
   --chart-completed: #3b82e0;
   --progress-current-sprint: #4a8fef;

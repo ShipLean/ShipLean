@@ -121,6 +121,30 @@ export function GeneralTab({
       </Panel>
       <HolidaysPanel {...tab} />
       <SeverityWeightsPanel {...tab} />
+      <Panel title="Meetings" badge="Admins only" testId={settingsTestIds.meetingsPanel}>
+        <div className="grid gap-1 text-[length:var(--text-sm)]">
+          <label className="flex items-center gap-2 font-medium text-ink">
+            <input
+              type="checkbox"
+              data-testid={settingsTestIds.meetingsEnabled}
+              className="touch:size-[var(--touch-target)]"
+              checked={draft.meetingsEnabled}
+              disabled={readOnly}
+              onChange={(e) => setDraft((d) => ({ ...d, meetingsEnabled: e.target.checked }))}
+            />
+            Keep meeting transcripts and summaries in {project.key}
+          </label>
+          <span className="max-w-xl text-ink-muted">
+            Adds Meetings to the navigation and turns on the meeting tools for agents (
+            <code className="font-mono">add_meeting</code>,{' '}
+            <code className="font-mono">get_meeting</code>,{' '}
+            <code className="font-mono">list_meetings</code>,{' '}
+            <code className="font-mono">update_meeting</code>). Meetings are visible to every
+            project member. Turning this off hides them and makes the tools refuse; it never deletes
+            a meeting, and turning it on again brings them all back.
+          </span>
+        </div>
+      </Panel>
     </>
   );
 }

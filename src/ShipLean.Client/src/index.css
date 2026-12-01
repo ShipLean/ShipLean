@@ -196,6 +196,7 @@
   --type-task: #c9951a;
   --type-action: #1f8f6a;
   --type-bau: #5f6f82;
+  --type-meeting: #0f8a9d;
   color: var(--color-text);
 }
 

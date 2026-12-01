@@ -180,6 +180,18 @@ const samples: {
     path: '/p/SHIP/retros/insights?view=impact&range=w6',
     crumbs: ['SHIP', 'Retrospectives', 'Insights'],
   },
+  meetings: {
+    params: project,
+    query: { from: '2026-10-01T00:00:00+00:00', unlinked: 'true', words: 'vendor' },
+    path: '/p/SHIP/meetings?from=2026-10-01T00%3A00%3A00%2B00%3A00&unlinked=true&words=vendor',
+    crumbs: ['SHIP', 'Meetings'],
+  },
+  meeting: {
+    params: { ...project, meetingKey: 'SHIP-2400' },
+    query: {},
+    path: '/p/SHIP/meetings/SHIP-2400',
+    crumbs: ['SHIP', 'Meetings', 'SHIP-2400'],
+  },
   inspectionMetrics: {
     params: project,
     query: {

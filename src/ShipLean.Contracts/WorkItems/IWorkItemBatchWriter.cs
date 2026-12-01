@@ -7,7 +7,8 @@ namespace ShipLean.Contracts.WorkItems;
 // test doubles don't change. The rows must all be in one project.
 public interface IWorkItemBatchWriter
 {
-    // Throws as PatchAsync: ApiException.NotFound (unknown row), ApiException.Validation (bad field value, a block placed
+    // Throws as PatchAsync: ApiException.NotFound (unknown row, or a row outside projectId when it is given: one check for the
+    // whole batch, so a caller need not read each row first), ApiException.Validation (bad field value, a block placed
     // before one of its own rows).
-    Task<BatchWriteOutcome> WriteBatchAsync(IReadOnlyList<BatchWrite> items, WriteOptions options, CancellationToken cancellationToken = default);
+    Task<BatchWriteOutcome> WriteBatchAsync(IReadOnlyList<BatchWrite> items, WriteOptions options, Guid? projectId = null, CancellationToken cancellationToken = default);
 }

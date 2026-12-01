@@ -13,6 +13,8 @@ import { FeatureTimelinePage } from './pages/FeatureTimelinePage';
 import { ImportPage } from './pages/ImportPage';
 import { InspectionMetricsPage } from './pages/InspectionMetricsPage';
 import { InstanceSettingsPage } from './pages/InstanceSettingsPage';
+import { MeetingPage } from './pages/MeetingPage';
+import { MeetingsPage } from './pages/MeetingsPage';
 import { NewProjectPage } from './pages/NewProjectPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -84,6 +86,8 @@ export function AppRoutes() {
           <Route path={routePattern('retroFeatures')} element={<RetroFeaturesPage />} />
           <Route path={routePattern('retroItem')} element={<RetroItemPage />} />
           <Route path={routePattern('retroInsights')} element={<RetroInsightsPage />} />
+          <Route path={routePattern('meetings')} element={<MeetingsPage />} />
+          <Route path={routePattern('meeting')} element={<MeetingPage />} />
           <Route path={routePattern('inspectionMetrics')} element={<InspectionMetricsPage />} />
           <Route path={routePattern('waysOfWorking')} element={<WaysOfWorkingPage />} />
           <Route path={routePattern('jiraImport')} element={<ImportPage />} />

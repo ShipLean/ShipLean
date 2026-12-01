@@ -12,6 +12,7 @@ const letters: Record<WorkItemType, string> = {
   task: 'T',
   action: 'A',
   bau: 'U',
+  meeting: 'M',
 };
 
 /** The 16px coloured square with a letter that marks a work item's type. */

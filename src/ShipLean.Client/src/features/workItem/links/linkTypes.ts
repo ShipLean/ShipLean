@@ -1,4 +1,7 @@
 import type { LinkType } from '@shiplean/core/api/persisted';
+import type { WorkItemTypeId } from '@shiplean/core/api/refs';
+
+export const MEETING_TYPE = 'meeting' satisfies WorkItemTypeId;
 
 export const linkTypeLabels: Record<LinkType, string> = {
   predecessor: 'Predecessor',

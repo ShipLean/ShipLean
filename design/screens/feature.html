@@ -23,6 +23,7 @@
   for Save like the other band fields, and has a row in the band editor. It is independent of State.
   ?band=blocked|parked|edit, ?menu=state|health, ?health=ok|risk|blocked|none (default risk), ?edit, ?drop and
   ?addlink=og|github|private open those states. ?timeline scrolls to the Timeline summary (SHIP-1465).
+  ?links scrolls to Links (add &meetings for the Meetings nav item), which has a Meetings group (SHIP-2339 D24): linked meetings newest first, with their date.
   The "Preview" panel bottom-left is a review aid, not part of the design (hide it with ?shot).
 -->
 <link rel="stylesheet" href="../tokens.css">
@@ -31,6 +32,8 @@
 <link rel="stylesheet" href="timeline.css">
 <style>:root { --cat-well: var(--color-ok); --cat-bad: var(--color-danger); --cat-improve: var(--color-accent); --cat-unplanned: var(--color-purple); }</style>
 <script src="shared.js"></script>
+<script src="meetings-data.js"></script>
+<style>.ti.meeting { background: var(--type-meeting, #0f8a9d); } .lst .mday { font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; font-variant-numeric: tabular-nums; } .lst li.mt-new { animation: none; background: color-mix(in srgb, var(--color-accent-soft) 60%, transparent); }</style>
 <script src="retro-data.js"></script>
 <script src="retro-cards.js"></script>
 <script src="timeline-data.js"></script>
@@ -351,6 +354,7 @@ svg text { fill: currentColor; }
   const children = [...items, ...doneItems].filter(i => i.parent === 'Checkout v2');
   const links = [
     { kind: 'item', type: 'Related', key: 'SHIP-129' },
+    { kind: 'meeting', key: 'SHIP-183' }, { kind: 'meeting', key: 'SHIP-181' }, { kind: 'meeting', key: 'SHIP-168' },
     { kind: 'github', what: 'pull request', repo: 'acme/storefront', num: '#418', title: 'Saved card picker', state: 'Merged', author: 'priya-s', src: 'live', url: 'https://github.com/acme/storefront/pull/418' },
     { kind: 'github', what: 'issue', repo: 'acme/storefront', num: '#421', title: 'Vault returns 429 under load', state: 'Open', src: 'live', note: 'Blocks load testing the picker', url: 'https://github.com/acme/storefront/issues/421' },
     { kind: 'gitlab', what: 'merge request', repo: 'payments/vault', num: '!57', title: 'Raise the per-merchant rate limit', state: 'Draft', src: 'live', url: 'https://gitlab.example.com/payments/vault/-/merge_requests/57' },
@@ -524,7 +528,7 @@ svg text { fill: currentColor; }
 
   /* Main column */
   const linkCard = (l, i, preview) => {
-    if (l.kind === 'item') return '';
+    if (l.kind === 'item' || l.kind === 'meeting') return '';
     const rm = preview ? '' : `<button class="ib rm" type="button" data-unlink="${i}" aria-label="Remove link">✕</button>`;
     const note = l.note ? `<span class="note">${esc(l.note)}</span>` : '';
     if (l.kind === 'github' || l.kind === 'gitlab' || (l.kind === 'private' && l.src === 'agent')) {
@@ -571,6 +575,7 @@ svg text { fill: currentColor; }
   function renderMain() {
     const d = draft, ext = externalImages(d.description);
     const itemLinks = links.map((l, i) => [l, i]).filter(([l]) => l.kind === 'item');
+    const meetingLinks = links.map((l, i) => [l, i]).filter(([l]) => l.kind === 'meeting');
     const code = links.map((l, i) => [l, i]).filter(([l]) => ['github', 'gitlab', 'private'].includes(l.kind));
     const pages = links.map((l, i) => [l, i]).filter(([l]) => ['og', 'fallback'].includes(l.kind));
     const find = k => [...items, ...doneItems].find(i => i.key === k);
@@ -589,6 +594,7 @@ svg text { fill: currentColor; }
         <div class="sec-h"><h2>Links</h2><span class="cnt">${links.length}</span><span class="xs muted">Work items and URLs. Code links show live state. Links save straight away.</span><span class="spacer"></span><button class="btn tiny" type="button" id="addLink">+ Add link</button></div>
         <div class="lcards">
           ${ui.linkForm ? linkFormHtml() : ''}
+          ${meetingLinks.length ? `<span class="lgroup">Meetings</span><ul class="lst">${meetingLinks.map(([l]) => { const mt = MT.meetings.find(x => x.key === l.key); return `<li>${tIcon('meeting')}<span class="key">${mt.key}</span><a class="t" href="meeting.html?key=${mt.key}" title="${esc(mt.summary)}">${esc(mt.title)}</a><span class="mday">${mt.day}</span></li>`; }).join('')}</ul>` : ''}
           ${itemLinks.length ? `<span class="lgroup">Work items</span><ul class="lst">${itemLinks.map(([l]) => { const w = find(l.key); return `<li>${tIcon(w.type)}<span class="key">${w.key}</span><a class="t" href="#">${esc(w.title)}</a><span class="xs muted">${l.type}</span></li>`; }).join('')}</ul>` : ''}
           ${code.length ? `<span class="lgroup">Code</span>${code.map(([l, i]) => linkCard(l, i)).join('')}` : ''}
           ${pages.length ? `<span class="lgroup">Pages</span>${pages.map(([l, i]) => linkCard(l, i)).join('')}` : ''}
@@ -783,6 +789,7 @@ svg text { fill: currentColor; }
   ]);
 })();
   if (new URLSearchParams(location.search).has('timeline')) requestAnimationFrame(() => { const sec = document.querySelector('[data-testid="timeline-section"]'); if (sec) sec.closest('.scroll').scrollTop = sec.offsetTop - sec.closest('.scroll').offsetTop - 140; });
+  if (new URLSearchParams(location.search).has('links')) requestAnimationFrame(() => { const sec = document.getElementById('linksSec'); if (sec) sec.closest('.scroll').scrollTop = sec.offsetTop - sec.closest('.scroll').offsetTop - 8; });
   if (new URLSearchParams(location.search).has('retros')) requestAnimationFrame(() => { const sec = document.querySelector('[data-testid="retro-section"]'); if (sec) sec.closest('.scroll').scrollTop = sec.offsetTop - sec.closest('.scroll').offsetTop; });
 </script>
 <script src="item-touch.js"></script>

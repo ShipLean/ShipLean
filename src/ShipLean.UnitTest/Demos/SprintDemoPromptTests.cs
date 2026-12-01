@@ -1088,6 +1088,8 @@ public class SprintDemoPromptTests
 
     // C4: the handover channel (the create_sprint_demo MCP tool) renders exactly the text it rendered before the channels existed. The goldens
     // were rendered from the template before the tools and return blocks moved out of it.
+    // The handover goldens were regenerated for the demo image (SHIP-2277 C3, D4): the tools, start and level parts now offer the image first when Docker
+    // is there, and keep the install text as the Without Docker branch. The session goldens are untouched.
     [TestCase("environment")]
     [TestCase("no-environment")]
     [TestCase("project-logo")]

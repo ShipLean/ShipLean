@@ -9,4 +9,5 @@ public enum WorkItemTypeId
     Task,
     Action,
     Bau,
+    Meeting,
 }

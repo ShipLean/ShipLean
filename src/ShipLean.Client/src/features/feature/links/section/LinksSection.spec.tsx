@@ -34,7 +34,7 @@ test('LinksSection_ShouldGroupCodeAndPagesTwoAcross', async ({ mount, page }) =>
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
   const links = screen.getByTestId(ids.links);
 
-  await expect(links.getByTestId(ids.linksCount)).toHaveText('5');
+  await expect(links.getByTestId(ids.linksCount)).toHaveText('6');
   await expect(links.getByTestId(ids.linkWorkItemRow)).toHaveCount(1);
   await expect(links.getByTestId(ids.linkWorkItemRow)).toContainText('SHIP-142');
   await expect(links.getByTestId(ids.linkWorkItemRow)).toContainText('Blocked by');

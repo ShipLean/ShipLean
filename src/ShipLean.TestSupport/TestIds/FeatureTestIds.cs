@@ -86,6 +86,10 @@ public static class FeatureTestIds
     public const string LinksLoadFailed = "feature-links-load-failed";
     public const string LinksRetry = "feature-links-retry";
     public const string LinkWorkItemRow = "feature-link-work-item-row";
+    public const string LinkMeetingsGroup = "feature-link-meetings-group";
+    public const string LinkMeetingRow = "feature-link-meeting-row";
+    public const string LinkMeeting = "feature-link-meeting";
+    public const string LinkMeetingAt = "feature-link-meeting-at";
     public const string LinkGroup = "feature-link-group";
     public const string LinkCard = "feature-link-card";
     public const string LinkCardTitle = "feature-link-card-title";

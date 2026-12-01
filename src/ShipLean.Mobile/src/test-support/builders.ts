@@ -31,6 +31,7 @@ export function aProject(overrides: Partial<ProjectSummaryDto> = {}): ProjectSum
     role: 'member',
     memberCount: 3,
     isOnlyAdmin: false,
+    meetingsEnabled: false,
     ...overrides,
   };
 }
