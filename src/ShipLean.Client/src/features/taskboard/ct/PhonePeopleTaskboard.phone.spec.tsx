@@ -77,7 +77,7 @@ function movedTo(view: TaskboardViewDto, taskId: string, stateId: string): Taskb
     ...view,
     rows: view.rows.map(move),
     peopleRows: view.peopleRows.map(move),
-  } as TaskboardViewDto;
+  };
 }
 
 test('PhoneGrid_WhenOwnMoveLands_ShouldNotPulseAChip', async ({ mount, page }) => {

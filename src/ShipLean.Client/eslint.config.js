@@ -49,4 +49,14 @@ export default tseslint.config(
       ],
     },
   },
+  // CT fixtures are typed, not cast (SHIP-2445): `{ ... } as SomeDto` type-checks while leaving out fields the UI shows.
+  {
+    files: ['src/**/ct/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/consistent-type-assertions': [
+        'error',
+        { assertionStyle: 'as', objectLiteralTypeAssertions: 'never' },
+      ],
+    },
+  },
 );
