@@ -170,7 +170,7 @@ test('HeaderSearch_WhenNoMatch_ShouldSayNoPromptMatches', async ({ mount, page }
 test('WaysOfWorkingHeader_ShouldShowTitleSubtitleAndCustomPill', async ({ mount, page }) => {
   await mount(
     <WaysOfWorkingHeader
-      project={{ ...adminProject, name: 'Storefront' }}
+      project={adminProject}
       customCount={3}
       unsaved={false}
       search={<HeaderSearch projectId="p-ship" page={adminPage} onPick={() => undefined} />}
@@ -219,7 +219,7 @@ test.describe('on a phone', () => {
   test('WaysOfWorkingHeader_WhenOnAPhone_ShouldPutSearchFullWidth', async ({ mount, page }) => {
     await mount(
       <WaysOfWorkingHeader
-        project={{ ...adminProject, name: 'Storefront' }}
+        project={adminProject}
         customCount={3}
         unsaved={false}
         search={<HeaderSearch projectId="p-ship" page={adminPage} onPick={() => undefined} />}
