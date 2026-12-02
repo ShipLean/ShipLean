@@ -168,6 +168,60 @@ public class CreateSprintDemoToolTests : McpFixture
     }
 
     [Test]
+    public async Task CreateSprintDemo_NoSprintAndNewestClosedHasVideo_ShouldPickTheOlderClosedSprint()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, older, olderName) = await DemoRunCalls.ArrangeAsync(database, Api);
+        var newer = await DemoRunArrange.NewSprintAsync(database, project.Id, "Newest closed");
+        await database.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided' WHERE id = @newer", new { newer });
+        await DeliveredAsync(database, newer);
+        var before = await DemoColumnsAsync(database, newer);
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        var reply = await CallToolAsync(token, Tool, $$"""{"project":"{{project.Key}}"}""");
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("sprint").GetString().ShouldBe(olderName);
+        (await DemoRunCalls.ItemOfAsync(database, older)).ShouldNotBeNull();
+        (await DemoColumnsAsync(database, newer)).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task CreateSprintDemo_NoSprintAndEveryClosedSprintHasVideo_ShouldPickTheCurrentSprint()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, closed, _) = await DemoRunCalls.ArrangeAsync(database, Api);
+        await DeliveredAsync(database, closed);
+        var running = await DemoRunArrange.NewSprintAsync(database, project.Id, "Running today");
+        await database.ExecuteAsync(
+            "UPDATE sprint SET start_date = current_date - 3, end_date = current_date + 7 WHERE id = @running", new { running });
+        var before = await DemoColumnsAsync(database, closed);
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        var reply = await CallToolAsync(token, Tool, $$"""{"project":"{{project.Key}}"}""");
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("sprint").GetString().ShouldBe("Running today");
+        (await DemoRunCalls.ItemOfAsync(database, running)).ShouldNotBeNull();
+        (await DemoColumnsAsync(database, closed)).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task CreateSprintDemo_WhenNamedSprintHasVideo_ShouldStillTargetIt()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, sprintId, name) = await DemoRunCalls.ArrangeAsync(database, Api);
+        await DeliveredAsync(database, sprintId);
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        var reply = await CallToolAsync(token, Tool, DemoRunCalls.ToolArguments(project.Key, name));
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("sprint").GetString().ShouldBe(name);
+        (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldNotBeNull();
+    }
+
+    [Test]
     public async Task CreateSprintDemo_ShouldCarryTheBrandInJson()
     {
         await using var database = await OpenDatabaseAsync();
@@ -219,4 +273,15 @@ public class CreateSprintDemoToolTests : McpFixture
         (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldBeNull();
         (await database.ExecuteScalarAsync<int>("SELECT count(*) FROM work_item WHERE project_id = @projectId AND type = 'bau'", new { projectId = project.Id })).ShouldBe(0);
     }
+
+    // A sprint whose demo was requested an hour ago and delivered since, as a finished upload leaves it (no files: the default reads only the time).
+    private static Task DeliveredAsync(Npgsql.NpgsqlConnection database, Guid sprintId)
+        => database.ExecuteAsync(
+            "UPDATE sprint SET demo_requested_at = now() - interval '1 hour', demo_requested_via = 'mcp', demo_delivered_at = now() WHERE id = @sprintId", new { sprintId });
+
+    // The sprint's demo request as text, to compare before and after a call.
+    private static Task<string> DemoColumnsAsync(Npgsql.NpgsqlConnection database, Guid sprintId)
+        => database.QuerySingleAsync<string>(
+            "SELECT concat_ws('|', demo_work_item_id, demo_requested_at, demo_requested_via, demo_upload_expires_at, demo_delivered_at) FROM sprint WHERE id = @sprintId",
+            new { sprintId });
 }
