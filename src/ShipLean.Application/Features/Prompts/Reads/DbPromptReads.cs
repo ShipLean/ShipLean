@@ -2,6 +2,7 @@ using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Prompts.Sections;
 using ShipLean.Application.Features.Prompts.Updates;
+using ShipLean.Application.Features.Prompts.Writes;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Prompts;
 using ShipLean.Core;
@@ -56,7 +57,7 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
             .ToList();
         var customCount = prompts.Values.Count(p => p.Status is PromptStatus.Custom or PromptStatus.BuiltInUpdated);
         return new PromptsPageDto(
-            stages, customCount, role == ProjectRole.Admin, admins, [.. PromptAgents.All.Select(id => new PromptAgentDto(id, PromptAgents.Label(id)))], builtIns.BuiltInOnly);
+            stages, customCount, role == ProjectRole.Admin, admins, [.. PromptAgents.All.Select(id => new PromptAgentDto(id, PromptAgents.Label(id)))], builtIns.BuiltInOnly, PromptTextRules.Rules);
     }
 
     public async Task<PromptHistoryDto> HistoryAsync(Guid projectId, PromptKey key, CancellationToken cancellationToken = default)

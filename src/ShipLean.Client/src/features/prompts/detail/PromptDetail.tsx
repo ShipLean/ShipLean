@@ -262,6 +262,7 @@ export function PromptDetail({
         <PromptEditor
           projectId={projectId}
           prompt={prompt}
+          rules={page.rules}
           initialText={editor.initialText}
           source={editor.source}
           onClose={closeEditor}

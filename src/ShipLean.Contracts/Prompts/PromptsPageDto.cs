@@ -6,4 +6,5 @@ public sealed record PromptsPageDto(
     bool CanEdit,
     IReadOnlyList<string> AdminNames,
     IReadOnlyList<PromptAgentDto> Agents,
-    IReadOnlyList<PromptBuiltInOnlyDto> BuiltInOnly);
+    IReadOnlyList<PromptBuiltInOnlyDto> BuiltInOnly,
+    PromptRulesDto Rules);
