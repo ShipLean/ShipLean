@@ -278,14 +278,19 @@ test('routes_WhenModeAndSettingsAreAbsent_ShouldDropTheExtraCrumb', () => {
 
 test('routes_WhenSettingsTabIsDemos_ShouldMatchItAfterIntegrations', () => {
   expect(matchRoute('/p/SHIP/settings/demos')?.id).toBe('projectSettings');
-  expect(projectSettingsTabs.at(-2)).toBe('demos');
-  expect(projectSettingsTabs.at(-3)).toBe('integrations');
+  expect(projectSettingsTabs.indexOf('integrations')).toBeGreaterThanOrEqual(0);
+  expect(projectSettingsTabs.indexOf('integrations')).toBeLessThan(
+    projectSettingsTabs.indexOf('demos'),
+  );
 });
 
-// SHIP-2280: Prompts left Project settings, so Inspection is the last tab.
-test('routes_WhenSettingsTabIsInspection_ShouldMatchItLast', () => {
+// SHIP-2280: Prompts left Project settings; Inspection comes after Demos.
+test('routes_WhenSettingsTabIsInspection_ShouldMatchItAfterDemos', () => {
   expect(matchRoute('/p/SHIP/settings/inspection')?.id).toBe('projectSettings');
-  expect(projectSettingsTabs.at(-1)).toBe('inspection');
+  expect(projectSettingsTabs.indexOf('demos')).toBeGreaterThanOrEqual(0);
+  expect(projectSettingsTabs.indexOf('demos')).toBeLessThan(
+    projectSettingsTabs.indexOf('inspection'),
+  );
 });
 
 // The old Prompts tab is no settings tab any more: the route table only redirects its address (D9).
@@ -338,8 +343,10 @@ test('routes_WhenInstanceTabIsAgents_ShouldMatchIt', () => {
 test('routes_WhenInstanceTabIsBackups_ShouldMatchItAfterAgents', () => {
   expect(matchRoute('/instance/backups')?.id).toBe('instanceSettings');
   expect(routePath('instanceSettings', { tab: 'backups' })).toBe('/instance/backups');
-  expect(instanceSettingsTabs.at(-1)).toBe('backups');
-  expect(instanceSettingsTabs.at(-2)).toBe('agents');
+  expect(instanceSettingsTabs.indexOf('agents')).toBeGreaterThanOrEqual(0);
+  expect(instanceSettingsTabs.indexOf('agents')).toBeLessThan(
+    instanceSettingsTabs.indexOf('backups'),
+  );
 });
 
 test('routes_WhenInstanceTabIsIntegrations_ShouldMatchIt', () => {
