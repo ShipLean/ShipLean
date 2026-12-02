@@ -21,10 +21,10 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Sprint;
 internal sealed class SprintDemoTools(ProjectResolver projects, SprintResolver sprints, ISprintDemos demos, ICurrentAgent agent, CaptureSupport support)
 {
     [McpServerTool(Name = "create_sprint_demo"), McpScope(McpScopes.Write)]
-    [Description("Make a narrated demo video of a sprint. Returns the instructions to follow as Markdown (read them and do what they say), and a one-use upload link with the curl command that sends the finished video, its chapters and its script. The sprint defaults to the most recently closed one, else the current one. A sprint that is still running is allowed. Fails when the demo already has a live session. The upload link is valid for 24 hours and works once: never write it in a comment, slide or script.")]
+    [Description("Make a narrated demo video of a sprint. Returns the instructions to follow as Markdown (read them and do what they say), and a one-use upload link with the curl command that sends the finished video, its chapters and its script. The sprint defaults to the most recently closed one with no demo video yet, else the current one; sprint_status shows a sprint's demo status. A sprint that is still running is allowed. Fails when the demo already has a live session. The upload link is valid for 24 hours and works once: never write it in a comment, slide or script.")]
     public async Task<CallToolResult> CreateSprintDemo(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
-        [Description("current, next or a sprint name. Defaults to the most recently closed sprint, else the current one.")] string? sprint = null,
+        [Description("current, next or a sprint name. Defaults to the most recently closed sprint with no demo video yet, else the current one. A named sprint is used whatever its demo state.")] string? sprint = null,
         CancellationToken cancellationToken = default)
     {
         var resolved = await projects.ResolveAsync(project, forWrite: true, cancellationToken);
