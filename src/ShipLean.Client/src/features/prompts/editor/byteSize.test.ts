@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PROMPT_BYTES, promptByteSize } from './byteSize';
+import page from '../../../../../ShipLean.TestSupport/DtoFixtures/prompts/prompts-page.json' with { type: 'json' };
+import { promptByteSize } from './byteSize';
 
 describe('promptByteSize', () => {
   it('counts ASCII as one byte each', () => {
@@ -23,8 +24,9 @@ describe('promptByteSize', () => {
     expect(promptByteSize('')).toBe(0);
   });
 
-  it('measures against 64 KB', () => {
-    expect(MAX_PROMPT_BYTES).toBe(65536);
-    expect(promptByteSize('€'.repeat(21846))).toBeGreaterThan(MAX_PROMPT_BYTES);
+  it('measures against the served limit', () => {
+    // 21,846 euro signs are 65,538 bytes: over the 64 KB the page serves.
+    expect(promptByteSize('€'.repeat(21846))).toBeGreaterThan(page.rules.maxTextBytes);
+    expect(promptByteSize('€'.repeat(21845))).toBeLessThanOrEqual(page.rules.maxTextBytes);
   });
 });

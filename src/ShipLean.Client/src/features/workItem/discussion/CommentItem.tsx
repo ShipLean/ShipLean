@@ -106,7 +106,7 @@ export function CommentItem({
             <span
               data-testid={ids.commentSuperseded}
               title={`Kept for the record. Marked by ${comment.superseded.by.name}, ${comment.superseded.atLabel}`}
-              className="rounded-full bg-surface-2 px-[7px] text-[length:var(--text-xs)] font-medium"
+              className="rounded-full bg-sunken px-[7px] text-[length:var(--text-xs)] font-medium"
             >
               Superseded
             </span>

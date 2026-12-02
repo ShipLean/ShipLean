@@ -4,7 +4,7 @@ import { featureTestIds as ids } from '../../testIds';
 // The card's ⋯ menu: Edit title/note and Remove.
 export function LinkCardMenu({ onEdit, onRemove }: { onEdit: () => void; onRemove: () => void }) {
   const [open, setOpen] = useState(false);
-  const item = 'block w-full px-3 py-1.5 text-left text-[length:var(--text-sm)] hover:bg-surface-2';
+  const item = 'block w-full px-3 py-1.5 text-left text-[length:var(--text-sm)] hover:bg-sunken';
   return (
     <div className="relative">
       <button
@@ -12,7 +12,7 @@ export function LinkCardMenu({ onEdit, onRemove }: { onEdit: () => void; onRemov
         aria-label="Link actions"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="h-6 rounded-control px-1.5 text-ink-muted hover:bg-surface-2 hover:text-ink"
+        className="h-6 rounded-control px-1.5 text-ink-muted hover:bg-sunken hover:text-ink"
         onClick={() => setOpen(!open)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') setOpen(false);

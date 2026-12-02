@@ -11,7 +11,7 @@ const verb: Partial<Record<DecisionEventDto['kind'], string>> = {
 
 const dot: Partial<Record<DecisionEventDto['kind'], string>> = {
   changed: 'bg-signal',
-  confirmed: 'bg-ok',
+  confirmed: 'bg-good',
   withdrawn: 'bg-ink-muted',
 };
 

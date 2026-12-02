@@ -6,7 +6,7 @@ import { demosTestIds as ids } from './testIds';
 export function DemoScript({ demo }: DemoProps) {
   const { scriptHtml } = demo;
   return (
-    <section aria-label="Script" className="min-w-0 rounded-panel border border-edge bg-surface">
+    <section aria-label="Script" className="min-w-0 rounded-panel border border-edge bg-panel">
       <header className="flex min-h-9 items-center gap-2 border-b border-edge px-3">
         <h2 className="text-[length:var(--text-base)] font-semibold">Script</h2>
         <span className="text-[length:var(--text-xs)] text-ink-muted">

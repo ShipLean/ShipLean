@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Text.Json;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ShipLean.Application.Features.Mcp.Status;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Sprints;
 using ShipLean.Core;
@@ -21,10 +23,11 @@ internal sealed class SprintStatusTools(
     ISprintMetrics metrics,
     ISprintStore sprintStore,
     IAgentAddresses addresses,
+    ISprintDemoStates demoStates,
     TimeProvider clock)
 {
     [McpServerTool(Name = "sprint_status"), McpScope(McpScopes.Read)]
-    [Description("The stand-up picture for a sprint: goal, dates, days left, points committed, completed and remaining against the team's capacity (its velocity, working days and each member's days), the burndown trend, every item by state with who has it, the blocked items (tagged Blocked or waiting on an open blocked-by link) and tasks with no story. Use it for 'how is the sprint going?'.")]
+    [Description("The stand-up picture for a sprint: goal, dates, days left, points committed, completed and remaining against the team's capacity (its velocity, working days and each member's days), the burndown trend, every item by state with who has it, the blocked items (tagged Blocked or waiting on an open blocked-by link), tasks with no story, and the sprint's demo status (none, closable, requested, working, ready, failed or blocked; ready means it has its video). Use it for 'how is the sprint going?'.")]
     public async Task<CallToolResult> SprintStatus(
         [Description("The project key, such as SHIP. Leave out for the most recent project.")] string? project = null,
         [Description("current, next, or a sprint name. Defaults to current.")] string sprint = "current",
@@ -36,6 +39,7 @@ internal sealed class SprintStatusTools(
         var items = await reads.ItemsAsync(resolvedSprint.Id, cancellationToken);
         var sprintMetrics = await metrics.GetSprintAsync(resolvedSprint.Id, cancellationToken);
         var capacity = await sprintStore.GetCapacityAsync(resolvedSprint.Id, cancellationToken);
+        var demoStatus = await demoStates.StatusAsync(resolvedSprint.Id, cancellationToken);
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
 
         var today = SprintLabels.Today(clock);
@@ -58,7 +62,8 @@ internal sealed class SprintStatusTools(
             running ? head.EndDate.DayNumber - today.DayNumber : null, timeLabel,
             sprintMetrics.Committed, sprintMetrics.Completed, sprintMetrics.Remaining,
             capacity.Members.Count > 0 ? capacity.TeamTotal : null, capacity.Velocity, capacity.WorkingDays,
-            [.. capacity.Members.Select(m => new SprintStatusResult.CapacityMember(m.User.Name, capacity.Velocity is null ? null : m.Days ?? capacity.DefaultDays, m.Points))], trend, burndown, states, blocked, unparented);
+            [.. capacity.Members.Select(m => new SprintStatusResult.CapacityMember(m.User.Name, capacity.Velocity is null ? null : m.Days ?? capacity.DefaultDays, m.Points))], trend, burndown, states, blocked, unparented,
+            JsonNamingPolicy.CamelCase.ConvertName(demoStatus.ToString()));
         return StatusReply.Of(result, $"{head.Name} ({resolvedProject.Key}): {timeLabel}. {sprintMetrics.Completed} of {sprintMetrics.Committed} points done, {blocked.Count} blocked.");
     }
 

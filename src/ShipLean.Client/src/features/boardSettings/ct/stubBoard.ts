@@ -1,5 +1,5 @@
 import type { BoardSettingsDto, BoardSettingsPut } from '@shiplean/core/api/boards';
-import type { StyleRuleJson } from '@shiplean/core/api/persisted';
+import type { CriteriaClause, StyleRuleJson } from '@shiplean/core/api/persisted';
 import { BOARD_ID, PROJECT_ID } from './boardSettingsFixtures';
 
 interface StubbedRoute {
@@ -55,7 +55,7 @@ export async function stubBoard(
 export const styleRule = (
   id: string,
   name: string,
-  clause: { field: string; op: string; value: string | number | null },
+  clause: CriteriaClause,
   overrides: Partial<StyleRuleJson> = {},
 ): StyleRuleJson => ({
   id,
@@ -65,6 +65,6 @@ export const styleRule = (
   bold: false,
   italic: false,
   underline: false,
-  criteria: { match: 'all', clauses: [clause] } as StyleRuleJson['criteria'],
+  criteria: { match: 'all', clauses: [clause] },
   ...overrides,
 });

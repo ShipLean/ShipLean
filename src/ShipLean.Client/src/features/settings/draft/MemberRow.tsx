@@ -23,7 +23,7 @@ export function MemberRow({
       data-testid={settingsTestIds.memberRow}
       data-removed={member.removed}
       data-changed={changed}
-      className={`border-b border-edge last:border-b-0 touch:grid touch:grid-cols-[minmax(0,1fr)_auto_auto] touch:items-center touch:gap-x-2 touch:px-3 touch:py-2 ${changed ? 'border-l-2 border-l-warn' : ''}`}
+      className={`border-b border-edge last:border-b-0 touch:grid touch:grid-cols-[minmax(0,1fr)_auto_auto] touch:items-center touch:gap-x-2 touch:px-3 touch:py-2 ${changed ? 'border-l-2 border-l-caution' : ''}`}
     >
       <td
         className={`flex items-center gap-2 px-3 py-2 touch:col-start-1 touch:row-start-1 touch:min-w-0 touch:p-0 ${member.removed ? 'line-through opacity-60' : ''}`}
