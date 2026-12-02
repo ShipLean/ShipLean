@@ -19,4 +19,7 @@ public sealed record CapturePlanInput
 
     [JsonPropertyName("stories")]
     public IReadOnlyList<CapturePlanStory>? Stories { get; init; }
+
+    [JsonPropertyName("repo")]
+    public string? Repo { get; init; }
 }

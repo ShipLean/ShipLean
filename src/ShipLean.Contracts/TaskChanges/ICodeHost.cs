@@ -11,4 +11,7 @@ public interface ICodeHost
 
     // The combined base..head.
     Task<PatchRead> ReadRangePatchAsync(RepoRef repo, string baseSha, string headSha, CancellationToken cancellationToken = default);
+
+    // The file at path (RepoFilePath.IsPlain, or Missing) on gitRef, a branch, tag or sha. Never cached: a branch moves.
+    Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default);
 }
