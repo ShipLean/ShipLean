@@ -61,7 +61,7 @@ export function GoalSection({ draft, changed, setField, saveError }: FeatureRegi
         <p
           role="alert"
           data-testid={ids.goalError}
-          className="m-0 text-[length:var(--text-sm)] text-danger"
+          className="m-0 text-[length:var(--text-sm)] text-alert"
         >
           {error}
         </p>

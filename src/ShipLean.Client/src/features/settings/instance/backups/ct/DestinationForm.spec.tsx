@@ -95,10 +95,10 @@ test('shows the passphrase generation once saved', async ({ mount }) => {
 });
 
 test('disables attachments when inside the database backup', async ({ mount }) => {
-  const inDb = {
+  const inDb: BackupSettings = {
     ...configured,
     attachmentStore: { kind: 'postgres', inDatabaseBackup: true },
-  } as BackupSettings;
+  };
   const view = await mount(<DestinationFormHarness settings={inDb} />);
   await expect(view.getByTestId(ids.backupsAttachmentsToggle)).toBeDisabled();
   await expect(view.getByTestId(ids.backupsAttachmentsToggle)).toBeChecked();
@@ -109,10 +109,10 @@ test('disables attachments when inside the database backup', async ({ mount }) =
 });
 
 test('hints that S3 attachments are already stored', async ({ mount }) => {
-  const inS3 = {
+  const inS3: BackupSettings = {
     ...configured,
     attachmentStore: { kind: 's3', inDatabaseBackup: false },
-  } as BackupSettings;
+  };
   const view = await mount(<DestinationFormHarness settings={inS3} />);
   await expect(view.getByTestId(ids.backupsAttachmentsNote)).toHaveText(
     'Your attachments are already in S3; turn this on only if you want a second copy.',

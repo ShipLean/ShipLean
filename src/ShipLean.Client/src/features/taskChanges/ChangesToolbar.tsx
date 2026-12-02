@@ -151,7 +151,7 @@ export function ChangesToolbar({
           title="Viewed is kept in this browser"
           className="ml-auto inline-flex items-center gap-1.5 text-[length:var(--text-sm)] text-ink-muted"
         >
-          <span className="h-1.5 w-[90px] overflow-hidden rounded-full bg-panel-2">
+          <span className="h-1.5 w-[90px] overflow-hidden rounded-full bg-sunken">
             <i
               data-testid={ids.filesViewedFill}
               className="block h-full bg-signal"

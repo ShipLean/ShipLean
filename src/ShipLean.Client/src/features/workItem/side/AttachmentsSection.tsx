@@ -86,7 +86,7 @@ export function AttachmentsSection({ project, itemKey }: { project: ProjectDto; 
           No attachments.
         </span>
       ) : (
-        <ul className="m-0 grid list-none overflow-hidden rounded-md border border-edge bg-surface p-0">
+        <ul className="m-0 grid list-none overflow-hidden rounded-md border border-edge bg-panel p-0">
           {list.map((attachment) => (
             <AttachmentRow
               key={attachment.id}

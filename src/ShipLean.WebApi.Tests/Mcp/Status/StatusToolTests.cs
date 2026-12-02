@@ -19,6 +19,7 @@ public class StatusToolTests : McpFixture
     private static readonly DateTimeOffset Old = new(2020, 1, 1, 9, 0, 0, TimeSpan.Zero);
 
     private Guid _alpha;
+    private Guid _demoDelivered;
     private Guid _feature;
     private Guid _changedItem;
     private string _changedKey = string.Empty;
@@ -41,6 +42,13 @@ public class StatusToolTests : McpFixture
         var project = SeedIds.Projects.Ship;
         _alpha = await AddSprintAsync(connection, "Orient Alpha", "2030-01-01", "2030-01-14", "Ship checkout");
         await AddSprintAsync(connection, "Orient Beta", "2030-02-01", "2030-02-14", "");
+        _demoDelivered = await AddSprintAsync(connection, "Demo Delivered", "2020-03-01", "2020-03-14", "");
+        await connection.ExecuteAsync(
+            """
+            UPDATE sprint SET rollover_status = 'decided', demo_requested_at = @requested, demo_requested_via = 'mcp', demo_delivered_at = @delivered
+            WHERE id = @id
+            """,
+            new { id = _demoDelivered, requested = Old.UtcDateTime, delivered = Old.AddHours(1).UtcDateTime });
         var done = await connection.QuerySingleAsync<Guid>("SELECT id FROM state WHERE project_id = @project AND type = 'story' AND category = 'completed' AND archived_at IS NULL LIMIT 1", new { project });
 
         var tagged = await new WorkItemBuilder(project).WithTitle("Tagged").WithSprint(_alpha).WithTags("blocked").WithAssignee(SeedIds.Users.Priya).WithPoints(3).InsertAsync(connection);
@@ -161,6 +169,31 @@ public class StatusToolTests : McpFixture
         var member = status.GetProperty("capacity_members").EnumerateArray().Single();
         member.GetProperty("days").ValueKind.ShouldBe(JsonValueKind.Null);
         member.GetProperty("points").GetDecimal().ShouldBe(10m);
+    }
+
+    [Test]
+    public async Task SprintStatus_WhenSprintHasADeliveredVideo_ShouldReadDemoStatusReadyAndRequestNothing()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+        await using var connection = await OpenDatabaseAsync();
+        const string demoSql = "SELECT concat_ws('|', demo_work_item_id, demo_requested_at, demo_upload_expires_at, demo_delivered_at) FROM sprint WHERE id = @id";
+        var before = await connection.QuerySingleAsync<string>(demoSql, new { id = _demoDelivered });
+
+        var reply = await CallToolAsync(token, "sprint_status", """{"project":"SHIP","sprint":"Demo Delivered"}""");
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("demo_status").GetString().ShouldBe("ready");
+        (await connection.QuerySingleAsync<string>(demoSql, new { id = _demoDelivered })).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task SprintStatus_WhenSprintIsStillOpen_ShouldReadDemoStatusClosable()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+
+        var status = (await CallToolAsync(token, "sprint_status", """{"project":"SHIP","sprint":"Orient Alpha"}""")).Structured();
+
+        status.GetProperty("demo_status").GetString().ShouldBe("closable");
     }
 
     [Test]

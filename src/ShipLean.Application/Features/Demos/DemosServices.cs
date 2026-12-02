@@ -12,13 +12,15 @@ using ShipLean.Contracts.Demos;
 
 namespace ShipLean.Application.Features.Demos;
 
-// Scoped throughout: the real implementations use the scoped stores and the current user. The YouTube interfaces are registered by the YouTube module.
+// Scoped throughout (except the stateless ISprintDemoStates): the real implementations use the scoped stores and the current user. The YouTube interfaces are registered by the YouTube module.
 public sealed class DemosServices : IServiceModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<ISprintDemos, SprintDemos>();
         services.AddScoped<ISprintDemoReader, SprintDemoReader>();
+        // Singleton: stateless over singletons, and the singleton MCP SprintResolver takes it.
+        services.AddSingleton<ISprintDemoStates, SprintDemoStates>();
         services.AddScoped<ISprintDemoRuns, SprintDemoRuns>();
         services.AddScoped<ISprintDemoAutomaticRun, SprintDemoAutomaticRun>();
         services.AddScoped<ISprintDemoData, SprintDemoDataReader>();

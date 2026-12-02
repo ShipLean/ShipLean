@@ -32,7 +32,7 @@ export const MeetingUnlinkedBanner: FunctionComponent<MeetingUnlinkedBannerProps
     <div
       role="note"
       data-testid={meetingsLinksTestIds.unlinkedBanner}
-      className="mt-3 flex flex-wrap items-center gap-2 rounded-card border border-warn bg-warn-soft px-3 py-2 text-[length:var(--text-sm)]"
+      className="mt-3 flex flex-wrap items-center gap-2 rounded-panel border border-caution bg-caution/15 px-3 py-2 text-[length:var(--text-sm)]"
     >
       <b className="font-semibold">Not linked to any work yet.</b>
       <span>
