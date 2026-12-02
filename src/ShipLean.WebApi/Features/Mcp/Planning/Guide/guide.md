@@ -205,6 +205,8 @@ public const int MaxTaskBriefBytes = 10 * 1024;
 ```
 ````
 
+**UI tasks name their mock-up.** A task whose brief names a path under `src/ShipLean.Client/src/` or `src/ShipLean.Mobile/src/` is a UI task: its brief names its mock-up by path under `design/` (a `.png` or `.html`, such as `design/screens/<screen>.png`), and the mock-up merges before the plan is captured. The `capture_plan` preview refuses a UI task that names no mock-up, or names a `design/` path that isn't on the shared branch (or `main`). A UI task with no visual change says so on a line of its own, `Mock-up: none (no visual change)`, and previews with a warning.
+
 The implementer starts with `pick_up` on its task, which assigns it and starts it.
 
 ### Waiting

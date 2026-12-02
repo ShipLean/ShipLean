@@ -6,7 +6,7 @@ using ShipLean.WebApi.Features.Mcp.Tools.Planning;
 namespace ShipLean.WebApi.Features.Mcp.Planning;
 
 // The checks of a plan's briefs against the repository it works in (the repo argument), run by the capture_plan preview after
-// the shape rules: PlanQuoteCheck. A repository the code host can't read (repo_unreadable) is a warning, not an error, so a
+// the shape rules: PlanQuoteCheck and PlanMockupCheck. A repository the code host can't read (repo_unreadable) is a warning, not an error, so a
 // token problem doesn't block planning.
 [RegisterPerRequest]
 public sealed class PlanCodeChecks(ICodeHost host, IRepoAddresses addresses)
@@ -31,12 +31,13 @@ public sealed class PlanCodeChecks(ICodeHost host, IRepoAddresses addresses)
         if (!unreadable)
         {
             await PlanQuoteCheck.CheckAsync(plan, files, findings, cancellationToken);
+            await PlanMockupCheck.CheckAsync(plan, files, findings, cancellationToken);
         }
 
         if (unreadable || files is { Unreadable: true })
         {
             findings.Add(new PlanFinding(PlanFindingSeverity.Warning, "repo",
-                $"ShipLean can't read {plan.Repo} on its code host (repo_unreadable), so the briefs' quotes were not checked against it. Check the address, or ask an instance admin about the GitHub or GitLab token."));
+                $"ShipLean can't read {plan.Repo} on its code host (repo_unreadable), so the briefs' quotes and mock-ups were not checked against it. Check the address, or ask an instance admin about the GitHub or GitLab token."));
         }
 
         return findings;

@@ -32,7 +32,7 @@ internal sealed class CapturePlanTools(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("The whole plan document, in Markdown, attached to the feature.")] string? plan_markdown = null,
         [Description("The plan a preview returned. Send it with the same arguments as the preview to create exactly what was previewed; changed arguments are refused.")] string? plan = null,
-        [Description("The repository the plan works in, as `git remote get-url origin` prints it. Needed when a brief quotes a file in a ```quote path=<repo path>``` block: the preview checks each quote against that file on the shared branch, or on main before the branch exists.")] string? repo = null,
+        [Description("The repository the plan works in, as `git remote get-url origin` prints it. Needed when a brief quotes a file in a ```quote path=<repo path>``` block or a UI task names its design/ mock-up: the preview checks each quote and mock-up against the shared branch, or main before the branch exists.")] string? repo = null,
         [Description(McpPayloadTargets.ArgumentDescription)] string? payload = null,
         CancellationToken cancellationToken = default)
     {
