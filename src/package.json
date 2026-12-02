@@ -1,5 +1,8 @@
 {
   "name": "shiplean-workspace",
   "private": true,
-  "packageManager": "pnpm@12.8.1"
+  "packageManager": "pnpm@12.8.1",
+  "scripts": {
+    "prepare": "git config core.hooksPath scripts/git-hooks"
+  }
 }
