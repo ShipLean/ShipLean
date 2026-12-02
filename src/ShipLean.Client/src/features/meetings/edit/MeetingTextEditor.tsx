@@ -27,7 +27,7 @@ const buttonClass =
 const primaryClass =
   'cursor-pointer rounded-control border border-edge bg-signal px-3 py-1 text-[length:var(--text-sm)] text-signal-ink disabled:opacity-50 touch:min-h-(--touch-target)';
 const dangerClass =
-  'cursor-pointer rounded-control border border-transparent bg-danger px-3 py-1 text-[length:var(--text-sm)] text-white disabled:opacity-50 touch:min-h-(--touch-target)';
+  'cursor-pointer rounded-control border border-transparent bg-alert px-3 py-1 text-[length:var(--text-sm)] text-white disabled:opacity-50 touch:min-h-(--touch-target)';
 
 export interface MeetingTextEditorProps {
   projectId: string;
@@ -134,9 +134,9 @@ export function MeetingTextEditor({
       ) : null}
       <div
         data-testid={ids.editWarningBox}
-        className="flex gap-2 rounded-control border border-danger bg-sunken px-3 py-2 text-[length:var(--text-sm)]"
+        className="flex gap-2 rounded-control border border-alert bg-sunken px-3 py-2 text-[length:var(--text-sm)]"
       >
-        <span className="font-bold text-danger">!</span>
+        <span className="font-bold text-alert">!</span>
         <span>
           <b>{`Saving overwrites the ${noun}.`}</b>
           {` The old text isn't kept anywhere: not in history, search or the backups ShipLean controls. History records only that you edited it.`}
@@ -228,8 +228,10 @@ export function MeetingTextEditor({
               {changes.slice(0, 3).map((change, index) => (
                 <div key={index} className="whitespace-pre-wrap break-words">
                   {change.before}
-                  {change.removed ? <del className="text-danger">{change.removed}</del> : null}{' '}
-                  {change.added ? <ins className="text-ok no-underline">{change.added}</ins> : null}
+                  {change.removed ? <del className="text-alert">{change.removed}</del> : null}{' '}
+                  {change.added ? (
+                    <ins className="text-good no-underline">{change.added}</ins>
+                  ) : null}
                   {change.after}
                 </div>
               ))}

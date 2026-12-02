@@ -25,13 +25,16 @@ public static class ReaderStores
         return new TempoLokiRunReader(new TempoTraceLoader(clients, settings), new LokiLogReader(new LokiRunFinder(clients, settings), settings), settings, time ?? TimeProvider.System);
     }
 
-    // Tempo's v2 answer: ids are base64, the root has no parent.
-    public static string Trace(string project = "SHIP", string item = "SHIP-1", string session = "s1", string status = "complete")
-        => "{\"status\":\"" + status + "\",\"trace\":{\"resourceSpans\":[{\"resource\":{\"attributes\":[" + Attribute("shiplean.project", project) + "," + Attribute("shiplean.item", item) + "," + Attribute("session.id", session) + "]},"
+    // Tempo's v2 answer: ids are base64, the root has no parent. batches above 1 repeats the batch, as Tempo returns one it stored twice.
+    public static string Trace(string project = "SHIP", string item = "SHIP-1", string session = "s1", string status = "complete", int batches = 1)
+        => "{\"status\":\"" + status + "\",\"trace\":{\"resourceSpans\":[" + string.Join(",", Enumerable.Repeat(Batch(project, item, session), batches)) + "]}}";
+
+    private static string Batch(string project, string item, string session)
+        => "{\"resource\":{\"attributes\":[" + Attribute("shiplean.project", project) + "," + Attribute("shiplean.item", item) + "," + Attribute("session.id", session) + "]},"
            + "\"scopeSpans\":[{\"spans\":["
            + $"{{\"spanId\":\"{RootId}\",\"name\":\"root\",\"kind\":\"SPAN_KIND_INTERNAL\",\"startTimeUnixNano\":\"{StoreJson.StartNanos}\",\"endTimeUnixNano\":\"{StoreJson.EndNanos}\",\"status\":{{}}}},"
            + $"{{\"spanId\":\"{ChildId}\",\"parentSpanId\":\"{RootId}\",\"name\":\"child\",\"kind\":\"SPAN_KIND_CLIENT\",\"startTimeUnixNano\":\"{StoreJson.StartNanos}\",\"endTimeUnixNano\":\"{StoreJson.EndNanos}\",\"status\":{{\"code\":\"STATUS_CODE_ERROR\",\"message\":\"boom\"}}}}"
-           + "]}]}]}}";
+           + "]}]}";
 
     public static string Attribute(string key, string value) => $"{{\"key\":\"{key}\",\"value\":{{\"stringValue\":\"{value}\"}}}}";
 

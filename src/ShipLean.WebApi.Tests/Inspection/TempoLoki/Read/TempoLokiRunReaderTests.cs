@@ -28,6 +28,17 @@ public sealed class TempoLokiRunReaderTests
     }
 
     [Test]
+    public async Task Get_WhenTempoReturnsABatchTwice_ShowsEachSpanOnce()
+    {
+        var stores = ReaderStores.Stores(_ => ReaderStores.Trace(batches: 2), OneHit, StoreJson.EmptyLoki);
+
+        var run = await ReaderStores.Reader(stores).GetAsync(ReaderStores.Ref(), CancellationToken.None);
+
+        run.ShouldNotBeNull();
+        run.Spans.Select(s => s.SpanId).ShouldBe(["0000000000001001", "0000000000001002"]);
+    }
+
+    [Test]
     public async Task Get_WhenTheRunLinksToAnotherItemOnly_IsNull()
     {
         var stores = ReaderStores.Stores(_ => ReaderStores.Trace(item: "SHIP-2"), OneHit, StoreJson.EmptyLoki);

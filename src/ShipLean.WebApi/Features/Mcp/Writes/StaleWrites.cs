@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Agoda.IoC.Core;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
@@ -17,8 +18,14 @@ public sealed class StaleWrites(IWorkItemStore store)
 
     // via: the MCP tool name a Feature status stamp records ("set_status").
     public async Task<WriteResult> PatchAsync(Guid id, string key, WorkItemChanges changes, int revision, bool callerSuppliedRevision, string? via, CancellationToken cancellationToken)
+        => await PatchAsync(id, key, changes, revision, callerSuppliedRevision, via, null, cancellationToken);
+
+    // inTransaction: runs inside the patch's transaction (WriteOptions.InTransaction), so what it writes commits with the patch or
+    // not at all. On the one retry it runs again, in the retry's transaction.
+    public async Task<WriteResult> PatchAsync(
+        Guid id, string key, WorkItemChanges changes, int revision, bool callerSuppliedRevision, string? via, Func<DbTransaction, CancellationToken, Task>? inTransaction, CancellationToken cancellationToken)
     {
-        var options = WriteOptions.User with { Via = via };
+        var options = WriteOptions.User with { Via = via, InTransaction = inTransaction };
         var outcome = await store.PatchAsync(id, new WorkItemPatch(revision, changes), options, cancellationToken);
         if (outcome.Written is { } written)
         {

@@ -66,7 +66,7 @@ export function ItemChildRows({ projectKey, item }: { projectKey: string; item: 
                       {child.totals.toDecide > 0 ? (
                         <span
                           data-to-decide=""
-                          className="rounded-full bg-surface-2 px-2 text-[length:var(--text-xs)] whitespace-nowrap"
+                          className="rounded-full bg-sunken px-2 text-[length:var(--text-xs)] whitespace-nowrap"
                         >
                           {child.totals.toDecide} to decide
                         </span>

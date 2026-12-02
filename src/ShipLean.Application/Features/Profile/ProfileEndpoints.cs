@@ -17,10 +17,11 @@ using ShipLean.Core.People;
 
 namespace ShipLean.Application.Features.Profile;
 
-// The caller's own identity: display name, avatar colour and photo. Every action acts on ICurrentUser, never on an id from
-// the request, so there is nobody else's profile to reach. Each answers the caller's MeDto.
+// The caller's own identity: display name (in proxy mode too, where the provider's name is only the default), avatar colour
+// and photo. Every action acts on ICurrentUser, never on an id from the request, so there is nobody else's profile to reach.
+// Each answers the caller's MeDto.
 [RegisterPerRequest]
-public sealed class ProfileEndpoints(NpgsqlDataSource dataSource, ICurrentUser currentUser, IBlobStore blobs, MeReader me, TimeProvider clock, ProxySignInSettings proxy,
+public sealed class ProfileEndpoints(NpgsqlDataSource dataSource, ICurrentUser currentUser, IBlobStore blobs, MeReader me, TimeProvider clock,
     UserSessions sessions)
 {
     public const long MaxPhotoBytes = 2L * 1024 * 1024;
@@ -34,20 +35,13 @@ public sealed class ProfileEndpoints(NpgsqlDataSource dataSource, ICurrentUser c
             throw ApiException.Validation("Pick one of the avatar colours.");
         }
 
-        if (proxy.IsProxy)
-        {
-            // The name belongs to the identity provider; the colour is still the user's.
-            await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-            var stored = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
-                "SELECT name FROM app_user WHERE id = @id", new { id = currentUser.Id }, cancellationToken: cancellationToken));
-            if (stored is not null && stored != name)
-            {
-                throw ApiException.Forbidden("Your name comes from your sign-in provider.");
-            }
-        }
-
+        // A changed name is stamped as the person's own, so sign-in stops replacing it with the identity provider's.
         await UpdateRowAsync(
-            "UPDATE app_user SET name = @name, initials = @initials, avatar_colour = @colour, updated_at = @now WHERE id = @id",
+            """
+            UPDATE app_user SET name = @name, initials = @initials, avatar_colour = @colour, updated_at = @now,
+                name_edited_at = CASE WHEN name IS DISTINCT FROM @name THEN @now ELSE name_edited_at END
+            WHERE id = @id
+            """,
             new { name, initials = Initials.From(name), colour }, cancellationToken);
         return await me.GetAsync(currentUser.Id, cancellationToken);
     }

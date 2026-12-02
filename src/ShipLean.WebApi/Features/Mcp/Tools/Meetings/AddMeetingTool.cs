@@ -28,7 +28,7 @@ internal sealed partial class AddMeetingTool(ProjectResolver projects, IMeetings
         [Description("How long it ran, in minutes. More than zero.")] int? duration_minutes = null,
         [Description("The tool it came from: plaud, or other for any other tool.")] string? source = null,
         [Description("The meeting's ID in the tool it came from, such as a Plaud file ID (f_…). At most one meeting in the project has it.")] string? external_id = null,
-        [Description("The summary, as Markdown.")] string? summary = null,
+        [Description("The summary, as Markdown. " + MeetingSummaryGuidance.Text)] string? summary = null,
         [Description("The transcript with speaker names, as the transcription tool gave it.")] string? transcript = null,
         [Description("The attendees' names as transcribed, in order.")] IReadOnlyList<string>? attendees = null,
         [Description(McpPayloadTargets.ArgumentDescription)] string? payload = null,

@@ -14,7 +14,7 @@ export function NotEstimatedBanner({
     <div
       data-testid={ids.notEstimatedBanner}
       role="status"
-      className="flex min-h-11 shrink-0 items-center gap-3 border-b border-edge border-l-[3px] border-l-caution bg-warn-soft px-3 py-1 text-[length:var(--text-sm)]"
+      className="flex min-h-11 shrink-0 items-center gap-3 border-b border-edge border-l-[3px] border-l-caution bg-caution/15 px-3 py-1 text-[length:var(--text-sm)]"
     >
       <span className="min-w-0 flex-1">
         <b className="tabular-nums">{count} not estimated</b> in the top {top}.

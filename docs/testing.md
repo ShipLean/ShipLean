@@ -1,8 +1,13 @@
 # Testing
 
 Run `source ~/.local/shiplean-env.sh` first on the shared agent host. It sets `SHIPLEAN_TEST_DB` (the long-lived local
-Postgres) and defines `shiplean-test`, a `flock`ed `timeout 300 dotnet test "$@"`: only one `dotnet test` runs on the host
-at a time, so always run .NET tests through it. Without `SHIPLEAN_TEST_DB` (CI), tests start a `postgres:18` Testcontainers
+Postgres) and defines `shiplean-test() { host-lock dotnet 300 -- dotnet test "$@"; }`: only one `dotnet test` runs on the
+host at a time, so always run .NET tests through it, and run builds and other long commands as
+`host-lock dotnet <seconds> -- <command>`. [`scripts/host-lock`](../scripts/host-lock) takes the lock with `flock -o`, so an
+idle compiler or MSBuild server the build leaves behind cannot keep the lock; never call `flock /tmp/shiplean-test.lock`
+yourself. Install it on PATH once per host with `sudo install -m 755 scripts/host-lock /usr/local/bin/host-lock` (which
+throwaway-`HOME` runs also see) or `ln -sf "$PWD/scripts/host-lock" ~/.local/bin/host-lock`; its tests are
+`scripts/host-lock_test.sh`. Without `SHIPLEAN_TEST_DB` (CI), tests start a `postgres:18` Testcontainers
 container. The multi-instance realtime tests also need Redis: `SHIPLEAN_TEST_REDIS` (`host:port`), else a `redis:7.4`
 container (`RedisServer`; each test class takes its own channel prefix, so they can share one server).
 
@@ -177,3 +182,47 @@ One `key: 'value',` per line, single-quoted values, no computed keys or spreads.
 first letter upper-cased and nothing else changed; `<Area>` is the folder name with its first letter upper-cased.
 `TestIds_ShouldMatchBetweenClientAndTests` (`ShipLean.UnitTest/Harness`) fails if a TS file has no C# class, a C# class has
 no TS file, or the two differ in a key or a value.
+
+## What a test pins
+
+Assert the behaviour the test is named for, not the structure around it. A test that pins incidental structure breaks
+when the next task adds a tab, a column or some padding, often in a file that task doesn't own. Code review flags it.
+
+**Order:** assert relative order by name, not a position counted from either end.
+
+```ts
+// Before: breaks when any tab is added after Demos or removed.
+expect(projectSettingsTabs.at(-2)).toBe('demos');
+// After: holds while Integrations comes before Demos.
+expect(projectSettingsTabs.indexOf('integrations')).toBeLessThan(projectSettingsTabs.indexOf('demos'));
+```
+
+**Content:** assert the sub-element by its test id and its label, not the text of the whole row.
+
+```csharp
+// Before: breaks when the row gains a state chip or an assignee.
+await Expect(option).ToHaveTextAsync("SHIP-12 Fix the sprint chart");
+// After: pins the title the test is about.
+await Expect(option.GetByTestId(QuickSearchTestIds.OptionLabel)).ToHaveTextAsync("Fix the sprint chart");
+```
+
+**Size:** measure against the container's content box (its width without padding), not its border box.
+
+```ts
+// Before: only holds while the header has no horizontal padding.
+expect(input.width).toBe(header.getBoundingClientRect().width);
+// After: the space the input can actually fill.
+const style = getComputedStyle(header);
+expect(input.width).toBe(header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+```
+
+**Absence:** pair a negative assertion with a positive one that proves the screen rendered what it should, and assert
+the product rule itself, not a component's absence standing in for it.
+
+```csharp
+// Before: also passes when the page failed to load.
+await Expect(page.GetByTestId(BoardTestIds.NewCardOpen)).ToHaveCountAsync(0);
+// After: the board rendered its columns, and still offers no new card.
+await Expect(page.GetByTestId(BoardTestIds.ColumnHeader)).Not.ToHaveCountAsync(0);
+await Expect(page.GetByTestId(BoardTestIds.NewCardOpen)).ToHaveCountAsync(0);
+```

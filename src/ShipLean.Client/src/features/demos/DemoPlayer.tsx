@@ -69,7 +69,7 @@ export function DemoPlayer({ demo, player, notice }: DemoProps & { notice?: Reac
             href={youTube.watchUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-7 items-center rounded-control border border-edge bg-surface px-3 font-medium text-ink hover:bg-sunken touch:h-[var(--touch-target)]"
+            className="inline-flex h-7 items-center rounded-control border border-edge bg-panel px-3 font-medium text-ink hover:bg-sunken touch:h-[var(--touch-target)]"
           >
             Watch on YouTube ↗
           </a>

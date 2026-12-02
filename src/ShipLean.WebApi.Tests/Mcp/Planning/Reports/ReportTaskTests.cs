@@ -51,6 +51,29 @@ public class ReportTaskTests : ReportTestBase
         links[0].Url.ShouldBe(CommitUrl);
     }
 
+    [TestCase("")]
+    [TestCase(""","tests_run":[]""")]
+    [TestCase(""","tests_run":["  "]""")]
+    public async Task ReportTask_DoneWithoutTestsRun_ShouldBeValidationAndWriteNothing(string testsRun)
+    {
+        var task = NextTask();
+        await PickUpAsync(task);
+
+        var reply = await ReportAsync($$"""
+            {"item":"{{task}}","status":"done","commits":[{"sha":"abc1234def","subject":"Add the thing","url":"{{CommitUrl}}"}],
+             "pr_url":"https://git.example.test/acme/ship/pull/9"{{testsRun}}}
+            """);
+
+        ErrorOf(reply).ShouldBe((ApiErrorCodes.Validation, "tests_run"));
+        reply.ResultText().ShouldContain("A done report needs tests_run");
+        (await StateOfAsync(task)).ShouldBe("Active");
+        (await CommentsOfAsync(task)).ShouldBeEmpty();
+        (await LinksOfAsync(task)).ShouldBeEmpty();
+        await using var connection = await OpenDatabaseAsync();
+        (await connection.QuerySingleAsync<int>(
+            "SELECT count(*)::int FROM work_item_commit c JOIN work_item w ON w.id = c.work_item_id WHERE w.key = @task", new { task })).ShouldBe(0);
+    }
+
     [Test]
     public async Task ReportTask_Blocked_ShouldUnassignAndReturnToFirstProposedWithReason()
     {
@@ -191,7 +214,7 @@ public class ReportTaskTests : ReportTestBase
     {
         var story = Keys.Stories.Values.First();
 
-        var reply = await ReportAsync($$"""{"item":"{{story}}","status":"done"}""");
+        var reply = await ReportAsync($$"""{"item":"{{story}}","status":"done",{{TestsRun}}}""");
 
         ErrorOf(reply).ShouldBe((ApiErrorCodes.Validation, "item"));
     }
@@ -220,9 +243,9 @@ public class ReportTaskTests : ReportTestBase
     public async Task ReportTask_OnACompletedTask_ShouldAddTheReport()
     {
         var task = NextTask();
-        (await ReportAsync($$"""{"item":"{{task}}","status":"done"}""")).IsToolError().ShouldBeFalse();
+        (await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}}}""")).IsToolError().ShouldBeFalse();
 
-        var again = await ReportAsync($$"""{"item":"{{task}}","status":"done","decisions":"After review."}""");
+        var again = await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}},"decisions":"After review."}""");
         var comments = await CommentsOfAsync(task);
 
         again.IsToolError().ShouldBeFalse(again.ResultText());
@@ -236,7 +259,7 @@ public class ReportTaskTests : ReportTestBase
     public async Task ReportTask_PartialOnACompletedTask_ShouldReopenIt()
     {
         var task = NextTask();
-        (await ReportAsync($$"""{"item":"{{task}}","status":"done"}""")).IsToolError().ShouldBeFalse();
+        (await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}}}""")).IsToolError().ShouldBeFalse();
 
         var again = await ReportAsync($$"""{"item":"{{task}}","status":"partial"}""");
 
@@ -249,7 +272,7 @@ public class ReportTaskTests : ReportTestBase
     public async Task ReportTask_BlockedOnACompletedTask_ShouldMoveToProposed()
     {
         var task = NextTask();
-        (await ReportAsync($$"""{"item":"{{task}}","status":"done"}""")).IsToolError().ShouldBeFalse();
+        (await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}}}""")).IsToolError().ShouldBeFalse();
 
         var again = await ReportAsync($$"""{"item":"{{task}}","status":"blocked","constraint_not_met":"Review found a gap."}""");
 

@@ -117,7 +117,7 @@ A path the proxy skips can be reached by anyone. In token mode that's fine, beca
 ### What users see
 
 - There is no sign-in page. The first request creates the account. If a user with that email already exists (added by an admin, or from a Jira import), they are adopted, with their id, projects and history unchanged. Emails match without regard to case.
-- The name follows the identity provider. When a request carries a name that differs from the stored one, ShipLean updates it. When the provider sends no name, the stored name stays. On Your profile the name is read-only. The avatar colour can still be changed.
+- The name starts as the identity provider's. A handle with no spaces is tidied: dots become spaces and each word gets a capital, so `joel.dickson` shows as `Joel Dickson`; with no name from the provider, the part of the email before the @ is tidied the same way. Until the person changes their name on Your profile, a request carrying a different name updates it (and a stored name that is still the raw email prefix is tidied on the next sign-in). Once they change it (`app_user.name_edited_at`), sign-in leaves it alone. The avatar colour can be changed too.
 - There are no passwords. Login, password change, one-time passwords and "Set up sign-in" are refused with 403. There is no break-glass password, not even for instance admins.
 - "Sign out" goes to `SHIPLEAN_AUTH_PROXY_SIGN_OUT_URL`. Without it the button is hidden, because the proxy would just sign the person straight back in.
 - "Sign out other sessions" stays, because a stolen cookie is still a cookie.

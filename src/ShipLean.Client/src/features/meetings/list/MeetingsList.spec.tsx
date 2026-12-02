@@ -161,12 +161,16 @@ test('MeetingsFilters_WhenEachControlChanges_ShouldChangeTheRequest', async ({ m
       Object.entries(expected).every(([name, value]) => params.get(name) === value),
     );
 
+  // Wait for the page to show each change before making the next. A change starts from the address the page last
+  // rendered, so one made before the page catches up drops the one before it. A request with unlinked=true proves
+  // nothing here, because the No links count always asks for it.
   await page.getByTestId(ids.unlinked).click();
-  await expect.poll(saw({ unlinked: 'true' })).toBe(true);
+  await expect(page.getByTestId(ids.unlinked)).toHaveAttribute('aria-pressed', 'true');
   const member = SHELL_MEMBERS[1].user;
   await page.getByTestId(ids.attendee).selectOption(member.id);
   await expect.poll(saw({ attendee: member.id, unlinked: 'true' })).toBe(true);
   await page.getByTestId(ids.from).fill('2026-10-01');
+  await expect(page.getByTestId(ids.to)).toHaveAttribute('min', '2026-10-01');
   await page.getByTestId(ids.to).fill('2026-10-31');
   await expect.poll(saw({ from: '2026-10-01T00:00:00Z', to: '2026-10-31T23:59:59Z' })).toBe(true);
   await page.getByTestId(ids.search).fill('checkout');

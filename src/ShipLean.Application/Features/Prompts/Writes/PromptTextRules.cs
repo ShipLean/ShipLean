@@ -12,6 +12,9 @@ internal static class PromptTextRules
     private const int MaxTextBytes = 65_536;
     private const int MaxNoteLength = 200;
 
+    // The limits above as the prompts page serves them, so the editor never keeps its own copies (SHIP-2444).
+    public static PromptRulesDto Rules { get; } = new(MaxNoteLength, NoteRequired: false, MaxTextBytes);
+
     // The trimmed note. It is optional (D20): a missing or blank note is stored as "".
     public static string Note(string? note)
     {

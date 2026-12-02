@@ -16,7 +16,7 @@ export function RevisionItem({ revision }: { revision: RevisionDto }) {
       <span
         data-testid={ids.revisionNumber}
         title={`Revision ${revision.rev}`}
-        className="grid size-5.5 place-items-center rounded-full border border-edge bg-surface text-[length:var(--text-2xs)] text-ink-muted"
+        className="grid size-5.5 place-items-center rounded-full border border-edge bg-panel text-[length:var(--text-2xs)] text-ink-muted"
       >
         {revision.rev}
       </span>
