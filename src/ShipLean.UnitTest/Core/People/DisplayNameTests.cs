@@ -45,4 +45,23 @@ public class DisplayNameTests
     {
         DisplayName.Problem(name).ShouldNotBeNull();
     }
+
+    [TestCase("joel.dickson", "Joel Dickson")]
+    [TestCase("joel", "Joel")]
+    [TestCase("  mary.jane.watson ", "Mary Jane Watson")]
+    [TestCase("jo..ann.", "Jo Ann")]
+    [TestCase("o'neil.mcKay", "O'neil McKay")]
+    public void FromHandle_WhenAHandle_ShouldSpaceAndCapitaliseTheWords(string handle, string expected)
+    {
+        DisplayName.FromHandle(handle).ShouldBe(expected);
+    }
+
+    [TestCase("joel dickson", "joel dickson")]
+    [TestCase(" Anna van der Berg ", "Anna van der Berg")]
+    [TestCase("J. R. Smith", "J. R. Smith")]
+    [TestCase("...", "...")]
+    public void FromHandle_WhenAWrittenNameOrNoWords_ShouldOnlyTrim(string value, string expected)
+    {
+        DisplayName.FromHandle(value).ShouldBe(expected);
+    }
 }
