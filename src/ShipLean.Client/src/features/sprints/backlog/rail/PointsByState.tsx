@@ -49,7 +49,7 @@ export function PointsBar({ points }: { points: RailSummary['points'] }) {
         data-testid={ids.pointsBar}
         role="img"
         aria-label="Points by state"
-        className="flex h-2 overflow-hidden rounded-[4px] bg-panel-sunken"
+        className="flex h-2 overflow-hidden rounded-[4px] bg-sunken"
       >
         {RAIL_CATEGORIES.map((category) =>
           points[category] > 0 ? (

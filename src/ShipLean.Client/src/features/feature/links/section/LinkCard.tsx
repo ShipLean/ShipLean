@@ -59,7 +59,7 @@ export function LinkCard({
         {card.faviconUrl && card.group === 'page' ? (
           <img src={card.faviconUrl} alt="" className="mt-0.5 size-5 shrink-0" />
         ) : (
-          <span className="mt-0.5 inline-flex h-5 shrink-0 items-center rounded-control bg-surface-2 px-1 text-[length:var(--text-xs)] font-semibold text-ink-muted">
+          <span className="mt-0.5 inline-flex h-5 shrink-0 items-center rounded-control bg-sunken px-1 text-[length:var(--text-xs)] font-semibold text-ink-muted">
             {kindBadge(card.kind)}
           </span>
         )}
@@ -146,7 +146,7 @@ export function LinkCard({
         )}
       </div>
       {error ? (
-        <p data-testid={ids.linkCardError} role="alert" className="m-0 text-danger">
+        <p data-testid={ids.linkCardError} role="alert" className="m-0 text-alert">
           {error.message}
         </p>
       ) : null}

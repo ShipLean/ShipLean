@@ -13,7 +13,7 @@ export function ImagesPanel({ images, itemKey }: { images: MarkdownImageDto[]; i
       {images.length === 0 ? (
         <span className="text-[length:var(--text-sm)] text-ink-muted">No images.</span>
       ) : (
-        <ul className="m-0 grid list-none overflow-hidden rounded-md border border-edge bg-surface p-0">
+        <ul className="m-0 grid list-none overflow-hidden rounded-md border border-edge bg-panel p-0">
           {images.map((image) => (
             <li
               key={image.src}
@@ -22,7 +22,7 @@ export function ImagesPanel({ images, itemKey }: { images: MarkdownImageDto[]; i
             >
               <span
                 aria-hidden="true"
-                className={image.status === 'attached' ? 'text-ok' : 'text-alert'}
+                className={image.status === 'attached' ? 'text-good' : 'text-alert'}
               >
                 {image.status === 'attached' ? '✓' : '⊘'}
               </span>

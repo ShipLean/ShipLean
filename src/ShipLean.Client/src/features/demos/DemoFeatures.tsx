@@ -10,7 +10,7 @@ export function DemoFeatures({ demo }: DemoProps) {
   return (
     <section
       aria-label="Features covered"
-      className="min-w-0 rounded-panel border border-edge bg-surface"
+      className="min-w-0 rounded-panel border border-edge bg-panel"
     >
       <header className="flex min-h-9 items-center gap-2 border-b border-edge px-3">
         <h2 className="text-[length:var(--text-base)] font-semibold">Features covered</h2>
