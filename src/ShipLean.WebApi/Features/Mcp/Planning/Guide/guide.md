@@ -178,6 +178,8 @@ Keep the Feature's one-line status current with `set_status`: when a wave starts
 
 All agents push to the one shared branch, so conflicts show up early and small. Each sub-agent still gets its own worktree so working copies and test runs do not collide. Push the shared branch first, then for each task create a worktree on a branch of its own from the shared branch.
 
+A plan that needs a new repository creates it with `gh repo create ShipLean/<name> --template ShipLean/repo-template`, whose `main` already holds a publish workflow that runs on push to any branch, so nothing has to be put on `main` before wave 0.
+
 Inside the worktree the sub-agent pulls and pushes the shared branch directly: pull with rebase from the shared branch, then push HEAD to it, and on rejection pull with rebase again. If the rebase conflicts only in files the task owns, or in a small append to a shared file (keep both sides), resolve it and continue. Any other conflict: abort the rebase and report blocked with the files. A conflict outside owned files means the plan's file ownership was wrong; fix the plan, not just the conflict.
 
 Never force-push and never amend. Commit small and often with the task's key as the message prefix, so commits can be found by searching the log. Push after each green step. Keep the worktree until the review loop approves the task, then remove it.
