@@ -292,14 +292,14 @@ const proxyInstance = async (page: Routable) => {
   );
 };
 
-test('Identity_WhenProxyMode_ShouldShowTheNameReadOnlyWithHelpText', async ({ mount, page }) => {
+test('Identity_WhenProxyMode_ShouldShowTheNameAsAnInput', async ({ mount, page }) => {
   await stub(page);
   await proxyInstance(page);
   const view = await mount(<ProfileIdentity />);
 
-  await expect(view.getByTestId(ids.profileNameReadOnly)).toHaveText('Priya Shah');
-  await expect(view.getByTestId(ids.profileName)).toHaveCount(0);
-  await expect(view).toContainText('Your name comes from your sign-in provider.');
+  await expect(view.getByTestId(ids.profileName)).toHaveValue('Priya Shah');
+  await expect(view.getByTestId(ids.profileName)).toBeEditable();
+  await expect(view).not.toContainText('Your name comes from your sign-in provider.');
 });
 
 test('Identity_WhenProxyMode_ShouldSayTheEmailComesFromTheProvider', async ({ mount, page }) => {
@@ -322,7 +322,7 @@ test('Identity_WhenProxyModeColourChanged_ShouldSendTheStoredName', async ({ mou
     return route.fallback();
   });
   const view = await mount(<ProfileIdentity />);
-  await expect(view.getByTestId(ids.profileNameReadOnly)).toBeVisible();
+  await expect(view.getByTestId(ids.profileName)).toHaveValue('Priya Shah');
 
   await view.locator(`[data-colour="#7b4fc9"]`).click();
   await view.getByTestId(ids.profileSave).click();
@@ -332,25 +332,23 @@ test('Identity_WhenProxyModeColourChanged_ShouldSendTheStoredName', async ({ mou
   expect(stubbed.me.avatarColour).toBe('#7b4fc9');
 });
 
-test('Identity_WhenProxyModeSaveForbidden_ShouldShowTheServerMessage', async ({ mount, page }) => {
-  await stub(page);
+test('Identity_WhenProxyModeNameChanged_ShouldSaveTheNewName', async ({ mount, page }) => {
+  const stubbed = await stub(page);
   await proxyInstance(page);
-  await page.route('**/api/me/profile', (route) =>
-    route.fulfill({
-      status: 403,
-      json: { code: 'forbidden', error: 'Your name comes from your sign-in provider.' },
-    }),
-  );
+  const bodies: unknown[] = [];
+  await page.route('**/api/me/profile', (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fallback();
+  });
   const view = await mount(<ProfileIdentity />);
-  await expect(view.getByTestId(ids.profileNameReadOnly)).toBeVisible();
 
-  await view.locator(`[data-colour="#7b4fc9"]`).click();
+  await view.getByTestId(ids.profileName).fill('Priya S.');
   await view.getByTestId(ids.profileSave).click();
 
-  await expect(view.getByTestId(ids.profileSaveError)).toHaveText(
-    'Your name comes from your sign-in provider.',
-  );
-  await expect(view.getByTestId(ids.profileDirty)).toBeVisible();
+  await expect(view.getByTestId(ids.profileDirty)).toHaveCount(0);
+  expect(bodies).toEqual([{ name: 'Priya S.', avatarColour: '#2f7fd8' }]);
+  expect(stubbed.me.name).toBe('Priya S.');
+  await expect(view.getByTestId(ids.profileName)).toHaveValue('Priya S.');
 });
 
 test('Identity_WhenPasswordMode_ShouldKeepTheNameInputAndEmailText', async ({ mount, page }) => {
@@ -361,7 +359,7 @@ test('Identity_WhenPasswordMode_ShouldKeepTheNameInputAndEmailText', async ({ mo
   const view = await mount(<ProfileIdentity />);
 
   await expect(view.getByTestId(ids.profileName)).toHaveValue('Priya Shah');
-  await expect(view.getByTestId(ids.profileNameReadOnly)).toHaveCount(0);
+  await expect(view.getByTestId(ids.profileName)).toBeEditable();
   await expect(view.getByTestId(ids.profileEmailSource)).toHaveCount(0);
   await expect(view).toContainText('Only an instance admin can change it.');
 });
@@ -378,11 +376,11 @@ test('Identity_WhenProxyModeNameRenamedUpstream_ShouldSendTheNewNameAndStayClean
     return route.fallback();
   });
   const view = await mount(<ProfileIdentity />);
-  await expect(view.getByTestId(ids.profileNameReadOnly)).toHaveText('Priya Shah');
+  await expect(view.getByTestId(ids.profileName)).toHaveValue('Priya Shah');
 
   stubbed.me = { ...stubbed.me, name: 'Priya Shah-Lee', initials: 'PS' };
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-  await expect(view.getByTestId(ids.profileNameReadOnly)).toHaveText('Priya Shah-Lee');
+  await expect(view.getByTestId(ids.profileName)).toHaveValue('Priya Shah-Lee');
   await expect(view.getByTestId(ids.profileDirty)).toHaveCount(0);
 
   await view.locator(`[data-colour="#7b4fc9"]`).click();
