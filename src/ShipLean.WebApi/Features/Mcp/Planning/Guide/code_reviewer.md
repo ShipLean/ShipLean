@@ -21,6 +21,7 @@ Check:
 7. Configuration changes (compiler, linter, test runner, CI, project files) the report does not explain, TODO comments this task should have removed, and any TODO carrying a task key.
 8. Correctness, error handling and naming, following the repository's conventions.
 9. Readability: unnecessary abstraction, comments that narrate instead of explain constraints.
+10. Tests that pin incidental structure instead of the behaviour they are named for: a position counted from either end, a whole row's text, a border-box size, a component's absence standing in for a rule. See "What a test pins" in the repository's `docs/testing.md` (docs/testing.md#what-a-test-pins).
 
 Record the outcome with `comment` on the task, starting with "Review · " so the review round is counted. Then call `log_review` on the task: "changes_requested" when there is any blocking finding, "approved" otherwise. The comment stays; `log_review` is what the Feature timeline draws. Return the outcome in this shape:
 
