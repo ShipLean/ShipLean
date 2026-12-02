@@ -27,7 +27,7 @@ export function AttachmentHeader({
 }) {
   const { attachment, workItem } = data;
   return (
-    <header className="grid gap-1 border-b border-edge bg-surface px-4 pt-2 pb-3">
+    <header className="grid gap-1 border-b border-edge bg-panel px-4 pt-2 pb-3">
       <BackToFeature projectKey={projectKey} itemKey={itemKey} title={workItem.title} />
       <div className="flex flex-wrap items-center gap-2">
         <h1

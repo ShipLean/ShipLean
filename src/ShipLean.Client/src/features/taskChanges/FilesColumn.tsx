@@ -31,7 +31,7 @@ export function FilesColumn({ data, openFile, onOpenFile, viewed }: FilesColumnP
     <nav
       data-testid={ids.files}
       aria-label="Changed files"
-      className="content-start rounded-panel bg-panel-2 p-2 text-[length:var(--text-sm)]"
+      className="content-start rounded-panel bg-sunken p-2 text-[length:var(--text-sm)]"
     >
       <div className="flex items-center gap-1.5 px-2 pb-1.5">
         <span className="text-[length:var(--text-xs)] font-semibold uppercase text-ink-muted">

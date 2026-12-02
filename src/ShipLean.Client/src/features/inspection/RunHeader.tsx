@@ -58,7 +58,7 @@ export function RunHeader({
   const unit = header.agent === 'cursor' ? 'Prompts' : 'Turns';
   return (
     <header className="rv-head" data-testid={ids.runHeader}>
-      <div className="rv-top">
+      <div>
         <Link
           className="rv-back"
           data-testid={ids.runBack}

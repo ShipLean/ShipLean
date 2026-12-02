@@ -12,7 +12,7 @@ export function LinkPreview({ preview }: { preview: LinkPreviewDto }) {
         data-testid={ids.addLinkMessage}
         className={
           withheld
-            ? 'm-0 rounded-control border-l-4 border-caution bg-surface-2 p-2 text-[length:var(--text-sm)] text-ink'
+            ? 'm-0 rounded-control border-l-4 border-caution bg-sunken p-2 text-[length:var(--text-sm)] text-ink'
             : 'm-0 text-[length:var(--text-sm)] text-ink-muted'
         }
       >
@@ -21,7 +21,7 @@ export function LinkPreview({ preview }: { preview: LinkPreviewDto }) {
       <div
         data-testid={ids.addLinkPreview}
         data-kind={preview.kind}
-        className="flex max-w-xl items-start gap-2 rounded-control border border-edge bg-surface-2 p-2.5 text-[length:var(--text-sm)]"
+        className="flex max-w-xl items-start gap-2 rounded-control border border-edge bg-sunken p-2.5 text-[length:var(--text-sm)]"
       >
         <span className="mt-0.5 inline-flex h-5 shrink-0 items-center rounded-control bg-panel px-1 text-[length:var(--text-xs)] font-semibold text-ink-muted">
           {kindBadge(preview.kind)}

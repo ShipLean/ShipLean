@@ -62,7 +62,7 @@ export function RailAgentRuns({ project, itemKey }: RailAgentRunsProps) {
               {row.agentLabel}
             </Link>
             {row.errors > 0 && (
-              <span className="text-danger">
+              <span className="text-alert">
                 {' '}
                 · {row.errors} {row.errors === 1 ? 'error' : 'errors'}
               </span>

@@ -30,7 +30,7 @@ export function SiblingsPanel({
       className="grid gap-1"
     >
       {bare ? null : <PanelHeading>Markdown on {itemKey}</PanelHeading>}
-      <ul className="m-0 grid list-none overflow-hidden rounded-md border border-edge bg-surface p-0">
+      <ul className="m-0 grid list-none overflow-hidden rounded-md border border-edge bg-panel p-0">
         {[current, ...siblings].map((file) => (
           <li
             key={file.id}

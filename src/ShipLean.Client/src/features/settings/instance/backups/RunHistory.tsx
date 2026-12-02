@@ -5,9 +5,9 @@ import { Panel } from '../../draft/Panel';
 import type { BackupRun } from './backupsApi';
 
 const RESULT: Record<BackupRun['state'], { text: string; tone: string }> = {
-  running: { text: 'Running', tone: 'text-info' },
-  succeeded: { text: 'Succeeded', tone: 'text-ok' },
-  failed: { text: 'Failed', tone: 'text-danger' },
+  running: { text: 'Running', tone: 'text-notice' },
+  succeeded: { text: 'Succeeded', tone: 'text-good' },
+  failed: { text: 'Failed', tone: 'text-alert' },
 };
 
 function RunRow({ run }: { run: BackupRun }) {
@@ -47,7 +47,7 @@ function RunRow({ run }: { run: BackupRun }) {
               <p
                 id={errorId}
                 data-testid={backupsTestIds.backupsRunError}
-                className="m-0 text-[length:var(--text-xs)] text-danger"
+                className="m-0 text-[length:var(--text-xs)] text-alert"
               >
                 {run.error}
               </p>

@@ -58,7 +58,7 @@ export function TypeSegment({
           data-testid={testIds[type]}
           aria-pressed={type === active}
           onClick={() => onPick(type)}
-          className={`inline-flex h-7 items-center gap-1.5 rounded-control border px-2 text-[length:var(--text-sm)] touch:h-[var(--touch-target)] touch:flex-none touch:rounded-full touch:px-3 touch:whitespace-nowrap ${type === active ? 'border-signal bg-panel-sunken text-ink touch:bg-signal-soft touch:font-semibold' : 'border-edge text-ink-muted touch:text-ink'}`}
+          className={`inline-flex h-7 items-center gap-1.5 rounded-control border px-2 text-[length:var(--text-sm)] touch:h-[var(--touch-target)] touch:flex-none touch:rounded-full touch:px-3 touch:whitespace-nowrap ${type === active ? 'border-signal bg-sunken text-ink touch:bg-signal-soft touch:font-semibold' : 'border-edge text-ink-muted touch:text-ink'}`}
         >
           <TypeIcon type={type} />
           {TYPE_LABELS[type]}
