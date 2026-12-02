@@ -150,4 +150,51 @@ public class GitHubCodeHostTests
         http.Requests.ShouldBe(["GET /repos/acme/storefront/compare/aaa...bbb"]);
         patch.Status.ShouldBe(CommitReadStatus.Found);
     }
+
+    // The http stub for file reads too: their paths end like a file name.
+    [Test]
+    public async Task GitHubCodeHost_WhenFileRead_ShouldAskForTheRawFileOnTheRef()
+    {
+        await using var http = await StubHttpServer.StartAsync();
+        http.Respond("/repos/acme/storefront/contents/web/src/shoot.tsx", "export const MaxShots = 12;\n", "text/plain");
+
+        var file = await HostOn(http.BaseAddress).ReadFileAsync(Repo, "feat/quotes", "web/src/shoot.tsx");
+
+        file.Status.ShouldBe(CommitReadStatus.Found);
+        file.Text.ShouldBe("export const MaxShots = 12;\n");
+        http.Requests.ShouldBe(["GET /repos/acme/storefront/contents/web/src/shoot.tsx?ref=feat%2Fquotes"]);
+        _clients.Requests[0].Headers.Accept.Single().MediaType.ShouldBe("application/vnd.github.raw+json");
+    }
+
+    [Test]
+    public async Task GitHubCodeHost_WhenFile404InAReadableRepo_ShouldReturnMissing()
+    {
+        await using var http = await StubHttpServer.StartAsync();
+        http.Respond("/repos/acme/storefront", "{}", "application/json");
+
+        var file = await HostOn(http.BaseAddress).ReadFileAsync(Repo, "main", "web/src/shoot.ts");
+
+        file.Status.ShouldBe(CommitReadStatus.Missing);
+        file.Text.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task GitHubCodeHost_WhenFile404OnRepo_ShouldReturnUnreadable()
+    {
+        await using var http = await StubHttpServer.StartAsync();
+
+        (await HostOn(http.BaseAddress).ReadFileAsync(Repo, "main", "web/src/shoot.tsx")).Status.ShouldBe(CommitReadStatus.Unreadable);
+        http.Requests.ShouldBe(["GET /repos/acme/storefront/contents/web/src/shoot.tsx?ref=main", "GET /repos/acme/storefront"]);
+    }
+
+    [TestCase("../../user")]
+    [TestCase("/web/src/shoot.tsx")]
+    [TestCase("web//shoot.tsx")]
+    public async Task GitHubCodeHost_WhenFilePathIsNotPlain_ShouldReturnMissingWithoutAsking(string path)
+    {
+        await using var http = await StubHttpServer.StartAsync();
+
+        (await HostOn(http.BaseAddress).ReadFileAsync(Repo, "main", path)).Status.ShouldBe(CommitReadStatus.Missing);
+        http.Requests.ShouldBeEmpty();
+    }
 }

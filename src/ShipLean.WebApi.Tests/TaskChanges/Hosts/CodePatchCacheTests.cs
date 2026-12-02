@@ -155,5 +155,8 @@ public class CodePatchCacheTests
             Ranges++;
             return Task.FromResult(new PatchRead(Status, "range"));
         }
+
+        public Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
+            => Task.FromResult(new FileRead(Status, null));
     }
 }

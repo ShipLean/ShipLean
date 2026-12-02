@@ -17,7 +17,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Planning;
 [McpServerToolType]
 internal sealed class CapturePlanTools(
     ProjectResolver projects, IProjectAccess access, PlanEnvelope envelope, IAgentAddresses addresses,
-    IPlanShapeRules rules, CapturePlanTargets targets, CapturePlanWriter writer, CapturePlanClaims claims)
+    IPlanShapeRules rules, PlanCodeChecks codeChecks, CapturePlanTargets targets, CapturePlanWriter writer, CapturePlanClaims claims)
 {
     private const string PlanKind = "capture_plan";
     private const string ArgumentsChanged = "The arguments changed since the preview. Send the same arguments as the preview, or preview again.";
@@ -32,6 +32,7 @@ internal sealed class CapturePlanTools(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("The whole plan document, in Markdown, attached to the feature.")] string? plan_markdown = null,
         [Description("The plan a preview returned. Send it with the same arguments as the preview to create exactly what was previewed; changed arguments are refused.")] string? plan = null,
+        [Description("The repository the plan works in, as `git remote get-url origin` prints it. Needed when a brief quotes a file in a ```quote path=<repo path>``` block or a UI task names its design/ mock-up: the preview checks each quote and mock-up against the shared branch, or main before the branch exists.")] string? repo = null,
         [Description(McpPayloadTargets.ArgumentDescription)] string? payload = null,
         CancellationToken cancellationToken = default)
     {
@@ -56,7 +57,7 @@ internal sealed class CapturePlanTools(
 
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
         var openUrl = McpOpenUrls.Backlog(issuer, resolved.Key, "features");
-        var input = new CapturePlanInput { Feature = feature, SharedBranch = shared_branch, CommonBrief = common_brief, PlanMarkdown = plan_markdown, Stories = stories };
+        var input = new CapturePlanInput { Feature = feature, SharedBranch = shared_branch, CommonBrief = common_brief, PlanMarkdown = plan_markdown, Stories = stories, Repo = repo };
 
         if (plan is not null)
         {
@@ -91,10 +92,9 @@ internal sealed class CapturePlanTools(
 
         var target = await targets.ResolveAsync(feature, resolved.Id, cancellationToken);
         var findings = rules.Check(input);
-        if (findings.Where(f => f.Severity == PlanFindingSeverity.Error).ToList() is { Count: > 0 } errors)
-        {
-            throw ApiException.Validation(string.Join(" ", errors.Select(e => $"{e.Field}: {e.Message}")), errors[0].Field);
-        }
+        ThrowOnErrors(findings);
+        findings = [.. findings, .. await codeChecks.CheckAsync(input, cancellationToken)];
+        ThrowOnErrors(findings);
 
         var previewStories = CapturePlanMapper.Sort(input).Select(s => new PlanPreviewStory(s.Story.Title!, s.Wave.Text, s.Story.Lane, s.Story.Tasks?.Count ?? 0)).ToList();
         var preview = new CapturePlanPreview(
@@ -103,5 +103,13 @@ internal sealed class CapturePlanTools(
             [.. findings.Where(f => f.Severity == PlanFindingSeverity.Warning).Select(f => new PlanWarning(f.Field, f.Message))],
             envelope.Seal(PlanKind, resolved.Id, new CapturePlanSeal(CapturePlanDigest.Of(input), target?.Id, Guid.NewGuid())), (int)PlanEnvelope.Lifetime.TotalMinutes);
         return PlanningReply.Of(preview, $"Preview of the plan for {resolved.Key}; nothing is created yet. Call capture_plan again with the same arguments and the `plan` value from the JSON below to create it.");
+    }
+
+    private static void ThrowOnErrors(IReadOnlyList<PlanFinding> findings)
+    {
+        if (findings.Where(f => f.Severity == PlanFindingSeverity.Error).ToList() is { Count: > 0 } errors)
+        {
+            throw ApiException.Validation(string.Join(" ", errors.Select(e => $"{e.Field}: {e.Message}")), errors[0].Field);
+        }
     }
 }

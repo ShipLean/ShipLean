@@ -197,6 +197,16 @@ An implementer reads its brief with `get_brief` (the task's key). The brief is a
 - The self-checks to run before reporting (Step 7, check 1).
 - The line: if you cannot meet a constraint in this brief, stop and report. Do not work around it.
 
+**Quote, don't paraphrase.** Every claim a brief makes about code, fixtures, rules or mock-ups (a file name, a limit, a test project, what a rule says) is a quote: a fenced block whose info string is `quote path=<path from the repository root>`, holding lines copied from that file. Pass `repo` to `capture_plan` (as `git remote get-url origin` prints it): the preview reads each quoted file on the shared branch, or on `main` before the branch exists, and refuses the plan when the file is missing or the quote's lines (whitespace-trimmed, blank lines skipped) don't appear in it in order, naming the task, the path and the first line that doesn't match. When the code host can't read the repository, the preview warns instead.
+
+````markdown
+```quote path=src/ShipLean.WebApi/Features/Mcp/Planning/PlanShapeRules.cs
+public const int MaxTaskBriefBytes = 10 * 1024;
+```
+````
+
+**UI tasks name their mock-up.** A task whose brief names a path under `src/ShipLean.Client/src/` or `src/ShipLean.Mobile/src/` is a UI task: its brief names its mock-up by path under `design/` (a `.png` or `.html`, such as `design/screens/<screen>.png`), and the mock-up merges before the plan is captured. The `capture_plan` preview refuses a UI task that names no mock-up, or names a `design/` path that isn't on the shared branch (or `main`). A UI task with no visual change says so on a line of its own, `Mock-up: none (no visual change)`, and previews with a warning.
+
 The implementer starts with `pick_up` on its task, which assigns it and starts it.
 
 ### Waiting

@@ -22,7 +22,8 @@ Check each item and report blocking findings first, then non-blocking:
 9. Placeholders, stubs or known gaps from earlier work or from Agent 0 that this plan consumes without an owner.
 10. Questions whose answer would change the work that nobody has asked the user.
 11. Model assignment: grunt work not on a fast cheap model; a reviewer from the same model family as the author.
-12. The Feature description has a section headed exactly "## Contracts", its goal is in the Goal field and not in a heading, and the shared branch and common brief are set.
+12. A claim in a brief about code, fixtures, rules or mock-ups (a file name, a limit, a test project, what a rule says) that is paraphrased instead of quoted in a ```quote path=...``` block. `capture_plan` checks quotes against the repository but can't check prose. Blocking when an implementer would build on the claim.
+13. The Feature description has a section headed exactly "## Contracts", its goal is in the Goal field and not in a heading, and the shared branch and common brief are set.
 
 Return your findings in this shape (the conductor records them on the Feature with `comment`, starting with "Review · ", once the plan is applied):
 

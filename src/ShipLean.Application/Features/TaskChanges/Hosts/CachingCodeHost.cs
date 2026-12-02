@@ -3,7 +3,7 @@ using ShipLean.Contracts.TaskChanges;
 namespace ShipLean.Application.Features.TaskChanges.Hosts;
 
 // Patches for a day, and a Missing answer for five minutes (the commit may be pushed a moment later). An Unreadable answer is
-// never kept: the token or the network may be fixed at once. A commit's meta is read when it is added and not cached.
+// never kept: the token or the network may be fixed at once. A commit's meta is read when it is added and not cached, nor is a file.
 public sealed class CachingCodeHost(ICodeHost inner, ICodePatchCache cache) : ICodeHost
 {
     public static readonly TimeSpan PatchLifetime = TimeSpan.FromHours(24);
@@ -17,6 +17,10 @@ public sealed class CachingCodeHost(ICodeHost inner, ICodePatchCache cache) : IC
 
     public Task<PatchRead> ReadRangePatchAsync(RepoRef repo, string baseSha, string headSha, CancellationToken cancellationToken = default)
         => CachedAsync($"{Key(repo)}:{baseSha.ToLowerInvariant()}..{headSha.ToLowerInvariant()}", () => inner.ReadRangePatchAsync(repo, baseSha, headSha, cancellationToken), cancellationToken);
+
+    // Not cached: a file on a branch changes with every push.
+    public Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
+        => inner.ReadFileAsync(repo, gitRef, path, cancellationToken);
 
     private static string Key(RepoRef repo) => $"{repo.Provider}:{repo.Host}:{repo.Path}";
 
