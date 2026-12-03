@@ -38,6 +38,47 @@ test('MeetingHeader_WhenItHasAnExternalId_ShouldShowItAfterTheSource', async ({ 
   );
 });
 
+test('MeetingHeader_WhenThePlaudRecordingHasALink_ShouldOpenItInANewTab', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, {
+    ...meeting,
+    externalId: 'f_01a2c4',
+    externalUrl: 'https://web.plaud.ai/file/01a2c4',
+  });
+  await mount(<MeetingHeaderHarness />);
+
+  const link = page.getByTestId(ids.headerExternalLink);
+  await expect(link).toHaveText('Open in Plaud ↗');
+  await expect(link).toHaveAttribute('href', 'https://web.plaud.ai/file/01a2c4');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+test('MeetingHeader_WhenTheSourceHasNoLink_ShouldShowTheIdWithoutOne', async ({ mount, page }) => {
+  await serve(page, { ...meeting, source: 'other', externalId: 'rec-41b9e0', externalUrl: null });
+  await mount(<MeetingHeaderHarness />);
+
+  await expect(page.getByTestId(ids.headerSource)).toHaveText('Other');
+  await expect(page.getByTestId(ids.headerExternalId)).toHaveText('rec-41b9e0');
+  await expect(page.getByTestId(ids.headerExternalLink)).toHaveCount(0);
+});
+
+test('MeetingHeader_WhenTheSourceIsCleared_ShouldSendAnEmptySource', async ({ mount, page }) => {
+  const calls = await serveEditable(page);
+  await mount(<MeetingHeaderHarness />);
+
+  await page.getByTestId(ids.headerEdit).click();
+  await page.getByTestId(ids.detailsSource).selectOption('');
+  await page.getByTestId(ids.detailsSave).click();
+
+  await expect(page.getByTestId(ids.detailsDialog)).toHaveCount(0);
+  expect(calls.patches).toEqual([
+    expect.objectContaining({ source: '', externalId: null, title: null }),
+  ]);
+});
+
 test('MeetingHeader_WhenItHasNoExternalId_ShouldShowNone', async ({ mount, page }) => {
   await serve(page, meeting);
   await mount(<MeetingHeaderHarness />);
@@ -139,12 +180,12 @@ test('MeetingHeader_WhenEditDetailsIsSaved_ShouldSendTheRevisionAndTheLocalStart
   await expect(page.getByTestId(ids.detailsDate)).toHaveValue('2026-10-19');
   await expect(page.getByTestId(ids.detailsTime)).toHaveValue('09:10');
   await expect(page.getByTestId(ids.detailsDuration)).toHaveValue('45');
-  await expect(page.getByTestId(ids.detailsSource)).toHaveValue('Plaud');
+  await expect(page.getByTestId(ids.detailsSource)).toHaveValue('plaud');
   await page.getByTestId(ids.detailsTitle).fill('Sprint 24 kickoff');
   await page.getByTestId(ids.detailsDate).fill('2026-10-20');
   await page.getByTestId(ids.detailsTime).fill('10:30');
   await page.getByTestId(ids.detailsDuration).fill('60');
-  await page.getByTestId(ids.detailsSource).fill('Zoom');
+  await page.getByTestId(ids.detailsSource).selectOption('other');
   await page.getByTestId(ids.detailsSave).click();
 
   await expect(page.getByTestId(ids.detailsDialog)).toHaveCount(0);
@@ -156,7 +197,7 @@ test('MeetingHeader_WhenEditDetailsIsSaved_ShouldSendTheRevisionAndTheLocalStart
       startedLocalDate: '2026-10-20',
       startedLocalTime: '10:30',
       durationMinutes: 60,
-      source: 'Zoom',
+      source: 'other',
       externalId: null,
       summary: null,
       transcript: null,

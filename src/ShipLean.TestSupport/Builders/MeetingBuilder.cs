@@ -1,5 +1,7 @@
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Meetings;
+using ShipLean.Contracts.Meetings;
 
 namespace ShipLean.TestSupport.Builders;
 
@@ -43,9 +45,9 @@ public sealed class MeetingBuilder(Guid projectId)
         return this;
     }
 
-    public MeetingBuilder WithSource(string source)
+    public MeetingBuilder WithSource(MeetingSource source)
     {
-        _source = source;
+        _source = MeetingSources.ToStored(source);
         return this;
     }
 

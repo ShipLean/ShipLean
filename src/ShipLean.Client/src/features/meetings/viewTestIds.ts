@@ -13,6 +13,7 @@ export const meetingsViewTestIds = {
   headerDuration: 'meeting-header-duration',
   headerSource: 'meeting-header-source',
   headerExternalId: 'meeting-header-external-id',
+  headerExternalLink: 'meeting-header-external-link',
   headerBack: 'meeting-header-back',
   headerEdit: 'meeting-header-edit',
   headerCopy: 'meeting-header-copy',

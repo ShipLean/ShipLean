@@ -12,8 +12,9 @@ public sealed record GetMeetingResult(
     [property: JsonPropertyName("started_at")] DateTimeOffset StartedAt,
     [property: JsonPropertyName("started_at_label")] string StartedAtLabel,
     [property: JsonPropertyName("duration_minutes")] int? DurationMinutes,
-    [property: JsonPropertyName("source")] string? Source,
+    [property: JsonPropertyName("source")] MeetingSource? Source,
     [property: JsonPropertyName("external_id")] string? ExternalId,
+    [property: JsonPropertyName("external_url")] string? ExternalUrl,
     [property: JsonPropertyName("summary")] string? Summary,
     [property: JsonPropertyName("transcript")] string? Transcript,
     [property: JsonPropertyName("has_transcript")] bool HasTranscript,
@@ -26,6 +27,6 @@ public sealed record GetMeetingResult(
 {
     public static GetMeetingResult From(MeetingDto m, string project, string openUrl)
         => new(
-            project, openUrl, m.Key, m.Title, m.StartedAt, m.StartedAtLabel, m.DurationMinutes, m.Source, m.ExternalId, m.Summary, m.Transcript, m.HasTranscript,
+            project, openUrl, m.Key, m.Title, m.StartedAt, m.StartedAtLabel, m.DurationMinutes, m.Source, m.ExternalId, m.ExternalUrl, m.Summary, m.Transcript, m.HasTranscript,
             m.TranscriptEditedAt, m.TranscriptEditedBy, [.. m.Attendees.Select(MeetingAttendeeResult.From)], m.LinkCount, m.AttachmentCount, m.Revision);
 }

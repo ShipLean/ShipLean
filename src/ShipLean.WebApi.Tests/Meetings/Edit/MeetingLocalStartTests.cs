@@ -48,7 +48,7 @@ public class MeetingLocalStartTests : ApiFixture
         string key;
         await using (var connection = await OpenDatabaseAsync())
         {
-            key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Source cleared").WithSource("Zoom").StartedAt(Day).InsertAsync(connection)).Key;
+            key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Source cleared").WithSource(MeetingSource.Other).StartedAt(Day).InsertAsync(connection)).Key;
         }
 
         var meeting = await StoreIn(TimeZoneInfo.Utc).UpdateAsync(key, new UpdateMeetingRequest(1, null, null, null, "  ", null, null, null, null, null));
@@ -63,12 +63,12 @@ public class MeetingLocalStartTests : ApiFixture
         string key;
         await using (var connection = await OpenDatabaseAsync())
         {
-            key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Source kept").WithSource("Plaud").StartedAt(Day).InsertAsync(connection)).Key;
+            key = (await new MeetingBuilder(SeedIds.Projects.Ship).WithTitle("Source kept").WithSource(MeetingSource.Plaud).StartedAt(Day).InsertAsync(connection)).Key;
         }
 
         var meeting = await StoreIn(TimeZoneInfo.Utc).UpdateAsync(key, new UpdateMeetingRequest(1, "Source kept, renamed", null, null, null, null, null, null, null, null));
 
-        meeting.Source.ShouldBe("Plaud");
+        meeting.Source.ShouldBe(MeetingSource.Plaud);
     }
 
     [Test]

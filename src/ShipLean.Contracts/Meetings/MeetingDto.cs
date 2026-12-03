@@ -8,7 +8,7 @@ namespace ShipLean.Contracts.Meetings;
 // input hold and what UpdateMeetingRequest.StartedLocalDate and StartedLocalTime take back; openUrl is the page of the meeting. The
 // transcript's size and opening ride on the single read without the text: TranscriptLineCount (non-blank lines), TranscriptWordCount and
 // TranscriptPreview (about its first 100 characters), all null when there is no transcript. ExternalId is the meeting's ID in the tool
-// it came from, such as a recording ID.
+// it came from (Source), such as a recording ID; ExternalUrl opens the original there when the tool has a deep link (Plaud), else null.
 public sealed record MeetingDto(
     string Key,
     string Title,
@@ -19,8 +19,9 @@ public sealed record MeetingDto(
     string StartedDate,
     string StartedTime,
     int? DurationMinutes,
-    string? Source,
+    MeetingSource? Source,
     string? ExternalId,
+    string? ExternalUrl,
     string? Summary,
     string? Transcript,
     bool HasTranscript,
