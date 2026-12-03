@@ -26,8 +26,8 @@ public static class TimelineBars
 
         var finish = TimelineKeyDates.FinishMove(facts);
         var scale = TimelineScaleBuilder.Build(
-            lens, facts, traced.Count == 0 ? null : traced.Min(t => t.Trace.Anchor),
-            traced.Select(t => t.Trace.End).Max(), finish?.At);
+            lens, facts, traced.Count == 0 ? null : traced.Min(t => t.Trace.Anchor), LastWork(facts, traced),
+            traced.Any(t => t.Trace.End is null), finish?.At);
 
         var bars = new Dictionary<string, TimelineBarDto>(StringComparer.Ordinal);
         foreach (var (task, trace) in traced)
@@ -69,6 +69,16 @@ public static class TimelineBars
         return new TimelineBarsPart(
             header, finish is not null, dates, TimelineKeyDates.Gaps(lens, dates), new TimelineExecutionDto(execStart, execEnd, calendarDays),
             scale, ordered, barList, notStarted);
+    }
+
+    // SHIP-2457: the last thing drawn on a drawn bar's row: its end or diamond, a review or a commit. The axis ends on its day.
+    private static DateTimeOffset? LastWork(TimelineFacts facts, List<(TimelineTaskFact Task, TaskTrace Trace)> traced)
+    {
+        var keys = traced.Select(t => t.Task.Key).ToHashSet(StringComparer.Ordinal);
+        return traced.Select(t => t.Trace.End)
+            .Concat(facts.Reviews.Where(r => keys.Contains(r.ItemKey)).Select(r => (DateTimeOffset?)r.At))
+            .Concat(facts.Commits.Where(c => keys.Contains(c.ItemKey)).Select(c => (DateTimeOffset?)c.CommittedAt))
+            .Max();
     }
 
     private static TimelineBarDto Bar(TimelineLens lens, TimelineFacts facts, TimelineTaskFact task, TaskTrace trace)
