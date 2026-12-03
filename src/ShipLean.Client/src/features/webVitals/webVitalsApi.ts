@@ -1,4 +1,4 @@
-import { api } from '@shiplean/core/api/client';
+import { ACCEPT_JSON, api } from '@shiplean/core/api/client';
 import { platform } from '@shiplean/core/platform';
 
 /** One page's readings, as POST /api/usage/web-vitals takes them. A metric not measured is null. */
@@ -33,7 +33,7 @@ export async function postWebVitals(reports: WebVitalsReport[]): Promise<void> {
   try {
     await fetch(platform().apiOrigin() + '/api/usage/web-vitals', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...ACCEPT_JSON },
       body: JSON.stringify({ reports }),
       keepalive: true,
       credentials: 'same-origin',
