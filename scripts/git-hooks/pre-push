@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Refuses a push that would send a half-finished or stale branch (SHIP-2449):
+#   - while a rebase or merge is stopped (e.g. `git pull --rebase && git push` after a conflict);
+#   - to a branch the remote already has, unless the remote's tip (fetched now) is in the commit being pushed.
+# New branches and deletions are allowed. Installed by `pnpm install` in src/ (prepare: core.hooksPath).
+# Git passes the remote name and url as $1 $2 and one line per ref on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+set -uo pipefail
+
+remote="${1:-origin}"
+zero="0000000000000000000000000000000000000000"
+
+refuse() {
+  echo "pre-push: push refused. $1" >&2
+  exit 1
+}
+
+for state in rebase-merge rebase-apply; do
+  if [ -e "$(git rev-parse --git-path "$state")" ]; then
+    refuse "A rebase is stopped. Finish it (git rebase --continue) or abort it (git rebase --abort), then push."
+  fi
+done
+if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+  refuse "A merge is stopped. Finish it (git commit) or abort it (git merge --abort), then push."
+fi
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "${local_ref:-}" ] || continue
+  # Deleting a ref, or a ref that isn't a branch (tags): nothing to compare.
+  if [ "${local_sha//0/}" = "" ] || [[ "$remote_ref" != refs/heads/* ]]; then continue; fi
+  branch="${remote_ref#refs/heads/}"
+  # The remote doesn't have this branch yet (git passes the sha the remote advertised, zeros for none).
+  if [ "${remote_sha//0/}" = "" ]; then continue; fi
+  if ! git fetch -q "$remote" "$remote_ref" 2>/dev/null; then
+    refuse "Could not fetch $branch from $remote to check this push is not behind it."
+  fi
+  fetched="$(git rev-parse FETCH_HEAD)"
+  if ! git merge-base --is-ancestor "$fetched" "$local_sha"; then
+    refuse "$remote/$branch has commits this push does not contain. Rebase onto it, then push:
+  git pull --rebase $remote $branch"
+  fi
+done
+
+exit 0

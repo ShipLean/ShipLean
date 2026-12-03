@@ -83,7 +83,7 @@ public sealed class TempoRunFinder(IHttpClientFactory clients, InspectionOptions
             foreach (var trace in StoreRequests.Items(traces))
             {
                 count++;
-                var id = StoreRequests.Text(StoreRequests.Member(trace, "traceID"));
+                var id = StoreRequests.SearchTraceId(trace);
                 found[id] = found.GetValueOrDefault(id) ?? SessionOf(trace);
             }
             if (count >= SearchLimit)
