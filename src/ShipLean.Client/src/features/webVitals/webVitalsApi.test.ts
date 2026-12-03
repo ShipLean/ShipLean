@@ -46,7 +46,7 @@ test('postWebVitals_WhenCalled_ShouldSendKeepaliveJson', async () => {
   expect(init.method).toBe('POST');
   expect(init.keepalive).toBe(true);
   expect(init.credentials).toBe('same-origin');
-  expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+  expect(init.headers).toEqual({ 'Content-Type': 'application/json', Accept: 'application/json' });
   expect(JSON.parse(init.body as string)).toEqual(batchJson);
 });
 
