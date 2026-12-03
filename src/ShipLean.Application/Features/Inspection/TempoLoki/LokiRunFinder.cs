@@ -96,7 +96,7 @@ public sealed partial class LokiRunFinder(IHttpClientFactory clients, Inspection
             Severity(labels),
             line,
             labels,
-            labels.GetValueOrDefault("trace_id"),
+            labels.GetValueOrDefault("trace_id") is { } traceId ? StoreRequests.TraceId(traceId) : null,
             labels.GetValueOrDefault("span_id"),
             labels.GetValueOrDefault(options.Fields.Session),
             labels.GetValueOrDefault(options.Fields.Prompt),
