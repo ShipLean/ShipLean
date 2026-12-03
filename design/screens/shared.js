@@ -10,6 +10,7 @@
  * Sample data is fictional. "Today" is Sat 24 Oct 2026, midway through Sprint 24.
  */
 (() => {
+  if (/[?&](pnote|swel)/.test(location.search)) document.write('<link rel="stylesheet" href="project-note.css"><script src="project-note.js"></script>');
   const params = new URLSearchParams(location.search);
   const root = document.documentElement;
   // Only light or dark: retros.html also uses ?theme= for its theme filter, as the real app does (SHIP-730).
@@ -18,7 +19,7 @@
   if (params.has('shot')) root.dataset.shot = '';
 
   const VELOCITY = 21; // average completed points over the last 3 sprints (20 · 22 · 21)
-  const ME = 'priya';
+  const ME = params.get('me') || 'priya';
   // The install itself (Instance settings). Priya is an instance admin, so her user menu shows Instance settings.
   const instance = { name: 'Larkspur Engineering', baseUrl: 'https://shiplean.larkspur.dev', admins: ['priya', 'tom'] };
 
@@ -30,6 +31,8 @@
     sam: { name: 'Sam Rivera', initials: 'SR', color: '#c9611a', email: 'sam@larkspur.dev' },
     ana: { name: 'Ana Costa', initials: 'AC', color: '#b83d7a', email: 'ana@larkspur.dev' },
   };
+  // SHIP-2459: ?me=lee is someone who has just been added to SHIP and opens it for the first time.
+  if (ME === 'lee') people.lee = { name: 'Lee Brennan', initials: 'LB', color: '#5a7d1e', email: 'lee@larkspur.dev' };
 
   // State name → category. States are custom per project; colour and maths follow the category.
   const stateCategory = { New: 'proposed', Active: 'in-progress', Resolved: 'resolved', 'In review': 'resolved', Closed: 'completed', Removed: 'removed' };
@@ -211,8 +214,9 @@
     return `<aside class="side" id="side" aria-label="Project navigation">
       <div class="dhead m-only"><span class="logo"><i></i>ShipLean</span><button class="tbtn dclose" type="button" aria-label="Close navigation">${icon.close}</button></div>
       <span class="logo d-only"><i></i>ShipLean</span>
-      <button class="proj-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Switch project">
-        <span class="pkey">${proj.key}</span><span class="nm"><b>${esc(proj.name)}</b><span>${proj.members} members</span></span><span class="muted">▾</span></button>
+      ${params.has('pnote') || params.has('swel') ? `<div class="proj-wrap"><button class="proj-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Switch project">
+        <span class="pkey">${proj.key}</span><span class="nm"><b>${esc(proj.name)}</b><span>${proj.members} members</span></span><span class="muted">▾</span></button><button class="pinfo${params.get('pnote') === 'info' ? ' hot' : ''}" type="button" aria-label="About ${esc(proj.name)}" title="About ${esc(proj.name)}">i</button>${params.get('pnote') === 'info' ? `<span class="pinfo-tip">About ${esc(proj.name)}</span>` : ''}</div>` : `<button class="proj-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Switch project">
+        <span class="pkey">${proj.key}</span><span class="nm"><b>${esc(proj.name)}</b><span>${proj.members} members</span></span><span class="muted">▾</span></button>`}
       ${link('backlogs', '☰', 'Backlogs', 'backlog.html')}
       ${lvls('Backlog levels', [['Epics', 'features.html?level=epics', page === 'features' && level === 'Epics'], ['Features', 'features.html', page === 'features' && level === 'Features'], ['Stories', 'backlog.html', page === 'backlog' || page === 'planning']])}
       ${link('boards', '▦', 'Boards', 'board.html')}
@@ -234,6 +238,7 @@
         <div class="who">${av(ME)}<span><b>${people[ME].name}</b><span>${people[ME].email}</span></span></div>
         <a role="menuitem" href="profile.html"${page === 'profile' ? ' aria-current="page"' : ''}>Your profile</a>
         ${instance.admins.includes(ME) ? `<a role="menuitem" href="instance.html"${page === 'instance' ? ' aria-current="page"' : ''}>Instance settings<span class="chip" style="height:16px;margin-left:auto">Admin</span></a>` : ''}
+        ${params.has('pnote') || params.has('swel') ? `<hr><a role="menuitem" href="backlog.html?pnote=first&me=lee">Welcome to ShipLean</a>` : ''}
         <hr><a role="menuitem" href="signin.html?state=signed-out">Sign out</a>
       </div>
     </aside>`;

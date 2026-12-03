@@ -170,6 +170,17 @@ declare -A variants=(
   [meeting-redacted]="meeting.html?redacted"
   [feature-meetings]="feature.html?links&meetings"
   [settings-meetings]="settings.html?tab=general&meetings&off"
+  # SHIP-2459: first-time help (project-note.js). The project note, the first-project welcome, the creator's checklist,
+  # the ⓘ that reopens it, and the five section welcomes. ?me=lee is a member opening SHIP for the first time.
+  [welcome-project]="backlog.html?pnote=card&me=lee"
+  [welcome-first]="backlog.html?pnote=first&me=lee"
+  [welcome-setup]="backlog.html?empty&pnote=setup"
+  [welcome-info]="backlog.html?pnote=info&me=lee"
+  [welcome-sprints]="sprint-backlog.html?swel=sprints&me=lee"
+  [welcome-retros]="retros.html?swel=retros&me=lee"
+  [welcome-inspection]="inspection.html?swel=inspection&me=lee"
+  [welcome-ways]="prompts.html?swel=ways&me=lee"
+  [welcome-settings]="settings.html?tab=general&swel=settings&me=ana"
 )
 
 names=("$@")
