@@ -54,7 +54,14 @@ test('connectionForm_WhenSavedAndUnmounted_ShouldKeepNoTokenInTheMutationCache',
   await act(async () => {
     document.querySelector<HTMLButtonElement>(`[data-testid="${ids.save}"]`)!.click();
   });
-  await vi.waitFor(() => expect(client.isMutating()).toBe(0));
+  // isMutating() drops to 0 before React Query calls the form's own onSuccess, which clears the token and resets the
+  // mutation. Wait for that callback (the token field empties) rather than for the mutation alone.
+  await vi.waitFor(() => {
+    expect(client.isMutating()).toBe(0);
+    expect(document.querySelector<HTMLInputElement>(`[data-testid="${ids.token}"]`)!.value).toBe(
+      '',
+    );
+  });
   // Still mounted: the form has dropped the token and the mutation's variables.
   expect(cachedVariables(client)).not.toContain(SECRET);
   act(() => root.unmount());
