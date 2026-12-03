@@ -84,7 +84,8 @@ public class NewProjectSprintJourneyTests : SeededAcceptanceTest
         {
             var moved = await dragging.DragOntoHeaderAsync(story.Key, firstName);
             moved.Ok.ShouldBeTrue(await moved.TextAsync());
-            await Expect(dragging.Toasts.First).ToContainTextAsync($"{story.Key} → {firstName}");
+            // Filtered by text: the "Created <sprint>" toast from step 3 can still be the first one.
+            await Expect(dragging.Toasts.Filter(new() { HasText = $"{story.Key} → {firstName}" })).ToBeVisibleAsync();
         }
 
         await Expect(planning.Committed(firstName)).ToHaveTextAsync(new Regex(@"^10 / "));
