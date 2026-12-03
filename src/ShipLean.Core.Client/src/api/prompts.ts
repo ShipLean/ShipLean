@@ -104,6 +104,13 @@ export interface PromptBuiltInOnlyDto {
   why: string;
 }
 
+/** The rules a save checks, served from the server's PromptTextRules so the editor keeps no copies (SHIP-2444). */
+export interface PromptRulesDto {
+  maxNoteLength: number;
+  noteRequired: boolean;
+  maxTextBytes: number;
+}
+
 export interface PromptsPageDto {
   stages: PromptStageDto[];
   customCount: number;
@@ -111,6 +118,7 @@ export interface PromptsPageDto {
   adminNames: string[];
   agents: PromptAgentDto[];
   builtInOnly: PromptBuiltInOnlyDto[];
+  rules: PromptRulesDto;
 }
 
 export interface PromptVersionDto {

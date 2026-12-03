@@ -58,7 +58,7 @@ export function WorkItemTab({
         <span
           data-testid={ids.addLinkError}
           role="alert"
-          className="text-[length:var(--text-xs)] text-danger"
+          className="text-[length:var(--text-xs)] text-alert"
         >
           {error}
         </span>

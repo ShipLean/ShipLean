@@ -101,7 +101,7 @@ describe('meetings client', () => {
   test('addMeeting_ShouldPostTheRequestToTheProject', async () => {
     const fetchStub = json(added);
 
-    await addMeeting('proj', requests.add);
+    await addMeeting('proj', requests.add as AddMeetingRequest);
 
     expect(sent(fetchStub).url).toBe('/api/projects/proj/meetings');
     expect(sent(fetchStub).method).toBe('POST');

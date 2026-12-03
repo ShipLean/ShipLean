@@ -71,7 +71,7 @@ export function DropOverlay({
             data-testid={ids.dropOutcome}
             data-outcome={entry.outcome}
             className={`grid gap-0.5 rounded-md border px-3 py-2 ${
-              entry.outcome === 'replace' ? 'border-warn bg-warn-soft' : 'border-edge'
+              entry.outcome === 'replace' ? 'border-caution bg-caution/15' : 'border-edge'
             }`}
           >
             <div className="flex items-center gap-2 text-[length:var(--text-sm)]">

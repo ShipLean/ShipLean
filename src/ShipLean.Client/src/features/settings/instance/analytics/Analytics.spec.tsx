@@ -105,7 +105,7 @@ test('InstanceAnalytics_WhenTestOk_ShouldShowSuccessMessage', async ({ mount, pa
   const result = view.getByTestId(ids.analyticsTestResult);
   await expect(result).toHaveText('Test event sent to Umami.');
   await expect(result).toHaveAttribute('role', 'status');
-  await expect(result).toHaveClass(/text-ok/);
+  await expect(result).toHaveClass(/text-good/);
 });
 
 test('InstanceAnalytics_WhenTestFails_ShouldShowReason', async ({ mount, page }) => {

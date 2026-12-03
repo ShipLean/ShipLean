@@ -51,13 +51,32 @@ public class ProxySignInJourneyTests : ProxyAcceptanceTest
         await OpenAsync(Links.Profile());
 
         await Expect(Page.GetByTestId(SettingsTestIds.ProfileHeading)).ToBeVisibleAsync();
-        await Expect(Page.GetByTestId(SettingsTestIds.ProfileNameReadOnly)).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId(SettingsTestIds.ProfileName)).ToHaveValueAsync(ProxyName);
+        await Expect(Page.GetByTestId(SettingsTestIds.ProfileName)).ToBeEditableAsync();
         await Expect(Page.GetByTestId(SettingsTestIds.PasswordPanel)).ToHaveCountAsync(0);
         _visited.ShouldNotContain(url => url.Contains("/login"));
     }
 
+    // The provider's name is only the default: a name the person saves survives the next proxy sign-in.
     [Test]
     [Order(3)]
+    public async Task ProxySignIn_WhenNameEditedAndSignedInAgain_ShouldKeepTheEditedName()
+    {
+        await OpenAsync(Links.Profile());
+        await Page.GetByTestId(SettingsTestIds.ProfileName).FillAsync("Joel D");
+        // The seeded colour is not one of the palette's, which the server requires on save.
+        await Page.GetByTestId(SettingsTestIds.ProfileColour).Nth(2).ClickAsync();
+        await Page.GetByTestId(SettingsTestIds.ProfileSave).ClickAsync();
+        await Expect(Page.GetByTestId(SettingsTestIds.ProfileDirty)).ToHaveCountAsync(0);
+
+        await Page.Context.ClearCookiesAsync();
+        await OpenAsync(Links.Profile());
+
+        await Expect(Page.GetByTestId(SettingsTestIds.ProfileName)).ToHaveValueAsync("Joel D");
+    }
+
+    [Test]
+    [Order(4)]
     public async Task ProxySignIn_WhenOpeningLoginWithReturnUrl_ShouldLandOnThatPage()
     {
         await Page.GotoAsync("/login?returnUrl=" + Uri.EscapeDataString(Links.Profile()));
@@ -67,7 +86,7 @@ public class ProxySignInJourneyTests : ProxyAcceptanceTest
     }
 
     [Test]
-    [Order(4)]
+    [Order(5)]
     public async Task ProxySignIn_WhenSigningOut_ShouldGoToTheProxySignOut()
     {
         await OpenAsync("/");

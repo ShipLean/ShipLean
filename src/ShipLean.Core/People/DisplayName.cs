@@ -29,6 +29,22 @@ public static class DisplayName
         return name.Any(IsRefused) ? "The name cannot contain control or invisible formatting characters." : null;
     }
 
+    // A sign-in handle such as "joel.dickson" as a name people read: "Joel Dickson". Dots become spaces and each word starts
+    // with a capital (the rest is left as it is). A value that already has a space is a name someone wrote, so it is only trimmed.
+    public static string FromHandle(string value)
+    {
+        var trimmed = value.Trim();
+        if (trimmed.Any(char.IsWhiteSpace))
+        {
+            return trimmed;
+        }
+
+        var words = trimmed.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length == 0
+            ? trimmed
+            : string.Join(' ', words.Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
+    }
+
     private static bool IsRefused(char c)
         => char.IsControl(c) || (c != ZeroWidthJoiner && char.GetUnicodeCategory(c) == UnicodeCategory.Format);
 }

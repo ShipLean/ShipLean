@@ -60,6 +60,7 @@ public sealed partial class MeetingStore
             throw ApiException.Validation("A meeting's duration must be more than zero minutes.", "durationMinutes");
         }
 
+        var source = MeetingSources.Parse(request.Source);
         var externalId = ExternalIdOf(request.ExternalId);
         ValidateExternalId(externalId);
         var matches = await matcher.MatchAsync(projectId, request.Attendees ?? [], cancellationToken);
@@ -83,7 +84,7 @@ public sealed partial class MeetingStore
                 InsertWorkItemSql, new { id, projectId, reserved.Number, key, type = MeetingType, title, stateId, actor = currentUser.Id, at }, transaction, cancellationToken: cancellationToken));
             await connection.ExecuteAsync(new CommandDefinition(
                 InsertMeetingSql,
-                new { id, startedAt = request.StartedAt.ToUniversalTime(), durationMinutes = request.DurationMinutes, source = request.Source, externalId, transcript = request.Transcript, summary = request.Summary },
+                new { id, startedAt = request.StartedAt.ToUniversalTime(), durationMinutes = request.DurationMinutes, source = source is { } known ? MeetingSources.ToStored(known) : null, externalId, transcript = request.Transcript, summary = request.Summary },
                 transaction, cancellationToken: cancellationToken));
             for (var i = 0; i < matches.Count; i++)
             {
@@ -98,6 +99,11 @@ public sealed partial class MeetingStore
                 new { id, actor = currentUser.Id, at, agentName = AgentStamp.Of(currentAgent), changes = JsonSerializer.Serialize(changes, PersistedJson.Options) },
                 transaction, cancellationToken: cancellationToken));
             await transaction.CommitAsync(cancellationToken);
+        }
+
+        if (source is { } added)
+        {
+            TrackSourceSet(projectId, AddAction, MeetingSources.ToStored(added));
         }
 
         await events.PublishAsync(new WorkItemCreated(projectId, id, key, WorkItemTypeId.Meeting, null));

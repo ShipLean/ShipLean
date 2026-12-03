@@ -17,7 +17,7 @@ export function ColumnHeader({ column, flashes }: { column: BoardColumnDto; flas
       data-column={column.id}
       data-over={column.overLimit}
       data-flashes={flashes}
-      className="board-header relative grid min-w-0 content-start gap-0.5 rounded-control border border-edge border-t-2 py-[5px] pr-1.5 pl-2 touch:gap-1 touch:px-2.5 touch:py-2"
+      className="relative grid min-w-0 content-start gap-0.5 rounded-control border border-edge border-t-2 py-[5px] pr-1.5 pl-2 touch:gap-1 touch:px-2.5 touch:py-2"
       style={
         column.overLimit
           ? {

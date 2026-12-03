@@ -145,7 +145,8 @@ public abstract class UserDirectoryContract
     {
         var user = await Directory.FindOrCreateAsync("prefix.person@example.test", name);
 
-        user.Name.ShouldBe("prefix.person");
+        user.Name.ShouldBe("Prefix Person");
+        user.Initials.ShouldBe("PP");
     }
 
     private static readonly string TooLong = new('x', 101);
@@ -156,7 +157,7 @@ public abstract class UserDirectoryContract
     {
         var user = await Directory.FindOrCreateAsync("rejected.name@example.test", name);
 
-        user.Name.ShouldBe("rejected.name");
+        user.Name.ShouldBe("Rejected Name");
     }
 
     [Test]
@@ -164,7 +165,7 @@ public abstract class UserDirectoryContract
     {
         var user = await Directory.FindOrCreateAsync("too.long@example.test", TooLong);
 
-        user.Name.ShouldBe("too.long");
+        user.Name.ShouldBe("Too Long");
     }
 
     [TestCase("bad\u0007name")]
@@ -194,7 +195,7 @@ public abstract class UserDirectoryContract
     {
         var user = await Directory.FindOrCreateAsync(new string('y', 150) + "@example.test", null);
 
-        user.Name.ShouldBe(new string('y', 100));
+        user.Name.ShouldBe("Y" + new string('y', 99));
     }
 
     [Test]
@@ -219,6 +220,26 @@ public abstract class UserDirectoryContract
         found.Name.ShouldBe("Renamed Person");
         found.Initials.ShouldBe("RP");
         (await Directory.GetAsync(existing.Id)).ShouldBe(found);
+    }
+
+    [Test]
+    public async Task FindOrCreate_WhenNameIsAHandle_ShouldTidyIt()
+    {
+        var user = await Directory.FindOrCreateAsync("handle.person@example.test", "handle.person");
+
+        user.Name.ShouldBe("Handle Person");
+        user.Initials.ShouldBe("HP");
+    }
+
+    [Test]
+    public async Task FindOrCreate_WhenNameNullAndStoredNameIsTheRawEmailPrefix_ShouldTidyIt()
+    {
+        var existing = await ArrangeUserAsync(new UserSpec { Name = "legacy.person" });
+
+        var found = await Directory.FindOrCreateAsync(existing.Email, null);
+
+        found.Name.ShouldBe("Legacy Person");
+        found.Initials.ShouldBe("LP");
     }
 
     [Test]

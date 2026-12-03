@@ -29,7 +29,7 @@ public class MeetingListLabelsTests : ApiFixture
         await using var connection = await OpenDatabaseAsync();
         // Sun 29 Nov 20:00 UTC is Mon 30 Nov 03:00 in +07, so it belongs to the current week there but not in UTC.
         await new MeetingBuilder(SeedIds.Projects.Arch).WithTitle("Labels zone edge").StartedAt(SundayNight)
-            .WithSummary("\n  \nFirst line here\nSecond line").WithDuration(30).WithSource("Teams").InsertAsync(connection);
+            .WithSummary("\n  \nFirst line here\nSecond line").WithDuration(30).WithSource(MeetingSource.Other).InsertAsync(connection);
         await new MeetingBuilder(SeedIds.Projects.Arch).WithTitle("Labels last week").StartedAt(LastWeek)
             .WithSummary(LongLine).InsertAsync(connection);
         await new MeetingBuilder(SeedIds.Projects.Arch).WithTitle("Labels old").StartedAt(LastYear).InsertAsync(connection);
@@ -72,7 +72,7 @@ public class MeetingListLabelsTests : ApiFixture
     {
         var items = await ListAsync(TimeZoneInfo.Utc);
 
-        (items["Labels zone edge"].SummaryLine, items["Labels zone edge"].DurationMinutes, items["Labels zone edge"].Source).ShouldBe(("First line here", 30, "Teams"));
+        (items["Labels zone edge"].SummaryLine, items["Labels zone edge"].DurationMinutes, items["Labels zone edge"].Source).ShouldBe(("First line here", 30, (MeetingSource?)MeetingSource.Other));
     }
 
     [Test]

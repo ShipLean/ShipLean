@@ -50,7 +50,7 @@ public class McpGatewayEmailTests : McpFixture
             """,
             new { email });
         row.Count.ShouldBe(1);
-        row.Name.ShouldBe("gateway.person");
+        row.Name.ShouldBe("Gateway Person");
         row.Email.ShouldBe(email);
     }
 

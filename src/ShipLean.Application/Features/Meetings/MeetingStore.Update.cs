@@ -231,6 +231,10 @@ public sealed partial class MeetingStore
         return ([.. changes.Where(c => c.MemberId is not null && existing[c.Position].MemberId is null).Select(c => c.MemberId!.Value)], history);
     }
 
+    // A meeting given a source, or a new one: provider is the stored value (plaud or other), never free text.
+    private void TrackSourceSet(Guid projectId, string action, string stored)
+        => Track(UsageEventNames.MeetingSourceSet, projectId, action, new Dictionary<string, object> { [UsageProps.Provider] = stored });
+
     private void TrackEdits(Guid projectId, UpdateMeetingRequest request, LockedMeeting current, int attendeesResolved)
     {
         var textEdited = (request.Transcript is { } transcript && transcript != current.Transcript)
@@ -238,6 +242,11 @@ public sealed partial class MeetingStore
         if (textEdited)
         {
             Track(UsageEventNames.MeetingTranscriptEdited, projectId, UpdateAction);
+        }
+
+        if (request.Source is not null && SourceAfter(request.Source, current.Source) is { } source && source != current.Source)
+        {
+            TrackSourceSet(projectId, UpdateAction, source);
         }
 
         for (var resolved = 0; resolved < attendeesResolved; resolved++)
@@ -250,13 +259,13 @@ public sealed partial class MeetingStore
     private const string UpdateAction = "update";
 
     // The tool or API action that made the event: add_meeting or Meetings.Add, update_meeting or Meetings.Update.
-    private void Track(string name, Guid projectId, string action)
+    private void Track(string name, Guid projectId, string action, Dictionary<string, object>? properties = null)
     {
         var viaAgent = AgentStamp.Of(currentAgent) is not null;
         var apiAction = action == AddAction ? "Add" : "Update";
         usage.Track(new UsageEvent(
             name, viaAgent ? UsageSurface.Mcp : UsageSurface.Web, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
-            viaAgent ? $"tool:{action}_meeting" : $"api:Meetings.{apiAction}", time.GetUtcNow(), new Dictionary<string, object>()));
+            viaAgent ? $"tool:{action}_meeting" : $"api:Meetings.{apiAction}", time.GetUtcNow(), properties ?? []));
     }
 
     private static FieldChange Edited(string field)
@@ -267,7 +276,7 @@ public sealed partial class MeetingStore
 
     private static string? NullIfEmpty(string text) => text.Length == 0 ? null : text;
 
-    // A blank source clears it (the dialog's empty field); null leaves it as it is.
+    // As stored. A blank source clears it (the dialog's None); null leaves it as it is; anything else is a MeetingSource value in any case.
     private static string? SourceAfter(string? requested, string? current)
     {
         if (requested is null)
@@ -275,7 +284,7 @@ public sealed partial class MeetingStore
             return current;
         }
 
-        return string.IsNullOrWhiteSpace(requested) ? null : requested.Trim();
+        return MeetingSources.Parse(requested) is { } source ? MeetingSources.ToStored(source) : null;
     }
 
     private sealed record LockedMeeting(Guid Id, Guid ProjectId, int Revision, string Title, DateTimeOffset StartedAt, int? DurationMinutes, string? Source, string? ExternalId, string Summary, string Transcript);

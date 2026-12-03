@@ -238,7 +238,7 @@ function AnalyticsForm({ saved }: { saved: AnalyticsSettings }) {
           <span
             role={test.data.ok ? 'status' : 'alert'}
             data-testid={settingsTestIds.analyticsTestResult}
-            className={test.data.ok ? 'text-ok' : 'text-alert'}
+            className={test.data.ok ? 'text-good' : 'text-alert'}
           >
             {test.data.message}
           </span>

@@ -19,7 +19,7 @@ export function DemoChapters({ demo, player }: DemoProps) {
     seconds,
   );
   return (
-    <section aria-label="Chapters" className="min-w-0 rounded-panel border border-edge bg-surface">
+    <section aria-label="Chapters" className="min-w-0 rounded-panel border border-edge bg-panel">
       <header className="flex min-h-9 items-center gap-2 border-b border-edge px-3">
         <h2 className="text-[length:var(--text-base)] font-semibold">Chapters</h2>
         <span className="text-[length:var(--text-xs)] text-ink-muted">{chapters.length}</span>

@@ -1,10 +1,12 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Prompts;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Contracts.Mcp;
@@ -97,6 +99,40 @@ public class PromptReadsTests : ApiFixture
         prompts.ShouldAllBe(p => p.WhenRuns != "" && p.ServedBy != "" && p.ReadBy != "");
         Find(page, PromptKey.Brief).Placeholders.ShouldBe(PlanPlaceholders.Brief);
         page.CustomCount.ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Page_ShouldServeTheSaveRules()
+    {
+        var page = await PageAsync(SeedIds.Projects.Empt);
+
+        page.Rules.ShouldBe(new PromptRulesDto(MaxNoteLength: 200, NoteRequired: false, MaxTextBytes: 65_536));
+    }
+
+    // SHIP-2444: the note limit the page serves is the one a save enforces (validation is 400, ApiErrorCodes).
+    [Test]
+    public async Task Save_WhenNoteAtAndOverTheServedLimit_ShouldSaveAtAndRefuseOver()
+    {
+        Guid project;
+        await using (var database = await OpenDatabaseAsync())
+        {
+            project = (await ArrangedProject.CreateAsync(database, (SeedIds.Users.Joel, ProjectRole.Admin))).Id;
+        }
+
+        var rules = (await PageAsync(project)).Rules;
+
+        using (var over = await Api.PostJsonAsync(Route(project, "/work/versions"), new { text = "Over text.", note = new string('n', rules.MaxNoteLength + 1), source = "editor" }))
+        {
+            over.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await over.Content.ReadAsStringAsync());
+            var error = await ApiClient.ReadApiErrorAsync(over);
+            error.Code.ShouldBe(ApiErrorCodes.Validation);
+            error.Field.ShouldBe("note");
+        }
+
+        using var atLimit = await Api.PostJsonAsync(Route(project, "/work/versions"), new { text = "At text.", note = new string('n', rules.MaxNoteLength), source = "editor" });
+        atLimit.IsSuccessStatusCode.ShouldBeTrue(await atLimit.Content.ReadAsStringAsync());
+        var history = await GetAsync<PromptHistoryDto>(Route(project, "/work/history"));
+        history.Versions.Single().Note.Length.ShouldBe(rules.MaxNoteLength);
     }
 
     [Test]

@@ -118,6 +118,15 @@ test('Summary_WhenEditIsChosenInTheHeaderToggle_ShouldSwapTheTextForTheEditorAnd
   await expect(page.getByTestId(viewIds.summaryText)).toBeVisible();
 });
 
+test('Transcript_WhenTheSourceIsOther_ShouldNotNameIt', async ({ mount, page }) => {
+  await stubMeetingPage(page, undefined, { ...shotMeeting, source: 'other' });
+  await mount(<AppRoutes />, MEETING_ROUTE);
+
+  const section = page.getByTestId(ids.slotMeetingTranscript);
+  await expect(section.getByTestId(editIds.transcriptCounts)).toHaveText('16 lines · 273 words');
+  await expect(section).not.toContainText('gave it');
+});
+
 test('Transcript_WhenCollapsed_ShouldShowCountsSourceAndTheOpeningLine', async ({
   mount,
   page,
@@ -127,7 +136,7 @@ test('Transcript_WhenCollapsed_ShouldShowCountsSourceAndTheOpeningLine', async (
 
   const section = page.getByTestId(ids.slotMeetingTranscript);
   await expect(section.getByTestId(editIds.transcriptCounts)).toHaveText('16 lines · 273 words');
-  await expect(section).toContainText('As Zoom gave it');
+  await expect(section).toContainText('As Plaud gave it');
   await expect(section.getByTestId(editIds.transcriptToggle)).toHaveText('Show');
   await expect(section.getByTestId(editIds.transcriptPreview)).toHaveText(
     "Collapsed: transcripts are long. Priya Shah opens with “Okay, we're recording. This is the Checkout v2 design review. Mei, do…”",

@@ -21,7 +21,7 @@ public class MeetingDetailsTests : SeededAcceptanceTest
         await view.DetailsDate.FillAsync("2026-11-18");
         await view.DetailsTime.FillAsync("16:20");
         await view.DetailsDuration.FillAsync("75");
-        await view.DetailsSource.FillAsync("Teams");
+        await view.DetailsSource.SelectOptionAsync("other");
         var saved = await Page.RunAndWaitForResponseAsync(
             async () => await view.DetailsSave.ClickAsync(),
             response => response.Request.Method == "PATCH");
@@ -33,7 +33,7 @@ public class MeetingDetailsTests : SeededAcceptanceTest
         await Expect(view.HeaderDate).ToHaveTextAsync("Wed 18 Nov 2026");
         await Expect(view.HeaderTime).ToHaveTextAsync(", 16:20–17:35");
         await Expect(view.HeaderDuration).ToHaveTextAsync("75 min");
-        await Expect(view.HeaderSource).ToHaveTextAsync("Teams");
+        await Expect(view.HeaderSource).ToHaveTextAsync("Other");
         await view.EditDetails.ClickAsync();
         await Expect(view.DetailsDate).ToHaveValueAsync("2026-11-18");
         await Expect(view.DetailsTime).ToHaveValueAsync("16:20");
@@ -58,5 +58,26 @@ public class MeetingDetailsTests : SeededAcceptanceTest
         await Expect(view.HeaderExternalId).ToHaveTextAsync("rec-41b9e0");
         await view.EditDetails.ClickAsync();
         await Expect(view.DetailsExternalId).ToHaveValueAsync("rec-41b9e0");
+    }
+
+    [Test]
+    public async Task EditDetails_WhenAPlaudFileIdIsSet_ShouldLinkTheRecordingAfterReload()
+    {
+        var shell = new ShellFrame(Page);
+        var view = new MeetingViewPage(Page);
+        await shell.OpenAsync(MeetingsShell.MeetingPath("SHIP", "SHIP-88"));
+
+        await view.EditDetails.ClickAsync();
+        await view.DetailsSource.SelectOptionAsync("plaud");
+        await view.DetailsExternalId.FillAsync("f_01a2c4e6");
+        var saved = await Page.RunAndWaitForResponseAsync(
+            async () => await view.DetailsSave.ClickAsync(),
+            response => response.Request.Method == "PATCH");
+        saved.Status.ShouldBe(200);
+
+        await Page.ReloadAsync();
+        await Expect(view.HeaderSource).ToHaveTextAsync("Plaud");
+        await Expect(view.HeaderExternalLink).ToHaveTextAsync("Open in Plaud ↗");
+        await Expect(view.HeaderExternalLink).ToHaveAttributeAsync("href", "https://web.plaud.ai/file/01a2c4e6");
     }
 }

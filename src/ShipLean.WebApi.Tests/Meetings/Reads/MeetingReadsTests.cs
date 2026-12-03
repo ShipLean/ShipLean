@@ -26,7 +26,7 @@ public class MeetingReadsTests : ApiFixture
         await using var connection = await OpenDatabaseAsync();
         var feature = await new WorkItemBuilder(SeedIds.Projects.Pay).WithType("feature").InsertAsync(connection);
         _early = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Kickoff").StartedAt(Day).WithSummary("Agreed the **vault** contract").WithTranscript("Zebra crossing secret")
-            .WithDuration(45).WithSource("Plaud").WithAttendee("Joel", SeedIds.Users.Joel).WithAttendee("Speaker 3").InsertAsync(connection)).Key;
+            .WithDuration(45).WithSource(MeetingSource.Plaud).WithAttendee("Joel", SeedIds.Users.Joel).WithAttendee("Speaker 3").InsertAsync(connection)).Key;
         _middle = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Vendor call").StartedAt(Day.AddDays(1).AddHours(5)).LinkedTo(feature).WithAttendee("Priya Shah").InsertAsync(connection)).Key;
         _late = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Retro").StartedAt(Day.AddDays(3)).LinkedTo(feature, meetingIsSource: false).WithAttendee("speaker 3").WithAttendee("alex lower").InsertAsync(connection)).Key;
         _removed = (await new MeetingBuilder(SeedIds.Projects.Pay).WithTitle("Deleted one").StartedAt(Day.AddDays(2)).WithAttendee("Ghost Writer").Removed().InsertAsync(connection)).Key;
@@ -63,7 +63,7 @@ public class MeetingReadsTests : ApiFixture
             () => meeting.StartedAt.ShouldBe(Day),
             () => meeting.StartedAtLabel.ShouldBe("Mon 19 Oct, 09:10"),
             () => meeting.DurationMinutes.ShouldBe(45),
-            () => meeting.Source.ShouldBe("Plaud"),
+            () => meeting.Source.ShouldBe(MeetingSource.Plaud),
             () => meeting.Summary.ShouldBe("Agreed the **vault** contract"),
             () => meeting.Attendees.Select(a => (a.Position, a.Name, a.MemberId == null)).ShouldBe([(1, "Joel", false), (2, "Speaker 3", true)]),
             () => meeting.Attendees[0].MemberName.ShouldNotBeNullOrEmpty(),

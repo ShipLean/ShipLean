@@ -19,10 +19,10 @@ interface HealthView {
 }
 
 const HEALTH: Record<BackupHealth, HealthView> = {
-  ok: { title: 'Healthy', tone: 'text-ok' },
-  running: { title: 'Backing up now', tone: 'text-info' },
-  failing: { title: 'Last backup failed', tone: 'text-danger' },
-  overdue: { title: 'Overdue', tone: 'text-warn' },
+  ok: { title: 'Healthy', tone: 'text-good' },
+  running: { title: 'Backing up now', tone: 'text-notice' },
+  failing: { title: 'Last backup failed', tone: 'text-alert' },
+  overdue: { title: 'Overdue', tone: 'text-caution' },
   neverRun: { title: 'No backups yet', tone: 'text-ink-muted' },
   notConfigured: { title: 'Not set up', tone: 'text-ink-muted' },
 };

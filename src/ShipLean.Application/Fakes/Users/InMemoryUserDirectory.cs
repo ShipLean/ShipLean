@@ -52,10 +52,11 @@ public sealed class InMemoryUserDirectory(InMemoryUsers users) : IUserDirectory
             {
                 return Task.FromResult(users.Add(cleanEmail, usable ?? UserInput.NameFromEmail(cleanEmail), passwordHash: null));
             }
-            if (usable is not null && row.Name != usable)
+            var signInName = usable ?? (row.Name == UserInput.EmailPrefix(cleanEmail) ? UserInput.NameFromEmail(cleanEmail) : null);
+            if (signInName is not null && row.Name != signInName)
             {
-                row.Name = usable;
-                row.Initials = Initials.From(usable);
+                row.Name = signInName;
+                row.Initials = Initials.From(signInName);
                 row.UpdatedAt = users.Clock.GetUtcNow();
             }
             return Task.FromResult(row.ToDto(users.Clock));

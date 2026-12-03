@@ -11,7 +11,7 @@ public sealed record MeetingListItemDto(
     string WeekLabel,
     string? SummaryLine,
     int? DurationMinutes,
-    string? Source,
+    MeetingSource? Source,
     string? ExternalId,
     IReadOnlyList<MeetingAttendeeDto> Attendees,
     int LinkCount,

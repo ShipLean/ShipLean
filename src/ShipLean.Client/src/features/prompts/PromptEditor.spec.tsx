@@ -141,16 +141,27 @@ test('PromptEditor_WhenNoNote_ShouldStillAllowSave', async ({ mount, page }) => 
 test('PromptEditor_WhenOver64KB_ShouldDisableSave', async ({ mount, page }) => {
   await open(page, mount);
 
-  // 21,846 characters are 65,538 UTF-8 bytes: under 64K characters, over 64 KB.
-  await page.getByTestId(ids.editorText).fill('€'.repeat(21846));
+  // The served limit (64 KB) in 3-byte euro signs: one sign over is 65,538 UTF-8 bytes, under 64K characters.
+  const euros = Math.floor(adminPage.rules.maxTextBytes / 3);
+  await page.getByTestId(ids.editorText).fill('€'.repeat(euros + 1));
   await page.getByTestId(ids.editorNote).fill('Big');
 
   await expect(page.getByTestId(ids.editorSizeMeter)).toHaveAttribute('data-state', 'over');
   await expect(page.getByTestId(ids.editorSave)).toBeDisabled();
 
-  await page.getByTestId(ids.editorText).fill('€'.repeat(21845));
+  await page.getByTestId(ids.editorText).fill('€'.repeat(euros));
   await expect(page.getByTestId(ids.editorSizeMeter)).toHaveAttribute('data-state', 'warn');
   await expect(page.getByTestId(ids.editorSave)).toBeEnabled();
+});
+
+// SHIP-2444: the note limit comes from the page's served rules, not a copy in the client.
+test('PromptEditor_ShouldLimitTheNoteToTheServedMaximum', async ({ mount, page }) => {
+  await open(page, mount);
+
+  await expect(page.getByTestId(ids.editorNote)).toHaveAttribute(
+    'maxlength',
+    String(adminPage.rules.maxNoteLength),
+  );
 });
 
 test('PromptEditor_WhenServerRefusesText_ShouldShowTheErrorAndKeepTheEdits', async ({

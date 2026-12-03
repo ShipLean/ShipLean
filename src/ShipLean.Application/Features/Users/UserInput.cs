@@ -19,13 +19,18 @@ public static class UserInput
         return email.Length > MaxEmail ? throw ApiException.Validation($"The email can have at most {MaxEmail} characters.") : email;
     }
 
-    // The name when the name rules accept it, else null.
+    // A name a sign-in brings (the proxy's name header, Google's profile name) when the name rules accept it, else null. A
+    // handle such as "joel.dickson" is tidied to "Joel Dickson" (DisplayName.FromHandle).
     public static string? UsableName(string? value)
-        => DisplayName.Problem(value) is null ? value!.Trim() : null;
+        => DisplayName.Problem(value) is null ? DisplayName.FromHandle(value!) : null;
 
-    // The part of an email before the @, for a user who arrives without a name.
-    // Control and invisible formatting characters are dropped and the rest cut to the name limit, so it is always a valid name.
-    public static string NameFromEmail(string cleanEmail)
+    // The name for a user who arrives without one: the part of the email before the @, tidied ("joel.dickson" -> "Joel Dickson").
+    public static string NameFromEmail(string cleanEmail) => DisplayName.FromHandle(EmailPrefix(cleanEmail));
+
+    // The part of an email before the @ as it is, which is what a user who arrived without a name was called before names
+    // were tidied. Control and invisible formatting characters are dropped and the rest cut to the name limit, so it is always
+    // a valid name.
+    public static string EmailPrefix(string cleanEmail)
     {
         var local = new string(cleanEmail[..cleanEmail.IndexOf('@')]
             .Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format).ToArray());
