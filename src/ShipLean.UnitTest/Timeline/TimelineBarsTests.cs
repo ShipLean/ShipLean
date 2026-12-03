@@ -527,6 +527,51 @@ public class TimelineBarsTests
     }
 
     [Test]
+    public void Build_WhenAllWorkEndedWeeksAgoAndFeatureStillOpen_ShouldEndTheAxisAtTheLastClose()
+    {
+        // SHIP-2457: the axis spans the work, not up to today, once nothing is in flight.
+        var f = Facts().WithFeature("SHIP-99", "F", "Active", StateCategory.InProgress).WithTask("SHIP-3", "SHIP-1", "Diamond", Ana);
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 12);
+        f.WithMove("SHIP-2", T0.AddHours(20), "Closed", StateCategory.Completed);
+        f.WithMove("SHIP-3", T0.AddHours(30), "Closed", StateCategory.Completed);
+
+        var scale = TimelineBars.Build(f.Build(), T0.AddDays(40), TimeZoneInfo.Utc).Scale;
+
+        scale.Start.ShouldBe(T0);
+        scale.EndHours.ShouldBe(48);
+        scale.Days.Count.ShouldBe(2);
+        scale.NowHours.ShouldBeNull();
+    }
+
+    [Test]
+    public void Build_WhenFeatureClosedWeeksAfterItsWork_ShouldEndTheAxisAtTheLastClose()
+    {
+        var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed);
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 30);
+        f.WithMove("SHIP-99", T0.AddDays(30), "Done", StateCategory.Completed);
+
+        var scale = TimelineBars.Build(f.Build(), T0.AddDays(40), TimeZoneInfo.Utc).Scale;
+
+        scale.EndHours.ShouldBe(48);
+        scale.NowHours.ShouldBeNull();
+    }
+
+    [Test]
+    public void Build_WhenReviewedAfterItsLastClose_ShouldKeepTheReviewOnTheAxis()
+    {
+        var f = Facts();
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 12);
+        f.WithReview("SHIP-2", T0.AddHours(50), ReviewVerdict.Approved, Tom, null, null);
+
+        var scale = TimelineBars.Build(f.Build(), T0.AddDays(40), TimeZoneInfo.Utc).Scale;
+
+        scale.EndHours.ShouldBe(72);
+    }
+
+    [Test]
     public void Build_WhenNothingStarted_ShouldDrawAsOfDay()
     {
         var scale = Build(Facts()).Scale;
