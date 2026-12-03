@@ -59,7 +59,7 @@ public sealed class TempoTraceLoader(IHttpClientFactory clients, InspectionOptio
             {
                 continue;
             }
-            var hits = StoreRequests.Items(traces).Select(t => StoreRequests.Text(StoreRequests.Member(t, "traceID"))).ToList();
+            var hits = StoreRequests.Items(traces).Select(StoreRequests.SearchTraceId).ToList();
             truncated |= hits.Count >= SearchLimit;
             ids.AddRange(hits.Where(id => !ids.Contains(id, StringComparer.Ordinal)));
         }
