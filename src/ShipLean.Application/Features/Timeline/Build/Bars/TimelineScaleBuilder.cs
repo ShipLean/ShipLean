@@ -6,14 +6,18 @@ namespace ShipLean.Application.Features.Timeline.Build.Bars;
 
 // The chart's time axis (C1): calendar days in the viewer's zone from the first start to the last end, weekends marked, sprint bands
 // clipped to the days drawn. Sets the lens's origin, so call it before any hour offset is made.
+// SHIP-2457: the axis spans the work. It ends on the day of the last bar end, diamond, review or commit; only while a bar is in flight does it run on
+// to now (the Feature's finish once it is finished), and only then is the now line drawn. With nothing started it is the as-of day.
 internal static class TimelineScaleBuilder
 {
     public static TimelineScaleDto Build(
-        TimelineLens lens, TimelineFacts facts, DateTimeOffset? firstAt, DateTimeOffset? lastAt, DateTimeOffset? finishedAt)
+        TimelineLens lens, TimelineFacts facts, DateTimeOffset? firstAt, DateTimeOffset? lastAt, bool inFlight, DateTimeOffset? finishedAt)
     {
         var zone = lens.Zone;
         var first = DisplayDate.DayOf(firstAt ?? lens.AsOf, zone);
-        var last = finishedAt is null ? DisplayDate.DayOf(lens.AsOf, zone) : DisplayDate.DayOf(finishedAt.Value, zone);
+        var runsToNow = firstAt is null || inFlight;
+        var openUntil = finishedAt ?? lens.AsOf;
+        var last = DisplayDate.DayOf(runsToNow ? openUntil : lastAt ?? openUntil, zone);
         if (lastAt is { } latest && DisplayDate.DayOf(latest, zone) > last)
         {
             last = DisplayDate.DayOf(latest, zone);
@@ -46,7 +50,7 @@ internal static class TimelineScaleBuilder
             }
         }
 
-        var nowHours = finishedAt is null ? lens.HoursAt(lens.AsOf) : (double?)null;
+        var nowHours = finishedAt is null && runsToNow ? lens.HoursAt(lens.AsOf) : (double?)null;
         return new TimelineScaleDto(lens.Origin, endHours, nowHours, days, sprints);
     }
 }
