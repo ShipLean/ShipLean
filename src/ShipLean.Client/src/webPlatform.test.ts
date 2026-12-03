@@ -132,6 +132,7 @@ test('webPlatform_ShouldSendSameOriginCookieRequestsWithNoAuthHeaders', async ()
   expect(url).toBe('/api/things');
   expect(init.credentials).toBe('same-origin');
   expect(init.headers).toEqual({
+    Accept: 'application/json',
     [client.CLIENT_HEADER]: client.clientId,
     [VIEWPORT_HEADER]: 'desktop',
   });
