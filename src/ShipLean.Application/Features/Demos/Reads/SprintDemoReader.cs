@@ -40,14 +40,14 @@ public sealed class SprintDemoReader(
     {
         var now = time.GetUtcNow();
         SprintDemoRow row;
-        SessionRow? session;
+        SprintDemoSessionRow? session;
         IReadOnlyDictionary<Guid, FileRow> files;
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
             row = await connection.QuerySingleOrDefaultAsync<SprintDemoRow>(new CommandDefinition(
                 $"SELECT {SprintDemoRow.Columns} {SprintDemoRow.From} WHERE s.id = @sprintId", new { sprintId }, cancellationToken: cancellationToken))
                 ?? throw ApiException.NotFound("That sprint was not found.");
-            session = row.DemoWorkItemId is { } itemId ? await LatestSessionAsync(connection, itemId, cancellationToken) : null;
+            session = row.DemoWorkItemId is { } itemId ? await SprintDemoLatestSession.ReadAsync(connection, itemId, cancellationToken) : null;
             files = await FilesAsync(connection, row, cancellationToken);
         }
 
@@ -84,22 +84,6 @@ public sealed class SprintDemoReader(
         return new SprintDemoNumbersDto(figures.Committed, figures.Completed, features.Count);
     }
 
-    private static async Task<SessionRow?> LatestSessionAsync(NpgsqlConnection connection, Guid itemId, CancellationToken cancellationToken)
-        => await connection.QuerySingleOrDefaultAsync<SessionRow>(new CommandDefinition(
-            $"""
-            SELECT s.state, s.state IN {AgentSessionLiveStates.Sql} AS live, coalesce(s.ended_at, s.last_activity_at) AS endedAt, s.end_reason AS endReason,
-                   s.end_detail AS endDetail, last.body AS message
-            FROM agent_session s
-            LEFT JOIN LATERAL (
-                SELECT a.body FROM agent_activity a
-                WHERE a.session_id = s.id AND a.type IN ('response', 'error') AND a.replaced_at IS NULL
-                ORDER BY a.created_at DESC, a.id DESC LIMIT 1
-            ) last ON true
-            WHERE s.work_item_id = @itemId
-            ORDER BY (s.state IN {AgentSessionLiveStates.Sql}) DESC, s.created_at DESC, s.id DESC LIMIT 1
-            """,
-            new { itemId }, cancellationToken: cancellationToken));
-
     // Only live files of the demo's own item: a pointer to an archived file, or to another item's, reads as no file.
     private static async Task<IReadOnlyDictionary<Guid, FileRow>> FilesAsync(NpgsqlConnection connection, SprintDemoRow row, CancellationToken cancellationToken)
     {
@@ -114,7 +98,7 @@ public sealed class SprintDemoReader(
             new { ids, itemId }, cancellationToken: cancellationToken))).ToDictionary(f => f.Id);
     }
 
-    private SprintDemoRunDto? RunOf(SprintDemoRow row, SessionRow? session, DateTimeOffset now)
+    private SprintDemoRunDto? RunOf(SprintDemoRow row, SprintDemoSessionRow? session, DateTimeOffset now)
     {
         // The three come from one join, so they are set together.
         if (row is not { ItemKey: { } key, ItemTitle: { } title, ItemType: { } type })
@@ -136,7 +120,7 @@ public sealed class SprintDemoReader(
             requestedBy);
     }
 
-    private static string SessionStateOf(SessionRow session) => session.Live ? session.State : "ended";
+    private static string SessionStateOf(SprintDemoSessionRow session) => session.Live ? session.State : "ended";
 
     private string? ExpiryLabel(DateTimeOffset? expires, DateTimeOffset now)
     {
@@ -276,8 +260,6 @@ public sealed class SprintDemoReader(
             ? new SprintDemoActionsDto(false, AgentStartMessages.For(block), retry, warning)
             : new SprintDemoActionsDto(true, null, retry, warning);
     }
-
-    private sealed record SessionRow(string State, bool Live, DateTimeOffset EndedAt, string? EndReason, string? EndDetail, string? Message);
 
     private sealed record FileRow(Guid Id, string Name, long SizeBytes);
 

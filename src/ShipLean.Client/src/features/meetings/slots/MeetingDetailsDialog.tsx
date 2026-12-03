@@ -1,5 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import type { MeetingDto } from '@shiplean/core/api/meetings';
+import {
+  meetingSourceLabels,
+  meetingSources,
+  type MeetingDto,
+  type MeetingSource,
+} from '@shiplean/core/api/meetings';
 import { Dialog } from '../../../components/Dialog';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { CONFLICT_MESSAGE } from '../edit/MeetingTextEditor';
@@ -15,12 +20,13 @@ function snapshot(meeting: MeetingDto) {
     date: meeting.startedDate,
     time: meeting.startedTime,
     duration: meeting.durationMinutes?.toString() ?? '',
-    source: meeting.source ?? '',
+    source: (meeting.source ?? '') as MeetingSource | '',
+    externalId: meeting.externalId ?? '',
   };
 }
 
 // Edit details: title, start (a date and a time as the viewer reads them; the server reads them in the viewer's zone, so the
-// browser never builds an instant), duration and source. Saves the revision it opened at and only what changed (nothing changed: no request); a stale one is answered with a message and
+// browser never builds an instant), duration, source (None, Plaud or Other) and external ID. Saves the revision it opened at and only what changed (nothing changed: no request); a stale one is answered with a message and
 // the meeting reloaded under the dialog.
 export function MeetingDetailsDialog({
   projectId,
@@ -41,6 +47,7 @@ export function MeetingDetailsDialog({
   const [time, setTime] = useState(base.time);
   const [duration, setDuration] = useState(base.duration);
   const [source, setSource] = useState(base.source);
+  const [externalId, setExternalId] = useState(base.externalId);
   const [conflict, setConflict] = useState<string | null>(null);
   // The revision a save was refused at: once the reload brings a newer one the dialog opens afresh on the latest values.
   const [conflictAt, setConflictAt] = useState<number | null>(null);
@@ -53,6 +60,7 @@ export function MeetingDetailsDialog({
     setTime(latest.time);
     setDuration(latest.duration);
     setSource(latest.source);
+    setExternalId(latest.externalId);
   }
 
   const minutes = duration.trim() === '' ? null : Number(duration);
@@ -66,14 +74,15 @@ export function MeetingDetailsDialog({
     if (!valid || update.isPending) return;
     setConflict(null);
     const newTitle = title.trim();
-    const newSource = source.trim();
+    const newExternalId = externalId.trim();
     const startChanged = date !== base.date || time !== base.time;
     const changes = {
       title: newTitle !== base.title ? newTitle : null,
       startedLocalDate: startChanged ? date : null,
       startedLocalTime: startChanged ? time : null,
       durationMinutes: duration.trim() !== base.duration ? minutes : null,
-      source: newSource !== base.source ? newSource : null,
+      source: source !== base.source ? source : null,
+      externalId: newExternalId !== base.externalId ? newExternalId : null,
     };
     if (Object.values(changes).every((value) => value === null)) {
       onClose();
@@ -195,14 +204,31 @@ export function MeetingDetailsDialog({
           </label>
           <label className="grid gap-1 text-[length:var(--text-sm)]">
             <span className="font-semibold">Source</span>
-            <input
+            <select
               data-testid={ids.detailsSource}
               className={fieldClass}
               value={source}
-              onChange={(event) => setSource(event.target.value)}
-            />
+              onChange={(event) => setSource(event.target.value as MeetingSource | '')}
+            >
+              <option value="">None</option>
+              {meetingSources.map((value) => (
+                <option key={value} value={value}>
+                  {meetingSourceLabels[value]}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
+        <label className="grid gap-1 text-[length:var(--text-sm)]">
+          <span className="font-semibold">External ID</span>
+          <input
+            data-testid={ids.detailsExternalId}
+            className={`${fieldClass} font-[family-name:var(--font-mono)]`}
+            value={externalId}
+            placeholder="Its ID in the tool it came from"
+            onChange={(event) => setExternalId(event.target.value)}
+          />
+        </label>
       </form>
     </Dialog>
   );

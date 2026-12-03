@@ -44,7 +44,7 @@ public class ReportTaskAnswersTests : ReportTestBase
         var (item, mine) = await TaskWithCommentAsync(task);
         var (_, theirs) = await TaskWithCommentAsync(NextTask());
 
-        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done","answered_comments":[{"id":"{{mine}}","reply":"Done"},{"id":"{{theirs}}","reply":"Done"}]}""");
+        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}},"answered_comments":[{"id":"{{mine}}","reply":"Done"},{"id":"{{theirs}}","reply":"Done"}]}""");
 
         reply.IsToolError().ShouldBeTrue();
         var error = reply.Structured().GetProperty("error");

@@ -6,7 +6,8 @@ using ShipLean.Contracts.TaskChanges;
 namespace ShipLean.TestSupport.TaskChanges;
 
 // An in-memory ICodeHost over real git patches kept in TaskChanges/repos/<owner>/<name>/ (repo.json, patches/<sha>.patch,
-// ranges/<base>..<head>.patch), made with git in a scratch repository. Nothing touches the network.
+// ranges/<base>..<head>.patch), made with git in a scratch repository, and files/<ref>/<path> for file reads. Nothing touches
+// the network.
 //   acme/storefront: a root commit (Root) and three that follow one another (First, Second, Third), plus OtherBranch,
 //     a commit on another branch dated between First and Second. Missing is a sha the repository does not have.
 //   acme/payments: one commit (Payments.Only).
@@ -77,6 +78,19 @@ public sealed class FakeCodeHost : ICodeHost
         return Task.FromResult(File.Exists(file)
             ? new PatchRead(CommitReadStatus.Found, File.ReadAllText(file))
             : new PatchRead(CommitReadStatus.Missing, null));
+    }
+
+    // A file is files/<ref>/<path> under the repository's folder, so a ref or path the folder lacks is Missing.
+    public Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
+    {
+        if (!Repos.Value.TryGetValue(repo.Path, out var fake) || !fake.Readable)
+        {
+            return Task.FromResult(new FileRead(CommitReadStatus.Unreadable, null));
+        }
+        var file = Path.Combine(ReposDirectory, repo.Path, "files", gitRef, path);
+        return Task.FromResult(RepoFilePath.IsPlain(path) && File.Exists(file)
+            ? new FileRead(CommitReadStatus.Found, File.ReadAllText(file))
+            : new FileRead(CommitReadStatus.Missing, null));
     }
 
     // The meta of a commit the fake has, for a test that arranges rows (CodeChangesSeed). Throws when there is none.

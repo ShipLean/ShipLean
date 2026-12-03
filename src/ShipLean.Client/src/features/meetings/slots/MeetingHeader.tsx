@@ -1,5 +1,6 @@
 import { useState, type FunctionComponent } from 'react';
 import { Link } from 'react-router-dom';
+import { meetingSourceLabels } from '@shiplean/core/api/meetings';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { showToast } from '../../../components/toastStore';
@@ -19,7 +20,7 @@ const dot = (
 );
 
 // "← Meetings" (desktop only; the phone's top bar goes back), the type badge, key and title with Edit details and Copy link on the
-// right, then "<day> 2026, <start>–<end> · <n> min · <source> · Added by <name> through add_meeting, <when>", as in the mock-up
+// right, then "<day> 2026, <start>–<end> · <n> min · <source> · <external ID> and "Open in <source> ↗" when the source has a deep link · Added by <name> through add_meeting, <when>", as in the mock-up
 // (design/screens/meeting.html). Every label is made by the server in the viewer's zone.
 export const MeetingHeader: FunctionComponent<MeetingHeaderProps> = ({ project, meetingKey }) => {
   const meeting = useMeeting(meetingKey).data;
@@ -96,7 +97,30 @@ export const MeetingHeader: FunctionComponent<MeetingHeaderProps> = ({ project, 
             {meeting.source === null ? null : (
               <>
                 {dot}
-                <span data-testid={ids.headerSource}>{meeting.source}</span>
+                <span data-testid={ids.headerSource}>{meetingSourceLabels[meeting.source]}</span>
+              </>
+            )}
+            {meeting.externalId === null ? null : (
+              <>
+                {dot}
+                <code
+                  data-testid={ids.headerExternalId}
+                  title={`External ID: ${meeting.externalId}`}
+                  className="max-w-[16rem] truncate font-[family-name:var(--font-mono)] text-[length:var(--text-sm)]"
+                >
+                  {meeting.externalId}
+                </code>
+                {meeting.externalUrl === null || meeting.source === null ? null : (
+                  <a
+                    data-testid={ids.headerExternalLink}
+                    href={meeting.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-signal no-underline hover:underline"
+                  >
+                    Open in {meetingSourceLabels[meeting.source]} ↗
+                  </a>
+                )}
               </>
             )}
             {dot}

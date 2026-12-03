@@ -303,7 +303,6 @@ public static class SettingsTestIds
     public const string GeneralRepoUrl = "settings-general-repo-url";
     public const string GeneralRepoBaseBranch = "settings-general-repo-base-branch";
     // Profile, proxy mode
-    public const string ProfileNameReadOnly = "settings-profile-name-read-only";
     public const string ProfileEmailSource = "settings-profile-email-source";
 
     // Users admin, proxy mode

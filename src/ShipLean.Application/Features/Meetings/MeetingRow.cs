@@ -8,12 +8,14 @@ namespace ShipLean.Application.Features.Meetings;
 
 // One row of the shared meeting read, with its attendees as the JSON the query built. Maps to the two DTOs. The Added fields are read
 // for a single meeting only (ToDto); a list row has them null.
+// Source is as stored ('plaud', 'other').
 internal sealed record MeetingRow(
     string Key,
     string Title,
     DateTimeOffset StartedAt,
     int? DurationMinutes,
     string? Source,
+    string? ExternalId,
     string? Summary,
     string? Transcript,
     bool HasTranscript,
@@ -38,8 +40,8 @@ internal sealed record MeetingRow(
 
     public MeetingDto ToDto(IViewerZone zone) => new(
         Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.DayYear(StartedAt, zone.Zone), TimeRangeLabel(zone),
-        DisplayDate.DayOf(StartedAt, zone.Zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), DisplayDate.Time(StartedAt, zone.Zone), DurationMinutes, Source, Summary, Transcript, HasTranscript,
-        TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
+        DisplayDate.DayOf(StartedAt, zone.Zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), DisplayDate.Time(StartedAt, zone.Zone), DurationMinutes, MeetingSources.FromStored(Source), ExternalId,
+        MeetingSources.ExternalUrl(MeetingSources.FromStored(Source), ExternalId), Summary, Transcript, HasTranscript, TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
         AddedByName, AddedByAgent is null ? null : AddMeetingTool, DisplayDate.DayTime(AddedAt!.Value, zone.Zone),
         ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}",
         TranscriptLineCount, TranscriptWordCount, TranscriptPreview);
@@ -53,7 +55,7 @@ internal sealed record MeetingRow(
 
     public MeetingListItemDto ToListItem(IViewerZone zone, DateTimeOffset now) => new(
         Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.WeekLabel(StartedAt, now, zone.Zone), SummaryLine(),
-        DurationMinutes, Source, ParseAttendees(), LinkCount, AttachmentCount);
+        DurationMinutes, MeetingSources.FromStored(Source), ExternalId, ParseAttendees(), LinkCount, AttachmentCount);
 
     // The first non-blank line of the summary, cut to 140 characters.
     private string? SummaryLine()

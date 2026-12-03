@@ -81,7 +81,7 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
               No attachments.
             </span>
           ) : (
-            <div className="grid overflow-hidden rounded-md border border-edge bg-surface">
+            <div className="grid overflow-hidden rounded-md border border-edge bg-panel">
               {attachmentGroups.map(({ kind, title, hint }) => {
                 const ofThisKind = ofKind(list, kind);
                 return ofThisKind.length === 0 ? null : (

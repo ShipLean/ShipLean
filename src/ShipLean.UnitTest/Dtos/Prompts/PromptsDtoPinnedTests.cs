@@ -57,6 +57,17 @@ public class PromptsDtoPinnedTests
         prompts.Count(prompt => prompt["sectionErrors"]!.GetValue<int>() > 0).ShouldBe(1);
     }
 
+    // SHIP-2444: the save rules the editor reads; a rule change in PromptTextRules changes this pin.
+    [Test]
+    public void Page_WhenFixture_ShouldCarryTheSaveRules()
+    {
+        var rules = Read("prompts-page.json")["rules"]!;
+
+        rules["maxNoteLength"]!.GetValue<int>().ShouldBe(200);
+        rules["noteRequired"]!.GetValue<bool>().ShouldBeFalse();
+        rules["maxTextBytes"]!.GetValue<int>().ShouldBe(65_536);
+    }
+
     [Test]
     public void Page_WhenFixture_ShouldTakeEveryPatchFromThePatchCases()
     {

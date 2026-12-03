@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import projectFixture from '../../../../../../../../ShipLean.TestSupport/DtoFixtures/projects/project.json' with { type: 'json' };
+import sprintsFixture from '../../../../../../../../ShipLean.TestSupport/DtoFixtures/sprints/sprints.json' with { type: 'json' };
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import type { SprintDto } from '@shiplean/core/api/sprints';
 import { ByWorkItemHarness } from '../../../../ct/ByWorkItemHarness';
@@ -10,8 +12,9 @@ import { retrosTestIds as ids } from '../../../../testIds';
 // Regenerate the shots with scripts/update-page-shots.sh src/features/retros/sprint/views/byWorkItem/ct/ByWorkItem.phone.spec.tsx.
 
 const THEMES = ['light', 'dark'] as const;
-const project = { id: 'p1', key: 'SHIP' } as ProjectDto;
-const sprint = { id: 'sprint-24', name: 'Sprint 24' } as SprintDto;
+const project: ProjectDto = { ...projectFixture, role: 'member' };
+// Sprint 24 from the pinned list, under the id the mounted route names.
+const sprint: SprintDto = { ...(sprintsFixture[1] as SprintDto), id: 'sprint-24' };
 const mountOptions = { hooksConfig: { route: '/p/SHIP/sprints/sprint-24/retro?view=item' } };
 const element = <ByWorkItemHarness project={project} sprint={sprint} retro={sprintRetro} />;
 

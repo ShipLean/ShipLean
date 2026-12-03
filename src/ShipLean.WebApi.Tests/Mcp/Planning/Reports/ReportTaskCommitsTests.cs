@@ -28,7 +28,7 @@ public class ReportTaskCommitsTests : ReportTestBase
     {
         var task = NextTask();
 
-        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done","commits":[{"repo":"{{Store}}","sha":"{{FakeCodeHost.Shas.First}}","subject":"Price"}]}""");
+        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}},"commits":[{"repo":"{{Store}}","sha":"{{FakeCodeHost.Shas.First}}","subject":"Price"}]}""");
 
         reply.IsToolError().ShouldBeFalse(reply.ResultText());
         var stored = await CommitsOfAsync(task);
@@ -45,7 +45,7 @@ public class ReportTaskCommitsTests : ReportTestBase
         var task = NextTask();
         var url = $"https://github.com/acme/storefront/commit/{FakeCodeHost.Shas.First}";
 
-        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done","commits":[{"sha":"{{FakeCodeHost.Shas.First[..8]}}","url":"{{url}}"}]}""");
+        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}},"commits":[{"sha":"{{FakeCodeHost.Shas.First[..8]}}","url":"{{url}}"}]}""");
 
         reply.IsToolError().ShouldBeFalse(reply.ResultText());
         (await CommitsOfAsync(task)).Select(c => (c.Repo.Name, c.Sha)).ShouldBe([(FakeCodeHost.Storefront, FakeCodeHost.Shas.First)]);
@@ -58,7 +58,7 @@ public class ReportTaskCommitsTests : ReportTestBase
         var task = NextTask();
 
         var reply = await ReportAsync($$"""
-            {"item":"{{task}}","status":"done","commits":[
+            {"item":"{{task}}","status":"done",{{TestsRun}},"commits":[
               {"repo":"{{Store}}","sha":"{{FakeCodeHost.Shas.First}}"},
               {"repo":"{{Secret}}","sha":"{{FakeCodeHost.Shas.First}}","subject":"Hidden"}]}
             """);
@@ -77,7 +77,7 @@ public class ReportTaskCommitsTests : ReportTestBase
         var task = NextTask();
 
         var reply = await ReportAsync($$"""
-            {"item":"{{task}}","status":"done","commits":[
+            {"item":"{{task}}","status":"done",{{TestsRun}},"commits":[
               {"repo":"{{Store}}","sha":"{{FakeCodeHost.Shas.First}}"},
               {"repo":"{{Payments}}","sha":"{{FakeCodeHost.Shas.Missing}}"}]}
             """);
@@ -93,7 +93,7 @@ public class ReportTaskCommitsTests : ReportTestBase
     {
         var task = NextTask();
 
-        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done","commits":[{"repo":"git.example.test/acme/ship","sha":"abc1234def"}]}""");
+        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}},"commits":[{"repo":"git.example.test/acme/ship","sha":"abc1234def"}]}""");
 
         reply.IsToolError().ShouldBeFalse(reply.ResultText());
         NotAdded(reply).ShouldBe([("abc1234def", "git.example.test/acme/ship", "repo_unreadable")]);

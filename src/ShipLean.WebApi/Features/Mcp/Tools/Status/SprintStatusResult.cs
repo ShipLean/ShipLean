@@ -5,6 +5,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Status;
 
 // Dates are yyyy-MM-dd. DaysLeft is set only while the sprint is running. Capacity is the team's entered total (null when
 // none is entered); Velocity and WorkingDays are the sprint's stored velocity (null on an old points-only sprint) and its working-day count. Trend compares the last burndown point with the ideal line: ahead, on_track or behind.
+// DemoStatus is the sprint's demo status as the Demo tab shows it, camelCase: none, closable, requested, working, ready, failed or blocked.
 internal sealed record SprintStatusResult(
     string? Project,
     string OpenUrl,
@@ -25,7 +26,8 @@ internal sealed record SprintStatusResult(
     [property: JsonPropertyName("burndown")] IReadOnlyList<SprintStatusResult.BurndownEntry> Burndown,
     [property: JsonPropertyName("states")] IReadOnlyList<SprintStatusResult.StateGroup> States,
     [property: JsonPropertyName("blocked")] IReadOnlyList<SprintStatusResult.StatusItem> Blocked,
-    [property: JsonPropertyName("unparented_tasks")] IReadOnlyList<SprintStatusResult.StatusItem> UnparentedTasks) : McpResult(Project, OpenUrl)
+    [property: JsonPropertyName("unparented_tasks")] IReadOnlyList<SprintStatusResult.StatusItem> UnparentedTasks,
+    [property: JsonPropertyName("demo_status")] string DemoStatus) : McpResult(Project, OpenUrl)
 {
     // Days is what the member has (their typed days, else the sprint's default), null on an old points-only sprint (no stored velocity); Points is their share of the capacity.
     internal sealed record CapacityMember(

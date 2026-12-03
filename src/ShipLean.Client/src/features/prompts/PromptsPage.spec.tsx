@@ -175,7 +175,7 @@ test('PromptsPage_WhenLoadFails_ShouldOfferRetry', async ({ mount, page }) => {
 
 test('WaysOfWorkingHeader_WhenTwoCustoms_ShouldSayTwoCustom', async ({ mount, page }) => {
   await listRoutes(page);
-  await mount(<PromptsHarness project={{ ...adminProject, name: 'Storefront' }} />, at());
+  await mount(<PromptsHarness project={adminProject} />, at());
 
   await expect(page.getByTestId(ids.header)).toContainText(
     'The prompts agents in Storefront get, in the order they meet them',

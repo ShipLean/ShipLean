@@ -1,5 +1,7 @@
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Meetings;
+using ShipLean.Contracts.Meetings;
 
 namespace ShipLean.TestSupport.Builders;
 
@@ -14,6 +16,7 @@ public sealed class MeetingBuilder(Guid projectId)
     private DateTimeOffset _startedAt = new(2026, 10, 19, 9, 10, 0, TimeSpan.Zero);
     private int? _durationMinutes;
     private string? _source;
+    private string? _externalId;
     private string? _transcript;
     private string? _summary;
     private bool _removed;
@@ -36,9 +39,15 @@ public sealed class MeetingBuilder(Guid projectId)
         return this;
     }
 
-    public MeetingBuilder WithSource(string source)
+    public MeetingBuilder WithExternalId(string externalId)
     {
-        _source = source;
+        _externalId = externalId;
+        return this;
+    }
+
+    public MeetingBuilder WithSource(MeetingSource source)
+    {
+        _source = MeetingSources.ToStored(source);
         return this;
     }
 
@@ -92,8 +101,8 @@ public sealed class MeetingBuilder(Guid projectId)
 
         var id = await builder.InsertAsync(connection);
         await connection.ExecuteAsync(
-            "INSERT INTO meeting (work_item_id, started_at, duration_minutes, source, transcript, summary) VALUES (@id, @startedAt, @durationMinutes, @source, @transcript, @summary)",
-            new { id, startedAt = _startedAt.ToUniversalTime(), durationMinutes = _durationMinutes, source = _source, transcript = _transcript, summary = _summary });
+            "INSERT INTO meeting (work_item_id, started_at, duration_minutes, source, external_id, transcript, summary) VALUES (@id, @startedAt, @durationMinutes, @source, @externalId, @transcript, @summary)",
+            new { id, startedAt = _startedAt.ToUniversalTime(), durationMinutes = _durationMinutes, source = _source, externalId = _externalId, transcript = _transcript, summary = _summary });
         for (var i = 0; i < _attendees.Count; i++)
         {
             await connection.ExecuteAsync(

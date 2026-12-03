@@ -27,7 +27,7 @@ public sealed partial class MeetingStore
         """;
 
     private const string ColumnsHead = """
-        SELECT w.key, w.title, m.started_at AS StartedAt, m.duration_minutes AS DurationMinutes, m.source, m.summary,
+        SELECT w.key, w.title, m.started_at AS StartedAt, m.duration_minutes AS DurationMinutes, m.source, m.external_id AS ExternalId, m.summary,
                CASE WHEN @includeTranscript THEN m.transcript END AS transcript,
                coalesce(m.transcript <> '', false) AS HasTranscript,
         """;
@@ -64,6 +64,7 @@ public sealed partial class MeetingStore
          WHERE w.project_id = @projectId
            AND (@from::timestamptz IS NULL OR m.started_at >= @from)
            AND (@to::timestamptz IS NULL OR m.started_at <= @to)
+           AND (@externalId::text IS NULL OR m.external_id = @externalId)
            AND (@attendeeId::uuid IS NULL AND @attendeeText::text IS NULL OR EXISTS (
                 SELECT 1 FROM meeting_attendee a
                 WHERE a.work_item_id = m.work_item_id AND (a.user_id = @attendeeId OR lower(a.name_text) = lower(@attendeeText))))

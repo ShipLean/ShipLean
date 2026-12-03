@@ -298,7 +298,6 @@ export const settingsTestIds = {
   generalRepoUrl: 'settings-general-repo-url',
   generalRepoBaseBranch: 'settings-general-repo-base-branch',
   // Profile, proxy mode
-  profileNameReadOnly: 'settings-profile-name-read-only',
   profileEmailSource: 'settings-profile-email-source',
   // Users admin, proxy mode
   usersAddProxyNote: 'settings-users-add-proxy-note',

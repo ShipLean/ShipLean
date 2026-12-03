@@ -6,7 +6,7 @@ using ShipLean.Contracts.TaskChanges;
 
 namespace ShipLean.Application.Features.TaskChanges.Hosts;
 
-// Commits and patches from the v4 API of the configured GitLab (GitLabUrl), with the GitLabToken as PRIVATE-TOKEN when that
+// Commits, patches and files from the v4 API of the configured GitLab (GitLabUrl), with the GitLabToken as PRIVATE-TOKEN when that
 // address is https. GitLab hands back a diff per file as JSON, so the unified text is rebuilt here, with the git headers.
 public sealed class GitLabCodeHost(IHttpClientFactory clients, IIntegrationSettings settings) : ICodeHost
 {
@@ -63,6 +63,18 @@ public sealed class GitLabCodeHost(IHttpClientFactory clients, IIntegrationSetti
 
     public Task<PatchRead> ReadRangePatchAsync(RepoRef repo, string baseSha, string headSha, CancellationToken cancellationToken = default)
         => PatchAsync(repo, $"repository/compare?from={Uri.EscapeDataString(baseSha)}&to={Uri.EscapeDataString(headSha)}", wrapped: true, cancellationToken);
+
+    // The raw file API: the path is one encoded segment. A missing file and a missing ref both answer 404 from a readable project.
+    public async Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
+    {
+        if (!RepoFilePath.IsPlain(path))
+        {
+            return new FileRead(CommitReadStatus.Missing, null);
+        }
+
+        var (reply, status) = await GetAsync(repo, $"repository/files/{Uri.EscapeDataString(path)}/raw?ref={Uri.EscapeDataString(gitRef)}", cancellationToken);
+        return reply is { Ok: true } ? new FileRead(CommitReadStatus.Found, reply.Body) : new FileRead(status, null);
+    }
 
     // The git unified text of the files: for each, the headers git prints, then GitLab's hunks.
     private static string UnifiedText(IEnumerable<GitLabFileDiff> files)

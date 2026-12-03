@@ -28,7 +28,7 @@ public class MeetingsHttpContractTests : ApiFixture
 
     private static readonly string[] MeetingProperties =
     [
-        "key", "title", "startedAt", "startedAtLabel", "startedDayLabel", "timeRangeLabel", "startedDate", "startedTime", "durationMinutes", "source", "summary", "transcript", "hasTranscript",
+        "key", "title", "startedAt", "startedAtLabel", "startedDayLabel", "timeRangeLabel", "startedDate", "startedTime", "durationMinutes", "source", "externalId", "externalUrl", "summary", "transcript", "hasTranscript",
         "transcriptEditedAt", "transcriptEditedAtLabel", "transcriptEditedBy", "addedByName", "addedVia", "addedAtLabel", "attendees", "linkCount", "attachmentCount", "revision", "openUrl",
         "transcriptLineCount", "transcriptWordCount", "transcriptPreview",
     ];
@@ -59,7 +59,7 @@ public class MeetingsHttpContractTests : ApiFixture
 
         var list = await ReadAsync(response);
         var item = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("key").GetString() == _key);
-        item.EnumerateObject().Select(p => p.Name).ShouldBe(["key", "title", "startedAt", "startedAtLabel", "weekLabel", "summaryLine", "durationMinutes", "source", "attendees", "linkCount", "attachmentCount"], ignoreOrder: true);
+        item.EnumerateObject().Select(p => p.Name).ShouldBe(["key", "title", "startedAt", "startedAtLabel", "weekLabel", "summaryLine", "durationMinutes", "source", "externalId", "attendees", "linkCount", "attachmentCount"], ignoreOrder: true);
         list.EnumerateObject().Select(p => p.Name).ShouldBe(["items", "total", "textAttendees"], ignoreOrder: true);
         list.GetProperty("total").GetInt32().ShouldBe(list.GetProperty("items").GetArrayLength());
     }

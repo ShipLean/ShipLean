@@ -130,7 +130,7 @@ export function AddLinkForm({
         <span
           data-testid={ids.addLinkError}
           role="alert"
-          className="text-[length:var(--text-xs)] text-danger"
+          className="text-[length:var(--text-xs)] text-alert"
         >
           {general}
         </span>

@@ -41,7 +41,7 @@ export function FeatureLinksSection(props: FeatureRegionProps) {
         <div
           data-testid={ids.linksLoadFailed}
           role="alert"
-          className="flex items-center gap-2 text-[length:var(--text-sm)] text-danger"
+          className="flex items-center gap-2 text-[length:var(--text-sm)] text-alert"
         >
           Links could not be loaded.
           <button

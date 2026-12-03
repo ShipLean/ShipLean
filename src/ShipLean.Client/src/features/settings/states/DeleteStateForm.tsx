@@ -22,7 +22,7 @@ export function DeleteStateForm({
   return (
     <div
       data-testid={settingsTestIds.stateDeleteForm}
-      className="flex flex-wrap items-center gap-2 touch:flex-col touch:items-stretch border-t border-edge bg-panel-sunken px-3 py-2 text-[length:var(--text-sm)]"
+      className="flex flex-wrap items-center gap-2 touch:flex-col touch:items-stretch border-t border-edge bg-sunken px-3 py-2 text-[length:var(--text-sm)]"
     >
       <span className="text-ink">
         Delete <b>{row.name}</b>? {items} work {items === 1 ? 'item moves' : 'items move'} to:

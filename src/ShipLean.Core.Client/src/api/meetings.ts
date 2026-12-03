@@ -3,6 +3,18 @@
 // Meetings off refuses every call here with the ApiError code `meetings_disabled`.
 import { api } from './client';
 
+/** The tool a meeting came from (C# MeetingSource). `other` is any tool ShipLean doesn't know; a new provider is added here and in C#. */
+export type MeetingSource = 'plaud' | 'other';
+
+/** Every source in the order a picker lists them. */
+export const meetingSources: readonly MeetingSource[] = ['plaud', 'other'];
+
+/** The source's name as shown ("Plaud"). */
+export const meetingSourceLabels: Readonly<Record<MeetingSource, string>> = {
+  plaud: 'Plaud',
+  other: 'Other',
+};
+
 /** One attendee. `name` is the speaker as transcribed; `memberId` and `memberName` are set together when a project member. */
 export interface MeetingAttendeeDto {
   position: number;
@@ -25,7 +37,11 @@ export interface MeetingDto {
   /** The start in the viewer's zone as a time input holds it ("14:10"). */
   startedTime: string;
   durationMinutes: number | null;
-  source: string | null;
+  source: MeetingSource | null;
+  /** The meeting's ID in the tool it came from, such as a recording ID; unique among a project's meetings. */
+  externalId: string | null;
+  /** The original in its tool (a Plaud recording's page), set when the source has a deep link and there is an external ID. */
+  externalUrl: string | null;
   /** Markdown. */
   summary: string | null;
   /** Null unless asked for (`includeTranscript`); `hasTranscript` says whether there is one. */
@@ -64,7 +80,9 @@ export interface MeetingListItemDto {
   /** The summary's first line (at most 140 characters), null without a summary. */
   summaryLine: string | null;
   durationMinutes: number | null;
-  source: string | null;
+  source: MeetingSource | null;
+  /** The meeting's ID in the tool it came from, such as a recording ID; unique among a project's meetings. */
+  externalId: string | null;
   attendees: MeetingAttendeeDto[];
   linkCount: number;
   attachmentCount: number;
@@ -84,7 +102,10 @@ export interface AddMeetingRequest {
   title: string;
   startedAt: string;
   durationMinutes: number | null;
-  source: string | null;
+  /** Any case is accepted ("Plaud"); another value is a validation error. */
+  source: MeetingSource | null;
+  /** Optional; one another meeting of the project already has is a 409 `external_id_taken` naming it. Blank clears it on an update. */
+  externalId?: string | null;
   transcript: string | null;
   summary: string | null;
   /** Names as transcribed; the server matches each to a project member. */
@@ -117,7 +138,10 @@ export interface UpdateMeetingRequest {
   title: string | null;
   startedAt: string | null;
   durationMinutes: number | null;
-  source: string | null;
+  /** `''` clears it. */
+  source: MeetingSource | '' | null;
+  /** Optional; one another meeting of the project already has is a 409 `external_id_taken` naming it. Blank clears it on an update. */
+  externalId?: string | null;
   summary: string | null;
   transcript: string | null;
   attendees: MeetingAttendeeChange[] | null;
@@ -145,6 +169,8 @@ export interface MeetingFilter {
   attendee?: string;
   unlinked?: boolean;
   words?: string;
+  /** An exact match: finds the meeting an import already added. */
+  externalId?: string;
 }
 
 export const meetingsKeys = {
@@ -157,7 +183,7 @@ export const meetingsKeys = {
 /** GET api/projects/{projectId}/meetings. */
 export const listMeetings = (projectId: string, filter: MeetingFilter = {}) => {
   const params = new URLSearchParams();
-  for (const name of ['from', 'to', 'attendee', 'words'] as const) {
+  for (const name of ['from', 'to', 'attendee', 'words', 'externalId'] as const) {
     const value = filter[name];
     if (value) params.set(name, value);
   }

@@ -22,6 +22,8 @@ public static class MeetingsViewTestIds
     public const string HeaderDuration = "meeting-header-duration";
 
     public const string HeaderSource = "meeting-header-source";
+    public const string HeaderExternalId = "meeting-header-external-id";
+    public const string HeaderExternalLink = "meeting-header-external-link";
 
     public const string HeaderBack = "meeting-header-back";
 
@@ -40,6 +42,7 @@ public static class MeetingsViewTestIds
     public const string DetailsDuration = "meeting-details-duration";
 
     public const string DetailsSource = "meeting-details-source";
+    public const string DetailsExternalId = "meeting-details-external-id";
 
     public const string DetailsSave = "meeting-details-save";
 

@@ -64,14 +64,18 @@ public sealed class UserDirectory(NpgsqlDataSource dataSource, TimeProvider cloc
         var usable = UserInput.UsableName(name);
         var cleanName = usable ?? UserInput.NameFromEmail(cleanEmail);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        // RETURNING gives the id for a create or a rename; an existing user left alone returns no row.
+        // RETURNING gives the id for a create or a rename; an existing user left alone returns no row. A name the person set on
+        // their profile (name_edited_at) is never replaced. Without a name from the sign-in, a stored name that is still the raw
+        // email prefix (how users were named before names were tidied) becomes the tidied one.
         var id = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(
             """
             INSERT INTO app_user (id, email, name, initials, avatar_colour, security_stamp, created_at, updated_at)
             VALUES (@id, @email, @name, @initials, @colour, @stamp, @now, @now)
             ON CONFLICT (lower(email)) DO UPDATE
                 SET name = EXCLUDED.name, initials = EXCLUDED.initials, updated_at = @now
-                WHERE @hasName AND app_user.name IS DISTINCT FROM EXCLUDED.name
+                WHERE app_user.name_edited_at IS NULL
+                  AND (@hasName OR app_user.name = @rawPrefix)
+                  AND app_user.name IS DISTINCT FROM EXCLUDED.name
             RETURNING id
             """,
             new
@@ -84,6 +88,7 @@ public sealed class UserDirectory(NpgsqlDataSource dataSource, TimeProvider cloc
                 stamp = AccountRules.NewStamp(),
                 now = clock.GetUtcNow(),
                 hasName = usable is not null,
+                rawPrefix = UserInput.EmailPrefix(cleanEmail),
             },
             cancellationToken: cancellationToken));
         if (id is { } returned)

@@ -61,6 +61,15 @@ internal static partial class ReportChecks
         CheckNoNulls(acceptanceTests, "acceptance_tests");
     }
 
+    // A done report closes the task, so it must carry its evidence: a commits-only call can't close a task.
+    public static void CheckDoneHasTests(ReportStatus status, IReadOnlyList<string>? testsRun)
+    {
+        if (status == ReportStatus.Done && (testsRun is null || testsRun.All(string.IsNullOrWhiteSpace)))
+        {
+            throw ApiException.Validation("A done report needs tests_run: each test command you ran, with its pass and fail counts.", "tests_run");
+        }
+    }
+
     public static void CheckLinks(IReadOnlyList<ReportCommit> commits, string? prUrl)
     {
         CheckCount(commits.Count, "commits");

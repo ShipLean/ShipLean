@@ -1,5 +1,5 @@
 import { Fragment, useState, type FunctionComponent } from 'react';
-import type { MeetingDto } from '@shiplean/core/api/meetings';
+import { meetingSourceLabels, type MeetingDto } from '@shiplean/core/api/meetings';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { MeetingTextEditor } from '../edit/MeetingTextEditor';
 import { parseTranscript, REDACTED, transcriptOpening } from '../edit/transcriptText';
@@ -146,9 +146,9 @@ export const MeetingTranscript: FunctionComponent<MeetingTranscriptProps> = ({
                 {`${plural(data.transcriptLineCount, 'line')} · ${plural(data.transcriptWordCount, 'word')}`}
               </span>
             ) : null}
-            {data.source ? (
+            {data.source !== null && data.source !== 'other' ? (
               <span className="text-[length:var(--text-xs)] text-ink-muted">
-                {`As ${data.source} gave it`}
+                {`As ${meetingSourceLabels[data.source]} gave it`}
               </span>
             ) : null}
             <span className="flex-1" />

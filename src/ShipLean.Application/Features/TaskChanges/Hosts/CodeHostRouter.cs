@@ -14,5 +14,8 @@ public sealed class CodeHostRouter(GitHubCodeHost github, GitLabCodeHost gitlab)
     public Task<PatchRead> ReadRangePatchAsync(RepoRef repo, string baseSha, string headSha, CancellationToken cancellationToken = default)
         => For(repo).ReadRangePatchAsync(repo, baseSha, headSha, cancellationToken);
 
+    public Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
+        => For(repo).ReadFileAsync(repo, gitRef, path, cancellationToken);
+
     private ICodeHost For(RepoRef repo) => repo.Provider == CodeProvider.Gitlab ? gitlab : github;
 }

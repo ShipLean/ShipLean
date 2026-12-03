@@ -23,13 +23,15 @@ const fromMe = (me: MeDto): IdentityDraft => ({
 export function IdentityForm({ me }: { me: MeDto }) {
   const { proxy } = useSignInMode();
   const [edits, setDraft] = useState<IdentityDraft>(() => fromMe(me));
-  // The provider owns the name: in proxy mode it is always the stored one, even after a rename elsewhere.
-  const draft = proxy ? { ...edits, name: me.name } : edits;
+  // Null until the person types: the name follows the stored one, even after a rename elsewhere (a sign-in).
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const draft = { ...edits, name: typedName ?? me.name };
   const [photoError, setPhotoError] = useState<string | null>(null);
   const picked = draft.pickedFile?.previewUrl;
   useEffect(() => (picked === undefined ? undefined : () => URL.revokeObjectURL(picked)), [picked]);
 
   const { save, saving, error, clearError } = useSaveIdentity(me, () => {
+    setTypedName(null);
     setDraft((d) => ({ ...d, pickedFile: null, removePhoto: false }));
   });
 
@@ -54,6 +56,7 @@ export function IdentityForm({ me }: { me: MeDto }) {
     onDiscard: () => {
       setPhotoError(null);
       clearError();
+      setTypedName(null);
       setDraft(fromMe(me));
     },
   };
@@ -71,10 +74,9 @@ export function IdentityForm({ me }: { me: MeDto }) {
       <div className="grid grid-cols-[130px_minmax(0,1fr)] touch:grid-cols-1">
         <NameField
           name={draft.name}
-          readOnly={proxy}
           onChange={(name) => {
             clearError();
-            setDraft((d) => ({ ...d, name }));
+            setTypedName(name);
           }}
         />
         <PhotoField
