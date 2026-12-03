@@ -20,7 +20,7 @@ INSERT INTO meeting (work_item_id, started_at, duration_minutes, source, transcr
 SELECT '00000005-0000-4000-8001-000000000088', ((CASE extract(isodow FROM (now() AT TIME ZONE 'utc')::date - 1)::int
                                                  WHEN 7 THEN (now() AT TIME ZONE 'utc')::date - 3
                                                  WHEN 6 THEN (now() AT TIME ZONE 'utc')::date - 2
-                                                 ELSE (now() AT TIME ZONE 'utc')::date - 1 END)::timestamp + interval '9 hours') AT TIME ZONE 'utc', 45, 'Plaud',
+                                                 ELSE (now() AT TIME ZONE 'utc')::date - 1 END)::timestamp + interval '9 hours') AT TIME ZONE 'utc', 45, 'plaud',
        E'Joel: Let''s start with checkout. Is the saved card picker ready for the sprint?\nMatt (Contoso): Our side is ready, we only need the sandbox keys.\nJoel: Good. Then Checkout v2 goes into this sprint and sign-in waits.',
        'Checkout v2 goes into the sprint once Contoso sends the sandbox keys; mobile sign-in waits for the next sprint.';
 
