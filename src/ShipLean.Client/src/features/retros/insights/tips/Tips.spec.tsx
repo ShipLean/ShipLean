@@ -78,7 +78,8 @@ test('Tips_WhenOnTheLastRowAndRightColumn_ShouldStayInsideTheWindow', async ({ m
       </div>
     </div>,
   );
-  await page.keyboard.press('Tab');
+  // Focus the chip itself: component tests share a page, so where Tab lands depends on where the last test left focus.
+  await page.getByTestId(ids.retroStatusChip).focus();
   const tip = page.getByRole('tooltip');
   await expect(tip).toBeVisible();
   const box = (await tip.boundingBox())!;

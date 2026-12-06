@@ -360,7 +360,12 @@
         "name": "Server instructions",
         "why": "Sent when the agent connects, before it picks a project. Same for every project, so not editable here."
       }
-    ]
+    ],
+    "rules": {
+      "maxNoteLength": 200,
+      "noteRequired": false,
+      "maxTextBytes": 65536
+    }
   },
   "history": {
     "key": "brief",

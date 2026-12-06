@@ -294,8 +294,11 @@ describe.each(['light', 'dark'] as const)('Work item progress (%s)', (scheme) =>
     await fireEvent.press(screen.getByTestId(ids.progressRetryId));
 
     expect(await screen.findByTestId(ids.progressTallyId('tasks'))).toHaveTextContent('Tasks7/15');
-    // The error and the tally are separate parts of the screen: wait for the error to clear, as for the tally.
+    // The error, the tally and the header's counts line are separate parts of the screen, each watching the board read on
+    // its own and re-rendering in its own turn: wait for each, as for the tally.
     await waitFor(() => expect(screen.queryByTestId(ids.progressErrorId)).toBeNull());
-    expect(screen.getByTestId(ids.progressCountsId)).toHaveTextContent(/ · tasks 7\/15$/);
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.progressCountsId)).toHaveTextContent(/ · tasks 7\/15$/),
+    );
   });
 });
