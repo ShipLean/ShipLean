@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ShipLean.Contracts.Mcp;
+using ShipLean.WebApi.Features.Mcp.Tools.Code;
 using ShipLean.WebApi.Features.Mcp.Tools.Feature;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Orient;
@@ -48,7 +49,8 @@ public sealed record WorkItemResult(
     [property: JsonPropertyName("slug")] string? Slug = null,
     [property: JsonPropertyName("started")] string? Started = null,
     [property: JsonPropertyName("found_before_release")] bool? FoundBeforeRelease = null,
-    [property: JsonPropertyName("meetings")] IReadOnlyList<MeetingLine>? Meetings = null) : McpResult(Project, OpenUrl)
+    [property: JsonPropertyName("meetings")] IReadOnlyList<MeetingLine>? Meetings = null,
+    [property: JsonPropertyName("queued_commits")] IReadOnlyList<QueuedCommitLine>? QueuedCommits = null) : McpResult(Project, OpenUrl)
 {
     public sealed record Criterion(
         [property: JsonPropertyName("text")] string Text,

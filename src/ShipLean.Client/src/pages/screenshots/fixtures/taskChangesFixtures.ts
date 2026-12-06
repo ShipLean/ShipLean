@@ -24,5 +24,6 @@ export const SECTION_EMPTY: TaskCommitsSectionDto = {
   totals: { ...SECTION.totals, commits: 0, files: 0, additions: 0, deletions: 0 },
   filePaths: [],
   openComments: 0,
+  queuedCommits: 0,
   headCommitId: null,
 };

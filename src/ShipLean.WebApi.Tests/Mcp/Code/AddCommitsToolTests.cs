@@ -1,5 +1,6 @@
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Features.TaskChanges.Queue;
 using ShipLean.Contracts.Errors;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
@@ -16,13 +17,57 @@ public class AddCommitsToolTests : McpFixture
 {
     private const string StorefrontHost = "github.com/acme/storefront";
 
+    private readonly FakeCodeHost _host = new();
+    private CodeHostPause _pause = new();
+
     protected override bool WithProbeTools => false;
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         base.ConfigureTestServices!(services);
-        services.AddFakeCodeHost();
+        services.AddFakeCodeHost(_host);
+        services.AddTransient(_ => _pause);
     };
+
+    // A fresh pause per test, so one test's rate limit never queues the next test's commits.
+    [SetUp]
+    public void ResetHost()
+    {
+        _host.Outage = null;
+        _pause = new CodeHostPause();
+    }
+
+    [Test]
+    public async Task AddCommitsTool_WhenHostRateLimits_ShouldQueueAndShowThemOnTheItem()
+    {
+        var key = await NewItemKeyAsync("task");
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+        _host.Outage = 429;
+
+        var reply = await CallToolAsync(token, "add_commits", Args(key, Commit(StorefrontHost, Shas.First)));
+
+        reply.IsToolError().ShouldBeFalse(reply.ResultText());
+        var result = reply.Structured();
+        result.GetProperty("added").GetArrayLength().ShouldBe(0);
+        var queued = result.GetProperty("queued").EnumerateArray().Single();
+        queued.GetProperty("repo").GetString().ShouldBe(Storefront);
+        queued.GetProperty("sha").GetString().ShouldBe(Shas.First);
+        reply.ResultText().ShouldContain("1 queued because the code host is limiting ShipLean's requests");
+        var item = await CallToolAsync(token, "get_work_item", $$"""{"key":"{{key}}"}""");
+        item.Structured().GetProperty("queued_commits").EnumerateArray().Single().GetProperty("sha").GetString().ShouldBe(Shas.First);
+    }
+
+    [Test]
+    public async Task AddCommitsTool_WhenNothingQueued_ShouldLeaveQueuedCommitsOutOfGetWorkItem()
+    {
+        var key = await NewItemKeyAsync("task");
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+        (await CallToolAsync(token, "add_commits", Args(key, Commit(StorefrontHost, Shas.First)))).IsToolError().ShouldBeFalse();
+
+        var item = await CallToolAsync(token, "get_work_item", $$"""{"key":"{{key}}"}""");
+
+        item.Structured().TryGetProperty("queued_commits", out _).ShouldBeFalse();
+    }
 
     [Test]
     public async Task AddCommitsTool_WhenTask_ShouldAddAndReturnSubjects()

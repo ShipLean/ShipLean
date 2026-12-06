@@ -55,6 +55,7 @@ export const taskChangesTestIds = {
   sectionAddSubmit: 'task-changes-section-add-submit',
   sectionAddError: 'task-changes-section-add-error',
   sectionEmpty: 'task-changes-section-empty',
+  sectionQueued: 'task-changes-section-queued',
   reviewBar: 'task-changes-review-bar',
   sectionAddRepo: 'task-changes-section-add-repo',
   diffNoAccess: 'task-changes-diff-no-access',

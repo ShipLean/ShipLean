@@ -56,6 +56,8 @@ export interface TaskCommitsSectionDto {
   totals: TaskCommitTotalsDto;
   filePaths: TaskChangeFilePathDto[];
   openComments: number;
+  /** Commits waiting in the commit queue: the code host was limiting ShipLean's requests when they were sent. */
+  queuedCommits: number;
   /** The id of the newest live commit; null when there are none. */
   headCommitId: string | null;
 }

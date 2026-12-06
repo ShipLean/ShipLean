@@ -293,6 +293,8 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `link_card.refreshed` |  | `LinkCardsRefresh.Refresh` |
 | `task_changes.viewed` |  | `TaskChanges.Page` |
 | `task_commits.added` | `add_commits` | `TaskChanges.AddCommit` |
+| `task_commits.queued` (`count`) |  | system: TaskCommits, when the code host is rate limiting and commits go into the commit queue |
+| `task_commits.queue_resolved` (`reason`: `added`, `skipped`, `missing` or `unreadable`; `wait_seconds`) |  | system: CommitQueueWorker, once per queued commit |
 | `code_comment.added` |  | `TaskChanges.AddComment` |
 | `code_comment.replied` |  | `TaskChanges.ReplyToComment` |
 | `code_comment.resolved` |  | `TaskChanges.ResolveComment` |
@@ -392,6 +394,10 @@ Why (SHIP-1460, D16): if people can read a task's diff, comment on its lines and
 - The same counts against items reopened by hand (`work_item.updated` moving a Completed item back to an open state) in the 4 weeks before launch.
 
 Targets are still to be confirmed.
+
+### Commit queue, weekly
+
+Why (SHIP-2460): commits sent while GitHub is rate limiting used to fail the call (`rate_limited`) and were lost when the agent stopped. Each week, compare `task_commits.queued` (sum of `count`) against `task_commits.added` and the `report_task` events, to see how often the limit is hit; and for `task_commits.queue_resolved`, the share with `reason` `added` or `skipped` and the 95th percentile of `wait_seconds`. The target is every queued commit added within 15 minutes, and no `rate_limited` error on `add_commits` or `report_task`.
 
 ### Prompts, weekly
 

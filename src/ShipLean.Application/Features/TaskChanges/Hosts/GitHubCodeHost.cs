@@ -22,7 +22,7 @@ public sealed class GitHubCodeHost(IHttpClientFactory clients, IIntegrationSetti
         var (reply, status) = await GetAsync(repo, $"commits/{Uri.EscapeDataString(sha)}", JsonMedia, cancellationToken);
         if (reply is not { Ok: true })
         {
-            return new CommitRead(status, null, reply?.Status);
+            return new CommitRead(status, null, reply?.Status, reply?.RetryIn);
         }
 
         GitHubCommit? commit;

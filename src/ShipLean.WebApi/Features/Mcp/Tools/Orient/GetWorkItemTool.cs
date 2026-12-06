@@ -126,7 +126,8 @@ internal sealed class GetWorkItemTool(
             isFeature ? snapshot.Slug : null,
             StartedLabel(snapshot),
             snapshot.Type == WorkItemTypeId.Bug ? snapshot.FoundBeforeRelease : null,
-            meetings);
+            meetings,
+            await ItemCodeReads.QueuedAsync(taskCommits, snapshot.Type, item.Id, cancellationToken));
         return OrientReply.Of(result, $"{result.Key} {result.Title}: {result.State}, revision {result.Revision}, {result.Children.Count} children, {result.Attachments.Count} attachments, {result.Comments.Count} recent comments{AsksSuffix(itemAsks)}.");
     }
 

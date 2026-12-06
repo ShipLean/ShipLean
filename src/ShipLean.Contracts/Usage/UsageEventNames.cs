@@ -70,6 +70,8 @@ public static class UsageEventNames
     public const string LinkCardRefreshed = "link_card.refreshed";
     public const string TaskChangesViewed = "task_changes.viewed";
     public const string TaskCommitsAdded = "task_commits.added";
+    public const string TaskCommitsQueued = "task_commits.queued";
+    public const string TaskCommitsQueueResolved = "task_commits.queue_resolved";
     public const string CodeCommentAdded = "code_comment.added";
     public const string CodeCommentReplied = "code_comment.replied";
     public const string CodeCommentResolved = "code_comment.resolved";

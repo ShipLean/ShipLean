@@ -14,6 +14,7 @@ const EMPTY: TaskCommitsSectionDto = {
   totals: { commits: 0, files: 0, additions: 0, deletions: 0 },
   filePaths: [],
   openComments: 0,
+  queuedCommits: 0,
   headCommitId: null,
 };
 const section = (props: Partial<Parameters<typeof CommitsSection>[0]> = {}) => (
@@ -77,6 +78,19 @@ test('CommitsSection_WhenNoCommitIsFromAnAgent_ShouldHideTheSentByFooter', async
   await mount(section({ section: { ...SECTION, commits } }), route);
   await expect(page.getByTestId(ids.sectionRow).first()).toBeVisible();
   await expect(page.getByTestId(ids.sectionSentBy)).toHaveCount(0);
+});
+
+test('CommitsSection_WhenCommitsAreQueued_ShouldSayTheyAreWaiting', async ({ mount, page }) => {
+  await mount(section({ section: { ...SECTION, queuedCommits: 2 } }), route);
+  await expect(page.getByTestId(ids.sectionQueued)).toHaveText(
+    "2 commits are waiting: the code host is limiting ShipLean's requests, so they are added on their own.",
+  );
+});
+
+test('CommitsSection_WhenNothingIsQueued_ShouldHideTheWaitingLine', async ({ mount, page }) => {
+  await mount(section(), route);
+  await expect(page.getByTestId(ids.sectionRow)).toHaveCount(3);
+  await expect(page.getByTestId(ids.sectionQueued)).toHaveCount(0);
 });
 
 test('CommitsSection_WhenSomeFilesViewed_ShouldFillTheTrackToTheShare', async ({ mount, page }) => {

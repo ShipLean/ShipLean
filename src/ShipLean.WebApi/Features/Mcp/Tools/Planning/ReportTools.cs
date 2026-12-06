@@ -20,6 +20,7 @@ using ShipLean.Contracts.WorkItems;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Planning.Reports;
 using ShipLean.WebApi.Features.Mcp.Resolve;
+using ShipLean.WebApi.Features.Mcp.Tools.Code;
 using ShipLean.WebApi.Features.Mcp.Tools.Work;
 using ShipLean.WebApi.Features.Mcp.Writes;
 
@@ -45,7 +46,7 @@ internal sealed class ReportTools(
     TimeProvider clock)
 {
     [McpServerTool(Name = "report_task"), McpScope(McpScopes.Write)]
-    [Description("Hand in the report for a task of a plan when you stop work on it, in the shape its brief asks for. The report lands as a comment on the task, its commits are added to the task's Changes (each commit with repo and its full sha), the pull request becomes a link on it, and the task moves on. A commit that cannot be added, because its repository is unreadable or the commit is missing, stays a link and is listed in commits_not_added. answered_comments replies to open code comments and resolves them. Done needs tests_run (a done report without it is refused with nothing written) and moves it to the first Completed state. The report comment and the state move are saved together: if the comment can't be written, the task stays where it was. Blocked unassigns it and returns it to the first Proposed state, with your reason. Partial leaves it as it is, or moves it to the first InProgress state if it has not started or was Completed. Each left_undone item becomes an orphan task. A report on a Completed task is accepted: done leaves it there, blocked and partial reopen it. Send it once per stop, done or not. At most 25 commits and 25 left_undone items a call.")]
+    [Description("Hand in the report for a task of a plan when you stop work on it, in the shape its brief asks for. The report lands as a comment on the task, its commits are added to the task's Changes (each commit with repo and its full sha), the pull request becomes a link on it, and the task moves on. A commit that cannot be added, because its repository is unreadable or the commit is missing, stays a link and is listed in commits_not_added. While the code host is limiting ShipLean's requests, commits it would not read yet are listed in commits_queued and put on the task on their own within minutes: don't send them again. answered_comments replies to open code comments and resolves them. Done needs tests_run (a done report without it is refused with nothing written) and moves it to the first Completed state. The report comment and the state move are saved together: if the comment can't be written, the task stays where it was. Blocked unassigns it and returns it to the first Proposed state, with your reason. Partial leaves it as it is, or moves it to the first InProgress state if it has not started or was Completed. Each left_undone item becomes an orphan task. A report on a Completed task is accepted: done leaves it there, blocked and partial reopen it. Send it once per stop, done or not. At most 25 commits and 25 left_undone items a call.")]
     public async Task<CallToolResult> ReportTask(
         [Description("The task's key, such as SHIP-12.")] string item,
         [Description("done, blocked or partial.")] string status,
@@ -107,7 +108,7 @@ internal sealed class ReportTools(
         {
             await codeComments.AnswerAsync(taskId, answers, cancellationToken);
         }
-        var (commitsAdded, notAdded) = await AddCommitsAsync(taskId, resolved, cancellationToken);
+        var (commitsAdded, notAdded, queued) = await AddCommitsAsync(taskId, resolved, cancellationToken);
         var linksAdded = await AddLinksAsync(taskId, notAdded, pr_url, cancellationToken);
         var orphans = await AddOrphansAsync(snapshot.ProjectId, story, task, undone, cancellationToken);
 
@@ -132,8 +133,8 @@ internal sealed class ReportTools(
 
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
         var result = new ReportResult(
-            projectKey, McpOpenUrls.WorkItem(issuer, projectKey, target.Key), target.Key, allStates.Single(s => s.Id == after.StateId).Name, added.Id, linksAdded, orphans, answers.Count, commitsAdded, [.. notAdded.Select(n => n.Entry)]);
-        return PlanningReply.Of(result, $"Report for {target.Key} received; it is now {result.State}.");
+            projectKey, McpOpenUrls.WorkItem(issuer, projectKey, target.Key), target.Key, allStates.Single(s => s.Id == after.StateId).Name, added.Id, linksAdded, orphans, answers.Count, commitsAdded, [.. notAdded.Select(n => n.Entry)], queued);
+        return PlanningReply.Of(result, $"Report for {target.Key} received; it is now {result.State}{QueuedCommitLine.Suffix(queued)}.");
     }
 
     // Parsed one commit at a time, before anything is written: reads only. A repository that is unreadable, or a string that does not parse, leaves the commit unresolved with its reason.
@@ -161,23 +162,26 @@ internal sealed class ReportTools(
     }
 
     // One AddAsync per repository. A repository that is unreadable, or a commit it does not have, keeps its commits as link cards; any other error fails the call.
-    private async Task<(int Added, IReadOnlyList<NotAdded> NotAdded)> AddCommitsAsync(Guid taskId, IReadOnlyList<ResolvedCommit> resolved, CancellationToken cancellationToken)
+    // A commit the code host would not read yet (rate limited) is queued, not a link card: the queue puts it on the task.
+    private async Task<(int Added, IReadOnlyList<NotAdded> NotAdded, IReadOnlyList<QueuedCommitLine> Queued)> AddCommitsAsync(Guid taskId, IReadOnlyList<ResolvedCommit> resolved, CancellationToken cancellationToken)
     {
         var added = 0;
+        var queued = new List<QueuedCommitLine>();
         var notAdded = resolved.Where(r => r.Repo is null).Select(r => new NotAdded(r, new CommitNotAdded(r.Sha, r.Input.Repo?.Trim() ?? r.Url ?? string.Empty, r.Reason!))).ToList();
         foreach (var group in resolved.Where(r => r.Repo is not null).GroupBy(r => r.Repo!))
         {
             try
             {
-                await taskCommits.AddAsync(taskId, [.. group.Select(r => new CommitRef(group.Key.WebUrl, r.Sha))], CommitSource.ReportTask, cancellationToken);
-                added += group.Count();
+                var outcome = await taskCommits.AddAsync(taskId, [.. group.Select(r => new CommitRef(group.Key.WebUrl, r.Sha))], CommitSource.ReportTask, cancellationToken);
+                added += group.Count() - outcome.Queued.Count;
+                queued.AddRange(outcome.Queued.Select(QueuedCommitLine.Of));
             }
             catch (ApiException e) when (e.Code is ApiErrorCodes.RepoUnreadable or ApiErrorCodes.BadSha)
             {
                 notAdded.AddRange(group.Select(r => new NotAdded(r, new CommitNotAdded(r.Sha, group.Key.Name, e.Code))));
             }
         }
-        return (added, notAdded);
+        return (added, notAdded, queued);
     }
 
     // The pull request and each commit that was not added become a link titled by PlanMarkers; an address the task already has, or that this call repeats, is skipped.
