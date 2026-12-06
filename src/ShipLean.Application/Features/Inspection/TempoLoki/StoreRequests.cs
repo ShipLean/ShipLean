@@ -56,16 +56,14 @@ internal static class StoreRequests
     public static string Text(JsonElement value)
         => value.ValueKind == JsonValueKind.String ? value.GetString()! : throw new JsonException("The answer has something other than text where text was expected.");
 
-    // The id of one trace in Tempo's search answer. Search drops a hex id's leading zeros ("27e9…" for "027e9…") while the logs and a fetch
-    // by id carry all 32 digits, so the id is padded back: otherwise one trace is fetched twice under two ids and every span shows twice.
-    public static string SearchTraceId(JsonElement trace)
-    {
-        var id = Text(Member(trace, "traceID"));
-        return id.Length < 32 && id.All(Uri.IsHexDigit) ? id.PadLeft(32, '0') : id;
-    }
-
     public static long Nanos(JsonElement value)
         => long.TryParse(Text(value), NumberStyles.None, CultureInfo.InvariantCulture, out var nanos) ? nanos : throw new JsonException("The answer has a time that is not a number of nanoseconds.");
+
+    // A trace id in the 32-digit lower-case hex form OTLP uses. Tempo's search drops leading zeros (04af… comes back as 4af…) while Loki's
+    // trace_id label keeps them, so without this one trace is two candidates and its spans are read twice (SHIP-2458 CI flake). An id that
+    // is not hex is left as it is.
+    public static string TraceId(string id)
+        => id.Length is > 0 and <= 32 && id.All(char.IsAsciiHexDigit) ? id.ToLowerInvariant().PadLeft(32, '0') : id;
 
     public static long UnixSeconds(DateTimeOffset time) => time.ToUnixTimeSeconds();
 

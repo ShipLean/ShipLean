@@ -51,7 +51,7 @@ public sealed class TempoRunFinder(IHttpClientFactory clients, InspectionOptions
     public async Task<IReadOnlyList<SpanRecord>?> SpansAsync(RunQuery query, string sessionId, IEnumerable<string> knownTraceIds, FindScope scope, CancellationToken ct)
     {
         var traceQl = $"{{ resource.{options.Fields.Project} = {QueryText.TraceQlString(query.ProjectKey)} && .{options.Fields.Session} = {QueryText.TraceQlString(sessionId)} }}";
-        var candidates = knownTraceIds.Concat((await SearchAsync(traceQl, query.From, query.To, query.TenantOverride, scope, ct)).Select(h => h.TraceId)).Distinct(StringComparer.Ordinal);
+        var candidates = knownTraceIds.Select(StoreRequests.TraceId).Concat((await SearchAsync(traceQl, query.From, query.To, query.TenantOverride, scope, ct)).Select(h => h.TraceId)).Distinct(StringComparer.Ordinal);
         var spans = new List<SpanRecord>();
         foreach (var traceId in candidates)
         {
@@ -83,7 +83,7 @@ public sealed class TempoRunFinder(IHttpClientFactory clients, InspectionOptions
             foreach (var trace in StoreRequests.Items(traces))
             {
                 count++;
-                var id = StoreRequests.SearchTraceId(trace);
+                var id = StoreRequests.TraceId(StoreRequests.Text(StoreRequests.Member(trace, "traceID")));
                 found[id] = found.GetValueOrDefault(id) ?? SessionOf(trace);
             }
             if (count >= SearchLimit)

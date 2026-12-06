@@ -22,7 +22,7 @@ public sealed class TempoTraceLoader(IHttpClientFactory clients, InspectionOptio
     public async Task<TraceLoad> LoadAsync(RunQuery query, string sessionId, IEnumerable<string> knownTraceIds, CancellationToken ct)
     {
         var truncated = false;
-        var candidates = new List<string>(knownTraceIds.Distinct(StringComparer.Ordinal));
+        var candidates = new List<string>(knownTraceIds.Select(StoreRequests.TraceId).Distinct(StringComparer.Ordinal));
         var found = await SearchAsync(query, sessionId, ct);
         truncated |= found.Truncated;
         candidates.AddRange(found.TraceIds.Where(id => !candidates.Contains(id, StringComparer.Ordinal)));
@@ -59,7 +59,7 @@ public sealed class TempoTraceLoader(IHttpClientFactory clients, InspectionOptio
             {
                 continue;
             }
-            var hits = StoreRequests.Items(traces).Select(StoreRequests.SearchTraceId).ToList();
+            var hits = StoreRequests.Items(traces).Select(t => StoreRequests.TraceId(StoreRequests.Text(StoreRequests.Member(t, "traceID")))).ToList();
             truncated |= hits.Count >= SearchLimit;
             ids.AddRange(hits.Where(id => !ids.Contains(id, StringComparer.Ordinal)));
         }

@@ -50,6 +50,7 @@ The screens here are reference designs for every page of the v1 domain model: **
 | `screens/agent-runs.html`, `ship-1463-agent-runs.md` | **Agent runs** (SHIP-1463, mockup for approval, not built yet): the runs of Claude Code, OpenAI CLI and Cursor on a Task, read from the team's ClickHouse or Tempo + Loki; the Run page with a waterfall (or an event timeline for log-only agents) and a span detail panel. Desktop only. `?view=task\|run`, `&run=claude\|openai\|cursor`, `&state=empty\|down\|zoom\|errors\|permission\|edit\|hidden\|truncated\|expired`. Screens and decisions D14–D22 (Joel, 14 Nov 2026: no cost and no span comments in v1) in the `.md`. See [Agent runs](#agent-runs-ship-1463). |
 | `screens/inspection.html`, `ship-1398-inspection.md` | **Inspection** (SHIP-1398, mockup for approval, not built yet): a new top-level menu after Retrospectives with Overview, Lead time, Quality and Cost. Mean lead time per task (first Active to last commit) by sprint with a dot per task, quarter roll-ups, the drill-down into one sprint's tasks and Features, escaping bugs (wave 2) and tokens (wave 3). `?view=overview\|leadtime\|period\|quality\|cost\|json`, `&range=6\|q\|lq\|all`, `&cut=feature\|who`, `&p=s23&tab=features&select=<key>`, `&cadence=weeks`, `&coverage=low`, `&wave=1`. Sample data and the view model in `inspection-data.js`; decisions D1–D14 (Joel, 15 Nov 2026) in the `.md`. See [Inspection](#inspection-ship-1398). |
 | `screens/meetings.html`, `screens/meeting.html`, `ship-2339-meetings.md` | **Meetings** (SHIP-2339, mock-ups, being built on `feat/2339-meetings`): a project-level record of each meeting, with its transcript, summary, attendees (members, or names kept as text) and files, linked to the work it touched. The list has search, a date range, an attendee filter and the **No links** queue. The meeting page has the summary, a collapsible transcript with **Redact selection** and a "can't be undone" overwrite, Match… for attendees, Links, Attachments and History. `meetings.html?unlinked\|nomatch\|empty\|off`, `meeting.html?open\|key=SHIP-183\|resolve\|edit\|confirm\|redacted`, `feature.html?links&meetings`, `settings.html?tab=general&meetings`. Decisions D19–D27 (Joel, 30 Nov 2026) are in the `.md`. See [Meetings](#meetings-ship-2339). |
+| `screens/project-note.js`, `screens/project-note.css`, `ship-2459-welcome.md` | **First-time help** (SHIP-2459, mock-ups, not built yet). The **project note** is a corner card the first time you open a project: the current sprint, your work, the team, the project key and MCP URL, and Start here links. In your first project ever it's the last panel of the Welcome to ShipLean dialog. A project's creator gets a setup checklist with agent prompts instead. The ⓘ on the project button reopens it. **Section welcomes** do the same the first time you open Sprints, Retrospectives, Inspection, Ways of working or Settings, with a ? in the top bar to reopen. Loaded only with `?pnote=card\|first\|setup\|info` or `?swel=sprints\|retros\|inspection\|ways\|settings`, plus `&me=lee` (a new member). Decisions D1–D10 (Joel, 3 Dec 2026), with D11–D15 open, are in the `.md`. See [First-time help](#first-time-help-ship-2459). |
 | `screens/prompts.html`, `screens/prompts-data.js`, `ship-744-prompts.md` | **Ways of working** (SHIP-744, built; a side-menu page since SHIP-2280, was Project settings › Prompts): every built-in prompt in workflow order (Intake → Sprint demo), when each runs, and a project's custom version of it: editor with placeholder checks and agent-specific `<claude-code>`/`<codex-cli>`/`<cursor>` sections, built-in updates, History, What the agent gets. `?state=edit\|tags\|custom\|merge\|revert\|history\|assembled\|member\|search`, `&prompt=<file>`, `&q=<text>`. The stage strip is the only stage picker, with prompt chips under it (SHIP-2280). `prompts-data.js` is the real prompt texts (regenerate with `node design/screens/prompts-data.mjs`). Decisions D1–D11 (Joel, 21 Nov 2026) and D12–D14 in the `.md`. See [Prompts](#prompts-ship-744). |
 | `ship-1465-feature-timeline.md` | **Feature timeline** (SHIP-1465): how to read the chart, where each value comes from, the `feature_timeline` MCP response, review events (D15, open), what gets built and decisions D1–D15. |
 | `screenshots.sh` | Regenerates `screens/<name>.<theme>.png` (1440×900, 2× scale) with headless Chrome. Variants (such as `taskboard-people`, `backlog-tree`, `work-item-bug`, `import-run`) shoot one screen in another state. |
@@ -587,6 +588,23 @@ Each meeting is kept in the project, linked to the work it touched, so people an
 | Match… an attendee | ![Match T. Okafor, light](screens/meeting-match.light.png) | ![Match T. Okafor, dark](screens/meeting-match.dark.png) |
 | Overwrite the transcript | ![Overwrite dialog, light](screens/meeting-redact-confirm.light.png) | ![Overwrite dialog, dark](screens/meeting-redact-confirm.dark.png) |
 | Meetings in a Feature's Links | ![Meetings group in Links, light](screens/feature-meetings.light.png) | ![Meetings group in Links, dark](screens/feature-meetings.dark.png) |
+
+## First-time help (SHIP-2459)
+
+Three pieces of first-time help, each shown once and stored in the `tours` user preference:
+
+- **Welcome to ShipLean**, once per user
+- the **project note**, once per project you open: a corner card with what's happening now, where to start and how to connect your agent
+- **section welcomes**, the first time you open Sprints, Retrospectives, Inspection, Ways of working or Settings
+
+A project's creator gets a setup checklist with agent prompts instead of the note. Everything is in [`ship-2459-welcome.md`](ship-2459-welcome.md). Not built yet.
+
+| Screen | Light | Dark |
+|---|---|---|
+| Project note | ![Project note, light](screens/welcome-project.light.png) | ![Project note, dark](screens/welcome-project.dark.png) |
+| First project ever | ![Welcome dialog, last panel, light](screens/welcome-first.light.png) | ![Welcome dialog, last panel, dark](screens/welcome-first.dark.png) |
+| Creator's checklist | ![Set up Storefront, light](screens/welcome-setup.light.png) | ![Set up Storefront, dark](screens/welcome-setup.dark.png) |
+| Sprints welcome | ![Sprints welcome, light](screens/welcome-sprints.light.png) | ![Sprints welcome, dark](screens/welcome-sprints.dark.png) |
 
 ## Your profile on a phone (SHIP-733)
 

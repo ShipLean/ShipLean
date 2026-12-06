@@ -210,6 +210,7 @@ test('client_ShouldSendToTheHostsOriginWithItsHeadersAndCredentials', async () =
   expect(init.credentials).toBe('omit');
   expect(init.headers).toEqual({
     Authorization: 'Bearer shl_dev_k3Xq9TbA',
+    Accept: 'application/json',
     [client.CLIENT_HEADER]: client.clientId,
     'Content-Type': 'application/json',
   });
@@ -232,6 +233,7 @@ test('client_WhenSendingAForm_ShouldUseTheHostsOriginHeadersAndCredentials', asy
   expect(init.credentials).toBe('omit');
   expect(init.headers).toEqual({
     Authorization: 'Bearer shl_dev_k3Xq9TbA',
+    Accept: 'application/json',
     [client.CLIENT_HEADER]: client.clientId,
   });
 });

@@ -111,6 +111,20 @@ public sealed class TempoLokiRunReaderTests
     }
 
     [Test]
+    public async Task Get_WhenTempoSearchDropsTheTraceIdsLeadingZero_FetchesTheTraceOnceAndShowsEachSpanOnce()
+    {
+        const string fromLoki = "04670c3adfe5ebaa42bb63a301d107fe";
+        var stores = ReaderStores.Stores(_ => ReaderStores.Trace(), "{\"traces\":[{\"traceID\":\"4670C3ADFE5EBAA42BB63A301D107FE\"}]}", ReaderStores.LokiLines(1, traceId: fromLoki));
+
+        var run = await ReaderStores.Reader(stores).GetAsync(ReaderStores.Ref(), CancellationToken.None);
+
+        run.ShouldNotBeNull();
+        run.Spans.Select(s => s.SpanId).ShouldBe(["0000000000001001", "0000000000001002"]);
+        run.Spans.ShouldAllBe(s => s.TraceId == fromLoki);
+        stores.Count("/api/v2/traces/").ShouldBe(1);
+    }
+
+    [Test]
     public async Task Get_WhenTheTraceBelongsToAnotherProject_IsNull()
     {
         var stores = ReaderStores.Stores(_ => ReaderStores.Trace(project: "OTHER"), OneHit, StoreJson.EmptyLoki);

@@ -145,6 +145,14 @@ SHIPLEAN_AUTH_PROXY_SIGN_OUT_URL=/oauth2/sign_out
 
 Skip the paths above with oauth2-proxy's `--skip-auth-route` (or `--skip-auth-regex` in older versions). The access token must be a signed JWT with an email claim. If your provider's access token is opaque, or has no email claim, pass the ID token instead: `--pass-authorization-header` sends it as `Authorization: Bearer …`. Then set `SHIPLEAN_AUTH_PROXY_TOKEN_HEADER=Authorization` and use the OAuth client id as the audience.
 
+Keep oauth2-proxy's own cookies small. A browser that sends too many cookie bytes gets 431 from the proxy or the ingress, and only clearing cookies fixes it.
+
+- **Session.** By default oauth2-proxy keeps the provider's tokens in its cookie and splits it into `<name>_0`, `<name>_1`, … once it passes 4 KB. Use `--session-store-type=redis` so the cookie holds only a ticket. `--session-cookie-minimal` doesn't fit here: it drops the access token ShipLean reads, and it can't be combined with `--cookie-refresh`.
+- **Session lifetime.** Without a refresh token the proxy's session ends when the provider's token expires, often after an hour. Ask for one (for example the `offline_access` scope) and set `--cookie-refresh` shorter than the token's lifetime, so the session renews while the page is open.
+- **CSRF cookies.** With `--cookie-csrf-per-request`, every sign-in the proxy starts sets a new `<name>_<hash>_csrf` cookie, and a sign-in that never finishes leaves it there until `--cookie-csrf-expire` (15 minutes by default). Set `--cookie-csrf-per-request-limit` to a small number.
+
+ShipLean's own calls ask for JSON: every `/api` request and the hub's negotiate send `Accept: application/json`. oauth2-proxy answers such a request with 401 when its session has lapsed, instead of starting a sign-in that `fetch` can't follow. The SPA then reloads through the sign-in page, and the proxy signs the person in on that page load. For other callers, `--api-routes='^/(api|hubs)/'` gives the same 401.
+
 **Cloudflare Access** (token mode). Cloudflare has no discovery document, so give the key-set URL.
 
 ```

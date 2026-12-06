@@ -77,6 +77,11 @@ export function newClientId(): string {
 }
 export const clientId = newClientId();
 
+// Every call asks for JSON. An identity proxy in front of ShipLean reads that as a script's request: when its own
+// session has lapsed it answers 401 (oauth2-proxy does), which reaches onUnauthorized, instead of a redirect to the
+// identity provider that fetch can't follow and that leaves a sign-in cookie behind on every call.
+export const ACCEPT_JSON = { Accept: 'application/json' } as const;
+
 async function errorOf(response: Response): Promise<ApiRequestError> {
   try {
     const body: unknown = await response.json();
@@ -132,7 +137,11 @@ async function request<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const host = platform();
-  const headers: Record<string, string> = { ...host.authHeaders(), [CLIENT_HEADER]: clientId };
+  const headers: Record<string, string> = {
+    ...host.authHeaders(),
+    ...ACCEPT_JSON,
+    [CLIENT_HEADER]: clientId,
+  };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const response = await fetch(host.apiOrigin() + path, {
     method,
@@ -158,7 +167,7 @@ export async function sendForm<T>(
   const host = platform();
   const response = await fetch(host.apiOrigin() + path, {
     method,
-    headers: { ...host.authHeaders(), [CLIENT_HEADER]: clientId },
+    headers: { ...host.authHeaders(), ...ACCEPT_JSON, [CLIENT_HEADER]: clientId },
     body: form,
     credentials: host.credentials(),
   });

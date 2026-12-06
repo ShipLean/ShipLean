@@ -4,6 +4,7 @@ import {
   LogLevel,
   type HubConnection,
 } from '@microsoft/signalr';
+import { ACCEPT_JSON } from '@shiplean/core/api/client';
 
 // The server side is ProjectHub (docs/events.md, "The hub"): JoinProject / LeaveProject / JoinScreen / LeaveScreen, and
 // the client method "projectEvent" carrying one ProjectEvent.
@@ -20,10 +21,14 @@ export type RealtimeConnection = Pick<
 export const RETRY_DELAYS_MS: readonly number[] = [0, 2000, 5000, 10000, 30000];
 
 // WebSockets only: the hub offers no other transport. Reconnecting is the subscription's job (it rejoins the project
-// and screen after each start), so SignalR's own automatic reconnect is off.
+// and screen after each start), so SignalR's own automatic reconnect is off. The negotiate call asks for JSON like every
+// API call, so an identity proxy whose session has lapsed refuses it with 401 rather than starting a sign-in on each retry.
 export function createProjectConnection(): RealtimeConnection {
   return new HubConnectionBuilder()
-    .withUrl(PROJECT_HUB_PATH, { transport: HttpTransportType.WebSockets })
+    .withUrl(PROJECT_HUB_PATH, {
+      transport: HttpTransportType.WebSockets,
+      headers: { ...ACCEPT_JSON },
+    })
     .configureLogging(LogLevel.None)
     .build();
 }
