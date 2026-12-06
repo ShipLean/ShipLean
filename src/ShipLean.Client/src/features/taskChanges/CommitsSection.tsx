@@ -89,6 +89,16 @@ export function CommitsSection({
           </table>
         </div>
       )}
+      {section.queuedCommits > 0 ? (
+        <div
+          data-testid={ids.sectionQueued}
+          className="text-[length:var(--text-xs)] text-ink-muted"
+        >
+          {section.queuedCommits === 1 ? '1 commit is' : `${section.queuedCommits} commits are`}{' '}
+          waiting: the code host is limiting ShipLean&apos;s requests, so{' '}
+          {section.queuedCommits === 1 ? 'it is' : 'they are'} added on their own.
+        </div>
+      ) : null}
       {agentNames.length > 0 ? (
         <div
           data-testid={ids.sectionSentBy}

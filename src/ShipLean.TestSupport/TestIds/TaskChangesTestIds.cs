@@ -58,6 +58,7 @@ public static class TaskChangesTestIds
     public const string SectionAddSubmit = "task-changes-section-add-submit";
     public const string SectionAddError = "task-changes-section-add-error";
     public const string SectionEmpty = "task-changes-section-empty";
+    public const string SectionQueued = "task-changes-section-queued";
     public const string ReviewBar = "task-changes-review-bar";
     public const string SectionAddRepo = "task-changes-section-add-repo";
     public const string DiffNoAccess = "task-changes-diff-no-access";

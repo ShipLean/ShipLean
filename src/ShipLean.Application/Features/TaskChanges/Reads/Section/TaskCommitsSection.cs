@@ -31,6 +31,10 @@ public sealed class TaskCommitsSection(NpgsqlDataSource dataSource, TimeProvider
             "SELECT count(*)::int FROM code_comment WHERE work_item_id = @workItemId AND parent_id IS NULL AND resolved_at IS NULL AND archived_at IS NULL",
             new { workItemId }, cancellationToken: cancellationToken));
 
+        var queued = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT count(*)::int FROM work_item_commit_queue WHERE work_item_id = @workItemId AND resolved_at IS NULL",
+            new { workItemId }, cancellationToken: cancellationToken));
+
         var commits = rows.Select(Commit).ToList();
         var filePaths = rows
             .SelectMany(row => ((string[])row.Paths).Select(path => new TaskChangeFilePathDto(row.RepoPath, path)))
@@ -42,6 +46,7 @@ public sealed class TaskCommitsSection(NpgsqlDataSource dataSource, TimeProvider
             new TaskCommitTotalsDto(commits.Count, filePaths.Count, commits.Sum(c => c.Additions), commits.Sum(c => c.Deletions)),
             filePaths,
             openComments,
+            queued,
             commits.Count == 0 ? null : commits[^1].Id.ToString());
     }
 

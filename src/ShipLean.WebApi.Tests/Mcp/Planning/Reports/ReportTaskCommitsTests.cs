@@ -1,5 +1,6 @@
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Features.TaskChanges.Queue;
 using ShipLean.Contracts.TaskChanges;
 using ShipLean.TestSupport.TaskChanges;
 using ShipLean.WebApi.Tests.Mcp.Transport;
@@ -14,14 +15,42 @@ public class ReportTaskCommitsTests : ReportTestBase
     private const string Payments = "github.com/acme/payments";
     private const string Secret = "github.com/acme/secret";
 
+    private readonly FakeCodeHost _host = new();
+    private CodeHostPause _pause = new();
+
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         base.ConfigureTestServices!(services);
-        services.AddFakeCodeHost();
+        services.AddFakeCodeHost(_host);
+        services.AddTransient(_ => _pause);
     };
 
     [OneTimeSetUp]
     public Task Seed() => SeedPlanAsync();
+
+    // A fresh pause per test, so one test's rate limit never queues the next test's commits.
+    [SetUp]
+    public void ResetHost()
+    {
+        _host.Outage = null;
+        _pause = new CodeHostPause();
+    }
+
+    [Test]
+    public async Task ReportTask_WhenHostRateLimits_ShouldAcceptTheReportAndQueueTheCommits()
+    {
+        var task = NextTask();
+        _host.Outage = 429;
+
+        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}},"commits":[{"repo":"{{Store}}","sha":"{{FakeCodeHost.Shas.First}}","subject":"Price"}]}""");
+
+        reply.IsToolError().ShouldBeFalse(reply.ResultText());
+        reply.Structured().GetProperty("commits_added").GetInt32().ShouldBe(0);
+        reply.Structured().GetProperty("commits_not_added").GetArrayLength().ShouldBe(0);
+        reply.Structured().GetProperty("commits_queued").EnumerateArray().Single().GetProperty("sha").GetString().ShouldBe(FakeCodeHost.Shas.First);
+        (await LinksOfAsync(task)).ShouldBeEmpty();
+        (await CommitsOfAsync(task)).ShouldBeEmpty();
+    }
 
     [Test]
     public async Task ReportTask_WhenCommitHasRepo_ShouldStoreWorkItemCommitNotCard()

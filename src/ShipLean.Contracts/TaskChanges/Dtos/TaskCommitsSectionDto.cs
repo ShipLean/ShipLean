@@ -7,4 +7,5 @@ public sealed record TaskCommitsSectionDto(
     TaskCommitTotalsDto Totals,
     IReadOnlyList<TaskChangeFilePathDto> FilePaths,
     int OpenComments,
+    int QueuedCommits,
     string? HeadCommitId);

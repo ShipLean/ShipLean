@@ -72,6 +72,9 @@ public static class UsageProps
     // Whether the switch was turned on, on meetings.setting_changed: true (Meetings turned on) or false (turned off).
     public const string Enabled = "enabled";
 
+    // How long a queued commit waited in the commit queue, in whole seconds, on task_commits.queue_resolved.
+    public const string WaitSeconds = "wait_seconds";
+
     public static readonly IReadOnlySet<string> All = typeof(UsageProps)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.IsLiteral)

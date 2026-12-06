@@ -16,7 +16,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Code;
 internal sealed class AddCommitsTool(ItemResolver itemResolver, CaptureSupport support, ITaskCommits taskCommits, IRepoAddresses repoAddresses)
 {
     [McpServerTool(Name = "add_commits"), McpScope(McpScopes.Write)]
-    [Description("Put commits on a Task or Bug so people can review their diff in ShipLean's Changes page. Send the repository (as git remote get-url origin prints it) and the full sha of each commit you pushed, at most 25 a call. The call is all or nothing: if any commit can't be read, nothing is added and the error names it. A commit the item already has is skipped. Only Tasks and Bugs take commits. report_task also takes commits, with the same shape.")]
+    [Description("Put commits on a Task or Bug so people can review their diff in ShipLean's Changes page. Send the repository (as git remote get-url origin prints it) and the full sha of each commit you pushed, at most 25 a call. The call is all or nothing: if any commit can't be read, nothing is added and the error names it. A commit the item already has is skipped. While the code host is limiting ShipLean's requests, the commits it would not read yet are queued instead: they are put on the item on their own within minutes, so don't send them again; a queued commit that turns out not to exist is reported in a comment on the item. Only Tasks and Bugs take commits. report_task also takes commits, with the same shape.")]
     public async Task<CallToolResult> AddCommits(
         [Description("The Task's or Bug's key, such as SHIP-12.")] string item,
         [Description("The commits, 1 to 25, in the order you made them.")] IReadOnlyList<CommitInput> commits,
@@ -34,9 +34,10 @@ internal sealed class AddCommitsTool(ItemResolver itemResolver, CaptureSupport s
         var outcome = await taskCommits.AddAsync(resolved.Id, refs, CommitSource.AddCommits, cancellationToken);
         AddedCommit[] added = [.. outcome.Added.Select(Of)];
         AddedCommit[] skipped = [.. outcome.Skipped.Select(Of)];
+        QueuedCommitLine[] queued = [.. outcome.Queued.Select(QueuedCommitLine.Of)];
         var result = new AddCommitsResult(
-            project.Key, McpOpenUrls.WorkItem(await support.BaseUrlAsync(cancellationToken), project.Key, resolved.Key), resolved.Key, added, skipped);
-        return CaptureSupport.Reply(result, $"Added {added.Length} commits to {resolved.Key} ({skipped.Length} already there).");
+            project.Key, McpOpenUrls.WorkItem(await support.BaseUrlAsync(cancellationToken), project.Key, resolved.Key), resolved.Key, added, skipped, queued);
+        return CaptureSupport.Reply(result, $"Added {added.Length} commits to {resolved.Key} ({skipped.Length} already there){QueuedCommitLine.Suffix(queued)}.");
     }
 
     // A blank repo means sha is the commit's URL.

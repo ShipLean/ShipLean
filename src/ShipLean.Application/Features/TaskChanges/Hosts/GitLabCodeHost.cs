@@ -20,7 +20,7 @@ public sealed class GitLabCodeHost(IHttpClientFactory clients, IIntegrationSetti
         var (reply, status) = await GetAsync(repo, commitRoute, cancellationToken);
         if (reply is not { Ok: true })
         {
-            return new CommitRead(status, null, reply?.Status);
+            return new CommitRead(status, null, reply?.Status, reply?.RetryIn);
         }
 
         GitLabCommit? commit;

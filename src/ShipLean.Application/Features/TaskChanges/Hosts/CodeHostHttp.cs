@@ -6,8 +6,9 @@ using ShipLean.Contracts.TaskChanges;
 namespace ShipLean.Application.Features.TaskChanges.Hosts;
 
 // One GET to a code host. Status is the HTTP status, or 0 when the call failed on the network, timed out, was refused by the
-// header rules (a token they won't take) or came back larger than MaxBody. Body is read only on a success status.
-internal sealed record CodeHostReply(int Status, string? Body, string? NextPage)
+// header rules (a token they won't take) or came back larger than MaxBody. Body is read only on a success status. RetryIn is
+// set on a rate-limited reply (429) when the host said how long to wait.
+internal sealed record CodeHostReply(int Status, string? Body, string? NextPage, TimeSpan? RetryIn = null)
 {
     public const int MaxBody = 8 * 1024 * 1024;
 
@@ -24,7 +25,7 @@ internal sealed record CodeHostReply(int Status, string? Body, string? NextPage)
             var status = (int)response.StatusCode;
             if (IsRateLimit(response))
             {
-                return new CodeHostReply((int)HttpStatusCode.TooManyRequests, null, null);
+                return new CodeHostReply((int)HttpStatusCode.TooManyRequests, null, null, RetryInOf(response));
             }
 
             if (!response.IsSuccessStatusCode)
@@ -56,6 +57,37 @@ internal sealed record CodeHostReply(int Status, string? Body, string? NextPage)
         return response.StatusCode == HttpStatusCode.Forbidden
                && (response.Headers.RetryAfter is not null
                    || (response.Headers.TryGetValues("x-ratelimit-remaining", out var remaining) && remaining.FirstOrDefault() == "0"));
+    }
+
+    // How long the host asked us to wait: Retry-After (seconds or a date), else the reset time of an exhausted primary limit
+    // (GitHub's x-ratelimit-reset, GitLab's ratelimit-reset, both Unix seconds) measured from the reply's Date. Null when it
+    // said neither, or when a date has already passed.
+    private static TimeSpan? RetryInOf(HttpResponseMessage response)
+    {
+        var sent = response.Headers.Date;
+        if (response.Headers.RetryAfter is { } retryAfter)
+        {
+            if (retryAfter.Delta is { } delta)
+            {
+                return delta;
+            }
+
+            if (retryAfter.Date is { } date && sent is { } at && date > at)
+            {
+                return date - at;
+            }
+        }
+
+        foreach (var name in (string[])["x-ratelimit-reset", "ratelimit-reset"])
+        {
+            if (sent is { } at && response.Headers.TryGetValues(name, out var values)
+                && long.TryParse(values.FirstOrDefault(), out var seconds) && DateTimeOffset.FromUnixTimeSeconds(seconds) is var reset && reset > at)
+            {
+                return reset - at;
+            }
+        }
+
+        return null;
     }
 
     // The body as text, or null when it is over MaxBody.
