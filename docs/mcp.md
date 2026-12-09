@@ -72,6 +72,75 @@ Every tool result, errors included, is built by `McpToolResult.Of`. `content` is
 
 A tool throws `ApiException` and never catches it. The call-tool filter turns it into a result with `isError: true`, `structuredContent` = `McpError` (`{ "ok": false, "error": { "code", "message", "field", "candidates" } }`, `field` and `candidates` from `ApiException.Field` and `.Candidates`), the message as the summary line and the `McpError` as the JSON block. A wrong argument name or shape answers `validation` with `field` set: when the SDK can't bind the arguments (it throws `ArgumentException` for a missing required one, `JsonException` for a wrong JSON type), `ToolArgumentCheck` compares them with the tool's input schema and names the missing or wrongly typed parameter with the type the schema expects, plus any names the schema doesn't define (``get_brief needs `item` (string). Unknown argument: `url`.``). If the arguments fit the schema, the exception was the tool's own and stays `internal_error`. Any other exception becomes `internal_error` with the fixed message and is logged; the detail never reaches the agent. A missing scope is not a tool error: it is the HTTP 403 above.
 
+## Tool index
+
+Every tool, one line each. The scope is the one the call needs ([Scopes](#scopes)); a tool that previews first needs only read for the preview. The tool's own description, which the agent reads, has the arguments.
+
+| Tool | Scope | Does |
+|---|---|---|
+| `search` | read | Finds work items, sprints and projects by words, type, state, assignee, sprint, tag or parent. |
+| `list_projects` | read | Lists the projects you are in, with your role and the running sprint. |
+| `get_work_item` | read | One item by key: fields, parents, children, links, attachments, recent comments, commits and open code comments. |
+| `whats_changed_since` | read | Edits and comments since you last looked, grouped by item, with a cursor for next time. |
+| `create_feature` | write | Creates a Feature when an idea first comes up. |
+| `set_status` | write | Writes a Feature's one-line status. |
+| `capture_work` | write | Puts up to 100 new epics, features, stories, bugs or tasks in the backlog. |
+| `break_down` | write | Splits a story, bug or action item into tasks, a feature into stories, or an epic into features. |
+| `refine_work_item` | write | Rewrites an item's title, description or acceptance criteria and sets its points, tags, priority or parent. |
+| `update_progress` | write | Moves any item to a state by name, with a note, a link and points. |
+| `comment` | write | Adds a comment to an item. |
+| `link` | write | Links an item to another item or to an outside page. |
+| `report_link_state` | write | Reports the title and state of an address ShipLean cannot read, such as a private merge request. |
+| `attach_file` | write | Attaches any file to an item. |
+| `attach_markdown` | write | Attaches Markdown findings, plans or retros to an item. |
+| `read_attachment` | read | Reads a Markdown attachment by name. |
+| `create_payload_upload` | write | Gives a one-time upload URL for another tool's large arguments. |
+| `planning_guide` | read | How work moves from idea to done, and how to break a Feature down for several agents. |
+| `capture_plan` | write | Puts a plan in the backlog: a Feature, its stories by wave and their tasks. |
+| `get_brief` | read | The brief for one item of a captured plan. |
+| `plan_status` | read | How a captured plan is going, by wave. |
+| `report_task` | write | Hands in a task's report, with its commits and answers to code comments. |
+| `log_review` | write | Logs one review of a task: verdict, who and when. |
+| `add_commits` | write | Puts commits on a Task or Bug for review ([task-changes.md](task-changes.md)). |
+| `find_work_to_pick_up` | read | Lists work nobody has taken in a sprint, top first. |
+| `pick_up` | write | Assigns an item to the person and starts it. |
+| `hand_back` | write | Unassigns an item and returns it to its first not-started state, with a note. |
+| `review_backlog` | read | Flags what is unestimated, has no acceptance criteria or has no parent at the top of a backlog level. |
+| `move_to_sprint` | plan | Moves up to 25 items into a sprint or back to the backlog (previews first). |
+| `reorder` | plan | Moves an item above or below another in the backlog. |
+| `plan_sprint` | plan | Fills a sprint from the top of the backlog. |
+| `create_sprint` | plan | Creates the next sprint. |
+| `end_sprint` | plan | Closes a sprint, like the Close sprint button. |
+| `sprint_status` | read | The stand-up picture: goal, days left, points against capacity, burndown. |
+| `sprint_review` | read | What the review and the retro need: points done against committed, carry-over, scope added. |
+| `feature_progress` | read | How a Feature or Epic is going: open and closed children, points done. |
+| `feature_timeline` | read | How a Feature was delivered, drawn from state history. |
+| `create_sprint_demo` | write | Makes a narrated demo video of a sprint ([sprint-demos.md](sprint-demos.md)). |
+| `log_retrospective` | write | Logs what happened on an item ([retrospectives.md](retrospectives.md)). |
+| `list_retrospectives` | read | Reads the retrospectives others logged. |
+| `decide_retro_actions` | plan | Turns undecided retro points into action items (previews first). |
+| `decide_theme_merges` | plan | Lists proposed retro theme merges and accepts or rejects them. |
+| `export_retro_points` | read | Pages the retro points of a Feature, a sprint or a date range for analysis. |
+| `record_retro_analysis` | plan | Saves an aggregate analysis and makes its action items. |
+| `get_retro_analysis` | read | Reads a saved analysis. |
+| `record_decisions` | write | Records the decisions you made on an item for its owner to confirm. |
+| `ask` | write | Asks the item's owner a question. |
+| `answer_decision` | write | Confirms, changes or withdraws a decision. |
+| `answer_question` | write | Answers a question with a comment. |
+| `prompts` | read | Reads the project's prompts ([prompts.md](prompts.md)). |
+| `save_prompt` | plan | Saves a new version of a project prompt (previews first). |
+| `use_prompt_version` | write | Chooses which prompt version agents get. |
+| `inspection_metrics` | read | A project's lead time per task, as on the Inspection page ([inspection-metrics.md](inspection-metrics.md)). |
+| `agent_setup` | read | The files that make one agent send telemetry tagged with a work item. |
+| `list_runs` | read | Lists the agent runs linked to an item. |
+| `get_run` | read | Reads one run, errors first, a page at a time. |
+| `get_agent_session` | read | One agent session of an item: how it ended, its activities and deliveries. |
+| `backfill_commit_times` | write | Instance admins only; temporary ([runbook](runbooks/backfill-commit-times.md)). |
+| `add_meeting` | write | Records a meeting ([meetings.md](meetings.md)). |
+| `get_meeting` | read | Reads a meeting, with the transcript only on request. |
+| `list_meetings` | read | Lists a project's meetings. |
+| `update_meeting` | write | Edits a meeting. |
+
 ## Search
 
 `search(words?, project?, type?, state?, assignee?, sprint?, tag?, parent?, include_closed = true, limit?)` (scope read) is the one search tool (#35). Code: `Features/Mcp/Tools/Orient/{SearchTool,SearchResult}.cs`; the ranking is `ISearchRanker` (`docs/search.md`).
@@ -217,6 +286,15 @@ Agents record the decisions they made and the questions they need answered on a 
 | `answer_decision` | write | `item`, `number`, `action` (`confirm`, `change` or `withdraw`), `answer?` (change only: `recommended`, `alternative:<n>` counting from 1, or own words), `note?`. A confirm on a decision that isn't open, and a change or withdraw on a withdrawn one, are `conflict`; an unknown number is `not_found`. Result: `key`, `number`, `state`, `current_answer`. Counts as `decision.answered`. |
 | `answer_question` | write | `item`, `number`, `answer` (Markdown). Posts the answer as a comment tagged to the question and marks it answered; a question that isn't open is `conflict`. Result: `key`, `number`, `comment_id`. |
 
+## Meeting tools
+
+Meetings are written up in [meetings.md](meetings.md). `add_meeting` and `get_meeting` are in the [tool index](#tool-index); the list and edit tools:
+
+| Tool | Scope | Does |
+|---|---|---|
+| `list_meetings` | read | Lists a project's meetings, newest first, with the Meetings page's filters: `from`, `to`, `attendee`, `unlinked`, `words` (title and summary only), `external_id` (exact; finds the meeting an import already added). Each entry carries `external_id`. Never returns a transcript or summary. `meetings_disabled` when the project has Meetings off. |
+| `update_meeting` | write | Edits a meeting by `key`: `title`, `started_at`, `duration_minutes`, `source` (`plaud` or `other`; empty clears it), `external_id` (empty removes it; one another meeting has is a `conflict`), `summary`, `transcript`, `attendees` (a `position` and a `member_id`, or null for plain text) and an optional `revision` (stale: `conflict`). A transcript or summary change is a hard overwrite that can't be undone; the history says only "edited", and the result says "Transcript replaced. The old text is gone for good." Takes `payload` for large text. |
+
 ## Behind a gateway
 
 An MCP gateway that dials ShipLean on its in-cluster service name (`shiplean.<namespace>.svc`) does not, by itself, tell ShipLean the public host. Set `instance_settings.base_url` to that public origin. That is enough. Changing it changes the token audience, so every agent has to reconnect.
@@ -227,13 +305,6 @@ To leave `base_url` blank, do both of these:
 2. Have the gateway send `X-Forwarded-Host` (the public host) and `X-Forwarded-Proto` (`https`). The forwarded host must not itself be a `*.svc` name.
 
 If `base_url` is blank and an agent request that reads the agent address (an OAuth or discovery call, or any request that builds an agent URL) falls back to a `*.svc` host, ShipLean logs one warning per process naming the cause (no `X-Forwarded-Host`, the peer is not in `SHIPLEAN_TRUSTED_PROXIES`, or the forwarded host is `*.svc`). From then on, until someone saves the instance settings with no cluster service name as the base URL, or a request arrives with `base_url` set, `GET /health` and `GET /api/health` report `publicOrigin` as `unknown: set base_url`, and the instance settings General tab shows a warning in words that agent links are on a cluster service name and that the base URL should be set, or the gateway should send `X-Forwarded-Host`. `attach_file` without `base64` and a `read_attachment` download URL fail. `open_url` still uses the cluster host until `base_url` is set.
-
-### Meeting list and edit tools
-
-| Tool | Scope | Does |
-|---|---|---|
-| `list_meetings` | read | Lists a project's meetings, newest first, with the Meetings page's filters: `from`, `to`, `attendee`, `unlinked`, `words` (title and summary only), `external_id` (exact; finds the meeting an import already added). Each entry carries `external_id`. Never returns a transcript or summary. `meetings_disabled` when the project has Meetings off. |
-| `update_meeting` | write | Edits a meeting by `key`: `title`, `started_at`, `duration_minutes`, `source` (`plaud` or `other`; empty clears it), `external_id` (empty removes it; one another meeting has is a `conflict`), `summary`, `transcript`, `attendees` (a `position` and a `member_id`, or null for plain text) and an optional `revision` (stale: `conflict`). A transcript or summary change is a hard overwrite that can't be undone; the history says only "edited", and the result says "Transcript replaced. The old text is gone for good." Takes `payload` for large text. |
 
 ## Adding a tool
 

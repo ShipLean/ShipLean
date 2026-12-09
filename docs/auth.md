@@ -65,9 +65,9 @@ There is no mode variable. Proxy sign-in is on when `SHIPLEAN_AUTH_PROXY_TOKEN_H
 | `SHIPLEAN_AUTH_PROXY_TOKEN_JWKS_URL` | Optional. A key-set URL for issuers with no discovery document. It overrides discovery. |
 | `SHIPLEAN_AUTH_PROXY_TOKEN_AUDIENCE` | Optional. When set, `aud` must contain it. Default: not checked. |
 | `SHIPLEAN_AUTH_PROXY_EMAIL_CLAIM` | The claim holding the email. Default `email`. |
-| `SHIPLEAN_AUTH_PROXY_NAME_CLAIM` | The claim holding the name. Default `name`. With no name, a new user's name is the part of the email before the `@`. |
+| `SHIPLEAN_AUTH_PROXY_NAME_CLAIM` | The claim holding the name. Default `name`. With no name, a new user's name is the part of the email before the `@`, tidied as described under [What users see](#what-users-see). |
 | `SHIPLEAN_AUTH_PROXY_EMAIL_HEADER` | Plain-header mode, for proxies that send no token. The header holding the email. |
-| `SHIPLEAN_AUTH_PROXY_NAME_HEADER` | Optional, plain-header mode only. The header holding the name. With none, a new user's name is the part of the email before the `@`. |
+| `SHIPLEAN_AUTH_PROXY_NAME_HEADER` | Optional, plain-header mode only. The header holding the name. With none, a new user's name is the part of the email before the `@`, tidied the same way. |
 | `SHIPLEAN_AUTH_PROXY_SIGN_OUT_URL` | Optional. Where "Sign out" goes. Default: "Sign out" is hidden. |
 
 Startup fails, and names the setting, when:
