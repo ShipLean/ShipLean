@@ -33,6 +33,16 @@ ShipLean is a self-hosted, single-tenant planning tool in the spirit of the clas
 - **Jira import**: one Jira project into one ShipLean project in five steps, with mapping, progress, an error log and re-runs. Jira Epics become Features; issue numbers are kept.
 - **Instance admin**: users, one-time passwords, lockouts, instance admins, who may create projects, and a first admin bootstrapped from the environment.
 - **Agents over MCP**: an AI agent (Claude Code, Cursor, Claude Desktop) connects to `/mcp`, the person approves it in the browser, and the agent reads and writes work items under its own name. See [Connecting an agent](docs/agents.md).
+- **Task changes**: a Task or Bug lists the commits it was done in, from GitHub or GitLab. People review the diff in ShipLean and comment on lines; Request changes sends the open comments back with the item to the next agent. See [Task changes](docs/task-changes.md).
+- **Meetings**: a project can keep meeting transcripts, summaries and attendees, linked to the work they touched. Agents add them over MCP. See [Meetings](docs/meetings.md).
+- **Pull request and issue links**: GitHub and GitLab webhooks link pull requests by key, show their state on the item and close it on merge. GitHub issues can open a conversation that ends in backlog work ([webhooks](docs/webhooks.md), [GitHub issues](docs/github-issues.md)).
+- **Retrospectives**: agents and people log points per item, ShipLean groups them into themes, and action items are tracked to see whether they helped ([Retrospectives](docs/retrospectives.md)).
+- **Inspection**: lead time per task, escaped bugs, and agent runs with tokens per task ([Inspection](docs/inspection-metrics.md)).
+- **Ways of working**: the prompts that tell agents how to plan, brief, review and report, which a project admin can change and roll back ([Prompts](docs/prompts.md)).
+- **Sprint demos**: an agent makes a narrated video of what a sprint finished and the sprint's Demo tab plays it ([Sprint demos](docs/sprint-demos.md)).
+- **Search**: lexical, with optional semantic ranking ([Search](docs/search.md)).
+- **Backups**: scheduled, encrypted backups to your own S3 bucket ([Backups](docs/backups.md)).
+- **Phone app**: a native phone app, alongside the mobile web layout ([Mobile](docs/mobile.md), [Releasing the phone app](docs/mobile-release.md)).
 
 ## Screens
 
@@ -98,7 +108,7 @@ Everything is an environment variable prefixed `SHIPLEAN_`.
 | `SHIPLEAN_AUTH_PROXY_TOKEN_JWKS_URL` | Optional. A key-set URL for issuers with no discovery document (Cloudflare Access: `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`). Overrides discovery. Same URL rule as the issuer. |
 | `SHIPLEAN_AUTH_PROXY_TOKEN_AUDIENCE` | Optional. When set, the token's `aud` must contain it. |
 | `SHIPLEAN_AUTH_PROXY_EMAIL_CLAIM` | The claim holding the email. Default `email`. |
-| `SHIPLEAN_AUTH_PROXY_NAME_CLAIM` | The claim holding the name. Default `name`. When it is missing, a new user's name is the part of the email before the `@`. |
+| `SHIPLEAN_AUTH_PROXY_NAME_CLAIM` | The claim holding the name. Default `name`. When it is missing, a new user's name is the part of the email before the `@`, tidied: dots become spaces and each word gets a capital, so `joel.dickson` shows as `Joel Dickson`. |
 | `SHIPLEAN_AUTH_PROXY_EMAIL_HEADER` | Plain-header mode, for proxies that send no token (Authelia's `Remote-Email`). Turns on proxy sign-in. Safe only when nothing but the proxy can reach ShipLean; believed only from loopback and `SHIPLEAN_TRUSTED_PROXIES`. Don't set it together with the token header. |
 | `SHIPLEAN_AUTH_PROXY_NAME_HEADER` | Optional, plain-header mode only. The header holding the name (`Remote-Name`). |
 | `SHIPLEAN_AUTH_PROXY_SIGN_OUT_URL` | Optional. Where "Sign out" goes: a path such as `/oauth2/sign_out` or an absolute http(s) URL. Unset, "Sign out" is hidden. |
