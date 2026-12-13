@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ShipLean.Application.Features.Inspection.ClickHouse;
 using ShipLean.Application.Features.Inspection.ClickHouse.Schema;
+using ShipLean.Application.Features.Inspection.Settings;
 using ShipLean.Application.Features.Inspection.TempoLoki;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Inspection;
@@ -17,6 +18,8 @@ public sealed class InspectionServices : IServiceModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(sp => InspectionOptionsReader.From(sp.GetRequiredService<IConfiguration>()));
+        services.AddScoped<InspectionSettingsService>();
+        services.AddScoped<IInspectionProjectSettings>(sp => sp.GetRequiredService<InspectionSettingsService>());
         services.AddSingleton<ClickHouseRunFinder>();
         services.AddSingleton<ClickHouseRunReader>();
         services.AddSingleton<ClickHouseHealth>();

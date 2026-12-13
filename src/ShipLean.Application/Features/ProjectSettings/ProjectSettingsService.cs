@@ -1,4 +1,3 @@
-using Agoda.IoC.Core;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -19,10 +18,9 @@ namespace ShipLean.Application.Features.ProjectSettings;
 // work item store's, because moving items out of a removed state goes through IWorkItemStore.PatchManyAsync; everything
 // else is its InTransaction hook), and its events go out after the commit. Callers check access first (Member to read,
 // Admin to save).
-[RegisterPerRequest]
 public sealed partial class ProjectSettingsService(
     NpgsqlDataSource dataSource, TimeProvider clock, IProjectEvents events, IWorkItemStore workItems, IStateCatalog states, IUserDirectory users, ICurrentUser currentUser,
-    IPublicHolidays holidays, ISprintCapacityRecompute capacity, IUsageEvents usage, ILogger<ProjectSettingsService> logger)
+    IPublicHolidays holidays, ISprintCapacityRecompute capacity, IUsageEvents usage, ILogger<ProjectSettingsService> logger) : IProjectSettings
 {
     public async Task<ProjectSettingsDto> GetAsync(Guid projectId, CancellationToken cancellationToken = default)
     {

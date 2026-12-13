@@ -80,6 +80,10 @@ public class BauToolCoverageTests
         ["prompts"] = Kind.NoItems,
         ["save_prompt"] = Kind.NoItems,
         ["use_prompt_version"] = Kind.NoItems,
+        // Counts items per state, and only for the types that are not hidden.
+        ["project_settings"] = Kind.NoItems,
+        ["update_project_settings"] = Kind.NoItems,
+        ["check_youtube_channel"] = Kind.NoItems,
         // Lists meetings, never work items.
         ["list_meetings"] = Kind.NoItems,
         ["update_meeting"] = Kind.ByKeyOnly,

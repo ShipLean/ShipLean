@@ -1,4 +1,3 @@
-using Agoda.IoC.Core;
 using Dapper;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -19,9 +18,8 @@ using ShipLean.Contracts.WorkItems;
 namespace ShipLean.Application.Features.IssueIntake.Settings;
 
 // A project's GitHub issue intake settings (C5). Callers check access first (Member to read, Admin to save).
-[RegisterPerRequest]
 public sealed class IssueIntakeSettingsService(
-    NpgsqlDataSource dataSource, TimeProvider clock, IStateCatalog states, IProjectEvents events, ICurrentUser currentUser, IIntegrationSettings integrations, IConfiguration configuration)
+    NpgsqlDataSource dataSource, TimeProvider clock, IStateCatalog states, IProjectEvents events, ICurrentUser currentUser, IIntegrationSettings integrations, IConfiguration configuration) : IProjectIssueIntake
 {
     public const string DefaultInstructions = PromptDefaults.IssueProposal;
 
@@ -60,6 +58,21 @@ public sealed class IssueIntakeSettingsService(
     // (turning on without a github.com repo_url), NotMember (turning on without a run-as member, or one who is not a member)
     // and RepositoryTaken (another project has intake on for that repository). Turning intake on adds the Triage states.
     public async Task<IssueIntakeSettingsDto> SaveAsync(Guid projectId, IssueIntakeSaveDto save, CancellationToken cancellationToken = default)
+    {
+        if (await WriteAsync(projectId, save, keep: true, cancellationToken))
+        {
+            await events.PublishAsync(new StatesChanged(projectId));
+        }
+
+        return await GetAsync(projectId, cancellationToken);
+    }
+
+    // The whole save on a transaction that is rolled back, so a preview is refused for exactly what the save is refused for.
+    public Task CheckAsync(Guid projectId, IssueIntakeSaveDto save, CancellationToken cancellationToken = default)
+        => WriteAsync(projectId, save, keep: false, cancellationToken);
+
+    // Whether any Triage state was added. With keep false everything is rolled back.
+    private async Task<bool> WriteAsync(Guid projectId, IssueIntakeSaveDto save, bool keep, CancellationToken cancellationToken)
     {
         if (save.MaxRounds < 1)
         {
@@ -102,15 +115,10 @@ public sealed class IssueIntakeSettingsService(
                 statesAdded = await AddTriageStatesAsync(connection, transaction, projectId, cancellationToken);
             }
 
-            await transaction.CommitAsync(cancellationToken);
+            await (keep ? transaction.CommitAsync(cancellationToken) : transaction.RollbackAsync(cancellationToken));
         }
 
-        if (statesAdded)
-        {
-            await events.PublishAsync(new StatesChanged(projectId));
-        }
-
-        return await GetAsync(projectId, cancellationToken);
+        return statesAdded;
     }
 
     // Turning on needs a run-as member; a run-as person is checked whenever one is given.

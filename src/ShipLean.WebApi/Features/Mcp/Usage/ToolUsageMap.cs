@@ -69,6 +69,9 @@ public static class ToolUsageMap
         ["prompts"] = UsageEventNames.PromptsMcpRead,
         ["save_prompt"] = UsageEventNames.PromptMcpSaveCalled,
         ["use_prompt_version"] = UsageEventNames.PromptMcpVersionUsed,
+        ["project_settings"] = UsageEventNames.ProjectSettingsMcpRead,
+        ["update_project_settings"] = UsageEventNames.ProjectSettingsMcpUpdateCalled,
+        ["check_youtube_channel"] = UsageEventNames.ProjectYouTubeMcpCheckCalled,
         ["list_meetings"] = UsageEventNames.MeetingsListed,
         ["update_meeting"] = UsageEventNames.MeetingUpdated,
     };
