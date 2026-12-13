@@ -1,22 +1,14 @@
 <p align="center">
-  <a href="https://shiplean.app">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="design/logo/shiplean-logo-on-dark.svg">
-      <img alt="ShipLean" src="design/logo/shiplean-logo-on-light.svg" height="72">
-    </picture>
-  </a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo/shiplean-logo-on-dark.svg">
+    <img src="design/logo/shiplean-logo-on-light.svg" alt="ShipLean" height="72">
+  </picture>
 </p>
 
 <p align="center">
   <a href="https://shiplean.app">Website</a> ·
   <a href="https://docs.shiplean.app">Docs</a> ·
   <a href="https://docs.shiplean.app/start/quickstart/">Run your own server</a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/ShipLean/ShipLean/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ShipLean/ShipLean/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/ShipLean/ShipLean/actions/workflows/docker-publish.yml"><img alt="Docker image" src="https://github.com/ShipLean/ShipLean/actions/workflows/docker-publish.yml/badge.svg"></a>
-  <a href="https://github.com/ShipLean/ShipLean/pkgs/container/shiplean"><img alt="ghcr.io/shiplean/shiplean" src="https://img.shields.io/badge/ghcr.io-shiplean%2Fshiplean-2563c9"></a>
 </p>
 
 ## What is this?
@@ -27,28 +19,17 @@ https://github.com/user-attachments/assets/41209c27-b20b-4f71-804e-56f557e57ca0
 
 [Watch it on YouTube](https://youtu.be/fJT1YscI-hA)
 
-It has the backlogs, boards and sprints you'd expect. Agents such as Claude Code and Cursor connect over MCP, so they can read a work item, pick it up, report on it and log what they learned, with their name on every change. You approve each agent in the browser.
+It has the backlogs, boards and sprints you'd expect, and you can plan with a Kanban board, sprints or both. Agents such as Claude Code and Cursor connect over MCP, so they can read a work item, pick it up, report on it and log what they learned, with their name on every change. You approve each agent in the browser.
 
-With ShipLean you can:
+ShipLean can also:
 
-- rank a backlog, run a Kanban board, plan sprints, or mix them
-- see which sprint each item is likely to land in, from the team's recent velocity
+- forecast which sprint each item will land in, from the team's recent velocity
 - split a Feature into tasks that several agents can build at the same time
 - keep mock-ups, meeting notes and decisions on the work item they belong to
-- turn retrospective points into action items, and see whether they helped
+- turn retrospective points into action items, and show whether they helped
 - bring a project over from Jira
 
-[docs/features.md](docs/features.md) has the full list and the work item model. ShipLean is free and open source under the [MIT licence](LICENSE).
-
-These are the reference designs. Every screen, in light and dark, is in the [design README](design/README.md#shiplean-design-system).
-
-| Stories backlog | Stories board |
-|---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="design/screens/backlog.dark.png"><img alt="Stories backlog" src="design/screens/backlog.light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="design/screens/board.dark.png"><img alt="Stories board" src="design/screens/board.light.png"></picture> |
-
-| Sprint planning | Sprint taskboard |
-|---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="design/screens/planning.dark.png"><img alt="Planning" src="design/screens/planning.light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="design/screens/taskboard.dark.png"><img alt="Taskboard" src="design/screens/taskboard.light.png"></picture> |
+ShipLean is open source under the [MIT licence](LICENSE), and anyone can run it on their own infrastructure. [docs/features.md](docs/features.md) has the full list of what it does, with pictures.
 
 ## Links
 
@@ -80,28 +61,35 @@ Then open http://localhost:3000.
 
 [docs/local-environment.md](docs/local-environment.md) covers keeping your changes between runs, debugging in an IDE and using your own Postgres. For the phone app, see [docs/mobile-release.md](docs/mobile-release.md).
 
-To try the Docker image you'd deploy, build it and start it with its own Postgres:
-
-```bash
-SHIPLEAN_ADMIN_EMAIL=you@example.com SHIPLEAN_ADMIN_PASSWORD='choose-one' \
-  docker compose -f src/docker-compose.yml up --build
-```
-
-It runs at http://localhost:8080, and you sign in as that admin.
-
 ## Work on it
 
-Create a branch, make your change and open a pull request to `main`. Run the tests for the part you changed first, from the repository root:
+Create a branch, make your change and open a pull request to `main`. Run the tests for the part you changed first:
 
 ```bash
-dotnet build src/ShipLean.slnx -c Release                                     # warnings are errors
-dotnet test src/ShipLean.UnitTest                                             # pure helpers and architecture guard rails
-dotnet test src/ShipLean.WebApi.Tests                                         # API tests: the real app over a fresh Postgres
-dotnet test src/ShipLean.AcceptanceTests                                      # Playwright against the real app and built SPA
-cd src/ShipLean.Client && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm test
-cd src/ShipLean.Client && pnpm run test-ct                                    # Playwright component tests
+dotnet test src/ShipLean.UnitTest                                              # server, no database needed
+dotnet test src/ShipLean.WebApi.Tests --filter "FullyQualifiedName~Retros"     # server API, one area
+pnpm --dir src/ShipLean.Client test                                            # web app; CI also runs lint, format:check and typecheck
+pnpm --dir src/ShipLean.Mobile test                                            # phone app
 ```
 
-API and acceptance tests start a `postgres:18` Testcontainers container unless `SHIPLEAN_TEST_DB` points at a server. Each test class clones a template database and runs its own Kestrel host, so classes run in parallel and never share state. The model is written up in [`docs/testing.md`](docs/testing.md).
+[AGENTS.md](AGENTS.md) has the project layout and the coding rules, for people as well as coding agents. The [docs](docs/README.md) folder explains how each feature works, and [design](design/README.md) holds the design system and the mock-ups.
 
-[AGENTS.md](AGENTS.md) has the project layout and the house rules, for people as well as coding agents. [docs/architecture.md](docs/architecture.md) says how the app is put together, the [docs index](docs/README.md) lists the rest, and [design](design/README.md) holds the design system and every reference screen.
+### Tests that need extra setup
+
+The server API tests and the browser tests need a few things running:
+
+| Tests | What to set up |
+|---|---|
+| Server API | Start Docker, and the tests start their own Postgres. To use one you already run, set `SHIPLEAN_TEST_DB` to its connection string |
+| Live updates across several servers | Start Docker, or set `SHIPLEAN_TEST_REDIS` to the `host:port` of a Redis you run |
+| The whole app in a browser | Build the web app first with `pnpm --dir src/ShipLean.Client run build`, then run one class from `src/ShipLean.AcceptanceTests` |
+
+[docs/testing.md](docs/testing.md) explains how the tests are put together.
+
+### Component tests and screenshots
+
+`pnpm --dir src/ShipLean.Client run test-ct` runs the web app's Playwright component tests. Whole-page screenshots are only compared in CI, because your fonts differ from the ones in its container. If you change how a page looks, redraw its screenshots in that container:
+
+```bash
+src/ShipLean.Client/scripts/update-page-shots.sh backlogs   # one page; leave the name out for all of them
+```

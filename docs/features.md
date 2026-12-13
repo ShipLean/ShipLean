@@ -24,3 +24,15 @@
 ## The work item model
 
 A **project** owns a team, a backlog, boards and sprints; access is checked per project, and instance admins get no implicit access. A **work item** is an Epic, Feature, Story, Bug or Task. Epics hold Features; Features hold Features, Stories and Bugs; Stories and Bugs hold Tasks. Every type has its own **states**, each in one **category** (Proposed, In Progress, Resolved, Completed or Removed), so boards map columns to states and the rest of the app reasons about categories. Estimates are story points only. Sprints are flat time boxes with capacity per person. Nothing is hard-deleted: Removed is a state, everything else is archived. The full model, and the decisions behind it, are in [issue #1](https://github.com/joeldickson/ShipLean/issues/1).
+
+## Screens
+
+These are the reference designs. Every screen, in light and dark, is in the [design README](../design/README.md#shiplean-design-system).
+
+| Stories backlog | Stories board |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../design/screens/backlog.dark.png"><img alt="Stories backlog" src="../design/screens/backlog.light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="../design/screens/board.dark.png"><img alt="Stories board" src="../design/screens/board.light.png"></picture> |
+
+| Sprint planning | Sprint taskboard |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../design/screens/planning.dark.png"><img alt="Planning" src="../design/screens/planning.light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="../design/screens/taskboard.dark.png"><img alt="Taskboard" src="../design/screens/taskboard.light.png"></picture> |
