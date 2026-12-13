@@ -319,7 +319,7 @@ Without the table it exits 1 with an error from Postgres for every file. This is
 URL.
 
 **S3 (`SHIPLEAN_BLOB_S3_CONNECTION`).** The bucket must exist. Use the value ShipLean runs with, as in the
-[README](../README.md#configuration). The key needs read, write and list on that bucket:
+[configuration](configuration.md). The key needs read, write and list on that bucket:
 
 ```bash
 BLOB_S3_CONNECTION="bucket=shiplean;region=ap-southeast-1;accessKey=AKIA…;secretKey=…;prefix=prod/"

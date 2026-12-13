@@ -143,6 +143,17 @@ Unset, each starts a container (`postgres:18`, `redis:7.4`) that is kept running
 its database the next time. Several named databases can live on the one server side by side; the server is shared with the
 tests, whose own databases are named differently.
 
+## The Docker image
+
+To try the Docker image you'd deploy, build it and start it with its own Postgres:
+
+```bash
+SHIPLEAN_ADMIN_EMAIL=you@example.com SHIPLEAN_ADMIN_PASSWORD='choose-one' \
+  docker compose -f src/docker-compose.yml up --build
+```
+
+It runs at http://localhost:8080, and you sign in as that admin.
+
 ## Troubleshooting
 
 - **The port is in use.** Startup fails with exit code 1 and the reason on stderr. Stop the other instance, or pass
