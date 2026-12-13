@@ -23,7 +23,9 @@
 
 ShipLean is a planning tool for software teams where people and AI agents work from the same backlog, on a server you run yourself.
 
-<a href="https://youtu.be/fJT1YscI-hA"><img src="design/video/explainer.jpg" alt="Play the ShipLean video on YouTube, 3 minutes 30 seconds" width="100%"></a>
+https://github.com/user-attachments/assets/41209c27-b20b-4f71-804e-56f557e57ca0
+
+[Watch it on YouTube](https://youtu.be/fJT1YscI-hA)
 
 It has the backlogs, boards and sprints you'd expect. Agents such as Claude Code and Cursor connect over MCP, so they can read a work item, pick it up, report on it and log what they learned, with their name on every change. You approve each agent in the browser.
 
