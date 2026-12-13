@@ -456,7 +456,8 @@ public class GetAgentSessionTests : McpFixture
         arguments.Order().ShouldBe(["before", "item", "limit", "session"]);
 
         var docs = await File.ReadAllTextAsync(Path.Combine(RepoPaths.Root, "docs", "mcp.md"));
-        var row = docs.Split('\n').Single(line => line.StartsWith("| `get_agent_session` |", StringComparison.Ordinal));
+        // docs/mcp.md also has a one-line row for every tool in its index; the row with the arguments is the one that says "Result:".
+        var row = docs.Split('\n').Single(line => line.StartsWith("| `get_agent_session` |", StringComparison.Ordinal) && line.Contains("Result:", StringComparison.Ordinal));
 
         // The argument clauses come before "Result:", which also names `session` and `item` as result fields; match each clause itself.
         var argumentText = row[..row.IndexOf("Result:", StringComparison.Ordinal)];

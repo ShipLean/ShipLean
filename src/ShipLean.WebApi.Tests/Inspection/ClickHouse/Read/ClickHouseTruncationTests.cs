@@ -48,12 +48,12 @@ public sealed class ClickHouseTruncationTests
     // One tagged run "s1": `spans` spans one millisecond apart from the origin, and `logs` logs after them.
     private static async Task Fill(ScratchExporter scratch, int spans, int logs)
     {
-        var parameters = new Dictionary<string, object> { ["spans"] = (ulong)spans, ["logs"] = (ulong)logs };
+        var parameters = new Dictionary<string, object> { ["spans"] = (ulong)spans, ["logs"] = (ulong)logs, ["origin"] = ScratchExporter.Origin };
         await scratch.Db.ExecuteAsync(
             $$"""
             INSERT INTO {{scratch.ExporterDatabase}}.otel_traces
                 (Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ResourceAttributes, SpanAttributes, Duration, StatusCode, StatusMessage)
-            SELECT toDateTime64('2026-11-10 10:00:00', 9, 'UTC') + toIntervalMillisecond(number), 'trace-1', concat('span-', toString(number)), '', 'claude_code.tool', 'Internal',
+            SELECT {origin:DateTime64(9, 'UTC')} + toIntervalMillisecond(number), 'trace-1', concat('span-', toString(number)), '', 'claude_code.tool', 'Internal',
                 'claude-code', map('shiplean.project', 'SCR'), map('session.id', 's1', 'shiplean.item', 'SHIP-1'), 1000000, 'Unset', ''
             FROM numbers({spans:UInt64})
             """,
@@ -63,7 +63,7 @@ public sealed class ClickHouseTruncationTests
             $$"""
             INSERT INTO {{scratch.ExporterDatabase}}.otel_logs
                 (Timestamp, ServiceName, SeverityText, SeverityNumber, ResourceAttributes, LogAttributes, Body, TraceId, SpanId)
-            SELECT toDateTime64('2026-11-10 10:10:00', 9, 'UTC') + toIntervalMillisecond(number), 'claude-code', 'INFO', 9,
+            SELECT {origin:DateTime64(9, 'UTC')} + toIntervalMinute(10) + toIntervalMillisecond(number), 'claude-code', 'INFO', 9,
                 map('shiplean.project', 'SCR'), map('session.id', 's1', 'shiplean.item', 'SHIP-1'), concat('log-', toString(number)), '', ''
             FROM numbers({logs:UInt64})
             """,
