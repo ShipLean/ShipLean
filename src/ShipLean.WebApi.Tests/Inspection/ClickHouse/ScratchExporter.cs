@@ -11,7 +11,9 @@ namespace ShipLean.WebApi.Tests.Inspection.ClickHouse;
 public sealed class ScratchExporter : IAsyncDisposable
 {
     public const string Project = "SCR";
-    private static readonly DateTime Origin = new(2026, 11, 10, 10, 0, 0, DateTimeKind.Utc);
+
+    // 10:00 UTC two days ago. A fixed date would age past the 30-day retention, and the views leave out rows older than that.
+    public static readonly DateTime Origin = TimeProvider.System.GetUtcNow().UtcDateTime.Date.AddDays(-2).AddHours(10);
 
     private ScratchExporter(string exporter, string inspection, InspectionOptions options)
         => (ExporterDatabase, InspectionDatabase, Options, Db) = (exporter, inspection, options, ClickHouseDb.From(options));
