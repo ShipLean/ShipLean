@@ -33,7 +33,7 @@ export function AttachmentBody({
     [attachments.data],
   );
   return view === 'rendered' ? (
-    <article data-testid={ids.body} className="max-w-190 px-5 py-4 leading-relaxed">
+    <article data-testid={ids.body} className="px-5 py-4 leading-relaxed">
       <Markdown
         html={data.html}
         imageContext={data.workItem.key}
@@ -44,7 +44,7 @@ export function AttachmentBody({
   ) : (
     <pre
       data-testid={ids.sourceText}
-      className="m-4 max-w-215 rounded-control border border-edge bg-sunken p-3 font-[family-name:var(--font-mono)] text-[length:var(--text-sm)] leading-relaxed whitespace-pre-wrap touch:text-[13.5px]"
+      className="m-4 rounded-control border border-edge bg-sunken p-3 font-[family-name:var(--font-mono)] text-[length:var(--text-sm)] leading-relaxed whitespace-pre-wrap touch:text-[13.5px]"
     >
       {data.markdown}
     </pre>
