@@ -53,13 +53,10 @@ test('Planning_WhenDraggedOverARow_ShouldDrawTheLineOnTheEdgeItLandsAndSlideNoth
   // What was drawn is what is sent: just above SHIP-172, and that is where the row shows.
   await expect.poll(() => server.reorders.length).toBe(1);
   expect(server.reorders[0].body).toMatchObject({ beforeItemId: 'id-SHIP-172' });
-  expect(await keysInOrder(page)).toEqual([
-    'SHIP-160',
-    'SHIP-158',
-    'SHIP-171',
-    'SHIP-170',
-    'SHIP-172',
-  ]);
+  // The stub can observe the write before the reordered rows have rendered.
+  await expect
+    .poll(() => keysInOrder(page))
+    .toEqual(['SHIP-160', 'SHIP-158', 'SHIP-171', 'SHIP-170', 'SHIP-172']);
 });
 
 test('Planning_WhenPointerMovesToTheLowerHalf_ShouldDrawTheLineOnTheBottomEdge', async ({
@@ -79,13 +76,9 @@ test('Planning_WhenPointerMovesToTheLowerHalf_ShouldDrawTheLineOnTheBottomEdge',
 
   await expect.poll(() => server.reorders.length).toBe(1);
   expect(server.reorders[0].body).toMatchObject({ beforeItemId: 'id-SHIP-172' });
-  expect(await keysInOrder(page)).toEqual([
-    'SHIP-160',
-    'SHIP-158',
-    'SHIP-171',
-    'SHIP-170',
-    'SHIP-172',
-  ]);
+  await expect
+    .poll(() => keysInOrder(page))
+    .toEqual(['SHIP-160', 'SHIP-158', 'SHIP-171', 'SHIP-170', 'SHIP-172']);
 });
 
 test('Planning_WhenDraggedToAnotherSection_ShouldDrawTheLineThereAndLeaveOtherSectionsAlone', async ({
@@ -109,13 +102,9 @@ test('Planning_WhenDraggedToAnotherSection_ShouldDrawTheLineThereAndLeaveOtherSe
   await expect.poll(() => server.reorders.length).toBe(1);
   expect(server.reorders[0].body).toMatchObject({ beforeItemId: 'id-SHIP-171' });
   await expect(rowOf(page, 'SHIP-160')).toHaveAttribute('data-section', 'backlog');
-  expect(await keysInOrder(page)).toEqual([
-    'SHIP-158',
-    'SHIP-170',
-    'SHIP-160',
-    'SHIP-171',
-    'SHIP-172',
-  ]);
+  await expect
+    .poll(() => keysInOrder(page))
+    .toEqual(['SHIP-158', 'SHIP-170', 'SHIP-160', 'SHIP-171', 'SHIP-172']);
 });
 
 test('Planning_WhenDropped_ShouldRemoveTheLine', async ({ mount, page }) => {
