@@ -234,6 +234,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `work.captured` | `capture_work` |  |
 | `work_item.broken_down` | `break_down` |  |
 | `work_item.viewed` | `get_work_item` | `ProjectWorkItems.ByKey` |
+| `description.ticket_opened` |  | self-emitted: ProjectUsage.DescriptionTicketOpened (a same-project ticket key opened from a story or task description; no key and no text) |
 | `work_item.updated` | `refine_work_item` | `WorkItems.Patch` |
 | `work_item.status_set` | `set_status` |  |
 | `work_item.status_confirmed` |  | `WorkItemStatus.Confirm` |
@@ -385,6 +386,10 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `meetings.setting_changed` |  | from SHIP-2339: the Meetings switch on the General settings tab (property `enabled`: `true` when turned on, `false` when turned off; read the on/off counts next to `meeting.added` in the same weeks) |
 
 `TaskChanges.Section` (the Task page's Changes section) is untracked: the Task page view already counts it. `task_commits.added` also counts commits sent by `report_task` once that tool adds them through the same writer.
+
+### Description ticket links, weekly
+
+Why: a key such as XTZ-123 written in a story or task description opens that item. Each week, read `description.ticket_opened` against `screen.viewed` for the `workItem` screen over the same weeks. The screen view is a work item page arrival; a click that only opens the item overlay is in the numerator and not in that denominator. A click is counted before the unsaved-changes check, so a click that stays on the open item still counts. The event carries no ticket key and no description text. Targets are still to be confirmed.
 
 ### Task changes, weekly
 

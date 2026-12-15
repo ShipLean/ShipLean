@@ -12,16 +12,23 @@ interface StubRoute {
   fulfill(response: { status: number; contentType: string; body: string }): Promise<void>;
   request(): { url(): string };
 }
-async function stub(page: {
-  route(url: string, handler: (route: StubRoute) => Promise<void>): Promise<unknown>;
-}) {
+async function stub(
+  page: {
+    route(url: string, handler: (route: StubRoute) => Promise<void>): Promise<unknown>;
+  },
+  descriptionHtml?: string,
+) {
   await stubProjectApi(page);
   const json = (body: unknown, status = 200) => ({
     status,
     contentType: 'application/json',
     body: JSON.stringify(body),
   });
-  const items = [story, bug].map((i) => ({ ...i, projectId: 'id-SHIP' }));
+  const items = [story, bug].map((i) => ({
+    ...i,
+    projectId: 'id-SHIP',
+    ...(descriptionHtml !== undefined && i.key === story.key ? { descriptionHtml } : {}),
+  }));
   await page.route('**/api/projects/id-SHIP/work-items/by-key/*', (route) => {
     const key = decodeURIComponent(route.request().url().split('/').pop() ?? '');
     const found = items.find((i) => i.key === key);
@@ -36,6 +43,9 @@ async function stub(page: {
   await page.route('**/api/work-items/*/comments', (route) => route.fulfill(json([])));
   await page.route('**/api/markdown/render', (route) =>
     route.fulfill(json({ markdown: '', html: '', images: [] })),
+  );
+  await page.route('**/api/projects/id-SHIP/usage/description-ticket-opened', (route) =>
+    route.fulfill({ status: 204, contentType: 'text/plain', body: '' }),
   );
 }
 
@@ -241,4 +251,53 @@ test('ItemPeek_WhenPressedAndReleasedOnBackdrop_ShouldClose', async ({ mount, pa
   await page.mouse.click(2, 2);
 
   await expect(page.getByTestId(ids.dialog)).toHaveCount(0);
+});
+
+const linkedDescription = '<p>Follow SHIP-153. Missing SHIP-999.</p>';
+
+test('ItemPeek_WhenDescriptionTicketClicked_ShouldSwapAndBackShowsThePreviousItem', async ({
+  mount,
+  page,
+}) => {
+  await stub(page, linkedDescription);
+  await mount(<ItemPeekHarness itemKey="SHIP-141" />, at('/p/SHIP/sprints?item=SHIP-141'));
+  const dialog = page.getByTestId(ids.dialog);
+  await expect(dialog.getByTestId(workItemTestIds.title)).toHaveValue('Pay with saved card');
+
+  await dialog.locator('a[data-item-key="SHIP-153"]').click();
+
+  await expect(dialog.getByTestId(workItemTestIds.title)).toHaveValue(
+    'Crash when biometric prompt is cancelled',
+  );
+  await expect(page.getByTestId(ids.address)).toHaveText('/p/SHIP/sprints?item=SHIP-153');
+
+  await page.getByTestId(ids.harnessBack).dispatchEvent('click');
+
+  await expect(dialog.getByTestId(workItemTestIds.title)).toHaveValue('Pay with saved card');
+  await expect(page.getByTestId(ids.address)).toHaveText('/p/SHIP/sprints?item=SHIP-141');
+});
+
+test('ItemPeek_WhenDescriptionTicketIsMissing_ShouldShowNotFound', async ({ mount, page }) => {
+  await stub(page, linkedDescription);
+  await mount(<ItemPeekHarness itemKey="SHIP-141" />, at('/p/SHIP/sprints?item=SHIP-141'));
+  const dialog = page.getByTestId(ids.dialog);
+
+  await dialog.locator('a[data-item-key="SHIP-999"]').click();
+
+  await expect(dialog.getByTestId(workItemTestIds.loadFailed)).toHaveText('Work item not found.');
+  await expect(page.getByTestId(ids.address)).toHaveText('/p/SHIP/sprints?item=SHIP-999');
+});
+
+test('ItemPeek_WhenModalIsDirty_ShouldKeepTheOpenItem', async ({ mount, page }) => {
+  await stub(page, linkedDescription);
+  await mount(<ItemPeekHarness itemKey="SHIP-141" />, at('/p/SHIP/sprints?item=SHIP-141'));
+  const dialog = page.getByTestId(ids.dialog);
+  await dialog.getByTestId(workItemTestIds.points).fill('8');
+
+  await dialog.locator('a[data-item-key="SHIP-153"]').click();
+
+  await expect(page.getByTestId(componentTestIds.toast)).toContainText('unsaved changes');
+  await expect(page.getByTestId(ids.address)).toHaveText('/p/SHIP/sprints?item=SHIP-141');
+  await expect(dialog.getByTestId(workItemTestIds.title)).toHaveValue('Pay with saved card');
+  await expect(dialog.getByTestId(workItemTestIds.points)).toHaveValue('8');
 });
