@@ -9,6 +9,8 @@ public enum MeetingSource
 {
     [JsonStringEnumMemberName("plaud")]
     Plaud,
+    [JsonStringEnumMemberName("scribeworks")]
+    ScribeWorks,
     [JsonStringEnumMemberName("other")]
     Other,
 }

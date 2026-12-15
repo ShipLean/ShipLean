@@ -231,7 +231,7 @@ public sealed partial class MeetingStore
         return ([.. changes.Where(c => c.MemberId is not null && existing[c.Position].MemberId is null).Select(c => c.MemberId!.Value)], history);
     }
 
-    // A meeting given a source, or a new one: provider is the stored value (plaud or other), never free text.
+    // A meeting given a source, or a new one: provider is the stored value (plaud, scribeworks or other), never free text.
     private void TrackSourceSet(Guid projectId, string action, string stored)
         => Track(UsageEventNames.MeetingSourceSet, projectId, action, new Dictionary<string, object> { [UsageProps.Provider] = stored });
 

@@ -103,5 +103,5 @@ public sealed partial class MeetingStore
     }
 
     private async Task<MeetingDto> ReadDtoAsync(string key, bool includeTranscript, CancellationToken cancellationToken)
-        => (await ReadAsync(key, includeTranscript, cancellationToken)).ToDto(viewerZone);
+        => (await ReadAsync(key, includeTranscript, cancellationToken)).ToDto(viewerZone, ScribeWorksEnv.Read(configuration));
 }

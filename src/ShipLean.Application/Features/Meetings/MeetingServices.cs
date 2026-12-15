@@ -13,5 +13,6 @@ public sealed class MeetingServices : IServiceModule
         services.AddSingleton<IMeetingsGate, MeetingsGate>();
         services.AddSingleton<IMeetingLinks, MeetingLinks>();
         services.AddSingleton<IAttendeeMatcher, AttendeeMatcher>();
+        services.AddHostedService<ScribeWorksEnvStartup>();
     }
 }
