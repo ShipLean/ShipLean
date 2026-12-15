@@ -64,15 +64,31 @@ public class AddWhereYouAreTests : SeededAcceptanceTest
         await Page.Keyboard.PressAsync("n");
         await Expect(backlog.AddRow).ToBeVisibleAsync();
 
-        // The second Enter comes before the first answer: the queue keeps the order.
-        await backlog.AddTitle.FillAsync("Last of sprint one");
-        await backlog.AddTitle.PressAsync("Enter");
-        var second = Page.RunAndWaitForApiAsync(FillingSteps.ItemsPath, "POST", async () =>
+        // Hold the real write so the editor cannot move to the new row before the second Enter.
+        var releaseWrites = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Page.RouteAsync($"**{FillingSteps.ItemsPath}", async route =>
         {
+            await releaseWrites.Task;
+            await route.ContinueAsync();
+        });
+        try
+        {
+            await Page.RunAndWaitForRequestAsync(
+                async () =>
+                {
+                    await backlog.AddTitle.FillAsync("Last of sprint one");
+                    await backlog.AddTitle.PressAsync("Enter");
+                },
+                request => request.Method == "POST" && new Uri(request.Url).AbsolutePath == FillingSteps.ItemsPath);
             await backlog.AddTitle.FillAsync("Last of sprint two");
             await backlog.AddTitle.PressAsync("Enter");
-        });
-        await second;
+            await Expect(backlog.AddTitle).ToHaveValueAsync("");
+        }
+        finally
+        {
+            releaseWrites.SetResult();
+        }
+
         await Expect(backlog.Row("SHIP-147")).ToBeVisibleAsync();
         await Expect(backlog.Rows.Filter(new() { HasText = "Last of sprint two" })).ToBeVisibleAsync();
 

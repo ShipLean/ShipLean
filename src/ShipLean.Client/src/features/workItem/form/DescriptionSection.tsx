@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { workItemTestIds as ids } from '../testIds';
 import { workItemAttachmentsKey } from '../workItemApi';
@@ -14,6 +15,15 @@ export function DescriptionSection({
   changed: boolean;
   onChange: (description: string) => void;
 }) {
+  const projectKey = item.key.split('-')[0] ?? '';
+  // Stories and tasks only. The editor keeps the markdown; View links keys of this project.
+  const ticketLinks = useMemo(
+    () =>
+      item.type.id === 'story' || item.type.id === 'task'
+        ? { projectKey, itemKey: item.key, projectId: item.projectId }
+        : undefined,
+    [item.type.id, item.key, item.projectId, projectKey],
+  );
   return (
     <MarkdownSection
       title="Description"
@@ -25,6 +35,7 @@ export function DescriptionSection({
       changed={changed}
       workItemId={item.id}
       attachmentsKey={workItemAttachmentsKey(item.projectId, item.key)}
+      ticketLinks={ticketLinks}
       ids={{
         section: ids.description,
         view: ids.descriptionView,

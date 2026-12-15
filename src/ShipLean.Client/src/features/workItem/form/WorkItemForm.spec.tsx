@@ -147,6 +147,113 @@ test('WorkItemForm_WhenDescriptionEdited_ShouldPreviewTheServerRender', async ({
   await expect(screen.getByTestId(ids.saveState)).toHaveText('Unsaved: Description');
 });
 
+const ticketHtml = [
+  '<p>Follow SHIP-172, ship-173 and SHIP-141. PAY-9 stays put.</p>',
+  '<p><code>SHIP-174</code></p>',
+  '<pre>SHIP-175</pre>',
+  '<p><a href="https://example.com/ship">SHIP-176</a></p>',
+].join('');
+
+test('WorkItemForm_WhenStoryDescriptionNamesATicket_ShouldLinkThatTicket', async ({
+  mount,
+  page,
+}) => {
+  const reported: string[] = [];
+  await page.route('**/api/projects/p1/usage/description-ticket-opened', (r) => {
+    reported.push(r.request().postData() ?? '');
+    return r.fulfill({ status: 204, body: '' });
+  });
+  await stubApi(page, { ...story, descriptionHtml: ticketHtml });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+  const description = screen.getByTestId(ids.description);
+  const ticket = description.locator('a[data-item-key="SHIP-172"]');
+
+  await expect(ticket).toHaveText('SHIP-172');
+  await expect(ticket).toHaveAttribute('href', '/p/SHIP/items/SHIP-172');
+  await expect(description.locator('a[data-item-key="SHIP-173"]')).toHaveText('ship-173');
+  await expect(description.locator('a[data-item-key="SHIP-141"]')).toHaveCount(0);
+  await expect(description.locator('a[data-item-key="PAY-9"]')).toHaveCount(0);
+  await expect(description.locator('code')).toHaveText('SHIP-174');
+  await expect(description.locator('pre a')).toHaveCount(0);
+  await expect(description.locator('a[href="https://example.com/ship"]')).toHaveText('SHIP-176');
+
+  await ticket.click();
+
+  await expect(screen.getByTestId(harness.search)).toHaveText('?item=SHIP-172');
+  expect(reported).toEqual(['{}']);
+});
+
+test('WorkItemForm_WhenDescriptionTicketPressedWithEnter_ShouldOpenIt', async ({ mount, page }) => {
+  await stubApi(page, { ...story, descriptionHtml: '<p>Follow SHIP-172.</p>' });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+
+  await screen.getByTestId(ids.description).locator('a[data-item-key="SHIP-172"]').press('Enter');
+
+  await expect(screen.getByTestId(harness.search)).toHaveText('?item=SHIP-172');
+});
+
+test('WorkItemForm_WhenDescriptionTicketOpenedInANewTab_ShouldKeepTheHref', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, { ...story, descriptionHtml: '<p>Follow SHIP-172.</p>' });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+  const ticket = screen.getByTestId(ids.description).locator('a[data-item-key="SHIP-172"]');
+
+  await ticket.click({ modifiers: ['Control'] });
+
+  await expect(ticket).toHaveAttribute('href', '/p/SHIP/items/SHIP-172');
+  await expect(screen.getByTestId(harness.search)).toHaveText('');
+  await expect(screen.getByTestId(harness.location)).toHaveText('/p/SHIP/items/SHIP-141');
+});
+
+test('WorkItemForm_WhenDescriptionDraftNamesATicket_ShouldLinkThePreviewAndKeepTheEditor', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+  const description = screen.getByTestId(ids.description);
+
+  await description.getByTestId(ids.descriptionEdit).click();
+  await description.getByTestId(ids.descriptionInput).fill('See SHIP-172');
+  await description.getByTestId(ids.descriptionView).click();
+
+  const ticket = description.locator('a[data-item-key="SHIP-172"]');
+  await expect(ticket).toHaveAttribute('href', '/p/SHIP/items/SHIP-172');
+  await expect(ticket).toHaveText('SHIP-172');
+
+  await description.getByTestId(ids.descriptionEdit).click();
+  await expect(description.getByTestId(ids.descriptionInput)).toHaveValue('See SHIP-172');
+});
+
+test('WorkItemForm_WhenTaskDescriptionNamesATicket_ShouldLinkIt', async ({ mount, page }) => {
+  await stubApi(page, {
+    ...story,
+    type: { id: 'task', name: 'Task' },
+    descriptionHtml: '<p>See SHIP-172</p>',
+  });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+
+  await expect(screen.locator('a[data-item-key="SHIP-172"]')).toHaveAttribute(
+    'href',
+    '/p/SHIP/items/SHIP-172',
+  );
+});
+
+test('WorkItemForm_WhenBugDescriptionNamesATicket_ShouldLeaveItAsText', async ({ mount, page }) => {
+  await stubApi(page, {
+    ...bug,
+    descriptionHtml: '<p>See SHIP-172</p>',
+    reproStepsHtml: '<p>Then SHIP-172</p>',
+  });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-153" />, route('SHIP-153'));
+
+  await expect(screen.getByTestId(ids.description)).toContainText('SHIP-172');
+  await expect(screen.getByTestId(ids.repro)).toContainText('SHIP-172');
+  await expect(screen.locator('a[data-item-key]')).toHaveCount(0);
+});
+
 test('WorkItemForm_WhenDescriptionHasAWideTable_ShouldKeepItBesideTheSide', async ({
   mount,
   page,
