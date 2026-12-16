@@ -42,6 +42,9 @@ test('attachments_ShouldTypeEveryFixture', () => {
   expect(items.some((item) => item.uploadedBy === null)).toBe(true);
   expect(items.some((item) => item.agentName !== null)).toBe(true);
   expect(new Set(items.map((item) => item.kind))).toEqual(new Set(['image', 'file', 'markdown']));
+  expect(new Set(items.map((item) => item.youtube?.state ?? null))).toEqual(
+    new Set([null, 'published', 'failed']),
+  );
 });
 
 test('attachmentCheck_ShouldTypeEveryFixture', () => {

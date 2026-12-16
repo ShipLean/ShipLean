@@ -1,9 +1,23 @@
 // Files on a work item. C#: ShipLean.Contracts.Attachments. Nothing is omitted: absent values are null; timestamps are
 // ISO strings and labels are formatted by the server.
+import type { YouTubeVisibility } from './demos';
 import type { MarkdownImageDto, MarkdownOutlineEntryDto } from './markdown';
 import type { TypeRef, UserRef } from './refs';
 
 export type AttachmentKind = 'markdown' | 'image' | 'file';
+
+export type AttachmentYouTubeState = 'pending' | 'published' | 'failed';
+
+/**
+ * A video's trip to YouTube (publish_video). `url` and `privacy` are set once it is published (`privacy` is what YouTube reported back);
+ * `failure` says why a send failed, and POST /api/attachments/{id}/youtube/retry sends it again.
+ */
+export interface AttachmentYouTubeDto {
+  state: AttachmentYouTubeState;
+  url: string | null;
+  privacy: YouTubeVisibility | null;
+  failure: string | null;
+}
 
 export interface AttachmentDto {
   id: string;
@@ -24,6 +38,8 @@ export interface AttachmentDto {
   /** Set when an agent attached it; `via` is then the MCP tool name. */
   agentName: string | null;
   via: string | null;
+  /** Set only for a video sent with publish_video. */
+  youtube: AttachmentYouTubeDto | null;
 }
 
 export type AttachmentOutcome = 'add' | 'replace' | 'tooLarge' | 'overTotal';

@@ -1,25 +1,31 @@
 import { Link } from 'react-router-dom';
 import type { AttachmentDto } from '@shiplean/core/api/attachments';
 import { routePath } from '../../../routes';
+import { AttachmentYouTube } from '../../workItem/side/AttachmentYouTube';
 import { formatSize } from '../../workItem/side/fileSize';
 import { featureTestIds as ids } from '../testIds';
 
 const rowClass =
   'flex min-h-7.5 touch:min-h-10 min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-[length:var(--text-sm)] text-ink first:border-t-0 hover:text-signal';
 
-// One attachment, by what opening it does: Markdown goes to its page, an image to the preview, a file downloads.
+// One attachment, by what opening it does: Markdown goes to its page, an image to the preview, a file downloads. A video sent with
+// publish_video adds a line for its YouTube upload.
 export function RailItem({
   attachment,
   projectKey,
   itemKey,
   onPreview,
   onRemove,
+  retryingYouTube,
+  onRetryYouTube,
 }: {
   attachment: AttachmentDto;
   projectKey: string;
   itemKey: string;
   onPreview: (attachment: AttachmentDto) => void;
   onRemove: (attachment: AttachmentDto) => void;
+  retryingYouTube: boolean;
+  onRetryYouTube: () => void;
 }) {
   const content = (
     <>
@@ -36,7 +42,7 @@ export function RailItem({
     <li
       data-testid={ids.railItem}
       data-attachment-id={attachment.id}
-      className="flex items-center border-t border-edge/60 first:border-t-0 pr-1"
+      className="flex flex-wrap items-center border-t border-edge/60 first:border-t-0 pr-1"
     >
       {attachment.kind === 'markdown' ? (
         <Link
@@ -67,6 +73,15 @@ export function RailItem({
       >
         ✕
       </button>
+      {attachment.youtube && (
+        <div className="basis-full px-2">
+          <AttachmentYouTube
+            youtube={attachment.youtube}
+            retrying={retryingYouTube}
+            onRetry={onRetryYouTube}
+          />
+        </div>
+      )}
     </li>
   );
 }

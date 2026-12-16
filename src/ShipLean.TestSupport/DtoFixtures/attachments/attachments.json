@@ -19,7 +19,8 @@
       "kind": "image",
       "replacedCount": 0,
       "agentName": null,
-      "via": null
+      "via": null,
+      "youtube": null
     },
     {
       "id": "00000009-0000-4000-8001-000000000002",
@@ -34,7 +35,8 @@
       "kind": "file",
       "replacedCount": 0,
       "agentName": null,
-      "via": null
+      "via": null,
+      "youtube": null
     },
     {
       "id": "00000009-0000-4000-8001-000000000003",
@@ -55,7 +57,8 @@
       "kind": "markdown",
       "replacedCount": 2,
       "agentName": "Claude Code (claude.ai)",
-      "via": "attach_file"
+      "via": "attach_file",
+      "youtube": null
     },
     {
       "id": "00000009-0000-4000-8001-000000000004",
@@ -76,7 +79,62 @@
       "kind": "markdown",
       "replacedCount": 0,
       "agentName": null,
-      "via": null
+      "via": null,
+      "youtube": null
+    },
+    {
+      "id": "00000009-0000-4000-8001-000000000005",
+      "workItemId": "00000005-0000-4000-8001-000000000141",
+      "name": "Saved card research findings.mp4",
+      "contentType": "video/mp4",
+      "sizeBytes": 48234496,
+      "uploadedBy": {
+        "id": "00000001-0000-4000-8000-000000000004",
+        "name": "Mei Lin",
+        "initials": "ML",
+        "avatarColour": "#7b4fc9",
+        "photoUrl": null
+      },
+      "createdAt": "2026-10-25T10:00:00+00:00",
+      "createdLabel": "25 Oct",
+      "downloadUrl": "/api/attachments/00000009-0000-4000-8001-000000000005/content",
+      "kind": "file",
+      "replacedCount": 0,
+      "agentName": "Claude Code",
+      "via": "publish_video",
+      "youtube": {
+        "state": "published",
+        "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "privacy": "unlisted",
+        "failure": null
+      }
+    },
+    {
+      "id": "00000009-0000-4000-8001-000000000006",
+      "workItemId": "00000005-0000-4000-8001-000000000141",
+      "name": "Vault rollout walkthrough.mp4",
+      "contentType": "video/mp4",
+      "sizeBytes": 20971520,
+      "uploadedBy": {
+        "id": "00000001-0000-4000-8000-000000000004",
+        "name": "Mei Lin",
+        "initials": "ML",
+        "avatarColour": "#7b4fc9",
+        "photoUrl": null
+      },
+      "createdAt": "2026-10-25T11:00:00+00:00",
+      "createdLabel": "25 Oct",
+      "downloadUrl": "/api/attachments/00000009-0000-4000-8001-000000000006/content",
+      "kind": "file",
+      "replacedCount": 0,
+      "agentName": "Claude Code",
+      "via": "publish_video",
+      "youtube": {
+        "state": "failed",
+        "url": null,
+        "privacy": null,
+        "failure": "The YouTube upload limit for today is used up. Retry tomorrow."
+      }
     }
   ]
 }

@@ -95,6 +95,12 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
                     itemKey={item.key}
                     onPreview={preview}
                     onRemove={(attachment) => writes.archive.mutate(attachment)}
+                    retryingYouTube={
+                      writes.retryYouTube.isPending
+                        ? (writes.retryYouTube.variables?.id ?? null)
+                        : null
+                    }
+                    onRetryYouTube={(attachment) => writes.retryYouTube.mutate(attachment)}
                   />
                 );
               })}

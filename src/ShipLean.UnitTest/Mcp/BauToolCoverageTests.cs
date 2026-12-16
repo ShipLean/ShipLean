@@ -84,6 +84,7 @@ public class BauToolCoverageTests
         ["project_settings"] = Kind.NoItems,
         ["update_project_settings"] = Kind.NoItems,
         ["check_youtube_channel"] = Kind.NoItems,
+        ["publish_video"] = Kind.ByKeyOnly,
         // Lists meetings, never work items.
         ["list_meetings"] = Kind.NoItems,
         ["update_meeting"] = Kind.ByKeyOnly,

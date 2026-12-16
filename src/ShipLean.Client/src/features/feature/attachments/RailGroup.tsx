@@ -17,6 +17,8 @@ export function RailGroup({
   itemKey,
   onPreview,
   onRemove,
+  retryingYouTube,
+  onRetryYouTube,
 }: {
   kind: AttachmentKind;
   title: string;
@@ -26,6 +28,9 @@ export function RailGroup({
   itemKey: string;
   onPreview: (attachment: AttachmentDto) => void;
   onRemove: (attachment: AttachmentDto) => void;
+  /** The attachment whose YouTube retry is in flight, if any. */
+  retryingYouTube: string | null;
+  onRetryYouTube: (attachment: AttachmentDto) => void;
 }) {
   return (
     <div data-testid={groupIds[kind]} data-kind={kind} className="grid">
@@ -42,6 +47,8 @@ export function RailGroup({
             itemKey={itemKey}
             onPreview={onPreview}
             onRemove={onRemove}
+            retryingYouTube={retryingYouTube === attachment.id}
+            onRetryYouTube={() => onRetryYouTube(attachment)}
           />
         ))}
       </ul>

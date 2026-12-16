@@ -89,7 +89,15 @@ public sealed record WorkItemResult(
         [property: JsonPropertyName("uploaded_by")] string? UploadedBy,
         [property: JsonPropertyName("at")] string At,
         [property: JsonPropertyName("agent_name")] string? AgentName,
-        [property: JsonPropertyName("via")] string? Via);
+        [property: JsonPropertyName("via")] string? Via,
+        [property: JsonPropertyName("youtube")] AttachmentYouTube? YouTube = null);
+
+    // A video sent with publish_video: state is pending, published or failed; url and privacy once published, failure when it failed.
+    public sealed record AttachmentYouTube(
+        [property: JsonPropertyName("state")] string State,
+        [property: JsonPropertyName("url")] string? Url,
+        [property: JsonPropertyName("privacy")] string? Privacy,
+        [property: JsonPropertyName("failure")] string? Failure);
 
     public sealed record HistoryEntry(
         [property: JsonPropertyName("revision")] int Number,

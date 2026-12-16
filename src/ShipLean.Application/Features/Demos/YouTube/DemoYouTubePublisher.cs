@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using ShipLean.Application.Integrations;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
@@ -22,12 +21,9 @@ public sealed class DemoYouTubePublisher(
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan ReleaseLimit = TimeSpan.FromSeconds(10);
     private const string UnknownFailure = "ShipLean could not send the video to YouTube. Try again.";
+    private const string VideoGone = "The demo video is no longer on the work item, so there is nothing to send to YouTube. Upload the demo again.";
 
     private sealed record Claimed(Guid Id, Guid ProjectId, string ProjectName, string SprintName, Guid? ItemId, Guid? VideoId, Guid? ChaptersId);
-
-    private sealed record Channel(string RefreshToken, string Visibility);
-
-    private sealed record Sent(string VideoId, YouTubeVisibility Privacy);
 
     private sealed record File(Guid Id, long SizeBytes);
 
@@ -111,7 +107,7 @@ public sealed class DemoYouTubePublisher(
     // Returns whether the video was published.
     private async Task<bool> ForwardAsync(Claimed claimed, CancellationToken cancellationToken)
     {
-        var channel = await ChannelAsync(claimed.ProjectId, cancellationToken);
+        var channel = await YouTubeSend.ChannelAsync(dataSource, claimed.ProjectId, cancellationToken);
         if (channel is null)
         {
             await FinishAsync(claimed, "none", null, null, null, cancellationToken);
@@ -122,7 +118,7 @@ public sealed class DemoYouTubePublisher(
         var files = await FilesAsync(claimed, cancellationToken);
         if (claimed.VideoId is not { } videoId || !files.TryGetValue(videoId, out var video))
         {
-            await FinishAsync(claimed, "failed", "The demo video is no longer on the work item, so there is nothing to send to YouTube. Upload the demo again.", null, null, cancellationToken);
+            await FinishAsync(claimed, "failed", VideoGone, null, null, cancellationToken);
             return false;
         }
 
@@ -141,57 +137,12 @@ public sealed class DemoYouTubePublisher(
         }
     }
 
-    private async Task<Sent> SendAsync(
-        IServiceProvider services, Claimed claimed, Channel channel, File video, IReadOnlyDictionary<Guid, File> files, CancellationToken cancellationToken)
+    private async Task<YouTubeSend.Sent> SendAsync(
+        IServiceProvider services, Claimed claimed, YouTubeSend.Channel channel, File video, IReadOnlyDictionary<Guid, File> files, CancellationToken cancellationToken)
     {
-        var settings = await services.GetRequiredService<IYouTubeSettings>().GetAsync(cancellationToken)
-            ?? throw new YouTubeFailureException(YouTubeFailureKind.Rejected, "YouTube is not set up on this instance.");
-        var attachments = services.GetRequiredService<IAttachmentStore>();
-        var client = services.GetRequiredService<IYouTubeClient>();
-
-        var description = DemoYouTubeDescription.Of(await ChaptersAsync(attachments, claimed.ChaptersId, files, cancellationToken));
-        var visibility = Enum.Parse<YouTubeVisibility>(channel.Visibility, ignoreCase: true);
-        var accessToken = await client.AccessTokenAsync(settings, services.GetRequiredService<IntegrationTokens>().Unprotect(channel.RefreshToken), cancellationToken);
-
-        string videoId;
-        var upload = new YouTubeUpload(DemoYouTubeDescription.Title(claimed.ProjectName, claimed.SprintName), description, visibility, "video/mp4");
-        try
-        {
-            var (_, content) = await attachments.OpenAsync(video.Id, cancellationToken);
-            await using (content.Content)
-            {
-                videoId = await client.UploadAsync(accessToken, upload, content.Content, video.SizeBytes, cancellationToken);
-            }
-        }
-        catch (ApiException gone) when (gone.Code == ApiErrorCodes.NotFound)
-        {
-            throw new YouTubeFailureException(YouTubeFailureKind.Rejected, "The demo video is no longer on the work item, so there is nothing to send to YouTube. Upload the demo again.");
-        }
-
-        try
-        {
-            return new Sent(videoId, await client.ReadPrivacyAsync(accessToken, videoId, cancellationToken));
-        }
-        catch (YouTubeFailureException readBack)
-        {
-            // Uploaded but unread: what YouTube made of it is unknown, so the video is taken down and a retry starts clean.
-            throw new YouTubeFailureException(readBack.Kind, $"{readBack.Message} {await TakeDownAsync(client, accessToken, videoId)}");
-        }
-    }
-
-    // Runs on its own limit so a stopping host still removes the video. Says what to tell the person.
-    private async Task<string> TakeDownAsync(IYouTubeClient client, string accessToken, string videoId)
-    {
-        using var limit = new CancellationTokenSource(ReleaseLimit, time);
-        try
-        {
-            await client.DeleteAsync(accessToken, videoId, limit.Token);
-            return "The video was uploaded but could not be checked, so it was removed from the channel; retry to send it again.";
-        }
-        catch (Exception failed) when (failed is YouTubeFailureException or OperationCanceledException)
-        {
-            return $"The video {videoId} was uploaded but could not be checked, and it could not be removed from the channel. Delete it in YouTube Studio before retrying.";
-        }
+        var description = DemoYouTubeDescription.Of(await ChaptersAsync(services.GetRequiredService<IAttachmentStore>(), claimed.ChaptersId, files, cancellationToken));
+        var upload = new YouTubeUpload(DemoYouTubeDescription.Title(claimed.ProjectName, claimed.SprintName), description, channel.Visibility, "video/mp4");
+        return await YouTubeSend.SendAsync(services, time, channel, upload, video.Id, video.SizeBytes, VideoGone, cancellationToken);
     }
 
     private static async Task<string?> ChaptersAsync(IAttachmentStore attachments, Guid? chaptersId, IReadOnlyDictionary<Guid, File> files, CancellationToken cancellationToken)
@@ -214,18 +165,6 @@ public sealed class DemoYouTubePublisher(
         {
             return null;
         }
-    }
-
-    // Only a connected channel with a visibility can be sent to; the channel is read again here, so a disconnect since the delivery is seen.
-    private async Task<Channel?> ChannelAsync(Guid projectId, CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        return await connection.QuerySingleOrDefaultAsync<Channel>(new CommandDefinition(
-            """
-            SELECT refresh_token AS RefreshToken, visibility FROM project_youtube_channel
-            WHERE project_id = @projectId AND archived_at IS NULL AND status = 'connected' AND visibility IS NOT NULL AND refresh_token <> ''
-            """,
-            new { projectId }, cancellationToken: cancellationToken));
     }
 
     // Only the live files of the demo's own item: a pointer to an archived file, or to another item's, reads as no file.
