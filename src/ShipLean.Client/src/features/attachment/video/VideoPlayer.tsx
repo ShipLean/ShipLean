@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import { attachmentTestIds as ids } from '../testIds';
 
 export interface VideoPlayerProps {
@@ -10,57 +10,20 @@ export interface VideoPlayerProps {
   onCannotPlay?: () => void;
 }
 
-// TODO: replaced by the Video.js player
-export function VideoPlayer({
-  src,
-  name,
-  onMetadata,
-  onFirstPlay,
-  onCannotPlay,
-}: VideoPlayerProps) {
-  const played = useRef(false);
-  const [failed, setFailed] = useState(false);
+// Video.js and its skin stylesheet load as their own chunk, only when a video page mounts the player.
+const VideoJsPlayer = lazy(() =>
+  import('./VideoJsPlayer').then((module) => ({ default: module.VideoJsPlayer })),
+);
 
-  if (failed) {
-    return (
-      <div data-testid={ids.videoPlayer} className="grid aspect-video w-full place-items-center">
-        <div data-testid={ids.videoCannotPlay} className="grid gap-2 text-center">
-          <p>This browser can&apos;t play {name}.</p>
-          <a data-testid={ids.videoCannotPlayDownload} href={src} download={name}>
-            Download
-          </a>
-        </div>
-      </div>
-    );
-  }
-
+export function VideoPlayer(props: VideoPlayerProps) {
   return (
-    <div data-testid={ids.videoPlayer} className="aspect-video w-full">
-      <video
-        data-testid={ids.videoElement}
-        className="size-full"
-        src={src}
-        controls
-        preload="metadata"
-        playsInline
-        onLoadedMetadata={(event) => {
-          const video = event.currentTarget;
-          onMetadata?.({
-            durationSeconds: video.duration,
-            width: video.videoWidth,
-            height: video.videoHeight,
-          });
-        }}
-        onPlay={() => {
-          if (played.current) return;
-          played.current = true;
-          onFirstPlay?.();
-        }}
-        onError={() => {
-          setFailed(true);
-          onCannotPlay?.();
-        }}
-      />
+    <div
+      data-testid={ids.videoPlayer}
+      className="relative aspect-video w-full overflow-hidden rounded-md bg-[#10141b]"
+    >
+      <Suspense fallback={null}>
+        <VideoJsPlayer {...props} />
+      </Suspense>
     </div>
   );
 }
