@@ -25,5 +25,9 @@ test('VideoScreen_WhenOpenedOnAPhone_ShouldStackHeaderPlayerAndPanelWithTheBackL
   expect(stage!.width).toBe(header!.width);
   await expect(page.getByTestId(ids.videoBack)).toHaveCount(0);
   await expect(page.getByTestId(ids.videoKeys)).toBeHidden();
-  await expect(page.getByTestId(touchTestIds.topBarBack)).toContainText('SHIP-100');
+  await expect(page.getByTestId(touchTestIds.topBarBack)).toHaveAttribute('aria-label', 'SHIP-100');
+  await expect(page.getByTestId(touchTestIds.topBarBack)).toHaveAttribute(
+    'href',
+    '/p/SHIP/items/SHIP-100',
+  );
 });
