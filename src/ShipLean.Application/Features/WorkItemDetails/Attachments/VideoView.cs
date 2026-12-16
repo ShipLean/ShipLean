@@ -26,8 +26,8 @@ public sealed class VideoView(IProjectAccess access, IAttachmentStore attachment
     }
 
     // The same access and errors as ViewAsync, for the play count.
-    public async Task CheckPlayableAsync(Guid id, CancellationToken cancellationToken)
-        => await RequireVideoAsync(id, cancellationToken);
+    public Task CheckPlayableAsync(Guid id, CancellationToken cancellationToken)
+        => RequireVideoAsync(id, cancellationToken);
 
     private async Task<AttachmentDto> RequireVideoAsync(Guid id, CancellationToken cancellationToken)
     {

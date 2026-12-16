@@ -50,7 +50,8 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.CommentSuperseded), "Comments.Supersede");
         Add(ActionUsage.Track(UsageEventNames.CommentArchived), "Comments.Archive");
         Add(ActionUsage.Track(UsageEventNames.AttachmentAdded), "WorkItemAttachments.Upload");
-        Add(ActionUsage.Track(UsageEventNames.AttachmentViewed), "Attachments.Download", "AttachmentMarkdown.View", "AttachmentVideo.View");
+        Add(ActionUsage.Track(UsageEventNames.AttachmentViewed), "Attachments.Download", "AttachmentMarkdown.View");
+        Add(ActionUsage.Track(UsageEventNames.AttachmentViewed), "AttachmentVideo.View");
         Add(ActionUsage.Track(UsageEventNames.AttachmentVideoPlayed), "AttachmentVideo.Play");
         Add(ActionUsage.Track(UsageEventNames.AttachmentArchived), "Attachments.Archive");
         Add(ActionUsage.Track(UsageEventNames.LinkAdded), "WorkItemLinks.Add");

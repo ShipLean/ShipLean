@@ -210,8 +210,7 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
 
     private sealed record ChildRow(Guid ParentId, Guid Id, string Key, string Type, string Title, Guid StateId, Guid? AssigneeId, decimal? Points, Guid? SprintId);
 
-    // An attachment as the image matching reads it. The attachment read model lives in Features/WorkItemDetails, which this
-    // feature can't reference, so the kind rule below repeats its AttachmentKinds.
+    // An attachment as the image matching reads it; its kind comes from AttachmentKinds.Of.
     private sealed record AttachmentRow(
         Guid Id,
         Guid WorkItemId,

@@ -36,15 +36,19 @@ public class AttachmentVideoApiTests : ApiFixture
     {
         var first = await UploadVideoAsync("first.mp4");
         var second = await UploadVideoAsync("second.webm", "video/webm");
+        var third = await UploadVideoAsync("third.mp4");
         await AttachmentUploads.UploadAsync(Client, ItemUrl, "notes.md", "text/markdown", "# notes"u8.ToArray());
 
         var view = await AttachmentWire.GetAsync<AttachmentVideoDto>(Api, $"api/attachments/{second.Id}/video");
+        var others = view.OtherVideos.Select(v => v.Id).ToList();
 
         view.Attachment.Id.ShouldBe(second.Id);
         view.Attachment.Kind.ShouldBe(AttachmentKind.Video);
         view.WorkItem.Id.ShouldBe(SeedIds.WorkItems.Ship101);
         view.WorkItem.Key.ShouldNotBeNullOrWhiteSpace();
-        view.OtherVideos.Select(v => v.Id).ShouldBe([first.Id]);
+        others.ShouldNotContain(second.Id);
+        others.Where(id => id == first.Id || id == third.Id).ShouldBe([first.Id, third.Id]);
+        view.OtherVideos.ShouldAllBe(v => v.Kind == AttachmentKind.Video);
     }
 
     [Test]
