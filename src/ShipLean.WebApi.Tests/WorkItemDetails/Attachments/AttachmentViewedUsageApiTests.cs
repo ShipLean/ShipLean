@@ -59,6 +59,7 @@ public class AttachmentViewedUsageApiTests : ApiFixture
 
         var view = Recorder.Events.Where(e => e.Name == UsageEventNames.AttachmentViewed).ShouldHaveSingleItem();
         view.Outcome.ShouldBe(UsageOutcome.Ok);
+        view.Surface.ShouldBe(UsageSurface.Web);
         view.Properties[UsageProps.AttachmentKind].ShouldBe(kind);
         view.ProjectId.ShouldNotBeNull();
     }

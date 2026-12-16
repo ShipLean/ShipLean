@@ -25,7 +25,8 @@ public sealed class AttachmentsController(AttachmentEndpoints endpoints, ICurren
         {
             SelfEmittedUsage.TrackOk(
                 events, scope, time, started, UsageEventNames.AttachmentViewed, currentUser.Id, "api:Attachments.Download", scope.ProjectId,
-                new Dictionary<string, object> { [UsageProps.AttachmentKind] = KindName(attachment.Kind) });
+                new Dictionary<string, object> { [UsageProps.AttachmentKind] = KindName(attachment.Kind) },
+                UsageSurfaces.Of(User));
         }
 
         return new AttachmentFileResult(content.Content, content.ContentType, attachment.Name, inline, attachment.Id);

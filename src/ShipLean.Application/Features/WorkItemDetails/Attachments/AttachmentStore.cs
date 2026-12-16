@@ -28,6 +28,8 @@ public sealed class AttachmentStore(
 {
     private const string FallbackContentType = "application/octet-stream";
 
+    private const string BinaryOctetStream = "binary/octet-stream";
+
     private const string SvgContentType = "image/svg+xml";
 
     private const string RunLogNameReserved = "That name is reserved for an agent run log.";
@@ -341,7 +343,7 @@ public sealed class AttachmentStore(
     private static string StoredContentType(string? contentType, string name)
     {
         var clean = CleanContentType(contentType);
-        if (!clean.Equals(FallbackContentType, StringComparison.OrdinalIgnoreCase) && !clean.Equals("binary/octet-stream", StringComparison.OrdinalIgnoreCase))
+        if (!clean.Equals(FallbackContentType, StringComparison.OrdinalIgnoreCase) && !clean.Equals(BinaryOctetStream, StringComparison.OrdinalIgnoreCase))
         {
             return clean;
         }
