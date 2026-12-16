@@ -31,6 +31,7 @@ export function VideoJsPlayer({
   onCannotPlay,
 }: VideoPlayerProps) {
   const played = useRef(false);
+  const [failed, setFailed] = useState(false);
   const [media, setMedia] = useState<HTMLVideoElement | null>(null);
   const latest = useRef({ onMetadata, onFirstPlay, onCannotPlay });
   useEffect(() => {
@@ -66,8 +67,6 @@ export function VideoJsPlayer({
       media.removeEventListener('error', reportError);
     };
   }, [media]);
-
-  const [failed, setFailed] = useState(false);
 
   return (
     <>
