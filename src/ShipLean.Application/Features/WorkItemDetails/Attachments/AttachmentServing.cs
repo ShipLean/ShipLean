@@ -9,8 +9,6 @@ public static class AttachmentServing
 {
     private const string SvgType = "image/svg+xml";
 
-    private static readonly string[] PlayableTypes = ["video/mp4", "video/webm"];
-
     public static bool IsInline(string contentType, bool sanitized)
     {
         var mediaType = contentType.Split(';')[0].Trim();
@@ -22,6 +20,6 @@ public static class AttachmentServing
     public static bool IsPlayable(string contentType)
     {
         var mediaType = contentType.Split(';')[0].Trim();
-        return PlayableTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase);
+        return AttachmentKinds.VideoTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase);
     }
 }
