@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { AttachmentDto } from '@shiplean/core/api/attachments';
 import { routePath } from '../../../routes';
+import { PlayMarker } from '../../workItem/side/PlayMarker';
 import { AttachmentYouTube } from '../../workItem/side/AttachmentYouTube';
 import { formatSize } from '../../workItem/side/fileSize';
 import { featureTestIds as ids } from '../testIds';
@@ -8,7 +9,7 @@ import { featureTestIds as ids } from '../testIds';
 const rowClass =
   'flex min-h-7.5 touch:min-h-10 min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-[length:var(--text-sm)] text-ink first:border-t-0 hover:text-signal';
 
-// One attachment, by what opening it does: Markdown goes to its page, an image to the preview, a file downloads. A video sent with
+// One attachment, by what opening it does: Markdown and video go to their page, an image to the preview, a file downloads. A video sent with
 // publish_video adds a line for its YouTube upload.
 export function RailItem({
   attachment,
@@ -29,6 +30,7 @@ export function RailItem({
 }) {
   const content = (
     <>
+      {attachment.kind === 'video' && <PlayMarker />}
       <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
       <span
         data-testid={ids.railItemSize}
@@ -44,8 +46,9 @@ export function RailItem({
       data-attachment-id={attachment.id}
       className="flex flex-wrap items-center border-t border-edge/60 first:border-t-0 pr-1"
     >
-      {attachment.kind === 'markdown' ? (
+      {attachment.kind === 'markdown' || attachment.kind === 'video' ? (
         <Link
+          data-testid={attachment.kind === 'video' ? ids.railItemPlay : undefined}
           className={rowClass}
           to={routePath('workItemAttachment', {
             key: projectKey,

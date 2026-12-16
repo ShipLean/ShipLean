@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import { mei, priya, story } from '../ct/fixtures';
 import { SideRailHarness } from '../ct/SideRailHarness';
 import { stubApi } from '../ct/stubApi';
-import { attachment, change, revision, stubSide } from '../ct/stubSide';
+import { attachment, change, revision, stubSide, videoAttachment } from '../ct/stubSide';
 import { componentTestIds } from '../../../components/testIds';
 import { workItemTestIds as ids } from '../testIds';
 
@@ -40,6 +40,41 @@ test('SideRail_WhenItemHasAttachments_ShouldListThemWithSizeUploaderAndDownloadL
   await expect(rows.nth(0).getByTestId(ids.attachmentBy)).toHaveText('Mei Lin, 2 days ago');
   await expect(rows.nth(1).getByTestId(ids.attachmentSize)).toHaveText('1.2 MB');
   await expect(rows.nth(1).getByTestId(ids.attachmentBy)).toHaveText('Jira import, 2 days ago');
+});
+
+test('SideRail_WhenAVideoIsAttached_ShouldLinkToItsPageWithoutDownload', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(
+    page,
+    mei,
+    [...files, videoAttachment('v1', 'repro.mp4', mei, 1048576)],
+    revisions,
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const rows = screen.getByTestId(ids.attachment);
+  await expect(rows).toHaveCount(3);
+  const play = rows.nth(2).getByTestId(ids.attachmentPlay);
+  await expect(play).toHaveAttribute('href', '/p/SHIP/items/SHIP-141/attachments/v1');
+  await expect(play).toHaveAttribute('title', 'Play repro.mp4');
+  await expect(play).not.toHaveAttribute('download');
+  await expect(rows.nth(2).getByTestId(ids.attachmentDownload)).toHaveCount(0);
+});
+
+test('SideRail_WhenOtherFilesAreAttached_ShouldStillDownloadThem', async ({ mount, page }) => {
+  await stubApi(page, story);
+  await stubSide(page, mei, files, revisions);
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const rows = screen.getByTestId(ids.attachment);
+  await expect(rows.nth(1).getByTestId(ids.attachmentDownload)).toHaveAttribute(
+    'download',
+    'contract.pdf',
+  );
+  await expect(screen.getByTestId(ids.attachmentPlay)).toHaveCount(0);
 });
 
 test('SideRail_WhenNoAttachments_ShouldSayNoAttachments', async ({ mount, page }) => {

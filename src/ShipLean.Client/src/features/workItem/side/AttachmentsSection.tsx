@@ -90,6 +90,8 @@ export function AttachmentsSection({ project, itemKey }: { project: ProjectDto; 
           {list.map((attachment) => (
             <AttachmentRow
               key={attachment.id}
+              projectKey={project.key}
+              itemKey={itemKey}
               attachment={attachment}
               onArchive={() => writes.archive.mutate(attachment)}
               retryingYouTube={

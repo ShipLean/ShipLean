@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import { priya } from '../../workItem/ct/fixtures';
 import { stubApi } from '../../workItem/ct/stubApi';
 import { stubComments } from '../../workItem/ct/stubDetails';
-import { attachment, stubSide } from '../../workItem/ct/stubSide';
+import { attachment, stubSide, videoAttachment } from '../../workItem/ct/stubSide';
 import { WorkItemFormHarness } from '../../workItem/ct/WorkItemFormHarness';
 import { componentTestIds } from '../../../components/testIds';
 import { feature, stubFeature } from '../ct/stubFeature';
@@ -64,6 +64,34 @@ test('AttachmentsRail_WhenAVideoIsAttached_ShouldShowItUnderVideos', async ({ mo
 
   await expect(screen.getByTestId(ids.railGroupVideo)).toContainText('repro.mp4');
   await expect(screen.getByTestId(ids.railGroupFile)).toHaveCount(0);
+});
+
+test('AttachmentsRail_WhenAVideoRowIsShown_ShouldLinkToItsPageWithAPlayMarker', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, feature);
+  await stubSide(
+    page,
+    priya,
+    [...attached, videoAttachment('v1', 'repro.mp4', priya, 1048576)],
+    [],
+  );
+  await stubComments(page, priya, []);
+  await stubFeature(page);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  const play = screen.getByTestId(ids.railItemPlay);
+  await expect(play).toHaveCount(1);
+  await expect(play).toHaveAttribute('href', '/p/SHIP/items/SHIP-100/attachments/v1');
+  await expect(play).not.toHaveAttribute('download');
+  await expect(play).toContainText('▶');
+  await expect(play).toContainText('repro.mp4');
+  await expect(screen.getByTestId(ids.railGroupMarkdown).getByRole('link')).not.toContainText('▶');
+  await expect(screen.getByTestId(ids.railGroupFile).getByRole('link')).toHaveAttribute(
+    'download',
+    'funnel-oct.csv',
+  );
 });
 
 test('ImagePreview_WhenImageClicked_ShouldOpenDialog', async ({ mount, page }) => {
