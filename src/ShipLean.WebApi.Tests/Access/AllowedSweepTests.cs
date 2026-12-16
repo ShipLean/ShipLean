@@ -16,6 +16,7 @@ using ShipLean.WebApi.Tests.Instance.AgentConnections;
 using ShipLean.WebApi.Tests.Prompts;
 using ShipLean.WebApi.Tests.Retros.Api;
 using ShipLean.WebApi.Tests.TaskChanges.Http;
+using ShipLean.WebApi.Tests.Videos;
 
 namespace ShipLean.WebApi.Tests.Access;
 
@@ -88,12 +89,13 @@ public class AllowedSweepTests : ApiFixture
         }
     }
 
-    // The point- and theme-keyed retro routes need real rows: a made-up id is a 404 whether or not access is checked.
+    // The point- and theme-keyed retro routes and the video retry route need real rows: a made-up id is a 404 whether or not access is checked.
     [OneTimeSetUp]
     public async Task InsertRetroSweepRows()
     {
         await using var connection = await OpenDatabaseAsync();
         await RetroSweepData.InsertAsync(connection);
+        await VideoSweepData.InsertAsync(connection);
     }
 
     // The prompts use-version row needs a real version 1 on SHIP: a made-up number is a 404.
