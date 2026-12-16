@@ -1,0 +1,32 @@
+import { useState } from 'react';
+import { VideoPlayer } from '../VideoPlayer';
+import { videoFixtureUrl } from './videoFixtures';
+
+// The player with the fixture (or `src`), recording what it reported to data-* attributes.
+export function VideoPlayerHarness({ src = videoFixtureUrl }: { src?: string }) {
+  const [duration, setDuration] = useState<number | null>(null);
+  const [size, setSize] = useState('');
+  const [plays, setPlays] = useState(0);
+  const [cannotPlay, setCannotPlay] = useState(0);
+  return (
+    <div
+      data-testid="video-player-harness"
+      data-duration={duration ?? ''}
+      data-size={size}
+      data-first-plays={plays}
+      data-cannot-play={cannotPlay}
+      className="max-w-[640px]"
+    >
+      <VideoPlayer
+        src={src}
+        name="checkout-repro.mp4"
+        onMetadata={(meta) => {
+          setDuration(meta.durationSeconds);
+          setSize(`${meta.width}x${meta.height}`);
+        }}
+        onFirstPlay={() => setPlays((n) => n + 1)}
+        onCannotPlay={() => setCannotPlay((n) => n + 1)}
+      />
+    </div>
+  );
+}

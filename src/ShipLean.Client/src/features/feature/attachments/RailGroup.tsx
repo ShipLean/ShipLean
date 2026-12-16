@@ -4,6 +4,7 @@ import { RailItem } from './RailItem';
 
 const groupIds = {
   markdown: ids.railGroupMarkdown,
+  video: ids.railGroupVideo,
   image: ids.railGroupImage,
   file: ids.railGroupFile,
 } as const;
