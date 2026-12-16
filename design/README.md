@@ -727,6 +727,7 @@ These come from [#2](https://github.com/joeldickson/ShipLean/issues/2) and the r
 - **Task board** (right of the Stories and bugs header) opens the Feature board for this Feature and the Features under it.
 - **Links section:** work item links as rows, then URL cards grouped Code and Pages. A card shows the number, title, live state chip (Open, Draft, Merged, Closed), where it lives and where the state came from (`live · 4 min ago` or `reported by <agent> · 3 h ago`), plus the optional one-line note. **+ Add link** takes a pasted URL and shows the preview it will get before adding.
 - **Attachments rail:** grouped by what opening them does: Markdown (opens rendered), Images (preview), Files (download). Dropping files anywhere on the form shows each file's outcome first; a name that already exists is flagged **Replace**.
+- **Markdown attachment page:** the rendered file and its source fill the width beside the side panel, so wide tables get the room. Neither has a maximum width.
 - **New Feature** (`features.html?dialog=new`): Title, Epic, Slug (suggested from the title until edited, checked live), Goal, Start as Idea or Active, and a first Status line. `create_feature` takes the same fields.
 
 ## Settings patterns (`screens/settings.html`)

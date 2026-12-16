@@ -133,6 +133,10 @@ public static class UsageEventNames
     // feature.timeline_viewed is the MCP tool feature_timeline and review.logged the MCP tool log_review.
     public const string TimelineOpened = "timeline.opened";
     public const string TimelineBarSelected = "timeline.bar_selected";
+
+    // A same-project ticket key opened from a story or task description. Self-emitted by that click. Read per week
+    // against screen.viewed for the workItem screen. It carries no key and no description text.
+    public const string DescriptionTicketOpened = "description.ticket_opened";
     public const string FeatureTimelineViewed = "feature.timeline_viewed";
     public const string ReviewLogged = "review.logged";
 

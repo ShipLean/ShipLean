@@ -53,6 +53,31 @@ test('AttachmentPage_WhenSourceToggled_ShouldShowMarkdown', async ({ mount, page
   await expect(screen.getByTestId(ids.body)).toBeVisible();
 });
 
+test('AttachmentPage_WhenTheScreenIsWide_ShouldFillTheSpaceBesideTheSidePanel', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 2200, height: 1000 });
+  const words = 'a cell with enough words in it to need more than one line '.repeat(8);
+  await stubFeature(page, {
+    view: {
+      ...markdownView,
+      html: `<table><tbody><tr><td>${words}</td><td>${words}</td></tr></tbody></table>`,
+    },
+  });
+  const screen = await mount(<AttachmentHarness {...mountProps} />);
+
+  // The page less the 272px side panel and the body's own padding.
+  await expect
+    .poll(async () => (await screen.getByTestId(ids.body).locator('table').boundingBox())?.width)
+    .toBeGreaterThan(1800);
+
+  await screen.getByTestId(ids.source).click();
+  await expect
+    .poll(async () => (await screen.getByTestId(ids.sourceText).boundingBox())?.width)
+    .toBeGreaterThan(1800);
+});
+
 test('AttachmentPage_WhenNotFound_ShouldShowNotFoundState', async ({ mount, page }) => {
   const stub = await stubFeature(page);
   stub.failNext('markdownView', 404, { error: 'Attachment not found.', code: 'not_found' });

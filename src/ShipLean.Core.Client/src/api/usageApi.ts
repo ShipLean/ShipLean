@@ -119,3 +119,11 @@ export function promptsSearchPicked(projectId: string, prompt: PromptKey): Promi
     { prompt },
   );
 }
+
+/** POST api/projects/{id}/usage/description-ticket-opened: a same-project ticket key in a story or task description was opened. The server answers 204. The body carries no key and no text. */
+export function postDescriptionTicketOpened(projectId: string): Promise<void> {
+  return api.post<void>(
+    `/api/projects/${encodeURIComponent(projectId)}/usage/description-ticket-opened`,
+    {},
+  );
+}
