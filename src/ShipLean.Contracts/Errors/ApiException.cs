@@ -42,6 +42,8 @@ public sealed class ApiException(string code, string message) : Exception(messag
 
     public static ApiException NotMarkdown(string message) => new(ApiErrorCodes.NotMarkdown, message);
 
+    public static ApiException NotVideo(string message) => new(ApiErrorCodes.NotVideo, message);
+
     public static ApiException MarkdownTooLarge(string message) => new(ApiErrorCodes.MarkdownTooLarge, message);
 
     // Issue intake settings: the field is the request field at fault (enabled, runAsUserId, repoUrl).

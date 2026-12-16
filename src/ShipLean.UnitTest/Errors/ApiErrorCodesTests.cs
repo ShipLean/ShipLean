@@ -19,6 +19,7 @@ public class ApiErrorCodesTests
     [TestCase(ApiErrorCodes.LinkDuplicate, 409)]
     [TestCase(ApiErrorCodes.LinkInvalidUrl, 400)]
     [TestCase(ApiErrorCodes.NotMarkdown, 400)]
+    [TestCase(ApiErrorCodes.NotVideo, 400)]
     [TestCase(ApiErrorCodes.MarkdownTooLarge, 400)]
     [TestCase(ApiErrorCodes.RepositoryTaken, 409)]
     [TestCase(ApiErrorCodes.NoRepoUrl, 400)]

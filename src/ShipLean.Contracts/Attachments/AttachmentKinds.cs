@@ -7,6 +7,9 @@ public static class AttachmentKinds
 
     public static readonly string[] ImageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"];
 
+    // The stored media types that are a video. Judged by type only, never by the file name.
+    public static readonly string[] VideoTypes = ["video/mp4", "video/webm", "video/quicktime"];
+
     public static AttachmentKind Of(string name, string contentType)
     {
         var extension = Path.GetExtension(name);
@@ -21,6 +24,6 @@ public static class AttachmentKinds
             return AttachmentKind.Image;
         }
 
-        return AttachmentKind.File;
+        return VideoTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase) ? AttachmentKind.Video : AttachmentKind.File;
     }
 }
