@@ -4,10 +4,10 @@ import { VideoPlayerHarness } from './ct/VideoPlayerHarness';
 
 test('VideoPlayer_WhenFixturePlays_ShouldReportMetadataAndTheFirstPlayOnce', async ({ mount }) => {
   const screen = await mount(<VideoPlayerHarness />);
-  const harness = screen.getByTestId('video-player-harness');
+  const harness = screen;
   const video = screen.getByTestId(ids.videoElement);
 
-  await expect(harness).toHaveAttribute('data-duration', /^[78]\./);
+  await expect(harness).toHaveAttribute('data-duration', /^(7\.[5-9]|8)/);
   await video.evaluate(async (element: HTMLVideoElement) => {
     element.muted = true;
     await element.play();
@@ -31,5 +31,5 @@ test('VideoPlayer_WhenSourceIsNotAVideo_ShouldShowCannotPlayWithDownload', async
     'download',
     'checkout-repro.mp4',
   );
-  await expect(screen.getByTestId('video-player-harness')).toHaveAttribute('data-cannot-play', '1');
+  await expect(screen).toHaveAttribute('data-cannot-play', '1');
 });

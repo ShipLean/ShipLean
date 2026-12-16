@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { stubFeature } from '../../feature/ct/stubFeature';
 import { attachmentTestIds as ids } from '../testIds';
@@ -6,17 +7,21 @@ import { videoView } from './ct/videoFixtures';
 
 const mountProps = { itemKey: videoView.workItem.key, attachmentId: videoView.attachment.id };
 
-type StubbedPage = Parameters<typeof stubFeature>[0];
-
 test('VideoDispatch_WhenNotMarkdown_ShouldOpenTheVideoScreen', async ({ mount, page }) => {
   const stub = await stubFeature(page);
   stub.failNext('markdownView', 400, { error: 'Not a Markdown file.', code: 'not_markdown' });
-  const stubbed: StubbedPage = page;
-  await stubbed.route('**/api/attachments/*/video', (route) =>
+  await page.route('**/api/attachments/*/video', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(videoView),
+    }),
+  );
+  await page.route(`**${videoView.attachment.downloadUrl}`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'video/mp4',
+      path: path.resolve(process.cwd(), '../ShipLean.TestSupport/DemoFixtures/demo-fixture.mp4'),
     }),
   );
   const screen = await mount(<VideoScreenHarness {...mountProps} />);

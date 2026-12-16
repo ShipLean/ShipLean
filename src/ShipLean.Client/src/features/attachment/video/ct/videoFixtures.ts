@@ -1,7 +1,5 @@
 import type { AttachmentDto, AttachmentVideoDto } from '@shiplean/core/api/attachments';
-import fixtureUrl from '../../../../../../ShipLean.TestSupport/DemoFixtures/demo-fixture.mp4?url';
-
-export const videoFixtureUrl = fixtureUrl;
+// The fixture's bytes are served by the spec at downloadUrl (the .mp4 is imported by harnesses only: the runner cannot load it).
 
 const attachment: AttachmentDto = {
   id: 'v1',
@@ -12,7 +10,7 @@ const attachment: AttachmentDto = {
   uploadedBy: null,
   createdAt: '2026-12-16T08:00:00+00:00',
   createdLabel: '16 Dec',
-  downloadUrl: fixtureUrl,
+  downloadUrl: '/api/attachments/v1/content',
   kind: 'video',
   replacedCount: 0,
   agentName: null,

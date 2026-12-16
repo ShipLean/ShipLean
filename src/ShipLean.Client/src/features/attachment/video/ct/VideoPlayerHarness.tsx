@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { VideoPlayer } from '../VideoPlayer';
-import { videoFixtureUrl } from './videoFixtures';
+import videoFixtureUrl from '../../../../../../ShipLean.TestSupport/DemoFixtures/demo-fixture.mp4?url';
 
 // The player with the fixture (or `src`), recording what it reported to data-* attributes.
 export function VideoPlayerHarness({ src = videoFixtureUrl }: { src?: string }) {
