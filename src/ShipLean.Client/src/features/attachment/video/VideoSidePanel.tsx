@@ -18,7 +18,7 @@ export function VideoSidePanel({
 }) {
   return (
     <aside
-      aria-label="About this video"
+      aria-label="Video details"
       className="grid content-start gap-4 border-l border-edge p-4 touch:border-t touch:border-l-0"
     >
       <VideoFacts attachment={data.attachment} meta={meta} />

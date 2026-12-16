@@ -32,8 +32,8 @@ public class VideoAttachmentTests : SeededAcceptanceTest
 
         await Expect(attachment.VideoDownload).ToHaveAttributeAsync("href", added.GetProperty("downloadUrl").GetString()!);
         await Expect(attachment.VideoLength).ToHaveTextAsync(new Regex("^0:0[78]$"));
-        // A click on the picture plays it (a user gesture, so the browser allows sound).
-        await attachment.VideoElement.ClickAsync();
+        // A click on the player plays it (a user gesture, so the browser allows sound); the skin's play button covers the <video>.
+        await attachment.VideoPlayer.ClickAsync();
         (await attachment.VideoElement.EvaluateAsync<bool>(PlayedPast)).ShouldBeTrue();
     }
 

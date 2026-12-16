@@ -24,6 +24,8 @@ public sealed class AttachmentPage(IPage page)
 
     public ILocator VideoScreen => page.GetByTestId(AttachmentTestIds.VideoScreen);
 
+    public ILocator VideoPlayer => page.GetByTestId(AttachmentTestIds.VideoPlayer);
+
     public ILocator VideoElement => page.GetByTestId(AttachmentTestIds.VideoElement);
 
     public ILocator VideoDownload => page.GetByTestId(AttachmentTestIds.VideoDownload);
