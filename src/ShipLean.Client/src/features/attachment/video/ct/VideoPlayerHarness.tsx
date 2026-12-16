@@ -3,7 +3,13 @@ import { VideoPlayer } from '../VideoPlayer';
 import videoFixtureUrl from '../../../../../../ShipLean.TestSupport/DemoFixtures/demo-fixture.mp4?url';
 
 // The player with the fixture (or `src`), recording what it reported to data-* attributes.
-export function VideoPlayerHarness({ src = videoFixtureUrl }: { src?: string }) {
+export function VideoPlayerHarness({
+  src = videoFixtureUrl,
+  width = 640,
+}: {
+  src?: string;
+  width?: number;
+}) {
   const [duration, setDuration] = useState<number | null>(null);
   const [size, setSize] = useState('');
   const [plays, setPlays] = useState(0);
@@ -15,7 +21,7 @@ export function VideoPlayerHarness({ src = videoFixtureUrl }: { src?: string }) 
       data-size={size}
       data-first-plays={plays}
       data-cannot-play={cannotPlay}
-      className="max-w-[640px]"
+      style={{ width }}
     >
       <VideoPlayer
         src={src}

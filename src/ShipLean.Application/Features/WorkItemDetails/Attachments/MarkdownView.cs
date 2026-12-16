@@ -5,6 +5,7 @@ using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Usage;
 using ShipLean.Contracts.WorkItems;
 
 namespace ShipLean.Application.Features.WorkItemDetails.Attachments;
@@ -12,7 +13,7 @@ namespace ShipLean.Application.Features.WorkItemDetails.Attachments;
 // A Markdown attachment for the reader page: the file, its work item, its source, HTML, outline, images and the item's other Markdown files.
 // Any member may read it, except an agent session's run log, which is not there to a non-admin (D10).
 [RegisterPerRequest]
-public sealed class MarkdownView(IProjectAccess access, IAttachmentStore attachments, IWorkItemStore workItems, MarkdownRenderer renderer, IRunLogAttachments runLogs)
+public sealed class MarkdownView(IProjectAccess access, IAttachmentStore attachments, IWorkItemStore workItems, MarkdownRenderer renderer, IRunLogAttachments runLogs, IUsageScope usage)
 {
     private const long MaxBytes = 256 * 1024;
 
@@ -32,6 +33,7 @@ public sealed class MarkdownView(IProjectAccess access, IAttachmentStore attachm
                 throw ApiException.NotMarkdown("That attachment is not a Markdown file.");
             }
 
+            usage.AddProperty(UsageProps.AttachmentKind, "markdown");
             if (attachment.SizeBytes > MaxBytes)
             {
                 throw ApiException.MarkdownTooLarge("That Markdown file is over 256 KB, so it is not shown here. Download it instead.");
