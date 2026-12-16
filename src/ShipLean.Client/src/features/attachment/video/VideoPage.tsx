@@ -32,7 +32,7 @@ export function VideoPage({ project, itemKey, attachmentId }: AttachmentSlotProp
     return (
       <div data-testid={ids.videoScreen} className="flex min-h-0 flex-1 flex-col touch:block">
         <VideoHeader projectKey={project.key} itemKey={itemKey} data={data} />
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_22rem] overflow-auto touch:grid-cols-1 touch:overflow-visible">
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_22rem] grid-rows-[1fr] overflow-auto touch:grid-rows-none touch:grid-cols-1 touch:overflow-visible">
           <VideoStage
             src={data.attachment.downloadUrl}
             name={data.attachment.name}
