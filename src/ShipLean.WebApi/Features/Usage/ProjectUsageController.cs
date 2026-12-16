@@ -9,7 +9,7 @@ namespace ShipLean.WebApi.Features.Usage;
 
 // What the SPA reports about how a project's screens are used, where no write already tells the server.
 [Route("api/projects/{id:guid}/usage")]
-public sealed class ProjectUsageController(BacklogSorts sorts, TimelineUsage timeline, BoardFilterUsage boardFilter, InspectionMetricsUsage inspectionMetrics, RetroThemeSheetUsage themeSheet, PromptsUsage prompts) : ApiControllerBase
+public sealed class ProjectUsageController(BacklogSorts sorts, TimelineUsage timeline, BoardFilterUsage boardFilter, InspectionMetricsUsage inspectionMetrics, RetroThemeSheetUsage themeSheet, PromptsUsage prompts, DescriptionTicketUsage descriptionTickets) : ApiControllerBase
 {
     [HttpPost("backlog-sort")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -126,6 +126,15 @@ public sealed class ProjectUsageController(BacklogSorts sorts, TimelineUsage tim
     public async Task<NoContentResult> PromptsSearchPicked(Guid id, PromptsSearchPickedDto request, CancellationToken cancellationToken)
     {
         await prompts.SearchPickedAsync(id, request, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("description-ticket-opened")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    public async Task<NoContentResult> DescriptionTicketOpened(Guid id, CancellationToken cancellationToken)
+    {
+        await descriptionTickets.OpenedAsync(id, cancellationToken);
         return NoContent();
     }
 }

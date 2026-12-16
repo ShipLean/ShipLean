@@ -26,7 +26,7 @@ function snapshot(meeting: MeetingDto) {
 }
 
 // Edit details: title, start (a date and a time as the viewer reads them; the server reads them in the viewer's zone, so the
-// browser never builds an instant), duration, source (None, Plaud or Other) and external ID. Saves the revision it opened at and only what changed (nothing changed: no request); a stale one is answered with a message and
+// browser never builds an instant), duration, source (None, Plaud, ScribeWorks or Other) and external ID. Saves the revision it opened at and only what changed (nothing changed: no request); a stale one is answered with a message and
 // the meeting reloaded under the dialog.
 export function MeetingDetailsDialog({
   projectId,

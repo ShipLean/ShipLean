@@ -109,6 +109,9 @@ public sealed class DemoEndpointFakes
 
         public Task<ProjectDemoSettingsDto> GetAsync(Guid projectId, CancellationToken cancellationToken = default) => Task.FromResult(Get.Take());
 
+        public Task CheckAsync(Guid projectId, ProjectDemoSettingsPut settings, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException("No demo route checks settings without saving them.");
+
         public Task<ProjectDemoSettingsDto> SaveAsync(Guid projectId, ProjectDemoSettingsPut settings, CancellationToken cancellationToken = default) => Task.FromResult(Save.Take());
     }
 
@@ -133,6 +136,8 @@ public sealed class DemoEndpointFakes
         public Task<ProjectDemoBrandDto> ReadAsync(Guid projectId, CancellationToken cancellationToken = default) => Task.FromResult(Read.Take());
 
         public Task<BlobContent> OpenLogoAsync(Guid projectId, CancellationToken cancellationToken = default) => Task.FromResult(OpenLogo.Take());
+
+        public string CheckTokens(string? tokens) => throw new NotSupportedException("No demo route checks tokens without saving them.");
 
         public Task<ProjectDemoBrandDto> SaveTokensAsync(Guid projectId, string? tokens, CancellationToken cancellationToken = default) => Task.FromResult(SaveTokens.Take());
 

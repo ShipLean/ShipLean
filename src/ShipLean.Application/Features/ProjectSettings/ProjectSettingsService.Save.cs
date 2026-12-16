@@ -38,14 +38,44 @@ public sealed partial class ProjectSettingsService
             throw ApiException.Validation("A project's key never changes.");
         }
 
-        var general = await CheckHolidayCountryAsync(await CheckAgentAsync(KeepUnprovided(CheckGeneral(put.General), current), current.AgentConnectionId, cancellationToken), current.HolidayCountry, cancellationToken);
-        CheckForecast(put.Sprints);
-        put = put with { Sprints = put.Sprints with { SprintNaming = put.Sprints.SprintNaming ?? current.Forecast.SprintNaming } };
-        var members = await ResolveMembersAsync(put.Members, cancellationToken);
-        var moves = await PlanMovesAsync(projectId, put.States, cancellationToken);
+        return await SaveCheckedAsync(projectId, current, new ProjectSettingsChange(put.General, put.Sprints, put.States), put.Members, UsageSurface.Web, cancellationToken);
+    }
 
+    public async Task<ProjectSettingsDto> SaveAsync(Guid projectId, ProjectSettingsChange change, UsageSurface surface, CancellationToken cancellationToken = default)
+        => (await SaveCheckedAsync(projectId, await ReadProjectAsync(projectId, cancellationToken), change, null, surface, cancellationToken)).Settings;
+
+    // The save's own checks, then the ones it makes inside its transaction, on one that is rolled back.
+    public async Task CheckAsync(Guid projectId, ProjectSettingsChange change, CancellationToken cancellationToken = default)
+    {
+        var ready = await PrepareAsync(projectId, await ReadProjectAsync(projectId, cancellationToken), change, null, cancellationToken);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await RefuseRepoChangeWhileIntakeOnAsync(transaction, projectId, ready.Change.General.RepoUrl, cancellationToken);
+        var (inserts, others) = InTwoSteps(ready.Change.States);
+        await states.ApplyAsync(projectId, inserts, transaction, cancellationToken);
+        await states.ApplyAsync(projectId, others, transaction, cancellationToken);
+        await transaction.RollbackAsync(cancellationToken);
+    }
+
+    // The change with every kept field filled in, the members to write (null leaves them as they are), and the items to move out of removed states.
+    private sealed record ReadyChange(ProjectSettingsChange Change, List<(Guid UserId, ProjectRole Role)>? Members, StateMoves Moves);
+
+    private async Task<ReadyChange> PrepareAsync(Guid projectId, ProjectRow current, ProjectSettingsChange change, IReadOnlyList<MemberPut>? members, CancellationToken cancellationToken)
+    {
+        var general = await CheckHolidayCountryAsync(await CheckAgentAsync(KeepUnprovided(CheckGeneral(change.General), current), current.AgentConnectionId, cancellationToken), current.HolidayCountry, cancellationToken);
+        CheckForecast(change.Sprints);
+        var sprints = change.Sprints with { SprintNaming = change.Sprints.SprintNaming ?? current.Forecast.SprintNaming };
+        var resolved = members is null ? null : await ResolveMembersAsync(members, cancellationToken);
+        return new ReadyChange(new ProjectSettingsChange(general, sprints, change.States), resolved, await PlanMovesAsync(projectId, change.States, cancellationToken));
+    }
+
+    private async Task<SettingsSaveResult> SaveCheckedAsync(
+        Guid projectId, ProjectRow current, ProjectSettingsChange change, IReadOnlyList<MemberPut>? members, UsageSurface surface, CancellationToken cancellationToken)
+    {
+        var ready = await PrepareAsync(projectId, current, change, members, cancellationToken);
+        var general = ready.Change.General;
         var capacityInputsChanged = string.Join(',', general.WorkingDays) != current.WorkingDays || general.HolidayCountry != current.HolidayCountry;
-        var saved = await SaveAllAsync(projectId, put, general, members, moves, capacityInputsChanged, cancellationToken);
+        var saved = await SaveAllAsync(projectId, ready, capacityInputsChanged, cancellationToken);
         if (general.HolidayCountry is { } country && country != current.HolidayCountry)
         {
             // Only marks the country tracked and queues its refresh for the background job: the save never waits on the feed.
@@ -62,30 +92,34 @@ public sealed partial class ProjectSettingsService
 
         if (general.MeetingsEnabled != current.MeetingsEnabled)
         {
-            TrackMeetingsSetting(projectId, general.MeetingsEnabled ?? current.MeetingsEnabled);
+            TrackMeetingsSetting(projectId, general.MeetingsEnabled ?? current.MeetingsEnabled, surface);
         }
 
         return saved;
     }
 
-    private void TrackMeetingsSetting(Guid projectId, bool enabled)
+    private void TrackMeetingsSetting(Guid projectId, bool enabled, UsageSurface surface)
         => usage.Track(new UsageEvent(
-            UsageEventNames.MeetingsSettingChanged, UsageSurface.Web, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
-            "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Enabled] = enabled }));
+            UsageEventNames.MeetingsSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
+            surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Enabled] = enabled }));
+
+    // The added states under temporary names (their ids), then every other change, which gives them their real names.
+    private static (StateChanges Inserts, StateChanges Others) InTwoSteps(StateChanges changes)
+    {
+        var added = changes.Add ?? [];
+        return (
+            new StateChanges([.. added.Select(a => a with { Name = a.Id.ToString() })], [], [], []),
+            changes with { Add = [], Update = [.. changes.Update ?? [], .. added.Select(a => new StateUpdate(a.Id, a.Name, a.Category))] });
+    }
 
     // One transaction, the work item store's. Items can only move into a state that exists, and the store runs its patches
     // before the InTransaction hook: so the states added in this save are inserted first, in BeforePatch, under temporary
     // names (their ids), and the hook gives them their real names with the other state changes. A failure anywhere rolls
     // everything back, so the same body can be sent again.
-    private async Task<SettingsSaveResult> SaveAllAsync(
-        Guid projectId, ProjectSettingsPut put, ProjectGeneralPut general, List<(Guid UserId, ProjectRole Role)> members, StateMoves moves, bool recomputeCapacity, CancellationToken cancellationToken)
+    private async Task<SettingsSaveResult> SaveAllAsync(Guid projectId, ReadyChange ready, bool recomputeCapacity, CancellationToken cancellationToken)
     {
-        var added = put.States.Add ?? [];
-        var stateChanges = put.States with
-        {
-            Add = [],
-            Update = [.. put.States.Update ?? [], .. added.Select(a => new StateUpdate(a.Id, a.Name, a.Category))],
-        };
+        var ((general, sprints, changes), members, moves) = ready;
+        var (inserts, stateChanges) = InTwoSteps(changes);
         IReadOnlyList<Guid> removedUsers = [];
         IReadOnlyList<Guid> recomputed = [];
         IReadOnlyList<(Guid BoardId, IReadOnlyList<string> Sections)> touchedBoards = [];
@@ -93,26 +127,20 @@ public sealed partial class ProjectSettingsService
             async (transaction, token) =>
             {
                 await RefuseRepoChangeWhileIntakeOnAsync(transaction, projectId, general.RepoUrl, token);
-                await WriteProjectAsync(transaction, projectId, general, put.Sprints, token);
+                await WriteProjectAsync(transaction, projectId, general, sprints, token);
                 if (recomputeCapacity)
                 {
                     // After the project row is written: the recompute reads working days and country inside this transaction.
                     recomputed = await capacity.RecomputeAsync(projectId, transaction, token);
                 }
 
-                removedUsers = await WriteMembersAsync(transaction, projectId, members, token);
+                removedUsers = members is null ? [] : await WriteMembersAsync(transaction, projectId, members, token);
                 await RefuseLateItemsAsync(transaction, stateChanges, moves, token);
                 await states.ApplyAsync(projectId, stateChanges, transaction, token);
                 touchedBoards = await BoardMappingRepair.RunAsync(transaction, projectId, moves.Targets, token);
             },
             RevisionOrigin.User,
-            added.Count == 0
-                ? null
-                : (transaction, token) => states.ApplyAsync(
-                    projectId,
-                    new StateChanges([.. added.Select(a => a with { Name = a.Id.ToString() })], [], [], []),
-                    transaction,
-                    token))
+            inserts.Add.Count == 0 ? null : (transaction, token) => states.ApplyAsync(projectId, inserts, transaction, token))
         { Bulk = true };
         var outcome = await workItems.PatchManyAsync(moves.Patches, options, cancellationToken);
         if (outcome.Conflicts is { Count: > 0 } stale)
@@ -126,7 +154,7 @@ public sealed partial class ProjectSettingsService
             await events.PublishAsync(new SprintChanged(projectId, sprintId));
         }
 
-        if (HasStateChanges(put.States))
+        if (HasStateChanges(changes))
         {
             await events.PublishAsync(new StatesChanged(projectId));
         }

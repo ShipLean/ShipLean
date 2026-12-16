@@ -46,6 +46,10 @@ public static class McpOpenUrls
     public static string Prompts(string baseUrl, string projectKey, string? wireKey = null)
         => Join(baseUrl, $"/p/{Segment(projectKey)}/ways-of-working" + (wireKey is null ? "" : $"?prompt={Segment(wireKey)}"));
 
+    // One tab of Project settings, such as general or demos.
+    public static string ProjectSettings(string baseUrl, string projectKey, string tab)
+        => Join(baseUrl, $"/p/{Segment(projectKey)}/settings/{Segment(tab)}");
+
     // The planning view of the stories backlog.
     public static string Planning(string baseUrl, string projectKey)
         => Backlog(baseUrl, projectKey, "stories", "planning");

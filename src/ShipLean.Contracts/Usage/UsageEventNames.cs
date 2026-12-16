@@ -133,6 +133,10 @@ public static class UsageEventNames
     // feature.timeline_viewed is the MCP tool feature_timeline and review.logged the MCP tool log_review.
     public const string TimelineOpened = "timeline.opened";
     public const string TimelineBarSelected = "timeline.bar_selected";
+
+    // A same-project ticket key opened from a story or task description. Self-emitted by that click. Read per week
+    // against screen.viewed for the workItem screen. It carries no key and no description text.
+    public const string DescriptionTicketOpened = "description.ticket_opened";
     public const string FeatureTimelineViewed = "feature.timeline_viewed";
     public const string ReviewLogged = "review.logged";
 
@@ -161,6 +165,12 @@ public static class UsageEventNames
     public const string PromptsMcpRead = "prompts.mcp_read";
     public const string PromptMcpSaveCalled = "prompt.mcp_save_called";
     public const string PromptMcpVersionUsed = "prompt.mcp_version_used";
+
+    // Project settings over MCP: the tools project_settings, update_project_settings and check_youtube_channel. An applied change also self-emits
+    // the event the settings page counts (project.settings_changed, project_youtube.changed and the like) with surface mcp.
+    public const string ProjectSettingsMcpRead = "project_settings.mcp_read";
+    public const string ProjectSettingsMcpUpdateCalled = "project_settings.mcp_update_called";
+    public const string ProjectYouTubeMcpCheckCalled = "project_youtube.mcp_check_called";
 
     public const string ImportStarted = "import.started";
     public const string ImportJobChanged = "import.job_changed";

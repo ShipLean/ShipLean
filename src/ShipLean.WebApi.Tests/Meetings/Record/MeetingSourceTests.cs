@@ -11,7 +11,8 @@ using ShipLean.WebApi.Tests.Mcp.Transport;
 
 namespace ShipLean.WebApi.Tests.Meetings.Record;
 
-// SHIP-2421: a meeting's source is plaud or other, and a Plaud meeting with an external ID links to the recording, as Joel in SHIP (Meetings on).
+// SHIP-2421: a meeting's source is plaud, scribeworks or other, and a Plaud or ScribeWorks meeting with an external ID links to the recording,
+// as Joel in SHIP (Meetings on). The host knows a ScribeWorks server with a path prefix, so its links keep the prefix.
 // The tests share one database, so each uses external IDs of its own.
 [TestFixture]
 public class MeetingSourceTests : McpFixture
@@ -19,6 +20,11 @@ public class MeetingSourceTests : McpFixture
     private const string Started = "2026-10-19T09:10:00Z";
 
     protected override bool WithProbeTools => false;
+
+    protected override IReadOnlyDictionary<string, string?> HostSettings => new Dictionary<string, string?>
+    {
+        ["SHIPLEAN_SCRIBEWORKS_URL"] = "https://scribeworks.example.com/sw/",
+    };
 
     private async Task<McpReply> CallAsync(string tool, object arguments)
         => await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), tool, JsonSerializer.Serialize(arguments));
@@ -50,13 +56,27 @@ public class MeetingSourceTests : McpFixture
     }
 
     [Test]
+    public async Task AddMeeting_WhenTheSourceIsScribeWorksInAnyCaseWithARecordingId_ShouldStoreScribeWorksAndLinkTheRecording()
+    {
+        Recorder.Clear();
+
+        var added = await CallAsync("add_meeting", new { project = "SHIP", title = "From ScribeWorks", started_at = Started, source = "ScribeWorks", external_id = "20923e06-930b-4d5a-a734-02f59c1672d0" });
+
+        added.IsToolError().ShouldBeFalse(added.ResultText());
+        var meeting = (await CallAsync("get_meeting", new { key = added.Structured().GetProperty("key").GetString() })).Structured();
+        meeting.GetProperty("source").GetString().ShouldBe("scribeworks");
+        meeting.GetProperty("external_url").GetString().ShouldBe("https://scribeworks.example.com/sw/recordings/20923e06-930b-4d5a-a734-02f59c1672d0");
+        ProvidersSet().ShouldBe(["scribeworks"]);
+    }
+
+    [Test]
     public async Task AddMeeting_WhenTheSourceIsNotAKnownTool_ShouldRefuseNamingTheValues()
     {
         var reply = await CallAsync("add_meeting", new { project = "SHIP", title = "From Zoom", started_at = Started, source = "Zoom" });
 
         var error = reply.Structured().GetProperty("error");
         error.GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Validation);
-        error.GetProperty("message").GetString().ShouldBe("The source must be plaud or other, not Zoom.");
+        error.GetProperty("message").GetString().ShouldBe("The source must be plaud, scribeworks or other, not Zoom.");
     }
 
     [Test]

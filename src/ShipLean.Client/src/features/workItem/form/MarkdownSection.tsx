@@ -1,11 +1,17 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState, type MouseEvent } from 'react';
 import { fullscreen } from '@uiw/react-md-editor/commands';
+import { useLocation } from 'react-router-dom';
+import { postDescriptionTicketOpened } from '@shiplean/core/api/usageApi';
 import { Markdown } from '../../../components/Markdown';
+import { matchRoute } from '../../../routes';
 import { useItemMarkdown } from '../../feature/featureApi';
+import { opensInModal } from '../../itemPeek/opensInModal';
+import { useItemPeek } from '../../itemPeek/useItemPeek';
 import { ExternalImageNote } from './description/ExternalImageNote';
 import { PasteStatus } from './description/PasteStatus';
 import { useExternalImages } from './description/useExternalImages';
 import { usePasteImage } from './description/usePasteImage';
+import { linkDescriptionTickets } from './linkDescriptionTickets';
 import './markdownEditor.css';
 
 // The editor pulls in a markdown parser it only uses for its own preview, which this screen does not show.
@@ -26,9 +32,11 @@ export interface MarkdownSectionIds {
 // A markdown field with View and Edit. Edit is the toolbar editor (bold, lists, links, code), 320px tall, writing the
 // same markdown string as before. View shows the server's HTML: the item's own while the text is unchanged, otherwise a
 // render of the draft through POST /api/markdown/render, with images resolved against `workItemId`'s attachments
-// when it is given. The editor's own preview stays off: that preview renders markdown in the browser, including raw
-// HTML, and does not know about attachments. With a work item id, pasting an image attaches it (and refreshes
-// `attachmentsKey`), and Save asks before the draft's external images go in.
+// when it is given. For a story or task description, `ticketLinks` then turns a same-project key in that HTML into a
+// link: a plain click opens it in the item overlay, and the href stays the full page. The editor's own preview stays
+// off: that preview renders markdown in the browser, including raw HTML, and does not know about attachments. With a
+// work item id, pasting an image attaches it (and refreshes `attachmentsKey`), and Save asks before the draft's
+// external images go in.
 export function MarkdownSection({
   title,
   field,
@@ -40,6 +48,7 @@ export function MarkdownSection({
   ids,
   workItemId,
   attachmentsKey,
+  ticketLinks,
   onChange,
 }: {
   title: string;
@@ -52,9 +61,12 @@ export function MarkdownSection({
   ids: MarkdownSectionIds;
   workItemId?: string;
   attachmentsKey?: readonly unknown[];
+  ticketLinks?: { projectKey: string; itemKey: string; projectId: string };
   onChange: (markdown: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const { pathname, search } = useLocation();
+  const { open } = useItemPeek();
   const unchanged = value === savedValue;
   const rendered = useItemMarkdown(
     value,
@@ -64,6 +76,29 @@ export function MarkdownSection({
   const externalImages = useExternalImages(value, !unchanged, workItemId, title);
   const paste = usePasteImage({ workItemId, attachmentsKey, value, onChange });
   const html = unchanged ? savedHtml : (rendered.data?.html ?? '');
+  const shownHtml = useMemo(
+    () =>
+      ticketLinks
+        ? linkDescriptionTickets(html, ticketLinks.projectKey, ticketLinks.itemKey)
+        : html,
+    [html, ticketLinks],
+  );
+  const onTicketClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!ticketLinks || event.defaultPrevented || !(event.target instanceof Element)) return;
+    const anchor = event.target.closest('a[data-item-key]');
+    if (!(anchor instanceof HTMLAnchorElement) || !event.currentTarget.contains(anchor)) return;
+    const targetKey = anchor.getAttribute('data-item-key');
+    if (!targetKey) return;
+    // Count the click even when unsaved changes then keep this item open: the click happened.
+    void postDescriptionTicketOpened(ticketLinks.projectId).catch(() => undefined);
+    const here = matchRoute(pathname, search);
+    const openKey = here !== undefined && 'key' in here.params ? here.params.key : undefined;
+    const plainLeftClick =
+      event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+    if (!plainLeftClick || !opensInModal(here, openKey, ticketLinks.projectKey)) return;
+    event.preventDefault();
+    open(targetKey);
+  };
   const toggle = (on: boolean) =>
     `px-2.5 text-[length:var(--text-sm)] ${on ? 'bg-signal font-semibold text-signal-ink' : 'bg-panel text-ink hover:bg-signal-soft'}`;
   return (
@@ -133,8 +168,8 @@ export function MarkdownSection({
       ) : value.trim() === '' ? (
         <span className="text-[length:var(--text-sm)] text-ink-muted">{emptyText}</span>
       ) : (
-        <div data-testid={ids.preview}>
-          <Markdown html={html} />
+        <div data-testid={ids.preview} onClick={ticketLinks ? onTicketClick : undefined}>
+          <Markdown html={shownHtml} />
         </div>
       )}
       <PasteStatus

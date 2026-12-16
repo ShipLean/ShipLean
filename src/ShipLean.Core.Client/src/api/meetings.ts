@@ -4,14 +4,15 @@
 import { api } from './client';
 
 /** The tool a meeting came from (C# MeetingSource). `other` is any tool ShipLean doesn't know; a new provider is added here and in C#. */
-export type MeetingSource = 'plaud' | 'other';
+export type MeetingSource = 'plaud' | 'scribeworks' | 'other';
 
 /** Every source in the order a picker lists them. */
-export const meetingSources: readonly MeetingSource[] = ['plaud', 'other'];
+export const meetingSources: readonly MeetingSource[] = ['plaud', 'scribeworks', 'other'];
 
 /** The source's name as shown ("Plaud"). */
 export const meetingSourceLabels: Readonly<Record<MeetingSource, string>> = {
   plaud: 'Plaud',
+  scribeworks: 'ScribeWorks',
   other: 'Other',
 };
 
@@ -40,7 +41,7 @@ export interface MeetingDto {
   source: MeetingSource | null;
   /** The meeting's ID in the tool it came from, such as a recording ID; unique among a project's meetings. */
   externalId: string | null;
-  /** The original in its tool (a Plaud recording's page), set when the source has a deep link and there is an external ID. */
+  /** The original in its tool (a Plaud or ScribeWorks recording's page), set when the source has a deep link and there is an external ID. */
   externalUrl: string | null;
   /** Markdown. */
   summary: string | null;

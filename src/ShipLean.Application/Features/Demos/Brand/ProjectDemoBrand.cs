@@ -15,6 +15,8 @@ public sealed class ProjectDemoBrand(IDemoLogoStore logo, IDemoTokensStore token
     public Task<BlobContent> OpenLogoAsync(Guid projectId, CancellationToken cancellationToken = default)
         => logo.OpenAsync(projectId, cancellationToken);
 
+    public string CheckTokens(string? tokens) => tokenStore.Check(tokens);
+
     public async Task<ProjectDemoBrandDto> SaveTokensAsync(Guid projectId, string? tokens, CancellationToken cancellationToken = default)
     {
         await tokenStore.SaveAsync(projectId, tokens, cancellationToken);

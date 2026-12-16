@@ -4,6 +4,9 @@ Working documentation for ShipLean that is too long for `AGENTS.md`. One file pe
 
 | Doc | What |
 |---|---|
+| `features.md` | What ShipLean does, feature by feature, and the work item model. |
+| `configuration.md` | Every `SHIPLEAN_*` setting. The docs site checks its own list against the table here. |
+| `architecture.md` | How the app is built: the choice made for each layer, and what each folder holds. |
 | `testing.md` | The testing model: fixtures, the shared test database, test tiers and what each tier is for. |
 | `auth.md` | Sign-in, sessions, the project access rule, how tests sign in, and how a feature declares access sweep rows. |
 | `events.md` | Project events: the bus, the wire format, when each event is published, and the real-time hub. |
