@@ -32,7 +32,7 @@
 /* The stage: always dark, whatever the theme (as the image viewer). */
 .stage { background: #10141b; display: grid; align-content: start; justify-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-5) var(--space-5); }
 .player { position: relative; width: 100%; max-width: 1100px; aspect-ratio: 16 / 9; border-radius: var(--radius-md); overflow: hidden; background: #000; box-shadow: 0 1px 0 rgba(255,255,255,.04) inset;
-  --media-accent: var(--color-accent); font-family: var(--font-sans); color: #eceff4; }
+  --media-accent-color: var(--color-accent); font-family: var(--font-sans); color: #eceff4; }
 .player svg.frame { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .vp-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0)); pointer-events: none; }
 .vp-bar { position: absolute; left: 12px; right: 12px; bottom: 10px; display: grid; gap: 6px; }
@@ -81,6 +81,7 @@
 .ref { display: grid; grid-template-columns: repeat(2, minmax(0, 440px)); gap: var(--space-5); padding: var(--space-5); align-content: start; }
 .ref h3 { margin: 0 0 6px; font-size: var(--text-sm); }
 .ref .note { margin: 6px 0 0; font-size: var(--text-xs); color: var(--color-muted); line-height: 1.5; }
+.lst > li.grp { min-height: 24px; gap: 8px; background: var(--color-surface-2); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
 .rail-rows .x, .row-rows .x { color: var(--color-muted); padding: 0 4px; }
 
 @media (max-width: 900px) {
@@ -201,12 +202,16 @@
   <div>
     <h3>Feature › Attachments rail</h3>
     <ul class="lst rail-rows">
+      <li class="grp"><span>Markdown</span><span class="meta">opens rendered</span></li>
       <li><a class="t" href="#">plan-2026-12-16.md</a><span class="meta">9 KB</span><span class="x">✕</span></li>
+      <li class="grp"><span>Videos</span><span class="meta">plays here</span></li>
       <li><span class="play-ic" aria-hidden="true">▶</span><a class="t" href="#" title="Play checkout-walkthrough.mp4">checkout-walkthrough.mp4</a><span class="meta">18.4 MB</span><span class="x">✕</span></li>
+      <li class="grp"><span>Images</span><span class="meta">preview</span></li>
       <li><a class="t" href="#">picker-mobile.png</a><span class="meta">212 KB</span><span class="x">✕</span></li>
+      <li class="grp"><span>Files</span><span class="meta">download</span></li>
       <li><a class="t" href="#">har-capture.zip</a><span class="meta">2.4 MB</span><span class="x">✕</span></li>
     </ul>
-    <p class="note">A video row opens the video's attachment page (as a Markdown row opens its reader). The ▶ marks it as playable; Markdown, images and other files keep what they do today.</p>
+    <p class="note">The rail groups by kind; videos get their own <b>Videos · plays here</b> group between Markdown and Images. A video row opens the video's attachment page (as a Markdown row opens its reader). Markdown, images and other files keep what they do today.</p>
   </div>
   <div>
     <h3>Story › Attachments</h3>

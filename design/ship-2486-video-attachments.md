@@ -26,7 +26,7 @@ A video attached to a work item opens on its attachment page, the same page a Ma
 
 ## The lists
 
-The name of a video in a Feature's rail (`RailItem`) and in a Story, Bug or Task's Attachments (`AttachmentRow`) opens its page instead of downloading, with a ▶ before it. Markdown, images and other files keep what they do today. A YouTube line from `publish_video` stays.
+The Feature's rail groups attachments by kind. Videos get their own **Videos · plays here** group, between Markdown and Images. The name of a video in that group (`RailItem`) and in a Story, Bug or Task's Attachments (`AttachmentRow`) opens its page instead of downloading, with a ▶ before it. Markdown, images and other files keep what they do today. A YouTube line from `publish_video` stays.
 
 ## Research (16 Dec 2026)
 
