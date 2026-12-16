@@ -50,6 +50,22 @@ test('AttachmentsRail_ShouldGroupByKind', async ({ mount, page }) => {
   await expect(screen.getByTestId(ids.railCount)).toHaveText('3');
 });
 
+test('AttachmentsRail_WhenAVideoIsAttached_ShouldShowItUnderVideos', async ({ mount, page }) => {
+  await stubApi(page, feature);
+  await stubSide(
+    page,
+    priya,
+    [{ ...attachment('v1', 'repro.mp4', priya, 1048576), kind: 'video' as const }],
+    [],
+  );
+  await stubComments(page, priya, []);
+  await stubFeature(page);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  await expect(screen.getByTestId(ids.railGroupVideo)).toContainText('repro.mp4');
+  await expect(screen.getByTestId(ids.railGroupFile)).toHaveCount(0);
+});
+
 test('ImagePreview_WhenImageClicked_ShouldOpenDialog', async ({ mount, page }) => {
   await stubAll(page);
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);

@@ -12,6 +12,7 @@ import { useTouchShell } from '../../touch/useTouchShell';
 import { AttachmentHeader } from './header/AttachmentHeader';
 import type { AttachmentView } from './header/ViewToggle';
 import { useReplaceAttachment } from './header/useReplaceAttachment';
+import { VideoAttachmentScreen } from './video/VideoAttachmentScreen';
 import { AttachmentSidePanel } from './side/AttachmentSidePanel';
 import { attachmentTestIds as ids } from './testIds';
 import { AttachmentTouchHeader } from './touch/AttachmentTouchHeader';
@@ -102,6 +103,10 @@ export function AttachmentScreen({ project, itemKey, attachmentId }: AttachmentS
         </div>
         {touch && view === 'rendered' ? <ContentsPill outline={data.outline} /> : null}
       </>
+    );
+  } else if (query.error instanceof ApiRequestError && query.error.code === 'not_markdown') {
+    content = (
+      <VideoAttachmentScreen project={project} itemKey={itemKey} attachmentId={attachmentId} />
     );
   } else if (query.error) {
     const error = query.error;

@@ -22,6 +22,7 @@ export const apiErrorCodes = [
   'link_invalid_url',
   'link_duplicate',
   'not_markdown',
+  'not_video',
   'markdown_too_large',
   'repository_taken',
   'no_repo_url',
