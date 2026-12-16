@@ -8,7 +8,7 @@ namespace ShipLean.Application.Features.Meetings;
 
 // One row of the shared meeting read, with its attendees as the JSON the query built. Maps to the two DTOs. The Added fields are read
 // for a single meeting only (ToDto); a list row has them null.
-// Source is as stored ('plaud', 'other').
+// Source is as stored ('plaud', 'scribeworks', 'other').
 internal sealed record MeetingRow(
     string Key,
     string Title,
@@ -38,10 +38,11 @@ internal sealed record MeetingRow(
     // An agent adds a meeting over MCP through add_meeting; a person adds it over the API, which has no tool name to show.
     private const string AddMeetingTool = "add_meeting";
 
-    public MeetingDto ToDto(IViewerZone zone) => new(
+    // scribeWorksUrl is the ScribeWorks server a scribeworks meeting links to (SHIPLEAN_SCRIBEWORKS_URL), or null when none is set.
+    public MeetingDto ToDto(IViewerZone zone, Uri? scribeWorksUrl) => new(
         Key, Title, StartedAt, DisplayDate.DayTime(StartedAt, zone.Zone), DisplayDate.DayYear(StartedAt, zone.Zone), TimeRangeLabel(zone),
         DisplayDate.DayOf(StartedAt, zone.Zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), DisplayDate.Time(StartedAt, zone.Zone), DurationMinutes, MeetingSources.FromStored(Source), ExternalId,
-        MeetingSources.ExternalUrl(MeetingSources.FromStored(Source), ExternalId), Summary, Transcript, HasTranscript, TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
+        MeetingSources.ExternalUrl(MeetingSources.FromStored(Source), ExternalId, scribeWorksUrl), Summary, Transcript, HasTranscript, TranscriptEditedAt, TranscriptEditedAt is { } edited ? DisplayDate.DayTime(edited, zone.Zone) : null, TranscriptEditedBy,
         AddedByName, AddedByAgent is null ? null : AddMeetingTool, DisplayDate.DayTime(AddedAt!.Value, zone.Zone),
         ParseAttendees(), LinkCount, AttachmentCount, Revision, $"/p/{ProjectKey}/meetings/{Key}",
         TranscriptLineCount, TranscriptWordCount, TranscriptPreview);

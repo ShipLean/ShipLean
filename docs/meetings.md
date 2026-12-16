@@ -43,6 +43,7 @@ Every endpoint calls `IProjectAccess` first and then the gate, so a non-member g
 | `202611301000_meetings_meeting_type.sql` | The `meeting` type in the type checks, the Recorded state for every project, `project.meetings_enabled`, and the `meeting` and `meeting_attendee` tables. |
 | `202612011000_meetings_external_id.sql` | `meeting.external_id` and a partial index on it. |
 | `202612011100_meetings_source_provider.sql` | `meeting.source` becomes `plaud` or `other` (`ck_meeting_source`). Old free text was mapped: `Plaud` in any case to `plaud`, blank to none, anything else to `other`. |
+| `202612151000_meetings_source_scribeworks.sql` | `ck_meeting_source` also allows `scribeworks`. |
 
 `meeting_attendee` keeps the name as transcribed in `name_text` even when `user_id` is set, so a member can be turned back into text. Seed projects get their Recorded state from the seed, since migrations run first.
 
@@ -54,7 +55,12 @@ A person resolves a text attendee with **Match…** on the meeting page, which s
 
 ## Source and external ID
 
-`source` is `plaud` or `other`, sent in any case; blank clears it. Anything else is `validation` on `source`. For a `plaud` meeting with an external ID, `MeetingSources.ExternalUrl` builds the link to the recording on Plaud's web app (the `f_` prefix of the ID is dropped), shown as an Open in Plaud link and returned as `external_url` by `get_meeting`. A new provider is a new value in the check constraint, in `MeetingSource` and in `MeetingSources`.
+`source` is `plaud`, `scribeworks` or `other`, sent in any case; blank clears it. Anything else is `validation` on `source`. `MeetingSources.ExternalUrl` builds the link to the original, shown as an Open in Plaud or Open in ScribeWorks link and returned as `external_url` by `get_meeting`:
+
+- A `plaud` meeting with an external ID links to the recording on Plaud's web app (the `f_` prefix of the ID is dropped).
+- A `scribeworks` meeting with an external ID links to `<SHIPLEAN_SCRIBEWORKS_URL>/recordings/<id>`, where the ID is the recording id the ScribeWorks MCP returns. Each ScribeWorks server has its own address, so there is no default: with the variable unset, the meeting keeps its source and ID but has no link. A path on the address is kept (`https://example.com/scribeworks` gives `https://example.com/scribeworks/recordings/<id>`). A value that is not an absolute http or https address stops startup.
+
+A new provider is a new value in the check constraint, in `MeetingSource`, in `MeetingSources` and in the client's `meetingSources`.
 
 `external_id` is the meeting's ID in the tool it came from, up to 255 characters. At most one meeting that is not removed has a given ID in a project, so an import can run twice without duplicates. The project lives on `work_item`, so no index can hold the rule. `MeetingStore.ExternalId` checks it while the transaction holds the project row (the key reservation of an add, or `SELECT … FOR UPDATE` on an update). A clash is `external_id_taken` (409). `list_meetings` takes `external_id` to find the meeting an import already added.
 

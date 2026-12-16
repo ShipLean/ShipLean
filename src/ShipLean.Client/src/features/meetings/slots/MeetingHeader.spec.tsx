@@ -56,6 +56,28 @@ test('MeetingHeader_WhenThePlaudRecordingHasALink_ShouldOpenItInANewTab', async 
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 });
 
+test('MeetingHeader_WhenTheScribeWorksRecordingHasALink_ShouldOpenItInANewTab', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, {
+    ...meeting,
+    source: 'scribeworks',
+    externalId: '20923e06-930b-4d5a-a734-02f59c1672d0',
+    externalUrl: 'https://scribeworks.example.com/recordings/20923e06-930b-4d5a-a734-02f59c1672d0',
+  });
+  await mount(<MeetingHeaderHarness />);
+
+  const link = page.getByTestId(ids.headerExternalLink);
+  await expect(page.getByTestId(ids.headerSource)).toHaveText('ScribeWorks');
+  await expect(link).toHaveText('Open in ScribeWorks ↗');
+  await expect(link).toHaveAttribute(
+    'href',
+    'https://scribeworks.example.com/recordings/20923e06-930b-4d5a-a734-02f59c1672d0',
+  );
+  await expect(link).toHaveAttribute('target', '_blank');
+});
+
 test('MeetingHeader_WhenTheSourceHasNoLink_ShouldShowTheIdWithoutOne', async ({ mount, page }) => {
   await serve(page, { ...meeting, source: 'other', externalId: 'rec-41b9e0', externalUrl: null });
   await mount(<MeetingHeaderHarness />);
