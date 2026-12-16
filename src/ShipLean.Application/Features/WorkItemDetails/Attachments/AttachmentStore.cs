@@ -28,6 +28,8 @@ public sealed class AttachmentStore(
 {
     private const string FallbackContentType = "application/octet-stream";
 
+    private const string BinaryOctetStream = "binary/octet-stream";
+
     private const string SvgContentType = "image/svg+xml";
 
     private const string RunLogNameReserved = "That name is reserved for an agent run log.";
@@ -47,7 +49,7 @@ public sealed class AttachmentStore(
     public async Task<AttachmentDto> AddAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, CancellationToken cancellationToken = default)
     {
         var cleanName = RequireName(name);
-        var type = CleanContentType(contentType);
+        var type = StoredContentType(contentType, cleanName);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await RequireWorkItemAsync(connection, workItemId, cancellationToken);
         var id = Guid.NewGuid();
@@ -115,7 +117,7 @@ public sealed class AttachmentStore(
     public async Task<Guid> ImportAsync(Guid workItemId, ImportedAttachment attachment, Stream content, CancellationToken cancellationToken = default)
     {
         var cleanName = RequireName(attachment.Name);
-        var type = CleanContentType(attachment.ContentType);
+        var type = StoredContentType(attachment.ContentType, cleanName);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await RequireWorkItemAsync(connection, workItemId, cancellationToken);
         if (attachment.UploadedById is { } uploader
@@ -160,7 +162,7 @@ public sealed class AttachmentStore(
     public async Task<StagedAttachment> StageAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, long? maxBytes = null, CancellationToken cancellationToken = default)
     {
         var cleanName = RequireName(name);
-        var type = CleanContentType(contentType);
+        var type = StoredContentType(contentType, cleanName);
         // A short connection for the existence check, disposed before the first byte is written: a slow upload must not pin a pooled connection.
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
@@ -334,6 +336,25 @@ public sealed class AttachmentStore(
 
         var clean = parsed.Charset.HasValue ? $"{parsed.MediaType.Value}; charset={parsed.Charset.Value}" : parsed.MediaType.Value;
         return clean.Length > MaxContentTypeLength || clean.Any(char.IsControl) ? FallbackContentType : clean;
+    }
+
+    // A file that arrives with no usable type (missing or octet-stream) and a video name is stored under that video's type, so it is
+    // kind Video and plays with ranges. A declared type is never overridden, and the bytes are never sniffed.
+    private static string StoredContentType(string? contentType, string name)
+    {
+        var clean = CleanContentType(contentType);
+        if (!clean.Equals(FallbackContentType, StringComparison.OrdinalIgnoreCase) && !clean.Equals(BinaryOctetStream, StringComparison.OrdinalIgnoreCase))
+        {
+            return clean;
+        }
+
+        return Path.GetExtension(name).ToUpperInvariant() switch
+        {
+            ".MP4" or ".M4V" => "video/mp4",
+            ".WEBM" => "video/webm",
+            ".MOV" => "video/quicktime",
+            _ => clean,
+        };
     }
 
     private static string RequireName(string? name)
