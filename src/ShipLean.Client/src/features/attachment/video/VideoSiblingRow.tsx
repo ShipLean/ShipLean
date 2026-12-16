@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { AttachmentDto } from '@shiplean/core/api/attachments';
 import { routePath } from '../../../routes';
+import { PlayMarker } from '../../workItem/side/PlayMarker';
 import { formatSize } from '../../workItem/side/fileSize';
 import { attachmentTestIds as ids } from '../testIds';
 
@@ -22,12 +23,7 @@ export function VideoSiblingRow({
       aria-current={isCurrent ? 'page' : undefined}
       className="flex min-h-7.5 touch:min-h-12 items-center gap-1.5 border-t border-edge/60 px-2 text-[length:var(--text-sm)] first:border-t-0 aria-[current=page]:bg-signal-soft"
     >
-      <span
-        aria-hidden="true"
-        className="inline-grid size-4 flex-none place-items-center rounded-full bg-signal-soft text-[8px] text-signal"
-      >
-        ▶
-      </span>
+      <PlayMarker />
       {isCurrent ? (
         <span className="min-w-0 flex-1 truncate">{file.name}</span>
       ) : (

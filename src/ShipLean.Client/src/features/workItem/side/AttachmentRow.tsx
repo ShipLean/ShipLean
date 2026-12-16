@@ -1,16 +1,26 @@
 import type { AttachmentDto } from '@shiplean/core/api/attachments';
+import { Link } from 'react-router-dom';
+import { routePath } from '../../../routes';
 import { workItemTestIds as ids } from '../testIds';
 import { AttachmentYouTube } from './AttachmentYouTube';
 import { formatSize } from './fileSize';
+import { PlayMarker } from './PlayMarker';
 
-// One attachment: a download link, its size, who attached it and when (the label comes from the server), and remove. A video sent
+const nameClass =
+  'min-w-0 flex-1 truncate text-ink hover:text-signal hover:underline touch:flex touch:min-h-[var(--touch-target)] touch:items-center touch:whitespace-normal touch:[overflow-wrap:anywhere]';
+
+// One attachment: a link (a video opens its page, any other file downloads), its size, who attached it and when (the label comes from the server), and remove. A video sent
 // with publish_video adds a line for its YouTube upload.
 export function AttachmentRow({
+  projectKey,
+  itemKey,
   attachment,
   onArchive,
   retryingYouTube,
   onRetryYouTube,
 }: {
+  projectKey: string;
+  itemKey: string;
   attachment: AttachmentDto;
   onArchive: () => void;
   retryingYouTube: boolean;
@@ -23,15 +33,31 @@ export function AttachmentRow({
       data-attachment-id={attachment.id}
       className="flex min-h-7.5 flex-wrap items-center gap-1.5 border-t border-edge/60 px-2 text-[length:var(--text-sm)] first:border-t-0 touch:grid touch:min-h-[var(--touch-target)] touch:grid-cols-[minmax(0,1fr)_auto] touch:gap-x-2 touch:gap-y-0 touch:py-1"
     >
-      <a
-        data-testid={ids.attachmentDownload}
-        href={attachment.downloadUrl}
-        download={attachment.name}
-        title={`${attachment.name} · ${by}, ${attachment.createdLabel}`}
-        className="min-w-0 flex-1 truncate text-ink hover:text-signal hover:underline touch:flex touch:min-h-[var(--touch-target)] touch:items-center touch:whitespace-normal touch:[overflow-wrap:anywhere]"
-      >
-        {attachment.name}
-      </a>
+      {attachment.kind === 'video' ? (
+        <Link
+          data-testid={ids.attachmentPlay}
+          to={routePath('workItemAttachment', {
+            key: projectKey,
+            itemKey,
+            attachmentId: attachment.id,
+          })}
+          title={`Play ${attachment.name}`}
+          className={nameClass}
+        >
+          <PlayMarker className="mr-1.5" />
+          {attachment.name}
+        </Link>
+      ) : (
+        <a
+          data-testid={ids.attachmentDownload}
+          href={attachment.downloadUrl}
+          download={attachment.name}
+          title={`${attachment.name} · ${by}, ${attachment.createdLabel}`}
+          className={nameClass}
+        >
+          {attachment.name}
+        </a>
+      )}
       <span className="contents touch:col-start-1 touch:row-start-2 touch:flex touch:flex-wrap touch:gap-x-2">
         <span
           data-testid={ids.attachmentSize}

@@ -3,7 +3,7 @@ import type { LinkDto } from '@shiplean/core/api/workItems';
 import { mei, story } from '../ct/fixtures';
 import { SideRailHarness } from '../ct/SideRailHarness';
 import { stubApi } from '../ct/stubApi';
-import { attachment, change, revision, stubSide } from '../ct/stubSide';
+import { attachment, change, revision, stubSide, videoAttachment } from '../ct/stubSide';
 import { WorkItemFormHarness } from '../ct/WorkItemFormHarness';
 import { workItemTestIds as ids } from '../testIds';
 
@@ -92,6 +92,18 @@ test('AttachmentsSection_WhenTouch_ShouldUseFilePickerWithoutDropOverlay', async
   });
   expect(await section.evaluate((el) => el.querySelectorAll('*').length)).toBe(before);
   await expect(page.getByText(/drop/i)).toHaveCount(0);
+});
+
+test('AttachmentsSection_WhenAVideoRowOnTouch_ShouldMeetTheTouchTarget', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(page, mei, [videoAttachment('v1', 'repro.mp4', mei)], []);
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const play = screen.getByTestId(ids.attachmentPlay);
+  expect((await play.boundingBox())!.height).toBeGreaterThanOrEqual(32);
 });
 
 test('HistorySection_WhenFourRevisionsOnTouch_ShouldHideTheOldestUntilShowAll', async ({
