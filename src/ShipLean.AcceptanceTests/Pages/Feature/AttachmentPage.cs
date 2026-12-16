@@ -22,6 +22,20 @@ public sealed class AttachmentPage(IPage page)
 
     public ILocator Save => page.GetByTestId(AttachmentTestIds.Save);
 
+    public ILocator VideoScreen => page.GetByTestId(AttachmentTestIds.VideoScreen);
+
+    public ILocator VideoElement => page.GetByTestId(AttachmentTestIds.VideoElement);
+
+    public ILocator VideoDownload => page.GetByTestId(AttachmentTestIds.VideoDownload);
+
+    public ILocator VideoLength => page.GetByTestId(AttachmentTestIds.VideoLength);
+
+    public async Task OpenVideoAsync(string projectKey, string itemKey, Guid attachmentId)
+    {
+        await page.GotoAsync($"{Links.WorkItem(projectKey, itemKey)}/attachments/{attachmentId}");
+        await VideoScreen.WaitForAsync();
+    }
+
     public async Task OpenAsync(string projectKey, string itemKey, Guid attachmentId)
     {
         await page.GotoAsync($"{Links.WorkItem(projectKey, itemKey)}/attachments/{attachmentId}");
