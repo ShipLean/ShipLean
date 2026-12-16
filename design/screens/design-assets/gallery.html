@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Rubric · Button</title>
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'light';</script>
+<style>
+:root{--ground:#faf7f2;--panel:#fff;--edge-strong:#d6ccbe;--ink:#1d1a17;--muted:#6b635a;--signal:#c8401e;--signal-ink:#fff;--signal-text:#b23517;--danger:#a3123a}
+:root[data-theme=dark]{--ground:#151210;--panel:#1e1a17;--edge-strong:#3d3530;--ink:#f3eee7;--muted:#a89f95;--signal:#f0643f;--signal-ink:#1a0d08;--signal-text:#f47a58;--danger:#ff7a98}
+body{margin:0;padding:12px 10px;background:var(--ground);color:var(--ink);font:13px "Noto Sans",system-ui,sans-serif}
+table{border-collapse:collapse;width:100%}th{font-size:10.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 6px 8px 0}td{padding:0 5px 10px 0}
+button{height:34px;padding:0 9px;border-radius:8px;border:1px solid;font:600 12px "Noto Sans",sans-serif;white-space:nowrap}
+.p{background:var(--signal);border-color:var(--signal);color:var(--signal-ink)}.s{background:var(--panel);border-color:var(--edge-strong);color:var(--ink)}.q{background:none;border-color:transparent;color:var(--signal-text)}.d{background:var(--danger);border-color:var(--danger);color:var(--panel)}
+.pr{filter:brightness(.88)}.fo{outline:2px solid var(--signal);outline-offset:2px}.di{opacity:.45}
+.b::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border:2px solid;border-right-color:transparent;border-radius:50%;vertical-align:-1px}
+</style></head><body><table><thead><tr><th></th><th>Rest</th><th>Pressed</th><th>Focus</th><th>Off</th><th>Busy</th></tr></thead><tbody id="b"></tbody></table>
+<script>b.innerHTML=[['Primary','p'],['Secondary','s'],['Quiet','q'],['Danger','d']].map(([n,c])=>`<tr><th>${n}</th>`+['','pr','fo','di','b'].map(s=>`<td><button class="${c} ${s}">${c=='d'?'Delete':'Save'}</button></td>`).join('')+'</tr>').join('')</script></body></html>

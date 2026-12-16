@@ -249,6 +249,12 @@ declare -A shots=(
   # First-time help (SHIP-2459): the project note and a section welcome as bottom sheets (D10)
   [welcome-project]="backlog.html?pnote=card&me=lee"
   [welcome-sprints]="sprint-backlog.html?swel=sprints&me=lee"
+  # Design section (SHIP-2473)
+  [design]="design.html"
+  [design-tokens]="design.html?view=tokens"
+  [design-components]="design.html?view=components"
+  [design-mockups]="design.html?view=mockups"
+  [design-nav]="design.html?nav"
   # Decisions and questions on the work item page (SHIP-922). ?from=<row> with ?shot hides what is above that row.
   [decisions]="decisions.html?state=waiting"
   [decisions-section]="decisions.html?state=waiting&at=Decisions"

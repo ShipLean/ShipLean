@@ -181,6 +181,19 @@ declare -A variants=(
   [welcome-inspection]="inspection.html?swel=inspection&me=lee"
   [welcome-ways]="prompts.html?swel=ways&me=lee"
   [welcome-settings]="settings.html?tab=general&swel=settings&me=ana"
+  # SHIP-2473: the Design section (design.html), and mock-ups as marked attachments on a Feature
+  [design-ci]="design.html?tier=DS4"
+  [design-tokens]="design.html?view=tokens"
+  [design-components]="design.html?view=components"
+  [design-screens]="design.html?view=screens"
+  [design-mockups]="design.html?view=mockups"
+  [design-mockup]="design.html?view=mock"
+  [design-feature]="design.html?view=item"
+  [design-attach]="design.html?view=item&attach"
+  [design-settings]="design.html?view=settings&ext"
+  [design-shared]="design.html?src=ext"
+  [design-none]="design.html?state=none"
+  [design-stale]="design.html?state=stale"
 )
 
 names=("$@")

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShipLean · Design (reference)</title>
+<!--
+  Reference Design section: /p/SCR/design (SHIP-2473). Open directly in a browser; no build step.
+  One page, the view in ?view=:
+    overview (default)  the tier and its checks; ?tier=DS1..DS4 selects a tier
+    tokens, components, screens (current screens), mockups (marked attachments from every Feature), mock (one HTML mock-up)
+    item                the Feature that holds the mock-ups; &attach opens the attach dialog
+    settings            Settings > General with the Design panel; &ext picks another repository
+  States: ?state=none (no manifest), ?state=stale (the newest manifest doesn't parse), ?src=ext (a shared design repository).
+  Sample data (design-data.js) is the open-source ScribeWorks app: its palette, controls, screenshots and mock-ups.
+  The ratings and the shared repository are made up, and that repo has no manifest yet.
+-->
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shiplean.css">
+<script src="shared.js"></script>
+<script src="design-data.js"></script>
+<link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap">
+</head>
+<body>
+<div id="appbar"></div>
+<div id="page" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+<script>
+(() => {
+  const { esc } = SL, params = new URLSearchParams(location.search);
+  document.getElementById('appbar').outerHTML = SL.appBar({ item: 'backlogs', settings: 'settings' }[params.get('view')] || 'design');
+  const page = document.getElementById('page'), view = params.get('view') || 'overview', state = params.get('state');
+  const dark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+  const ext = params.get('src') === 'ext', EXT = 'scribeworksapp/design-system', repo = ext ? EXT : DS.repo, sha = ext ? '4be7710c' : DS.sha;
+  const ui = { added: false, ext: params.has('ext'), tier: params.get('tier') || 'DS3', shots: params.get('shots') || (dark() ? 'dark' : 'light'), surface: 'all', label: params.get('label') || 'all' };
+
+  const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+  const role = n => DS.roles.find(r => r[0] === n);
+  const RES = { ok: 'Pass', fail: 'Fail', claimed: 'Claimed', none: 'Not reported' };
+  const passes = t => t.checks.filter(c => c[2] === 'ok' || c[2] === 'claimed').length;
+
+  const src = (right = '') => `<div class="toolbar">
+      <span class="ds-src"><img src="design-assets/mark.svg" alt=""><b>${DS.name}</b><a class="tierchip" href="design.html" title="The highest tier this repo has earned">DS2 Reference</a><span class="d">from <span class="mono">${repo}</span>${ext ? ' · <b>shared with 2 other projects</b>' : ''} · ${DS.branch} at <span class="mono">${sha}</span> · read ${DS.read}</span></span>
+      <span class="spacer"></span>${right}</div>`;
+
+  /* ---- Overview ---- */
+  function overview() {
+    const t = DS.tiers.find(x => x.id === ui.tier);
+    const bgs = ['background', 'card', 'border', 'muted-foreground', 'foreground', 'primary', 'accent', 'destructive', 'success', 'warning'].map(n => role(n)[dark() ? 3 : 2]);
+    const tiers = DS.tiers.map(x => `<button class="tier" type="button" data-tier="${x.id}" aria-pressed="${x.id === ui.tier}">
+        <span class="t1"><span class="muted">${x.id}</span>${x.name}<span class="n">${passes(x)}/${x.checks.length}</span></span>
+        <span class="pips" aria-hidden="true">${x.checks.map(c => `<i class="${c[2]}"></i>`).join('')}</span><span class="t2">${x.what}</span></button>`).join('');
+    const stale = state === 'stale' ? `<div class="note" role="status"><span><b>The newest manifest can’t be read.</b> <code>design/design-system.json</code> on main at <code>c41f07be</code> has a JSON error on line 18. Showing the last good copy, <code>${DS.sha}</code> from 12 Dec.</span><button class="btn tiny" type="button">Open the file</button></div>` : '';
+    const rows = t.checks.map(c => `<tr><td>${c[0]}</td><td class="nm">${c[1]}</td><td class="rs"><span class="res ${c[2]}">${RES[c[2]]}</span></td><td class="why">${esc(c[3])}${c[4] && c[2] === 'ok' ? ` · <a href="#">${c[4]}</a>` : ''}</td><td class="act">${c[2] === 'fail' ? `<span class="acts"><button class="btn tiny" type="button" data-copy>Copy fix prompt</button>${ui.added ? '<a class="added" href="#">SCR-1240 added</a>' : '<button class="btn tiny" type="button" data-add>Add to backlog</button>'}</span>` : ''}</td></tr>`).join('');
+    return src('<button class="btn" type="button">Read again</button>') + stale + `<div class="split"><div class="scroll"><div class="pad">
+      <section class="panel look" style="--r-bg:${role('background')[dark() ? 3 : 2]}"><div class="lk"><img src="design-assets/lockup-${dark() ? 'dark' : 'light'}.svg" alt="ScribeWorks"></div>
+        <div class="tx"><p>${DS.look}</p><div class="strip" aria-hidden="true">${bgs.map(c => `<i style="background:${c}"></i>`).join('')}</div></div></section>
+      <div class="headline"><b class="big">DS2 Reference</b><span class="muted">1 check fails and 3 need a person before it reaches DS3.</span></div>
+      <div class="tiers" role="group" aria-label="Tiers">${tiers}</div>
+      <section class="panel"><header><h2 class="h">${t.id} ${t.name}</h2><span class="xs muted">${passes(t)} of ${t.checks.length} checks pass</span></header>
+        <table class="list chk"><thead><tr><th>#</th><th>Check</th><th>Result</th><th>What ShipLean found</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>
+    </div></div>
+    <aside class="rail" aria-label="For agents">
+      <section><span class="overline">For agents</span>${ext
+        ? `<p class="hint" style="margin:0">This design system is in another repository, so <code>design_system</code> returns the tokens, rules and controls themselves.</p>`
+        : `<p class="hint" style="margin:0">An agent working in <span class="mono">scribeworks</span> has these files already. <code>design_system</code> tells it where they are:</p><pre>tokens      design/tokens.css
+rules       design/README.md
+components  design/components.md
+logo        design/logo/
+screens     src/ScribeWorks.Mobile/
+              design-parity/…</pre><p class="hint" style="margin:0">An agent working anywhere else gets the contents.</p>`}</section>
+      <section><span class="overline">Mock-ups</span><p class="hint" style="margin:0"><code>design_mockups</code> lists the screen mock-ups on a Feature, with a download link for each.</p></section>
+      <section><span class="overline">Try it</span><pre>Make a one-page report on this week’s recordings in the ScribeWorks look. Call design_system for SCR first.</pre><div><button class="btn tiny" type="button" data-copy>Copy prompt</button></div></section>
+      <section><span class="overline">Source</span><dl class="kv"><dt>Repository</dt><dd><a href="#">${repo}</a></dd><dt>Manifest</dt><dd><a href="#">design/design-system.json</a></dd><dt>Commit</dt><dd><code>${sha}</code> · 12 Dec</dd><dt>Updates</dt><dd>On every push to main</dd><dt></dt><dd><a href="design.html?view=settings">Change in Settings</a></dd></dl></section>
+    </aside></div>`;
+  }
+
+  /* ---- Tokens ---- */
+  function tokens() {
+    const on = (r, i) => r[6] || 'background';
+    const rows = DS.roles.map(r => {
+      const isBg = ['background', 'card', 'border', 'accent'].includes(r[0]);
+      const sw = i => { const bg = isBg ? r[i] : role(on(r))[i], fg = r[i]; return `<span class="sw"><i style="background:${bg};color:${fg}">${isBg ? '' : 'Aa'}</i><code class="hx">${r[i]}</code></span>`; };
+      const worst = i => Math.min(...(r[6] ? [r[6]] : ['background', 'card']).map(b => ratio(r[i], role(b)[i])));
+      const ct = r[5] ? `<span class="ct" title="Needs ${r[5]}:1">${worst(2).toFixed(1)} · ${worst(3).toFixed(1)}</span>` : '<span class="ct na">–</span>';
+      return `<tr><td><span class="rn">${r[0]}${r[7] ? ' <span class="chip sf">optional</span>' : ''}</span><span class="rd">${r[4]}</span></td><td class="hide-m"><code>--color-${r[1]}</code></td><td>${sw(2)}</td><td>${sw(3)}</td><td class="ctc">${ct}</td></tr>`;
+    }).join('');
+    return src(`<button class="btn hide-m" type="button" data-copy>Copy tokens.css</button>`) + `<div class="scroll"><div class="pad tokgrid">
+      <section class="panel"><header><h2 class="h">Colour roles</h2><span class="xs muted">Light and dark side by side</span><span class="spacer"></span><span class="xs muted hide-m">Contrast is the lowest of background and card</span></header>
+        <table class="list roles"><thead><tr><th>Role</th><th>Repo’s token</th><th>Light</th><th>Dark</th><th>Contrast L · D</th></tr></thead><tbody>${rows}</tbody></table></section>
+      <div class="tokcol">
+        <section class="panel"><header><h2 class="h">Logo</h2><span class="spacer"></span><span class="xs muted">SVG, 6 files</span></header><div class="logos"><div style="background:#faf7f2"><img src="design-assets/lockup-light.svg" alt="Lockup on light"></div><div style="background:#151210"><img src="design-assets/lockup-dark.svg" alt="Lockup on dark"></div></div></section>
+        <section class="panel"><header><h2 class="h">Type</h2><span class="spacer"></span><span class="xs muted">Noto Sans</span></header><ul class="scale">${DS.type.slice().reverse().map(([n, px, w]) => `<li><span class="s" style="font-size:${px}px;font-weight:${w}">Your recordings</span><span class="px">${px} px</span><code>${n}</code></li>`).join('')}</ul></section>
+        <section class="panel"><header><h2 class="h">Space</h2></header><ul class="scale">${DS.space.map(([n, px]) => `<li style="min-height:24px"><span class="bar" style="width:${px * 3}px"></span><span class="px">${px} px</span><code>${n}</code></li>`).join('')}</ul></section>
+        <section class="panel"><header><h2 class="h">Radius</h2><span class="spacer"></span><span class="xs muted">Shadow: none</span></header><div class="rads">${DS.radius.map(([n, px]) => `<div><i style="border-top-left-radius:${px}px"></i><span>${px} px<br><code>${n.replace('--radius-', '')}</code></span></div>`).join('')}</div></section>
+      </div></div></div>`;
+  }
+
+  /* ---- Components ---- */
+  function components() {
+    const list = DS.components.map(([n, d, s]) => `<li><a href="#"${n === 'Button' ? ' aria-current="true"' : ''}><span class="l"><b>${n}</b>${s.split(' ').map(x => `<span class="chip sf">${x}</span>`).join('')}</span><span class="d">${d}</span></a></li>`).join('');
+    return src(`<input class="field hide-m" type="search" placeholder="Find a control" aria-label="Find a control" style="width:200px">`) + `<div class="comps"><ul class="clist">${list}</ul>
+      <div class="scroll detail"><div class="pad">
+        <div class="headline"><b class="big">Button</b><span class="muted">Starts an action. To go to another page, use a link.</span></div>
+        <section class="panel"><header><h2 class="h">Every state</h2><span class="xs muted">The repo’s own gallery, in a sandbox</span><span class="spacer"></span><a class="xs" href="#">design/components.html</a></header>
+          <div class="gal"><iframe sandbox="allow-scripts" src="design-assets/gallery.html?theme=light" title="Button, light"></iframe><iframe sandbox="allow-scripts" src="design-assets/gallery.html?theme=dark" title="Button, dark"></iframe></div></section>
+        <section class="panel"><table class="list surf"><thead><tr><th>Surface</th><th>Code</th><th>Props</th><th>Variants</th><th>Sizes</th></tr></thead><tbody>
+          <tr><td><span class="chip sf">phone</span></td><td><a href="#"><code>src/ScribeWorks.Mobile/src/theme/Button.tsx</code></a></td><td><code>variant, label, size?, busy?, disabled?, icon?, onPress</code></td><td>primary, secondary, quiet, danger</td><td>regular, small</td></tr>
+          <tr><td><span class="chip sf">web</span></td><td><a href="#"><code>src/ScribeWorks.Client/src/index.css</code></a></td><td><code>class, disabled?, onClick</code></td><td>btn-signal, btn-ghost</td><td>one</td></tr></tbody></table></section>
+        <div class="two"><section class="panel"><header><h2 class="h">Smallest correct use</h2><span class="spacer"></span><button class="btn tiny" type="button" data-copy>Copy</button></header><pre class="codeb"><span class="c">// phone</span>
+<span class="k">import</span> { Button } <span class="k">from</span> <span class="s">'../theme'</span>;
+&lt;Button variant=<span class="s">"primary"</span> label=<span class="s">"Save"</span> onPress={save} /&gt;
+
+<span class="c">// web</span>
+&lt;button type=<span class="s">"button"</span> className=<span class="s">"btn-signal"</span> onClick={save}&gt;
+  Save
+&lt;/button&gt;</pre></section>
+        <section class="panel"><header><h2 class="h">Rules</h2></header><ul class="rules"><li>One primary per screen.</li><li>Delete uses danger, never the signal colour.</li><li>While it’s busy, show <code>busyLabel</code> so the width stays the same.</li><li>Only an icon? Use IconButton, which needs a label.</li></ul></section></div>
+      </div></div></div>`;
+  }
+
+  /* ---- Current screens ---- */
+  const themeSeg = `<div class="seg" role="group" aria-label="Picture theme">${['light', 'dark'].map(t => `<button type="button" data-shots="${t}" aria-pressed="${ui.shots === t}">${t === 'light' ? 'Light' : 'Dark'}</button>`).join('')}</div>`;
+  function screens() {
+    const seg = () => themeSeg.replace(/aria-pressed="\w+"/g, () => 'X').replace('X', `aria-pressed="${ui.shots === 'light'}"`).replace('X', `aria-pressed="${ui.shots === 'dark'}"`);
+    const cell = s => `<a class="shot" href="#"><img src="design-assets/${s[2]}-${ui.shots}.webp" alt="${s[1]}"><b>${s[1]}</b><span>${s[3]}</span></a>`;
+    const by = k => DS.screens.filter(s => s[0] === k);
+    return src(`<span class="hide-m" style="display:inline-flex;gap:8px"><div class="seg" role="group" aria-label="Surface"><button type="button" aria-pressed="true">All</button><button type="button" aria-pressed="false">Phone</button><button type="button" aria-pressed="false">Web</button></div></span>${seg()}`)
+      + `<div class="scroll"><div class="pad">
+        ${['phone', 'web'].map(k => `<div class="from"><h2 class="h">${k === 'phone' ? 'Phone' : 'Web'}</h2><span class="xs muted">from the app’s screenshot tests</span><a class="xs mono" href="#">${DS.screenDirs[k]}</a></div><div class="sgrid ${k}">${by(k).map(cell).join('')}</div>`).join('')}
+        </div></div>`;
+  }
+
+  /* ---- Mock-ups: every attachment flagged "Screen mock-up", grouped by Feature ---- */
+  const LAB = { proposed: 'Proposed', 'in-progress': 'In progress', completed: 'Shipped', removed: 'Dropped' };
+  const BY = { 'SCR-1132': ['priya', '10 Dec'], 'SCR-1128': ['priya', '9 Dec'], 'SCR-1133': ['lee', '10 Dec'], 'SCR-562': ['lee', '7 Dec'], 'SCR-6': ['priya', '8 Dec'], 'SCR-14': ['priya', '6 Dec'] };
+  function mockups() {
+    const seg = `<div class="seg" role="group" aria-label="Show"><button type="button" aria-pressed="true">All<span class="chipn">20</span></button>${Object.entries(LAB).map(([k, l]) => `<button type="button" class="hide-m" aria-pressed="false">${l}<span class="chipn">${DS.workCounts[k]}</span></button>`).join('')}</div>`;
+    const rows = DS.work.map(([key, title, st, cat, n, dec, img, count]) => { const old = cat === 'completed' || cat === 'removed';
+      return `<div class="wk${old ? ' old' : ''} ${cat}"><div class="m"><span class="ttl"><span class="lab ${cat}">${LAB[cat]}</span><a class="key" href="design.html?view=item">${key}</a></span><span class="ttl"><a href="design.html?view=mock">${title}</a></span>
+        <span class="meta"><span>${n} screens, 1 page</span><span>last added ${BY[key][1]}</span></span></div>
+        <div class="film">${Array.from({ length: count }, (_, i) => `<img src="design-assets/k-${img}-${i + 1}.webp" alt="">`).join('')}${n > count ? `<a class="more" href="design.html?view=mock">+${n - count}</a>` : ''}</div></div>`; });
+    return `<div class="toolbar"><b>Mock-ups</b><span class="sm muted hide-m">Files marked “Screen mock-up” on this project’s Features</span><span class="spacer"></span>${seg}</div><div class="scroll"><div class="pad"><section class="panel">${rows.join('')}</section><p class="xs muted" style="margin:0">The label is the Feature’s state. To add one, attach a picture or an HTML page to a Feature and mark it as a screen mock-up.</p></div></div>`;
+  }
+
+  /* ---- One mock-up: an HTML attachment in the sandbox ---- */
+  function mock() {
+    return `<div class="toolbar"><span class="lab proposed">Proposed</span><span class="key">SCR-1132</span><b>Phone: first-run setup wizard and grouped Settings</b><span class="spacer"></span>
+        <div class="seg hide-m" role="group" aria-label="Show"><button type="button" aria-pressed="true">setup-wizard.html</button><button type="button" aria-pressed="false">Pictures<span class="chipn">19</span></button></div>
+        <button class="btn hide-m" type="button">Open in a tab</button><a class="btn" href="design.html?view=item">Open SCR-1132</a></div>
+      <div class="note info"><span><b>Not built yet.</b> This is a proposal attached to SCR-1132, which is New. For what the app looks like today, see <a href="design.html?view=screens">Current screens</a>.</span></div>
+      <div class="frame"><iframe sandbox="allow-scripts" src="design-assets/setup-wizard.html#g1" title="setup-wizard.html"></iframe></div>`;
+  }
+
+  /* ---- The Feature: where mock-ups are kept ---- */
+  const FILES = [['p1-welcome', 1], ['p2-languages-and-speech-model', 2], ['p3-permissions-android', 3], ['p5-upload-and-privacy', 4]];
+  function item() {
+    const li = (ext, name, meta, on) => `<li><span class="ext${ext === 'MD' ? ' md' : ''}">${ext}</span><a class="t" href="#">${name}</a><span class="meta">${meta}</span>${on === undefined ? '' : `<button class="flag" type="button" aria-pressed="${on}" aria-label="Screen mock-up: ${name}" title="Screen mock-up">▣</button>`}</li>`;
+    const dialog = params.has('attach') ? `<div class="ascrim"><div class="adlg" role="dialog" aria-modal="true" aria-label="Attach to SCR-1132"><header><h2 class="h">Attach 9 files to SCR-1132</h2></header>
+        <label class="rad all"><input type="checkbox" checked> <span><b>These are screen mock-ups</b><span class="hint">They show on this Feature and under Design › Mock-ups. Agents building SCR-1132 are pointed at them.</span></span></label>
+        <ul class="lst">${[['page', 'setup-wizard.html', 'Page', '412 KB', 1]].concat(FILES.map(([n, i]) => [i, `${n}-light.png`, `and ${n}-dark.png`, '2 pictures', 1])).map(([i, n, sub, size]) => `<li>${i === 'page' ? '<span class="th pg">&lt;/&gt;</span>' : `<img class="th" src="design-assets/k-1132-${i}.webp" alt="">`}<span class="t"><b>${n}</b><span>${sub}</span></span><span class="meta">${size}</span></li>`).join('')}</ul>
+        <p class="hint">A light and a dark picture with the same name become one screen that follows the viewer’s theme.</p>
+        <footer><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Attach 9 files</button></footer></div></div>` : '';
+    return `<div class="fhead"><div class="row"><span class="ti feature">F</span><span class="key">SCR-1132</span>${SL.st('New')}<span class="chip">branch feature/SCR-1132-setup-wizard</span></div><h1>Phone: first-run setup wizard and grouped Settings</h1></div>
+      <div class="split"><div class="scroll">
+        <section class="sec"><div class="sec-h"><h2>Description</h2></div><p>Settings stops being one long scroll: its first screen lists the groups. After the first sign-in, a short wizard walks a new person through the settings that matter. Every step can be skipped.</p></section>
+        <section class="sec"><div class="sec-h"><h2>Mock-ups</h2><span class="xs muted">19 screens and 1 page</span><span class="spacer"></span><a class="btn tiny" href="design.html?view=item&attach">+ Add mock-ups</a><a class="btn tiny" href="design.html?view=mock">Open</a></div>
+          <div class="film">${[1,2,3,4,5,6,7].map(i => `<img src="design-assets/k-1132-${i}.webp" alt="">`).join('')}<a class="more" href="design.html?view=mock">+12</a></div></section>
+        <section class="sec"><div class="sec-h"><h2>Stories and bugs</h2><span class="chip">30 tasks</span></div></section>
+      </div><aside class="rail"><section><div class="sec-h"><span class="overline">Attachments</span><span class="xs muted">42</span><span class="spacer"></span><a class="btn ghost tiny" href="design.html?view=item&attach">+ Attach</a></div>
+        <ul class="lst"><li class="lgrp">Screen mock-ups<span class="how">39 files</span></li>${li('&lt;/&gt;', 'setup-wizard.html', '412 KB', true)}${FILES.slice(0, 3).map(([n]) => li('▤', `${n}-light.png`, '', true)).join('')}<li><a class="t" href="#">35 more</a></li>
+          <li class="lgrp">Markdown<span class="how">opens rendered</span></li>${li('MD', 'PLAN.md', '18 KB')}
+          <li class="lgrp">Images<span class="how">preview</span></li>${li('▤', 'lockup-light.svg', 'used by the page', false)}${li('▤', 'old-settings-photo.png', '640 KB', false)}</ul>
+        <p class="hint" style="margin:0">▣ marks a picture or page as a screen mock-up. Press it to switch the mark on or off. A page can use any file on this Feature by name.</p></section></aside></div>${dialog}`;
+  }
+
+  /* ---- Settings > General, the Design panel ---- */
+  function settings() {
+    const panel = `<section class="panel" aria-label="Design" style="max-width:1000px"><header><h2 class="h">Design</h2><span class="chip">Admins only</span></header><div class="form">
+        <div class="lbl">Design</div><div class="ctl"><label class="rad"><input type="checkbox" checked> Show the design system in SCR</label><div class="hint">Adds Design to the navigation after Boards and turns on the design tools for agents (<code>design_system</code>, <code>design_components</code>, <code>design_mockups</code>). Off for a new project. Turning it off hides them and deletes nothing: mock-ups stay on their Features.</div></div>
+        <div class="lbl">Comes from</div><div class="ctl"><label class="rad"><input type="radio" name="src" value="own"${ui.ext ? '' : ' checked'}> This project’s repository <span class="mono xs muted">${DS.repo}</span></label>
+          <label class="rad"><input type="radio" name="src" value="ext"${ui.ext ? ' checked' : ''}> Another repository</label>
+          ${ui.ext ? `<div class="extf"><label><span>Repository URL</span><input class="field mono" value="https://github.com/${EXT}.git"></label><label><span>Branch</span><input class="field mono" value="main"></label></div><div class="hint">For a design system that several projects share. Each project picks it here; nothing is copied into them.</div>` : ''}</div>
+        <div class="lbl">Found</div><div class="ctl"><span class="row"><span class="res ok">design/design-system.json</span><span class="tierchip">DS2 Reference</span><span class="xs muted">main at <span class="mono">${ui.ext ? '4be7710c' : DS.sha}</span>${ui.ext ? ' · also used by 2 other projects' : ''}</span></span></div>
+        ${ui.ext ? `<div class="lbl">Current screens</div><div class="ctl"><span class="row"><span class="res ok">2 screenshot folders</span><span class="xs muted">named in <span class="mono">design/design-system.json</span> in <span class="mono">${DS.repo}</span></span></span><div class="hint">The look is shared, but the screens are this app’s own, so they’re still read from this project’s repository.</div></div>` : ''}</div></section>`;
+    const tabs = ['General', 'States', 'Members', 'Sprints & forecast', 'Integrations', 'Demos'].map((t, i) => `<a class="stab" href="#"${i ? '' : ' aria-current="page"'}>${t}</a>`).join('');
+    return `<div class="toolbar"><b>Project settings</b><span class="spacer"></span>${ui.ext ? '<span class="xs muted">1 unsaved change</span><button class="btn" type="button">Discard</button><button class="btn primary" type="button">Save</button>' : '<span class="xs muted">All changes saved</span>'}</div>
+      <div class="sbody"><nav class="stabs hide-m" aria-label="Settings">${tabs}</nav><div class="scroll"><div class="pad">
+        <section class="panel" style="max-width:1000px"><header><h2 class="h">Agent</h2></header><div class="form"><div class="lbl">Repository URL</div><div class="ctl"><input class="field mono" style="width:420px;max-width:100%" value="https://github.com/${DS.repo}.git"></div><div class="lbl">Base branch</div><div class="ctl"><input class="field mono" style="width:140px" value="main"></div></div></section>
+        ${panel}
+        <section class="panel" style="max-width:1000px"><header><h2 class="h">Meetings</h2><span class="chip">Admins only</span></header><div class="form"><div class="lbl">Meetings</div><div class="ctl"><label class="rad"><input type="checkbox"> Keep meeting transcripts and summaries in SCR</label></div></div></section>
+      </div></div></div>`;
+  }
+
+  function none() {
+    return `<div class="toolbar"><span class="ds-src"><span class="tierchip none">No manifest</span><span class="d">${DS.repo} · ${DS.branch} at <span class="mono">${DS.sha}</span> · read ${DS.read}</span></span><span class="spacer"></span><button class="btn" type="button">Read again</button></div>
+      <div class="scroll"><div class="emptybox"><h2>No design system found yet</h2>
+        <p>ShipLean looks for <code>design/design-system.json</code> on main. That file says where the tokens, logo, components and current screens are. Without it, agents have to search the repo and guess.</p>
+        <p>Give this prompt to an agent that has the repo open:</p>
+        <pre>Add a design system manifest to this repo. Follow the ShipLean design system standard (docs.shiplean.app/design-system) and write design/design-system.json for what is already here. Map our token names to the role names. Don’t rename or move anything. Finish by listing which DS1 checks still fail.</pre>
+        <div class="row"><button class="btn primary" type="button" data-copy>Copy prompt</button><a class="btn ghost" href="#">Read the standard</a></div>
+        <p class="or">Is the design system in another repository? <a href="design.html?view=settings&ext">Choose that repository</a> and this project uses it as it is.</p></div></div>`;
+  }
+
+  const views = { overview, tokens, components, screens, mockups, mock, item, settings };
+  function render() {
+    page.innerHTML = state === 'none' ? none() : views[view]();
+    page.querySelectorAll('[data-tier]').forEach(b => b.addEventListener('click', () => { ui.tier = b.dataset.tier; render(); }));
+    page.querySelectorAll('[data-shots]').forEach(b => b.addEventListener('click', () => { ui.shots = b.dataset.shots; render(); }));
+    page.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => { ui.added = true; render(); SL.toast('SCR-1240 added to the backlog'); }));
+    page.querySelectorAll('input[name=src]').forEach(b => b.addEventListener('change', () => { ui.ext = b.value === 'ext'; render(); }));
+    page.querySelectorAll('.flag').forEach(b => b.addEventListener('click', () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')));
+    page.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => SL.toast('Copied')));
+  }
+  render();
+  SL.preview([
+    { label: 'No manifest', run: () => { location.href = 'design.html?state=none'; } },
+    { label: 'Broken manifest', run: () => { location.href = 'design.html?state=stale'; } },
+    { label: 'Shared repo', run: () => { location.href = 'design.html?src=ext'; } },
+  ]);
+  new MutationObserver(() => { ui.shots = dark() ? 'dark' : 'light'; render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+})();
+</script>
+</body>
+</html>
