@@ -33,4 +33,10 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
 
     public Task DeleteAsync(string accessToken, string videoId, CancellationToken cancellationToken)
         => DeleteThrows is { } failure ? Task.FromException(failure) : Inner.DeleteAsync(accessToken, videoId, cancellationToken);
+
+    public Task SetThumbnailAsync(string accessToken, string videoId, Stream image, long length, string contentType, CancellationToken cancellationToken)
+        => Inner.SetThumbnailAsync(accessToken, videoId, image, length, contentType, cancellationToken);
+
+    public Task AddToPlaylistAsync(string accessToken, string playlistId, string videoId, CancellationToken cancellationToken)
+        => Inner.AddToPlaylistAsync(accessToken, playlistId, videoId, cancellationToken);
 }

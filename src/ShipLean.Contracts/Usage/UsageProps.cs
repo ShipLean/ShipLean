@@ -75,6 +75,11 @@ public static class UsageProps
     // Whether the switch was turned on, on meetings.setting_changed: true (Meetings turned on) or false (turned off).
     public const string Enabled = "enabled";
 
+    // Whether a video published with publish_video got its custom thumbnail, and whether it was added to its playlist, on item_video.youtube_sent
+    // (published sends only; false also when none was asked for).
+    public const string Thumbnail = "thumbnail";
+    public const string Playlist = "playlist";
+
     // How long a queued commit waited in the commit queue, in whole seconds, on task_commits.queue_resolved.
     public const string WaitSeconds = "wait_seconds";
 

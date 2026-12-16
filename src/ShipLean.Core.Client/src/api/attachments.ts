@@ -10,13 +10,15 @@ export type AttachmentYouTubeState = 'pending' | 'published' | 'failed';
 
 /**
  * A video's trip to YouTube (publish_video). `url` and `privacy` are set once it is published (`privacy` is what YouTube reported back);
- * `failure` says why a send failed, and POST /api/attachments/{id}/youtube/retry sends it again.
+ * `failure` says why a send failed, and POST /api/attachments/{id}/youtube/retry sends it again. `warning`, on a published video, says what
+ * YouTube didn't take (its thumbnail or the playlist); the video itself is up.
  */
 export interface AttachmentYouTubeDto {
   state: AttachmentYouTubeState;
   url: string | null;
   privacy: YouTubeVisibility | null;
   failure: string | null;
+  warning: string | null;
 }
 
 export interface AttachmentDto {

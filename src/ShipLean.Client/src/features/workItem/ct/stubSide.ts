@@ -123,7 +123,10 @@ export async function stubSide(
     retried.push(id);
     attachments = attachments.map((a) =>
       a.id === id
-        ? { ...a, youtube: { state: 'pending', url: null, privacy: null, failure: null } }
+        ? {
+            ...a,
+            youtube: { state: 'pending', url: null, privacy: null, failure: null, warning: null },
+          }
         : a,
     );
     return route.fulfill({ status: 204 });

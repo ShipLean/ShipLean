@@ -112,6 +112,47 @@ public sealed class GoogleYouTubeClient(IHttpClientFactory clients, IOptions<You
         await SendAsync(request, "deleting the video", CallTimeout, Done, cancellationToken);
     }
 
+    // thumbnails.set is a media upload of the image as the whole body, on the upload host.
+    public async Task SetThumbnailAsync(string accessToken, string videoId, Stream image, long length, string contentType, CancellationToken cancellationToken)
+    {
+        using var request = Authorized(
+            HttpMethod.Post, $"{_endpoints.Upload}/thumbnails/set?videoId={Uri.EscapeDataString(videoId)}&uploadType=media", accessToken);
+        request.Content = new StreamContent(image);
+        request.Content.Headers.ContentLength = length;
+        request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+        await SendAsync(request, "setting the thumbnail", CallTimeout, Done, cancellationToken);
+    }
+
+    public async Task AddToPlaylistAsync(string accessToken, string playlistId, string videoId, CancellationToken cancellationToken)
+    {
+        using var request = Authorized(HttpMethod.Post, $"{_endpoints.Api}/playlistItems?part=snippet", accessToken);
+        request.Content = JsonContent.Create(new { snippet = new { playlistId, resourceId = new { kind = "youtube#video", videoId } } });
+        await SendAsync(request, "adding the video to the playlist", CallTimeout, Done, cancellationToken);
+    }
+
+    // The snippet carries only what was given: tags, categoryId and the languages are left out when the upload has none.
+    private static Dictionary<string, object> Snippet(YouTubeUpload upload)
+    {
+        var snippet = new Dictionary<string, object> { ["title"] = upload.Title, ["description"] = upload.Description };
+        if (upload.Tags is { Count: > 0 } tags)
+        {
+            snippet["tags"] = tags;
+        }
+
+        if (upload.CategoryId is { } categoryId)
+        {
+            snippet["categoryId"] = categoryId;
+        }
+
+        if (upload.Language is { } language)
+        {
+            snippet["defaultLanguage"] = language;
+            snippet["defaultAudioLanguage"] = language;
+        }
+
+        return snippet;
+    }
+
     private async Task<Uri> StartUploadAsync(string accessToken, YouTubeUpload upload, long length, string what, CancellationToken cancellationToken)
     {
         using var start = Authorized(HttpMethod.Post, $"{_endpoints.Upload}/videos?uploadType=resumable&part=snippet,status", accessToken);
@@ -119,7 +160,7 @@ public sealed class GoogleYouTubeClient(IHttpClientFactory clients, IOptions<You
         start.Headers.Add("X-Upload-Content-Type", upload.ContentType);
         start.Content = JsonContent.Create(new
         {
-            snippet = new { title = upload.Title, description = upload.Description },
+            snippet = Snippet(upload),
             status = new { privacyStatus = upload.Visibility.ToString().ToLowerInvariant(), selfDeclaredMadeForKids = false },
         });
         return await SendAsync(start, what, CallTimeout, SessionAddress, cancellationToken);

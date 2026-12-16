@@ -106,7 +106,8 @@
         "state": "published",
         "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "privacy": "unlisted",
-        "failure": null
+        "failure": null,
+        "warning": null
       }
     },
     {
@@ -133,7 +134,8 @@
         "state": "failed",
         "url": null,
         "privacy": null,
-        "failure": "The YouTube upload limit for today is used up. Retry tomorrow."
+        "failure": "The YouTube upload limit for today is used up. Retry tomorrow.",
+        "warning": null
       }
     }
   ]

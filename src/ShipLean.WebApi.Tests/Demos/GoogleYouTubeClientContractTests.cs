@@ -138,6 +138,97 @@ public class GoogleYouTubeClientContractTests : YouTubeClientContract
     }
 
     [Test]
+    public async Task Upload_WhenTagsCategoryAndLanguageAreGiven_ShouldSendThemInTheSnippet()
+    {
+        var upload = new YouTubeUpload("My title", "0:00 Intro", YouTubeVisibility.Unlisted, "video/mp4", ["saved cards", "checkout"], "28", "th");
+
+        await Create().UploadAsync("the-access-token", upload, new MemoryStream(new byte[16]), 16, CancellationToken.None);
+
+        var snippet = JsonDocument.Parse(_server.Calls.Single(c => c.Method == "POST" && c.Path == "/upload/youtube/v3/videos").Body!).RootElement.GetProperty("snippet");
+        snippet.GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ShouldBe(["saved cards", "checkout"]);
+        snippet.GetProperty("categoryId").GetString().ShouldBe("28");
+        snippet.GetProperty("defaultLanguage").GetString().ShouldBe("th");
+        snippet.GetProperty("defaultAudioLanguage").GetString().ShouldBe("th");
+    }
+
+    [Test]
+    public async Task Upload_WhenNoTagsCategoryOrLanguage_ShouldLeaveThemOutOfTheSnippet()
+    {
+        await Create().UploadAsync(
+            "the-access-token", new YouTubeUpload("My title", "", YouTubeVisibility.Unlisted, "video/mp4"), new MemoryStream(new byte[16]), 16, CancellationToken.None);
+
+        var snippet = JsonDocument.Parse(_server.Calls.Single(c => c.Method == "POST" && c.Path == "/upload/youtube/v3/videos").Body!).RootElement.GetProperty("snippet");
+        snippet.EnumerateObject().Select(p => p.Name).ShouldBe(["title", "description"]);
+    }
+
+    [Test]
+    public async Task SetThumbnail_ShouldPostTheImageAsTheBodyOfThumbnailsSet()
+    {
+        var client = Create();
+        var id = await client.UploadAsync(
+            "the-access-token", new YouTubeUpload("My title", "", YouTubeVisibility.Unlisted, "video/mp4"), new MemoryStream(new byte[16]), 16, CancellationToken.None);
+        var image = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+
+        await client.SetThumbnailAsync("the-access-token", id, new MemoryStream(image), image.Length, "image/png", CancellationToken.None);
+
+        var call = _server.Calls.Single(c => c.Path == "/upload/youtube/v3/thumbnails/set");
+        call.Method.ShouldBe("POST");
+        call.Query["videoId"].ShouldBe(id);
+        call.Query["uploadType"].ShouldBe("media");
+        call.Headers["Authorization"].ShouldBe("Bearer the-access-token");
+        call.Headers["Content-Type"].ShouldBe("image/png");
+        call.Headers["Content-Length"].ShouldBe(image.Length.ToString());
+        call.BodyBytes.ShouldBe(image.Length);
+    }
+
+    [Test]
+    public async Task SetThumbnail_WhenTheChannelCantUseCustomThumbnails_ShouldBeRejected()
+    {
+        var client = Create();
+        var id = await client.UploadAsync(
+            "the-access-token", new YouTubeUpload("My title", "", YouTubeVisibility.Unlisted, "video/mp4"), new MemoryStream(new byte[16]), 16, CancellationToken.None);
+        _server.ThumbnailsForbidden = true;
+
+        var failure = await Should.ThrowAsync<YouTubeFailureException>(
+            () => client.SetThumbnailAsync("the-access-token", id, new MemoryStream(new byte[4]), 4, "image/jpeg", CancellationToken.None));
+
+        failure.Kind.ShouldBe(YouTubeFailureKind.Rejected);
+        failure.Message.ShouldContain("setting the thumbnail");
+    }
+
+    [Test]
+    public async Task AddToPlaylist_ShouldInsertTheVideoAsAPlaylistItem()
+    {
+        var client = Create();
+        var id = await client.UploadAsync(
+            "the-access-token", new YouTubeUpload("My title", "", YouTubeVisibility.Unlisted, "video/mp4"), new MemoryStream(new byte[16]), 16, CancellationToken.None);
+
+        await client.AddToPlaylistAsync("the-access-token", "PLtest-playlist", id, CancellationToken.None);
+
+        var call = _server.Calls.Single(c => c.Path == "/youtube/v3/playlistItems");
+        call.Method.ShouldBe("POST");
+        call.Query["part"].ShouldBe("snippet");
+        call.Headers["Authorization"].ShouldBe("Bearer the-access-token");
+        var snippet = JsonDocument.Parse(call.Body!).RootElement.GetProperty("snippet");
+        snippet.GetProperty("playlistId").GetString().ShouldBe("PLtest-playlist");
+        snippet.GetProperty("resourceId").GetProperty("kind").GetString().ShouldBe("youtube#video");
+        snippet.GetProperty("resourceId").GetProperty("videoId").GetString().ShouldBe(id);
+    }
+
+    [Test]
+    public async Task AddToPlaylist_WhenThePlaylistIsNotTheChannels_ShouldBeRejected()
+    {
+        var client = Create();
+        var id = await client.UploadAsync(
+            "the-access-token", new YouTubeUpload("My title", "", YouTubeVisibility.Unlisted, "video/mp4"), new MemoryStream(new byte[16]), 16, CancellationToken.None);
+
+        var failure = await Should.ThrowAsync<YouTubeFailureException>(
+            () => client.AddToPlaylistAsync("the-access-token", "PLsomeone-elses", id, CancellationToken.None));
+
+        failure.Kind.ShouldBe(YouTubeFailureKind.Rejected);
+    }
+
+    [Test]
     public async Task Failure_ShouldCarryNoTokenInItsMessage()
     {
         var client = Create();
