@@ -9,7 +9,7 @@ import { PlayMarker } from './PlayMarker';
 const nameClass =
   'min-w-0 flex-1 truncate text-ink hover:text-signal hover:underline touch:flex touch:min-h-[var(--touch-target)] touch:items-center touch:whitespace-normal touch:[overflow-wrap:anywhere]';
 
-// One attachment: a download link, its size, who attached it and when (the label comes from the server), and remove. A video sent
+// One attachment: a link (a video opens its page, any other file downloads), its size, who attached it and when (the label comes from the server), and remove. A video sent
 // with publish_video adds a line for its YouTube upload.
 export function AttachmentRow({
   projectKey,
@@ -44,7 +44,7 @@ export function AttachmentRow({
           title={`Play ${attachment.name}`}
           className={nameClass}
         >
-          <PlayMarker />
+          <PlayMarker className="mr-1.5" />
           {attachment.name}
         </Link>
       ) : (

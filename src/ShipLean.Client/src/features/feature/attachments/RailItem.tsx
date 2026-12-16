@@ -49,6 +49,7 @@ export function RailItem({
       {attachment.kind === 'markdown' || attachment.kind === 'video' ? (
         <Link
           data-testid={attachment.kind === 'video' ? ids.railItemPlay : undefined}
+          title={attachment.kind === 'video' ? `Play ${attachment.name}` : undefined}
           className={rowClass}
           to={routePath('workItemAttachment', {
             key: projectKey,

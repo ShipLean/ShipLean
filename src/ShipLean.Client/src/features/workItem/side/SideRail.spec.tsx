@@ -57,11 +57,12 @@ test('SideRail_WhenAVideoIsAttached_ShouldLinkToItsPageWithoutDownload', async (
 
   const rows = screen.getByTestId(ids.attachment);
   await expect(rows).toHaveCount(3);
-  const play = rows.nth(2).getByTestId(ids.attachmentPlay);
+  const videoRow = rows.filter({ has: page.getByTestId(ids.attachmentPlay) });
+  const play = videoRow.getByTestId(ids.attachmentPlay);
   await expect(play).toHaveAttribute('href', '/p/SHIP/items/SHIP-141/attachments/v1');
   await expect(play).toHaveAttribute('title', 'Play repro.mp4');
   await expect(play).not.toHaveAttribute('download');
-  await expect(rows.nth(2).getByTestId(ids.attachmentDownload)).toHaveCount(0);
+  await expect(videoRow.getByTestId(ids.attachmentDownload)).toHaveCount(0);
 });
 
 test('SideRail_WhenOtherFilesAreAttached_ShouldStillDownloadThem', async ({ mount, page }) => {
