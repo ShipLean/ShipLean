@@ -23,4 +23,12 @@ public sealed class ItemVideoUploadController(IItemVideoUploads uploads) : ApiCo
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
     public Task<ItemVideoUploadedDto> Upload([FromQuery] string? token, CancellationToken cancellationToken)
         => uploads.UploadAsync(token ?? string.Empty, Request, cancellationToken);
+
+    // The thumbnail publish_video asked for (thumbnail true): a PNG or JPEG of at most 2 MB, on its own one-use link.
+    [HttpPut("thumbnail")]
+    [ProducesResponseType<ItemVideoUploadedDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    public Task<ItemVideoUploadedDto> UploadThumbnail([FromQuery] string? token, CancellationToken cancellationToken)
+        => uploads.UploadThumbnailAsync(token ?? string.Empty, Request, cancellationToken);
 }

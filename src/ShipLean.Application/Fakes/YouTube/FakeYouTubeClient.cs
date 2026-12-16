@@ -16,6 +16,8 @@ public sealed class FakeYouTubeClient : IYouTubeClient
     private readonly List<FakeYouTubeUpload> _uploads = [];
     private readonly List<string> _deletes = [];
     private readonly List<string> _revocations = [];
+    private readonly Dictionary<string, FakeYouTubeThumbnail> _thumbnails = new(StringComparer.Ordinal);
+    private readonly List<(string PlaylistId, string VideoId)> _playlistItems = [];
     private int _next;
 
     // The channel gives this visibility to every upload, whatever the upload chose. Null: the channel honours the choice.
@@ -26,6 +28,12 @@ public sealed class FakeYouTubeClient : IYouTubeClient
 
     // When true, RevokeAsync fails and the refresh token stays live.
     public bool RevokeFails { get; set; }
+
+    // When true, SetThumbnailAsync is refused as YouTube refuses a channel that can't use custom thumbnails yet.
+    public bool RefuseThumbnails { get; set; }
+
+    // The playlist the channel has; AddToPlaylistAsync refuses any other id.
+    public const string Playlist = "PLfake-playlist";
 
     public YouTubeFailureKind? Failure { get; private set; }
 
@@ -42,6 +50,20 @@ public sealed class FakeYouTubeClient : IYouTubeClient
     public IReadOnlyList<string> Revocations
     {
         get { lock (_gate) { return [.. _revocations]; } }
+    }
+
+    // The thumbnail the video has; null when none was set.
+    public FakeYouTubeThumbnail? ThumbnailOf(string videoId)
+    {
+        lock (_gate)
+        {
+            return _thumbnails.GetValueOrDefault(videoId);
+        }
+    }
+
+    public IReadOnlyList<(string PlaylistId, string VideoId)> PlaylistItems
+    {
+        get { lock (_gate) { return [.. _playlistItems]; } }
     }
 
     // Quota stops uploads only. Every other kind stops every call except RevokeAsync, which RevokeFails scripts.
@@ -145,6 +167,48 @@ public sealed class FakeYouTubeClient : IYouTubeClient
             }
 
             _deletes.Add(videoId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public async Task SetThumbnailAsync(string accessToken, string videoId, Stream image, long length, string contentType, CancellationToken cancellationToken)
+    {
+        ThrowIfFailing(uploading: false);
+        using var buffer = new MemoryStream();
+        await image.CopyToAsync(buffer, cancellationToken);
+        if (RefuseThumbnails || buffer.Length != length || contentType is not ("image/png" or "image/jpeg"))
+        {
+            throw new YouTubeFailureException(YouTubeFailureKind.Rejected, "YouTube refused the thumbnail.");
+        }
+
+        lock (_gate)
+        {
+            if (!_videos.ContainsKey(videoId))
+            {
+                throw NoVideo();
+            }
+
+            _thumbnails[videoId] = new FakeYouTubeThumbnail(contentType, buffer.ToArray());
+        }
+    }
+
+    public Task AddToPlaylistAsync(string accessToken, string playlistId, string videoId, CancellationToken cancellationToken)
+    {
+        ThrowIfFailing(uploading: false);
+        lock (_gate)
+        {
+            if (!_videos.ContainsKey(videoId))
+            {
+                throw NoVideo();
+            }
+
+            if (playlistId != Playlist)
+            {
+                throw new YouTubeFailureException(YouTubeFailureKind.Rejected, "YouTube has no such playlist on this channel.");
+            }
+
+            _playlistItems.Add((playlistId, videoId));
         }
 
         return Task.CompletedTask;

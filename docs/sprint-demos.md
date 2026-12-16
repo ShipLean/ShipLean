@@ -203,8 +203,11 @@ A local seeded instance (`ShipLean.LocalHost`) doesn't run the forwarding loop.
 A video that isn't a sprint demo, such as research findings or a walkthrough, goes to the same channel from any work item with the MCP tool `publish_video` ([mcp.md](mcp.md)). A Story works as well as a Feature, so nobody has to make a Feature just to hold a video.
 
 - The agent passes the item's `key`, a `title` (1 to 100 characters), an optional `description` (at most 5000 bytes) and an optional `visibility` (`public`, `unlisted` or `private`; left out, the channel's). Neither may hold `<` or `>`. Chapters go in the description as `m:ss title` lines, the first at `0:00`; there is no chapters file.
+- It can also pass `tags` (at most 500 characters together, counted the way YouTube counts them), a `category` (such as `education` or `science_and_technology`), a `language` code (such as `en` or `th`, used for both the text and the audio), a `playlist_id` on the channel to add the video to, and `thumbnail: true` for a custom thumbnail.
 - It previews first and writes nothing. The preview names the channel, the visibility and the file name, and says that the send uses one of the Google project's 100 uploads a day. Applied with the preview's `plan`, it writes the video's row and returns a one-use upload link and the `curl -T` that sends the MP4.
-- The upload attaches the MP4 to the item as `<title>.mp4`, up to `SHIPLEAN_DEMO_MAX_BYTES`, and queues it. A loop like the demo's forwards it every 30 seconds with the given title, description and visibility, then reads the privacy back.
+- The upload attaches the MP4 to the item as `<title>.mp4`, up to `SHIPLEAN_DEMO_MAX_BYTES`, and queues it. A loop like the demo's forwards it every 30 seconds with the given title, description, visibility, tags, category and language, then reads the privacy back.
+- A thumbnail comes on a second one-use link: a PNG or JPEG of at most 2 MB, attached beside the video as `<title> thumbnail.png` (or `.jpg`). A video that asked for one isn't sent until the thumbnail lands, so it never goes out with a frame YouTube picked while the real one is on its way. If the link expires unused (24 hours), the video goes out without it.
+- The thumbnail and the playlist are applied after the video is up. If YouTube refuses either, the video stays published and the attachment shows why under its **Watch on YouTube** link (`warning` in `get_work_item`). YouTube takes custom thumbnails only from a channel whose phone number is verified, so that is the likely refusal.
 - The attachment shows how the send is going, on the item page and in a Feature's attachments rail: **Sending to YouTube**, **Watch on YouTube** with the privacy that came back, or **YouTube upload failed** with the reason and **Retry upload**. Retry sends the kept file again, so nobody uploads twice. `get_work_item` lists the same state and link on the attachment.
 - A failure sticks until someone retries. A video whose file was replaced or removed before the send fails and says so. A channel disconnected meanwhile leaves the video unsent (state `none`).
 - It needs a connected channel. With YouTube off the tool answers `not_found`, and with no connected channel it answers `conflict`.
@@ -229,7 +232,7 @@ Joel runs this once. Nothing on the host that built this feature has proved the 
 
 ## Not proven yet
 
-- The YouTube check, the forward (of demos and of `publish_video` videos) and the disconnect have been run against a fake and a stub of Google's API, never Google. A stub that behaves as the code expects proves nothing about how Google behaves.
+- The YouTube check, the forward (of demos and of `publish_video` videos, with their tags, category, language, thumbnail and playlist) and the disconnect have been run against a fake and a stub of Google's API, never Google. A stub that behaves as the code expects proves nothing about how Google behaves.
 - Whether Google ever shows a forced account setting in `privacyStatus` is unknown. Until the spike, the refusal is exercised by the fake only.
 - Whether revoking the earlier token on a second connection from the same Google account ends the new one (step 5).
 

@@ -3,8 +3,8 @@ import { Chip } from '../../../components/Chip';
 import { workItemTestIds as ids } from '../testIds';
 
 /**
- * A video's trip to YouTube (publish_video), as a line under its attachment: sending, a link once published, or the
- * reason it failed with Retry. The file stays on the item whichever it is. The item page and the Feature rail both use it.
+ * A video's trip to YouTube (publish_video), as a line under its attachment: sending, a link once published (with what
+ * didn't stick, such as the thumbnail, when YouTube refused it), or the reason it failed with Retry. The file stays on the item whichever it is. The item page and the Feature rail both use it.
  */
 export function AttachmentYouTube({
   youtube,
@@ -32,6 +32,14 @@ export function AttachmentYouTube({
         >
           Watch on YouTube{youtube.privacy ? ` (${youtube.privacy})` : ''}
         </a>
+      )}
+      {youtube.state === 'published' && youtube.warning && (
+        <span
+          data-testid={ids.attachmentYoutubeWarning}
+          className="min-w-0 basis-full [overflow-wrap:anywhere]"
+        >
+          {youtube.warning}
+        </span>
       )}
       {youtube.state === 'failed' && (
         <>

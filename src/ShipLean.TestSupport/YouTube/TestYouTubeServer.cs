@@ -9,7 +9,7 @@ using ShipLean.Contracts.Demos;
 namespace ShipLean.TestSupport.YouTube;
 
 // A stand-in for Google's OAuth and YouTube Data API v3 on Kestrel at http://127.0.0.1:<free port>: token, revoke, channels,
-// the resumable upload, videos.list and videos.delete. Point GoogleYouTubeClient at it with services.Configure<YouTubeEndpoints>
+// the resumable upload, videos.list, videos.delete, thumbnails.set and playlistItems.insert. Point GoogleYouTubeClient at it with services.Configure<YouTubeEndpoints>
 // (Authorization, Token, Revoke, Api, Upload), and dispose it at teardown. It answers the request shapes in Google's
 // documentation as the client under test was written to read them; it does not prove Google behaves the same.
 public sealed class TestYouTubeServer : IAsyncDisposable
@@ -78,6 +78,12 @@ public sealed class TestYouTubeServer : IAsyncDisposable
     // The channels answer promises more bytes than it sends, then drops the connection.
     public bool DropChannelBody { get; set; }
 
+    // thumbnails.set answers 403 forbidden, as YouTube does for a channel that can't use custom thumbnails yet.
+    public bool ThumbnailsForbidden { get; set; }
+
+    // The playlist the channel has; playlistItems.insert answers 404 playlistNotFound for any other id.
+    public const string Playlist = "PLtest-playlist";
+
     // The upload start answers a Location at this address instead of its own session address.
     public string? SessionLocationOverride { get; set; }
 
@@ -110,6 +116,8 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         app.MapPut("/upload/youtube/v3/videos", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, PutUploadAsync));
         app.MapGet("/youtube/v3/videos", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, ListVideoAsync));
         app.MapDelete("/youtube/v3/videos", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, DeleteVideoAsync));
+        app.MapPost("/upload/youtube/v3/thumbnails/set", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, SetThumbnailAsync));
+        app.MapPost("/youtube/v3/playlistItems", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, InsertPlaylistItemAsync));
     }
 
     private async Task Record(HttpRequest request, HttpResponse response, CancellationToken ct, Handler handler)
@@ -345,6 +353,65 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         }
 
         return (null, 0, 0, 0);
+    }
+
+    // thumbnails.set: the image is the whole body (uploadType=media), a PNG or JPEG.
+    private async Task<(string?, long, int, long)> SetThumbnailAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
+    {
+        using var body = new MemoryStream();
+        await request.Body.CopyToAsync(body, ct);
+        if (await RefusedAsync(request, response, ct, "videoId"))
+        {
+            return (null, body.Length, 0, 0);
+        }
+
+        if (request.ContentType is not ("image/png" or "image/jpeg"))
+        {
+            await ApiError(response, ct, 400, "mediaBodyRequired", "The thumbnail must be image/png or image/jpeg.");
+        }
+        else if (ThumbnailsForbidden)
+        {
+            await ApiError(response, ct, 403, "forbidden", "The authenticated user doesn't have permissions to upload and set custom video thumbnails.");
+        }
+        else if (!_videos.ContainsKey(request.Query["videoId"].ToString()))
+        {
+            await ApiError(response, ct, 404, "videoNotFound", "The video could not be found.");
+        }
+        else
+        {
+            await Json(response, ct, 200, new { items = new[] { new { @default = new { url = "https://i.ytimg.test/default.jpg" } } } });
+        }
+
+        return (null, body.Length, 0, 0);
+    }
+
+    // playlistItems.insert with part=snippet: {"snippet":{"playlistId":…,"resourceId":{"kind":"youtube#video","videoId":…}}}.
+    private async Task<(string?, long, int, long)> InsertPlaylistItemAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
+    {
+        using var reader = new StreamReader(request.Body);
+        var body = await reader.ReadToEndAsync(ct);
+        if (await RefusedAsync(request, response, ct, "part"))
+        {
+            return (body, 0, 0, 0);
+        }
+
+        var snippet = JsonDocument.Parse(body).RootElement.GetProperty("snippet");
+        var playlistId = snippet.GetProperty("playlistId").GetString() ?? string.Empty;
+        var videoId = snippet.GetProperty("resourceId").GetProperty("videoId").GetString() ?? string.Empty;
+        if (playlistId != Playlist)
+        {
+            await ApiError(response, ct, 404, "playlistNotFound", "The playlist could not be found.");
+        }
+        else if (!_videos.ContainsKey(videoId))
+        {
+            await ApiError(response, ct, 404, "videoNotFound", "The video could not be found.");
+        }
+        else
+        {
+            await Json(response, ct, 200, new { id = $"item-{Interlocked.Increment(ref _sequence)}", snippet = new { playlistId } });
+        }
+
+        return (body, 0, 0, 0);
     }
 
     private static string[] Parts(HttpRequest request) => request.Query["part"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

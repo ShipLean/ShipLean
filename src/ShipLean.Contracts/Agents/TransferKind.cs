@@ -8,4 +8,5 @@ public enum TransferKind
     DemoLogo,
     AgentLog,
     Video,
+    VideoThumbnail,
 }

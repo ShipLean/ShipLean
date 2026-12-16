@@ -16,7 +16,8 @@ internal static class YouTubeSend
 
     internal sealed record Channel(string RefreshToken, YouTubeVisibility Visibility);
 
-    internal sealed record Sent(string VideoId, YouTubeVisibility Privacy);
+    // AccessToken is the one the upload used, for calls about the same video right after (its thumbnail, a playlist). Never log it.
+    internal sealed record Sent(string VideoId, YouTubeVisibility Privacy, string AccessToken);
 
     private sealed record ChannelRow(string RefreshToken, string Visibility);
 
@@ -59,7 +60,7 @@ internal static class YouTubeSend
 
         try
         {
-            return new Sent(videoId, await client.ReadPrivacyAsync(accessToken, videoId, cancellationToken));
+            return new Sent(videoId, await client.ReadPrivacyAsync(accessToken, videoId, cancellationToken), accessToken);
         }
         catch (YouTubeFailureException readBack)
         {
