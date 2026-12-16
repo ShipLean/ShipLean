@@ -166,6 +166,12 @@ public static class UsageEventNames
     public const string PromptMcpSaveCalled = "prompt.mcp_save_called";
     public const string PromptMcpVersionUsed = "prompt.mcp_version_used";
 
+    // Project settings over MCP: the tools project_settings, update_project_settings and check_youtube_channel. An applied change also self-emits
+    // the event the settings page counts (project.settings_changed, project_youtube.changed and the like) with surface mcp.
+    public const string ProjectSettingsMcpRead = "project_settings.mcp_read";
+    public const string ProjectSettingsMcpUpdateCalled = "project_settings.mcp_update_called";
+    public const string ProjectYouTubeMcpCheckCalled = "project_youtube.mcp_check_called";
+
     public const string ImportStarted = "import.started";
     public const string ImportJobChanged = "import.job_changed";
     public const string ImportJiraConnected = "import.jira_connected";

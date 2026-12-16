@@ -8,6 +8,8 @@ namespace ShipLean.Application.Features.Inspection.Settings;
 [RegisterPerRequest]
 public sealed class InspectionGate(InspectionOptions options, InspectionProjectStore store)
 {
+    public bool IsInstanceOn => options.Enabled;
+
     public InspectionOptions Instance
     {
         get

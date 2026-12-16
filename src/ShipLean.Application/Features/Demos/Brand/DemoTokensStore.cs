@@ -17,14 +17,16 @@ public sealed class DemoTokensStore(NpgsqlDataSource dataSource, ICurrentUser cu
             new { projectId }, cancellationToken: cancellationToken)) ?? string.Empty;
     }
 
-    public async Task SaveAsync(Guid projectId, string? tokens, CancellationToken cancellationToken = default)
+    // The normalised lines that would be stored.
+    public string Check(string? tokens)
     {
         var parsed = DemoTokens.Parse(tokens);
-        if (parsed.IsRefused)
-        {
-            throw ApiException.Validation(parsed.Refusal!, "tokens");
-        }
+        return parsed.IsRefused ? throw ApiException.Validation(parsed.Refusal!, "tokens") : parsed.Lines;
+    }
 
+    public async Task SaveAsync(Guid projectId, string? tokens, CancellationToken cancellationToken = default)
+    {
+        var lines = Check(tokens);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await connection.ExecuteAsync(new CommandDefinition(
             """
@@ -32,6 +34,6 @@ public sealed class DemoTokensStore(NpgsqlDataSource dataSource, ICurrentUser cu
             VALUES (@projectId, @lines, @userId, @now)
             ON CONFLICT (project_id) DO UPDATE SET tokens = @lines, updated_by = @userId, updated_at = @now
             """,
-            new { projectId, lines = parsed.Lines, userId = currentUser.Id, now = clock.GetUtcNow() }, cancellationToken: cancellationToken));
+            new { projectId, lines, userId = currentUser.Id, now = clock.GetUtcNow() }, cancellationToken: cancellationToken));
     }
 }

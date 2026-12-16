@@ -176,6 +176,8 @@ Nothing is connected until a check passes. In the panel the person chooses a vis
 
 Changing the visibility of a connected channel runs the check again, and a channel that fails a re-check goes back to pending. A check uses **one of the Google project's 100 uploads a day**; quota is counted per Google project, not per channel or per ShipLean project.
 
+An agent can run the same check for a project admin with the MCP tool `check_youtube_channel`, and read the connection with `project_settings` ([mcp.md](mcp.md)). It previews first, and the preview says that a real video is uploaded. Connecting and disconnecting stay in the browser.
+
 **If the read-back differs, the check is refused** and the channel stays pending with this text:
 
 > YouTube gave the test video unlisted visibility, not the public you chose. The channel or its account settings decide this. Change the channel's setting and check again, choose unlisted, or don't use YouTube.

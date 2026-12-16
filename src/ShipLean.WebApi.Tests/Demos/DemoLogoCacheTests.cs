@@ -66,6 +66,8 @@ public class DemoLogoCacheTests : ApiFixture
 
         public Task<BlobContent> OpenLogoAsync(Guid projectId, CancellationToken cancellationToken = default) => Task.FromResult(Logo());
 
+        public string CheckTokens(string? tokens) => tokens ?? string.Empty;
+
         public Task<ProjectDemoBrandDto> SaveTokensAsync(Guid projectId, string? tokens, CancellationToken cancellationToken = default) => ReadAsync(projectId, cancellationToken);
 
         public Task<ProjectDemoBrandDto> RemoveLogoAsync(Guid projectId, CancellationToken cancellationToken = default) => ReadAsync(projectId, cancellationToken);

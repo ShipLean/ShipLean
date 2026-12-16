@@ -31,10 +31,9 @@ public sealed class DemoSettings(
             await youTube.ReadAsync(projectId, cancellationToken));
     }
 
-    public async Task<ProjectDemoSettingsDto> SaveAsync(Guid projectId, ProjectDemoSettingsPut settings, CancellationToken cancellationToken = default)
+    public async Task CheckAsync(Guid projectId, ProjectDemoSettingsPut settings, CancellationToken cancellationToken = default)
     {
-        var environment = settings.Environment ?? string.Empty;
-        if (environment.Length > MaxEnvironmentLength)
+        if (settings.Environment?.Length > MaxEnvironmentLength)
         {
             throw ApiException.Validation($"The environment text can be at most {MaxEnvironmentLength} characters.", "environment");
         }
@@ -43,7 +42,11 @@ public sealed class DemoSettings(
         {
             throw ApiException.Validation(AgentStartMessages.For(block), "automatic");
         }
+    }
 
+    public async Task<ProjectDemoSettingsDto> SaveAsync(Guid projectId, ProjectDemoSettingsPut settings, CancellationToken cancellationToken = default)
+    {
+        await CheckAsync(projectId, settings, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await connection.ExecuteAsync(new CommandDefinition(
             """
@@ -52,7 +55,7 @@ public sealed class DemoSettings(
             ON CONFLICT (project_id) DO UPDATE
             SET automatic = @automatic, environment = @environment, updated_by = @userId, updated_at = now()
             """,
-            new { projectId, automatic = settings.Automatic, environment, userId = currentUser.Id }, cancellationToken: cancellationToken));
+            new { projectId, automatic = settings.Automatic, environment = settings.Environment ?? string.Empty, userId = currentUser.Id }, cancellationToken: cancellationToken));
         return await GetAsync(projectId, cancellationToken);
     }
 

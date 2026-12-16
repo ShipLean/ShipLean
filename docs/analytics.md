@@ -274,6 +274,9 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `prompts.mcp_read` | `prompts` |  |
 | `prompt.mcp_save_called` | `save_prompt` | (preview and apply; an applied save also self-emits `prompt.saved` with `prompt` and surface `mcp`) |
 | `prompt.mcp_version_used` | `use_prompt_version` | (an applied move also self-emits `prompt.built_in_used` or `prompt.version_restored` with `prompt` and surface `mcp`) |
+| `project_settings.mcp_read` | `project_settings` |  |
+| `project_settings.mcp_update_called` | `update_project_settings` | (preview and apply; an applied change also self-emits its section's event with surface `mcp`: `project.settings_changed`, `issue_intake.settings_changed`, `project_demo.settings_changed` or `project_demo.brand_changed`) |
+| `project_youtube.mcp_check_called` | `check_youtube_channel` | (preview and apply; a check that ran also self-emits `project_youtube.changed` with surface `mcp`) |
 | `inspection_metrics.tool_read` | `inspection_metrics` |  |
 | `inspection_metrics.commit_times_backfilled` | `backfill_commit_times` (temporary) |  |
 | `changes.viewed` | `whats_changed_since` |  |
