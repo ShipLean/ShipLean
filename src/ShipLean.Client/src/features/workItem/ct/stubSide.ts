@@ -41,6 +41,17 @@ export const attachment = (
   youtube: null,
 });
 
+export const videoAttachment = (
+  id: string,
+  name: string,
+  by: UserRef | null,
+  sizeBytes = 2048,
+): AttachmentDto => ({
+  ...attachment(id, name, by, sizeBytes),
+  contentType: 'video/mp4',
+  kind: 'video',
+});
+
 export const revision = (
   rev: number,
   changedBy: UserRef | null,

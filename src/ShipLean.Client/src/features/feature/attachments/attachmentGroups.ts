@@ -2,6 +2,7 @@ import type { AttachmentDto, AttachmentKind } from '@shiplean/core/api/attachmen
 
 export const attachmentGroups: { kind: AttachmentKind; title: string; hint: string }[] = [
   { kind: 'markdown', title: 'Markdown', hint: 'opens rendered' },
+  { kind: 'video', title: 'Videos', hint: 'plays here' },
   { kind: 'image', title: 'Images', hint: 'preview' },
   { kind: 'file', title: 'Files', hint: 'download' },
 ];

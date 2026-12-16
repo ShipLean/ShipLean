@@ -117,6 +117,7 @@ export const workItemTestIds = {
   attachmentsLoadFailed: 'work-item-attachments-load-failed',
   attachment: 'work-item-attachment',
   attachmentDownload: 'work-item-attachment-download',
+  attachmentPlay: 'work-item-attachment-play',
   attachmentSize: 'work-item-attachment-size',
   attachmentBy: 'work-item-attachment-by',
   attachmentArchive: 'work-item-attachment-archive',

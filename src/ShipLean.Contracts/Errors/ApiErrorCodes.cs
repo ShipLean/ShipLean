@@ -38,6 +38,7 @@ public static class ApiErrorCodes
     public const string LinkInvalidUrl = "link_invalid_url";
     public const string LinkDuplicate = "link_duplicate";
     public const string NotMarkdown = "not_markdown";
+    public const string NotVideo = "not_video";
     public const string MarkdownTooLarge = "markdown_too_large";
     public const string RepositoryTaken = "repository_taken";
     public const string NoRepoUrl = "no_repo_url";
@@ -50,14 +51,14 @@ public static class ApiErrorCodes
     public const string ExternalIdTaken = "external_id_taken";
 
     public static IReadOnlyList<string> All { get; } =
-        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken];
+        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken];
 
     // not_found 404; validation 400; out_of_scope and blocked 422 (understood, refused);
     // conflict, ambiguous, needs_confirmation, slug_taken and link_duplicate 409 (state must change or the caller must decide).
     public static int StatusFor(string code) => code switch
     {
         NotFound => 404,
-        Validation or LinkInvalidUrl or NotMarkdown or MarkdownTooLarge or NoRepoUrl or NotMember or NotTaskOrBug or BadSha => 400,
+        Validation or LinkInvalidUrl or NotMarkdown or NotVideo or MarkdownTooLarge or NoRepoUrl or NotMember or NotTaskOrBug or BadSha => 400,
         Unauthorized or SessionEnded => 401,
         Forbidden or PasswordChangeRequired or MeetingsDisabled => 403,
         RateLimited => 429,

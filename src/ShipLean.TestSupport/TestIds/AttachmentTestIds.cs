@@ -67,4 +67,24 @@ public static class AttachmentTestIds
     public const string ViewerName = "attachment-viewer-name";
     public const string ViewerHint = "attachment-viewer-hint";
     public const string ViewerZoom = "attachment-viewer-zoom";
+
+    // SHIP-2486 video page
+    public const string VideoPlayer = "attachment-video-player";
+    public const string VideoElement = "attachment-video-element";
+    public const string VideoCannotPlay = "attachment-video-cannot-play";
+    public const string VideoCannotPlayDownload = "attachment-video-cannot-play-download";
+    public const string VideoScreen = "attachment-video-screen";
+    public const string VideoHeader = "attachment-video-header";
+    public const string VideoBack = "attachment-video-back";
+    public const string VideoName = "attachment-video-name";
+    public const string VideoMeta = "attachment-video-meta";
+    public const string VideoDownload = "attachment-video-download";
+    public const string VideoStage = "attachment-video-stage";
+    public const string VideoKeys = "attachment-video-keys";
+    public const string VideoAbout = "attachment-video-about";
+    public const string VideoLength = "attachment-video-length";
+    public const string VideoPicture = "attachment-video-picture";
+    public const string VideoSiblings = "attachment-video-siblings";
+    public const string VideoSibling = "attachment-video-sibling";
+    public const string VideoFormats = "attachment-video-formats";
 }

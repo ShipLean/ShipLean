@@ -10,6 +10,9 @@ public static class UsageProps
     public const string Provider = "provider";
     public const string Count = "count";
 
+    // The kind of the attachment an attachment.viewed is for (markdown, image, video or file).
+    public const string AttachmentKind = "attachment_kind";
+
     // A backlog column sort, on backlog.sorted: the column id and asc / desc / off.
     public const string Column = "column";
     public const string Direction = "direction";

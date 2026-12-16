@@ -210,8 +210,7 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
 
     private sealed record ChildRow(Guid ParentId, Guid Id, string Key, string Type, string Title, Guid StateId, Guid? AssigneeId, decimal? Points, Guid? SprintId);
 
-    // An attachment as the image matching reads it. The attachment read model lives in Features/WorkItemDetails, which this
-    // feature can't reference, so the kind rule below repeats its AttachmentKinds.
+    // An attachment as the image matching reads it; its kind comes from AttachmentKinds.Of.
     private sealed record AttachmentRow(
         Guid Id,
         Guid WorkItemId,
@@ -228,30 +227,11 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
         string? UploadedVia,
         int ReplacedCount)
     {
-        private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"];
-
-        private static readonly string[] ImageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"];
-
         public AttachmentDto ToDto(DateTimeOffset now, TimeZoneInfo zone)
             => new(
                 Id, WorkItemId, Name, ContentType, SizeBytes,
                 UploaderId is { } id ? new UserRef(id, UploaderName!, UploaderInitials!, UploaderColour!, UploaderPhotoUrl) : null,
-                CreatedAt, DisplayDate.Relative(CreatedAt, now, zone), $"/api/attachments/{Id}/content", Kind(), ReplacedCount, AgentName, UploadedVia);
-
-        // Markdown by .md or text/markdown first, then the image extensions and types, as AttachmentKinds.Of decides.
-        private AttachmentKind Kind()
-        {
-            var extension = Path.GetExtension(Name);
-            var mediaType = ContentType.Split(';')[0].Trim();
-            if (extension.Equals(".md", StringComparison.OrdinalIgnoreCase) || mediaType.Equals("text/markdown", StringComparison.OrdinalIgnoreCase))
-            {
-                return AttachmentKind.Markdown;
-            }
-
-            return ImageExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase) || ImageTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase)
-                ? AttachmentKind.Image
-                : AttachmentKind.File;
-        }
+                CreatedAt, DisplayDate.Relative(CreatedAt, now, zone), $"/api/attachments/{Id}/content", AttachmentKinds.Of(Name, ContentType), ReplacedCount, AgentName, UploadedVia);
     }
 
     private sealed record StateRow(Guid Id, string Name, string Category);

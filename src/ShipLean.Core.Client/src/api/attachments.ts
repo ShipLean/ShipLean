@@ -4,7 +4,7 @@ import type { YouTubeVisibility } from './demos';
 import type { MarkdownImageDto, MarkdownOutlineEntryDto } from './markdown';
 import type { TypeRef, UserRef } from './refs';
 
-export type AttachmentKind = 'markdown' | 'image' | 'file';
+export type AttachmentKind = 'markdown' | 'image' | 'video' | 'file';
 
 export type AttachmentYouTubeState = 'pending' | 'published' | 'failed';
 
@@ -33,7 +33,7 @@ export interface AttachmentDto {
   createdLabel: string;
   /** "/api/attachments/{id}/content". */
   downloadUrl: string;
-  /** From the name and content type: `.md` or text/markdown, png/jpeg/gif/webp/svg, else file. */
+  /** From the name and content type: `.md` or text/markdown, png/jpeg/gif/webp/svg, video/mp4, video/webm or video/quicktime, else file. */
   kind: AttachmentKind;
   /** How many earlier files of the same name this one replaced. */
   replacedCount: number;
@@ -65,4 +65,11 @@ export interface AttachmentMarkdownDto {
   outline: MarkdownOutlineEntryDto[];
   images: MarkdownImageDto[];
   siblings: AttachmentDto[];
+}
+
+/** GET /api/attachments/{id}/video. `otherVideos` are the same item's other live videos, oldest first, without this one. */
+export interface AttachmentVideoDto {
+  attachment: AttachmentDto;
+  workItem: { id: string; key: string; title: string; type: TypeRef };
+  otherVideos: AttachmentDto[];
 }

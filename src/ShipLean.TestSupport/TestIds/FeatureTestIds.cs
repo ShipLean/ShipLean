@@ -66,7 +66,9 @@ public static class FeatureTestIds
     public const string RailGroupMarkdown = "feature-rail-group-markdown";
     public const string RailGroupImage = "feature-rail-group-image";
     public const string RailGroupFile = "feature-rail-group-file";
+    public const string RailGroupVideo = "feature-rail-group-video";
     public const string RailItem = "feature-rail-item";
+    public const string RailItemPlay = "feature-rail-item-play";
     public const string RailItemSize = "feature-rail-item-size";
     public const string RailItemRemove = "feature-rail-item-remove";
     public const string LinkCardClose = "feature-link-card-close";
