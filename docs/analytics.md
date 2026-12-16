@@ -67,6 +67,7 @@ The distinct id of an actor is `user:<guid>`, `agent:<authorizationId>` (`agent:
 ### The rules for properties
 
 - **No free text, ever.** Never put a title, description, comment, search query, attachment name, project name, state name or user-typed URL into an event. Values are ids, catalogue names, enum-like strings, numbers and booleans. The only places a name can leave the server are the people's names above and `agent_name` / `agent_host`, which identify a client, not content.
+- **Downloads are not streams.** A ranged request (any `Range` header) to a download counts nothing, because a media element always sends ranges and a playing stream would otherwise count once per chunk. A video page open counts once, from `AttachmentVideo.View`; the Download button and other files send no range and count once each. A video page's failed Markdown read is still an `attachment.viewed` with outcome `error`, so count `outcome=ok` and read `attachment_kind` to tell page opens from downloads.
 - Property keys come from `UsageProps` and `AnalyticsProps`, never literals. Values are `string` (200 characters at most), `long`, `double` or `bool`.
 - Never let analytics slow or fail a request: no `await` on delivery in a request path, no exception escapes `Track`.
 - Never log a site key in full (the last 4 characters at most).
@@ -287,7 +288,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `comment.superseded` |  | `Comments.Supersede` |
 | `comment.archived` |  | `Comments.Archive` |
 | `attachment.added` | `attach_markdown`, `attach_file` | `WorkItemAttachments.Upload` |
-| `attachment.viewed` | `read_attachment` | `Attachments.Download`, `AttachmentMarkdown.View`, `AttachmentVideo.View` (property `attachment_kind`=`video`: a video page open) |
+| `attachment.viewed` | `read_attachment` | `Attachments.Download` (self-emitted, only without a `Range` header, with `attachment_kind`), `AttachmentMarkdown.View` (`attachment_kind`=`markdown`), `AttachmentVideo.View` (`attachment_kind`=`video`: a video page open, counted once) |
 | `attachment.video_played` |  | `AttachmentVideo.Play` (the first play on a video page, once per page load) |
 | `attachment.archived` |  | `Attachments.Archive` |
 | `payload_upload.issued` | `create_payload_upload` |  |
