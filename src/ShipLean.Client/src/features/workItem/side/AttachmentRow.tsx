@@ -1,21 +1,27 @@
 import type { AttachmentDto } from '@shiplean/core/api/attachments';
 import { workItemTestIds as ids } from '../testIds';
+import { AttachmentYouTube } from './AttachmentYouTube';
 import { formatSize } from './fileSize';
 
-// One attachment: a download link, its size, who attached it and when (the label comes from the server), and remove.
+// One attachment: a download link, its size, who attached it and when (the label comes from the server), and remove. A video sent
+// with publish_video adds a line for its YouTube upload.
 export function AttachmentRow({
   attachment,
   onArchive,
+  retryingYouTube,
+  onRetryYouTube,
 }: {
   attachment: AttachmentDto;
   onArchive: () => void;
+  retryingYouTube: boolean;
+  onRetryYouTube: () => void;
 }) {
   const by = attachment.uploadedBy?.name ?? 'Jira import';
   return (
     <li
       data-testid={ids.attachment}
       data-attachment-id={attachment.id}
-      className="flex min-h-7.5 items-center gap-1.5 border-t border-edge/60 px-2 text-[length:var(--text-sm)] first:border-t-0 touch:grid touch:min-h-[var(--touch-target)] touch:grid-cols-[minmax(0,1fr)_auto] touch:gap-x-2 touch:gap-y-0 touch:py-1"
+      className="flex min-h-7.5 flex-wrap items-center gap-1.5 border-t border-edge/60 px-2 text-[length:var(--text-sm)] first:border-t-0 touch:grid touch:min-h-[var(--touch-target)] touch:grid-cols-[minmax(0,1fr)_auto] touch:gap-x-2 touch:gap-y-0 touch:py-1"
     >
       <a
         data-testid={ids.attachmentDownload}
@@ -49,6 +55,13 @@ export function AttachmentRow({
       >
         ✕
       </button>
+      {attachment.youtube && (
+        <AttachmentYouTube
+          youtube={attachment.youtube}
+          retrying={retryingYouTube}
+          onRetry={onRetryYouTube}
+        />
+      )}
     </li>
   );
 }

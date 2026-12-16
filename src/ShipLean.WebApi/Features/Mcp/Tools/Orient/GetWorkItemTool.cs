@@ -101,7 +101,8 @@ internal sealed class GetWorkItemTool(
             [.. page.Select(c => new WorkItemResult.Comment(c.Author?.Name, c.AgentName, c.CreatedAt.ToString("O"), DisplayDate.Relative(c.CreatedAt, clock.GetUtcNow(), viewerZone.Zone), c.Body))],
             commentsOlder,
             [.. listed.Select(a => new WorkItemResult.Attachment(
-                a.Name, a.SizeBytes, a.ContentType, a.Kind == AttachmentKind.Markdown, a.UploadedBy?.Name, a.CreatedAt.ToString("O"), a.AgentName, a.Via))],
+                a.Name, a.SizeBytes, a.ContentType, a.Kind == AttachmentKind.Markdown, a.UploadedBy?.Name, a.CreatedAt.ToString("O"), a.AgentName, a.Via,
+                a.YouTube is { } y ? new WorkItemResult.AttachmentYouTube(y.State.ToString().ToLowerInvariant(), y.Url, y.Privacy?.ToString().ToLowerInvariant(), y.Failure) : null))],
             [.. revisions.Select(r => new WorkItemResult.HistoryEntry(
                 r.Rev,
                 r.ChangedBy is { } who && names.Users.TryGetValue(who, out var name) ? name : null,

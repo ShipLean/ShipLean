@@ -122,6 +122,9 @@ public static class WorkItemTestIds
     public const string AttachmentSize = "work-item-attachment-size";
     public const string AttachmentBy = "work-item-attachment-by";
     public const string AttachmentArchive = "work-item-attachment-archive";
+    public const string AttachmentYoutube = "work-item-attachment-youtube";
+    public const string AttachmentYoutubeLink = "work-item-attachment-youtube-link";
+    public const string AttachmentYoutubeRetry = "work-item-attachment-youtube-retry";
     public const string AttachmentFile = "work-item-attachment-file";
     public const string AttachmentUpload = "work-item-attachment-upload";
     public const string AttachmentError = "work-item-attachment-error";

@@ -92,6 +92,10 @@ export function AttachmentsSection({ project, itemKey }: { project: ProjectDto; 
               key={attachment.id}
               attachment={attachment}
               onArchive={() => writes.archive.mutate(attachment)}
+              retryingYouTube={
+                writes.retryYouTube.isPending && writes.retryYouTube.variables?.id === attachment.id
+              }
+              onRetryYouTube={() => writes.retryYouTube.mutate(attachment)}
             />
           ))}
         </ul>

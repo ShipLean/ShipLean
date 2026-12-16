@@ -198,6 +198,19 @@ The agent always uploads to ShipLean. When a demo arrives and the project has a 
 
 A local seeded instance (`ShipLean.LocalHost`) doesn't run the forwarding loop.
 
+### Other videos (`publish_video`)
+
+A video that isn't a sprint demo, such as research findings or a walkthrough, goes to the same channel from any work item with the MCP tool `publish_video` ([mcp.md](mcp.md)). A Story works as well as a Feature, so nobody has to make a Feature just to hold a video.
+
+- The agent passes the item's `key`, a `title` (1 to 100 characters), an optional `description` (at most 5000 bytes) and an optional `visibility` (`public`, `unlisted` or `private`; left out, the channel's). Neither may hold `<` or `>`. Chapters go in the description as `m:ss title` lines, the first at `0:00`; there is no chapters file.
+- It previews first and writes nothing. The preview names the channel, the visibility and the file name, and says that the send uses one of the Google project's 100 uploads a day. Applied with the preview's `plan`, it writes the video's row and returns a one-use upload link and the `curl -T` that sends the MP4.
+- The upload attaches the MP4 to the item as `<title>.mp4`, up to `SHIPLEAN_DEMO_MAX_BYTES`, and queues it. A loop like the demo's forwards it every 30 seconds with the given title, description and visibility, then reads the privacy back.
+- The attachment shows how the send is going, on the item page and in a Feature's attachments rail: **Sending to YouTube**, **Watch on YouTube** with the privacy that came back, or **YouTube upload failed** with the reason and **Retry upload**. Retry sends the kept file again, so nobody uploads twice. `get_work_item` lists the same state and link on the attachment.
+- A failure sticks until someone retries. A video whose file was replaced or removed before the send fails and says so. A channel disconnected meanwhile leaves the video unsent (state `none`).
+- It needs a connected channel. With YouTube off the tool answers `not_found`, and with no connected channel it answers `conflict`.
+
+Like the demo's forward, this has run against the fake and the stub only, not Google.
+
 ### Disconnecting
 
 **Disconnect** revokes the token at Google first, then always archives the channel and clears the token. If Google doesn't confirm the revocation, the channel is still disconnected, because ShipLean would have no token to try again with, and the panel tells the person to remove ShipLean's access in their Google account. Already published videos stay on YouTube.
@@ -216,7 +229,7 @@ Joel runs this once. Nothing on the host that built this feature has proved the 
 
 ## Not proven yet
 
-- The YouTube check, the forward and the disconnect have been run against a fake and a stub of Google's API, never Google. A stub that behaves as the code expects proves nothing about how Google behaves.
+- The YouTube check, the forward (of demos and of `publish_video` videos) and the disconnect have been run against a fake and a stub of Google's API, never Google. A stub that behaves as the code expects proves nothing about how Google behaves.
 - Whether Google ever shows a forced account setting in `privacyStatus` is unknown. Until the spike, the refusal is exercised by the fake only.
 - Whether revoking the earlier token on a second connection from the same Google account ends the new one (step 5).
 

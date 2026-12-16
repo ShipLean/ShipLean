@@ -1,0 +1,91 @@
+using System.ComponentModel;
+using System.Globalization;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+using ShipLean.Contracts;
+using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Demos;
+using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Videos;
+using ShipLean.WebApi.Features.Mcp.Contracts;
+using ShipLean.WebApi.Features.Mcp.Plan;
+using ShipLean.WebApi.Features.Mcp.Resolve;
+using ShipLean.WebApi.Features.Mcp.Tools.Capture;
+using ShipLean.WebApi.Features.Mcp.Tools.Planning;
+using ShipLean.WebApi.Features.Mcp.Tools.Settings;
+using ShipLean.WebApi.Infrastructure;
+
+namespace ShipLean.WebApi.Features.Mcp.Tools.Videos;
+
+// Publishes a video the agent made (a research finding, a walkthrough) from any work item to the project's YouTube channel. It goes out on a public channel,
+// so it previews first. Applied, it hands back a one-use upload link; the upload attaches the MP4 to the item and ItemVideoYouTubePublisher sends it.
+[McpServerToolType]
+internal sealed class PublishVideoTool(
+    ItemResolver items, CaptureSupport support, PlanEnvelope envelope, IYouTubeConnections connections, IItemVideos videos, ICurrentAgent agent)
+{
+    private const string PlanKind = "publish_video";
+
+    [McpServerTool(Name = "publish_video"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
+    [Description("Publish a video you made, such as research findings or a walkthrough, from a work item (a Story or a Feature, say) to the project's YouTube channel. Not for sprint demos: use create_sprint_demo. Without `plan` it only previews and writes nothing. Call again with the same arguments and the `plan` it returned to get a one-use upload link and the curl command that sends the MP4 (up to max_video_bytes). The upload attaches the video to the item, and ShipLean sends it to YouTube within a minute; get_work_item then shows its YouTube link on the attachment. Each video uses one of the 100 uploads a day the instance's Google project has. The project needs a connected channel. Publish only when the person you work for asks. The upload link is valid for 24 hours and works once: never write it in a comment or a file.")]
+    public async Task<CallToolResult> PublishVideo(
+        [Description("The item's key, such as SHIP-12.")] string key,
+        [Description("The video's YouTube title, 1 to 100 characters, no < or >.")] string title,
+        [Description("The video's YouTube description, at most 5000 bytes, no < or >. Put chapters in it as lines like 0:00 Intro, the first at 0:00.")] string? description = null,
+        [Description("public, unlisted or private. Leave it out for the channel's visibility.")] string? visibility = null,
+        [Description("The plan a preview returned. Pass it with the same arguments to get the upload link.")] string? plan = null,
+        CancellationToken cancellationToken = default)
+    {
+        var item = await items.ResolveAsync(key, ProjectRole.Member, field: "key", cancellationToken: cancellationToken);
+        var channel = await connections.ReadAsync(item.ProjectId, cancellationToken);
+        if (channel.Status == YouTubeConnectionStatus.Off)
+        {
+            throw ApiException.NotFound("YouTube is not set up on this instance.");
+        }
+
+        if (channel.Status != YouTubeConnectionStatus.Connected || channel.Visibility is not { } channelVisibility)
+        {
+            throw ApiException.Conflict(
+                "The project has no connected YouTube channel. A project admin connects one in the browser (Project settings, Demos, Connect YouTube) and runs its check.");
+        }
+
+        var cleanTitle = ItemVideoText.Title(title);
+        var cleanDescription = ItemVideoText.Description(description);
+        YouTubeVisibility? asked = string.IsNullOrWhiteSpace(visibility) ? null : SettingsWire.Parse<YouTubeVisibility>(visibility, "visibility");
+        var shown = SettingsWire.Of(asked ?? channelVisibility);
+        var baseUrl = await support.BaseUrlAsync(cancellationToken);
+        var project = await support.ProjectOfAsync(item, cancellationToken);
+        var openUrl = McpOpenUrls.WorkItem(baseUrl, project.Key, item.Key);
+        var fileName = ItemVideoText.FileName(cleanTitle);
+        var sealedPlan = new PublishVideoPlan(item.Id, cleanTitle, cleanDescription, shown, channel.ChannelTitle);
+
+        if (plan is null)
+        {
+            return PlanningReply.Of(
+                new PublishVideoResult(
+                    project.Key, openUrl, false, item.Key, channel.ChannelTitle, cleanTitle, shown, fileName,
+                    envelope.Seal(PlanKind, item.ProjectId, sealedPlan), (int)PlanEnvelope.Lifetime.TotalMinutes, null, null, null, null),
+                $"Preview: would publish \"{cleanTitle}\" from {item.Key} to {channel.ChannelTitle} as {shown}, attached to the item as {fileName}. It uses one of the Google project's 100 uploads a day, shared by every channel on this instance. Nothing was written; call publish_video again with the same arguments and the `plan` value from the JSON below to get the upload link.");
+        }
+
+        if (envelope.Open<PublishVideoPlan>(PlanKind, plan, item.ProjectId) != sealedPlan)
+        {
+            throw ApiException.Validation("The item, the text, the visibility or the channel changed since the preview. Nothing was written. Preview again.", "plan");
+        }
+
+        if (RequestOrigin.HostIsClusterService(baseUrl))
+        {
+            throw ApiException.Validation(
+                "There is no upload URL: the only host available is a cluster service name, which a laptop cannot open. Ask an admin to set base_url to the public origin.");
+        }
+
+        var link = await videos.CreateAsync(
+            new NewItemVideo(item.Id, cleanTitle, cleanDescription, asked, baseUrl, AgentStamp.Of(agent) ?? "Agent", support.AgentAuthorizationId()), cancellationToken);
+        var command = $"curl --fail-with-body -T video.mp4 '{link.UploadUrl}'";
+        var expires = link.ExpiresAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+        return PlanningReply.Of(
+            new PublishVideoResult(
+                project.Key, openUrl, true, item.Key, channel.ChannelTitle, cleanTitle, shown, link.FileName, null, null, link.UploadUrl, link.ExpiresAt, link.MaxVideoBytes, command),
+            $"Run the command in the shell with the MP4's path in place of video.mp4, before {expires}; the link works once. ShipLean attaches it to {item.Key} as {link.FileName} and sends it to YouTube within a minute; get_work_item shows the link.");
+    }
+}

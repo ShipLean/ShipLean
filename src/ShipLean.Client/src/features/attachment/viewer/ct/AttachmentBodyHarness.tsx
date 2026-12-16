@@ -21,6 +21,7 @@ const image = (id: string): AttachmentDto => ({
   replacedCount: 0,
   agentName: null,
   via: null,
+  youtube: null,
 });
 
 const data = {

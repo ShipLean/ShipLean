@@ -201,6 +201,12 @@ public static class UsageEventNames
     public const string InspectionRunViewed = "inspection.run_viewed";
     public const string SprintDemoCreated = "sprint_demo.created";
     public const string SprintDemoYouTubeRetried = "sprint_demo.youtube_retried";
+
+    // Videos published from a work item (publish_video). publish_called counts every call, preview and apply; youtube_sent is the publisher's system
+    // event, one per send, Ok or Error, so sends compare with calls and with sprint_demo.created over the same weeks.
+    public const string ItemVideoPublishCalled = "item_video.publish_called";
+    public const string ItemVideoYouTubeSent = "item_video.youtube_sent";
+    public const string ItemVideoYouTubeRetried = "item_video.youtube_retried";
     public const string ProjectDemoSettingsChanged = "project_demo.settings_changed";
     public const string IssueIntakeSettingsChanged = "issue_intake.settings_changed";
     public const string ProjectDemoBrandChanged = "project_demo.brand_changed";

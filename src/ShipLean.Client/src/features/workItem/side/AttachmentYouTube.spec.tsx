@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/experimental-ct-react';
+import type { AttachmentDto, AttachmentYouTubeDto } from '@shiplean/core/api/attachments';
+import { mei, story } from '../ct/fixtures';
+import { SideRailHarness } from '../ct/SideRailHarness';
+import { stubApi } from '../ct/stubApi';
+import { attachment, stubSide } from '../ct/stubSide';
+import { workItemTestIds as ids } from '../testIds';
+
+const route = { hooksConfig: { route: '/p/SHIP/items/SHIP-141' } };
+
+const video = (id: string, youtube: AttachmentYouTubeDto | null): AttachmentDto => ({
+  ...attachment(id, `${id}.mp4`, mei),
+  contentType: 'video/mp4',
+  agentName: 'Claude Code',
+  via: 'publish_video',
+  youtube,
+});
+
+test('AttachmentYouTube_WhenPublished_ShouldLinkToTheVideoInANewTab', async ({ mount, page }) => {
+  await stubApi(page, story);
+  await stubSide(
+    page,
+    mei,
+    [
+      video('v1', {
+        state: 'published',
+        url: 'https://www.youtube.com/watch?v=abc123',
+        privacy: 'unlisted',
+        failure: null,
+      }),
+    ],
+    [],
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const link = screen.getByTestId(ids.attachmentYoutubeLink);
+  await expect(link).toHaveText('Watch on YouTube (unlisted)');
+  await expect(link).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc123');
+  await expect(link).toHaveAttribute('target', '_blank');
+});
+
+test('AttachmentYouTube_WhenSending_ShouldSaySo', async ({ mount, page }) => {
+  await stubApi(page, story);
+  await stubSide(
+    page,
+    mei,
+    [video('v1', { state: 'pending', url: null, privacy: null, failure: null })],
+    [],
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  await expect(screen.getByTestId(ids.attachmentYoutube)).toHaveText('Sending to YouTube');
+  await expect(screen.getByTestId(ids.attachmentYoutubeRetry)).toHaveCount(0);
+});
+
+test('AttachmentYouTube_WhenFailedAndRetried_ShouldSayWhyThenSendItAgain', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  const side = await stubSide(
+    page,
+    mei,
+    [
+      video('v1', {
+        state: 'failed',
+        url: null,
+        privacy: null,
+        failure: 'The upload limit for today is used up.',
+      }),
+    ],
+    [],
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  await expect(screen.getByTestId(ids.attachmentYoutube)).toContainText(
+    'The upload limit for today is used up.',
+  );
+  await screen.getByTestId(ids.attachmentYoutubeRetry).click();
+
+  await expect(screen.getByTestId(ids.attachmentYoutube)).toHaveAttribute('data-state', 'pending');
+  expect(side.retried).toEqual(['v1']);
+});
+
+test('AttachmentYouTube_WhenTheFileWasNotSentWithPublishVideo_ShouldShowNoLine', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(page, mei, [attachment('a1', 'contract.pdf', mei)], []);
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  await expect(screen.getByTestId(ids.attachment)).toHaveCount(1);
+  await expect(screen.getByTestId(ids.attachmentYoutube)).toHaveCount(0);
+});

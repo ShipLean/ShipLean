@@ -277,6 +277,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `project_settings.mcp_read` | `project_settings` |  |
 | `project_settings.mcp_update_called` | `update_project_settings` | (preview and apply; an applied change also self-emits its section's event with surface `mcp`: `project.settings_changed`, `issue_intake.settings_changed`, `project_demo.settings_changed` or `project_demo.brand_changed`) |
 | `project_youtube.mcp_check_called` | `check_youtube_channel` | (preview and apply; a check that ran also self-emits `project_youtube.changed` with surface `mcp`) |
+| `item_video.publish_called` | `publish_video` | (preview and apply) |
 | `inspection_metrics.tool_read` | `inspection_metrics` |  |
 | `inspection_metrics.commit_times_backfilled` | `backfill_commit_times` (temporary) |  |
 | `changes.viewed` | `whats_changed_since` |  |
@@ -315,6 +316,8 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `sprint.reviewed` | `sprint_review` |  |
 | `sprint_demo.created` | `create_sprint_demo` | `SprintDemo.Create` |
 | `sprint_demo.youtube_retried` |  | `SprintDemo.RetryYouTube` |
+| `item_video.youtube_retried` |  | `AttachmentYouTube.Retry` |
+| `item_video.youtube_sent` |  | system: ItemVideoYouTubePublisher, one per send, outcome `ok` when published and `error` when failed. Compare sends with `item_video.publish_called` and with `sprint_demo.created` over the same weeks |
 | `project_demo.settings_changed` |  | `ProjectDemoSettings.Put` |
 | `issue_intake.settings_changed` |  | `IssueIntakeSettings.Put` |
 | `project_demo.brand_changed` |  | `DemoBrand.ReplaceLogo`, `DemoBrand.RemoveLogo`, `DemoBrand.PutTokens` |
@@ -428,4 +431,4 @@ The Themes tab's sheet event (SHIP-1843, SHIP-2109) is read per week as one even
 
 Inspection's lead-time events (SHIP-1398 K11) are read per week against Retrospectives › Insights views (`screen.viewed` with `screen` retroInsights) over the same weeks, never on their own: `inspection_metrics.viewed` split by `view`, `inspection_metrics.period_opened` split by `period`, and `inspection_metrics.task_opened` split by `from`; `inspection_metrics.tool_read` against `feature.timeline_viewed` in the same weeks. The read itself (`InspectionMetrics.Get`) is untracked: the page's view report counts it. The tool mappings for `inspection_metrics` and `backfill_commit_times` arrive with those MCP tools. Targets are still to be confirmed.
 
-The demo's anonymous and token routes are untracked on purpose, each with its reason in `ActionUsageMap`: `DemoUpload.Upload` and `DemoLogoDownload.Download` (the demo's creation is counted by `sprint_demo.created`), and `YouTube.Start` and `YouTube.Callback` (the connection they lead to is counted when the person's check runs, by `project_youtube.changed`). `PayloadUploads.Upload` is untracked for the same reason: the upload URL's issue is counted by `payload_upload.issued`, and the call that uses the payload by its own tool's event.
+The demo's anonymous and token routes are untracked on purpose, each with its reason in `ActionUsageMap`: `DemoUpload.Upload` and `DemoLogoDownload.Download` (the demo's creation is counted by `sprint_demo.created`), and `YouTube.Start` and `YouTube.Callback` (the connection they lead to is counted when the person's check runs, by `project_youtube.changed`). `ItemVideoUpload.Upload` is untracked too: the link's issue is counted by `item_video.publish_called`, and the send that follows by `item_video.youtube_sent`. `PayloadUploads.Upload` is untracked for the same reason: the upload URL's issue is counted by `payload_upload.issued`, and the call that uses the payload by its own tool's event.

@@ -38,6 +38,7 @@ export const attachment = (
   replacedCount: 0,
   agentName: null,
   via: null,
+  youtube: null,
 });
 
 export const revision = (
@@ -70,7 +71,7 @@ export const change = (
   toLabel: labels ? labels[1] : null,
 });
 
-/** Stubs the attachment and history endpoints. `refuseNext` makes the next upload answer a 400 with that message. */
+/** Stubs the attachment, YouTube retry and history endpoints. `refuseNext` makes the next upload answer a 400 with that message. */
 export async function stubSide(
   page: Page,
   me: UserRef,
@@ -104,12 +105,25 @@ export async function stubSide(
     attachments = attachments.filter((a) => a.id !== id);
     return route.fulfill({ status: 204 });
   });
+  // A YouTube retry puts the video back to sending, as the server does.
+  const retried: string[] = [];
+  await page.route('**/api/attachments/*/youtube/retry', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').slice(-3)[0] as string;
+    retried.push(id);
+    attachments = attachments.map((a) =>
+      a.id === id
+        ? { ...a, youtube: { state: 'pending', url: null, privacy: null, failure: null } }
+        : a,
+    );
+    return route.fulfill({ status: 204 });
+  });
   await page.route('**/api/work-items/*/history', (route) =>
     route.fulfill(json({ revisions, asks } satisfies HistoryDto)),
   );
   return {
     uploaded,
     archived,
+    retried,
     refuseNext: (message: string) => {
       refuse = message;
     },

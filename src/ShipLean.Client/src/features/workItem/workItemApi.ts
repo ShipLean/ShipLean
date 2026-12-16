@@ -68,6 +68,10 @@ export const fetchAttachments = (workItemId: string) =>
 export const archiveAttachment = (id: string) =>
   api.post<void>(`/api/attachments/${encodeURIComponent(id)}/archive`);
 
+/** Sends a video whose YouTube upload failed again (publish_video); 409 when it hasn't failed. */
+export const retryAttachmentYouTube = (id: string) =>
+  api.post<void>(`/api/attachments/${encodeURIComponent(id)}/youtube/retry`);
+
 export const fetchHistory = (workItemId: string) =>
   api.get<HistoryDto>(`/api/work-items/${encodeURIComponent(workItemId)}/history`);
 

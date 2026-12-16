@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AttachmentDto } from '@shiplean/core/api/attachments';
 import { showToast } from '../../../components/toastStore';
-import { archiveAttachment, workItemAttachmentsKey } from '../workItemApi';
+import { archiveAttachment, retryAttachmentYouTube, workItemAttachmentsKey } from '../workItemApi';
 import { uploadAttachment } from './attachmentUpload';
 import { formatSize } from './fileSize';
 
@@ -33,6 +33,11 @@ export function useAttachmentWrites(projectId: string, itemKey: string, workItem
         showToast(`Removed ${attachment.name}`, { tone: 'ok' });
         return refetch();
       },
+    }),
+    retryYouTube: useMutation({
+      mutationFn: (attachment: AttachmentDto) => retryAttachmentYouTube(attachment.id),
+      onError: (failure) => showToast(failure.message, { tone: 'danger' }),
+      onSettled: refetch,
     }),
   };
 }
