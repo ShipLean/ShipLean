@@ -37,4 +37,57 @@ public class ItemVideoTextTests
     {
         ItemVideoText.Description("0:00 Intro\r\n1:10 Findings\r\n").ShouldBe("0:00 Intro\n1:10 Findings");
     }
+
+    [Test]
+    public void Tags_WhenPaddedRepeatedOrBlank_ShouldTrimAndDropThem()
+    {
+        ItemVideoText.Tags([" saved cards ", "Checkout", "checkout", "  "]).ShouldBe(["saved cards", "Checkout"]);
+    }
+
+    [Test]
+    public void Tags_WhenTheyComeToMoreThan500CharactersCountingQuotesAndCommas_ShouldRefuse()
+    {
+        // 166 + 166 + 166 letters is 498, plus two commas is 500: allowed. A space in one adds two quotes.
+        string[] fits = [new string('a', 166), new string('b', 166), new string('c', 166)];
+        ItemVideoText.Tags(fits).Count.ShouldBe(3);
+
+        Should.Throw<ApiException>(() => ItemVideoText.Tags([new string('a', 166), new string('b', 166), "c c" + new string('c', 163)])).Field.ShouldBe("tags");
+    }
+
+    [TestCase("en", "en")]
+    [TestCase(" pt-BR ", "pt-BR")]
+    [TestCase("", null)]
+    public void Language_WhenACodeOrBlank_ShouldTakeIt(string language, string? expected)
+    {
+        ItemVideoText.Language(language).ShouldBe(expected);
+    }
+
+    [TestCase("english")]
+    [TestCase("e")]
+    [TestCase("en_US")]
+    public void Language_WhenNotACode_ShouldRefuse(string language)
+    {
+        Should.Throw<ApiException>(() => ItemVideoText.Language(language)).Field.ShouldBe("language");
+    }
+
+    [Test]
+    public void PlaylistId_WhenItHoldsWhatAnIdCannot_ShouldRefuse()
+    {
+        Should.Throw<ApiException>(() => ItemVideoText.PlaylistId("list=PL abc")).Field.ShouldBe("playlist_id");
+    }
+
+    [TestCase(YouTubeCategory.Education, "27")]
+    [TestCase(YouTubeCategory.ScienceAndTechnology, "28")]
+    [TestCase(YouTubeCategory.FilmAndAnimation, "1")]
+    public void CategoryId_ShouldBeYouTubesId(YouTubeCategory category, string expected)
+    {
+        ItemVideoText.CategoryId(category).ShouldBe(expected);
+    }
+
+    [TestCase("image/png", "Saved cards thumbnail.png")]
+    [TestCase("image/jpeg", "Saved cards thumbnail.jpg")]
+    public void ThumbnailFileName_ShouldFollowTheVideosName(string contentType, string expected)
+    {
+        ItemVideoText.ThumbnailFileName("Saved cards.mp4", contentType).ShouldBe(expected);
+    }
 }

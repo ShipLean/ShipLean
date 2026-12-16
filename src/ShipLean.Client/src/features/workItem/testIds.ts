@@ -123,6 +123,7 @@ export const workItemTestIds = {
   attachmentYoutube: 'work-item-attachment-youtube',
   attachmentYoutubeLink: 'work-item-attachment-youtube-link',
   attachmentYoutubeRetry: 'work-item-attachment-youtube-retry',
+  attachmentYoutubeWarning: 'work-item-attachment-youtube-warning',
   attachmentFile: 'work-item-attachment-file',
   attachmentUpload: 'work-item-attachment-upload',
   attachmentError: 'work-item-attachment-error',

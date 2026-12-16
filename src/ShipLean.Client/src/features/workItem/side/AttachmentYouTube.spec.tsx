@@ -27,6 +27,7 @@ test('AttachmentYouTube_WhenPublished_ShouldLinkToTheVideoInANewTab', async ({ m
         url: 'https://www.youtube.com/watch?v=abc123',
         privacy: 'unlisted',
         failure: null,
+        warning: null,
       }),
     ],
     [],
@@ -39,12 +40,41 @@ test('AttachmentYouTube_WhenPublished_ShouldLinkToTheVideoInANewTab', async ({ m
   await expect(link).toHaveAttribute('target', '_blank');
 });
 
+test('AttachmentYouTube_WhenPublishedWithAWarning_ShouldShowWhatDidNotStick', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(
+    page,
+    mei,
+    [
+      video('v1', {
+        state: 'published',
+        url: 'https://www.youtube.com/watch?v=abc123',
+        privacy: 'public',
+        failure: null,
+        warning: "YouTube didn't take the thumbnail, so it picked a frame.",
+      }),
+    ],
+    [],
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  await expect(screen.getByTestId(ids.attachmentYoutubeLink)).toHaveText(
+    'Watch on YouTube (public)',
+  );
+  await expect(screen.getByTestId(ids.attachmentYoutubeWarning)).toHaveText(
+    "YouTube didn't take the thumbnail, so it picked a frame.",
+  );
+});
+
 test('AttachmentYouTube_WhenSending_ShouldSaySo', async ({ mount, page }) => {
   await stubApi(page, story);
   await stubSide(
     page,
     mei,
-    [video('v1', { state: 'pending', url: null, privacy: null, failure: null })],
+    [video('v1', { state: 'pending', url: null, privacy: null, failure: null, warning: null })],
     [],
   );
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
@@ -67,6 +97,7 @@ test('AttachmentYouTube_WhenFailedAndRetried_ShouldSayWhyThenSendItAgain', async
         url: null,
         privacy: null,
         failure: 'The upload limit for today is used up.',
+        warning: null,
       }),
     ],
     [],

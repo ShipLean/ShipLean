@@ -143,6 +143,24 @@ public abstract class YouTubeClientContract
         failure.Message.ShouldNotContain(tokens.RefreshToken);
     }
 
+    [Test]
+    public async Task SetThumbnail_WhenNoSuchVideo_ShouldBeRejected()
+    {
+        var failure = await Should.ThrowAsync<YouTubeFailureException>(
+            () => Create().SetThumbnailAsync("token", "no-such-video", new MemoryStream(new byte[4]), 4, "image/png", CancellationToken.None));
+
+        failure.Kind.ShouldBe(YouTubeFailureKind.Rejected);
+    }
+
+    [Test]
+    public async Task AddToPlaylist_WhenNoSuchVideo_ShouldBeRejected()
+    {
+        var failure = await Should.ThrowAsync<YouTubeFailureException>(
+            () => Create().AddToPlaylistAsync("token", "PLany-playlist", "no-such-video", CancellationToken.None));
+
+        failure.Kind.ShouldBe(YouTubeFailureKind.Rejected);
+    }
+
     private const string FullScope = "https://www.googleapis.com/auth/youtube.force-ssl";
 
     private static Task<string> UploadAsync(IYouTubeClient client, YouTubeVisibility visibility) =>

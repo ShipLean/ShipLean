@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ShipLean.Application.Fakes.YouTube;
 using ShipLean.Application.Features.Demos.Videos;
 using ShipLean.Application.Integrations;
 using ShipLean.Contracts;
@@ -154,6 +155,191 @@ public class ItemVideoTests : McpFixture
 
     private ItemVideoYouTubePublisher Publisher() => ActivatorUtilities.CreateInstance<ItemVideoYouTubePublisher>(Host.Services);
 
+    // A PNG as the sniff sees one: the signature, then an IHDR chunk header.
+    private static byte[] Png() => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 5, 0, 0, 0, 2, 0xD0, 8, 2, 0, 0, 0];
+
+    private Task<HttpResponseMessage> UploadThumbnailAsync(JsonElement applied, byte[] image)
+        => Client.PutAsync(new Uri(applied.GetProperty("thumbnail_upload_url").GetString()!).PathAndQuery.TrimStart('/'), new ByteArrayContent(image));
+
+    private async Task<string?> WarningAsync(Guid itemId)
+    {
+        await using var database = await OpenDatabaseAsync();
+        return await database.ExecuteScalarAsync<string?>("SELECT youtube_warning FROM item_video WHERE work_item_id = @itemId", new { itemId });
+    }
+
+    [Test]
+    public async Task Forward_WhenTagsCategoryAndLanguageAreGiven_ShouldSendThemWithTheVideo()
+    {
+        var arranged = await ArrangeAsync();
+        var arguments = """{"title":"Saved cards","tags":[" saved cards ","checkout","Checkout",""],"category":"science_and_technology","language":"th"}""";
+        var preview = await OkAsync(arranged, arguments);
+        (await CallAsync(arranged, arguments)).ResultText().ShouldContain("with 2 tags, in category science_and_technology, in language th");
+        await UploadedAsync(await OkAsync(arranged, arguments, plan: preview.GetProperty("plan").GetString()));
+
+        (await Publisher().PublishDueAsync()).ShouldBe(1);
+
+        var upload = _client.Inner.Uploads.ShouldHaveSingleItem().Upload;
+        upload.Tags.ShouldBe(["saved cards", "checkout"]);
+        upload.CategoryId.ShouldBe("28");
+        upload.Language.ShouldBe("th");
+    }
+
+    [Test]
+    public async Task Publish_WhenTheTagsChangeAfterThePreview_ShouldRefuseThePlan()
+    {
+        var arranged = await ArrangeAsync();
+        var preview = await OkAsync(arranged, """{"title":"Saved cards","tags":["checkout"]}""");
+
+        var error = Error(await CallAsync(arranged, """{"title":"Saved cards","tags":["refunds"]}""", plan: preview.GetProperty("plan").GetString()));
+
+        error.Field.ShouldBe("plan");
+        (await RowsAsync(arranged.ItemId)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Publish_WhenAThumbnailIsAsked_ShouldHandBackASecondOneUseLink()
+    {
+        var arranged = await ArrangeAsync();
+
+        var applied = await PublishAsync(arranged, """{"title":"Saved cards","thumbnail":true}""");
+
+        applied.GetProperty("thumbnail_upload_url").GetString().ShouldNotBeNull().ShouldContain("/api/uploads/video/thumbnail?token=");
+        applied.GetProperty("thumbnail_command").GetString().ShouldNotBeNull().ShouldStartWith("curl --fail-with-body -T thumbnail.png '");
+        applied.GetProperty("max_thumbnail_bytes").GetInt64().ShouldBe(2L * 1024 * 1024);
+    }
+
+    [Test]
+    public async Task Publish_WhenNoThumbnailIsAsked_ShouldHandBackNoThumbnailLink()
+    {
+        var arranged = await ArrangeAsync();
+
+        var applied = await PublishAsync(arranged, """{"title":"Saved cards"}""");
+
+        applied.GetProperty("thumbnail_upload_url").ValueKind.ShouldBe(JsonValueKind.Null);
+        applied.GetProperty("thumbnail_command").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Test]
+    public async Task Forward_WhenTheThumbnailHasNotLanded_ShouldWaitThenSendBoth()
+    {
+        var arranged = await ArrangeAsync();
+        var applied = await PublishAsync(arranged, """{"title":"Saved cards","thumbnail":true}""");
+        await UploadedAsync(applied);
+
+        (await Publisher().PublishDueAsync()).ShouldBe(0);
+        _client.Inner.Uploads.ShouldBeEmpty();
+
+        using (var thumbnail = await UploadThumbnailAsync(applied, Png()))
+        {
+            thumbnail.StatusCode.ShouldBe(HttpStatusCode.OK, await thumbnail.Content.ReadAsStringAsync());
+        }
+
+        (await AttachmentAsync(arranged, "Saved cards thumbnail.png")).GetProperty("via").GetString().ShouldBe("publish_video");
+        (await Publisher().PublishDueAsync()).ShouldBe(1);
+        var sent = _client.Inner.Uploads.ShouldHaveSingleItem();
+        var set = _client.Inner.ThumbnailOf(sent.VideoId).ShouldNotBeNull();
+        set.ContentType.ShouldBe("image/png");
+        set.Content.ToArray().ShouldBe(Png());
+        (await WarningAsync(arranged.ItemId)).ShouldBeNull();
+        var counted = await Usage.WaitForAsync(e => e.Name == UsageEventNames.ItemVideoYouTubeSent && e.ProjectId == arranged.Project.Id, Wait);
+        counted.Properties[UsageProps.Thumbnail].ShouldBe(true);
+        counted.Properties[UsageProps.Playlist].ShouldBe(false);
+    }
+
+    [Test]
+    public async Task Forward_WhenTheThumbnailLinkExpiredUnused_ShouldSendTheVideoWithAWarning()
+    {
+        var arranged = await ArrangeAsync();
+        await UploadedAsync(await PublishAsync(arranged, """{"title":"Saved cards","thumbnail":true}"""));
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync("UPDATE item_video SET thumbnail_expires_at = '2000-01-01T00:00:00Z' WHERE work_item_id = @itemId", new { itemId = arranged.ItemId });
+        }
+
+        (await Publisher().PublishDueAsync()).ShouldBe(1);
+
+        _client.Inner.ThumbnailOf(_client.Inner.Uploads.ShouldHaveSingleItem().VideoId).ShouldBeNull();
+        (await WarningAsync(arranged.ItemId)).ShouldBe("No thumbnail arrived before its link expired, so YouTube picked a frame.");
+    }
+
+    [Test]
+    public async Task Forward_WhenYouTubeRefusesTheThumbnail_ShouldPublishTheVideoAndSayWhy()
+    {
+        var arranged = await ArrangeAsync();
+        var applied = await PublishAsync(arranged, """{"title":"Saved cards","thumbnail":true}""");
+        await UploadedAsync(applied);
+        using (var thumbnail = await UploadThumbnailAsync(applied, Png()))
+        {
+            thumbnail.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        _client.Inner.RefuseThumbnails = true;
+
+        (await Publisher().PublishDueAsync()).ShouldBe(1);
+
+        (await RowsAsync(arranged.ItemId)).ShouldHaveSingleItem().State.ShouldBe("published");
+        var youTube = (await AttachmentAsync(arranged, "Saved cards.mp4")).GetProperty("youtube");
+        youTube.GetProperty("state").GetString().ShouldBe("published");
+        youTube.GetProperty("warning").GetString().ShouldNotBeNull().ShouldStartWith("YouTube didn't take the thumbnail");
+        var counted = await Usage.WaitForAsync(e => e.Name == UsageEventNames.ItemVideoYouTubeSent && e.ProjectId == arranged.Project.Id, Wait);
+        counted.Outcome.ShouldBe(UsageOutcome.Ok);
+        counted.Properties[UsageProps.Thumbnail].ShouldBe(false);
+    }
+
+    // The link is given back on a refused thumbnail, so the agent can send the right file on the same link.
+    [Test]
+    public async Task UploadThumbnail_WhenNotAPngOrJpeg_ShouldRefuseItAndKeepTheLinkLive()
+    {
+        var arranged = await ArrangeAsync();
+        var applied = await PublishAsync(arranged, """{"title":"Saved cards","thumbnail":true}""");
+
+        using (var refused = await UploadThumbnailAsync(applied, "GIF89a not this"u8.ToArray()))
+        {
+            refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        using var accepted = await UploadThumbnailAsync(applied, Png());
+        accepted.StatusCode.ShouldBe(HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
+    }
+
+    [Test]
+    public async Task UploadThumbnail_WhenTheVideoLinkIsUsedForIt_ShouldRefuse()
+    {
+        var arranged = await ArrangeAsync();
+        var applied = await PublishAsync(arranged, """{"title":"Saved cards","thumbnail":true}""");
+        var videoToken = new Uri(applied.GetProperty("upload_url").GetString()!).Query;
+
+        using var refused = await Client.PutAsync($"api/uploads/video/thumbnail{videoToken}", new ByteArrayContent(Png()));
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task Forward_WhenAPlaylistIsGiven_ShouldAddTheVideoToIt()
+    {
+        var arranged = await ArrangeAsync();
+        await UploadedAsync(await PublishAsync(arranged, $$"""{"title":"Saved cards","playlist_id":"{{FakeYouTubeClient.Playlist}}"}"""));
+
+        (await Publisher().PublishDueAsync()).ShouldBe(1);
+
+        _client.Inner.PlaylistItems.ShouldBe([(FakeYouTubeClient.Playlist, _client.Inner.Uploads.ShouldHaveSingleItem().VideoId)]);
+        (await WarningAsync(arranged.ItemId)).ShouldBeNull();
+        (await Usage.WaitForAsync(e => e.Name == UsageEventNames.ItemVideoYouTubeSent && e.ProjectId == arranged.Project.Id, Wait))
+            .Properties[UsageProps.Playlist].ShouldBe(true);
+    }
+
+    [Test]
+    public async Task Forward_WhenThePlaylistIsNotTheChannels_ShouldPublishTheVideoAndSayWhy()
+    {
+        var arranged = await ArrangeAsync();
+        await UploadedAsync(await PublishAsync(arranged, """{"title":"Saved cards","playlist_id":"PLsomeone-elses"}"""));
+
+        (await Publisher().PublishDueAsync()).ShouldBe(1);
+
+        (await RowsAsync(arranged.ItemId)).ShouldHaveSingleItem().State.ShouldBe("published");
+        (await WarningAsync(arranged.ItemId)).ShouldNotBeNull().ShouldStartWith("The video wasn't added to playlist PLsomeone-elses:");
+    }
+
     [Test]
     public async Task Publish_WhenPreviewed_ShouldSayWhatItWouldPublishAndWriteNothing()
     {
@@ -225,6 +411,11 @@ public class ItemVideoTests : McpFixture
     [TestCase("""{"title":"A <b>bold</b> title"}""", "title")]
     [TestCase("""{"title":"Fine","description":"See <here>"}""", "description")]
     [TestCase("""{"title":"Fine","visibility":"everyone"}""", "visibility")]
+    [TestCase("""{"title":"Fine","tags":["a <b>"]}""", "tags")]
+    [TestCase("""{"title":"Fine","tags":["one, two"]}""", "tags")]
+    [TestCase("""{"title":"Fine","category":"cooking"}""", "category")]
+    [TestCase("""{"title":"Fine","language":"english!"}""", "language")]
+    [TestCase("""{"title":"Fine","playlist_id":"has space"}""", "playlist_id")]
     public async Task Publish_WhenTheTextOrVisibilityIsRefused_ShouldNameTheField(string arguments, string field)
     {
         var arranged = await ArrangeAsync();
