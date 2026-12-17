@@ -1,47 +1,111 @@
 import type { ProjectDto } from '@shiplean/core/api/projects';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { routePath } from '../../../routes';
 import { useFeatureMockups, useMockupFrame } from '../designQueries';
 import { isDesignDisabled } from '../designErrors';
 import { DesignOff } from '../DesignOff';
+import { MockupLabelPill } from '../MockupLabelPill';
 import { designTestIds } from '../testIds';
+import { MockupFrameView } from './MockupFrameView';
+import { MockupNote } from './MockupNote';
 import { MockupPictures } from './MockupPictures';
+import { MockupSwitch, PICTURES } from './MockupSwitch';
 
-// TODO: replaced by the real viewer (header with label, page and pictures switch, state note, open in tab).
-// It already mints the frame token once per open and frames the page sandboxed.
+// One Feature's mock-ups: a header with the label, the switch and the links, the note for the label, then the chosen
+// HTML page in its sandbox or the pictures.
 export function MockupViewer({ project }: { project: ProjectDto }) {
   const { itemKey = '' } = useParams();
-  const [search] = useSearchParams();
+  const [search, setSearch] = useSearchParams();
   const mockups = useFeatureMockups(project.id, itemKey);
   const data = mockups.data;
-  const pageName = data ? (search.get('file') ?? data.pages[0]?.name) : undefined;
-  const framed = pageName !== undefined && search.get('view') !== 'pictures';
-  const frame = useMockupFrame(project.id, itemKey, framed);
+  const hasPages = data !== undefined && data.pages.length > 0;
+  // One token for the page's life: switching pages reuses its base URL.
+  const frame = useMockupFrame(project.id, itemKey, hasPages);
 
-  if (isDesignDisabled(mockups.error)) return <DesignOff />;
+  if (isDesignDisabled(mockups.error) || isDesignDisabled(frame.error)) return <DesignOff />;
   if (data === undefined) return null;
+
+  const itemPath = routePath('workItem', { key: project.key, itemKey: data.key });
+  if (data.pages.length === 0 && data.screens.length === 0) {
+    return (
+      <div className="grid justify-items-start gap-3 p-4">
+        <p data-testid={designTestIds.mockupNoFiles} className="m-0 text-sm text-ink-muted">
+          This Feature has no screen mock-ups.
+        </p>
+        <Link className="btn" data-testid={designTestIds.mockupOpenItem} to={itemPath}>
+          {`Open ${data.key}`}
+        </Link>
+      </div>
+    );
+  }
+
+  const requested = search.get('file');
+  const file = data.pages.find((page) => page.name === requested)?.name ?? data.pages[0]?.name;
+  const onPictures =
+    file === undefined || (search.get('view') === PICTURES && data.screens.length > 0);
+  const value = onPictures ? PICTURES : file;
+  const choose = (next: string) => {
+    setSearch(next === PICTURES ? { view: PICTURES } : { file: next }, { replace: true });
+  };
+
   return (
-    <div>
-      <header data-testid={designTestIds.mockupHeader}>
-        <span data-testid={designTestIds.mockupKey}>{data.key}</span>{' '}
-        <span data-testid={designTestIds.mockupTitle}>{data.title}</span>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header
+        data-testid={designTestIds.mockupHeader}
+        className="flex min-h-11 flex-none flex-wrap items-center gap-2 border-b border-edge bg-panel px-4 py-2 touch:px-3"
+      >
+        <MockupLabelPill label={data.label} testId={designTestIds.mockupLabel} />
+        <span
+          data-testid={designTestIds.mockupKey}
+          className="font-mono text-[length:var(--text-xs)] text-ink-muted"
+        >
+          {data.key}
+        </span>
+        <b data-testid={designTestIds.mockupTitle} className="min-w-0 font-semibold">
+          {data.title}
+        </b>
+        <span className="flex-1" />
+        <MockupSwitch
+          pages={data.pages.map((page) => page.name)}
+          screenCount={data.screens.length}
+          value={value}
+          onChange={choose}
+        />
+        {!onPictures && frame.data && (
+          <a
+            className="btn touch:hidden"
+            data-testid={designTestIds.mockupOpenTab}
+            href={frame.data.baseUrl + encodeURIComponent(value)}
+            target="_blank"
+            rel="noopener"
+          >
+            Open in a tab
+          </a>
+        )}
+        <Link className="btn" data-testid={designTestIds.mockupOpenItem} to={itemPath}>
+          {`Open ${data.key}`}
+        </Link>
       </header>
-      {framed ? (
-        frame.data ? (
-          <iframe
-            sandbox="allow-scripts"
-            title={pageName}
-            data-testid={designTestIds.mockupFrame}
-            src={frame.data.baseUrl + encodeURIComponent(pageName)}
-            className="h-[70vh] w-full border border-edge"
-          />
-        ) : frame.isError ? (
-          <p data-testid={designTestIds.mockupFrameError}>The page could not be opened.</p>
-        ) : null
-      ) : data.screens.length > 0 ? (
+      <MockupNote label={data.label} itemKey={data.key} stateName={data.state.name} />
+      {onPictures ? (
         <MockupPictures screens={data.screens} featureKey={data.key} />
-      ) : (
-        <p data-testid={designTestIds.mockupNoFiles}>No mock-ups on this Feature.</p>
-      )}
+      ) : frame.data ? (
+        <MockupFrameView baseUrl={frame.data.baseUrl} name={value} />
+      ) : frame.isError ? (
+        <div className="flex items-center gap-3 p-4">
+          <p data-testid={designTestIds.mockupFrameError} className="m-0 text-sm">
+            This page can&apos;t be shown right now.
+          </p>
+          <button
+            type="button"
+            className="btn"
+            data-testid={designTestIds.mockupFrameRetry}
+            onClick={() => void frame.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

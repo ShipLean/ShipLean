@@ -22,6 +22,8 @@ export const designTestIds = {
   mockupTitle: 'design-mockup-title',
   mockupPageOption: 'design-mockup-page-option',
   mockupPicturesOption: 'design-mockup-pictures-option',
+  mockupPageSelect: 'design-mockup-page-select',
+  mockupFrameRetry: 'design-mockup-frame-retry',
   mockupOpenTab: 'design-mockup-open-tab',
   mockupOpenItem: 'design-mockup-open-item',
   mockupNote: 'design-mockup-note',
