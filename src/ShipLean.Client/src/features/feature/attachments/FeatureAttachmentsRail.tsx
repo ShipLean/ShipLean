@@ -22,6 +22,7 @@ import {
   ofMockups,
 } from './attachmentGroups';
 import { ImagePreview } from './ImagePreview';
+import { useMarkScreenMockup } from './useMarkScreenMockup';
 import { RailGroup } from './RailGroup';
 
 // The Feature's attachments grouped by what opening them does. Attaching saves at once and never touches the draft.
@@ -33,6 +34,7 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
   });
   useAttachmentEvents(item.projectId, item.key, item.id);
   const writes = useAttachmentWrites(item.projectId, item.key, item.id);
+  const mark = useMarkScreenMockup(item.projectId, item.key);
   const choose = useChooseFiles();
   const designOn = useDesignOn(item.projectId);
   const [previewing, setPreviewing] = useState<AttachmentDto | null>(null);
@@ -65,7 +67,7 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
       attachments: designOn ? ofKindUnmarked(list, kind) : ofKind(list, kind),
     })),
   ].filter((group) => group.attachments.length > 0);
-  const error = writes.archive.error;
+  const error = writes.archive.error ?? mark.error;
   return (
     <div data-testid={ids.attachmentsRail}>
       {project ? (
@@ -122,6 +124,9 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
                   itemKey={item.key}
                   onPreview={preview}
                   onRemove={(attachment) => writes.archive.mutate(attachment)}
+                  designOn={designOn}
+                  markingId={mark.isPending ? (mark.variables?.id ?? null) : null}
+                  onToggleMockup={(attachment) => mark.mutate(attachment)}
                   retryingYouTube={
                     writes.retryYouTube.isPending
                       ? (writes.retryYouTube.variables?.id ?? null)
@@ -132,6 +137,15 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
               ))}
             </div>
           )}
+          {designOn && list.length > 0 ? (
+            <p
+              data-testid={ids.railMockupHint}
+              className="m-0 text-[length:var(--text-sm)] text-ink-muted"
+            >
+              ▣ marks a picture or page as a screen mock-up. Press it to switch the mark on or off.
+              A page can use any file on this Feature by name.
+            </p>
+          ) : null}
           <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">
             Same name again replaces the file; the old copy is soft-deleted. {limitsNote}
           </p>
