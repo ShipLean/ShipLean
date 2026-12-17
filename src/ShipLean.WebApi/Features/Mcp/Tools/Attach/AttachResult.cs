@@ -13,4 +13,5 @@ public sealed record AttachResult(
     [property: JsonPropertyName("kind")] string Kind,
     [property: JsonPropertyName("size_bytes")] long SizeBytes,
     [property: JsonPropertyName("replaced")] bool Replaced,
-    [property: JsonPropertyName("via")] string? Via) : McpResult(Project, OpenUrl);
+    [property: JsonPropertyName("via")] string? Via,
+    [property: JsonPropertyName("screen_mockup")] bool ScreenMockup = false) : McpResult(Project, OpenUrl);

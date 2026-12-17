@@ -1,0 +1,52 @@
+using System.ComponentModel;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+using ShipLean.Contracts;
+using ShipLean.Contracts.Attachments;
+using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Mcp;
+using ShipLean.WebApi.Features.Mcp.Contracts;
+using ShipLean.WebApi.Features.Mcp.Resolve;
+using ShipLean.WebApi.Features.Mcp.Tools.Capture;
+
+namespace ShipLean.WebApi.Features.Mcp.Tools.Design;
+
+// Marks or unmarks files already on a Feature, without touching the files, so an agent can audit marks. It works with Design off.
+[McpServerToolType]
+internal sealed class MarkAttachmentTool(ItemResolver items, IScreenMockupMarks marks, CaptureSupport support)
+{
+    private const string NotFound = "not_found";
+
+    [McpServerTool(Name = "mark_attachment"), McpScope(McpScopes.Write)]
+    [Description("Mark or unmark files on a Feature as screen mock-ups, by name, without changing the files. Only a picture or an HTML page on a Feature can be marked; unmarking always works. Marked files show on the Feature and under Design › Mock-ups. Each name is done on its own and gets its own line in the result: marked, unmarked, or why it was refused. The call fails only when every name failed. It works whether or not the project has Design turned on.")]
+    public async Task<CallToolResult> MarkAttachment(
+        [Description("The Feature's key, such as SHIP-12.")] string item,
+        [Description("The attachment file names, such as [\"dashboard.html\", \"dashboard-light.png\"].")] IReadOnlyList<string> names,
+        [Description("True to mark the files as screen mock-ups, false to unmark them.")] bool screen_mockup,
+        CancellationToken cancellationToken = default)
+    {
+        var resolved = await items.ResolveAsync(item, ProjectRole.Member, field: "item", cancellationToken: cancellationToken);
+        var wanted = (names ?? []).Select(name => name?.Trim() ?? string.Empty).Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        if (wanted.Count == 0)
+        {
+            throw ApiException.Validation("Pass at least one attachment name.", "names");
+        }
+
+        var results = await marks.SetAsync(resolved.Id, wanted, screen_mockup, cancellationToken);
+        if (results.All(result => result.Error is not null))
+        {
+            throw results.All(result => result.Error == NotFound)
+                ? ApiException.NotFound($"{resolved.Key} has no attachment named {string.Join(", ", results.Select(result => $"\"{result.Name}\""))}.")
+                : ApiException.Validation(string.Join(" ", results.Select(result => $"{result.Name}: {(result.Error == NotFound ? "no such attachment." : result.Error)}")), "names");
+        }
+
+        var project = await support.ProjectOfAsync(resolved, cancellationToken);
+        var lines = results.Select(Line).ToList();
+        var result = new MarkAttachmentResult(project.Key, McpOpenUrls.WorkItem(await support.BaseUrlAsync(cancellationToken), project.Key, resolved.Key), resolved.Key, lines);
+        var done = lines.Count(line => line.Error is null);
+        return CaptureSupport.Reply(result, $"{done} of {lines.Count} files {(screen_mockup ? "marked" : "unmarked")} on {resolved.Key}{(done < lines.Count ? "; the rest were refused, see results" : string.Empty)}.");
+    }
+
+    private static MarkAttachmentLine Line(ScreenMockupMarkResult result)
+        => new(result.Name, result.Error ?? (result.ScreenMockup == true ? "marked" : "unmarked"), result.ScreenMockup, result.Error);
+}
