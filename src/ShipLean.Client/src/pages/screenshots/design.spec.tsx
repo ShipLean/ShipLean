@@ -1,0 +1,117 @@
+import { expect } from '@playwright/experimental-ct-react';
+import { designOnShell as designShell } from '../../features/design/ct/designShell';
+import { designTestIds as ids } from '../../features/design/testIds';
+import { settingsTestIds } from '../../features/settings/testIds';
+import {
+  mockupFeatures,
+  mockupFrameBase,
+  mockupPageHtml,
+  mockupsList,
+  mockupViewerFeature,
+} from './fixtures/design';
+import { projectSettings } from './fixtures/workItemSettings';
+import { stubShell } from './shellStub';
+import { pageShots, type Page } from './shoot';
+
+// Design › Mock-ups and the Design switch in Settings (design/screens/design-mockups, design-mockup, design-settings).
+// Regenerate with scripts/update-page-shots.sh src/pages/screenshots/design.spec.tsx.
+
+const json = (body: unknown, status = 200) => ({
+  status,
+  contentType: 'application/json',
+  body: JSON.stringify(body),
+});
+
+const stubList = async (page: Page) => {
+  await stubShell(page, designShell);
+  await page.route('**/api/projects/p1/design/mockups', (route) =>
+    route.fulfill(json(mockupsList)),
+  );
+};
+
+const stubViewer = async (page: Page) => {
+  await stubShell(page, designShell);
+  await page.route('**/api/projects/p1/design/mockups/SHIP-1132', (route) =>
+    route.fulfill(json(mockupViewerFeature)),
+  );
+  await page.route('**/api/projects/p1/design/mockups/SHIP-1132/frame', (route) =>
+    route.fulfill(json({ baseUrl: mockupFrameBase })),
+  );
+  await page.route(`**${mockupFrameBase}**`, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: mockupPageHtml }),
+  );
+};
+
+pageShots([
+  {
+    name: 'design-mockups',
+    route: '/p/SHIP/design/mockups',
+    shell: true,
+    arrange: stubList,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.listRow)).toHaveCount(mockupFeatures.length);
+      await expect(page.getByTestId(ids.listRowFilm).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'design-mockup',
+    route: '/p/SHIP/design/mockups/SHIP-1132',
+    shell: true,
+    arrange: stubViewer,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.mockupTitle)).toBeVisible();
+      await expect(
+        page.getByTestId(ids.mockupFrame).contentFrame().getByTestId('mock-ready'),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'design-mockup-pictures',
+    route: '/p/SHIP/design/mockups/SHIP-1132?view=pictures',
+    shell: true,
+    arrange: stubViewer,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.picture)).toHaveCount(mockupViewerFeature.screens.length);
+    },
+  },
+  {
+    name: 'design-off',
+    route: '/p/SHIP/design/mockups',
+    shell: true,
+    arrange: async (page) => {
+      await stubShell(page);
+      await page.route('**/api/projects/p1/design/mockups**', (route) =>
+        route.fulfill(
+          json({ error: 'Design is turned off for this project.', code: 'design_disabled' }, 403),
+        ),
+      );
+    },
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.designOff)).toBeVisible();
+    },
+  },
+  {
+    name: 'design-settings',
+    route: '/p/SHIP/settings/general',
+    shell: true,
+    arrange: async (page) => {
+      await stubShell(page, designShell);
+      await page.route('**/api/holidays/countries', (route) =>
+        route.fulfill({ json: [{ code: 'AU', name: 'Australia' }] }),
+      );
+      await page.route('**/api/projects/p1/settings', (route) =>
+        route.fulfill({
+          json: {
+            ...projectSettings,
+            general: { ...projectSettings.general, designEnabled: true },
+          },
+        }),
+      );
+    },
+    ready: async (page) => {
+      await expect(page.getByTestId(settingsTestIds.designPanel)).toBeVisible();
+      await expect(page.getByTestId(settingsTestIds.designEnabled)).toBeChecked();
+      await page.getByTestId(settingsTestIds.designPanel).scrollIntoViewIfNeeded();
+    },
+  },
+]);

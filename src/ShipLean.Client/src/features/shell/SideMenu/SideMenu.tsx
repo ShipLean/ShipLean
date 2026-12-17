@@ -23,6 +23,7 @@ import {
 } from './sections';
 import { InspectionSubmenu } from './InspectionSubmenu';
 import { inspectionMetricsTestIds } from '../../inspectionMetrics/testIds';
+import { DesignIcon } from '../../design/DesignIcon';
 import { designTestIds } from '../../design/testIds';
 import { DesignSubmenu } from './DesignSubmenu';
 import { meetingsTestIds } from '../../meetings/testIds';
@@ -145,7 +146,7 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
           {project?.designEnabled ? (
             <>
               <NavItem
-                icon="◫"
+                icon={<DesignIcon />}
                 testId={designTestIds.menuItem}
                 to={routePath('designMockups', { key })}
                 active={is(designRoutes)}

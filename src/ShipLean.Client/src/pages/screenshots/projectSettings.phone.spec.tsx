@@ -55,6 +55,28 @@ phonePageShots([
         'Settings',
         'General',
       ]);
+      await expect(page.getByTestId(ids.designPanel)).toBeVisible();
+    },
+  },
+  {
+    name: 'project-settings-general-design',
+    route: '/p/SHIP/settings/general',
+    shell: true,
+    arrange: async (page) => {
+      await arrange(page);
+      await page.route('**/api/projects/p1/settings', (route) =>
+        route.fulfill({
+          json: {
+            ...projectSettings,
+            general: { ...projectSettings.general, designEnabled: true },
+          },
+        }),
+      );
+    },
+    ready,
+    act: async (page) => {
+      await expect(page.getByTestId(ids.designEnabled)).toBeChecked();
+      await page.getByTestId(ids.designPanel).scrollIntoViewIfNeeded();
     },
   },
   {

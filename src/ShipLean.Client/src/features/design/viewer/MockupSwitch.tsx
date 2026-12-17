@@ -41,7 +41,7 @@ export function MockupSwitch({
             data-testid={option.id}
             aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
-            className="px-3 text-[length:var(--text-sm)] font-medium text-ink-muted aria-pressed:bg-signal-soft aria-pressed:text-ink"
+            className="border-l border-edge px-3 text-[length:var(--text-sm)] font-medium text-ink-muted first:border-l-0 aria-pressed:bg-signal-soft aria-pressed:text-ink"
           >
             {option.text}
           </button>
