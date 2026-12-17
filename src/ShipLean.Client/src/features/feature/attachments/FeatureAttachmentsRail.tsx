@@ -96,7 +96,11 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
             </button>
           </div>
           {error ? (
-            <p role="alert" className="m-0 text-[length:var(--text-sm)] text-alert">
+            <p
+              role="alert"
+              data-testid={ids.railError}
+              className="m-0 text-[length:var(--text-sm)] text-alert"
+            >
               {error.message}
             </p>
           ) : null}
