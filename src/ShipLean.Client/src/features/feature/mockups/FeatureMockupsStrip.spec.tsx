@@ -79,18 +79,18 @@ test('Strip_WhenAddMockupsPressed_ShouldOpenTheChooserWithTheTick', async ({ mou
     await chooser
   ).setFiles([{ name: 'a.png', mimeType: 'image/png', buffer: Buffer.alloc(5, 'x') }]);
   await expect(page.getByTestId(ids.dropOverlay)).toBeVisible();
+  await expect(page.getByTestId(ids.dropMockupTick)).toBeChecked();
 });
 
 test('Strip_WhenOpenPressed_ShouldGoToTheViewer', async ({ mount, page }) => {
-  await stubAll(page, true, mockups(1, 1));
+  await stubAll(page, true, mockups(9, 1));
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
   await expect(screen.getByTestId(ids.mockupStripOpen)).toHaveAttribute(
     'href',
     '/p/SHIP/design/mockups/SHIP-100',
   );
-  await expect(screen.getByTestId(ids.mockupStripMore)).toHaveCount(0);
-  await expect(screen.getByTestId(ids.mockupStripScreen).first()).toBeVisible();
-  await expect(screen.getByTestId(ids.mockupStripFilm).locator('a').first()).toHaveAttribute(
+  // "+2" is the film's own link, to Pictures.
+  await expect(screen.getByTestId(ids.mockupStripMore)).toHaveAttribute(
     'href',
     '/p/SHIP/design/mockups/SHIP-100?view=pictures',
   );
