@@ -232,6 +232,35 @@ describe('settings draft model', () => {
     ]);
   });
 
+  it('toDraft_WhenDesignOn_ShouldCarryItAndToPutShouldSendIt', () => {
+    const on: ProjectSettingsDto = { ...saved, general: { ...saved.general, designEnabled: true } };
+    const draft = toDraft(on);
+    const result = parse(draft, on.states);
+    if (!('parsed' in result)) throw new Error('expected parsed');
+
+    expect(draft.designEnabled).toBe(true);
+    expect(toPut(draft, result.parsed).general.designEnabled).toBe(true);
+  });
+
+  it('changesBetween_WhenDesignToggled_ShouldListDesignOnGeneral', () => {
+    const base = toDraft(saved);
+
+    expect(changesBetween(base, { ...base, designEnabled: true }, saved.states)).toEqual([
+      { tab: 'general', label: 'Design' },
+    ]);
+  });
+
+  it('rebase_WhenDesignEditedLocally_ShouldKeepMyChange', () => {
+    const base = toDraft(saved);
+    const draft = { ...base, designEnabled: true };
+    const latest: ProjectSettingsDto = {
+      ...saved,
+      general: { ...saved.general, workingDays: [1, 2, 5, 6] },
+    };
+
+    expect(rebase(latest, base, draft, saved.states).draft.designEnabled).toBe(true);
+  });
+
   it('validate_WhenTypeLosesItsCompletedState_ShouldPointAtTheTypeAndBlockParse', () => {
     const base = toDraft(saved);
     const draft = {

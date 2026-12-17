@@ -1,5 +1,6 @@
 import type { AgentConnectionOption, ProjectDto } from '@shiplean/core/api/projects';
 import { settingsTestIds } from '../testIds';
+import { DesignPanel } from './DesignPanel';
 import { HolidaysPanel } from './HolidaysPanel';
 import { FieldErrorText } from './FieldErrorText';
 import { Panel } from './Panel';
@@ -121,6 +122,7 @@ export function GeneralTab({
       </Panel>
       <HolidaysPanel {...tab} />
       <SeverityWeightsPanel {...tab} />
+      <DesignPanel projectKey={project.key} {...tab} />
       <Panel title="Meetings" badge="Admins only" testId={settingsTestIds.meetingsPanel}>
         <div className="grid gap-1 text-[length:var(--text-sm)]">
           <label className="flex items-center gap-2 font-medium text-ink">
