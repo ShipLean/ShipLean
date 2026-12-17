@@ -5,6 +5,9 @@ import { workItemTestIds } from '../../features/workItem/testIds';
 import { checkoutV2, designView, staleCheckoutV2, stubFeaturePage } from './fixtures/feature';
 import { stubRetros } from '../../features/retros/ct/retroFixtures';
 import { retrosTestIds } from '../../features/retros/testIds';
+import { markedAttachments } from './fixtures/design';
+import { stubDesignOn } from '../../features/feature/ct/stubDesign';
+import { mockups, stubMockups } from '../../features/feature/mockups/ct/stubMockups';
 import { pageShots, type Page } from './shoot';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 
@@ -77,6 +80,53 @@ pageShots([
         'complete',
         true,
       );
+    },
+  },
+  {
+    name: 'design-feature',
+    route: '/p/SHIP/items/SHIP-100',
+    shell: true,
+    arrange: async (page) => {
+      await stubFeaturePage(page, checkoutV2);
+      await stubDesignOn(page, true);
+      await stubMockups(page, mockups(9, 1));
+      await page.route('**/api/work-items/*/attachments', (route) =>
+        route.fulfill({ json: markedAttachments }),
+      );
+    },
+    ready: async (page) => {
+      await expect(page.getByTestId(featureTestIds.statusBand)).toBeVisible();
+      await expect(page.getByTestId(featureTestIds.mockupStripCount)).toHaveText(
+        '9 screens and 1 page',
+      );
+      await expect(page.getByTestId(featureTestIds.railGroupMockup)).toBeVisible();
+      await page.getByTestId(featureTestIds.mockupStrip).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: 'design-attach',
+    route: '/p/SHIP/items/SHIP-100',
+    shell: true,
+    arrange: async (page) => {
+      await stubFeaturePage(page, checkoutV2);
+      await stubDesignOn(page, true);
+      await stubMockups(page, mockups(9, 1));
+      await page.route('**/api/work-items/*/attachments', (route) =>
+        route.fulfill({ json: markedAttachments }),
+      );
+    },
+    ready: async (page) => {
+      await expect(page.getByTestId(featureTestIds.railGroupMockup)).toBeVisible();
+      await expect(page.getByTestId(featureTestIds.mockupStripCount)).toBeVisible();
+    },
+    act: async (page) => {
+      await page.getByTestId(featureTestIds.dropInput).setInputFiles([
+        { name: 'home.light.png', mimeType: 'image/png', buffer: Buffer.alloc(5, 'x') },
+        { name: 'home.dark.png', mimeType: 'image/png', buffer: Buffer.alloc(5, 'x') },
+      ]);
+      // The tick starts off; the design shows it on.
+      await page.getByTestId(featureTestIds.dropMockupTick).check();
+      await expect(page.getByTestId(featureTestIds.dropMockupTick)).toBeChecked();
     },
   },
 ]);
