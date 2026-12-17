@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Design;
 using ShipLean.Contracts.Usage;
+using ShipLean.Application.Storage;
+using ShipLean.Contracts.Blobs;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Usage;
@@ -11,12 +13,20 @@ namespace ShipLean.WebApi.Tests.WorkItemDetails.Attachments;
 [TestFixture]
 public class ScreenMockupUsageApiTests : ApiFixture
 {
-    protected override Action<IServiceCollection>? ConfigureTestServices => ScreenMockupFeatures.UseBlobFolder;
+    private static readonly string BlobRoot = Path.Combine(Path.GetTempPath(), $"shiplean-blobs-{Guid.NewGuid():N}");
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddSingleton<IBlobStore>(new LocalDiskBlobStore(BlobRoot));
 
     private RecordingUsageEvents Recorder => (RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>();
 
     [OneTimeTearDown]
-    public void DeleteBlobs() => Directory.Delete(ScreenMockupFeatures.BlobRoot, recursive: true);
+    public void DeleteBlobs()
+    {
+        if (Directory.Exists(BlobRoot))
+        {
+            Directory.Delete(BlobRoot, recursive: true);
+        }
+    }
 
     [TestCase(true)]
     [TestCase(false)]
