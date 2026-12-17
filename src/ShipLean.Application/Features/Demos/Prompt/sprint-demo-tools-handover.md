@@ -1,6 +1,6 @@
 Check `docker version`. **If it prints a server version, use the image** (With Docker). If the command fails or Docker isn't there, install the tools as below (Without Docker).
 
-**With Docker.** The image holds every tool this demo needs: `demo-python` (Python 3.10 or later with `kokoro_onnx`, `soundfile`, `pygments` and Playwright for Python with its Chromium), `ffmpeg`, `ffprobe`, `curl`, `git`, `dotnet`, `node` and `pnpm`, the Kokoro model files and the project's demo-start scripts in `/opt/demo-tools`, and a Postgres that is already running. Install nothing. Run it from the project checkout, a plain clone or a worktree, and start one container for the whole demo:
+**With Docker.** The image holds every tool this demo needs: `demo-python` (Python 3.10 or later with `pocket_tts`, `soundfile`, `pygments` and Playwright for Python with its Chromium), `ffmpeg`, `ffprobe`, `curl`, `git`, `dotnet`, `node` and `pnpm`, the Pocket TTS model and voices and the project's demo-start scripts in `/opt/demo-tools`, and a Postgres that is already running. Install nothing. Run it from the project checkout, a plain clone or a worktree, and start one container for the whole demo:
 
 ```bash
 docker pull {{demo_image}}
@@ -24,20 +24,24 @@ If the pull, `docker run` or `demo-image-check` fails (the check runs only after
 ```bash
 mkdir -p ~/.local/demo-tools && cd ~/.local/demo-tools
 command -v uv >/dev/null || export PATH="$HOME/.local/bin:$PATH"
+CPU=https://download.pytorch.org/whl/cpu
 if command -v uv >/dev/null; then
-  uv venv venv && uv pip install --python venv/bin/python kokoro-onnx soundfile imageio-ffmpeg playwright pygments
+  uv venv venv && uv pip install --python venv/bin/python pocket-tts==4.0.1 "tokenizers<1" soundfile imageio-ffmpeg playwright pygments \
+    --extra-index-url $CPU --index-strategy unsafe-best-match
 else
-  rm -rf venv && python3 -m venv venv && venv/bin/pip install kokoro-onnx soundfile imageio-ffmpeg playwright pygments
+  rm -rf venv && python3 -m venv venv && venv/bin/pip install pocket-tts==4.0.1 "tokenizers<1" soundfile imageio-ffmpeg playwright pygments \
+    --extra-index-url $CPU
 fi
 venv/bin/playwright install chromium
-B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
-curl -sLO $B/kokoro-v1.0.int8.onnx && curl -sLO $B/voices-v1.0.bin
+HF_HOME="$PWD/hf" venv/bin/python -c 'from pocket_tts import TTSModel; m = TTSModel.load_model(); [m.get_state_for_audio_prompt(v) for v in ("anna", "stuart_bell", "cosette")]'
 FF=$(venv/bin/python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')
 ```
 
+The extra index installs the CPU build of torch. Without it, Linux pulls the CUDA build and several GB of NVIDIA wheels. The `HF_HOME` line downloads the Pocket TTS model and the three voices (about 228 MB) into `hf`; it needs no Hugging Face login.
+
 `$FF` has libx264, aac, loudnorm and overlay, and **no ffprobe**. Read an audio duration with `soundfile` (`soundfile.info(path).duration`) and a video duration by parsing the `Duration:` line of `$FF -hide_banner -i file.mp4 2>&1` (the command exits non-zero without an output; that is fine). The commands above install Playwright for Python and its Chromium; another Playwright you already have works as well. `$FF` is a shell variable: set it again in every new shell. If neither `uv` nor `python3 -m venv` works, that is a tool you can't have: comment and stop.
 
-Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place, never an `ffmpeg` that happens to be on your PATH. The narration script reads the Kokoro model files from the folder `DEMO_TOOLS` names, so set it in every new shell before you run Python:
+Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place, never an `ffmpeg` that happens to be on your PATH. The narration script reads the model and voices from the `hf` folder inside the folder `DEMO_TOOLS` names, so set it in every new shell before you run Python:
 
 ```bash
 export DEMO_TOOLS="$HOME/.local/demo-tools"
