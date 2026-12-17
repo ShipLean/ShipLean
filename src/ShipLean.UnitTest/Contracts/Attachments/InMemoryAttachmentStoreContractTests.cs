@@ -35,4 +35,11 @@ public class InMemoryAttachmentStoreContractTests : AttachmentStoreContract
         _store.AddWorkItem(id);
         return Task.FromResult(id);
     }
+
+    protected override Task<Guid> ArrangeFeatureAsync()
+    {
+        var id = Guid.NewGuid();
+        _store.AddFeature(id);
+        return Task.FromResult(id);
+    }
 }

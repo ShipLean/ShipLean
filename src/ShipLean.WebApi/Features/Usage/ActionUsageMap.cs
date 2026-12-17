@@ -55,6 +55,7 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.AttachmentViewed), "AttachmentVideo.View");
         Add(ActionUsage.Track(UsageEventNames.AttachmentVideoPlayed), "AttachmentVideo.Play");
         Add(ActionUsage.Track(UsageEventNames.AttachmentArchived), "Attachments.Archive");
+        Add(ActionUsage.Track(UsageEventNames.AttachmentMockupMarked), "Attachments.ScreenMockup");
         Add(ActionUsage.Track(UsageEventNames.LinkAdded), "WorkItemLinks.Add");
         Add(ActionUsage.Track(UsageEventNames.LinkCardAdded), "LinkCards.Add");
         Add(ActionUsage.Track(UsageEventNames.LinkCardEdited), "LinkCards.Edit");

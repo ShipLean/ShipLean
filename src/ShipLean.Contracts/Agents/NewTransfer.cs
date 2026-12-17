@@ -15,4 +15,5 @@ public sealed record NewTransfer(
     string AgentStamp,
     TimeSpan? Lifetime = null,
     Guid? SessionId = null,
-    Guid? VideoId = null);
+    Guid? VideoId = null,
+    bool? ScreenMockup = null);

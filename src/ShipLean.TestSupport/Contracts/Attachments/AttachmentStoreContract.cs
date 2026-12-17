@@ -18,6 +18,9 @@ public abstract class AttachmentStoreContract
 
     protected abstract Task<Guid> ArrangeWorkItemAsync();
 
+    // A Feature: the only kind of item whose files can be marked as screen mock-ups.
+    protected abstract Task<Guid> ArrangeFeatureAsync();
+
     [Test]
     public async Task Open_WhenAdded_ShouldReturnTheSameBytes()
     {
@@ -247,4 +250,167 @@ public abstract class AttachmentStoreContract
         => new("jira", id, name, "image/png", 0, uploader, createdAt);
 
     private static MemoryStream Bytes(string text) => new(Encoding.UTF8.GetBytes(text));
+
+    [Test]
+    public async Task SetScreenMockup_WhenMarkingAPictureOnAFeature_ShouldReturnAndListItMarked()
+    {
+        var feature = await ArrangeFeatureAsync();
+        var store = CreateStore(Joel);
+        var added = await store.AddAsync(feature, "home.png", "image/png", Bytes("png"));
+
+        var marked = await store.SetScreenMockupAsync(added.Id, true);
+
+        added.ScreenMockup.ShouldBeFalse();
+        marked.ScreenMockup.ShouldBeTrue();
+        (await store.ListAsync(feature)).Single().ScreenMockup.ShouldBeTrue();
+        (await store.OpenAsync(added.Id)).Attachment.ScreenMockup.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task SetScreenMockup_WhenMarkingAnHtmlPage_ShouldMarkIt()
+    {
+        var feature = await ArrangeFeatureAsync();
+        var store = CreateStore(Joel);
+        var added = await store.AddAsync(feature, "page.html", "text/html", Bytes("<p>hi</p>"));
+
+        (await store.SetScreenMockupAsync(added.Id, true)).ScreenMockup.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task SetScreenMockup_WhenMarkingOnAStory_ShouldBeValidation()
+    {
+        var story = await ArrangeWorkItemAsync();
+        var store = CreateStore(Joel);
+        var added = await store.AddAsync(story, "home.png", "image/png", Bytes("png"));
+
+        var error = await Should.ThrowAsync<ApiException>(() => store.SetScreenMockupAsync(added.Id, true));
+
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+        error.Message.ShouldBe("Only a Feature's files can be screen mock-ups.");
+        (await store.ListAsync(story)).Single().ScreenMockup.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task SetScreenMockup_WhenMarkingAZip_ShouldBeValidation()
+    {
+        var feature = await ArrangeFeatureAsync();
+        var store = CreateStore(Joel);
+        var added = await store.AddAsync(feature, "bundle.zip", "application/zip", Bytes("zip"));
+
+        var error = await Should.ThrowAsync<ApiException>(() => store.SetScreenMockupAsync(added.Id, true));
+
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+        error.Message.ShouldBe("Only a picture or an HTML page can be a screen mock-up.");
+    }
+
+    [Test]
+    public async Task SetScreenMockup_WhenUnmarkingOrRepeating_ShouldWorkAndChangeNothingElse()
+    {
+        var feature = await ArrangeFeatureAsync();
+        var store = CreateStore(Joel);
+        var added = await store.AddAsync(feature, "home.png", "image/png", Bytes("png"), screenMockup: true);
+
+        var again = await store.SetScreenMockupAsync(added.Id, true);
+        var cleared = await store.SetScreenMockupAsync(added.Id, false);
+        var clearedAgain = await store.SetScreenMockupAsync(added.Id, false);
+
+        added.ScreenMockup.ShouldBeTrue();
+        again.ScreenMockup.ShouldBeTrue();
+        cleared.ScreenMockup.ShouldBeFalse();
+        clearedAgain.ScreenMockup.ShouldBeFalse();
+        cleared.Id.ShouldBe(added.Id);
+        (await store.ListAsync(feature)).Single().Id.ShouldBe(added.Id);
+    }
+
+    [Test]
+    public async Task SetScreenMockup_WhenUnknownOrArchived_ShouldBeNotFound()
+    {
+        var feature = await ArrangeFeatureAsync();
+        var store = CreateStore(Joel);
+        var added = await store.AddAsync(feature, "home.png", "image/png", Bytes("png"));
+        await store.ArchiveAsync(added.Id);
+
+        foreach (var id in new[] { added.Id, Guid.NewGuid() })
+        {
+            (await Should.ThrowAsync<ApiException>(() => store.SetScreenMockupAsync(id, false))).Code.ShouldBe(ApiErrorCodes.NotFound);
+        }
+    }
+
+    [Test]
+    public async Task Add_WhenScreenMockupTrue_ShouldStoreItMarkedAndWhenRefusedStoreNothing()
+    {
+        var feature = await ArrangeFeatureAsync();
+        var story = await ArrangeWorkItemAsync();
+        var store = CreateStore(Joel);
+
+        var marked = await store.AddAsync(feature, "home.png", "image/png", Bytes("png"), screenMockup: true);
+        var onStory = await Should.ThrowAsync<ApiException>(() => store.AddAsync(story, "home.png", "image/png", Bytes("png"), screenMockup: true));
+        var zip = await Should.ThrowAsync<ApiException>(() => store.AddAsync(feature, "bundle.zip", "application/zip", Bytes("zip"), screenMockup: true));
+
+        marked.ScreenMockup.ShouldBeTrue();
+        onStory.Code.ShouldBe(ApiErrorCodes.Validation);
+        zip.Code.ShouldBe(ApiErrorCodes.Validation);
+        (await store.ListAsync(story)).ShouldBeEmpty();
+        (await store.ListAsync(feature)).Select(a => a.Name).ShouldBe(["home.png"]);
+    }
+
+    [Test]
+    public async Task Add_WhenReplacingAMarkedFile_ShouldKeepTheMarkUnlessToldOtherwise()
+    {
+        var feature = await ArrangeFeatureAsync();
+        var store = CreateStore(Joel);
+        await store.AddAsync(feature, "home.png", "image/png", Bytes("v1"), screenMockup: true);
+
+        var kept = await store.AddAsync(feature, "home.png", "image/png", Bytes("v2"));
+        var cleared = await store.AddAsync(feature, "home.png", "image/png", Bytes("v3"), screenMockup: false);
+        var stays = await store.AddAsync(feature, "home.png", "image/png", Bytes("v4"));
+
+        kept.ScreenMockup.ShouldBeTrue();
+        cleared.ScreenMockup.ShouldBeFalse();
+        stays.ScreenMockup.ShouldBeFalse();
+        (await store.ListAsync(feature)).Single().Id.ShouldBe(stays.Id);
+    }
+
+    [Test]
+    public async Task Add_WhenNewNameAndNoValue_ShouldBeUnmarked()
+    {
+        var feature = await ArrangeFeatureAsync();
+        var store = CreateStore(Joel);
+        await store.AddAsync(feature, "home.png", "image/png", Bytes("v1"), screenMockup: true);
+
+        var other = await store.AddAsync(feature, "other.png", "image/png", Bytes("v1"));
+
+        other.ScreenMockup.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Commit_WhenStagedWithAMarkOrReplacingAMarkedFile_ShouldApplyThem()
+    {
+        var feature = await ArrangeFeatureAsync();
+        var store = CreateStore(Joel);
+        await store.AddAsync(feature, "keep.png", "image/png", Bytes("old"), screenMockup: true);
+        await store.AddAsync(feature, "drop.png", "image/png", Bytes("old"), screenMockup: true);
+        var keep = await store.StageAsync(feature, "keep.png", "image/png", Bytes("new"));
+        var drop = await store.StageAsync(feature, "drop.png", "image/png", Bytes("new"), screenMockup: false);
+        var fresh = await store.StageAsync(feature, "fresh.png", "image/png", Bytes("new"), screenMockup: true);
+        var plain = await store.StageAsync(feature, "plain.png", "image/png", Bytes("new"));
+
+        var committed = await store.CommitStagedAsync(feature, [keep, drop, fresh, plain]);
+
+        committed.Select(a => a.ScreenMockup).ShouldBe([true, false, true, false]);
+    }
+
+    [Test]
+    public async Task Commit_WhenStagedMarkIsRefused_ShouldChangeNothing()
+    {
+        var story = await ArrangeWorkItemAsync();
+        var store = CreateStore(Joel);
+        var old = await store.AddAsync(story, "home.png", "image/png", Bytes("old"));
+        var staged = await store.StageAsync(story, "home.png", "image/png", Bytes("new"), screenMockup: true);
+
+        var error = await Should.ThrowAsync<ApiException>(() => store.CommitStagedAsync(story, [staged]));
+
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+        (await store.ListAsync(story)).Select(a => a.Id).ShouldBe([old.Id]);
+    }
 }

@@ -11,13 +11,14 @@ using ShipLean.Core;
 namespace ShipLean.Application.Fakes.Attachments;
 
 // Attachment rows in memory, bytes in the injected IBlobStore under an opaque ref the store makes up (a re-import writes a new ref and swaps to it once the put succeeds). Arrange the work
-// items and users it knows with AddWorkItem and AddUser before use. Archiving marks the entry and leaves the blob.
+// items and users it knows with AddWorkItem (AddFeature for a Feature, the only item whose files can be marked as screen mock-ups) and AddUser before use. Archiving marks the entry and leaves the blob.
 // Publishes no events. An import never changes the archived mark.
 public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore blobs, TimeProvider time, IViewerZone viewerZone) : IAttachmentStore
 {
     private readonly object _gate = new();
     private readonly SemaphoreSlim _commits = new(1, 1);
     private readonly HashSet<Guid> _workItems = [];
+    private readonly HashSet<Guid> _features = [];
     private readonly Dictionary<Guid, UserRef> _users = [];
     private readonly List<Entry> _entries = [];
 
@@ -26,6 +27,15 @@ public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore
         lock (_gate)
         {
             _workItems.Add(workItemId);
+        }
+    }
+
+    public void AddFeature(Guid workItemId)
+    {
+        lock (_gate)
+        {
+            _workItems.Add(workItemId);
+            _features.Add(workItemId);
         }
     }
 
@@ -51,7 +61,7 @@ public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore
         }
     }
 
-    public async Task<AttachmentDto> AddAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, CancellationToken cancellationToken = default)
+    public async Task<AttachmentDto> AddAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, CancellationToken cancellationToken = default, bool? screenMockup = null)
     {
         var cleanName = RequireName(name);
         lock (_gate)
@@ -64,13 +74,19 @@ public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore
         var size = await blobs.PutAsync(storageRef, content, contentType, cancellationToken);
         lock (_gate)
         {
-            var entry = new Entry(id, workItemId, cleanName, contentType, size, storageRef, currentUser.Id, time.GetUtcNow(), _entries.Count) { Source = source };
+            var mark = ScreenMockupRules.Resolve(screenMockup, PreviousMark(workItemId, cleanName), _features.Contains(workItemId), cleanName, contentType);
+            foreach (var old in _entries.Where(e => e.WorkItemId == workItemId && !e.Archived && e.Name == cleanName))
+            {
+                old.Archived = true;
+            }
+
+            var entry = new Entry(id, workItemId, cleanName, contentType, size, storageRef, currentUser.Id, time.GetUtcNow(), _entries.Count) { Source = source, ScreenMockup = mark };
             _entries.Add(entry);
             return ToDto(entry);
         }
     }
 
-    public async Task<StagedAttachment> StageAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, long? maxBytes = null, CancellationToken cancellationToken = default)
+    public async Task<StagedAttachment> StageAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, long? maxBytes = null, CancellationToken cancellationToken = default, bool? screenMockup = null)
     {
         var cleanName = RequireName(name);
         lock (_gate)
@@ -81,7 +97,7 @@ public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore
         var storageRef = NewRef();
         await using var limited = maxBytes is { } max ? new CountingLimitStream(content, max) : null;
         var size = await blobs.PutAsync(storageRef, limited ?? content, contentType, cancellationToken);
-        return new StagedAttachment(Guid.NewGuid(), workItemId, cleanName, contentType, size, storageRef, false, null, source);
+        return new StagedAttachment(Guid.NewGuid(), workItemId, cleanName, contentType, size, storageRef, false, null, source, screenMockup);
     }
 
     // Commits one at a time. The hook runs first, on a transaction with no connection; the rows are applied under the gate only once it returns, so a throw changes nothing.
@@ -118,6 +134,7 @@ public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore
             lock (_gate)
             {
                 var names = staged.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+                var marks = staged.ToDictionary(s => s.Name, s => ScreenMockupRules.Resolve(s.ScreenMockup, PreviousMark(workItemId, s.Name), _features.Contains(workItemId), s.Name, s.ContentType), StringComparer.Ordinal);
                 foreach (var old in _entries.Where(e => e.WorkItemId == workItemId && !e.Archived && names.Contains(e.Name)))
                 {
                     old.Archived = true;
@@ -126,7 +143,7 @@ public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore
                 var added = new List<AttachmentDto>();
                 foreach (var row in staged)
                 {
-                    var entry = new Entry(row.Id, workItemId, row.Name, row.ContentType, row.SizeBytes, row.StorageRef, currentUser.Id, time.GetUtcNow(), _entries.Count) { Source = row.Source };
+                    var entry = new Entry(row.Id, workItemId, row.Name, row.ContentType, row.SizeBytes, row.StorageRef, currentUser.Id, time.GetUtcNow(), _entries.Count) { Source = row.Source, ScreenMockup = marks[row.Name] };
                     _entries.Add(entry);
                     added.Add(ToDto(entry));
                 }
@@ -154,6 +171,29 @@ public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore
         var blob = await blobs.GetAsync(storageRef, cancellationToken) ?? throw ApiException.NotFound("That attachment does not exist.");
         return (dto, blob);
     }
+
+    public Task<AttachmentDto> SetScreenMockupAsync(Guid id, bool screenMockup, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            var entry = Live(id);
+            if (entry.ScreenMockup != screenMockup)
+            {
+                if (screenMockup)
+                {
+                    ScreenMockupRules.RequireMarkable(_features.Contains(entry.WorkItemId), entry.Name, entry.ContentType);
+                }
+
+                entry.ScreenMockup = screenMockup;
+            }
+
+            return Task.FromResult(ToDto(entry));
+        }
+    }
+
+    // Call inside the lock: whether the live file of this name, if any, is marked.
+    private bool PreviousMark(Guid workItemId, string name)
+        => _entries.Any(e => e.WorkItemId == workItemId && !e.Archived && e.Name == name && e.ScreenMockup);
 
     public Task ArchiveAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -235,7 +275,7 @@ public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore
             entry.Id, entry.WorkItemId, entry.Name, entry.ContentType, entry.SizeBytes,
             entry.UploadedById is { } id && _users.TryGetValue(id, out var user) ? user : null,
             entry.CreatedAt, DisplayDate.Relative(entry.CreatedAt, time.GetUtcNow(), viewerZone.Zone), $"/api/attachments/{entry.Id}/content",
-            AttachmentKinds.Of(entry.Name, entry.ContentType), 0, entry.Source?.AgentName, entry.Source?.Via);
+            AttachmentKinds.Of(entry.Name, entry.ContentType), 0, entry.Source?.AgentName, entry.Source?.Via, null, entry.ScreenMockup);
 
     private sealed class Entry(Guid id, Guid workItemId, string name, string contentType, long sizeBytes, string storageRef, Guid? uploadedById, DateTimeOffset createdAt, int sequence)
     {
@@ -258,6 +298,8 @@ public sealed class InMemoryAttachmentStore(ICurrentUser currentUser, IBlobStore
         public int Sequence { get; } = sequence;
 
         public bool Archived { get; set; }
+
+        public bool ScreenMockup { get; set; }
 
         public AttachmentSource? Source { get; init; }
 

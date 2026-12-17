@@ -29,7 +29,8 @@ internal sealed record AttachmentRow(
     string? YouTubeVideoId,
     string? YouTubePrivacy,
     string? YouTubeFailure,
-    string? YouTubeWarning)
+    string? YouTubeWarning,
+    bool ScreenMockup)
 {
     public const string Columns =
         $"""
@@ -39,7 +40,7 @@ internal sealed record AttachmentRow(
         (SELECT count(*)::int FROM attachment r WHERE r.work_item_id = a.work_item_id AND r.name = a.name AND r.archived_at IS NOT NULL) AS replacedCount,
         a.sanitized,
         v.youtube_state AS youTubeState, v.youtube_video_id AS youTubeVideoId, v.youtube_privacy AS youTubePrivacy, v.youtube_failure AS youTubeFailure,
-        v.youtube_warning AS youTubeWarning
+        v.youtube_warning AS youTubeWarning, a.screen_mockup AS screenMockup
         """;
 
     public const string From = "FROM attachment a LEFT JOIN app_user u ON u.id = a.uploaded_by LEFT JOIN item_video v ON v.attachment_id = a.id";
@@ -52,7 +53,8 @@ internal sealed record AttachmentRow(
             AttachmentKinds.Of(Name, ContentType),
             ReplacedCount,
             AgentName, UploadedVia,
-            YouTubeOf());
+            YouTubeOf(),
+            ScreenMockup);
 
     private AttachmentYouTubeDto? YouTubeOf() => YouTubeState switch
     {
