@@ -30,7 +30,7 @@ export function MockupRow({
           <Link
             data-testid={ids.listRowKey}
             to={routePath('workItem', { key: projectKey, itemKey: feature.key })}
-            className="font-mono text-[length:var(--text-sm)] text-ink-muted hover:underline"
+            className="font-mono text-[length:var(--text-sm)] text-ink-muted hover:underline touch:inline-flex touch:min-h-[var(--touch-target)] touch:items-center"
           >
             {feature.key}
           </Link>
@@ -38,7 +38,7 @@ export function MockupRow({
         <Link
           data-testid={ids.listRowTitle}
           to={routePath('designMockup', { key: projectKey, itemKey: feature.key })}
-          className="text-[length:var(--text-md)] font-semibold text-ink hover:underline"
+          className="text-[length:var(--text-md)] font-semibold text-ink hover:underline touch:inline-flex touch:min-h-[var(--touch-target)] touch:items-center"
         >
           {feature.title}
         </Link>
