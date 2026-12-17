@@ -1,0 +1,33 @@
+import { settingsTestIds } from '../testIds';
+import { Panel } from './Panel';
+import type { TabProps } from './tabProps';
+
+export function DesignPanel({
+  projectKey,
+  draft,
+  setDraft,
+  readOnly,
+}: Pick<TabProps, 'draft' | 'setDraft' | 'readOnly'> & { projectKey: string }) {
+  return (
+    <Panel title="Design" badge="Admins only" testId={settingsTestIds.designPanel}>
+      <div className="grid gap-1 text-[length:var(--text-sm)]">
+        <label className="flex items-center gap-2 font-medium text-ink">
+          <input
+            type="checkbox"
+            data-testid={settingsTestIds.designEnabled}
+            className="touch:size-[var(--touch-target)]"
+            checked={draft.designEnabled}
+            disabled={readOnly}
+            onChange={(e) => setDraft((d) => ({ ...d, designEnabled: e.target.checked }))}
+          />
+          Show the design system in {projectKey}
+        </label>
+        <span className="max-w-xl text-ink-muted">
+          Adds Design to the navigation after Boards, shows screen mock-ups on Features, and turns
+          on <code className="font-mono">design_mockups</code> for agents. Off for a new project.
+          Turning it off hides them and deletes nothing: mock-ups stay on their Features.
+        </span>
+      </div>
+    </Panel>
+  );
+}

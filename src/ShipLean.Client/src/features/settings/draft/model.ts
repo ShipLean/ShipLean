@@ -38,6 +38,7 @@ export interface SettingsDraft {
   /** Severity 1 (critical) to 4 (low) to its weight, as typed; each must be a whole number of at least 1. */
   bugSeverityWeights: Record<SeverityKey, string>;
   meetingsEnabled: boolean;
+  designEnabled: boolean;
   members: DraftMember[];
   velocityWindow: string;
   velocityOverride: string;
@@ -96,6 +97,7 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
       '4': String(settings.general.bugSeverityWeights['4']),
     },
     meetingsEnabled: settings.general.meetingsEnabled,
+    designEnabled: settings.general.designEnabled,
     members: settings.members.map((m) => ({
       email: m.email,
       user: m.user,
@@ -227,6 +229,7 @@ export function toPut(draft: SettingsDraft, parsed: ParsedDraft): ProjectSetting
       holidayCountry: draft.holidayCountry === '' ? null : draft.holidayCountry,
       bugSeverityWeights: parsed.bugSeverityWeights,
       meetingsEnabled: draft.meetingsEnabled,
+      designEnabled: draft.designEnabled,
     },
     members: draft.members.filter((m) => !m.removed).map((m) => ({ email: m.email, role: m.role })),
     sprints: {
@@ -278,6 +281,7 @@ export function rebase(
       holidayCountry: mine('holidayCountry'),
       bugSeverityWeights: mine('bugSeverityWeights'),
       meetingsEnabled: mine('meetingsEnabled'),
+      designEnabled: mine('designEnabled'),
       velocityWindow: mine('velocityWindow'),
       velocityOverride: mine('velocityOverride'),
       sprintNaming: mine('sprintNaming'),
@@ -315,6 +319,9 @@ export function changesBetween(
   }
   if (base.meetingsEnabled !== draft.meetingsEnabled) {
     changes.push({ tab: 'general', label: 'Meetings' });
+  }
+  if (base.designEnabled !== draft.designEnabled) {
+    changes.push({ tab: 'general', label: 'Design' });
   }
   for (const member of draft.members) {
     const saved = base.members.find((m) => m.user.id === member.user.id);
