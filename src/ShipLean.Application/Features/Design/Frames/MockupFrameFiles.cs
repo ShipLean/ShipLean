@@ -3,7 +3,6 @@ using Agoda.IoC.Core;
 using Dapper;
 using Microsoft.AspNetCore.Http;
 using Npgsql;
-using ShipLean.Application.Features.WorkItemDetails.Attachments;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Attachments;
@@ -16,7 +15,7 @@ namespace ShipLean.Application.Features.Design.Frames;
 // access is checked again). The file needs no mark (a page links its sibling files by name). A token that is not live, an archived file,
 // a file that is not on the Feature and an agent session's run log to a non-admin all answer the same 404. The caller disposes the content.
 [RegisterPerRequest]
-public sealed class MockupFrameFiles(ITransferTokens tokens, IProjectAccess access, AttachmentStore store, IRunLogAttachments runLogs, NpgsqlDataSource dataSource)
+public sealed class MockupFrameFiles(ITransferTokens tokens, IProjectAccess access, IAttachmentStore store, IRunLogAttachments runLogs, NpgsqlDataSource dataSource)
 {
     private const string NotValid = "That mock-up link is not valid.";
 
@@ -40,7 +39,7 @@ public sealed class MockupFrameFiles(ITransferTokens tokens, IProjectAccess acce
             throw ApiException.NotFound(NotValid);
         }
 
-        var (attachment, content, _) = await store.OpenServedAsync(attachmentId, cancellationToken);
+        var (attachment, content) = await store.OpenAsync(attachmentId, cancellationToken);
         return (attachment, content);
     }
 }
