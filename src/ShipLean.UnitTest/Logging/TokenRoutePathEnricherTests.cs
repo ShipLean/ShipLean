@@ -42,6 +42,22 @@ public sealed class TokenRoutePathEnricherTests
         logged.ShouldBe(TokenPath);
     }
 
+    [Test]
+    public void Enrich_WhenMockupPathUnmatched_ShouldNotLogTheToken()
+    {
+        var logged = LoggedRequestPath("/api/mockups/mockup-token-9f3a1c/a/b", routeTemplate: null);
+
+        logged.ShouldBe("/api/mockups/{token}");
+    }
+
+    [Test]
+    public void Enrich_WhenMockupPathMatched_ShouldNotLogTheToken()
+    {
+        var logged = LoggedRequestPath("/api/mockups/mockup-token-9f3a1c/dashboard.css", "api/mockups/{token}/{name}");
+
+        logged.ShouldBe("/api/mockups/{token}");
+    }
+
     private static object? LoggedRequestPath(string requestPath, string? routeTemplate)
     {
         var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };

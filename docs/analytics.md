@@ -394,7 +394,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `meetings.setting_changed` |  | from SHIP-2339: the Meetings switch on the General settings tab (property `enabled`: `true` when turned on, `false` when turned off; read the on/off counts next to `meeting.added` in the same weeks) |
 | `design.setting_changed` |  | from SHIP-2473: the Design switch on the General settings tab (property `enabled`: `true` when turned on, `false` when turned off; read the on/off counts next to the weekly views of the two Design routes for the 4 weeks after a project turns Design on) |
 | `attachment.mockup_marked` | `mark_attachment` | `Attachments.ScreenMockup`; from SHIP-2473: a file marked or unmarked as a screen mock-up (property `enabled`: `true` when marked, on the web only; the MCP tool records the event without properties); read the first mark per Feature per week next to Features created |
-| `design.mockup_opened` |  | from SHIP-2473: a Feature's mock-ups opened in the viewer (the frame route); read next to the weekly views of Design › Mock-ups |
+| `design.mockup_opened` |  | `MockupFrame.Open`; from SHIP-2473: a Feature's mock-ups opened in the viewer (the frame route); read next to the weekly views of Design › Mock-ups |
 | `design.mockups_listed` | `design_mockups` | from SHIP-2473: an agent listing a project's mock-ups; read next to `attachment.mockup_marked` in the same weeks |
 
 `TaskChanges.Section` (the Task page's Changes section) is untracked: the Task page view already counts it. `task_commits.added` also counts commits sent by `report_task` once that tool adds them through the same writer.

@@ -56,6 +56,7 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.AttachmentVideoPlayed), "AttachmentVideo.Play");
         Add(ActionUsage.Track(UsageEventNames.AttachmentArchived), "Attachments.Archive");
         Add(ActionUsage.Track(UsageEventNames.AttachmentMockupMarked), "Attachments.ScreenMockup");
+        Add(ActionUsage.Track(UsageEventNames.DesignMockupOpened), "MockupFrame.Open");
         Add(ActionUsage.Track(UsageEventNames.LinkAdded), "WorkItemLinks.Add");
         Add(ActionUsage.Track(UsageEventNames.LinkCardAdded), "LinkCards.Add");
         Add(ActionUsage.Track(UsageEventNames.LinkCardEdited), "LinkCards.Edit");
@@ -210,6 +211,7 @@ public static class ActionUsageMap
             "AuthorizationServerMetadata.Get",
             "Uploads.Upload",
             "Downloads.Download",
+            "MockupFiles.Serve",
             "LinkCardImages.Favicon",
             "LinkCardImages.Image");
         Add(ActionUsage.Untracked("Anonymous, one-time upload token: the delivery that follows publishes SprintDemoChanged, and the demo's creation is counted by SprintDemo.Create."), "DemoUpload.Upload");

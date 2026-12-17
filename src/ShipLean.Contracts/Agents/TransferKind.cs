@@ -9,4 +9,5 @@ public enum TransferKind
     AgentLog,
     Video,
     VideoThumbnail,
+    MockupFrame,
 }
