@@ -9,6 +9,11 @@ const groupIds = {
   file: ids.railGroupFile,
 } as const;
 
+export type RailGroupKind = AttachmentKind | 'mockup';
+
+const groupTestId = (kind: RailGroupKind) =>
+  kind === 'mockup' ? ids.railGroupMockup : groupIds[kind];
+
 export function RailGroup({
   kind,
   title,
@@ -21,7 +26,7 @@ export function RailGroup({
   retryingYouTube,
   onRetryYouTube,
 }: {
-  kind: AttachmentKind;
+  kind: RailGroupKind;
   title: string;
   hint: string;
   attachments: AttachmentDto[];
@@ -34,7 +39,7 @@ export function RailGroup({
   onRetryYouTube: (attachment: AttachmentDto) => void;
 }) {
   return (
-    <div data-testid={groupIds[kind]} data-kind={kind} className="grid">
+    <div data-testid={groupTestId(kind)} data-kind={kind} className="grid">
       <div className="flex items-center justify-between px-2 pt-2 pb-1 text-[length:var(--text-xs)] text-ink-muted">
         <span className="font-semibold tracking-wide uppercase">{title}</span>
         <span>{hint}</span>

@@ -8,6 +8,7 @@ import { GoalSection } from './goal/GoalSection';
 import { FeatureHistory } from './history/FeatureHistory';
 import { FeatureLinksSection } from './links/FeatureLinksSection';
 import { FeatureLog } from './log/FeatureLog';
+import { FeatureMockupsStrip } from './mockups/FeatureMockupsStrip';
 import { StatusBand } from './statusBand/StatusBand';
 import { FeatureFieldsStrip } from './strip/FeatureFieldsStrip';
 import { featureTestIds as ids } from './testIds';
@@ -49,6 +50,7 @@ export function FeatureForm({
             <GoalSection {...region} />
             <DecisionsSection item={{ ...region.item, projectKey: region.projectKey }} />
             {description}
+            <FeatureMockupsStrip {...region} />
             <FeatureLinksSection {...region} />
             <StoriesAndBugs {...region} />
             <FeatureTimelineSection {...region} />

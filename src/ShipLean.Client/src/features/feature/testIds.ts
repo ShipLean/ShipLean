@@ -138,6 +138,22 @@ export const featureTestIds = {
   childAddCancel: 'feature-child-add-cancel',
   childAddError: 'feature-child-add-error',
 
+  // Design › Mock-ups: the rail group, the strip and the drop dialog's tick
+  railGroupMockup: 'feature-rail-group-mockup',
+  railItemMockupToggle: 'feature-rail-item-mockup-toggle',
+  railMockupHint: 'feature-rail-mockup-hint',
+  railMockupMore: 'feature-rail-mockup-more',
+  mockupStrip: 'feature-mockup-strip',
+  mockupStripCount: 'feature-mockup-strip-count',
+  mockupStripFilm: 'feature-mockup-strip-film',
+  mockupStripScreen: 'feature-mockup-strip-screen',
+  mockupStripMore: 'feature-mockup-strip-more',
+  mockupStripAdd: 'feature-mockup-strip-add',
+  mockupStripOpen: 'feature-mockup-strip-open',
+  dropMockupTick: 'feature-drop-mockup-tick',
+  dropMockupHint: 'feature-drop-mockup-hint',
+  dropPairNote: 'feature-drop-pair-note',
+
   // SHIP-2082 sprint on the touch child row
   childSprint: 'feature-child-sprint',
 } as const;

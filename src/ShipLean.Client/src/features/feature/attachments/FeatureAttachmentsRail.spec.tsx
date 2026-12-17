@@ -5,6 +5,7 @@ import { stubComments } from '../../workItem/ct/stubDetails';
 import { attachment, stubSide, videoAttachment } from '../../workItem/ct/stubSide';
 import { WorkItemFormHarness } from '../../workItem/ct/WorkItemFormHarness';
 import { componentTestIds } from '../../../components/testIds';
+import { stubDesignOn } from '../ct/stubDesign';
 import { feature, stubFeature } from '../ct/stubFeature';
 import { featureTestIds as ids } from '../testIds';
 import type { FeatureStubOptions } from '../ct/stubFeature';
@@ -204,4 +205,57 @@ test('AttachmentsRail_WhenAttachSameName_ShouldShowReplaceOutcome', async ({ mou
   await expect(outcome.getByTestId(ids.dropOutcomeMessage)).toHaveText(
     'Replaces the existing file.',
   );
+});
+
+const marked = [
+  {
+    ...attachment('s1', 'dashboard-light.png', priya, 4096),
+    kind: 'image' as const,
+    screenMockup: true,
+  },
+  {
+    ...attachment('s2', 'dashboard.html', priya, 2048),
+    contentType: 'text/html',
+    screenMockup: true,
+  },
+  ...attached,
+];
+
+async function stubMarked(page: StubbedPage, designOn: boolean) {
+  await stubApi(page, feature);
+  await stubSide(page, priya, marked, []);
+  await stubComments(page, priya, []);
+  await stubFeature(page);
+  await stubDesignOn(page, designOn);
+}
+
+test('AttachmentsRail_WhenDesignOnAndFilesMarked_ShouldListThemFirstInScreenMockups', async ({
+  mount,
+  page,
+}) => {
+  await stubMarked(page, true);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  const rail = screen.getByTestId(ids.attachmentsRail);
+  const group = rail.getByTestId(ids.railGroupMockup);
+  await expect(group).toContainText('Screen mock-ups');
+  await expect(group).toContainText('2 files');
+  await expect(group).toContainText('dashboard-light.png');
+  await expect(group).toContainText('dashboard.html');
+  await expect(rail.getByTestId(ids.railGroupImage)).not.toContainText('dashboard-light.png');
+  await expect(rail.locator('[data-testid^="feature-rail-group-"]').first()).toHaveAttribute(
+    'data-testid',
+    ids.railGroupMockup,
+  );
+  await expect(screen.getByTestId(ids.railCount)).toHaveText('5');
+});
+
+test('AttachmentsRail_WhenDesignOff_ShouldGroupAsBefore', async ({ mount, page }) => {
+  await stubMarked(page, false);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  const rail = screen.getByTestId(ids.attachmentsRail);
+  await expect(rail.getByTestId(ids.railGroupMockup)).toHaveCount(0);
+  await expect(rail.getByTestId(ids.railGroupImage)).toContainText('dashboard-light.png');
+  await expect(rail.getByTestId(ids.railGroupFile)).toContainText('dashboard.html');
 });
