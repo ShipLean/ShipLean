@@ -14,9 +14,20 @@ public sealed class TokenRoutePathEnricher(Func<Endpoint?> currentEndpoint) : IL
 {
     public const string PropertyName = "RequestPath";
     public const string TokenParameter = "token";
+    public const string MockupPathPrefix = "/api/mockups/";
+    public const string MockupRedacted = "/api/mockups/{token}";
 
     public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
     {
+        // The mock-up route's token is in the path of an unmatched request too (/api/mockups/<token>/a/b falls to the catch-all).
+        if (logEvent.Properties.TryGetValue(PropertyName, out var logged)
+            && logged is ScalarValue { Value: string path }
+            && path.StartsWith(MockupPathPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            logEvent.AddOrUpdateProperty(new LogEventProperty(PropertyName, new ScalarValue(MockupRedacted)));
+            return;
+        }
+
         if (currentEndpoint() is not RouteEndpoint { RoutePattern: var pattern }
             || pattern.GetParameter(TokenParameter) is null)
         {

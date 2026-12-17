@@ -110,6 +110,7 @@ public sealed class TransferTokens(NpgsqlDataSource dataSource, TimeProvider clo
         TransferKind.AgentLog => "agentLog",
         TransferKind.Video => "video",
         TransferKind.VideoThumbnail => "videoThumbnail",
+        TransferKind.MockupFrame => "mockupFrame",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }
