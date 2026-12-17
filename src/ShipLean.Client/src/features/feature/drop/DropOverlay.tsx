@@ -4,6 +4,7 @@ import { Dialog } from '../../../components/Dialog';
 import { formatSize } from '../../workItem/side/fileSize';
 import { limitsNote } from '../attachments/attachmentGroups';
 import { featureTestIds as ids } from '../testIds';
+import { pairsLightDark } from './pairsLightDark';
 
 export interface DropEntry {
   file: File;
@@ -28,18 +29,21 @@ export function DropOverlay({
   entries,
   uploading,
   onUpload,
+  mockups,
   onCancel,
 }: {
   itemKey: string;
   entries: DropEntry[];
   uploading: boolean;
   onUpload: () => void;
-  // TODO: draw the Screen mock-up tick and the pairing note from these; until then the dialog ignores them.
   mockups: { offered: boolean; checked: boolean; onChange: (checked: boolean) => void };
   onCancel: () => void;
 }) {
   const { touch } = useTouchShell();
   const allowed = entries.filter(isUploadable).length;
+  const pairs =
+    mockups.offered &&
+    pairsLightDark(entries.map((entry) => ({ name: entry.file.name, type: entry.file.type })));
   return (
     <Dialog
       title={touch ? `Attach to ${itemKey}` : `Drop to attach to ${itemKey}`}
@@ -67,6 +71,26 @@ export function DropOverlay({
       }
     >
       <div data-testid={ids.dropOverlay} className="grid gap-2">
+        {mockups.offered ? (
+          <label className="grid grid-cols-[18px_minmax(0,1fr)] items-start gap-2 rounded-md border border-signal bg-signal-soft px-3 py-2.5 text-[length:var(--text-sm)] text-ink">
+            <input
+              type="checkbox"
+              data-testid={ids.dropMockupTick}
+              checked={mockups.checked}
+              onChange={(event) => mockups.onChange(event.target.checked)}
+              className="mt-[3px] touch:size-5 accent-signal"
+            />
+            <span className="grid gap-0.5">
+              <b className="font-semibold">These are screen mock-ups</b>
+              <span
+                data-testid={ids.dropMockupHint}
+                className="text-[length:var(--text-xs)] text-ink-muted"
+              >
+                They show on this Feature and under Design › Mock-ups.
+              </span>
+            </span>
+          </label>
+        ) : null}
         {entries.map((entry) => (
           <div
             key={entry.file.name}
@@ -104,6 +128,15 @@ export function DropOverlay({
             ) : null}
           </div>
         ))}
+        {pairs ? (
+          <p
+            data-testid={ids.dropPairNote}
+            className="m-0 text-[length:var(--text-sm)] text-ink-muted"
+          >
+            A light and a dark picture with the same name become one screen that follows the
+            viewer's theme.
+          </p>
+        ) : null}
         <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">{limitsNote}</p>
       </div>
     </Dialog>
