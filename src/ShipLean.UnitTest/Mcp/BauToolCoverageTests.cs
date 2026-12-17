@@ -88,6 +88,9 @@ public class BauToolCoverageTests
         // Lists meetings, never work items.
         ["list_meetings"] = Kind.NoItems,
         ["update_meeting"] = Kind.ByKeyOnly,
+        ["mark_attachment"] = Kind.ByKeyOnly,
+        // Lists Features with marked files; a Feature is never a bau item or a meeting.
+        ["design_mockups"] = Kind.ListsItems,
     };
 
     private static IReadOnlyList<string> ToolNames()

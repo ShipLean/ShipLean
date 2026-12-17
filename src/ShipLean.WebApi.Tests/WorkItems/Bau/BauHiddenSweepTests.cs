@@ -209,6 +209,8 @@ public class BauHiddenSweepTests : McpFixture
             // Its lists (dots, longest, period tasks, left out) come from tasks only (type 'task'), so a bau item cannot reach them;
             // the control is the project itself, which every answer names.
             ("inspection_metrics", """{"project":"SHIP","range":"all"}""", "SHIP"),
+            // The seeded SHIP-104 has marked mock-ups; Features only, so a bau item or a meeting cannot reach it.
+            ("design_mockups", """{"project":"SHIP"}""", "SHIP-104"),
         };
 
         foreach (var (tool, arguments, control) in calls)
