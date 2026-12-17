@@ -3,6 +3,7 @@ using Microsoft.Net.Http.Headers;
 using ShipLean.Application.Features.WorkItemDetails.Attachments;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Attachments;
+using ShipLean.Contracts.Design;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Usage;
 using ShipLean.WebApi.Infrastructure;
@@ -39,6 +40,14 @@ public sealed class AttachmentsController(AttachmentEndpoints endpoints, ICurren
         AttachmentKind.Video => "video",
         _ => "file",
     };
+
+    // Marks or unmarks a picture or HTML page on a Feature as a screen mock-up. It works whether or not Design is on.
+    [HttpPost("screen-mockup")]
+    [ProducesResponseType<AttachmentDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    public Task<AttachmentDto> ScreenMockup(Guid id, ScreenMockupRequest body, CancellationToken cancellationToken)
+        => endpoints.SetScreenMockupAsync(id, body.ScreenMockup, cancellationToken);
 
     [HttpPost("archive")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

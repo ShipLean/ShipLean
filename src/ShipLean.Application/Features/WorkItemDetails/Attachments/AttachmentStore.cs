@@ -46,7 +46,7 @@ public sealed class AttachmentStore(
         return [.. rows.Select(r => r.ToDto(clock.GetUtcNow(), viewerZone.Zone))];
     }
 
-    public async Task<AttachmentDto> AddAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, CancellationToken cancellationToken = default)
+    public async Task<AttachmentDto> AddAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, CancellationToken cancellationToken = default, bool? screenMockup = null)
     {
         var cleanName = RequireName(name);
         var type = StoredContentType(contentType, cleanName);
@@ -57,7 +57,7 @@ public sealed class AttachmentStore(
         var (size, storedType, sanitized) = await PutAsync(storageRef, content, cleanName, type, limits.MaxBytes, cancellationToken);
         type = storedType;
         var searchText = await SearchTextAsync(storageRef, cleanName, type, size, cancellationToken);
-        var row = new NewAttachment(id, workItemId, cleanName, type, size, storageRef, sanitized, searchText, source);
+        var row = new NewAttachment(id, workItemId, cleanName, type, size, storageRef, sanitized, searchText, source, screenMockup);
         AttachmentRow added;
         try
         {
@@ -159,7 +159,7 @@ public sealed class AttachmentStore(
         return id;
     }
 
-    public async Task<StagedAttachment> StageAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, long? maxBytes = null, CancellationToken cancellationToken = default)
+    public async Task<StagedAttachment> StageAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, long? maxBytes = null, CancellationToken cancellationToken = default, bool? screenMockup = null)
     {
         var cleanName = RequireName(name);
         var type = StoredContentType(contentType, cleanName);
@@ -172,7 +172,7 @@ public sealed class AttachmentStore(
         var storageRef = NewRef();
         var (size, storedType, sanitized) = await PutAsync(storageRef, content, cleanName, type, maxBytes ?? limits.MaxBytes, cancellationToken);
         var searchText = await SearchTextAsync(storageRef, cleanName, storedType, size, cancellationToken);
-        return new StagedAttachment(Guid.NewGuid(), workItemId, cleanName, storedType, size, storageRef, sanitized, searchText, source);
+        return new StagedAttachment(Guid.NewGuid(), workItemId, cleanName, storedType, size, storageRef, sanitized, searchText, source, screenMockup);
     }
 
     public async Task<IReadOnlyList<AttachmentDto>> CommitStagedAsync(Guid workItemId, IReadOnlyList<StagedAttachment> staged, Func<DbTransaction, CancellationToken, Task>? inTransaction = null, CancellationToken cancellationToken = default)
@@ -233,12 +233,16 @@ public sealed class AttachmentStore(
         }
 
         var now = clock.GetUtcNow();
+        var isFeature = await IsFeatureAsync(connection, transaction, workItemId, cancellationToken);
+        var previous = await LiveMarksAsync(connection, transaction, workItemId, names, cancellationToken);
+        var marks = staged.Select(s => ScreenMockupRules.Resolve(s.ScreenMockup, previous.Contains(s.Name), isFeature, s.Name, s.ContentType)).ToArray();
         await connection.ExecuteAsync(new CommandDefinition(
             "UPDATE attachment SET archived_at = @now WHERE work_item_id = @workItemId AND name = ANY(@names) AND archived_at IS NULL",
             new { workItemId, names, now }, transaction, cancellationToken: cancellationToken));
-        foreach (var row in staged)
+        for (var i = 0; i < staged.Count; i++)
         {
-            await InsertAsync(connection, transaction, new NewAttachment(row.Id, row.WorkItemId, row.Name, row.ContentType, row.SizeBytes, row.StorageRef, row.Sanitized, row.SearchText, row.Source), now, cancellationToken);
+            var row = staged[i];
+            await InsertAsync(connection, transaction, new NewAttachment(row.Id, row.WorkItemId, row.Name, row.ContentType, row.SizeBytes, row.StorageRef, row.Sanitized, row.SearchText, row.Source, row.ScreenMockup), marks[i], now, cancellationToken);
         }
 
         if (inTransaction is not null)
@@ -254,16 +258,16 @@ public sealed class AttachmentStore(
         return [.. staged.Select(s => rows[s.Id])];
     }
 
-    private async Task InsertAsync(NpgsqlConnection connection, DbTransaction transaction, NewAttachment row, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task InsertAsync(NpgsqlConnection connection, DbTransaction transaction, NewAttachment row, bool screenMockup, DateTimeOffset now, CancellationToken cancellationToken)
         => await connection.ExecuteAsync(new CommandDefinition(
             """
-            INSERT INTO attachment (id, work_item_id, name, content_type, size_bytes, storage_ref, uploaded_by, created_at, search_text, agent_name, uploaded_via, sanitized)
-            VALUES (@id, @workItemId, @name, @type, @size, @storageRef, @uploader, @now, @searchText, @agentName, @via, @sanitized)
+            INSERT INTO attachment (id, work_item_id, name, content_type, size_bytes, storage_ref, uploaded_by, created_at, search_text, agent_name, uploaded_via, sanitized, screen_mockup)
+            VALUES (@id, @workItemId, @name, @type, @size, @storageRef, @uploader, @now, @searchText, @agentName, @via, @sanitized, @screenMockup)
             """,
             new
             {
                 row.Id, row.WorkItemId, row.Name, type = row.ContentType, size = row.Size, row.StorageRef, uploader = currentUser.Id, now,
-                row.SearchText, agentName = row.Source?.AgentName, via = row.Source?.Via, row.Sanitized,
+                row.SearchText, agentName = row.Source?.AgentName, via = row.Source?.Via, row.Sanitized, screenMockup,
             },
             transaction, cancellationToken: cancellationToken));
 
@@ -287,15 +291,62 @@ public sealed class AttachmentStore(
         }
 
         await RefuseRunLogNameAsync(connection, transaction, row.WorkItemId, [row.Name], cancellationToken);
+        var isFeature = await IsFeatureAsync(connection, transaction, row.WorkItemId, cancellationToken);
+        var previous = await LiveMarksAsync(connection, transaction, row.WorkItemId, [row.Name], cancellationToken);
+        var screenMockup = ScreenMockupRules.Resolve(row.ScreenMockup, previous.Contains(row.Name), isFeature, row.Name, row.ContentType);
         await connection.ExecuteAsync(new CommandDefinition(
             "UPDATE attachment SET archived_at = @now WHERE work_item_id = @workItemId AND name = @name AND archived_at IS NULL",
             new { row.WorkItemId, row.Name, now = clock.GetUtcNow() }, transaction, cancellationToken: cancellationToken));
-        await InsertAsync(connection, transaction, row, clock.GetUtcNow(), cancellationToken);
+        await InsertAsync(connection, transaction, row, screenMockup, clock.GetUtcNow(), cancellationToken);
         // Read before the commit releases the lock: afterwards a racing upload of the same name could already have replaced this row.
         var stored = await connection.QuerySingleAsync<AttachmentRow>(new CommandDefinition(SelectLive, new { row.Id }, transaction, cancellationToken: cancellationToken));
         await transaction.CommitAsync(cancellationToken);
         return stored;
     }
+
+    public async Task<AttachmentDto> SetScreenMockupAsync(Guid id, bool screenMockup, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var workItemId = await connection.ExecuteScalarAsync<Guid?>(new CommandDefinition(
+            "SELECT work_item_id FROM attachment WHERE id = @id AND archived_at IS NULL", new { id }, cancellationToken: cancellationToken))
+            ?? throw ApiException.NotFound("That attachment does not exist.");
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "SELECT id FROM work_item WHERE id = @workItemId FOR NO KEY UPDATE", new { workItemId }, transaction, cancellationToken: cancellationToken));
+        // Read again under the item lock: a racing replace may have archived the row.
+        var row = await connection.QuerySingleOrDefaultAsync<AttachmentRow>(new CommandDefinition(SelectLive, new { id }, transaction, cancellationToken: cancellationToken))
+            ?? throw ApiException.NotFound("That attachment does not exist.");
+        var changed = row.ScreenMockup != screenMockup;
+        if (changed)
+        {
+            if (screenMockup)
+            {
+                ScreenMockupRules.RequireMarkable(await IsFeatureAsync(connection, transaction, workItemId, cancellationToken), row.Name, row.ContentType);
+            }
+
+            await connection.ExecuteAsync(new CommandDefinition(
+                "UPDATE attachment SET screen_mockup = @screenMockup WHERE id = @id", new { id, screenMockup }, transaction, cancellationToken: cancellationToken));
+            row = row with { ScreenMockup = screenMockup };
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        if (changed)
+        {
+            await PublishChangedAsync(connection, workItemId, cancellationToken);
+        }
+
+        return row.ToDto(clock.GetUtcNow(), viewerZone.Zone);
+    }
+
+    private static async Task<bool> IsFeatureAsync(NpgsqlConnection connection, DbTransaction transaction, Guid workItemId, CancellationToken cancellationToken)
+        => await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT type = 'feature' FROM work_item WHERE id = @workItemId", new { workItemId }, transaction, cancellationToken: cancellationToken));
+
+    // The names among these that have a live marked file: what a replacement without a value carries forward.
+    private static async Task<HashSet<string>> LiveMarksAsync(NpgsqlConnection connection, DbTransaction transaction, Guid workItemId, string[] names, CancellationToken cancellationToken)
+        => [.. await connection.QueryAsync<string>(new CommandDefinition(
+            "SELECT name FROM attachment WHERE work_item_id = @workItemId AND name = ANY(@names) AND archived_at IS NULL AND screen_mockup",
+            new { workItemId, names }, transaction, cancellationToken: cancellationToken))];
 
     // D10: a live attachment referenced by agent_session.run_log_attachment_id is an admin-only run log. An upload of the same name would archive
     // it (the name is fixed and session ids are visible to members), so any upload but the agent-log link's own is refused. Runs under the item lock.
@@ -314,7 +365,7 @@ public sealed class AttachmentStore(
         }
     }
 
-    private sealed record NewAttachment(Guid Id, Guid WorkItemId, string Name, string ContentType, long Size, string StorageRef, bool Sanitized, string? SearchText, AttachmentSource? Source);
+    private sealed record NewAttachment(Guid Id, Guid WorkItemId, string Name, string ContentType, long Size, string StorageRef, bool Sanitized, string? SearchText, AttachmentSource? Source, bool? ScreenMockup);
 
     // A Markdown file over this size is stored but not searchable by its text.
     private const long MaxSearchTextBytes = 1024 * 1024;

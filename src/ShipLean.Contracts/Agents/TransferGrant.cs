@@ -2,7 +2,7 @@ namespace ShipLean.Contracts.Agents;
 
 // What a live transfer token lets its holder do: AttachmentId is set for a download. UserId is who asked for the URL,
 // AgentStamp the agent as it was then (AgentStamp.Of), ContentType what the agent declared. SessionId is set for an agentLog token,
-// VideoId for a video token.
+// VideoId for a video token. ScreenMockup is the mark an upload token applies (null keeps the mark of the file it replaces).
 public sealed record TransferGrant(
     TransferKind Kind,
     Guid WorkItemId,
@@ -13,4 +13,5 @@ public sealed record TransferGrant(
     string AgentStamp,
     DateTimeOffset ExpiresAt,
     Guid? SessionId,
-    Guid? VideoId = null);
+    Guid? VideoId = null,
+    bool? ScreenMockup = null);
