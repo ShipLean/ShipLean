@@ -126,6 +126,18 @@ public class MockupFrameServeTests : MockupFrameHost
     public async Task Serve_WhenPathHasMoreSegments_ShouldCarryTheSandboxHeadersToo()
     {
         var baseUrl = await MintAsync();
+        using var client = ShipLean.WebApi.Tests.Auth.AuthClient.Create(Host, sendClientHeader: false);
+
+        using var response = await client.GetAsync(baseUrl + "a/b");
+
+        response.StatusCode.ShouldBe(NotFound);
+        ShouldCarrySandboxHeaders(response);
+    }
+
+    [Test]
+    public async Task Serve_WhenNameHasAnEscapedSlash_ShouldBeNotFoundWithTheSameHeaders()
+    {
+        var baseUrl = await MintAsync();
 
         using var response = await GetFileAsync(baseUrl, "a/b");
 
