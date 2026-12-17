@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { useFeatureMockups } from '../../design/designQueries';
+import { useDesignOn } from '../../feature/mockups/useDesignOn';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { storiesAndBugsOf } from '../../feature/children/storiesAndBugs';
 import { featureTestIds } from '../../feature/testIds';
@@ -40,7 +42,15 @@ function useCounts(item: WorkItemDto) {
   }).data;
   // An action item's Why this exists reads the same query the section does, so the Why chip costs no request.
   const why = useRetroAction(item.projectId, item.id, item.type.id === 'action').data;
+  // The Mock-ups chip reads the strip's own query, and only for a Feature with Design on.
+  const designOn = useDesignOn(item.projectId);
+  const mockups = useFeatureMockups(
+    item.projectId,
+    item.key,
+    designOn && item.type.id === 'feature',
+  ).data;
   return {
+    mockups: mockups ? String(mockups.pages.length + mockups.screens.length) : undefined,
     why: countOf(why?.points),
     comments: countOf(comments),
     attachments: countOf(attachments),
@@ -58,6 +68,12 @@ function chipsOf(item: WorkItemDto, draft: Draft, counts: ReturnType<typeof useC
     return [
       { id: 'goal', label: 'Goal', testId: featureTestIds.goal },
       { id: 'description', label: 'Description', testId: ids.description },
+      {
+        id: 'mockups',
+        label: 'Mock-ups',
+        testId: featureTestIds.mockupStrip,
+        count: counts.mockups,
+      },
       { id: 'links', label: 'Links', testId: featureTestIds.links, count: links },
       {
         id: 'storiesAndBugs',
