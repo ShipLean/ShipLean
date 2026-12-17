@@ -11,16 +11,18 @@ export function DesignMockupsList({ project }: { project: ProjectDto }) {
   const mockups = useDesignMockups(project.id);
   const [params, setParams] = useSearchParams();
   if (mockups.data === undefined) return null;
-  const label = parseMockupsLabel(params);
+  // A ?label= with no rows under it (it has no filter button) falls back to All, so the filter and the list agree.
+  const asked = parseMockupsLabel(params);
+  const label = asked !== null && mockups.data.counts[asked] > 0 ? asked : null;
   const rows = mockups.data.features.filter((feature) => label === null || feature.label === label);
   return (
-    <div className="flex flex-col">
+    <div className="-m-4 flex flex-col">
       <MockupsToolbar
         counts={mockups.data.counts}
         label={label}
         onLabel={(next) => setParams(withMockupsLabel(params, next))}
       />
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-3 p-4 touch:p-3">
         {rows.length === 0 ? (
           <p data-testid={designTestIds.listEmpty} className="m-0 text-ink-muted">
             No mock-ups yet. Attach a picture or an HTML page to a Feature and mark it as a screen

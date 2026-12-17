@@ -51,9 +51,12 @@ test('List_ShouldShowOneRowPerFeatureWithLabelKeyTitleAndCounts', async ({ mount
   await expect(row.getByTestId(ids.listRowLabel)).toHaveText('Proposed');
   await expect(row.getByTestId(ids.listRowKey)).toHaveText('SHIP-104');
   await expect(row.getByTestId(ids.listRowTitle)).toHaveText('Dashboard widgets');
-  await expect(row.getByTestId(ids.listRowMeta)).toHaveText(
-    '2 screens, 1 pagelast added Mon 14 Dec',
-  );
+  const meta = row.getByTestId(ids.listRowMeta);
+  await expect(meta).toContainText('2 screens, 1 page');
+  await expect(meta).toContainText('·');
+  await expect(meta).toContainText('last added Mon 14 Dec');
+  await expect(meta).toHaveCSS('font-size', '11px');
+  await expect(meta).toHaveCSS('column-gap', '8px');
 });
 
 test('List_WhenFilterShipped_ShouldShowOnlyShippedAndKeepItInTheUrl', async ({ mount, page }) => {
@@ -88,7 +91,30 @@ test('List_WhenMoreScreensThanShown_ShouldShowPlusN', async ({ mount, page }) =>
 
 test('List_WhenDropped_ShouldFadeTheFilm', async ({ mount, page }) => {
   await open(page, mount, [{ ...withPictures(proposed), label: 'dropped' }]);
-  await expect(page.getByTestId(ids.listRowFilm)).toHaveClass(/opacity-55/);
+  await expect(page.getByTestId(ids.listRowFilm)).toHaveCSS('opacity', '0.55');
+});
+
+test('List_WhenShippedOrDropped_ShouldUseTheShorterFilm', async ({ mount, page }) => {
+  const features = [
+    withPictures(proposed),
+    { ...withPictures(proposed), id: 'a', key: 'SHIP-201', label: 'shipped' as const },
+    { ...withPictures(proposed), id: 'b', key: 'SHIP-202', label: 'dropped' as const },
+  ];
+  await open(page, mount, features);
+  const films = page.getByTestId(ids.listRowFilm);
+  await expect(films.nth(0)).toHaveCSS('height', '132px');
+  await expect(films.nth(1)).toHaveCSS('height', '84px');
+  await expect(films.nth(2)).toHaveCSS('height', '84px');
+});
+
+test('List_WhenLabelInTheUrlHasNoRows_ShouldShowAllWithAllPressed', async ({ mount, page }) => {
+  await open(page, mount, [withPictures(proposed), shipped], '?label=dropped');
+  await expect(page.getByTestId(ids.listRow)).toHaveCount(2);
+  await expect(page.getByTestId(ids.listEmpty)).toHaveCount(0);
+  await expect(page.getByTestId(ids.listFilterOption).filter({ hasText: 'All' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
 
 test('List_WhenEmpty_ShouldShowTheEmptyState', async ({ mount, page }) => {

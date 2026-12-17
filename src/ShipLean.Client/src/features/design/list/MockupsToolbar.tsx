@@ -53,7 +53,7 @@ export function MockupsToolbar({
             data-testid={ids.listFilterOption}
             data-value={option.id}
             aria-pressed={label === option.id}
-            className={`${button} phone:hidden`}
+            className={`${button} touch:hidden`}
             onClick={() => onLabel(option.id)}
           >
             {option.words}

@@ -44,9 +44,10 @@ export function MockupRow({
         </Link>
         <span
           data-testid={ids.listRowMeta}
-          className="flex flex-wrap gap-x-2.5 text-[length:var(--text-sm)] text-ink-muted"
+          className="flex flex-wrap items-center gap-2 text-[length:var(--text-xs)] text-ink-muted"
         >
           <span>{mockupCounts(feature.screenCount, feature.pageCount)}</span>
+          <span aria-hidden="true">·</span>
           <span>last added {feature.lastAddedLabel}</span>
         </span>
       </div>
