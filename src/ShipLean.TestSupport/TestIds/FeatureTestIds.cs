@@ -145,6 +145,7 @@ public static class FeatureTestIds
     public const string RailItemMockupToggle = "feature-rail-item-mockup-toggle";
     public const string RailMockupHint = "feature-rail-mockup-hint";
     public const string RailMockupMore = "feature-rail-mockup-more";
+    public const string RailError = "feature-rail-error";
     public const string MockupStrip = "feature-mockup-strip";
     public const string MockupStripCount = "feature-mockup-strip-count";
     public const string MockupStripFilm = "feature-mockup-strip-film";

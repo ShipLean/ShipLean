@@ -5,6 +5,7 @@ import { stubApi } from '../../workItem/ct/stubApi';
 import { stubComments } from '../../workItem/ct/stubDetails';
 import { attachment, stubSide } from '../../workItem/ct/stubSide';
 import { WorkItemFormHarness } from '../../workItem/ct/WorkItemFormHarness';
+import { mockups, stubMockups } from '../mockups/ct/stubMockups';
 import { stubDesignOn } from '../ct/stubDesign';
 import { feature, stubFeature } from '../ct/stubFeature';
 import { featureTestIds as ids } from '../testIds';
@@ -49,6 +50,8 @@ async function stubAll(
   await stubComments(page, priya, []);
   await stubFeature(page);
   await stubDesignOn(page, options.designOn ?? true);
+  // The Mock-ups strip reads the Feature's mock-ups on its own; answer it so the harness has no stray alert.
+  await stubMockups(page, mockups(0, 0));
   await page.route('**/api/work-items/*/attachments', (r) => r.fulfill(json(list)));
   await page.route('**/api/attachments/*/screen-mockup', (r) => {
     if (options.refuse) return r.fulfill(json({ error: options.refuse, code: 'validation' }, 400));
@@ -138,7 +141,7 @@ test('Rail_WhenServerRefuses_ShouldShowItsMessage', async ({ mount, page }) => {
 
   await screen.getByTestId(ids.railItemMockupToggle).click();
 
-  await expect(screen.getByRole('alert')).toContainText(
+  await expect(screen.getByTestId(ids.railError)).toContainText(
     "Only a Feature's files can be screen mock-ups.",
   );
 });

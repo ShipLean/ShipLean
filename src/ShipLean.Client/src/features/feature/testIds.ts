@@ -143,6 +143,7 @@ export const featureTestIds = {
   railItemMockupToggle: 'feature-rail-item-mockup-toggle',
   railMockupHint: 'feature-rail-mockup-hint',
   railMockupMore: 'feature-rail-mockup-more',
+  railError: 'feature-rail-error',
   mockupStrip: 'feature-mockup-strip',
   mockupStripCount: 'feature-mockup-strip-count',
   mockupStripFilm: 'feature-mockup-strip-film',
