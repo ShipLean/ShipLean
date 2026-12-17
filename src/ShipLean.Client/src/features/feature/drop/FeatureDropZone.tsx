@@ -4,16 +4,21 @@ import type { FeatureRegionProps } from '../FeatureRegionProps';
 import { checkUploads } from '../featureApi';
 import { featureTestIds as ids } from '../testIds';
 import { useTouchShell } from '../../../touch/useTouchShell';
+import { canMarkAsMockup } from '@shiplean/core/api/mockupFiles';
+import { useDesignOn } from '../mockups/useDesignOn';
 import { uploadAttachment } from '../../workItem/side/attachmentUpload';
 import { workItemAttachmentsKey } from '../../workItem/workItemApi';
-import { DropZoneContext } from './dropZoneContext';
+import { DropZoneContext, type ChooseOptions } from './dropZoneContext';
 import { DropOverlay, isUploadable, type DropEntry } from './DropOverlay';
 
 const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
 
 // Files dropped anywhere on the form (or chosen on the hidden drop input) are checked first; the overlay shows each
 // file's outcome, and Upload sends the ones the check allows. Attachments save at once and never touch the draft.
-export function FeatureDropZone({ item, children }: FeatureRegionProps & { children: ReactNode }) {
+export function FeatureDropZone({
+  item,
+  children,
+}: Pick<FeatureRegionProps, 'item'> & { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { touch } = useTouchShell();
   const [entries, setEntries] = useState<DropEntry[] | null>(null);
@@ -21,6 +26,12 @@ export function FeatureDropZone({ item, children }: FeatureRegionProps & { child
   const [uploading, setUploading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
+  const designOn = useDesignOn(item.projectId);
+  // The tick's state, and whether the chooser that is open asked for it to start on.
+  const [checked, setChecked] = useState(false);
+  const wantsMark = useRef(false);
+  const markable = (file: File) => canMarkAsMockup(file.name, file.type);
+  const offered = designOn && (entries?.some((entry) => markable(entry.file)) ?? false);
 
   const offer = async (files: File[]) => {
     if (files.length === 0) return;
@@ -33,6 +44,8 @@ export function FeatureDropZone({ item, children }: FeatureRegionProps & { child
           contentType: file.type,
         })),
       });
+      setChecked(wantsMark.current);
+      wantsMark.current = false;
       setEntries(
         files.map((file, index) => ({
           file,
@@ -56,7 +69,12 @@ export function FeatureDropZone({ item, children }: FeatureRegionProps & { child
         continue;
       }
       try {
-        await uploadAttachment(item.id, entry.file);
+        // A markable file carries the tick when it is offered; every other file goes without the option.
+        await uploadAttachment(
+          item.id,
+          entry.file,
+          offered && markable(entry.file) ? { screenMockup: checked } : undefined,
+        );
       } catch (error) {
         after.push({
           ...entry,
@@ -115,13 +133,21 @@ export function FeatureDropZone({ item, children }: FeatureRegionProps & { child
           {checkError}
         </p>
       ) : null}
-      <DropZoneContext value={() => input.current?.click()}>{children}</DropZoneContext>
+      <DropZoneContext
+        value={(options?: ChooseOptions) => {
+          wantsMark.current = options?.screenMockup === true;
+          input.current?.click();
+        }}
+      >
+        {children}
+      </DropZoneContext>
       {entries ? (
         <DropOverlay
           itemKey={item.key}
           entries={entries}
           uploading={uploading}
           onUpload={() => void upload()}
+          mockups={{ offered, checked, onChange: setChecked }}
           onCancel={() => setEntries(null)}
         />
       ) : null}

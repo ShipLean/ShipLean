@@ -34,6 +34,8 @@ export function DropOverlay({
   entries: DropEntry[];
   uploading: boolean;
   onUpload: () => void;
+  // TODO: draw the Screen mock-up tick and the pairing note from these; until then the dialog ignores them.
+  mockups: { offered: boolean; checked: boolean; onChange: (checked: boolean) => void };
   onCancel: () => void;
 }) {
   const { touch } = useTouchShell();
