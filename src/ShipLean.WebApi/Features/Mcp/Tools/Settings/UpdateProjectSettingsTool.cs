@@ -39,7 +39,7 @@ internal sealed class UpdateProjectSettingsTool(
     [McpServerTool(Name = "update_project_settings"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
     [Description("Change one section of a project's settings: pass exactly one of general, sprints, states, issue_intake, demos, brand or inspection, holding only the fields to change. Without `plan` it only previews: each field with its value now and after, and what else the change does. Call again with the same arguments and the `plan` it returned to save. If a setting changed in between, the save is refused: preview again. Members, roles, the demo logo and connecting or disconnecting YouTube are changed on the settings page only; for YouTube's visibility use check_youtube_channel, and for prompts save_prompt. Only a project admin can change settings, and only when the person you work for asks.")]
     public async Task<CallToolResult> UpdateProjectSettings(
-        [Description("Name, description, working days, holidays, meetings, bug weights, repository and agent connection.")] GeneralSettingsInput? general = null,
+        [Description("Name, description, working days, holidays, meetings, Design, bug weights, repository and agent connection.")] GeneralSettingsInput? general = null,
         [Description("Velocity and sprint naming.")] SprintSettingsInput? sprints = null,
         [Description("The workflow states of each work item type.")] StateSettingsInput? states = null,
         [Description("GitHub issue intake.")] IssueIntakeSettingsInput? issue_intake = null,

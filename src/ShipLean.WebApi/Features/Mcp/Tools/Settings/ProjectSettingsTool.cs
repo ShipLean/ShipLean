@@ -75,7 +75,7 @@ internal sealed class ProjectSettingsTool(
     };
 
     private static GeneralSettingsLine General(ProjectGeneralSettings g) => new(
-        g.Name, g.Description, g.WorkingDays, g.HolidayCountry, g.MeetingsEnabled, g.BugSeverityWeights, g.RepoUrl, g.RepoBaseBranch,
+        g.Name, g.Description, g.WorkingDays, g.HolidayCountry, g.MeetingsEnabled, g.DesignEnabled, g.BugSeverityWeights, g.RepoUrl, g.RepoBaseBranch,
         g.AgentConnections.FirstOrDefault(c => c.Id == g.AgentConnectionId)?.Name, [.. g.AgentConnections.Where(c => !c.Archived).Select(c => c.Name)]);
 
     private static IssueIntakeSettingsLine Intake(IssueIntakeSettingsDto dto) => new(

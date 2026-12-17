@@ -21,6 +21,9 @@ public sealed record GeneralSettingsInput
     [JsonPropertyName("meetings_enabled"), Description("Whether the project keeps meetings.")]
     public bool? MeetingsEnabled { get; init; }
 
+    [JsonPropertyName("design_enabled"), Description("Whether the project turns the Design section on (Design › Mock-ups).")]
+    public bool? DesignEnabled { get; init; }
+
     [JsonPropertyName("bug_severity_weights"), Description("The weight of each bug severity, 1 (critical) to 4 (low), such as {\"1\": 8}. A severity left out keeps its weight.")]
     public IReadOnlyDictionary<int, int>? BugSeverityWeights { get; init; }
 

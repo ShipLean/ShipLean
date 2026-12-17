@@ -64,6 +64,7 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.MeetingAdded), "Meetings.Add");
         Add(ActionUsage.Track(UsageEventNames.MeetingUpdated), "Meetings.Update");
         Add(ActionUsage.Untracked(ScreenCounts), "Meetings.List", "Meetings.Get");
+        Add(ActionUsage.Untracked(ScreenCounts), "DesignMockups.List", "DesignMockups.Feature");
         Add(ActionUsage.Track(UsageEventNames.TaskCommitsAdded), "TaskChanges.AddCommit");
         Add(ActionUsage.Track(UsageEventNames.CodeCommentAdded), "TaskChanges.AddComment");
         Add(ActionUsage.Track(UsageEventNames.CodeCommentReplied), "TaskChanges.ReplyToComment");

@@ -29,6 +29,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
             HolidayCountry = Text(input.HolidayCountry, before.HolidayCountry)?.ToUpperInvariant(),
             BugSeverityWeights = Merged(before.BugSeverityWeights, input.BugSeverityWeights),
             MeetingsEnabled = input.MeetingsEnabled ?? before.MeetingsEnabled,
+            DesignEnabled = input.DesignEnabled ?? before.DesignEnabled,
         };
         var changes = new SettingChanges();
         changes.Add("name", before.Name, after.Name);
@@ -36,6 +37,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
         changes.Add("working_days", Days(before.WorkingDays), Days(after.WorkingDays));
         changes.Add("holiday_country", before.HolidayCountry, after.HolidayCountry);
         changes.Add("meetings_enabled", before.MeetingsEnabled, after.MeetingsEnabled == true);
+        changes.Add("design_enabled", before.DesignEnabled, after.DesignEnabled == true);
         changes.Add("bug_severity_weights", Weights(before.BugSeverityWeights), Weights(after.BugSeverityWeights));
         changes.Add("repo_url", before.RepoUrl, after.RepoUrl);
         changes.Add("repo_base_branch", before.RepoBaseBranch ?? "main", after.RepoBaseBranch ?? "main");
@@ -69,7 +71,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
 
     public static ProjectGeneralPut Kept(ProjectGeneralSettings general) => new(
         general.Name, general.Description, general.WorkingDays, general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry,
-        ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled);
+        ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled);
 
     // Left out keeps the value; empty clears it.
     private static string? Text(string? wanted, string? current)
