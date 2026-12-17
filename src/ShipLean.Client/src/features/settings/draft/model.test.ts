@@ -36,6 +36,7 @@ const saved: ProjectSettingsDto = {
     agentConnections: [],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
+    designEnabled: false,
   },
   members: [{ user, email: 'joel@x.test', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null, sprintNaming: 'number' },
@@ -115,6 +116,7 @@ describe('settings draft model', () => {
       ...toDraft(saved),
       bugSeverityWeights: { '1': '8', '2': '0', '3': '2.5', '4': '1' },
       meetingsEnabled: false,
+      designEnabled: false,
     };
 
     const fields = validate(draft, saved.states).map((e) => e.field);
@@ -127,6 +129,7 @@ describe('settings draft model', () => {
       ...toDraft(saved),
       bugSeverityWeights: { '1': '10', '2': '5', '3': '3', '4': '1' },
       meetingsEnabled: false,
+      designEnabled: false,
     };
     const result = parse(draft, saved.states);
     if (!('parsed' in result)) throw new Error('expected parsed');

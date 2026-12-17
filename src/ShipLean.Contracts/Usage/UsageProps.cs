@@ -75,6 +75,9 @@ public static class UsageProps
     // Whether the switch was turned on, on meetings.setting_changed: true (Meetings turned on) or false (turned off).
     public const string Enabled = "enabled";
 
+    // Whether a file was uploaded as a screen mock-up, on attachment.added from the web: true or false.
+    public const string ScreenMockup = "screen_mockup";
+
     // Whether a video published with publish_video got its custom thumbnail, and whether it was added to its playlist, on item_video.youtube_sent
     // (published sends only; false also when none was asked for).
     public const string Thumbnail = "thumbnail";

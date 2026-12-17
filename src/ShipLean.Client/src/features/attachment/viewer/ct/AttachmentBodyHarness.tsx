@@ -22,6 +22,7 @@ const image = (id: string): AttachmentDto => ({
   agentName: null,
   via: null,
   youtube: null,
+  screenMockup: false,
 });
 
 const data = {

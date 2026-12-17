@@ -1,0 +1,59 @@
+{
+  "populated": {
+    "id": "00000005-0000-4000-8001-000000000104",
+    "key": "SHIP-104",
+    "title": "Dashboard widgets",
+    "state": {
+      "id": "00000003-0000-4000-8001-000000000601",
+      "name": "New",
+      "category": "proposed"
+    },
+    "label": "proposed",
+    "pages": [
+      {
+        "id": "00000009-0000-4000-8002-000000000004",
+        "name": "dashboard.html",
+        "sizeBytes": 307
+      }
+    ],
+    "screens": [
+      {
+        "name": "dashboard-light.png",
+        "light": {
+          "id": "00000009-0000-4000-8002-000000000001",
+          "name": "dashboard-light.png",
+          "url": "/api/attachments/00000009-0000-4000-8002-000000000001/content"
+        },
+        "dark": {
+          "id": "00000009-0000-4000-8002-000000000002",
+          "name": "dashboard-dark.png",
+          "url": "/api/attachments/00000009-0000-4000-8002-000000000002/content"
+        }
+      },
+      {
+        "name": "welcome.png",
+        "light": {
+          "id": "00000009-0000-4000-8002-000000000003",
+          "name": "welcome.png",
+          "url": "/api/attachments/00000009-0000-4000-8002-000000000003/content"
+        },
+        "dark": null
+      }
+    ],
+    "lastAddedLabel": "Mon 14 Dec"
+  },
+  "empty": {
+    "id": "00000005-0000-4000-8001-000000000106",
+    "key": "SHIP-106",
+    "title": "Checkout copy",
+    "state": {
+      "id": "00000003-0000-4000-8001-000000000603",
+      "name": "In progress",
+      "category": "inProgress"
+    },
+    "label": "inProgress",
+    "pages": [],
+    "screens": [],
+    "lastAddedLabel": null
+  }
+}

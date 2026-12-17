@@ -20,7 +20,8 @@
       "replacedCount": 2,
       "agentName": "Claude Code (claude.ai)",
       "via": "attach_file",
-      "youtube": null
+      "youtube": null,
+      "screenMockup": false
     },
     "workItem": {
       "id": "00000005-0000-4000-8001-000000000141",
@@ -73,7 +74,8 @@
         "replacedCount": 0,
         "agentName": null,
         "via": null,
-        "youtube": null
+        "youtube": null,
+        "screenMockup": false
       }
     ]
   }

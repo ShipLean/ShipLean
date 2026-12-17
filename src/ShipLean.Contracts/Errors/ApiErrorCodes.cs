@@ -49,9 +49,10 @@ public static class ApiErrorCodes
     public const string BadSha = "bad_sha";
     public const string MeetingsDisabled = "meetings_disabled";
     public const string ExternalIdTaken = "external_id_taken";
+    public const string DesignDisabled = "design_disabled";
 
     public static IReadOnlyList<string> All { get; } =
-        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken];
+        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken, DesignDisabled];
 
     // not_found 404; validation 400; out_of_scope and blocked 422 (understood, refused);
     // conflict, ambiguous, needs_confirmation, slug_taken and link_duplicate 409 (state must change or the caller must decide).
@@ -60,7 +61,7 @@ public static class ApiErrorCodes
         NotFound => 404,
         Validation or LinkInvalidUrl or NotMarkdown or NotVideo or MarkdownTooLarge or NoRepoUrl or NotMember or NotTaskOrBug or BadSha => 400,
         Unauthorized or SessionEnded => 401,
-        Forbidden or PasswordChangeRequired or MeetingsDisabled => 403,
+        Forbidden or PasswordChangeRequired or MeetingsDisabled or DesignDisabled => 403,
         RateLimited => 429,
         Internal => 500,
         NotConfigured => 503,

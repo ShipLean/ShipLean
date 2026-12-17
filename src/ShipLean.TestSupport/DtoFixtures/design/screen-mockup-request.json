@@ -1,0 +1,8 @@
+{
+  "on": {
+    "screenMockup": true
+  },
+  "off": {
+    "screenMockup": false
+  }
+}

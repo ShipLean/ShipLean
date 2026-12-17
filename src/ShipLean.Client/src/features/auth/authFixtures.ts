@@ -32,6 +32,7 @@ export function projectSummary(key: string): ProjectSummaryDto {
     memberCount: 3,
     isOnlyAdmin: false,
     meetingsEnabled: false,
+    designEnabled: false,
   };
 }
 

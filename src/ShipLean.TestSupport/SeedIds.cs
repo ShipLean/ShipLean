@@ -516,6 +516,16 @@ public static class SeedIds
         public static readonly Guid RetroSupport = new("0000000d-0000-4000-8001-000000000003");
     }
 
+    // SHIP-104's mock-ups (db/seed/0016_ship_design.sql). Feature is a property: it names an existing work item again. The bytes are in SeedAttachmentBlobs.
+    public static class Design
+    {
+        public static Guid Feature => WorkItems.Ship104;
+        public static readonly Guid Page = new("00000005-0000-4000-8003-000000000911");
+        public static readonly Guid ScreenLight = new("00000005-0000-4000-8003-000000000912");
+        public static readonly Guid ScreenDark = new("00000005-0000-4000-8003-000000000913");
+        public static readonly Guid PageStyles = new("00000005-0000-4000-8003-000000000914");
+    }
+
     public static class ImportJobs
     {
         public static readonly Guid MobImport = new("00000006-0000-4000-8000-000000000001");

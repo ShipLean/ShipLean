@@ -39,6 +39,7 @@ export const attachment = (
   agentName: null,
   via: null,
   youtube: null,
+  screenMockup: false,
 });
 
 export const videoAttachment = (
