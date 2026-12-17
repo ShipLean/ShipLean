@@ -25,6 +25,8 @@ The address of every screen is in `src/ShipLean.Client/src/routes.ts` (ids, path
 | Project | `retroFeatures` | `/p/:key/retros/features` | `show` (open, waiting), `q` |
 | Project | `retroItem` | `/p/:key/retros/items/:itemKey` | `retro` (the open retro), `decide` (open), `point` (the point to highlight) |
 | Project | `retroInsights` | `/p/:key/retros/insights` | `view` (themes, actions, impact), `range` (6, 3, all, w6, w12) |
+| Project | `designMockups` | `/p/:key/design/mockups` | `label` (proposed, inProgress, shipped, dropped; all when absent). Only when the project has Design on (Settings › General); otherwise the page shows "Design is off" |
+| Project | `designMockup` | `/p/:key/design/mockups/:itemKey` | `file` (the HTML page open, by name), `view` (page, pictures). Crumbs: Design › Mock-ups › the Feature key; the side menu lights Design › Mock-ups. Picking another project falls back to the Mock-ups list |
 | Project | `inspectionMetrics` | `/p/:key/inspection` (desktop only, in `TouchExemptRoutes`) | `view` (overview, leadtime, period, json; overview when absent), `range` (last6, quarter, lastQuarter, all), `cut` (none, feature, who), `p` (the open sprint's id), `select` (a task key in that sprint), `tab` (tasks, features); `features/inspectionMetrics/inspectionMetricsQuery.ts` reads and writes them |
 | Project | `taskboard` | `/p/:key/sprints/:sprintId/taskboard` | `settings` |
 | Project | `jiraImport` | `/p/:key/import` | |

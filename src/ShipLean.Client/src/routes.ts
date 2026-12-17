@@ -31,6 +31,8 @@
 //     /p/:key/retros/insights     Retrospective insights  ?view=themes|actions|impact&range=6|3|all|w6|w12
 //     /p/:key/meetings            Meetings list  ?from=&to=&attendee=&unlinked=&words= (only when the project has Meetings on)
 //     /p/:key/meetings/:meetingKey   one meeting, meetingKey like SHIP-2400 (/items/:itemKey of a meeting redirects here)
+//     /p/:key/design/mockups     Design › Mock-ups: every Feature's marked screens  ?label=proposed|inProgress|shipped|dropped (only when the project has Design on)
+//     /p/:key/design/mockups/:itemKey   one Feature's mock-ups  ?file=<name>&view=page|pictures
 //     /p/:key/inspection          Inspection (desktop only)  ?view=overview|leadtime|period|quality|json&range=&cut=&p=&select=&tab=tasks|features
 //     /p/:key/ways-of-working     Ways of working: the project's agent prompts  ?prompt=<key> (the prompt open, like planReviewer)
 //     /p/:key/import              Jira import
@@ -128,6 +130,8 @@ export interface RouteParams {
   retroInsights: ProjectParams;
   meetings: ProjectParams;
   meeting: ProjectParams & { meetingKey: string };
+  designMockups: ProjectParams;
+  designMockup: ProjectParams & { itemKey: string };
   inspectionMetrics: ProjectParams;
   waysOfWorking: ProjectParams;
   jiraImport: ProjectParams;
@@ -158,6 +162,8 @@ export interface RouteQuery {
   // The Changes page: the commit shown (a work_item_commit id; all commits when absent), the file open, and the diff layout ('split'; unified when absent).
   commit?: string;
   file?: string;
+  // Design › Mock-ups: the label filter of the list (proposed, inProgress, shipped or dropped; all when absent).
+  label?: string;
   layout?: string;
   // Retrospective search filters (all text; the panel validates them), the open retro, and the insights view and range.
   q?: string;
@@ -405,6 +411,19 @@ const routeDefs: { [I in RouteId]: RouteDef<I> } = {
     query: ['item'],
     installLevel: false,
     crumbs: (p) => ['Meetings', p.meetingKey],
+  },
+  // Design (SHIP-2473): Mock-ups, the list and one Feature's viewer.
+  designMockups: {
+    pattern: '/p/:key/design/mockups',
+    query: ['label', 'item'],
+    installLevel: false,
+    crumbs: () => ['Design', 'Mock-ups'],
+  },
+  designMockup: {
+    pattern: '/p/:key/design/mockups/:itemKey',
+    query: ['file', 'view', 'item'],
+    installLevel: false,
+    crumbs: (p) => ['Design', 'Mock-ups', p.itemKey],
   },
   // Inspection (SHIP-1398): one page, the view in ?view=; inspectionMetricsQuery.ts reads and validates the rest.
   inspectionMetrics: {
