@@ -33,6 +33,8 @@ export const pageRouteIds = {
   retroInsights: 'retroInsights',
   meetings: 'meetings',
   meeting: 'meeting',
+  designMockups: 'designMockups',
+  designMockup: 'designMockup',
   inspectionMetrics: 'inspectionMetrics',
   waysOfWorking: 'waysOfWorking',
   importIntoProject: 'jiraImport',

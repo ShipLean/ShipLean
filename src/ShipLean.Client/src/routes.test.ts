@@ -192,6 +192,18 @@ const samples: {
     path: '/p/SHIP/meetings/SHIP-2400',
     crumbs: ['SHIP', 'Meetings', 'SHIP-2400'],
   },
+  designMockups: {
+    params: project,
+    query: { label: 'shipped' },
+    path: '/p/SHIP/design/mockups?label=shipped',
+    crumbs: ['SHIP', 'Design', 'Mock-ups'],
+  },
+  designMockup: {
+    params: { ...project, itemKey: 'SHIP-104' },
+    query: { file: 'dashboard.html', view: 'pictures' },
+    path: '/p/SHIP/design/mockups/SHIP-104?file=dashboard.html&view=pictures',
+    crumbs: ['SHIP', 'Design', 'Mock-ups', 'SHIP-104'],
+  },
   inspectionMetrics: {
     params: project,
     query: {

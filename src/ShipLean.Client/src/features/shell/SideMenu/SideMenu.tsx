@@ -15,6 +15,7 @@ import { ProjectButton } from './ProjectButton';
 import {
   backlogsRoutes,
   boardsRoutes,
+  designRoutes,
   inspectionRoutes,
   meetingsRoutes,
   retrosRoutes,
@@ -22,6 +23,8 @@ import {
 } from './sections';
 import { InspectionSubmenu } from './InspectionSubmenu';
 import { inspectionMetricsTestIds } from '../../inspectionMetrics/testIds';
+import { designTestIds } from '../../design/testIds';
+import { DesignSubmenu } from './DesignSubmenu';
 import { meetingsTestIds } from '../../meetings/testIds';
 import { MeetingsIcon } from './MeetingsIcon';
 import { RetrosSubmenu } from './RetrosSubmenu';
@@ -138,6 +141,19 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
           </NavItem>
           {shows(boardsRoutes) ? (
             <LevelsSubmenu section="boards" projectKey={key} route={route} />
+          ) : null}
+          {project?.designEnabled ? (
+            <>
+              <NavItem
+                icon="◫"
+                testId={designTestIds.menuItem}
+                to={routePath('designMockups', { key })}
+                active={is(designRoutes)}
+              >
+                Design
+              </NavItem>
+              {shows(designRoutes) ? <DesignSubmenu projectKey={key} route={route} /> : null}
+            </>
           ) : null}
           <NavItem
             icon="◷"

@@ -7,6 +7,19 @@
 @custom-variant touch (@media (max-width: 900px));
 @custom-variant phone (@media (max-width: 599.98px));
 
+/* `dark:` is on in the dark theme, by the same rule as styles/tokens.css: the OS preference unless <html data-theme>
+   forces a theme. It is CSS, so a picture pair switches with no re-render. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+  &:where(:root[data-theme='dark'] *) {
+    @slot;
+  }
+}
+
 /* Playwright CT bundles each spec's components through its own virtual
    entry modules, which automatic content detection doesn't reliably walk —
    force an explicit scan of the whole source tree so utility classes used
