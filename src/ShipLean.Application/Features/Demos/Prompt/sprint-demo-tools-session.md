@@ -1,4 +1,4 @@
-The tools are installed on this machine: `demo-python` (Python 3.10 or later, with `kokoro_onnx`, `soundfile`, and Playwright for Python with its Chromium), `ffmpeg` and `ffprobe`. The Kokoro model files are in the folder that `os.environ["DEMO_TOOLS"]` names. **Install nothing.** Check them first:
+The tools are installed on this machine: `demo-python` (Python 3.10 or later, with `pocket_tts`, `soundfile`, and Playwright for Python with its Chromium), `ffmpeg` and `ffprobe`. The Pocket TTS model and voices are in the `hf` folder inside the folder that `os.environ["DEMO_TOOLS"]` names. **Install nothing.** Check them first:
 
 ```bash
 demo-python --version

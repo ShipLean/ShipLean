@@ -191,21 +191,21 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldGiveAnnHerVoice(string channel)
     {
-        ChannelSource(channel).ShouldContain("| Ann | `af_heart` | `en-us` |");
+        ChannelSource(channel).ShouldContain("| Ann | `anna` |");
     }
 
     [TestCase("handover")]
     [TestCase("session")]
     public void Prompt_ShouldGiveKeithHisVoice(string channel)
     {
-        ChannelSource(channel).ShouldContain("| Keith | `bm_george` | `en-gb` |");
+        ChannelSource(channel).ShouldContain("| Keith | `stuart_bell` |");
     }
 
     [TestCase("handover")]
     [TestCase("session")]
     public void Prompt_ShouldGiveBeckyHerVoice(string channel)
     {
-        ChannelSource(channel).ShouldContain("| Becky | `bf_emma` | `en-gb` |");
+        ChannelSource(channel).ShouldContain("| Becky | `cosette` |");
     }
 
     [TestCase("handover")]
@@ -327,9 +327,19 @@ public class SprintDemoPromptTests
     }
 
     [Test]
-    public void Prompt_ShouldInstallKokoroAndItsModel()
+    public void Prompt_ShouldInstallPocketTtsAndItsVoices()
     {
-        HandoverSource.ShouldContain("kokoro-onnx soundfile imageio-ffmpeg");
+        HandoverSource.ShouldContain("pocket-tts==4.0.1 \"tokenizers<1\" soundfile imageio-ffmpeg");
+        HandoverSource.ShouldContain("HF_HOME=\"$PWD/hf\" venv/bin/python -c 'from pocket_tts import TTSModel; m = TTSModel.load_model(); [m.get_state_for_audio_prompt(v) for v in (\"anna\", \"stuart_bell\", \"cosette\")]'");
+        HandoverSource.ShouldNotContain("kokoro", Case.Insensitive);
+    }
+
+    [Test]
+    public void Prompt_ShouldInstallTheCpuBuildOfTorch()
+    {
+        HandoverSource.ShouldContain("CPU=https://download.pytorch.org/whl/cpu");
+        HandoverSource.ShouldContain("--extra-index-url $CPU --index-strategy unsafe-best-match");
+        HandoverSource.ShouldContain("venv/bin/pip install pocket-tts==4.0.1 \"tokenizers<1\" soundfile imageio-ffmpeg playwright pygments \\\n    --extra-index-url $CPU\n");
     }
 
     [Test]
@@ -935,15 +945,22 @@ public class SprintDemoPromptTests
 
     [TestCase("handover")]
     [TestCase("session")]
-    public void Prompt_ShouldLoadTheKokoroModelFromDemoTools(string channel)
+    public void Prompt_ShouldLoadPocketTtsFromDemoTools(string channel)
     {
-        ChannelSource(channel).ShouldContain("Kokoro(D + \"/kokoro-v1.0.int8.onnx\", D + \"/voices-v1.0.bin\")");
+        var source = ChannelSource(channel);
+
+        source.ShouldContain("os.environ.setdefault(\"HF_HOME\", D + \"/hf\")");
+        source.ShouldContain("os.environ.setdefault(\"HF_HUB_OFFLINE\", \"1\")");
+        source.ShouldContain("voices = {v: m.get_state_for_audio_prompt(v) for v in (\"anna\", \"stuart_bell\", \"cosette\")}");
+        source.ShouldContain("audio = m.generate_audio(voices[s[\"voice\"]], s[\"text\"])");
+        source.ShouldContain("sf.write(s[\"id\"] + \".wav\", audio.numpy(), m.sample_rate)");
+        source.ShouldNotContain("kokoro", Case.Insensitive);
     }
 
     [Test]
     public void Prompt_ShouldInstallPlaywrightAndChromiumWithTheTools()
     {
-        HandoverSource.ShouldContain("kokoro-onnx soundfile imageio-ffmpeg playwright");
+        HandoverSource.ShouldContain("pocket-tts==4.0.1 \"tokenizers<1\" soundfile imageio-ffmpeg playwright");
         HandoverSource.ShouldContain("venv/bin/playwright install chromium");
     }
 
@@ -1120,14 +1137,15 @@ public class SprintDemoPromptTests
     [TestCase("**Never record against production, or against the instance this data came from.**")]
     [TestCase("No leftover placeholder (a pair of opening curly braces) appears in the script, the slides or the chapters.")]
     [TestCase("loudnorm=I=-16:TP=-1.5:LRA=11")]
-    [TestCase("Kokoro(D + \"/kokoro-v1.0.int8.onnx\", D + \"/voices-v1.0.bin\")")]
+    [TestCase("os.environ.setdefault(\"HF_HOME\", D + \"/hf\")")]
+    [TestCase("audio = m.generate_audio(voices[s[\"voice\"]], s[\"text\"])")]
     [TestCase("**Then end your run.** The Demo tab shows the demo as Ready only once your session has ended")]
     public void Render_WhenSession_ShouldKeepTheRule(string rule)
     {
         Session().ShouldContain(rule);
     }
 
-    // Deliberately handover-only: Prompt_ShouldInstallToolsUnderDemoTools, ShouldInstallKokoroAndItsModel, ShouldSayThereIsNoFfprobe,
+    // Deliberately handover-only: Prompt_ShouldInstallToolsUnderDemoTools, ShouldInstallPocketTtsAndItsVoices, ShouldInstallTheCpuBuildOfTorch, ShouldSayThereIsNoFfprobe,
     // ShouldInstallPlaywrightAndChromiumWithTheTools (the handover installs under ~/.local/demo-tools; a session installs nothing, C2),
     // ShouldCommentAndStopWhenAToolCannotBeHad, ShouldCommentOnTheDemoItemWhenDone and ShouldNotAskForARetrospectiveOnTheDemoItem
     // (the session has no comment or log_retrospective tool and returns through its final response: the counterparts below and
@@ -1147,7 +1165,8 @@ public class SprintDemoPromptTests
 
         text.ShouldNotContain("pip install");
         text.ShouldNotContain("playwright install");
-        text.ShouldNotContain("kokoro-onnx soundfile");
+        text.ShouldNotContain("pocket-tts==");
+        text.ShouldNotContain("get_state_for_audio_prompt(v) for v in (\"anna\", \"stuart_bell\", \"cosette\")]'");
         text.ShouldNotContain("`comment` on");
         text.ShouldNotContain("log_retrospective");
     }

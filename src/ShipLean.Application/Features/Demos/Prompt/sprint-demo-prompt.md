@@ -60,11 +60,11 @@ A demo is for feedback, and people can only push back on what they can see. Neve
 
 Three named presenters, all synthetic voices.
 
-| Presenter | Voice | lang | Sections |
-|---|---|---|---|
-| Ann | `af_heart` | `en-us` | the intro, each Feature's why and its measure |
-| Keith | `bm_george` | `en-gb` | before and after, the clip, the implementation, Other work |
-| Becky | `bf_emma` | `en-gb` | how the agents built it, Also this sprint and its retro themes |
+| Presenter | Pocket TTS voice | Usually says |
+|---|---|---|
+| Ann | `anna` | the intro, each Feature's why and its measure |
+| Keith | `stuart_bell` | before and after, the clip, the implementation, Other work |
+| Becky | `cosette` | how the agents built it, Also this sprint and its retro themes |
 
 Each presenter introduces themselves once, the first time they speak ("I'm Keith"). Each section ends with a spoken handover to the next presenter, for example "I'll pass over to Keith for the implementation". **A handover is its own narration segment**, so the screen doesn't move while it is said. Keep one slide up for it. When the next section is the same presenter's, there is no handover.
 
@@ -143,15 +143,18 @@ Write the narration before anything else: one text per segment, a WAV per segmen
 
 ```python
 import json, os, soundfile as sf
-from kokoro_onnx import Kokoro
 D = {{models_block}}
-k = Kokoro(D + "/kokoro-v1.0.int8.onnx", D + "/voices-v1.0.bin")  # the model files are in demo-tools, not in your working folder
-segments = [{"id": "s01", "voice": "af_heart", "lang": "en-us", "text": "Hello, I'm Ann."}]  # all of them
+os.environ.setdefault("HF_HOME", D + "/hf")          # the model and voices are in demo-tools, not in your working folder
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+from pocket_tts import TTSModel
+m = TTSModel.load_model()  # load the model and the voices once: loading is slow
+voices = {v: m.get_state_for_audio_prompt(v) for v in ("anna", "stuart_bell", "cosette")}
+segments = [{"id": "s01", "voice": "anna", "text": "Hello, I'm Ann."}]  # all of them
 durations = {}
 for s in segments:
-    samples, rate = k.create(s["text"], voice=s["voice"], speed=1.0, lang=s["lang"])
-    sf.write(s["id"] + ".wav", samples, rate)
-    durations[s["id"]] = len(samples) / rate
+    audio = m.generate_audio(voices[s["voice"]], s["text"])   # 1-D torch tensor
+    sf.write(s["id"] + ".wav", audio.numpy(), m.sample_rate)  # 24000 Hz
+    durations[s["id"]] = audio.shape[0] / m.sample_rate
 json.dump(durations, open("durations.json", "w"))
 ```
 

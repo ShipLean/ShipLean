@@ -60,11 +60,11 @@ A demo is for feedback, and people can only push back on what they can see. Neve
 
 Three named presenters, all synthetic voices.
 
-| Presenter | Voice | lang | Sections |
-|---|---|---|---|
-| Ann | `af_heart` | `en-us` | the intro, each Feature's why and its measure |
-| Keith | `bm_george` | `en-gb` | before and after, the clip, the implementation, Other work |
-| Becky | `bf_emma` | `en-gb` | how the agents built it, Also this sprint and its retro themes |
+| Presenter | Pocket TTS voice | Usually says |
+|---|---|---|
+| Ann | `anna` | the intro, each Feature's why and its measure |
+| Keith | `stuart_bell` | before and after, the clip, the implementation, Other work |
+| Becky | `cosette` | how the agents built it, Also this sprint and its retro themes |
 
 Each presenter introduces themselves once, the first time they speak ("I'm Keith"). Each section ends with a spoken handover to the next presenter, for example "I'll pass over to Keith for the implementation". **A handover is its own narration segment**, so the screen doesn't move while it is said. Keep one slide up for it. When the next section is the same presenter's, there is no handover.
 
@@ -117,7 +117,7 @@ A tidy, nearly empty seed flatters every screen. Before you record or screenshot
 
 Check `docker version`. **If it prints a server version, use the image** (With Docker). If the command fails or Docker isn't there, install the tools as below (Without Docker).
 
-**With Docker.** The image holds every tool this demo needs: `demo-python` (Python 3.10 or later with `kokoro_onnx`, `soundfile`, `pygments` and Playwright for Python with its Chromium), `ffmpeg`, `ffprobe`, `curl`, `git`, `dotnet`, `node` and `pnpm`, the Kokoro model files and the project's demo-start scripts in `/opt/demo-tools`, and a Postgres that is already running. Install nothing. Run it from the project checkout, a plain clone or a worktree, and start one container for the whole demo:
+**With Docker.** The image holds every tool this demo needs: `demo-python` (Python 3.10 or later with `pocket_tts`, `soundfile`, `pygments` and Playwright for Python with its Chromium), `ffmpeg`, `ffprobe`, `curl`, `git`, `dotnet`, `node` and `pnpm`, the Pocket TTS model and voices and the project's demo-start scripts in `/opt/demo-tools`, and a Postgres that is already running. Install nothing. Run it from the project checkout, a plain clone or a worktree, and start one container for the whole demo:
 
 ```bash
 docker pull ghcr.io/shiplean/shiplean-demo@sha256:70ebd6b374cb5e82503649d36ab9c15a51dc8b1445c2b503663e08c4dd3d6a81
@@ -141,20 +141,24 @@ If the pull, `docker run` or `demo-image-check` fails (the check runs only after
 ```bash
 mkdir -p ~/.local/demo-tools && cd ~/.local/demo-tools
 command -v uv >/dev/null || export PATH="$HOME/.local/bin:$PATH"
+CPU=https://download.pytorch.org/whl/cpu
 if command -v uv >/dev/null; then
-  uv venv venv && uv pip install --python venv/bin/python kokoro-onnx soundfile imageio-ffmpeg playwright pygments
+  uv venv venv && uv pip install --python venv/bin/python pocket-tts==4.0.1 "tokenizers<1" soundfile imageio-ffmpeg playwright pygments \
+    --extra-index-url $CPU --index-strategy unsafe-best-match
 else
-  rm -rf venv && python3 -m venv venv && venv/bin/pip install kokoro-onnx soundfile imageio-ffmpeg playwright pygments
+  rm -rf venv && python3 -m venv venv && venv/bin/pip install pocket-tts==4.0.1 "tokenizers<1" soundfile imageio-ffmpeg playwright pygments \
+    --extra-index-url $CPU
 fi
 venv/bin/playwright install chromium
-B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
-curl -sLO $B/kokoro-v1.0.int8.onnx && curl -sLO $B/voices-v1.0.bin
+HF_HOME="$PWD/hf" venv/bin/python -c 'from pocket_tts import TTSModel; m = TTSModel.load_model(); [m.get_state_for_audio_prompt(v) for v in ("anna", "stuart_bell", "cosette")]'
 FF=$(venv/bin/python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')
 ```
 
+The extra index installs the CPU build of torch. Without it, Linux pulls the CUDA build and several GB of NVIDIA wheels. The `HF_HOME` line downloads the Pocket TTS model and the three voices (about 228 MB) into `hf`; it needs no Hugging Face login.
+
 `$FF` has libx264, aac, loudnorm and overlay, and **no ffprobe**. Read an audio duration with `soundfile` (`soundfile.info(path).duration`) and a video duration by parsing the `Duration:` line of `$FF -hide_banner -i file.mp4 2>&1` (the command exits non-zero without an output; that is fine). The commands above install Playwright for Python and its Chromium; another Playwright you already have works as well. `$FF` is a shell variable: set it again in every new shell. If neither `uv` nor `python3 -m venv` works, that is a tool you can't have: comment and stop.
 
-Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place, never an `ffmpeg` that happens to be on your PATH. The narration script reads the Kokoro model files from the folder `DEMO_TOOLS` names, so set it in every new shell before you run Python:
+Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place, never an `ffmpeg` that happens to be on your PATH. The narration script reads the model and voices from the `hf` folder inside the folder `DEMO_TOOLS` names, so set it in every new shell before you run Python:
 
 ```bash
 export DEMO_TOOLS="$HOME/.local/demo-tools"
@@ -194,15 +198,18 @@ Write the narration before anything else: one text per segment, a WAV per segmen
 
 ```python
 import json, os, soundfile as sf
-from kokoro_onnx import Kokoro
 D = os.environ["DEMO_TOOLS"]
-k = Kokoro(D + "/kokoro-v1.0.int8.onnx", D + "/voices-v1.0.bin")  # the model files are in demo-tools, not in your working folder
-segments = [{"id": "s01", "voice": "af_heart", "lang": "en-us", "text": "Hello, I'm Ann."}]  # all of them
+os.environ.setdefault("HF_HOME", D + "/hf")          # the model and voices are in demo-tools, not in your working folder
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+from pocket_tts import TTSModel
+m = TTSModel.load_model()  # load the model and the voices once: loading is slow
+voices = {v: m.get_state_for_audio_prompt(v) for v in ("anna", "stuart_bell", "cosette")}
+segments = [{"id": "s01", "voice": "anna", "text": "Hello, I'm Ann."}]  # all of them
 durations = {}
 for s in segments:
-    samples, rate = k.create(s["text"], voice=s["voice"], speed=1.0, lang=s["lang"])
-    sf.write(s["id"] + ".wav", samples, rate)
-    durations[s["id"]] = len(samples) / rate
+    audio = m.generate_audio(voices[s["voice"]], s["text"])   # 1-D torch tensor
+    sf.write(s["id"] + ".wav", audio.numpy(), m.sample_rate)  # 24000 Hz
+    durations[s["id"]] = audio.shape[0] / m.sample_rate
 json.dump(durations, open("durations.json", "w"))
 ```
 
