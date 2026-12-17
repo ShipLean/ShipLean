@@ -9,6 +9,7 @@ internal sealed record GeneralSettingsLine(
     [property: JsonPropertyName("working_days")] IReadOnlyList<int> WorkingDays,
     [property: JsonPropertyName("holiday_country")] string? HolidayCountry,
     [property: JsonPropertyName("meetings_enabled")] bool MeetingsEnabled,
+    [property: JsonPropertyName("design_enabled")] bool DesignEnabled,
     [property: JsonPropertyName("bug_severity_weights")] IReadOnlyDictionary<int, int> BugSeverityWeights,
     [property: JsonPropertyName("repo_url")] string? RepoUrl,
     [property: JsonPropertyName("repo_base_branch")] string? RepoBaseBranch,

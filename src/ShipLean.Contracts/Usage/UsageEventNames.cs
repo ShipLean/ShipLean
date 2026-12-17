@@ -226,6 +226,11 @@ public static class UsageEventNames
     public const string MeetingSourceSet = "meeting.source_set";
     public const string MeetingsSettingChanged = "meetings.setting_changed";
 
+    public const string DesignSettingChanged = "design.setting_changed";
+    public const string AttachmentMockupMarked = "attachment.mockup_marked";
+    public const string DesignMockupOpened = "design.mockup_opened";
+    public const string DesignMockupsListed = "design.mockups_listed";
+
     // System: the backup job emits it when a run ends, whatever started it.
     public const string BackupRunFinished = "backup.run_finished";
 

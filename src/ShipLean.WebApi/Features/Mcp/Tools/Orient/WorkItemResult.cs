@@ -90,7 +90,8 @@ public sealed record WorkItemResult(
         [property: JsonPropertyName("at")] string At,
         [property: JsonPropertyName("agent_name")] string? AgentName,
         [property: JsonPropertyName("via")] string? Via,
-        [property: JsonPropertyName("youtube")] AttachmentYouTube? YouTube = null);
+        [property: JsonPropertyName("youtube")] AttachmentYouTube? YouTube = null,
+        [property: JsonPropertyName("screen_mockup")] bool ScreenMockup = false);
 
     // A video sent with publish_video: state is pending, published or failed; url and privacy once published, failure when it failed, and warning when it
     // published but its thumbnail or playlist didn't stick.

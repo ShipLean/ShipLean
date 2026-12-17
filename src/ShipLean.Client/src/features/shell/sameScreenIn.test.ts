@@ -24,6 +24,12 @@ test('sameScreenIn_WhenWorkItemRoute_ShouldFallBackToTheStoriesBacklog', () => {
   );
 });
 
+test('sameScreenIn_WhenDesignMockupRoute_ShouldFallBackToTheMockupsList', () => {
+  expect(sameScreenIn(matchRoute('/p/SHIP/design/mockups/SHIP-104'), 'PAY')).toBe(
+    '/p/PAY/design/mockups',
+  );
+});
+
 test('sameScreenIn_WhenMeetingRoute_ShouldFallBackToTheMeetingsList', () => {
   expect(sameScreenIn(matchRoute('/p/SHIP/meetings/SHIP-2400'), 'PAY')).toBe('/p/PAY/meetings');
 });

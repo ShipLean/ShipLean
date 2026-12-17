@@ -36,6 +36,7 @@ const saved: ProjectSettingsDto = {
     agentConnections: [],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
+    designEnabled: false,
   },
   members: [{ user, email: 'joel@x.test', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null, sprintNaming: 'number' },
@@ -115,6 +116,7 @@ describe('settings draft model', () => {
       ...toDraft(saved),
       bugSeverityWeights: { '1': '8', '2': '0', '3': '2.5', '4': '1' },
       meetingsEnabled: false,
+      designEnabled: false,
     };
 
     const fields = validate(draft, saved.states).map((e) => e.field);
@@ -127,6 +129,7 @@ describe('settings draft model', () => {
       ...toDraft(saved),
       bugSeverityWeights: { '1': '10', '2': '5', '3': '3', '4': '1' },
       meetingsEnabled: false,
+      designEnabled: false,
     };
     const result = parse(draft, saved.states);
     if (!('parsed' in result)) throw new Error('expected parsed');
@@ -227,6 +230,35 @@ describe('settings draft model', () => {
       ['u1', 'member'],
       ['u2', 'member'],
     ]);
+  });
+
+  it('toDraft_WhenDesignOn_ShouldCarryItAndToPutShouldSendIt', () => {
+    const on: ProjectSettingsDto = { ...saved, general: { ...saved.general, designEnabled: true } };
+    const draft = toDraft(on);
+    const result = parse(draft, on.states);
+    if (!('parsed' in result)) throw new Error('expected parsed');
+
+    expect(draft.designEnabled).toBe(true);
+    expect(toPut(draft, result.parsed).general.designEnabled).toBe(true);
+  });
+
+  it('changesBetween_WhenDesignToggled_ShouldListDesignOnGeneral', () => {
+    const base = toDraft(saved);
+
+    expect(changesBetween(base, { ...base, designEnabled: true }, saved.states)).toEqual([
+      { tab: 'general', label: 'Design' },
+    ]);
+  });
+
+  it('rebase_WhenDesignEditedLocally_ShouldKeepMyChange', () => {
+    const base = toDraft(saved);
+    const draft = { ...base, designEnabled: true };
+    const latest: ProjectSettingsDto = {
+      ...saved,
+      general: { ...saved.general, workingDays: [1, 2, 5, 6] },
+    };
+
+    expect(rebase(latest, base, draft, saved.states).draft.designEnabled).toBe(true);
   });
 
   it('validate_WhenTypeLosesItsCompletedState_ShouldPointAtTheTypeAndBlockParse', () => {

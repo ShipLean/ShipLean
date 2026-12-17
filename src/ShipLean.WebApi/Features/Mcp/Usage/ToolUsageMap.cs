@@ -39,6 +39,8 @@ public static class ToolUsageMap
         ["comment"] = UsageEventNames.CommentAdded,
         ["attach_markdown"] = UsageEventNames.AttachmentAdded,
         ["attach_file"] = UsageEventNames.AttachmentAdded,
+        ["mark_attachment"] = UsageEventNames.AttachmentMockupMarked,
+        ["design_mockups"] = UsageEventNames.DesignMockupsListed,
         ["read_attachment"] = UsageEventNames.AttachmentViewed,
         ["create_payload_upload"] = UsageEventNames.PayloadUploadIssued,
         ["link"] = UsageEventNames.LinkAdded,

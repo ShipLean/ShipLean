@@ -36,6 +36,7 @@ const saved = (): ProjectSettingsDto => ({
     agentConnections: [{ id: 'c-1', name: 'Home relay', archived: false }],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
+    designEnabled: false,
   },
   members: [
     { user: joel, email: 'joel@shiplean.local', role: 'admin', status: 'active' },
@@ -244,6 +245,7 @@ test('Draft_WhenAgentFieldsEdited_ShouldSendThemWithGeneral', async ({ mount, pa
     holidayCountry: null,
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
+    designEnabled: false,
   });
 });
 

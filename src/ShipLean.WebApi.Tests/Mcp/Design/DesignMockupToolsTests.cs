@@ -1,0 +1,168 @@
+using System.Text.Json;
+using Dapper;
+using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Contracts.Blobs;
+using ShipLean.LocalEnvironment.Blobs;
+using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Hosting;
+using ShipLean.WebApi.Tests.Mcp.Transport;
+
+namespace ShipLean.WebApi.Tests.Mcp.Design;
+
+// attach_file's screen_mockup, mark_attachment, design_mockups and get_work_item's mark, as Joel in SHIP (Design on in the seed). Each test makes its own Feature.
+[TestFixture]
+public class DesignMockupToolsTests : McpFixture
+{
+    private const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    protected override bool WithProbeTools => false;
+
+    [OneTimeSetUp]
+    public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());
+
+    [Test]
+    public async Task AttachFile_WhenScreenMockupTrue_ShouldMarkIt()
+    {
+        var key = await FeatureAsync();
+
+        var result = await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"a.png","content_type":"image/png","base64":"{{Png}}","screen_mockup":true}""");
+
+        result.GetProperty("screen_mockup").GetBoolean().ShouldBeTrue();
+        (await MarkAsync(result.GetProperty("attachment_id").GetGuid())).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task AttachFile_WhenReplacingWithoutScreenMockup_ShouldKeepTheMark()
+    {
+        var key = await FeatureAsync();
+        await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"a.png","content_type":"image/png","base64":"{{Png}}","screen_mockup":true}""");
+
+        var result = await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"a.png","content_type":"image/png","base64":"{{Png}}"}""");
+
+        result.GetProperty("replaced").GetBoolean().ShouldBeTrue();
+        result.GetProperty("screen_mockup").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task AttachFile_WhenUploadUrlWithScreenMockup_ShouldMarkAfterUpload()
+    {
+        var key = await FeatureAsync();
+        var reply = await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"u.png","content_type":"image/png","screen_mockup":true}""");
+        var path = new Uri(reply.GetProperty("upload_url").GetString()!).AbsolutePath;
+
+        using var response = await Client.PutAsync(path, new ByteArrayContent(Convert.FromBase64String(Png)));
+
+        response.EnsureSuccessStatusCode();
+        await using var connection = await OpenDatabaseAsync();
+        var marked = await connection.QuerySingleAsync<bool>(
+            "SELECT a.screen_mockup FROM attachment a JOIN work_item w ON w.id = a.work_item_id WHERE a.name = 'u.png' AND a.archived_at IS NULL AND w.key = @key", new { key });
+        marked.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task MarkAttachment_WhenTwoNamesAndOneMissing_ShouldMarkOneAndReportTheOther()
+    {
+        var key = await FeatureAsync();
+        var added = await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"b.png","content_type":"image/png","base64":"{{Png}}"}""");
+
+        var result = await ToolAsync("mark_attachment", $$"""{"item":"{{key}}","names":["b.png","missing.png"],"screen_mockup":true}""");
+
+        var lines = result.GetProperty("results").EnumerateArray().ToDictionary(line => line.GetProperty("name").GetString()!);
+        lines["b.png"].GetProperty("status").GetString().ShouldBe("marked");
+        lines["missing.png"].GetProperty("status").GetString().ShouldBe("not_found");
+        (await MarkAsync(added.GetProperty("attachment_id").GetGuid())).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task MarkAttachment_WhenNotAFeature_ShouldReportTheValidation()
+    {
+        var story = await ItemAsync("story");
+        await ToolAsync("attach_file", $$"""{"feature":"{{story}}","name":"s.png","content_type":"image/png","base64":"{{Png}}"}""");
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), "mark_attachment", $$"""{"item":"{{story}}","names":["s.png"],"screen_mockup":true}""");
+
+        reply.IsToolError().ShouldBeTrue();
+        reply.ResultText().ShouldContain("Only a Feature's files can be screen mock-ups.");
+    }
+
+    [Test]
+    public async Task DesignMockups_WhenNoItem_ShouldListShip104()
+    {
+        var result = await ToolAsync("design_mockups", """{"project":"SHIP"}""");
+
+        var ship104 = result.GetProperty("features").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "SHIP-104");
+        ship104.GetProperty("label").GetString().ShouldBe("Proposed");
+        ship104.GetProperty("pages").GetInt32().ShouldBe(1);
+        ship104.GetProperty("screens").GetInt32().ShouldBe(1);
+        result.GetProperty("open_url").GetString()!.ShouldEndWith("/p/SHIP/design/mockups");
+    }
+
+    [Test]
+    public async Task DesignMockups_WhenItem_ShouldGiveDownloadUrlsThatWork()
+    {
+        var result = await ToolAsync("design_mockups", """{"item":"SHIP-104"}""");
+
+        var feature = result.GetProperty("feature");
+        var page = feature.GetProperty("pages").EnumerateArray().Single();
+        page.GetProperty("name").GetString().ShouldBe("dashboard.html");
+        page.GetProperty("expires_at").GetDateTimeOffset().ShouldBeGreaterThan(Host.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+        var screen = feature.GetProperty("screens").EnumerateArray().Single();
+        screen.GetProperty("dark").ValueKind.ShouldBe(JsonValueKind.Object);
+        result.GetProperty("open_url").GetString()!.ShouldEndWith("/p/SHIP/design/mockups/SHIP-104");
+        foreach (var url in new[] { page, screen.GetProperty("light"), screen.GetProperty("dark") }.Select(file => file.GetProperty("download_url").GetString()!))
+        {
+            using var response = await Client.GetAsync(new Uri(url).AbsolutePath);
+            response.EnsureSuccessStatusCode();
+            (await response.Content.ReadAsByteArrayAsync()).ShouldNotBeEmpty();
+        }
+    }
+
+    [Test]
+    public async Task DesignMockups_WhenUnmarked_ShouldListAnUnmarkedPicture()
+    {
+        var key = await FeatureAsync();
+        await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"plain.png","content_type":"image/png","base64":"{{Png}}","screen_mockup":false}""");
+
+        var result = await ToolAsync("design_mockups", $$"""{"project":"SHIP","unmarked":true,"item":"{{key}}"}""");
+
+        var group = result.GetProperty("unmarked").EnumerateArray().Single();
+        group.GetProperty("key").GetString().ShouldBe(key);
+        group.GetProperty("names").EnumerateArray().Select(name => name.GetString()).ShouldBe(["plain.png"]);
+    }
+
+    [Test]
+    public async Task GetWorkItem_ShouldShowScreenMockupOnEachAttachment()
+    {
+        var key = await FeatureAsync();
+        await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"on.png","content_type":"image/png","base64":"{{Png}}","screen_mockup":true}""");
+        await ToolAsync("attach_markdown", $$"""{"feature":"{{key}}","name":"off.md","content":"Text"}""");
+
+        var result = await ToolAsync("get_work_item", $$"""{"key":"{{key}}"}""");
+
+        var marks = result.GetProperty("attachments").EnumerateArray().ToDictionary(a => a.GetProperty("name").GetString()!, a => a.GetProperty("screen_mockup").GetBoolean());
+        marks.ShouldBe(new Dictionary<string, bool> { ["on.png"] = true, ["off.md"] = false }, ignoreOrder: true);
+    }
+
+    private async Task<JsonElement> ToolAsync(string tool, string arguments)
+    {
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), tool, arguments);
+        reply.IsToolError().ShouldBeFalse($"{tool} {arguments}: {reply.Body}");
+        return reply.Structured();
+    }
+
+    private Task<string> FeatureAsync() => ItemAsync("feature");
+
+    private async Task<string> ItemAsync(string type)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var id = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType(type).WithTitle($"Design tools {type}").InsertAsync(connection);
+        return await connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @id", new { id });
+    }
+
+    private async Task<bool> MarkAsync(Guid attachmentId)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        return await connection.QuerySingleAsync<bool>("SELECT screen_mockup FROM attachment WHERE id = @attachmentId", new { attachmentId });
+    }
+}

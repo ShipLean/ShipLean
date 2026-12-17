@@ -1,0 +1,47 @@
+[
+  {
+    "name": "a.png",
+    "contentType": "image/png",
+    "canMark": true
+  },
+  {
+    "name": "a.svg",
+    "contentType": "image/svg+xml",
+    "canMark": true
+  },
+  {
+    "name": "a.html",
+    "contentType": "text/html",
+    "canMark": true
+  },
+  {
+    "name": "a.HTM",
+    "contentType": "application/octet-stream",
+    "canMark": true
+  },
+  {
+    "name": "x",
+    "contentType": "text/html; charset=utf-8",
+    "canMark": true
+  },
+  {
+    "name": "a.md",
+    "contentType": "text/markdown",
+    "canMark": false
+  },
+  {
+    "name": "a.mp4",
+    "contentType": "video/mp4",
+    "canMark": false
+  },
+  {
+    "name": "a.css",
+    "contentType": "text/css",
+    "canMark": false
+  },
+  {
+    "name": "a.zip",
+    "contentType": "application/zip",
+    "canMark": false
+  }
+]

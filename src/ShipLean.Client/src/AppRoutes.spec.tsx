@@ -9,6 +9,7 @@ import { mobileSignInTestIds } from './features/mobileSignIn/testIds';
 import { stubAnalyticsApi } from './features/settings/instance/analytics/ct/analyticsStub';
 import { settingsTestIds } from './features/settings/testIds';
 import { taskChangesTestIds } from './features/taskChanges/testIds';
+import { designTestIds } from './features/design/testIds';
 import { meetingsTestIds } from './features/meetings/testIds';
 import { inspectionMetricsTestIds } from './features/inspectionMetrics/testIds';
 import { pagesTestIds } from './features/pages/testIds';
@@ -93,6 +94,8 @@ const scaffolds: Record<RouteId, { path: string; testId: string }> = {
   retroInsights: { path: '/p/SHIP/retros/insights', testId: pagesTestIds.retroInsightsPage },
   meetings: { path: '/p/SHIP/meetings', testId: meetingsTestIds.meetingsPage },
   meeting: { path: '/p/SHIP/meetings/SHIP-2400', testId: meetingsTestIds.meetingPage },
+  designMockups: { path: '/p/SHIP/design/mockups', testId: designTestIds.mockupsPage },
+  designMockup: { path: '/p/SHIP/design/mockups/SHIP-104', testId: designTestIds.mockupPage },
   inspectionMetrics: { path: '/p/SHIP/inspection', testId: inspectionMetricsTestIds.page },
   waysOfWorking: { path: '/p/SHIP/ways-of-working', testId: pagesTestIds.waysOfWorkingPage },
   jiraImport: { path: '/p/SHIP/import', testId: pagesTestIds.importPage },

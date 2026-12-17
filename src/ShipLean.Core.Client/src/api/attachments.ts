@@ -42,6 +42,8 @@ export interface AttachmentDto {
   via: string | null;
   /** Set only for a video sent with publish_video. */
   youtube: AttachmentYouTubeDto | null;
+  /** A picture or HTML page on a Feature that is marked as a screen mock-up (Design › Mock-ups). */
+  screenMockup: boolean;
 }
 
 export type AttachmentOutcome = 'add' | 'replace' | 'tooLarge' | 'overTotal';

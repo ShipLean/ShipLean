@@ -47,4 +47,10 @@ public class PostgresAttachmentStoreContractTests : AttachmentStoreContract
         await using var connection = await _database.OpenAsync();
         return await new WorkItemBuilder(SeedIds.Projects.Ship).InsertAsync(connection);
     }
+
+    protected override async Task<Guid> ArrangeFeatureAsync()
+    {
+        await using var connection = await _database.OpenAsync();
+        return await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("feature").InsertAsync(connection);
+    }
 }

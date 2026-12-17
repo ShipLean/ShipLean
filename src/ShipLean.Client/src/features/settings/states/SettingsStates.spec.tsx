@@ -121,6 +121,7 @@ const saved = (): ProjectSettingsDto => ({
     agentConnections: [],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
+    designEnabled: false,
   },
   members: [{ user: joel, email: 'joel@shiplean.local', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null },

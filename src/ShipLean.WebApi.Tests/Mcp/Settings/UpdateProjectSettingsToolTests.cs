@@ -339,4 +339,17 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
         var meetings = await Usage.WaitForAsync(e => e.Name == UsageEventNames.MeetingsSettingChanged && e.ProjectId == project.Id, Wait);
         (meetings.Surface, meetings.Source).ShouldBe((UsageSurface.Mcp, "tool:update_project_settings"));
     }
+
+    [Test]
+    public async Task UpdateProjectSettings_WhenDesignEnabledGiven_ShouldSaveIt()
+    {
+        var project = await ProjectAsync();
+
+        var applied = await PreviewAndApplyAsync(project, """{"general":{"design_enabled":true}}""");
+
+        Fields(applied).ShouldBe(["design_enabled"]);
+        (await SettingsAsync(project, "general")).GetProperty("design_enabled").GetBoolean().ShouldBeTrue();
+        var design = await Usage.WaitForAsync(e => e.Name == UsageEventNames.DesignSettingChanged && e.ProjectId == project.Id, Wait);
+        (design.Surface, design.Source).ShouldBe((UsageSurface.Mcp, "tool:update_project_settings"));
+    }
 }

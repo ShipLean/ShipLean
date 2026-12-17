@@ -1,4 +1,5 @@
 using ShipLean.AcceptanceTests.Harness;
+using ShipLean.AcceptanceTests.Pages.Design;
 using ShipLean.AcceptanceTests.Pages.Meetings;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.TestIds;
@@ -58,6 +59,9 @@ public static class TouchRoutes
         // The shell's page wrappers until the Meetings pages fill their slots (SHIP-2339), which then name a ready id each.
         ["meetings"] = new(_ => MeetingsShell.ListPath(Project), [MeetingsTestIds.MeetingsPage]),
         ["meeting"] = new(_ => MeetingsShell.MeetingPath(Project, "SHIP-88"), [MeetingsTestIds.MeetingPage]),
+        // Design is on for SHIP and SHIP-104 has marked files (SeedIds.Design); the rows need the Design endpoints.
+        ["designMockups"] = new(_ => DesignShell.MockupsPath(Project), [DesignTestIds.ListRow]),
+        ["designMockup"] = new(_ => DesignShell.MockupPath(Project, "SHIP-104"), [DesignTestIds.MockupHeader]),
     };
 
     // Opens a route and checks it against the touch rules: a route in TouchPendingRoutes must still break them (so a

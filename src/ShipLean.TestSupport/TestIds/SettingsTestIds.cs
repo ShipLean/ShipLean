@@ -29,6 +29,8 @@ public static class SettingsTestIds
     public const string GeneralNextNumber = "settings-general-next-number";
     public const string MeetingsPanel = "settings-meetings-panel";
     public const string MeetingsEnabled = "settings-meetings-enabled";
+    public const string DesignPanel = "settings-design-panel";
+    public const string DesignEnabled = "settings-design-enabled";
     public const string HolidaysPanel = "settings-holidays-panel";
     public const string HolidayCountry = "settings-holiday-country";
     public const string HolidaysUnavailable = "settings-holidays-unavailable";

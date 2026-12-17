@@ -3,6 +3,7 @@ import type { AttachmentDto } from '@shiplean/core/api/attachments';
 import { routePath } from '../../../routes';
 import { PlayMarker } from '../../workItem/side/PlayMarker';
 import { AttachmentYouTube } from '../../workItem/side/AttachmentYouTube';
+import { canMarkAsMockup } from '@shiplean/core/api/mockupFiles';
 import { formatSize } from '../../workItem/side/fileSize';
 import { featureTestIds as ids } from '../testIds';
 
@@ -17,6 +18,9 @@ export function RailItem({
   itemKey,
   onPreview,
   onRemove,
+  designOn,
+  markingMockup,
+  onToggleMockup,
   retryingYouTube,
   onRetryYouTube,
 }: {
@@ -25,6 +29,9 @@ export function RailItem({
   itemKey: string;
   onPreview: (attachment: AttachmentDto) => void;
   onRemove: (attachment: AttachmentDto) => void;
+  designOn: boolean;
+  markingMockup: boolean;
+  onToggleMockup: (attachment: AttachmentDto) => void;
   retryingYouTube: boolean;
   onRetryYouTube: () => void;
 }) {
@@ -67,6 +74,19 @@ export function RailItem({
         <a className={rowClass} href={attachment.downloadUrl} download={attachment.name}>
           {content}
         </a>
+      )}
+      {designOn && canMarkAsMockup(attachment.name, attachment.contentType) && (
+        <button
+          type="button"
+          data-testid={ids.railItemMockupToggle}
+          aria-label={`Screen mock-up: ${attachment.name}`}
+          aria-pressed={attachment.screenMockup}
+          disabled={markingMockup}
+          className="size-5.5 flex-none rounded-control border border-transparent text-ink-muted hover:border-edge aria-pressed:bg-signal-soft aria-pressed:text-signal disabled:opacity-50 touch:h-10 touch:min-w-10 focus-visible:outline-2 focus-visible:outline-signal"
+          onClick={() => onToggleMockup(attachment)}
+        >
+          ▣
+        </button>
       )}
       <button
         type="button"

@@ -24,6 +24,8 @@ export interface ProjectSummaryDto {
   isOnlyAdmin: boolean;
   /** Meetings is turned on for the project (C#: ProjectSummaryDto.MeetingsEnabled). */
   meetingsEnabled: boolean;
+  /** Design is turned on for the project (C#: ProjectSummaryDto.DesignEnabled). */
+  designEnabled: boolean;
 }
 
 export interface ProjectDto {
@@ -82,6 +84,8 @@ export interface ProjectGeneralSettings {
   bugSeverityWeights: Record<string, number>;
   /** The project's Meetings switch. */
   meetingsEnabled: boolean;
+  /** The project's Design switch. */
+  designEnabled: boolean;
 }
 
 /** How the project names the sprints it makes by default; changing it renames nothing. */
@@ -114,6 +118,8 @@ export interface ProjectGeneralPut {
   bugSeverityWeights: Record<string, number>;
   /** Null (or left out) keeps the saved switch. */
   meetingsEnabled?: boolean | null;
+  /** Null (or left out) keeps the saved switch. */
+  designEnabled?: boolean | null;
 }
 
 export interface MemberPut {

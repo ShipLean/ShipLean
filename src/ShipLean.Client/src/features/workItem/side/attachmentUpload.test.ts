@@ -72,3 +72,27 @@ test('uploadAttachment_ShouldSendTheFileAsMultipartWithTheClientHeader', async (
   expect((init.body as FormData).get('file')).toBeInstanceOf(File);
   expect(init.headers).toHaveProperty('X-ShipLean-Client');
 });
+
+test('uploadAttachment_WhenNoOptionGiven_ShouldSendNoScreenMockupParameter', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await upload.uploadAttachment('w1', file);
+
+  expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/work-items/w1/attachments');
+});
+
+test('uploadAttachment_WhenScreenMockupGiven_ShouldSendItAsAParameter', async () => {
+  const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response('{}')));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await upload.uploadAttachment('w1', file, { screenMockup: true });
+  await upload.uploadAttachment('w1', file, { screenMockup: false });
+
+  expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+    '/api/work-items/w1/attachments?screenMockup=true',
+  );
+  expect(String(fetchMock.mock.calls[1]?.[0])).toBe(
+    '/api/work-items/w1/attachments?screenMockup=false',
+  );
+});

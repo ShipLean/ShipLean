@@ -17,6 +17,7 @@ const file = (name: string, kind: AttachmentDto['kind']): AttachmentDto => ({
   agentName: null,
   via: null,
   youtube: null,
+  screenMockup: false,
 });
 
 it('itemViewerImages_ShouldListEveryImageOfTheItem', () => {

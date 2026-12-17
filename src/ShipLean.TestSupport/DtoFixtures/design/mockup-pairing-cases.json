@@ -1,0 +1,134 @@
+[
+  {
+    "name": "p1 welcome",
+    "names": [
+      "p1-welcome-light.png",
+      "p1-welcome-dark.png"
+    ],
+    "screens": [
+      {
+        "name": "p1-welcome-light.png",
+        "light": "p1-welcome-light.png",
+        "dark": "p1-welcome-dark.png"
+      }
+    ]
+  },
+  {
+    "name": "dots",
+    "names": [
+      "home.light.png",
+      "home.dark.png"
+    ],
+    "screens": [
+      {
+        "name": "home.light.png",
+        "light": "home.light.png",
+        "dark": "home.dark.png"
+      }
+    ]
+  },
+  {
+    "name": "mixed case",
+    "names": [
+      "Shot_Dark.PNG",
+      "shot_light.png"
+    ],
+    "screens": [
+      {
+        "name": "shot_light.png",
+        "light": "shot_light.png",
+        "dark": "Shot_Dark.PNG"
+      }
+    ]
+  },
+  {
+    "name": "light is a segment",
+    "names": [
+      "light-box.png"
+    ],
+    "screens": [
+      {
+        "name": "light-box.png",
+        "light": "light-box.png",
+        "dark": null
+      }
+    ]
+  },
+  {
+    "name": "different stems",
+    "names": [
+      "a-light.png",
+      "b-dark.png"
+    ],
+    "screens": [
+      {
+        "name": "a-light.png",
+        "light": "a-light.png",
+        "dark": null
+      },
+      {
+        "name": "b-dark.png",
+        "light": "b-dark.png",
+        "dark": null
+      }
+    ]
+  },
+  {
+    "name": "dark alone",
+    "names": [
+      "night-dark.png"
+    ],
+    "screens": [
+      {
+        "name": "night-dark.png",
+        "light": "night-dark.png",
+        "dark": null
+      }
+    ]
+  },
+  {
+    "name": "no theme word",
+    "names": [
+      "lightbox.png",
+      "welcome.png"
+    ],
+    "screens": [
+      {
+        "name": "lightbox.png",
+        "light": "lightbox.png",
+        "dark": null
+      },
+      {
+        "name": "welcome.png",
+        "light": "welcome.png",
+        "dark": null
+      }
+    ]
+  },
+  {
+    "name": "ordered by name",
+    "names": [
+      "z-light.png",
+      "z-dark.png",
+      "B.png",
+      "a.png"
+    ],
+    "screens": [
+      {
+        "name": "a.png",
+        "light": "a.png",
+        "dark": null
+      },
+      {
+        "name": "B.png",
+        "light": "B.png",
+        "dark": null
+      },
+      {
+        "name": "z-light.png",
+        "light": "z-light.png",
+        "dark": "z-dark.png"
+      }
+    ]
+  }
+]

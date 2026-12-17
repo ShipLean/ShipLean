@@ -140,6 +140,23 @@ public static class FeatureTestIds
     public const string ChildAddCancel = "feature-child-add-cancel";
     public const string ChildAddError = "feature-child-add-error";
 
+    // Design › Mock-ups: the rail group, the strip and the drop dialog's tick
+    public const string RailGroupMockup = "feature-rail-group-mockup";
+    public const string RailItemMockupToggle = "feature-rail-item-mockup-toggle";
+    public const string RailMockupHint = "feature-rail-mockup-hint";
+    public const string RailMockupMore = "feature-rail-mockup-more";
+    public const string RailError = "feature-rail-error";
+    public const string MockupStrip = "feature-mockup-strip";
+    public const string MockupStripCount = "feature-mockup-strip-count";
+    public const string MockupStripFilm = "feature-mockup-strip-film";
+    public const string MockupStripScreen = "feature-mockup-strip-screen";
+    public const string MockupStripMore = "feature-mockup-strip-more";
+    public const string MockupStripAdd = "feature-mockup-strip-add";
+    public const string MockupStripOpen = "feature-mockup-strip-open";
+    public const string DropMockupTick = "feature-drop-mockup-tick";
+    public const string DropMockupHint = "feature-drop-mockup-hint";
+    public const string DropPairNote = "feature-drop-pair-note";
+
     // SHIP-2082 sprint on the touch child row
     public const string ChildSprint = "feature-child-sprint";
 }

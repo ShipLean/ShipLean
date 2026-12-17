@@ -36,6 +36,7 @@ const loaded: ProjectSettingsDto = {
     agentConnections: [],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
+    designEnabled: false,
   },
   members: [{ user: user('joel'), email: 'joel@x', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null, sprintNaming: 'number' },

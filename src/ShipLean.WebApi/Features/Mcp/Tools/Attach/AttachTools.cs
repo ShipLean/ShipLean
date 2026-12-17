@@ -46,22 +46,23 @@ internal sealed class AttachTools(
             throw ApiException.Validation("The name of a Markdown file must end in .md.", "name");
         }
         var bytes = Encoding.UTF8.GetBytes(content);
-        return await AddAsync(resolved, name, MarkdownType, bytes, MarkdownVia, cancellationToken);
+        return await AddAsync(resolved, name, MarkdownType, bytes, MarkdownVia, null, cancellationToken);
     }
 
     [McpServerTool(Name = "attach_file"), McpScope(McpScopes.Write)]
-    [Description("Attach any file to a work item. For anything but a small file, leave base64 out: the call attaches nothing and returns upload_url, expires_at and a curl command (curl -T <file> '<url>'). Run that command in the shell so the bytes never pass through you. The URL is on the host the request came in on, works once, for 10 minutes, and accepts up to the attachment size limit (25 MB by default). If base_url is blank and the request arrived on a cluster service name, the call fails: send base64 instead. With base64 the file is sent in the call itself and can be as large as an attachment (25 MB by default). Attaching a name the item already has replaces that file.")]
+    [Description("Attach any file to a work item. For anything but a small file, leave base64 out: the call attaches nothing and returns upload_url, expires_at and a curl command (curl -T <file> '<url>'). Run that command in the shell so the bytes never pass through you. The URL is on the host the request came in on, works once, for 10 minutes, and accepts up to the attachment size limit (25 MB by default). If base_url is blank and the request arrived on a cluster service name, the call fails: send base64 instead. With base64 the file is sent in the call itself and can be as large as an attachment (25 MB by default). Attaching a name the item already has replaces that file. Set screen_mockup to true for a picture or HTML page that shows a screen design of this Feature; it then shows on the Feature and under Design › Mock-ups. Leave it out to keep the mark of the file it replaces.")]
     public async Task<CallToolResult> AttachFile(
         [Description("The item's key, such as SHIP-12.")] string feature,
         [Description("The file name, such as diagram.png.")] string name,
         [Description("The file's content type, such as image/png.")] string content_type,
         [Description("The file's bytes, base64 encoded. Leave out to get an upload URL instead.")] string? base64 = null,
+        [Description("True to mark the file as a screen mock-up of this Feature, false to unmark it. Leave out to keep the mark of the file it replaces; a new name starts unmarked.")] bool? screen_mockup = null,
         CancellationToken cancellationToken = default)
     {
         var resolved = await itemResolver.ResolveAsync(feature, ProjectRole.Member, field: "feature", cancellationToken: cancellationToken);
         if (base64 is null)
         {
-            return await UploadUrlAsync(resolved, name, content_type, cancellationToken);
+            return await UploadUrlAsync(resolved, name, content_type, screen_mockup, cancellationToken);
         }
 
         var text = base64.Trim();
@@ -70,10 +71,10 @@ internal sealed class AttachTools(
         {
             throw ApiException.Validation("base64 is not valid base64 text.", "base64");
         }
-        return await AddAsync(resolved, name, content_type, bytes.AsMemory(0, written).ToArray(), FileVia, cancellationToken);
+        return await AddAsync(resolved, name, content_type, bytes.AsMemory(0, written).ToArray(), FileVia, screen_mockup, cancellationToken);
     }
 
-    private async Task<CallToolResult> UploadUrlAsync(ResolvedItem resolved, string name, string contentType, CancellationToken cancellationToken)
+    private async Task<CallToolResult> UploadUrlAsync(ResolvedItem resolved, string name, string contentType, bool? screenMockup, CancellationToken cancellationToken)
     {
         var cleanName = (name ?? string.Empty).Trim();
         if (cleanName.Length == 0 || cleanName.Length > MaxNameLength || cleanName.Any(char.IsControl))
@@ -96,7 +97,7 @@ internal sealed class AttachTools(
 
         var issued = await transfers.IssueAsync(
             new NewTransfer(TransferKind.Upload, resolved.Id, null, cleanName, contentType.Trim(), currentUser.Id,
-                support.AgentAuthorizationId(), AgentStamp.Of(agent) ?? "Agent"),
+                support.AgentAuthorizationId(), AgentStamp.Of(agent) ?? "Agent", ScreenMockup: screenMockup),
             cancellationToken);
         var project = await support.ProjectOfAsync(resolved, cancellationToken);
         var url = $"{baseUrl.TrimEnd('/')}/api/uploads/{issued.Token}";
@@ -105,15 +106,15 @@ internal sealed class AttachTools(
         return CaptureSupport.Reply(result, $"Nothing is attached yet. Run this in the shell, with the file's path in place of <file>, within 10 minutes: {command}");
     }
 
-    private async Task<CallToolResult> AddAsync(ResolvedItem resolved, string name, string contentType, byte[] bytes, string via, CancellationToken cancellationToken)
+    private async Task<CallToolResult> AddAsync(ResolvedItem resolved, string name, string contentType, byte[] bytes, string via, bool? screenMockup, CancellationToken cancellationToken)
     {
         var before = await attachments.ListAsync(resolved.Id, cancellationToken);
         await using var stream = new MemoryStream(bytes);
-        var added = await attachments.AddAsync(resolved.Id, name, contentType, stream, new AttachmentSource(AgentStamp.Of(agent) ?? "Agent", via), cancellationToken);
+        var added = await attachments.AddAsync(resolved.Id, name, contentType, stream, new AttachmentSource(AgentStamp.Of(agent) ?? "Agent", via), cancellationToken, screenMockup);
         var project = await support.ProjectOfAsync(resolved, cancellationToken);
         var result = new AttachResult(
             project.Key, McpOpenUrls.WorkItem(await support.BaseUrlAsync(cancellationToken), project.Key, resolved.Key), resolved.Key,
-            added.Id, added.Name, added.Kind.ToString().ToLowerInvariant(), added.SizeBytes, before.Any(a => a.Name == added.Name && a.Id != added.Id), added.Via);
+            added.Id, added.Name, added.Kind.ToString().ToLowerInvariant(), added.SizeBytes, before.Any(a => a.Name == added.Name && a.Id != added.Id), added.Via, added.ScreenMockup);
         return CaptureSupport.Reply(result, $"Attached {added.Name} to {resolved.Key}{(result.Replaced ? ", replacing the earlier file of that name" : string.Empty)}.");
     }
 }

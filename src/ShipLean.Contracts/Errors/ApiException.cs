@@ -65,6 +65,8 @@ public sealed class ApiException(string code, string message) : Exception(messag
 
     public static ApiException MeetingsDisabled(string message) => new(ApiErrorCodes.MeetingsDisabled, message);
 
+    public static ApiException DesignDisabled(string message) => new(ApiErrorCodes.DesignDisabled, message);
+
     public static ApiException Ambiguous(string message) => new(ApiErrorCodes.Ambiguous, message);
 
     public static ApiException Ambiguous(string message, string field, IReadOnlyList<string> candidates)

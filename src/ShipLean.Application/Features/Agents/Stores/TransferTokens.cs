@@ -10,7 +10,7 @@ namespace ShipLean.Application.Features.Agents.Stores;
 // its user is disabled or their security stamp no longer matches the authorization's.
 public sealed class TransferTokens(NpgsqlDataSource dataSource, TimeProvider clock) : ITransferTokens
 {
-    private sealed record Row(Guid WorkItemId, Guid? AttachmentId, string Name, string ContentType, Guid UserId, string AgentStamp, DateTimeOffset ExpiresAt, Guid? SessionId, Guid? VideoId);
+    private sealed record Row(Guid WorkItemId, Guid? AttachmentId, string Name, string ContentType, Guid UserId, string AgentStamp, DateTimeOffset ExpiresAt, Guid? SessionId, Guid? VideoId, bool? ScreenMockup);
 
     public async Task<IssuedTransfer> IssueAsync(NewTransfer transfer, CancellationToken cancellationToken = default)
     {
@@ -44,13 +44,13 @@ public sealed class TransferTokens(NpgsqlDataSource dataSource, TimeProvider clo
         var expiresAt = clock.GetUtcNow().Add(transfer.Lifetime ?? ITransferTokens.Lifetime);
         await connection.ExecuteAsync(new CommandDefinition(
             """
-            INSERT INTO transfer_token (token_hash, kind, work_item_id, attachment_id, name, content_type, user_id, authorization_id, agent_stamp, expires_at, session_id, video_id)
-            VALUES (@hash, @kind, @workItemId, @attachmentId, @name, @contentType, @userId, @authorizationId, @agentStamp, @expiresAt, @sessionId, @videoId)
+            INSERT INTO transfer_token (token_hash, kind, work_item_id, attachment_id, name, content_type, user_id, authorization_id, agent_stamp, expires_at, session_id, video_id, screen_mockup)
+            VALUES (@hash, @kind, @workItemId, @attachmentId, @name, @contentType, @userId, @authorizationId, @agentStamp, @expiresAt, @sessionId, @videoId, @screenMockup)
             """,
             new
             {
                 hash = StoreSecrets.Hash(token), kind = Wire(transfer.Kind), transfer.WorkItemId, transfer.AttachmentId, transfer.Name, transfer.ContentType,
-                transfer.UserId, transfer.AuthorizationId, transfer.AgentStamp, expiresAt, transfer.SessionId, transfer.VideoId,
+                transfer.UserId, transfer.AuthorizationId, transfer.AgentStamp, expiresAt, transfer.SessionId, transfer.VideoId, transfer.ScreenMockup,
             },
             transaction,
             cancellationToken: cancellationToken));
@@ -73,7 +73,7 @@ public sealed class TransferTokens(NpgsqlDataSource dataSource, TimeProvider clo
         var row = await connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition(
             """
             SELECT t.work_item_id AS workItemId, t.attachment_id AS attachmentId, t.name, t.content_type AS contentType,
-                   t.user_id AS userId, t.agent_stamp AS agentStamp, t.expires_at AS expiresAt, t.session_id AS sessionId, t.video_id AS videoId
+                   t.user_id AS userId, t.agent_stamp AS agentStamp, t.expires_at AS expiresAt, t.session_id AS sessionId, t.video_id AS videoId, t.screen_mockup AS screenMockup
             FROM transfer_token t
             JOIN app_user u ON u.id = t.user_id AND u.disabled_at IS NULL
             LEFT JOIN oauth_authorization a ON a.id = t.authorization_id
@@ -81,7 +81,7 @@ public sealed class TransferTokens(NpgsqlDataSource dataSource, TimeProvider clo
               AND (t.authorization_id IS NULL OR (a.revoked_at IS NULL AND a.security_stamp = u.security_stamp))
             """,
             new { hash = StoreSecrets.Hash(token), kind = Wire(kind), now = clock.GetUtcNow() }, cancellationToken: cancellationToken));
-        return row is null ? null : new TransferGrant(kind, row.WorkItemId, row.AttachmentId, row.Name, row.ContentType, row.UserId, row.AgentStamp, row.ExpiresAt, row.SessionId, row.VideoId);
+        return row is null ? null : new TransferGrant(kind, row.WorkItemId, row.AttachmentId, row.Name, row.ContentType, row.UserId, row.AgentStamp, row.ExpiresAt, row.SessionId, row.VideoId, row.ScreenMockup);
     }
 
     public async Task<bool> ClaimAsync(string token, CancellationToken cancellationToken = default)
@@ -110,6 +110,7 @@ public sealed class TransferTokens(NpgsqlDataSource dataSource, TimeProvider clo
         TransferKind.AgentLog => "agentLog",
         TransferKind.Video => "video",
         TransferKind.VideoThumbnail => "videoThumbnail",
+        TransferKind.MockupFrame => "mockupFrame",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }

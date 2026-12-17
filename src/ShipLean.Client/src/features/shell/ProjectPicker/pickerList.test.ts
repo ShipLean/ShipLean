@@ -10,6 +10,7 @@ const project = (key: string, name: string): ProjectSummaryDto => ({
   memberCount: 3,
   isOnlyAdmin: false,
   meetingsEnabled: false,
+  designEnabled: false,
 });
 const all = [project('SHIP', 'Shipping'), project('PAY', 'Payments'), project('MOB', 'Mobile')];
 

@@ -33,6 +33,7 @@ export const MY_PROJECTS: ProjectSummaryDto[] = [
   memberCount: memberCount as number,
   isOnlyAdmin: false,
   meetingsEnabled: false,
+  designEnabled: false,
 }));
 
 export async function stubPhoto(page: Page) {

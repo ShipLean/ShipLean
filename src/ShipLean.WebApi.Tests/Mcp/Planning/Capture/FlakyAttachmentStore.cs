@@ -10,8 +10,8 @@ public sealed class FlakyAttachmentStore(IAttachmentStore inner, AttachFailures 
     public Task<IReadOnlyList<AttachmentDto>> ListAsync(Guid workItemId, CancellationToken cancellationToken = default)
         => inner.ListAsync(workItemId, cancellationToken);
 
-    public Task<AttachmentDto> AddAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, CancellationToken cancellationToken = default)
-        => failures.TryFail() ? throw new IOException("The blob store is down.") : inner.AddAsync(workItemId, name, contentType, content, source, cancellationToken);
+    public Task<AttachmentDto> AddAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, CancellationToken cancellationToken = default, bool? screenMockup = null)
+        => failures.TryFail() ? throw new IOException("The blob store is down.") : inner.AddAsync(workItemId, name, contentType, content, source, cancellationToken, screenMockup);
 
     public Task<(AttachmentDto Attachment, ShipLean.Contracts.Blobs.BlobContent Content)> OpenAsync(Guid id, CancellationToken cancellationToken = default)
         => inner.OpenAsync(id, cancellationToken);
@@ -21,8 +21,11 @@ public sealed class FlakyAttachmentStore(IAttachmentStore inner, AttachFailures 
     public Task<Guid> ImportAsync(Guid workItemId, ImportedAttachment attachment, Stream content, CancellationToken cancellationToken = default)
         => inner.ImportAsync(workItemId, attachment, content, cancellationToken);
 
-    public Task<StagedAttachment> StageAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, long? maxBytes = null, CancellationToken cancellationToken = default)
-        => inner.StageAsync(workItemId, name, contentType, content, source, maxBytes, cancellationToken);
+    public Task<StagedAttachment> StageAsync(Guid workItemId, string name, string contentType, Stream content, AttachmentSource? source = null, long? maxBytes = null, CancellationToken cancellationToken = default, bool? screenMockup = null)
+        => inner.StageAsync(workItemId, name, contentType, content, source, maxBytes, cancellationToken, screenMockup);
+
+    public Task<AttachmentDto> SetScreenMockupAsync(Guid id, bool screenMockup, CancellationToken cancellationToken = default)
+        => inner.SetScreenMockupAsync(id, screenMockup, cancellationToken);
 
     public Task<IReadOnlyList<AttachmentDto>> CommitStagedAsync(Guid workItemId, IReadOnlyList<StagedAttachment> staged, Func<DbTransaction, CancellationToken, Task>? inTransaction = null, CancellationToken cancellationToken = default)
         => inner.CommitStagedAsync(workItemId, staged, inTransaction, cancellationToken);
