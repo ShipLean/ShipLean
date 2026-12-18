@@ -73,7 +73,7 @@ public sealed class GitLabCodeHost(IHttpClientFactory clients, IIntegrationSetti
         }
 
         var (reply, status) = await GetAsync(repo, $"repository/files/{Uri.EscapeDataString(path)}/raw?ref={Uri.EscapeDataString(gitRef)}", cancellationToken);
-        return reply is { Ok: true } ? new FileRead(CommitReadStatus.Found, reply.Body) : new FileRead(status, null);
+        return reply is { Ok: true } ? new FileRead(CommitReadStatus.Found, reply.Body) : new FileRead(status, null, reply?.Status, reply?.RetryIn);
     }
 
     public async Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)
@@ -81,7 +81,7 @@ public sealed class GitLabCodeHost(IHttpClientFactory clients, IIntegrationSetti
         var (reply, status) = await GetAsync(repo, $"repository/commits/{Uri.EscapeDataString(branch)}", cancellationToken);
         if (reply is not { Ok: true })
         {
-            return new HeadRead(status, null, null);
+            return new HeadRead(status, null, null, reply?.Status, reply?.RetryIn);
         }
 
         try
@@ -109,7 +109,7 @@ public sealed class GitLabCodeHost(IHttpClientFactory clients, IIntegrationSetti
                 var (reply, status) = await GetAsync(repo, $"repository/tree?recursive=true&per_page=100&ref={Uri.EscapeDataString(sha)}&page={page}", cancellationToken);
                 if (reply is not { Ok: true })
                 {
-                    return new TreeRead(status, [], false);
+                    return new TreeRead(status, [], false, reply?.Status, reply?.RetryIn);
                 }
 
                 var entries = JsonSerializer.Deserialize<List<GitLabTreeEntry>>(reply.Body!, Wire) ?? [];

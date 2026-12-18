@@ -13,7 +13,6 @@ public sealed class DesignSystemReads(
     NpgsqlDataSource dataSource, IDesignGate gate, DesignSystemRows rows, IRepoAddresses addresses, IDesignCheckStories stories,
     TimeProvider clock, IViewerZone viewerZone) : IDesignSystemReads
 {
-    private const string DefaultBranch = "main";
 
     private const string ProjectSql = "SELECT key, repo_url AS repoUrl, repo_base_branch AS branch FROM project WHERE id = @projectId";
 
@@ -29,7 +28,7 @@ public sealed class DesignSystemReads(
             return new DesignSystemDto(DesignSystemStatus.NoRepository, null, null, null, null);
         }
 
-        var branch = string.IsNullOrWhiteSpace(project.Branch) ? DefaultBranch : project.Branch;
+        var branch = DesignBranch.From(project.Branch);
         var repo = await TryParseAsync(project.RepoUrl, cancellationToken);
         var row = await CurrentRowAsync(projectId, project.RepoUrl, branch, cancellationToken);
         var name = repo?.Name ?? project.RepoUrl;
@@ -59,7 +58,7 @@ public sealed class DesignSystemReads(
             return null;
         }
 
-        var branch = string.IsNullOrWhiteSpace(project.Branch) ? DefaultBranch : project.Branch;
+        var branch = DesignBranch.From(project.Branch);
         return (await CurrentRowAsync(projectId, project.RepoUrl, branch, cancellationToken))?.Reading?.Readme;
     }
 
@@ -74,7 +73,7 @@ public sealed class DesignSystemReads(
     private async Task<DesignSystemRow?> CurrentRowAsync(Guid projectId, string repoUrl, string branch, CancellationToken cancellationToken)
     {
         var row = await rows.GetAsync(projectId, cancellationToken);
-        return row is { ReadAt: not null } && row.RepoUrl == repoUrl && row.Branch == branch ? row : null;
+        return row is { ReadAt: not null } && row.RepoUrl == repoUrl && DesignBranch.From(row.Branch) == branch ? row : null;
     }
 
     // ProjectAgentRules.RepoUrl accepts more than IRepoAddresses does, so an address it refuses still answers, as it was typed.

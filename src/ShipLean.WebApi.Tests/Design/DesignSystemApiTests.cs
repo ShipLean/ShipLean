@@ -12,6 +12,7 @@ using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.TestSupport.TaskChanges;
 using ShipLean.WebApi.Tests.Sprints.Api;
 using ShipLean.WebApi.Tests.ProjectSettings.Api;
 
@@ -27,7 +28,10 @@ public class DesignSystemApiTests : ApiFixture
     private static readonly JsonSerializerOptions Options = SprintWire.Options;
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
         services.AddScoped<IDesignCheckStories, StubCheckStories>();
+        services.AddFakeCodeHost();
+    };
 
     private async Task<ArrangedProject> ArrangeAsync(bool designOn = true, string? repoUrl = RepoUrl, string? branch = null)
     {
@@ -101,6 +105,17 @@ public class DesignSystemApiTests : ApiFixture
 
         (design.Status, design.Problem!, design.SetupPrompt, design.System!).ShouldBe((DesignSystemStatus.Unreadable, null, null, null));
         design.Source!.ReadLabel.ShouldBe("4m ago");
+    }
+
+    [Test]
+    public async Task DesignSystem_WhenTheBranchHasSpacesAround_ShouldMatchTheRowAndShowTheTrimmedBranch()
+    {
+        var project = await ArrangeAsync(branch: " main ");
+        await SaveAsync(Row(project.Id, DesignSystemStatus.Ok, reading: ReadingOf(Fixture().System!)));
+
+        var design = await Api.GetAsync<DesignSystemDto>(Url(project));
+
+        (design.Status, design.Source!.Branch).ShouldBe((DesignSystemStatus.Ok, "main"));
     }
 
     [Test]
@@ -243,12 +258,13 @@ public class DesignSystemApiTests : ApiFixture
     [Test]
     public async Task ReadSystem_WhenCalled_ShouldAnswerTheSystemAfterReading()
     {
-        var project = await ArrangeAsync();
+        // acme/secret: the fake host refuses it, so the answer needs neither the network nor the engine.
+        var project = await ArrangeAsync(repoUrl: "https://github.com/acme/secret");
 
         using var response = await Api.PostJsonAsync(Url(project, "/read"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<DesignSystemDto>(Options))!.Status.ShouldBe(DesignSystemStatus.NotRead);
+        (await response.Content.ReadFromJsonAsync<DesignSystemDto>(Options))!.Status.ShouldBe(DesignSystemStatus.Unreadable);
     }
 
     [Test]
