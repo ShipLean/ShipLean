@@ -51,13 +51,25 @@ public sealed class FakeCodeHost : ICodeHost
     // How many times ReadCommitAsync was called, for a test that checks a job does not read again.
     public int CommitReads => Volatile.Read(ref _commitReads);
 
-    // When set, every ReadCommitAsync answers Unreadable with this HTTP status (429 for a rate limit, 0 for a network failure).
+    private int _headReads;
+    private int _treeReads;
+
+    // How many times ReadHeadAsync and ReadTreeAsync were called, for a test that checks a reader asks no more than it needs.
+    public int HeadReads => Volatile.Read(ref _headReads);
+
+    public int TreeReads => Volatile.Read(ref _treeReads);
+
+    // When set, every ReadCommitAsync, ReadHeadAsync and ReadTreeAsync answers Unreadable with this HTTP status (429 for a rate limit,
+    // 0 for a network failure).
     public int? Outage { get; set; }
+
+    // What a 429 says about when to ask again; null when the host said nothing.
+    public TimeSpan? RetryIn { get; set; }
 
     public Task<CommitRead> ReadCommitAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _commitReads);
-        return Task.FromResult(Outage is { } status ? new CommitRead(CommitReadStatus.Unreadable, null, status) : Read(repo, sha));
+        return Task.FromResult(Outage is { } status ? new CommitRead(CommitReadStatus.Unreadable, null, status, status == 429 ? RetryIn : null) : Read(repo, sha));
     }
 
     public Task<PatchRead> ReadPatchAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
@@ -102,6 +114,12 @@ public sealed class FakeCodeHost : ICodeHost
 
     public Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)
     {
+        Interlocked.Increment(ref _headReads);
+        if (Outage is { } outage)
+        {
+            return Task.FromResult(new HeadRead(CommitReadStatus.Unreadable, null, null, outage, outage == 429 ? RetryIn : null));
+        }
+
         if (!Repos.Value.TryGetValue(repo.Path, out var fake) || !fake.Readable)
         {
             return Task.FromResult(new HeadRead(CommitReadStatus.Unreadable, null, null));
@@ -114,6 +132,12 @@ public sealed class FakeCodeHost : ICodeHost
 
     public Task<TreeRead> ReadTreeAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
     {
+        Interlocked.Increment(ref _treeReads);
+        if (Outage is { } outage)
+        {
+            return Task.FromResult(new TreeRead(CommitReadStatus.Unreadable, [], false, outage, outage == 429 ? RetryIn : null));
+        }
+
         if (!Repos.Value.TryGetValue(repo.Path, out var fake) || !fake.Readable)
         {
             return Task.FromResult(new TreeRead(CommitReadStatus.Unreadable, [], false));

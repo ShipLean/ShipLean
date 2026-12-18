@@ -76,7 +76,7 @@ public sealed class GitHubCodeHost(IHttpClientFactory clients, IIntegrationSetti
         var (reply, status) = await GetAsync(repo, $"commits/{Uri.EscapeDataString(branch)}", JsonMedia, cancellationToken);
         if (reply is not { Ok: true })
         {
-            return new HeadRead(status, null, null);
+            return new HeadRead(status, null, null, reply?.Status, reply?.RetryIn);
         }
 
         try
@@ -98,7 +98,7 @@ public sealed class GitHubCodeHost(IHttpClientFactory clients, IIntegrationSetti
         var (reply, status) = await GetAsync(repo, $"git/trees/{Uri.EscapeDataString(sha)}?recursive=1", JsonMedia, cancellationToken);
         if (reply is not { Ok: true })
         {
-            return new TreeRead(status, [], false);
+            return new TreeRead(status, [], false, reply?.Status, reply?.RetryIn);
         }
 
         try
