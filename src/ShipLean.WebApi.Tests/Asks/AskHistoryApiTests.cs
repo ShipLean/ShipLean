@@ -119,7 +119,10 @@ public class AskHistoryApiTests : ApiFixture
         var at = TestDates.Today.AddHours(4);
         await using (var connection = await OpenDatabaseAsync())
         {
-            var (question, _) = await new QuestionBuilder(item).AskedBy(SeedIds.Users.Joel, Agent, at).BuildAsync(connection);
+            var answer = await new CommentBuilder(item).WithAuthor(SeedIds.Users.Mei)
+                .WithBody("**Brand mark** plus the last four digits.\n\nThe marks are in design-v0.2.md.").WithCreatedAt(at.AddHours(1)).InsertAsync(connection);
+            var (question, _) = await new QuestionBuilder(item).AskedBy(SeedIds.Users.Joel, Agent, at)
+                .Answered(answer, SeedIds.Users.Mei, at.AddHours(1)).BuildAsync(connection);
             await new AskEventBuilder(item).ForQuestion(question).Kind("asked").By(SeedIds.Users.Joel, Agent).At(at).BuildAsync(connection);
             await new AskEventBuilder(item).ForQuestion(question).Kind("answered").By(SeedIds.Users.Mei, null).At(at.AddHours(1)).BuildAsync(connection);
         }
@@ -128,7 +131,8 @@ public class AskHistoryApiTests : ApiFixture
 
         asks.Select(a => (a.Kind, a.Badge)).ShouldBe([(AskEventKind.Answered, "Q1"), (AskEventKind.Asked, "Q1")]);
         asks[0].By.ShouldNotBeNull().Id.ShouldBe(SeedIds.Users.Mei);
-        asks[0].To.ShouldBeNull();
+        asks[0].To.ShouldBe("Brand mark plus the last four digits. The marks are in design-v0.2.md.");
+        asks[1].To.ShouldBeNull();
     }
 
     [Test]

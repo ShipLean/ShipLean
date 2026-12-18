@@ -121,3 +121,31 @@ test('HistorySection_WhenFourRevisionsOnTouch_ShouldHideTheOldestUntilShowAll', 
   await expect(screen.getByTestId(ids.revision)).toHaveCount(4);
   await expect(screen.getByTestId(ids.historyShowAll)).toHaveCount(0);
 });
+
+// SHIP-2548 changes the desktop History rail only: touch keeps its round badges, no joining line and the long hint first.
+test('HistorySection_WhenTouch_ShouldKeepRoundBadgesAndTheHintAboveTheList', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(page, mei, [], [revision(2, mei, [change('points', 3, 5)]), revision(1, mei, [])]);
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const rows = screen.getByTestId(ids.revision);
+  await expect(rows).toHaveCount(2);
+  await expect(screen.getByTestId(ids.historyHint)).toContainText('Every save is one revision');
+  const hintBeforeList = await screen
+    .getByTestId(ids.historyHint)
+    .evaluate((el) => el.nextElementSibling?.tagName);
+  expect(hintBeforeList).toBe('OL');
+  const lines = await rows.evaluateAll((els) =>
+    els.map((el) => getComputedStyle(el, '::before').content),
+  );
+  expect(lines).toEqual(['none', 'none']);
+  const radius = await rows
+    .nth(0)
+    .getByTestId(ids.revisionNumber)
+    .evaluate((el) => getComputedStyle(el).borderRadius);
+  expect(radius).not.toBe('3px');
+  await expect(rows.nth(0).getByTestId(ids.revisionChange)).toHaveText('Story points3 → 5');
+});

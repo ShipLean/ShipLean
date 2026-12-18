@@ -15,6 +15,13 @@ type RailEntry =
 
 const RECENT_ON_TOUCH = 3;
 
+const TOUCH_HINT = `Every save is one revision, newest first. Velocity and burndown read State and Story points
+        from this trail. Decisions and questions aren't fields, so they don't add a revision. Each
+        one raised, answered, changed or withdrawn is still a line here, with its D or Q badge.`;
+
+const DESKTOP_HINT =
+  "Decisions and questions aren't fields, so they don't add a revision. Each one raised, answered, changed or withdrawn is still a line here, with its D or Q badge.";
+
 // Both lists come newest first with server UTC ISO times, so the strings compare as times. A revision wins a tie.
 function interleave(revisions: RevisionDto[], asks: AskHistoryLineDto[]): RailEntry[] {
   const entries: RailEntry[] = [
@@ -58,6 +65,20 @@ export function HistorySection({
   // On a phone the newest three entries show, then one control for the rest (SHIP-714 D7).
   const truncated = touch && !showAll && rail.length > RECENT_ON_TOUCH;
   const shown = truncated ? rail.slice(0, RECENT_ON_TOUCH) : rail;
+  // On a desktop the list comes straight after the title, with the short note about the badges under it (SHIP-2548 D7);
+  // the touch layout keeps the longer hint above the list.
+  const hintLine = touch ? (
+    <p data-testid={ids.historyHint} className="m-0 text-[length:var(--text-xs)] text-ink-muted">
+      {hint ?? TOUCH_HINT}
+    </p>
+  ) : (
+    <p
+      data-testid={ids.historyHint}
+      className="-mt-1 mb-0 text-[length:var(--text-xs)] text-ink-muted"
+    >
+      {hint ?? DESKTOP_HINT}
+    </p>
+  );
   return (
     <section
       data-testid={ids.history}
@@ -75,12 +96,7 @@ export function HistorySection({
           {revisions.length} revisions
         </span>
       </div>
-      <p data-testid={ids.historyHint} className="m-0 text-[length:var(--text-xs)] text-ink-muted">
-        {hint ??
-          `Every save is one revision, newest first. Velocity and burndown read State and Story points
-        from this trail. Decisions and questions aren't fields, so they don't add a revision. Each
-        one raised, answered, changed or withdrawn is still a line here, with its D or Q badge.`}
-      </p>
+      {touch ? hintLine : null}
       {history.isError ? (
         <p
           data-testid={ids.historyLoadFailed}
@@ -103,6 +119,7 @@ export function HistorySection({
           )}
         </ol>
       )}
+      {touch ? null : hintLine}
       {truncated ? (
         <button
           type="button"
