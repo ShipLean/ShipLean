@@ -7,6 +7,14 @@ public sealed class DesignShell(IPage page)
 {
     public ILocator MenuItem => page.GetByTestId(DesignTestIds.MenuItem);
 
+    public ILocator NavOverview => page.GetByTestId(DesignTestIds.NavOverview);
+
+    public ILocator NavTokens => page.GetByTestId(DesignTestIds.NavTokens);
+
+    public ILocator OverviewPage => page.GetByTestId(DesignTestIds.OverviewPage);
+
+    public ILocator TokensPage => page.GetByTestId(DesignTestIds.TokensPage);
+
     public ILocator NavMockups => page.GetByTestId(DesignTestIds.NavMockups);
 
     public ILocator MockupsPage => page.GetByTestId(DesignTestIds.MockupsPage);
@@ -14,6 +22,10 @@ public sealed class DesignShell(IPage page)
     public ILocator MockupPage => page.GetByTestId(DesignTestIds.MockupPage);
 
     public ILocator DesignOff => page.GetByTestId(DesignTestIds.DesignOff);
+
+    public static string OverviewPath(string projectKey) => $"/p/{projectKey}/design";
+
+    public static string TokensPath(string projectKey) => $"/p/{projectKey}/design/tokens";
 
     public static string MockupsPath(string projectKey) => $"/p/{projectKey}/design/mockups";
 

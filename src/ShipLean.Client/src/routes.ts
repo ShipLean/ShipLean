@@ -130,6 +130,8 @@ export interface RouteParams {
   retroInsights: ProjectParams;
   meetings: ProjectParams;
   meeting: ProjectParams & { meetingKey: string };
+  designOverview: ProjectParams;
+  designTokens: ProjectParams;
   designMockups: ProjectParams;
   designMockup: ProjectParams & { itemKey: string };
   inspectionMetrics: ProjectParams;
@@ -164,6 +166,8 @@ export interface RouteQuery {
   file?: string;
   // Design › Mock-ups: the label filter of the list (proposed, inProgress, shipped or dropped; all when absent).
   label?: string;
+  // Design › Overview: the tier whose checks are listed (DS1 to DS4).
+  tier?: string;
   layout?: string;
   // Retrospective search filters (all text; the panel validates them), the open retro, and the insights view and range.
   q?: string;
@@ -412,7 +416,19 @@ const routeDefs: { [I in RouteId]: RouteDef<I> } = {
     installLevel: false,
     crumbs: (p) => ['Meetings', p.meetingKey],
   },
-  // Design (SHIP-2473): Mock-ups, the list and one Feature's viewer.
+  // Design: Overview and Tokens read the project's design system; Mock-ups (SHIP-2473) are the list and one Feature's viewer.
+  designOverview: {
+    pattern: '/p/:key/design',
+    query: ['tier', 'item'],
+    installLevel: false,
+    crumbs: () => ['Design', 'Overview'],
+  },
+  designTokens: {
+    pattern: '/p/:key/design/tokens',
+    query: ['item'],
+    installLevel: false,
+    crumbs: () => ['Design', 'Tokens'],
+  },
   designMockups: {
     pattern: '/p/:key/design/mockups',
     query: ['label', 'item'],

@@ -33,6 +33,8 @@ export const pageRouteIds = {
   retroInsights: 'retroInsights',
   meetings: 'meetings',
   meeting: 'meeting',
+  designOverview: 'designOverview',
+  designTokens: 'designTokens',
   designMockups: 'designMockups',
   designMockup: 'designMockup',
   inspectionMetrics: 'inspectionMetrics',

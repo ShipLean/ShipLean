@@ -26,5 +26,10 @@ export const retrosRoutes: readonly RouteId[] = [
   'retroInsights',
 ];
 export const inspectionRoutes: readonly RouteId[] = ['inspectionMetrics'];
-export const designRoutes: readonly RouteId[] = ['designMockups', 'designMockup'];
+export const designRoutes: readonly RouteId[] = [
+  'designOverview',
+  'designTokens',
+  'designMockups',
+  'designMockup',
+];
 export const meetingsRoutes: readonly RouteId[] = ['meetings', 'meeting'];
