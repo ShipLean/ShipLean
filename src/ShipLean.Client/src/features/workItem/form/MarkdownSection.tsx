@@ -3,6 +3,7 @@ import { fullscreen } from '@uiw/react-md-editor/commands';
 import { useLocation } from 'react-router-dom';
 import { postDescriptionTicketOpened } from '@shiplean/core/api/usageApi';
 import { Markdown } from '../../../components/Markdown';
+import { useTouchShell } from '../../../touch/useTouchShell';
 import { matchRoute } from '../../../routes';
 import { useItemMarkdown } from '../../feature/featureApi';
 import { opensInModal } from '../../itemPeek/opensInModal';
@@ -65,6 +66,7 @@ export function MarkdownSection({
   onChange: (markdown: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const { touch } = useTouchShell();
   const { pathname, search } = useLocation();
   const { open } = useItemPeek();
   const unchanged = value === savedValue;
@@ -99,8 +101,11 @@ export function MarkdownSection({
     event.preventDefault();
     open(targetKey);
   };
+  // Desktop marks the chosen side in soft blue like the mock-up's `.seg`; touch keeps the solid accent.
   const toggle = (on: boolean) =>
-    `px-2.5 text-[length:var(--text-sm)] ${on ? 'bg-signal font-semibold text-signal-ink' : 'bg-panel text-ink hover:bg-signal-soft'}`;
+    touch
+      ? `px-2.5 text-[length:var(--text-sm)] ${on ? 'bg-signal font-semibold text-signal-ink' : 'bg-panel text-ink hover:bg-signal-soft'}`
+      : `px-2 text-[length:var(--text-xs)] ${on ? 'bg-signal-soft font-semibold text-ink' : 'bg-panel text-ink-muted hover:bg-signal-soft hover:text-ink'}`;
   return (
     <section
       data-testid={ids.section}
@@ -127,7 +132,7 @@ export function MarkdownSection({
             type="button"
             data-testid={ids.view}
             aria-pressed={!editing}
-            className={toggle(!editing)}
+            className={`${toggle(!editing)}${touch ? '' : ' border-r border-edge'}`}
             onClick={() => setEditing(false)}
           >
             View
