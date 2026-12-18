@@ -1,7 +1,14 @@
 import { useId, useState } from 'react';
 import { Chip } from '../../../components/Chip';
+import { useTouchShell } from '../../../touch/useTouchShell';
 import { workItemTestIds as ids } from '../testIds';
 import { FieldCell } from './FieldCell';
+
+// Above 900px "+ Add tag" is a dashed pill (work-item.html .tag-in); at touch the plain input it has always been.
+const inputClass =
+  'h-5 w-24 rounded-full border border-dashed border-edge bg-transparent px-2 text-[length:var(--text-xs)] text-ink placeholder:text-ink-muted focus-visible:border-solid focus-visible:outline-2 focus-visible:outline-signal';
+const touchInputClass =
+  'h-7 w-24 touch:h-8 touch:w-32 bg-transparent px-1 text-[length:var(--text-sm)] text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-signal';
 
 export function TagsField({
   value,
@@ -12,6 +19,7 @@ export function TagsField({
   changed: boolean;
   onChange: (tags: string[]) => void;
 }) {
+  const { touch } = useTouchShell();
   const inputId = useId();
   const [text, setText] = useState('');
   const add = () => {
@@ -41,7 +49,7 @@ export function TagsField({
           data-testid={ids.tagInput}
           placeholder="+ Add tag"
           autoComplete="off"
-          className="h-7 w-24 touch:h-8 touch:w-32 bg-transparent px-1 text-[length:var(--text-sm)] text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-signal"
+          className={touch ? touchInputClass : inputClass}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {

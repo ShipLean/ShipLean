@@ -53,6 +53,7 @@ export function ParentField({
           <FieldMenu
             buttonTestId={ids.parentButton}
             buttonLabel="Parent"
+            look="cell"
             button={
               value ? (
                 <>
