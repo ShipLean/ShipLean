@@ -69,7 +69,12 @@ public sealed class FakeCodeHost : ICodeHost
     public Task<CommitRead> ReadCommitAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _commitReads);
-        return Task.FromResult(Outage is { } status ? new CommitRead(CommitReadStatus.Unreadable, null, status, status == 429 ? RetryIn : null) : Read(repo, sha));
+        if (Outage is { } status)
+        {
+            return Task.FromResult(new CommitRead(CommitReadStatus.Unreadable, null, status, status == 429 ? RetryIn : null));
+        }
+
+        return Task.FromResult(Read(repo, sha));
     }
 
     public Task<PatchRead> ReadPatchAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
