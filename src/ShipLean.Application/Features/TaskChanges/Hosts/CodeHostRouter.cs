@@ -17,5 +17,11 @@ public sealed class CodeHostRouter(GitHubCodeHost github, GitLabCodeHost gitlab)
     public Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
         => For(repo).ReadFileAsync(repo, gitRef, path, cancellationToken);
 
+    public Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)
+        => For(repo).ReadHeadAsync(repo, branch, cancellationToken);
+
+    public Task<TreeRead> ReadTreeAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
+        => For(repo).ReadTreeAsync(repo, sha, cancellationToken);
+
     private ICodeHost For(RepoRef repo) => repo.Provider == CodeProvider.Gitlab ? gitlab : github;
 }

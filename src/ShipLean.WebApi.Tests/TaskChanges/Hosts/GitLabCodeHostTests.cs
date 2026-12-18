@@ -1,3 +1,4 @@
+using System.Net;
 using ShipLean.Application.Features.TaskChanges.Hosts;
 using ShipLean.Contracts.Links;
 using ShipLean.Contracts.TaskChanges;
@@ -106,5 +107,105 @@ public class GitLabCodeHostTests
         var patch = await Host().ReadRangePatchAsync(Repo, "aaa", "bbb");
 
         patch.UnifiedDiff.ShouldBe("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-1\n+2\n");
+    }
+
+    private static GitLabCodeHost HostOver(ScriptedHttpClientFactory clients)
+        => new(clients, new FixedIntegrationSettings(new IntegrationSettingsDto(null, "https://api.github.com", "https://gitlab.test/", "glpat", [])));
+
+    private static HttpResponseMessage Page(string body, string? next)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
+        if (next is not null)
+        {
+            response.Headers.Add("x-next-page", next);
+        }
+
+        return response;
+    }
+
+    [Test]
+    public async Task GitLabCodeHost_WhenHeadRead_ShouldReturnIdAndCommittedDate()
+    {
+        _server.Respond($"{Project}/repository/commits/main", $$"""{ "id": "{{Sha}}", "committed_date": "2026-11-12T09:45:00Z", "authored_date": "2026-11-12T08:30:00Z" }""");
+
+        var head = await Host().ReadHeadAsync(Repo, "main");
+
+        head.Status.ShouldBe(CommitReadStatus.Found);
+        head.Sha.ShouldBe(Sha);
+        head.CommittedAt.ShouldBe(new DateTimeOffset(2026, 11, 12, 9, 45, 0, TimeSpan.Zero));
+    }
+
+    [Test]
+    public async Task GitLabCodeHost_WhenBranchMissingInAReadableProject_ShouldReturnMissingHead()
+    {
+        _server.Respond(Project, "{}");
+
+        (await Host().ReadHeadAsync(Repo, "nope")).Status.ShouldBe(CommitReadStatus.Missing);
+    }
+
+    [Test]
+    public async Task GitLabCodeHost_WhenProjectUnreadableForHead_ShouldReturnUnreadable()
+    {
+        (await Host().ReadHeadAsync(Repo, "main")).Status.ShouldBe(CommitReadStatus.Unreadable);
+    }
+
+    [Test]
+    public async Task GitLabCodeHost_WhenTreeRead_ShouldListFilesOnly()
+    {
+        _server.Respond($"{Project}/repository/tree", """
+            [ { "path": "design", "type": "tree" }, { "path": "design/README.md", "type": "blob" }, { "path": "src/a.ts", "type": "blob" } ]
+            """);
+
+        var tree = await Host().ReadTreeAsync(Repo, Sha);
+
+        tree.Status.ShouldBe(CommitReadStatus.Found);
+        tree.Paths.ShouldBe(["design/README.md", "src/a.ts"]);
+        tree.Truncated.ShouldBeFalse();
+        _server.Requests.ShouldBe([$"GET {Project}/repository/tree"]);
+    }
+
+    [Test]
+    public async Task GitLabCodeHost_WhenTreeHasMoreThanOnePage_ShouldReadEveryPage()
+    {
+        var clients = new ScriptedHttpClientFactory(request => request.RequestUri!.Query.EndsWith("&page=1")
+            ? Page("""[ { "path": "a", "type": "blob" } ]""", "2")
+            : Page("""[ { "path": "b", "type": "blob" } ]""", null));
+
+        var tree = await HostOver(clients).ReadTreeAsync(Repo, Sha);
+
+        tree.Paths.ShouldBe(["a", "b"]);
+        tree.Truncated.ShouldBeFalse();
+        clients.Requests.Count.ShouldBe(2);
+        clients.Requests[0].Query.ShouldContain($"recursive=true&per_page=100&ref={Sha}&page=1");
+    }
+
+    [Test]
+    public async Task GitLabCodeHost_WhenTreeNeverEnds_ShouldStopAtThePageLimitAndSayTruncated()
+    {
+        var clients = new ScriptedHttpClientFactory(_ => Page("""[ { "path": "a", "type": "blob" } ]""", "99"));
+
+        var tree = await HostOver(clients).ReadTreeAsync(Repo, Sha);
+
+        tree.Status.ShouldBe(CommitReadStatus.Found);
+        tree.Truncated.ShouldBeTrue();
+        tree.Paths.Count.ShouldBe(30);
+        clients.Requests.Count.ShouldBe(30);
+    }
+
+    [Test]
+    public async Task GitLabCodeHost_WhenRefMissingForTree_ShouldReturnMissing()
+    {
+        _server.Respond(Project, "{}");
+
+        var tree = await Host().ReadTreeAsync(Repo, Sha);
+
+        tree.Status.ShouldBe(CommitReadStatus.Missing);
+        tree.Paths.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task GitLabCodeHost_WhenProjectUnreadableForTree_ShouldReturnUnreadable()
+    {
+        (await Host().ReadTreeAsync(Repo, Sha)).Status.ShouldBe(CommitReadStatus.Unreadable);
     }
 }

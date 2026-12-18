@@ -197,4 +197,97 @@ public class GitHubCodeHostTests
         (await HostOn(http.BaseAddress).ReadFileAsync(Repo, "main", path)).Status.ShouldBe(CommitReadStatus.Missing);
         http.Requests.ShouldBeEmpty();
     }
+
+    private const string HeadJson = $$"""
+        { "sha": "{{Sha}}", "commit": { "message": "Tidy", "author": { "name": "Mira", "date": "2026-11-12T08:30:00Z" }, "committer": { "name": "Mira", "date": "2026-11-12T09:45:00Z" } } }
+        """;
+
+    [Test]
+    public async Task GitHubCodeHost_WhenHeadRead_ShouldReturnShaAndCommitterDate()
+    {
+        _server.Respond("/repos/acme/storefront/commits/main", HeadJson);
+
+        var head = await HostOn(_server.BaseAddress).ReadHeadAsync(Repo, "main");
+
+        head.Status.ShouldBe(CommitReadStatus.Found);
+        head.Sha.ShouldBe(Sha);
+        head.CommittedAt.ShouldBe(new DateTimeOffset(2026, 11, 12, 9, 45, 0, TimeSpan.Zero));
+    }
+
+    [Test]
+    public async Task GitHubCodeHost_WhenBranchHasASlash_ShouldSendItAsOneSegment()
+    {
+        _server.Respond("/repos/acme/storefront/commits/feat%2Fdesign", HeadJson);
+
+        var head = await HostOn(_server.BaseAddress).ReadHeadAsync(Repo, "feat/design");
+
+        head.Status.ShouldBe(CommitReadStatus.Found);
+        _server.Requests.ShouldBe(["GET /repos/acme/storefront/commits/feat%2Fdesign"]);
+    }
+
+    [Test]
+    public async Task GitHubCodeHost_WhenBranchMissingInAReadableRepo_ShouldReturnMissingHead()
+    {
+        _server.Respond("/repos/acme/storefront", "{}");
+
+        var head = await HostOn(_server.BaseAddress).ReadHeadAsync(Repo, "nope");
+
+        head.Status.ShouldBe(CommitReadStatus.Missing);
+        head.Sha.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task GitHubCodeHost_WhenRepoUnreadableForHead_ShouldReturnUnreadable()
+    {
+        var head = await HostOn(_server.BaseAddress).ReadHeadAsync(Repo, "main");
+
+        head.Status.ShouldBe(CommitReadStatus.Unreadable);
+        _server.Requests.ShouldBe(["GET /repos/acme/storefront/commits/main", "GET /repos/acme/storefront"]);
+    }
+
+    [Test]
+    public async Task GitHubCodeHost_WhenTreeRead_ShouldListFilesOnly()
+    {
+        _server.Respond($"/repos/acme/storefront/git/trees/{Sha}", """
+            { "sha": "t", "truncated": false, "tree": [
+              { "path": "design", "type": "tree" }, { "path": "design/README.md", "type": "blob" },
+              { "path": "sub", "type": "commit" }, { "path": "src/a.ts", "type": "blob" } ] }
+            """);
+
+        var tree = await HostOn(_server.BaseAddress).ReadTreeAsync(Repo, Sha);
+
+        tree.Status.ShouldBe(CommitReadStatus.Found);
+        tree.Paths.ShouldBe(["design/README.md", "src/a.ts"]);
+        tree.Truncated.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task GitHubCodeHost_WhenTreeTruncated_ShouldSayTruncated()
+    {
+        _server.Respond($"/repos/acme/storefront/git/trees/{Sha}", """{ "truncated": true, "tree": [ { "path": "a", "type": "blob" } ] }""");
+
+        var tree = await HostOn(_server.BaseAddress).ReadTreeAsync(Repo, Sha);
+
+        tree.Status.ShouldBe(CommitReadStatus.Found);
+        tree.Truncated.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task GitHubCodeHost_WhenShaMissingForTree_ShouldReturnMissing()
+    {
+        _server.Respond("/repos/acme/storefront", "{}");
+
+        var tree = await HostOn(_server.BaseAddress).ReadTreeAsync(Repo, Sha);
+
+        tree.Status.ShouldBe(CommitReadStatus.Missing);
+        tree.Paths.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task GitHubCodeHost_WhenRepoUnreadableForTree_ShouldReturnUnreadable()
+    {
+        var tree = await HostOn(_server.BaseAddress).ReadTreeAsync(Repo, Sha);
+
+        tree.Status.ShouldBe(CommitReadStatus.Unreadable);
+    }
 }

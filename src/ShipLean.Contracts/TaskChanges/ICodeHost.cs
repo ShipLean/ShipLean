@@ -14,4 +14,10 @@ public interface ICodeHost
 
     // The file at path (RepoFilePath.IsPlain, or Missing) on gitRef, a branch, tag or sha. Never cached: a branch moves.
     Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default);
+
+    // The newest commit of a branch. Never cached: a branch moves. A branch the repository lacks is Missing.
+    Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default);
+
+    // Every file path of a commit. Never cached. Truncated: the host did not list everything.
+    Task<TreeRead> ReadTreeAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default);
 }

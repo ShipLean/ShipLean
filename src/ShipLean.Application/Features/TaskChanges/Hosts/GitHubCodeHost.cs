@@ -71,6 +71,49 @@ public sealed class GitHubCodeHost(IHttpClientFactory clients, IIntegrationSetti
         return reply is { Ok: true } ? new FileRead(CommitReadStatus.Found, reply.Body) : new FileRead(status, null);
     }
 
+    public async Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)
+    {
+        var (reply, status) = await GetAsync(repo, $"commits/{Uri.EscapeDataString(branch)}", JsonMedia, cancellationToken);
+        if (reply is not { Ok: true })
+        {
+            return new HeadRead(status, null, null);
+        }
+
+        try
+        {
+            var commit = JsonSerializer.Deserialize<GitHubCommit>(reply.Body!, Wire);
+            return commit?.Sha is null
+                ? new HeadRead(CommitReadStatus.Unreadable, null, null)
+                : new HeadRead(CommitReadStatus.Found, commit.Sha, commit.Commit?.Committer?.Date ?? commit.Commit?.Author?.Date);
+        }
+        catch (JsonException)
+        {
+            return new HeadRead(CommitReadStatus.Unreadable, null, null);
+        }
+    }
+
+    // The git tree API, recursive: blobs are the files. truncated is GitHub's own flag for a tree it cut short.
+    public async Task<TreeRead> ReadTreeAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
+    {
+        var (reply, status) = await GetAsync(repo, $"git/trees/{Uri.EscapeDataString(sha)}?recursive=1", JsonMedia, cancellationToken);
+        if (reply is not { Ok: true })
+        {
+            return new TreeRead(status, [], false);
+        }
+
+        try
+        {
+            var tree = JsonSerializer.Deserialize<GitHubTree>(reply.Body!, Wire);
+            return tree?.Tree is null
+                ? new TreeRead(CommitReadStatus.Unreadable, [], false)
+                : new TreeRead(CommitReadStatus.Found, [.. tree.Tree.Where(e => e.Type == "blob" && e.Path is not null).Select(e => e.Path!)], tree.Truncated);
+        }
+        catch (JsonException)
+        {
+            return new TreeRead(CommitReadStatus.Unreadable, [], false);
+        }
+    }
+
     private async Task<PatchRead> PatchAsync(RepoRef repo, string route, CancellationToken cancellationToken)
     {
         var (reply, status) = await GetAsync(repo, route, DiffMedia, cancellationToken);
@@ -122,11 +165,15 @@ public sealed class GitHubCodeHost(IHttpClientFactory clients, IIntegrationSetti
 
     private sealed record GitHubParent(string Sha);
 
-    private sealed record GitHubCommitBody(string? Message, GitHubAuthor? Author);
+    private sealed record GitHubCommitBody(string? Message, GitHubAuthor? Author, GitHubAuthor? Committer);
 
     private sealed record GitHubAuthor(string? Name, DateTimeOffset? Date);
 
     private sealed record GitHubStats(int Additions, int Deletions);
+
+    private sealed record GitHubTree(List<GitHubTreeEntry>? Tree, bool Truncated);
+
+    private sealed record GitHubTreeEntry(string? Path, string? Type);
 
     private sealed record GitHubFile(string Filename);
 }

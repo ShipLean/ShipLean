@@ -22,6 +22,13 @@ public sealed class CachingCodeHost(ICodeHost inner, ICodePatchCache cache) : IC
     public Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
         => inner.ReadFileAsync(repo, gitRef, path, cancellationToken);
 
+    // Not cached: a branch moves, and a tree is read once per new head.
+    public Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)
+        => inner.ReadHeadAsync(repo, branch, cancellationToken);
+
+    public Task<TreeRead> ReadTreeAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
+        => inner.ReadTreeAsync(repo, sha, cancellationToken);
+
     private static string Key(RepoRef repo) => $"{repo.Provider}:{repo.Host}:{repo.Path}";
 
     private async Task<PatchRead> CachedAsync(string key, Func<Task<PatchRead>> read, CancellationToken cancellationToken)
