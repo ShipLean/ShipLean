@@ -2,8 +2,7 @@ import { expect } from '@playwright/experimental-ct-react';
 import { designOnShell as designShell } from '../../features/design/ct/designShell';
 import { designTestIds as ids } from '../../features/design/testIds';
 import { touchTestIds } from '../../touch/testIds';
-import { designSystemOk } from '../../features/design/ct/designSystemFixture';
-import { tokensShotSystem } from './fixtures/designSystem';
+import { okShotSystem, tokensShotSystem } from './fixtures/designSystem';
 import { mockupFeatures, mockupsList } from './fixtures/design';
 import { stubShell } from './shellStub';
 import { phonePageShots } from './shootPhone';
@@ -39,7 +38,7 @@ phonePageShots([
     name: 'design',
     route: '/p/SHIP/design',
     shell: true,
-    arrange: arrangeSystem(designSystemOk),
+    arrange: arrangeSystem(okShotSystem),
     ready: async (page) => {
       await expect(page.getByTestId(ids.overviewBody)).toBeVisible();
     },

@@ -9,12 +9,8 @@ import {
   mockupsList,
   mockupViewerFeature,
 } from './fixtures/design';
-import {
-  designSystemNoManifest,
-  designSystemOk,
-  designSystemStale,
-} from '../../features/design/ct/designSystemFixture';
-import { tokensShotSystem } from './fixtures/designSystem';
+import { designSystemNoManifest } from '../../features/design/ct/designSystemFixture';
+import { okShotSystem, staleShotSystem, tokensShotSystem } from './fixtures/designSystem';
 import { projectSettings } from './fixtures/workItemSettings';
 import { stubShell } from './shellStub';
 import { pageShots, type Page } from './shoot';
@@ -58,7 +54,7 @@ pageShots([
     name: 'design',
     route: '/p/SHIP/design',
     shell: true,
-    arrange: stubSystem(designSystemOk),
+    arrange: stubSystem(okShotSystem),
     ready: async (page) => {
       await expect(page.getByTestId(ids.overviewBody)).toBeVisible();
     },
@@ -67,7 +63,7 @@ pageShots([
     name: 'design-stale',
     route: '/p/SHIP/design',
     shell: true,
-    arrange: stubSystem(designSystemStale),
+    arrange: stubSystem(staleShotSystem),
     ready: async (page) => {
       await expect(page.getByTestId(ids.staleNote)).toBeVisible();
     },
