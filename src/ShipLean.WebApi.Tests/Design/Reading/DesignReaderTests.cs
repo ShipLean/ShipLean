@@ -317,7 +317,8 @@ public class DesignReaderTests : ApiFixture
 
         var worked = await worker.RunDueAsync(CancellationToken.None);
 
-        (worked, leased).ShouldBe((3, [1, 1, 1]));
+        worked.ShouldBe(3);
+        string.Join(",", leased).ShouldBe("1,1,1");
     }
 
     [Test]
