@@ -39,6 +39,10 @@ async function stubItem(page: Page, item: WorkItemDto, itemAttachments = attachm
   await page.route('**/api/projects/p1/sprints', (route) => route.fulfill({ json: SHELL_SPRINTS }));
   await page.route('**/api/work-items/*/comments', (route) => route.fulfill({ json: comments }));
   await page.route('**/api/work-items/*/commits', (route) => route.fulfill({ json: SECTION }));
+  // No retro points on these items; a shot that shows some (work-item-action) registers stubRetros after this and wins.
+  await page.route('**/api/work-items/*/retros', (route) =>
+    route.fulfill({ json: { cards: [], rows: [] } }),
+  );
   await stubSide(page, PEOPLE.priya, itemAttachments, revisions);
 }
 
