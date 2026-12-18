@@ -6,9 +6,10 @@ namespace ShipLean.Application.Features.Design;
 // forgets it and the next read finds the limit again. Its own, not the commit queue's, because a feature may not use another's types.
 public sealed class DesignHostPause
 {
-    private static readonly TimeSpan DefaultWait = TimeSpan.FromMinutes(1);
+    // How long a rate limited host waits when it did not say. The reader's wait for the project that hit the limit is the same value.
+    public static readonly TimeSpan DefaultWait = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan LongestWait = TimeSpan.FromHours(1);
-    private static readonly TimeSpan Margin = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Shortest = TimeSpan.FromSeconds(5);
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _until = new(StringComparer.OrdinalIgnoreCase);
 
@@ -19,7 +20,7 @@ public sealed class DesignHostPause
     // Pauses the host after a rate limit; retryIn is what the host said, if anything. Answers when it may be asked again.
     public DateTimeOffset Pause(string host, TimeSpan? retryIn, DateTimeOffset now)
     {
-        var wait = retryIn is { } given ? Math.Clamp((given + Margin).Ticks, Margin.Ticks, LongestWait.Ticks) : DefaultWait.Ticks;
+        var wait = retryIn is { } given ? Math.Clamp(given.Ticks, Shortest.Ticks, LongestWait.Ticks) : DefaultWait.Ticks;
         var until = now + TimeSpan.FromTicks(wait);
         return _until.AddOrUpdate(host, until, (_, existing) => existing > until ? existing : until);
     }

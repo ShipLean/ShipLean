@@ -7,25 +7,21 @@ namespace ShipLean.Application.Features.Design;
 // of the pass costs no request to that host.
 public sealed class DesignReadWorker(DesignSystemRows rows, DesignReader reader, TimeProvider clock, ILogger<DesignReadWorker> logger)
 {
-    public const int BatchSize = 10;
-
     // Answers how many projects it worked.
     public async Task<int> RunDueAsync(CancellationToken cancellationToken)
     {
         var worked = new HashSet<Guid>();
         while (true)
         {
-            var claims = await rows.ClaimDueAsync(clock.GetUtcNow(), DesignReader.Lease, BatchSize, cancellationToken);
-            var fresh = claims.Where(worked.Add).ToList();
-            if (fresh.Count == 0)
+            // One at a time: a lease runs from its claim, so claiming ahead would let the projects at the back of a batch lose theirs
+            // while the ones before them are read.
+            var claims = await rows.ClaimDueAsync(clock.GetUtcNow(), DesignReader.Lease, 1, cancellationToken);
+            if (claims.Count == 0 || !worked.Add(claims[0]))
             {
                 break;
             }
 
-            foreach (var projectId in fresh)
-            {
-                await WorkAsync(projectId, cancellationToken);
-            }
+            await WorkAsync(claims[0], cancellationToken);
         }
 
         return worked.Count;

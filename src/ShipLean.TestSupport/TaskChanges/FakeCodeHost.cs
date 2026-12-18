@@ -74,6 +74,12 @@ public sealed class FakeCodeHost : ICodeHost
     // What a 429 says about when to ask again; null when the host said nothing.
     public TimeSpan? RetryIn { get; set; }
 
+    // When set, ReadFileAsync answers Unreadable with this HTTP status (429 for a rate limit) for FileOutagePath, or for every file when
+    // that is null. Head, tree and commit reads are not touched: a test can let them through and fail one file.
+    public int? FileOutage { get; set; }
+
+    public string? FileOutagePath { get; set; }
+
     public Task<CommitRead> ReadCommitAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _commitReads);
@@ -114,6 +120,11 @@ public sealed class FakeCodeHost : ICodeHost
     // A file is files/<ref>/<path> under the repository's folder, so a ref or path the folder lacks is Missing.
     public Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
     {
+        if (FileOutage is { } outage && (FileOutagePath is null || FileOutagePath == path))
+        {
+            return Task.FromResult(new FileRead(CommitReadStatus.Unreadable, null, outage, outage == 429 ? RetryIn : null));
+        }
+
         if (!Repos.Value.TryGetValue(repo.Path, out var fake) || !fake.Readable)
         {
             return Task.FromResult(new FileRead(CommitReadStatus.Unreadable, null));

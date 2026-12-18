@@ -73,7 +73,7 @@ public sealed class GitLabCodeHost(IHttpClientFactory clients, IIntegrationSetti
         }
 
         var (reply, status) = await GetAsync(repo, $"repository/files/{Uri.EscapeDataString(path)}/raw?ref={Uri.EscapeDataString(gitRef)}", cancellationToken);
-        return reply is { Ok: true } ? new FileRead(CommitReadStatus.Found, reply.Body) : new FileRead(status, null);
+        return reply is { Ok: true } ? new FileRead(CommitReadStatus.Found, reply.Body) : new FileRead(status, null, reply?.Status, reply?.RetryIn);
     }
 
     public async Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)

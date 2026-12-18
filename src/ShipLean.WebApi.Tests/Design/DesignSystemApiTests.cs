@@ -108,6 +108,17 @@ public class DesignSystemApiTests : ApiFixture
     }
 
     [Test]
+    public async Task DesignSystem_WhenTheBranchHasSpacesAround_ShouldMatchTheRowAndShowTheTrimmedBranch()
+    {
+        var project = await ArrangeAsync(branch: " main ");
+        await SaveAsync(Row(project.Id, DesignSystemStatus.Ok, reading: ReadingOf(Fixture().System!)));
+
+        var design = await Api.GetAsync<DesignSystemDto>(Url(project));
+
+        (design.Status, design.Source!.Branch).ShouldBe((DesignSystemStatus.Ok, "main"));
+    }
+
+    [Test]
     public async Task DesignSystem_WhenUnreadableWithAReading_ShouldKeepTheLastGoodSystem()
     {
         var project = await ArrangeAsync();

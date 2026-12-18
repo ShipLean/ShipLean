@@ -47,6 +47,9 @@ public class DesignReaderTests : ApiFixture
         _fake.ResetCounts();
         _fake.Outage = null;
         _fake.RetryIn = null;
+        _fake.FileOutage = null;
+        _fake.FileOutagePath = null;
+        _host.OnHeadRead = null;
         _host.Head = null;
         _host.ShowAll();
         _engine.Problem = null;
@@ -250,6 +253,84 @@ public class DesignReaderTests : ApiFixture
         var row = await RowAsync(project);
         (row.Status, row.ReadAt, row.Sha, row.HeadSha, row.Reading!.TokensCss, row.RulesVersion, row.NextReadAt)
             .ShouldBe((good.Status, good.ReadAt, good.Sha, good.HeadSha, good.Reading!.TokensCss, good.RulesVersion, _clock.GetUtcNow().AddMinutes(5)));
+    }
+
+    [TestCase("design/design-system.json")]
+    [TestCase("design/tokens.css")]
+    [TestCase("design/README.md")]
+    public async Task Read_WhenAFileIsRateLimitedAfterAReading_ShouldChangeNothingButNextReadAt(string path)
+    {
+        var project = await ProjectAsync();
+        var good = await ReadGoodAsync(project);
+        _clock.Advance(DesignRules.ReadEvery);
+        _host.Head = NewHead;
+        _fake.FileOutage = 429;
+        _fake.FileOutagePath = path;
+        _fake.RetryIn = TimeSpan.FromMinutes(5);
+
+        await NewReader().ReadAsync(project);
+
+        var row = await RowAsync(project);
+        (row.Status, row.Problem, row.ReadAt, row.Sha, row.HeadSha, row.Reading!.TokensCss, row.NextReadAt, row.LeaseUntil)
+            .ShouldBe((good.Status, good.Problem, good.ReadAt, good.Sha, good.HeadSha, good.Reading!.TokensCss, _clock.GetUtcNow().AddMinutes(5), null));
+        _pause.Until("github.com", _clock.GetUtcNow()).ShouldBe(_clock.GetUtcNow().AddMinutes(5));
+    }
+
+    [TestCase("design/design-system.json")]
+    [TestCase("design/tokens.css")]
+    [TestCase("design/README.md")]
+    public async Task Read_WhenAFileIsRateLimitedWithNoReadingBefore_ShouldStayNotReadAndWaitFifteenMinutes(string path)
+    {
+        var project = await ProjectAsync();
+        _fake.FileOutage = 429;
+        _fake.FileOutagePath = path;
+
+        await NewReader().ReadAsync(project);
+
+        var row = await RowAsync(project);
+        (row.ReadAt, row.Reading, row.HeadSha, row.NextReadAt, row.LeaseUntil).ShouldBe((null, null, null, Start.AddMinutes(15), null));
+    }
+
+    [Test]
+    public async Task RunDue_WhenAHostRateLimitsWithoutAWait_ShouldGiveEveryProjectOnItTheSameTime()
+    {
+        var first = await ProjectAsync();
+        var second = await ProjectAsync();
+        await OnlyAsync(first, second);
+        _fake.Outage = 429;
+        var worker = new DesignReadWorker(Rows, NewReader(), _clock, NullLogger<DesignReadWorker>.Instance);
+
+        await worker.RunDueAsync(CancellationToken.None);
+
+        var rows = new[] { await RowAsync(first), await RowAsync(second) };
+        rows.Select(r => r.NextReadAt).ShouldBe([Start.AddMinutes(15), Start.AddMinutes(15)]);
+    }
+
+    [Test]
+    public async Task RunDue_WhenSeveralAreDue_ShouldLeaseOnlyTheOneBeingRead()
+    {
+        var projects = new[] { await ProjectAsync(), await ProjectAsync(), await ProjectAsync() };
+        await OnlyAsync(projects);
+        var leased = new List<int>();
+        _host.OnHeadRead = async () => leased.Add((await Task.WhenAll(projects.Select(id => Rows.GetAsync(id)))).Count(r => r?.LeaseUntil is not null));
+        var worker = new DesignReadWorker(Rows, NewReader(), _clock, NullLogger<DesignReadWorker>.Instance);
+
+        var worked = await worker.RunDueAsync(CancellationToken.None);
+
+        (worked, leased).ShouldBe((3, [1, 1, 1]));
+    }
+
+    [Test]
+    public async Task Read_WhenTheBranchHasSpacesAround_ShouldReadAndSaveTheTrimmedBranch()
+    {
+        var project = await ProjectAsync(branch: " main ");
+        await OnlyAsync(project);
+
+        await NewReader().ReadAsync(project);
+        var worked = await new DesignReadWorker(Rows, NewReader(), _clock, NullLogger<DesignReadWorker>.Instance).RunDueAsync(CancellationToken.None);
+
+        var row = await RowAsync(project);
+        (row.Status, row.Branch, worked).ShouldBe((DesignSystemStatus.Ok, "main", 0));
     }
 
     [Test]

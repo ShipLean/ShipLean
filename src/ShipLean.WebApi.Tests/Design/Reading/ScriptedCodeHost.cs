@@ -8,6 +8,9 @@ public sealed class ScriptedCodeHost(FakeCodeHost inner) : ICodeHost
 {
     public string? Head { get; set; }
 
+    // Runs at every head read, for a test that looks at the database in the middle of a pass.
+    public Func<Task>? OnHeadRead { get; set; }
+
     private readonly HashSet<string> _hidden = [];
 
     public void Hide(string path) => _hidden.Add(path);
@@ -30,6 +33,11 @@ public sealed class ScriptedCodeHost(FakeCodeHost inner) : ICodeHost
 
     public async Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)
     {
+        if (OnHeadRead is { } hook)
+        {
+            await hook();
+        }
+
         var read = await inner.ReadHeadAsync(repo, branch, cancellationToken);
         return Head is { } sha && read.Status == CommitReadStatus.Found ? read with { Sha = sha } : read;
     }

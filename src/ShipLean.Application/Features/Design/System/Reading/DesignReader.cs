@@ -18,11 +18,9 @@ public sealed class DesignReader(
 {
     public static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
 
-    // How long an unreadable repository waits, and how long a rate limit waits when the host did not say.
+    // How long an unreadable repository waits. A rate limit waits what the host said, or DesignHostPause.DefaultWait.
     public static readonly TimeSpan UnreadableWait = TimeSpan.FromHours(1);
-    public static readonly TimeSpan RateLimitedWait = TimeSpan.FromMinutes(15);
-
-    private const string DefaultBranch = "main";
+    
     private const string ProjectSql = "SELECT design_enabled AS enabled, repo_url AS repoUrl, repo_base_branch AS branch FROM project WHERE id = @projectId";
 
     private static readonly string[] LogoKeys = ["mark", "mark-dark", "lockup-light", "lockup-dark", "mono", "favicon"];
@@ -63,11 +61,11 @@ public sealed class DesignReader(
             return false;
         }
 
-        var branch = string.IsNullOrWhiteSpace(project.Branch) ? DefaultBranch : project.Branch;
+        var branch = DesignBranch.From(project.Branch);
         var stored = await rows.GetAsync(projectId, cancellationToken);
-        var current = stored is not null && stored.RepoUrl == project.RepoUrl && stored.Branch == branch ? stored : null;
+        var current = stored is not null && stored.RepoUrl == project.RepoUrl && DesignBranch.From(stored.Branch) == branch ? stored : null;
         var now = clock.GetUtcNow();
-        var basis = current ?? Fresh(projectId, project.RepoUrl, branch);
+        var basis = current is null ? Fresh(projectId, project.RepoUrl, branch) : current with { Branch = branch };
 
         await using var scope = scopes.CreateAsyncScope();
         RepoRef repo;
@@ -111,6 +109,7 @@ public sealed class DesignReader(
         return outcome.Kind switch
         {
             Kind.Unreadable => await SaveUnreadableAsync(basis, now, cancellationToken),
+            Kind.RateLimited => await SaveRateLimitedAsync(repo, basis, outcome.RetryIn, cancellationToken),
             Kind.NoManifest => await SaveAsync(Verdict(basis, DesignSystemStatus.NoManifest, head, now) with { Reading = null, Sha = null, CommittedAt = null }, cancellationToken),
             Kind.Problem => await SaveAsync(
                 Verdict(basis, basis.Reading is null ? DesignSystemStatus.Broken : DesignSystemStatus.Stale, head, now) with { Problem = outcome.Problem, ProblemSha = head.Sha },
@@ -131,7 +130,7 @@ public sealed class DesignReader(
         var manifestRead = await ground.ReadAsync(DesignRules.ManifestPath, cancellationToken);
         if (manifestRead.Status == CommitReadStatus.Unreadable)
         {
-            return new Outcome(Kind.Unreadable);
+            return Unreadable(manifestRead);
         }
 
         if (manifestRead.Status == CommitReadStatus.Missing)
@@ -155,7 +154,7 @@ public sealed class DesignReader(
         switch (tokens.Status)
         {
             case CommitReadStatus.Unreadable:
-                return new Outcome(Kind.Unreadable);
+                return Unreadable(tokens);
             case CommitReadStatus.Missing:
                 return Fail($"names a tokens file that isn’t there: {manifest.Tokens}");
         }
@@ -174,7 +173,7 @@ public sealed class DesignReader(
             var read = await ground.ReadAsync(path, cancellationToken);
             if (read.Status == CommitReadStatus.Unreadable)
             {
-                return new Outcome(Kind.Unreadable);
+                return Unreadable(read);
             }
 
             if (read.Status == CommitReadStatus.Found && !TooBig(read.Text, max))
@@ -185,6 +184,10 @@ public sealed class DesignReader(
 
         return new Outcome(Kind.Ok, Reading: engine.Rate(manifest, new DesignFiles(ground.Paths, ground.Truncated, texts)));
     }
+
+    // A file the host would not give: a rate limit is not an unreadable repository.
+    private static Outcome Unreadable(FileRead read)
+        => read.HttpStatus == 429 ? new Outcome(Kind.RateLimited, RetryIn: read.RetryIn) : new Outcome(Kind.Unreadable);
 
     private static Outcome Fail(string problem) => new(Kind.Problem, problem);
 
@@ -204,13 +207,20 @@ public sealed class DesignReader(
         var now = clock.GetUtcNow();
         if (status == CommitReadStatus.Unreadable && httpStatus == 429)
         {
-            var resume = pause.Pause(repo.Host, retryIn, now);
-            logger.LogInformation("Design: {Host} is limiting ShipLean's requests; {Repo} waits until {Until:O}", repo.Host, repo.Name, resume);
-            return await SaveWaitingAsync(basis, now + (retryIn ?? RateLimitedWait), cancellationToken);
+            return await SaveRateLimitedAsync(repo, basis, retryIn, cancellationToken);
         }
 
         logger.LogInformation("Design: {Repo} is unreadable ({Status}, HTTP {HttpStatus})", repo.Name, status, httpStatus);
         return await SaveUnreadableAsync(basis, now, cancellationToken);
+    }
+
+    // Pauses the host and saves the row as it was, due again when the host may be asked again: the same time the projects that only see
+    // the pause get.
+    private async Task<bool> SaveRateLimitedAsync(RepoRef repo, DesignSystemRow basis, TimeSpan? retryIn, CancellationToken cancellationToken)
+    {
+        var resume = pause.Pause(repo.Host, retryIn, clock.GetUtcNow());
+        logger.LogInformation("Design: {Host} is limiting ShipLean's requests; {Repo} waits until {Until:O}", repo.Host, repo.Name, resume);
+        return await SaveWaitingAsync(basis, resume, cancellationToken);
     }
 
     // The row as it was, due again at nextReadAt. read_at stays where it was; a project never read stays NotRead.
@@ -249,12 +259,13 @@ public sealed class DesignReader(
     private enum Kind
     {
         Ok,
+        RateLimited,
         NoManifest,
         Problem,
         Unreadable,
     }
 
-    private sealed record Outcome(Kind Kind, string? Problem = null, DesignReading? Reading = null);
+    private sealed record Outcome(Kind Kind, string? Problem = null, DesignReading? Reading = null, TimeSpan? RetryIn = null);
 
     private sealed record ProjectSetting(bool Enabled, string? RepoUrl, string? Branch);
 
