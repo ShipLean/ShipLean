@@ -132,39 +132,41 @@ for (const scheme of ['light', 'dark'] as const) {
     await stubAll(page, atRisk());
     const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
 
-    await expect(screen.getByTestId(ids.statusHealth)).toHaveText('At risk');
+    const pill = screen.getByTestId(ids.statusHealthButton);
+    await expect(pill).toHaveText(/At risk/);
+    await expect(pill).toHaveAttribute('data-health', 'atRisk');
     await expect(screen.getByTestId(ids.statusHealthSetBy)).toHaveText('Set by Priya Shah 19 Oct');
-    await expect(screen.getByTestId(ids.statusHealthSelect)).toHaveValue('atRisk');
     await expect(screen.getByTestId(ids.statusBand)).toHaveScreenshot(
       `status-band-health-at-risk-${scheme}.png`,
     );
   });
 }
 
-test('StatusBand_WhenNoHealthOrOnTrack_ShouldShowNoPill', async ({ mount, page }) => {
+test('StatusBand_WhenOnTrack_ShouldShowItOnThePillWithoutWhoSetIt', async ({ mount, page }) => {
   await stubAll(page, { ...feature, health: 'onTrack' });
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
-  await expect(screen.getByTestId(ids.statusHealthSelect)).toHaveValue('onTrack');
-  await expect(screen.getByTestId(ids.statusHealthSelect).locator('option:checked')).toHaveText(
-    'On track',
-  );
-  await expect(screen.getByTestId(ids.statusHealth)).toHaveCount(0);
+  const pill = screen.getByTestId(ids.statusHealthButton);
+  await expect(pill).toHaveText(/On track/);
+  await expect(pill).toHaveAttribute('data-health', 'onTrack');
   await expect(screen.getByTestId(ids.statusHealthSetBy)).toHaveCount(0);
 });
 
-test('StatusBand_WhenNoHealth_ShouldShowNoPill', async ({ mount, page }) => {
+test('StatusBand_WhenNoHealth_ShouldOfferSetHealth', async ({ mount, page }) => {
   await stubAll(page, { ...feature, health: null, healthSet: null });
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
-  await expect(screen.getByTestId(ids.statusHealthSelect)).toHaveValue('');
-  await expect(screen.getByTestId(ids.statusHealth)).toHaveCount(0);
+  const pill = screen.getByTestId(ids.statusHealthButton);
+  await expect(pill).toHaveText(/Set health/);
+  await expect(pill).toHaveAttribute('data-health', '');
 });
 
 test('StatusBand_WhenHealthChosenAndSaved_ShouldSendHealthInPatch', async ({ mount, page }) => {
   const api = await stubAll(page);
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
 
-  await screen.getByTestId(ids.statusHealthSelect).selectOption('blocked');
-  await expect(screen.getByTestId(ids.statusHealth)).toHaveText('Blocked');
+  await screen.getByTestId(ids.statusHealthButton).click();
+  await screen.getByTestId(ids.statusHealthOption).filter({ hasText: 'Blocked' }).click();
+  await expect(screen.getByTestId(ids.statusHealthMenu)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.statusHealthButton)).toHaveText(/Blocked/);
   expect(api.patches).toHaveLength(0);
   await expect(screen.getByTestId(workItemTestIds.saveState)).toHaveText('Unsaved: Health');
   await screen.getByTestId(workItemTestIds.save).click();
@@ -182,7 +184,8 @@ test('StatusBand_WhenHealthCleared_ShouldSendNullValue', async ({ mount, page })
   const api = await stubAll(page, atRisk());
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
 
-  await screen.getByTestId(ids.statusHealthSelect).selectOption({ label: 'No health' });
+  await screen.getByTestId(ids.statusHealthButton).click();
+  await screen.getByTestId(ids.statusHealthClear).click();
   await screen.getByTestId(workItemTestIds.save).click();
 
   await expect(screen.getByTestId(workItemTestIds.saveState)).toHaveText(
@@ -202,7 +205,8 @@ test('StatusBand_WhenServerRejectsHealth_ShouldShowErrorInBand', async ({ mount,
   }));
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
 
-  await screen.getByTestId(ids.statusHealthSelect).selectOption('blocked');
+  await screen.getByTestId(ids.statusHealthButton).click();
+  await screen.getByTestId(ids.statusHealthOption).filter({ hasText: 'Blocked' }).click();
   await screen.getByTestId(workItemTestIds.save).click();
 
   await expect(screen.getByTestId(ids.statusError)).toHaveText(
@@ -218,10 +222,66 @@ test('StatusBand_WhenSetByAgent_ShouldNameTheAgent', async ({ mount, page }) => 
   );
 });
 
-test('FeatureHealth_OnDesktop_ShouldKeepTheSelect', async ({ mount, page }) => {
+test('FeatureHealth_OnDesktop_ShouldOpenTheHealthMenuFromThePillBesideTheState', async ({
+  mount,
+  page,
+}) => {
   await stubAll(page, { ...feature, health: 'atRisk' });
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
 
-  await expect(screen.getByTestId(ids.statusHealthSelect)).toHaveValue('atRisk');
-  await expect(screen.getByTestId(ids.statusHealthButton)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.statusHealthSelect)).toHaveCount(0);
+  const pill = screen.getByTestId(ids.statusHealthButton);
+  const pillBox = await pill.boundingBox();
+  const stateBox = await screen.getByTestId(ids.statusState).boundingBox();
+  if (pillBox === null || stateBox === null) throw new Error('the state and health pills render');
+  expect(pillBox.x).toBeGreaterThan(stateBox.x + stateBox.width - 1);
+  expect(
+    Math.abs(pillBox.y + pillBox.height / 2 - (stateBox.y + stateBox.height / 2)),
+  ).toBeLessThan(2);
+
+  await pill.click();
+  const menu = screen.getByTestId(ids.statusHealthMenu);
+  const options = menu.getByTestId(ids.statusHealthOption);
+  await expect(options).toHaveCount(3);
+  await expect(options.nth(1)).toHaveAttribute('aria-checked', 'true');
+  await expect(options.nth(1)).toBeFocused();
+  await expect(options.nth(0)).toContainText('going to plan');
+  await expect(menu.getByTestId(ids.statusHealthClear)).toBeEnabled();
+  await expect(menu).toContainText('set_status');
+
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(pill).toBeFocused();
+  await expect(screen.getByTestId(workItemTestIds.saveState)).toHaveText(
+    `Saved · revision ${feature.revision}`,
+  );
+});
+
+test('FeatureHealth_WhenNoHealth_ShouldDisableClearHealth', async ({ mount, page }) => {
+  await stubAll(page, { ...feature, health: null, healthSet: null });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  await screen.getByTestId(ids.statusHealthButton).click();
+  await expect(screen.getByTestId(ids.statusHealthClear)).toBeDisabled();
+  await expect(screen.getByTestId(ids.statusHealthOption).first()).toBeFocused();
+});
+
+test('StatusBand_WhenStateChanges_ShouldColourTheEdgeByState', async ({ mount, page }) => {
+  await stubAll(page);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+  const band = screen.getByTestId(ids.statusBand);
+  await expect(band).toHaveAttribute('data-tone', 'inProgress');
+
+  await screen.getByTestId(ids.statusEdit).click();
+  await expect(band).toHaveAttribute('data-tone', 'editing');
+  await screen.getByTestId(ids.statusEditState).click();
+  await screen.getByTestId('state-menu-option').filter({ hasText: 'Blocked' }).click();
+  await screen.getByTestId(ids.statusEditSave).click();
+  await expect(band).toHaveAttribute('data-tone', 'blocked');
+
+  await screen.getByTestId(ids.statusEdit).click();
+  await screen.getByTestId(ids.statusEditState).click();
+  await screen.getByTestId('state-menu-option').filter({ hasText: 'Idea' }).click();
+  await screen.getByTestId(ids.statusEditSave).click();
+  await expect(band).toHaveAttribute('data-tone', 'proposed');
 });

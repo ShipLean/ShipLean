@@ -29,6 +29,7 @@ export function StateField({
       <FieldMenu
         buttonTestId={ids.stateButton}
         buttonLabel="State"
+        look="cell"
         button={<StateDot category={value.category} name={value.name} />}
       >
         {(close) => (

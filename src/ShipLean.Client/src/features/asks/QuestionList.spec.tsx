@@ -79,6 +79,20 @@ test('QuestionList_WhenWithdrawn_ShouldShowWithdrawn', async ({ mount, page }) =
   await expect(withdrawn.getByTestId(ids.questionMore)).toHaveCount(0);
 });
 
+test('QuestionList_WhenAnsweredOrWithdrawn_ShouldKeepAnsweredBoldAndStrikeWithdrawn', async ({
+  mount,
+  page,
+}) => {
+  const asks = structuredClone(waiting);
+  const [q1, q2] = asks.questions;
+  Object.assign(q1, { state: 'withdrawn', withdrawnAtLabel: '5 Nov' });
+  await mount(view(asks));
+
+  const withdrawn = row(page, 'Q1').getByText(q1.text, { exact: true });
+  await expect(withdrawn).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(row(page, 'Q2').getByText(q2.text, { exact: true })).toHaveCSS('font-weight', '600');
+});
+
 test('QuestionMenu_WhenWithdrawChosen_ShouldPostWithdraw', async ({ mount, page }) => {
   const asks = await stubAsks(page, waiting);
   const component = await mount(view(waiting));

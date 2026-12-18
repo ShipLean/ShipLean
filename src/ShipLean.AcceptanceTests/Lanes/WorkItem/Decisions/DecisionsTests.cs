@@ -55,7 +55,7 @@ public class DecisionsTests : SeededAcceptanceTest
         await Page.ReloadAsync();
         await Expect(panel.DecisionRow(1)).ToHaveAttributeAsync("data-state", "withdrawn");
         await Expect(panel.DecisionRow(1)).ToBeVisibleAsync();
-        await Expect(panel.Answer(1)).ToHaveCSSAsync("text-decoration-line", "line-through");
+        await Expect(panel.AnswerValue(1)).ToHaveCSSAsync("text-decoration-line", "line-through");
     }
 
     [Test]

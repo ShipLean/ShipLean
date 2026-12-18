@@ -28,6 +28,7 @@ export function EpicField({
           <FieldMenu
             buttonTestId={ids.stripEpic}
             buttonLabel="Epic"
+            look="cell"
             button={
               value ? (
                 <>

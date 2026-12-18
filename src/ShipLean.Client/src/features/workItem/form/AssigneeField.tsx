@@ -25,6 +25,7 @@ export function AssigneeField({
       <FieldMenu
         buttonTestId={ids.assigneeButton}
         buttonLabel="Assignee"
+        look="cell"
         button={
           <>
             <Avatar {...(value ?? {})} />

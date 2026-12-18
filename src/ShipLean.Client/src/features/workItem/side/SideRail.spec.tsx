@@ -168,7 +168,10 @@ test('SideRail_WhenHistoryOpened_ShouldListRevisionsNewestFirstWithWhoAndWhat', 
 
   const rows = screen.getByTestId(ids.revision);
   await expect(rows).toHaveCount(3);
-  await expect(screen.getByTestId(ids.historyHint)).toContainText('Every save is one revision');
+  await expect(screen.getByTestId(ids.historyHint)).toContainText(
+    "Decisions and questions aren't fields, so they don't add a revision.",
+  );
+  await expect(screen.getByTestId(ids.historyHint)).not.toContainText('Every save is one revision');
   await expect(screen.getByTestId(ids.historyCount)).toHaveText('3 revisions');
   await expect(rows.nth(0).getByTestId(ids.revisionNumber)).toHaveText('3');
   await expect(rows.nth(0).getByTestId(ids.revisionWho)).toHaveText(
@@ -291,4 +294,65 @@ test('SideRail_WhenHistoryIsLong_ShouldNotWidenThePage', async ({ mount, page })
     clientWidth: document.documentElement.clientWidth,
   }));
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+});
+
+// SHIP-2548 C1/C2/D7: square mono badges joined by a 1px line that stops at the last entry, and the note under the list.
+test('HistorySection_WhenDesktop_ShouldJoinSquareBadgesWithALineThatStopsAtTheLast', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(page, mei, files, revisions);
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const rows = screen.getByTestId(ids.revision);
+  await expect(rows).toHaveCount(3);
+  const lines = await rows.evaluateAll((els) =>
+    els.map((el) => getComputedStyle(el, '::before').display),
+  );
+  expect(lines).toEqual(['block', 'block', 'none']);
+  const badge = await rows
+    .nth(0)
+    .getByTestId(ids.revisionNumber)
+    .evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { radius: style.borderRadius, font: style.fontFamily, width: style.width };
+    });
+  expect(badge.radius).toBe('3px');
+  expect(badge.font).toContain('mono');
+  expect(badge.width).toBe('21px');
+  const noteAfterList = await screen
+    .getByTestId(ids.historyHint)
+    .evaluate((el) => el.previousElementSibling?.tagName);
+  expect(noteAfterList).toBe('OL');
+});
+
+// SHIP-2548 C3/C6: "State New → Active" with the field name grey, the new value bold, at the 11px text size.
+test('RevisionChange_WhenDesktop_ShouldShowTheFieldGreyAndTheNewValueBold', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(page, mei, files, [revision(6, priya, [change('state', 'New', 'Active')])]);
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const row = screen.getByTestId(ids.revisionChange);
+  await expect(row).toHaveText('StateNew → Active');
+  const parts = await row.evaluate((el) => {
+    const ink = getComputedStyle(el).color;
+    return {
+      size: getComputedStyle(el).fontSize,
+      parts: Array.from(el.children).map((child) => ({
+        text: child.textContent,
+        weight: getComputedStyle(child).fontWeight,
+        muted: getComputedStyle(child).color !== ink,
+      })),
+    };
+  });
+  expect(parts.size).toBe('11px');
+  expect(parts.parts).toEqual([
+    { text: 'State', weight: '400', muted: true },
+    { text: 'New', weight: '400', muted: true },
+    { text: 'Active', weight: '600', muted: false },
+  ]);
 });

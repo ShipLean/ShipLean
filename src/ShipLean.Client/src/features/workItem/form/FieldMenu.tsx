@@ -6,6 +6,23 @@ import { workItemTestIds as ids } from '../testIds';
 export const fieldButtonClass =
   'inline-flex h-7 min-w-24 items-center gap-2 rounded-control border border-edge bg-panel px-2 text-[length:var(--text-sm)] text-ink hover:bg-signal-soft focus-visible:outline-2 focus-visible:outline-signal';
 
+// How the button looks above 900px: `control` is the bordered box (the default), `cell` a field strip value with no
+// border until hover or open (work-item.html .fbtn), `icon` a 22px borderless icon with no caret (shiplean.css .ib).
+// At 900px and below every look is the bordered control, so the phone layout does not change.
+export type FieldMenuLook = 'control' | 'cell' | 'icon';
+
+const lookClass: Record<FieldMenuLook, string> = {
+  control: fieldButtonClass,
+  cell: '-ml-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-control border border-transparent bg-transparent px-1.5 text-[length:var(--text-sm)] whitespace-nowrap text-ink hover:border-edge hover:bg-panel focus-visible:outline-2 focus-visible:outline-signal aria-expanded:border-edge aria-expanded:bg-panel',
+  icon: 'inline-grid size-[22px] place-items-center rounded-control border-0 bg-transparent p-0 text-[length:var(--text-xs)] text-ink-muted hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-signal',
+};
+
+const caretClass: Record<FieldMenuLook, string> = {
+  control: '',
+  cell: 'text-[length:var(--text-2xs)]',
+  icon: '',
+};
+
 // In the sheet every caller's rows (menu items, radio items, a StateMenu's options) are at least --touch-target high
 // and read at the base size; a list that draws its own panel loses its border and shadow, as the sheet is the panel.
 const sheetMenuClass =
@@ -18,11 +35,16 @@ export function FieldMenu({
   buttonLabel,
   button,
   children,
+  look = 'control',
+  align = 'start',
 }: {
   buttonTestId: string;
   buttonLabel: string;
   button: ReactNode;
   children: (close: () => void) => ReactNode;
+  look?: FieldMenuLook;
+  // Which edge of the button the panel opens from on a desktop; `end` keeps a menu under a small button inside its box.
+  align?: 'start' | 'end';
 }) {
   const { touch } = useTouchShell();
   const [open, setOpen] = useState(false);
@@ -54,19 +76,25 @@ export function FieldMenu({
         aria-label={buttonLabel}
         aria-haspopup={touch ? 'dialog' : 'menu'}
         aria-expanded={open}
-        className={`${fieldButtonClass} touch:h-9 touch:min-w-0 touch:flex-1 touch:text-[length:var(--text-base)]`}
+        data-look={look}
+        className={`${touch ? fieldButtonClass : lookClass[look]} touch:h-9 touch:min-w-0 touch:flex-1 touch:text-[length:var(--text-base)]`}
         onClick={() => setOpen((was) => !was)}
       >
         {button}
-        <span aria-hidden="true" className="text-ink-muted touch:ml-auto">
-          ▾
-        </span>
+        {touch || look !== 'icon' ? (
+          <span
+            aria-hidden="true"
+            className={`text-ink-muted touch:ml-auto ${touch ? '' : caretClass[look]}`}
+          >
+            ▾
+          </span>
+        ) : null}
       </button>
       {open && !touch ? (
         <div
           data-testid={ids.menu}
           role="menu"
-          className="absolute top-full left-0 z-30 mt-1 grid min-w-56 gap-px rounded-panel border border-edge bg-panel p-1 shadow-panel"
+          className={`absolute top-full ${align === 'end' ? 'right-0' : 'left-0'} z-30 mt-1 grid min-w-56 gap-px rounded-panel border border-edge bg-panel p-1 shadow-panel`}
         >
           {children(close)}
         </div>

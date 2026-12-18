@@ -159,4 +159,9 @@ public static class FeatureTestIds
 
     // SHIP-2082 sprint on the touch child row
     public const string ChildSprint = "feature-child-sprint";
+
+    // SHIP-2548 desktop Health menu
+    public const string StatusHealthMenu = "feature-status-health-menu";
+    public const string StatusHealthOption = "feature-status-health-option";
+    public const string StatusHealthClear = "feature-status-health-clear";
 }

@@ -21,7 +21,7 @@ export function QuestionList({ item, asks }: AsksRegionProps) {
           · asked by agents with <code>ask</code>. Only a Reply answers one.
         </span>
       </div>
-      <ul className="m-0 grid list-none overflow-hidden rounded-panel border border-edge bg-panel p-0">
+      <ul className="m-0 grid list-none rounded-panel border border-edge bg-panel p-0">
         {questions.map((question) => (
           <QuestionRow key={question.id} item={item} question={question} />
         ))}

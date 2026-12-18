@@ -4,16 +4,19 @@ import type { ProjectDto } from '@shiplean/core/api/projects';
 import { useDraftLinks } from '../form/DraftContext';
 import type { AddLinkType } from '../../../routes';
 import { useProjects } from '../../shell/useShellQueries';
+import { useTouchShell } from '../../../touch/useTouchShell';
 import { workItemTestIds as ids } from '../testIds';
-import { ItemLink } from '../../itemPeek/ItemLink';
 import { useWorkItem } from '../workItemApi';
 import { LinkForm } from './LinkForm';
+import { CausedRow } from './CausedRow';
 import { LinkRow } from './LinkRow';
+import { deskGroup, deskList } from './linkListClasses';
 import { linkTypeLabels } from './linkTypes';
 
 // The links of the work item as the form's draft holds them: added, edited and removed here, written by the form's Save.
 // A Bug can add a Caused by link to the Task that introduced it (+ Caused by, or ?addLink=causedBy opens the picker preset);
-// a Task lists the Bugs that point at it as read-only Caused rows.
+// a Task lists the Bugs that point at it as read-only Caused rows. On desktop the rows sit in one bordered box under a
+// heading row per type (the mock-up's `.lst`); at touch they stay loose rows with the same headings.
 export function LinksEditor({
   project,
   itemKey,
@@ -30,6 +33,7 @@ export function LinksEditor({
   onAddOpenChange?: (open: boolean) => void;
 }) {
   const { links, changed, setLinks } = useDraftLinks();
+  const { touch } = useTouchShell();
   const item = useWorkItem(project.id, itemKey).data;
   const isBug = item?.type.id === 'bug';
   const caused = item?.caused ?? [];
@@ -129,36 +133,23 @@ export function LinksEditor({
           No links.
         </span>
       ) : (
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
-          {caused.map((bug) => (
-            <li
-              key={bug.id}
-              data-testid={ids.linkCausedByRow}
-              data-link-type="causedBy"
-              className="flex items-center gap-2 text-[length:var(--text-sm)] touch:min-h-[var(--touch-target)]"
-            >
-              <span className="w-20 shrink-0 text-[length:var(--text-xs)] text-ink-muted touch:w-16">
-                Caused
-              </span>
-              <ItemLink
-                projectKey={project.key}
-                itemKey={bug.key}
-                className="font-semibold text-signal hover:underline touch:inline-flex touch:min-h-[var(--touch-target)] touch:items-center"
-              >
-                {bug.key}
-              </ItemLink>
-              <span
-                className="truncate touch:min-w-0 touch:overflow-visible touch:whitespace-normal"
-                title={bug.title}
-              >
-                {bug.title}
-              </span>
+        <ul className={touch ? 'grid grid-cols-[minmax(0,1fr)] gap-1' : deskList}>
+          {caused.length > 0 && !touch ? (
+            <li aria-hidden="true" className={deskGroup}>
+              Caused
             </li>
+          ) : null}
+          {caused.map((bug) => (
+            <CausedRow key={bug.id} bug={bug} projectKey={project.key} />
           ))}
           {meetings.length > 0 ? (
             <li
               data-testid={ids.linkMeetingsGroup}
-              className="px-1 pt-1 text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase"
+              className={
+                touch
+                  ? 'px-1 pt-1 text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase'
+                  : deskGroup
+              }
             >
               Meetings
             </li>
@@ -177,7 +168,11 @@ export function LinksEditor({
               {link.type !== grouped[index - 1]?.type ? (
                 <li
                   aria-hidden="true"
-                  className="hidden px-1 pt-1 text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase touch:block"
+                  className={
+                    touch
+                      ? 'hidden px-1 pt-1 text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase touch:block'
+                      : deskGroup
+                  }
                 >
                   {linkTypeLabels[link.type]}
                 </li>

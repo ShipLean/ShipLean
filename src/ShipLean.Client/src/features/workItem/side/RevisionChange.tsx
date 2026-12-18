@@ -1,5 +1,6 @@
 import { FIELD_IDS } from '@shiplean/core/api/persisted';
 import type { FieldChange } from '@shiplean/core/api/persisted';
+import { useTouchShell } from '../../../touch/useTouchShell';
 import { workItemTestIds as ids } from '../testIds';
 
 // A meeting's transcript and summary are not work item fields: they get a name of their own here.
@@ -24,26 +25,52 @@ function plain(value: FieldChange['from']): string | null {
 
 // From → to for a change: the server's labels where it gave them (states, people, sprints), otherwise the values when
 // they are short. Long text, checklists and links have nothing short to show: they say "changed".
-function summary(change: FieldChange): string | null {
+function summary(change: FieldChange): { from: string; to: string } | { word: string } {
   // An overwritten meeting text keeps no old or new value, only that it was edited (D5).
-  if (change.from === null && change.to === null && change.toLabel === 'edited') return 'edited';
-  if (change.toLabel !== null) return `${change.fromLabel ?? 'none'} → ${change.toLabel}`;
+  if (change.from === null && change.to === null && change.toLabel === 'edited') {
+    return { word: 'edited' };
+  }
+  if (change.toLabel !== null) return { from: change.fromLabel ?? 'none', to: change.toLabel };
   const from = plain(change.from);
   const to = plain(change.to);
-  return from !== null && to !== null ? `${from} → ${to}` : null;
+  return from !== null && to !== null ? { from, to } : { word: 'changed' };
 }
 
-// One field of a revision: its name and what it changed from and to.
+// One field of a revision: its name and what it changed from and to. On a desktop the name is grey and the new value
+// bold (decisions.html .diffs); the touch layout keeps its own look, with the name bold and both values grey.
 export function RevisionChange({ change }: { change: FieldChange }) {
+  const { touch } = useTouchShell();
   const text = summary(change);
+  if (touch) {
+    return (
+      <li
+        data-testid={ids.revisionChange}
+        data-field={change.field}
+        className="flex flex-wrap gap-x-1.5 text-[length:var(--text-sm)]"
+      >
+        <span className="font-medium">{labelOf(change.field)}</span>
+        <span className="text-ink-muted">
+          {'word' in text ? text.word : `${text.from} → ${text.to}`}
+        </span>
+      </li>
+    );
+  }
   return (
     <li
       data-testid={ids.revisionChange}
       data-field={change.field}
-      className="flex flex-wrap gap-x-1.5 text-[length:var(--text-sm)]"
+      className="[overflow-wrap:anywhere]"
     >
-      <span className="font-medium">{labelOf(change.field)}</span>
-      <span className="text-ink-muted">{text ?? 'changed'}</span>
+      <span className="mr-1 text-ink-muted">{labelOf(change.field)}</span>
+      {'word' in text ? (
+        text.word
+      ) : (
+        <>
+          <span className="text-ink-muted">{text.from}</span>
+          {' → '}
+          <b className="font-semibold">{text.to}</b>
+        </>
+      )}
     </li>
   );
 }

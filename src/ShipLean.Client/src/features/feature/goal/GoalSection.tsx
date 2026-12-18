@@ -1,11 +1,14 @@
 import { useState } from 'react';
+import { useTouchShell } from '../../../touch/useTouchShell';
 import { textareaClass } from '../../workItem/form/inputClasses';
 import type { FeatureRegionProps } from '../FeatureRegionProps';
 import { featureTestIds as ids } from '../testIds';
 
-// The Feature's goal, one or two sentences above the description. It edits the form's draft; Save sends it.
+// The Feature's goal, one or two sentences above the description. It edits the form's draft; Save sends it. On desktop
+// the text reads at 14px with room to breathe (the mock-up's `.goal p`); touch keeps body size.
 export function GoalSection({ draft, changed, setField, saveError }: FeatureRegionProps) {
   const [editing, setEditing] = useState(false);
+  const { touch } = useTouchShell();
   const error = saveError?.field === 'goal' ? saveError.message : null;
   return (
     <section
@@ -48,7 +51,11 @@ export function GoalSection({ draft, changed, setField, saveError }: FeatureRegi
       ) : (
         <p
           data-testid={ids.goalView}
-          className="m-0 text-[length:var(--text-base)] break-words text-ink"
+          className={
+            touch
+              ? 'm-0 text-[length:var(--text-base)] break-words text-ink'
+              : 'm-0 max-w-[780px] text-[length:var(--text-md)] leading-[1.5] break-words text-ink'
+          }
         >
           {draft.goal === '' ? (
             <span className="text-ink-muted">No goal yet. Edit to add one.</span>

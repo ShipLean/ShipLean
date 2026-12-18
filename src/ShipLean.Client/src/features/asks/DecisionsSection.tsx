@@ -10,7 +10,9 @@ import { WaitingChildren } from './WaitingChildren';
 
 // "Decisions and questions" (D9, UI1): first in a Story's main column, after Goal on a Feature. The section fetches the
 // asks once and hands them to its regions. It owns the heading and the fold; AsksHeader renders the rest of the header
-// row. Nothing waiting folds to one line (UI8); the fold is not remembered.
+// row. Nothing waiting folds to one line (UI8); the fold is not remembered. Above 900px the band reaches back over the
+// form's 16px padding, so its edge sits on the main column's left edge and its heading lines up with Goal and
+// Description (3px edge + 13px padding); the lists run as wide as the band (SHIP-2548 D2, D3). Touch keeps its inset.
 export function DecisionsSection({ item }: { item: AsksItem }) {
   const asks = useItemAsks(item.projectId, item.key, item.id);
   useAskEvents(item.projectId, item.key, item.id);
@@ -22,7 +24,7 @@ export function DecisionsSection({ item }: { item: AsksItem }) {
     <section
       data-testid={ids.section}
       aria-label="Decisions and questions"
-      className={`grid min-w-0 gap-2 border-b border-l-[3px] border-b-edge/60 px-4 py-3 touch:px-3 ${
+      className={`grid min-w-0 gap-2 border-b border-l-[3px] border-b-edge/60 -ml-4 py-3 pr-4 pl-[13px] touch:ml-0 touch:pr-3 touch:pl-3 ${
         waiting
           ? 'border-l-caution bg-[color-mix(in_srgb,var(--color-warn)_5%,var(--color-surface))]'
           : folded
@@ -62,7 +64,7 @@ export function DecisionsSection({ item }: { item: AsksItem }) {
             {asks.data.ownerIsMe ? 'you' : (asks.data.owner?.name ?? 'the owner')} to answer.
           </p>
         ) : folded ? null : (
-          <div className="grid max-w-[940px] min-w-0 gap-3">
+          <div className="grid min-w-0 gap-3">
             <QuestionList item={item} asks={asks.data} />
             <DecisionList item={item} asks={asks.data} />
             {item.type.id === 'feature' ? <WaitingChildren item={item} asks={asks.data} /> : null}

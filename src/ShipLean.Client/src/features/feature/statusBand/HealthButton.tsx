@@ -2,21 +2,7 @@ import { useState } from 'react';
 import type { FeatureHealth } from '@shiplean/core/api/screens';
 import { ActionSheet, type SheetAction } from '../../../touch/ActionSheet';
 import { featureTestIds as ids } from '../testIds';
-
-const toneOf: Record<FeatureHealth, string> = {
-  onTrack: 'var(--color-ok)',
-  atRisk: 'var(--color-warn)',
-  blocked: 'var(--color-danger)',
-};
-
-const options: readonly { value: FeatureHealth; label: string; hint: string }[] = [
-  { value: 'onTrack', label: 'On track', hint: 'going to plan' },
-  { value: 'atRisk', label: 'At risk', hint: 'may miss the goal or date' },
-  { value: 'blocked', label: 'Blocked', hint: "can't move until something changes" },
-];
-
-export const healthLabel = (health: FeatureHealth | null): string =>
-  options.find((option) => option.value === health)?.label ?? 'Set health';
+import { healthLabel, healthOptions as options, healthTone as toneOf } from './healthOptions';
 
 function HealthDot({ health }: { health: FeatureHealth | null }) {
   return (

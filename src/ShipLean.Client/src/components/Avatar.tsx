@@ -1,3 +1,4 @@
+import { useTouchShell } from '../touch/useTouchShell';
 import { componentTestIds } from './testIds';
 
 /** The shape of a persisted `UserRef` (`src/api/refs.ts`), so `<Avatar {...user} />` works. */
@@ -9,12 +10,40 @@ export interface AvatarProps {
   avatarColour?: string | null;
   /** Shown over the colour; the colour stays behind it while it loads. */
   photoUrl?: string | null;
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | 'sm';
+  /** An agent, not a person: "AI" on a light grey disc with a border (decisions.html .av.agent). At 900px and below it
+   * stays the dark "AI" disc the phone has always shown. */
+  agent?: boolean;
 }
 
-const pixels = { md: 20, lg: 22 } as const;
+const pixels = { sm: 16, md: 20, lg: 22 } as const;
 
-export function Avatar({ name, initials, avatarColour, photoUrl, size = 'md' }: AvatarProps) {
+export function Avatar({
+  name,
+  initials,
+  avatarColour,
+  photoUrl,
+  size = 'md',
+  agent = false,
+}: AvatarProps) {
+  const { touch } = useTouchShell();
+  if (agent && touch) {
+    return <Avatar name={name} initials="AI" size={size === 'sm' ? 'md' : size} />;
+  }
+  if (agent) {
+    const px = pixels[size];
+    return (
+      <span
+        data-testid={componentTestIds.avatar}
+        data-variant="agent"
+        title={name}
+        className={`relative inline-grid flex-none place-items-center overflow-hidden rounded-full border border-edge bg-sunken leading-none font-semibold text-ink ${size === 'sm' ? 'text-[7px]' : 'text-[9px]'}`}
+        style={{ width: px, height: px }}
+      >
+        AI
+      </span>
+    );
+  }
   const person = Boolean(initials);
   const px = pixels[size];
   return (
