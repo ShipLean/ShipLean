@@ -143,3 +143,12 @@ test('CopyTokensButton_WhenClicked_ShouldCopyTokensCssAndSayCopied', async ({
     designSystemOk.system!.tokensCss,
   );
 });
+
+test('DesignTokens_WhenALogoIsMissing_ShouldKeepItsNoteInsideItsTile', async ({ mount, page }) => {
+  await mount(<DesignTokens project={project} design={tokensSystem} />);
+
+  const tile = page.getByTestId(ids.logoTile).nth(4);
+  await expect(tile).toContainText('is missing or too large to show');
+  const fits = await tile.evaluate((element) => element.scrollHeight <= element.clientHeight);
+  expect(fits).toBe(true);
+});
