@@ -16,6 +16,12 @@ public class DesignSystemTests : SeededAcceptanceTest
 {
     protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddFakeCodeHost();
 
+    // The address as Settings keeps it: a web address (a bare owner/name is read as the host "acme" and refused).
+    private const string AuroraUrl = "https://github.com/" + FakeCodeHost.AuroraRepo;
+
+    // Aurora without its screenshots folder: check 2.2 fails (the complete Aurora has no failing check).
+    private const string AuroraDraftUrl = "https://github.com/" + FakeCodeHost.AuroraDraftRepo;
+
     private async Task SetRepositoryAsync(string? repo)
     {
         await using var connection = new NpgsqlConnection(ConnectionString);
@@ -31,7 +37,7 @@ public class DesignSystemTests : SeededAcceptanceTest
     [Test]
     public async Task Design_WhenTheRepositoryIsRead_ShouldShowItsNameTierAndColoursOnTokens()
     {
-        await SetRepositoryAsync(FakeCodeHost.AuroraRepo);
+        await SetRepositoryAsync(AuroraUrl);
         var design = new DesignShell(Page);
         var pages = new DesignSystemPages(Page);
 
@@ -53,7 +59,7 @@ public class DesignSystemTests : SeededAcceptanceTest
     [Test]
     public async Task Design_WhenACheckFails_ShouldAddItToTheBacklogAndOpenTheStory()
     {
-        await SetRepositoryAsync(FakeCodeHost.AuroraRepo);
+        await SetRepositoryAsync(AuroraDraftUrl);
         var pages = new DesignSystemPages(Page);
 
         await Page.GotoAsync(DesignShell.OverviewPath("SHIP"));
