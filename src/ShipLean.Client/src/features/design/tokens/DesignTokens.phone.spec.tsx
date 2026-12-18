@@ -27,6 +27,14 @@ test('DesignTokens_WhenOnPhone_ShouldNotScrollSidewaysAndShowTwoSwatchesPerRole'
   expect(hidden).toBe(true);
 });
 
+test('DesignTokens_WhenValueMissingOnPhone_ShouldReadMissingOnce', async ({ mount, page }) => {
+  await mount(<DesignTokens project={project} design={tokensSystem} />);
+
+  const swatch = page.getByTestId(ids.roleRow).nth(5).getByTestId(ids.swatchLight);
+  const snapshot = await swatch.ariaSnapshot();
+  expect(snapshot.match(/missing/g)).toHaveLength(1);
+});
+
 test('CopyTokensButton_WhenOnPhone_ShouldBeHidden', async ({ mount, page }) => {
   await mount(<CopyTokensButton tokensCss=":root {}" />);
 

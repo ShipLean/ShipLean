@@ -33,7 +33,7 @@ export function RoleSwatch({ role, theme }: { role: DesignRoleDto; theme: 'light
       <code className="min-w-0 break-all text-[length:var(--text-xs)] touch:hidden">
         {value ?? 'missing'}
       </code>
-      {value === null ? <span className="sr-only">missing</span> : null}
+      {value === null ? <span className="hidden touch:block touch:sr-only">missing</span> : null}
     </span>
   );
 }

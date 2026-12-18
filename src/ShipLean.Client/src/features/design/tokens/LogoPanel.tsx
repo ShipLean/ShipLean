@@ -15,17 +15,20 @@ function Tile({
   background: string | null;
   big: boolean;
 }) {
+  const drawn = logo?.dataUri != null;
   return (
     <div
       data-testid={designTestIds.logoTile}
       className={`grid place-items-center gap-1 p-2 text-center ${big ? 'h-[74px]' : 'h-[64px]'}`}
-      style={background === null ? undefined : { backgroundColor: background }}
+      style={background === null || !drawn ? undefined : { backgroundColor: background }}
     >
       {logo?.dataUri != null ? (
         <img src={logo.dataUri} alt={label} className={`max-w-[84%] ${big ? 'h-[26px]' : 'h-7'}`} />
       ) : (
         <span className="min-w-0 break-all text-[length:var(--text-2xs)] text-ink-muted">
-          {logo === undefined ? `No ${label.toLowerCase()} listed` : `${logo.path} is missing`}
+          {logo === undefined
+            ? `No ${label.toLowerCase()} listed`
+            : `${logo.path} is missing or too large to show`}
         </span>
       )}
     </div>

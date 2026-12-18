@@ -41,6 +41,8 @@ test('DesignTokens_WhenValueMissingOrNotHex_ShouldSayMissingAndShowText', async 
 
   const ring = page.getByTestId(ids.roleRow).nth(5);
   await expect(ring.getByTestId(ids.swatchLight)).toContainText('missing');
+  const snapshot = await ring.getByTestId(ids.swatchLight).ariaSnapshot();
+  expect(snapshot.match(/missing/g)).toHaveLength(1);
   await expect(ring.getByTestId(ids.swatchDark)).toContainText('oklch(62% 0.2 250 / 0.5)');
 });
 
@@ -60,7 +62,8 @@ test('DesignTokens_WhenLogos_ShouldDrawLockupsAndNameTheMissingFile', async ({ m
   await expect(tiles.nth(0).locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml/);
   await expect(tiles.nth(0)).toHaveCSS('background-color', 'rgb(246, 248, 251)');
   await expect(tiles.nth(1)).toHaveCSS('background-color', 'rgb(16, 20, 26)');
-  await expect(tiles.nth(4)).toContainText('design/logo/mono.svg is missing');
+  await expect(tiles.nth(4)).toContainText('design/logo/mono.svg is missing or too large to show');
+  await expect(tiles.nth(4)).not.toHaveAttribute('style', /background/);
 });
 
 test('DesignTokens_WhenLockupNotListed_ShouldSayNoLockup', async ({ mount, page }) => {
@@ -75,7 +78,9 @@ test('DesignTokens_WhenLockupNotListed_ShouldSayNoLockup', async ({ mount, page 
     />,
   );
 
-  await expect(page.getByTestId(ids.logoTile).nth(1)).toContainText('No lockup on dark listed');
+  const tile = page.getByTestId(ids.logoTile).nth(1);
+  await expect(tile).toContainText('No lockup on dark listed');
+  await expect(tile).not.toHaveAttribute('style', /background/);
 });
 
 test('DesignTokens_WhenType_ShouldListLargestFirstAtRealSizeCappedAt64', async ({
