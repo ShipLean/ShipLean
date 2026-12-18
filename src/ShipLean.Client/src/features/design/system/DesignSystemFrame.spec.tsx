@@ -54,7 +54,8 @@ test('Frame_WhenTokensPage_ShouldDrawTheBodyWithoutReadAgain', async ({ mount, p
   await stubSystem(page, designSystemOk);
   await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design/tokens' } });
 
-  await expect(page.getByTestId(ids.tokensBody)).toContainText('Aurora');
+  await expect(page.getByTestId(ids.sourceName)).toHaveText('Aurora');
+  await expect(page.getByTestId(ids.tokensBody)).toContainText('Colour roles');
   await expect(page.getByTestId(ids.readAgain)).toHaveCount(0);
 });
 
