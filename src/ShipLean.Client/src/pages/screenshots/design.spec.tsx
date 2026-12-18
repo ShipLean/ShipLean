@@ -14,7 +14,7 @@ import {
   designSystemOk,
   designSystemStale,
 } from '../../features/design/ct/designSystemFixture';
-import { tokensSystem } from '../../features/design/tokens/tokensFixture';
+import { tokensShotSystem } from './fixtures/designSystem';
 import { projectSettings } from './fixtures/workItemSettings';
 import { stubShell } from './shellStub';
 import { pageShots, type Page } from './shoot';
@@ -85,7 +85,7 @@ pageShots([
     name: 'design-tokens',
     route: '/p/SHIP/design/tokens',
     shell: true,
-    arrange: stubSystem(tokensSystem),
+    arrange: stubSystem(tokensShotSystem),
     ready: async (page) => {
       await expect(page.getByTestId(ids.tokensBody)).toBeVisible();
     },

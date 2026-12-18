@@ -3,7 +3,7 @@ import { designOnShell as designShell } from '../../features/design/ct/designShe
 import { designTestIds as ids } from '../../features/design/testIds';
 import { touchTestIds } from '../../touch/testIds';
 import { designSystemOk } from '../../features/design/ct/designSystemFixture';
-import { tokensSystem } from '../../features/design/tokens/tokensFixture';
+import { tokensShotSystem } from './fixtures/designSystem';
 import { mockupFeatures, mockupsList } from './fixtures/design';
 import { stubShell } from './shellStub';
 import { phonePageShots } from './shootPhone';
@@ -48,7 +48,7 @@ phonePageShots([
     name: 'design-tokens',
     route: '/p/SHIP/design/tokens',
     shell: true,
-    arrange: arrangeSystem(tokensSystem),
+    arrange: arrangeSystem(tokensShotSystem),
     ready: async (page) => {
       await expect(page.getByTestId(ids.tokensBody)).toBeVisible();
     },
