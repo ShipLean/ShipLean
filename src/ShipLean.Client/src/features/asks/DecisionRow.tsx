@@ -252,7 +252,7 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
           <span className="text-[length:var(--text-xs)] text-ink-muted no-underline">
             {withdrawn ? 'Was' : 'Answer'}
           </span>
-          <span>{decision.currentAnswer}</span>
+          <span data-testid={ids.decisionAnswerValue}>{decision.currentAnswer}</span>
           <AnswerTag decision={decision} />
         </span>
       ) : (
@@ -263,7 +263,12 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
           <span className="text-[length:var(--text-2xs)] font-semibold tracking-[.05em] text-ink-muted uppercase">
             {withdrawn ? 'Was' : 'Answer'}
           </span>
-          <span className={`min-w-0 ${withdrawn ? struck : ''}`}>{decision.currentAnswer}</span>
+          <span
+            data-testid={ids.decisionAnswerValue}
+            className={`min-w-0 ${withdrawn ? struck : ''}`}
+          >
+            {decision.currentAnswer}
+          </span>
           <AnswerTag decision={decision} />
         </span>
       )}

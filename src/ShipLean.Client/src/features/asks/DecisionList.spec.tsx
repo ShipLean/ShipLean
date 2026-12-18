@@ -66,8 +66,7 @@ test('DecisionRow_WhenWithdrawn_ShouldStrikeThroughAndHideConfirm', async ({ mou
   await expect(row.getByTestId(ids.decisionState)).toContainText('Withdrawn');
   // Only the answer is struck through, not its "Was" label (decisions.html .ar.withdrawn .ans .v).
   const answer = row.getByTestId(ids.decisionAnswer);
-  const d7 = waiting.decisions.find((decision) => decision.label === 'D7');
-  await expect(answer.getByText(d7?.currentAnswer ?? '', { exact: true })).toHaveCSS(
+  await expect(answer.getByTestId(ids.decisionAnswerValue)).toHaveCSS(
     'text-decoration-line',
     'line-through',
   );

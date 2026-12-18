@@ -63,4 +63,6 @@ export const asksTestIds = {
   changeError: 'asks-change-error',
   discussError: 'asks-discuss-error',
   // W3
+  // SHIP-2548
+  decisionAnswerValue: 'asks-decision-answer-value',
 } as const;

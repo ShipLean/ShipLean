@@ -47,6 +47,9 @@ public sealed class DecisionsPanel(IPage page, Guid itemId)
     // Inside one decision row
     public ILocator Answer(int n) => DecisionRow(n).GetByTestId(AsksTestIds.DecisionAnswer);
 
+    // The answer text alone: on a withdrawn decision only this is struck through, not its "Was" label.
+    public ILocator AnswerValue(int n) => DecisionRow(n).GetByTestId(AsksTestIds.DecisionAnswerValue);
+
     public ILocator Tag(int n) => DecisionRow(n).GetByTestId(AsksTestIds.DecisionTag);
 
     public ILocator StateLine(int n) => DecisionRow(n).GetByTestId(AsksTestIds.DecisionState);
