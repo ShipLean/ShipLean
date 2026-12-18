@@ -49,6 +49,7 @@ export const designTestIds = {
   staleNote: 'design-stale-note',
   staleOpenFile: 'design-stale-open-file',
   stateCard: 'design-state-card',
+  stateProblem: 'design-state-problem',
   stateTitle: 'design-state-title',
   setupPrompt: 'design-setup-prompt',
   copyPrompt: 'design-copy-prompt',

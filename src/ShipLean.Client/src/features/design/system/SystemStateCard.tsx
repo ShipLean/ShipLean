@@ -32,9 +32,8 @@ export function SystemStateCard({
               : 'No design system found yet'}
           </h1>
           {design.status === 'broken' && design.problem !== null ? (
-            <p className="m-0 text-sm text-ink-muted">
-              <code className="font-mono">{manifest}</code>
-              {` on ${branch} at ${design.problem.sha} ${design.problem.message}`}
+            <p data-testid={designTestIds.stateProblem} className="m-0 text-sm text-ink-muted">
+              {design.problem.message}
             </p>
           ) : null}
           <p className="m-0 text-sm text-ink-muted">
