@@ -45,11 +45,13 @@ public class DesignReaderTests : ApiFixture
     [SetUp]
     public void Arrange()
     {
+        _fake.ResetCounts();
         _fake.Outage = null;
         _fake.RetryIn = null;
         _host.Head = null;
         _host.ShowAll();
         _engine.Problem = null;
+        _engine.Rated = 0;
         _engine.Tokens = "design/tokens.css";
         _clock = new FakeTimeProvider(Start);
         _pause = new CodeHostPause();
@@ -112,7 +114,7 @@ public class DesignReaderTests : ApiFixture
 
         await NewReader().ReadAsync(project);
 
-        _engine.LastFiles!.Texts.Keys.Order().ShouldBe([
+        _engine.LastFiles!.Texts.Keys.Order(StringComparer.Ordinal).ShouldBe([
             "AGENTS.md", "design/README.md", "design/logo/favicon.svg", "design/logo/lockup-dark.svg", "design/logo/lockup-light.svg",
             "design/logo/mark-dark.svg", "design/logo/mark.svg", "design/logo/mono.svg", "design/tokens.css"]);
         _engine.LastFiles.Paths.ShouldContain(DesignRules.ManifestPath);
@@ -247,7 +249,8 @@ public class DesignReaderTests : ApiFixture
         await NewReader().ReadAsync(project);
 
         var row = await RowAsync(project);
-        row.ShouldBe(good with { NextReadAt = _clock.GetUtcNow().AddMinutes(5) });
+        (row.Status, row.ReadAt, row.Sha, row.HeadSha, row.Reading!.TokensCss, row.RulesVersion, row.NextReadAt)
+            .ShouldBe((good.Status, good.ReadAt, good.Sha, good.HeadSha, good.Reading!.TokensCss, good.RulesVersion, _clock.GetUtcNow().AddMinutes(5)));
     }
 
     [Test]

@@ -12,7 +12,7 @@ public sealed class StubDesignEngine : IDesignEngine
 
     public string Tokens { get; set; } = "design/tokens.css";
 
-    public int Rated { get; private set; }
+    public int Rated { get; set; }
 
     public DesignFiles? LastFiles { get; private set; }
 

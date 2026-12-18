@@ -59,6 +59,14 @@ public sealed class FakeCodeHost : ICodeHost
 
     public int TreeReads => Volatile.Read(ref _treeReads);
 
+    // Starts the call counts again, for a fixture that shares one fake between its tests.
+    public void ResetCounts()
+    {
+        Volatile.Write(ref _commitReads, 0);
+        Volatile.Write(ref _headReads, 0);
+        Volatile.Write(ref _treeReads, 0);
+    }
+
     // When set, every ReadCommitAsync, ReadHeadAsync and ReadTreeAsync answers Unreadable with this HTTP status (429 for a rate limit,
     // 0 for a network failure).
     public int? Outage { get; set; }
