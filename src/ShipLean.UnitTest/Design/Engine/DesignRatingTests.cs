@@ -230,6 +230,12 @@ public class DesignRatingTests
     }
 
     [Test]
+    public void Rate_WhenTheScreensFolderIsWrittenWithATrailingSlash_ShouldPassCheck22()
+    {
+        Aurora().Edit(Manifest, "\"design/screens\"", "\"design/screens/\"").State("2.2").ShouldBe(DesignCheckState.Pass);
+    }
+
+    [Test]
     public void Rate_WhenAPictureHasNoPair_ShouldFailCheck23AndNameIt()
     {
         var check = Aurora().Remove("design/screens/home-dark.png").Check("2.3");

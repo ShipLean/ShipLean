@@ -38,6 +38,30 @@ public class DesignManifestTests
     }
 
     [Test]
+    public void ParseManifest_WhenFoldersEndInASlash_ShouldHoldThePlainPaths()
+    {
+        var json = """{ "tokens": "a.css", "screens": { "web": ["design/screens/"], "app": ["ok"] }, "components": { "gallery": "docs/" }, "app": { "web": { "theme": "src/styles/" } } }""";
+
+        var manifest = Engine.ParseManifest(json).Manifest!;
+
+        manifest.Screens["web"].ShouldBe(["design/screens"]);
+        manifest.Screens["app"].ShouldBe(["ok"]);
+        manifest.OtherPaths.ShouldBe(["docs", "src/styles"]);
+    }
+
+    [TestCase("""{ "tokens": "a.css", "screens": { "web": ["/"] } }""", "/")]
+    [TestCase("""{ "tokens": "a.css", "screens": { "web": ["//"] } }""", "//")]
+    [TestCase("""{ "tokens": "a.css", "screens": { "web": ["a//"] } }""", "a//")]
+    [TestCase("""{ "tokens": "a.css", "screens": { "web": ["../x/"] } }""", "../x/")]
+    [TestCase("""{ "tokens": "a.css", "screens": { "web": ["/a/"] } }""", "/a/")]
+    [TestCase("""{ "tokens": "a.css", "components": { "gallery": "../x/" } }""", "../x/")]
+    [TestCase("""{ "tokens": "a.css", "app": { "web": { "theme": "a//" } } }""", "a//")]
+    public void ParseManifest_WhenAFolderOrFileSlashIsNotAllowed_ShouldRefuseIt(string json, string path)
+    {
+        Engine.ParseManifest(json).Problem.ShouldBe($"names a path outside the repository: {path}");
+    }
+
+    [Test]
     public void ParseManifest_WhenItHasUnknownKeys_ShouldAcceptThem()
     {
         var json = """{ "tokens": "a.css", "themes": { "default": "system" }, "fonts": ["x"], "ci": { "4.1": "job" }, "extra": 5, "logo": { "other": "x.png" } }""";

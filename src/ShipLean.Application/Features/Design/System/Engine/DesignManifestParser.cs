@@ -80,15 +80,23 @@ internal static class DesignManifestParser
 
         return pathProblem is not null
             ? Failed(pathProblem)
-            : new DesignManifestResult(new DesignManifest(name, tier, tokens, roles, scales, logo, screens, otherPaths), null);
+            : new DesignManifestResult(new DesignManifest(name, tier, tokens, roles, scales, logo, PlainFolders(screens), [.. otherPaths.Select(WithoutTrailingSlash)]), null);
     }
 
     private static string? PathProblem(string? tokens, Dictionary<string, string> logo, Dictionary<string, IReadOnlyList<string>> screens, List<string> otherPaths)
     {
-        var named = new[] { tokens ?? string.Empty }.Where(t => t.Length > 0).Concat(logo.Values).Concat(screens.Values.SelectMany(v => v)).Concat(otherPaths);
-        var outside = named.FirstOrDefault(path => !RepoFilePath.IsPlain(path));
+        // Files must be plain as written; a folder or other path may carry one trailing slash.
+        var files = new[] { tokens ?? string.Empty }.Where(t => t.Length > 0).Concat(logo.Values);
+        var outside = files.FirstOrDefault(path => !RepoFilePath.IsPlain(path))
+            ?? screens.Values.SelectMany(v => v).Concat(otherPaths).FirstOrDefault(path => !RepoFilePath.IsPlain(WithoutTrailingSlash(path)));
         return outside is null ? null : $"names a path outside the repository: {outside}";
     }
+
+    // People write folders as "design/screens/"; the manifest holds the plain path. Only one slash goes, so "/", "//" and "a//" stay refused.
+    private static string WithoutTrailingSlash(string path) => path.EndsWith('/') ? path[..^1] : path;
+
+    private static Dictionary<string, IReadOnlyList<string>> PlainFolders(Dictionary<string, IReadOnlyList<string>> screens)
+        => screens.ToDictionary(s => s.Key, s => (IReadOnlyList<string>)[.. s.Value.Select(WithoutTrailingSlash)]);
 
     private static string? String(JsonProperty property, Action<string> set)
     {
