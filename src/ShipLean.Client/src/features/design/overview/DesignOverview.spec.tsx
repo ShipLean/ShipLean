@@ -211,3 +211,18 @@ test('Overview_ShouldDrawTheRailWithSourceLinks', async ({ mount, page }) => {
   await expect(links).toContainText('Every 10 minutes');
   await expect(links.getByRole('link', { name: 'Change in Settings' })).toBeVisible();
 });
+
+test('Overview_WhenAFilePathIsLong_ShouldKeepItInsideTheRail', async ({ mount, page }) => {
+  const system = designSystemOk.system!;
+  const path = 'src/Storefront.Client/src/pages/screenshots/baselines';
+  const agentFiles = [...system.agentFiles, { label: 'screens', path }];
+  await mount(
+    <OverviewHarness design={{ ...designSystemOk, system: { ...system, agentFiles } }} />,
+  );
+
+  await expect(page.getByTestId(ids.agentFiles)).toContainText(path);
+  const rail = await page.getByRole('complementary', { name: 'For agents' }).boundingBox();
+  const files = await page.getByTestId(ids.agentFiles).boundingBox();
+  if (!rail || !files) throw new Error('the rail and its files should render');
+  expect(files.x + files.width).toBeLessThanOrEqual(rail.x + rail.width);
+});

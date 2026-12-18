@@ -27,7 +27,7 @@ export function AgentRail({
   return (
     <aside
       aria-label="For agents"
-      className="grid content-start gap-5 border-l border-edge p-4 touch:border-t touch:border-l-0 touch:p-3"
+      className="grid content-start gap-5 [overflow-wrap:anywhere] border-l border-edge p-4 touch:border-t touch:border-l-0 touch:p-3"
     >
       <section className="grid gap-2">
         <span className={overline}>For agents</span>
@@ -38,7 +38,7 @@ export function AgentRail({
           <code className={code}>design_system</code>
           {' tells it where they are:'}
         </p>
-        <pre data-testid={designTestIds.agentFiles} className={pre}>
+        <pre data-testid={designTestIds.agentFiles} className={`${pre} break-all`}>
           {system.agentFiles.map((file) => `${file.label.padEnd(width)}${file.path}`).join('\n')}
         </pre>
         <p className={hint}>An agent working anywhere else gets the contents.</p>
