@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using ShipLean.Application.Features.Design;
-using ShipLean.Application.Features.TaskChanges.Queue;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Design;
 using ShipLean.Contracts.TaskChanges;
@@ -33,7 +32,7 @@ public class DesignReaderTests : ApiFixture
     private readonly StubDesignEngine _engine = new();
     private ScriptedCodeHost _host = null!;
     private FakeTimeProvider _clock = null!;
-    private CodeHostPause _pause = null!;
+    private DesignHostPause _pause = null!;
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
@@ -54,7 +53,7 @@ public class DesignReaderTests : ApiFixture
         _engine.Rated = 0;
         _engine.Tokens = "design/tokens.css";
         _clock = new FakeTimeProvider(Start);
-        _pause = new CodeHostPause();
+        _pause = new DesignHostPause();
     }
 
     private DesignSystemRows Rows => Host.Services.GetRequiredService<DesignSystemRows>();

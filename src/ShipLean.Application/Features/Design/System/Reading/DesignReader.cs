@@ -3,7 +3,6 @@ using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using ShipLean.Application.Features.TaskChanges.Queue;
 using ShipLean.Contracts.Design;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.TaskChanges;
@@ -14,7 +13,7 @@ namespace ShipLean.Application.Features.Design;
 // claimed it): this releases it on every path. Reads go by the head's sha, so one reading is one commit. Logs the repository and
 // the status, never contents.
 public sealed class DesignReader(
-    NpgsqlDataSource dataSource, DesignSystemRows rows, IServiceScopeFactory scopes, IDesignEngine engine, CodeHostPause pause,
+    NpgsqlDataSource dataSource, DesignSystemRows rows, IServiceScopeFactory scopes, IDesignEngine engine, DesignHostPause pause,
     TimeProvider clock, ILogger<DesignReader> logger) : IDesignReader
 {
     public static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
