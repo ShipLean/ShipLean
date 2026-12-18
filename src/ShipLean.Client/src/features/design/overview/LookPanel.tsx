@@ -51,11 +51,7 @@ export function LookPanel({ system }: { system: DesignSystemDetailDto }) {
         style={background === null ? undefined : { backgroundColor: background }}
       >
         {lockup !== null ? (
-          <img
-            src={lockup}
-            alt={system.name}
-            className="w-[190px] max-w-full touch:max-h-14 touch:w-auto"
-          />
+          <img src={lockup} alt={system.name} className="w-[190px] max-w-full" />
         ) : (
           <span className="flex items-center gap-2.5">
             {mark === null ? null : <img src={mark} alt="" className="size-10 rounded-md" />}

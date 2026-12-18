@@ -38,3 +38,16 @@ test('Overview_OnAPhone_ShouldListChecksAndPutTheRailAfterThem', async ({ mount,
   if (!last || !rail) throw new Error('the checks and the rail should render');
   expect(rail.y).toBeGreaterThanOrEqual(last.y + last.height);
 });
+
+test('Overview_OnAPhone_ShouldDrawTheLockupAtItsDesktopWidth', async ({ mount, page }) => {
+  const dataUri = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 24"><rect width="120" height="24"/></svg>')}`;
+  const system = designSystemOk.system!;
+  const logos = ['lockup-light', 'lockup-dark'].map((key) => ({
+    key,
+    path: `${key}.svg`,
+    dataUri,
+  }));
+  await mount(<OverviewHarness design={{ ...designSystemOk, system: { ...system, logos } }} />);
+
+  await expect(page.getByTestId(ids.logo).locator('img')).toHaveCSS('width', '190px');
+});
