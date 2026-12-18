@@ -1,11 +1,13 @@
 using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Features.Design;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Design;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Usage;
@@ -69,9 +71,9 @@ public class DesignSystemToolTests : McpFixture
         var answer = await AnswerAsync(project, ""","repo":"git@github.com:acme/other.git" """);
 
         var contents = answer.GetProperty("contents");
-        contents.GetProperty("tokens_css").GetString().ShouldContain("--brand");
+        contents.GetProperty("tokens_css").GetString()!.ShouldContain("--brand");
         contents.GetProperty("roles")[0].GetProperty("role").GetString().ShouldBe("brand");
-        contents.GetProperty("readme").GetString().ShouldContain("Use the tokens.");
+        contents.GetProperty("readme").GetString()!.ShouldContain("Use the tokens.");
     }
 
     [Test]
@@ -91,7 +93,7 @@ public class DesignSystemToolTests : McpFixture
 
         var answer = await AnswerAsync(project, ""","repo":"https://github.com/acme/aurora","contents":true""");
 
-        answer.GetProperty("contents").GetProperty("tokens_css").GetString().ShouldContain("--brand");
+        answer.GetProperty("contents").GetProperty("tokens_css").GetString()!.ShouldContain("--brand");
     }
 
     [Test]
@@ -115,7 +117,7 @@ public class DesignSystemToolTests : McpFixture
         var answer = await AnswerAsync(project);
 
         (answer.GetProperty("status").GetString(), answer.GetProperty("stale").GetBoolean()).ShouldBe(("stale", true));
-        answer.GetProperty("message").GetString().ShouldContain("has a JSON error on line 18");
+        answer.GetProperty("message").GetString()!.ShouldContain("has a JSON error on line 18");
         answer.GetProperty("name").GetString().ShouldBe("Aurora");
     }
 
@@ -127,7 +129,7 @@ public class DesignSystemToolTests : McpFixture
         var answer = await AnswerAsync(project);
 
         (answer.GetProperty("status").GetString(), answer.GetProperty("unreachable").GetBoolean()).ShouldBe(("unreadable", true));
-        answer.GetProperty("message").GetString().ShouldContain("can't reach the repository");
+        answer.GetProperty("message").GetString()!.ShouldContain("can't reach the repository");
         (answer.GetProperty("name").GetString(), answer.GetProperty("tier_label").GetString()).ShouldBe(("Aurora", "DS2 Reference"));
         answer.GetProperty("failing_checks").GetArrayLength().ShouldBe(1);
     }
@@ -140,7 +142,7 @@ public class DesignSystemToolTests : McpFixture
         var answer = await AnswerAsync(project);
 
         answer.GetProperty("status").GetString().ShouldBe("noRepository");
-        answer.GetProperty("message").GetString().ShouldContain("no repository");
+        answer.GetProperty("message").GetString()!.ShouldContain("no repository");
     }
 
     [Test]
@@ -151,7 +153,7 @@ public class DesignSystemToolTests : McpFixture
         var answer = await AnswerAsync(project);
 
         answer.GetProperty("status").GetString().ShouldBe("notRead");
-        answer.GetProperty("message").GetString().ShouldContain("hasn't read");
+        answer.GetProperty("message").GetString()!.ShouldContain("hasn't read");
     }
 
     [Test]
@@ -162,7 +164,7 @@ public class DesignSystemToolTests : McpFixture
         var answer = await AnswerAsync(project);
 
         answer.GetProperty("status").GetString().ShouldBe("noManifest");
-        answer.GetProperty("setup_prompt").GetString().ShouldContain(DesignRules.ManifestPath);
+        answer.GetProperty("setup_prompt").GetString()!.ShouldContain(DesignRules.ManifestPath);
     }
 
     [Test]
@@ -173,7 +175,7 @@ public class DesignSystemToolTests : McpFixture
         var answer = await AnswerAsync(project);
 
         answer.GetProperty("status").GetString().ShouldBe("broken");
-        answer.GetProperty("message").GetString().ShouldContain("has a JSON error on line 18");
+        answer.GetProperty("message").GetString()!.ShouldContain("has a JSON error on line 18");
     }
 
     [Test]
@@ -184,7 +186,7 @@ public class DesignSystemToolTests : McpFixture
         var answer = await AnswerAsync(project);
 
         answer.GetProperty("status").GetString().ShouldBe("unreadable");
-        answer.GetProperty("message").GetString().ShouldContain("can't reach the repository");
+        answer.GetProperty("message").GetString()!.ShouldContain("can't reach the repository");
         answer.TryGetProperty("name", out _).ShouldBeFalse();
     }
 
