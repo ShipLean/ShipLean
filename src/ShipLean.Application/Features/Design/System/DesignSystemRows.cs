@@ -30,13 +30,14 @@ public sealed class DesignSystemRows(NpgsqlDataSource dataSource)
     private const string ClaimDueSql =
         """
         WITH due AS (
-            SELECT p.id, p.repo_url, COALESCE(p.repo_base_branch, 'main') AS branch
+            SELECT p.id, p.repo_url, COALESCE(NULLIF(btrim(p.repo_base_branch), ''), 'main') AS branch
             FROM project p
             LEFT JOIN design_system d ON d.project_id = p.id
             WHERE p.design_enabled AND COALESCE(p.repo_url, '') <> ''
               AND (d.project_id IS NULL
-                   OR d.repo_url <> p.repo_url OR d.branch <> COALESCE(p.repo_base_branch, 'main')
-                   OR ((d.next_read_at IS NULL OR d.next_read_at <= @now) AND (d.lease_until IS NULL OR d.lease_until <= @now)))
+                   OR ((d.repo_url <> p.repo_url OR d.branch <> COALESCE(NULLIF(btrim(p.repo_base_branch), ''), 'main')
+                        OR d.next_read_at IS NULL OR d.next_read_at <= @now)
+                       AND (d.lease_until IS NULL OR d.lease_until <= @now)))
             ORDER BY d.next_read_at NULLS FIRST, p.id
             LIMIT @batch
             FOR UPDATE OF p SKIP LOCKED)
@@ -50,7 +51,7 @@ public sealed class DesignSystemRows(NpgsqlDataSource dataSource)
     private const string TryClaimSql =
         """
         INSERT INTO design_system AS t (project_id, repo_url, branch, status, lease_until)
-        SELECT p.id, p.repo_url, COALESCE(p.repo_base_branch, 'main'), 'unreadable', @leaseUntil
+        SELECT p.id, p.repo_url, COALESCE(NULLIF(btrim(p.repo_base_branch), ''), 'main'), 'unreadable', @leaseUntil
         FROM project p WHERE p.id = @projectId AND p.design_enabled AND COALESCE(p.repo_url, '') <> ''
         ON CONFLICT (project_id) DO UPDATE SET lease_until = @leaseUntil
             WHERE t.lease_until IS NULL OR t.lease_until <= @now
