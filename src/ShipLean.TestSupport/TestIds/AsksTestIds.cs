@@ -66,4 +66,6 @@ public static class AsksTestIds
     public const string ChangeError = "asks-change-error";
     public const string DiscussError = "asks-discuss-error";
     // W3
+    // SHIP-2548
+    public const string DecisionAnswerValue = "asks-decision-answer-value";
 }
