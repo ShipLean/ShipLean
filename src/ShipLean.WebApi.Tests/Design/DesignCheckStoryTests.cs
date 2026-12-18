@@ -68,7 +68,8 @@ public class DesignCheckStoryTests : ApiFixture
         await using var connection = await OpenDatabaseAsync();
         var story = await connection.QuerySingleAsync<(string Title, string Type, Guid? ParentId, Guid? SprintId, string[] Tags, string Description)>(
             "SELECT title, type, parent_id, sprint_id, tags, description FROM work_item WHERE project_id = @id AND key = @key", new { id = project.Id, key });
-        (story.Title, story.Type, story.ParentId, story.SprintId, story.Tags).ShouldBe(("Design check 2.3: Both themes", "story", null, null, ["design-check-2.3"]));
+        (story.Title, story.Type, story.ParentId, story.SprintId).ShouldBe(("Design check 2.3: Both themes", "story", null, null));
+        story.Tags.ShouldBe(["design-check-2.3"]);
         story.Description.ShouldContain("No dark picture for screens/home.png");
         story.Description.ShouldContain(DesignRules.StandardUrl);
         story.Description.ShouldContain("```");

@@ -60,7 +60,7 @@ public class DesignSystemToolTests : McpFixture
         answer.GetProperty("tier_label").GetString().ShouldBe("DS2 Reference");
         answer.GetProperty("files").EnumerateArray().Select(f => f.GetProperty("path").GetString()).ShouldContain("design/tokens.css");
         answer.GetProperty("failing_checks").EnumerateArray().Select(c => c.GetProperty("id").GetString()).ShouldBe(["2.3"]);
-        answer.TryGetProperty("contents", out _).ShouldBeFalse();
+        answer.GetProperty("contents").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Test]
@@ -83,7 +83,7 @@ public class DesignSystemToolTests : McpFixture
 
         var answer = await AnswerAsync(project, ""","repo":"not a repository" """);
 
-        answer.TryGetProperty("contents", out _).ShouldBeTrue();
+        answer.GetProperty("contents").ValueKind.ShouldBe(JsonValueKind.Object);
     }
 
     [Test]
@@ -187,7 +187,7 @@ public class DesignSystemToolTests : McpFixture
 
         answer.GetProperty("status").GetString().ShouldBe("unreadable");
         answer.GetProperty("message").GetString()!.ShouldContain("can't reach the repository");
-        answer.TryGetProperty("name", out _).ShouldBeFalse();
+        answer.GetProperty("name").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Test]
