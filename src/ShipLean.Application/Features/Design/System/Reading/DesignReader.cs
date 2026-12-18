@@ -20,7 +20,7 @@ public sealed class DesignReader(
 
     // How long an unreadable repository waits. A rate limit waits what the host said, or DesignHostPause.DefaultWait.
     public static readonly TimeSpan UnreadableWait = TimeSpan.FromHours(1);
-    
+
     private const string ProjectSql = "SELECT design_enabled AS enabled, repo_url AS repoUrl, repo_base_branch AS branch FROM project WHERE id = @projectId";
 
     private static readonly string[] LogoKeys = ["mark", "mark-dark", "lockup-light", "lockup-dark", "mono", "favicon"];
