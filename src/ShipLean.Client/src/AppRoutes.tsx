@@ -15,6 +15,8 @@ import { InspectionMetricsPage } from './pages/InspectionMetricsPage';
 import { InstanceSettingsPage } from './pages/InstanceSettingsPage';
 import { MeetingPage } from './pages/MeetingPage';
 import { DesignMockupPage } from './pages/DesignMockupPage';
+import { DesignOverviewPage } from './pages/DesignOverviewPage';
+import { DesignTokensPage } from './pages/DesignTokensPage';
 import { DesignMockupsPage } from './pages/DesignMockupsPage';
 import { MeetingsPage } from './pages/MeetingsPage';
 import { NewProjectPage } from './pages/NewProjectPage';
@@ -90,6 +92,8 @@ export function AppRoutes() {
           <Route path={routePattern('retroInsights')} element={<RetroInsightsPage />} />
           <Route path={routePattern('meetings')} element={<MeetingsPage />} />
           <Route path={routePattern('meeting')} element={<MeetingPage />} />
+          <Route path={routePattern('designOverview')} element={<DesignOverviewPage />} />
+          <Route path={routePattern('designTokens')} element={<DesignTokensPage />} />
           <Route path={routePattern('designMockups')} element={<DesignMockupsPage />} />
           <Route path={routePattern('designMockup')} element={<DesignMockupPage />} />
           <Route path={routePattern('inspectionMetrics')} element={<InspectionMetricsPage />} />

@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  addDesignCheckStory,
   createMockupFrame,
   fetchDesignMockups,
+  fetchDesignSystem,
   fetchFeatureMockups,
+  readDesignSystem,
 } from '@shiplean/core/api/design';
 
 export const designMockupsKey = (projectId: string) => ['design', projectId, 'mockups'] as const;
@@ -38,5 +41,33 @@ export function useMockupFrame(projectId: string, itemKey: string, enabled: bool
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     retry: false,
+  });
+}
+
+export const designSystemKey = (projectId: string) => ['design', projectId, 'system'] as const;
+
+// What the project's repository says about its design system (C5). Both Design pages read this one answer.
+export function useDesignSystem(projectId: string) {
+  return useQuery({
+    queryKey: designSystemKey(projectId),
+    queryFn: () => fetchDesignSystem(projectId),
+  });
+}
+
+// Reads the repository now; the answer replaces the query's data.
+export function useReadDesignSystem(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => readDesignSystem(projectId),
+    onSuccess: (answer) => client.setQueryData(designSystemKey(projectId), answer),
+  });
+}
+
+// Adds a story for a failing check (or returns its open one); the checks then show its key.
+export function useAddDesignCheckStory(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (checkId: string) => addDesignCheckStory(projectId, checkId),
+    onSuccess: () => client.invalidateQueries({ queryKey: designSystemKey(projectId) }),
   });
 }

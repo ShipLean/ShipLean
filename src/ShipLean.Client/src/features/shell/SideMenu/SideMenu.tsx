@@ -148,7 +148,7 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
               <NavItem
                 icon={<DesignIcon />}
                 testId={designTestIds.menuItem}
-                to={routePath('designMockups', { key })}
+                to={routePath('designOverview', { key })}
                 active={is(designRoutes)}
               >
                 Design

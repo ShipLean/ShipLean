@@ -90,3 +90,133 @@ export const setScreenMockup = (attachmentId: string, screenMockup: boolean) =>
   api.post<AttachmentDto>(`/api/attachments/${encodeURIComponent(attachmentId)}/screen-mockup`, {
     screenMockup,
   } satisfies ScreenMockupRequest);
+
+/** C#: DesignSystemStatus. */
+export type DesignSystemStatus =
+  'noRepository' | 'notRead' | 'unreadable' | 'noManifest' | 'broken' | 'ok' | 'stale';
+
+/** C#: DesignCheckState. */
+export type DesignCheckState = 'pass' | 'fail' | 'claimed' | 'notReported';
+
+/** Where a reading came from. `sha` is 8 characters; the labels are dates in the viewer's zone. */
+export interface DesignSourceDto {
+  repo: string;
+  repoUrl: string;
+  branch: string;
+  manifestPath: string;
+  manifestUrl: string;
+  sha: string | null;
+  commitUrl: string | null;
+  committedLabel: string | null;
+  readLabel: string | null;
+}
+
+/** Why the newest commit gave no reading. */
+export interface DesignProblemDto {
+  message: string;
+  sha: string;
+  fileUrl: string;
+}
+
+export interface DesignCheckDto {
+  id: string;
+  name: string;
+  state: DesignCheckState;
+  found: string;
+  fixPrompt: string | null;
+  storyKey: string | null;
+}
+
+export interface DesignTierDto {
+  id: string;
+  name: string;
+  what: string;
+  passed: number;
+  checks: DesignCheckDto[];
+}
+
+/** `isBackground`: drawn as a plain swatch. Contrast is the lowest over the surfaces it is checked on. */
+export interface DesignRoleDto {
+  role: string;
+  description: string;
+  optional: boolean;
+  token: string;
+  light: string | null;
+  dark: string | null;
+  isBackground: boolean;
+  onLight: string | null;
+  onDark: string | null;
+  contrastLight: number | null;
+  contrastDark: number | null;
+  needs: number | null;
+  passes: boolean | null;
+}
+
+export interface DesignScaleTokenDto {
+  token: string;
+  value: string | null;
+  px: number | null;
+}
+
+export interface DesignScalesDto {
+  type: DesignScaleTokenDto[];
+  space: DesignScaleTokenDto[];
+  radius: DesignScaleTokenDto[];
+  shadow: DesignScaleTokenDto[];
+}
+
+/** `dataUri` is `data:image/svg+xml;base64,…`; null when the file is missing or too large. */
+export interface DesignLogoDto {
+  key: string;
+  path: string;
+  dataUri: string | null;
+}
+
+export interface DesignAgentFileDto {
+  label: string;
+  path: string;
+}
+
+export interface DesignSystemDetailDto {
+  name: string;
+  look: string | null;
+  tier: number;
+  tierLabel: string;
+  headline: string;
+  tiers: DesignTierDto[];
+  roles: DesignRoleDto[];
+  scales: DesignScalesDto;
+  fontBody: string | null;
+  fontMono: string | null;
+  logos: DesignLogoDto[];
+  tokensCss: string;
+  agentFiles: DesignAgentFileDto[];
+  tryPrompt: string;
+}
+
+/** `system` is set for `ok` and `stale`; `setupPrompt` for `noManifest` and `broken`. */
+export interface DesignSystemDto {
+  status: DesignSystemStatus;
+  source: DesignSourceDto | null;
+  problem: DesignProblemDto | null;
+  setupPrompt: string | null;
+  system: DesignSystemDetailDto | null;
+}
+
+export interface DesignCheckStoryDto {
+  key: string;
+}
+
+const systemPath = (projectId: string) =>
+  `/api/projects/${encodeURIComponent(projectId)}/design/system`;
+
+export const fetchDesignSystem = (projectId: string) =>
+  api.get<DesignSystemDto>(systemPath(projectId));
+
+export const readDesignSystem = (projectId: string) =>
+  api.post<DesignSystemDto>(`${systemPath(projectId)}/read`);
+
+export const addDesignCheckStory = (projectId: string, checkId: string) =>
+  api.post<DesignCheckStoryDto>(
+    `${systemPath(projectId)}/checks/${encodeURIComponent(checkId)}/story`,
+  );

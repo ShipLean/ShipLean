@@ -24,6 +24,13 @@ test('sameScreenIn_WhenWorkItemRoute_ShouldFallBackToTheStoriesBacklog', () => {
   );
 });
 
+test('sameScreenIn_WhenDesignOverviewRoute_ShouldKeepTheTierAndDropTheItem', () => {
+  expect(sameScreenIn(matchRoute('/p/SHIP/design', '?tier=DS3&item=SHIP-1'), 'PAY')).toBe(
+    '/p/PAY/design?tier=DS3',
+  );
+  expect(sameScreenIn(matchRoute('/p/SHIP/design/tokens'), 'PAY')).toBe('/p/PAY/design/tokens');
+});
+
 test('sameScreenIn_WhenDesignMockupRoute_ShouldFallBackToTheMockupsList', () => {
   expect(sameScreenIn(matchRoute('/p/SHIP/design/mockups/SHIP-104'), 'PAY')).toBe(
     '/p/PAY/design/mockups',
