@@ -157,4 +157,9 @@ export const featureTestIds = {
 
   // SHIP-2082 sprint on the touch child row
   childSprint: 'feature-child-sprint',
+
+  // SHIP-2548 desktop Health menu
+  statusHealthMenu: 'feature-status-health-menu',
+  statusHealthOption: 'feature-status-health-option',
+  statusHealthClear: 'feature-status-health-clear',
 } as const;
