@@ -11,5 +11,11 @@ public sealed class DesignServices : IServiceModule
     {
         services.AddSingleton<IDesignGate, DesignGate>();
         services.AddSingleton<IDesignMockupReads, DesignMockupReads>();
+        services.AddSingleton<DesignSystemRows>();
+        // TODO: each placeholder is replaced by the engine, reader and story store of the tasks that follow.
+        services.AddSingleton<IDesignEngine, PlaceholderDesignEngine>();
+        services.AddSingleton<IDesignReader, PlaceholderDesignReader>();
+        services.AddScoped<IDesignCheckStories, PlaceholderDesignCheckStories>();
+        services.AddScoped<IDesignSystemReads, DesignSystemReads>();
     }
 }

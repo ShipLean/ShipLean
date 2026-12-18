@@ -1,0 +1,364 @@
+{
+  "status": "ok",
+  "source": {
+    "repo": "acme/aurora",
+    "repoUrl": "https://github.com/acme/aurora",
+    "branch": "main",
+    "manifestPath": "design/design-system.json",
+    "manifestUrl": "https://github.com/acme/aurora/blob/main/design/design-system.json",
+    "sha": "0123abcd",
+    "commitUrl": "https://github.com/acme/aurora/commit/0123abcd0123abcd0123abcd0123abcd0123abcd",
+    "committedLabel": "Yesterday",
+    "readLabel": "4m ago"
+  },
+  "problem": null,
+  "setupPrompt": null,
+  "system": {
+    "name": "Aurora",
+    "look": "Calm and flat, with one blue.",
+    "tier": 1,
+    "tierLabel": "DS1 Tokens",
+    "headline": "1 check fails before it reaches DS2.",
+    "tiers": [
+      {
+        "id": "DS1",
+        "name": "Tokens",
+        "what": "One file gives an agent the look",
+        "passed": 9,
+        "checks": [
+          {
+            "id": "1.1",
+            "name": "Manifest",
+            "state": "pass",
+            "found": "design/design-system.json and 11 paths in it exist",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "1.2",
+            "name": "Front door",
+            "state": "pass",
+            "found": "design/README.md: look, colour rules, contrast table, file table",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "1.3",
+            "name": "Plain CSS",
+            "state": "pass",
+            "found": "design/tokens.css: custom properties on :root, no build step",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "1.4",
+            "name": "Both themes",
+            "state": "pass",
+            "found": "Follows the system, and data-theme forces either",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "1.5",
+            "name": "Roles covered",
+            "state": "pass",
+            "found": "7 of 7 required roles, and 2 optional ones",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "1.6",
+            "name": "Scales covered",
+            "state": "pass",
+            "found": "4 type, 4 space, 2 radius. Shadow is empty: a flat look",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "1.7",
+            "name": "Values can be read",
+            "state": "pass",
+            "found": "Every role and scale resolves to a literal in both themes",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "1.8",
+            "name": "Contrast",
+            "state": "pass",
+            "found": "All pairs pass in light and dark",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "1.9",
+            "name": "Agent pointer",
+            "state": "pass",
+            "found": "AGENTS.md points UI work at design/README.md",
+            "fixPrompt": null,
+            "storyKey": null
+          }
+        ]
+      },
+      {
+        "id": "DS2",
+        "name": "Reference",
+        "what": "An agent can see the product",
+        "passed": 3,
+        "checks": [
+          {
+            "id": "2.1",
+            "name": "Logo",
+            "state": "pass",
+            "found": "Mark and lockup in light and dark, a mono mark, a favicon",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "2.2",
+            "name": "Current screens",
+            "state": "pass",
+            "found": "The manifest names 1 screenshot folder, and it exists",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "2.3",
+            "name": "Both themes",
+            "state": "fail",
+            "found": "design/screens/home.light.png has no dark picture",
+            "fixPrompt": "Fix a design system check in acme/aurora. Check 2.3 Both themes fails: design/screens/home.light.png has no dark picture. The rule: Every screenshot has a light and a dark picture. The standard is https://github.com/ShipLean/ShipLean/blob/main/docs/design-system.md. Don't rename tokens, and don't change how any screen looks unless the rule asks for it. Open a pull request.",
+            "storyKey": "AUR-12"
+          },
+          {
+            "id": "2.4",
+            "name": "Main screens covered",
+            "state": "claimed",
+            "found": "The repo says these are the main screens. ShipLean can’t check that",
+            "fixPrompt": null,
+            "storyKey": null
+          }
+        ]
+      },
+      {
+        "id": "DS3",
+        "name": "Components",
+        "what": "An agent reuses the kit",
+        "passed": 0,
+        "checks": [
+          {
+            "id": "3.1",
+            "name": "Inventory",
+            "state": "notReported",
+            "found": "No design/components.md",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "3.2",
+            "name": "Gallery",
+            "state": "notReported",
+            "found": "No design/components.html",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "3.3",
+            "name": "Usage rules",
+            "state": "notReported",
+            "found": "A person has to judge this. Claim tier 3 in the manifest once it’s true",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "3.4",
+            "name": "Tokens only",
+            "state": "notReported",
+            "found": "A person has to judge this. Claim tier 3 in the manifest once it’s true",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "3.5",
+            "name": "Motion and density",
+            "state": "notReported",
+            "found": "A person has to judge this. Claim tier 3 in the manifest once it’s true",
+            "fixPrompt": null,
+            "storyKey": null
+          }
+        ]
+      },
+      {
+        "id": "DS4",
+        "name": "Enforced",
+        "what": "CI keeps it true",
+        "passed": 0,
+        "checks": [
+          {
+            "id": "4.1",
+            "name": "Lint bans raw primitives",
+            "state": "notReported",
+            "found": "No CI check named in the manifest",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "4.2",
+            "name": "No silent opt-outs",
+            "state": "notReported",
+            "found": "No CI check named in the manifest",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "4.3",
+            "name": "Token sync",
+            "state": "notReported",
+            "found": "No CI check named in the manifest",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "4.4",
+            "name": "Contrast in CI",
+            "state": "notReported",
+            "found": "No CI check named in the manifest",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "4.5",
+            "name": "Parity",
+            "state": "notReported",
+            "found": "No CI check named in the manifest",
+            "fixPrompt": null,
+            "storyKey": null
+          },
+          {
+            "id": "4.6",
+            "name": "Usage lines compile",
+            "state": "notReported",
+            "found": "No CI check named in the manifest",
+            "fixPrompt": null,
+            "storyKey": null
+          }
+        ]
+      }
+    ],
+    "roles": [
+      {
+        "role": "background",
+        "description": "The page behind everything.",
+        "optional": false,
+        "token": "--bg",
+        "light": "#ffffff",
+        "dark": "#101114",
+        "isBackground": true,
+        "onLight": null,
+        "onDark": null,
+        "contrastLight": null,
+        "contrastDark": null,
+        "needs": null,
+        "passes": null
+      },
+      {
+        "role": "foreground",
+        "description": "Body text.",
+        "optional": false,
+        "token": "--text",
+        "light": "#15171a",
+        "dark": "#f2f3f5",
+        "isBackground": false,
+        "onLight": "#15171a",
+        "onDark": "#f2f3f5",
+        "contrastLight": 16.9,
+        "contrastDark": 16.1,
+        "needs": 4.5,
+        "passes": true
+      },
+      {
+        "role": "primary",
+        "description": "The main action.",
+        "optional": false,
+        "token": "--accent",
+        "light": "#0b5fd1",
+        "dark": "#6aa7ff",
+        "isBackground": false,
+        "onLight": "#0b5fd1",
+        "onDark": "#6aa7ff",
+        "contrastLight": 5.9,
+        "contrastDark": 7.8,
+        "needs": 3,
+        "passes": true
+      }
+    ],
+    "scales": {
+      "type": [
+        {
+          "token": "--text-small",
+          "value": "13px",
+          "px": 13
+        },
+        {
+          "token": "--text-body",
+          "value": "15px",
+          "px": 15
+        }
+      ],
+      "space": [
+        {
+          "token": "--space-s",
+          "value": "8px",
+          "px": 8
+        },
+        {
+          "token": "--space-m",
+          "value": "12px",
+          "px": 12
+        }
+      ],
+      "radius": [
+        {
+          "token": "--radius-card",
+          "value": "12px",
+          "px": 12
+        }
+      ],
+      "shadow": []
+    },
+    "fontBody": "Inter",
+    "fontMono": null,
+    "logos": [
+      {
+        "key": "mark",
+        "path": "design/logo/mark.svg",
+        "dataUri": "data:image/svg+xml;base64,PHN2Zy8+"
+      },
+      {
+        "key": "favicon",
+        "path": "design/logo/favicon.svg",
+        "dataUri": null
+      }
+    ],
+    "tokensCss": ":root { --bg: #ffffff; --text: #15171a; --accent: #0b5fd1; }",
+    "agentFiles": [
+      {
+        "label": "tokens",
+        "path": "design/tokens.css"
+      },
+      {
+        "label": "rules",
+        "path": "design/README.md"
+      },
+      {
+        "label": "logo",
+        "path": "design/logo"
+      },
+      {
+        "label": "screens",
+        "path": "design/screens"
+      }
+    ],
+    "tryPrompt": "Make a one-page report on this week’s work in the Aurora look. Call design_system for AUR first."
+  }
+}

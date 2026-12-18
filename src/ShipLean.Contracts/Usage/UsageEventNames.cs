@@ -230,6 +230,9 @@ public static class UsageEventNames
     public const string AttachmentMockupMarked = "attachment.mockup_marked";
     public const string DesignMockupOpened = "design.mockup_opened";
     public const string DesignMockupsListed = "design.mockups_listed";
+    public const string DesignSystemRead = "design.system_read";
+    public const string DesignCheckStoryAdded = "design.check_story_added";
+    public const string DesignSystemFetched = "design.system_fetched";
 
     // System: the backup job emits it when a run ends, whatever started it.
     public const string BackupRunFinished = "backup.run_finished";
