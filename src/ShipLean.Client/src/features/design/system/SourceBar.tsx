@@ -30,7 +30,7 @@ export function SourceBar({ design, right }: { design: DesignSystemDto; right?: 
   return (
     <div
       data-testid={designTestIds.sourceBar}
-      className="flex flex-none items-center gap-2 border-b border-edge px-4 py-2 touch:px-3"
+      className="flex flex-none items-center gap-2 border-b border-edge bg-panel px-4 py-2 touch:px-3"
     >
       <span className="flex min-w-0 items-center gap-2 text-[length:var(--text-sm)] text-ink-muted">
         {mark === null ? null : (

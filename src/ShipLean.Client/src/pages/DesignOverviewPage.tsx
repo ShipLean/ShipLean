@@ -9,7 +9,7 @@ import { ProjectScreen } from './ProjectScreen';
 // Design › Overview: the tier and checks of the project's design system.
 export function DesignOverviewPage() {
   return (
-    <ProjectScreen routeId={pageRouteIds.designOverview} testId={designTestIds.overviewPage}>
+    <ProjectScreen routeId={pageRouteIds.designOverview} testId={designTestIds.overviewPage} fill>
       {(project) => <DesignOverviewFrame project={project} />}
     </ProjectScreen>
   );

@@ -34,7 +34,7 @@ export function DesignOverview({
   return (
     <div
       data-testid={designTestIds.overviewBody}
-      className="grid min-w-0 grid-cols-[minmax(0,1fr)_280px] touch:grid-cols-1"
+      className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_280px] touch:grid-cols-1"
     >
       <div className="grid min-w-0 content-start gap-4 p-4 touch:gap-3 touch:p-3">
         <LookPanel system={system} />
