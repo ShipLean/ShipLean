@@ -249,13 +249,22 @@ export const designSystemBroken: DesignSystemDto = {
   status: 'broken',
   source,
   problem: {
-    message: 'has a JSON error on line 18.',
+    message: 'design/design-system.json on main at c41f07be has a JSON error on line 18.',
     sha: 'c41f07be',
     fileUrl: 'https://github.com/acme/aurora/blob/c41f07be/design/design-system.json',
   },
   setupPrompt:
     'Fix design/design-system.json in this repo. It has a JSON error on line 18. Change nothing else.',
   system: null,
+};
+
+/** Unreadable, with the last good reading kept: the page stays and a note says why. */
+export const designSystemUnreadableWithSystem: DesignSystemDto = {
+  status: 'unreadable',
+  source,
+  problem: null,
+  setupPrompt: null,
+  system: aurora,
 };
 
 export const designSystemNoRepository: DesignSystemDto = {

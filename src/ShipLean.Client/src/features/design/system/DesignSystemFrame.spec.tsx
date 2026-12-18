@@ -13,6 +13,7 @@ import {
   designSystemOk,
   designSystemStale,
   designSystemUnreadable,
+  designSystemUnreadableWithSystem,
 } from '../ct/designSystemFixture';
 import { designTestIds as ids } from '../testIds';
 
@@ -108,7 +109,9 @@ test('Frame_WhenBroken_ShouldNameTheProblemAndOfferThePrompt', async ({ mount, p
   await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design/tokens' } });
 
   await expect(page.getByTestId(ids.tierPill)).toHaveText('Can’t read it');
-  await expect(page.getByTestId(ids.stateCard)).toContainText('has a JSON error on line 18.');
+  await expect(page.getByTestId(ids.stateProblem)).toHaveText(
+    'design/design-system.json on main at c41f07be has a JSON error on line 18.',
+  );
   await expect(page.getByTestId(ids.copyPrompt)).toBeVisible();
   await expect(page.getByTestId(ids.readStandard)).toBeVisible();
 });
@@ -210,4 +213,19 @@ test('Frame_WhenLoading_ShouldDrawNothing', async ({ mount, page }) => {
   await expect(page.getByTestId(ids.sourceBar)).toHaveCount(0);
   await expect(page.getByTestId(ids.stateCard)).toHaveCount(0);
   await expect(page.getByTestId(ids.sourceBar)).toBeVisible();
+});
+
+test('Frame_WhenUnreadableWithASystem_ShouldKeepThePageAndNoteTheLastGoodCopy', async ({
+  mount,
+  page,
+}) => {
+  await stubSystem(page, designSystemUnreadableWithSystem);
+  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+
+  await expect(page.getByTestId(ids.staleNote)).toHaveText(
+    'ShipLean can’t reach the repository. Showing the last good copy, 98eaabd5 from 12 Dec.',
+  );
+  await expect(page.getByTestId(ids.staleOpenFile)).toHaveCount(0);
+  await expect(page.getByTestId(ids.overviewBody)).toBeVisible();
+  await expect(page.getByTestId(ids.stateCard)).toHaveCount(0);
 });

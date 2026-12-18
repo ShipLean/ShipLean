@@ -52,6 +52,7 @@ public static class DesignTestIds
     public const string StaleNote = "design-stale-note";
     public const string StaleOpenFile = "design-stale-open-file";
     public const string StateCard = "design-state-card";
+    public const string StateProblem = "design-state-problem";
     public const string StateTitle = "design-state-title";
     public const string SetupPrompt = "design-setup-prompt";
     public const string CopyPrompt = "design-copy-prompt";
