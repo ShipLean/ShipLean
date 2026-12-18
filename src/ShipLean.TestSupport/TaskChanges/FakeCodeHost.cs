@@ -12,7 +12,6 @@ namespace ShipLean.TestSupport.TaskChanges;
 //     a commit on another branch dated between First and Second. Missing is a sha the repository does not have.
 //   acme/payments: one commit (Payments.Only).
 //   acme/aurora: a design system and no commits (a complete DS2 one: manifest, tokens, README, logos, a light and dark screenshot).
-//   acme/aurora-draft: aurora without its screenshots folder, so check 2.2 fails (for a journey that adds a failing check to the backlog).
 //   The head of main is the repo.json property head (sha and committedAt); the tree is the files under files/main, asked for by
 //   that sha or by main. Any other branch or sha is Missing.
 //   acme/secret: unreadable (403). A repository with no folder is unreadable too (404).
@@ -23,7 +22,6 @@ public sealed class FakeCodeHost : ICodeHost
     public const string PaymentsRepo = "acme/payments";
     public const string Secret = "acme/secret";
     public const string AuroraRepo = "acme/aurora";
-    public const string AuroraDraftRepo = "acme/aurora-draft";
 
     public static class Shas
     {

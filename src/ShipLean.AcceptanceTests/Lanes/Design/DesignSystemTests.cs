@@ -1,4 +1,7 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ShipLean.Contracts.TaskChanges;
 using Npgsql;
 using ShipLean.AcceptanceTests.Harness;
 using ShipLean.AcceptanceTests.Pages.Design;
@@ -14,13 +17,19 @@ namespace ShipLean.AcceptanceTests.Lanes.Design;
 [TestFixture]
 public class DesignSystemTests : SeededAcceptanceTest
 {
-    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddFakeCodeHost();
+    private readonly HidingCodeHost _host = new(new FakeCodeHost());
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.RemoveAll<ICodeHost>();
+        services.AddSingleton<ICodeHost>(_host);
+    };
+
+    [SetUp]
+    public void ShowEveryFile() => _host.ShowAll();
 
     // The address as Settings keeps it: a web address (a bare owner/name is read as the host "acme" and refused).
     private const string AuroraUrl = "https://github.com/" + FakeCodeHost.AuroraRepo;
-
-    // Aurora without its screenshots folder: check 2.2 fails (the complete Aurora has no failing check).
-    private const string AuroraDraftUrl = "https://github.com/" + FakeCodeHost.AuroraDraftRepo;
 
     private async Task SetRepositoryAsync(string? repo)
     {
@@ -47,31 +56,42 @@ public class DesignSystemTests : SeededAcceptanceTest
 
         await Expect(pages.OverviewBody).ToBeVisibleAsync();
         await Expect(pages.SourceName).ToHaveTextAsync("Aurora");
-        await Expect(pages.TierPill).ToContainTextAsync("DS");
+        await Expect(pages.TierPill).ToHaveTextAsync("DS2 Reference");
 
         await design.NavTokens.ClickAsync();
 
         await Expect(pages.TokensBody).ToBeVisibleAsync();
         await Expect(pages.SourceName).ToHaveTextAsync("Aurora");
-        (await pages.RoleRows.CountAsync()).ShouldBeGreaterThan(0);
+        await Expect(pages.RoleRows).ToHaveCountAsync(13);
+        var background = pages.RoleRows.Filter(new() { HasTextRegex = new Regex("^background") });
+        await Expect(background).ToContainTextAsync("--color-bg");
+        await Expect(background.GetByTestId(DesignTestIds.SwatchLight)).ToHaveTextAsync("#f7fafc");
+        await Expect(background.GetByTestId(DesignTestIds.SwatchDark)).ToHaveTextAsync("#0b1220");
     }
 
     [Test]
     public async Task Design_WhenACheckFails_ShouldAddItToTheBacklogAndOpenTheStory()
     {
-        await SetRepositoryAsync(AuroraDraftUrl);
+        await SetRepositoryAsync(AuroraUrl);
+        _host.Hide("design/screens/");
         var pages = new DesignSystemPages(Page);
 
         await Page.GotoAsync(DesignShell.OverviewPath("SHIP"));
         await pages.ReadNow.ClickAsync();
         await Expect(pages.OverviewBody).ToBeVisibleAsync();
 
-        await pages.FailingCheck.First.GetByTestId(DesignTestIds.AddToBacklog).ClickAsync();
+        // A manifest that names a missing folder fails 1.1 as well (design D4), so the page opens on DS1: choose DS2 for 2.2.
+        await Expect(pages.FailingCheck).ToHaveAttributeAsync("data-check", "1.1");
+        await pages.TierButton("DS2").ClickAsync();
+        await Expect(pages.FailingCheck).ToHaveCountAsync(1);
+        await Expect(pages.FailingCheck).ToHaveAttributeAsync("data-check", "2.2");
+        await pages.FailingCheck.GetByTestId(DesignTestIds.AddToBacklog).ClickAsync();
         await Expect(pages.StoryLink.First).ToBeVisibleAsync();
         var storyKey = (await pages.StoryLink.First.InnerTextAsync()).Split(' ')[0];
         await pages.StoryLink.First.ClickAsync();
 
         await Expect(Page.GetByTestId(WorkItemTestIds.Key).First).ToHaveTextAsync(storyKey);
+        await Expect(Page.GetByTestId(WorkItemTestIds.Title).First).ToHaveValueAsync("Design check 2.2: Current screens");
     }
 
     [Test]
@@ -84,6 +104,6 @@ public class DesignSystemTests : SeededAcceptanceTest
 
         await Expect(pages.StateTitle).ToHaveTextAsync("No repository set");
         await pages.OpenSettings.ClickAsync();
-        Page.Url.ShouldContain("/settings/general");
+        await Expect(Page).ToHaveURLAsync(new Regex("/p/SHIP/settings/general$"));
     }
 }

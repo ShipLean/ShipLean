@@ -26,6 +26,8 @@ public sealed class DesignSystemPages(IPage page)
 
     public ILocator FailingCheck => page.GetByTestId(DesignTestIds.CheckRow).Filter(new() { Has = page.GetByTestId(DesignTestIds.CheckResult).Filter(new() { HasTextRegex = new Regex("Fail\\s*$") }) });
 
+    public ILocator TierButton(string tierId) => page.GetByTestId(DesignTestIds.TierButton).Filter(new() { HasTextRegex = new Regex($"^{tierId}") });
+
     public ILocator AddToBacklog => page.GetByTestId(DesignTestIds.AddToBacklog);
 
     public ILocator StoryLink => page.GetByTestId(DesignTestIds.StoryLink);
