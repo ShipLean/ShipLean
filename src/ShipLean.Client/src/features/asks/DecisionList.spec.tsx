@@ -4,6 +4,7 @@ import type { ItemAsksDto } from '@shiplean/core/api/asks';
 import { DecisionList } from './DecisionList';
 import type { AsksItem } from './regions';
 import { asksTestIds as ids } from './testIds';
+import { workItemTestIds as itemIds } from '../workItem/testIds';
 import { feature, history, waiting } from './ct/fixtures';
 import { RegionHarness } from './ct/RegionHarness';
 import { stubAsks } from './ct/stubAsks';
@@ -33,7 +34,7 @@ test('DecisionRow_WhenOpen_ShouldSayGoingWithRecommended', async ({ mount }) => 
   await expect(row.getByTestId(ids.decisionState)).toContainText('Going with recommended');
   await expect(row.getByTestId(ids.decisionTag)).toHaveText('Recommended');
   await expect(row.getByTestId(ids.decisionState)).toContainText(
-    'raised by Claude Code (claude.ai)Agent',
+    'raised by Claude Code (claude.ai) Agent',
   );
   await expect(row.getByTestId(ids.decisionState)).not.toContainText('Joel Dickson');
   await expect(row.getByTestId(ids.decisionConfirm)).toBeVisible();
@@ -63,10 +64,14 @@ test('DecisionRow_WhenWithdrawn_ShouldStrikeThroughAndHideConfirm', async ({ mou
   );
   const row = rowOf(component, 'D7');
   await expect(row.getByTestId(ids.decisionState)).toContainText('Withdrawn');
-  await expect(row.getByTestId(ids.decisionAnswer)).toHaveCSS(
+  // Only the answer is struck through, not its "Was" label (decisions.html .ar.withdrawn .ans .v).
+  const answer = row.getByTestId(ids.decisionAnswer);
+  const d7 = waiting.decisions.find((decision) => decision.label === 'D7');
+  await expect(answer.getByText(d7?.currentAnswer ?? '', { exact: true })).toHaveCSS(
     'text-decoration-line',
     'line-through',
   );
+  await expect(answer).toHaveCSS('text-decoration-line', 'none');
   await expect(row.getByTestId(ids.decisionState)).toContainText(
     'Claude Code (claude.ai) (agent) · ',
   );
@@ -186,6 +191,40 @@ test('DecisionHistory_WhenOpened_ShouldListChangesWithFromAndTo', async ({ mount
   await expect(list).toContainText(`changed it to “${changed.to}”`);
   await expect(list).toContainText(changed.from ?? '');
   await expect(list).toContainText('raised it, recommending');
+});
+
+test('DecisionHistory_WhenOpened_ShouldStartUnderTheQuestion', async ({ mount }) => {
+  const component = await mount(
+    <RegionHarness>
+      <DecisionList item={itemFor(history)} asks={history} />
+    </RegionHarness>,
+  );
+  const row = rowOf(component, 'D6');
+  await row.getByTestId(ids.decisionHistoryToggle).click();
+  const list = await row.getByTestId(ids.decisionHistory).boundingBox();
+  const answer = await row.getByTestId(ids.decisionAnswer).boundingBox();
+  const label = await row.getByTestId(ids.decisionLabel).boundingBox();
+
+  expect(list?.x).toBeCloseTo(answer?.x ?? -1, 0);
+  expect(list?.x ?? 0).toBeGreaterThan((label?.x ?? 0) + (label?.width ?? 0));
+});
+
+test('DecisionMenu_WhenOpened_ShouldOpenFromItsRightEdge', async ({ mount }) => {
+  const component = await mount(
+    <RegionHarness>
+      <DecisionList item={itemFor(waiting)} asks={waiting} />
+    </RegionHarness>,
+  );
+  const more = rowOf(component, 'D1').getByTestId(ids.decisionMore);
+  await expect(more).toHaveAttribute('data-look', 'icon');
+  await more.click();
+  const menu = await component.getByTestId(itemIds.menu).boundingBox();
+  const button = await more.boundingBox();
+
+  expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeCloseTo(
+    (button?.x ?? -1) + (button?.width ?? 0),
+    0,
+  );
 });
 
 test('DecisionRow_WhenChangeClicked_ShouldOpenEditorAndCloseOnCancel', async ({ mount }) => {

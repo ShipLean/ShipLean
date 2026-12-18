@@ -21,7 +21,7 @@ export function DecisionHistory({ decision }: { decision: DecisionDto }) {
     <ul
       data-testid={ids.decisionHistory}
       aria-label={`${decision.label} history`}
-      className="col-span-full m-0 grid list-none gap-0 p-0 pl-0.5"
+      className="col-[2/-1] m-0 mt-1 grid list-none gap-0 p-0 pl-0.5 touch:col-[1/-1] touch:mt-0"
     >
       {[...decision.history].reverse().map((event) => (
         <li

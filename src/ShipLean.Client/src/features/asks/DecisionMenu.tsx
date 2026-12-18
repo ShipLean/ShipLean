@@ -34,6 +34,8 @@ export function DecisionMenu({
       buttonTestId={ids.decisionMore}
       buttonLabel={`More for ${decision.label}`}
       button={<span aria-hidden="true">⋯</span>}
+      look="icon"
+      align="end"
     >
       {(close) => (
         <>

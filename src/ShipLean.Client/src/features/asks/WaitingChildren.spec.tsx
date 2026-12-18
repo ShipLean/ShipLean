@@ -30,7 +30,8 @@ test('WaitingChildren_WhenTwoChildrenWait_ShouldListBothWithCounts', async ({ mo
   await expect(rows.nth(0)).toContainText('Waiting on Joel Dickson');
   await expect(rows.nth(0)).toContainText('1 question');
   await expect(rows.nth(0)).toContainText('4 decisions open');
-  await expect(rows.nth(0).getByRole('link', { name: 'SHIP-141' })).toHaveAttribute(
+  // Above 900px the title is the link (decisions.html .roll a.t); the key is plain text.
+  await expect(rows.nth(0).getByRole('link', { name: 'Pay with saved card' })).toHaveAttribute(
     'href',
     '/p/SHIP/items/SHIP-141',
   );

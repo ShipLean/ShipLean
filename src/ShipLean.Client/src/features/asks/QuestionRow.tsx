@@ -42,7 +42,11 @@ export function QuestionRow({ item, question }: { item: AsksItem; question: Ques
       </span>
       <span
         className={`min-w-0 text-[length:var(--text-sm)] leading-[1.4] break-words touch:text-[length:var(--text-md)] ${
-          open ? 'font-semibold' : 'text-ink-muted'
+          open
+            ? 'font-semibold'
+            : question.state === 'answered'
+              ? 'font-semibold touch:font-normal touch:text-ink-muted'
+              : 'text-ink-muted line-through decoration-[color-mix(in_srgb,var(--color-muted)_55%,transparent)] touch:no-underline'
         }`}
       >
         {question.text}
@@ -63,6 +67,8 @@ export function QuestionRow({ item, question }: { item: AsksItem; question: Ques
             buttonTestId={ids.questionMore}
             buttonLabel={`More for ${question.label}`}
             button="⋯"
+            look="icon"
+            align="end"
           >
             {(close) => (
               <>

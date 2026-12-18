@@ -7,11 +7,14 @@ export function DecisionList({ item, asks }: AsksRegionProps) {
   return (
     <div className="grid gap-1">
       <div className="flex items-baseline gap-2 text-[length:var(--text-xs)] text-ink-muted">
-        <span className="font-semibold tracking-wide uppercase">Decisions</span>
+        <span className="text-[length:var(--text-2xs)] font-semibold tracking-[.05em] uppercase touch:text-[length:var(--text-xs)] touch:tracking-wide">
+          Decisions
+        </span>
         <span>{asks.decisions.length}</span>
         <span>· in number order. An open one stands as recommended until someone answers it.</span>
       </div>
-      <ul className="m-0 grid list-none p-0">
+      {/* The bordered box of decisions.html .alist; no overflow-hidden, so a row's ⋯ menu can open past the box. */}
+      <ul className="m-0 grid list-none rounded-panel border border-edge bg-panel p-0 touch:rounded-none touch:border-0 touch:bg-transparent">
         {asks.decisions.map((decision) => (
           <DecisionRow key={decision.id} item={item} asks={asks} decision={decision} />
         ))}

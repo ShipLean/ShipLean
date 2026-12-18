@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { Chip } from '../../components/Chip';
 import { showToast } from '../../components/toastStore';
+import { useTouchShell } from '../../touch/useTouchShell';
 import type { DecisionDto } from '@shiplean/core/api/asks';
 import { DecisionChange } from './DecisionChange';
 import { DecisionDiscuss } from './DecisionDiscuss';
@@ -15,6 +16,25 @@ const tinyButton =
   'inline-flex h-[22px] items-center rounded-control border px-[7px] text-[length:var(--text-xs)] font-medium text-ink hover:bg-signal-soft disabled:opacity-45';
 
 type Editor = 'change' | 'discuss' | null;
+
+// Above 900px a row follows decisions.html .ar (a 28 × 20 badge, the actions beside the first two lines, everything
+// under the question in its column). At 900px and below it keeps the touch layout it had (SHIP-2548: phones don't change).
+const rowClass = {
+  desktop:
+    'grid grid-cols-[30px_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-0.5 border-t border-edge/60 p-2 first:border-t-0',
+  touch:
+    'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-b border-edge/60 py-2 last:border-b-0',
+};
+const badgeClass =
+  'row-span-3 mt-px grid h-5 w-7 place-items-center rounded-sm border font-[family-name:var(--font-mono)] text-[length:var(--text-2xs)] leading-none font-semibold';
+const badgeTone = {
+  open: 'border-[color-mix(in_srgb,var(--color-warn)_70%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-warn)_14%,var(--color-surface))] text-ink',
+  other: 'border-edge bg-panel text-ink-muted',
+};
+// History, Change and Discuss open under the question (grid column 2); on touch they keep the full row.
+const editorClass = 'col-[2/-1] touch:col-[1/-1]';
+const struck =
+  'text-ink-muted line-through decoration-[color-mix(in_srgb,var(--color-muted)_55%,transparent)]';
 
 function AnswerTag({ decision }: { decision: DecisionDto }) {
   const tag =
@@ -39,12 +59,23 @@ function AnswerTag({ decision }: { decision: DecisionDto }) {
 
 // An agent's write shows the agent's name (design: AI avatar), not the person whose token it used.
 function SettledBy({ decision }: { decision: DecisionDto }) {
+  const { touch } = useTouchShell();
   const who = decision.answeredBy;
   const agent = decision.answeredAgentName;
   if (!who && !agent) return null;
+  // Above 900px the row's avatars are 16px and an agent's is the light grey bordered disc (.ar .by .av, .av.agent).
+  const size = touch ? 'md' : 'sm';
   return (
     <>
-      {agent ? <Avatar name={`Agent: ${agent}`} initials="AI" /> : who ? <Avatar {...who} /> : null}
+      {agent ? (
+        touch ? (
+          <Avatar name={`Agent: ${agent}`} initials="AI" />
+        ) : (
+          <Avatar name={`Agent: ${agent}`} agent size={size} />
+        )
+      ) : who ? (
+        <Avatar {...who} size={size} />
+      ) : null}
       <span>
         {agent ?? who?.name} · {decision.answeredAtLabel}
       </span>
@@ -53,6 +84,7 @@ function SettledBy({ decision }: { decision: DecisionDto }) {
 }
 
 function StateLine({ decision }: { decision: DecisionDto }) {
+  const { touch } = useTouchShell();
   const by = <SettledBy decision={decision} />;
   const withdrawnNote = [...decision.history].reverse().find((e) => e.kind === 'withdrawn')?.note;
   switch (decision.state) {
@@ -64,8 +96,14 @@ function StateLine({ decision }: { decision: DecisionDto }) {
           </span>
           <span>
             raised by {decision.raisedAgentName ?? decision.raisedBy.name}
-            {decision.raisedAgentName ? <Chip tone="purple">Agent</Chip> : null} ·{' '}
-            {decision.raisedAtLabel}
+            {decision.raisedAgentName ? (
+              <>
+                {/* The space before the chip is desktop only, so the phone's line wraps as before. */}
+                {touch ? null : ' '}
+                <Chip tone="purple">Agent</Chip>
+              </>
+            ) : null}{' '}
+            · {decision.raisedAtLabel}
           </span>
         </>
       );
@@ -109,6 +147,7 @@ function StateLine({ decision }: { decision: DecisionDto }) {
 // One decision (D<n>): its question, the answer that stands, who settled it, and its actions.
 export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decision: DecisionDto }) {
   const writes = useAskWrites(item.projectId, item.key, item.id);
+  const { touch } = useTouchShell();
   const [editor, setEditor] = useState<Editor>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const withdrawn = decision.state === 'withdrawn';
@@ -122,15 +161,36 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
       id={decision.label}
       data-testid={ids.decisionRow}
       data-state={decision.state}
-      className="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-b border-edge/60 py-2 last:border-b-0"
+      className={touch ? rowClass.touch : rowClass.desktop}
     >
-      <span data-testid={ids.decisionLabel} className="font-semibold text-ink-muted">
+      <span
+        data-testid={ids.decisionLabel}
+        className={
+          touch
+            ? 'font-semibold text-ink-muted'
+            : `${badgeClass} ${open ? badgeTone.open : badgeTone.other}`
+        }
+      >
         {decision.label}
       </span>
-      <span className={withdrawn ? 'text-ink-muted line-through' : 'font-medium'}>
+      <span
+        className={
+          touch
+            ? withdrawn
+              ? 'text-ink-muted line-through'
+              : 'font-medium'
+            : `min-w-0 text-[length:var(--text-sm)] leading-[1.4] break-words ${withdrawn ? struck : 'font-semibold'}`
+        }
+      >
         {decision.question}
       </span>
-      <span className="flex items-center gap-1.5">
+      <span
+        className={
+          touch
+            ? 'flex items-center gap-1.5'
+            : 'col-start-3 row-span-2 row-start-1 flex items-center gap-1'
+        }
+      >
         {withdrawn ? null : (
           <>
             {open ? (
@@ -184,19 +244,32 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
           </>
         )}
       </span>
-      <span
-        data-testid={ids.decisionAnswer}
-        className={`col-start-2 col-span-2 flex flex-wrap items-center gap-1.5 ${withdrawn ? 'text-ink-muted line-through' : ''}`}
-      >
-        <span className="text-[length:var(--text-xs)] text-ink-muted no-underline">
-          {withdrawn ? 'Was' : 'Answer'}
+      {touch ? (
+        <span
+          data-testid={ids.decisionAnswer}
+          className={`col-start-2 col-span-2 flex flex-wrap items-center gap-1.5 ${withdrawn ? 'text-ink-muted line-through' : ''}`}
+        >
+          <span className="text-[length:var(--text-xs)] text-ink-muted no-underline">
+            {withdrawn ? 'Was' : 'Answer'}
+          </span>
+          <span>{decision.currentAnswer}</span>
+          <AnswerTag decision={decision} />
         </span>
-        <span>{decision.currentAnswer}</span>
-        <AnswerTag decision={decision} />
-      </span>
+      ) : (
+        <span
+          data-testid={ids.decisionAnswer}
+          className="col-start-2 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-[length:var(--text-sm)] leading-[1.45]"
+        >
+          <span className="text-[length:var(--text-2xs)] font-semibold tracking-[.05em] text-ink-muted uppercase">
+            {withdrawn ? 'Was' : 'Answer'}
+          </span>
+          <span className={`min-w-0 ${withdrawn ? struck : ''}`}>{decision.currentAnswer}</span>
+          <AnswerTag decision={decision} />
+        </span>
+      )}
       <span
         data-testid={ids.decisionState}
-        className="col-start-2 col-span-2 flex flex-wrap items-center gap-1.5 text-[length:var(--text-xs)] text-ink-muted"
+        className={`col-start-2 flex flex-wrap items-center gap-1.5 text-[length:var(--text-xs)] text-ink-muted ${touch ? 'col-span-2' : ''}`}
       >
         <StateLine decision={decision} />
         {hasHistory ? (
@@ -216,7 +289,7 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
       </span>
       {historyOpen ? <DecisionHistory decision={decision} /> : null}
       {editor === 'change' ? (
-        <div className="col-span-full">
+        <div className={editorClass}>
           <DecisionChange
             item={item}
             asks={asks}
@@ -226,7 +299,7 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
         </div>
       ) : null}
       {editor === 'discuss' ? (
-        <div className="col-span-full">
+        <div className={editorClass}>
           <DecisionDiscuss
             item={item}
             asks={asks}
