@@ -1,3 +1,4 @@
+import { useTouchShell } from '../touch/useTouchShell';
 import { componentTestIds } from './testIds';
 
 /** The shape of a persisted `UserRef` (`src/api/refs.ts`), so `<Avatar {...user} />` works. */
@@ -10,7 +11,8 @@ export interface AvatarProps {
   /** Shown over the colour; the colour stays behind it while it loads. */
   photoUrl?: string | null;
   size?: 'md' | 'lg' | 'sm';
-  /** An agent, not a person: "AI" on a light grey disc with a border (decisions.html .av.agent), whatever the initials. */
+  /** An agent, not a person: "AI" on a light grey disc with a border (decisions.html .av.agent). At 900px and below it
+   * stays the dark "AI" disc the phone has always shown. */
   agent?: boolean;
 }
 
@@ -24,6 +26,10 @@ export function Avatar({
   size = 'md',
   agent = false,
 }: AvatarProps) {
+  const { touch } = useTouchShell();
+  if (agent && touch) {
+    return <Avatar name={name} initials="AI" size={size === 'sm' ? 'md' : size} />;
+  }
   if (agent) {
     const px = pixels[size];
     return (

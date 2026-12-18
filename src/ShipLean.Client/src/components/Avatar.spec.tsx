@@ -28,3 +28,10 @@ test('Avatar_WhenAgent_ShouldShowAiOnABorderedDisc', async ({ mount, page }) => 
   await expect(page.getByTestId(ids.avatar)).toHaveAttribute('data-variant', 'agent');
   await expect(page.getByTestId(ids.avatar)).toHaveCSS('border-top-style', 'solid');
 });
+
+test('Avatar_WhenAgentOnTouch_ShouldKeepTheDarkPersonDisc', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(<Avatar name="Agent: Claude Code" agent />);
+  await expect(page.getByTestId(ids.avatar)).toHaveText('AI');
+  await expect(page.getByTestId(ids.avatar)).toHaveAttribute('data-variant', 'person');
+});
