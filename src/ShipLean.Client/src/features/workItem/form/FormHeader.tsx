@@ -8,7 +8,6 @@ import { useTouchShell } from '../../../touch/useTouchShell';
 import { workItemTestIds as ids } from '../testIds';
 import { changedFieldNames } from '../touch/changedFieldNames';
 import type { DraftField } from './draft';
-import { inputClass } from './inputClasses';
 
 const buttonClass =
   'inline-flex h-7 items-center rounded-control border px-3 text-[length:var(--text-sm)] font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:cursor-default disabled:opacity-50';
@@ -53,7 +52,7 @@ export function FormHeader({
           <Link
             data-testid={ids.back}
             to={back.to}
-            className="text-signal hover:underline touch:hidden"
+            className="text-ink-muted hover:text-signal hover:underline touch:hidden"
           >
             ← Back to {back.label}
           </Link>
@@ -73,24 +72,30 @@ export function FormHeader({
         >
           <TypeIcon type={item.type.id} />
           <span className="text-ink-muted">{item.type.name}</span>
-          <span data-testid={ids.key} className="font-semibold">
+          <span
+            data-testid={ids.key}
+            className={touch ? 'font-semibold' : 'font-[family-name:var(--font-mono)] text-ink'}
+          >
             {item.key}
           </span>
-          {touch ? (
-            <button
-              type="button"
-              data-testid={ids.copyKey}
-              aria-label={`Copy ${item.key}`}
-              className="inline-flex size-[var(--touch-target)] items-center justify-center rounded-control text-ink-muted"
-              onClick={() =>
-                void navigator.clipboard
-                  .writeText(item.key)
-                  .then(() => showToast(`Copied ${item.key}`, { tone: 'ok' }))
-              }
-            >
-              <CopyIcon />
-            </button>
-          ) : null}
+          <button
+            type="button"
+            data-testid={ids.copyKey}
+            aria-label={`Copy ${item.key}`}
+            title={touch ? undefined : `Copy ${item.key}`}
+            className={
+              touch
+                ? 'inline-flex size-[var(--touch-target)] items-center justify-center rounded-control text-ink-muted'
+                : 'inline-grid size-[22px] place-items-center rounded-[var(--radius-xs)] text-ink-muted hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal'
+            }
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(item.key)
+                .then(() => showToast(`Copied ${item.key}`, { tone: 'ok' }))
+            }
+          >
+            <CopyIcon size={touch ? 15 : 13} />
+          </button>
         </span>
         {touch ? (
           <textarea
@@ -114,7 +119,7 @@ export function FormHeader({
             data-testid={ids.title}
             aria-label="Title"
             autoComplete="off"
-            className={`${inputClass} h-8 flex-1 text-[length:var(--text-md)] font-semibold`}
+            className="ml-0.5 h-[34px] min-w-0 flex-1 rounded-control border border-transparent bg-transparent px-1.5 text-[length:var(--text-lg)] font-semibold text-ink hover:border-edge focus:border-transparent focus:bg-panel focus:outline-2 focus:-outline-offset-1 focus:outline-signal"
             value={title}
             onChange={(event) => onTitleChange(event.target.value)}
           />
@@ -152,7 +157,8 @@ export function FormHeader({
 }
 
 // Where Back goes. The link that opened the item can say (state backTo and backLabel, as the Demo tab's link to its BAU
-// item does). A BAU item is on no backlog, so without that it goes to the sprints page; everything else to Stories.
+// item does). A BAU item is on no backlog, so without that it goes to the sprints page; a Feature to the Features
+// backlog; everything else to Stories.
 function backTarget(
   item: WorkItemDto,
   projectKey: string,
@@ -168,17 +174,19 @@ function backTarget(
   }
   if (item.type.id === 'bau')
     return { to: routePath('sprints', { key: projectKey }), label: 'Sprints' };
+  if (item.type.id === 'feature')
+    return { to: routePath('featuresBacklog', { key: projectKey }), label: 'Features backlog' };
   return { to: routePath('storiesBacklog', { key: projectKey }), label: 'Stories backlog' };
 }
 
 // Two overlapping sheets: an icon rather than the ⧉ glyph, which many phone fonts lack (design/screens/item-touch.css).
-function CopyIcon() {
+function CopyIcon({ size }: { size: number }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 16 16"
-      width="15"
-      height="15"
+      width={size}
+      height={size}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.5"
