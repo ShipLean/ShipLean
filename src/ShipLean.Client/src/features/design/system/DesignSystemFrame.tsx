@@ -48,7 +48,7 @@ export function DesignSystemFrame({
     <ReadAgainButton projectId={project.id} />
   ) : null;
   return (
-    <div className="-m-4 flex flex-col">
+    <div className="-m-4 flex flex-1 flex-col">
       <SourceBar design={design} right={barRight} />
       {hasSystem && design.status !== 'ok' ? <StaleNote design={design} /> : null}
       {hasSystem ? children(design) : <SystemStateCard project={project} design={design} />}

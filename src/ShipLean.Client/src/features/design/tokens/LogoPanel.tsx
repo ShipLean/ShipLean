@@ -19,7 +19,7 @@ function Tile({
   return (
     <div
       data-testid={designTestIds.logoTile}
-      className={`grid place-items-center gap-1 p-2 text-center ${big ? 'h-[74px]' : 'h-[64px]'}`}
+      className={`grid place-items-center gap-1 p-2 text-center ${big ? 'min-h-[74px]' : 'min-h-[64px]'}`}
       style={background === null || !drawn ? undefined : { backgroundColor: background }}
     >
       {logo?.dataUri != null ? (

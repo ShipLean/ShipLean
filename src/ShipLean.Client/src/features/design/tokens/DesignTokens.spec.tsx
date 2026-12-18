@@ -5,6 +5,7 @@ import { designSystemOk } from '../ct/designSystemFixture';
 import { designTestIds as ids } from '../testIds';
 import { CopyTokensButton } from './CopyTokensButton';
 import { DesignTokens } from './DesignTokens';
+import { LogoPanel } from './LogoPanel';
 import { tokensSystem } from './tokensFixture';
 
 const project = { id: 'p1', key: 'SHIP', name: 'ShipLean' } as ProjectDto;
@@ -142,4 +143,21 @@ test('CopyTokensButton_WhenClicked_ShouldCopyTokensCssAndSayCopied', async ({
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     designSystemOk.system!.tokensCss,
   );
+});
+
+test('DesignTokens_WhenALogoIsMissing_ShouldKeepItsNoteInsideItsTile', async ({ mount, page }) => {
+  const system = tokensSystem.system!;
+  await mount(
+    <div style={{ width: 400 }}>
+      <LogoPanel logos={system.logos} roles={system.roles} />
+    </div>,
+  );
+
+  const tile = page.getByTestId(ids.logoTile).nth(4);
+  await expect(tile).toContainText('is missing or too large to show');
+  const tileBox = await tile.boundingBox();
+  const noteBox = await tile.locator('span').boundingBox();
+  if (!tileBox || !noteBox) throw new Error('the tile and its note should render');
+  expect(noteBox.y).toBeGreaterThanOrEqual(tileBox.y);
+  expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(tileBox.y + tileBox.height);
 });
