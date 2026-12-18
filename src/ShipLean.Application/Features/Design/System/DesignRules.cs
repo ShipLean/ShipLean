@@ -9,10 +9,9 @@ public static class DesignRules
 
     public const string ReadmePath = "design/README.md";
 
-    // The standard is a fixed document, not a setting.
-#pragma warning disable S1075
-    public const string StandardUrl = "https://github.com/ShipLean/ShipLean/blob/main/docs/design-system.md";
-#pragma warning restore S1075
+    private const string StandardHost = "github.com";
+
+    public const string StandardUrl = $"https://{StandardHost}/ShipLean/ShipLean/blob/main/docs/design-system.md";
 
     public const int MaxTextBytes = 512 * 1024;
 

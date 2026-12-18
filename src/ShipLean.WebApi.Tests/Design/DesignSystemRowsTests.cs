@@ -38,17 +38,21 @@ public class DesignSystemRowsTests
         await _database.DisposeAsync();
     }
 
-    private async Task<Guid> ProjectAsync(bool designOn = true, string? repoUrl = "https://github.com/acme/aurora")
+    private Task<Guid> ProjectAsync(bool designOn = true, string? repoUrl = "https://github.com/acme/aurora", string? branch = null)
+        => ProjectAsync(_database, designOn, repoUrl, branch);
+
+    private static async Task<Guid> ProjectAsync(ClonedDatabase database, bool designOn = true, string? repoUrl = "https://github.com/acme/aurora", string? branch = null)
     {
-        await using var connection = await _database.OpenAsync();
+        await using var connection = await database.OpenAsync();
         var project = await ArrangedProject.CreateAsync(connection, (SeedIds.Users.Joel, ProjectRole.Admin));
         await ProjectDesign.SetEnabledAsync(connection, project.Id, designOn);
-        await connection.ExecuteAsync("UPDATE project SET repo_url = @repoUrl WHERE id = @id", new { id = project.Id, repoUrl });
+        await connection.ExecuteAsync("UPDATE project SET repo_url = @repoUrl, repo_base_branch = @branch WHERE id = @id", new { id = project.Id, repoUrl, branch });
         return project.Id;
     }
 
-    private static DesignSystemRow Row(Guid projectId, DateTimeOffset? nextReadAt, DateTimeOffset? leaseUntil = null, DesignReading? reading = null)
-        => new(projectId, "https://github.com/acme/aurora", "main", reading is null ? DesignSystemStatus.Unreadable : DesignSystemStatus.Ok, null, null, "abc", reading is null ? null : "abc",
+    private static DesignSystemRow Row(
+        Guid projectId, DateTimeOffset? nextReadAt, DateTimeOffset? leaseUntil = null, DesignReading? reading = null, string repoUrl = "https://github.com/acme/aurora")
+        => new(projectId, repoUrl, "main", reading is null ? DesignSystemStatus.Unreadable : DesignSystemStatus.Ok, null, null, "abc", reading is null ? null : "abc",
             Now.AddHours(-1), Now.AddMinutes(-10), reading, reading is null ? null : 1, nextReadAt, leaseUntil);
 
     [Test]
@@ -93,6 +97,50 @@ public class DesignSystemRowsTests
         var ids = await _rows.ClaimDueAsync(Now, Lease, 100);
 
         ids.ShouldNotContain(project);
+    }
+
+    // A clone of its own: the order is next_read_at NULLS FIRST, then id, so rows other tests leave behind could decide a batch of 1.
+    [Test]
+    public async Task ClaimDue_WhenARowForAnotherRepositoryIsLeased_ShouldNotSpendTheBatchOnIt()
+    {
+        await using var database = await ShipLeanDatabase.CloneSeedAsync();
+        await using var dataSource = NpgsqlDataSource.Create(DatabaseServices.PinUtc(database.ConnectionString));
+        var rows = new DesignSystemRows(dataSource);
+        var first = await ProjectAsync(database);
+        var second = await ProjectAsync(database);
+        var (leased, other) = first.CompareTo(second) < 0 ? (first, second) : (second, first);
+        await using (var connection = await database.OpenAsync())
+        {
+            await connection.ExecuteAsync("UPDATE project SET design_enabled = false WHERE id NOT IN (@leased, @other)", new { leased, other });
+        }
+
+        // The leased row sorts first (NULL next_read_at, lower id); it is for another repository, but its lease is live.
+        await rows.SaveAsync(Row(leased, null, Now.AddMinutes(2), repoUrl: "https://github.com/acme/elsewhere"));
+
+        var ids = await rows.ClaimDueAsync(Now, Lease, 1);
+
+        ids.ShouldBe([other]);
+    }
+
+    [Test]
+    public async Task ClaimDue_WhenTheBranchIsBlankAndTheMainRowIsFresh_ShouldNotBeDue()
+    {
+        var project = await ProjectAsync(branch: "  ");
+        await _rows.SaveAsync(Row(project, Now.AddMinutes(30)));
+
+        var ids = await _rows.ClaimDueAsync(Now, Lease, 100);
+
+        ids.ShouldNotContain(project);
+    }
+
+    [Test]
+    public async Task TryClaim_WhenTheBranchIsBlank_ShouldStartTheRowOnMain()
+    {
+        var project = await ProjectAsync(branch: "");
+
+        var claimed = await _rows.TryClaimAsync(project, Now, Lease);
+
+        (claimed, (await _rows.GetAsync(project))!.Branch).ShouldBe((true, "main"));
     }
 
     [Test]

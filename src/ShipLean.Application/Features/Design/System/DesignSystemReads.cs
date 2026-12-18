@@ -45,6 +45,7 @@ public sealed class DesignSystemReads(
             DesignSystemStatus.Stale => new DesignSystemDto(row.Status, source, Problem(repo, branch, row), null, await DetailAsync(projectId, project.Key, name, row, cancellationToken)),
             DesignSystemStatus.Broken => new DesignSystemDto(row.Status, source, Problem(repo, branch, row), BrokenPrompt(name, row), null),
             DesignSystemStatus.NoManifest => new DesignSystemDto(row.Status, source, null, SetupPrompt, null),
+            DesignSystemStatus.Unreadable when row.Reading is not null => new DesignSystemDto(row.Status, source, null, null, await DetailAsync(projectId, project.Key, name, row, cancellationToken)),
             _ => new DesignSystemDto(row.Status, source, null, null, null),
         };
     }

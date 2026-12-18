@@ -104,6 +104,18 @@ public class DesignSystemApiTests : ApiFixture
     }
 
     [Test]
+    public async Task DesignSystem_WhenUnreadableWithAReading_ShouldKeepTheLastGoodSystem()
+    {
+        var project = await ArrangeAsync();
+        await SaveAsync(Row(project.Id, DesignSystemStatus.Unreadable, reading: ReadingOf(Fixture().System!)));
+
+        var design = await Api.GetAsync<DesignSystemDto>(Url(project));
+
+        (design.Status, design.Problem!, design.SetupPrompt!).ShouldBe((DesignSystemStatus.Unreadable, null, null));
+        (design.System!.Name, design.Source!.Sha).ShouldBe(("Aurora", "0123abcd"));
+    }
+
+    [Test]
     public async Task DesignSystem_WhenNoManifest_ShouldCarryTheSetupPrompt()
     {
         var project = await ArrangeAsync();
@@ -162,7 +174,7 @@ public class DesignSystemApiTests : ApiFixture
     }
 
     [Test]
-    public async Task DesignSystem_WhenTheFirstIncompleteTierHasFailuresAndGaps_ShouldSayBoth()
+    public async Task DesignSystem_WhenTheFirstIncompleteTierHasFailures_ShouldSayOnlyThat()
     {
         var project = await ArrangeAsync();
         var system = Fixture().System!;
@@ -176,6 +188,21 @@ public class DesignSystemApiTests : ApiFixture
         (failing.Id, failing.StoryKey, failing.FixPrompt).ShouldBe((
             "2.3", "AUR-12",
             $"Fix a design system check in acme/aurora. Check 2.3 Both themes fails: {failing.Found}. The rule: Every screenshot has a light and a dark picture. The standard is {DesignRules.StandardUrl}. Don't rename tokens, and don't change how any screen looks unless the rule asks for it. Open a pull request."));
+    }
+
+    [Test]
+    public async Task DesignSystem_WhenTheFirstIncompleteTierHasFailuresAndGaps_ShouldSayBoth()
+    {
+        var project = await ArrangeAsync();
+        var reading = ReadingOf(Fixture().System!);
+        var checks = reading.Checks.Select(c => c.Id == "2.1" ? c with { State = DesignCheckState.NotReported } : c).ToList();
+        await SaveAsync(Row(project.Id, DesignSystemStatus.Ok, reading: reading with { Checks = checks }));
+
+        var design = await Api.GetAsync<DesignSystemDto>(Url(project));
+
+        var ds2 = design.System!.Tiers.Single(t => t.Id == "DS2").Checks;
+        (ds2.Count(c => c.State == DesignCheckState.Fail), ds2.Count(c => c.State == DesignCheckState.NotReported)).ShouldBe((1, 1));
+        design.System.Headline.ShouldBe("1 check fails and 1 isn’t reported before it reaches DS2.");
     }
 
     [Test]
