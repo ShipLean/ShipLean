@@ -13,9 +13,9 @@ internal static class DesignCheckStoryRows
     public const string RepoUrl = "https://github.com/acme/aurora";
     public const string Sha = "0123abcd0123abcd0123abcd0123abcd0123abcd";
 
-    public static DesignReading Reading(string? readme = "# Aurora\n\nUse the tokens.")
+    public static DesignReading Reading(string? readme = "# Aurora\n\nUse the tokens.", string failing = "No dark picture for screens/home.png")
     {
-        var checks = DesignCheckCatalogue.All.Select(c => new DesignCheckResult(c.Id, c.Id == "2.3" ? DesignCheckState.Fail : DesignCheckState.Pass, c.Id == "2.3" ? "No dark picture for screens/home.png" : "ok")).ToList();
+        var checks = DesignCheckCatalogue.All.Select(c => new DesignCheckResult(c.Id, c.Id == "2.3" ? DesignCheckState.Fail : DesignCheckState.Pass, c.Id == "2.3" ? failing : "ok")).ToList();
         var role = new DesignRoleDto("brand", "The brand colour", false, "--brand", "#0a5", "#3d8", true, null, null, null, null, null, null);
         var scales = new DesignScalesDto([new("--text-md", "1rem", 16)], [new("--space-2", "8px", 8)], [new("--radius-1", "4px", 4)], [new("--shadow-1", "0 1px 2px #000", null)]);
         return new DesignReading(

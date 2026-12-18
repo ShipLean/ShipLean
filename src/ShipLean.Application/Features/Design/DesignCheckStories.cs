@@ -24,9 +24,23 @@ public sealed class DesignCheckStories(NpgsqlDataSource dataSource, IWorkItemSto
         ORDER BY tag.name, w.created_at DESC, w.id
         """;
 
-    private const string LockSql = "SELECT pg_advisory_lock(hashtextextended(@name, 0))";
+    // Inside the create's transaction (the new story is already in): the oldest open story with the tag, when it is not the new one (it has the highest number).
+    private const string OtherOpenSql =
+        """
+        SELECT w.key
+        FROM work_item w
+        JOIN state s ON s.id = w.state_id
+        WHERE w.project_id = @projectId AND w.type = 'story' AND s.category NOT IN ('completed', 'removed') AND @tag = ANY(w.tags)
+          AND w.number < (SELECT max(number) FROM work_item WHERE project_id = @projectId)
+        ORDER BY w.number
+        LIMIT 1
+        """;
 
-    private const string UnlockSql = "SELECT pg_advisory_unlock(hashtextextended(@name, 0))";
+    // Thrown from the create's hook to roll the new story back when another click made one first.
+    public sealed class StoryAlreadyOpenException(string key) : Exception
+    {
+        public string Key { get; } = key;
+    }
 
     public async Task<IReadOnlyDictionary<string, string>> OpenAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
@@ -38,36 +52,48 @@ public sealed class DesignCheckStories(NpgsqlDataSource dataSource, IWorkItemSto
     public async Task<string> AddAsync(Guid projectId, DesignCheckDto check, string repo, CancellationToken cancellationToken = default)
     {
         var info = DesignCheckCatalogue.Find(check.Id) ?? throw ApiException.NotFound("There is no such check.");
-        var name = $"{projectId}:{TagPrefix}{check.Id}";
+        var tag = TagPrefix + check.Id;
+        var open = await OpenAsync(projectId, cancellationToken);
+        if (open.TryGetValue(check.Id, out var existing))
+        {
+            return existing;
+        }
 
-        // One lock per project and check, held on its own connection across the find and the create, so two clicks at once make one story.
-        await using var guard = await dataSource.OpenConnectionAsync(cancellationToken);
-        await guard.ExecuteAsync(new CommandDefinition(LockSql, new { name }, cancellationToken: cancellationToken));
+        var changes = new WorkItemChanges
+        {
+            Description = new FieldSet<string>(Description(info, check, repo)),
+            Tags = new FieldSet<IReadOnlyList<string>>([tag]),
+        };
+
+        // The store holds the project's lock for the whole create, so two clicks queue there; the second one's hook finds the first one's story and rolls its own back.
+        var options = WriteOptions.User with
+        {
+            InTransaction = async (transaction, token) =>
+            {
+                var other = await transaction.Connection!.QuerySingleOrDefaultAsync<string>(new CommandDefinition(OtherOpenSql, new { projectId, tag }, transaction, cancellationToken: token));
+                if (other is not null)
+                {
+                    throw new StoryAlreadyOpenException(other);
+                }
+            },
+        };
         try
         {
-            var open = await OpenAsync(projectId, cancellationToken);
-            if (open.TryGetValue(check.Id, out var existing))
-            {
-                return existing;
-            }
-
-            var changes = new WorkItemChanges
-            {
-                Description = new FieldSet<string>(Description(info, check, repo)),
-                Tags = new FieldSet<IReadOnlyList<string>>([TagPrefix + check.Id]),
-            };
             var created = await store.CreateAsync(
-                new WorkItemCreate(projectId, WorkItemTypeId.Story, $"Design check {check.Id}: {check.Name}", null, null, changes), WriteOptions.User, cancellationToken);
+                new WorkItemCreate(projectId, WorkItemTypeId.Story, $"Design check {check.Id}: {check.Name}", null, null, changes), options, cancellationToken);
             return created.Written?.Key ?? throw new InvalidOperationException("The store answered a conflict for a new story.");
         }
-        finally
+        catch (StoryAlreadyOpenException found)
         {
-            await guard.ExecuteAsync(new CommandDefinition(UnlockSql, new { name }, cancellationToken: CancellationToken.None));
+            return found.Key;
         }
     }
 
     private static string Description(DesignCheckInfo info, DesignCheckDto check, string repo)
-        => $"""
+    {
+        var prompt = check.FixPrompt ?? string.Empty;
+        var fence = new string('`', Math.Max(3, LongestBacktickRun(prompt) + 1));
+        return $"""
             **Found in {repo}:** {check.Found}
 
             **The rule:** {info.Rule}
@@ -76,8 +102,21 @@ public sealed class DesignCheckStories(NpgsqlDataSource dataSource, IWorkItemSto
 
             Fix prompt:
 
-            ```
-            {check.FixPrompt}
-            ```
+            {fence}
+            {prompt}
+            {fence}
             """;
+    }
+
+    private static int LongestBacktickRun(string text)
+    {
+        int longest = 0, run = 0;
+        foreach (var c in text)
+        {
+            run = c == '`' ? run + 1 : 0;
+            longest = Math.Max(longest, run);
+        }
+
+        return longest;
+    }
 }

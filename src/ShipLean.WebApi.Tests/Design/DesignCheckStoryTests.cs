@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using ShipLean.Application.Features.Design;
+using ShipLean.Application.Features.WorkItems;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Design;
 using ShipLean.Contracts.Errors;
@@ -11,6 +13,7 @@ using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.Application.Database;
 using ShipLean.TestSupport.Usage;
 using ShipLean.WebApi.Tests.ProjectSettings.Api;
 using ShipLean.WebApi.Tests.Sprints.Api;
@@ -111,6 +114,50 @@ public class DesignCheckStoryTests : ApiFixture
 
         keys.Distinct().Count().ShouldBe(1);
         (await StoryCountAsync(project)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task AddStory_WhenTwoClicksAtOnceOnATwoConnectionPool_ShouldCreateOneStory()
+    {
+        var project = await ArrangeAsync();
+        var small = new NpgsqlConnectionStringBuilder(DatabaseServices.PinUtc(ConnectionString)) { MaxPoolSize = 2, Timeout = 3, Pooling = true };
+        await using var dataSource = NpgsqlDataSource.Create(small.ConnectionString);
+        var store = ActivatorUtilities.CreateInstance<WorkItemStore>(Host.Services, dataSource);
+        var stories = new DesignCheckStories(dataSource, store);
+        var check = new DesignCheckDto("2.3", "Both themes", DesignCheckState.Fail, "No dark picture", "Fix it.", null);
+
+        var keys = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => stories.AddAsync(project.Id, check, "acme/aurora")));
+
+        keys.Distinct().Count().ShouldBe(1);
+        (await StoryCountAsync(project)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task AddStory_WhenTwoClicksAtOnce_ShouldLeaveNoGapInTheKeys()
+    {
+        var project = await ArrangeAsync();
+
+        await using var connection = await OpenDatabaseAsync();
+        var before = await connection.QuerySingleAsync<int>("SELECT next_item_number FROM project WHERE id = @id", new { id = project.Id });
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => PostAsync(project, "2.3")));
+
+        // A create that was rolled back gives its number back: only the one story took one.
+        (await connection.QuerySingleAsync<int>("SELECT next_item_number FROM project WHERE id = @id", new { id = project.Id })).ShouldBe(before + 1);
+    }
+
+    [Test]
+    public async Task AddStory_WhenTheFoundTextHoldsAFence_ShouldFenceThePromptLonger()
+    {
+        var project = await ArrangeAsync();
+        await DesignCheckStoryRows.SaveAsync(Host.Services, project.Id, DesignSystemStatus.Ok, DesignCheckStoryRows.Reading(failing: "Bad ```` fence and ``` here"));
+
+        var key = await PostAsync(project, "2.3");
+
+        await using var connection = await OpenDatabaseAsync();
+        var description = await connection.QuerySingleAsync<string>("SELECT description FROM work_item WHERE project_id = @id AND key = @key", new { id = project.Id, key });
+        description.ShouldContain("\n`````\nFix a design system check in acme/aurora. Check 2.3 Both themes fails: Bad ```` fence and ``` here.");
+        description.TrimEnd().ShouldEndWith("\n`````");
     }
 
     [Test]

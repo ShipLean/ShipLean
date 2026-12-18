@@ -176,6 +176,7 @@ public class DesignSystemToolTests : McpFixture
 
         answer.GetProperty("status").GetString().ShouldBe("broken");
         answer.GetProperty("message").GetString()!.ShouldContain("has a JSON error on line 18");
+        answer.GetProperty("setup_prompt").GetString().ShouldBe($"Fix {DesignRules.ManifestPath} in acme/aurora: it has a JSON error on line 18. Follow {DesignRules.StandardUrl}.");
     }
 
     [Test]
