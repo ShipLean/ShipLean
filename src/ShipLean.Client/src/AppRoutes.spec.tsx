@@ -94,6 +94,8 @@ const scaffolds: Record<RouteId, { path: string; testId: string }> = {
   retroInsights: { path: '/p/SHIP/retros/insights', testId: pagesTestIds.retroInsightsPage },
   meetings: { path: '/p/SHIP/meetings', testId: meetingsTestIds.meetingsPage },
   meeting: { path: '/p/SHIP/meetings/SHIP-2400', testId: meetingsTestIds.meetingPage },
+  designOverview: { path: '/p/SHIP/design', testId: designTestIds.overviewPage },
+  designTokens: { path: '/p/SHIP/design/tokens', testId: designTestIds.tokensPage },
   designMockups: { path: '/p/SHIP/design/mockups', testId: designTestIds.mockupsPage },
   designMockup: { path: '/p/SHIP/design/mockups/SHIP-104', testId: designTestIds.mockupPage },
   inspectionMetrics: { path: '/p/SHIP/inspection', testId: inspectionMetricsTestIds.page },

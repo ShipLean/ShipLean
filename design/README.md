@@ -7,6 +7,7 @@ The screens here are reference designs for every page of the v1 domain model: **
 | File | What it is |
 |---|---|
 | `tokens.css` | Source of truth: CSS custom properties for colour, type, space and density, plus light/dark theming, work item type colours, state category colours and chart colours. |
+| `design-system.json` | The manifest tools read: which token plays which role, the scales, the logo files and the screenshot folders. The format is [`docs/design-system.md`](../docs/design-system.md). |
 | `tokens.json` | The same values in machine-readable form. |
 | `screens/shiplean.css` | Shared chrome and controls (side menu, project picker, top bar with presence, toolbar, buttons, list table, rail, dialog, chips, capacity bar). Tokens only. |
 | `screens/shared.js` | Shared sample data (project `SHIP`, five people, Sprints 21–26, Epics, Features and the Stories backlog, Sprint 24's tasks, each type's states, the projects list, who's viewing each screen) and helpers. Builds the side menu and top bar. Handles `?theme=` and `?shot`. |
@@ -293,10 +294,26 @@ The brand assets are kept with the website in [ShipLean/shiplean.app](https://gi
 | `logo/shiplean-mark-light.svg` | The mark on light backgrounds: gradient square, white boat. |
 | `logo/shiplean-mark-dark.svg` | The mark on dark backgrounds: mint-to-cyan gradient, navy boat. |
 | `logo/shiplean-logo-on-light.svg`, `logo/shiplean-logo-on-dark.svg` | The mark with the **ShipLean** wordmark. The wordmark is live SVG text in Inter 700, so it needs Inter installed; outline it before sending it to print. |
+| `logo/shiplean-mark-mono.svg` | The boat alone in `currentColor`, for one-colour use. |
 | `logo/shiplean-avatar-mark.png` | 512×512 PNG of the light mark, for avatars. |
 | `logo/favicon.svg` | One file that switches between the light and dark mark with the visitor's theme. `src/ShipLean.Client/public/favicon.svg` is a copy. |
 
 Leave clear space around the mark of at least half its width. Don't recolour, stretch or rotate it.
+
+## Contrast
+
+The lowest ratio of each colour on `--color-bg` and `--color-surface`, computed from `tokens.css`.
+
+| Token | Light | Dark | Use for text |
+|---|---|---|---|
+| `--color-text` | 13.0 | 13.2 | Yes |
+| `--color-muted` | 5.3 | 6.6 | Yes |
+| `--color-accent` | 4.9 | 7.7 | Yes |
+| `--color-danger` | 4.7 | 6.1 | Yes |
+| `--color-ok` | 3.7 | 9.2 | Too light for text in the light theme: use it for icons, dots and bars |
+| `--color-warn` | 3.4 | 9.9 | Too light for text in the light theme: use it for icons, dots and bars |
+
+`--color-accent-fg` on `--color-accent` is 5.7 in light and 9.3 in dark.
 
 ## Rules
 

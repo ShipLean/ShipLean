@@ -25,8 +25,10 @@ export function DesignPanel({
             Show the design system in {projectKey}
           </label>
           <span className="max-w-xl text-ink-muted">
-            Adds Design to the navigation after Boards, shows screen mock-ups on Features, and turns
-            on <code className="font-mono">design_mockups</code> for agents. Off for a new project.
+            Adds Design to the navigation after Boards: the tier and checks of the repository’s
+            design system, its colours, logo and type, and the screen mock-ups on Features. Turns on{' '}
+            <code className="font-mono">design_system</code> and{' '}
+            <code className="font-mono">design_mockups</code> for agents. Off for a new project.
             Turning it off hides them and deletes nothing: mock-ups stay on their Features.
           </span>
         </div>

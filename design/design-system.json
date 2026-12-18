@@ -1,0 +1,75 @@
+{
+  "name": "Nord Frost",
+  "tier": 2,
+  "tokens": "design/tokens.css",
+  "themes": {
+    "default": "system",
+    "force": "data-theme"
+  },
+  "roles": {
+    "background": "--color-bg",
+    "foreground": "--color-text",
+    "card": "--color-surface",
+    "border": "--color-border",
+    "muted-foreground": "--color-muted",
+    "primary": "--color-accent",
+    "primary-foreground": "--color-accent-fg",
+    "destructive": "--color-danger",
+    "success": "--color-ok",
+    "warning": "--color-warn",
+    "ring": "--color-accent",
+    "font-body": "--font-sans",
+    "font-mono": "--font-mono",
+    "muted": "--color-surface-2",
+    "accent": "--color-accent-soft",
+    "accent-foreground": "--color-text"
+  },
+  "scales": {
+    "type": [
+      "--text-2xs",
+      "--text-xs",
+      "--text-sm",
+      "--text-base",
+      "--text-md",
+      "--text-lg"
+    ],
+    "space": [
+      "--space-1",
+      "--space-2",
+      "--space-3",
+      "--space-4",
+      "--space-5"
+    ],
+    "radius": [
+      "--radius-xs",
+      "--radius-sm",
+      "--radius-md",
+      "--radius-lg"
+    ],
+    "shadow": [
+      "--shadow-raised",
+      "--shadow-dialog"
+    ]
+  },
+  "fonts": [
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+  ],
+  "logo": {
+    "mark": "design/logo/shiplean-mark-light.svg",
+    "mark-dark": "design/logo/shiplean-mark-dark.svg",
+    "lockup-light": "design/logo/shiplean-logo-on-light.svg",
+    "lockup-dark": "design/logo/shiplean-logo-on-dark.svg",
+    "mono": "design/logo/shiplean-mark-mono.svg",
+    "favicon": "design/logo/favicon.svg"
+  },
+  "screens": {
+    "web": [
+      "src/ShipLean.Client/src/pages/screenshots"
+    ]
+  },
+  "app": {
+    "web": {
+      "theme": "src/ShipLean.Client/src/index.css"
+    }
+  }
+}

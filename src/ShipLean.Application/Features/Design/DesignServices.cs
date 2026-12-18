@@ -11,5 +11,14 @@ public sealed class DesignServices : IServiceModule
     {
         services.AddSingleton<IDesignGate, DesignGate>();
         services.AddSingleton<IDesignMockupReads, DesignMockupReads>();
+        services.AddSingleton<DesignSystemRows>();
+        services.AddSingleton<IDesignEngine, DesignEngine>();
+        services.AddSingleton<DesignHostPause>();
+        services.AddSingleton<DesignReader>();
+        services.AddSingleton<IDesignReader>(sp => sp.GetRequiredService<DesignReader>());
+        services.AddSingleton<DesignReadWorker>();
+        services.AddHostedService<DesignReadService>();
+        services.AddScoped<IDesignCheckStories, DesignCheckStories>();
+        services.AddScoped<IDesignSystemReads, DesignSystemReads>();
     }
 }

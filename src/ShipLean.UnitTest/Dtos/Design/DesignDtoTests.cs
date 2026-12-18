@@ -66,6 +66,34 @@ public class DesignDtoTests
         JsonNode.DeepEquals(fixture, JsonSerializer.SerializeToNode(value, Options)).ShouldBeTrue();
     }
 
+    [Test]
+    public void DesignSystem_WhenRoundTripped_ShouldMatchTheFixture()
+    {
+        var fixture = Fixture("design-system.json");
+
+        var value = fixture.Deserialize<DesignSystemDto>(Options);
+
+        JsonNode.DeepEquals(fixture, JsonSerializer.SerializeToNode(value, Options)).ShouldBeTrue();
+    }
+
+    [Test]
+    public void DesignSystemNone_WhenRoundTripped_ShouldMatchTheFixture()
+    {
+        var fixture = Fixture("design-system-none.json");
+
+        var value = fixture.Deserialize<DesignSystemDto>(Options);
+
+        JsonNode.DeepEquals(fixture, JsonSerializer.SerializeToNode(value, Options)).ShouldBeTrue();
+    }
+
+    [Test]
+    public void DesignCheckStory_WhenSerialized_ShouldUseCamelCase()
+    {
+        var json = JsonSerializer.Serialize(new DesignCheckStoryDto("AUR-12"), Options);
+
+        json.ShouldBe("{\"key\":\"AUR-12\"}");
+    }
+
     private static JsonNode Fixture(string file)
         => JsonNode.Parse(File.ReadAllText(Path.Combine(RepoPaths.Root, "src", "ShipLean.TestSupport", "DtoFixtures", "design", file)))!;
 }

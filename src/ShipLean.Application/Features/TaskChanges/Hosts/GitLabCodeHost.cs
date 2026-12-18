@@ -73,7 +73,61 @@ public sealed class GitLabCodeHost(IHttpClientFactory clients, IIntegrationSetti
         }
 
         var (reply, status) = await GetAsync(repo, $"repository/files/{Uri.EscapeDataString(path)}/raw?ref={Uri.EscapeDataString(gitRef)}", cancellationToken);
-        return reply is { Ok: true } ? new FileRead(CommitReadStatus.Found, reply.Body) : new FileRead(status, null);
+        return reply is { Ok: true } ? new FileRead(CommitReadStatus.Found, reply.Body) : new FileRead(status, null, reply?.Status, reply?.RetryIn);
+    }
+
+    public async Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)
+    {
+        var (reply, status) = await GetAsync(repo, $"repository/commits/{Uri.EscapeDataString(branch)}", cancellationToken);
+        if (reply is not { Ok: true })
+        {
+            return new HeadRead(status, null, null, reply?.Status, reply?.RetryIn);
+        }
+
+        try
+        {
+            var commit = JsonSerializer.Deserialize<GitLabHead>(reply.Body!, Wire);
+            return commit?.Id is null
+                ? new HeadRead(CommitReadStatus.Unreadable, null, null)
+                : new HeadRead(CommitReadStatus.Found, commit.Id, commit.CommittedDate ?? commit.AuthoredDate);
+        }
+        catch (JsonException)
+        {
+            return new HeadRead(CommitReadStatus.Unreadable, null, null);
+        }
+    }
+
+    // The recursive tree, page by page up to MaxPages; blobs are the files. A host with more pages than that is Truncated.
+    public async Task<TreeRead> ReadTreeAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
+    {
+        var paths = new List<string>();
+        var truncated = false;
+        try
+        {
+            for (var page = 1; page <= MaxPages; page++)
+            {
+                var (reply, status) = await GetAsync(repo, $"repository/tree?recursive=true&per_page=100&ref={Uri.EscapeDataString(sha)}&page={page}", cancellationToken);
+                if (reply is not { Ok: true })
+                {
+                    return new TreeRead(status, [], false, reply?.Status, reply?.RetryIn);
+                }
+
+                var entries = JsonSerializer.Deserialize<List<GitLabTreeEntry>>(reply.Body!, Wire) ?? [];
+                paths.AddRange(entries.Where(e => e.Type == "blob" && e.Path is not null).Select(e => e.Path!));
+                if (string.IsNullOrEmpty(reply.NextPage))
+                {
+                    break;
+                }
+
+                truncated = page == MaxPages;
+            }
+        }
+        catch (JsonException)
+        {
+            return new TreeRead(CommitReadStatus.Unreadable, [], false);
+        }
+
+        return new TreeRead(CommitReadStatus.Found, paths, truncated);
     }
 
     // The git unified text of the files: for each, the headers git prints, then GitLab's hunks.
@@ -197,6 +251,10 @@ public sealed class GitLabCodeHost(IHttpClientFactory clients, IIntegrationSetti
     };
 
     private sealed record GitLabCommit(string? Id, List<string>? ParentIds, string? Title, string? AuthorName, DateTimeOffset? AuthoredDate, GitLabStats? Stats);
+
+    private sealed record GitLabHead(string? Id, DateTimeOffset? CommittedDate, DateTimeOffset? AuthoredDate);
+
+    private sealed record GitLabTreeEntry(string? Path, string? Type);
 
     private sealed record GitLabStats(int Additions, int Deletions);
 

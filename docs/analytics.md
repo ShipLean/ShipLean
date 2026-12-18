@@ -396,8 +396,11 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `attachment.mockup_marked` | `mark_attachment` | `Attachments.ScreenMockup`; from SHIP-2473: a file marked or unmarked as a screen mock-up (property `enabled`: `true` when marked, on the web only; the MCP tool records the event without properties); read the first mark per Feature per week next to Features created |
 | `design.mockup_opened` |  | `MockupFrame.Open`; from SHIP-2473: a Feature's mock-ups opened in the viewer (the frame route); read next to the weekly views of Design › Mock-ups |
 | `design.mockups_listed` | `design_mockups` | from SHIP-2473: an agent listing a project's mock-ups; read next to `attachment.mockup_marked` in the same weeks |
+| `design.system_read` |  | `DesignSystem.Read`; from SHIP-2530: Read again on Design › Overview or Tokens, a read of the repository now; read next to the weekly views of the two routes |
+| `design.check_story_added` |  | `DesignSystem.AddStory`; from SHIP-2530: a story added, or the open one returned, for a failing design system check; read next to `design.system_read` in the same weeks |
+| `design.system_fetched` | `design_system` | from SHIP-2530: an agent reading a project's design system; read next to `design.mockups_listed` in the same weeks |
 
-`TaskChanges.Section` (the Task page's Changes section) is untracked: the Task page view already counts it. `task_commits.added` also counts commits sent by `report_task` once that tool adds them through the same writer.
+`DesignSystem.Get` (Design › Overview and Tokens' read) is untracked: the screen views already count it. `TaskChanges.Section` (the Task page's Changes section) is untracked: the Task page view already counts it. `task_commits.added` also counts commits sent by `report_task` once that tool adds them through the same writer.
 
 ### Description ticket links, weekly
 

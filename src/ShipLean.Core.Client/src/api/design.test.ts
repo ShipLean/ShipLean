@@ -7,10 +7,16 @@ import request from '../../../ShipLean.TestSupport/DtoFixtures/design/screen-moc
 import labels from '../../../ShipLean.TestSupport/DtoFixtures/design/mockup-labels.json';
 import { apiErrorCodes } from './client';
 import {
+  addDesignCheckStory,
   createMockupFrame,
   fetchDesignMockups,
+  fetchDesignSystem,
   fetchFeatureMockups,
+  readDesignSystem,
   setScreenMockup,
+  type DesignSystemDto,
+  type DesignSystemStatus,
+  type DesignCheckState,
   type DesignMockupsDto,
   type FeatureMockupsDto,
   type MockupFrameDto,
@@ -112,5 +118,57 @@ describe('design client', () => {
     expect(sent(fetchStub).url).toBe('/api/attachments/att-1/screen-mockup');
     expect(sent(fetchStub).method).toBe('POST');
     expect(sent(fetchStub).body).toEqual(request.on);
+  });
+
+  const system: DesignSystemDto = {
+    status: 'noManifest',
+    source: null,
+    problem: null,
+    setupPrompt: 'Add a manifest.',
+    system: null,
+  };
+
+  test('fetchDesignSystem_ShouldGetTheSystemRoute', async () => {
+    const fetchStub = json(system);
+
+    const got = await fetchDesignSystem('proj');
+
+    expect(sent(fetchStub).url).toBe('/api/projects/proj/design/system');
+    expect(sent(fetchStub).method).toBe('GET');
+    expect(got.status).toBe('noManifest');
+  });
+
+  test('readDesignSystem_ShouldPostToTheReadRoute', async () => {
+    const fetchStub = json(system);
+
+    await readDesignSystem('proj');
+
+    expect(sent(fetchStub).url).toBe('/api/projects/proj/design/system/read');
+    expect(sent(fetchStub).method).toBe('POST');
+  });
+
+  test('addDesignCheckStory_ShouldPostToTheChecksStoryRoute', async () => {
+    const fetchStub = json({ key: 'SHIP-9' });
+
+    const story = await addDesignCheckStory('proj', '3.1');
+
+    expect(sent(fetchStub).url).toBe('/api/projects/proj/design/system/checks/3.1/story');
+    expect(sent(fetchStub).method).toBe('POST');
+    expect(story.key).toBe('SHIP-9');
+  });
+
+  test('designEnums_ShouldBeCamelCaseWords', () => {
+    const statuses: DesignSystemStatus[] = [
+      'noRepository',
+      'notRead',
+      'unreadable',
+      'noManifest',
+      'broken',
+      'ok',
+      'stale',
+    ];
+    const states: DesignCheckState[] = ['pass', 'fail', 'claimed', 'notReported'];
+    expect(statuses).toHaveLength(7);
+    expect(states).toHaveLength(4);
   });
 });

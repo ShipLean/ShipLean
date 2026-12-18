@@ -60,6 +60,9 @@ public static class TouchRoutes
         ["meetings"] = new(_ => MeetingsShell.ListPath(Project), [MeetingsTestIds.MeetingsPage]),
         ["meeting"] = new(_ => MeetingsShell.MeetingPath(Project, "SHIP-88"), [MeetingsTestIds.MeetingPage]),
         // Design is on for SHIP and SHIP-104 has marked files (SeedIds.Design); the rows need the Design endpoints.
+        // The seeded project has no repository, so the loaded query renders the "No repository set" card on both pages.
+        ["designOverview"] = new(_ => DesignShell.OverviewPath(Project), [DesignTestIds.StateCard]),
+        ["designTokens"] = new(_ => DesignShell.TokensPath(Project), [DesignTestIds.StateCard]),
         ["designMockups"] = new(_ => DesignShell.MockupsPath(Project), [DesignTestIds.ListRow]),
         ["designMockup"] = new(_ => DesignShell.MockupPath(Project, "SHIP-104"), [DesignTestIds.MockupHeader]),
     };

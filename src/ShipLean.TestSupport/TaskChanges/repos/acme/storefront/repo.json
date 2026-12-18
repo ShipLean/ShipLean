@@ -1,5 +1,6 @@
 {
   "readable": true,
+  "head": { "sha": "510331f554511bbb25a769c621bdac8b3b5490de", "committedAt": "2026-11-05T09:00:00+00:00" },
   "commits": [
     {
       "sha": "06890a89ac17a7b73cb448c8e83013f87e59bac3",

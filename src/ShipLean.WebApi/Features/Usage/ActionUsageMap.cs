@@ -57,6 +57,8 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.AttachmentArchived), "Attachments.Archive");
         Add(ActionUsage.Track(UsageEventNames.AttachmentMockupMarked), "Attachments.ScreenMockup");
         Add(ActionUsage.Track(UsageEventNames.DesignMockupOpened), "MockupFrame.Open");
+        Add(ActionUsage.Track(UsageEventNames.DesignSystemRead), "DesignSystem.Read");
+        Add(ActionUsage.Track(UsageEventNames.DesignCheckStoryAdded), "DesignSystem.AddStory");
         Add(ActionUsage.Track(UsageEventNames.LinkAdded), "WorkItemLinks.Add");
         Add(ActionUsage.Track(UsageEventNames.LinkCardAdded), "LinkCards.Add");
         Add(ActionUsage.Track(UsageEventNames.LinkCardEdited), "LinkCards.Edit");
@@ -66,7 +68,7 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.MeetingAdded), "Meetings.Add");
         Add(ActionUsage.Track(UsageEventNames.MeetingUpdated), "Meetings.Update");
         Add(ActionUsage.Untracked(ScreenCounts), "Meetings.List", "Meetings.Get");
-        Add(ActionUsage.Untracked(ScreenCounts), "DesignMockups.List", "DesignMockups.Feature");
+        Add(ActionUsage.Untracked(ScreenCounts), "DesignMockups.List", "DesignMockups.Feature", "DesignSystem.Get");
         Add(ActionUsage.Track(UsageEventNames.TaskCommitsAdded), "TaskChanges.AddCommit");
         Add(ActionUsage.Track(UsageEventNames.CodeCommentAdded), "TaskChanges.AddComment");
         Add(ActionUsage.Track(UsageEventNames.CodeCommentReplied), "TaskChanges.ReplyToComment");

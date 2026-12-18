@@ -2,6 +2,7 @@ import { expect } from '@playwright/experimental-ct-react';
 import { designOnShell as designShell } from '../../features/design/ct/designShell';
 import { designTestIds as ids } from '../../features/design/testIds';
 import { touchTestIds } from '../../touch/testIds';
+import { okShotSystem, tokensShotSystem } from './fixtures/designSystem';
 import { mockupFeatures, mockupsList } from './fixtures/design';
 import { stubShell } from './shellStub';
 import { phonePageShots } from './shootPhone';
@@ -21,7 +22,36 @@ const arrange = async (page: Page) => {
   );
 };
 
+const arrangeSystem = (system: unknown) => async (page: Page) => {
+  await stubShell(page, designShell);
+  await page.route('**/api/projects/p1/design/system', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(system),
+    }),
+  );
+};
+
 phonePageShots([
+  {
+    name: 'design',
+    route: '/p/SHIP/design',
+    shell: true,
+    arrange: arrangeSystem(okShotSystem),
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.overviewBody)).toBeVisible();
+    },
+  },
+  {
+    name: 'design-tokens',
+    route: '/p/SHIP/design/tokens',
+    shell: true,
+    arrange: arrangeSystem(tokensShotSystem),
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.tokensBody)).toBeVisible();
+    },
+  },
   {
     name: 'design-mockups',
     route: '/p/SHIP/design/mockups',

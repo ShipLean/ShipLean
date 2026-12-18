@@ -192,6 +192,18 @@ const samples: {
     path: '/p/SHIP/meetings/SHIP-2400',
     crumbs: ['SHIP', 'Meetings', 'SHIP-2400'],
   },
+  designOverview: {
+    params: project,
+    query: { tier: 'DS3' },
+    path: '/p/SHIP/design?tier=DS3',
+    crumbs: ['SHIP', 'Design', 'Overview'],
+  },
+  designTokens: {
+    params: project,
+    query: {},
+    path: '/p/SHIP/design/tokens',
+    crumbs: ['SHIP', 'Design', 'Tokens'],
+  },
   designMockups: {
     params: project,
     query: { label: 'shipped' },

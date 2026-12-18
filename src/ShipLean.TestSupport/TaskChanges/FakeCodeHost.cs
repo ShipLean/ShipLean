@@ -11,6 +11,9 @@ namespace ShipLean.TestSupport.TaskChanges;
 //   acme/storefront: a root commit (Root) and three that follow one another (First, Second, Third), plus OtherBranch,
 //     a commit on another branch dated between First and Second. Missing is a sha the repository does not have.
 //   acme/payments: one commit (Payments.Only).
+//   acme/aurora: a design system and no commits (a complete DS2 one: manifest, tokens, README, logos, a light and dark screenshot).
+//   The head of main is the repo.json property head (sha and committedAt); the tree is the files under files/main, asked for by
+//   that sha or by main. Any other branch or sha is Missing.
 //   acme/secret: unreadable (403). A repository with no folder is unreadable too (404).
 // Register it in a test with ConfigureTestServices: services.AddFakeCodeHost() (or AddFakeCodeHost(fake) to keep a handle).
 public sealed class FakeCodeHost : ICodeHost
@@ -18,6 +21,7 @@ public sealed class FakeCodeHost : ICodeHost
     public const string Storefront = "acme/storefront";
     public const string PaymentsRepo = "acme/payments";
     public const string Secret = "acme/secret";
+    public const string AuroraRepo = "acme/aurora";
 
     public static class Shas
     {
@@ -34,6 +38,8 @@ public sealed class FakeCodeHost : ICodeHost
 
     public static RepoRef Payments { get; } = new(CodeProvider.Github, "github.com", PaymentsRepo);
 
+    public static RepoRef Aurora { get; } = new(CodeProvider.Github, "github.com", AuroraRepo);
+
     public static RepoRef SecretRepo { get; } = new(CodeProvider.Github, "github.com", Secret);
 
     private static readonly string ReposDirectory = Path.Combine(RepoPaths.Root, "src", "ShipLean.TestSupport", "TaskChanges", "repos");
@@ -45,13 +51,44 @@ public sealed class FakeCodeHost : ICodeHost
     // How many times ReadCommitAsync was called, for a test that checks a job does not read again.
     public int CommitReads => Volatile.Read(ref _commitReads);
 
-    // When set, every ReadCommitAsync answers Unreadable with this HTTP status (429 for a rate limit, 0 for a network failure).
+    private int _headReads;
+    private int _treeReads;
+
+    // How many times ReadHeadAsync and ReadTreeAsync were called, for a test that checks a reader asks no more than it needs.
+    public int HeadReads => Volatile.Read(ref _headReads);
+
+    public int TreeReads => Volatile.Read(ref _treeReads);
+
+    // Starts the call counts again, for a fixture that shares one fake between its tests.
+    public void ResetCounts()
+    {
+        Volatile.Write(ref _commitReads, 0);
+        Volatile.Write(ref _headReads, 0);
+        Volatile.Write(ref _treeReads, 0);
+    }
+
+    // When set, every ReadCommitAsync, ReadHeadAsync and ReadTreeAsync answers Unreadable with this HTTP status (429 for a rate limit,
+    // 0 for a network failure).
     public int? Outage { get; set; }
+
+    // What a 429 says about when to ask again; null when the host said nothing.
+    public TimeSpan? RetryIn { get; set; }
+
+    // When set, ReadFileAsync answers Unreadable with this HTTP status (429 for a rate limit) for FileOutagePath, or for every file when
+    // that is null. Head, tree and commit reads are not touched: a test can let them through and fail one file.
+    public int? FileOutage { get; set; }
+
+    public string? FileOutagePath { get; set; }
 
     public Task<CommitRead> ReadCommitAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _commitReads);
-        return Task.FromResult(Outage is { } status ? new CommitRead(CommitReadStatus.Unreadable, null, status) : Read(repo, sha));
+        if (Outage is { } status)
+        {
+            return Task.FromResult(new CommitRead(CommitReadStatus.Unreadable, null, status, status == 429 ? RetryIn : null));
+        }
+
+        return Task.FromResult(Read(repo, sha));
     }
 
     public Task<PatchRead> ReadPatchAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
@@ -83,14 +120,64 @@ public sealed class FakeCodeHost : ICodeHost
     // A file is files/<ref>/<path> under the repository's folder, so a ref or path the folder lacks is Missing.
     public Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
     {
+        if (FileOutage is { } outage && (FileOutagePath is null || FileOutagePath == path))
+        {
+            return Task.FromResult(new FileRead(CommitReadStatus.Unreadable, null, outage, outage == 429 ? RetryIn : null));
+        }
+
         if (!Repos.Value.TryGetValue(repo.Path, out var fake) || !fake.Readable)
         {
             return Task.FromResult(new FileRead(CommitReadStatus.Unreadable, null));
         }
-        var file = Path.Combine(ReposDirectory, repo.Path, "files", gitRef, path);
+        var folder = string.Equals(gitRef, fake.Head?.Sha, StringComparison.OrdinalIgnoreCase) ? "main" : gitRef;
+        var file = Path.Combine(ReposDirectory, repo.Path, "files", folder, path);
         return Task.FromResult(RepoFilePath.IsPlain(path) && File.Exists(file)
             ? new FileRead(CommitReadStatus.Found, File.ReadAllText(file))
             : new FileRead(CommitReadStatus.Missing, null));
+    }
+
+    public Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref _headReads);
+        if (Outage is { } outage)
+        {
+            return Task.FromResult(new HeadRead(CommitReadStatus.Unreadable, null, null, outage, outage == 429 ? RetryIn : null));
+        }
+
+        if (!Repos.Value.TryGetValue(repo.Path, out var fake) || !fake.Readable)
+        {
+            return Task.FromResult(new HeadRead(CommitReadStatus.Unreadable, null, null));
+        }
+
+        return Task.FromResult(branch == "main" && fake.Head is { } head
+            ? new HeadRead(CommitReadStatus.Found, head.Sha, head.CommittedAt)
+            : new HeadRead(CommitReadStatus.Missing, null, null));
+    }
+
+    public Task<TreeRead> ReadTreeAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref _treeReads);
+        if (Outage is { } outage)
+        {
+            return Task.FromResult(new TreeRead(CommitReadStatus.Unreadable, [], false, outage, outage == 429 ? RetryIn : null));
+        }
+
+        if (!Repos.Value.TryGetValue(repo.Path, out var fake) || !fake.Readable)
+        {
+            return Task.FromResult(new TreeRead(CommitReadStatus.Unreadable, [], false));
+        }
+
+        var root = Path.Combine(ReposDirectory, repo.Path, "files", "main");
+        if ((sha != "main" && !string.Equals(sha, fake.Head?.Sha, StringComparison.OrdinalIgnoreCase)) || !Directory.Exists(root))
+        {
+            return Task.FromResult(new TreeRead(CommitReadStatus.Missing, [], false));
+        }
+
+        var paths = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        return Task.FromResult(new TreeRead(CommitReadStatus.Found, paths, false));
     }
 
     // The meta of a commit the fake has, for a test that arranges rows (CodeChangesSeed). Throws when there is none.
@@ -124,14 +211,16 @@ public sealed class FakeCodeHost : ICodeHost
             var json = JsonSerializer.Deserialize<RepoFile>(File.ReadAllText(file), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
             var path = Path.GetRelativePath(ReposDirectory, Path.GetDirectoryName(file)!).Replace('\\', '/');
             var commits = json.Commits.Select(c => new CommitMeta(c.Sha, c.Parents, c.Subject, c.Author, DateTimeOffset.Parse(c.AuthoredAt, System.Globalization.CultureInfo.InvariantCulture), c.Additions, c.Deletions, c.Paths)).ToList();
-            repos[path] = new FakeRepo(json.Readable, commits);
+            repos[path] = new FakeRepo(json.Readable, commits, json.Head);
         }
         return repos;
     }
 
-    private sealed record FakeRepo(bool Readable, IReadOnlyList<CommitMeta> Commits);
+    private sealed record FakeRepo(bool Readable, IReadOnlyList<CommitMeta> Commits, HeadFile? Head);
 
-    private sealed record RepoFile(bool Readable, List<CommitFile> Commits);
+    private sealed record RepoFile(bool Readable, List<CommitFile> Commits, HeadFile? Head);
+
+    private sealed record HeadFile(string Sha, DateTimeOffset CommittedAt);
 
     private sealed record CommitFile(string Sha, List<string> Parents, string Subject, string Author, string AuthoredAt, int Additions, int Deletions, List<string> Paths);
 }

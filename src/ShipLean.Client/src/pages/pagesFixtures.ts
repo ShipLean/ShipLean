@@ -1,5 +1,6 @@
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import type { SprintDto } from '@shiplean/core/api/sprints';
+import { designSystemNoRepository } from '../features/design/ct/designSystemFixture';
 import { meDto } from '../features/auth/authFixtures';
 
 // Stubs for the component tests of the routes and pages (page.route answers; nothing here is production code).
@@ -60,6 +61,7 @@ export async function stubProjectApi(
     if (path === `/api/projects/by-key/${key}`) return json(projectDto(key));
     if (path.startsWith('/api/projects/by-key/'))
       return json({ error: 'Not found.', code: 'not_found' }, 404);
+    if (path.endsWith('/design/system')) return json(designSystemNoRepository);
     if (path.endsWith('/sprints')) return json(sprintIds.map((id) => sprintDto(id)));
     if (path.endsWith('/members')) return json([]);
     if (path.startsWith('/api/me/preferences/')) return json(null);

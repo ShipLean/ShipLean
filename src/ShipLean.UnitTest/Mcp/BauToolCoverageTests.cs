@@ -91,6 +91,8 @@ public class BauToolCoverageTests
         ["mark_attachment"] = Kind.ByKeyOnly,
         // Lists Features with marked files; a Feature is never a bau item or a meeting.
         ["design_mockups"] = Kind.ListsItems,
+        // Reads the project's repository; it lists no work items.
+        ["design_system"] = Kind.NoItems,
     };
 
     private static IReadOnlyList<string> ToolNames()

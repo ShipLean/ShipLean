@@ -39,6 +39,19 @@ public class CodePatchCacheTests
     }
 
     [Test]
+    public async Task CodePatchCache_WhenHeadAndTreeReadTwice_ShouldCallHostEachTime()
+    {
+        await _host.ReadHeadAsync(Repo, "main");
+        var head = await _host.ReadHeadAsync(Repo, "main");
+        await _host.ReadTreeAsync(Repo, "abc");
+        await _host.ReadTreeAsync(Repo, "abc");
+
+        _inner.Heads.ShouldBe(2);
+        _inner.Trees.ShouldBe(2);
+        head.Sha.ShouldBe("head2");
+    }
+
+    [Test]
     public async Task CodePatchCache_WhenADayHasPassed_ShouldReadAgain()
     {
         await _host.ReadPatchAsync(Repo, "abc");
@@ -158,5 +171,21 @@ public class CodePatchCacheTests
 
         public Task<FileRead> ReadFileAsync(RepoRef repo, string gitRef, string path, CancellationToken cancellationToken = default)
             => Task.FromResult(new FileRead(Status, null));
+
+        public int Heads { get; private set; }
+
+        public int Trees { get; private set; }
+
+        public Task<HeadRead> ReadHeadAsync(RepoRef repo, string branch, CancellationToken cancellationToken = default)
+        {
+            Heads++;
+            return Task.FromResult(new HeadRead(Status, $"head{Heads}", null));
+        }
+
+        public Task<TreeRead> ReadTreeAsync(RepoRef repo, string sha, CancellationToken cancellationToken = default)
+        {
+            Trees++;
+            return Task.FromResult(new TreeRead(Status, [], false));
+        }
     }
 }

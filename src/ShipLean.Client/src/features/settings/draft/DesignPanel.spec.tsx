@@ -67,6 +67,9 @@ test('DesignPanel_WhenAdmin_ShouldToggleAndCountAsAnUnsavedChange', async ({ mou
   const design = view.getByTestId(ids.designEnabled);
   await expect(design).not.toBeChecked();
   await expect(view.getByTestId(ids.designPanel)).toContainText('Show the design system in SHIP');
+  await expect(view.getByTestId(ids.designPanel)).toContainText(
+    'Adds Design to the navigation after Boards: the tier and checks of the repository’s design system',
+  );
 
   await design.check();
   await expect(view.getByTestId(ids.unsaved)).toContainText('1 unsaved change');
