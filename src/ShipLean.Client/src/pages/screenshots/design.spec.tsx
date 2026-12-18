@@ -9,6 +9,12 @@ import {
   mockupsList,
   mockupViewerFeature,
 } from './fixtures/design';
+import {
+  designSystemNoManifest,
+  designSystemOk,
+  designSystemStale,
+} from '../../features/design/ct/designSystemFixture';
+import { tokensSystem } from '../../features/design/tokens/tokensFixture';
 import { projectSettings } from './fixtures/workItemSettings';
 import { stubShell } from './shellStub';
 import { pageShots, type Page } from './shoot';
@@ -42,7 +48,48 @@ const stubViewer = async (page: Page) => {
   );
 };
 
+const stubSystem = (system: unknown) => async (page: Page) => {
+  await stubShell(page, designShell);
+  await page.route('**/api/projects/p1/design/system', (route) => route.fulfill(json(system)));
+};
+
 pageShots([
+  {
+    name: 'design',
+    route: '/p/SHIP/design',
+    shell: true,
+    arrange: stubSystem(designSystemOk),
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.overviewBody)).toBeVisible();
+    },
+  },
+  {
+    name: 'design-stale',
+    route: '/p/SHIP/design',
+    shell: true,
+    arrange: stubSystem(designSystemStale),
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.staleNote)).toBeVisible();
+    },
+  },
+  {
+    name: 'design-none',
+    route: '/p/SHIP/design',
+    shell: true,
+    arrange: stubSystem(designSystemNoManifest),
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.stateCard)).toBeVisible();
+    },
+  },
+  {
+    name: 'design-tokens',
+    route: '/p/SHIP/design/tokens',
+    shell: true,
+    arrange: stubSystem(tokensSystem),
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.tokensBody)).toBeVisible();
+    },
+  },
   {
     name: 'design-mockups',
     route: '/p/SHIP/design/mockups',
