@@ -10,4 +10,6 @@ public enum TransferKind
     Video,
     VideoThumbnail,
     MockupFrame,
+    DesignFrame,
+    DesignUpload,
 }

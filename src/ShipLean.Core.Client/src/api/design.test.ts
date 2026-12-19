@@ -73,6 +73,10 @@ test('apiErrorCodes_ShouldIncludeDesignDisabled', () => {
   expect(apiErrorCodes).toContain('design_disabled');
 });
 
+test('apiErrorCodes_ShouldIncludeTheDesignReviewCodes', () => {
+  expect(apiErrorCodes).toEqual(expect.arrayContaining(['design_review_disabled', 'not_a_design', 'design_agent_busy']));
+});
+
 describe('design client', () => {
   afterEach(() => vi.unstubAllGlobals());
   const json = (body: unknown) =>
