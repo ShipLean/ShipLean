@@ -44,9 +44,9 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
   const hadPick = useRef(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const [readySrc, setReadySrc] = useState<string | null>(null);
-  // True from a new document's `ready` until its first `rect` (or a pick): the rect held from the old document is stale, so
+  // True from a new document (the frame mounts) until its first `rect`; the card waits meanwhile. Set again at each `ready` until its first `rect` (or a pick): the rect held from the old document is stale, so
   // the card stays hidden rather than sit at the old position over a loading frame.
-  const [awaitingRect, setAwaitingRect] = useState(false);
+  const [awaitingRect, setAwaitingRect] = useState(true);
 
   const post = useCallback((message: ParentMessage) => {
     frame.current?.contentWindow?.postMessage(message, '*');

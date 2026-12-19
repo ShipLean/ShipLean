@@ -4,13 +4,13 @@ import { AppRoutes } from '../../../AppRoutes';
 import { designReviewTestIds as ids } from '../testIds';
 import { FIXTURE_PAGE, reviewRoute, stubReview } from '../ct/stubReview';
 
-// The fixture page plus a button that reports a scroll to 420.
+// The fixture page plus buttons that report a scroll to 420 and pick D4; like the real bridge it answers `track` with a rect.
 const PAGE = FIXTURE_PAGE.replace(
   '<pre id="log">',
   '<button id="send-scroll" type="button">scroll</button><button id="choose" type="button">choose</button><pre id="log">',
 ).replace(
   "post({ type: 'ready' });",
-  "document.getElementById('send-scroll').onclick = () => post({ type: 'scroll', y: 420 });\ndocument.getElementById('choose').onclick = () => post({ type: 'choice', q: 'D4', value: 'recommended', label: 'x' });\npost({ type: 'ready' });",
+  "document.getElementById('send-scroll').onclick = () => post({ type: 'scroll', y: 420 });\ndocument.getElementById('choose').onclick = () => post({ type: 'choice', q: 'D4', value: 'recommended', label: 'x' });\naddEventListener('message', (e) => { if (e.source === parent && e.data && e.data.type === 'track' && e.data.key) post({ type: 'rect', key: e.data.key, rect: { x: 10, y: 10, w: 50, h: 20 }, vh: 600 }); });\npost({ type: 'ready' });",
 );
 
 async function open(
