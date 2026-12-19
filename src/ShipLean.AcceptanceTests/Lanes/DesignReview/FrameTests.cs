@@ -13,7 +13,9 @@ public class FrameTests : DesignReviewSeededTest
     [Test]
     public async Task Frame_WhenLoaded_ShouldPostReady()
     {
-        var minted = await Page.APIRequest.PostAsync($"/api/projects/{SeedIds.Projects.Ship}/design/reviews/SHIP-104/frame?name=review.html&reopen=true");
+        var minted = await Page.APIRequest.PostAsync(
+            $"/api/projects/{SeedIds.Projects.Ship}/design/reviews/SHIP-104/frame?name=review.html&reopen=true",
+            new APIRequestContextOptions { Headers = new Dictionary<string, string> { ["X-ShipLean-Client"] = "design-review-frame-test" } });
         minted.Ok.ShouldBeTrue(await minted.TextAsync());
         var baseUrl = JsonDocument.Parse(await minted.TextAsync()).RootElement.GetProperty("baseUrl").GetString();
         await Page.AddInitScriptAsync(Listener);
