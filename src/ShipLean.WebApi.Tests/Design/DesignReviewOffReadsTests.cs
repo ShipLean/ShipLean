@@ -49,7 +49,7 @@ public class DesignReviewOffReadsTests : ApiFixture
 
         var list = await Api.GetAsync<DesignMockupsDto>(Url(project));
         var feature = await Api.GetAsync<FeatureMockupsDto>(Url(project, both.Key));
-        var unmarked = await Host.Services.GetRequiredService<IDesignMockupReads>().UnmarkedAsync(project.Id);
+        var unmarked = await Host.Services.CreateScope().ServiceProvider.GetRequiredService<IDesignMockupReads>().UnmarkedAsync(project.Id);
 
         list.Features.Select(f => f.Key).ShouldBe([both.Key]);
         list.Features.Single().DesignCount.ShouldBe(0);
