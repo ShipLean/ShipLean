@@ -29,6 +29,7 @@ public sealed class AgentReports(
     ICommentStore comments,
     IPullRequestLinks pullRequestLinks,
     AgentSessionNotifier notifier,
+    IDesignAgentResults designResults,
     IGitHubIssueStore githubIssues,
     IIssueJobs issueJobs,
     TimeProvider time,
@@ -91,7 +92,15 @@ public sealed class AgentReports(
         await transaction.CommitAsync(cancellationToken);
         await notifier.ChangedAsync(create.SessionId, ended);
 
-        if (create.Type is Response or Error)
+        if (session.Mode == AgentSessionModes.Design)
+        {
+            // A design session's output is the design's, never the Feature's: it settles the design's batch and posts no comment.
+            if (create.Type is Elicitation or Response or Error)
+            {
+                await designResults.ActivityAsync(create.SessionId, create.Type, create.Body!, cancellationToken);
+            }
+        }
+        else if (create.Type is Response or Error)
         {
             await PostCommentAsync(reporter, session, create.Body!, cancellationToken);
         }
