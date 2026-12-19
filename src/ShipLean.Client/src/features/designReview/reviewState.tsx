@@ -4,6 +4,26 @@ import type { DesignReviewDto, DesignVersionDto } from '@shiplean/core/api/desig
 import type { ReviewTab } from './reviewTabs';
 import type { ChoiceMessage, FrameRect, ParentMessage, PickedMessage } from './frame/frameMessages';
 
+/** An answer picked in the design that waits for Confirm. */
+export interface PendingChoice {
+  q: string | null;
+  value: string;
+  label: string;
+}
+
+const keyOf = (choice: { q: string | null; value: string }) => choice.q ?? `~${choice.value}`;
+
+/** The picks that still wait: those for asks now settled are dropped (the page shows them locked). Unnamed questions are kept. */
+export function livePending(
+  pending: readonly PendingChoice[],
+  asks: DesignReviewDto['asks'],
+): PendingChoice[] {
+  return pending.filter((choice) => {
+    const ask = asks.find((candidate) => candidate.ref === choice.q);
+    return ask === undefined || ask.settledLabel === null;
+  });
+}
+
 // What the review page's parts share (SHIP-2551). The lanes read it with useReview(); nothing here is stored.
 export interface ReviewState {
   projectId: string;
@@ -19,19 +39,20 @@ export interface ReviewState {
   /** Where the tracked part is now (key `pick` while a card is open), in the frame's CSS pixels. */
   trackedRect: FrameRect | null;
   setTrackedRect: (rect: FrameRect | null) => void;
-  /** The last choice the design reported (a form was submitted); B3 turns it into a pending answer. */
-  lastChoice: ChoiceMessage | null;
-  setLastChoice: (choice: ChoiceMessage | null) => void;
+  /** Answers picked in the design and not confirmed yet: the newest per question wins; a choice naming no ask is keyed by its value. */
+  pending: readonly PendingChoice[];
+  addChoice: (choice: ChoiceMessage) => void;
+  /** Drops the pick for this choice's question, but only while it still holds `value` (a newer pick survives). */
+  removeChoice: (choice: { q: string | null }, value: string) => void;
   /** Click-to-comment on or off. */
   mode: boolean;
   setMode: (on: boolean) => void;
   /** Read by VersionGate: a comment is being written, or an answer waits for Confirm. */
   writing: boolean;
   setWriting: (writing: boolean) => void;
-  /** How many answers wait for Confirm; the Answers tab shows it in the warn tone. */
+  /** How many answers wait for Confirm (picks for asks now settled don't count); the Answers tab shows it in the warn tone. */
   pendingAnswers: number;
-  setPendingAnswers: (count: number) => void;
-  /** True while any answer waits for Confirm (derived from pendingAnswers). */
+  /** True while any answer waits for Confirm (derived from pending). */
   pendingAnswer: boolean;
   /** The panel's active tab (desktop). A pick or a pin in the design switches it to Comments. */
   tab: ReviewTab;
@@ -90,10 +111,24 @@ export function ReviewProvider({
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [pick, setPick] = useState<PickedMessage | null>(null);
   const [trackedRect, setTrackedRect] = useState<FrameRect | null>(null);
-  const [lastChoice, setLastChoice] = useState<ChoiceMessage | null>(null);
+  const [pending, setPending] = useState<readonly PendingChoice[]>([]);
+  const addChoice = useCallback((choice: ChoiceMessage) => {
+    const next = { q: choice.q, value: choice.value, label: choice.label };
+    setPending((items) => [...items.filter((item) => keyOf(item) !== keyOf(next)), next]);
+  }, []);
+  const removeChoice = useCallback((choice: { q: string | null }, value: string) => {
+    setPending((items) =>
+      items.filter(
+        (item) => !(keyOf(item) === keyOf({ q: choice.q, value }) && item.value === value),
+      ),
+    );
+  }, []);
   const [mode, setMode] = useState(true);
   const [writing, setWriting] = useState(false);
-  const [pendingAnswers, setPendingAnswers] = useState(0);
+  const pendingAnswers = useMemo(
+    () => livePending(pending, review.asks).length,
+    [pending, review.asks],
+  );
   const [tab, setTab] = useState<ReviewTab>('answers');
   const [sheet, setSheet] = useState<ReviewTab | null>(null);
   const [frameReady, setFrameReady] = useState(0);
@@ -119,14 +154,14 @@ export function ReviewProvider({
       setPick,
       trackedRect,
       setTrackedRect,
-      lastChoice,
-      setLastChoice,
+      pending,
+      addChoice,
+      removeChoice,
       mode,
       setMode,
       writing,
       setWriting,
       pendingAnswers,
-      setPendingAnswers,
       pendingAnswer: pendingAnswers > 0,
       tab,
       setTab,
@@ -154,7 +189,9 @@ export function ReviewProvider({
       selectedId,
       pick,
       trackedRect,
-      lastChoice,
+      pending,
+      addChoice,
+      removeChoice,
       mode,
       writing,
       pendingAnswers,

@@ -70,6 +70,7 @@ export const designReviewTestIds = {
   answerDiscard: 'design-review-answer-discard',
   answerError: 'design-review-answer-error',
   answerRetry: 'design-review-answer-retry',
+  answerConfirmed: 'design-review-answer-confirmed',
   answersEmpty: 'design-review-answers-empty',
   // The Agent tab
   agentState: 'design-review-agent-state',
