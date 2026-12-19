@@ -146,6 +146,36 @@ public class DesignMockupToolsTests : McpFixture
         }
     }
 
+    [Test]
+    public async Task MarkAttachment_WhenDesignOnlyAndEveryNameFails_ShouldStillTrackDesignMarked()
+    {
+        var key = await FeatureAsync();
+        var events = (RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>();
+        var designBefore = events.Events.Count(e => e.Name == UsageEventNames.AttachmentDesignMarked);
+
+        await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), "mark_attachment", $$"""{"item":"{{key}}","names":["missing.html"],"design":true}""");
+
+        events.Events.Count(e => e.Name == UsageEventNames.AttachmentDesignMarked).ShouldBe(designBefore + 1);
+    }
+
+    [Test]
+    public async Task DesignMockups_WhenReviewOffAndListingFeatures_ShouldLeaveDesignsOutOfTheLines()
+    {
+        await SetReviewAsync(false);
+        try
+        {
+            var result = await ToolAsync("design_mockups", """{"project":"SHIP"}""");
+
+            var lines = result.GetProperty("features").EnumerateArray().ToList();
+            lines.ShouldNotBeEmpty();
+            lines.Count(line => line.TryGetProperty("designs", out _)).ShouldBe(0);
+        }
+        finally
+        {
+            await SetReviewAsync(true);
+        }
+    }
+
     private async Task SetReviewAsync(bool on)
     {
         await using var connection = await OpenDatabaseAsync();

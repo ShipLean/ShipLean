@@ -47,7 +47,8 @@ internal sealed class DesignMockupsTool(
         if (itemKey is null)
         {
             var list = await reads.ListAsync(resolved.Id, cancellationToken);
-            var lines = list.Features.Select(f => new DesignMockupsFeatureLine(f.Key, f.Title, f.State.Name, LabelText(f.Label), f.ScreenCount, f.PageCount, f.LastAddedLabel, f.DesignCount)).ToList();
+            var reviewOn = await reviewGate.IsEnabledAsync(resolved.Id, cancellationToken);
+            var lines = list.Features.Select(f => new DesignMockupsFeatureLine(f.Key, f.Title, f.State.Name, LabelText(f.Label), f.ScreenCount, f.PageCount, f.LastAddedLabel, reviewOn ? f.DesignCount : null)).ToList();
             return CaptureSupport.Reply(new DesignMockupsResult(resolved.Key, openUrl, Features: lines), $"{lines.Count} Features with screen mock-ups.");
         }
 

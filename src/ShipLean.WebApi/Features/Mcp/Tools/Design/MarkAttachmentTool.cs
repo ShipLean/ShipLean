@@ -40,6 +40,11 @@ internal sealed class MarkAttachmentTool(ItemResolver items, IScreenMockupMarks 
             throw ApiException.Validation("Pass screen_mockup, design or both.", "screen_mockup");
         }
 
+        if (design is not null && screen_mockup is null && request.Items is { } bag)
+        {
+            bag[ToolUsageFilter.EventItem] = UsageEventNames.AttachmentDesignMarked;
+        }
+
         var results = await marks.SetAsync(resolved.Id, wanted, screen_mockup, design, cancellationToken);
         if (results.All(result => result.Error is not null))
         {
@@ -54,11 +59,6 @@ internal sealed class MarkAttachmentTool(ItemResolver items, IScreenMockupMarks 
         var done = lines.Where(line => line.Error is null).ToList();
         // The word comes from the lines, so it never contradicts them: "marked" or "unmarked" when every done line says the same, else "updated".
         var word = done.Select(line => line.Status).Distinct().ToList() is [var only] ? only : "updated";
-        if (design is not null && screen_mockup is null && request.Items is { } bag)
-        {
-            bag[ToolUsageFilter.EventItem] = UsageEventNames.AttachmentDesignMarked;
-        }
-
         return CaptureSupport.Reply(result, $"{done.Count} of {lines.Count} files {word} on {resolved.Key}{(done.Count < lines.Count ? "; the rest were refused, see results" : string.Empty)}.");
     }
 

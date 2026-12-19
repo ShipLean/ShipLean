@@ -11,4 +11,4 @@ public sealed record DesignMockupsFeatureLine(
     [property: JsonPropertyName("screens")] int Screens,
     [property: JsonPropertyName("pages")] int Pages,
     [property: JsonPropertyName("last_added")] string LastAdded,
-    [property: JsonPropertyName("designs")] int Designs = 0);
+    [property: JsonPropertyName("designs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Designs = null);

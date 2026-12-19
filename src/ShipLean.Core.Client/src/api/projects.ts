@@ -26,7 +26,7 @@ export interface ProjectSummaryDto {
   meetingsEnabled: boolean;
   /** Design is turned on for the project (C#: ProjectSummaryDto.DesignEnabled). */
   designEnabled: boolean;
-  /** Design review is turned on for the project (C#: ProjectSummaryDto.DesignReviewEnabled). */
+  /** Design review is on for the project: the effective value (Design on AND the review switch on), so it is false while Design is off (C#: ProjectSummaryDto.DesignReviewEnabled). */
   designReviewEnabled: boolean;
 }
 
