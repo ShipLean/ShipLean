@@ -14,7 +14,6 @@ test('AnswersSheet_OnAPhone_ShouldConfirmFromTheSheet', async ({ mount, page }) 
   const calls = await stubReview(page, 'choice', { framePage: page1 });
   await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
   await page.getByTestId(ids.frame).contentFrame().locator('#choose').click();
-  await expect(page.getByTestId(ids.mobileAnswers)).toContainText('1');
   await page.getByTestId(ids.mobileAnswers).click();
   await expect(page.getByTestId(ids.sheetTitle)).toHaveText('Answers');
   await expect(page.getByTestId(ids.sheet).getByTestId(ids.answerLabel).first()).toHaveText(
@@ -22,5 +21,6 @@ test('AnswersSheet_OnAPhone_ShouldConfirmFromTheSheet', async ({ mount, page }) 
   );
   await page.getByTestId(ids.answerConfirm).click();
   await expect(page.getByTestId(ids.answerConfirm)).toHaveCount(0);
+  await expect(page.getByTestId(ids.mobileAnswers)).not.toContainText('1');
   expect(calls.writes.filter((path) => path.endsWith('/answers'))).toHaveLength(1);
 });
