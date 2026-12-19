@@ -1,0 +1,68 @@
+using Microsoft.Extensions.Configuration;
+using ShipLean.WebApi.Features.Mcp.Transport;
+
+namespace ShipLean.UnitTest.Mcp;
+
+[TestFixture]
+public class McpGatewaySettingsTests
+{
+    [Test]
+    public void Parse_WhenValidPairsGiven_ShouldMapAgents()
+    {
+        var settings = Parse(
+            (McpGatewaySettings.AgentHeaderKey, "x-mcp-forwarded-for"),
+            (McpGatewaySettings.AgentsKey, "meeting-router=joel@example.test, planner=mei@example.test"));
+
+        settings.AgentHeader.ShouldBe("x-mcp-forwarded-for");
+        settings.Agents.Count.ShouldBe(2);
+        settings.Agents["meeting-router"].ShouldBe("joel@example.test");
+        settings.Agents["planner"].ShouldBe("mei@example.test");
+        settings.AgentMappingEnabled.ShouldBeTrue();
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Parse_WhenAgentHeaderBlank_ShouldTurnAgentMappingOff(string? header)
+    {
+        var settings = Parse(
+            (McpGatewaySettings.AgentHeaderKey, header),
+            (McpGatewaySettings.AgentsKey, "meeting-router=joel@example.test"));
+
+        settings.AgentHeader.ShouldBeNull();
+        settings.Agents.Count.ShouldBe(0);
+        settings.AgentMappingEnabled.ShouldBeFalse();
+    }
+
+    [Test]
+    public void Parse_WhenPairMalformed_ShouldThrowNamingTheKey()
+    {
+        var act = () => Parse((McpGatewaySettings.AgentHeaderKey, "x-agent"), (McpGatewaySettings.AgentsKey, "meeting-router"));
+
+        act.ShouldThrow<InvalidOperationException>().Message.ShouldContain(McpGatewaySettings.AgentsKey);
+    }
+
+    [Test]
+    public void Parse_WhenEmailUnusable_ShouldThrowNamingTheKey()
+    {
+        var act = () => Parse((McpGatewaySettings.AgentHeaderKey, "x-agent"), (McpGatewaySettings.AgentsKey, "meeting-router=not-an-email"));
+
+        act.ShouldThrow<InvalidOperationException>().Message.ShouldContain(McpGatewaySettings.AgentsKey);
+    }
+
+    [Test]
+    public void Parse_WhenNameRepeated_ShouldThrowNamingTheKey()
+    {
+        var act = () => Parse(
+            (McpGatewaySettings.AgentHeaderKey, "x-agent"),
+            (McpGatewaySettings.AgentsKey, "meeting-router=one@example.test,meeting-router=two@example.test"));
+
+        act.ShouldThrow<InvalidOperationException>().Message.ShouldContain(McpGatewaySettings.AgentsKey);
+    }
+
+    private static McpGatewaySettings Parse(params (string Key, string? Value)[] settings)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings.ToDictionary(s => s.Key, s => s.Value)).Build();
+        return McpGatewaySettings.Parse(configuration);
+    }
+}

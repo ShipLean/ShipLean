@@ -1,0 +1,185 @@
+using System.Net;
+using System.Text.Json;
+using Dapper;
+using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Hosting;
+using ShipLean.WebApi.Features.Mcp.Transport;
+
+namespace ShipLean.WebApi.Tests.Mcp.Transport;
+
+[TestFixture]
+public class McpGatewayAgentTests : McpFixture
+{
+    private const string AgentHeader = "x-mcp-forwarded-for";
+    private const string EmailHeader = "x-user-email";
+    private const string AgentName = "meeting-router";
+
+    private string _storyKey = string.Empty;
+
+    protected override IReadOnlyDictionary<string, string?> HostSettings { get; } = new Dictionary<string, string?>
+    {
+        [McpGatewaySettings.AgentHeaderKey] = AgentHeader,
+        [McpGatewaySettings.AgentsKey] = $"meeting-router={TestUser.Joel.Email}",
+        [McpGatewaySettings.EmailHeaderKey] = EmailHeader,
+    };
+
+    [OneTimeSetUp]
+    public async Task ArrangeAStory()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var story = await new WorkItemBuilder(SeedIds.Projects.Ship).WithTitle("Gateway agent story").InsertAsync(connection);
+        _storyKey = await connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @story", new { story });
+    }
+
+    [Test]
+    public async Task Mcp_WhenMappedAgentCalls_ShouldActAsItsPerson()
+    {
+        var reply = await CallAsAgentAsync(AgentName, "probe_whoami");
+
+        reply.Status.ShouldBe(HttpStatusCode.OK);
+        reply.ResultText().ShouldBe($"{TestUser.Joel.Id}|{AgentName}|mcp-gateway|True");
+    }
+
+    [Test]
+    public async Task Mcp_WhenMappedAgentChangesAnItem_ShouldStampTheAgent()
+    {
+        var comment = await CallAsAgentAsync(AgentName, "comment", $$"""{"item":"{{_storyKey}}","text":"Filed by the router."}""");
+        var item = await CallAsAgentAsync(AgentName, "get_work_item", $$"""{"key":"{{_storyKey}}"}""");
+
+        comment.IsToolError().ShouldBeFalse(comment.ResultText());
+        var noted = item.Structured().GetProperty("comments").EnumerateArray().Single(c => c.GetProperty("body").GetString() == "Filed by the router.");
+        AgentNameOf(noted).ShouldBe("meeting-router (mcp-gateway)");
+    }
+
+    [Test]
+    public async Task Mcp_WhenAgentIsNotMapped_Should403()
+    {
+        var token = await TokenAsync(TestUser.Mei, ReadOnly);
+
+        var reply = await CallToolAsync(token, "probe_whoami", configure: WithAgent("other-agent"));
+
+        reply.Status.ShouldBe(HttpStatusCode.Forbidden);
+        Log.Runs("Whoami").ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Mcp_WhenAgentNameDiffersOnlyInCase_Should403()
+    {
+        var token = await TokenAsync(TestUser.Mei, ReadOnly);
+
+        var reply = await CallToolAsync(token, "probe_whoami", configure: WithAgent("Meeting-Router"));
+
+        reply.Status.ShouldBe(HttpStatusCode.Forbidden);
+        Log.Runs("Whoami").ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Mcp_WhenAgentHeaderIsBlankOrRepeated_Should403()
+    {
+        var token = await TokenAsync(TestUser.Mei, ReadOnly);
+
+        foreach (var agent in new[] { "", "   " })
+        {
+            Log.Reset();
+            (await CallToolAsync(token, "probe_whoami", configure: WithAgent(agent))).Status.ShouldBe(HttpStatusCode.Forbidden);
+            Log.Runs("Whoami").ShouldBe(0);
+        }
+
+        Log.Reset();
+        (await CallToolAsync(token, "probe_whoami", configure: request =>
+            request.Headers.TryAddWithoutValidation(AgentHeader, [AgentName, AgentName]))).Status.ShouldBe(HttpStatusCode.Forbidden);
+        Log.Runs("Whoami").ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Mcp_WhenEmailHeaderAndAgentHeaderBothCome_ShouldUseTheEmail()
+    {
+        var token = await TokenAsync(TestUser.Mei, ReadOnly);
+
+        var reply = await CallToolAsync(token, "probe_whoami", configure: request =>
+        {
+            request.Headers.TryAddWithoutValidation(EmailHeader, TestUser.Joel.Email);
+            request.Headers.TryAddWithoutValidation(AgentHeader, AgentName);
+        });
+
+        reply.ResultText().ShouldBe($"{TestUser.Joel.Id}|||False");
+    }
+
+    [Test]
+    public async Task Mcp_WhenEmailHeaderIsUnusableAndAgentIsMapped_ShouldUseTheAgent()
+    {
+        var token = await TokenAsync(TestUser.Mei, ReadOnly);
+
+        var reply = await CallToolAsync(token, "probe_whoami", configure: request =>
+        {
+            request.Headers.TryAddWithoutValidation(EmailHeader, "not-an-email");
+            request.Headers.TryAddWithoutValidation(AgentHeader, AgentName);
+        });
+
+        reply.ResultText().ShouldBe($"{TestUser.Joel.Id}|{AgentName}|mcp-gateway|True");
+    }
+
+    private Task<McpReply> CallAsAgentAsync(string agent, string tool, string arguments = "{}")
+        => CallToolAsync(null, tool, arguments, WithAgent(agent));
+
+    private static Action<HttpRequestMessage> WithAgent(string agent)
+        => request => request.Headers.TryAddWithoutValidation(AgentHeader, agent);
+
+    private static string? AgentNameOf(JsonElement element)
+        => element.TryGetProperty("agent_name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : null;
+}
+
+[TestFixture]
+public class McpGatewayAgentOffTests : McpFixture
+{
+    private const string AgentHeader = "x-mcp-forwarded-for";
+
+    protected override IReadOnlyDictionary<string, string?> HostSettings { get; } = new Dictionary<string, string?>
+    {
+        [McpGatewaySettings.AgentsKey] = $"meeting-router={TestUser.Joel.Email}",
+    };
+
+    [Test]
+    public async Task Mcp_WhenAgentHeaderSettingIsOff_ShouldIgnoreTheHeader()
+    {
+        var token = await TokenAsync(TestUser.Mei, ReadOnly);
+
+        var withBearer = await CallToolAsync(token, "probe_whoami", configure: request => request.Headers.TryAddWithoutValidation(AgentHeader, "meeting-router"));
+        var withoutBearer = await CallToolAsync(null, "probe_whoami", configure: request => request.Headers.TryAddWithoutValidation(AgentHeader, "meeting-router"));
+
+        withBearer.ResultText().ShouldBe($"{TestUser.Mei.Id}|Test Agent||False");
+        withoutBearer.Status.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+}
+
+[TestFixture]
+public class McpGatewayDisabledAgentTests : McpFixture
+{
+    private const string AgentHeader = "x-mcp-forwarded-for";
+    private const string DisabledAgent = "disabled-router";
+
+    protected override IReadOnlyDictionary<string, string?> HostSettings { get; } = new Dictionary<string, string?>
+    {
+        [McpGatewaySettings.AgentHeaderKey] = AgentHeader,
+        [McpGatewaySettings.AgentsKey] = "disabled-router=disabled.agent@example.test",
+    };
+
+    [OneTimeSetUp]
+    public async Task ArrangeDisabledUser()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await new AppUserBuilder().WithEmail("disabled.agent@example.test").WithName("Disabled Agent").DisabledAt(DateTimeOffset.UnixEpoch).InsertAsync(connection);
+    }
+
+    [Test]
+    public async Task Mcp_WhenMappedPersonIsDisabled_Should403()
+    {
+        var token = await TokenAsync(TestUser.Mei, ReadOnly);
+
+        var reply = await CallToolAsync(token, "probe_whoami", configure: request => request.Headers.TryAddWithoutValidation(AgentHeader, DisabledAgent));
+
+        reply.Status.ShouldBe(HttpStatusCode.Forbidden);
+        Log.Runs("Whoami").ShouldBe(0);
+    }
+}
