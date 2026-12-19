@@ -14,7 +14,7 @@ namespace ShipLean.Application.Features.DesignReview;
 [RegisterPerRequest]
 public sealed class DesignCommentCommands(
     IProjectAccess access, IDesignReviewGate gate, NpgsqlDataSource dataSource, ICurrentUser currentUser, TimeProvider clock,
-    DesignCommentReads reads, IDesignReviewEvents events, IUsageScope usage)
+    IDesignCommentReads reads, IDesignReviewEvents events, IUsageScope usage)
 {
     private const string VersionSql =
         "SELECT id, uploaded_by AS uploadedBy, design FROM attachment WHERE id = @attachmentId AND work_item_id = @workItemId AND name = @designName";
@@ -179,12 +179,22 @@ public sealed class DesignCommentCommands(
             throw ApiException.Validation($"The part's name can be at most {DesignReviewLimits.Name} characters.", "anchor.name");
         }
 
-        if (anchor.Quote is null || anchor.Quote.Length > DesignReviewLimits.Quote)
+        if (anchor.Quote is null)
+        {
+            throw ApiException.Validation("Give the quoted text, empty when there is none.", "anchor.quote");
+        }
+
+        if (anchor.Quote.Length > DesignReviewLimits.Quote)
         {
             throw ApiException.Validation($"The quoted text can be at most {DesignReviewLimits.Quote} characters.", "anchor.quote");
         }
 
-        if (anchor.Snippet is null || anchor.Snippet.Length > DesignReviewLimits.Snippet)
+        if (anchor.Snippet is null)
+        {
+            throw ApiException.Validation("Give the part's snippet.", "anchor.snippet");
+        }
+
+        if (anchor.Snippet.Length > DesignReviewLimits.Snippet)
         {
             throw ApiException.Validation($"The part's snippet can be at most {DesignReviewLimits.Snippet} characters.", "anchor.snippet");
         }

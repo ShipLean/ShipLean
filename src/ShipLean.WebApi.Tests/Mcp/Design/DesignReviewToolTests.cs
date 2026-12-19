@@ -16,7 +16,7 @@ public class DesignReviewToolTests : McpFixture
     [Test]
     public async Task DesignReviewTool_ShouldListOpenComments()
     {
-        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "design_review", """{"feature":"SHIP-104","name":"review.html"}""");
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "design_review", """{"feature":"ship-104","name":"review.html"}""");
 
         reply.IsToolError().ShouldBeFalse(reply.Body);
         var result = reply.Structured();
@@ -25,6 +25,9 @@ public class DesignReviewToolTests : McpFixture
         comment.GetProperty("anchor").GetProperty("selector").GetString().ShouldNotBeNull().ShouldContain("opt-card");
         (!comment.TryGetProperty("resolved", out var resolved) || resolved.ValueKind == JsonValueKind.Null).ShouldBeTrue();
         result.GetProperty("asks")[0].GetProperty("kind").GetString().ShouldBe("decision");
+        comment.GetProperty("attachment_id").GetGuid().ShouldBe(SeedIds.DesignReview.Page);
+        comment.GetProperty("created_label").GetString().ShouldNotBeNullOrEmpty();
+        comment.TryGetProperty("attachmentId", out _).ShouldBeFalse();
         result.TryGetProperty("agent", out _).ShouldBeFalse();
     }
 

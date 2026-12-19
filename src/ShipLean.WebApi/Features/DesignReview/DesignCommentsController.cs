@@ -27,6 +27,7 @@ public sealed class DesignCommentsController(DesignCommentCommands commands) : A
 
     [HttpPost("{commentId:guid}/resolve")]
     [ProducesResponseType<DesignCommentDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
     public Task<DesignCommentDto> Resolve(Guid id, Guid commentId, CancellationToken cancellationToken)

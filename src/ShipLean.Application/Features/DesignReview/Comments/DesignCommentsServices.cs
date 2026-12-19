@@ -9,7 +9,6 @@ public sealed class DesignCommentsServices : IServiceModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddScoped<DesignCommentReads>();
-        services.AddScoped<IDesignCommentReads>(provider => provider.GetRequiredService<DesignCommentReads>());
+        services.AddScoped<IDesignCommentReads, DesignCommentReads>();
     }
 }

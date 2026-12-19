@@ -4,7 +4,7 @@ using ShipLean.Contracts.Mcp;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.DesignReview;
 
-// What design_review returns: the review page's read (DesignReviewDto) without its Agent tab, each part in the page's own wire shape (camelCase, enums as camelCase strings).
+// What design_review returns: the review page's read (DesignReviewDto) without its Agent tab, each part in the page's shape (snake_case keys, enums as camelCase strings).
 // Anchor names, quotes and snippets are the page's own text.
 public sealed record DesignReviewResult(
     string? Project,

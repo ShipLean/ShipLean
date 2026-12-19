@@ -116,6 +116,73 @@ public class DesignCommentTests : ApiFixture
         counted.Properties.Keys.ShouldNotContain("body");
     }
 
+    [Test]
+    public async Task Comment_WhenSomeoneElseUploadedTheVersion_ShouldCountByUploaderFalse()
+    {
+        var events = (RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>();
+        await using var connection = await OpenDatabaseAsync();
+        var uploader = await connection.QuerySingleAsync<Guid?>("SELECT uploaded_by FROM attachment WHERE id = @id", new { id = SeedIds.DesignReview.Page });
+        await connection.ExecuteAsync("UPDATE attachment SET uploaded_by = NULL WHERE id = @id", new { id = SeedIds.DesignReview.Page });
+        try
+        {
+            await PostAsync(Base, Request());
+            var counted = await events.WaitForAsync(e => e.Name == UsageEventNames.DesignReviewCommentAdded && e.Properties[UsageProps.ByUploader].Equals(false), TimeSpan.FromSeconds(10));
+
+            counted.Properties[UsageProps.ByUploader].ShouldBe(false);
+        }
+        finally
+        {
+            await connection.ExecuteAsync("UPDATE attachment SET uploaded_by = @uploader WHERE id = @id", new { id = SeedIds.DesignReview.Page, uploader });
+        }
+    }
+
+    [Test]
+    public async Task ReplyResolveReopen_WhenDone_ShouldRaiseCommentsChanged()
+    {
+        var comment = await PostAsync(Base, Request());
+
+        var reply = await NextChangeAsync(() => PostAsync($"{Base}/{comment.Id}/replies", new DesignReplyRequest("Agreed.")));
+        var resolve = await NextChangeAsync(() => PostAsync($"{Base}/{comment.Id}/resolve"));
+        var reopen = await NextChangeAsync(() => PostAsync($"{Base}/{comment.Id}/reopen"));
+
+        foreach (var change in new[] { reply, resolve, reopen })
+        {
+            change.Change.ShouldBe(DesignReviewChange.Comments);
+            change.WorkItemId.ShouldBe(SeedIds.DesignReview.Feature);
+            change.DesignName.ShouldBe(DesignReviewSweepRows.DesignName);
+        }
+    }
+
+    [Test]
+    public async Task Resolve_WhenAlreadyResolved_ShouldBeAQuietNoOp()
+    {
+        var comment = await PostAsync(Base, Request());
+        var first = await PostAsync($"{Base}/{comment.Id}/resolve");
+
+        var again = await Should.ThrowAsync<TaskCanceledException>(async () => await NextChangeAsync(() => PostAsync($"{Base}/{comment.Id}/resolve")));
+
+        again.ShouldNotBeNull();
+        (await PostAsync($"{Base}/{comment.Id}/resolve")).Resolved.ShouldBe(first.Resolved);
+    }
+
+    [Test]
+    public async Task Comment_WhenTheQuoteIsMissing_ShouldNameTheQuote()
+    {
+        using var response = await Api.PostJsonAsync(Base, Request(anchor: Anchor() with { Quote = null! }));
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        error.Field.ShouldBe("anchor.quote");
+        error.Error.ShouldNotContain("at most");
+    }
+
+    [Test]
+    public async Task Comment_WhenTextStartIsNegative_ShouldRefuse()
+    {
+        using var response = await Api.PostJsonAsync(Base, Request(anchor: Anchor(start: -1, end: 4)));
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Field.ShouldBe("anchor.textStart");
+    }
+
     [TestCase("selector", 1001)]
     [TestCase("name", 201)]
     [TestCase("quote", 501)]

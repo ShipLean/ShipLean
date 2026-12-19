@@ -19,8 +19,8 @@ public sealed class DesignCommentReads(NpgsqlDataSource dataSource, TimeProvider
             SELECT id, row_number() OVER (ORDER BY created_at, id)::int AS version FROM attachment WHERE work_item_id = @featureId AND name = @designName)
         SELECT c.id, c.parent_id AS parentId, c.attachment_id AS attachmentId, v.version, c.body, c.by_agent AS byAgent, coalesce(u.name, @agentAuthor) AS author,
                c.created_at AS createdAt, c.batch_id IS NOT NULL AS sent, c.selector, c.anchor_name AS anchorName, c.text_start AS textStart, c.text_end AS textEnd,
-               c.quote, c.snippet, c.resolved_at AS resolvedAt, c.resolved_by_agent AS resolvedByAgent, coalesce(r.name, @agentAuthor) AS resolvedBy,
-               coalesce(rv.version, v.version) AS resolvedInVersion
+               c.quote, c.snippet, c.resolved_at AS resolvedAt, c.resolved_by_agent AS resolvedByAgent, CASE WHEN c.resolved_by_agent THEN @agentAuthor ELSE r.name END AS resolvedBy,
+               rv.version AS resolvedInVersion
         FROM design_comment c
         JOIN versions v ON v.id = c.attachment_id
         LEFT JOIN versions rv ON rv.id = c.resolved_in_attachment_id
@@ -44,11 +44,13 @@ public sealed class DesignCommentReads(NpgsqlDataSource dataSource, TimeProvider
             r.Id, r.AttachmentId, r.Version,
             new DesignAnchor(r.Selector!, r.AnchorName, r.TextStart, r.TextEnd, r.Quote ?? string.Empty, r.Snippet ?? string.Empty),
             r.Body, r.Author, r.ByAgent, Label(r.CreatedAt), r.Sent,
-            r.ResolvedAt is { } resolvedAt ? new DesignResolvedDto(r.ResolvedBy, r.ResolvedByAgent, r.ResolvedInVersion, Label(resolvedAt)) : null,
+            r.ResolvedAt is { } resolvedAt ? new DesignResolvedDto(
+                r.ResolvedBy ?? throw new InvalidOperationException($"Comment {r.Id} is resolved by a person but has no resolver."), r.ResolvedByAgent,
+                r.ResolvedInVersion ?? throw new InvalidOperationException($"Comment {r.Id} is resolved but has no resolved version."), Label(resolvedAt)) : null,
             [.. replies[r.Id].Select(reply => new DesignReplyDto(reply.Id, reply.Body, reply.Author, reply.ByAgent, Label(reply.CreatedAt), reply.Sent))]))];
     }
 
     private sealed record Row(
         Guid Id, Guid? ParentId, Guid AttachmentId, int Version, string Body, bool ByAgent, string Author, DateTime CreatedAt, bool Sent, string? Selector,
-        string? AnchorName, int? TextStart, int? TextEnd, string? Quote, string? Snippet, DateTime? ResolvedAt, bool ResolvedByAgent, string ResolvedBy, int ResolvedInVersion);
+        string? AnchorName, int? TextStart, int? TextEnd, string? Quote, string? Snippet, DateTime? ResolvedAt, bool ResolvedByAgent, string? ResolvedBy, int? ResolvedInVersion);
 }
