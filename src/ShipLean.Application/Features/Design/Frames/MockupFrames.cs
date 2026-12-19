@@ -18,6 +18,6 @@ public sealed class MockupFrames(IProjectAccess access, IDesignMockupReads reads
         var feature = await reads.FeatureAsync(projectId, itemKey, cancellationToken);
         var issued = await tokens.IssueAsync(
             new NewTransfer(TransferKind.MockupFrame, feature.Id, null, feature.Key, "text/html", currentUser.Id, null, WebStamp), cancellationToken);
-        return new MockupFrameDto($"/api/mockups/{issued.Token}/");
+        return MockupFrameDto.For(issued.Token);
     }
 }

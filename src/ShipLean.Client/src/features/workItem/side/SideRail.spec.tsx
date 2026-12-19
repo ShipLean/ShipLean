@@ -65,6 +65,26 @@ test('SideRail_WhenAVideoIsAttached_ShouldLinkToItsPageWithoutDownload', async (
   await expect(videoRow.getByTestId(ids.attachmentDownload)).toHaveCount(0);
 });
 
+test('SideRail_WhenAnHtmlPageIsAttached_ShouldLinkToItsPageWithoutDownload', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  const html = { ...attachment('h1', 'how-it-could-work.html', mei), contentType: 'text/html' };
+  await stubSide(page, mei, [...files, html], revisions);
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const htmlRow = screen
+    .getByTestId(ids.attachment)
+    .filter({ has: page.getByTestId(ids.attachmentOpen) });
+  const open = htmlRow.getByTestId(ids.attachmentOpen);
+  await expect(open).toHaveText('how-it-could-work.html');
+  await expect(open).toHaveAttribute('href', '/p/SHIP/items/SHIP-141/attachments/h1');
+  await expect(open).not.toHaveAttribute('download');
+  await expect(htmlRow.getByTestId(ids.attachmentDownload)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.attachmentDownload)).toHaveCount(2);
+});
+
 test('SideRail_WhenOtherFilesAreAttached_ShouldStillDownloadThem', async ({ mount, page }) => {
   await stubApi(page, story);
   await stubSide(page, mei, files, revisions);

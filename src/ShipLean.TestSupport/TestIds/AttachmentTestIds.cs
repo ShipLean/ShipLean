@@ -87,4 +87,13 @@ public static class AttachmentTestIds
     public const string VideoSiblings = "attachment-video-siblings";
     public const string VideoSibling = "attachment-video-sibling";
     public const string VideoFormats = "attachment-video-formats";
+
+    // HTML attachment page: the page in Design's mock-up sandbox
+    public const string HtmlScreen = "attachment-html-screen";
+    public const string HtmlHeader = "attachment-html-header";
+    public const string HtmlBack = "attachment-html-back";
+    public const string HtmlName = "attachment-html-name";
+    public const string HtmlMeta = "attachment-html-meta";
+    public const string HtmlDownload = "attachment-html-download";
+    public const string HtmlOpenTab = "attachment-html-open-tab";
 }

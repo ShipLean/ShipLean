@@ -18,6 +18,7 @@ public sealed class AttachmentRows : IAccessSweepRows
         new("GET", "api/attachments/{id:guid}/content", ProjectRole.Member, Url: $"api/attachments/{SeedIds.Attachments.Ship90Scope}/content"),
         new("GET", "api/attachments/{id:guid}/video", ProjectRole.Member, Url: $"api/attachments/{SeedIds.Attachments.Ship90Scope}/video"),
         new("POST", "api/attachments/{id:guid}/plays", ProjectRole.Member, Url: $"api/attachments/{SeedIds.Attachments.Ship90Scope}/plays"),
+        new("POST", "api/attachments/{id:guid}/frame", ProjectRole.Member, Url: $"api/attachments/{SeedIds.Attachments.Ship90Scope}/frame"),
         new("POST", "api/attachments/{id:guid}/screen-mockup", ProjectRole.Member, Body: """{"screenMockup":false}""", Url: $"api/attachments/{SeedIds.Attachments.Ship90Scope}/screen-mockup"),
         new("POST", "api/attachments/{id:guid}/archive", ProjectRole.Member, Url: $"api/attachments/{SeedIds.Attachments.Ship90ScopeToArchive}/archive"),
     ];
