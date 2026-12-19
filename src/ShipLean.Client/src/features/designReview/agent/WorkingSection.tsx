@@ -9,7 +9,9 @@ import { ItemRow } from './ItemRow';
 // While the agent works: the batch that is with it, and what arrived too late for it (those wait for the next batch).
 export function WorkingSection({ agent }: { agent: DesignAgentDto }) {
   const { review } = useReview();
-  const batch = agent.batches.findLast((b) => b.state === 'working' || b.state === 'sending');
+  const batch = [...agent.batches]
+    .reverse()
+    .find((b) => b.state === 'working' || b.state === 'sending');
   const late = resolveBatchItems(review, agent.nextBatch);
   const title =
     batch === undefined

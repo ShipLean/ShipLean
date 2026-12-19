@@ -10,6 +10,8 @@ import {
 
 const anchor: DesignAnchor = anchorFixture.whole;
 const rect = { x: 12, y: 34.5, w: 200, h: 48 };
+// es2022-safe stand-in for String.prototype.isWellFormed: matches a high surrogate not followed by a low one, or a stray low one.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 const message = (type: string, fields: Record<string, unknown> = {}) => ({
   sl: 1,
@@ -210,7 +212,7 @@ describe('parseFrameMessage', () => {
       >;
 
       expect(got.label).toBe('a'.repeat(limit - 1));
-      expect(got.label.isWellFormed()).toBe(true);
+      expect(LONE_SURROGATE.test(got.label)).toBe(false);
     });
 
     test('parseFrameMessage_WhenAChoiceQuestionIsTooLong_ShouldCutIt', () => {
@@ -286,5 +288,13 @@ describe('parseFrameMessage', () => {
 
     expect(got.anchor.quote).toHaveLength(500);
     expect(got.anchor.name).toBe('Capacity summary');
+  });
+});
+
+describe('LONE_SURROGATE', () => {
+  test('LoneSurrogate_WhenPresent_ShouldMatch', () => {
+    expect(LONE_SURROGATE.test('a\uD83D')).toBe(true);
+    expect(LONE_SURROGATE.test('\uDE00b')).toBe(true);
+    expect(LONE_SURROGATE.test('a\u{1F600}')).toBe(false);
   });
 });
