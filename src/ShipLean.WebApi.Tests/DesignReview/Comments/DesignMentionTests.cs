@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -26,6 +27,8 @@ public class DesignMentionTests : ApiFixture
 
     private static DesignCommentRequest Request(string body)
         => new(DesignReviewSweepRows.DesignName, SeedIds.DesignReview.Page, new DesignAnchor("main > h1", "Heading", 2, 9, "Team", "<h1>Team</h1>"), body);
+
+    private static readonly JsonSerializerOptions WithEnums = new(JsonSerializerOptions.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
 
     private async Task<DesignCommentDto> PostAsync(string url, object body)
     {
@@ -125,7 +128,7 @@ public class DesignMentionTests : ApiFixture
         using var response = await Api.ActingAs(TestUser.Of(SeedIds.Users.Tom)).GetAsync($"api/projects/{SeedIds.Projects.Ship}/inbox/answered");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var answered = (await response.Content.ReadFromJsonAsync<AnsweredDto>(JsonSerializerOptions.Web)).ShouldNotBeNull();
+        var answered = (await response.Content.ReadFromJsonAsync<AnsweredDto>(WithEnums)).ShouldNotBeNull();
         answered.Rows.ShouldContain(r => r.Key == "SHIP-104" && r.Summary == "Marked seen");
     }
 }
