@@ -253,7 +253,7 @@ public class DesignBatchSendTests : DesignBatchFixture
             WITH b AS (UPDATE design_batch SET state = 'failed', detail = 'x', finished_at = now() WHERE design_name = @name RETURNING id),
                  c AS (UPDATE design_comment SET batch_id = NULL WHERE id = @comment RETURNING id),
                  o AS (INSERT INTO design_batch (id, work_item_id, design_name, attachment_id, sent_by, created_at, state, agent_session_id)
-                       VALUES (gen_random_uuid(), @item, 'other-' || @name, @attachment, @user, now(), 'working', @sessionId) RETURNING id)
+                       VALUES (gen_random_uuid(), @item, @name, @attachment, @user, now(), 'working', @sessionId) RETURNING id)
             SELECT count(*)::int FROM b, o
             """, new { name, comment, item = SeedIds.DesignReview.Feature, attachment, user = SeedIds.Users.Joel, sessionId });
 
