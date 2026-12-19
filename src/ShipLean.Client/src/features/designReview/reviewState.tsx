@@ -42,6 +42,9 @@ export interface ReviewState {
   awaitingRect: boolean;
   setAwaitingRect: (waiting: boolean) => void;
   setTrackedRect: (rect: FrameRect | null) => void;
+  /** True once the frame reports the selected comment's part gone (a null rect for its track): a resolved comment's thread then opens in the list. */
+  selectedGone: boolean;
+  setSelectedGone: (gone: boolean) => void;
   /** Answers picked in the design and not confirmed yet: the newest per question wins; a choice naming no ask is keyed by its value. */
   pending: readonly PendingChoice[];
   addChoice: (choice: ChoiceMessage) => void;
@@ -118,6 +121,7 @@ export function ReviewProvider({
   const [pick, setPick] = useState<PickedMessage | null>(null);
   const [trackedRect, setTrackedRect] = useState<FrameRect | null>(null);
   const [awaitingRect, setAwaitingRect] = useState(true);
+  const [selectedGone, setSelectedGone] = useState(false);
   const [pending, setPending] = useState<readonly PendingChoice[]>([]);
   const addChoice = useCallback((choice: ChoiceMessage) => {
     const next = { q: choice.q, value: choice.value, label: choice.label };
@@ -170,6 +174,8 @@ export function ReviewProvider({
       setTrackedRect,
       awaitingRect,
       setAwaitingRect,
+      selectedGone,
+      setSelectedGone,
       pending,
       addChoice,
       removeChoice,
@@ -208,6 +214,7 @@ export function ReviewProvider({
       pick,
       trackedRect,
       awaitingRect,
+      selectedGone,
       pending,
       addChoice,
       removeChoice,

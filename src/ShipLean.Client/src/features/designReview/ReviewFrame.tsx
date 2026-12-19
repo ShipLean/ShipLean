@@ -25,6 +25,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     pick,
     setPick,
     setTrackedRect,
+    setSelectedGone,
     trackedRect,
     awaitingRect,
     setAwaitingRect,
@@ -90,12 +91,14 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
           setPick(message);
           setAwaitingRect(false);
           setTrackedRect(message.rect);
+          setSelectedGone(false);
           openComments();
           break;
         case 'rect':
           if (message.key === tracked.current) {
             setAwaitingRect(false);
             setTrackedRect(message.rect);
+            setSelectedGone(message.rect === null);
           }
           break;
         case 'pins':
@@ -123,6 +126,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     setPick,
     setTrackedRect,
     setAwaitingRect,
+    setSelectedGone,
     setMissingIds,
     setSelectedId,
     setLastScroll,
@@ -169,6 +173,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
   // Track the part while its card is open. Picking another part only moves the tracking: the frame replaces the highlight
   // itself, so no `clear` is sent then. `track null` and `clear` go out only when the card closes.
   useEffect(() => {
+    setSelectedGone(false);
     if (!ready) return;
     const anchor =
       pick?.anchor ?? (selectedKey === null ? null : (JSON.parse(selectedKey) as DesignAnchor));
@@ -183,7 +188,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
       send({ sl: 1, type: 'track', key: null });
       send({ sl: 1, type: 'clear' });
     }
-  }, [ready, frameReady, pick, selectedKey, send, setTrackedRect]);
+  }, [ready, frameReady, pick, selectedKey, send, setTrackedRect, setSelectedGone]);
 
   return (
     <div data-testid={ids.frameHost} className="relative size-full">
