@@ -19,4 +19,11 @@ internal static class AttachmentWire
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<T>(Options))!;
     }
+
+    public static async Task<T> PostAsync<T>(ApiClient api, string url)
+    {
+        using var response = await api.PostJsonAsync(url);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<T>(Options))!;
+    }
 }

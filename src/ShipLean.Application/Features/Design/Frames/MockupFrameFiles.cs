@@ -11,9 +11,10 @@ using ShipLean.Contracts.Errors;
 
 namespace ShipLean.Application.Features.Design.Frames;
 
-// What GET /api/mockups/{token}/{name} does: the live attachment of that exact name on the token's Feature, as the token's user (project
-// access is checked again). The file needs no mark (a page links its sibling files by name). A token that is not live, an archived file,
-// a file that is not on the Feature and an agent session's run log to a non-admin all answer the same 404. The caller disposes the content.
+// What GET /api/mockups/{token}/{name} does: the live attachment of that exact name on the token's work item (a Feature's mock-ups, or any
+// item's HTML attachment page), as the token's user (project access is checked again). The file needs no mark (a page links its sibling
+// files by name). A token that is not live, an archived file, a file that is not on the item and an agent session's run log to a non-admin
+// all answer the same 404. The caller disposes the content.
 [RegisterPerRequest]
 public sealed class MockupFrameFiles(ITransferTokens tokens, IProjectAccess access, IAttachmentStore store, IRunLogAttachments runLogs, NpgsqlDataSource dataSource)
 {

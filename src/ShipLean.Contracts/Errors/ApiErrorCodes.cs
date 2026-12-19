@@ -9,7 +9,7 @@ namespace ShipLean.Contracts.Errors;
 // signed-in user who must replace their one-time password before anything else. `slug_taken` and `link_duplicate` (409)
 // are a value another row already holds (a Feature's slug; a URL or work item already linked), `link_invalid_url` (400) is a
 // link address that is not an http(s) URL, and `not_markdown` and `markdown_too_large` (400) are an attachment the Markdown
-// view refuses; `repository_taken` (409, another project takes that GitHub repository's issues), `no_repo_url` (400, the
+// view refuses (`not_video` the video page's, `not_html` the HTML page's); `repository_taken` (409, another project takes that GitHub repository's issues), `no_repo_url` (400, the
 // project's repo_url names no github.com repository), `not_member` (400, the chosen person is not a member of the project)
 // and `intake_on` (409, the repo_url can't change while issue intake is on) are the issue intake settings' refusals; each
 // is a narrower `conflict` or `validation` that the UI can tell apart by code, with the field at fault (slug, url,
@@ -39,6 +39,7 @@ public static class ApiErrorCodes
     public const string LinkDuplicate = "link_duplicate";
     public const string NotMarkdown = "not_markdown";
     public const string NotVideo = "not_video";
+    public const string NotHtml = "not_html";
     public const string MarkdownTooLarge = "markdown_too_large";
     public const string RepositoryTaken = "repository_taken";
     public const string NoRepoUrl = "no_repo_url";
@@ -52,14 +53,14 @@ public static class ApiErrorCodes
     public const string DesignDisabled = "design_disabled";
 
     public static IReadOnlyList<string> All { get; } =
-        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken, DesignDisabled];
+        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, NotHtml, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken, DesignDisabled];
 
     // not_found 404; validation 400; out_of_scope and blocked 422 (understood, refused);
     // conflict, ambiguous, needs_confirmation, slug_taken and link_duplicate 409 (state must change or the caller must decide).
     public static int StatusFor(string code) => code switch
     {
         NotFound => 404,
-        Validation or LinkInvalidUrl or NotMarkdown or NotVideo or MarkdownTooLarge or NoRepoUrl or NotMember or NotTaskOrBug or BadSha => 400,
+        Validation or LinkInvalidUrl or NotMarkdown or NotVideo or NotHtml or MarkdownTooLarge or NoRepoUrl or NotMember or NotTaskOrBug or BadSha => 400,
         Unauthorized or SessionEnded => 401,
         Forbidden or PasswordChangeRequired or MeetingsDisabled or DesignDisabled => 403,
         RateLimited => 429,

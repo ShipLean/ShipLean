@@ -1,3 +1,5 @@
+import { isHtmlPage } from './attachments';
+
 const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'];
 const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'];
 
@@ -16,5 +18,5 @@ export function canMarkAsMockup(name: string, contentType: string): boolean {
   const markdown = extension === '.md' || mediaType === 'text/markdown';
   const picture =
     !markdown && (imageExtensions.includes(extension) || imageTypes.includes(mediaType));
-  return picture || extension === '.html' || extension === '.htm' || mediaType === 'text/html';
+  return picture || isHtmlPage(name, contentType);
 }

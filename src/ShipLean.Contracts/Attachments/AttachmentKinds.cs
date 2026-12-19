@@ -26,4 +26,13 @@ public static class AttachmentKinds
 
         return VideoTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase) ? AttachmentKind.Video : AttachmentKind.File;
     }
+
+    // An HTML page by its .html or .htm name or its text/html type. It opens in the mock-up sandbox, never in the app's origin.
+    public static bool IsHtmlPage(string name, string contentType)
+    {
+        var mediaType = contentType.Split(';')[0].Trim();
+        return name.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".htm", StringComparison.OrdinalIgnoreCase)
+            || mediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase);
+    }
 }

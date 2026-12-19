@@ -8,6 +8,7 @@ import type {
   AttachmentDto,
   AttachmentMarkdownDto,
 } from './attachments';
+import { isHtmlPage } from './attachments';
 
 // Typecheck fails if a fixture lacks a field, has one of the wrong type, or has one the type doesn't declare.
 type DeepWiden<T> = T extends string
@@ -59,4 +60,18 @@ test('attachmentMarkdown_ShouldTypeEveryFixture', () => {
   const view = typed<AttachmentMarkdownDto>()(markdownFixture.markdownView);
   expect(view.attachment.kind).toBe('markdown');
   expect(view.siblings.length).toBeGreaterThan(0);
+});
+
+test('isHtmlPage_WhenNameOrTypeSaysHtml_ShouldBeTrue', () => {
+  const cases: [string, string, boolean][] = [
+    ['how-it-could-work.html', 'text/html', true],
+    ['PAGE.HTM', 'application/octet-stream', true],
+    ['page', 'text/html; charset=utf-8', true],
+    ['notes.md', 'text/markdown', false],
+    ['styles.css', 'text/css', false],
+    ['archive.zip', 'application/zip', false],
+  ];
+  expect(cases.map(([name, type]) => isHtmlPage(name, type))).toEqual(
+    cases.map(([, , expected]) => expected),
+  );
 });
