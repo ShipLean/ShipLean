@@ -39,6 +39,9 @@ export interface ReviewState {
   /** Where the tracked part is now (key `pick` while a card is open), in the frame's CSS pixels. */
   trackedRect: FrameRect | null;
   setTrackedRect: (rect: FrameRect | null) => void;
+  /** True once the frame reports the selected comment's part gone (a null rect for its track): a resolved comment's thread then opens in the list. */
+  selectedGone: boolean;
+  setSelectedGone: (gone: boolean) => void;
   /** Answers picked in the design and not confirmed yet: the newest per question wins; a choice naming no ask is keyed by its value. */
   pending: readonly PendingChoice[];
   addChoice: (choice: ChoiceMessage) => void;
@@ -50,6 +53,9 @@ export interface ReviewState {
   /** Read by VersionGate: a comment is being written, or an answer waits for Confirm. */
   writing: boolean;
   setWriting: (writing: boolean) => void;
+  /** The half-written comment on the picked part. It lives here, not in the card, so it survives the card unmounting (a choice on a phone switches sheets; the part leaving the page hides the card). Setting it also sets `writing`. */
+  draft: string;
+  setDraft: (text: string) => void;
   /** How many answers wait for Confirm (picks for asks now settled don't count); the Answers tab shows it in the warn tone. */
   pendingAnswers: number;
   /** True while any answer waits for Confirm (derived from pending). */
@@ -111,6 +117,7 @@ export function ReviewProvider({
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [pick, setPick] = useState<PickedMessage | null>(null);
   const [trackedRect, setTrackedRect] = useState<FrameRect | null>(null);
+  const [selectedGone, setSelectedGone] = useState(false);
   const [pending, setPending] = useState<readonly PendingChoice[]>([]);
   const addChoice = useCallback((choice: ChoiceMessage) => {
     const next = { q: choice.q, value: choice.value, label: choice.label };
@@ -125,12 +132,19 @@ export function ReviewProvider({
   }, []);
   const [mode, setMode] = useState(true);
   const [writing, setWriting] = useState(false);
+  const [draft, setDraftText] = useState('');
+  const setDraft = useCallback((text: string) => {
+    setDraftText(text);
+    setWriting(text.trim() !== '');
+  }, []);
   const pendingAnswers = useMemo(
     () => livePending(pending, review.asks).length,
     [pending, review.asks],
   );
-  const [tab, setTab] = useState<ReviewTab>('answers');
-  const [sheet, setSheet] = useState<ReviewTab | null>(null);
+  const [tab, setTab] = useState<ReviewTab>(initialSelectedId === null ? 'answers' : 'comments');
+  const [sheet, setSheet] = useState<ReviewTab | null>(
+    initialSelectedId === null ? null : 'comments',
+  );
   const [frameReady, setFrameReady] = useState(0);
   const bumpFrameReady = useCallback(() => setFrameReady((count) => count + 1), []);
   const [shownDesign, setShownDesign] = useState(review.design);
@@ -154,6 +168,8 @@ export function ReviewProvider({
       setPick,
       trackedRect,
       setTrackedRect,
+      selectedGone,
+      setSelectedGone,
       pending,
       addChoice,
       removeChoice,
@@ -161,6 +177,8 @@ export function ReviewProvider({
       setMode,
       writing,
       setWriting,
+      draft,
+      setDraft,
       pendingAnswers,
       pendingAnswer: pendingAnswers > 0,
       tab,
@@ -189,11 +207,14 @@ export function ReviewProvider({
       selectedId,
       pick,
       trackedRect,
+      selectedGone,
       pending,
       addChoice,
       removeChoice,
       mode,
       writing,
+      draft,
+      setDraft,
       pendingAnswers,
       tab,
       sheet,

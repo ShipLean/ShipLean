@@ -55,6 +55,9 @@ export const designReviewTestIds = {
   outdatedList: 'design-review-outdated-list',
   outdatedRow: 'design-review-outdated-row',
   resolvedToggle: 'design-review-resolved-toggle',
+  pinAnchor: 'design-review-pin-anchor',
+  pinReopen: 'design-review-pin-reopen',
+  pinReopenError: 'design-review-pin-reopen-error',
   // The Answers tab
   answersList: 'design-review-answers-list',
   answerRow: 'design-review-answer-row',

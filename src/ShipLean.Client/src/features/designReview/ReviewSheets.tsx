@@ -110,11 +110,7 @@ export function ReviewSheets({ toggleSlot }: { toggleSlot: HTMLElement | null })
                   data-testid={ids.versionBannerSlot}
                   className="empty:hidden"
                 />
-                {shown.tab === 'comments' && pick !== null && (
-                  <div className="p-3">
-                    <CommentCard />
-                  </div>
-                )}
+                {shown.tab === 'comments' && pick !== null && <CommentCard />}
                 <TabBody tab={shown.tab} />
               </div>
             </aside>

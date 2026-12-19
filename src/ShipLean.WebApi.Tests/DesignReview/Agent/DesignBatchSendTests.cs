@@ -75,7 +75,8 @@ public class DesignBatchSendTests : DesignBatchFixture
         var batch = await SendOkAsync(name, [answer]);
 
         batch.State.ShouldBe(DesignBatchState.Working);
-        batch.Items.ShouldBe(1);
+        batch.Answers.ShouldBe(1);
+        batch.Comments.ShouldBe(0);
         (await ScalarAsync<Guid>("SELECT agent_session_id FROM design_batch WHERE id = @id", new { id = batch.Id })).ShouldBe(session);
         (await ScalarAsync<Guid>("SELECT batch_id FROM design_answer WHERE id = @answer", new { answer })).ShouldBe(batch.Id);
     }
@@ -136,7 +137,8 @@ public class DesignBatchSendTests : DesignBatchFixture
 
         var second = await SendOkAsync(name, [old, fresh]);
 
-        second.Items.ShouldBe(1);
+        second.Answers.ShouldBe(1);
+        second.Comments.ShouldBe(0);
         Sessions.Sent[1].PromptText.ShouldContain("Fresh label");
         Sessions.Sent[1].PromptText.ShouldNotContain("Already sent label");
         (await ScalarAsync<Guid>("SELECT batch_id FROM design_answer WHERE id = @old", new { old })).ShouldBe(first.Id);

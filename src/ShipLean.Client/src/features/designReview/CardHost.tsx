@@ -17,7 +17,16 @@ const clamp = (value: number, low: number, high: number) =>
 // Places its child card beside `rect` (the frame's CSS pixels, relative to the frame's box), on the right when it fits and on the
 // left when it doesn't, and always inside the frame's box whatever numbers the page sent (C2, D14). It fills the frame's box and
 // lets clicks through everywhere but the card.
-export function CardHost({ rect, children }: { rect: FrameRect | null; children: ReactNode }) {
+export function CardHost({
+  rect,
+  gone = false,
+  children,
+}: {
+  rect: FrameRect | null;
+  /** The picked part isn't in this version (D33): the card stays, at the top of the frame. */
+  gone?: boolean;
+  children: ReactNode;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
@@ -50,6 +59,9 @@ export function CardHost({ rect, children }: { rect: FrameRect | null; children:
     const onTheRight = rect.x + rect.w + GAP + width <= box.w;
     left = clamp(onTheRight ? rect.x + rect.w + GAP : rect.x - GAP - width, 0, box.w - width);
     top = clamp(rect.y, 0, box.h - height);
+  } else if (box !== null && gone) {
+    left = Math.max(0, box.w - width - GAP);
+    top = GAP;
   }
 
   return (
@@ -65,7 +77,7 @@ export function CardHost({ rect, children }: { rect: FrameRect | null; children:
           width,
           left,
           top,
-          visibility: box === null || rect === null ? 'hidden' : 'visible',
+          visibility: box === null || (rect === null && !gone) ? 'hidden' : 'visible',
         }}
       >
         {children}

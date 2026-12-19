@@ -126,7 +126,8 @@ export interface DesignBatchDto {
   state: DesignBatchState;
   detail: string | null;
   returnedVersion: number | null;
-  items: number;
+  answers: number;
+  comments: number;
 }
 
 /** `nextBatch`: every answer, comment and reply id not yet sent. `olderOpen`: open comments sent earlier, offered unticked. */
