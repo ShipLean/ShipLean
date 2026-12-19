@@ -115,11 +115,13 @@ for (const theme of ['light', 'dark'] as const) {
       version: 4,
     });
     await expect(page.getByTestId(ids.versionBanner)).toContainText('v4 is here');
+    await expect(page.getByTestId(ids.versionBanner)).toContainText(
+      'Mei’s newer comment is about text that’s gone',
+    );
     await page
       .getByTestId(ids.pinRow)
       .filter({ hasText: 'Cost: most people' })
-      .getByRole('button')
-      .first()
+      .getByTestId(ids.pinAnchor)
       .click();
     await expect(page.getByTestId(ids.threadReplyInput)).toBeVisible();
     await expect(page.getByTestId(ids.threadResolve)).toBeVisible();
