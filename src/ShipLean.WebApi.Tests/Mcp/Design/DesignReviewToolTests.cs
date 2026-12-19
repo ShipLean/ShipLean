@@ -1,3 +1,7 @@
+using ShipLean.LocalEnvironment.Blobs;
+using ShipLean.Contracts.Blobs;
+using ShipLean.Application.Fakes.Blobs;
+using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 using Dapper;
 using ShipLean.Contracts.Errors;
@@ -12,6 +16,15 @@ namespace ShipLean.WebApi.Tests.Mcp.Design;
 public class DesignReviewToolTests : McpFixture
 {
     protected override bool WithProbeTools => false;
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        base.ConfigureTestServices?.Invoke(services);
+        services.AddSingleton<IBlobStore, InMemoryBlobStore>();
+    };
+
+    [OneTimeSetUp]
+    public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());
 
     [Test]
     public async Task DesignReviewTool_ShouldListOpenComments()

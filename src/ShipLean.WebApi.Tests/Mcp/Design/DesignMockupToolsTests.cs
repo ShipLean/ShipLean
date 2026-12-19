@@ -1,3 +1,4 @@
+using ShipLean.Application.Fakes.Blobs;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,12 @@ public class DesignMockupToolsTests : McpFixture
     private const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
     protected override bool WithProbeTools => false;
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        base.ConfigureTestServices?.Invoke(services);
+        services.AddSingleton<IBlobStore, InMemoryBlobStore>();
+    };
 
     [OneTimeSetUp]
     public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());
@@ -139,6 +146,36 @@ public class DesignMockupToolsTests : McpFixture
             pages.ShouldNotBeEmpty();
             pages.Count(page => page.EnumerateObject().Any(p => p.Name is "design" or "open_comments")).ShouldBe(0);
             pages.Select(page => page.GetProperty("name").GetString()).ShouldBe(["dashboard.html"]);
+        }
+        finally
+        {
+            await SetReviewAsync(true);
+        }
+    }
+
+    [Test]
+    public async Task MarkAttachment_WhenDesignOnlyAndEveryNameFails_ShouldStillTrackDesignMarked()
+    {
+        var key = await FeatureAsync();
+        var events = (RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>();
+        var designBefore = events.Events.Count(e => e.Name == UsageEventNames.AttachmentDesignMarked);
+
+        await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), "mark_attachment", $$"""{"item":"{{key}}","names":["missing.html"],"design":true}""");
+
+        events.Events.Count(e => e.Name == UsageEventNames.AttachmentDesignMarked).ShouldBe(designBefore + 1);
+    }
+
+    [Test]
+    public async Task DesignMockups_WhenReviewOffAndListingFeatures_ShouldLeaveDesignsOutOfTheLines()
+    {
+        await SetReviewAsync(false);
+        try
+        {
+            var result = await ToolAsync("design_mockups", """{"project":"SHIP"}""");
+
+            var lines = result.GetProperty("features").EnumerateArray().ToList();
+            lines.ShouldNotBeEmpty();
+            lines.Count(line => line.TryGetProperty("designs", out _)).ShouldBe(0);
         }
         finally
         {

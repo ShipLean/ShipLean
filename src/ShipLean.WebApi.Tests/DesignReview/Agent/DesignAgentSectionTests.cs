@@ -60,6 +60,38 @@ public class DesignAgentSectionTests : DesignBatchFixture
     }
 
     [Test]
+    public async Task End_AfterARefusedBatch_ShouldReadNone()
+    {
+        var (name, attachment) = await ArrangeDesignAsync();
+        await SetConnectionAsync(true);
+        await QueueSessionAsync(name);
+        var comment = await AddCommentAsync(name, attachment, "Open comment");
+        var batch = await (await Api.PostJsonAsync(BatchesUrl, new DesignBatchRequest(name, [comment], null))).ReadAsync<DesignBatchDto>();
+        await ScalarAsync<int>("WITH b AS (UPDATE design_batch SET state = 'refused', detail = 'Not that.' WHERE id = @id RETURNING id) SELECT count(*)::int FROM b", new { id = batch.Id });
+        (await AgentOfAsync(name))!.State.ShouldBe(DesignSessionState.Refused);
+
+        using var end = await Api.PostJsonAsync(EndUrl, new DesignSessionEndRequest(name));
+
+        end.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await AgentOfAsync(name))!.State.ShouldBe(DesignSessionState.None);
+    }
+
+    [Test]
+    public async Task AgentSection_WhenAFailedBatchHasTheEndDetailButEndDidNotRun_ShouldStillReadFailed()
+    {
+        var (name, attachment) = await ArrangeDesignAsync();
+        await SetConnectionAsync(true);
+        await QueueSessionAsync(name);
+        var comment = await AddCommentAsync(name, attachment, "Open comment");
+        var batch = await (await Api.PostJsonAsync(BatchesUrl, new DesignBatchRequest(name, [comment], null))).ReadAsync<DesignBatchDto>();
+        await ScalarAsync<int>(
+            "WITH b AS (UPDATE design_batch SET state = 'failed', detail = 'The session was ended.', finished_at = now() WHERE id = @id RETURNING id) SELECT count(*)::int FROM b", new { id = batch.Id });
+        Sessions.LiveSessionId = null;
+
+        (await AgentOfAsync(name))!.State.ShouldBe(DesignSessionState.Failed);
+    }
+
+    [Test]
     public async Task End_ShouldFailTheOpenBatch()
     {
         var (name, attachment) = await ArrangeDesignAsync();
@@ -194,9 +226,9 @@ public class DesignAgentSectionTests : DesignBatchFixture
                 connection,
                 """
                 INSERT INTO attachment (id, work_item_id, name, content_type, size_bytes, storage_ref, uploaded_by, created_at, design)
-                VALUES (@second, @item, @name, 'text/html', 1, 'attachments/none', @user, now() + interval '1 second', true)
+                SELECT @second, @item, @name, 'text/html', 1, storage_ref, @user, now() + interval '1 second', true FROM attachment WHERE id = @first
                 """,
-                new { second, item = SeedIds.DesignReview.Feature, name, user = SeedIds.Users.Joel });
+                new { first, second, item = SeedIds.DesignReview.Feature, name, user = SeedIds.Users.Joel });
         }
 
         var comment = await AddCommentAsync(name, second, "On version two");

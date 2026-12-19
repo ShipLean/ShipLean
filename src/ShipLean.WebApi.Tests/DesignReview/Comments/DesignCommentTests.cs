@@ -1,3 +1,6 @@
+using ShipLean.LocalEnvironment.Blobs;
+using ShipLean.Contracts.Blobs;
+using ShipLean.Application.Fakes.Blobs;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -20,6 +23,11 @@ namespace ShipLean.WebApi.Tests.DesignReview.Comments;
 [NonParallelizable]
 public class DesignCommentTests : ApiFixture
 {
+    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddSingleton<IBlobStore, InMemoryBlobStore>();
+
+    [OneTimeSetUp]
+    public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());
+
     private static readonly string Base = $"api/work-items/{SeedIds.DesignReview.Feature}/design/comments";
 
     private static DesignCommentRequest Request(Guid? attachmentId = null, DesignAnchor? anchor = null, string body = "Make this a Project.")

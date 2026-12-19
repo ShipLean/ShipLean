@@ -1,8 +1,9 @@
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
-using ShipLean.Application.Fakes.Blobs;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Blobs;
+using ShipLean.Application.Fakes.Blobs;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
@@ -20,12 +21,12 @@ public abstract class DesignBatchFixture : ApiFixture
     {
         services.AddSingleton<IDesignSessions>(Sessions);
         services.AddSingleton<IBlobStore, InMemoryBlobStore>();
-        services.AddScoped<IDesignCommentReads, BatchIdCommentReads>();
     };
 
     [OneTimeSetUp]
     public async Task ArrangeConnectionAsync()
     {
+        ActAsSignedInUser();
         _connectionId = Guid.NewGuid();
         await using var connection = await OpenDatabaseAsync();
         await connection.ExecuteAsync(
@@ -51,17 +52,10 @@ public abstract class DesignBatchFixture : ApiFixture
     protected async Task<(string Name, Guid AttachmentId)> ArrangeDesignAsync()
     {
         var name = $"design-{Guid.NewGuid():N}.html";
-        var id = Guid.NewGuid();
-        // The page read opens the design's file (B2's answers), so it needs a blob behind the row.
-        await Host.Services.GetRequiredService<IBlobStore>().PutAsync("attachments/none", new MemoryStream("<html></html>"u8.ToArray()), "text/html", CancellationToken.None);
-        await using var connection = await OpenDatabaseAsync();
-        await connection.ExecuteAsync(
-            """
-            INSERT INTO attachment (id, work_item_id, name, content_type, size_bytes, storage_ref, uploaded_by, created_at, design)
-            VALUES (@id, @item, @name, 'text/html', 1, 'attachments/none', @user, now(), true)
-            """,
-            new { id, item = SeedIds.DesignReview.Feature, name, user = SeedIds.Users.Joel });
-        return (name, id);
+        using var scope = Host.Services.CreateScope();
+        var added = await scope.ServiceProvider.GetRequiredService<IAttachmentStore>().AddAsync(
+            SeedIds.DesignReview.Feature, name, "text/html", new MemoryStream("<html><body>x</body></html>"u8.ToArray(), writable: false), design: true);
+        return (name, added.Id);
     }
 
     // A session row that Sessions will answer for the next Send.

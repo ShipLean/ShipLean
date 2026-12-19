@@ -223,4 +223,42 @@ public class DesignBatchSendTests : DesignBatchFixture
         (await ScalarAsync<bool>("SELECT agent_session_id IS NULL FROM design_batch WHERE id = @id", new { id = batch.Id })).ShouldBeTrue();
         Sessions.Ended.ShouldHaveSingleItem().DesignName.ShouldBe(name);
     }
+
+    [Test]
+    public async Task Send_WhenAnAlreadyLiveSessionTakesItAndTheBatchIsFailedMeanwhile_ShouldNotEndTheSession()
+    {
+        var (name, attachment) = await ArrangeDesignAsync();
+        Sessions.LiveSessionId = await QueueSessionAsync(name);
+        var comment = await AddCommentAsync(name, attachment, "One");
+        Sessions.OnSend = () => ScalarAsync<int>(
+            """
+            WITH b AS (UPDATE design_batch SET state = 'failed', detail = 'x', finished_at = now() WHERE design_name = @name RETURNING id),
+                 c AS (UPDATE design_comment SET batch_id = NULL WHERE id = @comment RETURNING id)
+            SELECT count(*)::int FROM b
+            """, new { name, comment });
+
+        await SendOkAsync(name, [comment]);
+
+        Sessions.Ended.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Send_WhenTheSessionIsEndedWhileItStartsButAnotherOpenBatchIsOnIt_ShouldNotEndTheSession()
+    {
+        var (name, attachment) = await ArrangeDesignAsync();
+        var sessionId = await QueueSessionAsync(name);
+        var comment = await AddCommentAsync(name, attachment, "One");
+        Sessions.OnSend = () => ScalarAsync<int>(
+            """
+            WITH b AS (UPDATE design_batch SET state = 'failed', detail = 'x', finished_at = now() WHERE design_name = @name RETURNING id),
+                 c AS (UPDATE design_comment SET batch_id = NULL WHERE id = @comment RETURNING id),
+                 o AS (INSERT INTO design_batch (id, work_item_id, design_name, attachment_id, sent_by, created_at, state, agent_session_id)
+                       VALUES (gen_random_uuid(), @item, @name, @attachment, @user, now(), 'working', @sessionId) RETURNING id)
+            SELECT count(*)::int FROM b, o
+            """, new { name, comment, item = SeedIds.DesignReview.Feature, attachment, user = SeedIds.Users.Joel, sessionId });
+
+        await SendOkAsync(name, [comment]);
+
+        Sessions.Ended.ShouldBeEmpty();
+    }
 }

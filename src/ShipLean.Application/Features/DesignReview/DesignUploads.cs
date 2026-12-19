@@ -86,24 +86,41 @@ public sealed class DesignUploads(
             throw;
         }
 
-        var stored = await attachments.CommitStagedAsync(grant.WorkItemId, [staged], async (transaction, ct) =>
+        IReadOnlyList<AttachmentDto> stored;
+        try
         {
-            var connection = (NpgsqlConnection)transaction.Connection!;
-            await connection.ExecuteAsync(new CommandDefinition(NoUploaderSql, new { attachmentId = staged.Id }, transaction, cancellationToken: ct));
-            // Only the batch the pre-check found, and only while it is working; if it moved on meanwhile nothing is stored.
-            var recorded = await connection.ExecuteAsync(new CommandDefinition(RecordSql, new { attachmentId = staged.Id, batchId }, transaction, cancellationToken: ct));
-            if (recorded == 0)
+            stored = await attachments.CommitStagedAsync(grant.WorkItemId, [staged], async (transaction, ct) =>
             {
-                throw ApiException.Validation(NoBatchMessage);
+                var connection = (NpgsqlConnection)transaction.Connection!;
+                await connection.ExecuteAsync(new CommandDefinition(NoUploaderSql, new { attachmentId = staged.Id }, transaction, cancellationToken: ct));
+                // Only the batch the pre-check found, and only while it is working; if it moved on meanwhile nothing is stored.
+                var recorded = await connection.ExecuteAsync(new CommandDefinition(RecordSql, new { attachmentId = staged.Id, batchId }, transaction, cancellationToken: ct));
+                if (recorded == 0)
+                {
+                    throw ApiException.Validation(NoBatchMessage);
+                }
+            }, cancellationToken);
+        }
+        catch
+        {
+            // A commit that fails for a reason that is not about the batch (no attachment space, a dropped connection) stores nothing, so while the batch is still working
+            // the link is given back for a retry; a batch that moved on (the recorded == 0 refusal included) keeps it used.
+            // CommitStagedAsync publishes after its transaction commits, so a throw can come after the version is stored: that keeps the link used.
+            if (await IsWorkingAsync(batchId, staged.Id))
+            {
+                await tokens.ReleaseAsync(token, CancellationToken.None);
             }
-        }, cancellationToken);
+
+            throw;
+        }
+
         return stored.Single();
     }
 
-    private async Task<bool> IsWorkingAsync(Guid batchId)
+    private async Task<bool> IsWorkingAsync(Guid batchId, Guid? storedId = null)
     {
         await using var connection = await dataSource.OpenConnectionAsync(CancellationToken.None);
-        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT EXISTS (SELECT 1 FROM design_batch WHERE id = @batchId AND state = 'working')", new { batchId }, cancellationToken: CancellationToken.None));
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT EXISTS (SELECT 1 FROM design_batch WHERE id = @batchId AND state = 'working' AND (@storedId::uuid IS NULL OR returned_attachment_id IS DISTINCT FROM @storedId))", new { batchId, storedId }, cancellationToken: CancellationToken.None));
     }
 
     private async Task<StagedAttachment> StageBodyAsync(TransferGrant grant, HttpRequest request, CancellationToken cancellationToken)

@@ -37,7 +37,8 @@ CREATE TABLE design_batch (
     state             text NOT NULL CHECK (state IN ('sending', 'working', 'returned', 'refused', 'failed')),
     detail            text,                                       -- the refusal or failure reason, shown in the panel
     returned_attachment_id uuid REFERENCES attachment (id),       -- the version the agent sent back
-    finished_at       timestamptz
+    finished_at       timestamptz,
+    session_ended_at  timestamptz                                 -- set on every batch of the design when End session ran, so the page reads None rather than a stale refusal
 );
 CREATE INDEX ix_design_batch_design ON design_batch (work_item_id, design_name, created_at);
 
