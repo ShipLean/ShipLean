@@ -56,7 +56,7 @@ public sealed class AgentPrompter(NpgsqlDataSource dataSource, AgentSessionNotif
         var session = await connection.QuerySingleOrDefaultAsync<AgentSessionRow>(new CommandDefinition(
             $"""
             SELECT id, connection_id AS connectionId, created_by AS createdBy, created_at AS createdAt, repo_url AS repoUrl, base_branch AS baseBranch
-            FROM agent_session WHERE work_item_id = @workItemId AND state IN {AgentSessionStates.LiveSql}
+            FROM agent_session WHERE work_item_id = @workItemId AND mode <> 'design' AND state IN {AgentSessionStates.LiveSql}
             """,
             new { workItemId }, cancellationToken: cancellationToken));
         if (session is null)

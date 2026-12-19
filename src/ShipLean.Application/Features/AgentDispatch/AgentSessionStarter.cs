@@ -63,7 +63,7 @@ public sealed class AgentSessionStarter(
 
         var repoUrl = settings.RepoUrl!; // PlanProjectAsync found no block, so the repository is set
         var live = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            $"SELECT EXISTS (SELECT 1 FROM agent_session WHERE work_item_id = @workItemId AND state IN {AgentSessionStates.LiveSql})",
+            $"SELECT EXISTS (SELECT 1 FROM agent_session WHERE work_item_id = @workItemId AND mode <> 'design' AND state IN {AgentSessionStates.LiveSql})",
             new { workItemId }, cancellationToken: cancellationToken));
         return live
             ? new AgentStartPlan(AgentStartBlock.LiveSession, agentId, repoUrl, settings.BaseBranch, prompt)
@@ -194,7 +194,7 @@ public sealed class AgentSessionStarter(
             $"""
             INSERT INTO agent_session (id, work_item_id, connection_id, state, repo_url, base_branch, last_activity_at, created_by, created_at, mode)
             VALUES (@sessionId, @workItemId, @connectionId, 'submitted', @repoUrl, @baseBranch, @now, @creatorId, @now, @mode)
-            ON CONFLICT (work_item_id) WHERE state IN {AgentSessionStates.LiveSql} DO NOTHING
+            ON CONFLICT (work_item_id) WHERE state IN {AgentSessionStates.LiveSql} AND mode <> 'design' DO NOTHING
             """,
             new { sessionId, workItemId, connectionId = plan.ConnectionId, repoUrl = plan.RepoUrl, baseBranch = plan.BaseBranch, now, creatorId, mode = AgentSessionModes.ToWire(mode) }, transaction, cancellationToken: cancellationToken)) > 0;
 

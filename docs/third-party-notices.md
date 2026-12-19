@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## Lavish (the design guide)
 
-The design guide (`design/ship-2551-design-guide.md`, shown in `design/screens/prompts.html`) is adapted from the skill, playbooks and design guidance in [lavish-axi](https://github.com/kunchenguid/lavish-axi) 0.1.100, under this licence:
+The design guide (`src/ShipLean.WebApi/Features/Mcp/Planning/Guide/design.md`, shown in `design/screens/prompts.html`) is adapted from the skill, playbooks and design guidance in [lavish-axi](https://github.com/kunchenguid/lavish-axi) 0.1.100, under this licence:
 
 ```text
 MIT License

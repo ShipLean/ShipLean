@@ -2,10 +2,11 @@
 // Round-tripped by prompts.test.ts over TestSupport/DtoFixtures/prompts. Labels are made by the server; the client formats nothing.
 import { api } from './client';
 
-/** The twelve prompts, in stage order. */
+/** The thirteen prompts, in stage order. */
 export const PROMPT_KEYS = [
   'issueProposal',
   'work',
+  'design',
   'guide',
   'planReviewer',
   'lead',

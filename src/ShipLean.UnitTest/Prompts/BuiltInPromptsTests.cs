@@ -27,7 +27,7 @@ public class BuiltInPromptsTests
     }
 
     [Test]
-    public void All_ShouldListTwelvePromptsInStageOrder()
+    public void All_ShouldListThirteenPromptsInStageOrder()
     {
         _prompts.All.Select(facts => facts.Key).ShouldBe(Enum.GetValues<PromptKey>());
         _prompts.All.Select(facts => facts.Stage).ShouldBe(_prompts.All.Select(facts => facts.Stage).Order());
@@ -39,6 +39,18 @@ public class BuiltInPromptsTests
     public void Text_WhenGuidePart_ShouldEqualPlanGuideRead(PromptKey key, PlanGuidePart part)
     {
         _prompts.Text(key).ShouldBe(PlanGuide.Read(part));
+    }
+
+    [Test]
+    public void Text_WhenDesign_ShouldEqualTheEmbeddedDesignGuide()
+    {
+        using var stream = typeof(PlanGuide).Assembly.GetManifestResourceStream("planning-guide/design.md")!;
+        using var reader = new StreamReader(stream);
+
+        _prompts.Text(PromptKey.Design).ShouldBe(reader.ReadToEnd());
+        _prompts.Text(PromptKey.Design).ShouldContain("Lavish");
+        _prompts.Facts(PromptKey.Design).Stage.ShouldBe(PromptStage.Shape);
+        _prompts.Facts(PromptKey.Design).File.ShouldBe("design.md");
     }
 
     [Test]

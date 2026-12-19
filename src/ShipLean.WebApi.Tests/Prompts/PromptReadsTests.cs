@@ -25,7 +25,7 @@ public class PromptReadsTests : ApiFixture
     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
 
     private static readonly PromptKey[] StageOrder =
-        [PromptKey.IssueProposal, PromptKey.Work, PromptKey.Guide, PromptKey.PlanReviewer, PromptKey.Lead, PromptKey.Brief, PromptKey.Report,
+        [PromptKey.IssueProposal, PromptKey.Work, PromptKey.Design, PromptKey.Guide, PromptKey.PlanReviewer, PromptKey.Lead, PromptKey.Brief, PromptKey.Report,
          PromptKey.CodeReviewer, PromptKey.Fix, PromptKey.Retro, PromptKey.RetroAnalysis, PromptKey.SprintDemo];
 
     private readonly BuiltInPrompts _builtIns = new();

@@ -35,6 +35,9 @@ export const apiErrorCodes = [
   'meetings_disabled',
   'external_id_taken',
   'design_disabled',
+  'design_review_disabled',
+  'not_a_design',
+  'design_agent_busy',
 ] as const;
 
 export type ApiErrorCode = (typeof apiErrorCodes)[number];

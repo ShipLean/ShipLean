@@ -51,23 +51,26 @@ public static class ApiErrorCodes
     public const string MeetingsDisabled = "meetings_disabled";
     public const string ExternalIdTaken = "external_id_taken";
     public const string DesignDisabled = "design_disabled";
+    public const string DesignReviewDisabled = "design_review_disabled";
+    public const string NotADesign = "not_a_design";
+    public const string DesignAgentBusy = "design_agent_busy";
 
     public static IReadOnlyList<string> All { get; } =
-        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, NotHtml, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken, DesignDisabled];
+        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, NotHtml, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken, DesignDisabled, DesignReviewDisabled, NotADesign, DesignAgentBusy];
 
     // not_found 404; validation 400; out_of_scope and blocked 422 (understood, refused);
     // conflict, ambiguous, needs_confirmation, slug_taken and link_duplicate 409 (state must change or the caller must decide).
     public static int StatusFor(string code) => code switch
     {
         NotFound => 404,
-        Validation or LinkInvalidUrl or NotMarkdown or NotVideo or NotHtml or MarkdownTooLarge or NoRepoUrl or NotMember or NotTaskOrBug or BadSha => 400,
+        Validation or LinkInvalidUrl or NotMarkdown or NotVideo or NotHtml or MarkdownTooLarge or NoRepoUrl or NotMember or NotTaskOrBug or BadSha or NotADesign => 400,
         Unauthorized or SessionEnded => 401,
-        Forbidden or PasswordChangeRequired or MeetingsDisabled or DesignDisabled => 403,
+        Forbidden or PasswordChangeRequired or MeetingsDisabled or DesignDisabled or DesignReviewDisabled => 403,
         RateLimited => 429,
         Internal => 500,
         NotConfigured => 503,
         OutOfScope or Blocked or RepoUnreadable => 422,
-        Conflict or Ambiguous or NeedsConfirmation or SlugTaken or LinkDuplicate or RepositoryTaken or IntakeOn or ExternalIdTaken => 409,
+        Conflict or Ambiguous or NeedsConfirmation or SlugTaken or LinkDuplicate or RepositoryTaken or IntakeOn or ExternalIdTaken or DesignAgentBusy => 409,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Unknown API error code."),
     };
 }
