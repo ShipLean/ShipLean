@@ -7,7 +7,7 @@ using ShipLean.WebApi.Features.Prompts;
 
 namespace ShipLean.WebApi.Tests.Prompts;
 
-// P5: the startup snapshot of the 12 built-ins. The host has already started, so the first read here is the first request after start.
+// P5: the startup snapshot of the 13 built-ins. The host has already started, so the first read here is the first request after start.
 [TestFixture]
 public class PromptSnapshotTests : ApiFixture
 {
@@ -18,9 +18,9 @@ public class PromptSnapshotTests : ApiFixture
     }
 
     [Test]
-    public async Task Startup_ShouldStoreTwelveBuiltIns()
+    public async Task Startup_ShouldStoreThirteenBuiltIns()
     {
-        (await RowsAsync()).ShouldBe(12);
+        (await RowsAsync()).ShouldBe(13);
     }
 
     [Test]

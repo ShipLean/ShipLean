@@ -91,7 +91,7 @@ public sealed class DemoRunStarter(
         await connection.ExecuteAsync(new CommandDefinition(
             "SELECT id FROM work_item WHERE id = @itemId FOR NO KEY UPDATE", new { itemId = request.ItemId }, transaction, cancellationToken: cancellationToken));
         var live = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            $"SELECT EXISTS (SELECT 1 FROM agent_session WHERE work_item_id = @itemId AND state IN {AgentSessionLiveStates.Sql})",
+            $"SELECT EXISTS (SELECT 1 FROM agent_session WHERE work_item_id = @itemId AND mode <> 'design' AND state IN {AgentSessionLiveStates.Sql})",
             new { itemId = request.ItemId }, transaction, cancellationToken: cancellationToken));
         if (live)
         {

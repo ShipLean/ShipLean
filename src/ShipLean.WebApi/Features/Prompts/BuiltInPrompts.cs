@@ -9,6 +9,8 @@ namespace ShipLean.WebApi.Features.Prompts;
 // The one reader of the embedded built-in prompts. Everything else asks IBuiltInPrompts, or IPromptResolver when an agent gets the text.
 public sealed partial class BuiltInPrompts : IBuiltInPrompts
 {
+    private const string DesignResource = "planning-guide/design.md";
+
     private const string SprintDemoResource = "sprint-demo/sprint-demo-prompt.md";
 
     private static readonly IReadOnlyList<string> None = [];
@@ -40,6 +42,9 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
         new(PromptKey.Work, PromptStage.Shape, "work.md", "Work from idea to done",
             "The first thing an agent reads when it gets an idea or a research question: find or create a Proposed Feature, put findings on it, and end with `comment` and `set_status`.",
             "`planning_guide` part `work`", "Any agent, at the start of a session", null, None, None),
+        new(PromptKey.Design, PromptStage.Shape, "design.md", "Design guide",
+            "How to make an HTML design that people review in ShipLean: choices they can answer on the page, parts they can comment on, and the new version and replies an agent sends back.",
+            "`planning_guide` part `design`", "An agent making an HTML design", null, None, None),
         new(PromptKey.Guide, PromptStage.Plan, "guide.md", "Planning and breakdown",
             "Read before breaking a Feature or Epic down, whatever its size. It picks the mode (Direct, orchestrator or conductor), shapes waves and contracts, and walks the run through to the retro.",
             "`planning_guide` (default part)", "The conductor, before any breakdown", null, None, None),
@@ -99,6 +104,7 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
     {
         PromptKey.IssueProposal => PromptDefaults.IssueProposal,
         PromptKey.Work => PlanGuide.Read(PlanGuidePart.Work),
+        PromptKey.Design => ReadDesign(),
         PromptKey.Guide => PlanGuide.Read(PlanGuidePart.Guide),
         PromptKey.PlanReviewer => PlanGuide.Read(PlanGuidePart.PlanReviewer),
         PromptKey.Lead => PlanGuide.Read(PlanGuidePart.Lead),
@@ -111,6 +117,15 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
         PromptKey.SprintDemo => ReadSprintDemo(),
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Unknown prompt."),
     };
+
+    // The design guide is an embedded planning-guide file like the parts of PlanGuide, but it has no PlanGuidePart: planning_guide serves it by its own part.
+    private static string ReadDesign()
+    {
+        using var stream = typeof(BuiltInPrompts).Assembly.GetManifestResourceStream(DesignResource)
+            ?? throw new InvalidOperationException($"The embedded guide file {DesignResource} is missing.");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
 
     private static string ReadSprintDemo()
     {

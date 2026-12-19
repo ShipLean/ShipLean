@@ -531,7 +531,7 @@ public static class SeedIds
     public static class DesignReview
     {
         public static Guid Feature => WorkItems.Ship104;
-        public static readonly Guid Design = new("00000005-0000-4000-8003-000000000915");
+        public static readonly Guid Page = new("00000005-0000-4000-8003-000000000915");
         public static readonly Guid Comment = new("00000005-0000-4000-8004-000000000916");
         public const string DecisionD4 = "D4";
         public const string DecisionD5 = "D5";
