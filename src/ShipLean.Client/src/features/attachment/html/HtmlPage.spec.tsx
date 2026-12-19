@@ -22,6 +22,7 @@ const htmlView: AttachmentFrameDto = {
     via: null,
     youtube: null,
     screenMockup: false,
+    design: false,
   },
   workItem: {
     id: 'w1',

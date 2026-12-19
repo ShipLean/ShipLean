@@ -28,6 +28,7 @@ const summary = (id: string, key: string, name: string, memberCount: number) => 
   isOnlyAdmin: false,
   meetingsEnabled: false,
   designEnabled: false,
+  designReviewEnabled: false,
 });
 
 const PROJECTS: ProjectSummaryDto[] = [

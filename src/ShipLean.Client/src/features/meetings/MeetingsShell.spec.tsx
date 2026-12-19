@@ -26,6 +26,7 @@ const summary = (meetingsEnabled: boolean): ProjectSummaryDto => ({
   isOnlyAdmin: false,
   meetingsEnabled,
   designEnabled: false,
+  designReviewEnabled: false,
 });
 
 const listSlots = [ids.slotMeetingsFilters, ids.slotMeetingsList];

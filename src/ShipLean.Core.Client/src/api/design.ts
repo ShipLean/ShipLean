@@ -19,11 +19,13 @@ export interface MockupScreenDto {
   dark: MockupPictureDto | null;
 }
 
-/** A marked HTML page. */
+/** A marked HTML page: a screen mock-up, a design, or both. `openComments` counts a design's open comments. */
 export interface MockupPageDto {
   id: string;
   name: string;
   sizeBytes: number;
+  design: boolean;
+  openComments: number;
 }
 
 /** One row of Design › Mock-ups. `screens` holds the first 8. */
@@ -37,6 +39,8 @@ export interface DesignMockupFeatureDto {
   pageCount: number;
   lastAddedLabel: string;
   screens: MockupScreenDto[];
+  /** How many of its pages are designs. */
+  designCount: number;
 }
 
 export interface DesignMockupCountsDto {

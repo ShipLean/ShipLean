@@ -39,6 +39,7 @@ export const projectSettings: ProjectSettingsDto = {
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
     designEnabled: false,
+    designReviewEnabled: false,
   },
   members: SHELL_MEMBERS,
   sprints: { velocityWindow: 3, velocityOverride: null },

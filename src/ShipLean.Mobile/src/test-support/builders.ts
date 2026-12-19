@@ -33,6 +33,7 @@ export function aProject(overrides: Partial<ProjectSummaryDto> = {}): ProjectSum
     isOnlyAdmin: false,
     meetingsEnabled: false,
     designEnabled: false,
+    designReviewEnabled: false,
     ...overrides,
   };
 }

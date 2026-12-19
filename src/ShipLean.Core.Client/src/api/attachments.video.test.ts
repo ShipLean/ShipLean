@@ -17,6 +17,7 @@ const video: AttachmentDto = {
   via: null,
   youtube: null,
   screenMockup: false,
+  design: false,
 };
 
 // A literal in the shape of GET /api/attachments/{id}/video: a change to the DTO fails typecheck here.

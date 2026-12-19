@@ -1,0 +1,18 @@
+{
+  "whole": {
+    "selector": "#opt-card > .chip:nth-of-type(2)",
+    "name": "Capacity summary",
+    "textStart": null,
+    "textEnd": null,
+    "quote": "The planning board header should keep the squad filter, the sprint switcher and the capacity summary on one line at every width, and when the viewport is too narrow the summary should collapse into a single chip that opens a popover instead of wrapping onto a second row. The planning board header should keep the squad filter, the sprint switcher and the capacity summary on one line at every width, and when the viewport is too narrow the summary should collapse into a single chip that opens a pop",
+    "snippet": "<div class=\"opt-card\" data-lavish-name=\"Capacity summary\"><span class=\"chip\">12 of 15 points</span></div>"
+  },
+  "range": {
+    "selector": "main > h1",
+    "name": null,
+    "textStart": 4,
+    "textEnd": 18,
+    "quote": "planning board",
+    "snippet": "<h1>The planning board</h1>"
+  }
+}

@@ -29,6 +29,8 @@ export const mockups = (screens: number, pages: number): FeatureMockupsDto => ({
     id: `p${i}`,
     name: `page-${i}.html`,
     sizeBytes: 100,
+    design: false,
+    openComments: 0,
   })),
   screens: Array.from({ length: screens }, (_, i) => screen(i)),
   lastAddedLabel: '17 Dec',

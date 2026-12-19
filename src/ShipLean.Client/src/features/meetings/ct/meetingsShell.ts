@@ -31,6 +31,7 @@ export const meetingsOnShell: ShellOverrides = {
       isOnlyAdmin: false,
       meetingsEnabled: true,
       designEnabled: false,
+      designReviewEnabled: false,
     },
   ],
   members: [...SHELL_MEMBERS, ...fixtureAttendeeMembers],
