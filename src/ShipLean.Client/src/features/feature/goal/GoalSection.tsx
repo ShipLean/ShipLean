@@ -5,7 +5,8 @@ import type { FeatureRegionProps } from '../FeatureRegionProps';
 import { featureTestIds as ids } from '../testIds';
 
 // The Feature's goal, one or two sentences above the description. It edits the form's draft; Save sends it. On desktop
-// the text reads at 14px with room to breathe (the mock-up's `.goal p`); touch keeps body size.
+// the text reads at 14px with room to breathe (the mock-up's `.goal p`); touch keeps body size. It sits in a panel of its
+// own, with the same edges and text inset as the Decisions and questions panel under it (1px edge + 15px padding).
 export function GoalSection({ draft, changed, setField, saveError }: FeatureRegionProps) {
   const [editing, setEditing] = useState(false);
   const { touch } = useTouchShell();
@@ -14,7 +15,7 @@ export function GoalSection({ draft, changed, setField, saveError }: FeatureRegi
     <section
       data-testid={ids.goal}
       aria-label="Goal"
-      className="grid grid-cols-[minmax(0,1fr)] gap-1"
+      className="-ml-4 grid grid-cols-[minmax(0,1fr)] gap-1 rounded-panel border border-edge bg-panel py-3 pr-4 pl-[15px] touch:ml-0 touch:px-3"
     >
       <header className="flex items-center gap-2">
         <h2 className="text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase">

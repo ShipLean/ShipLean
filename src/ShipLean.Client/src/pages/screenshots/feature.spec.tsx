@@ -4,6 +4,9 @@ import { featureTestIds } from '../../features/feature/testIds';
 import { workItemTestIds } from '../../features/workItem/testIds';
 import { checkoutV2, designView, staleCheckoutV2, stubFeaturePage } from './fixtures/feature';
 import { stubRetros } from '../../features/retros/ct/retroFixtures';
+import { feature as featureAsks } from '../../features/asks/ct/fixtures';
+import { stubAsks } from '../../features/asks/ct/stubAsks';
+import { asksTestIds } from '../../features/asks/testIds';
 import { retrosTestIds } from '../../features/retros/testIds';
 import { markedAttachments } from './fixtures/design';
 import { stubDesignOn } from '../../features/feature/ct/stubDesign';
@@ -26,6 +29,19 @@ const featureReady = async (page: Page) => {
 
 const arrange = (item: WorkItemDto) => (page: Page) => stubFeaturePage(page, item);
 
+const arrangeDecisions = async (page: Page) => {
+  await stubFeaturePage(page, checkoutV2);
+  await stubAsks(page, { ...featureAsks, workItemId: checkoutV2.id });
+};
+
+const decisionsReady = async (page: Page) => {
+  await featureReady(page);
+  await expect(page.getByTestId(asksTestIds.section).getByTestId(asksTestIds.loading)).toHaveCount(
+    0,
+  );
+  await expect(page.getByTestId(asksTestIds.foldToggle)).toHaveAttribute('aria-expanded', 'true');
+};
+
 pageShots([
   {
     name: 'feature',
@@ -46,6 +62,26 @@ pageShots([
       await featureReady(page);
       await expect(page.getByTestId(retrosTestIds.workItemRetroRow).first()).toBeVisible();
       await page.getByTestId(retrosTestIds.workItemRetroSection).scrollIntoViewIfNeeded();
+    },
+  },
+  // Decisions waiting on the viewer: the tinted panel between Goal and Description, then the end of it.
+  {
+    name: 'feature-decisions',
+    route: '/p/SHIP/items/SHIP-100',
+    shell: true,
+    arrange: arrangeDecisions,
+    ready: decisionsReady,
+  },
+  {
+    name: 'feature-decisions-end',
+    route: '/p/SHIP/items/SHIP-100',
+    shell: true,
+    arrange: arrangeDecisions,
+    ready: async (page) => {
+      await decisionsReady(page);
+      await page
+        .getByTestId(workItemTestIds.description)
+        .evaluate((element) => element.scrollIntoView({ block: 'center' }));
     },
   },
   {
