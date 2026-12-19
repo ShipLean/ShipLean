@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { AttachmentDto } from '@shiplean/core/api/attachments';
+import { isHtmlPage, type AttachmentDto } from '@shiplean/core/api/attachments';
 import { routePath } from '../../../routes';
 import { PlayMarker } from '../../workItem/side/PlayMarker';
 import { AttachmentYouTube } from '../../workItem/side/AttachmentYouTube';
@@ -10,8 +10,8 @@ import { featureTestIds as ids } from '../testIds';
 const rowClass =
   'flex min-h-7.5 touch:min-h-10 min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-[length:var(--text-sm)] text-ink first:border-t-0 hover:text-signal';
 
-// One attachment, by what opening it does: Markdown and video go to their page, an image to the preview, a file downloads. A video sent with
-// publish_video adds a line for its YouTube upload.
+// One attachment, by what opening it does: Markdown, video and an HTML page go to their page, an image to the preview, a file downloads. A video
+// sent with publish_video adds a line for its YouTube upload.
 export function RailItem({
   attachment,
   projectKey,
@@ -35,6 +35,7 @@ export function RailItem({
   retryingYouTube: boolean;
   onRetryYouTube: () => void;
 }) {
+  const html = attachment.kind === 'file' && isHtmlPage(attachment.name, attachment.contentType);
   const content = (
     <>
       {attachment.kind === 'video' && <PlayMarker />}
@@ -53,9 +54,11 @@ export function RailItem({
       data-attachment-id={attachment.id}
       className="flex flex-wrap items-center border-t border-edge/60 first:border-t-0 pr-1"
     >
-      {attachment.kind === 'markdown' || attachment.kind === 'video' ? (
+      {attachment.kind === 'markdown' || attachment.kind === 'video' || html ? (
         <Link
-          data-testid={attachment.kind === 'video' ? ids.railItemPlay : undefined}
+          data-testid={
+            attachment.kind === 'video' ? ids.railItemPlay : html ? ids.railItemOpen : undefined
+          }
           title={attachment.kind === 'video' ? `Play ${attachment.name}` : undefined}
           className={rowClass}
           to={routePath('workItemAttachment', {

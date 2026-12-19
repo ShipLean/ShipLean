@@ -95,6 +95,30 @@ test('AttachmentsRail_WhenAVideoRowIsShown_ShouldLinkToItsPageWithAPlayMarker', 
   );
 });
 
+test('AttachmentsRail_WhenAnHtmlPageIsAttached_ShouldLinkToItsPageWithoutDownload', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, feature);
+  const html = {
+    ...attachment('h1', 'how-it-could-work.html', priya, 8192),
+    contentType: 'text/html',
+  };
+  await stubSide(page, priya, [...attached, html], []);
+  await stubComments(page, priya, []);
+  await stubFeature(page);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  const open = screen.getByTestId(ids.railItemOpen);
+  await expect(open).toHaveCount(1);
+  await expect(open).toContainText('how-it-could-work.html');
+  await expect(open).toHaveAttribute('href', '/p/SHIP/items/SHIP-100/attachments/h1');
+  await expect(open).not.toHaveAttribute('download');
+  await expect(
+    screen.getByTestId(ids.railGroupFile).getByRole('link', { name: /funnel-oct\.csv/ }),
+  ).toHaveAttribute('download', 'funnel-oct.csv');
+});
+
 test('ImagePreview_WhenImageClicked_ShouldOpenDialog', async ({ mount, page }) => {
   await stubAll(page);
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);

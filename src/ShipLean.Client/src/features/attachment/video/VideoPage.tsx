@@ -5,6 +5,7 @@ import type { AttachmentSlotProps } from '../../../slots/AttachmentSlot';
 import { useTopBar } from '../../../touch/TopBar';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { AttachmentUnavailable } from '../AttachmentUnavailable';
+import { HtmlPage } from '../html/HtmlPage';
 import { useAttachmentVideo, recordVideoPlay } from './videoApi';
 import type { VideoMeta } from './VideoFacts';
 import { VideoHeader } from './VideoHeader';
@@ -12,11 +13,9 @@ import { VideoSidePanel } from './VideoSidePanel';
 import { VideoStage } from './VideoStage';
 import { attachmentTestIds as ids } from '../testIds';
 
-// What the attachment page said for a file that is neither Markdown nor a video, before videos had a page.
-const notMarkdownMessage = 'That attachment is not a Markdown file.';
-
 // One video's page: the header, the player on its dark stage, and the side panel (below on a phone). The
 // player reports the length and picture once the browser has read the file's head; a first play is counted once.
+// A file that is not a video may be an HTML page, which has a page of its own.
 export function VideoPage({ project, itemKey, attachmentId }: AttachmentSlotProps) {
   const { touch } = useTouchShell();
   useTopBar(
@@ -52,12 +51,14 @@ export function VideoPage({ project, itemKey, attachmentId }: AttachmentSlotProp
   }
   if (query.error) {
     const error = query.error;
+    if (error instanceof ApiRequestError && error.code === 'not_video') {
+      return <HtmlPage project={project} itemKey={itemKey} attachmentId={attachmentId} />;
+    }
     const notFound = error instanceof ApiRequestError && error.code === 'not_found';
-    const notVideo = error instanceof ApiRequestError && error.code === 'not_video';
     return (
       <AttachmentUnavailable
         kind={notFound ? 'notFound' : 'loadFailed'}
-        message={notVideo ? notMarkdownMessage : error.message}
+        message={error.message}
         projectKey={project.key}
         itemKey={itemKey}
       />

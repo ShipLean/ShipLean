@@ -84,4 +84,13 @@ export const attachmentTestIds = {
   videoSiblings: 'attachment-video-siblings',
   videoSibling: 'attachment-video-sibling',
   videoFormats: 'attachment-video-formats',
+
+  // HTML attachment page: the page in Design's mock-up sandbox
+  htmlScreen: 'attachment-html-screen',
+  htmlHeader: 'attachment-html-header',
+  htmlBack: 'attachment-html-back',
+  htmlName: 'attachment-html-name',
+  htmlMeta: 'attachment-html-meta',
+  htmlDownload: 'attachment-html-download',
+  htmlOpenTab: 'attachment-html-open-tab',
 } as const;
