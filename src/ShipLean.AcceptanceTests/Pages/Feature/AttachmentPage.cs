@@ -3,7 +3,7 @@ using ShipLean.TestSupport.TestIds;
 
 namespace ShipLean.AcceptanceTests.Pages.Feature;
 
-// A Markdown attachment on its own page: header, toolbar, rendered body and the editor.
+// An attachment on its own page: a Markdown file's header, toolbar, rendered body and editor, a video's player, or an HTML page in the mock-up sandbox.
 public sealed class AttachmentPage(IPage page)
 {
     public ILocator Screen => page.GetByTestId(AttachmentTestIds.Screen);
@@ -31,6 +31,20 @@ public sealed class AttachmentPage(IPage page)
     public ILocator VideoDownload => page.GetByTestId(AttachmentTestIds.VideoDownload);
 
     public ILocator VideoLength => page.GetByTestId(AttachmentTestIds.VideoLength);
+
+    public ILocator HtmlScreen => page.GetByTestId(AttachmentTestIds.HtmlScreen);
+
+    public ILocator HtmlName => page.GetByTestId(AttachmentTestIds.HtmlName);
+
+    public ILocator HtmlDownload => page.GetByTestId(AttachmentTestIds.HtmlDownload);
+
+    public ILocator HtmlOpenTab => page.GetByTestId(AttachmentTestIds.HtmlOpenTab);
+
+    public ILocator HtmlFrame => page.GetByTestId(DesignTestIds.MockupFrame);
+
+    public async Task<IFrame> HtmlContentAsync() =>
+        await (await HtmlFrame.ElementHandleAsync()).ContentFrameAsync()
+        ?? throw new InvalidOperationException("The HTML page's iframe has no content frame.");
 
     public async Task OpenVideoAsync(string projectKey, string itemKey, Guid attachmentId)
     {

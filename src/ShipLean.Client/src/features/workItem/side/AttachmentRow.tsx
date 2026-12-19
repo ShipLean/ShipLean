@@ -1,4 +1,4 @@
-import type { AttachmentDto } from '@shiplean/core/api/attachments';
+import { isHtmlPage, type AttachmentDto } from '@shiplean/core/api/attachments';
 import { Link } from 'react-router-dom';
 import { routePath } from '../../../routes';
 import { workItemTestIds as ids } from '../testIds';
@@ -9,8 +9,8 @@ import { PlayMarker } from './PlayMarker';
 const nameClass =
   'min-w-0 flex-1 truncate text-ink hover:text-signal hover:underline touch:flex touch:min-h-[var(--touch-target)] touch:items-center touch:whitespace-normal touch:[overflow-wrap:anywhere]';
 
-// One attachment: a link (a video opens its page, any other file downloads), its size, who attached it and when (the label comes from the server), and remove. A video sent
-// with publish_video adds a line for its YouTube upload.
+// One attachment: a link (a video opens its page, an HTML page opens rendered on its page, any other file downloads), its size, who attached it and when (the label
+// comes from the server), and remove. A video sent with publish_video adds a line for its YouTube upload.
 export function AttachmentRow({
   projectKey,
   itemKey,
@@ -27,6 +27,11 @@ export function AttachmentRow({
   onRetryYouTube: () => void;
 }) {
   const by = attachment.uploadedBy?.name ?? 'Jira import';
+  const page = routePath('workItemAttachment', {
+    key: projectKey,
+    itemKey,
+    attachmentId: attachment.id,
+  });
   return (
     <li
       data-testid={ids.attachment}
@@ -36,15 +41,20 @@ export function AttachmentRow({
       {attachment.kind === 'video' ? (
         <Link
           data-testid={ids.attachmentPlay}
-          to={routePath('workItemAttachment', {
-            key: projectKey,
-            itemKey,
-            attachmentId: attachment.id,
-          })}
+          to={page}
           title={`Play ${attachment.name}`}
           className={nameClass}
         >
           <PlayMarker className="mr-1.5" />
+          {attachment.name}
+        </Link>
+      ) : attachment.kind === 'file' && isHtmlPage(attachment.name, attachment.contentType) ? (
+        <Link
+          data-testid={ids.attachmentOpen}
+          to={page}
+          title={`Open ${attachment.name} · ${by}, ${attachment.createdLabel}`}
+          className={nameClass}
+        >
           {attachment.name}
         </Link>
       ) : (

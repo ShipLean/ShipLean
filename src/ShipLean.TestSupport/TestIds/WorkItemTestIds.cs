@@ -120,6 +120,7 @@ public static class WorkItemTestIds
     public const string Attachment = "work-item-attachment";
     public const string AttachmentDownload = "work-item-attachment-download";
     public const string AttachmentPlay = "work-item-attachment-play";
+    public const string AttachmentOpen = "work-item-attachment-open";
     public const string AttachmentSize = "work-item-attachment-size";
     public const string AttachmentBy = "work-item-attachment-by";
     public const string AttachmentArchive = "work-item-attachment-archive";

@@ -19,6 +19,9 @@ public sealed class AttachmentsRailPanel(IPage page)
 
     public ILocator Items => Rail.GetByTestId(FeatureTestIds.RailItem);
 
+    public ILocator OpenOf(string name) =>
+        Items.Filter(new LocatorFilterOptions { HasText = name }).GetByTestId(FeatureTestIds.RailItemOpen);
+
     public ILocator RemoveOf(string name) =>
         Items.Filter(new LocatorFilterOptions { HasText = name }).GetByTestId(FeatureTestIds.RailItemRemove);
 

@@ -67,6 +67,7 @@ export const featureTestIds = {
   railGroupVideo: 'feature-rail-group-video',
   railItem: 'feature-rail-item',
   railItemPlay: 'feature-rail-item-play',
+  railItemOpen: 'feature-rail-item-open',
   railItemSize: 'feature-rail-item-size',
   railItemRemove: 'feature-rail-item-remove',
   linkCardClose: 'feature-link-card-close',

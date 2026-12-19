@@ -69,6 +69,7 @@ public static class FeatureTestIds
     public const string RailGroupVideo = "feature-rail-group-video";
     public const string RailItem = "feature-rail-item";
     public const string RailItemPlay = "feature-rail-item-play";
+    public const string RailItemOpen = "feature-rail-item-open";
     public const string RailItemSize = "feature-rail-item-size";
     public const string RailItemRemove = "feature-rail-item-remove";
     public const string LinkCardClose = "feature-link-card-close";

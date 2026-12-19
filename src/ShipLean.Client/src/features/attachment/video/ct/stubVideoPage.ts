@@ -23,7 +23,8 @@ interface StubRoute {
 
 /**
  * What a video attachment page reads: the Markdown read says not_markdown, the video read answers `view` (or fails with
- * `videoError`), the bytes are the 8-second fixture unless `playable` is false, and plays are counted by `plays`.
+ * `videoError`), the bytes are the 8-second fixture unless `playable` is false, and plays are counted by `plays`. A file
+ * that is not a video goes on to the HTML page's read, which says not_html.
  */
 export async function stubVideoPage(
   page: StubPage,
@@ -46,6 +47,13 @@ export async function stubVideoPage(
           }
         : { status: 200, contentType: 'application/json', body: JSON.stringify(view) },
     ),
+  );
+  await page.route('**/api/attachments/*/frame', (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'not_html', error: 'That attachment is not an HTML page.' }),
+    }),
   );
   await page.route('**/api/attachments/*/plays', (route) => {
     options.plays?.push(route.request().url());

@@ -53,6 +53,7 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.AttachmentViewed), "AttachmentMarkdown.View");
         Add(ActionUsage.SelfEmitted, "Attachments.Download");
         Add(ActionUsage.Track(UsageEventNames.AttachmentViewed), "AttachmentVideo.View");
+        Add(ActionUsage.Track(UsageEventNames.AttachmentViewed), "AttachmentFrame.Open");
         Add(ActionUsage.Track(UsageEventNames.AttachmentVideoPlayed), "AttachmentVideo.Play");
         Add(ActionUsage.Track(UsageEventNames.AttachmentArchived), "Attachments.Archive");
         Add(ActionUsage.Track(UsageEventNames.AttachmentMockupMarked), "Attachments.ScreenMockup");

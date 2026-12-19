@@ -1,6 +1,7 @@
 // Files on a work item. C#: ShipLean.Contracts.Attachments. Nothing is omitted: absent values are null; timestamps are
 // ISO strings and labels are formatted by the server.
 import type { YouTubeVisibility } from './demos';
+import type { MockupFrameDto } from './design';
 import type { MarkdownImageDto, MarkdownOutlineEntryDto } from './markdown';
 import type { TypeRef, UserRef } from './refs';
 
@@ -69,9 +70,26 @@ export interface AttachmentMarkdownDto {
   siblings: AttachmentDto[];
 }
 
+/**
+ * POST /api/attachments/{id}/frame. An HTML page renders in the Design viewer's sandboxed frame: `frame.baseUrl` plus the
+ * file's name, whose sibling files load by name from there.
+ */
+export interface AttachmentFrameDto {
+  attachment: AttachmentDto;
+  workItem: { id: string; key: string; title: string; type: TypeRef };
+  frame: MockupFrameDto;
+}
+
 /** GET /api/attachments/{id}/video. `otherVideos` are the same item's other live videos, oldest first, without this one. */
 export interface AttachmentVideoDto {
   attachment: AttachmentDto;
   workItem: { id: string; key: string; title: string; type: TypeRef };
   otherVideos: AttachmentDto[];
+}
+
+/** Mirrors C#'s AttachmentKinds.IsHtmlPage: an `.html` or `.htm` name, or a text/html type. */
+export function isHtmlPage(name: string, contentType: string): boolean {
+  const lower = name.toLowerCase();
+  const mediaType = (contentType.split(';')[0] ?? '').trim().toLowerCase();
+  return lower.endsWith('.html') || lower.endsWith('.htm') || mediaType === 'text/html';
 }
