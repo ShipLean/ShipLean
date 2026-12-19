@@ -8,7 +8,7 @@ public static partial class DesignAskScan
 {
     public static IReadOnlyList<string> Refs(string html)
     {
-        var refs = Attribute().Matches(html)
+        var refs = Attribute().Matches(Hidden().Replace(html, " "))
             .Select(match => match.Groups["v"].Value.Trim())
             .Where(value => RefShape().IsMatch(value))
             .Distinct(StringComparer.Ordinal)
@@ -17,7 +17,11 @@ public static partial class DesignAskScan
         return refs;
     }
 
-    [GeneratedRegex("""data-lavish-question\s*=\s*(?:"(?<v>[^"]*)"|'(?<v>[^']*)'|(?<v>[^\s"'>=`]+))""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    // Comments and the bodies of script and style hold no form the page shows.
+    [GeneratedRegex(@"<!--.*?(?:-->|$)|<script\b.*?(?:</script\s*>|$)|<style\b.*?(?:</style\s*>|$)", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex Hidden();
+
+    [GeneratedRegex("""(?<![^\s"'/])data-lavish-question\s*=\s*(?:"(?<v>[^"]*)"|'(?<v>[^']*)'|(?<v>[^\s"'>=`]+))""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex Attribute();
 
     [GeneratedRegex("^[DQ][1-9][0-9]{0,8}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]

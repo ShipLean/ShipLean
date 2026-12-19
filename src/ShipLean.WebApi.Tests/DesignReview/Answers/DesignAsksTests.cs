@@ -12,13 +12,10 @@ namespace ShipLean.WebApi.Tests.DesignReview.Answers;
 [NonParallelizable]
 public class DesignAsksTests : DesignAnswerFixture
 {
-    private static string PageUrl => $"api/projects/{SeedIds.Projects.Ship}/design/reviews/SHIP-104?name={Design}";
-
     [Test]
-    [Order(1)]
     public async Task Asks_WhenTheDesignNamesD4AndQ2_ShouldListThemWithTheirOptions()
     {
-        var page = await Api.GetAsync<DesignReviewDto>(PageUrl);
+        var page = await Api.GetAsync<DesignReviewDto>($"api/projects/{SeedIds.Projects.Ship}/design/reviews/SHIP-104?name=review.html");
 
         page.Asks.Select(a => a.Ref).ShouldBe([SeedIds.DesignReview.DecisionD4, SeedIds.DesignReview.DecisionD5, SeedIds.DesignReview.QuestionQ2]);
         var d4 = page.Asks.Single(a => a.Ref == "D4");
@@ -30,7 +27,6 @@ public class DesignAsksTests : DesignAnswerFixture
     }
 
     [Test]
-    [Order(2)]
     public async Task Asks_WhenTheDesignNamesAMissingNumber_ShouldLeaveItOut()
     {
         var html = "<form data-lavish-question=\"D4\"></form><form data-lavish-question=\"D77\"></form><form data-lavish-question=\"Q88\"></form><form data-lavish-question=\"colour\"></form>";
@@ -44,16 +40,15 @@ public class DesignAsksTests : DesignAnswerFixture
     }
 
     [Test]
-    [Order(3)]
     public async Task Asks_WhenTheFeatureWithdrewTheDecision_ShouldLeaveItOut()
     {
-        await using (var connection = await OpenDatabaseAsync())
-        {
-            await Dapper.SqlMapper.ExecuteAsync(connection, "UPDATE decision SET state = 'withdrawn' WHERE work_item_id = @id AND number = 5", new { id = SeedIds.DesignReview.Feature });
-        }
+        var number = await RecordDecisionAsync();
+        var other = await RecordDecisionAsync();
+        await AddDesignAsync("withdrawn.html", $"D{number}", $"D{other}");
+        await WithdrawDecisionAsync(number);
 
-        var page = await Api.GetAsync<DesignReviewDto>(PageUrl);
+        var page = await Api.GetAsync<DesignReviewDto>($"api/projects/{SeedIds.Projects.Ship}/design/reviews/SHIP-104?name=withdrawn.html");
 
-        page.Asks.Select(a => a.Ref).ShouldBe(["D4", "Q2"]);
+        page.Asks.Select(a => a.Ref).ShouldBe([$"D{other}"]);
     }
 }

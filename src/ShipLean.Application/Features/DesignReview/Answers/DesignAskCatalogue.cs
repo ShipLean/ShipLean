@@ -25,6 +25,19 @@ public static class DesignAskCatalogue
         };
     }
 
+    // The ask among a design's asks that a ref names, tolerating case and leading zeros ("d04" is D4); null when the design names none such.
+    public static DesignAskDto? FindRef(IReadOnlyList<DesignAskDto> asks, string reference)
+    {
+        var text = reference.Trim();
+        if (text.Length < 2 || !int.TryParse(text.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number))
+        {
+            return null;
+        }
+
+        var kind = char.ToUpperInvariant(text[0]) switch { 'D' => DesignAskKind.Decision, 'Q' => DesignAskKind.Question, _ => (DesignAskKind?)null };
+        return kind is null ? null : asks.FirstOrDefault(a => a.Kind == kind && a.Number == number);
+    }
+
     private static DesignAskDto Of(DecisionDto decision)
     {
         var options = new List<DesignAskOptionDto> { new(Recommended, decision.Recommended) };

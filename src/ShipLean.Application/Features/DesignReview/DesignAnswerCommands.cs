@@ -13,12 +13,16 @@ namespace ShipLean.Application.Features.DesignReview;
 
 // POST api/work-items/{id}/design/answers. Access first, then the gate, then the answer. This is the only place an answer is recorded: the panel's Confirm calls
 // it, and a page cannot. The stored label for a D or Q ask is the ask's own option text, never what the page sent; own words are stored as the value itself.
-// A ref that is a decision or question on the Feature answers it through Asks' contracts first (a refusal there stores nothing); any other ref is only recorded.
+// A ref answers its ask only when the current live version of the design names it (the same Asks the panel lists) and the Feature has it: the write goes through
+// Asks' contracts first (a refusal there stores nothing). Any other ref, even a decision on the Feature the design does not name, is only recorded, as none.
+// A settled ask (decision confirmed or changed, question answered) is refused with Conflict and nothing is stored.
+// Asks' contracts own their transactions, so the ask write and the design_answer insert cannot share one: everything that can fail without the ask write
+// (validation, the page checks, the author lookup) runs first, and the ask write is the last step before the insert.
 [RegisterPerRequest]
 public sealed class DesignAnswerCommands(
     IProjectAccess access,
     IDesignReviewGate gate,
-    IItemAsks itemAsks,
+    IDesignAnswerReads reads,
     IDecisionAnswers decisions,
     IQuestionWrites questions,
     IDesignReviewEvents events,
@@ -30,6 +34,7 @@ public sealed class DesignAnswerCommands(
     IViewerZone viewerZone)
 {
     private const string PageSql = "SELECT name, design FROM attachment WHERE id = @attachmentId AND work_item_id = @workItemId";
+    private const string LiveSql = "SELECT design FROM attachment WHERE work_item_id = @workItemId AND name = @name AND archived_at IS NULL";
     private const string AuthorSql = "SELECT name FROM app_user WHERE id = @id";
 
     private const string InsertSql =
@@ -46,27 +51,37 @@ public sealed class DesignAnswerCommands(
         var (question, value) = Validate(request);
         await RequireDesignPageAsync(workItemId, request, cancellationToken);
 
-        var onFeature = question is null ? null : await itemAsks.GetAsync(workItemId, cancellationToken);
-        var ask = question is null || onFeature is null ? null : DesignAskCatalogue.Find(onFeature, question);
-        var (recordedAs, label) = ask is null || onFeature is null
+        var author = await ReadAuthorAsync(cancellationToken);
+        var ask = question is null ? null : DesignAskCatalogue.FindRef(await reads.AsksAsync(workItemId, request.DesignName, cancellationToken), question);
+        if (ask?.SettledLabel is not null)
+        {
+            throw ApiException.Conflict($"{ask.Ref} is already settled. Change it on the Feature.");
+        }
+
+        var (recordedAs, label) = ask is null
             ? (DesignAnswerRecord.None, Cut(request.Label, value))
-            : await AnswerAskAsync(workItemId, onFeature, ask, value, cancellationToken);
+            : await AnswerAskAsync(workItemId, ask, value, cancellationToken);
+        question = ask?.Ref ?? question;
 
         var now = clock.GetUtcNow();
         var id = Guid.NewGuid();
-        string author;
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
             await connection.ExecuteAsync(new CommandDefinition(
                 InsertSql,
                 new { id, workItemId, designName = request.DesignName, attachmentId = request.AttachmentId, question, value, label, recordedAs = recordedAs.ToString().ToLowerInvariant(), authorId = currentUser.Id, createdAt = now },
                 cancellationToken: cancellationToken));
-            author = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(AuthorSql, new { id = currentUser.Id }, cancellationToken: cancellationToken)) ?? string.Empty;
         }
 
         await events.ChangedAsync(projectId, workItemId, request.DesignName, DesignReviewChange.Answers, cancellationToken: cancellationToken);
         TrackConfirmed(projectId, recordedAs, started, now);
         return new DesignAnswerDto(id, question, value, label, recordedAs, author, DisplayDate.Relative(now, now, viewerZone.Zone), false);
+    }
+
+    private async Task<string> ReadAuthorAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await connection.ExecuteScalarAsync<string?>(new CommandDefinition(AuthorSql, new { id = currentUser.Id }, cancellationToken: cancellationToken)) ?? string.Empty;
     }
 
     private static (string? Question, string Value) Validate(DesignAnswerRequest request)
@@ -117,33 +132,43 @@ public sealed class DesignAnswerCommands(
         {
             throw ApiException.NotADesign("That file is not marked as a design to review.");
         }
-    }
 
-    private async Task<(DesignAnswerRecord RecordedAs, string Label)> AnswerAskAsync(Guid workItemId, ItemAsksDto onFeature, DesignAskDto ask, string value, CancellationToken cancellationToken)
-    {
-        var option = ask.Options.FirstOrDefault(o => o.Value == value);
-        if (ask.Kind == DesignAskKind.Question)
+        // The live row of that name must be there and still marked: an answer is not taken for a design that was deleted or unmarked since.
+        var live = await connection.QueryAsync<bool>(new CommandDefinition(LiveSql, new { workItemId, name = request.DesignName }, cancellationToken: cancellationToken));
+        var liveRows = live.ToList();
+        if (liveRows.Count == 0)
         {
-            if (ask.Options.Count > 0 && option is null)
-            {
-                throw ApiException.Validation($"That is not one of the options of {ask.Ref}.", "value");
-            }
-
-            await questions.AnswerAsync(workItemId, ask.Number, value, cancellationToken);
-            return (DesignAnswerRecord.Question, option?.Label ?? value);
+            throw ApiException.NotFound("There is no such design on this Feature.");
         }
 
+        if (!liveRows.All(d => d))
+        {
+            throw ApiException.NotADesign("That file is not marked as a design to review.");
+        }
+    }
+
+    private async Task<(DesignAnswerRecord RecordedAs, string Label)> AnswerAskAsync(Guid workItemId, DesignAskDto ask, string value, CancellationToken cancellationToken)
+    {
+        if (ask.Kind == DesignAskKind.Question)
+        {
+            // A question takes any text, as answer_decision's counterpart does: an option's text gets the option's label, anything else is the person's own words.
+            var chosen = ask.Options.FirstOrDefault(o => o.Value == value);
+            await questions.AnswerAsync(workItemId, ask.Number, value, cancellationToken);
+            return (DesignAnswerRecord.Question, chosen?.Label ?? value);
+        }
+
+        var option = ask.Options.FirstOrDefault(o => string.Equals(o.Value, value, StringComparison.OrdinalIgnoreCase));
         if (option is null && value.StartsWith(DesignAskCatalogue.AlternativePrefix, StringComparison.OrdinalIgnoreCase))
         {
             throw ApiException.Validation($"{ask.Ref} has no such alternative.", "value");
         }
 
-        await decisions.AnswerAsync(workItemId, DecisionAnswerOf(onFeature, ask, value, option), cancellationToken);
+        await decisions.AnswerAsync(workItemId, DecisionAnswerOf(ask, value, option), cancellationToken);
         return (DesignAnswerRecord.Decision, option?.Label ?? value);
     }
 
-    // A decision with `recommended` confirms when it is open and changes to recommended otherwise; `alternative:<n>` changes to that alternative; anything else is the person's own words (D9).
-    private static DecisionAnswer DecisionAnswerOf(ItemAsksDto onFeature, DesignAskDto ask, string value, DesignAskOptionDto? option)
+    // The ask is open here (a settled one was refused). `recommended` confirms it; `alternative:<n>` changes to that alternative; anything else is the person's own words (D9).
+    private static DecisionAnswer DecisionAnswerOf(DesignAskDto ask, string value, DesignAskOptionDto? option)
     {
         if (option is null)
         {
@@ -156,10 +181,7 @@ public sealed class DesignAnswerCommands(
             return new DecisionAnswer(ask.Number, DecisionAnswerAction.Change, AnswerKind.Alternative, index, null, null);
         }
 
-        var open = onFeature.Decisions.Any(d => d.Number == ask.Number && d.State == DecisionState.Open);
-        return open
-            ? new DecisionAnswer(ask.Number, DecisionAnswerAction.Confirm, null, null, null, null)
-            : new DecisionAnswer(ask.Number, DecisionAnswerAction.Change, AnswerKind.Recommended, null, null, null);
+        return new DecisionAnswer(ask.Number, DecisionAnswerAction.Confirm, null, null, null, null);
     }
 
     private void TrackConfirmed(Guid projectId, DesignAnswerRecord recordedAs, long started, DateTimeOffset now)
