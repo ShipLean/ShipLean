@@ -68,7 +68,7 @@ test('VersionGate_OnAPhoneRightAfterTheSwap_ShouldNotSayTheGonePartIsGoneBeforeT
   await page.getByTestId(ids.versionSwap).click();
   await expect(page.getByTestId(ids.versionBanner)).toContainText('v4 is here');
   await expect(page.getByTestId(ids.frame).contentFrame().locator('#answer')).toBeVisible();
-  await page.waitForTimeout(300);
+  await expect(page.getByTestId(ids.frame).contentFrame().locator('#log')).toContainText('"type":"track"');
   await expect(page.getByTestId(ids.card)).toBeVisible();
   await expect(page.getByTestId(ids.card)).not.toContainText("This part isn't in this version");
   await page.getByTestId(ids.frame).contentFrame().locator('#answer').dispatchEvent('click');
