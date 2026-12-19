@@ -113,7 +113,7 @@ export function NextBatchForm({ agent }: { agent: DesignAgentDto }) {
         aria-label="Message to the agent"
         rows={3}
         placeholder="Anything else for the agent? (optional)"
-        className={`${textareaClass} h-auto resize-none font-[family-name:var(--font-sans)] leading-snug touch:text-base`}
+        className={`${textareaClass} h-auto min-h-0 resize-none font-[family-name:var(--font-sans)] leading-snug touch:text-base`}
         value={message}
         onChange={(event) => setMessage(event.target.value)}
       />
