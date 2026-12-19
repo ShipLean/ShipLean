@@ -1,5 +1,8 @@
 import { ApiRequestError } from '@shiplean/core/api/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { projectsKey } from '../../queries/shared';
 import { isDesignDisabled } from '../design/designErrors';
 import { DesignOff } from '../design/DesignOff';
 import { useDesignFrame, useDesignReview } from './designReviewQueries';
@@ -36,8 +39,15 @@ export function DesignReviewPage({
   // An Inbox link opens the page with ?comment=<id>: that comment starts selected.
   const [search] = useSearchParams();
   useDesignReviewEvents(projectId, itemKey, name, review.data?.feature.id);
+  // Review turned off while the page was open: refresh the projects list, so the viewer drops to the plain frame (what a fresh load shows).
+  const queryClient = useQueryClient();
+  const reviewDisabled = isReviewDisabled(review.error);
+  useEffect(() => {
+    if (reviewDisabled) void queryClient.invalidateQueries({ queryKey: projectsKey });
+  }, [reviewDisabled, queryClient]);
 
-  if (isReviewDisabled(review.error) || isDesignDisabled(review.error)) return <DesignOff />;
+  if (reviewDisabled) return null;
+  if (isDesignDisabled(review.error)) return <DesignOff />;
   if (review.isError) {
     return (
       <div className="flex items-center gap-3 p-4">

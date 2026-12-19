@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { AppRoutes } from '../../../AppRoutes';
+import { designOnShell } from '../../design/ct/designShell';
+import { designTestIds } from '../../design/testIds';
 import { designReviewTestIds as ids } from '../testIds';
 import { ReviewHeaderHarness } from './ReviewHeaderHarness';
 import { reviewRoute, stubReview } from './stubReview';
@@ -85,4 +87,45 @@ test('ReviewHeader_WhenANewerVersionWaits_ShouldKeepTheShownVersionsLabel', asyn
   // The read moves to v4; the frame still shows v3 until the gate swaps it, so the header keeps v3 and its time.
   await component.getByTestId('read-v4').click();
   await expect(component.getByTestId(ids.version)).toHaveText('v3 · 09:30');
+});
+
+test('ReviewPage_WhenReviewIsTurnedOffUnderIt_ShouldFallBackToThePlainViewer', async ({
+  mount,
+  page,
+}) => {
+  await stubReview(page, 'rest');
+  // The review read is refused. The projects list says review is on until that refusal, and off for any read after it, so
+  // only a refetch the page itself asks for (the invalidation) can turn the viewer back to the plain frame.
+  let refused = false;
+  await page.route(
+    (url) => url.pathname === '/api/projects/p1/design/reviews/SHIP-104',
+    (route) => {
+      refused = true;
+      return route.fulfill({
+        status: 403,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'Design review is turned off for this project.',
+          code: 'design_review_disabled',
+        }),
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/projects',
+    (route) => {
+      if (!refused) return route.fallback();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          (designOnShell.projects ?? []).map((p) => ({ ...p, designReviewEnabled: false })),
+        ),
+      });
+    },
+  );
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await expect(page.getByTestId(designTestIds.mockupFrame)).toBeVisible();
+  await expect(page.getByTestId(designTestIds.designOff)).toHaveCount(0);
+  await expect(page.getByTestId(ids.page)).toHaveCount(0);
 });
