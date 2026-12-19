@@ -18,7 +18,8 @@ public class DesignUnmarkedTests : ApiFixture
             await connection.ExecuteAsync("UPDATE attachment SET screen_mockup = false WHERE id = @id", new { id = SeedIds.Design.ScreenDark });
         }
 
-        var reads = Host.Services.GetRequiredService<IDesignMockupReads>();
+        using var scope = Host.Services.CreateScope();
+        var reads = scope.ServiceProvider.GetRequiredService<IDesignMockupReads>();
         var all = await reads.UnmarkedAsync(SeedIds.Projects.Ship);
         var one = await reads.UnmarkedAsync(SeedIds.Projects.Ship, "SHIP-104");
 
@@ -35,7 +36,8 @@ public class DesignUnmarkedTests : ApiFixture
             await connection.ExecuteAsync("UPDATE attachment SET design = false WHERE id = @id", new { id = SeedIds.DesignReview.Page });
         }
 
-        var reads = Host.Services.GetRequiredService<IDesignMockupReads>();
+        using var scope = Host.Services.CreateScope();
+        var reads = scope.ServiceProvider.GetRequiredService<IDesignMockupReads>();
         var one = await reads.UnmarkedAsync(SeedIds.Projects.Ship, "SHIP-104");
         await using (var connection = await OpenDatabaseAsync())
         {

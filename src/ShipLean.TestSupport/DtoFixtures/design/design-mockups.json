@@ -37,6 +37,14 @@
           },
           "dark": null
         }
+      ],
+      "designs": [
+        {
+          "id": "00000009-0000-4000-8002-000000000004",
+          "name": "dashboard.html",
+          "openComments": 2,
+          "toAnswer": 2
+        }
       ]
     },
     {
@@ -53,7 +61,8 @@
       "pageCount": 1,
       "designCount": 0,
       "lastAddedLabel": "Fri 11 Dec",
-      "screens": []
+      "screens": [],
+      "designs": null
     }
   ],
   "counts": {

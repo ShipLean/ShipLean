@@ -4,6 +4,9 @@ import { routePath } from '../../../routes';
 import { MockupLabelPill } from '../MockupLabelPill';
 import { MockupScreenImage } from '../MockupScreenImage';
 import { designTestIds as ids } from '../testIds';
+import { DesignMarkIcon } from '../../designReview/DesignMarkIcon';
+import { designReviewTestIds } from '../../designReview/testIds';
+import { useDesignReviewOn } from '../../feature/mockups/useDesignReviewOn';
 import { mockupCounts } from './mockupsAddress';
 
 /** One Feature with marked files: label, key, title, counts, last added and a film of its first screens. Shipped and Dropped rows have the shorter film; Dropped fades it. */
@@ -14,6 +17,8 @@ export function MockupRow({
   projectKey: string;
   feature: DesignMockupFeatureDto;
 }) {
+  const reviewOn = useDesignReviewOn({ key: projectKey });
+  const chips = reviewOn ? (feature.designs ?? []) : [];
   const old = feature.label === 'shipped' || feature.label === 'dropped';
   const height = old ? 'h-[84px]' : 'h-[132px]';
   const more = feature.screenCount - feature.screens.length;
@@ -50,6 +55,44 @@ export function MockupRow({
           <span aria-hidden="true">·</span>
           <span>last added {feature.lastAddedLabel}</span>
         </span>
+        {chips.length > 0 ? (
+          <span
+            data-testid={designReviewTestIds.listDesignBadge}
+            className="flex flex-wrap gap-1.5"
+          >
+            {chips.map((design) => (
+              <Link
+                key={design.id}
+                data-testid={designReviewTestIds.listDesignChip}
+                to={routePath(
+                  'designMockup',
+                  { key: projectKey, itemKey: feature.key },
+                  { file: design.name },
+                )}
+                className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md border border-edge px-2.5 py-1 text-[length:var(--text-sm)] text-ink hover:bg-signal-soft touch:min-h-[var(--touch-target)]"
+              >
+                <span aria-hidden="true" className="text-signal">
+                  <DesignMarkIcon />
+                </span>
+                <span className="truncate font-medium">{design.name}</span>
+                <span
+                  data-testid={designReviewTestIds.listDesignComments}
+                  className="text-[length:var(--text-xs)] text-ink-muted"
+                >
+                  {design.openComments === 0 ? 'No open comments' : `${design.openComments} open`}
+                </span>
+                {design.toAnswer > 0 ? (
+                  <span
+                    data-testid={designReviewTestIds.listDesignToAnswer}
+                    className="text-[length:var(--text-xs)] text-caution"
+                  >
+                    {design.toAnswer} to answer
+                  </span>
+                ) : null}
+              </Link>
+            ))}
+          </span>
+        ) : null}
       </div>
       <div
         data-testid={ids.listRowFilm}

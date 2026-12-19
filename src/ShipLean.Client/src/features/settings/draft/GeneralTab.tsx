@@ -122,7 +122,13 @@ export function GeneralTab({
       </Panel>
       <HolidaysPanel {...tab} />
       <SeverityWeightsPanel {...tab} />
-      <DesignPanel projectKey={project.key} {...tab} />
+      <DesignPanel
+        projectKey={project.key}
+        agent={
+          agentConnections.find((c) => c.id === tab.draft.agentConnectionId && !c.archived)?.name
+        }
+        {...tab}
+      />
       <Panel title="Meetings" badge="Admins only" testId={settingsTestIds.meetingsPanel}>
         <div className="grid gap-1 text-[length:var(--text-sm)]">
           <label className="flex items-center gap-2 font-medium text-ink">

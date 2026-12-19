@@ -1,5 +1,6 @@
 import { api } from './client';
 import type { AttachmentDto } from './attachments';
+import type { DesignVersionDto } from './designReview';
 import type { StateRef } from './refs';
 
 /** How a Feature's mock-ups are labelled on Design › Mock-ups (C#: MockupLabel). */
@@ -26,6 +27,20 @@ export interface MockupPageDto {
   sizeBytes: number;
   design: boolean;
   openComments: number;
+  /** The screen mock-up mark (a page can be both a screen mock-up and a design); the server always sends it. */
+  screenMockup: boolean;
+  /** A design's version as the review page shows it; null for a page that is not a design. */
+  version: DesignVersionDto | null;
+  /** The design's asks still to answer; 0 for a page that is not a design. */
+  toAnswer: number;
+}
+
+/** One design on a Feature's row of Design › Mock-ups. */
+export interface DesignMockupLinkDto {
+  id: string;
+  name: string;
+  openComments: number;
+  toAnswer: number;
 }
 
 /** One row of Design › Mock-ups. `screens` holds the first 8. */
@@ -41,6 +56,8 @@ export interface DesignMockupFeatureDto {
   screens: MockupScreenDto[];
   /** How many of its pages are designs. */
   designCount: number;
+  /** Its designs, one chip each; null when design review is off. */
+  designs: DesignMockupLinkDto[] | null;
 }
 
 export interface DesignMockupCountsDto {

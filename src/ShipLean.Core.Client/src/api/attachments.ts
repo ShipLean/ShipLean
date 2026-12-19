@@ -58,7 +58,13 @@ export interface AttachmentCheckRequest {
 
 /** One outcome per requested file, in request order. `message` is '' when the outcome needs none. */
 export interface AttachmentCheckDto {
-  files: { name: string; outcome: AttachmentOutcome; message: string }[];
+  files: {
+    name: string;
+    outcome: AttachmentOutcome;
+    message: string;
+    design: boolean;
+    nextVersion: number | null;
+  }[];
 }
 
 /** GET /api/attachments/{id}/markdown. `siblings` are the item's other Markdown files. */

@@ -1,10 +1,15 @@
 using System.Net;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using ShipLean.Application.Fakes.Blobs;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Design;
+using ShipLean.Contracts.Attachments;
+using ShipLean.Contracts.Blobs;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
+using ShipLean.LocalEnvironment.Blobs;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
@@ -19,6 +24,12 @@ namespace ShipLean.WebApi.Tests.Design;
 public class DesignMockupsApiTests : ApiFixture
 {
     private static readonly string ShipList = $"api/projects/{SeedIds.Projects.Ship}/design/mockups";
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddSingleton<IBlobStore, InMemoryBlobStore>();
+
+    // SHIP-104's seeded design review.html: the reads open its bytes to count what is left to answer.
+    [OneTimeSetUp]
+    public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());
 
     private async Task<ArrangedProject> ArrangeAsync(bool designOn = true)
     {

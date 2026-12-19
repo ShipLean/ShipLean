@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { useDesignMockups } from '../designQueries';
 import { designTestIds } from '../testIds';
+import { useDesignReviewOn } from '../../feature/mockups/useDesignReviewOn';
 import { MockupRow } from './MockupRow';
 import { MockupsToolbar } from './MockupsToolbar';
 import { parseMockupsLabel, withMockupsLabel } from './mockupsAddress';
@@ -9,6 +10,7 @@ import { parseMockupsLabel, withMockupsLabel } from './mockupsAddress';
 /** Design › Mock-ups: the label filter (kept in `?label=`), one row per Feature with marked files, and a footer line. */
 export function DesignMockupsList({ project }: { project: ProjectDto }) {
   const mockups = useDesignMockups(project.id);
+  const reviewOn = useDesignReviewOn({ id: project.id });
   const [params, setParams] = useSearchParams();
   if (mockups.data === undefined) return null;
   // A ?label= with no rows under it (it has no filter button) falls back to All, so the filter and the list agree.
@@ -19,6 +21,7 @@ export function DesignMockupsList({ project }: { project: ProjectDto }) {
     <div className="-m-4 flex flex-col">
       <MockupsToolbar
         counts={mockups.data.counts}
+        reviewOn={reviewOn}
         label={label}
         onLabel={(next) => setParams(withMockupsLabel(params, next))}
       />
@@ -40,7 +43,7 @@ export function DesignMockupsList({ project }: { project: ProjectDto }) {
           className="m-0 text-[length:var(--text-xs)] text-ink-muted"
         >
           The label is the Feature’s state. To add one, attach a picture or an HTML page to a
-          Feature and mark it as a screen mock-up.
+          Feature and mark it as a screen mock-up{reviewOn ? ' or as a design to review' : ''}.
         </p>
       </div>
     </div>

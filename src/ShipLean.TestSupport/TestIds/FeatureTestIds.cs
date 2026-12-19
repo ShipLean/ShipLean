@@ -143,6 +143,7 @@ public static class FeatureTestIds
 
     // Design › Mock-ups: the rail group, the strip and the drop dialog's tick
     public const string RailGroupMockup = "feature-rail-group-mockup";
+    public const string RailGroupDesign = "feature-rail-group-design";
     public const string RailItemMockupToggle = "feature-rail-item-mockup-toggle";
     public const string RailMockupHint = "feature-rail-mockup-hint";
     public const string RailMockupMore = "feature-rail-mockup-more";

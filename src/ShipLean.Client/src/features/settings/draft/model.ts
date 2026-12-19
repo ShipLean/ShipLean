@@ -39,6 +39,7 @@ export interface SettingsDraft {
   bugSeverityWeights: Record<SeverityKey, string>;
   meetingsEnabled: boolean;
   designEnabled: boolean;
+  designReviewEnabled: boolean;
   members: DraftMember[];
   velocityWindow: string;
   velocityOverride: string;
@@ -58,6 +59,7 @@ export type DraftField =
   | 'repoUrl'
   | 'repoBaseBranch'
   | 'holidayCountry'
+  | 'designReviewEnabled'
   | `bugSeverityWeight-${SeverityKey}`
   | 'velocityWindow'
   | 'velocityOverride'
@@ -98,6 +100,7 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
     },
     meetingsEnabled: settings.general.meetingsEnabled,
     designEnabled: settings.general.designEnabled,
+    designReviewEnabled: settings.general.designReviewEnabled,
     members: settings.members.map((m) => ({
       email: m.email,
       user: m.user,
@@ -230,6 +233,7 @@ export function toPut(draft: SettingsDraft, parsed: ParsedDraft): ProjectSetting
       bugSeverityWeights: parsed.bugSeverityWeights,
       meetingsEnabled: draft.meetingsEnabled,
       designEnabled: draft.designEnabled,
+      designReviewEnabled: draft.designReviewEnabled,
     },
     members: draft.members.filter((m) => !m.removed).map((m) => ({ email: m.email, role: m.role })),
     sprints: {
@@ -282,6 +286,7 @@ export function rebase(
       bugSeverityWeights: mine('bugSeverityWeights'),
       meetingsEnabled: mine('meetingsEnabled'),
       designEnabled: mine('designEnabled'),
+      designReviewEnabled: mine('designReviewEnabled'),
       velocityWindow: mine('velocityWindow'),
       velocityOverride: mine('velocityOverride'),
       sprintNaming: mine('sprintNaming'),
@@ -322,6 +327,9 @@ export function changesBetween(
   }
   if (base.designEnabled !== draft.designEnabled) {
     changes.push({ tab: 'general', label: 'Design' });
+  }
+  if (base.designReviewEnabled !== draft.designReviewEnabled) {
+    changes.push({ tab: 'general', label: 'Design review' });
   }
   for (const member of draft.members) {
     const saved = base.members.find((m) => m.user.id === member.user.id);

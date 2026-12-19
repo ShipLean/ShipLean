@@ -122,4 +122,11 @@ export const designReviewTestIds = {
   featureDesignComments: 'design-review-feature-design-comments',
   settingsSwitch: 'design-review-settings-switch',
   settingsSwitchNote: 'design-review-settings-switch-note',
+  attachDesignVersion: 'design-review-attach-design-version',
+  featureDesignReview: 'design-review-feature-design-review',
+  featureDesignVersion: 'design-review-feature-design-version',
+  featureDesignToAnswer: 'design-review-feature-design-to-answer',
+  listDesignChip: 'design-review-list-design-chip',
+  listDesignToAnswer: 'design-review-list-design-to-answer',
+  settingsAgentLine: 'design-review-settings-agent-line',
 } as const;
