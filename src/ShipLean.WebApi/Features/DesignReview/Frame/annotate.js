@@ -4,8 +4,8 @@
 // Uses only `sl` from bridge.js. There is no comment box here: ShipLean draws the card outside the frame.
 (function () {
   const LIMITS = { selector: 1000, name: 200, quote: 500, snippet: 2000 };
-  const CONTROLS =
-    "[data-sl-annotate],a[href],button,input,select,textarea,option,optgroup,label,summary,[role='button'],[contenteditable]:not([contenteditable='false']),[data-lavish-action],[data-lavish-question]";
+  // Links stay controls (a[href] is not Lavish's rule, ShipLean's: a plain click on a link follows it). The native and ARIA widget list is Lavish's.
+  const CONTROLS = "[data-sl-annotate],a[href],[data-lavish-action],[data-lavish-question]";
   const ACCENT = '#2f5bd8';
 
   let picking = true;
@@ -14,6 +14,9 @@
   let hovered = null;
   let pinList = [];
   let tracked = null; // { key, anchor }
+  let pinData = []; // the pins the panel last sent: { id, n, on, anchor }
+  let lastReport = '';
+  let lastSelection = '';
 
   // ---- text helpers -------------------------------------------------------------------------------------------------------------------
 
@@ -111,9 +114,15 @@
     return parts.join(' > ');
   }
 
+  // The part's own data-name or id, else the nearest ancestor's.
   function nameOf(el) {
-    const name = el.getAttribute('data-name') || el.id || '';
-    return name ? cut(name, LIMITS.name) : null;
+    for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+      const name = node.getAttribute('data-name') || node.id || '';
+      if (name) {
+        return cut(name, LIMITS.name);
+      }
+    }
+    return null;
   }
 
   function anchorOfElement(el) {
@@ -169,7 +178,19 @@
     return null;
   }
 
-  // The part an anchor names in this version, or null. Text anchors must still hold their quote; element anchors their text.
+  // The first place the quote (whitespace-tolerant) occurs in the element's text, as a range, or null.
+  function findQuote(el, quote) {
+    const words = quote.split(' ').filter(Boolean);
+    if (!words.length) {
+      return null;
+    }
+    const pattern = new RegExp(words.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('\\s+'));
+    const match = pattern.exec(el.textContent || '');
+    return match ? rangeFor(el, match.index, match.index + match[0].length) : null;
+  }
+
+  // The part an anchor names in this version, or null. A text anchor is found when its quote is still at its offsets or anywhere in the
+  // element's text; an element anchor is found when its selector still matches.
   function resolve(anchor) {
     let el = null;
     try {
@@ -182,13 +203,11 @@
     }
     if (anchor.textStart !== null && anchor.textEnd !== null) {
       const range = rangeFor(el, anchor.textStart, anchor.textEnd);
-      if (!range || (anchor.quote && squash(range.toString()).indexOf(anchor.quote) < 0)) {
-        return null;
+      if (range && (!anchor.quote || squash(range.toString()).indexOf(anchor.quote) >= 0)) {
+        return { el: el, range: range };
       }
-      return { el: el, range: range };
-    }
-    if (anchor.quote && squash(el.textContent).indexOf(anchor.quote) < 0) {
-      return null;
+      const moved = anchor.quote ? findQuote(el, anchor.quote) : null;
+      return moved ? { el: el, range: moved } : null;
     }
     return { el: el, range: null };
   }
@@ -230,6 +249,9 @@
       el.style.left = r.right + 'px';
       el.style.top = r.top + 'px';
       el.addEventListener('click', function (event) {
+        if (!event.isTrusted) {
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         sl.send('pin', { id: pin.id });
@@ -289,8 +311,26 @@
 
   // ---- picking ------------------------------------------------------------------------------------------------------------------------
 
+  // Lavish's isNativeInteractiveControl: native controls, and ARIA widgets unless the target is a link inside the widget.
+  function isNativeInteractiveControl(el) {
+    if (!el || !el.closest) {
+      return false;
+    }
+    if (el.closest("button,input,select,textarea,option,optgroup,label,summary,[contenteditable]:not([contenteditable='false'])")) {
+      return true;
+    }
+    const widget = el.closest(
+      "[role='button'],[role='checkbox'],[role='combobox'],[role='menuitem'],[role='menuitemcheckbox'],[role='menuitemradio'],[role='option'],[role='radio'],[role='switch'],[role='tab'],[role='treeitem']",
+    );
+    if (!widget) {
+      return false;
+    }
+    const link = el.closest('a[href]');
+    return !(link && widget.contains(link));
+  }
+
   function isControl(el) {
-    return !!(el && el.closest && el.closest(CONTROLS));
+    return !!(el && el.closest && (el.closest(CONTROLS) || isNativeInteractiveControl(el)));
   }
 
   function elementOf(node) {
@@ -303,12 +343,19 @@
   function pickElement(target) {
     let el = target;
     if (el.closest && el.ownerSVGElement) {
-      el = el.ownerSVGElement;
+      // Inside an SVG: the closest node with an id or data-name, else the whole <svg>.
+      const svg = el.ownerSVGElement;
+      let node = el;
+      while (node && node !== svg && !(node.id || node.getAttribute('data-name'))) {
+        node = node.parentElement;
+      }
+      el = node && node !== svg ? node : svg;
     }
     if (el === document.documentElement || el === document.body) {
       return;
     }
     picked = { el: el, range: null };
+    lastSelection = '';
     draw();
     sl.send('picked', { anchor: anchorOfElement(el), rect: rectOf(picked) });
   }
@@ -354,8 +401,14 @@
       return false;
     }
     picked = { el: ancestor, range: range.cloneRange() };
+    const anchor = anchorOfRange(ancestor, picked.range, text);
+    const key = JSON.stringify(anchor);
+    if (key === lastSelection) {
+      return true; // the same selection again (a click inside it): not a new pick
+    }
+    lastSelection = key;
     draw();
-    sl.send('picked', { anchor: anchorOfRange(ancestor, picked.range, text), rect: rectOf(picked) });
+    sl.send('picked', { anchor: anchor, rect: rectOf(picked) });
     return true;
   }
 
@@ -390,7 +443,7 @@
   document.addEventListener(
     'mouseup',
     function (event) {
-      if (!picking || isControl(event.target)) {
+      if (!picking || !event.isTrusted || isControl(event.target)) {
         return;
       }
       if (pickSelection()) {
@@ -402,7 +455,7 @@
   document.addEventListener(
     'click',
     function (event) {
-      if (!picking || isControl(event.target)) {
+      if (!picking || !event.isTrusted || isControl(event.target)) {
         return;
       }
       event.preventDefault();
@@ -423,20 +476,23 @@
     if (!picking) {
       hovered = null;
       picked = null;
+      lastSelection = '';
       draw();
     }
   });
 
   sl.on('clear', function () {
     picked = null;
+    lastSelection = '';
     draw();
   });
 
-  sl.on('pins', function (data) {
+  // Resolves the current pin set against the document as it is now: fills pinList and returns the found and missing ids.
+  function resolvePins() {
     const found = [];
     const missing = [];
     pinList = [];
-    (Array.isArray(data.pins) ? data.pins : []).forEach(function (pin) {
+    pinData.forEach(function (pin) {
       const part = pin.anchor ? resolve(pin.anchor) : null;
       if (part) {
         found.push(pin.id);
@@ -445,9 +501,35 @@
         missing.push(pin.id);
       }
     });
+    return { found: found, missing: missing };
+  }
+
+  sl.on('pins', function (data) {
+    pinData = Array.isArray(data.pins) ? data.pins : [];
+    const report = resolvePins();
+    lastReport = JSON.stringify(report);
     draw();
-    sl.send('pins', { found: found, missing: missing });
+    sl.send('pins', report);
   });
+
+  // A page that redraws itself (innerHTML) detaches the parts the pins held: watch the document, throttled, and report when the set changes.
+  let watchTimer = 0;
+  function onMutation() {
+    if (watchTimer || !pinData.length) {
+      return;
+    }
+    watchTimer = setTimeout(function () {
+      watchTimer = 0;
+      const report = resolvePins();
+      draw();
+      const json = JSON.stringify(report);
+      if (json !== lastReport) {
+        lastReport = json;
+        sl.send('pins', report);
+      }
+    }, 200);
+  }
+  new MutationObserver(onMutation).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true });
 
   sl.on('track', function (data) {
     tracked = data.key === null || data.key === undefined ? null : { key: data.key, anchor: data.anchor };

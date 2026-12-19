@@ -15,14 +15,22 @@ namespace ShipLean.AcceptanceTests.Lanes.DesignReview;
 public class AnnotateScriptTests : DesignReviewSeededTest
 {
     private const string Name = "annotate.html";
-    private const string Listener = "window.__msgs = []; window.addEventListener('message', e => { if (e.data && e.data.sl === 1) window.__msgs.push(e.data); });";
+    // Top-level the page is its own parent, so what the frame posts to `parent` comes back to its own handlers (a pins report would reset its pins
+    // and be sent again, without end). The recorder is first, both are capture listeners, and the second stops the frame-to-parent shapes only.
+    private const string Listener =
+        "window.__msgs = []; window.addEventListener('message', e => { if (e.data && e.data.sl === 1) window.__msgs.push(e.data); }, true);" +
+        "window.addEventListener('message', e => { if (e.data && e.data.sl === 1 && ('found' in e.data || e.data.type === 'pin')) e.stopImmediatePropagation(); }, true);";
 
     private static readonly string Design =
         "<!doctype html><html><body style=\"margin:0;font:16px sans-serif\">" +
-        "<div id=\"opt-card\" data-testid=\"card\" data-name=\"Option card\" style=\"margin:40px;padding:20px;width:300px;border:1px solid #888\">Finish setting up card</div>" +
+        "<div id=\"opt-card\" data-testid=\"card\" data-name=\"Option card\" style=\"margin:40px;padding:20px;width:300px;border:1px solid #888\">Finish setting up <span data-testid=\"card-child\">card</span></div>" +
         "<p data-testid=\"para\" style=\"margin:40px\">Pick this exact sentence of words to quote.</p>" +
         "<form style=\"margin:40px\" onsubmit=\"return false\"><input type=\"radio\" name=\"r\" data-testid=\"radio\"> <a href=\"#top\" data-testid=\"link\">a link</a> " +
         "<button type=\"submit\" data-testid=\"submit\">Send</button></form>" +
+        "<svg width=\"200\" height=\"60\" style=\"margin:40px\"><g id=\"node-a\"><rect data-testid=\"node\" x=\"0\" y=\"0\" width=\"100\" height=\"40\" fill=\"#ccc\"/></g><rect data-testid=\"bare\" x=\"110\" y=\"0\" width=\"60\" height=\"40\" fill=\"#999\"/></svg>" +
+        "<div role=\"tab\" data-testid=\"tab\" onclick=\"window.tabRan = 1\" style=\"margin:40px;width:100px\">Tab</div>" +
+        "<p id=\"edit\" style=\"margin:40px\">beta gamma delta</p>" +
+        "<div id=\"redraw\" style=\"margin:40px\"><span id=\"inner\">Drawn part</span></div>" +
         "<section id=\"long\" data-testid=\"long\" style=\"margin:40px\">" + new string('x', 3000) + "</section>" +
         "<div style=\"height:2000px\"></div></body></html>";
 
@@ -51,7 +59,7 @@ public class AnnotateScriptTests : DesignReviewSeededTest
         var card = Page.GetByTestId("card");
         var box = (await card.BoundingBoxAsync())!;
 
-        await card.ClickAsync();
+        await card.ClickAsync(new LocatorClickOptions { Position = new Position { X = 5, Y = 5 } });
 
         var picked = await WaitForAsync("m.type === 'picked'");
         var anchor = picked.GetProperty("anchor");
@@ -80,6 +88,79 @@ public class AnnotateScriptTests : DesignReviewSeededTest
     }
 
     [Test]
+    public async Task Click_WhenOnADiagramNodeWithAnId_ShouldPickTheNode()
+    {
+        await OpenAsync();
+
+        await Page.GetByTestId("node").ClickAsync();
+
+        var anchor = (await WaitForAsync("m.type === 'picked'")).GetProperty("anchor");
+        anchor.GetProperty("selector").GetString().ShouldBe("g#node-a");
+        anchor.GetProperty("name").GetString().ShouldBe("node-a");
+    }
+
+    [Test]
+    public async Task Click_WhenOnADiagramPartWithNoId_ShouldPickTheSvg()
+    {
+        await OpenAsync();
+
+        await Page.GetByTestId("bare").ClickAsync();
+
+        (await WaitForAsync("m.type === 'picked'")).GetProperty("anchor").GetProperty("snippet").GetString().ShouldStartWith("<svg");
+    }
+
+    [Test]
+    public async Task Click_WhenOnAnAriaWidget_ShouldRunThePagesHandlerAndNotPick()
+    {
+        await OpenAsync();
+
+        await Page.GetByTestId("tab").ClickAsync();
+        await Page.GetByTestId("card").ClickAsync();
+
+        await WaitForAsync("m.type === 'picked'");
+        (await Page.EvaluateAsync<int>("() => window.tabRan")).ShouldBe(1);
+        (await Page.EvaluateAsync<int>("() => window.__msgs.filter(m => m.type === 'picked').length")).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Click_WhenOnAnUnnamedChild_ShouldNameItAfterTheNearestAncestor()
+    {
+        await OpenAsync();
+
+        await Page.GetByTestId("card-child").ClickAsync();
+
+        (await WaitForAsync("m.type === 'picked'")).GetProperty("anchor").GetProperty("name").GetString().ShouldBe("Option card");
+    }
+
+    [Test]
+    public async Task Click_WhenUntrusted_ShouldNotPick()
+    {
+        await OpenAsync();
+
+        await Page.EvaluateAsync("() => document.querySelector('[data-testid=card]').click()");
+        await Page.GetByTestId("long").ClickAsync();
+
+        await WaitForAsync("m.type === 'picked'");
+        (await Page.EvaluateAsync<int>("() => window.__msgs.filter(m => m.type === 'picked').length")).ShouldBe(1);
+        (await Page.EvaluateAsync<string>("() => window.__msgs.find(m => m.type === 'picked').anchor.selector")).ShouldBe("section#long");
+    }
+
+    [Test]
+    public async Task Select_WhenTheSameSelectionIsClickedAgain_ShouldNotSendItTwice()
+    {
+        await OpenAsync();
+        var para = Page.GetByTestId("para");
+
+        await para.ClickAsync(new LocatorClickOptions { ClickCount = 3 });
+        await WaitForAsync("m.type === 'picked' && m.anchor.textStart !== null");
+        await Page.Mouse.UpAsync(); // a further mouseup over the same text, with the selection still live
+        await Page.GetByTestId("long").ClickAsync(); // a marker after the repeat
+
+        await WaitForAsync("m.type === 'picked' && m.anchor.textStart === null");
+        (await Page.EvaluateAsync<int>("() => window.__msgs.filter(m => m.type === 'picked' && m.anchor.textStart !== null).length")).ShouldBe(1);
+    }
+
+    [Test]
     public async Task Select_WhenText_ShouldSendTheRangeAndQuote()
     {
         await OpenAsync();
@@ -88,7 +169,7 @@ public class AnnotateScriptTests : DesignReviewSeededTest
 
         var picked = await WaitForAsync("m.type === 'picked' && m.anchor.textStart !== null");
         var anchor = picked.GetProperty("anchor");
-        anchor.GetProperty("selector").GetString().ShouldBe("html > body > p");
+        anchor.GetProperty("selector").GetString().ShouldBe("html > body > p:nth-of-type(1)");
         anchor.GetProperty("quote").GetString().ShouldBe("Pick this exact sentence of words to quote.");
         anchor.GetProperty("textStart").GetInt32().ShouldBe(0);
         anchor.GetProperty("textEnd").GetInt32().ShouldBe("Pick this exact sentence of words to quote.".Length);
@@ -123,6 +204,78 @@ public class AnnotateScriptTests : DesignReviewSeededTest
     }
 
     [Test]
+    public async Task Pins_ShouldBeDrawnAtThePartsTopRightAndClickable()
+    {
+        await OpenAsync();
+        var box = (await Page.GetByTestId("card").BoundingBoxAsync())!;
+
+        await SendPinsAsync();
+        await WaitForAsync("m.type === 'pins' && Array.isArray(m.found)");
+
+        var x = box.X + box.Width;
+        var y = box.Y;
+        (await Page.EvaluateAsync<bool>($"() => document.elementFromPoint({x.ToString(System.Globalization.CultureInfo.InvariantCulture)}, {y.ToString(System.Globalization.CultureInfo.InvariantCulture)}).hasAttribute('data-sl-annotate')")).ShouldBeTrue();
+        await Page.Mouse.ClickAsync(x, y);
+
+        var pin = await WaitForAsync("m.type === 'pin'");
+        pin.GetProperty("id").GetString().ShouldBe("here");
+        (await Page.EvaluateAsync<int>("() => window.__msgs.filter(m => m.type === 'picked').length")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Pins_WhenWordsAreAddedBeforeAQuote_ShouldKeepTheTextCommentFound()
+    {
+        await OpenAsync();
+        await Page.EvaluateAsync("() => { document.getElementById('edit').textContent = 'New words. beta gamma delta'; }");
+
+        await SendTextPinAsync("gamma");
+
+        var report = await WaitForAsync("m.type === 'pins' && Array.isArray(m.found)");
+        report.GetProperty("found").EnumerateArray().Select(x => x.GetString()).ShouldBe(["t"]);
+    }
+
+    [Test]
+    public async Task Pins_WhenTheQuoteIsGoneFromTheElement_ShouldReportTheTextCommentMissing()
+    {
+        await OpenAsync();
+        await Page.EvaluateAsync("() => { document.getElementById('edit').textContent = 'beta delta'; }");
+
+        await SendTextPinAsync("gamma");
+
+        var report = await WaitForAsync("m.type === 'pins' && Array.isArray(m.found)");
+        report.GetProperty("missing").EnumerateArray().Select(x => x.GetString()).ShouldBe(["t"]);
+    }
+
+    [Test]
+    public async Task Pins_WhenAnElementsTextChanged_ShouldKeepItFound()
+    {
+        await OpenAsync();
+        await Page.EvaluateAsync("() => { document.getElementById('opt-card').textContent = 'Renamed card'; }");
+
+        await SendPinsAsync();
+
+        var report = await WaitForAsync("m.type === 'pins' && Array.isArray(m.found)");
+        report.GetProperty("found").EnumerateArray().Select(x => x.GetString()).ShouldBe(["here"]);
+    }
+
+    [Test]
+    public async Task Pins_WhenThePageRedrawsTheAnchoredPart_ShouldReportAgain()
+    {
+        await OpenAsync();
+        await Page.EvaluateAsync("() => window.postMessage({ sl: 1, type: 'pins', pins: [{ id: 'r', n: 1, on: false, anchor: { selector: '#inner', name: null, textStart: null, textEnd: null, quote: '', snippet: '' } }] }, '*')");
+        var first = await WaitForAsync("m.type === 'pins' && Array.isArray(m.found)");
+        first.GetProperty("found").EnumerateArray().Select(x => x.GetString()).ShouldBe(["r"]);
+        await Page.EvaluateAsync("() => { window.__msgs.length = 0; document.getElementById('redraw').innerHTML = ''; }");
+
+        var gone = await WaitForAsync("m.type === 'pins' && m.missing.includes('r')");
+        gone.GetProperty("found").GetArrayLength().ShouldBe(0);
+        await Page.EvaluateAsync("() => { window.__msgs.length = 0; document.getElementById('redraw').innerHTML = '<span id=\"inner\">Drawn again</span>'; }");
+
+        var back = await WaitForAsync("m.type === 'pins' && m.found.includes('r')");
+        back.GetProperty("missing").GetArrayLength().ShouldBe(0);
+    }
+
+    [Test]
     public async Task Track_WhenScrolled_ShouldReportTheNewRect()
     {
         await OpenAsync();
@@ -150,6 +303,9 @@ public class AnnotateScriptTests : DesignReviewSeededTest
     }
 
     private const string CardAnchor = "{ selector: '#opt-card', name: 'Option card', textStart: null, textEnd: null, quote: 'Finish setting up card', snippet: '' }";
+
+    private Task SendTextPinAsync(string quote) => Page.EvaluateAsync(
+        "() => window.postMessage({ sl: 1, type: 'pins', pins: [{ id: 't', n: 1, on: false, anchor: { selector: '#edit', name: null, textStart: 6, textEnd: 11, quote: '" + quote + "', snippet: '' } }] }, '*')");
 
     private Task SendPinsAsync() => Page.EvaluateAsync(
         "() => window.postMessage({ sl: 1, type: 'pins', pins: [" +
