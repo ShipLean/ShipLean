@@ -27,6 +27,8 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     setTrackedRect,
     setSelectedGone,
     trackedRect,
+    awaitingRect,
+    setAwaitingRect,
     addChoice,
     pending,
     frameReady,
@@ -72,6 +74,8 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
       switch (message.type) {
         case 'ready':
           setReadySrc(src);
+          setAwaitingRect(true);
+          setTrackedRect(null);
           bumpFrameReady();
           break;
         case 'choice': {
@@ -85,12 +89,14 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
         }
         case 'picked':
           setPick(message);
+          setAwaitingRect(false);
           setTrackedRect(message.rect);
           setSelectedGone(false);
           openComments();
           break;
         case 'rect':
           if (message.key === tracked.current) {
+            setAwaitingRect(false);
             setTrackedRect(message.rect);
             setSelectedGone(message.rect === null);
           }
@@ -119,6 +125,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     addChoice,
     setPick,
     setTrackedRect,
+    setAwaitingRect,
     setSelectedGone,
     setMissingIds,
     setSelectedId,
@@ -127,7 +134,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
 
   useEffect(() => {
     if (ready) send({ sl: 1, type: 'mode', on: mode });
-  }, [ready, mode, send]);
+  }, [ready, frameReady, mode, send]);
 
   // The settled asks and the picks waiting for Confirm, on every new document and every change, whatever tab or sheet is open.
   const answersMap = useMemo(
@@ -155,7 +162,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
         on: comment.id === selectedId,
       }));
     send({ sl: 1, type: 'pins', pins });
-  }, [ready, review.comments, selectedId, send]);
+  }, [ready, frameReady, review.comments, selectedId, send]);
 
   // The part the card is on: the picked one, else the selected comment's (its thread opens on a card beside it). The selected
   // comment is keyed by its anchor's text so a refetch of the same comment doesn't re-track.
@@ -181,7 +188,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
       send({ sl: 1, type: 'track', key: null });
       send({ sl: 1, type: 'clear' });
     }
-  }, [ready, pick, selectedKey, send, setTrackedRect, setSelectedGone]);
+  }, [ready, frameReady, pick, selectedKey, send, setTrackedRect, setSelectedGone]);
 
   return (
     <div data-testid={ids.frameHost} className="relative size-full">
@@ -193,11 +200,13 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
         src={src}
         className="size-full rounded-[var(--radius-md)] border border-edge bg-white touch:rounded-none touch:border-0"
       />
-      {!touch && (pick !== null || (selectedAnchor !== null && trackedRect !== null)) && (
-        <CardHost rect={trackedRect} gone={pick !== null && trackedRect === null}>
-          <CommentCard gone={pick !== null && trackedRect === null} />
-        </CardHost>
-      )}
+      {!touch &&
+        !awaitingRect &&
+        (pick !== null || (selectedAnchor !== null && trackedRect !== null)) && (
+          <CardHost rect={trackedRect} gone={pick !== null && trackedRect === null}>
+            <CommentCard gone={pick !== null && trackedRect === null} />
+          </CardHost>
+        )}
     </div>
   );
 }

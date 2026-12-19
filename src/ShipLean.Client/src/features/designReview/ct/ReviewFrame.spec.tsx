@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { AppRoutes } from '../../../AppRoutes';
 import { designReviewTestIds as ids } from '../testIds';
-import { reviewRoute, stubReview } from './stubReview';
+import { FIXTURE_PAGE, replaceInPage, reviewRoute, stubReview } from './stubReview';
 
 // A `pins` message with a pin on (the `mode` message also says "on", so match inside the pins line).
 const PIN_ON = /"type":"pins".*"on":true\}/;
@@ -30,7 +30,8 @@ test('ReviewFrame_WhenAMessageComesFromAnotherWindow_ShouldIgnoreIt', async ({ m
   // Messages arrive in order: once the frame's own pin message has been handled, the forged one before it has been too.
   await frame.locator('#send-pin').click();
   await expect(frame.locator('#log')).toContainText(PIN_ON);
-  await expect(page.getByTestId(ids.card)).toHaveCount(0);
+  // The pin's own thread card may show (the page answers its track), but the forged pick didn't make a draft.
+  await expect(page.getByTestId(ids.cardQuote)).toHaveCount(0);
   // The same kind of message from the frame is accepted.
   await frame.locator('#send-picked').click();
   await expect(page.getByTestId(ids.card)).toBeVisible();
@@ -99,4 +100,33 @@ test('ReviewFrame_WhenAPinIsClicked_ShouldSwitchToTheCommentsTab', async ({ moun
   await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
   await page.getByTestId(ids.frame).contentFrame().locator('#send-pin').click();
   await expect(page.getByTestId(ids.tabComments)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('ReviewFrame_WhenTheFrameSaysReadyAgain_ShouldHideTheCardUntilTheFirstRect', async ({
+  mount,
+  page,
+}) => {
+  // This page holds back the answer to `track` until its button is pressed, and can say `ready` again like a reload at the same URL.
+  const held = replaceInPage(
+    replaceInPage(
+      replaceInPage(
+        FIXTURE_PAGE,
+        '<pre id="log">',
+        '<button id="reready" type="button">reready</button><button id="answer" type="button">answer</button><pre id="log">',
+      ),
+      "post({ type: 'rect', key: e.data.key, rect: RECT, vh: 600 })",
+      '(window.lastKey = e.data.key)',
+    ),
+    "post({ type: 'ready' });",
+    "document.getElementById('reready').onclick = () => post({ type: 'ready' });\ndocument.getElementById('answer').onclick = () => post({ type: 'rect', key: window.lastKey, rect: { x: 20, y: 20, w: 50, h: 20 }, vh: 600 });\npost({ type: 'ready' });",
+  );
+  await stubReview(page, 'rest', { framePage: held });
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  const frame = page.getByTestId(ids.frame).contentFrame();
+  await frame.locator('#send-picked').click();
+  await expect(page.getByTestId(ids.card)).toBeVisible();
+  await frame.locator('#reready').click();
+  await expect(page.getByTestId(ids.card)).toHaveCount(0);
+  await frame.locator('#answer').click();
+  await expect(page.getByTestId(ids.card)).toBeVisible();
 });

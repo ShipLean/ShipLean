@@ -158,7 +158,7 @@ const c4 = (): DesignCommentDto =>
 export const V4_MISSING_IDS = ['c2', 'c4'];
 
 const agentResolved = (n: number) => ({
-  by: 'Claude',
+  by: 'Claude Code',
   byAgent: true,
   inVersion: 4,
   label: `${String(n * 10)}m ago`,
@@ -302,6 +302,12 @@ export const reviewStates: Record<ReviewStateName, () => DesignReviewDto> = {
 const readReads = (state: ReviewStateName): DesignReviewDto[] =>
   state === 'ready' ? [reviewStates.ready(), v4Read()] : [reviewStates[state]()];
 
+/** `page.replace(from, to)` that throws when `from` is not in the page, so a fixture change fails loudly instead of doing nothing. */
+export function replaceInPage(page: string, from: string, to: string): string {
+  if (!page.includes(from)) throw new Error(`The fixture page has no "${from}" to replace.`);
+  return page.replace(from, to);
+}
+
 /** The page the frame serves: sends `ready`, and a `picked` (its rect far outside the frame) or a `pin` on a button; logs what the parent sends. */
 export const FIXTURE_PAGE = `<!doctype html><html><body style="font-family:sans-serif">
 <h1 id="title">Fixture design</h1>
@@ -312,6 +318,10 @@ export const FIXTURE_PAGE = `<!doctype html><html><body style="font-family:sans-
 const post = (m) => parent.postMessage({ sl: 1, ...m }, '*');
 document.getElementById('send-picked').onclick = () => post({ type: 'picked', anchor: { selector: '#title', name: null, textStart: null, textEnd: null, quote: 'Fixture design', snippet: '<h1>Fixture design</h1>' }, rect: { x: 99999, y: 99999, w: 50, h: 20 } });
 document.getElementById('send-pin').onclick = () => post({ type: 'pin', id: '${REVIEW_PIN_ID}' });
+// Like the real bridge: a track is answered with the part's rect (null when the page has no such part), pins with the ids it has no part for.
+const RECT = { x: 99999, y: 99999, w: 50, h: 20 };
+const MISSING = [];
+addEventListener('message', (e) => { if (e.source === parent && e.data && e.data.type === 'track' && e.data.key) post({ type: 'rect', key: e.data.key, rect: RECT, vh: 600 }); if (e.source === parent && e.data && e.data.type === 'pins') post({ type: 'pins', found: [], missing: MISSING }); });
 addEventListener('message', (e) => { if (e.source !== parent || !e.data || e.data.sl !== 1) return; document.getElementById('log').textContent += JSON.stringify(e.data) + '\\n'; });
 post({ type: 'ready' });
 </script></body></html>`;

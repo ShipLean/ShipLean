@@ -4,7 +4,14 @@ import { AppRoutes } from '../../../AppRoutes';
 import { stubHub } from '../../retros/ct/retroFixtures';
 import { designReviewTestIds as ids } from '../testIds';
 import { CommentsVersionHarness } from '../ct/CommentsVersionHarness';
-import { reviewRoute, reviewStates, stubComment, stubReview } from '../ct/stubReview';
+import {
+  FIXTURE_PAGE,
+  replaceInPage,
+  reviewRoute,
+  reviewStates,
+  stubComment,
+  stubReview,
+} from '../ct/stubReview';
 
 const fromFrame = (page: Page, message: Record<string, unknown>) =>
   page
@@ -42,8 +49,15 @@ test('CommentsTab_WhenACommentIsSelected_ShouldHighlightItInTheList', async ({ m
   await expect(row(page, 'Say which steps').getByTestId(ids.pinNumber)).toHaveText('3');
 });
 
+// A page that answers neither `track` nor `pins`, so the test's own reports are the only ones.
+const QUIET = replaceInPage(
+  replaceInPage(FIXTURE_PAGE, "post({ type: 'rect', key: e.data.key, rect: RECT, vh: 600 })", '0'),
+  "post({ type: 'pins', found: [], missing: MISSING })",
+  '0',
+);
+
 test('CommentsTab_WhenTheFrameReportsMissing_ShouldListItAsOutdated', async ({ mount, page }) => {
-  await stubReview(page, 'v4');
+  await stubReview(page, 'v4', { framePage: QUIET });
   await open(page, mount);
   await expect(page.getByTestId(ids.outdatedRow)).toHaveCount(0);
   await fromFrame(page, { type: 'pins', found: ['c3'], missing: ['c4'] });
