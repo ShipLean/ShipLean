@@ -18,12 +18,13 @@ const tinyButton =
 type Editor = 'change' | 'discuss' | null;
 
 // Above 900px a row follows decisions.html .ar (a 28 × 20 badge, the actions beside the first two lines, everything
-// under the question in its column). At 900px and below it keeps the touch layout it had (SHIP-2548: phones don't change).
+// under the question in its column). At 900px and below the actions take their own line under the question, as a
+// question row's do, so a long question is not squeezed into the width the buttons leave.
 const rowClass = {
   desktop:
     'grid grid-cols-[30px_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-0.5 border-t border-edge/60 p-2 first:border-t-0',
   touch:
-    'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-b border-edge/60 py-2 last:border-b-0',
+    'grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 border-b border-edge/60 py-2 last:border-b-0',
 };
 const badgeClass =
   'row-span-3 mt-px grid h-5 w-7 place-items-center rounded-sm border font-[family-name:var(--font-mono)] text-[length:var(--text-2xs)] leading-none font-semibold';
@@ -174,6 +175,7 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
         {decision.label}
       </span>
       <span
+        data-testid={ids.decisionQuestion}
         className={
           touch
             ? withdrawn
@@ -187,7 +189,7 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
       <span
         className={
           touch
-            ? 'flex items-center gap-1.5'
+            ? 'col-start-2 flex flex-wrap items-center gap-1.5'
             : 'col-start-3 row-span-2 row-start-1 flex items-center gap-1'
         }
       >
@@ -247,7 +249,7 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
       {touch ? (
         <span
           data-testid={ids.decisionAnswer}
-          className={`col-start-2 col-span-2 flex flex-wrap items-center gap-1.5 ${withdrawn ? 'text-ink-muted line-through' : ''}`}
+          className={`col-start-2 flex flex-wrap items-center gap-1.5 ${withdrawn ? 'text-ink-muted line-through' : ''}`}
         >
           <span className="text-[length:var(--text-xs)] text-ink-muted no-underline">
             {withdrawn ? 'Was' : 'Answer'}
@@ -274,7 +276,7 @@ export function DecisionRow({ item, asks, decision }: AsksRegionProps & { decisi
       )}
       <span
         data-testid={ids.decisionState}
-        className={`col-start-2 flex flex-wrap items-center gap-1.5 text-[length:var(--text-xs)] text-ink-muted ${touch ? 'col-span-2' : ''}`}
+        className={`col-start-2 flex flex-wrap items-center gap-1.5 text-[length:var(--text-xs)] text-ink-muted`}
       >
         <StateLine decision={decision} />
         {hasHistory ? (

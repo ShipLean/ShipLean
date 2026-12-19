@@ -25,6 +25,7 @@ export const asksTestIds = {
   // Decision rows
   decisionRow: 'asks-decision-row',
   decisionLabel: 'asks-decision-label',
+  decisionQuestion: 'asks-decision-question',
   decisionAnswer: 'asks-decision-answer',
   decisionTag: 'asks-decision-tag',
   decisionState: 'asks-decision-state',
