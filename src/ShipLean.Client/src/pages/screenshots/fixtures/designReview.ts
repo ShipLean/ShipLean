@@ -1,6 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { Page } from 'playwright';
 import type { DesignMockupFeatureDto, DesignMockupsDto } from '@shiplean/core/api/design';
+import type { DesignCommentDto, DesignReviewDto } from '@shiplean/core/api/designReview';
+import {
+  REVIEW_DESIGN,
+  REVIEW_ITEM,
+  REVIEW_PROJECT,
+  reviewStates,
+  stubReview,
+  type ReviewStateName,
+} from '../../../features/designReview/ct/stubReview';
+import { mockups } from '../../../features/feature/mockups/ct/stubMockups';
 import { mockupFeatures } from './design';
 
 // The design under review in the page shots (design/screens/design-assets/setup-choices.html, cut down to the parts the
@@ -32,7 +43,7 @@ section{margin-top:26px;display:grid;gap:12px}.q{display:flex;gap:10px;align-ite
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.opt{display:grid;gap:8px;padding:14px;background:var(--p);border:1px solid var(--e);border-radius:10px;cursor:pointer}
 .opt:has(:checked){border-color:var(--s)}.x{display:grid;gap:7px}.n{font-weight:700}.cost{color:var(--m)}.card{border:1px solid var(--e);border-radius:8px;padding:8px 10px;background:var(--g)}
 .go{display:flex;align-items:center;gap:12px;min-height:34px}.go button{border:0;border-radius:8px;background:var(--s);color:#fff;font:600 13px/1 system-ui;padding:10px 15px}
-.txt{width:100%;border:1px solid var(--e);border-radius:8px;background:var(--p);color:inherit;font:inherit;padding:9px 11px}
+.ph{display:grid;gap:5px;width:230px;padding:10px;border:3px solid var(--i);border-radius:18px;background:var(--p);font-size:11px}.row{display:grid;border:1px solid var(--e);border-radius:6px;padding:4px 7px;font-weight:600}small{color:var(--m);font-weight:400;display:block}.txt{width:100%;border:1px solid var(--e);border-radius:8px;background:var(--p);color:inherit;font:inherit;padding:9px 11px}
 </style></head><body>
 <h1 id="title">First-run setup: three things to settle</h1>
 <p class="lede" id="lede">A new person signs in on their phone and walks through five short steps. Every step can be skipped. ${version === 3 ? '<span id="lede-2">These choices change what they see first and what happens to the steps they skip.</span>' : 'The choices below settle what they see first.'}</p>
@@ -44,7 +55,7 @@ ${form(
     'recommended',
     'A card on Recordings',
     'Skipped steps wait on a card where people already look.',
-    '<span class="card" id="shot-card">Finish setting up ×</span>',
+    `<span class="ph"><b>Recordings</b><span class="card" id="shot-card"><b>Finish setting up</b><small>Optional · ${version === 3 ? '<span id="two-min">about 2 minutes each</span>' : 'quick to finish'}</small></span><span class="row">Clean-up<small>Tidy transcripts after upload</small></span><span class="row">Speakers and your voice<small>So your name goes on your lines</small></span><span class="row">Vocabulary<small>Names and terms you use</small></span><span class="row">Quick start<small>Record from the lock screen</small></span></span>`,
   ) +
     option(
       'D4',
@@ -53,7 +64,7 @@ ${form(
       '<span id="cost-settings">Cost: most people won’t open Settings, so the steps are lost.</span>',
     ),
 )}
-<p class="lede" id="cost-card">${version === 3 ? 'Each skipped step takes <span id="two-min">about 2 minutes each</span> to finish later.' : 'Each skipped step is quick to finish later.'}</p></section>
+<p class="lede" id="cost-card">${version === 3 ? 'Each skipped step takes about 2 minutes to finish later.' : 'Each skipped step is quick to finish later.'}</p></section>
 <section id="first"><div class="q"><span class="b">D5</span><h2>What does the first step show?</h2></div>
 ${form('D5', option('D5', 'recommended', 'The language picker', 'Choose once, then it is out of the way.') + option('D5', 'alternative:1', 'The microphone check', 'People know it works before they start.'))}</section>
 <section id="admin"><div class="q"><span class="b">Q2</span><h2>What should an admin see at the end that other people don’t?</h2></div>
@@ -86,3 +97,98 @@ export const reviewMockupsList: DesignMockupsDto = {
   ],
   counts: { all: 20, proposed: 2, inProgress: 1, shipped: 16, dropped: 1 },
 };
+
+// The mock-up's comments anchor to parts of the page above: the stub's anchors name text the page does not have (an offset past the
+// part's text, a 500-character stub quote), so pins 1 and 2 would not resolve. Each is cut to the part and quote the page really has.
+const pageAnchors: Record<string, Partial<DesignCommentDto['anchor']>> = {
+  c1: {
+    selector: '#shot-card',
+    textStart: null,
+    textEnd: null,
+    quote: '',
+    snippet: '<span id="shot-card">Finish setting up</span>',
+  },
+  c2: {
+    selector: '#two-min',
+    name: 'about 2 minutes each',
+    textStart: 0,
+    textEnd: 20,
+    quote: 'about 2 minutes each',
+    snippet: '<span id="two-min">about 2 minutes each</span>',
+  },
+  c3: { selector: '#cost-settings', textStart: null, textEnd: null, quote: '' },
+  c4: {
+    selector: '#lede-2',
+    textStart: 0,
+    textEnd: 41,
+    quote: 'These choices change what they see first',
+  },
+};
+const people: Record<string, string> = {
+  'Mei Tanaka': 'Mei Lin',
+  'Tom Reyes': 'Tom Okafor',
+  Claude: 'Claude Code',
+  'Priya Shah-Okonkwo-Ramanathan of the Platform Experience Group': 'Priya Shah',
+};
+const named = (author: string) => people[author] ?? author;
+const onPage = (read: DesignReviewDto): DesignReviewDto => ({
+  ...read,
+  design: { ...read.design, uploadedBy: named(read.design.uploadedBy ?? '') },
+  comments: read.comments.map((comment) => ({
+    ...comment,
+    author: named(comment.author),
+    replies: comment.replies.map((reply) => ({ ...reply, author: named(reply.author) })),
+    body:
+      comment.id === 'c2'
+        ? 'Where does this come from? I’d drop it unless we’ve timed it.'
+        : comment.body,
+    anchor: { ...comment.anchor, ...pageAnchors[comment.id] },
+  })),
+});
+
+/** `stubReview` with the page's own anchors, plus a second HTML page and nineteen screens on the Feature, so the header shows Pictures. */
+export async function stubReviewShot(page: Page, state: ReviewStateName, framePage: string) {
+  const reads = (state === 'ready' ? ['ready', 'v4'] : [state]) as ReviewStateName[];
+  const calls = await stubReview(page, state, { framePage });
+  let read = 0;
+  await page.route(
+    (url) => url.pathname === `/api/projects/${REVIEW_PROJECT}/design/reviews/${REVIEW_ITEM}`,
+    (route) => {
+      const body = onPage(reviewStates[reads[Math.min(read, reads.length - 1)]!]());
+      read += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(body),
+      });
+    },
+  );
+  await page.route(`**/api/projects/${REVIEW_PROJECT}/design/mockups/${REVIEW_ITEM}`, (route) => {
+    const feature = mockups(19, 0);
+    const pageOf = (id: string, name: string, design: boolean, openComments: number) => ({
+      id,
+      name,
+      sizeBytes: 1200,
+      design,
+      openComments,
+      screenMockup: false,
+      version: null,
+      toAnswer: 0,
+    });
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ...feature,
+        id: 'f1',
+        key: REVIEW_ITEM,
+        title: 'Phone: first-run setup wizard and grouped Settings',
+        pages: [
+          pageOf('att-3', REVIEW_DESIGN, true, 3),
+          pageOf('att-8', 'setup-wizard.html', false, 0),
+        ],
+      }),
+    });
+  });
+  return calls;
+}

@@ -5,7 +5,6 @@ import {
   REVIEW_DESIGN,
   reviewOnShell,
   reviewRoute,
-  stubReview,
   type ReviewStateName,
 } from '../../features/designReview/ct/stubReview';
 import { featureTestIds } from '../../features/feature/testIds';
@@ -16,7 +15,7 @@ import { stubHub } from '../../features/retros/ct/retroFixtures';
 import { settingsTestIds } from '../../features/settings/testIds';
 import { markedAttachments } from './fixtures/design';
 import { checkoutV2, stubFeaturePage } from './fixtures/feature';
-import { designPage, reviewMockupsList } from './fixtures/designReview';
+import { designPage, reviewMockupsList, stubReviewShot } from './fixtures/designReview';
 import { projectSettings } from './fixtures/workItemSettings';
 import { stubShell } from './shellStub';
 import { pageShots, type Page } from './shoot';
@@ -54,7 +53,7 @@ const reviewShot = (
   route: reviewRoute(),
   shell: true,
   arrange: async (page: Page) => {
-    await stubReview(page, state, { framePage: designPage(version) });
+    await stubReviewShot(page, state, designPage(version));
   },
   ready: frameReady,
   act,
@@ -100,7 +99,7 @@ pageShots([
     route: reviewRoute(),
     shell: false,
     arrange: async (page: Page) => {
-      await stubReview(page, 'ready', { framePage: designPage(3) });
+      await stubReviewShot(page, 'ready', designPage(3));
       const hub = await stubHub(page);
       await page.exposeFunction('pushVersion', () =>
         hub.push({
@@ -134,6 +133,8 @@ pageShots([
     async (page) => {
       await tab(ids.tabComments, ids.bodyComments)(page);
       await expect(page.getByTestId(ids.outdatedRow).first()).toBeVisible();
+      await page.getByTestId(ids.pinRow).first().click();
+      await expect(page.getByTestId(ids.card)).toBeVisible();
     },
     4,
   ),
