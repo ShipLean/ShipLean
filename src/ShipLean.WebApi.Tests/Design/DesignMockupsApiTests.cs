@@ -51,12 +51,12 @@ public class DesignMockupsApiTests : ApiFixture
     private static string Url(ArrangedProject project, string? key = null) => $"api/projects/{project.Id}/design/mockups{(key is null ? "" : "/" + key)}";
 
     [Test]
-    public async Task DesignMockups_WhenOn_ShouldListShip104AsProposedWithOneScreenAndOnePage()
+    public async Task DesignMockups_WhenOn_ShouldListShip104AsProposedWithOneScreenAndTwoPages()
     {
         var list = await Api.GetAsync<DesignMockupsDto>(ShipList);
 
         var row = list.Features.ShouldHaveSingleItem();
-        (row.Key, row.Label, row.ScreenCount, row.PageCount).ShouldBe(("SHIP-104", MockupLabel.Proposed, 1, 1));
+        (row.Key, row.Label, row.ScreenCount, row.PageCount).ShouldBe(("SHIP-104", MockupLabel.Proposed, 1, 2));
         (row.Screens[0].Name, row.Screens[0].Dark is not null).ShouldBe(("dashboard-light.png", true));
         list.Counts.ShouldBe(new DesignMockupCountsDto(1, 1, 0, 0, 0));
     }
@@ -111,12 +111,24 @@ public class DesignMockupsApiTests : ApiFixture
     }
 
     [Test]
+    public async Task DesignMockups_WhenAFeatureHasADesign_ShouldListItWithItsOpenComments()
+    {
+        var list = await Api.GetAsync<DesignMockupsDto>(ShipList);
+        var feature = await Api.GetAsync<FeatureMockupsDto>($"{ShipList}/SHIP-104");
+
+        list.Features.Single(f => f.Key == "SHIP-104").DesignCount.ShouldBe(1);
+        var design = feature.Pages.Single(p => p.Name == "review.html");
+        (design.Id, design.Design, design.OpenComments).ShouldBe((SeedIds.DesignReview.Page, true, 1));
+        feature.Pages.Single(p => p.Name == "dashboard.html").Design.ShouldBeFalse();
+    }
+
+    [Test]
     public async Task FeatureMockups_WhenShip104_ShouldPairLightAndDark()
     {
         var feature = await Api.GetAsync<FeatureMockupsDto>($"{ShipList}/SHIP-104");
 
         feature.Label.ShouldBe(MockupLabel.Proposed);
-        feature.Pages.Select(p => p.Name).ShouldBe(["dashboard.html"]);
+        feature.Pages.Select(p => p.Name).ShouldBe(["dashboard.html", "review.html"]);
         var screen = feature.Screens.ShouldHaveSingleItem();
         (screen.Name, screen.Light.Name, screen.Dark!.Name).ShouldBe(("dashboard-light.png", "dashboard-light.png", "dashboard-dark.png"));
         screen.Light.Url.ShouldBe($"/api/attachments/{SeedIds.Design.ScreenLight}/content");
