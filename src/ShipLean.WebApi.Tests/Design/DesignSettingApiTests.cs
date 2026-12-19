@@ -74,6 +74,38 @@ public class DesignSettingApiTests : ApiFixture
     }
 
     [Test]
+    public async Task Settings_WhenDesignTurnedOffWithReviewOn_ShouldKeepReviewSavedAndNotTrack()
+    {
+        var project = await ArrangeAsync();
+        using var on = await PutAsync(project, await LoadAsync(project), true, designReviewEnabled: true);
+        on.StatusCode.ShouldBe(HttpStatusCode.OK, await on.Content.ReadAsStringAsync());
+        int ReviewChanges() => Recorder.Events.Count(e => e.Name == UsageEventNames.DesignReviewSettingChanged && e.ProjectId == project.Id);
+        ReviewChanges().ShouldBe(1);
+
+        using var off = await PutAsync(project, await LoadAsync(project), false, designReviewEnabled: true);
+
+        off.StatusCode.ShouldBe(HttpStatusCode.OK, await off.Content.ReadAsStringAsync());
+        var general = (await LoadAsync(project)).General;
+        (general.DesignEnabled, general.DesignReviewEnabled).ShouldBe((false, true));
+        ReviewChanges().ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Settings_WhenDesignTurnedOffWithReviewOn_ShouldShowReviewOffInTheShellSummary()
+    {
+        var project = await ArrangeAsync();
+        using var on = await PutAsync(project, await LoadAsync(project), true, designReviewEnabled: true);
+        on.StatusCode.ShouldBe(HttpStatusCode.OK, await on.Content.ReadAsStringAsync());
+        using var off = await PutAsync(project, await LoadAsync(project), false, designReviewEnabled: true);
+        off.StatusCode.ShouldBe(HttpStatusCode.OK, await off.Content.ReadAsStringAsync());
+
+        var summary = (await Api.GetAsync<List<ProjectSummaryDto>>("api/projects")).Single(p => p.Id == project.Id);
+
+        (summary.DesignEnabled, summary.DesignReviewEnabled).ShouldBe((false, false));
+        (await LoadAsync(project)).General.DesignReviewEnabled.ShouldBeTrue();
+    }
+
+    [Test]
     public async Task Settings_WhenDesignOff_ShouldRefuseTurningDesignReviewOn()
     {
         var project = await ArrangeAsync();

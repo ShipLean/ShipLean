@@ -5,6 +5,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Design;
+using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
 using ShipLean.WebApi.Features.Mcp.Contracts;
@@ -18,7 +19,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Design;
 [McpServerToolType]
 internal sealed class DesignMockupsTool(
     ProjectResolver projects, IProjectAccess access, IDesignMockupReads reads, IAttachmentStore attachments, IAgentAddresses addresses,
-    ITransferTokens transfers, ICurrentUser currentUser, ICurrentAgent agent, CaptureSupport support)
+    ITransferTokens transfers, IDesignReviewGate reviewGate, ICurrentUser currentUser, ICurrentAgent agent, CaptureSupport support)
 {
     [McpServerTool(Name = "design_mockups"), McpScope(McpScopes.Read)]
     [Description("See a project's screen mock-ups (Design › Mock-ups). With no item: one line per Feature that has marked files (key, state, label Proposed, In progress, Shipped or Dropped, screens, pages, designs, last added). With item: that Feature's marked HTML pages, including designs to review, and pictures (light and dark pictures paired), each page with design (true for a design to review) and open_comments, each with a short-lived download_url (10 minutes, reusable: curl -o <file> '<url>'). With unmarked true: the pictures and HTML pages on Features that are not marked yet, grouped by Feature, to audit and then mark with mark_attachment. It fails with design_disabled when the project has Design off.")]
@@ -51,12 +52,12 @@ internal sealed class DesignMockupsTool(
         }
 
         var feature = await reads.FeatureAsync(resolved.Id, itemKey, cancellationToken);
-        var files = await FilesAsync(feature, cancellationToken);
+        var files = await FilesAsync(feature, await reviewGate.IsEnabledAsync(resolved.Id, cancellationToken), cancellationToken);
         var result = new DesignMockupsResult(resolved.Key, openUrl, Feature: files);
         return CaptureSupport.Reply(result, $"{feature.Key} ({LabelText(feature.Label)}): {files.Pages.Count} pages and {files.Screens.Count} screens. Download links last 10 minutes.");
     }
 
-    private async Task<DesignMockupsFeatureFiles> FilesAsync(FeatureMockupsDto feature, CancellationToken cancellationToken)
+    private async Task<DesignMockupsFeatureFiles> FilesAsync(FeatureMockupsDto feature, bool review, CancellationToken cancellationToken)
     {
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
         if ((feature.Pages.Count > 0 || feature.Screens.Count > 0) && RequestOrigin.HostIsClusterService(issuer))
@@ -77,7 +78,7 @@ internal sealed class DesignMockupsTool(
         var pages = new List<DesignMockupsFile>();
         foreach (var page in feature.Pages)
         {
-            pages.Add(await LinkAsync(page.Id, page.Name, page.Design, page.OpenComments));
+            pages.Add(await LinkAsync(page.Id, page.Name, review ? page.Design : null, review ? page.OpenComments : null));
         }
 
         var screens = new List<DesignMockupsScreen>();

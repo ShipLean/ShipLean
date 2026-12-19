@@ -39,7 +39,7 @@ public sealed class ShellReads(NpgsqlDataSource dataSource, ICurrentUser current
         var recent = await RecentAsync(connection, cancellationToken);
         return [.. rows
             .OrderBy(row => recent.IndexOf(row.Id) is var at and >= 0 ? at : int.MaxValue)
-            .Select(row => new ProjectSummaryDto(row.Id, row.Key, row.Name, row.Role, row.MemberCount, row.IsOnlyAdmin, row.MeetingsEnabled, row.DesignEnabled, row.DesignReviewEnabled))];
+            .Select(row => new ProjectSummaryDto(row.Id, row.Key, row.Name, row.Role, row.MemberCount, row.IsOnlyAdmin, row.MeetingsEnabled, row.DesignEnabled, row.DesignEnabled && row.DesignReviewEnabled))];
     }
 
     public async Task<ProjectDto> ByKeyAsync(string key, IProjectAccess access, CancellationToken cancellationToken)

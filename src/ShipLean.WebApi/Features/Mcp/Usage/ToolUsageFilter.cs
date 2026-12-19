@@ -19,6 +19,9 @@ public static class ToolUsageFilter
 {
     private const string UnknownErrorCode = "internal_error";
 
+    // A tool sets this request item to report a different catalogue event than its ToolUsageMap entry (mark_attachment with only a design mark).
+    public const string EventItem = "shiplean.mcp.usage-event";
+
     public static McpRequestHandler<CallToolRequestParams, CallToolResult> Apply(McpRequestHandler<CallToolRequestParams, CallToolResult> next)
         => async (request, cancellationToken) =>
         {
@@ -66,6 +69,11 @@ public static class ToolUsageFilter
 
             var authorization = request.User.FindFirstValue(AgentClaims.AuthorizationClaim);
             var agentId = authorization ?? $"gw-{userId}";
+            if (services.GetService<ICurrentRequest>()?.Items?.TryGetValue(EventItem, out var overridden) == true && overridden is string named)
+            {
+                eventName = named;
+            }
+
             var agent = services.GetRequiredService<ICurrentAgent>();
             var scope = services.GetRequiredService<IUsageScope>();
             var time = services.GetRequiredService<TimeProvider>();

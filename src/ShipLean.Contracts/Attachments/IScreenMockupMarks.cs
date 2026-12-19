@@ -4,5 +4,5 @@ namespace ShipLean.Contracts.Attachments;
 // a name with no live file reports Error "not_found", a refusal reports its validation message, and the rest are still applied.
 public interface IScreenMockupMarks
 {
-    Task<IReadOnlyList<ScreenMockupMarkResult>> SetAsync(Guid workItemId, IReadOnlyList<string> names, bool? screenMockup, CancellationToken cancellationToken = default, bool? design = null);
+    Task<IReadOnlyList<ScreenMockupMarkResult>> SetAsync(Guid workItemId, IReadOnlyList<string> names, bool? screenMockup, bool? design = null, CancellationToken cancellationToken = default);
 }

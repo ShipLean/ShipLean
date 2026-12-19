@@ -2,10 +2,12 @@ using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Blobs;
+using ShipLean.Contracts.Usage;
 using ShipLean.LocalEnvironment.Blobs;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.TestSupport.Usage;
 using ShipLean.WebApi.Tests.Mcp.Transport;
 
 namespace ShipLean.WebApi.Tests.Mcp.Design;
@@ -71,9 +73,83 @@ public class DesignMockupToolsTests : McpFixture
     {
         var key = await FeatureAsync();
 
+        await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"m.html","content_type":"text/html","base64":"{{Html}}"}""");
+
         var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), "mark_attachment", $$"""{"item":"{{key}}","names":["m.html"]}""");
 
         reply.IsToolError().ShouldBeTrue(reply.Body);
+        var error = reply.Structured().GetProperty("error");
+        (error.GetProperty("code").GetString(), error.GetProperty("field").GetString()).ShouldBe(("validation", "screen_mockup"));
+    }
+
+    [Test]
+    public async Task MarkAttachment_WhenBothMarksOnAPicture_ShouldRefuseAndLeaveItUnmarked()
+    {
+        var key = await FeatureAsync();
+        var added = await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"home.png","content_type":"image/png","base64":"{{Png}}"}""");
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), "mark_attachment", $$"""{"item":"{{key}}","names":["home.png"],"screen_mockup":true,"design":true}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        var id = added.GetProperty("attachment_id").GetGuid();
+        (await MarkAsync(id), await DesignMarkAsync(id)).ShouldBe((false, false));
+    }
+
+    [Test]
+    public async Task MarkAttachment_WhenMixedMarks_ShouldWordTheSummaryFromTheLines()
+    {
+        var key = await FeatureAsync();
+        await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"w.html","content_type":"text/html","base64":"{{Html}}","screen_mockup":true}""");
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        var designOnly = await CallToolAsync(token, "mark_attachment", $$"""{"item":"{{key}}","names":["w.html"],"screen_mockup":false,"design":true}""");
+        var unmarkDesign = await CallToolAsync(token, "mark_attachment", $$"""{"item":"{{key}}","names":["w.html"],"screen_mockup":true,"design":false}""");
+        var bothOff = await CallToolAsync(token, "mark_attachment", $$"""{"item":"{{key}}","names":["w.html"],"screen_mockup":false,"design":false}""");
+
+        designOnly.ResultText().ShouldContain("1 of 1 files marked on");
+        unmarkDesign.ResultText().ShouldContain("1 of 1 files marked on");
+        bothOff.ResultText().ShouldContain("1 of 1 files unmarked on");
+    }
+
+    [Test]
+    public async Task MarkAttachment_WhenOnlyDesignGiven_ShouldTrackDesignMarkedNotMockupMarked()
+    {
+        var key = await FeatureAsync();
+        await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"t.html","content_type":"text/html","base64":"{{Html}}"}""");
+        var events = (RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>();
+        var designBefore = events.Events.Count(e => e.Name == UsageEventNames.AttachmentDesignMarked);
+        var mockupBefore = events.Events.Count(e => e.Name == UsageEventNames.AttachmentMockupMarked);
+
+        await ToolAsync("mark_attachment", $$"""{"item":"{{key}}","names":["t.html"],"design":true}""");
+        await ToolAsync("mark_attachment", $$"""{"item":"{{key}}","names":["t.html"],"screen_mockup":true}""");
+
+        events.Events.Count(e => e.Name == UsageEventNames.AttachmentDesignMarked).ShouldBe(designBefore + 1);
+        events.Events.Count(e => e.Name == UsageEventNames.AttachmentMockupMarked).ShouldBe(mockupBefore + 1);
+    }
+
+    [Test]
+    public async Task DesignMockups_WhenReviewOff_ShouldLeaveDesignAndOpenCommentsOutOfThePages()
+    {
+        await SetReviewAsync(false);
+        try
+        {
+            var result = await ToolAsync("design_mockups", """{"item":"SHIP-104"}""");
+
+            var pages = result.GetProperty("feature").GetProperty("pages").EnumerateArray().ToList();
+            pages.ShouldNotBeEmpty();
+            pages.Count(page => page.EnumerateObject().Any(p => p.Name is "design" or "open_comments")).ShouldBe(0);
+            pages.Select(page => page.GetProperty("name").GetString()).ShouldBe(["dashboard.html"]);
+        }
+        finally
+        {
+            await SetReviewAsync(true);
+        }
+    }
+
+    private async Task SetReviewAsync(bool on)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE project SET design_review_enabled = @on WHERE id = @id", new { on, id = SeedIds.Projects.Ship });
     }
 
     [Test]
