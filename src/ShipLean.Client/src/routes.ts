@@ -166,6 +166,8 @@ export interface RouteQuery {
   file?: string;
   // Design › Mock-ups: the label filter of the list (proposed, inProgress, shipped or dropped; all when absent).
   label?: string;
+  // Design › Mock-ups, a design under review: the comment selected on open (an Inbox link).
+  comment?: string;
   // Design › Overview: the tier whose checks are listed (DS1 to DS4).
   tier?: string;
   layout?: string;
@@ -437,7 +439,7 @@ const routeDefs: { [I in RouteId]: RouteDef<I> } = {
   },
   designMockup: {
     pattern: '/p/:key/design/mockups/:itemKey',
-    query: ['file', 'view', 'item'],
+    query: ['file', 'view', 'item', 'comment'],
     installLevel: false,
     crumbs: (p) => ['Design', 'Mock-ups', p.itemKey],
   },
