@@ -28,6 +28,7 @@ public static class AsksTestIds
     // Decision rows
     public const string DecisionRow = "asks-decision-row";
     public const string DecisionLabel = "asks-decision-label";
+    public const string DecisionQuestion = "asks-decision-question";
     public const string DecisionAnswer = "asks-decision-answer";
     public const string DecisionTag = "asks-decision-tag";
     public const string DecisionState = "asks-decision-state";
