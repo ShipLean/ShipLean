@@ -27,6 +27,7 @@ public sealed class DesignCommentsController(DesignCommentCommands commands) : A
 
     [HttpPost("{commentId:guid}/resolve")]
     [ProducesResponseType<DesignCommentDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
     public Task<DesignCommentDto> Resolve(Guid id, Guid commentId, CancellationToken cancellationToken)
@@ -36,6 +37,7 @@ public sealed class DesignCommentsController(DesignCommentCommands commands) : A
     [ProducesResponseType<DesignCommentDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiError>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status409Conflict)]
     public Task<DesignCommentDto> Reopen(Guid id, Guid commentId, CancellationToken cancellationToken)
         => commands.ReopenAsync(id, commentId, cancellationToken);
 }

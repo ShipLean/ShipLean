@@ -42,6 +42,7 @@ public static class ToolUsageMap
         ["mark_attachment"] = UsageEventNames.AttachmentMockupMarked,
         ["design_mockups"] = UsageEventNames.DesignMockupsListed,
         ["design_system"] = UsageEventNames.DesignSystemFetched,
+        ["design_review"] = UsageEventNames.DesignReviewRead,
         ["read_attachment"] = UsageEventNames.AttachmentViewed,
         ["create_payload_upload"] = UsageEventNames.PayloadUploadIssued,
         ["link"] = UsageEventNames.LinkAdded,

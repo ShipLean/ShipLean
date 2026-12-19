@@ -93,6 +93,8 @@ public class BauToolCoverageTests
         ["design_mockups"] = Kind.ListsItems,
         // Reads the project's repository; it lists no work items.
         ["design_system"] = Kind.NoItems,
+        // Reads one design on one Feature by key; a Feature is never a bau item.
+        ["design_review"] = Kind.ByKeyOnly,
     };
 
     private static IReadOnlyList<string> ToolNames()
