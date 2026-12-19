@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { AppRoutes } from '../../../AppRoutes';
 import { designReviewTestIds as ids } from '../testIds';
+import { ReviewHeaderHarness } from './ReviewHeaderHarness';
 import { reviewRoute, stubReview } from './stubReview';
 import type { ReviewStateName } from './stubReview';
 
@@ -76,4 +77,12 @@ test('ReviewHeader_WhenToggled_ShouldTellTheFrameTheMode', async ({ mount, page 
   await page.getByTestId(ids.modeToggle).click();
   await expect(log).toContainText('"type":"mode","on":false');
   await expect(page.getByTestId(ids.modeToggle)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('ReviewHeader_WhenANewerVersionWaits_ShouldKeepTheShownVersionsLabel', async ({ mount }) => {
+  const component = await mount(<ReviewHeaderHarness />);
+  await expect(component.getByTestId(ids.version)).toHaveText('v3 · 09:30');
+  // The read moves to v4; the frame still shows v3 until the gate swaps it, so the header keeps v3 and its time.
+  await component.getByTestId('read-v4').click();
+  await expect(component.getByTestId(ids.version)).toHaveText('v3 · 09:30');
 });

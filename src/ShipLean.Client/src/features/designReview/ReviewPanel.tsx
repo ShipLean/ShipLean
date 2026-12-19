@@ -14,7 +14,7 @@ const tabIds = {
 // The panel beside the design: the header, then the tabs. The Agent tab is there only when the project has an agent connection.
 // The active tab lives in the review state, so a pick or a pin in the design can switch it to Comments.
 export function ReviewPanel() {
-  const { review, tab: chosen, setTab, pendingAnswers } = useReview();
+  const { review, tab: chosen, setTab, pendingAnswers, setBannerSlot } = useReview();
   const tabs = reviewTabs(review, pendingAnswers);
   const active = tabs.some((tab) => tab.tab === chosen) ? chosen : 'answers';
 
@@ -25,7 +25,7 @@ export function ReviewPanel() {
       className="flex min-h-0 flex-col border-l border-edge bg-panel"
     >
       <ReviewHeader />
-      <div data-testid={ids.versionBannerSlot} className="empty:hidden" />
+      <div ref={setBannerSlot} data-testid={ids.versionBannerSlot} className="empty:hidden" />
       <div role="tablist" data-testid={ids.tabs} className="flex flex-none border-b border-edge">
         {tabs.map((tab) => (
           <button

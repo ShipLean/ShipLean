@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { DesignReviewDto } from '@shiplean/core/api/designReview';
+import type { DesignReviewDto, DesignVersionDto } from '@shiplean/core/api/designReview';
 import type { ReviewTab } from './reviewTabs';
 import type { ChoiceMessage, FrameRect, ParentMessage, PickedMessage } from './frame/frameMessages';
 
@@ -42,9 +42,14 @@ export interface ReviewState {
   /** Counts the frame's `ready` messages; a change means the current document is ready for messages. */
   frameReady: number;
   bumpFrameReady: () => void;
-  /** The version the frame shows now. The header reads it; the version gate moves it when a new version swaps in. */
+  /** The version the frame shows now, with its label and uploader. The header reads it; the version gate moves it when a new version swaps in. */
+  shownDesign: DesignVersionDto;
+  setShownDesign: (design: DesignVersionDto) => void;
+  /** Shorthand for shownDesign.version. */
   shownVersion: number;
-  setShownVersion: (version: number) => void;
+  /** The visible banner slot (under the panel header, or at the top of an open sheet); the version gate portals its banner into it. */
+  bannerSlot: HTMLElement | null;
+  setBannerSlot: (element: HTMLElement | null) => void;
   /** The frame's last scroll offset, so a new version can keep the place. */
   lastScroll: number;
   setLastScroll: (y: number) => void;
@@ -93,7 +98,8 @@ export function ReviewProvider({
   const [sheet, setSheet] = useState<ReviewTab | null>(null);
   const [frameReady, setFrameReady] = useState(0);
   const bumpFrameReady = useCallback(() => setFrameReady((count) => count + 1), []);
-  const [shownVersion, setShownVersion] = useState(review.design.version);
+  const [shownDesign, setShownDesign] = useState(review.design);
+  const [bannerSlot, setBannerSlot] = useState<HTMLElement | null>(null);
   const [lastScroll, setLastScroll] = useState(0);
   const [missingIds, setMissingIds] = useState<string[]>([]);
   const sender = useRef<((message: ParentMessage) => void) | null>(null);
@@ -128,8 +134,11 @@ export function ReviewProvider({
       setSheet,
       frameReady,
       bumpFrameReady,
-      shownVersion,
-      setShownVersion,
+      shownDesign,
+      setShownDesign,
+      shownVersion: shownDesign.version,
+      bannerSlot,
+      setBannerSlot,
       lastScroll,
       setLastScroll,
       missingIds,
@@ -153,7 +162,8 @@ export function ReviewProvider({
       sheet,
       frameReady,
       bumpFrameReady,
-      shownVersion,
+      shownDesign,
+      bannerSlot,
       lastScroll,
       missingIds,
       send,

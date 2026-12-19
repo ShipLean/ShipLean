@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { AppRoutes } from '../../../AppRoutes';
 import { designReviewTestIds as ids } from '../testIds';
+import { touchTestIds } from '../../../touch/testIds';
+import { quickSearchTestIds } from '../../quickSearch/testIds';
 import { reviewRoute, stubReview } from './stubReview';
 
 test('ReviewPage_OnAPhone_ShouldOpenTabsAsSheets', async ({ mount, page }) => {
@@ -57,4 +59,29 @@ test('ReviewPage_OnAPhone_ShouldPinTheBarToTheBottomAndPutTheToggleInTheHeader',
   expect(bar.width).toBe(viewport.width);
   expect(bar.y + bar.height).toBeGreaterThanOrEqual(viewport.height - 1);
   await expect(page.getByTestId('design-mockup-header').getByTestId(ids.modeToggle)).toBeVisible();
+});
+
+test('ReviewPage_OnAPhone_WhenQuickSearchIsOpened_ShouldShowItAboveTheReviewPage', async ({
+  mount,
+  page,
+}) => {
+  await stubReview(page, 'rest');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await expect(page.getByTestId(ids.mobileBar)).toBeVisible();
+  await page.getByTestId(touchTestIds.topBarSearch).click();
+  const dialog = page.getByTestId(quickSearchTestIds.dialog);
+  await expect(dialog).toBeVisible();
+  // The point at the dialog's centre belongs to the dialog, not to the review page under it, and the input takes a click.
+  const box = await dialog.boundingBox();
+  expect(box).not.toBeNull();
+  if (box === null) return;
+  const onTop = await page.evaluate(
+    ([x, y]) =>
+      document.elementFromPoint(x ?? 0, y ?? 0)?.closest('[data-testid="quick-search-dialog"]') !==
+      null,
+    [box.x + box.width / 2, box.y + 20],
+  );
+  expect(onTop).toBe(true);
+  await page.getByTestId(quickSearchTestIds.input).click({ timeout: 3000 });
+  await expect(page.getByTestId(quickSearchTestIds.input)).toBeFocused();
 });

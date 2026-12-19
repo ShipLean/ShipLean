@@ -30,6 +30,7 @@ export function ReviewSheets({ toggleSlot }: { toggleSlot: HTMLElement | null })
     setSheet: setOpen,
     pick,
     pendingAnswers,
+    setBannerSlot,
   } = useReview();
   const tabs = reviewTabs(review, pendingAnswers);
   const shown = open !== null ? tabs.find((tab) => tab.tab === open) : undefined;
@@ -76,43 +77,50 @@ export function ReviewSheets({ toggleSlot }: { toggleSlot: HTMLElement | null })
           </button>
         ))}
       </div>
-      {shown !== undefined && (
-        <>
-          <div
-            data-testid={ids.sheetShade}
-            className="fixed inset-0 z-[65] bg-[rgb(10_16_28/0.45)]"
-            onClick={() => setOpen(null)}
-          />
-          <aside
-            aria-label="Review"
-            data-testid={ids.sheet}
-            className="fixed inset-x-0 bottom-0 z-[70] flex max-h-[78dvh] flex-col overflow-hidden rounded-t-frame border-edge bg-panel"
-          >
-            <div className="flex min-h-11 flex-none items-center gap-2 border-b border-edge px-3 py-1.5">
-              <b data-testid={ids.sheetTitle} className="flex-1 text-[length:var(--text-md)]">
-                {shown.label}
-              </b>
-              <button
-                type="button"
-                data-testid={ids.sheetClose}
-                className="cursor-pointer rounded-control border-0 bg-transparent px-2 py-1 text-ink-muted hover:bg-sunken hover:text-ink"
-                onClick={() => setOpen(null)}
-              >
-                Close
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-auto">
-              <div data-testid={ids.versionBannerSlot} className="empty:hidden" />
-              {shown.tab === 'comments' && pick !== null && (
-                <div className="p-3">
-                  <CommentCard />
-                </div>
-              )}
-              <TabBody tab={shown.tab} />
-            </div>
-          </aside>
-        </>
-      )}
+      {shown !== undefined &&
+        // In a portal to the body, so the shade and the sheet sit above the app bar but below the app's own dialogs and toasts are not hidden by the viewer.
+        createPortal(
+          <>
+            <div
+              data-testid={ids.sheetShade}
+              className="fixed inset-0 z-[65] bg-[rgb(10_16_28/0.45)]"
+              onClick={() => setOpen(null)}
+            />
+            <aside
+              aria-label="Review"
+              data-testid={ids.sheet}
+              className="fixed inset-x-0 bottom-0 z-[70] flex max-h-[78dvh] flex-col overflow-hidden rounded-t-frame border-edge bg-panel"
+            >
+              <div className="flex min-h-11 flex-none items-center gap-2 border-b border-edge px-3 py-1.5">
+                <b data-testid={ids.sheetTitle} className="flex-1 text-[length:var(--text-md)]">
+                  {shown.label}
+                </b>
+                <button
+                  type="button"
+                  data-testid={ids.sheetClose}
+                  className="cursor-pointer rounded-control border-0 bg-transparent px-2 py-1 text-ink-muted hover:bg-sunken hover:text-ink"
+                  onClick={() => setOpen(null)}
+                >
+                  Close
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto">
+                <div
+                  ref={setBannerSlot}
+                  data-testid={ids.versionBannerSlot}
+                  className="empty:hidden"
+                />
+                {shown.tab === 'comments' && pick !== null && (
+                  <div className="p-3">
+                    <CommentCard />
+                  </div>
+                )}
+                <TabBody tab={shown.tab} />
+              </div>
+            </aside>
+          </>,
+          document.body,
+        )}
     </>
   );
 }

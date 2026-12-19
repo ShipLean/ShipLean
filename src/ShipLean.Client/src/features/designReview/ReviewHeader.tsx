@@ -5,13 +5,10 @@ import { designReviewTestIds as ids } from './testIds';
 
 // "Review", the version and when it was uploaded, and the click-to-comment toggle (key C). The toggle tells the frame the mode.
 export function ReviewHeader() {
-  const { review, mode, setMode, shownVersion } = useReview();
-  const { version, uploadedLabel, uploadedBy } = review.design;
+  const { mode, setMode, shownDesign } = useReview();
+  const { version, uploadedLabel, uploadedBy } = shownDesign;
   // The frame may still show an older version than the latest read (a new one waits while you write): the header says what is on screen.
-  const label =
-    shownVersion === version
-      ? `v${String(version)} · ${uploadedLabel}`
-      : `v${String(shownVersion)}`;
+  const label = `v${String(version)} · ${uploadedLabel}`;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -34,9 +31,7 @@ export function ReviewHeader() {
       <b className="text-[length:var(--text-md)] font-semibold">Review</b>
       <span
         data-testid={ids.version}
-        title={
-          uploadedBy === null || shownVersion !== version ? undefined : `Uploaded by ${uploadedBy}`
-        }
+        title={uploadedBy === null ? undefined : `Uploaded by ${uploadedBy}`}
         className="min-w-0 flex-1 truncate text-[length:var(--text-xs)] text-ink-muted"
       >
         {label}

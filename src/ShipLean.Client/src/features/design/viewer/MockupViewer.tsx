@@ -62,7 +62,7 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
     <div
       className={
         reviewing
-          ? 'flex min-h-0 flex-1 flex-col touch:fixed touch:inset-x-0 touch:top-[calc(var(--mobile-bar-height)+env(safe-area-inset-top))] touch:bottom-0 touch:z-[60] touch:bg-[var(--color-bg)]'
+          ? 'flex min-h-0 flex-1 flex-col touch:fixed touch:inset-x-0 touch:top-[calc(var(--mobile-bar-height)+env(safe-area-inset-top))] touch:bottom-0 touch:bg-[var(--color-bg)]'
           : 'flex min-h-0 flex-1 flex-col'
       }
     >
