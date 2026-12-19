@@ -198,6 +198,21 @@ declare -A variants=(
   [design-shared]="design.html?src=ext"
   [design-none]="design.html?state=none"
   [design-stale]="design.html?state=stale"
+  # Design review (SHIP-2551). The plain page is ?state=rest.
+  [design-review-choice]="design-review.html?state=choice"
+  [design-review-pick]="design-review.html?state=pick"
+  [design-review-threads]="design-review.html?state=threads"
+  [design-review-send]="design-review.html?state=send"
+  [design-review-working]="design-review.html?state=working"
+  [design-review-refused]="design-review.html?state=refused"
+  [design-review-ready]="design-review.html?state=ready"
+  [design-review-v4]="design-review.html?state=v4"
+  [design-review-none]="design-review.html?state=none"
+  [design-review-list]="design.html?view=mockups&review"
+  [design-review-feature]="design.html?view=item&review"
+  [design-review-attach]="design.html?view=item&review&attach"
+  [design-review-settings]="design.html?view=settings&review"
+  [design-review-guide]="prompts.html?prompt=design.md&design"
 )
 
 names=("$@")

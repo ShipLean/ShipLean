@@ -11,6 +11,7 @@
     tokens, components, screens (current screens), mockups (marked attachments from every Feature), mock (one HTML mock-up)
     item                the Feature that holds the mock-ups; &attach opens the attach dialog
     settings            Settings > General with the Design panel; &ext picks another repository
+  &review (SHIP-2551) turns design review on in mockups, item and settings. The review page itself is design-review.html.
   States: ?state=none (no manifest), ?state=stale (the newest manifest doesn't parse), ?src=ext (a shared design repository).
   Sample data (design-data.js) is the open-source ScribeWorks app: its palette, controls, screenshots and mock-ups.
   The ratings and the shared repository are made up, and that repo has no manifest yet.
@@ -20,6 +21,7 @@
 <script src="shared.js"></script>
 <script src="design-data.js"></script>
 <link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="design-review.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap">
 </head>
 <body>
@@ -32,6 +34,8 @@
   const page = document.getElementById('page'), view = params.get('view') || 'overview', state = params.get('state');
   const dark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
   const ext = params.get('src') === 'ext', EXT = 'scribeworksapp/design-system', repo = ext ? EXT : DS.repo, sha = ext ? '4be7710c' : DS.sha;
+  const DZ = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8l-3 2.5V11H2.5z"/></svg>';
+  const rev = params.has('review'); // SHIP-2551: design review turned on
   const ui = { added: false, ext: params.has('ext'), tier: params.get('tier') || 'DS3', shots: params.get('shots') || (dark() ? 'dark' : 'light'), surface: 'all', label: params.get('label') || 'all' };
 
   const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
@@ -135,13 +139,14 @@ screens     src/ScribeWorks.Mobile/
   /* ---- Mock-ups: every attachment flagged "Screen mock-up", grouped by Feature ---- */
   const LAB = { proposed: 'Proposed', 'in-progress': 'In progress', completed: 'Shipped', removed: 'Dropped' };
   const BY = { 'SCR-1132': ['priya', '10 Dec'], 'SCR-1128': ['priya', '9 Dec'], 'SCR-1133': ['lee', '10 Dec'], 'SCR-562': ['lee', '7 Dec'], 'SCR-6': ['priya', '8 Dec'], 'SCR-14': ['priya', '6 Dec'] };
+  const DZN = { 'SCR-1132': [['setup-choices.html', 3, 2]], 'SCR-1128': [['language-picker.html', 0, 1], ['model-download.html', 1, 0]] }; // file, open comments, decisions and questions to answer
   function mockups() {
     const seg = `<div class="seg" role="group" aria-label="Show"><button type="button" aria-pressed="true">All<span class="chipn">20</span></button>${Object.entries(LAB).map(([k, l]) => `<button type="button" class="hide-m" aria-pressed="false">${l}<span class="chipn">${DS.workCounts[k]}</span></button>`).join('')}</div>`;
     const rows = DS.work.map(([key, title, st, cat, n, dec, img, count]) => { const old = cat === 'completed' || cat === 'removed';
       return `<div class="wk${old ? ' old' : ''} ${cat}"><div class="m"><span class="ttl"><span class="lab ${cat}">${LAB[cat]}</span><a class="key" href="design.html?view=item">${key}</a></span><span class="ttl"><a href="design.html?view=mock">${title}</a></span>
-        <span class="meta"><span>${n} screens, 1 page</span><span>last added ${BY[key][1]}</span></span></div>
+        <span class="meta"><span>${n} screens, ${rev && key === 'SCR-1132' ? '2 pages' : '1 page'}</span><span>last added ${BY[key][1]}</span></span>${rev && DZN[key] ? `<span class="dzs">${DZN[key].map(([f, o, w]) => `<a class="dz" href="design-review.html">${DZ}${f}<span class="muted">${o ? o + ' open' : 'No open comments'}</span>${w ? `<span class="wn">${w} to answer</span>` : ''}</a>`).join('')}</span>` : ''}</div>
         <div class="film">${Array.from({ length: count }, (_, i) => `<img src="design-assets/k-${img}-${i + 1}.webp" alt="">`).join('')}${n > count ? `<a class="more" href="design.html?view=mock">+${n - count}</a>` : ''}</div></div>`; });
-    return `<div class="toolbar"><b>Mock-ups</b><span class="sm muted hide-m">Files marked “Screen mock-up” on this project’s Features</span><span class="spacer"></span>${seg}</div><div class="scroll"><div class="pad"><section class="panel">${rows.join('')}</section><p class="xs muted" style="margin:0">The label is the Feature’s state. To add one, attach a picture or an HTML page to a Feature and mark it as a screen mock-up.</p></div></div>`;
+    return `<div class="toolbar"><b>Mock-ups</b><span class="sm muted hide-m">${rev ? 'Screen mock-ups and designs to review on this project’s Features' : 'Files marked “Screen mock-up” on this project’s Features'}</span><span class="spacer"></span>${seg}</div><div class="scroll"><div class="pad"><section class="panel">${rows.join('')}</section><p class="xs muted" style="margin:0">The label is the Feature’s state. To add one, attach a picture or an HTML page to a Feature and mark it as a screen mock-up${rev ? ' or as a design to review' : ''}.</p></div></div>`;
   }
 
   /* ---- One mock-up: an HTML attachment in the sandbox ---- */
@@ -156,29 +161,32 @@ screens     src/ScribeWorks.Mobile/
   /* ---- The Feature: where mock-ups are kept ---- */
   const FILES = [['p1-welcome', 1], ['p2-languages-and-speech-model', 2], ['p3-permissions-android', 3], ['p5-upload-and-privacy', 4]];
   function item() {
-    const li = (ext, name, meta, on) => `<li><span class="ext${ext === 'MD' ? ' md' : ''}">${ext}</span><a class="t" href="#">${name}</a><span class="meta">${meta}</span>${on === undefined ? '' : `<button class="flag" type="button" aria-pressed="${on}" aria-label="Screen mock-up: ${name}" title="Screen mock-up">▣</button>`}</li>`;
-    const dialog = params.has('attach') ? `<div class="ascrim"><div class="adlg" role="dialog" aria-modal="true" aria-label="Attach to SCR-1132"><header><h2 class="h">Attach 9 files to SCR-1132</h2></header>
-        <label class="rad all"><input type="checkbox" checked> <span><b>These are screen mock-ups</b><span class="hint">They show on this Feature and under Design › Mock-ups. Agents building SCR-1132 are pointed at them.</span></span></label>
-        <ul class="lst">${[['page', 'setup-wizard.html', 'Page', '412 KB', 1]].concat(FILES.map(([n, i]) => [i, `${n}-light.png`, `and ${n}-dark.png`, '2 pictures', 1])).map(([i, n, sub, size]) => `<li>${i === 'page' ? '<span class="th pg">&lt;/&gt;</span>' : `<img class="th" src="design-assets/k-1132-${i}.webp" alt="">`}<span class="t"><b>${n}</b><span>${sub}</span></span><span class="meta">${size}</span></li>`).join('')}</ul>
-        <p class="hint">A light and a dark picture with the same name become one screen that follows the viewer’s theme.</p>
-        <footer><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Attach 9 files</button></footer></div></div>` : '';
+    const li = (ext, name, meta, on, dz) => `<li><span class="ext${ext === 'MD' ? ' md' : ''}">${ext}</span><a class="t" href="#">${name}</a><span class="meta">${meta}</span>${on === undefined ? '' : `<button class="flag" type="button" aria-pressed="${on}" aria-label="Screen mock-up: ${name}" title="Screen mock-up">▣</button>`}${rev && dz !== undefined ? `<button class="flag" type="button" aria-pressed="${dz}" aria-label="Design to review: ${name}" title="Design to review">${DZ}</button>` : ''}</li>`;
+    const dialog = params.has('attach') ? `<div class="ascrim"><div class="adlg" role="dialog" aria-modal="true" aria-label="Attach to SCR-1132"><header><h2 class="h">Attach ${rev ? '1 file' : '9 files'} to SCR-1132</h2></header>
+        ${rev ? `<label class="rad all"><input type="checkbox" checked> <span><b>This is a design to review</b><span class="hint">People can comment on it and answer its choices. For HTML pages.</span></span></label>` : ''}<label class="rad all${rev ? ' off' : ''}"><input type="checkbox"${rev ? '' : ' checked'}> <span><b>These are screen mock-ups</b><span class="hint">They show on this Feature and under Design › Mock-ups. Agents building SCR-1132 are pointed at them.</span></span></label>
+        <ul class="lst">${[['page', rev ? 'setup-choices.html' : 'setup-wizard.html', rev ? 'Page. Replaces the one on SCR-1132 and becomes v4. Its comments stay.' : 'Page', rev ? '96 KB' : '412 KB', 1]].concat((rev ? [] : FILES).map(([n, i]) => [i, `${n}-light.png`, `and ${n}-dark.png`, '2 pictures', 1])).map(([i, n, sub, size]) => `<li>${i === 'page' ? '<span class="th pg">&lt;/&gt;</span>' : `<img class="th" src="design-assets/k-1132-${i}.webp" alt="">`}<span class="t"><b>${n}</b><span>${sub}</span></span><span class="meta">${size}</span></li>`).join('')}</ul>
+        <p class="hint"${rev ? ' hidden' : ''}>A light and a dark picture with the same name become one screen that follows the viewer’s theme.</p>
+        <footer><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Attach ${rev ? '1 file' : '9 files'}</button></footer></div></div>` : '';
     return `<div class="fhead"><div class="row"><span class="ti feature">F</span><span class="key">SCR-1132</span>${SL.st('New')}<span class="chip">branch feature/SCR-1132-setup-wizard</span></div><h1>Phone: first-run setup wizard and grouped Settings</h1></div>
       <div class="split"><div class="scroll">
         <section class="sec"><div class="sec-h"><h2>Description</h2></div><p>Settings stops being one long scroll: its first screen lists the groups. After the first sign-in, a short wizard walks a new person through the settings that matter. Every step can be skipped.</p></section>
+        ${rev ? `<section class="sec"><div class="sec-h"><h2>Decisions and questions</h2><span class="xs muted">2 waiting</span></div><div class="decs">${[['D4', 'd', 'What happens to the steps someone skips?', 'A card on Recordings', '<span class="res ok"></span>Priya Shah confirmed it in <a href="design-review.html">setup-choices.html</a> v3 · 10:09'], ['D5', 'w', 'What does the first step show?', 'A welcome with the list of steps', 'Going with recommended · <a href="design-review.html">see both in setup-choices.html</a>'], ['Q2', 'w', 'What should an admin see at the end that other people don’t?', '', 'No answer yet · <a href="design-review.html">in setup-choices.html</a>']].map(([k, c, q, a, m]) => `<div class="an"><span class="dn ${c}">${k}</span><span class="t">${q}</span><span></span>${a ? `<span class="a">${a}</span>` : ''}<span class="m">${m}</span></div>`).join('')}</div></section>
+        <section class="sec"><div class="sec-h"><h2>Designs to review</h2></div><div class="dzrow">${DZ}<span><b>setup-choices.html</b><span class="xs muted">v3 · Claude Code, 09:30</span></span><span class="xs">3 open comments · <b style="display:inline;color:var(--color-warn)">2 to answer</b></span><a class="btn tiny" href="design-review.html">Review</a></div></section>` : ''}
         <section class="sec"><div class="sec-h"><h2>Mock-ups</h2><span class="xs muted">19 screens and 1 page</span><span class="spacer"></span><a class="btn tiny" href="design.html?view=item&attach">+ Add mock-ups</a><a class="btn tiny" href="design.html?view=mock">Open</a></div>
           <div class="film">${[1,2,3,4,5,6,7].map(i => `<img src="design-assets/k-1132-${i}.webp" alt="">`).join('')}<a class="more" href="design.html?view=mock">+12</a></div></section>
         <section class="sec"><div class="sec-h"><h2>Stories and bugs</h2><span class="chip">30 tasks</span></div></section>
       </div><aside class="rail"><section><div class="sec-h"><span class="overline">Attachments</span><span class="xs muted">42</span><span class="spacer"></span><a class="btn ghost tiny" href="design.html?view=item&attach">+ Attach</a></div>
-        <ul class="lst"><li class="lgrp">Screen mock-ups<span class="how">39 files</span></li>${li('&lt;/&gt;', 'setup-wizard.html', '412 KB', true)}${FILES.slice(0, 3).map(([n]) => li('▤', `${n}-light.png`, '', true)).join('')}<li><a class="t" href="#">35 more</a></li>
-          <li class="lgrp">Markdown<span class="how">opens rendered</span></li>${li('MD', 'PLAN.md', '18 KB')}
+        <ul class="lst"><li class="lgrp">Screen mock-ups<span class="how">39 files</span></li>${li('&lt;/&gt;', 'setup-wizard.html', '412 KB', true, false)}${FILES.slice(0, 3).map(([n]) => li('▤', `${n}-light.png`, '', true)).join('')}<li><a class="t" href="#">35 more</a></li>
+          ${rev ? `<li class="lgrp">Designs to review</li>${li('&lt;/&gt;', 'setup-choices.html', '96 KB', false, true)}` : ''}<li class="lgrp">Markdown<span class="how">opens rendered</span></li>${li('MD', 'PLAN.md', '18 KB')}
           <li class="lgrp">Images<span class="how">preview</span></li>${li('▤', 'lockup-light.svg', 'used by the page', false)}${li('▤', 'old-settings-photo.png', '640 KB', false)}</ul>
-        <p class="hint" style="margin:0">▣ marks a picture or page as a screen mock-up. Press it to switch the mark on or off. A page can use any file on this Feature by name.</p></section></aside></div>${dialog}`;
+        <p class="hint" style="margin:0">▣ marks a picture or page as a screen mock-up. Press it to switch the mark on or off.${rev ? ` ${DZ} does the same for a design to review, on HTML pages.` : ''} A page can use any file on this Feature by name.</p></section></aside></div>${dialog}`;
   }
 
   /* ---- Settings > General, the Design panel ---- */
   function settings() {
     const panel = `<section class="panel" aria-label="Design" style="max-width:1000px"><header><h2 class="h">Design</h2><span class="chip">Admins only</span></header><div class="form">
         <div class="lbl">Design</div><div class="ctl"><label class="rad"><input type="checkbox" checked> Show the design system in SCR</label><div class="hint">Adds Design to the navigation after Boards and turns on the design tools for agents (<code>design_system</code>, <code>design_components</code>, <code>design_mockups</code>). Off for a new project. Turning it off hides them and deletes nothing: mock-ups stay on their Features.</div></div>
+        ${rev ? `<div class="lbl">Design review</div><div class="ctl"><label class="rad"><input type="checkbox" checked> Let people review designs in SCR</label><div class="hint">An HTML page on a Feature can be marked as a design to review. People comment on it and answer its choices. With an agent connected, they can send those to it. Off for every project until an admin turns it on. It needs Design to be on. Turning it off hides the comments and keeps them.</div><div class="hint">Agent: <b>agent-relay</b>, connected. <a href="#">Integrations</a></div></div>` : ''}
         <div class="lbl">Comes from</div><div class="ctl"><label class="rad"><input type="radio" name="src" value="own"${ui.ext ? '' : ' checked'}> This project’s repository <span class="mono xs muted">${DS.repo}</span></label>
           <label class="rad"><input type="radio" name="src" value="ext"${ui.ext ? ' checked' : ''}> Another repository</label>
           ${ui.ext ? `<div class="extf"><label><span>Repository URL</span><input class="field mono" value="https://github.com/${EXT}.git"></label><label><span>Branch</span><input class="field mono" value="main"></label></div><div class="hint">For a design system that several projects share. Each project picks it here; nothing is copied into them.</div>` : ''}</div>

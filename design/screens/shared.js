@@ -106,11 +106,12 @@
     { key: 'OPS', name: 'Internal Tools', members: 3 },
     { key: 'PART', name: 'Partner Portal', members: 7 },
   ];
-  const PROJECT = /\/design\.html$/.test(location.pathname) ? 'SCR' : 'SHIP'; // the Design section (SHIP-2473) is drawn on a project that has a design system
+  const PROJECT = /\/design(-review)?\.html$/.test(location.pathname) ? 'SCR' : 'SHIP'; // the Design section (SHIP-2473) is drawn on a project that has a design system
   if (PROJECT === 'SCR') projects.unshift({ key: 'SCR', name: 'ScribeWorks', members: 4, recent: true });
 
   // Who else has each screen open right now (presence is per screen, never stored).
   const presence = {
+    'design-review': ['mei', 'tom'],
     backlog: ['mei', 'tom'],
     features: ['ana'],
     planning: ['mei', 'sam', 'tom', 'ana'],
@@ -175,7 +176,7 @@
     'sprint-retro': ['Sprints', 'Sprint 24', 'Retro'], 'sprint-demo': ['Sprints', 'Sprint 23', 'Demo'], retros: ['Retrospectives', 'Search'], 'retros-features': ['Retrospectives', 'Features'], 'retro-item': ['Retrospectives', 'Features', new URLSearchParams(location.search).get('key') || 'SHIP-101'], 'retro-insights': ['Retrospectives', 'Insights'],
     inspection: ['Inspection', { leadtime: 'Lead time', period: 'Lead time', quality: 'Quality', cost: 'Cost', json: 'Overview' }[new URLSearchParams(location.search).get('view')] || 'Overview'],
     'new-project': ['New project'], instance: ['Instance settings'], profile: ['Your profile'],
-    prompts: ['Ways of working'],
+    prompts: ['Ways of working'], 'design-review': ['Design', 'Mock-ups', 'SCR-1132'],
     design: (() => { const q = new URLSearchParams(location.search), v = q.get('view') || 'overview'; const n = { overview: 'Overview', tokens: 'Tokens', components: 'Components', screens: 'Current screens', mockups: 'Mock-ups' }; return v === 'settings' ? ['Settings'] : v === 'item' ? ['Backlogs', 'Features', 'SCR-1132'] : v === 'mock' ? ['Design', 'Mock-ups', 'SCR-1132'] : ['Design', n[v]]; })(),
     meetings: ['Meetings'], meeting: ['Meetings', new URLSearchParams(location.search).get('key') || 'SHIP-181'],
     decisions: new URLSearchParams(location.search).get('state') === 'feature' ? ['Backlogs', 'Features', 'SHIP-101'] : ['Backlogs', 'SHIP-141'],
@@ -183,6 +184,7 @@
   // Detail pages: under 900px ‹ back takes the left of the top bar and Menu moves to the far right, after Search
   // (SHIP-805 D7, as the built TouchTopBar). Above 900px nothing changes. [where it goes, its name].
   const backFor = {
+    'design-review': ['design.html?view=mockups&review', 'Mock-ups'],
     ...(new URLSearchParams(location.search).get('view') === 'mock' ? { design: ['design.html?view=mockups', 'Mock-ups'] } : {}),
     'work-item': ['backlog.html', 'Stories backlog'], feature: ['features.html', 'Features backlog'],
     decisions: new URLSearchParams(location.search).get('state') === 'feature' ? ['features.html', 'Features backlog'] : ['backlog.html', 'Stories backlog'],
@@ -213,7 +215,7 @@
     const inspParam = page === 'inspection' ? new URLSearchParams(location.search).get('view') || 'overview' : null;
     const inspView = inspParam && 'insp-' + ({ period: 'leadtime', json: 'overview' }[inspParam] || inspParam);
     const inspectionSubs = [['insp-overview', 'Overview', 'inspection.html'], ['insp-leadtime', 'Lead time', 'inspection.html?view=leadtime'], ['insp-quality', 'Quality', 'inspection.html?view=quality'], ['insp-cost', 'Cost', 'inspection.html?view=cost']];
-    const dsParam = params.get('view') || 'overview', dsView = page === 'design' && !['item', 'settings'].includes(dsParam) ? 'ds-' + (dsParam === 'mock' ? 'mockups' : dsParam) : null;
+    const dsParam = params.get('view') || 'overview', dsView = page === 'design-review' ? 'ds-mockups' : page === 'design' && !['item', 'settings'].includes(dsParam) ? 'ds-' + (dsParam === 'mock' ? 'mockups' : dsParam) : null;
     const designSubs = [['ds-overview', 'Overview', 'design.html'], ['ds-tokens', 'Tokens', 'design.html?view=tokens'], ['ds-components', 'Components', 'design.html?view=components'], ['ds-screens', 'Current screens', 'design.html?view=screens'], ['ds-mockups', 'Mock-ups', 'design.html?view=mockups']];
     const sprintSubs = link('sprint-backlog', '', 'Sprint 24 <span class="chip accent" style="height:16px;margin-left:auto">Current</span>', 'sprint-backlog.html', true) + link('sprints-all', '', 'All sprints', 'sprints.html', true);
     return `<aside class="side" id="side" aria-label="Project navigation">
@@ -226,7 +228,7 @@
       ${lvls('Backlog levels', [['Epics', 'features.html?level=epics', page === 'features' && level === 'Epics'], ['Features', 'features.html', page === 'features' && level === 'Features'], ['Stories', 'backlog.html', page === 'backlog' || page === 'planning']])}
       ${link('boards', '▦', 'Boards', 'board.html')}
       ${lvls('Board levels', [['Epics', 'features-board.html?level=epics', page === 'features-board' && level === 'Epics'], ['Features', 'features-board.html', page === 'features-board' && level === 'Features'], ['Stories', 'board.html', page === 'board' || page === 'board-settings']])}
-      ${page === 'design' || params.has('design') ? link('design', '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><rect x="2.2" y="2.2" width="5" height="5" rx="1"/><circle cx="11.3" cy="4.7" r="2.5"/><path d="M4.7 9 7.2 13.6H2.2z"/><rect x="8.8" y="8.8" width="5" height="5" rx="1" fill="currentColor"/></svg>', 'Design', 'design.html') : ''}
+      ${page === 'design' || page === 'design-review' || params.has('design') ? link('design', '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><rect x="2.2" y="2.2" width="5" height="5" rx="1"/><circle cx="11.3" cy="4.7" r="2.5"/><path d="M4.7 9 7.2 13.6H2.2z"/><rect x="8.8" y="8.8" width="5" height="5" rx="1" fill="currentColor"/></svg>', 'Design', 'design.html') : ''}
       ${active === 'design' ? `<div class="navgrp">${designSubs.map(([id, label, href]) => link(id, '', label, href, true).replace('<a ', `<a ${id === dsView ? 'aria-current="page" ' : ''}`)).join('')}</div>` : ''}
       ${link('sprints', '◷', 'Sprints', 'sprint-backlog.html')}
       ${active === 'sprints' ? sprintSubs : `<div class="navgrp m-only">${sprintSubs}</div>`}

@@ -255,6 +255,12 @@ declare -A shots=(
   [design-components]="design.html?view=components"
   [design-mockups]="design.html?view=mockups"
   [design-nav]="design.html?nav"
+  # Design review (SHIP-2551)
+  [design-review]="design-review.html?state=rest"
+  [design-review-choice]="design-review.html?state=choice&sheet=answers"
+  [design-review-pick]="design-review.html?state=pick"
+  [design-review-comments]="design-review.html?state=v4&sheet=comments"
+  [design-review-send]="design-review.html?state=send&sheet=agent"
   # Decisions and questions on the work item page (SHIP-922). ?from=<row> with ?shot hides what is above that row.
   [decisions]="decisions.html?state=waiting"
   [decisions-section]="decisions.html?state=waiting&at=Decisions"
