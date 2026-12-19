@@ -8,5 +8,5 @@ namespace ShipLean.Application.Features.AgentDispatch;
 public sealed class DesignSessionServices : IServiceModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
-        => services.AddScoped<IDesignSessions, FakeDesignSessions>();
+        => services.AddScoped<IDesignSessions, DesignSessions>();
 }
