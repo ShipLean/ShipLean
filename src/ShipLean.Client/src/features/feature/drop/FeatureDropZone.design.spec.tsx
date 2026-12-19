@@ -124,3 +124,27 @@ test('DropZone_WhenReplacingAPageThatIsNotADesign_ShouldLeaveTheTickOff', async 
   await expect(page.getByTestId(dr.attachDesignTick)).not.toBeChecked();
   await expect(page.getByTestId(dr.attachDesignVersion)).toHaveCount(0);
 });
+
+test('DropZone_WhenTwoDesignsAreReplaced_ShouldSayEachFilesOwnVersionUnderItsRow', async ({
+  mount,
+  page,
+}) => {
+  await stubAll(page, true, {
+    'one.html': { outcome: 'replace', message: '', design: true, nextVersion: 4 },
+    'two.html': { outcome: 'replace', message: '', design: true, nextVersion: 2 },
+  });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  await screen
+    .getByTestId(ids.dropInput)
+    .setInputFiles([upload('one.html', 'text/html'), upload('two.html', 'text/html')]);
+
+  const rows = page.getByTestId(ids.dropOutcome);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).getByTestId(dr.attachDesignVersion)).toHaveText(
+    'Page. Replaces the one on SHIP-100 and becomes v4. Its comments stay.',
+  );
+  await expect(rows.nth(1).getByTestId(dr.attachDesignVersion)).toHaveText(
+    'Page. Replaces the one on SHIP-100 and becomes v2. Its comments stay.',
+  );
+});

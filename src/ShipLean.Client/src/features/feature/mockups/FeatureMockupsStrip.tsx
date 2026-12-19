@@ -87,13 +87,20 @@ export function FeatureMockupsStrip({ item, projectKey }: FeatureRegionProps) {
                   : `${design.openComments} open ${design.openComments === 1 ? 'comment' : 'comments'}`}
               </span>
               {design.toAnswer > 0 ? (
-                <span
-                  data-testid={designReviewTestIds.featureDesignToAnswer}
-                  className="text-[length:var(--text-sm)] text-caution"
-                >
-                  {'· '}
-                  {design.toAnswer} to answer
-                </span>
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="-mx-1 text-[length:var(--text-sm)] text-ink-muted"
+                  >
+                    ·
+                  </span>
+                  <span
+                    data-testid={designReviewTestIds.featureDesignToAnswer}
+                    className="text-[length:var(--text-sm)] text-caution"
+                  >
+                    {design.toAnswer} to answer
+                  </span>
+                </>
               ) : null}
               <Link
                 data-testid={designReviewTestIds.featureDesignReview}
