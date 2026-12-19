@@ -41,7 +41,7 @@ export const designPage = (
 *{box-sizing:border-box}html{background:var(--g)}body{margin:0;padding:26px 30px 120px;color:var(--i);font:14px/1.5 system-ui,sans-serif}
 h1{margin:0 0 6px;font-size:23px}h2{margin:0;font-size:16px}p{margin:0}.lede{color:var(--m);max-width:620px}
 section{margin-top:26px;display:grid;gap:12px}.q{display:flex;gap:10px;align-items:baseline}.b{font:700 11px/18px monospace;border:1px solid var(--e);border-radius:5px;padding:0 6px}
-.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.opt{display:grid;gap:8px;padding:14px;background:var(--p);border:1px solid var(--e);border-radius:10px;}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.opt{display:grid;align-content:start;gap:8px;padding:14px;background:var(--p);border:1px solid var(--e);border-radius:10px;}
 input[type=radio]{width:16px;height:16px;margin:0}.lab{display:flex;align-items:center;gap:8px;cursor:pointer}.opt:has(:checked){border-color:var(--s)}.n{font-weight:700}.cost{color:var(--m)}.card{border:1px solid var(--e);border-radius:8px;padding:8px 10px;background:var(--g)}
 .go{display:flex;align-items:center;gap:12px;min-height:34px}.go button{border:0;border-radius:8px;background:var(--s);color:#fff;font:600 13px/1 system-ui;padding:10px 15px}
 .ph{display:grid;gap:5px;width:230px;padding:10px;border:3px solid var(--i);border-radius:18px;background:var(--p);font-size:11px}.row{display:grid;border:1px solid var(--e);border-radius:6px;padding:4px 7px;font-weight:600}small{color:var(--m);font-weight:400;display:block}.txt{width:100%;border:1px solid var(--e);border-radius:8px;background:var(--p);color:inherit;font:inherit;padding:9px 11px}
@@ -89,8 +89,11 @@ const [first, second, third, ...rest] = mockupFeatures;
 export const reviewMockupsList: DesignMockupsDto = {
   features: [
     withChips(first!, [designChip('d1', 'setup-choices.html', 3, 2)]),
-    withChips(second!, [designChip('d2', 'language-picker.html', 0, 1)]),
-    withChips(third!, [designChip('d3', 'model-download.html', 1, 0)]),
+    withChips(second!, [
+      designChip('d2', 'language-picker.html', 0, 1),
+      designChip('d3', 'model-download.html', 1, 0),
+    ]),
+    withChips(third!, []),
     ...rest.map((feature) => withChips(feature, [])),
   ],
   counts: { all: 20, proposed: 2, inProgress: 1, shipped: 16, dropped: 1 },
