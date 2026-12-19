@@ -56,13 +56,15 @@ public sealed class DesignReviewPage(
 
         var design = new DesignVersionDto(
             name, live.Id, live.Version, live.Versions, DisplayDate.Relative(new DateTimeOffset(DateTime.SpecifyKind(live.CreatedAt, DateTimeKind.Utc)), clock.GetUtcNow(), viewerZone.Zone), live.UploadedBy);
+        // The Agent section goes first: reading it settles a stale batch, and the Sent flags of the answers and comments must see that.
+        var agentSection = await agent.AgentAsync(projectId, feature.Id, name, cancellationToken);
         return new DesignReviewDto(
             new DesignReviewFeatureDto(feature.Id, feature.Key, feature.Title),
             design,
             await answers.AsksAsync(feature.Id, name, cancellationToken),
             await answers.AnswersAsync(feature.Id, name, cancellationToken),
             await comments.CommentsAsync(feature.Id, name, cancellationToken),
-            await agent.AgentAsync(projectId, feature.Id, name, cancellationToken));
+            agentSection);
     }
 
     private sealed record FeatureRow(Guid Id, string Key, string Title);
