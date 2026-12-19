@@ -526,6 +526,18 @@ public static class SeedIds
         public static readonly Guid PageStyles = new("00000005-0000-4000-8003-000000000914");
     }
 
+    // SHIP-104's design review (db/seed/0017_ship_design_review.sql): the design review.html, its one comment on #opt-card, and the refs (numbers with D or Q) of the decisions
+    // D4 and D5 and the question Q2 its forms match. Feature is a property: it names an existing work item again. The bytes are in SeedAttachmentBlobs.
+    public static class DesignReview
+    {
+        public static Guid Feature => WorkItems.Ship104;
+        public static readonly Guid Design = new("00000005-0000-4000-8003-000000000915");
+        public static readonly Guid Comment = new("00000005-0000-4000-8004-000000000916");
+        public const string DecisionD4 = "D4";
+        public const string DecisionD5 = "D5";
+        public const string QuestionQ2 = "Q2";
+    }
+
     public static class ImportJobs
     {
         public static readonly Guid MobImport = new("00000006-0000-4000-8000-000000000001");
