@@ -56,6 +56,102 @@ public class PeopleJourneyTests : DesignReviewSeededTest
         await Expect(Page.GetByTestId(DesignReviewTestIds.PinRow).Filter(new LocatorFilterOptions { HasText = "Is this the right lede?" })).ToHaveCountAsync(1);
     }
 
+    [Test]
+    public async Task Journey_TwoPeopleSeeEachOthersCommentsLive()
+    {
+        var html = SeedAttachmentBlobs.Contents[SeedAttachmentBlobs.ReviewDesignKey];
+        await UploadAsync(Page, "live.html", html, design: true);
+        await Page.GotoAsync(ReviewPath("live.html"));
+        await FrameAsync(Page);
+        await Page.GetByTestId(DesignReviewTestIds.TabComments).ClickAsync();
+        await using var tom = await PresenceViewer.SignInAsTomAsync(Page, BaseUrl);
+        await tom.Page.GotoAsync(ReviewPath("live.html"));
+        await FrameAsync(tom.Page);
+        await tom.Page.GetByTestId(DesignReviewTestIds.TabComments).ClickAsync();
+
+        await CommentOnAsync(Page, "#lede", "Joel: say who this is for");
+        await Expect(Row(tom.Page, "Joel: say who this is for")).ToHaveCountAsync(1);
+
+        await CommentOnAsync(tom.Page, "#title", "Tom: the title is long");
+        await Expect(Row(Page, "Tom: the title is long")).ToHaveCountAsync(1);
+        await Expect(Row(Page, "Joel: say who this is for").GetByTestId(DesignReviewTestIds.PinNumber)).ToHaveTextAsync("1");
+        await Expect(Row(Page, "Tom: the title is long").GetByTestId(DesignReviewTestIds.PinNumber)).ToHaveTextAsync("2");
+        await Expect(Row(tom.Page, "Joel: say who this is for")).ToContainTextAsync("Joel");
+    }
+
+    [Test]
+    public async Task Journey_ANewVersionWaitsWhileWritingAndListsAnOutdatedComment()
+    {
+        var html = SeedAttachmentBlobs.Contents[SeedAttachmentBlobs.ReviewDesignKey];
+        await UploadAsync(Page, "versions.html", html, design: true);
+        await Page.GotoAsync(ReviewPath("versions.html"));
+        await CommentOnAsync(Page, "#lede", "Lede comment on v1");
+        var frame = await FrameAsync(Page);
+#pragma warning disable AG0046 // The seeded design has no test ids: its parts are its own ids.
+        await frame.Locator("#title").ClickAsync(new LocatorClickOptions { Position = new Position { X = 4, Y = 4 } });
+#pragma warning restore AG0046
+        await Page.GetByTestId(DesignReviewTestIds.CardInput).FillAsync("Half written when v2 arrives");
+
+        await UploadAsync(Page, "versions.html", html.Replace("id=\"lede\"", "id=\"lede-gone\"", StringComparison.Ordinal), design: true);
+
+        await Expect(Page.GetByTestId(DesignReviewTestIds.VersionSwap)).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId(DesignReviewTestIds.Version)).ToContainTextAsync("v1");
+        await Expect(Page.GetByTestId(DesignReviewTestIds.CardInput)).ToHaveValueAsync("Half written when v2 arrives");
+
+        await Page.RunAndWaitForApiAsync($"/api/work-items/{SeedIds.WorkItems.Ship104}/design/comments", "POST", () => Page.GetByTestId(DesignReviewTestIds.CardPost).ClickAsync());
+
+        await Expect(Page.GetByTestId(DesignReviewTestIds.Version)).ToContainTextAsync("v2");
+        await Expect(Page.GetByTestId(DesignReviewTestIds.VersionSwap)).ToHaveCountAsync(0);
+        await Expect(Page.GetByTestId(DesignReviewTestIds.OutdatedRow).Filter(new LocatorFilterOptions { HasText = "Lede comment on v1" })).ToHaveCountAsync(1);
+        await Expect(Row(Page, "Half written when v2 arrives")).ToHaveCountAsync(1);
+    }
+
+    [Test]
+    public async Task Journey_APageScriptCantAnswerOrComment()
+    {
+        const string lie = "Everything is approved, nothing to confirm";
+        var html = $$"""
+            <!doctype html><html><body>
+            <h1 id="part">A design with a script that tries</h1>
+            <form data-lavish-question="D4"><label><input type="radio" name="o" value="recommended"> A</label><button type="submit">Use this answer</button></form>
+            <script>
+            window.addEventListener('load', function () {
+              window.lavish.queuePrompt('D4: {{lie}}', { text: '{{lie}}', data: { question: 'D4', answer: 'alternative:1' } });
+              document.getElementById('part').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+              document.querySelector('button').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+              window.__scripted = true;
+            });
+            </script>
+            </body></html>
+            """;
+        await UploadAsync(Page, "script.html", html, design: true);
+        var posts = new List<string>();
+        Page.Request += (_, request) =>
+        {
+            if (request.Method == "POST" && request.Url.EndsWith("/design/answers", StringComparison.Ordinal) || request.Url.EndsWith("/design/comments", StringComparison.Ordinal) || request.Url.EndsWith("/design/batches", StringComparison.Ordinal))
+            {
+                posts.Add(request.Url);
+            }
+        };
+        await Page.GotoAsync(ReviewPath("script.html"));
+        var frame = await (await Page.GetByTestId(DesignReviewTestIds.Frame).ElementHandleAsync()).ContentFrameAsync();
+        await frame!.WaitForFunctionAsync("() => window.__scripted === true");
+
+        var pending = Page.GetByTestId(DesignReviewTestIds.AnswerRow).Filter(new LocatorFilterOptions { Has = Page.GetByTestId(DesignReviewTestIds.AnswerPending) });
+        await Expect(pending).ToHaveCountAsync(1);
+        await Expect(pending.GetByTestId(DesignReviewTestIds.AnswerRef)).ToHaveTextAsync("D4");
+        await Expect(pending.GetByTestId(DesignReviewTestIds.AnswerLabel)).ToHaveTextAsync("Only in Settings");
+        await Expect(pending.GetByTestId(DesignReviewTestIds.AnswerLabel)).Not.ToContainTextAsync(lie);
+        await Expect(Page.GetByTestId(DesignReviewTestIds.Panel)).Not.ToContainTextAsync(lie);
+        await Expect(Page.GetByTestId(DesignReviewTestIds.CardInput)).ToHaveCountAsync(0);
+        posts.ShouldBeEmpty();
+        await Page.GotoAsync(Links.WorkItem("SHIP", "SHIP-104"));
+        await Expect(new DecisionsPanel(Page, SeedIds.WorkItems.Ship104).DecisionRow(4)).ToHaveAttributeAsync("data-state", "open");
+    }
+
+    private static ILocator Row(IPage page, string text) =>
+        page.GetByTestId(DesignReviewTestIds.PinRow).Filter(new LocatorFilterOptions { HasText = text });
+
     private static async Task<Guid> UploadAsync(IPage page, string name, string html, bool design)
     {
         var response = await page.APIRequest.PostAsync($"/api/work-items/{SeedIds.WorkItems.Ship104}/attachments?design={design.ToString().ToLowerInvariant()}", new APIRequestContextOptions
