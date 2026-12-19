@@ -54,6 +54,7 @@ export const designReviewTestIds = {
   commentsEmpty: 'design-review-comments-empty',
   outdatedList: 'design-review-outdated-list',
   outdatedRow: 'design-review-outdated-row',
+  resolvedHeader: 'design-review-resolved-header',
   resolvedToggle: 'design-review-resolved-toggle',
   pinAnchor: 'design-review-pin-anchor',
   pinReopen: 'design-review-pin-reopen',
