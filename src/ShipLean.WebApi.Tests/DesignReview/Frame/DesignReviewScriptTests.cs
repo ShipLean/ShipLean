@@ -11,9 +11,9 @@ public class DesignReviewScriptTests
     [Test]
     public void Tag_ShouldJoinTheThreeFilesInOrderInsideOneIife()
     {
-        var bridge = Tag.IndexOf("const sl =", StringComparison.Ordinal);
-        var choices = Tag.IndexOf("choice-form script", StringComparison.Ordinal);
-        var annotate = Tag.IndexOf("in-page annotation script", StringComparison.Ordinal);
+        var bridge = Tag.IndexOf("// shiplean-frame: bridge", StringComparison.Ordinal);
+        var choices = Tag.IndexOf("// shiplean-frame: choices", StringComparison.Ordinal);
+        var annotate = Tag.IndexOf("// shiplean-frame: annotate", StringComparison.Ordinal);
 
         (bridge >= 0 && bridge < choices && choices < annotate).ShouldBeTrue();
         Tag.ShouldStartWith("<script>(function () {");
