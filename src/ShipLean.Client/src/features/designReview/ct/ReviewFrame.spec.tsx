@@ -55,7 +55,7 @@ test('ReviewFrame_WhenThePageIsPicked_ShouldPlaceTheCardInsideTheFrame', async (
   expect(card.y).toBeGreaterThanOrEqual(host.y - 1);
   expect(card.x + card.width).toBeLessThanOrEqual(host.x + host.width + 1);
   expect(card.y + card.height).toBeLessThanOrEqual(host.y + host.height + 1);
-  await page.getByTestId(ids.cardClose).click();
+  await page.getByTestId(ids.cardCancel).click();
   await expect(page.getByTestId(ids.card)).toHaveCount(0);
 });
 
@@ -81,7 +81,7 @@ test('ReviewFrame_WhenAnotherPartIsPicked_ShouldNotClearTheHighlight', async ({ 
   await expect(log).toContainText(/"type":"track".*\n.*"type":"track"/);
   await expect(log).not.toContainText('"type":"clear"');
   // Closing the card drops the highlight.
-  await page.getByTestId(ids.cardClose).click();
+  await page.getByTestId(ids.cardCancel).click();
   await expect(log).toContainText('"type":"clear"');
 });
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { DesignAnchor } from '@shiplean/core/api/designReview';
 import { CardHost } from './CardHost';
 import { CommentCard } from './comments/CommentCard';
 import { parseFrameMessage } from './frame/frameMessages';
@@ -149,21 +150,27 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     send({ sl: 1, type: 'pins', pins });
   }, [ready, review.comments, selectedId, send]);
 
+  // The part the card is on: the picked one, else the selected comment's (its thread opens on a card beside it).
+  const selectedAnchor =
+    review.comments.find((comment) => comment.id === selectedId)?.anchor ?? null;
+  const target = pick?.anchor ?? selectedAnchor;
+  const targetKey = target === null ? null : JSON.stringify(target);
+
   // Track the picked part while its card is open. Picking another part only moves the tracking: the frame replaces the highlight
   // itself, so no `clear` is sent then. `track null` and `clear` go out only when the card closes.
   useEffect(() => {
     if (!ready) return;
-    if (pick !== null) {
+    if (targetKey !== null) {
       hadPick.current = true;
       tracked.current = PICK_KEY;
-      send({ sl: 1, type: 'track', key: PICK_KEY, anchor: pick.anchor });
+      send({ sl: 1, type: 'track', key: PICK_KEY, anchor: JSON.parse(targetKey) as DesignAnchor });
     } else if (hadPick.current) {
       hadPick.current = false;
       tracked.current = null;
       send({ sl: 1, type: 'track', key: null });
       send({ sl: 1, type: 'clear' });
     }
-  }, [ready, pick, send]);
+  }, [ready, targetKey, send]);
 
   return (
     <div data-testid={ids.frameHost} className="relative size-full">
@@ -175,7 +182,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
         src={src}
         className="size-full rounded-[var(--radius-md)] border border-edge bg-white touch:rounded-none touch:border-0"
       />
-      {!touch && pick !== null && trackedRect !== null && (
+      {!touch && (pick !== null || selectedAnchor !== null) && trackedRect !== null && (
         <CardHost rect={trackedRect}>
           <CommentCard />
         </CardHost>

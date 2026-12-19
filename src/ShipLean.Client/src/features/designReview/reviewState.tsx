@@ -50,6 +50,9 @@ export interface ReviewState {
   /** Read by VersionGate: a comment is being written, or an answer waits for Confirm. */
   writing: boolean;
   setWriting: (writing: boolean) => void;
+  /** The half-written comment on the picked part. It lives here, not in the card, so it survives the card unmounting (a choice on a phone switches sheets; the part leaving the page hides the card). Setting it also sets `writing`. */
+  draft: string;
+  setDraft: (text: string) => void;
   /** How many answers wait for Confirm (picks for asks now settled don't count); the Answers tab shows it in the warn tone. */
   pendingAnswers: number;
   /** True while any answer waits for Confirm (derived from pending). */
@@ -125,6 +128,11 @@ export function ReviewProvider({
   }, []);
   const [mode, setMode] = useState(true);
   const [writing, setWriting] = useState(false);
+  const [draft, setDraftText] = useState('');
+  const setDraft = useCallback((text: string) => {
+    setDraftText(text);
+    setWriting(text.trim() !== '');
+  }, []);
   const pendingAnswers = useMemo(
     () => livePending(pending, review.asks).length,
     [pending, review.asks],
@@ -161,6 +169,8 @@ export function ReviewProvider({
       setMode,
       writing,
       setWriting,
+      draft,
+      setDraft,
       pendingAnswers,
       pendingAnswer: pendingAnswers > 0,
       tab,
@@ -194,6 +204,8 @@ export function ReviewProvider({
       removeChoice,
       mode,
       writing,
+      draft,
+      setDraft,
       pendingAnswers,
       tab,
       sheet,
