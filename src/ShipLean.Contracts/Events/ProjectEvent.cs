@@ -26,6 +26,7 @@ namespace ShipLean.Contracts.Events;
 [JsonDerivedType(typeof(AsksChanged), "asksChanged")]
 [JsonDerivedType(typeof(CommitsChanged), "commitsChanged")]
 [JsonDerivedType(typeof(CodeCommentsChanged), "codeCommentsChanged")]
+[JsonDerivedType(typeof(DesignReviewChanged), "designReviewChanged")]
 public abstract record ProjectEvent(Guid ProjectId)
 {
     // The browser tab whose request caused the event (its ClientHeader), stamped by the bus when the event is published;
