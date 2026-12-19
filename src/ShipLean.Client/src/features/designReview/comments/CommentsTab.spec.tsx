@@ -92,9 +92,9 @@ test('CommentsTab_WhenReopenGetsA409_ShouldRefetchWithoutAnError', async ({ moun
   );
   await open(page, mount);
   const before = calls.reads;
-  await row(page, 'Finish setting up card').getByTestId(ids.threadReopen).click();
+  await row(page, 'Finish setting up card').getByTestId(ids.pinReopen).click();
   await expect.poll(() => calls.reads).toBeGreaterThan(before);
-  await expect(page.getByTestId(ids.threadError)).toHaveCount(0);
+  await expect(page.getByTestId(ids.pinReopenError)).toHaveCount(0);
 });
 
 test('CommentsTab_WhenADesignReviewChangedEventArrives_ShouldRefetchAndShowTheNewComment', async ({

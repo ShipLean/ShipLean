@@ -55,7 +55,7 @@ export function PinRow({
         onClick={choose}
       >
         <span className="flex min-w-0 items-center gap-2 text-[length:var(--text-xs)] text-ink-muted">
-          <span data-testid={ids.threadAnchor} className="min-w-0 truncate">
+          <span data-testid={ids.pinAnchor} className="min-w-0 truncate">
             {where}
           </span>
           {outdated && <Chip tone="warn">Outdated</Chip>}

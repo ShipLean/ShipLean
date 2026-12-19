@@ -45,7 +45,7 @@ test('CommentsTab_OnAPhone_WhenOpenAgainFails_ShouldShowTheErrorInTheSheet', asy
   await page
     .getByTestId(ids.pinRow)
     .filter({ hasText: 'Finish setting up card' })
-    .getByTestId(ids.threadReopen)
+    .getByTestId(ids.pinReopen)
     .click();
-  await expect(page.getByTestId(ids.sheet).getByTestId(ids.threadError)).toBeVisible();
+  await expect(page.getByTestId(ids.sheet).getByTestId(ids.pinReopenError)).toBeVisible();
 });

@@ -17,7 +17,7 @@ export function ReopenButton({ comment }: { comment: DesignCommentDto }) {
     <span className="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        data-testid={ids.threadReopen}
+        data-testid={ids.pinReopen}
         className="btn touch:min-h-(--touch-target)"
         disabled={reopen.isPending}
         onClick={() =>
@@ -38,7 +38,7 @@ export function ReopenButton({ comment }: { comment: DesignCommentDto }) {
       </button>
       {failed && (
         <span
-          data-testid={ids.threadError}
+          data-testid={ids.pinReopenError}
           role="alert"
           className="text-[length:var(--text-xs)] text-alert"
         >
