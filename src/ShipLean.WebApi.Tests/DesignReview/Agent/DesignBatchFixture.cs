@@ -1,6 +1,8 @@
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Fakes.Blobs;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Blobs;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
@@ -17,6 +19,7 @@ public abstract class DesignBatchFixture : ApiFixture
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         services.AddSingleton<IDesignSessions>(Sessions);
+        services.AddSingleton<IBlobStore, InMemoryBlobStore>();
         services.AddScoped<IDesignCommentReads, BatchIdCommentReads>();
     };
 
@@ -49,6 +52,8 @@ public abstract class DesignBatchFixture : ApiFixture
     {
         var name = $"design-{Guid.NewGuid():N}.html";
         var id = Guid.NewGuid();
+        // The page read opens the design's file (B2's answers), so it needs a blob behind the row.
+        await Host.Services.GetRequiredService<IBlobStore>().PutAsync("attachments/none", new MemoryStream("<html></html>"u8.ToArray()), "text/html", CancellationToken.None);
         await using var connection = await OpenDatabaseAsync();
         await connection.ExecuteAsync(
             """

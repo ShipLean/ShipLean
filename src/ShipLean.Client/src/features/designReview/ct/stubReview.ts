@@ -188,11 +188,12 @@ const batch = {
   id: 'b1',
   version: 3,
   sentBy: 'Priya Shah',
-  sentLabel: '10:22',
+  sentLabel: '3m ago',
   state: 'working' as const,
   detail: null,
   returnedVersion: null,
-  items: 4,
+  answers: 1,
+  comments: 3,
 };
 
 function base(version = 3): DesignReviewDto {
@@ -418,11 +419,12 @@ export async function stubReview(
           id: 'b2',
           version: 3,
           sentBy: 'Priya Shah',
-          sentLabel: '09:41',
+          sentLabel: 'just now',
           state: 'sending',
           detail: null,
           returnedVersion: null,
-          items: 3,
+          answers: 1,
+          comments: 2,
         }),
       );
     if (path.endsWith('/session/end')) return route.fulfill({ status: 204 });
