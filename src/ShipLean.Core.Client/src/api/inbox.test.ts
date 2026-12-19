@@ -6,6 +6,7 @@ import {
   ANSWERED_NEXT_KINDS,
   INBOX_ASK_KINDS,
   getAnswered,
+  designMentionPath,
   getInbox,
   inboxKeys,
   markMentionSeen,
@@ -122,5 +123,13 @@ describe('inbox client', () => {
       method: 'POST',
       body: reply,
     });
+  });
+});
+
+describe('designMentionPath', () => {
+  it('links to the review page with the file and the root comment selected', () => {
+    expect(
+      designMentionPath('SHIP', 'SHIP-104', { name: 'my review.html', rootCommentId: 'abc' }),
+    ).toBe('/p/SHIP/design/mockups/SHIP-104?file=my+review.html&comment=abc');
   });
 });

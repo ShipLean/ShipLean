@@ -358,6 +358,7 @@ export const INBOX: InboxDto = {
             commentId: '8237b4c1-0a06-4fea-a3a3-fc6d14016238',
             excerpt:
               '@Joel lane C needs the GitHub app installed on the org before Thursday’s import test.',
+            design: null,
           },
           status: null,
         },

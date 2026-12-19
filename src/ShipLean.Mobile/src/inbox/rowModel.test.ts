@@ -112,6 +112,12 @@ describe('rowModel', () => {
       ['reply', 'Reply'],
       ['seen', 'Seen'],
     ]);
+    expect(
+      ids([aMentionAsk({ design: { name: 'review.html', rootCommentId: 'root-1' } })]),
+    ).toEqual([
+      ['open', 'Open'],
+      ['seen', 'Seen'],
+    ]);
     expect(ids([aStatusAsk()])).toEqual([
       ['still-true', 'Still true'],
       ['new-status', 'New status'],

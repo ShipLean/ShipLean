@@ -169,8 +169,11 @@ public class InboxJourneyTests : McpFixture
         asks.Asks.Select(k => k.Mention?.MentionId).ShouldNotContain(SeedIds.Inbox.SeenMention);
         var stale = inbox.Items.Single(i => i.Key == "SHIP-103");
         stale.Asks.Single().Kind.ShouldBe(InboxAskKind.Status);
-        inbox.Items.Select(i => i.Key).ShouldNotContain("SHIP-104");
-        inbox.Items.Select(i => i.Key).ShouldBe(["SHIP-124", "SHIP-103"], ignoreOrder: true);
+        // SHIP-104 is Tom's (seed 0013) and seed 0017 opens D4, D5 and Q2 on it; its fresh status line stays out of the Inbox.
+        var design = inbox.Items.Single(i => i.Key == "SHIP-104");
+        design.Asks.Select(k => k.Label).ShouldBe(["D4", "D5", "Q2"], ignoreOrder: true);
+        design.Asks.ShouldNotContain(k => k.Kind == InboxAskKind.Status);
+        inbox.Items.Select(i => i.Key).ShouldBe(["SHIP-124", "SHIP-103", "SHIP-104"], ignoreOrder: true);
         // Nothing seeded waits on Priya (the journey above may have left its own reply for her in this scenario's database).
         (await InboxAsync(priya)).Items.Select(i => i.Key).ShouldNotContain(k => k == "SHIP-124" || k == "SHIP-103" || k == "SHIP-104");
     }

@@ -45,6 +45,13 @@ public sealed class AnsweredReader(NpgsqlDataSource dataSource, ICurrentUser cur
             JOIN comment c ON c.id = m.comment_id
             LEFT JOIN app_user author ON author.id = c.author_id
             WHERE wi.project_id = @projectId AND m.user_id = @userId AND m.state IN ('seen', 'replied') AND m.closed_at >= @since
+            UNION ALL
+            SELECT m.work_item_id, m.state, m.closed_at, author.name
+            FROM design_comment_mention m
+            JOIN work_item wi ON wi.id = m.work_item_id
+            JOIN design_comment c ON c.id = m.design_comment_id
+            LEFT JOIN app_user author ON author.id = c.author_id
+            WHERE wi.project_id = @projectId AND m.user_id = @userId AND m.state = 'seen' AND m.closed_at >= @since
             """,
             new { projectId, userId, since }, cancellationToken: cancellationToken))).ToList();
 

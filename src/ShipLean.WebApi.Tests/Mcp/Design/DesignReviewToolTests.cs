@@ -3,7 +3,6 @@ using ShipLean.Contracts.Blobs;
 using ShipLean.Application.Fakes.Blobs;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
-using Dapper;
 using ShipLean.Contracts.Errors;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Hosting;
