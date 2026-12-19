@@ -20,7 +20,7 @@ public class DesignUploadTests : DesignResultsFixture
     {
         await using var scope = Host.Services.CreateAsyncScope();
         var issued = await scope.ServiceProvider.GetRequiredService<ITransferTokens>().IssueAsync(
-            new NewTransfer(kind, SeedIds.DesignReview.Feature, null, name, "text/html", SeedIds.Users.Joel, null, "Design agent", TimeSpan.FromHours(24), Design: true));
+            new NewTransfer(kind, SeedIds.DesignReview.Feature, null, name, "text/html", SeedIds.Users.Joel, null, "Claude Code", TimeSpan.FromHours(24), Design: true));
         return issued.Token;
     }
 
@@ -40,7 +40,7 @@ public class DesignUploadTests : DesignResultsFixture
         var row = await connection.QuerySingleAsync<(Guid? UploadedBy, string? AgentName, string? Via)>(
             "SELECT uploaded_by, agent_name, uploaded_via FROM attachment WHERE id = @id", new { id = stored.Id });
         row.UploadedBy.ShouldBeNull();
-        row.AgentName.ShouldBe("Design agent");
+        row.AgentName.ShouldBe("Claude Code");
         row.Via.ShouldBe("design_upload");
         (await BatchRowAsync(working.Batch.Id)).ReturnedAttachmentId.ShouldBe(stored.Id);
     }
@@ -57,7 +57,7 @@ public class DesignUploadTests : DesignResultsFixture
         page.Design.AttachmentId.ShouldBe(stored.Id);
         page.Design.Version.ShouldBe(2);
         page.Design.Versions.ShouldBe(2);
-        page.Design.UploadedBy.ShouldBe("Design agent");
+        page.Design.UploadedBy.ShouldBe("Claude Code");
         var batch = page.Agent.ShouldNotBeNull().Batches.ShouldHaveSingleItem();
         batch.State.ShouldBe(DesignBatchState.Working);
         batch.ReturnedVersion.ShouldBe(2);

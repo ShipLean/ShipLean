@@ -155,7 +155,7 @@ const c4 = (): DesignCommentDto =>
   });
 
 /** Comment ids the v4 page has no part for: the viewer lists them as outdated once the frame's `pins` report names them. */
-export const V4_MISSING_IDS = ['c2', 'c4'];
+export const V4_MISSING_IDS = ['c4'];
 
 const agentResolved = (n: number) => ({
   by: 'Claude Code',
@@ -215,6 +215,7 @@ function base(version = 3): DesignReviewDto {
     answers: [],
     comments: [c1(), c2()],
     agent: idleAgent(),
+    agentName: 'Claude Code',
   };
 }
 
@@ -240,7 +241,7 @@ const v4Read = (): DesignReviewDto => {
           reply(
             'r1',
             'Closing the card now asks first, and Settings › About has “Show setup again”. The option text says so.',
-            'Claude',
+            'Claude Code',
             '10:31',
             true,
           ),
@@ -249,7 +250,7 @@ const v4Read = (): DesignReviewDto => {
       {
         ...two,
         resolved: agentResolved(2),
-        replies: [reply('r2', 'Removed. Nobody has timed it.', 'Claude', '10:31', true)],
+        replies: [reply('r2', 'Removed. Nobody has timed it.', 'Claude Code', '10:31', true)],
       },
       {
         ...three,
@@ -257,7 +258,7 @@ const v4Read = (): DesignReviewDto => {
           reply(
             'r3',
             'It already names those two, so I left the line as it is. Which other steps did you mean?',
-            'Claude',
+            'Claude Code',
             '10:31',
             true,
           ),

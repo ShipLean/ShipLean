@@ -19,7 +19,7 @@ public static class DesignBatchItemReader
 
     private const string CommentsSql =
         """
-        SELECT c.id, c.parent_id AS parentId, coalesce(u.name, 'Design agent') AS author, c.by_agent AS byAgent, c.body, c.selector, c.anchor_name AS anchorName,
+        SELECT c.id, c.parent_id AS parentId, coalesce(u.name, @agentName) AS author, c.by_agent AS byAgent, c.body, c.selector, c.anchor_name AS anchorName,
                c.text_start AS textStart, c.text_end AS textEnd, c.quote, c.snippet, c.batch_id IS NULL AS unsent, c.resolved_at IS NULL AS open,
                (SELECT count(*)::int FROM attachment v WHERE v.work_item_id = c.work_item_id AND v.name = c.design_name AND (v.created_at, v.id) <= (a.created_at, a.id)) AS version
         FROM design_comment c JOIN attachment a ON a.id = c.attachment_id LEFT JOIN app_user u ON u.id = c.author_id
@@ -33,7 +33,7 @@ public static class DesignBatchItemReader
         var answerRows = await connection.QueryAsync<AnswerRow>(new CommandDefinition(AnswersSql, new { featureId, name }, transaction, cancellationToken: cancellationToken));
         var answers = answerRows.Where(a => ticked.Contains(a.Id) && (a.Unsent || fresh)).ToList();
 
-        var rows = (await connection.QueryAsync<CommentRow>(new CommandDefinition(CommentsSql, new { featureId, name }, transaction, cancellationToken: cancellationToken))).ToList();
+        var rows = (await connection.QueryAsync<CommentRow>(new CommandDefinition(CommentsSql, new { featureId, name, agentName = DesignAgentName.Value }, transaction, cancellationToken: cancellationToken))).ToList();
         var byId = rows.ToDictionary(r => r.Id);
         bool Kept(CommentRow row) => ticked.Contains(row.Id) && (row.ParentId is null ? row.Unsent || row.Open : row.Unsent || (fresh && byId.TryGetValue(row.ParentId.Value, out var parent) && parent.Open));
 
@@ -60,7 +60,7 @@ public static class DesignBatchItemReader
         NpgsqlConnection connection, Guid featureId, string name, bool fresh, CancellationToken cancellationToken)
     {
         var answers = await connection.QueryAsync<AnswerRow>(new CommandDefinition(AnswersSql, new { featureId, name }, cancellationToken: cancellationToken));
-        var rows = (await connection.QueryAsync<CommentRow>(new CommandDefinition(CommentsSql, new { featureId, name }, cancellationToken: cancellationToken))).ToList();
+        var rows = (await connection.QueryAsync<CommentRow>(new CommandDefinition(CommentsSql, new { featureId, name, agentName = DesignAgentName.Value }, cancellationToken: cancellationToken))).ToList();
         var byId = rows.ToDictionary(r => r.Id);
 
         // The agent's own replies are not new input for it.

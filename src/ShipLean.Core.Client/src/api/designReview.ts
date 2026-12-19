@@ -147,6 +147,8 @@ export interface DesignReviewDto {
   answers: DesignAnswerDto[];
   comments: DesignCommentDto[];
   agent: DesignAgentDto | null;
+  /** What the page calls the agent: one name from the server. */
+  agentName: string;
 }
 
 export interface DesignAnswerRequest {

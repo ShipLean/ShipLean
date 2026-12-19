@@ -27,7 +27,7 @@ public sealed class DesignBatchCommands(
     TimeProvider clock,
     IViewerZone viewerZone)
 {
-    public const string AgentStamp = "Design agent";
+    public const string AgentStamp = DesignAgentName.Value;
 
     private static readonly TimeSpan LinkLifetime = TimeSpan.FromHours(24);
 

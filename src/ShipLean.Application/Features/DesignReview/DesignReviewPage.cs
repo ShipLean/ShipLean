@@ -64,7 +64,8 @@ public sealed class DesignReviewPage(
             await answers.AsksAsync(feature.Id, name, cancellationToken),
             await answers.AnswersAsync(feature.Id, name, cancellationToken),
             await comments.CommentsAsync(feature.Id, name, cancellationToken),
-            agentSection);
+            agentSection,
+            DesignAgentName.Value);
     }
 
     private sealed record FeatureRow(Guid Id, string Key, string Title);
