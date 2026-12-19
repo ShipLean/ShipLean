@@ -153,6 +153,8 @@ Keep oauth2-proxy's own cookies small. A browser that sends too many cookie byte
 
 ShipLean's own calls ask for JSON: every `/api` request and the hub's negotiate send `Accept: application/json`. oauth2-proxy answers such a request with 401 when its session has lapsed, instead of starting a sign-in that `fetch` can't follow. The SPA then reloads through the sign-in page, and the proxy signs the person in on that page load. For other callers, `--api-routes='^/(api|hubs)/'` gives the same 401.
 
+Some setups redirect these calls to the identity provider anyway. The SPA sends its API requests with `redirect: 'manual'` and treats any redirect as a lost session, so it goes through the sign-in page once and doesn't retry. When the hub can't negotiate, the SPA asks `/api/me` whether the session is over. Each call in flight when the session lapses still leaves one CSRF cookie, so set the limits above as well.
+
 **Cloudflare Access** (token mode). Cloudflare has no discovery document, so give the key-set URL.
 
 ```

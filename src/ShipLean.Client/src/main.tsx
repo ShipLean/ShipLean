@@ -4,6 +4,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AppRoutes } from './AppRoutes';
+import { refetchOnFocus } from './queries/refetchOnFocus';
 import { retryUnlessClientError } from './queries/retry';
 import { initAppearance } from './theme';
 import { webPlatform } from './webPlatform';
@@ -13,7 +14,9 @@ import './index.css';
 configurePlatform(webPlatform);
 initAppearance();
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: retryUnlessClientError } },
+  defaultOptions: {
+    queries: { retry: retryUnlessClientError, refetchOnWindowFocus: refetchOnFocus },
+  },
 });
 // A data router (not BrowserRouter) so a screen can block navigation while it holds unsaved changes (useBlocker);
 // AppRoutes is the whole route table beneath it.

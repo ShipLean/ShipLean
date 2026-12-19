@@ -22,7 +22,8 @@ export const RETRY_DELAYS_MS: readonly number[] = [0, 2000, 5000, 10000, 30000];
 
 // WebSockets only: the hub offers no other transport. Reconnecting is the subscription's job (it rejoins the project
 // and screen after each start), so SignalR's own automatic reconnect is off. The negotiate call asks for JSON like every
-// API call, so an identity proxy whose session has lapsed refuses it with 401 rather than starting a sign-in on each retry.
+// API call, so an identity proxy whose session has lapsed can refuse it with 401. One that redirects to its sign-in
+// instead fails the negotiate, and the subscription then asks the API whether the session is over.
 export function createProjectConnection(): RealtimeConnection {
   return new HubConnectionBuilder()
     .withUrl(PROJECT_HUB_PATH, {

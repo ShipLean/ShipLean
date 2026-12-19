@@ -60,5 +60,6 @@ export function createMobilePlatform({
       return secret === null ? {} : { Authorization: `Bearer ${secret}` };
     },
     credentials: () => 'omit',
+    redirect: () => 'follow',
   };
 }

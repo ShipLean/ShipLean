@@ -81,7 +81,8 @@ export const clientId = newClientId();
 
 // Every call asks for JSON. An identity proxy in front of ShipLean reads that as a script's request: when its own
 // session has lapsed it answers 401 (oauth2-proxy does), which reaches onUnauthorized, instead of a redirect to the
-// identity provider that fetch can't follow and that leaves a sign-in cookie behind on every call.
+// identity provider that fetch can't follow and that leaves a sign-in cookie behind on every call. A proxy that
+// redirects all the same is caught by signInRedirect.
 export const ACCEPT_JSON = { Accept: 'application/json' } as const;
 
 async function errorOf(response: Response): Promise<ApiRequestError> {
@@ -108,6 +109,15 @@ async function refuse(response: Response, signIn: boolean): Promise<ApiRequestEr
     platform().onUnauthorized('password_change_required');
   else if (response.status === 401) platform().onUnauthorized('unauthorized');
   return error;
+}
+
+// With redirect 'manual' the browser hands back an unreadable "opaqueredirect" response instead of following. The API
+// never redirects, so this is an identity proxy whose session has lapsed: a lost session, which no retry can fix. A
+// page load can go through the proxy's sign-in, so the host is told as for a 401.
+function signInRedirect(response: Response, signIn: boolean): ApiRequestError | undefined {
+  if (response.type !== 'opaqueredirect') return undefined;
+  if (!signIn) platform().onUnauthorized('unauthorized');
+  return new ApiRequestError('Your session ended. Sign in again.', 401, 'unauthorized');
 }
 
 async function readBody<T>(response: Response): Promise<T> {
@@ -150,9 +160,13 @@ async function request<T>(
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: host.credentials(),
+    redirect: host.redirect(),
     signal: options.signal,
   });
-  if (!response.ok) throw await refuse(response, options.signIn === true);
+  const signIn = options.signIn === true;
+  const redirected = signInRedirect(response, signIn);
+  if (redirected) throw redirected;
+  if (!response.ok) throw await refuse(response, signIn);
   return readBody<T>(response);
 }
 
@@ -172,7 +186,10 @@ export async function sendForm<T>(
     headers: { ...host.authHeaders(), ...ACCEPT_JSON, [CLIENT_HEADER]: clientId },
     body: form,
     credentials: host.credentials(),
+    redirect: host.redirect(),
   });
+  const redirected = signInRedirect(response, false);
+  if (redirected) throw redirected;
   if (!response.ok) {
     const error = await refuse(response, false);
     throw response.status === 413 && error.code === 'internal_error'
