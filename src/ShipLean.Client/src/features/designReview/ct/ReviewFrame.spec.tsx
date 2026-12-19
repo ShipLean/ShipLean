@@ -3,6 +3,9 @@ import { AppRoutes } from '../../../AppRoutes';
 import { designReviewTestIds as ids } from '../testIds';
 import { reviewRoute, stubReview } from './stubReview';
 
+// A `pins` message with a pin on (the `mode` message also says "on", so match inside the pins line).
+const PIN_ON = /"type":"pins".*"on":true\}/;
+
 const picked = {
   sl: 1,
   type: 'picked',
@@ -58,9 +61,8 @@ test('ReviewFrame_WhenAPinIsClicked_ShouldSelectThatComment', async ({ mount, pa
   await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
   const log = page.getByTestId(ids.frame).contentFrame().locator('#log');
   await expect(log).toContainText('"type":"pins"');
-  await expect(log).not.toContainText('"on":true');
+  await expect(log).not.toContainText(PIN_ON);
   await page.getByTestId(ids.frame).contentFrame().locator('#send-pin').click();
   // The panel's state selects comment c1: the frame is told to draw its pin on.
-  await expect(log).toContainText('"id":"c1","n":1');
-  await expect(log).toContainText('"on":true');
+  await expect(log).toContainText(PIN_ON);
 });

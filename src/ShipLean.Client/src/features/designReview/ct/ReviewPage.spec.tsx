@@ -60,7 +60,7 @@ test('ReviewPage_WhenTheWorkingStateAgentRuns_ShouldShowADotOnTheAgentTab', asyn
 test('ReviewPage_WhenACommentIsInTheLink_ShouldPinItSelected', async ({ mount, page }) => {
   await open(page, mount, 'rest', reviewRoute(undefined, '&comment=c1'));
   await expect(page.getByTestId(ids.frame).contentFrame().locator('#log')).toContainText(
-    '"on":true',
+    /"type":"pins".*"on":true\}/,
   );
 });
 

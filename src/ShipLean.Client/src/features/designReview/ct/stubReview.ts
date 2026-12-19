@@ -223,7 +223,7 @@ export async function stubReview(
     id: 'f1',
     key: REVIEW_ITEM,
     title: 'Phone: first-run setup wizard and grouped Settings',
-    state: { id: 's1', name: 'New', category: 'proposed' } as FeatureMockupsDto['state'],
+    state: { id: 's1', name: 'New', category: 'proposed' },
     label: 'proposed',
     pages: [
       { id: 'att-3', name: REVIEW_DESIGN, sizeBytes: 1200, design: true, openComments: 2 },

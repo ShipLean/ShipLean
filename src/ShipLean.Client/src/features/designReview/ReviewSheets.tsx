@@ -82,7 +82,7 @@ export function ReviewSheets() {
               <button
                 type="button"
                 data-testid={ids.sheetClose}
-                className="btn ghost"
+                className="btn"
                 onClick={() => setOpen(null)}
               >
                 Close
