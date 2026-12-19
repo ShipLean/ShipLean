@@ -71,15 +71,15 @@ test('ReviewPage_OnAPhone_WhenQuickSearchIsOpened_ShouldShowItAboveTheReviewPage
   await page.getByTestId(touchTestIds.topBarSearch).click();
   const dialog = page.getByTestId(quickSearchTestIds.dialog);
   await expect(dialog).toBeVisible();
-  // The point at the dialog's centre belongs to the dialog, not to the review page under it, and the input takes a click.
-  const box = await dialog.boundingBox();
-  expect(box).not.toBeNull();
-  if (box === null) return;
+  // The point over the review page's own bar belongs to the dialog, not to the review page under it.
+  const bar = await page.getByTestId(ids.mobileBar).boundingBox();
+  expect(bar).not.toBeNull();
+  if (bar === null) return;
   const onTop = await page.evaluate(
     ([x, y]) =>
       document.elementFromPoint(x ?? 0, y ?? 0)?.closest('[data-testid="quick-search-dialog"]') !==
       null,
-    [box.x + box.width / 2, box.y + 20],
+    [bar.x + bar.width / 2, bar.y + bar.height / 2],
   );
   expect(onTop).toBe(true);
   await page.getByTestId(quickSearchTestIds.input).click({ timeout: 3000 });
