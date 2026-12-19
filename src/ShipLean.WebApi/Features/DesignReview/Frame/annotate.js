@@ -1,1 +1,441 @@
-// TODO: the in-page annotation script (annotate.js) replaces this line.
+// SHIP-2551 review frame, in-page annotation (C2, C3): picking, pins and part tracking. Adapted from the artifact SDK of lavish-axi 0.1.100
+// (MIT, Copyright (c) 2026 Kun Chen): the selector builder, the control bypass, the text-range selection and the shadow-root overlay.
+// Left out on purpose: the layout audit, the load token, attachments, Mermaid and table helpers, revisions and window.lavish.
+// Uses only `sl` from bridge.js. There is no comment box here: ShipLean draws the card outside the frame.
+(function () {
+  const LIMITS = { selector: 1000, name: 200, quote: 500, snippet: 2000 };
+  const CONTROLS =
+    "[data-sl-annotate],a[href],button,input,select,textarea,option,optgroup,label,summary,[role='button'],[contenteditable]:not([contenteditable='false']),[data-lavish-action],[data-lavish-question]";
+  const ACCENT = '#2f5bd8';
+
+  let picking = true;
+  let ignoreNextClick = false;
+  let picked = null; // { el, range|null }
+  let hovered = null;
+  let pinList = [];
+  let tracked = null; // { key, anchor }
+
+  // ---- text helpers -------------------------------------------------------------------------------------------------------------------
+
+  function cut(text, limit) {
+    if (text.length <= limit) {
+      return text;
+    }
+    const last = text.charCodeAt(limit - 1);
+    return text.slice(0, last >= 0xd800 && last <= 0xdbff ? limit - 1 : limit);
+  }
+
+  function squash(text) {
+    return String(text || '').trim().replace(/\s+/g, ' ');
+  }
+
+  // ---- shadow root: everything this script draws lives here, outside the page's own DOM tree ----------------------------------------------
+
+  let shadow = null;
+  let layer = null;
+
+  function ensureShadow() {
+    if (shadow) {
+      return shadow;
+    }
+    const host = document.createElement('div');
+    host.setAttribute('data-sl-annotate', '');
+    host.style.cssText = 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647;';
+    shadow = host.attachShadow({ mode: 'closed' });
+    const style = document.createElement('style');
+    style.textContent =
+      '.box{position:fixed;box-sizing:border-box;pointer-events:none;border-radius:3px}' +
+      '.hover{outline:2px solid rgba(47,91,216,.45);outline-offset:1px}' +
+      '.pick{outline:3px solid ' + ACCENT + ';outline-offset:2px;background:rgba(47,91,216,.08)}' +
+      '.text{background:rgba(47,91,216,.28);border-bottom:2px solid ' + ACCENT + '}' +
+      '.pin{position:fixed;box-sizing:border-box;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:' + ACCENT + ';color:#fff;' +
+      'border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);font:600 12px/22px system-ui,sans-serif;text-align:center;cursor:pointer;' +
+      'pointer-events:auto;padding:0}' +
+      '.pin.on{box-shadow:0 0 0 3px rgba(47,91,216,.45),0 1px 4px rgba(0,0,0,.35);transform:scale(1.15)}';
+    layer = document.createElement('div');
+    shadow.appendChild(style);
+    shadow.appendChild(layer);
+    document.documentElement.appendChild(host);
+    return shadow;
+  }
+
+  function box(cls, rect) {
+    const el = document.createElement('div');
+    el.className = 'box ' + cls;
+    el.style.left = rect.left + 'px';
+    el.style.top = rect.top + 'px';
+    el.style.width = rect.width + 'px';
+    el.style.height = rect.height + 'px';
+    return el;
+  }
+
+  // ---- anchors ------------------------------------------------------------------------------------------------------------------------
+
+  function selectsOnly(parts) {
+    try {
+      return document.querySelectorAll(parts.join(' > ')).length === 1;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  // Lavish's selector builder: id when it is unique, else tag and nth-of-type up the tree until the selector is unique.
+  function selectorOf(el) {
+    if (!el || !el.tagName) {
+      return '';
+    }
+    const parts = [];
+    let node = el;
+    while (node && node.nodeType === 1 && (parts.length < 5 || !selectsOnly(parts))) {
+      let part = node.localName || node.tagName.toLowerCase();
+      if (node.id) {
+        const idPart = part + '#' + CSS.escape(node.id);
+        if (selectsOnly([idPart].concat(parts))) {
+          parts.unshift(idPart);
+          break;
+        }
+        part = idPart;
+      }
+      const parentEl = node.parentElement;
+      if (parentEl) {
+        const same = Array.prototype.filter.call(parentEl.children, function (x) {
+          return x.tagName === node.tagName;
+        });
+        if (same.length > 1) {
+          part += ':nth-of-type(' + (same.indexOf(node) + 1) + ')';
+        }
+      }
+      parts.unshift(part);
+      node = parentEl;
+    }
+    return parts.join(' > ');
+  }
+
+  function nameOf(el) {
+    const name = el.getAttribute('data-name') || el.id || '';
+    return name ? cut(name, LIMITS.name) : null;
+  }
+
+  function anchorOfElement(el) {
+    return {
+      selector: cut(selectorOf(el), LIMITS.selector),
+      name: nameOf(el),
+      textStart: null,
+      textEnd: null,
+      quote: cut(squash(el.textContent), LIMITS.quote),
+      snippet: cut(el.outerHTML || '', LIMITS.snippet),
+    };
+  }
+
+  function offsetWithin(root, node, offset) {
+    const r = document.createRange();
+    r.selectNodeContents(root);
+    r.setEnd(node, offset);
+    return r.toString().length;
+  }
+
+  function anchorOfRange(ancestor, range, text) {
+    const start = offsetWithin(ancestor, range.startContainer, range.startOffset);
+    const end = offsetWithin(ancestor, range.endContainer, range.endOffset);
+    return {
+      selector: cut(selectorOf(ancestor), LIMITS.selector),
+      name: nameOf(ancestor),
+      textStart: Math.min(start, end),
+      textEnd: Math.max(start, end),
+      quote: cut(text, LIMITS.quote),
+      snippet: cut(ancestor.outerHTML || '', LIMITS.snippet),
+    };
+  }
+
+  function rangeFor(el, start, end) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let pos = 0;
+    let started = false;
+    let node = walker.nextNode();
+    while (node) {
+      const len = node.nodeValue.length;
+      if (!started && start <= pos + len) {
+        range.setStart(node, start - pos);
+        started = true;
+      }
+      if (started && end <= pos + len) {
+        range.setEnd(node, end - pos);
+        return range;
+      }
+      pos += len;
+      node = walker.nextNode();
+    }
+    return null;
+  }
+
+  // The part an anchor names in this version, or null. Text anchors must still hold their quote; element anchors their text.
+  function resolve(anchor) {
+    let el = null;
+    try {
+      el = anchor.selector ? document.querySelector(anchor.selector) : null;
+    } catch (e) {
+      el = null;
+    }
+    if (!el) {
+      return null;
+    }
+    if (anchor.textStart !== null && anchor.textEnd !== null) {
+      const range = rangeFor(el, anchor.textStart, anchor.textEnd);
+      if (!range || (anchor.quote && squash(range.toString()).indexOf(anchor.quote) < 0)) {
+        return null;
+      }
+      return { el: el, range: range };
+    }
+    if (anchor.quote && squash(el.textContent).indexOf(anchor.quote) < 0) {
+      return null;
+    }
+    return { el: el, range: null };
+  }
+
+  function rectOf(part) {
+    const r = (part.range || part.el).getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
+
+  // ---- drawing ------------------------------------------------------------------------------------------------------------------------
+
+  function draw() {
+    ensureShadow();
+    layer.textContent = '';
+    if (hovered && (!picked || picked.el !== hovered)) {
+      layer.appendChild(box('hover', hovered.getBoundingClientRect()));
+    }
+    if (picked) {
+      if (picked.range) {
+        Array.prototype.forEach.call(picked.range.getClientRects(), function (r) {
+          if (r.width > 0 && r.height > 0) {
+            layer.appendChild(box('text', r));
+          }
+        });
+      } else {
+        layer.appendChild(box('pick', picked.el.getBoundingClientRect()));
+      }
+    }
+    pinList.forEach(function (pin) {
+      const part = pin.part;
+      const r = (part.range || part.el).getBoundingClientRect();
+      if (!r.width && !r.height) {
+        return;
+      }
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = pin.on ? 'pin on' : 'pin';
+      el.textContent = String(pin.n);
+      el.style.left = r.right + 'px';
+      el.style.top = r.top + 'px';
+      el.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        sl.send('pin', { id: pin.id });
+      });
+      layer.appendChild(el);
+    });
+  }
+
+  // ---- reporting, throttled -----------------------------------------------------------------------------------------------------------
+
+  let frame = 0;
+  let lastScrollSent = 0;
+  let scrollTimer = 0;
+
+  function reportRect() {
+    if (!tracked) {
+      return;
+    }
+    const part = resolve(tracked.anchor);
+    sl.send('rect', { key: tracked.key, rect: part ? rectOf(part) : null, vh: window.innerHeight });
+  }
+
+  function onLayout() {
+    if (frame) {
+      return;
+    }
+    frame = requestAnimationFrame(function () {
+      frame = 0;
+      if (shadow && (picked || hovered || pinList.length)) {
+        draw();
+      }
+      reportRect();
+    });
+  }
+
+  function onScroll() {
+    onLayout();
+    const now = Date.now();
+    const wait = 100 - (now - lastScrollSent);
+    const send = function () {
+      scrollTimer = 0;
+      lastScrollSent = Date.now();
+      sl.send('scroll', { y: window.scrollY });
+    };
+    if (wait <= 0) {
+      send();
+    } else if (!scrollTimer) {
+      scrollTimer = setTimeout(send, wait);
+    }
+  }
+
+  window.addEventListener('scroll', onScroll, true);
+  window.addEventListener('resize', onLayout);
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(onLayout).observe(document.documentElement);
+  }
+
+  // ---- picking ------------------------------------------------------------------------------------------------------------------------
+
+  function isControl(el) {
+    return !!(el && el.closest && el.closest(CONTROLS));
+  }
+
+  function elementOf(node) {
+    if (!node) {
+      return document.body;
+    }
+    return node.nodeType === 1 ? node : node.parentElement || document.body;
+  }
+
+  function pickElement(target) {
+    let el = target;
+    if (el.closest && el.ownerSVGElement) {
+      el = el.ownerSVGElement;
+    }
+    if (el === document.documentElement || el === document.body) {
+      return;
+    }
+    picked = { el: el, range: null };
+    draw();
+    sl.send('picked', { anchor: anchorOfElement(el), rect: rectOf(picked) });
+  }
+
+  function pickSelection() {
+    const selection = document.getSelection();
+    if (!selection || selection.rangeCount === 0) {
+      return false;
+    }
+    const range = selection.getRangeAt(0);
+    const text = squash(selection.toString());
+    if (range.collapsed || !text) {
+      return false;
+    }
+    const ancestor = elementOf(range.commonAncestorContainer);
+    if (isControl(ancestor)) {
+      return false;
+    }
+    picked = { el: ancestor, range: range.cloneRange() };
+    draw();
+    sl.send('picked', { anchor: anchorOfRange(ancestor, picked.range, text), rect: rectOf(picked) });
+    return true;
+  }
+
+  document.addEventListener(
+    'mouseover',
+    function (event) {
+      if (!picking || isControl(event.target)) {
+        return;
+      }
+      hovered = event.target === document.documentElement || event.target === document.body ? null : event.target;
+      draw();
+    },
+    true,
+  );
+  document.addEventListener(
+    'mouseout',
+    function () {
+      if (hovered) {
+        hovered = null;
+        draw();
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'mousedown',
+    function () {
+      ignoreNextClick = false;
+    },
+    true,
+  );
+  document.addEventListener(
+    'mouseup',
+    function (event) {
+      if (!picking || isControl(event.target)) {
+        return;
+      }
+      if (pickSelection()) {
+        ignoreNextClick = true;
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'click',
+    function (event) {
+      if (!picking || isControl(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (ignoreNextClick) {
+        ignoreNextClick = false;
+        return;
+      }
+      pickElement(event.target);
+    },
+    true,
+  );
+
+  // ---- messages from the panel --------------------------------------------------------------------------------------------------------
+
+  sl.on('mode', function (data) {
+    picking = !!data.on;
+    if (!picking) {
+      hovered = null;
+      picked = null;
+      draw();
+    }
+  });
+
+  sl.on('clear', function () {
+    picked = null;
+    draw();
+  });
+
+  sl.on('pins', function (data) {
+    const found = [];
+    const missing = [];
+    pinList = [];
+    (Array.isArray(data.pins) ? data.pins : []).forEach(function (pin) {
+      const part = pin.anchor ? resolve(pin.anchor) : null;
+      if (part) {
+        found.push(pin.id);
+        pinList.push({ id: pin.id, n: pin.n, on: !!pin.on, part: part });
+      } else {
+        missing.push(pin.id);
+      }
+    });
+    draw();
+    sl.send('pins', { found: found, missing: missing });
+  });
+
+  sl.on('track', function (data) {
+    tracked = data.key === null || data.key === undefined ? null : { key: data.key, anchor: data.anchor };
+    reportRect();
+  });
+
+  sl.on('goto', function (data) {
+    if (data.anchor) {
+      const part = resolve(data.anchor);
+      if (part) {
+        elementOf(part.range ? part.range.startContainer : part.el).scrollIntoView({ block: 'center' });
+      }
+    } else if (typeof data.y === 'number') {
+      window.scrollTo(0, data.y);
+    }
+  });
+})();
