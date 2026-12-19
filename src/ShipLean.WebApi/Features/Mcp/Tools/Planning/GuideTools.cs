@@ -4,6 +4,7 @@ using ModelContextProtocol.Server;
 using ShipLean.Application.Features.Mcp.Planning.Lessons;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Prompts;
 using ShipLean.WebApi.Features.Mcp.Contracts;
@@ -13,14 +14,16 @@ using ShipLean.WebApi.Features.Mcp.Resolve;
 namespace ShipLean.WebApi.Features.Mcp.Tools.Planning;
 
 [McpServerToolType]
-internal sealed class GuideTools(ProjectResolver projects, IProjectAccess access, IAgentAddresses addresses, ProjectLessons lessons, IPromptResolver prompts, IBuiltInPrompts builtIns)
+internal sealed class GuideTools(ProjectResolver projects, IProjectAccess access, IAgentAddresses addresses, ProjectLessons lessons, IPromptResolver prompts, IBuiltInPrompts builtIns, IDesignReviewGate designReview)
 {
     private const string DefaultPart = "guide";
 
+    private const string DesignRowStart = "| **Design** |";
+
     [McpServerTool(Name = "planning_guide"), McpScope(McpScopes.Read)]
-    [Description("How work moves through ShipLean from idea to done (part work), and how to break a feature or epic down into stories and tasks, from one story to several agents working in parallel (part guide and the templates). Returns one part as Markdown, the names of every part, and what the project's past retros said to change next time. Read work when research might become work; read guide before any breakdown, whatever its size.")]
+    [Description("How work moves through ShipLean from idea to done (part work), how to make an HTML design people review in ShipLean (part design, only when the project has design review on), and how to break a feature or epic down into stories and tasks, from one story to several agents working in parallel (part guide and the templates). Returns one part as Markdown, the names of every part, and what the project's past retros said to change next time. Read work when research might become work; read guide before any breakdown, whatever its size.")]
     public async Task<CallToolResult> PlanningGuide(
-        [Description("Which part: work (idea to done), guide (the default for planning), brief, report, plan_reviewer, code_reviewer, fix, lead, retro or retro_analysis.")] string? part = null,
+        [Description("Which part: work (idea to done), design (HTML designs for review, when design review is on), guide (the default for planning), brief, report, plan_reviewer, code_reviewer, fix, lead, retro or retro_analysis.")] string? part = null,
         [Description("The project key whose past retros the lessons come from, such as SHIP. The part is served as that project's version of it, and the lessons come from that project's retros. Left out, the part is your most recent project's version, without lessons.")] string? project = null,
         CancellationToken cancellationToken = default)
     {
@@ -31,24 +34,39 @@ internal sealed class GuideTools(ProjectResolver projects, IProjectAccess access
         {
             await access.RequireAsync(resolved.Id, ProjectRole.Member, cancellationToken);
         }
+        // C8: with design review off the design part is neither listed nor served. With no project there is nothing to check, so every part is listed.
+        var designOn = resolved is null || await designReview.IsEnabledAsync(resolved.Id, cancellationToken);
+        if (wanted == PlanGuidePart.Design && !designOn)
+        {
+            await designReview.RequireEnabledAsync(resolved!.Id, cancellationToken);
+        }
         // D15: with no project the part is the caller's most recent project's, and only a caller in no project gets the built-in.
         var served = resolved ?? await projects.TryResolveRecentAsync(cancellationToken);
         var text = served is null
             ? builtIns.Text(KeyOf(wanted))
             : (await prompts.ResolveAsync(new PromptRequest(served.Id, KeyOf(wanted)), cancellationToken)).Text;
+        if (!designOn)
+        {
+            text = WithoutDesignRow(text);
+        }
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
 
         var newest = resolved is null ? [] : await lessons.NewestAsync(resolved.Id, cancellationToken);
         var result = new PlanningGuideResult(
             resolved?.Key, resolved is null ? issuer : McpOpenUrls.Backlog(issuer, resolved.Key, "features"),
-            wanted.WireName(), text, Enum.GetValues<PlanGuidePart>().Select(p => p.WireName()).ToList(),
+            wanted.WireName(), text, Enum.GetValues<PlanGuidePart>().Where(p => designOn || p != PlanGuidePart.Design).Select(p => p.WireName()).ToList(),
             newest.Select(l => new PlanLesson(l.Feature, l.Retro, l.Text)).ToList());
         return PlanningReply.Of(result, $"The {result.Part} part of the planning guide; the Markdown follows.", result.Markdown);
     }
 
+    // The Design stage row of work.md, left out when design review is off.
+    private static string WithoutDesignRow(string text)
+        => string.Join('\n', text.Split('\n').Where(line => !line.StartsWith(DesignRowStart, StringComparison.Ordinal)));
+
     private static PromptKey KeyOf(PlanGuidePart part) => part switch
     {
         PlanGuidePart.Work => PromptKey.Work,
+        PlanGuidePart.Design => PromptKey.Design,
         PlanGuidePart.Guide => PromptKey.Guide,
         PlanGuidePart.PlanReviewer => PromptKey.PlanReviewer,
         PlanGuidePart.Lead => PromptKey.Lead,

@@ -16,6 +16,7 @@ ShipLean is the record from the moment something might become work until it is d
 |---|---|---|
 | **Idea** | A Feature in the first Proposed state (New on the default workflow), with a goal. Search first so an existing Feature is reused | `search`, `create_feature` |
 | **Research** | Each finding (an analysis, a comparison, notes from a source) is a Markdown attachment on the Feature. The body holds the key facts; decisions go in with `record_decisions`. Every session ends with a log comment and a status line | `attach_markdown`, `attach_file` (charts), `link` (sources, PRs), `comment`, `set_status` |
+| **Design** | Something easier to judge by looking than by reading is an HTML page on the Feature, marked as a design. People answer its choices and comment on it in ShipLean | `planning_guide` part `design`, `design_system`, `attach_file` with `design: true` |
 | **Evaluate** | A decision on the Feature: go on (move to In Progress), park it (status says why and what would revive it), or remove it. The reasoning goes in the body | `set_status` with state, `refine_work_item` |
 | **Plan and break down** | The same Feature, planned by its key. Its research attachments are the input; do not create another Feature | `planning_guide`, `plan_feature`, `capture_plan` |
 | **Build** | Briefs, amendments, notes for later waves, reports and reviews live on the plan's items | `get_brief`, `report_task`, `comment`, `plan_status` |

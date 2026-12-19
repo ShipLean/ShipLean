@@ -13,7 +13,7 @@ public sealed class PromptsMemberPage(IPage page)
     public ILocator ReadOnlyAdmins => page.GetByTestId(PromptsTestIds.ReadOnlyAdmins);
 
     // The thirteen built-in prompts as the strip counts them, Intake to Sprint demo.
-    public static readonly string[] TwelvePromptsByStage = ["1 prompt", "2 prompts", "2 prompts", "3 prompts", "2 prompts", "2 prompts", "1 prompt"];
+    public static readonly string[] ThirteenPromptsByStage = ["1 prompt", "2 prompts", "2 prompts", "3 prompts", "2 prompts", "2 prompts", "1 prompt"];
 
     // Each stage's "N prompts" count in the strip, in stage order.
     public ILocator StageCounts => page.GetByTestId(PromptsTestIds.StageStripCount);
