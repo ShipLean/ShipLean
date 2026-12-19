@@ -258,6 +258,46 @@ public class ChoiceFormTests : DesignReviewSeededTest
         sent[0].GetProperty("value").GetString()!.Length.ShouldBeGreaterThan(1000);
     }
 
+    [Test]
+    public async Task ChoiceForm_WhenTwoDifferentFormsArePressedInOneTask_ShouldSendBothChoices()
+    {
+        await OpenFrameAsync();
+        await Page.GetByTestId("plain-b").CheckAsync();
+
+        // Both submits run in one task: the scripted form queues its own prompt, the plain form relies on the derived send.
+        await Page.EvaluateAsync("() => { document.querySelector('[data-testid=plain]').requestSubmit(); document.querySelector('[data-testid=scripted]').requestSubmit(); }");
+
+        var sent = await SettledAsync();
+        sent.Select(m => m.GetProperty("q").GetString()).ShouldBe(["D4", "D5"], ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task Answers_WhenTheColourSchemeIsDark_ShouldColourTheDoneReceiptWithTheDarkGreen()
+    {
+        await Page.EmulateMediaAsync(new PageEmulateMediaOptions { ColorScheme = ColorScheme.Dark });
+        await OpenFrameAsync();
+
+        await Page.EvaluateAsync("() => window.postMessage({ sl: 1, type: 'answers', answers: { D4: { value: 'recommended', label: 'A', done: true } } }, '*')");
+
+        await Page.WaitForFunctionAsync("() => document.querySelector('[data-testid=plain] [data-lavish-receipt]')?.textContent.startsWith('Answered')");
+        (await Page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('[data-testid=plain] [data-lavish-receipt]')).color")).ShouldBe("rgb(111, 207, 155)");
+    }
+
+    [Test]
+    public async Task Answers_WhenPickedThenCleared_ShouldHideThenRestoreTheAnswerButtonAndTheOriginalStatusText()
+    {
+        await OpenFrameAsync();
+        await Page.EvaluateAsync("() => { document.querySelector('[data-testid=status-text]').textContent = 'Picked. Confirm it in the Review panel.'; }");
+
+        await Page.EvaluateAsync("() => window.postMessage({ sl: 1, type: 'answers', answers: { D4: { value: 'recommended', label: 'A' }, D12: { value: 'a', label: 'One' } } }, '*')");
+        await Expect(Page.GetByTestId("plain-submit")).ToBeHiddenAsync();
+        await Expect(Page.GetByTestId("status-text")).ToHaveTextAsync("Confirm it in the panel");
+        await Page.EvaluateAsync("() => window.postMessage({ sl: 1, type: 'answers', answers: {} }, '*')");
+
+        await Expect(Page.GetByTestId("plain-submit")).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId("status-text")).ToHaveTextAsync("Pick one first.");
+    }
+
     // Waits for the choices to settle: a marker posted after two frames sits behind any late duplicate, so the count is final once it arrives.
     private async Task<JsonElement[]> SettledAsync()
     {

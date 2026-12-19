@@ -40,7 +40,9 @@
   // task as a submit (the page's own onclick, or its listener on document or window) is the one choice for that action.
   let turn = 0;
   let turnPending = false;
-  let queuedTurn = -1;
+  // What queuePrompt resolved in the current turn: the questions it was for and the elements it was asked on. A derived send is skipped only
+  // when the same turn queued this form's own question (or an element inside it), so two forms pressed in one task both send.
+  let queued = { turn: -1, questions: [], elements: [] };
 
   function currentTurn() {
     if (!turnPending) {
@@ -74,8 +76,18 @@
       const text = prompt === undefined || prompt === null ? '' : String(prompt);
       const value = data.answer === undefined || data.answer === null ? text : String(data.answer);
       const label = typeof o.text === 'string' && o.text !== '' ? o.text : text;
-      queuedTurn = currentTurn();
-      sendChoice(questionOf(o, data), value, label);
+      const q = questionOf(o, data);
+      const now = currentTurn();
+      if (queued.turn !== now) {
+        queued = { turn: now, questions: [], elements: [] };
+      }
+      if (q !== null) {
+        queued.questions.push(q);
+      }
+      if (o.element) {
+        queued.elements.push(o.element);
+      }
+      sendChoice(q, value, label);
     },
     // Lavish pages call it after queuePrompt; nothing is held back here, so there is nothing to send.
     sendQueuedPrompts: function () {},
@@ -113,8 +125,11 @@
     event.preventDefault();
     const started = currentTurn();
     setTimeout(function () {
-      if (queuedTurn === started) {
-        return;
+      if (queued.turn === started) {
+        const own = holder.getAttribute('data-lavish-question');
+        if (queued.questions.indexOf(own) !== -1 || queued.elements.some(function (el) { return typeof el.closest === 'function' && el.closest(QUESTION) === holder; })) {
+          return;
+        }
       }
       const choice = picked(holder);
       if (choice) {
@@ -123,22 +138,27 @@
     }, 0);
   });
 
-  // Colours from the mock-up: the picked option outlined in the accent, the receipt in the accent until it is settled, then green.
+  // Colours from the mock-up: the receipt in the accent until it is settled, then green. Dark follows prefers-color-scheme (as design.md tells
+  // designs to) and the prototype's data-theme=dark. The page's own selected-option style is left alone, and its answer button is hidden while
+  // an answer is held (as the prototype does).
   const style = document.createElement('style');
   style.textContent =
     ':root{--lavish-accent:#c8401e;--lavish-ok:#1c7a4d}' +
+    '@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--lavish-accent:#f0643f;--lavish-ok:#6fcf9b}}' +
     ':root[data-theme=dark]{--lavish-accent:#f0643f;--lavish-ok:#6fcf9b}' +
-    '[data-lavish-option]{outline:2px solid var(--lavish-accent);outline-offset:2px;border-radius:10px}' +
-    '[data-lavish-state=done] [data-lavish-option]{outline-color:var(--lavish-ok)}' +
     '[data-lavish-state=picked] [data-lavish-receipt]{color:var(--lavish-accent)}' +
     '[data-lavish-state=done] [data-lavish-receipt]{color:var(--lavish-ok)}' +
     '[data-lavish-receipt]{font-weight:600}' +
-    'p[data-lavish-receipt=own]{margin:0;font-size:13px}';
+    'p[data-lavish-receipt=own]{margin:0;font-size:13px}' +
+    '[data-lavish-hid]{display:none!important}';
   document.head.appendChild(style);
 
   // The receipt is the page's own [role=status] when it has one (its first text is put back on clear), else a margin-less <p> made only when
   // there is text to show and removed on clear.
   const firstText = new WeakMap();
+  document.querySelectorAll(QUESTION + ' [role=status]').forEach(function (status) {
+    firstText.set(status, status.textContent);
+  });
 
   function showReceipt(form, text) {
     let status = form.querySelector('[role=status]');
@@ -148,7 +168,9 @@
       status.setAttribute('data-lavish-receipt', 'own');
       form.appendChild(status);
     } else if (!status.hasAttribute('data-lavish-receipt')) {
-      firstText.set(status, status.textContent);
+      if (!firstText.has(status)) {
+        firstText.set(status, status.textContent);
+      }
       status.setAttribute('data-lavish-receipt', 'page');
     }
     status.textContent = text;
@@ -167,13 +189,17 @@
     status.removeAttribute('data-lavish-receipt');
   }
 
-  // The option card of a radio: the widest ancestor inside the form that holds no other radio of the same group.
-  function optionOf(form, input) {
-    let card = input.closest('label') || input;
-    while (card.parentElement && card.parentElement !== form && card.parentElement.querySelectorAll('input[type=radio]').length === 1) {
-      card = card.parentElement;
+  // The page's answer button: the first submit button, hidden while an answer is held and shown again on clear, only if this script hid it.
+  function setAnswerButton(form, hide) {
+    const button = hide ? form.querySelector('button[type=submit], button:not([type])') : form.querySelector('[data-lavish-hid]');
+    if (!button) {
+      return;
     }
-    return card;
+    if (hide) {
+      button.setAttribute('data-lavish-hid', '');
+    } else {
+      button.removeAttribute('data-lavish-hid');
+    }
   }
 
   const applied = new WeakMap();
@@ -189,9 +215,6 @@
       const signature = answer ? (done ? 'done:' : 'picked:') + answer.value : '';
       const changed = applied.get(form) !== signature;
       applied.set(form, signature);
-      form.querySelectorAll('[data-lavish-option]').forEach(function (card) {
-        card.removeAttribute('data-lavish-option');
-      });
       radios.forEach(function (input) {
         if (changed && answer && input.value === answer.value) {
           input.checked = true;
@@ -203,16 +226,17 @@
           input.disabled = false;
           input.removeAttribute('data-lavish-locked');
         }
-        if (answer && input.checked && input.value === answer.value) {
-          optionOf(form, input).setAttribute('data-lavish-option', '');
-        }
       });
       if (!answer) {
         form.removeAttribute('data-lavish-state');
+        setAnswerButton(form, false);
         clearReceipt(form);
         return;
       }
       form.setAttribute('data-lavish-state', done ? 'done' : 'picked');
+      if (!form.querySelector('[data-lavish-hid]')) {
+        setAnswerButton(form, true);
+      }
       showReceipt(form, done ? 'Answered · ' + answer.label : 'Confirm it in the panel');
     });
   });
