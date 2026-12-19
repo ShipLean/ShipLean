@@ -51,10 +51,11 @@ export function VersionGate({ children }: { children: ReactNode }) {
   }, [frameReady, send]);
 
   if (bannerSlot === null) return <>{children}</>;
-  const resolvedByAgent = review.comments.filter(
-    (comment) =>
-      comment.resolved?.byAgent === true && comment.resolved.inVersion === shownDesign.version,
-  ).length;
+  const agentResolved = review.comments.flatMap((comment) =>
+    comment.resolved?.byAgent === true && comment.resolved.inVersion === shownDesign.version
+      ? [comment.resolved.by]
+      : [],
+  );
   const banner = newer ? (
     <VersionBanner
       kind="waiting"
@@ -69,8 +70,8 @@ export function VersionGate({ children }: { children: ReactNode }) {
       kind="here"
       version={shownDesign.version}
       onDismiss={() => setDismissed(shownDesign.version)}
-      who={shownDesign.uploadedBy}
-      resolved={resolvedByAgent}
+      who={agentResolved[0] ?? null}
+      resolved={agentResolved.length}
       outdated={missingIds.length}
     />
   ) : null;

@@ -32,7 +32,7 @@ export function VersionBanner({
     >
       <span
         aria-hidden="true"
-        className="inline-grid size-[15px] place-items-center self-center justify-self-center rounded-full bg-ok text-[9px] leading-none font-bold text-surface"
+        className="inline-grid size-[15px] place-items-center self-center justify-self-center rounded-full bg-[var(--color-ok)] text-[9px] leading-none font-bold text-[var(--color-surface)]"
       >
         ✓
       </span>
@@ -46,7 +46,7 @@ export function VersionBanner({
             <button
               type="button"
               data-testid={ids.versionSwap}
-              className="btn tiny"
+              className="btn h-[22px] px-[7px] text-[length:var(--text-xs)] touch:h-8 touch:px-2.5 touch:text-[length:var(--text-sm)]"
               onClick={onShow}
             >
               Show v{version} now
@@ -60,7 +60,7 @@ export function VersionBanner({
             <button
               type="button"
               data-testid={ids.versionDismiss}
-              className="btn tiny"
+              className="btn h-[22px] px-[7px] text-[length:var(--text-xs)] touch:h-8 touch:px-2.5 touch:text-[length:var(--text-sm)]"
               onClick={onDismiss}
             >
               Dismiss
