@@ -16,7 +16,7 @@ public sealed class AgentSessionMcpReads(NpgsqlDataSource dataSource)
             SELECT s.id, c.name AS connection, s.state, s.created_at AS started, s.ended_at AS ended, s.end_reason AS endReason, s.end_detail AS endDetail
             FROM agent_session s
             JOIN agent_connection c ON c.id = s.connection_id
-            WHERE s.work_item_id = @itemId
+            WHERE s.work_item_id = @itemId AND s.mode <> 'design'
             ORDER BY s.created_at DESC, s.id DESC
             LIMIT @count
             """,

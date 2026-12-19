@@ -93,6 +93,12 @@ internal sealed class LinearApiWorld
 
     // A session of connection A on an item of its own (one live session per item), for a test that moves it. `lastActivity`
     // defaults to now.
+    public async Task<(Guid Id, string Key)> AddItemAsync(ApiClient api)
+    {
+        var item = await _arranged.CreateItemAsync(api);
+        return (item.Id, item.Key);
+    }
+
     public async Task<(Guid Session, Guid Item, string Key)> AddSessionAsync(
         ApiClient api, NpgsqlConnection database, string state = "working", bool stopRequested = false, DateTimeOffset? lastActivity = null)
     {

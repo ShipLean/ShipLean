@@ -1,0 +1,32 @@
+[
+  {
+    "id": "00000009-0000-4000-8002-000000000021",
+    "question": "D4",
+    "value": "recommended",
+    "label": "Collapse it into a chip that opens a popover",
+    "recordedAs": "decision",
+    "author": "Priya Raghunathan-Whitfield",
+    "createdLabel": "Sat 19 Dec, 09:12",
+    "sent": false
+  },
+  {
+    "id": "00000009-0000-4000-8002-000000000022",
+    "question": "Q2",
+    "value": "Yes, per person, and clear it when the sprint changes",
+    "label": "Yes, per person, and clear it when the sprint changes",
+    "recordedAs": "question",
+    "author": "Joel",
+    "createdLabel": "Sat 19 Dec, 09:20",
+    "sent": true
+  },
+  {
+    "id": "00000009-0000-4000-8002-000000000023",
+    "question": null,
+    "value": "Use the compact header",
+    "label": "Compact header",
+    "recordedAs": "none",
+    "author": "Joel",
+    "createdLabel": "Sat 19 Dec, 09:21",
+    "sent": false
+  }
+]

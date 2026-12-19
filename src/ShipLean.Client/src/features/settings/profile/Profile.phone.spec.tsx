@@ -39,6 +39,7 @@ const projects: ProjectSummaryDto[] = [
     isOnlyAdmin: false,
     meetingsEnabled: false,
     designEnabled: false,
+    designReviewEnabled: false,
   },
 ];
 

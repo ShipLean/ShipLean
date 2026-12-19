@@ -69,6 +69,9 @@ public sealed record ProjectGeneralRequest(string? Key, string Name, string Desc
     // Null (or left out) keeps the saved Design switch.
     public bool? DesignEnabled { get; init; }
 
+    // Null (or left out) keeps the saved design review switch. It can only be turned on while Design is on.
+    public bool? DesignReviewEnabled { get; init; }
+
     [JsonIgnore]
     public ProvidedAgentFields Provided => _provided;
 }

@@ -6,7 +6,7 @@ import { ProjectScreen } from './ProjectScreen';
 // One Feature's mock-ups in the viewer. The viewer shows the Design off message itself.
 export function DesignMockupPage() {
   return (
-    <ProjectScreen routeId={pageRouteIds.designMockup} testId={designTestIds.mockupPage}>
+    <ProjectScreen routeId={pageRouteIds.designMockup} fill testId={designTestIds.mockupPage}>
       {(project) => <MockupViewer project={project} />}
     </ProjectScreen>
   );

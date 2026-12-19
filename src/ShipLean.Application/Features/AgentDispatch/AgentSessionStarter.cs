@@ -16,6 +16,7 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // taken and writes nothing. Nothing is sent here: the delivery service sends the outbox. An archived connection counts as no connection.
 // The blob store is lazy: this starter is built at startup (AgentDispatchSubscriber), and making a folder store then
 // would stop the host when its folder is not writable, before any attachment is read.
+// One live session per item (ux_agent_session_live), plus one per design (ux_agent_session_live_design).
 // Every implement session gets its one-use agent-log upload link (C10) on the winning transaction, and the `created` guidance names it.
 public sealed class AgentSessionStarter(
     NpgsqlDataSource dataSource, IProjectAgentSettings projectSettings, IAgentConnections connections, AgentSessionNotifier notifier, TimeProvider time, Lazy<IBlobStore> blobs,
@@ -63,7 +64,7 @@ public sealed class AgentSessionStarter(
 
         var repoUrl = settings.RepoUrl!; // PlanProjectAsync found no block, so the repository is set
         var live = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
-            $"SELECT EXISTS (SELECT 1 FROM agent_session WHERE work_item_id = @workItemId AND state IN {AgentSessionStates.LiveSql})",
+            $"SELECT EXISTS (SELECT 1 FROM agent_session WHERE work_item_id = @workItemId AND mode <> 'design' AND state IN {AgentSessionStates.LiveSql})",
             new { workItemId }, cancellationToken: cancellationToken));
         return live
             ? new AgentStartPlan(AgentStartBlock.LiveSession, agentId, repoUrl, settings.BaseBranch, prompt)
@@ -99,6 +100,48 @@ public sealed class AgentSessionStarter(
         var runLogUrl = await IssueRunLogLinkAsync(transaction, workItemId, sessionId, creatorId, plan.ConnectionId, mode, cancellationToken);
         var body = RenderBody(input with { RunLogUrl = runLogUrl }, workItemId);
         await InsertDeliveryAsync(connection, transaction, sessionId, body, now, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        await notifier.ChangedAsync(sessionId);
+        return new AgentStartOutcome(sessionId, null);
+    }
+
+    // Opens a design's session (C5): mode design, design_name set, startText as the guidance. A live Feature session does not block it, and it never blocks
+    // Start agent: ux_agent_session_live_design is the design's own slot. Block is LiveSession when the design already has a live session (a concurrent
+    // starter won the race, nothing is written); the project's connection and repository checks are the Feature's. The session gets no run-log link.
+    public async Task<AgentStartOutcome> StartDesignAsync(
+        Guid workItemId, string designName, Guid creatorId, string startText, CancellationToken cancellationToken)
+    {
+        await using var read = await dataSource.OpenConnectionAsync(cancellationToken);
+        var projectId = await read.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(
+            "SELECT project_id FROM work_item WHERE id = @workItemId", new { workItemId }, cancellationToken: cancellationToken))
+            ?? throw ApiException.NotFound("That work item was not found.");
+        var block = await PlanProjectAsync(projectId, null, cancellationToken);
+        var settings = await projectSettings.GetAsync(projectId, cancellationToken);
+        if (block is { } refused)
+        {
+            return new AgentStartOutcome(null, refused);
+        }
+
+        var plan = new AgentStartPlan(null, settings.ConnectionId!.Value, settings.RepoUrl!, settings.BaseBranch, startText); // PlanProjectAsync found both set
+        var sessionId = Guid.CreateVersion7();
+        var now = time.GetUtcNow();
+        var input = (await LoadAsync(workItemId, sessionId, now, plan, creatorId, startText, AgentSessionMode.Design, null, cancellationToken)).AsDesign();
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var inserted = await connection.ExecuteAsync(new CommandDefinition(
+            $"""
+            INSERT INTO agent_session (id, work_item_id, connection_id, state, repo_url, base_branch, last_activity_at, created_by, created_at, mode, design_name)
+            VALUES (@sessionId, @workItemId, @connectionId, 'submitted', @repoUrl, @baseBranch, @now, @creatorId, @now, 'design', @designName)
+            ON CONFLICT (work_item_id, design_name) WHERE state IN {AgentSessionStates.LiveSql} AND mode = 'design' AND stop_requested_at IS NULL DO NOTHING
+            """,
+            new { sessionId, workItemId, connectionId = plan.ConnectionId, repoUrl = plan.RepoUrl, baseBranch = plan.BaseBranch, now, creatorId, designName }, transaction, cancellationToken: cancellationToken));
+        if (inserted == 0)
+        {
+            return new AgentStartOutcome(null, AgentStartBlock.LiveSession);
+        }
+
+        await InsertDeliveryAsync(connection, transaction, sessionId, RenderBody(input, workItemId), now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await notifier.ChangedAsync(sessionId);
         return new AgentStartOutcome(sessionId, null);
@@ -194,7 +237,7 @@ public sealed class AgentSessionStarter(
             $"""
             INSERT INTO agent_session (id, work_item_id, connection_id, state, repo_url, base_branch, last_activity_at, created_by, created_at, mode)
             VALUES (@sessionId, @workItemId, @connectionId, 'submitted', @repoUrl, @baseBranch, @now, @creatorId, @now, @mode)
-            ON CONFLICT (work_item_id) WHERE state IN {AgentSessionStates.LiveSql} DO NOTHING
+            ON CONFLICT (work_item_id) WHERE state IN {AgentSessionStates.LiveSql} AND mode <> 'design' DO NOTHING
             """,
             new { sessionId, workItemId, connectionId = plan.ConnectionId, repoUrl = plan.RepoUrl, baseBranch = plan.BaseBranch, now, creatorId, mode = AgentSessionModes.ToWire(mode) }, transaction, cancellationToken: cancellationToken)) > 0;
 

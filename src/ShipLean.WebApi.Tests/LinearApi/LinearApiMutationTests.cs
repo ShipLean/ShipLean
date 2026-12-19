@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Application.Features.AgentDispatch;
+using Npgsql;
+using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
 
 namespace ShipLean.WebApi.Tests.LinearApi;
@@ -306,6 +308,42 @@ public class LinearApiMutationTests : ApiFixture
         (await database.QuerySingleAsync<string>("SELECT agent_name FROM comment WHERE id = @id", new { id })).ShouldBe(_world.NameA);
         (await database.ExecuteScalarAsync<int>("SELECT count(*) FROM agent_delivery WHERE session_id = @session AND action = 'prompted'", new { session })).ShouldBe(0);
         (await database.ExecuteScalarAsync<int>("SELECT count(*) FROM comment WHERE work_item_id = @item", new { item })).ShouldBe(1);
+    }
+
+    private async Task<Guid> AddDesignSessionAsync(NpgsqlConnection database, Guid item, string state, DateTimeOffset at, Guid createdBy)
+    {
+        var id = Guid.NewGuid();
+        await database.ExecuteAsync(
+            """
+            INSERT INTO agent_session (id, work_item_id, connection_id, state, repo_url, base_branch, last_activity_at, created_by, created_at, mode, design_name)
+            VALUES (@id, @item, @connection, @state, @repo, 'develop', @at, @createdBy, @at, 'design', 'review.html')
+            """,
+            new { id, item, connection = _world.ConnectionA, state, repo = LinearApiWorld.RepoA, at, createdBy });
+        return id;
+    }
+
+    [Test]
+    public async Task CommentCreate_WhenTheConnectionOnlyHasADesignSession_ShouldBeNotFound()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (item, key) = await _world.AddItemAsync(Api);
+        await AddDesignSessionAsync(database, item, "inputRequired", Now, SeedIds.Users.Joel);
+
+        (await ErrorCodeAsync("createComment", new { input = new { issueId = key, body = "From a design run" } })).ShouldBe("NOT_FOUND");
+
+        (await database.ExecuteScalarAsync<int>("SELECT count(*)::int FROM comment WHERE work_item_id = @item", new { item })).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task CommentCreate_WhenADesignSessionIsNewer_ShouldWriteAsTheFeatureSessionsCreator()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (_, item, key) = await _world.AddSessionAsync(Api, database);
+        await AddDesignSessionAsync(database, item, "inputRequired", Now.AddMinutes(1), SeedIds.Users.Priya);
+
+        (await OkAsync("createComment", new { input = new { issueId = key, body = "Implement note" } }))["commentCreate"]!["success"]!.GetValue<bool>().ShouldBeTrue();
+
+        (await database.QuerySingleAsync<Guid>("SELECT author_id FROM comment WHERE work_item_id = @item AND body = 'Implement note'", new { item })).ShouldBe(SeedIds.Users.Joel);
     }
 
     [Test]

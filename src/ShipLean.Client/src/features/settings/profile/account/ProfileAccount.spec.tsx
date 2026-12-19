@@ -34,6 +34,7 @@ const projectOf = (
   isOnlyAdmin,
   meetingsEnabled: false,
   designEnabled: false,
+  designReviewEnabled: false,
 });
 
 const timeZones = { choices: [{ id: 'Asia/Bangkok', label: 'Asia/Bangkok (UTC+07:00)' }] };

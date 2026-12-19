@@ -119,6 +119,7 @@ export async function stubShell(page: Page, overrides: ShellOverrides = {}) {
       isOnlyAdmin: false,
       meetingsEnabled: false,
       designEnabled: false,
+      designReviewEnabled: false,
     },
   ];
   const sprints = overrides.sprints ?? SHELL_SPRINTS;

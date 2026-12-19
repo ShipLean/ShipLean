@@ -21,7 +21,7 @@ public class DesignMigrationAndSeedTests : ApiFixture
             """
             SELECT id AS Id, name AS Name, content_type AS ContentType, size_bytes AS SizeBytes, storage_ref AS StorageRef, screen_mockup AS ScreenMockup
             FROM attachment
-            WHERE work_item_id = @feature AND archived_at IS NULL
+            WHERE work_item_id = @feature AND archived_at IS NULL AND NOT design
             ORDER BY id
             """,
             new { feature = SeedIds.Design.Feature })).ToList();

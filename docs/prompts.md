@@ -19,12 +19,13 @@ Moving to another prompt with unsaved edits in the editor asks first.
 - On a phone the page is readable. Editing is meant for a desktop.
 - The purple "N custom" pill in the page header is hidden at 0. It counts prompts that are Custom or Built-in updated, not ones that are Using built-in.
 
-## The 11 prompts
+## The 13 prompts
 
 | Stage | Prompt (key) | Served by | Read by |
 |---|---|---|---|
 | Intake | Issue proposal (`issueProposal`) | the issue intake round | the intake agent |
 | Shape | Work from idea to done (`work`) | `planning_guide` part `work` | any agent at the start of a session |
+| Shape | Design guide (`design`) | `planning_guide` part `design` | an agent making an HTML design |
 | Plan | Planning and breakdown (`guide`) | `planning_guide` (default part) | the conductor |
 | Plan | Plan reviewer (`planReviewer`) | `planning_guide` part `plan_reviewer` | a reviewer |
 | Build | Lead brief (`lead`) | `get_brief` on a story, or `planning_guide` part `lead` | the lane lead |
@@ -33,6 +34,7 @@ Moving to another prompt with unsaved edits in the editor asks first.
 | Review | Code reviewer (`codeReviewer`) | `planning_guide` part `code_reviewer` | a reviewer |
 | Review | Fix round (`fix`) | `planning_guide` part `fix` | the implementer |
 | Retro | Run retro (`retro`) | `planning_guide` part `retro` | the conductor |
+| Retro | Analyse retros (`retroAnalysis`) | `planning_guide` part `retro_analysis` | the agent running an aggregate retro analysis |
 | Sprint demo | Sprint demo video (`sprintDemo`) | `create_sprint_demo` (the caller gets its own sections) and the demo session ShipLean starts (untagged text only) | the demo agent |
 
 Two things stay built-in, and the page lists them as such: the 14 inserted parts of the sprint demo (they depend on where the agent runs), and the server instructions (sent when the agent connects, before it picks a project).

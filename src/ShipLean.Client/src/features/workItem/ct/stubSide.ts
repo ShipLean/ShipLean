@@ -40,6 +40,7 @@ export const attachment = (
   via: null,
   youtube: null,
   screenMockup: false,
+  design: false,
 });
 
 export const videoAttachment = (

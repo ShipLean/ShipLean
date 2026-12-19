@@ -1,0 +1,12 @@
+{
+  "selector": 1000,
+  "name": 200,
+  "quote": 500,
+  "snippet": 2000,
+  "commentBody": 10000,
+  "batchMessage": 10000,
+  "batchItems": 200,
+  "choiceValue": 10000,
+  "choiceLabel": 200,
+  "choiceQuestion": 200
+}

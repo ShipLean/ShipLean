@@ -4,6 +4,7 @@ namespace ShipLean.Contracts.Prompts;
 public enum PlanGuidePart
 {
     Work,
+    Design,
     Guide,
     Brief,
     Report,

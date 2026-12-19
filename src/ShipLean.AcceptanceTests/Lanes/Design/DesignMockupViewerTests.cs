@@ -15,7 +15,7 @@ public class DesignMockupViewerTests : DesignSeededTest
         await Expect(Page.GetByTestId(DesignTestIds.MockupLabel)).ToContainTextAsync("Proposed");
         await Expect(Page.GetByTestId(DesignTestIds.MockupKey)).ToHaveTextAsync("SHIP-104");
         await Expect(Page.GetByTestId(DesignTestIds.MockupNote)).ToContainTextAsync("Not built yet.");
-        await Expect(Page.GetByTestId(DesignTestIds.MockupPageOption)).ToHaveTextAsync("dashboard.html");
+        await Expect(Page.GetByTestId(DesignTestIds.MockupPageOption)).ToHaveTextAsync(["dashboard.html", "review.html"]);
         await Expect(Page.GetByTestId(DesignTestIds.MockupPicturesOption)).ToContainTextAsync("Pictures 1");
 
         // The frame call is T1's endpoint, so the page's content is not checked here.

@@ -69,6 +69,12 @@ public sealed class ApiException(string code, string message) : Exception(messag
 
     public static ApiException DesignDisabled(string message) => new(ApiErrorCodes.DesignDisabled, message);
 
+    public static ApiException DesignReviewDisabled(string message) => new(ApiErrorCodes.DesignReviewDisabled, message);
+
+    public static ApiException NotADesign(string message) => new(ApiErrorCodes.NotADesign, message);
+
+    public static ApiException DesignAgentBusy(string message) => new(ApiErrorCodes.DesignAgentBusy, message);
+
     public static ApiException Ambiguous(string message) => new(ApiErrorCodes.Ambiguous, message);
 
     public static ApiException Ambiguous(string message, string field, IReadOnlyList<string> candidates)

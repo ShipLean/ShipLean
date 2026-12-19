@@ -40,6 +40,9 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
         new(PromptKey.Work, PromptStage.Shape, "work.md", "Work from idea to done",
             "The first thing an agent reads when it gets an idea or a research question: find or create a Proposed Feature, put findings on it, and end with `comment` and `set_status`.",
             "`planning_guide` part `work`", "Any agent, at the start of a session", null, None, None),
+        new(PromptKey.Design, PromptStage.Shape, "design.md", "Design guide",
+            "How to make an HTML design that people review in ShipLean: choices they can answer on the page, parts they can comment on, and the new version and replies an agent sends back.",
+            "`planning_guide` part `design`", "An agent making an HTML design", null, None, None),
         new(PromptKey.Guide, PromptStage.Plan, "guide.md", "Planning and breakdown",
             "Read before breaking a Feature or Epic down, whatever its size. It picks the mode (Direct, orchestrator or conductor), shapes waves and contracts, and walks the run through to the retro.",
             "`planning_guide` (default part)", "The conductor, before any breakdown", null, None, None),
@@ -99,6 +102,7 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
     {
         PromptKey.IssueProposal => PromptDefaults.IssueProposal,
         PromptKey.Work => PlanGuide.Read(PlanGuidePart.Work),
+        PromptKey.Design => PlanGuide.Read(PlanGuidePart.Design),
         PromptKey.Guide => PlanGuide.Read(PlanGuidePart.Guide),
         PromptKey.PlanReviewer => PlanGuide.Read(PlanGuidePart.PlanReviewer),
         PromptKey.Lead => PlanGuide.Read(PlanGuidePart.Lead),
