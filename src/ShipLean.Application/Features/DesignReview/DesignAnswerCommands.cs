@@ -63,6 +63,9 @@ public sealed class DesignAnswerCommands(
             : await AnswerAskAsync(workItemId, ask, value, cancellationToken);
         question = ask?.Ref ?? question;
 
+        // The ask is settled and cannot be rolled back, so the record and its event are written even if the caller has gone.
+        cancellationToken = CancellationToken.None;
+
         var now = clock.GetUtcNow();
         var id = Guid.NewGuid();
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
