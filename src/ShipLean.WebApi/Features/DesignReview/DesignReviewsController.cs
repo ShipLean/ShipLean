@@ -7,7 +7,7 @@ using ShipLean.WebApi.Infrastructure;
 namespace ShipLean.WebApi.Features.DesignReview;
 
 [Route("api")]
-public sealed class DesignReviewsController(DesignReviewPage page) : ApiControllerBase
+public sealed class DesignReviewsController(IDesignReviewPage page) : ApiControllerBase
 {
     [HttpGet("projects/{projectId:guid}/design/reviews/{itemKey}")]
     [ProducesResponseType<DesignReviewDto>(StatusCodes.Status200OK)]

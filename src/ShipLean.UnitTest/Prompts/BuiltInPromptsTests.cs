@@ -15,6 +15,7 @@ public class BuiltInPromptsTests
     private static IEnumerable<TestCaseData> GuideParts()
     {
         yield return new TestCaseData(PromptKey.Work, PlanGuidePart.Work);
+        yield return new TestCaseData(PromptKey.Design, PlanGuidePart.Design);
         yield return new TestCaseData(PromptKey.Guide, PlanGuidePart.Guide);
         yield return new TestCaseData(PromptKey.PlanReviewer, PlanGuidePart.PlanReviewer);
         yield return new TestCaseData(PromptKey.Lead, PlanGuidePart.Lead);

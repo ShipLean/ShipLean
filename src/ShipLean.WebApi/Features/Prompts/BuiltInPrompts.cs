@@ -9,8 +9,6 @@ namespace ShipLean.WebApi.Features.Prompts;
 // The one reader of the embedded built-in prompts. Everything else asks IBuiltInPrompts, or IPromptResolver when an agent gets the text.
 public sealed partial class BuiltInPrompts : IBuiltInPrompts
 {
-    private const string DesignResource = "planning-guide/design.md";
-
     private const string SprintDemoResource = "sprint-demo/sprint-demo-prompt.md";
 
     private static readonly IReadOnlyList<string> None = [];
@@ -104,7 +102,7 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
     {
         PromptKey.IssueProposal => PromptDefaults.IssueProposal,
         PromptKey.Work => PlanGuide.Read(PlanGuidePart.Work),
-        PromptKey.Design => ReadDesign(),
+        PromptKey.Design => PlanGuide.Read(PlanGuidePart.Design),
         PromptKey.Guide => PlanGuide.Read(PlanGuidePart.Guide),
         PromptKey.PlanReviewer => PlanGuide.Read(PlanGuidePart.PlanReviewer),
         PromptKey.Lead => PlanGuide.Read(PlanGuidePart.Lead),
@@ -117,15 +115,6 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
         PromptKey.SprintDemo => ReadSprintDemo(),
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Unknown prompt."),
     };
-
-    // The design guide is an embedded planning-guide file like the parts of PlanGuide, but it has no PlanGuidePart: planning_guide serves it by its own part.
-    private static string ReadDesign()
-    {
-        using var stream = typeof(BuiltInPrompts).Assembly.GetManifestResourceStream(DesignResource)
-            ?? throw new InvalidOperationException($"The embedded guide file {DesignResource} is missing.");
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
 
     private static string ReadSprintDemo()
     {

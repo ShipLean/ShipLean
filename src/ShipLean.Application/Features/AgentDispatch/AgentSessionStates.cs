@@ -3,7 +3,7 @@ using ShipLean.Contracts.Agents;
 
 namespace ShipLean.Application.Features.AgentDispatch;
 
-// The agent_session.state values. Live ones hold the item's one-session slot (ux_agent_session_live).
+// The agent_session.state values. Live ones hold a session slot: the item's one (ux_agent_session_live) or, for a design session, the design's one (ux_agent_session_live_design).
 internal static class AgentSessionStates
 {
     public const string Submitted = "submitted";

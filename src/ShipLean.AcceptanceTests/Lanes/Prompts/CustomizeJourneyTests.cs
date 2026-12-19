@@ -15,13 +15,13 @@ public class CustomizeJourneyTests : SeededAcceptanceTest
 
     [Test]
     [CancelAfter(240_000)]
-    public async Task PromptsTab_WhenOpened_ShouldListTwelvePromptsByStage()
+    public async Task PromptsTab_WhenOpened_ShouldListThirteenPromptsByStage()
     {
         var prompts = new PromptsAdminPage(Page);
         await prompts.OpenAsync(Project);
 
-        // Twelve prompts across seven stages, counted in the strip.
-        await Expect(prompts.StageCounts).ToHaveTextAsync(PromptsMemberPage.TwelvePromptsByStage);
+        // Thirteen prompts across seven stages, counted in the strip.
+        await Expect(prompts.StageCounts).ToHaveTextAsync(PromptsMemberPage.ThirteenPromptsByStage);
         await Expect(prompts.Stages).ToHaveCountAsync(7);
         await Expect(prompts.Stages.First).ToContainTextAsync("Intake");
         await Expect(prompts.Stages.Last).ToContainTextAsync("Sprint demo");

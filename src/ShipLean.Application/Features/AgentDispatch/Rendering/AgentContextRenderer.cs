@@ -50,6 +50,12 @@ public static class AgentContextRenderer
             {
                 body["shipleanMode"] = AgentSessionModes.Demo;
             }
+
+            // C5: a design session is run by the relay in its own directory (mode design); its guidance is the start text.
+            if (input.Mode == AgentSessionMode.Design)
+            {
+                body["shipleanMode"] = AgentSessionModes.Design;
+            }
         }
 
         return body;

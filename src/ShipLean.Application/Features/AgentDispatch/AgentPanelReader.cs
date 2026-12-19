@@ -29,7 +29,7 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
                    s.end_reason AS endReason, s.end_detail AS endDetail, f.id AS runLogId, f.name AS runLogName, f.size_bytes AS runLogSizeBytes
             FROM agent_session s JOIN agent_connection c ON c.id = s.connection_id
             LEFT JOIN attachment f ON f.id = s.run_log_attachment_id AND f.archived_at IS NULL
-            WHERE s.work_item_id = @workItemId
+            WHERE s.work_item_id = @workItemId AND s.mode <> 'design'
             ORDER BY s.created_at DESC, s.id DESC
             """,
             new { workItemId }, cancellationToken: cancellationToken))).ToList();
@@ -39,7 +39,7 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
             FROM (
                 SELECT a.*, row_number() OVER (PARTITION BY a.session_id ORDER BY a.created_at DESC, a.id DESC) AS rn
                 FROM agent_activity a JOIN agent_session s ON s.id = a.session_id
-                WHERE s.work_item_id = @workItemId AND a.replaced_at IS NULL) x
+                WHERE s.work_item_id = @workItemId AND s.mode <> 'design' AND a.replaced_at IS NULL) x
             WHERE x.rn <= @cap
             ORDER BY x.created_at, x.id
             """,

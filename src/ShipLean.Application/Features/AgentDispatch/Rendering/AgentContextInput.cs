@@ -34,4 +34,8 @@ public sealed record AgentContextInput(
     // (an old script that says "slides only", a failed run's report), so they are left out and can't steer a new run.
     public AgentContextInput AsDemo()
         => this with { Mode = AgentSessionMode.Demo, Comments = [], TriggerCommentId = null, Item = Item with { Attachments = [] } };
+
+    // A design session works from its batch alone: the item's comments and attachments are not sent (item comments never prompt it, D10).
+    public AgentContextInput AsDesign()
+        => this with { Mode = AgentSessionMode.Design, Comments = [], TriggerCommentId = null, Item = Item with { Attachments = [] } };
 }

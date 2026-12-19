@@ -155,7 +155,7 @@ public sealed class AgentReports(
             $"""
             SELECT s.work_item_id AS workItemId, s.created_by AS createdBy
             FROM agent_session s JOIN work_item w ON w.id = s.work_item_id
-            WHERE s.connection_id = @connectionId AND (w.id = @id OR w.key = @key)
+            WHERE s.connection_id = @connectionId AND (w.id = @id OR w.key = @key) AND s.mode <> 'design'
               AND (s.state NOT IN {AgentSessionStates.TerminalSql} OR coalesce(s.ended_at, s.last_activity_at) >= @since)
             ORDER BY s.created_at DESC LIMIT 1
             """,

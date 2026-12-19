@@ -23,7 +23,7 @@ ALTER TABLE agent_session ADD COLUMN design_name text;
 ALTER TABLE agent_session ADD CONSTRAINT ck_agent_session_design_name CHECK ((mode = 'design') = (design_name IS NOT NULL));
 DROP INDEX ux_agent_session_live;
 CREATE UNIQUE INDEX ux_agent_session_live ON agent_session (work_item_id) WHERE state IN ('submitted', 'working', 'inputRequired') AND mode <> 'design';
-CREATE UNIQUE INDEX ux_agent_session_live_design ON agent_session (work_item_id, design_name) WHERE state IN ('submitted', 'working', 'inputRequired') AND mode = 'design';
+CREATE UNIQUE INDEX ux_agent_session_live_design ON agent_session (work_item_id, design_name) WHERE state IN ('submitted', 'working', 'inputRequired') AND mode = 'design' AND stop_requested_at IS NULL;
 
 CREATE TABLE design_batch (
     id                uuid PRIMARY KEY,
