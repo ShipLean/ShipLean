@@ -54,7 +54,8 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
     openImageViewer({ images, start: Math.max(start, 0), context: item.key });
   };
   // With Design on, marked files lead in their own group; off, the groups are exactly the kinds.
-  const marked = designOn ? ofMockups(list) : [];
+  // A page marked both as a screen mock-up and as a design is listed once, under Designs to review (D19).
+  const marked = designOn ? ofMockups(list).filter((a) => !(reviewOn && a.design)) : [];
   const designs = reviewOn ? ofDesigns(list) : [];
   const groups = [
     ...(marked.length === 0
@@ -170,7 +171,7 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
             >
               ▣ marks a picture or page as a screen mock-up. Press it to switch the mark on or off.
               {reviewOn
-                ? ' 💬 does the same for a design to review, on HTML pages. A page can use any file on this Feature by name.'
+                ? ' The speech bubble does the same for a design to review, on HTML pages. A page can use any file on this Feature by name.'
                 : ' A page can use any file on this Feature by name.'}
             </p>
           ) : null}

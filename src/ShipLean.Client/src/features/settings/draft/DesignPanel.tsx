@@ -10,7 +10,12 @@ export function DesignPanel({
   setDraft,
   readOnly,
   errors,
-}: Pick<TabProps, 'draft' | 'setDraft' | 'readOnly' | 'errors'> & { projectKey: string }) {
+  agent,
+}: Pick<TabProps, 'draft' | 'setDraft' | 'readOnly' | 'errors'> & {
+  projectKey: string;
+  /** The name of the project's live agent connection, when it has one. */
+  agent?: string;
+}) {
   return (
     <Panel title="Design" badge="Admins only" testId={settingsTestIds.designPanel}>
       <div className="grid grid-cols-[180px_minmax(0,1fr)] text-[length:var(--text-sm)] touch:grid-cols-1">
@@ -54,6 +59,14 @@ export function DesignPanel({
             project until an admin turns it on. It needs Design to be on. Turning it off hides the
             comments and keeps them.
           </span>
+          {agent ? (
+            <span
+              data-testid={designReviewTestIds.settingsAgentLine}
+              className="max-w-xl text-ink-muted"
+            >
+              Agent: <b className="font-semibold text-ink">{agent}</b>, connected.
+            </span>
+          ) : null}
           {draft.designEnabled ? null : (
             <span
               data-testid={designReviewTestIds.settingsSwitchNote}

@@ -78,7 +78,10 @@ export interface FeatureStubOptions {
   /** What the preview answers. */
   preview?: LinkPreviewDto;
   /** The outcome the upload check gives each file, by name (the rest are `add`). */
-  outcomes?: Record<string, { outcome: AttachmentOutcome; message: string }>;
+  outcomes?: Record<
+    string,
+    { outcome: AttachmentOutcome; message: string; design?: boolean; nextVersion?: number | null }
+  >;
   /** What GET api/attachments/{id}/markdown answers. */
   view?: AttachmentMarkdownDto;
 }

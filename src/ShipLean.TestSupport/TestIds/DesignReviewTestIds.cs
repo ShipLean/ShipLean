@@ -110,6 +110,13 @@ public static class DesignReviewTestIds
     public const string FeatureDesignStrip = "design-review-feature-design-strip";
     public const string FeatureDesignEntry = "design-review-feature-design-entry";
     public const string FeatureDesignComments = "design-review-feature-design-comments";
+    public const string AttachDesignVersion = "design-review-attach-design-version";
+    public const string FeatureDesignReview = "design-review-feature-design-review";
+    public const string FeatureDesignVersion = "design-review-feature-design-version";
+    public const string FeatureDesignToAnswer = "design-review-feature-design-to-answer";
+    public const string ListDesignChip = "design-review-list-design-chip";
+    public const string ListDesignToAnswer = "design-review-list-design-to-answer";
+    public const string SettingsAgentLine = "design-review-settings-agent-line";
     public const string SettingsSwitch = "design-review-settings-switch";
     public const string SettingsSwitchNote = "design-review-settings-switch-note";
 }

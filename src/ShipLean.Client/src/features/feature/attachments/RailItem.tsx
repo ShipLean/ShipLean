@@ -1,3 +1,4 @@
+import { DesignMarkIcon } from '../../designReview/DesignMarkIcon';
 import { Link } from 'react-router-dom';
 import { isHtmlPage, type AttachmentDto } from '@shiplean/core/api/attachments';
 import { routePath } from '../../../routes';
@@ -116,7 +117,7 @@ export function RailItem({
           onClick={() => onToggleDesign(attachment)}
         >
           <span data-testid={attachment.design ? designReviewTestIds.railDesignMark : undefined}>
-            💬
+            <DesignMarkIcon />
           </span>
         </button>
       )}

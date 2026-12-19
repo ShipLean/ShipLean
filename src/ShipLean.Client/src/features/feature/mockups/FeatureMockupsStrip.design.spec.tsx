@@ -19,7 +19,7 @@ type StubbedPage = Parameters<typeof stubApi>[0] &
   Parameters<typeof stubDesignOn>[0] &
   Parameters<typeof stubMockups>[0];
 
-async function stubAll(page: StubbedPage, reviewOn: boolean) {
+async function stubAll(page: StubbedPage, reviewOn: boolean, both = false) {
   const body = mockups(3, 1);
   body.pages.push({
     id: 'd1',
@@ -27,6 +27,16 @@ async function stubAll(page: StubbedPage, reviewOn: boolean) {
     sizeBytes: 96000,
     design: true,
     openComments: 3,
+    screenMockup: both,
+    version: {
+      name: 'setup-choices.html',
+      attachmentId: 'd1',
+      version: 3,
+      versions: 3,
+      uploadedLabel: '09:30',
+      uploadedBy: 'Claude Code',
+    },
+    toAnswer: 2,
   });
   await stubApi(page, feature);
   await stubSide(page, priya, [], []);
@@ -42,12 +52,13 @@ test('Strip_WhenDesignReviewOn_ShouldListTheDesignWithItsOpenComments', async ({
 
   await expect(screen.getByTestId(dr.featureDesignEntry)).toContainText('setup-choices.html');
   await expect(screen.getByTestId(dr.featureDesignComments)).toHaveText('3 open comments');
+  await expect(screen.getByTestId(dr.featureDesignVersion)).toHaveText('v3 · Claude Code, 09:30');
+  await expect(screen.getByTestId(dr.featureDesignToAnswer)).toHaveText('2 to answer');
   await expect(screen.getByTestId(ids.mockupStripCount)).toHaveText('3 screens and 1 page');
-  await expect(screen.getByTestId(dr.featureDesignEntry).getByRole('link')).toHaveAttribute(
+  await expect(screen.getByTestId(dr.featureDesignReview)).toHaveAttribute(
     'href',
     '/p/SHIP/design/mockups/SHIP-100?file=setup-choices.html',
   );
-  await page.screenshot({ path: '/tmp/s2551-SHIP-2568/shots/feature.desktop.png' });
 });
 
 test('Strip_WhenDesignReviewOff_ShouldShowNoDesigns', async ({ mount, page }) => {
@@ -58,4 +69,15 @@ test('Strip_WhenDesignReviewOff_ShouldShowNoDesigns', async ({ mount, page }) =>
   await expect(screen.getByTestId(dr.featureDesignStrip)).toHaveCount(0);
   await expect(screen.getByTestId(dr.featureDesignComments)).toHaveCount(0);
   await expect(screen.getByText('Designs to review')).toHaveCount(0);
+});
+
+test('Strip_WhenAPageIsBothAScreenMockupAndADesign_ShouldCountItAsAMockupToo', async ({
+  mount,
+  page,
+}) => {
+  await stubAll(page, true, true);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  await expect(screen.getByTestId(dr.featureDesignEntry)).toHaveCount(1);
+  await expect(screen.getByTestId(ids.mockupStripCount)).toHaveText('3 screens and 2 pages');
 });

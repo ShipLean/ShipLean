@@ -119,7 +119,35 @@ test('DesignPanel_WhenDesignOff_ShouldDisableTheReviewSwitch', async ({ mount, p
   await view.getByTestId(ids.designEnabled).check();
   await expect(review).toBeEnabled();
   await expect(view.getByTestId(dr.settingsSwitchNote)).toHaveCount(0);
-  await page.screenshot({ path: '/tmp/s2551-SHIP-2568/shots/settings.desktop.png' });
+});
+
+test('DesignPanel_WhenAnAgentIsConnected_ShouldNameIt', async ({ mount, page }) => {
+  await stub(page);
+  await page.route(`**/api/projects/${PROJECT_ID}/settings`, async (route) => {
+    const dto = saved();
+    const connection = { id: 'c1', name: 'agent-relay', archived: false };
+    await route.fulfill({
+      json: {
+        ...dto,
+        general: { ...dto.general, agentConnectionId: 'c1', agentConnections: [connection] },
+      },
+    });
+  });
+  const view = await mount(<SettingsDraftHarness role="admin" />, {
+    hooksConfig: { route: '/p/SHIP/settings/general' },
+  });
+
+  await expect(view.getByTestId(dr.settingsAgentLine)).toHaveText('Agent: agent-relay, connected.');
+});
+
+test('DesignPanel_WhenNoAgentIsConnected_ShouldShowNoAgentLine', async ({ mount, page }) => {
+  await stub(page);
+  const view = await mount(<SettingsDraftHarness role="admin" />, {
+    hooksConfig: { route: '/p/SHIP/settings/general' },
+  });
+
+  await expect(view.getByTestId(ids.designPanel)).toBeVisible();
+  await expect(view.getByTestId(dr.settingsAgentLine)).toHaveCount(0);
 });
 
 test('DesignPanel_WhenReviewSwitchChanged_ShouldCountAsAnUnsavedChange', async ({

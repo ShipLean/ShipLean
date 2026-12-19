@@ -40,6 +40,5 @@ test.describe('on a phone', () => {
 
     const tick = await page.getByTestId(ids.attachDesignTick).boundingBox();
     expect(tick!.x + tick!.width).toBeLessThanOrEqual(390);
-    await page.screenshot({ path: '/tmp/s2551-SHIP-2568/shots/attach.phone.png' });
   });
 });

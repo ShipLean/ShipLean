@@ -11,6 +11,9 @@ export interface DropEntry {
   file: File;
   outcome: AttachmentOutcome;
   message: string;
+  /** The file it replaces is a design (and review is on), and the version the new file becomes. */
+  design?: boolean;
+  nextVersion?: number | null;
   /** Set when the upload of this file was refused. */
   error: string | null;
 }
@@ -93,6 +96,18 @@ export function DropOverlay({
               <span className="text-[length:var(--text-xs)] text-ink-muted">
                 People can comment on it and answer its choices. For HTML pages.
               </span>
+              {entries
+                .filter((entry) => entry.design && entry.nextVersion)
+                .map((entry) => (
+                  <span
+                    key={entry.file.name}
+                    data-testid={designReviewTestIds.attachDesignVersion}
+                    className="text-[length:var(--text-xs)] text-ink-muted"
+                  >
+                    Page. Replaces the one on {itemKey} and becomes v{entry.nextVersion}. Its
+                    comments stay.
+                  </span>
+                ))}
             </span>
           </label>
         ) : null}

@@ -53,13 +53,18 @@ export function FeatureDropZone({
       });
       setChecked(wantsMark.current);
       wantsMark.current = false;
-      setDesignChecked(wantsDesign.current);
+      setDesignChecked(
+        wantsDesign.current ||
+          files.some((file, index) => isPage(file) && checked.files[index]?.design === true),
+      );
       wantsDesign.current = false;
       setEntries(
         files.map((file, index) => ({
           file,
           outcome: checked.files[index]?.outcome ?? 'add',
           message: checked.files[index]?.message ?? '',
+          design: checked.files[index]?.design ?? false,
+          nextVersion: checked.files[index]?.nextVersion ?? null,
           error: null,
         })),
       );

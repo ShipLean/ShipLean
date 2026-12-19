@@ -7,6 +7,7 @@ import { useChooseFiles } from '../drop/dropZoneContext';
 import type { FeatureRegionProps } from '../FeatureRegionProps';
 import { featureTestIds as ids } from '../testIds';
 import { stripCounts } from './mockupStripCopy';
+import { DesignMarkIcon } from '../../designReview/DesignMarkIcon';
 import { designReviewTestIds } from '../../designReview/testIds';
 import { useDesignOn } from './useDesignOn';
 import { useDesignReviewOn } from './useDesignReviewOn';
@@ -36,9 +37,9 @@ export function FeatureMockupsStrip({ item, projectKey }: FeatureRegionProps) {
     );
   }
   const { screens } = mockups.data;
-  // With review on, a design leaves the mock-ups' page count and is listed under Designs to review.
+  // A page counts as a mock-up when it carries that mark; a design is listed under Designs to review, and a page can be both (D19).
   const designs = reviewOn ? mockups.data.pages.filter((page) => page.design) : [];
-  const pages = reviewOn ? mockups.data.pages.filter((page) => !page.design) : mockups.data.pages;
+  const pages = mockups.data.pages.filter((page) => page.screenMockup !== false);
   if (pages.length === 0 && screens.length === 0 && designs.length === 0) return null;
   const params = { key: projectKey, itemKey: item.key };
   const pictures = routePath('designMockup', params, { view: 'pictures' });
@@ -60,10 +61,22 @@ export function FeatureMockupsStrip({ item, projectKey }: FeatureRegionProps) {
               className="flex flex-wrap items-center gap-3 rounded-md border border-edge px-3.5 py-2.5"
             >
               <span aria-hidden="true" className="text-signal">
-                💬
+                <DesignMarkIcon className="size-4" />
               </span>
-              <span className="min-w-0 flex-1 truncate text-[length:var(--text-md)] font-medium">
-                {design.name}
+              <span className="grid min-w-0 flex-1">
+                <span className="truncate text-[length:var(--text-md)] font-medium">
+                  {design.name}
+                </span>
+                {design.version ? (
+                  <span
+                    data-testid={designReviewTestIds.featureDesignVersion}
+                    className="truncate text-[length:var(--text-xs)] text-ink-muted"
+                  >
+                    {`v${design.version.version}`}
+                    {design.version.uploadedBy ? ` · ${design.version.uploadedBy}` : ''}
+                    {design.version.uploadedLabel ? `, ${design.version.uploadedLabel}` : ''}
+                  </span>
+                ) : null}
               </span>
               <span
                 data-testid={designReviewTestIds.featureDesignComments}
@@ -73,7 +86,16 @@ export function FeatureMockupsStrip({ item, projectKey }: FeatureRegionProps) {
                   ? 'No open comments'
                   : `${design.openComments} open ${design.openComments === 1 ? 'comment' : 'comments'}`}
               </span>
+              {(design.toAnswer ?? 0) > 0 ? (
+                <span
+                  data-testid={designReviewTestIds.featureDesignToAnswer}
+                  className="text-[length:var(--text-sm)] text-caution"
+                >
+                  {design.toAnswer} to answer
+                </span>
+              ) : null}
               <Link
+                data-testid={designReviewTestIds.featureDesignReview}
                 to={routePath('designMockup', params, { file: design.name })}
                 className={button}
               >

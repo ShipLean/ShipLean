@@ -86,7 +86,24 @@ test('RailItem_WhenADesign_ShouldOpenTheReviewPage', async ({ mount, page: p }) 
     'href',
     '/p/SHIP/design/mockups/SHIP-100?file=setup-choices.html',
   );
-  await p.screenshot({ path: '/tmp/s2551-SHIP-2568/shots/rail.desktop.png' });
+});
+
+test('Rail_WhenAPageIsBothAScreenMockupAndADesign_ShouldListItOnceUnderDesigns', async ({
+  mount,
+  page: p,
+}) => {
+  await stubAll(p, [page('h1', 'both.html', { design: true, screenMockup: true })], true);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  await expect(screen.getByTestId(ids.railGroupDesign).getByTestId(ids.railItemOpen)).toHaveCount(
+    1,
+  );
+  await expect(screen.getByTestId(ids.attachmentsRail).getByTestId(ids.railItemOpen)).toHaveCount(
+    1,
+  );
+  await expect(
+    screen.getByTestId(ids.railGroupDesign).getByTestId(ids.railItemMockupToggle),
+  ).toHaveAttribute('aria-pressed', 'true');
 });
 
 test.describe('on a phone', () => {
@@ -99,6 +116,5 @@ test.describe('on a phone', () => {
     const box = await screen.getByTestId(dr.railDesignToggle).boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);
     expect(box!.width).toBeGreaterThanOrEqual(40);
-    await p.screenshot({ path: '/tmp/s2551-SHIP-2568/shots/rail.phone.png' });
   });
 });
