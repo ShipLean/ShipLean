@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CardHost } from './CardHost';
 import { CommentCard } from './comments/CommentCard';
 import { parseFrameMessage } from './frame/frameMessages';
 import type { ParentMessage } from './frame/frameMessages';
-import { useReview } from './reviewState';
+import { frameAnswers } from './answers/frameAnswers';
+import { viewPending } from './answers/answerText';
+import { livePending, useReview } from './reviewState';
 import { designReviewTestIds as ids } from './testIds';
 import { useTouchLayout } from './useTouchLayout';
 
@@ -22,7 +24,9 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     setPick,
     setTrackedRect,
     trackedRect,
-    setLastChoice,
+    addChoice,
+    pending,
+    frameReady,
     mode,
     setLastScroll,
     setMissingIds,
@@ -67,9 +71,15 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
           setReadySrc(src);
           bumpFrameReady();
           break;
-        case 'choice':
-          setLastChoice(message);
+        case 'choice': {
+          // A settled ask is locked in the page; an unnamed question is always kept.
+          const ask = review.asks.find((candidate) => candidate.ref === message.q);
+          if (ask !== undefined && ask.settledLabel !== null) break;
+          addChoice(message);
+          setTab('answers');
+          if (touch) setSheet('answers');
           break;
+        }
         case 'picked':
           setPick(message);
           setTrackedRect(message.rect);
@@ -98,7 +108,8 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     bumpFrameReady,
     setTab,
     setSheet,
-    setLastChoice,
+    review.asks,
+    addChoice,
     setPick,
     setTrackedRect,
     setMissingIds,
@@ -109,6 +120,20 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
   useEffect(() => {
     if (ready) send({ sl: 1, type: 'mode', on: mode });
   }, [ready, mode, send]);
+
+  // The settled asks and the picks waiting for Confirm, on every new document and every change, whatever tab or sheet is open.
+  const answersMap = useMemo(
+    () =>
+      frameAnswers(
+        review.asks,
+        review.answers,
+        livePending(pending, review.asks).map((choice) => viewPending(choice, review.asks)),
+      ),
+    [review.asks, review.answers, pending],
+  );
+  useEffect(() => {
+    if (ready) send({ sl: 1, type: 'answers', answers: answersMap });
+  }, [ready, frameReady, answersMap, send]);
 
   // One numbered pin per open comment, the selected one on.
   useEffect(() => {

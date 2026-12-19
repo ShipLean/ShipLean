@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import { AppRoutes } from '../../../AppRoutes';
 import { designReviewTestIds as ids } from '../testIds';
-import { reviewRoute, reviewStates, stubReview } from './stubReview';
+import { REVIEW_ITEM, reviewRoute, reviewStates, stubReview } from './stubReview';
 import type { ReviewStateName } from './stubReview';
 
 // A frame page that sends the choice it is told to, and logs what the parent sends.
@@ -11,11 +11,13 @@ const choicePage = (choice: {
   value: string;
   label: string;
 }) => `<!doctype html><html><body>
-<button id="choose" type="button">choose</button><pre id="log"></pre>
+<button id="choose" type="button">choose</button><button id="again" type="button">again</button><pre id="log"></pre>
 <script>
 const post = (m) => parent.postMessage({ sl: 1, ...m }, '*');
 document.getElementById('choose').onclick = () => post({ type: 'choice', ...${JSON.stringify(choice)} });
 addEventListener('message', (e) => { if (e.source !== parent || !e.data || e.data.sl !== 1) return; document.getElementById('log').textContent += JSON.stringify(e.data) + '\\n'; });
+window.choose = (c) => post({ type: 'choice', ...c });
+document.getElementById('again').onclick = () => post({ type: 'ready' });
 post({ type: 'ready' });
 </script></body></html>`;
 
@@ -109,12 +111,99 @@ test('AnswersTab_WhenAChoiceNamesNoAsk_ShouldGoWithTheNextBatchAsNone', async ({
   expect((await request).postDataJSON()).toMatchObject({ question: 'D9', value: 'v' });
 });
 
-test('AnswersTab_WhenNoAgent_ShouldNotMentionTheNextBatch', async ({ mount, page }) => {
+test('AnswersTab_WhenNoAgent_ShouldStillShowAChoiceThatNamesNoAskAndConfirmItAsNone', async ({
+  mount,
+  page,
+}) => {
   const { frame } = await open(page, mount, { q: null, value: 'v', label: 'L' }, 'none');
+  const request = page.waitForRequest((r) => r.url().endsWith('/design/answers'));
   await frame.locator('#choose').click();
-  await expect(page.getByTestId(ids.answerRow)).toHaveCount(3);
-  await expect(page.getByTestId(ids.answersList)).not.toContainText('next batch');
-  await expect(page.getByTestId(ids.answerConfirm)).toHaveCount(0);
+  await expect(page.getByTestId(ids.answerRow)).toHaveCount(4);
+  const row = page.getByTestId(ids.answerRow).first();
+  await expect(row).toContainText('Not a decision or question in this design');
+  const list = page.getByTestId(ids.answersList);
+  await expect(list).not.toContainText(/agent/i);
+  await expect(list).not.toContainText(/batch/i);
+  await expect(page.getByTestId(ids.tabAnswersCount)).toHaveText('1');
+  await page.getByTestId(ids.answerConfirm).click();
+  expect((await request).postDataJSON()).toMatchObject({ question: null, value: 'v' });
+});
+
+test('AnswersTab_WhenAnAgentIsConnected_ShouldSayAChoiceThatNamesNoAskGoesWithTheNextBatch', async ({
+  mount,
+  page,
+}) => {
+  const { frame } = await open(page, mount, { q: null, value: 'v', label: 'L' });
+  await frame.locator('#choose').click();
+  await expect(page.getByTestId(ids.answerRow).first()).toContainText(
+    'Goes with the next batch to the agent',
+  );
+});
+
+test('AnswersTab_WhenTwoChoicesArriveOnTheCommentsTab_ShouldKeepBothAndSwitchToAnswers', async ({
+  mount,
+  page,
+}) => {
+  const { frame } = await open(page, mount);
+  await page.getByTestId(ids.tabComments).click();
+  await expect(page.getByTestId(ids.answersList)).toHaveCount(0);
+  await frame.locator('#choose').evaluate(() => {
+    const w = window as unknown as { choose: (c: object) => void };
+    w.choose({ q: 'D4', value: 'recommended', label: 'x' });
+    w.choose({ q: 'D5', value: 'alternative:1', label: 'y' });
+  });
+  await expect(page.getByTestId(ids.answersList)).toBeVisible();
+  await expect(page.getByTestId(ids.answerConfirm)).toHaveCount(2);
+  await expect(page.getByTestId(ids.tabAnswersCount)).toHaveText('2');
+});
+
+test('AnswersTab_WhenTheFrameIsReadyAgain_ShouldSendTheAnswersAgain', async ({ mount, page }) => {
+  const { frame } = await open(page, mount);
+  const log = frame.locator('#log');
+  const sent = async () => ((await log.textContent()) ?? '').split('"type":"answers"').length - 1;
+  await expect.poll(sent).toBeGreaterThan(0);
+  const before = await sent();
+  await frame.locator('#again').click();
+  await expect.poll(sent).toBeGreaterThan(before);
+});
+
+test('AnswersTab_WhenANewerVersionWaits_ShouldPostTheShownVersion', async ({ mount, page }) => {
+  const { frame } = await open(page, mount);
+  await frame.locator('#choose').click();
+  await expect(page.getByTestId(ids.answerConfirm)).toBeVisible();
+  // The read moves to v4 (a refetch after a lost race) while the page still shows v3: Confirm posts the shown v3.
+  let posts = 0;
+  await page.route('**/api/work-items/*/design/answers', (route) => {
+    posts += 1;
+    if (posts > 1) return route.fallback();
+    return route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'settled', code: 'conflict' }),
+    });
+  });
+  await page.route(
+    (url) => url.pathname.endsWith(`/design/reviews/${REVIEW_ITEM}`),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(reviewStates.v4()),
+      }),
+  );
+  await page.getByTestId(ids.answerConfirm).click();
+  await expect.poll(() => posts).toBe(1);
+  await expect(page.getByTestId(ids.answerConfirm)).toBeVisible();
+  const request = page.waitForRequest((r) => r.url().endsWith('/design/answers'));
+  await page.getByTestId(ids.answerConfirm).click();
+  expect((await request).postDataJSON()).toMatchObject({ attachmentId: 'att-3' });
+});
+
+test('AnswersTab_WhenConfirmed_ShouldShowTheToast', async ({ mount, page }) => {
+  const { frame } = await open(page, mount);
+  await frame.locator('#choose').click();
+  await page.getByTestId(ids.answerConfirm).click();
+  await expect(page.getByText(`D4 answered on ${REVIEW_ITEM}`)).toBeVisible();
 });
 
 test('AnswersTab_WhenAnswersChange_ShouldTellTheFrame', async ({ mount, page }) => {
@@ -156,7 +245,11 @@ test('AnswersTab_WhenTheAskIsSettled_ShouldOfferNoConfirm', async ({ mount, page
 });
 
 test('AnswersTab_WhenAConfirmRacesASettle_ShouldRefetchWithoutAnError', async ({ mount, page }) => {
-  const { calls, frame } = await open(page, mount);
+  const { frame } = await open(page, mount);
+  const settled = reviewStates.choice();
+  settled.asks = settled.asks.map((ask) =>
+    ask.ref === 'D4' ? { ...ask, settledLabel: 'Only in Settings' } : ask,
+  );
   await page.route('**/api/work-items/*/design/answers', (route) =>
     route.fulfill({
       status: 409,
@@ -165,10 +258,24 @@ test('AnswersTab_WhenAConfirmRacesASettle_ShouldRefetchWithoutAnError', async ({
     }),
   );
   await frame.locator('#choose').click();
-  const reads = calls.reads;
+  let reads = 0;
+  // The second read has the ask settled elsewhere.
+  await page.route(
+    (url) => url.pathname.endsWith(`/design/reviews/${REVIEW_ITEM}`),
+    (route) => {
+      reads += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(settled),
+      });
+    },
+  );
   await page.getByTestId(ids.answerConfirm).click();
-  await expect.poll(() => calls.reads).toBeGreaterThan(reads);
+  await expect.poll(() => reads).toBeGreaterThan(0);
   await expect(page.getByTestId(ids.answerError)).toHaveCount(0);
+  await expect(page.getByTestId(ids.answerConfirm)).toHaveCount(0);
+  await expect(page.getByTestId(ids.answerRow).first()).toHaveAttribute('data-state', 'settled');
 });
 
 test('AnswersTab_WhenConfirmFails_ShouldShowRetry', async ({ mount, page }) => {

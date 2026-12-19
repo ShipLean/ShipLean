@@ -67,6 +67,7 @@ public static class DesignReviewTestIds
     public const string AnswerDiscard = "design-review-answer-discard";
     public const string AnswerError = "design-review-answer-error";
     public const string AnswerRetry = "design-review-answer-retry";
+    public const string AnswerConfirmed = "design-review-answer-confirmed";
     public const string AnswersEmpty = "design-review-answers-empty";
     public const string AgentState = "design-review-agent-state";
     public const string AgentStateNone = "design-review-agent-state-none";

@@ -27,7 +27,7 @@ export function AskRow({ ask, settled }: { ask: DesignAskDto; settled: DesignAns
     >
       <span
         data-testid={ids.answerRef}
-        className={`justify-self-start rounded-[4px] border bg-panel px-[5px] font-mono text-[10px] leading-4 font-bold ${done ? 'border-good' : 'border-caution bg-caution/15'}`}
+        className={`justify-self-start rounded-[4px] border px-[5px] font-mono text-[10px] leading-4 font-bold ${done ? 'border-good bg-panel' : 'border-caution bg-caution/15'}`}
       >
         {ask.ref}
       </span>

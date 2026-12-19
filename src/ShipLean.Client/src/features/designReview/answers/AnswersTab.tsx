@@ -1,66 +1,37 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { DESIGN_REVIEW_LIMITS } from '@shiplean/core/api/designReview';
-import type { ParentMessage } from '../frame/frameMessages';
-import { useReview } from '../reviewState';
+import { useMemo, useState } from 'react';
+import { showToast } from '../../../components/toastStore';
+import { livePending, useReview } from '../reviewState';
 import { designReviewTestIds as ids } from '../testIds';
+import { useTouchLayout } from '../useTouchLayout';
 import { AskRow } from './AskRow';
 import { PendingAnswerRow } from './PendingAnswerRow';
 import { viewPending } from './answerText';
 import type { PendingView } from './answerText';
-import { pendingStoreFor } from './pendingStore';
+import { settledAnswer } from './frameAnswers';
 
-type AnswersMap = Extract<ParentMessage, { type: 'answers' }>['answers'];
-
-// The asks the design names, with the answer a person picked in the design waiting for Confirm (D9). A choice from the frame becomes
-// the pending answer for its question (the newest wins). The page can't confirm: only the button here records anything.
-// TODO: a choice made while another tab is open is turned into a pending answer when this tab opens, and the frame is told about
-// settled asks only while it is open; the review frame should switch to this tab on a choice, as the prototype does.
+// The asks the design names, with the answer a person picked in the design waiting for Confirm (D9). The picks live in the review
+// state (a choice switches to this tab, but the count and the frame's map don't depend on it being open) and the frame's `answers`
+// are sent from ReviewFrame. The page can't confirm: only the button here records anything.
 export function AnswersTab() {
-  const { review, lastChoice, send, frameReady, setPendingAnswers } = useReview();
-  const store = pendingStoreFor(send);
-  const pending = useSyncExternalStore(store.subscribe, store.get);
-  const connected = review.agent !== null;
+  const { review, itemKey, pending, removeChoice } = useReview();
+  const touch = useTouchLayout();
+  // On a phone toasts sit under the open sheet, so the confirmation shows in the sheet instead.
+  const [confirmed, setConfirmed] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (lastChoice === null) return;
-    const ask = review.asks.find((candidate) => candidate.ref === lastChoice.q);
-    store.ingest(lastChoice, ask !== undefined ? ask.settledLabel === null : connected);
-  }, [lastChoice, store, review.asks, connected]);
-
-  // Waiting answers: for an ask that is still open, or a choice that names none while an agent can take the next batch.
   const views = useMemo(
-    () =>
-      pending
-        .map((choice) => viewPending(choice, review.asks))
-        .filter((view) => (view.ask === null ? connected : view.ask.settledLabel === null)),
-    [pending, review.asks, connected],
+    () => livePending(pending, review.asks).map((choice) => viewPending(choice, review.asks)),
+    [pending, review.asks],
   );
 
-  useEffect(() => setPendingAnswers(views.length), [views.length, setPendingAnswers]);
-
-  const frameAnswers = useMemo(() => {
-    const map: AnswersMap = {};
-    for (const ask of review.asks) {
-      if (ask.settledLabel === null) continue;
-      const answer = review.answers.find((candidate) => candidate.question === ask.ref);
-      map[ask.ref] = { value: answer?.value ?? '', label: ask.settledLabel, done: true };
-    }
-    for (const view of views) {
-      if (view.choice.q === null) continue;
-      map[view.choice.q] = {
-        value: view.choice.value,
-        label: view.shown.slice(0, DESIGN_REVIEW_LIMITS.choiceLabel),
-        done: false,
-      };
-    }
-    return map;
-  }, [review.asks, review.answers, views]);
-  // frameReady changing means the frame is a new document and wants the map again.
-  useEffect(() => {
-    send({ sl: 1, type: 'answers', answers: frameAnswers });
-  }, [frameAnswers, frameReady, send]);
-
-  const done = (view: PendingView) => store.remove(view.choice);
+  const done = (view: PendingView) => removeChoice(view.choice, view.choice.value);
+  const onConfirmed = (view: PendingView) => {
+    const message =
+      view.ask === null
+        ? `Answer recorded on ${itemKey}`
+        : `${view.ask.ref} answered on ${itemKey}`;
+    if (touch) setConfirmed(message);
+    else showToast(message);
+  };
   const waiting = views.filter((view) => view.ask !== null);
   const waitingRefs = new Set(waiting.map((view) => view.ask?.ref));
   const others = review.asks.filter((ask) => !waitingRefs.has(ask.ref));
@@ -75,22 +46,28 @@ export function AnswersTab() {
   }
   return (
     <div data-testid={ids.answersList}>
+      {confirmed !== null && (
+        <p
+          data-testid={ids.answerConfirmed}
+          role="status"
+          className="m-0 border-b border-edge/60 bg-good/10 px-3 py-2 text-[length:var(--text-sm)]"
+        >
+          {confirmed}
+        </p>
+      )}
       {waiting.map((view) => (
-        <PendingAnswerRow key={view.choice.q} view={view} onDone={done} />
+        <PendingAnswerRow key={view.choice.q} view={view} onDone={done} onConfirmed={onConfirmed} />
       ))}
       {next.map((view) => (
         <PendingAnswerRow
           key={`${view.choice.q ?? ''}~${view.choice.value}`}
           view={view}
           onDone={done}
+          onConfirmed={onConfirmed}
         />
       ))}
       {others.map((ask) => (
-        <AskRow
-          key={ask.ref}
-          ask={ask}
-          settled={review.answers.find((answer) => answer.question === ask.ref) ?? null}
-        />
+        <AskRow key={ask.ref} ask={ask} settled={settledAnswer(review.answers, ask.ref)} />
       ))}
     </div>
   );

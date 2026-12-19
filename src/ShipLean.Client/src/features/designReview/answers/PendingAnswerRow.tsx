@@ -11,11 +11,13 @@ import type { PendingView } from './answerText';
 export function PendingAnswerRow({
   view,
   onDone,
+  onConfirmed,
 }: {
   view: PendingView;
   onDone: (view: PendingView) => void;
+  onConfirmed: (view: PendingView) => void;
 }) {
-  const { projectId, itemKey, review } = useReview();
+  const { projectId, itemKey, review, shownDesign } = useReview();
   const client = useQueryClient();
   const confirm = useConfirmAnswer(projectId, itemKey, review.design.name);
   const settledByOther = confirm.error instanceof ApiRequestError && confirm.error.status === 409;
@@ -26,14 +28,18 @@ export function PendingAnswerRow({
         workItemId: review.feature.id,
         request: {
           designName: review.design.name,
-          attachmentId: review.design.attachmentId,
+          attachmentId: shownDesign.attachmentId,
           question: view.choice.q,
           value: view.choice.value,
           label: recordedLabel(view),
         },
       },
       {
-        onSuccess: () => onDone(view),
+        onSuccess: () => {
+          // Only the pick that was posted goes: one made again during the post is a newer answer.
+          onDone(view);
+          onConfirmed(view);
+        },
         onError: (error) => {
           if (error instanceof ApiRequestError && error.status === 409) {
             void client.invalidateQueries({
@@ -57,7 +63,10 @@ export function PendingAnswerRow({
         {view.ask?.ref ?? '·'}
       </span>
       <span data-testid={ids.answerText} className="text-[length:var(--text-sm)] text-ink-muted">
-        {view.ask?.text ?? 'Goes with the next batch to the agent'}
+        {view.ask?.text ??
+          (review.agent !== null
+            ? 'Goes with the next batch to the agent'
+            : 'Not a decision or question in this design')}
       </span>
       <span />
       <span

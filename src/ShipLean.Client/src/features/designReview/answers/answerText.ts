@@ -1,6 +1,6 @@
 import type { DesignAskDto } from '@shiplean/core/api/designReview';
 import { DESIGN_REVIEW_LIMITS } from '@shiplean/core/api/designReview';
-import type { PendingChoice } from './pendingStore';
+import type { PendingChoice } from '../reviewState';
 
 export interface PendingView {
   choice: PendingChoice;
