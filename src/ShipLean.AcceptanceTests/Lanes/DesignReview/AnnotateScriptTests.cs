@@ -1,8 +1,11 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Identity;
+using ShipLean.Contracts;
 using ShipLean.Contracts.Attachments;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Hosting;
 
 namespace ShipLean.AcceptanceTests.Lanes.DesignReview;
 
@@ -18,14 +21,24 @@ public class AnnotateScriptTests : DesignReviewSeededTest
         "<!doctype html><html><body style=\"margin:0;font:16px sans-serif\">" +
         "<div id=\"opt-card\" data-testid=\"card\" data-name=\"Option card\" style=\"margin:40px;padding:20px;width:300px;border:1px solid #888\">Finish setting up card</div>" +
         "<p data-testid=\"para\" style=\"margin:40px\">Pick this exact sentence of words to quote.</p>" +
-        "<form style=\"margin:40px\"><input type=\"radio\" name=\"r\" data-testid=\"radio\"> <a href=\"#top\" data-testid=\"link\">a link</a> " +
+        "<form style=\"margin:40px\" onsubmit=\"return false\"><input type=\"radio\" name=\"r\" data-testid=\"radio\"> <a href=\"#top\" data-testid=\"link\">a link</a> " +
         "<button type=\"submit\" data-testid=\"submit\">Send</button></form>" +
         "<section id=\"long\" data-testid=\"long\" style=\"margin:40px\">" + new string('x', 3000) + "</section>" +
         "<div style=\"height:2000px\"></div></body></html>";
 
+    // The acceptance host starts with no test user, so Host.ActAs has nothing to drive; registering ActingCurrentUser the way TestAuthentication does
+    // lets the store write as Joel from Host.Services (requests still use the real request user). The base keeps the blob store in memory.
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        base.ConfigureTestServices?.Invoke(services);
+        services.AddSingleton<ActingCurrentUser>(sp => new ActingCurrentUser(sp, new CurrentUser(sp.GetRequiredService<ICurrentRequest>())));
+        services.AddSingleton<ICurrentUser>(sp => sp.GetRequiredService<ActingCurrentUser>());
+    };
+
     [OneTimeSetUp]
     public async Task AddTestDesign()
     {
+        Host.ActAs(SeedIds.Users.Joel);
         await using var scope = Host.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IAttachmentStore>()
             .AddAsync(SeedIds.DesignReview.Feature, Name, "text/html", new MemoryStream(Encoding.UTF8.GetBytes(Design)), design: true);
@@ -75,7 +88,7 @@ public class AnnotateScriptTests : DesignReviewSeededTest
 
         var picked = await WaitForAsync("m.type === 'picked' && m.anchor.textStart !== null");
         var anchor = picked.GetProperty("anchor");
-        anchor.GetProperty("selector").GetString().ShouldContain("p");
+        anchor.GetProperty("selector").GetString().ShouldBe("html > body > p");
         anchor.GetProperty("quote").GetString().ShouldBe("Pick this exact sentence of words to quote.");
         anchor.GetProperty("textStart").GetInt32().ShouldBe(0);
         anchor.GetProperty("textEnd").GetInt32().ShouldBe("Pick this exact sentence of words to quote.".Length);

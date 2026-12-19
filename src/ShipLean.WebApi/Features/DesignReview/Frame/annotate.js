@@ -313,13 +313,39 @@
     sl.send('picked', { anchor: anchorOfElement(el), rect: rectOf(picked) });
   }
 
+  // A triple click selects up to the start of the next block, which would make the whole page the common ancestor: pull both ends in to the
+  // first and last text the range really covers.
+  function trimmed(range) {
+    const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+    const out = range.cloneRange();
+    let first = null;
+    let last = null;
+    let node = range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer : walker.nextNode();
+    while (node) {
+      if (range.intersectsNode(node)) {
+        const from = node === range.startContainer ? range.startOffset : 0;
+        const to = node === range.endContainer ? range.endOffset : node.nodeValue.length;
+        if (to > from && node.nodeValue.slice(from, to).trim()) {
+          first = first || { node: node, offset: from };
+          last = { node: node, offset: to };
+        }
+      }
+      node = walker.nextNode();
+    }
+    if (first && last) {
+      out.setStart(first.node, first.offset);
+      out.setEnd(last.node, last.offset);
+    }
+    return out;
+  }
+
   function pickSelection() {
     const selection = document.getSelection();
     if (!selection || selection.rangeCount === 0) {
       return false;
     }
-    const range = selection.getRangeAt(0);
-    const text = squash(selection.toString());
+    const range = trimmed(selection.getRangeAt(0));
+    const text = squash(range.toString());
     if (range.collapsed || !text) {
       return false;
     }
