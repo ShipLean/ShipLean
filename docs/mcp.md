@@ -20,7 +20,9 @@ A valid token becomes a principal for the token's user: `ClaimTypes.NameIdentifi
 
 When `SHIPLEAN_MCP_GATEWAY_EMAIL_HEADER` is set and the request carries that header, one non-blank value of it is the caller and any bearer is ignored: a gateway that signs people in with its own identity provider forwards that provider's token, which is not a ShipLean one. ShipLean finds or creates the `app_user` (a new name is the part of the email before `@`; a later call passes no name, so a name the person has changed stays). The principal has read, write and plan, and no agent, so a comment or edit is the person's own. Project membership is unchanged: someone who is not on the project gets `not_found`. A blank header, a header sent more than once, or a value that is not an email is the same as no header: the bearer is checked as usual, and with no bearer it is a 401 with no `invalid_token`. The header value is never logged. Unset, the header is ignored.
 
-The variable does not make the header trustworthy. Set it only when a sidecar, policy proxy or ingress writes the header and removes any copy the client sent, and no client can reach `/mcp` with a header it wrote itself. Startup logs the header name when the variable is set.
+When `SHIPLEAN_MCP_GATEWAY_AGENT_HEADER` and `SHIPLEAN_MCP_GATEWAY_AGENTS` are set, a single mapped agent name in that header is that agent's person (read, write and plan, with `ICurrentAgent` = the agent name and host `mcp-gateway`, so history shows `meeting-router (mcp-gateway)`). Names in `SHIPLEAN_MCP_GATEWAY_AGENTS` match exactly and case-sensitively (`name=email` pairs, comma-separated). A usable email header still wins over a mapped agent header. An unmapped, blank or repeated agent header is refused (`403 forbidden`) and never falls back to the bearer, even when one is present. With no agent header, a valid bearer still works. A disabled mapped person is also `403`. Unset or blank `SHIPLEAN_MCP_GATEWAY_AGENT_HEADER`, the agent header is ignored (including when `SHIPLEAN_MCP_GATEWAY_AGENTS` is set). Agent names are logged at startup; emails and header values are not.
+
+The variables do not make the headers trustworthy. Set them only when a sidecar, policy proxy or ingress writes the headers and removes any copy the client sent, and no client can reach `/mcp` with headers it wrote itself. Startup logs each header name when its variable is set, and the mapped agent names when agent mapping is on.
 
 ## What a refused request gets
 
@@ -28,8 +30,9 @@ All bodies are the usual `ApiError` JSON (`{ "error", "code" }`, plus `"field"` 
 
 | Status | When | Headers |
 |---|---|---|
-| 401 | No bearer and no usable gateway email header, or a bearer that does not validate | `WWW-Authenticate: Bearer realm="shiplean", resource_metadata="<issuer>/.well-known/oauth-protected-resource/mcp", scope="shiplean:read shiplean:write"`, plus `error="invalid_token"` when a bearer was sent |
+| 401 | No bearer and no usable gateway email or mapped agent header, or a bearer that does not validate | `WWW-Authenticate: Bearer realm="shiplean", resource_metadata="<issuer>/.well-known/oauth-protected-resource/mcp", scope="shiplean:read shiplean:write"`, plus `error="invalid_token"` when a bearer was sent |
 | 403 `forbidden` | `Origin` is not the server's own | none |
+| 403 `forbidden` | The gateway agent header names an unmapped, blank or repeated agent, or a disabled mapped person | none |
 | 403 `forbidden` | The tool's scope is not granted (the step-up) | `WWW-Authenticate: Bearer error="insufficient_scope", scope="<granted + required, sorted>", resource_metadata="..."` |
 | 405 | GET, HEAD, PUT, PATCH or DELETE (the transport is stateless: no stream, no session) | `Allow: POST` |
 | 400 | Any `POST` body that is not one valid JSON-RPC message, read the way the SDK reads it: a JSON array (the spec dropped batching), malformed JSON, a `tools/call` with no usable `name` | none |

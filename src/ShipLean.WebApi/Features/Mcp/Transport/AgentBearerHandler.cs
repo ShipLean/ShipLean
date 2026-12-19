@@ -22,7 +22,11 @@ namespace ShipLean.WebApi.Features.Mcp.Transport;
 // When SHIPLEAN_MCP_GATEWAY_EMAIL_HEADER is set and the request carries that header, it is the person and any bearer is
 // ignored (it is the gateway's third-party token, not a ShipLean one): found or created by email (no name, so a new user's
 // name is the part before @ and a later call does not rename them), with every scope and no agent. A blank, repeated or
-// unusable header counts as no header, and the request falls back to the bearer check.
+// unusable email header counts as no header.
+//
+// When SHIPLEAN_MCP_GATEWAY_AGENT_HEADER and SHIPLEAN_MCP_GATEWAY_AGENTS are set, a single mapped agent name in that header
+// is that agent's person (with AgentIdentity(name, mcp-gateway, true) on the request). An unmapped, blank or repeated agent
+// header is refused (403) and never falls back to the bearer. With no agent header, a valid bearer still works.
 public sealed class AgentBearerHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -40,6 +44,7 @@ public sealed class AgentBearerHandler(
     private enum Refusal
     {
         Foreign,
+        Gateway,
         TooManyFailures,
         BadToken,
     }
@@ -55,10 +60,25 @@ public sealed class AgentBearerHandler(
             return AuthenticateResult.Fail("Foreign origin.");
         }
 
-        // The gateway's header wins over any bearer: a gateway forwards its own identity provider's token, which is not ours.
-        if (gateway.EmailHeader is { } headerName && EmailFrom(headerName) is { } email)
+        // The gateway's email header wins over any bearer: a gateway forwards its own identity provider's token, which is not ours.
+        if (gateway.EmailHeader is { } emailHeaderName && EmailFrom(emailHeaderName) is { } email)
         {
-            return await AuthenticateGatewayAsync(email);
+            return await AuthenticateGatewayAsync(email, agent: null);
+        }
+
+        if (gateway.AgentMappingEnabled)
+        {
+            var agentHeader = MappedAgentFrom(gateway.AgentHeader!);
+            switch (agentHeader.Kind)
+            {
+                case AgentHeaderKind.Mapped:
+                    return await AuthenticateGatewayAsync(agentHeader.Email, new AgentIdentity(agentHeader.Name, "mcp-gateway", true));
+                case AgentHeaderKind.Refused:
+                    Context.Items[RefusalItem] = Refusal.Gateway;
+                    return AuthenticateResult.Fail("Gateway agent refused.");
+                case AgentHeaderKind.Absent:
+                    break;
+            }
         }
 
         var header = Request.Headers.Authorization.ToString();
@@ -84,17 +104,26 @@ public sealed class AgentBearerHandler(
         return AuthenticateResult.Success(new AuthenticationTicket(AgentClaims.For(agent), Scheme.Name));
     }
 
-    // The header is the person: the setting names it and the request carries a single usable email.
-    private async Task<AuthenticateResult> AuthenticateGatewayAsync(string email)
+    // The gateway header is the person: the setting names it and the request carries a single usable value.
+    private async Task<AuthenticateResult> AuthenticateGatewayAsync(string email, AgentIdentity? agent)
     {
         var user = await directory.FindOrCreateAsync(email, null, Context.RequestAborted);
         if (user.Status == UserStatus.Disabled)
         {
             Logger.LogInformation("MCP gateway refused user {UserId}: the account is disabled", user.Id);
+            if (agent is not null)
+            {
+                Context.Items[RefusalItem] = Refusal.Gateway;
+            }
             return AuthenticateResult.Fail("Disabled user.");
         }
 
-        Context.Items[RequestConnectedAgent.SignalsItemKey] = SignalsFor(null, null);
+        if (agent is not null)
+        {
+            Context.Items[RequestCurrentAgent.ItemKey] = agent;
+        }
+
+        Context.Items[RequestConnectedAgent.SignalsItemKey] = SignalsFor(null, agent?.Name);
         return AuthenticateResult.Success(new AuthenticationTicket(AgentClaims.ForGateway(user.Id), Scheme.Name));
     }
 
@@ -123,6 +152,36 @@ public sealed class AgentBearerHandler(
         return email;
     }
 
+    private enum AgentHeaderKind
+    {
+        Absent,
+        Refused,
+        Mapped,
+    }
+
+    private readonly record struct AgentHeaderLookup(AgentHeaderKind Kind, string Name, string Email);
+
+    // A single mapped agent name from the gateway agent header, or absent when the header is not set, or refused.
+    private AgentHeaderLookup MappedAgentFrom(string headerName)
+    {
+        var values = Request.Headers[headerName];
+        if (values.Count == 0)
+        {
+            return new AgentHeaderLookup(AgentHeaderKind.Absent, "", "");
+        }
+        if (values.Count != 1 || values[0]?.Trim() is not { Length: > 0 } raw)
+        {
+            Logger.LogWarning("MCP gateway refused the {Header} header: it was blank or sent more than once.", headerName);
+            return new AgentHeaderLookup(AgentHeaderKind.Refused, "", "");
+        }
+        if (!gateway.Agents.TryGetValue(raw, out var email))
+        {
+            Logger.LogWarning("MCP gateway refused the {Header} header: {Agent} is not a mapped agent.", headerName, raw);
+            return new AgentHeaderLookup(AgentHeaderKind.Refused, "", "");
+        }
+        return new AgentHeaderLookup(AgentHeaderKind.Mapped, raw, email);
+    }
+
     // A refused agent never sees a redirect: 403 for a foreign origin, 429 for a blocked address, otherwise 401 with the
     // resource metadata and the scopes a first connection asks for (read and write; plan comes by step-up).
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
@@ -132,6 +191,9 @@ public sealed class AgentBearerHandler(
         {
             case Refusal.Foreign:
                 await WriteAsync(StatusCodes.Status403Forbidden, ApiException.Forbidden("This request came from another origin."));
+                return;
+            case Refusal.Gateway:
+                await WriteAsync(StatusCodes.Status403Forbidden, ApiException.Forbidden("This gateway agent is not allowed."));
                 return;
             case Refusal.TooManyFailures:
                 Response.Headers.RetryAfter = "60";
