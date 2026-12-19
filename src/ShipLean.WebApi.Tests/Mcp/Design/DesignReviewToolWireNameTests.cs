@@ -1,3 +1,7 @@
+using ShipLean.LocalEnvironment.Blobs;
+using ShipLean.Contracts.Blobs;
+using ShipLean.Application.Fakes.Blobs;
+using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dapper;
@@ -12,6 +16,15 @@ namespace ShipLean.WebApi.Tests.Mcp.Design;
 public partial class DesignReviewToolWireNameTests : McpFixture
 {
     protected override bool WithProbeTools => false;
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        base.ConfigureTestServices?.Invoke(services);
+        services.AddSingleton<IBlobStore, InMemoryBlobStore>();
+    };
+
+    [OneTimeSetUp]
+    public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());
 
     // McpResultWireNameTests can't see inside the JsonElements the tool returns, so this walks them: the fullest page (a reply, a
     // resolved comment and an answer) must have snake_case keys at every depth.
