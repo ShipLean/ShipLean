@@ -69,17 +69,18 @@ public class DesignTransferTokenTests : ApiFixture
     [Test]
     public async Task Revoke_WhenByName_ShouldEndOnlyThatNamesUnusedTokens()
     {
-        var mine = (await Tokens.IssueAsync(Transfer(TransferKind.DesignUpload))).Token;
+        var name = $"revoke-{Guid.NewGuid():N}.html";
+        var mine = (await Tokens.IssueAsync(Transfer(TransferKind.DesignUpload, name))).Token;
         var other = (await Tokens.IssueAsync(Transfer(TransferKind.DesignUpload, "other.html"))).Token;
-        var spent = (await Tokens.IssueAsync(Transfer(TransferKind.DesignUpload))).Token;
+        var spent = (await Tokens.IssueAsync(Transfer(TransferKind.DesignUpload, name))).Token;
         (await Tokens.ClaimAsync(spent)).ShouldBeTrue();
 
-        await Tokens.RevokeAsync(TransferKind.DesignUpload, SeedIds.DesignReview.Feature, "review.html");
+        await Tokens.RevokeAsync(TransferKind.DesignUpload, SeedIds.DesignReview.Feature, name);
 
         (await Tokens.FindAsync(TransferKind.DesignUpload, mine)).ShouldBeNull();
         (await Tokens.FindAsync(TransferKind.DesignUpload, other)).ShouldNotBeNull();
         await using var database = await OpenDatabaseAsync();
-        (await database.QuerySingleAsync<bool>("SELECT revoked_at IS NULL FROM transfer_token WHERE name = 'review.html' AND used_at IS NOT NULL")).ShouldBeTrue();
+        (await database.QuerySingleAsync<bool>("SELECT revoked_at IS NULL FROM transfer_token WHERE name = @name AND used_at IS NOT NULL", new { name })).ShouldBeTrue();
         (await Tokens.ClaimAsync(mine)).ShouldBeFalse();
     }
 

@@ -22,7 +22,8 @@ public class DesignUnmarkedTests : ApiFixture
         var all = await reads.UnmarkedAsync(SeedIds.Projects.Ship);
         var one = await reads.UnmarkedAsync(SeedIds.Projects.Ship, "SHIP-104");
 
-        all.Where(f => f.Key == "SHIP-104").Select(f => f.Names).ShouldBe([["dashboard-dark.png"]]);
-        one.ShouldHaveSingleItem().Names.ShouldBe(["dashboard-dark.png"]);
+        // The seeded design review.html (SHIP-104) is unmarked as a screen mock-up too, so it is listed beside the picture.
+        all.Where(f => f.Key == "SHIP-104").Select(f => f.Names).ShouldBe([["dashboard-dark.png", "review.html"]]);
+        one.ShouldHaveSingleItem().Names.ShouldBe(["dashboard-dark.png", "review.html"]);
     }
 }

@@ -30,7 +30,7 @@ public class PromptSnapshotTests : ApiFixture
 
         await snapshotter.StartAsync(CancellationToken.None);
 
-        (await RowsAsync()).ShouldBe(12);
+        (await RowsAsync()).ShouldBe(13);
     }
 
     [Test]
@@ -39,6 +39,6 @@ public class PromptSnapshotTests : ApiFixture
         using var response = await Api.GetAsync($"api/projects/{SeedIds.Projects.Ship}/prompts");
 
         response.IsSuccessStatusCode.ShouldBeTrue();
-        (await RowsAsync()).ShouldBe(12);
+        (await RowsAsync()).ShouldBe(13);
     }
 }
