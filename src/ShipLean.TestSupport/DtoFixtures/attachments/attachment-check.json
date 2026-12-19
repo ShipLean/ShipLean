@@ -28,22 +28,30 @@
       {
         "name": "saved-card-picker.png",
         "outcome": "add",
-        "message": ""
+        "message": "",
+        "design": false,
+        "nextVersion": null
       },
       {
         "name": "huge.zip",
         "outcome": "tooLarge",
-        "message": "huge.zip is over the 25 MB limit for a file."
+        "message": "huge.zip is over the 25 MB limit for a file.",
+        "design": false,
+        "nextVersion": null
       },
       {
         "name": "vault-notes.md",
         "outcome": "replace",
-        "message": "Replaces the file of the same name."
+        "message": "Replaces the file of the same name.",
+        "design": true,
+        "nextVersion": 4
       },
       {
         "name": "last.bin",
         "outcome": "overTotal",
-        "message": "last.bin would take the work item over its 250 MB limit."
+        "message": "last.bin would take the work item over its 250 MB limit.",
+        "design": false,
+        "nextVersion": null
       }
     ]
   }

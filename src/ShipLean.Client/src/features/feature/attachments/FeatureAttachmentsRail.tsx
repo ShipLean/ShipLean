@@ -9,6 +9,7 @@ import { fetchAttachments, workItemAttachmentsKey } from '../../workItem/workIte
 import { openImageViewer } from '../../../touch/imageViewer';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { itemViewerImages } from '../../attachment/viewer/itemViewerImages';
+import { DesignMarkIcon } from '../../designReview/DesignMarkIcon';
 import { useChooseFiles } from '../drop/dropZoneContext';
 import type { FeatureRegionProps } from '../FeatureRegionProps';
 import { useDesignOn } from '../mockups/useDesignOn';
@@ -170,9 +171,15 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
               className="m-0 text-[length:var(--text-sm)] text-ink-muted"
             >
               ▣ marks a picture or page as a screen mock-up. Press it to switch the mark on or off.
-              {reviewOn
-                ? ' The speech bubble does the same for a design to review, on HTML pages. A page can use any file on this Feature by name.'
-                : ' A page can use any file on this Feature by name.'}
+              {reviewOn ? (
+                <>
+                  {' '}
+                  <DesignMarkIcon /> does the same for a design to review, on HTML pages. A page can
+                  use any file on this Feature by name.
+                </>
+              ) : (
+                ' A page can use any file on this Feature by name.'
+              )}
             </p>
           ) : null}
           <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">

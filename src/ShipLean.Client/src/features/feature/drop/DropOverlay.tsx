@@ -96,18 +96,6 @@ export function DropOverlay({
               <span className="text-[length:var(--text-xs)] text-ink-muted">
                 People can comment on it and answer its choices. For HTML pages.
               </span>
-              {entries
-                .filter((entry) => entry.design && entry.nextVersion)
-                .map((entry) => (
-                  <span
-                    key={entry.file.name}
-                    data-testid={designReviewTestIds.attachDesignVersion}
-                    className="text-[length:var(--text-xs)] text-ink-muted"
-                  >
-                    Page. Replaces the one on {itemKey} and becomes v{entry.nextVersion}. Its
-                    comments stay.
-                  </span>
-                ))}
             </span>
           </label>
         ) : null}
@@ -151,6 +139,15 @@ export function DropOverlay({
                 {badge[entry.outcome]}
               </span>
             </div>
+            {entry.design && entry.nextVersion ? (
+              <span
+                data-testid={designReviewTestIds.attachDesignVersion}
+                className="text-[length:var(--text-xs)] text-ink-muted"
+              >
+                Page. Replaces the one on {itemKey} and becomes v{entry.nextVersion}. Its comments
+                stay.
+              </span>
+            ) : null}
             {entry.message ? (
               <span
                 data-testid={ids.dropOutcomeMessage}

@@ -62,8 +62,8 @@ export interface AttachmentCheckDto {
     name: string;
     outcome: AttachmentOutcome;
     message: string;
-    design?: boolean;
-    nextVersion?: number | null;
+    design: boolean;
+    nextVersion: number | null;
   }[];
 }
 

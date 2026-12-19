@@ -38,7 +38,7 @@ public sealed class AttachmentCheck(IProjectAccess access, IAttachmentStore stor
         var designs = (await connection.QueryAsync<(string Name, int Rows)>(new CommandDefinition(
             """
             SELECT a.name, count(*)::int FROM attachment a JOIN work_item w ON w.id = a.work_item_id JOIN project p ON p.id = w.project_id
-            WHERE a.work_item_id = @workItemId AND p.design_review_enabled
+            WHERE a.work_item_id = @workItemId AND p.design_enabled AND p.design_review_enabled
               AND a.name IN (SELECT name FROM attachment WHERE work_item_id = @workItemId AND design AND archived_at IS NULL)
             GROUP BY a.name
             """, new { workItemId }, cancellationToken: cancellationToken))).ToDictionary(r => r.Name, r => r.Rows);

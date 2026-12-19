@@ -27,12 +27,12 @@ export interface MockupPageDto {
   sizeBytes: number;
   design: boolean;
   openComments: number;
-  /** The screen mock-up mark (a page can be both a screen mock-up and a design); the server always sends it, and absent means true. */
-  screenMockup?: boolean;
+  /** The screen mock-up mark (a page can be both a screen mock-up and a design); the server always sends it. */
+  screenMockup: boolean;
   /** A design's version as the review page shows it; null for a page that is not a design. */
-  version?: DesignVersionDto | null;
+  version: DesignVersionDto | null;
   /** The design's asks still to answer; 0 for a page that is not a design. */
-  toAnswer?: number;
+  toAnswer: number;
 }
 
 /** One design on a Feature's row of Design › Mock-ups. */
@@ -56,8 +56,8 @@ export interface DesignMockupFeatureDto {
   screens: MockupScreenDto[];
   /** How many of its pages are designs. */
   designCount: number;
-  /** Its designs, one chip each; null or absent when design review is off. */
-  designs?: DesignMockupLinkDto[] | null;
+  /** Its designs, one chip each; null when design review is off. */
+  designs: DesignMockupLinkDto[] | null;
 }
 
 export interface DesignMockupCountsDto {
@@ -92,7 +92,7 @@ export interface MockupFrameDto {
 
 /** The body of POST /api/attachments/{id}/screen-mockup. */
 export interface ScreenMockupRequest {
-  screenMockup?: boolean;
+  screenMockup: boolean;
 }
 
 const designPath = (projectId: string) =>

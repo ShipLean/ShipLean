@@ -56,6 +56,7 @@ const feature = (
   screenCount,
   pageCount: 1,
   designCount: 0,
+  designs: null,
   lastAddedLabel,
   // The server sends the first eight; the row's +N counts the rest.
   screens: screens(Math.min(screenCount, 8), width, height),

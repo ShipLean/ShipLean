@@ -39,7 +39,7 @@ export function FeatureMockupsStrip({ item, projectKey }: FeatureRegionProps) {
   const { screens } = mockups.data;
   // A page counts as a mock-up when it carries that mark; a design is listed under Designs to review, and a page can be both (D19).
   const designs = reviewOn ? mockups.data.pages.filter((page) => page.design) : [];
-  const pages = mockups.data.pages.filter((page) => page.screenMockup !== false);
+  const pages = mockups.data.pages.filter((page) => page.screenMockup);
   if (pages.length === 0 && screens.length === 0 && designs.length === 0) return null;
   const params = { key: projectKey, itemKey: item.key };
   const pictures = routePath('designMockup', params, { view: 'pictures' });
@@ -86,11 +86,12 @@ export function FeatureMockupsStrip({ item, projectKey }: FeatureRegionProps) {
                   ? 'No open comments'
                   : `${design.openComments} open ${design.openComments === 1 ? 'comment' : 'comments'}`}
               </span>
-              {(design.toAnswer ?? 0) > 0 ? (
+              {design.toAnswer > 0 ? (
                 <span
                   data-testid={designReviewTestIds.featureDesignToAnswer}
                   className="text-[length:var(--text-sm)] text-caution"
                 >
+                  {'· '}
                   {design.toAnswer} to answer
                 </span>
               ) : null}

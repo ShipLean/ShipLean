@@ -200,6 +200,8 @@ export async function stubFeature(page: Page, options: FeatureStubOptions = {}) 
       const answer: AttachmentCheckDto = {
         files: request.files.map((file) => ({
           name: file.name,
+          design: false,
+          nextVersion: null,
           ...(options.outcomes?.[file.name] ?? { outcome: 'add' as const, message: '' }),
         })),
       };

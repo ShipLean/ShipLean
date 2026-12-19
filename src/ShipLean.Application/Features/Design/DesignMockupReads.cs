@@ -126,18 +126,8 @@ public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate g
         return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT design_review_enabled FROM project WHERE id = @projectId", new { projectId }, cancellationToken: cancellationToken));
     }
 
-    // A design whose bytes cannot be read has no asks to count.
     private async Task<int> ToAnswerAsync(Guid featureId, string name, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return (await answers.AsksAsync(featureId, name, cancellationToken)).Count(a => a.SettledLabel is null);
-        }
-        catch (ApiException)
-        {
-            return 0;
-        }
-    }
+        => (await answers.AsksAsync(featureId, name, cancellationToken)).Count(a => a.SettledLabel is null);
 
     private async Task<IReadOnlyList<MockupPageDto>> PagesAsync(IEnumerable<MarkedRow> files, CancellationToken cancellationToken)
     {
