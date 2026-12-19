@@ -37,7 +37,7 @@ export function AskRow({ ask, settled }: { ask: DesignAskDto; settled: DesignAns
       <button
         type="button"
         data-testid={ids.answerShow}
-        className="cursor-pointer border-0 bg-transparent p-0 text-[length:var(--text-xs)] text-signal underline"
+        className="cursor-pointer border-0 bg-transparent p-0 text-[length:var(--text-xs)] text-signal underline touch:inline-flex touch:min-h-[var(--touch-target)] touch:min-w-[var(--touch-target)] touch:items-center touch:justify-center"
         onClick={show}
       >
         Show

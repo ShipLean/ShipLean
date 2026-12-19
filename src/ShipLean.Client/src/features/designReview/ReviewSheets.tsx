@@ -100,7 +100,7 @@ export function ReviewSheets({ toggleSlot }: { toggleSlot: HTMLElement | null })
                 <button
                   type="button"
                   data-testid={ids.sheetClose}
-                  className="cursor-pointer rounded-control border-0 bg-transparent px-2 py-1 text-ink-muted hover:bg-sunken hover:text-ink"
+                  className="cursor-pointer rounded-control border-0 bg-transparent px-2 py-1 text-ink-muted hover:bg-sunken hover:text-ink touch:min-h-[var(--touch-target)] touch:min-w-[var(--touch-target)]"
                   onClick={() => setOpen(null)}
                 >
                   Close

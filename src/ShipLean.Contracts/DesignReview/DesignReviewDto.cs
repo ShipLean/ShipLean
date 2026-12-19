@@ -7,4 +7,5 @@ public sealed record DesignReviewDto(
     IReadOnlyList<DesignAskDto> Asks,
     IReadOnlyList<DesignAnswerDto> Answers,
     IReadOnlyList<DesignCommentDto> Comments,
-    DesignAgentDto? Agent);
+    DesignAgentDto? Agent,
+    string AgentName);

@@ -10,7 +10,7 @@ namespace ShipLean.Application.Features.DesignReview.Comments;
 // batch carried it and who resolved it. The anchor's name, quote and snippet are returned as the text they were stored as.
 public sealed class DesignCommentReads(NpgsqlDataSource dataSource, TimeProvider clock, IViewerZone viewerZone) : IDesignCommentReads
 {
-    public const string AgentAuthor = "Design agent";
+    public const string AgentAuthor = DesignAgentName.Value;
 
     // The version of an attachment is its place among every row of that name on the Feature, archived ones included, oldest first (as DesignReviewPage counts it).
     private const string CommentsSql =

@@ -15,5 +15,6 @@
   "asks": [],
   "answers": [],
   "comments": [],
-  "agent": null
+  "agent": null,
+  "agentName": "Claude Code"
 }

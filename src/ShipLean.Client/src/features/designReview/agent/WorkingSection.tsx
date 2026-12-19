@@ -15,10 +15,10 @@ export function WorkingSection({ agent }: { agent: DesignAgentDto }) {
   const late = resolveBatchItems(review, agent.nextBatch);
   const title =
     batch === undefined
-      ? 'Claude Code is working'
+      ? `${review.agentName} is working`
       : batch.returnedVersion !== null
-        ? `Claude Code returned v${String(batch.returnedVersion)}`
-        : `Claude Code is making v${String(batch.version + 1)}`;
+        ? `${review.agentName} returned v${String(batch.returnedVersion)}`
+        : `${review.agentName} is making v${String(batch.version + 1)}`;
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-[length:var(--text-sm)]">

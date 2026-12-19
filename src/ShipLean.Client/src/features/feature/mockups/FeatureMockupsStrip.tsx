@@ -63,7 +63,7 @@ export function FeatureMockupsStrip({ item, projectKey }: FeatureRegionProps) {
               <span aria-hidden="true" className="text-signal">
                 <DesignMarkIcon className="size-4" />
               </span>
-              <span className="grid min-w-0 flex-1">
+              <span className="grid min-w-0 flex-1 touch:min-w-40">
                 <span className="truncate text-[length:var(--text-md)] font-medium">
                   {design.name}
                 </span>

@@ -60,7 +60,7 @@ export function AgentTab() {
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-[length:var(--text-sm)]">
               <span aria-hidden className="size-2 flex-none rounded-full bg-ink-muted" />
               <b data-testid={ids.agentStateWaiting} className="font-semibold">
-                Claude Code is waiting
+                {review.agentName} is waiting
               </b>
               <span className="text-[length:var(--text-xs)] text-ink-muted">nothing running</span>
               <EndButton label="End session" testId={ids.agentEnd} onEnded={ended} />

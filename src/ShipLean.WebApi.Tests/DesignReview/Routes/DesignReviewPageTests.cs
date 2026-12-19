@@ -36,6 +36,7 @@ public class DesignReviewPageTests : Answers.DesignAnswerFixture
         var withConnection = await Api.GetAsync<DesignReviewDto>(Url());
 
         withoutConnection.Agent.ShouldBeNull();
+        withoutConnection.AgentName.ShouldBe("Claude Code");
         withConnection.Agent.ShouldNotBeNull();
         withConnection.Feature.Key.ShouldBe("SHIP-104");
         withConnection.Asks.ShouldNotBeEmpty();
