@@ -24,8 +24,10 @@ export const designReviewKey = (projectId: string, itemKey: string, name: string
 
 // Deliberately NOT under designReviewKey: invalidating the review read (an event, or any write) must not refetch the frame,
 // because a refetch mints a new token and reloads the iframe. The frame re-mints only through `remint` (open, accepted swap).
+// First element of the frame's query key, so a blanket invalidation can skip it.
+export const designFrameKeyRoot = 'design-frame';
 export const designFrameKey = (projectId: string, itemKey: string, name: string, mints: number) =>
-  ['design-frame', projectId, itemKey, name, mints] as const;
+  [designFrameKeyRoot, projectId, itemKey, name, mints] as const;
 
 // The one read of the review page. A designReviewChanged event for this design invalidates it (useDesignReviewEvents).
 export function useDesignReview(projectId: string, itemKey: string, name: string) {

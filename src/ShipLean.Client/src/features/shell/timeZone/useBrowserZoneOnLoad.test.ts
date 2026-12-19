@@ -1,3 +1,4 @@
+import { designFrameKey } from '../../designReview/designReviewQueries';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 // The hook keeps its once-per-page-load flag at module level, so each test loads the whole module graph (React and the query
@@ -140,5 +141,18 @@ describe('useBrowserZoneOnLoad', () => {
 
     await vi.waitFor(() => expect(puts(sent)).toHaveLength(1));
     await vi.waitFor(() => expect(client.getQueryState(OTHER_KEY)?.isInvalidated).toBe(true));
+  });
+
+  // Mutation: call invalidateQueries() with no predicate. A re-mint would reload the review frame and count a second open.
+  test('useBrowserZoneOnLoad_WhenSaved_ShouldNotInvalidateTheDesignFrame', async () => {
+    const sent = stubServer(null);
+    const { mount } = await page();
+    const { client } = mount();
+    const frameKey = designFrameKey('p1', 'SHIP-1', 'a.html', 0);
+    client.setQueryData(frameKey, { baseUrl: '/api/design-frames/tok/' });
+
+    await vi.waitFor(() => expect(puts(sent)).toHaveLength(1));
+    await vi.waitFor(() => expect(client.getQueryState(OTHER_KEY)?.isInvalidated).toBe(true));
+    expect(client.getQueryState(frameKey)?.isInvalidated).toBe(false);
   });
 });
