@@ -46,7 +46,7 @@ public sealed class AttachmentUploads(ITransferTokens tokens, IProjectAccess acc
             }
 
             var before = await attachments.ListAsync(grant.WorkItemId, cancellationToken);
-            var added = await attachments.AddAsync(grant.WorkItemId, grant.Name, grant.ContentType, request.Body, new AttachmentSource(grant.AgentStamp, Via), cancellationToken, grant.ScreenMockup);
+            var added = await attachments.AddAsync(grant.WorkItemId, grant.Name, grant.ContentType, request.Body, new AttachmentSource(grant.AgentStamp, Via), cancellationToken, grant.ScreenMockup, grant.Design);
             result = new UploadedAttachmentDto(added.Id, added.Name, added.SizeBytes, before.Any(a => a.Name == added.Name && a.Id != added.Id));
         }
         catch

@@ -27,14 +27,14 @@ public sealed class AttachmentEndpoints(IProjectAccess access, AttachmentStore s
 
     // Access first; only then is the body read, as multipart sections straight into the store (nothing is buffered or spooled).
     // The request is capped at the per-file limit plus the room multipart framing needs, so an oversize body fails at about the limit.
-    public async Task<AttachmentDto> UploadAsync(Guid workItemId, HttpRequest request, bool? screenMockup, CancellationToken cancellationToken)
+    public async Task<AttachmentDto> UploadAsync(Guid workItemId, HttpRequest request, bool? screenMockup, bool? design, CancellationToken cancellationToken)
     {
         await access.RequireAsync(ProjectItem.WorkItem, workItemId, ProjectRole.Member, cancellationToken);
         var boundary = MultipartUpload.BoundaryOf(request) ?? throw ApiException.Validation("Choose a file to attach.");
         MultipartUpload.CapBody(request, limits.MaxBytes);
         var section = await MultipartUpload.NextFileSectionAsync(new MultipartReader(boundary, request.Body), cancellationToken)
             ?? throw ApiException.Validation("Choose a file to attach.");
-        var added = await store.AddAsync(workItemId, FileNameOf(section), section.ContentType ?? string.Empty, new UnreadableUploadStream(section.Body), cancellationToken: cancellationToken, screenMockup: screenMockup);
+        var added = await store.AddAsync(workItemId, FileNameOf(section), section.ContentType ?? string.Empty, new UnreadableUploadStream(section.Body), cancellationToken: cancellationToken, screenMockup: screenMockup, design: design);
         usage.AddProperty(UsageProps.ScreenMockup, added.ScreenMockup);
         return added;
     }
