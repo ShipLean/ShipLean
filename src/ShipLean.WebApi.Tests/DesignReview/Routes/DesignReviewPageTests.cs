@@ -12,7 +12,7 @@ namespace ShipLean.WebApi.Tests.DesignReview.Routes;
 // GET .../design/reviews/{itemKey}?name= on SHIP-104's seeded design (review.html), SHIP having design review on and no agent connection.
 [TestFixture]
 [NonParallelizable]
-public class DesignReviewPageTests : ApiFixture
+public class DesignReviewPageTests : Answers.DesignAnswerFixture
 {
     private static string Url(string name = DesignReviewSweepRows.DesignName)
         => $"api/projects/{SeedIds.Projects.Ship}/design/reviews/SHIP-104?name={Uri.EscapeDataString(name)}";
