@@ -3,6 +3,7 @@ import type { Page } from 'playwright';
 import { AppRoutes } from '../../../AppRoutes';
 import { stubHub } from '../../retros/ct/retroFixtures';
 import { designReviewTestIds as ids } from '../testIds';
+import { CommentsVersionHarness } from '../ct/CommentsVersionHarness';
 import { reviewRoute, reviewStates, stubComment, stubReview } from '../ct/stubReview';
 
 const fromFrame = (page: Page, message: Record<string, unknown>) =>
@@ -99,6 +100,7 @@ test('CommentsTab_WhenAResolvedCommentsPartIsGone_ShouldOpenItsThreadInTheList',
   await expect(two.getByTestId(ids.thread)).toBeVisible();
   await expect(two.getByTestId(ids.threadResolvedMark)).toContainText('Agent');
   await expect(two.getByTestId(ids.pinNumber)).toHaveClass(/border-dashed/);
+  await expect(two).toContainText('This text isn’t in v4. The comment was left on v');
   // Its part comes back: the thread goes back to a card.
   await fromFrame(page, {
     type: 'rect',
@@ -112,7 +114,7 @@ test('CommentsTab_WhenAResolvedCommentsPartIsGone_ShouldOpenItsThreadInTheList',
 test('CommentsTab_WhenOpenAgainIsClicked_ShouldSelectTheComment', async ({ mount, page }) => {
   await stubReview(page, 'v4');
   await page.route('**/api/work-items/*/design/comments/*/reopen', (route) =>
-    route.fulfill({ json: {} }),
+    route.fulfill({ json: stubComment({ id: 'c1' }) }),
   );
   await open(page, mount);
   await row(page, 'Finish setting up card').getByTestId(ids.pinReopen).click();
@@ -167,4 +169,31 @@ test('CommentsTab_WhenADesignReviewChangedEventArrives_ShouldRefetchAndShowTheNe
   });
   await expect(page.getByTestId(ids.pinRow)).toHaveCount(3);
   await expect(row(page, 'A comment from someone else')).toBeVisible();
+});
+
+test('CommentsTab_WhenAPickLosesItsPart_ShouldNotMarkTheSelectedCommentGone', async ({
+  mount,
+  page,
+}) => {
+  await stubReview(page, 'threads');
+  await open(page, mount);
+  await fromFrame(page, { type: 'pin', id: 'c3' });
+  const three = row(page, 'Say which steps');
+  await expect(three).toHaveAttribute('data-selected', 'true');
+  // Another part is picked, then it goes: that is the pick's card, not the selected comment's.
+  await page.getByTestId(ids.frame).contentFrame().locator('#send-picked').click();
+  await fromFrame(page, { type: 'rect', key: 'pick', rect: null, vh: 800 });
+  await expect(three.getByTestId(ids.pinNumber)).not.toHaveClass(/border-dashed/);
+  await expect(three.getByTestId(ids.thread)).toHaveCount(0);
+});
+
+test('CommentsTab_WhenTheShownVersionChanges_ShouldOpenTheResolvedGroupOfThatVersion', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
+  const component = await mount(<CommentsVersionHarness />);
+  await expect(component.getByTestId(ids.resolvedToggle)).toHaveText('Show');
+  await component.getByTestId('show-v4').click();
+  await expect(component.getByTestId(ids.resolvedToggle)).toHaveText('Hide');
 });

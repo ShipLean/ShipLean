@@ -19,14 +19,15 @@ export function PinRow({
   comment: DesignCommentDto;
   outdated?: boolean;
 }) {
-  const { review, selectedId, setSelectedId, selectedGone, send, shownVersion } = useReview();
+  const { review, selectedId, setSelectedId, selectedGone, pick, send, shownVersion } = useReview();
   const rowRef = useRef<HTMLDivElement>(null);
   const touch = useTouchLayout();
   const on = selectedId === comment.id;
   const resolved = comment.resolved !== null;
-  // A resolved comment whose part the frame can't find opens in the list like an outdated one (it has no card to sit on).
-  const gone = on && selectedGone;
-  const full = on && (touch || outdated || selectedGone);
+  // A resolved comment whose part the frame can't find opens in the list like an outdated one (it has no card to sit on). While
+  // a pick is open the card is the pick's, so its part going away says nothing about the selected comment.
+  const gone = on && selectedGone && pick === null;
+  const full = on && (touch || outdated || gone);
   useEffect(() => {
     if (on) rowRef.current?.scrollIntoView({ block: 'nearest' });
   }, [on]);
@@ -83,7 +84,7 @@ export function PinRow({
       </button>
       {full && (
         <div className="col-start-2 grid gap-2">
-          {outdated && (
+          {(outdated || gone) && (
             <div className="grid gap-1 text-[length:var(--text-xs)] text-ink-muted">
               <span>
                 {quote !== ''
@@ -109,6 +110,7 @@ export function PinRow({
 function snippetText(snippet: string): string {
   if (snippet === '') return '';
   const doc = new DOMParser().parseFromString(snippet, 'text/html');
+  doc.querySelectorAll('script, style, template, noscript').forEach((node) => node.remove());
   return (doc.body.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
