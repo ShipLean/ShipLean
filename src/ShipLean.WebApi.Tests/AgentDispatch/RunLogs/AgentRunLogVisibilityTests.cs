@@ -5,6 +5,7 @@ using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport.Fixtures;
@@ -114,6 +115,21 @@ public class AgentRunLogVisibilityTests : McpFixture
         download.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await download.Content.ReadAsStringAsync()).ShouldNotContain("relay-host");
         (await arranged.PanelSessionAsync(Api, TestUser.Priya)).RunLog.ShouldBeNull();
+    }
+
+    // C8: a hidden run log is a 404 whether or not design review is on, so the gate must not answer first.
+    [Test]
+    public async Task RunLog_WhenMemberMarksItAsADesignWithReviewOff_ShouldBeNotFoundNotDisabled()
+    {
+        var (arranged, runLogId, _) = await UploadedAsync();
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync("UPDATE project SET design_enabled = false, design_review_enabled = false WHERE id = @id", new { id = arranged.ProjectId });
+        }
+
+        using var mark = await Api.ActingAs(TestUser.Priya).PostJsonAsync($"api/attachments/{runLogId}/design", new DesignMarkRequest(true));
+
+        (await ApiClient.ReadApiErrorAsync(mark, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
     }
 
     [Test]

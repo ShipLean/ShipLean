@@ -64,7 +64,8 @@ CREATE TABLE design_comment (
     resolved_in_attachment_id uuid REFERENCES attachment (id),
     archived_at       timestamptz,
     CONSTRAINT ck_design_comment_anchor CHECK ((parent_id IS NULL) = (selector IS NOT NULL)),
-    CONSTRAINT ck_design_comment_author CHECK (by_agent OR author_id IS NOT NULL)
+    CONSTRAINT ck_design_comment_author CHECK (by_agent OR author_id IS NOT NULL),
+    CONSTRAINT ck_design_comment_resolved CHECK (resolved_at IS NULL OR (resolved_in_attachment_id IS NOT NULL AND (resolved_by_agent OR resolved_by IS NOT NULL)))
 );
 CREATE INDEX ix_design_comment_design ON design_comment (work_item_id, design_name) WHERE archived_at IS NULL;
 

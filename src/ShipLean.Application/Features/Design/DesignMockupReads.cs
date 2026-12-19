@@ -17,10 +17,16 @@ public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate g
     private const string MarkedFilesSql =
         """
         SELECT w.id AS featureId, w.key, w.title, w.number, st.id AS stateId, st.name AS stateName, st.category AS stateCategory,
-               a.id AS fileId, a.name AS fileName, a.content_type AS contentType, a.size_bytes AS sizeBytes, a.created_at AS createdAtUtc
+               a.id AS fileId, a.name AS fileName, a.content_type AS contentType, a.size_bytes AS sizeBytes, a.created_at AS createdAtUtc,
+               (a.design AND p.design_review_enabled) AS design,
+               CASE WHEN a.design AND p.design_review_enabled
+                    THEN (SELECT count(*) FROM design_comment c
+                          WHERE c.work_item_id = w.id AND c.design_name = a.name AND c.parent_id IS NULL AND c.resolved_at IS NULL AND c.archived_at IS NULL)::int
+                    ELSE 0 END AS openComments
         FROM work_item w
+        JOIN project p ON p.id = w.project_id
         JOIN state st ON st.id = w.state_id
-        JOIN attachment a ON a.work_item_id = w.id AND a.screen_mockup AND a.archived_at IS NULL
+        JOIN attachment a ON a.work_item_id = w.id AND (a.screen_mockup OR (a.design AND p.design_review_enabled)) AND a.archived_at IS NULL
         WHERE w.project_id = @projectId AND w.type = 'feature' AND (@itemKey::text IS NULL OR w.key = @itemKey)
         ORDER BY a.created_at, a.name, a.id
         """;
@@ -32,7 +38,9 @@ public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate g
         """
         SELECT w.id AS featureId, w.key, w.title, a.name AS fileName, a.content_type AS contentType
         FROM work_item w
+        JOIN project p ON p.id = w.project_id
         JOIN attachment a ON a.work_item_id = w.id AND NOT a.screen_mockup AND a.archived_at IS NULL
+                         AND NOT (a.design AND p.design_review_enabled AND p.design_enabled)
         WHERE w.project_id = @projectId AND w.type = 'feature' AND (@itemKey::text IS NULL OR w.key = @itemKey)
         ORDER BY w.number, a.created_at, a.name, a.id
         """;
@@ -51,7 +59,8 @@ public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate g
                 var screens = Screens(f.Group);
                 return new DesignMockupFeatureDto(
                     first.FeatureId, first.Key, first.Title, new StateRef(first.StateId, first.StateName, first.Category), f.Label,
-                    screens.Count, f.Group.Count(r => IsPage(r)), DisplayDate.ShortDay(f.Newest, now, viewerZone.Zone), [.. screens.Take(ListScreens)]);
+                    screens.Count, f.Group.Count(r => IsPage(r)), DisplayDate.ShortDay(f.Newest, now, viewerZone.Zone), [.. screens.Take(ListScreens)],
+                    f.Group.Count(r => IsPage(r) && r.Design));
             })
             .ToList();
         var counts = new DesignMockupCountsDto(
@@ -71,7 +80,7 @@ public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate g
         var category = Enum.Parse<StateCategory>(feature.StateCategory, ignoreCase: true);
         return new FeatureMockupsDto(
             feature.Id, feature.Key, feature.Title, new StateRef(feature.StateId, feature.StateName, category), MockupLabels.Of(category),
-            [.. files.Where(IsPage).Select(f => new MockupPageDto(f.FileId, f.FileName, f.SizeBytes))],
+            [.. files.Where(IsPage).Select(f => new MockupPageDto(f.FileId, f.FileName, f.SizeBytes, f.Design, f.OpenComments))],
             Screens(files),
             files.Count == 0 ? null : DisplayDate.ShortDay(files.Max(f => f.CreatedAt), clock.GetUtcNow(), viewerZone.Zone));
     }
@@ -111,7 +120,7 @@ public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate g
 
     private sealed record MarkedRow(
         Guid FeatureId, string Key, string Title, int Number, Guid StateId, string StateName, string StateCategory,
-        Guid FileId, string FileName, string ContentType, long SizeBytes, DateTime CreatedAtUtc)
+        Guid FileId, string FileName, string ContentType, long SizeBytes, DateTime CreatedAtUtc, bool Design, int OpenComments)
     {
         public DateTimeOffset CreatedAt => new(DateTime.SpecifyKind(CreatedAtUtc, DateTimeKind.Utc));
 

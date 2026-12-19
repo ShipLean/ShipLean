@@ -24,6 +24,9 @@ public sealed record GeneralSettingsInput
     [JsonPropertyName("design_enabled"), Description("Whether the project turns the Design section on (Design › Mock-ups).")]
     public bool? DesignEnabled { get; init; }
 
+    [JsonPropertyName("design_review_enabled"), Description("Whether the project reviews designs: HTML pages on a Feature marked as designs get a review page with comments and answers. Needs design_enabled on; refused while Design is off.")]
+    public bool? DesignReviewEnabled { get; init; }
+
     [JsonPropertyName("bug_severity_weights"), Description("The weight of each bug severity, 1 (critical) to 4 (low), such as {\"1\": 8}. A severity left out keeps its weight.")]
     public IReadOnlyDictionary<int, int>? BugSeverityWeights { get; init; }
 

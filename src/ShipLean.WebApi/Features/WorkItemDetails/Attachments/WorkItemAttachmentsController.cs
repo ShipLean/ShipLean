@@ -21,6 +21,6 @@ public sealed class WorkItemAttachmentsController(AttachmentEndpoints endpoints)
     [ProducesResponseType<AttachmentDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
-    public Task<AttachmentDto> Upload(Guid id, [FromQuery] bool? screenMockup, CancellationToken cancellationToken)
-        => endpoints.UploadAsync(id, Request, screenMockup, cancellationToken);
+    public Task<AttachmentDto> Upload(Guid id, [FromQuery] bool? screenMockup, [FromQuery] bool? design, CancellationToken cancellationToken)
+        => endpoints.UploadAsync(id, Request, screenMockup, design, cancellationToken);
 }
