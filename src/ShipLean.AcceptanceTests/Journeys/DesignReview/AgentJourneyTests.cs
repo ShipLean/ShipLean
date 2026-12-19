@@ -70,7 +70,8 @@ public class AgentJourneyTests : DesignReviewSeededTest
         var body = JsonNode.Parse(created.Text)!;
         body["action"]!.GetValue<string>().ShouldBe("created");
         body["shipleanMode"]!.GetValue<string>().ShouldBe("design");
-        var context = body["guidance"]![0]!["body"]!.GetValue<string>(); // the start text, unescaped; promptContext holds it XML-escaped
+        var context = StartTextOf(body);
+        context.ShouldBe(body["guidance"]![0]!["body"]!.GetValue<string>());
         context.ShouldContain("<design-batch");
         context.ShouldContain("Make the card taller.");
         var session = body["agentSession"]!["id"]!.GetValue<Guid>();
@@ -87,6 +88,7 @@ public class AgentJourneyTests : DesignReviewSeededTest
         await Expect(row).ToHaveCountAsync(1);
         await Expect(row).ToHaveAttributeAsync("data-state", "resolved");
         await Expect(row).ToContainTextAsync("Made the card taller.");
+        await Expect(Page.GetByTestId(DesignReviewTestIds.ResolvedHeader)).ToHaveTextAsync("Resolved in v2");
     }
 
     [Test]
@@ -98,6 +100,7 @@ public class AgentJourneyTests : DesignReviewSeededTest
         await SendAsync();
         var first = JsonNode.Parse((await DeliveredAsync(review.Receiver, 1))[0].Text)!;
         var session = first["agentSession"]!["id"]!.GetValue<Guid>();
+        var firstToken = UploadTokenOf(StartTextOf(first));
         await PostActivityAsync(review.CallbackToken, session, new { type = "elicitation", body = ReplyBlock((review.Comment, false, "Which card do you mean?")) });
         await Expect(Page.GetByTestId(DesignReviewTestIds.AgentState)).ToHaveAttributeAsync("data-state", "waiting");
 
@@ -111,8 +114,11 @@ public class AgentJourneyTests : DesignReviewSeededTest
         second["agentSession"]!["id"]!.GetValue<Guid>().ShouldBe(session);
         var prompt = second["agentActivity"]!["content"]!["body"]!.GetValue<string>();
         prompt.ShouldContain("Second thing.");
-        UploadTokenOf(prompt).ShouldNotBe(UploadTokenOf(first["guidance"]![0]!["body"]!.GetValue<string>()));
+        UploadTokenOf(prompt).ShouldNotBe(firstToken);
         (await ScalarAsync<long>("SELECT count(*) FROM agent_session WHERE work_item_id = @item AND mode = 'design' AND design_name = @name", review.Name)).ShouldBe(1);
+
+        // The newer batch revoked the first upload link: a PUT with it is refused.
+        (await TryUploadAsync(firstToken, Html + "<!-- late -->")).IsSuccessStatusCode.ShouldBeFalse();
 
         // And Start agent still works on the Feature: it opens an implement session beside the design's, which the receiver gets as a plain `created`.
         var started = await Page.APIRequest.PostAsync($"/api/work-items/{SeedIds.DesignReview.Feature}/agent-session", new APIRequestContextOptions { Headers = Client });
@@ -198,16 +204,30 @@ public class AgentJourneyTests : DesignReviewSeededTest
         return receiver.Received;
     }
 
+    // What agent-relay hands Claude in design mode: promptContext's <guidance> element, which is XML-escaped (so ' arrives as &apos;).
+    private static string StartTextOf(JsonNode body)
+    {
+        var match = Regex.Match(body["promptContext"]!.GetValue<string>(), "<guidance>(.*?)</guidance>", RegexOptions.Singleline);
+        match.Success.ShouldBeTrue("promptContext has no <guidance> element");
+        return System.Net.WebUtility.HtmlDecode(match.Groups[1].Value);
+    }
+
     private static string UploadTokenOf(string text)
         => Uri.UnescapeDataString(Regex.Match(text, "uploads/design\\?token=([^'\\s\"<]+)").Groups[1].Value);
 
-    // The agent's `curl -T`: no cookie, no client header, the token is the credential. 
+    // The agent's `curl -T`: no cookie, no client header, no Content-Type; the token is the credential.
     private async Task UploadAsync(string token, string html)
     {
-        using var agent = new HttpClient { BaseAddress = new Uri(BaseUrl) };
-        using var response = await agent.PutAsync($"/api/uploads/design?token={Uri.EscapeDataString(token)}", new StringContent(html, Encoding.UTF8, "text/html"));
+        using var response = await TryUploadAsync(token, html);
         var text = await response.Content.ReadAsStringAsync();
         response.IsSuccessStatusCode.ShouldBeTrue(text);
+    }
+
+    private async Task<HttpResponseMessage> TryUploadAsync(string token, string html)
+    {
+        using var agent = new HttpClient { BaseAddress = new Uri(BaseUrl) };
+        using var content = new ByteArrayContent(Encoding.UTF8.GetBytes(html));
+        return await agent.PutAsync($"/api/uploads/design?token={Uri.EscapeDataString(token)}", content);
     }
 
     private async Task PostActivityAsync(string callbackToken, Guid session, object content)

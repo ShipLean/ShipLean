@@ -50,7 +50,7 @@ export function CommentsTab() {
       {resolved.length > 0 && (
         <>
           <div className="sticky top-0 z-[2] flex min-h-[30px] items-center gap-2 border-y border-edge bg-sunken/60 px-3 py-1">
-            <span className="text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase">
+            <span data-testid={ids.resolvedHeader} className="text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase">
               {inThisVersion ? `Resolved in v${String(shownVersion)}` : 'Resolved'}
             </span>
             <span className="text-[length:var(--text-xs)] text-ink-muted">{resolved.length}</span>

@@ -9,7 +9,7 @@ namespace ShipLean.UnitTest.Agents.Rendering;
 // A design session's `created` body against agent-relay's golden for it (Fixtures/agent-created-design.json, copied from the relay's
 // AgentRelay.WebApi.Tests/Fixtures). The relay's design tests run on that file, so if ShipLean's body drifts from it (a field renamed, retyped or
 // dropped) the relay would read something else than its tests do. Copy the relay's file again when it changes; the relay's parser is
-// AgentSessionEvent.Parse.
+// AgentSessionEvent.Parse. The exact golden ShipLean owns is agent-session-created-design.json beside it (see the test below).
 public sealed class AgentContextDesignRelayFixtureTests
 {
     private static readonly string FixtureDirectory = Path.Combine(RepoPaths.Root, "src", "ShipLean.UnitTest", "Agents", "Rendering", "Fixtures");
@@ -38,6 +38,28 @@ public sealed class AgentContextDesignRelayFixtureTests
         rendered["action"]!.GetValue<string>().ShouldBe(golden["action"]!.GetValue<string>());
         rendered["shipleanMode"]!.GetValue<string>().ShouldBe(golden["shipleanMode"]!.GetValue<string>());
         rendered.ContainsKey("shipleanRepository").ShouldBe(golden.ContainsKey("shipleanRepository"));
+    }
+
+    // ShipLean owns this exact golden of the design `created` body (Fixtures/agent-session-created-design.json; rewrite with UPDATE_GOLDEN=1).
+    // agent-relay keeps a copy as AgentRelay.WebApi.Tests/Fixtures/agent-created-design.json: the relay should sync that file from this path on
+    // ShipLean main (src/ShipLean.UnitTest/Agents/Rendering/Fixtures/agent-session-created-design.json) instead of keeping its own edits.
+    [Test]
+    public void PromptCreated_WhenDesignMode_ShouldMatchTheExactGolden()
+    {
+        var body = Rendered();
+
+        GoldenFor("agent-session-created-design", body).ShouldBe(AgentContextRenderer.ToJson(body) + "\n");
+    }
+
+    // Run with UPDATE_GOLDEN=1 to rewrite the fixture.
+    private static string GoldenFor(string name, JsonObject body)
+    {
+        var path = Path.Combine(FixtureDirectory, name + ".json");
+        if (Environment.GetEnvironmentVariable("UPDATE_GOLDEN") == "1")
+        {
+            File.WriteAllText(path, AgentContextRenderer.ToJson(body) + "\n");
+        }
+        return File.ReadAllText(path);
     }
 
     [Test]
