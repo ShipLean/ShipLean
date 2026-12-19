@@ -121,12 +121,13 @@ export type ButtonIntent =
   | { kind: 'approve'; number: number }
   | { kind: 'review'; scrollToConfirm: boolean }
   | { kind: 'option'; number: number; optionIndex: number; option: string }
+  | { kind: 'open' }
   | { kind: 'seen'; mentionId: string }
   | { kind: 'stillTrue' }
   | { kind: 'sheet'; mode: 'question' | 'discuss' | 'mention' | 'status' };
 
 export interface AskButton {
-  // The last part of the test id: approve, discuss, review, approve-all, option-0, reply, seen, still-true, new-status.
+  // The last part of the test id: approve, discuss, review, approve-all, option-0, reply, open, seen, still-true, new-status.
   id: string;
   label: string;
   primary: boolean;
@@ -191,6 +192,19 @@ export function buttonsFor(asks: InboxAskDto[]): AskButton[] {
     ];
   }
   if (ask.kind === 'mention') {
+    const seen: AskButton = {
+      id: 'seen',
+      label: 'Seen',
+      primary: false,
+      icon: 'check',
+      intent: { kind: 'seen', mentionId: ask.mention!.mentionId },
+    };
+    // A mention in a design comment is answered on the design's review page, so it has no Reply.
+    if (ask.mention!.design !== null)
+      return [
+        { id: 'open', label: 'Open', primary: true, icon: 'user', intent: { kind: 'open' } },
+        seen,
+      ];
     return [
       {
         id: 'reply',
@@ -199,13 +213,7 @@ export function buttonsFor(asks: InboxAskDto[]): AskButton[] {
         icon: 'mic',
         intent: { kind: 'sheet', mode: 'mention' },
       },
-      {
-        id: 'seen',
-        label: 'Seen',
-        primary: false,
-        icon: 'check',
-        intent: { kind: 'seen', mentionId: ask.mention!.mentionId },
-      },
+      seen,
     ];
   }
   return [

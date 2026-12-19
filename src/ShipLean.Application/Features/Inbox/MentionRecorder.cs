@@ -36,7 +36,7 @@ public sealed class MentionRecorder(TimeProvider clock) : IMentionRecorder
             cancellationToken: cancellationToken));
     }
 
-    private static async Task<IReadOnlyList<Guid>> FindAsync(
+    public static async Task<IReadOnlyList<Guid>> FindAsync(
         DbTransaction transaction, Guid workItemId, string body, Guid? authorUserId, string? agentName, CancellationToken cancellationToken)
     {
         if (agentName is not null && agentName.StartsWith(MirroredComment.AgentNamePrefix, StringComparison.Ordinal))

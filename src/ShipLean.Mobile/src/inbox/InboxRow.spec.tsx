@@ -223,6 +223,18 @@ describe('InboxRow', () => {
     ]);
   });
 
+  it('offers Open and Seen, not Reply, on a design mention, and Open opens the item', async () => {
+    const design = { name: 'review.html', rootCommentId: 'root-1' };
+    const item = anInboxItem({ key: 'SHIP-744', asks: [aMentionAsk({ design })] });
+    const { actions, sheets, open } = await renderRow(item);
+    await tap(inboxBtnId('SHIP-744', '@1', 'open'));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId(inboxBtnId('SHIP-744', '@1', 'reply'))).toBeNull();
+    expect(screen.getByTestId(inboxBtnId('SHIP-744', '@1', 'seen'))).toBeTruthy();
+    expect(actions.dispatched).toEqual([]);
+    expect(sheets.calls).toEqual([]);
+  });
+
   it('dispatches stillTrue with the item revision', async () => {
     const item = { ...designItem('SHIP-743'), revision: 9 };
     const { actions } = await renderRow(item);

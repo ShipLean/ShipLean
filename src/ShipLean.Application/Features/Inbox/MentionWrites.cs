@@ -7,7 +7,7 @@ using ShipLean.Contracts.Events;
 
 namespace ShipLean.Application.Features.Inbox;
 
-// IMentionWrites over comment_mention. A mention is found only when it is the current user's, and the user must be a Member of
+// IMentionWrites over comment_mention and design_comment_mention (a design mention can be marked seen, not replied to). A mention is found only when it is the current user's, and the user must be a Member of
 // its item's project; anything else is NotFound, the same as an unknown id. Each write locks the mention row in one
 // transaction; a reply publishes CommentsChanged after commit.
 public sealed class MentionWrites(
@@ -29,7 +29,9 @@ public sealed class MentionWrites(
         if (mention.State == "open")
         {
             await connection.ExecuteAsync(new CommandDefinition(
-                "UPDATE comment_mention SET state = 'seen', closed_at = @now WHERE id = @mentionId",
+                mention.Design
+                    ? "UPDATE design_comment_mention SET state = 'seen', closed_at = @now WHERE id = @mentionId"
+                    : "UPDATE comment_mention SET state = 'seen', closed_at = @now WHERE id = @mentionId",
                 new { mentionId, now = clock.GetUtcNow() }, transaction, cancellationToken: cancellationToken));
         }
 
@@ -52,6 +54,11 @@ public sealed class MentionWrites(
             throw ApiException.Conflict("This mention was withdrawn: its comment no longer names you.");
         }
 
+        if (mention.Design)
+        {
+            throw ApiException.Conflict("A mention in a design comment is answered on the design's review page.");
+        }
+
         var prefix = await PrefixAsync(connection, transaction, mention, cancellationToken);
         var comment = await comments.AddInTransactionAsync(
             mention.WorkItemId, new CommentCreate(prefix + body.Trim()), AgentStamp.Of(currentAgent), currentUser.Id, transaction, cancellationToken);
@@ -69,10 +76,20 @@ public sealed class MentionWrites(
     {
         var mention = await connection.QuerySingleOrDefaultAsync<Mention>(new CommandDefinition(
             """
-            SELECT m.work_item_id AS workItemId, wi.project_id AS projectId, m.state, c.author_id AS authorId
+            SELECT m.work_item_id AS workItemId, wi.project_id AS projectId, m.state, c.author_id AS authorId, false AS design
             FROM comment_mention m
             JOIN work_item wi ON wi.id = m.work_item_id
             JOIN comment c ON c.id = m.comment_id
+            WHERE m.id = @mentionId AND m.user_id = @userId
+            FOR UPDATE OF m
+            """,
+            new { mentionId, userId = currentUser.Id }, transaction, cancellationToken: cancellationToken))
+            ?? await connection.QuerySingleOrDefaultAsync<Mention>(new CommandDefinition(
+            """
+            SELECT m.work_item_id AS workItemId, wi.project_id AS projectId, m.state, c.author_id AS authorId, true AS design
+            FROM design_comment_mention m
+            JOIN work_item wi ON wi.id = m.work_item_id
+            JOIN design_comment c ON c.id = m.design_comment_id
             WHERE m.id = @mentionId AND m.user_id = @userId
             FOR UPDATE OF m
             """,
@@ -101,5 +118,5 @@ public sealed class MentionWrites(
         return name is null ? string.Empty : $"@{name}, ";
     }
 
-    private sealed record Mention(Guid WorkItemId, Guid ProjectId, string State, Guid? AuthorId);
+    private sealed record Mention(Guid WorkItemId, Guid ProjectId, string State, Guid? AuthorId, bool Design);
 }

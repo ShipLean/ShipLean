@@ -47,7 +47,7 @@ export interface InboxRowProps {
   // The item's other asks opened in place.
   expanded: boolean;
   onToggleExpanded: () => void;
-  // A tap on the row, not on a button: opens links.item(projectKey, item.key).
+  // A tap on the row, or on Open for a design mention (the phone has no review page): opens links.item(projectKey, item.key).
   onOpenItem: () => void;
 }
 
@@ -103,6 +103,9 @@ export function InboxRow({
           optionIndex: intent.optionIndex,
           option: intent.option,
         });
+        return;
+      case 'open':
+        onOpenItem();
         return;
       case 'seen':
         dispatch({ ...target, kind: 'seen', mentionId: intent.mentionId, label: ask.label });

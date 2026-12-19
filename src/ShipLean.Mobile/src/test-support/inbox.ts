@@ -88,6 +88,7 @@ export function aMentionAsk(
     mentionId: uuid(),
     commentId: uuid(),
     excerpt: '@Joel lane C needs the GitHub app installed on the org.',
+    design: null,
     ...mention,
   };
   return ask({ kind: 'mention', label: '@1', mention: m, ...overrides });

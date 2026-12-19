@@ -73,7 +73,7 @@ public sealed partial class MentionInboxSource(NpgsqlDataSource dataSource, Time
 
     // The comment as plain text on one line, at most InboxRules.ExcerptLength characters: a longer one is cut at the last word
     // that fits with "…".
-    private static string Excerpt(string markdown)
+    public static string Excerpt(string markdown)
     {
         var plain = Whitespace().Replace(Markdig.Markdown.ToPlainText(markdown), " ").Trim();
         if (plain.Length <= InboxRules.ExcerptLength)

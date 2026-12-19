@@ -5,6 +5,7 @@ using ShipLean.Application.Features.DesignReview.Comments;
 using ShipLean.Contracts;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Inbox;
 using ShipLean.Contracts.Usage;
 
 namespace ShipLean.Application.Features.DesignReview;
@@ -14,7 +15,7 @@ namespace ShipLean.Application.Features.DesignReview;
 [RegisterPerRequest]
 public sealed class DesignCommentCommands(
     IProjectAccess access, IDesignReviewGate gate, NpgsqlDataSource dataSource, ICurrentUser currentUser, TimeProvider clock,
-    IDesignCommentReads reads, IDesignReviewEvents events, IUsageScope usage)
+    IDesignCommentReads reads, IDesignReviewEvents events, IUsageScope usage, IDesignMentionRecorder mentions)
 {
     private const string VersionSql =
         "SELECT id, uploaded_by AS uploadedBy, design FROM attachment WHERE id = @attachmentId AND work_item_id = @workItemId AND name = @designName";
@@ -59,6 +60,7 @@ public sealed class DesignCommentCommands(
             }
 
             var anchor = request.Anchor;
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             await connection.ExecuteAsync(new CommandDefinition(
                 InsertSql,
                 new
@@ -67,7 +69,10 @@ public sealed class DesignCommentCommands(
                     selector = anchor.Selector, anchorName = anchor.Name, textStart = anchor.TextStart, textEnd = anchor.TextEnd, quote = anchor.Quote, snippet = anchor.Snippet,
                     now = clock.GetUtcNow(),
                 },
+                transaction,
                 cancellationToken: cancellationToken));
+            await mentions.RecordAsync(transaction, id, workItemId, request.Body.Trim(), currentUser.Id, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             usage.AddProperty(UsageProps.ByUploader, version.UploadedBy == currentUser.Id);
         }
 
@@ -83,15 +88,20 @@ public sealed class DesignCommentCommands(
         {
             var parent = await FindAsync(connection, workItemId, commentId, cancellationToken);
             var live = await LiveAsync(connection, workItemId, parent.DesignName, cancellationToken);
+            var replyId = Guid.NewGuid();
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             await connection.ExecuteAsync(new CommandDefinition(
                 InsertSql,
                 new
                 {
-                    id = Guid.NewGuid(), workItemId, designName = parent.DesignName, attachmentId = live, parentId = (Guid?)commentId, authorId = currentUser.Id, body = request.Body.Trim(),
+                    id = replyId, workItemId, designName = parent.DesignName, attachmentId = live, parentId = (Guid?)commentId, authorId = currentUser.Id, body = request.Body.Trim(),
                     selector = (string?)null, anchorName = (string?)null, textStart = (int?)null, textEnd = (int?)null, quote = (string?)null, snippet = (string?)null,
                     now = clock.GetUtcNow(),
                 },
+                transaction,
                 cancellationToken: cancellationToken));
+            await mentions.RecordAsync(transaction, replyId, workItemId, request.Body.Trim(), currentUser.Id, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             await events.ChangedAsync(projectId, workItemId, parent.DesignName, DesignReviewChange.Comments, cancellationToken: cancellationToken);
             return await ReadAsync(workItemId, parent.DesignName, commentId, cancellationToken);
         }
