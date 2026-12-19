@@ -6,6 +6,7 @@ using ShipLean.Application.Identity;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Attachments;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Hosting;
 
 namespace ShipLean.AcceptanceTests.Lanes.DesignReview;
 
@@ -62,7 +63,7 @@ public class ChoiceFormTests : DesignReviewSeededTest
         await Page.GetByTestId("plain-submit").ClickAsync();
 
         await Page.WaitForFunctionAsync("() => window.__choices.length > 0");
-        var sent = await Page.EvaluateAsync<JsonElement[]>("() => window.__choices");
+        var sent = await SentAsync();
         sent.Length.ShouldBe(1);
         sent[0].GetProperty("q").GetString().ShouldBe("D4");
         sent[0].GetProperty("value").GetString().ShouldBe("alternative:1");
@@ -78,7 +79,7 @@ public class ChoiceFormTests : DesignReviewSeededTest
         await Page.GetByTestId("scripted-submit").ClickAsync();
 
         await Page.WaitForFunctionAsync("() => window.__choices.length > 0");
-        var sent = await Page.EvaluateAsync<JsonElement[]>("() => window.__choices");
+        var sent = await SentAsync();
         sent.Length.ShouldBe(1);
         sent[0].GetProperty("q").GetString().ShouldBe("D5");
         sent[0].GetProperty("label").GetString().ShouldBe("Welcome");
@@ -95,7 +96,7 @@ public class ChoiceFormTests : DesignReviewSeededTest
         await Page.EvaluateAsync("() => window.postMessage({ sl: 1, type: 'choice', marker: true }, '*')");
         await Page.WaitForFunctionAsync("() => window.__choices.length > 0");
 
-        var sent = await Page.EvaluateAsync<JsonElement[]>("() => window.__choices");
+        var sent = await SentAsync();
         sent.Length.ShouldBe(1);
         sent[0].TryGetProperty("marker", out _).ShouldBeTrue();
     }
@@ -109,7 +110,7 @@ public class ChoiceFormTests : DesignReviewSeededTest
         await Page.GetByTestId("elsewhere-submit").ClickAsync();
 
         await Page.WaitForFunctionAsync("() => window.__choices.length > 0");
-        var sent = await Page.EvaluateAsync<JsonElement[]>("() => window.__choices");
+        var sent = await SentAsync();
         sent.Length.ShouldBe(1);
         sent[0].GetProperty("q").GetString().ShouldBe("Q2");
         sent[0].GetProperty("value").GetString().ShouldBe("Only the owner");
@@ -125,12 +126,15 @@ public class ChoiceFormTests : DesignReviewSeededTest
         await Page.EvaluateAsync("() => window.lavish.queuePrompt('Q2: Admin', { text: 'Admin', data: { question: 'Q2', answer: 'Admin' } })");
 
         await Page.WaitForFunctionAsync("() => window.__choices.length > 0");
-        var sent = await Page.EvaluateAsync<JsonElement[]>("() => window.__choices");
+        var sent = await SentAsync();
         sent.Length.ShouldBe(1);
         sent[0].GetProperty("q").GetString().ShouldBe("Q2");
         sent[0].GetProperty("value").GetString().ShouldBe("Admin");
         sent[0].GetProperty("label").GetString().ShouldBe("Admin");
     }
+
+    private async Task<JsonElement[]> SentAsync() =>
+        JsonSerializer.Deserialize<JsonElement[]>(await Page.EvaluateAsync<string>("() => JSON.stringify(window.__choices)"))!;
 
     private async Task OpenFrameAsync()
     {
