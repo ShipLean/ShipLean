@@ -120,7 +120,7 @@ public sealed class DesignUploads(
     private async Task<bool> IsWorkingAsync(Guid batchId, Guid? storedId = null)
     {
         await using var connection = await dataSource.OpenConnectionAsync(CancellationToken.None);
-        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT EXISTS (SELECT 1 FROM design_batch WHERE id = @batchId AND state = 'working' AND returned_attachment_id IS DISTINCT FROM @storedId)", new { batchId, storedId }, cancellationToken: CancellationToken.None));
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT EXISTS (SELECT 1 FROM design_batch WHERE id = @batchId AND state = 'working' AND (@storedId::uuid IS NULL OR returned_attachment_id IS DISTINCT FROM @storedId))", new { batchId, storedId }, cancellationToken: CancellationToken.None));
     }
 
     private async Task<StagedAttachment> StageBodyAsync(TransferGrant grant, HttpRequest request, CancellationToken cancellationToken)
