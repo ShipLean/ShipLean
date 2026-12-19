@@ -137,8 +137,10 @@ export function ReviewProvider({
     () => livePending(pending, review.asks).length,
     [pending, review.asks],
   );
-  const [tab, setTab] = useState<ReviewTab>('answers');
-  const [sheet, setSheet] = useState<ReviewTab | null>(null);
+  const [tab, setTab] = useState<ReviewTab>(initialSelectedId === null ? 'answers' : 'comments');
+  const [sheet, setSheet] = useState<ReviewTab | null>(
+    initialSelectedId === null ? null : 'comments',
+  );
   const [frameReady, setFrameReady] = useState(0);
   const bumpFrameReady = useCallback(() => setFrameReady((count) => count + 1), []);
   const [shownDesign, setShownDesign] = useState(review.design);

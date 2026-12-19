@@ -161,7 +161,7 @@ const agentResolved = (n: number) => ({
   by: 'Claude',
   byAgent: true,
   inVersion: 4,
-  label: `Claude, v4 · ${String(n)}`,
+  label: `${String(n * 10)}m ago`,
 });
 
 const idleAgent = (over: Partial<DesignAgentDto> = {}): DesignAgentDto => ({

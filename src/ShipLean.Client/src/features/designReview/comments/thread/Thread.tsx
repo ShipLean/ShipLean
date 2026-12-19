@@ -10,6 +10,7 @@ import {
 } from '../../designReviewQueries';
 import { useReview } from '../../reviewState';
 import { designReviewTestIds as ids } from '../../testIds';
+import { Chip } from '../../../../components/Chip';
 import { Person } from '../card/Person';
 import { writeErrorText } from '../card/errorText';
 
@@ -68,7 +69,13 @@ export function Thread({ comment }: { comment: DesignCommentDto }) {
           data-testid={ids.threadResolvedMark}
           className="text-[length:var(--text-xs)] text-ink-muted"
         >
-          Resolved by {comment.resolved.label}
+          Resolved by {comment.resolved.by}{' '}
+          {comment.resolved.byAgent && (
+            <>
+              <Chip tone="accent">Agent</Chip>{' '}
+            </>
+          )}
+          in v{comment.resolved.inVersion} · {comment.resolved.label}
         </span>
       )}
       {open && (

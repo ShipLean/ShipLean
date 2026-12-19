@@ -99,9 +99,27 @@ test('Card_WhenThePartIsGone_ShouldHideAndKeepTheText', async ({ mount, page }) 
   await pick(page);
   await page.getByTestId(ids.cardInput).fill('half written');
   await rectOf(page, null);
-  await expect(page.getByTestId(ids.card)).toHaveCount(0);
+  // D33: the card stays, inside the frame, with the text; the comment can still be posted (as outdated) or cancelled.
+  await expect(page.getByTestId(ids.cardInput)).toHaveValue('half written');
+  await expect(page.getByText("This part isn't in this version")).toBeVisible();
+  const { host, card } = await boxes(page);
+  expect(card.x).toBeGreaterThanOrEqual(host.x - 1);
+  expect(card.y).toBeGreaterThanOrEqual(host.y - 1);
+  expect(card.x + card.width).toBeLessThanOrEqual(host.x + host.width + 1);
+  await expect(page.getByTestId(ids.cardPost)).toBeEnabled();
   await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
   await expect(page.getByTestId(ids.cardInput)).toHaveValue('half written');
+  await expect(page.getByText("This part isn't in this version")).toHaveCount(0);
+});
+
+test('Card_WhenThePartIsGone_ShouldCancel', async ({ mount, page }) => {
+  await stubReview(page, 'rest');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await pick(page);
+  await page.getByTestId(ids.cardInput).fill('half written');
+  await rectOf(page, null);
+  await page.getByTestId(ids.cardCancel).click();
+  await expect(page.getByTestId(ids.card)).toHaveCount(0);
 });
 
 test('Card_WhenPostFails_ShouldShowTheServersWordsInline', async ({ mount, page }) => {
@@ -153,8 +171,6 @@ test('Card_ShouldReplyResolveAndReopen', async ({ mount, page }) => {
       path: path.split('/').slice(-2).join('/'),
       body: route.request().postDataJSON(),
     });
-    if (path.endsWith('/reopen'))
-      return route.fulfill({ status: 409, json: { error: 'open', code: 'conflict' } });
     return route.fulfill({ json: stubComment({ id: 'c1' }) });
   });
   await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
@@ -171,11 +187,72 @@ test('Card_ShouldReplyResolveAndReopen', async ({ mount, page }) => {
   ]);
 });
 
+test('Card_WhenResolved_ShouldOpenAgain', async ({ mount, page }) => {
+  const read = reviewStates.threads();
+  read.comments[0] = {
+    ...read.comments[0],
+    resolved: { by: 'Claude', byAgent: true, inVersion: 3, label: '10m ago' },
+  };
+  await stubReview(page, 'threads', { review: read });
+  const paths: string[] = [];
+  await page.route('**/api/work-items/*/design/comments/c1/reopen', (route) => {
+    paths.push(new URL(route.request().url()).pathname.split('/').slice(-2).join('/'));
+    return route.fulfill({ json: stubComment({ id: 'c1' }) });
+  });
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
+  await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
+  await page.getByTestId(ids.threadReopen).click();
+  await expect.poll(() => paths).toEqual(['c1/reopen']);
+  await expect(page.getByTestId(ids.threadError)).toHaveCount(0);
+});
+
+test('Card_WhenAnotherCommentIsSelected_ShouldNotCarryTheReply', async ({ mount, page }) => {
+  await stubReview(page, 'threads');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
+  await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
+  await page.getByTestId(ids.threadReplyInput).fill('meant for c1');
+  await fromFrame(page, { type: 'pin', id: 'c2' });
+  await expect(page.getByTestId(ids.threadPin)).toHaveText('2');
+  await expect(page.getByTestId(ids.threadReplyInput)).toHaveValue('');
+});
+
+test('Card_WhenAnEarlierCommentIsResolved_ShouldKeepTheOpenOnesNumber', async ({ mount, page }) => {
+  const read = reviewStates.threads();
+  read.comments[0] = {
+    ...read.comments[0],
+    resolved: { by: 'Claude', byAgent: true, inVersion: 3, label: '10m ago' },
+  };
+  await stubReview(page, 'threads', { review: read });
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c2') } });
+  await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
+  await expect(page.getByTestId(ids.threadPin)).toHaveText('2');
+});
+
+test('Card_WhenOpenedFromALink_ShouldSwitchToTheCommentsTab', async ({ mount, page }) => {
+  await stubReview(page, 'threads');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
+  await expect(page.getByTestId(ids.tabComments)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Card_WhenTheQuoteHasMarkup_ShouldShowItAsText', async ({ mount, page }) => {
+  await stubReview(page, 'rest');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await fromFrame(page, {
+    type: 'picked',
+    anchor: { ...anchor, quote: '<img src=x onerror=alert(1)><b>bold</b>' },
+    rect: { x: 100, y: 200, w: 50, h: 20 },
+  });
+  await expect(page.getByTestId(ids.cardQuote)).toHaveText(
+    '<img src=x onerror=alert(1)><b>bold</b>',
+  );
+  await expect(page.getByTestId(ids.cardQuote).locator('b')).toHaveCount(0);
+});
+
 test('Card_WhenReopenedAndAlreadyOpen_ShouldRefetchWithoutAnError', async ({ mount, page }) => {
   const read = reviewStates.threads();
   read.comments[0] = {
     ...read.comments[0],
-    resolved: { by: 'Claude', byAgent: true, inVersion: 3, label: 'Claude, v3' },
+    resolved: { by: 'Claude', byAgent: true, inVersion: 3, label: '10m ago' },
   };
   const calls = await stubReview(page, 'threads', { review: read });
   await page.route('**/api/work-items/*/design/comments/c1/reopen', (route) =>
@@ -183,7 +260,9 @@ test('Card_WhenReopenedAndAlreadyOpen_ShouldRefetchWithoutAnError', async ({ mou
   );
   await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
   await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
-  await expect(page.getByTestId(ids.threadResolvedMark)).toHaveText('Resolved by Claude, v3');
+  await expect(page.getByTestId(ids.threadResolvedMark)).toHaveText(
+    'Resolved by Claude Agent in v3 · 10m ago',
+  );
   const reads = calls.reads;
   await page.getByTestId(ids.threadReopen).click();
   await expect.poll(() => calls.reads).toBeGreaterThan(reads);

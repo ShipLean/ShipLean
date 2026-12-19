@@ -6,12 +6,13 @@ import { parseFrameMessage } from './frame/frameMessages';
 import type { ParentMessage } from './frame/frameMessages';
 import { frameAnswers } from './answers/frameAnswers';
 import { viewPending } from './answers/answerText';
+import { pinNumber } from './comments/pinNumbers';
 import { livePending, useReview } from './reviewState';
 import { designReviewTestIds as ids } from './testIds';
 import { useTouchLayout } from './useTouchLayout';
 
-// The tracking key of the part a card is open on.
-const PICK_KEY = 'pick';
+// The tracking key of the part a card is open on: a pick or a selected comment's anchor.
+const CARD_KEY = 'pick';
 
 // The design in its sandbox (allow-scripts and allow-forms, never allow-same-origin: the page can't reach the app or act for a
 // person, D20). Messages from it are accepted only when they come from this frame's window and parseFrameMessage passes them;
@@ -136,14 +137,14 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     if (ready) send({ sl: 1, type: 'answers', answers: answersMap });
   }, [ready, frameReady, answersMap, send]);
 
-  // One numbered pin per open comment, the selected one on.
+  // One numbered pin per open comment (numbered by its place among all comments), the selected one on.
   useEffect(() => {
     if (!ready) return;
     const pins = review.comments
       .filter((comment) => comment.resolved === null)
-      .map((comment, index) => ({
+      .map((comment) => ({
         id: comment.id,
-        n: index + 1,
+        n: pinNumber(review.comments, comment.id),
         anchor: comment.anchor,
         on: comment.id === selectedId,
       }));
@@ -164,15 +165,16 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
       pick?.anchor ?? (selectedKey === null ? null : (JSON.parse(selectedKey) as DesignAnchor));
     if (anchor !== null) {
       hadPick.current = true;
-      tracked.current = PICK_KEY;
-      send({ sl: 1, type: 'track', key: PICK_KEY, anchor });
+      tracked.current = CARD_KEY;
+      send({ sl: 1, type: 'track', key: CARD_KEY, anchor });
     } else if (hadPick.current) {
       hadPick.current = false;
       tracked.current = null;
+      setTrackedRect(null);
       send({ sl: 1, type: 'track', key: null });
       send({ sl: 1, type: 'clear' });
     }
-  }, [ready, pick, selectedKey, send]);
+  }, [ready, pick, selectedKey, send, setTrackedRect]);
 
   return (
     <div data-testid={ids.frameHost} className="relative size-full">
@@ -184,9 +186,9 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
         src={src}
         className="size-full rounded-[var(--radius-md)] border border-edge bg-white touch:rounded-none touch:border-0"
       />
-      {!touch && (pick !== null || selectedAnchor !== null) && trackedRect !== null && (
-        <CardHost rect={trackedRect}>
-          <CommentCard />
+      {!touch && (pick !== null || (selectedAnchor !== null && trackedRect !== null)) && (
+        <CardHost rect={trackedRect} gone={pick !== null && trackedRect === null}>
+          <CommentCard gone={pick !== null && trackedRect === null} />
         </CardHost>
       )}
     </div>

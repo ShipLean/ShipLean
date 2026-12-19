@@ -7,7 +7,7 @@ import { writeErrorText } from './errorText';
 
 // Writes a comment on the picked part (D14). The text is the shell's `draft`, so it stays when the card unmounts: the part leaving
 // the page, or a choice switching a phone from Comments to Answers (D33). Nothing is posted before Comment.
-export function Composer() {
+export function Composer({ gone = false }: { gone?: boolean }) {
   const { projectId, itemKey, review, pick, setPick, setSelectedId, shownDesign, draft, setDraft } =
     useReview();
   const me = useMe().data;
@@ -53,6 +53,11 @@ export function Composer() {
           {anchor.quote || anchor.name || anchor.selector}
         </b>
       </span>
+      {gone && (
+        <span role="status" className="text-[length:var(--text-xs)] text-ink-muted">
+          This part isn&apos;t in this version. The comment will be posted as outdated.
+        </span>
+      )}
       <textarea
         data-testid={ids.cardInput}
         aria-label="Comment"

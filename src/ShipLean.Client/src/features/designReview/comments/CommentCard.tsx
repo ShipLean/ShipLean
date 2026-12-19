@@ -1,21 +1,21 @@
 import { useReview } from '../reviewState';
 import { designReviewTestIds as ids } from '../testIds';
+import { pinNumber } from './pinNumbers';
 import { Composer } from './card/Composer';
 import { Thread } from './thread/Thread';
 
 // The card beside a part (D14), or in the Comments sheet on a phone. With a part picked it is the composer; otherwise it shows the
 // thread of the selected comment. Page-supplied text (quote, name) is text only.
-export function CommentCard() {
+export function CommentCard({ gone = false }: { gone?: boolean }) {
   const { pick, selectedId, setSelectedId, review } = useReview();
   const selected = pick === null ? review.comments.find((c) => c.id === selectedId) : undefined;
   if (pick === null && selected === undefined) return null;
-  const pins = review.comments.filter((comment) => comment.resolved === null);
-  const pin = selected === undefined ? 0 : pins.findIndex((c) => c.id === selected.id) + 1;
+  const pin = selected === undefined ? 0 : pinNumber(review.comments, selected.id);
 
   return (
     <div
       data-testid={ids.card}
-      className="grid gap-2 rounded-frame border border-edge bg-panel p-3 shadow-[var(--shadow-dialog)]"
+      className="grid gap-2 rounded-frame border border-edge bg-panel p-3 shadow-[var(--shadow-dialog)] touch:rounded-none touch:border-0 touch:border-b touch:border-b-signal touch:bg-[color-mix(in_srgb,var(--color-signal-soft)_60%,var(--color-panel))] touch:px-3 touch:py-2.5 touch:shadow-none"
     >
       {selected !== undefined ? (
         <>
@@ -41,10 +41,10 @@ export function CommentCard() {
               ×
             </button>
           </span>
-          <Thread comment={selected} />
+          <Thread key={selected.id} comment={selected} />
         </>
       ) : (
-        <Composer />
+        <Composer gone={gone} />
       )}
     </div>
   );

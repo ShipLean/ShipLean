@@ -1,4 +1,5 @@
 import { Avatar } from '../../../../components/Avatar';
+import { Chip } from '../../../../components/Chip';
 
 const initialsOf = (name: string) =>
   name
@@ -29,6 +30,7 @@ export function Person({
       >
         {name}
       </b>
+      {byAgent && <Chip tone="accent">Agent</Chip>}
       {label !== undefined && <span className="flex-none">{label}</span>}
     </span>
   );
