@@ -4,7 +4,14 @@ import { AppRoutes } from '../../../AppRoutes';
 import { stubHub } from '../../retros/ct/retroFixtures';
 import { designReviewTestIds as ids } from '../testIds';
 import { CommentsVersionHarness } from '../ct/CommentsVersionHarness';
-import { FIXTURE_PAGE, replaceInPage, reviewRoute, reviewStates, stubComment, stubReview } from '../ct/stubReview';
+import {
+  FIXTURE_PAGE,
+  replaceInPage,
+  reviewRoute,
+  reviewStates,
+  stubComment,
+  stubReview,
+} from '../ct/stubReview';
 
 const fromFrame = (page: Page, message: Record<string, unknown>) =>
   page
