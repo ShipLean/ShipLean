@@ -5,8 +5,8 @@
 // Uses only `sl` from bridge.js. There is no comment box here: ShipLean draws the card outside the frame.
 (function () {
   const LIMITS = { selector: 1000, name: 200, quote: 500, snippet: 2000 };
-  // Links stay controls (a[href] is not Lavish's rule, ShipLean's: a plain click on a link follows it). The native and ARIA widget list is Lavish's.
-  const CONTROLS = "[data-sl-annotate],a[href],[data-lavish-action],[data-lavish-question]";
+  // Links stay controls (a[href] is not Lavish's rule, ShipLean's: a plain click on a link follows it). The native and ARIA widget list is Lavish's. A data-lavish-question form is not a control: its controls are, the rest of it (an option card's heading or image) can be picked.
+  const CONTROLS = "[data-sl-annotate],a[href],[data-lavish-action]";
   const ACCENT = '#2f5bd8';
 
   let picking = true;
