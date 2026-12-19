@@ -13,7 +13,7 @@ public sealed class LinearReads(NpgsqlDataSource dataSource, TimeProvider time)
 {
     // A connection reaches an item only while it has a session there that is live or stale, or that ended within the last 24 hours
     // (an agent finishing up after a response). Once that window is shut the item is NOT_FOUND to it.
-    private const string Reachable = "(s.state NOT IN ('completed', 'failed', 'canceled') OR coalesce(s.ended_at, s.last_activity_at) >= @since)";
+    private const string Reachable = "s.mode <> 'design' AND (s.state NOT IN ('completed', 'failed', 'canceled') OR coalesce(s.ended_at, s.last_activity_at) >= @since)";
 
     private const string Owned = $"EXISTS (SELECT 1 FROM agent_session s WHERE s.work_item_id = w.id AND s.connection_id = @connectionId AND {Reachable})";
 
@@ -127,7 +127,7 @@ public sealed class LinearReads(NpgsqlDataSource dataSource, TimeProvider time)
         var url = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
             """
             SELECT repo_url FROM agent_session
-            WHERE work_item_id = @workItemId AND connection_id = @connectionId AND (@sessionId::uuid IS NULL OR id = @sessionId)
+            WHERE work_item_id = @workItemId AND connection_id = @connectionId AND mode <> 'design' AND (@sessionId::uuid IS NULL OR id = @sessionId)
               AND (state NOT IN ('completed', 'failed', 'canceled') OR coalesce(ended_at, last_activity_at) >= @since)
             ORDER BY created_at DESC LIMIT 1
             """,

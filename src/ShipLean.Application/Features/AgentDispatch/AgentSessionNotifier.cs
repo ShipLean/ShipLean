@@ -24,7 +24,7 @@ public sealed class AgentSessionNotifier(NpgsqlDataSource dataSource, IProjectEv
             await using var connection = await dataSource.OpenConnectionAsync();
             var ids = await connection.QuerySingleOrDefaultAsync<SessionIds>(new CommandDefinition(
                 """
-                SELECT w.project_id AS projectId, s.work_item_id AS workItemId, s.end_reason AS endReason
+                SELECT w.project_id AS projectId, s.work_item_id AS workItemId, s.end_reason AS endReason, s.mode
                 FROM agent_session s JOIN work_item w ON w.id = s.work_item_id
                 WHERE s.id = @sessionId
                 """,
@@ -32,7 +32,7 @@ public sealed class AgentSessionNotifier(NpgsqlDataSource dataSource, IProjectEv
             if (ids is not null)
             {
                 await events.PublishAsync(new AgentSessionChanged(ids.ProjectId, ids.WorkItemId, sessionId));
-                if (endedState is not null)
+                if (endedState is not null && ids.Mode != AgentSessionModes.Design) // design sessions are not the Feature's agent runs
                 {
                     TrackFinished(ids.ProjectId, endedState, ids.EndReason);
                 }
@@ -57,5 +57,5 @@ public sealed class AgentSessionNotifier(NpgsqlDataSource dataSource, IProjectEv
             $"system:{nameof(AgentSessionNotifier)}", time.GetUtcNow(), new Dictionary<string, object> { [UsageProps.EndReason] = endReason ?? AgentEndReasons.Unknown }));
     }
 
-    private sealed record SessionIds(Guid ProjectId, Guid WorkItemId, string? EndReason);
+    private sealed record SessionIds(Guid ProjectId, Guid WorkItemId, string? EndReason, string Mode);
 }
