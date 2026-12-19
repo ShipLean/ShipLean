@@ -89,20 +89,79 @@ export function stubComment(over: Partial<DesignCommentDto> = {}): DesignComment
   };
 }
 
-const longComment = stubComment({
-  id: 'c2',
-  anchor: anchor({ quote: LONG_QUOTE, selector: '#skipped', name: 'x'.repeat(200) }),
-  body: 'The quote above is the whole paragraph, and the card must cut it. '.repeat(6),
-  replies: [
-    {
-      id: 'r1',
-      body: 'Changed the wording in v4.',
-      author: 'Claude',
-      byAgent: true,
-      createdLabel: '10:31',
-      sent: true,
-    },
-  ],
+const reply = (id: string, body: string, author: string, label: string, byAgent = false) => ({
+  id,
+  body,
+  author,
+  byAgent,
+  createdLabel: label,
+  sent: false,
+});
+
+// The prototype's comments (design/screens/design-review.html): 1 and 2 from the start, 3 once threads open, 4 arrives too late
+// for the batch that is sent. `inV4` is what v4 changes: the agent resolved 1 and 2, answered 3 with a question, and v4's page
+// has no part for 2 and 4 (outdated, worked out in the viewer from the frame's `pins` report, not stored).
+const c1 = (sent = false): DesignCommentDto =>
+  stubComment({
+    id: 'c1',
+    anchor: anchor({ selector: '#shot-card', name: 'Finish setting up card', quote: '' }),
+    body: 'The × on this card closes it for good. Can it ask first, or can people get it back from Settings?',
+    author: 'Mei Tanaka',
+    createdLabel: '09:41',
+    sent,
+    replies: [
+      reply(
+        'r0',
+        'Back from Settings › About works for me. That row is already there.',
+        'Tom Reyes',
+        '09:48',
+      ),
+    ],
+  });
+const c2 = (sent = false): DesignCommentDto =>
+  stubComment({
+    id: 'c2',
+    anchor: anchor({ quote: LONG_QUOTE, selector: '#two-min', name: 'x'.repeat(200) }),
+    body: 'Where does this come from? I’d drop it unless we’ve timed it. '.repeat(4),
+    author: 'Tom Reyes',
+    createdLabel: '09:52',
+    sent,
+  });
+const c3 = (sent = false): DesignCommentDto =>
+  stubComment({
+    id: 'c3',
+    anchor: anchor({
+      selector: '#cost-settings',
+      name: 'Cost: most people won’t open Settings…',
+      quote: '',
+    }),
+    body: 'Say which steps. “Clean-up and speaker names” is what people would miss.',
+    author: LONG_NAME,
+    createdLabel: '10:06',
+    sent,
+  });
+const c4 = (): DesignCommentDto =>
+  stubComment({
+    id: 'c4',
+    anchor: anchor({
+      selector: '#lede-2',
+      name: 'These choices change what they see first…',
+      quote: 'These choices change what they see first',
+    }),
+    body: 'Say which choice does which. D5 is what they see first.',
+    author: 'Mei Tanaka',
+    createdLabel: '10:20',
+    sent: false,
+  });
+
+/** Comment ids the v4 page has no part for: the viewer lists them as outdated once the frame's `pins` report names them. */
+export const V4_MISSING_IDS = ['c2', 'c4'];
+
+const agentResolved = (n: number) => ({
+  by: 'Claude',
+  byAgent: true,
+  inVersion: 4,
+  label: `Claude, v4 · ${String(n)}`,
 });
 
 const idleAgent = (over: Partial<DesignAgentDto> = {}): DesignAgentDto => ({
@@ -114,15 +173,26 @@ const idleAgent = (over: Partial<DesignAgentDto> = {}): DesignAgentDto => ({
   ...over,
 });
 
-const answered: DesignAnswerDto = {
+const answered = (sent = false): DesignAnswerDto => ({
   id: 'a1',
   question: 'D4',
   value: 'recommended',
   label: 'A card on Recordings',
   recordedAs: 'decision',
   author: 'Priya Shah',
-  createdLabel: '09:05',
-  sent: false,
+  createdLabel: '10:09',
+  sent,
+});
+
+const batch = {
+  id: 'b1',
+  version: 3,
+  sentBy: 'Priya Shah',
+  sentLabel: '10:22',
+  state: 'working' as const,
+  detail: null,
+  returnedVersion: null,
+  items: 4,
 };
 
 function base(version = 3): DesignReviewDto {
@@ -142,47 +212,94 @@ function base(version = 3): DesignReviewDto {
     },
     asks: stubAsks,
     answers: [],
-    comments: [stubComment(), longComment],
+    comments: [c1(), c2()],
     agent: idleAgent(),
   };
 }
 
+// Everything sent to the agent in a batch (the prototype's `sent` states): answer and comments 1 to 3 went, 4 came too late.
+const sentBase = (version = 3): DesignReviewDto => ({
+  ...base(version),
+  answers: [answered(true)],
+  comments: [c1(true), c2(true), c3(true), c4()],
+});
+
+// The prototype's v4: comments 1 and 2 resolved by the agent, 3 answered with a question back, 2 and 4 outdated.
+const v4Read = (): DesignReviewDto => {
+  const read = sentBase(4);
+  const [one, two, three, four] = read.comments;
+  return {
+    ...read,
+    comments: [
+      {
+        ...one,
+        resolved: agentResolved(1),
+        replies: [
+          ...one.replies,
+          reply(
+            'r1',
+            'Closing the card now asks first, and Settings › About has “Show setup again”. The option text says so.',
+            'Claude',
+            '10:31',
+            true,
+          ),
+        ],
+      },
+      {
+        ...two,
+        resolved: agentResolved(2),
+        replies: [reply('r2', 'Removed. Nobody has timed it.', 'Claude', '10:31', true)],
+      },
+      {
+        ...three,
+        replies: [
+          reply(
+            'r3',
+            'It already names those two, so I left the line as it is. Which other steps did you mean?',
+            'Claude',
+            '10:31',
+            true,
+          ),
+        ],
+      },
+      four,
+    ],
+    agent: idleAgent({ state: 'waiting' }),
+  };
+};
+
 export const reviewStates: Record<ReviewStateName, () => DesignReviewDto> = {
+  // A pick and a choice are client state (a frame message, a pending answer): their server data is the rest read.
   rest: () => base(),
-  choice: () => ({ ...base(), answers: [answered] }),
+  choice: () => base(),
   pick: () => base(),
-  threads: () => base(),
+  threads: () => ({ ...base(), comments: [c1(), c2(), c3()] }),
   send: () => ({
     ...base(),
-    agent: idleAgent({ state: 'none', nextBatch: ['c1', 'c2', 'a1'] }),
-    answers: [answered],
+    answers: [answered()],
+    comments: [c1(), c2(), c3()],
+    agent: idleAgent({ state: 'none', nextBatch: ['a1', 'c1', 'c2', 'c3'] }),
   }),
   working: () => ({
-    ...base(),
-    agent: idleAgent({
-      state: 'working',
-      batches: [
-        {
-          id: 'b1',
-          version: 3,
-          sentBy: 'Priya Shah',
-          sentLabel: '09:40',
-          state: 'working',
-          detail: null,
-          returnedVersion: null,
-          items: 3,
-        },
-      ],
-    }),
+    ...sentBase(),
+    // Comment 4 came after the batch left: it waits for the next one.
+    agent: idleAgent({ state: 'working', nextBatch: ['c4'], batches: [batch] }),
   }),
   refused: () => ({
     ...base(),
+    answers: [answered()],
+    comments: [c1(), c2(), c3()],
     agent: idleAgent({ state: 'refused', detail: 'The relay only acts for people it allows.' }),
   }),
-  ready: () => ({ ...base(4), agent: idleAgent({ state: 'waiting' }) }),
-  v4: () => ({ ...base(4), agent: idleAgent({ state: 'waiting' }) }),
+  // The first read of `ready` is v3 with the agent done; the read after the change event is v4 (see readReads).
+  ready: () => ({ ...sentBase(), agent: idleAgent({ state: 'waiting', nextBatch: ['c4'] }) }),
+  v4: v4Read,
   none: () => ({ ...base(), agent: null }),
 };
+
+/** The reads a state answers in turn (the last repeats): `ready` is v3, then v4 once the version event refetches. */
+const readReads = (state: ReviewStateName): DesignReviewDto[] =>
+  state === 'ready' ? [reviewStates.ready(), v4Read()] : [reviewStates[state]()];
 
 /** The page the frame serves: sends `ready`, and a `picked` (its rect far outside the frame) or a `pin` on a button; logs what the parent sends. */
 export const FIXTURE_PAGE = `<!doctype html><html><body style="font-family:sans-serif">
@@ -243,7 +360,8 @@ export async function stubReview(
     (url) => url.pathname === `/api/projects/${REVIEW_PROJECT}/design/reviews/${REVIEW_ITEM}`,
     (route) => {
       calls.reads += 1;
-      return route.fulfill(json(options.review ?? reviewStates[state]()));
+      const reads = options.review === undefined ? readReads(state) : [options.review];
+      return route.fulfill(json(reads[Math.min(calls.reads, reads.length) - 1]));
     },
   );
   await page.route(
@@ -262,10 +380,38 @@ export async function stubReview(
       body: options.framePage ?? FIXTURE_PAGE,
     }),
   );
+  // The mark a Feature's HTML attachment carries (useSetDesignMark): answers with the attachment, marked as a design.
+  await page.route('**/api/attachments/*/design', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    calls.writes.push(path);
+    const body: unknown = route.request().postDataJSON();
+    const design =
+      typeof body === 'object' && body !== null && 'design' in body && body.design === true;
+    return route.fulfill(
+      json({
+        id: path.split('/')[3],
+        workItemId: 'f1',
+        name: REVIEW_DESIGN,
+        contentType: 'text/html',
+        sizeBytes: 1200,
+        uploadedBy: null,
+        createdAt: '2026-12-19T09:30:00Z',
+        createdLabel: '09:30',
+        downloadUrl: '/api/attachments/att-3/content',
+        kind: 'file',
+        replacedCount: 0,
+        agentName: null,
+        via: null,
+        youtube: null,
+        screenMockup: false,
+        design,
+      }),
+    );
+  });
   await page.route('**/api/work-items/*/design/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     calls.writes.push(path);
-    if (path.endsWith('/answers')) return route.fulfill(json(answered));
+    if (path.endsWith('/answers')) return route.fulfill(json(answered()));
     if (path.endsWith('/batches'))
       return route.fulfill(
         json({

@@ -1,7 +1,7 @@
 import { designReviewTestIds as ids } from '../testIds';
 import { useReview } from '../reviewState';
 
-// E3 fills this: the card beside the picked part, where the comment is written. The quote is text only.
+// TODO: placeholder until the comment card (the composer with Post and Cancel, and the part's thread) replaces it. The quote is text only.
 export function CommentCard() {
   const { pick, setPick } = useReview();
   if (pick === null) return null;

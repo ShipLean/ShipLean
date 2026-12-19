@@ -28,3 +28,33 @@ test('ReviewPage_OnAPhone_WhenNoAgent_ShouldShowTwoButtons', async ({ mount, pag
   await expect(page.getByTestId(ids.mobileComments)).toBeVisible();
   await expect(page.getByTestId(ids.mobileAgent)).toHaveCount(0);
 });
+
+test('ReviewPage_OnAPhone_WhenAPartIsPicked_ShouldOpenTheCommentsSheetWithTheCard', async ({
+  mount,
+  page,
+}) => {
+  await stubReview(page, 'rest');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await page.getByTestId(ids.frame).contentFrame().locator('#send-picked').click();
+  await expect(page.getByTestId(ids.sheetTitle)).toHaveText('Comments');
+  // The card is in the sheet, not over the design.
+  await expect(page.getByTestId(ids.sheet).getByTestId(ids.card)).toBeVisible();
+  await expect(page.getByTestId(ids.frameHost).getByTestId(ids.card)).toHaveCount(0);
+});
+
+test('ReviewPage_OnAPhone_ShouldPinTheBarToTheBottomAndPutTheToggleInTheHeader', async ({
+  mount,
+  page,
+}) => {
+  await stubReview(page, 'rest');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  const bar = await page.getByTestId(ids.mobileBar).boundingBox();
+  const viewport = page.viewportSize();
+  expect(bar).not.toBeNull();
+  expect(viewport).not.toBeNull();
+  if (bar === null || viewport === null) return;
+  expect(bar.x).toBe(0);
+  expect(bar.width).toBe(viewport.width);
+  expect(bar.y + bar.height).toBeGreaterThanOrEqual(viewport.height - 1);
+  await expect(page.getByTestId('design-mockup-header').getByTestId(ids.modeToggle)).toBeVisible();
+});

@@ -1,4 +1,5 @@
 import type { ProjectDto } from '@shiplean/core/api/projects';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { routePath } from '../../../routes';
 import { DesignReviewPage } from '../../designReview/DesignReviewPage';
@@ -23,6 +24,8 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
   const hasPages = data !== undefined && data.pages.length > 0;
   // One token for the page's life: switching pages reuses its base URL.
   const frame = useMockupFrame(project.id, itemKey, hasPages);
+  // On a phone the review page's click-to-comment toggle sits in this header row (the page portals it in).
+  const [toggleSlot, setToggleSlot] = useState<HTMLElement | null>(null);
   const reviewOn =
     useProjects().data?.find((summary) => summary.id === project.id)?.designReviewEnabled === true;
 
@@ -56,7 +59,13 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      className={
+        reviewing
+          ? 'flex min-h-0 flex-1 flex-col touch:fixed touch:inset-x-0 touch:top-[calc(var(--mobile-bar-height)+env(safe-area-inset-top))] touch:bottom-0 touch:z-[60] touch:bg-[var(--color-bg)]'
+          : 'flex min-h-0 flex-1 flex-col'
+      }
+    >
       <header
         data-testid={designTestIds.mockupHeader}
         className="flex min-h-11 flex-none flex-wrap items-center gap-2 border-b border-edge bg-panel px-4 py-2 touch:px-3"
@@ -89,12 +98,18 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
             Open in a tab
           </a>
         )}
+        {reviewing && <span ref={setToggleSlot} className="contents" />}
         <Link className="btn" data-testid={designTestIds.mockupOpenItem} to={itemPath}>
           {`Open ${data.key}`}
         </Link>
       </header>
       {reviewing ? (
-        <DesignReviewPage projectId={project.id} itemKey={data.key} name={value} />
+        <DesignReviewPage
+          projectId={project.id}
+          itemKey={data.key}
+          name={value}
+          toggleSlot={toggleSlot}
+        />
       ) : (
         <MockupNote label={data.label} itemKey={data.key} stateName={data.state.name} />
       )}

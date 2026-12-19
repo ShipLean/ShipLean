@@ -44,6 +44,8 @@ export const designReviewTestIds = {
   threadReplySend: 'design-review-thread-reply-send',
   threadResolve: 'design-review-thread-resolve',
   threadReopen: 'design-review-thread-reopen',
+  threadResolvedMark: 'design-review-thread-resolved-mark',
+  threadReplyCount: 'design-review-thread-reply-count',
   threadError: 'design-review-thread-error',
   // The Comments tab
   pinsList: 'design-review-pins-list',
@@ -52,6 +54,7 @@ export const designReviewTestIds = {
   commentsEmpty: 'design-review-comments-empty',
   outdatedList: 'design-review-outdated-list',
   outdatedRow: 'design-review-outdated-row',
+  resolvedToggle: 'design-review-resolved-toggle',
   // The Answers tab
   answersList: 'design-review-answers-list',
   answerRow: 'design-review-answer-row',
@@ -79,10 +82,12 @@ export const designReviewTestIds = {
   agentNextBatch: 'design-review-agent-next-batch',
   agentItem: 'design-review-agent-item',
   agentOlder: 'design-review-agent-older',
+  agentLate: 'design-review-agent-late',
   agentWhat: 'design-review-agent-what',
   agentMessage: 'design-review-agent-message',
   agentSend: 'design-review-agent-send',
   agentEnd: 'design-review-agent-end',
+  agentStop: 'design-review-agent-stop',
   agentBatches: 'design-review-agent-batches',
   agentBatch: 'design-review-agent-batch',
   agentError: 'design-review-agent-error',
@@ -91,6 +96,7 @@ export const designReviewTestIds = {
   versionBanner: 'design-review-version-banner',
   versionSwap: 'design-review-version-swap',
   versionDismiss: 'design-review-version-dismiss',
+  versionBannerSlot: 'design-review-version-banner-slot',
   // The phone: the bar and one sheet per tab
   mobileBar: 'design-review-mobile-bar',
   mobileAnswers: 'design-review-mobile-answers',
@@ -106,8 +112,10 @@ export const designReviewTestIds = {
   railDesignToggle: 'design-review-rail-design-toggle',
   listDesignBadge: 'design-review-list-design-badge',
   listDesignComments: 'design-review-list-design-comments',
+  listDesignCount: 'design-review-list-design-count',
   featureDesignStrip: 'design-review-feature-design-strip',
   featureDesignEntry: 'design-review-feature-design-entry',
   featureDesignComments: 'design-review-feature-design-comments',
   settingsSwitch: 'design-review-settings-switch',
+  settingsSwitchNote: 'design-review-settings-switch-note',
 } as const;

@@ -5,6 +5,7 @@ import { parseFrameMessage } from './frame/frameMessages';
 import type { ParentMessage } from './frame/frameMessages';
 import { useReview } from './reviewState';
 import { designReviewTestIds as ids } from './testIds';
+import { useTouchLayout } from './useTouchLayout';
 
 // The tracking key of the part a card is open on.
 const PICK_KEY = 'pick';
@@ -27,7 +28,14 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     setMissingIds,
     send,
     registerSend,
+    bumpFrameReady,
+    setTab,
+    setSheet,
   } = useReview();
+  const touch = useTouchLayout();
+  // The key the frame is tracking now (null when nothing is): a `rect` for any other key is stale and ignored.
+  const tracked = useRef<string | null>(null);
+  const hadPick = useRef(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const [readySrc, setReadySrc] = useState<string | null>(null);
 
@@ -45,6 +53,11 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
   }, [ready, post, registerSend]);
 
   useEffect(() => {
+    // A pick or a pin goes to the Comments tab, or to its sheet on a phone.
+    const openComments = () => {
+      setTab('comments');
+      if (touch) setSheet('comments');
+    };
     const onMessage = (event: MessageEvent) => {
       if (event.source === null || event.source !== frame.current?.contentWindow) return;
       const message = parseFrameMessage(event.data);
@@ -52,6 +65,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
       switch (message.type) {
         case 'ready':
           setReadySrc(src);
+          bumpFrameReady();
           break;
         case 'choice':
           setLastChoice(message);
@@ -59,15 +73,17 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
         case 'picked':
           setPick(message);
           setTrackedRect(message.rect);
+          openComments();
           break;
         case 'rect':
-          setTrackedRect(message.rect);
+          if (message.key === tracked.current) setTrackedRect(message.rect);
           break;
         case 'pins':
           setMissingIds(message.missing);
           break;
         case 'pin':
           setSelectedId(message.id);
+          openComments();
           break;
         case 'scroll':
           setLastScroll(message.y);
@@ -76,7 +92,19 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [src, setLastChoice, setPick, setTrackedRect, setMissingIds, setSelectedId, setLastScroll]);
+  }, [
+    src,
+    touch,
+    bumpFrameReady,
+    setTab,
+    setSheet,
+    setLastChoice,
+    setPick,
+    setTrackedRect,
+    setMissingIds,
+    setSelectedId,
+    setLastScroll,
+  ]);
 
   useEffect(() => {
     if (ready) send({ sl: 1, type: 'mode', on: mode });
@@ -96,21 +124,24 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     send({ sl: 1, type: 'pins', pins });
   }, [ready, review.comments, selectedId, send]);
 
-  // Track the picked part while its card is open; drop the highlight when it closes.
+  // Track the picked part while its card is open. Picking another part only moves the tracking: the frame replaces the highlight
+  // itself, so no `clear` is sent then. `track null` and `clear` go out only when the card closes.
   useEffect(() => {
-    if (!ready) return undefined;
+    if (!ready) return;
     if (pick !== null) {
+      hadPick.current = true;
+      tracked.current = PICK_KEY;
       send({ sl: 1, type: 'track', key: PICK_KEY, anchor: pick.anchor });
-      return () => {
-        send({ sl: 1, type: 'track', key: null });
-        send({ sl: 1, type: 'clear' });
-      };
+    } else if (hadPick.current) {
+      hadPick.current = false;
+      tracked.current = null;
+      send({ sl: 1, type: 'track', key: null });
+      send({ sl: 1, type: 'clear' });
     }
-    return undefined;
   }, [ready, pick, send]);
 
   return (
-    <div data-testid={ids.frameHost} className="relative size-full min-h-[70vh] touch:min-h-0">
+    <div data-testid={ids.frameHost} className="relative size-full">
       <iframe
         ref={frame}
         sandbox="allow-scripts allow-forms"
@@ -119,8 +150,8 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
         src={src}
         className="size-full rounded-[var(--radius-md)] border border-edge bg-white touch:rounded-none touch:border-0"
       />
-      {pick !== null && (
-        <CardHost rect={trackedRect ?? pick.rect}>
+      {!touch && pick !== null && trackedRect !== null && (
+        <CardHost rect={trackedRect}>
           <CommentCard />
         </CardHost>
       )}

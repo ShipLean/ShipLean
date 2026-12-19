@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { DesignReviewDto } from '@shiplean/core/api/designReview';
+import type { ReviewTab } from './reviewTabs';
 import type { ChoiceMessage, FrameRect, ParentMessage, PickedMessage } from './frame/frameMessages';
 
 // What the review page's parts share (SHIP-2551). The lanes read it with useReview(); nothing here is stored.
@@ -27,8 +28,23 @@ export interface ReviewState {
   /** Read by VersionGate: a comment is being written, or an answer waits for Confirm. */
   writing: boolean;
   setWriting: (writing: boolean) => void;
+  /** How many answers wait for Confirm; the Answers tab shows it in the warn tone. */
+  pendingAnswers: number;
+  setPendingAnswers: (count: number) => void;
+  /** True while any answer waits for Confirm (derived from pendingAnswers). */
   pendingAnswer: boolean;
-  setPendingAnswer: (pending: boolean) => void;
+  /** The panel's active tab (desktop). A pick or a pin in the design switches it to Comments. */
+  tab: ReviewTab;
+  setTab: (tab: ReviewTab) => void;
+  /** The open sheet on a phone, or null. */
+  sheet: ReviewTab | null;
+  setSheet: (sheet: ReviewTab | null) => void;
+  /** Counts the frame's `ready` messages; a change means the current document is ready for messages. */
+  frameReady: number;
+  bumpFrameReady: () => void;
+  /** The version the frame shows now. The header reads it; the version gate moves it when a new version swaps in. */
+  shownVersion: number;
+  setShownVersion: (version: number) => void;
   /** The frame's last scroll offset, so a new version can keep the place. */
   lastScroll: number;
   setLastScroll: (y: number) => void;
@@ -72,7 +88,12 @@ export function ReviewProvider({
   const [lastChoice, setLastChoice] = useState<ChoiceMessage | null>(null);
   const [mode, setMode] = useState(true);
   const [writing, setWriting] = useState(false);
-  const [pendingAnswer, setPendingAnswer] = useState(false);
+  const [pendingAnswers, setPendingAnswers] = useState(0);
+  const [tab, setTab] = useState<ReviewTab>('answers');
+  const [sheet, setSheet] = useState<ReviewTab | null>(null);
+  const [frameReady, setFrameReady] = useState(0);
+  const bumpFrameReady = useCallback(() => setFrameReady((count) => count + 1), []);
+  const [shownVersion, setShownVersion] = useState(review.design.version);
   const [lastScroll, setLastScroll] = useState(0);
   const [missingIds, setMissingIds] = useState<string[]>([]);
   const sender = useRef<((message: ParentMessage) => void) | null>(null);
@@ -98,8 +119,17 @@ export function ReviewProvider({
       setMode,
       writing,
       setWriting,
-      pendingAnswer,
-      setPendingAnswer,
+      pendingAnswers,
+      setPendingAnswers,
+      pendingAnswer: pendingAnswers > 0,
+      tab,
+      setTab,
+      sheet,
+      setSheet,
+      frameReady,
+      bumpFrameReady,
+      shownVersion,
+      setShownVersion,
       lastScroll,
       setLastScroll,
       missingIds,
@@ -118,7 +148,12 @@ export function ReviewProvider({
       lastChoice,
       mode,
       writing,
-      pendingAnswer,
+      pendingAnswers,
+      tab,
+      sheet,
+      frameReady,
+      bumpFrameReady,
+      shownVersion,
       lastScroll,
       missingIds,
       send,

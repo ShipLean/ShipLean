@@ -1,7 +1,7 @@
 import type { DesignCommentDto } from '@shiplean/core/api/designReview';
 import { designReviewTestIds as ids } from '../../testIds';
 
-// E3 fills this: the comment with its replies and Reply, Resolve and Reopen. The card and E4's outdated list both mount it.
+// TODO: placeholder until the thread (replies, Reply, Resolve and Reopen) replaces it. The card and the outdated list both mount it.
 // Page-supplied text (the anchor's name, quote, snippet) is text only.
 export function Thread({ comment }: { comment: DesignCommentDto }) {
   return (

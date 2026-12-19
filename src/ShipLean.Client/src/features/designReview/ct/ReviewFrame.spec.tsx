@@ -27,6 +27,9 @@ test('ReviewFrame_WhenAMessageComesFromAnotherWindow_ShouldIgnoreIt', async ({ m
   await expect(frame.locator('#log')).toContainText('"type":"mode"');
   // A valid message, but sent by the app's own window, not the frame's.
   await page.evaluate((message) => window.postMessage(message, '*'), picked);
+  // Messages arrive in order: once the frame's own pin message has been handled, the forged one before it has been too.
+  await frame.locator('#send-pin').click();
+  await expect(frame.locator('#log')).toContainText(PIN_ON);
   await expect(page.getByTestId(ids.card)).toHaveCount(0);
   // The same kind of message from the frame is accepted.
   await frame.locator('#send-picked').click();
@@ -65,4 +68,35 @@ test('ReviewFrame_WhenAPinIsClicked_ShouldSelectThatComment', async ({ mount, pa
   await page.getByTestId(ids.frame).contentFrame().locator('#send-pin').click();
   // The panel's state selects comment c1: the frame is told to draw its pin on.
   await expect(log).toContainText(PIN_ON);
+});
+
+test('ReviewFrame_WhenAnotherPartIsPicked_ShouldNotClearTheHighlight', async ({ mount, page }) => {
+  await stubReview(page, 'rest');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  const frame = page.getByTestId(ids.frame).contentFrame();
+  const log = frame.locator('#log');
+  await frame.locator('#send-picked').click();
+  await expect(log).toContainText('"key":"pick"');
+  await frame.locator('#send-picked').click();
+  await expect(log).toContainText(/"type":"track".*\n.*"type":"track"/);
+  await expect(log).not.toContainText('"type":"clear"');
+  // Closing the card drops the highlight.
+  await page.getByTestId(ids.cardClose).click();
+  await expect(log).toContainText('"type":"clear"');
+});
+
+test('ReviewFrame_WhenAPartIsPicked_ShouldSwitchToTheCommentsTab', async ({ mount, page }) => {
+  await stubReview(page, 'rest');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await expect(page.getByTestId(ids.tabAnswers)).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId(ids.frame).contentFrame().locator('#send-picked').click();
+  await expect(page.getByTestId(ids.tabComments)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId(ids.bodyComments)).toBeAttached();
+});
+
+test('ReviewFrame_WhenAPinIsClicked_ShouldSwitchToTheCommentsTab', async ({ mount, page }) => {
+  await stubReview(page, 'rest');
+  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await page.getByTestId(ids.frame).contentFrame().locator('#send-pin').click();
+  await expect(page.getByTestId(ids.tabComments)).toHaveAttribute('aria-selected', 'true');
 });

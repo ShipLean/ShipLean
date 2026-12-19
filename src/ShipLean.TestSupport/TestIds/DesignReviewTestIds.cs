@@ -43,6 +43,8 @@ public static class DesignReviewTestIds
     public const string ThreadReplySend = "design-review-thread-reply-send";
     public const string ThreadResolve = "design-review-thread-resolve";
     public const string ThreadReopen = "design-review-thread-reopen";
+    public const string ThreadResolvedMark = "design-review-thread-resolved-mark";
+    public const string ThreadReplyCount = "design-review-thread-reply-count";
     public const string ThreadError = "design-review-thread-error";
     public const string PinsList = "design-review-pins-list";
     public const string PinRow = "design-review-pin-row";
@@ -50,6 +52,7 @@ public static class DesignReviewTestIds
     public const string CommentsEmpty = "design-review-comments-empty";
     public const string OutdatedList = "design-review-outdated-list";
     public const string OutdatedRow = "design-review-outdated-row";
+    public const string ResolvedToggle = "design-review-resolved-toggle";
     public const string AnswersList = "design-review-answers-list";
     public const string AnswerRow = "design-review-answer-row";
     public const string AnswerRef = "design-review-answer-ref";
@@ -75,10 +78,12 @@ public static class DesignReviewTestIds
     public const string AgentNextBatch = "design-review-agent-next-batch";
     public const string AgentItem = "design-review-agent-item";
     public const string AgentOlder = "design-review-agent-older";
+    public const string AgentLate = "design-review-agent-late";
     public const string AgentWhat = "design-review-agent-what";
     public const string AgentMessage = "design-review-agent-message";
     public const string AgentSend = "design-review-agent-send";
     public const string AgentEnd = "design-review-agent-end";
+    public const string AgentStop = "design-review-agent-stop";
     public const string AgentBatches = "design-review-agent-batches";
     public const string AgentBatch = "design-review-agent-batch";
     public const string AgentError = "design-review-agent-error";
@@ -86,6 +91,7 @@ public static class DesignReviewTestIds
     public const string VersionBanner = "design-review-version-banner";
     public const string VersionSwap = "design-review-version-swap";
     public const string VersionDismiss = "design-review-version-dismiss";
+    public const string VersionBannerSlot = "design-review-version-banner-slot";
     public const string MobileBar = "design-review-mobile-bar";
     public const string MobileAnswers = "design-review-mobile-answers";
     public const string MobileComments = "design-review-mobile-comments";
@@ -99,8 +105,10 @@ public static class DesignReviewTestIds
     public const string RailDesignToggle = "design-review-rail-design-toggle";
     public const string ListDesignBadge = "design-review-list-design-badge";
     public const string ListDesignComments = "design-review-list-design-comments";
+    public const string ListDesignCount = "design-review-list-design-count";
     public const string FeatureDesignStrip = "design-review-feature-design-strip";
     public const string FeatureDesignEntry = "design-review-feature-design-entry";
     public const string FeatureDesignComments = "design-review-feature-design-comments";
     public const string SettingsSwitch = "design-review-settings-switch";
+    public const string SettingsSwitchNote = "design-review-settings-switch-note";
 }
