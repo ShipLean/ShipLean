@@ -44,7 +44,7 @@ public class DesignUnmarkedTests : ApiFixture
 
         var asDesign = await reads.UnmarkedAsync(SeedIds.Projects.Ship, "SHIP-104");
 
-        one.ShouldHaveSingleItem().Names.ShouldContain("review.html");
-        asDesign.ShouldHaveSingleItem().Names.ShouldNotContain("review.html");
+        one.SelectMany(f => f.Names).ShouldContain("review.html");
+        asDesign.SelectMany(f => f.Names).ShouldNotContain("review.html");
     }
 }

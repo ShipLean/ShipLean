@@ -148,7 +148,8 @@ public class DesignMockupToolsTests : McpFixture
 
         var ship104 = result.GetProperty("features").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "SHIP-104");
         ship104.GetProperty("label").GetString().ShouldBe("Proposed");
-        ship104.GetProperty("pages").GetInt32().ShouldBe(1);
+        ship104.GetProperty("pages").GetInt32().ShouldBe(2);
+        ship104.GetProperty("designs").GetInt32().ShouldBe(1);
         ship104.GetProperty("screens").GetInt32().ShouldBe(1);
         result.GetProperty("open_url").GetString()!.ShouldEndWith("/p/SHIP/design/mockups");
     }
@@ -159,13 +160,15 @@ public class DesignMockupToolsTests : McpFixture
         var result = await ToolAsync("design_mockups", """{"item":"SHIP-104"}""");
 
         var feature = result.GetProperty("feature");
-        var page = feature.GetProperty("pages").EnumerateArray().Single();
-        page.GetProperty("name").GetString().ShouldBe("dashboard.html");
+        var pages = feature.GetProperty("pages").EnumerateArray().ToList();
+        pages.Select(p => p.GetProperty("name").GetString()).ShouldBe(["dashboard.html", "review.html"]);
+        var page = pages[0];
+        (pages[1].GetProperty("design").GetBoolean(), pages[1].GetProperty("open_comments").GetInt32()).ShouldBe((true, 1));
         page.GetProperty("expires_at").GetDateTimeOffset().ShouldBeGreaterThan(Host.Services.GetRequiredService<TimeProvider>().GetUtcNow());
         var screen = feature.GetProperty("screens").EnumerateArray().Single();
         screen.GetProperty("dark").ValueKind.ShouldBe(JsonValueKind.Object);
         result.GetProperty("open_url").GetString()!.ShouldEndWith("/p/SHIP/design/mockups/SHIP-104");
-        foreach (var url in new[] { page, screen.GetProperty("light"), screen.GetProperty("dark") }.Select(file => file.GetProperty("download_url").GetString()!))
+        foreach (var url in new[] { page, pages[1], screen.GetProperty("light"), screen.GetProperty("dark") }.Select(file => file.GetProperty("download_url").GetString()!))
         {
             using var response = await Client.GetAsync(new Uri(url).AbsolutePath);
             response.EnsureSuccessStatusCode();
