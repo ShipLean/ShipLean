@@ -1,3 +1,4 @@
+using ShipLean.Application.Fakes.Blobs;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,12 @@ public class DesignMockupToolsTests : McpFixture
     private const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
     protected override bool WithProbeTools => false;
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        base.ConfigureTestServices?.Invoke(services);
+        services.AddSingleton<IBlobStore, InMemoryBlobStore>();
+    };
 
     [OneTimeSetUp]
     public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());

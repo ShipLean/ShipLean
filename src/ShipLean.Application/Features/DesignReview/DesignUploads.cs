@@ -105,7 +105,8 @@ public sealed class DesignUploads(
         {
             // A commit that fails for a reason that is not about the batch (no attachment space, a dropped connection) stores nothing, so while the batch is still working
             // the link is given back for a retry; a batch that moved on (the recorded == 0 refusal included) keeps it used.
-            if (await IsWorkingAsync(batchId))
+            // CommitStagedAsync publishes after its transaction commits, so a throw can come after the version is stored: that keeps the link used.
+            if (await IsWorkingAsync(batchId, staged.Id))
             {
                 await tokens.ReleaseAsync(token, CancellationToken.None);
             }
@@ -116,10 +117,10 @@ public sealed class DesignUploads(
         return stored.Single();
     }
 
-    private async Task<bool> IsWorkingAsync(Guid batchId)
+    private async Task<bool> IsWorkingAsync(Guid batchId, Guid? storedId = null)
     {
         await using var connection = await dataSource.OpenConnectionAsync(CancellationToken.None);
-        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT EXISTS (SELECT 1 FROM design_batch WHERE id = @batchId AND state = 'working')", new { batchId }, cancellationToken: CancellationToken.None));
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT EXISTS (SELECT 1 FROM design_batch WHERE id = @batchId AND state = 'working' AND returned_attachment_id IS DISTINCT FROM @storedId)", new { batchId, storedId }, cancellationToken: CancellationToken.None));
     }
 
     private async Task<StagedAttachment> StageBodyAsync(TransferGrant grant, HttpRequest request, CancellationToken cancellationToken)
