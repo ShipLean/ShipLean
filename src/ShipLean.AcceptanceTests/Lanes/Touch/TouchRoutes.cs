@@ -64,14 +64,22 @@ public static class TouchRoutes
         ["designOverview"] = new(_ => DesignShell.OverviewPath(Project), [DesignTestIds.StateCard]),
         ["designTokens"] = new(_ => DesignShell.TokensPath(Project), [DesignTestIds.StateCard]),
         ["designMockups"] = new(_ => DesignShell.MockupsPath(Project), [DesignTestIds.ListRow]),
-        ["designMockup"] = new(_ => DesignShell.MockupPath(Project, "SHIP-104"), [DesignTestIds.MockupHeader]),
+        // The seeded design's review page (SHIP-104's review.html), not the plain viewer: with no ?file the viewer opens the
+        // oldest page, dashboard.html (see Extra).
+        ["designMockup"] = new(_ => DesignShell.MockupPath(Project, "SHIP-104") + "?file=review.html", [DesignReviewTestIds.MobileBar]),
+    };
+
+    // Rows swept on top of All, outside the ScreenIds.All keys check: the same screen reached another way.
+    public static readonly IReadOnlyDictionary<string, TouchRoute> Extra = new Dictionary<string, TouchRoute>(StringComparer.Ordinal)
+    {
+        ["designMockupViewer"] = new(_ => DesignShell.MockupPath(Project, "SHIP-104") + "?file=dashboard.html", [DesignTestIds.MockupHeader]),
     };
 
     // Opens a route and checks it against the touch rules: a route in TouchPendingRoutes must still break them (so a
     // finished route can't stay listed), any other route must follow them.
     public static async Task CheckAsync(IPage page, string screenId, Guid markdownAttachment)
     {
-        var route = All[screenId];
+        var route = All.TryGetValue(screenId, out var known) ? known : Extra[screenId];
         await page.GotoAsync(route.Url(markdownAttachment));
         foreach (var readyTestId in route.ReadyTestIds)
         {

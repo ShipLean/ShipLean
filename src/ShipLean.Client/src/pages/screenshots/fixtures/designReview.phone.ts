@@ -17,10 +17,38 @@ const withChoice = replaceInPage(
   '<button id="send-picked" type="button">picked</button><button id="send-choice" type="button">choice</button>',
 );
 
+const COST_TEXT = 'Cost: takes space above the first recordings until it’s done or closed.';
+
+const pickedAnchor = JSON.stringify({
+  selector: '#cost-card',
+  name: COST_TEXT,
+  textStart: null,
+  textEnd: null,
+  quote: '',
+  snippet: `<p id="cost-card">${COST_TEXT}</p>`,
+});
+
+// A few rows and labels like the prototype's, with dark styles for the dark shots.
+const body = `<style>
+body{margin:0;padding:16px;background:#fff;color:#1b1f23}
+@media (prefers-color-scheme: dark){body{background:#14171a;color:#e6e8ea}.row{border-color:#2d333a}.muted{color:#9aa4ad}}
+.muted{color:#5d6670;font-size:13px}.row{border:1px solid #d6dbe0;border-radius:10px;padding:10px 12px;margin:8px 0}
+</style>
+<p class="muted">First run &middot; three choices</p>
+<h1 id="title">First-run setup: three things to settle</h1>
+<div class="row"><b>D4</b> Where the card sits<div class="muted">A card on Recordings, or a step in the tour</div></div>
+<div class="row"><b>D5</b> What they see first<div class="muted">Recordings, or the setup list</div></div>
+<div class="row" id="skipped"><b>Skipped steps</b><div class="muted">Clean-up and speaker names</div></div>
+<p id="cost-card" class="row">${COST_TEXT}</p>`;
+
 export const designReviewPhonePage = replaceInPage(
-  replaceInPage(withChoice, '<pre id="log">', '<pre id="log" hidden>'),
-  '<h1 id="title">Fixture design</h1>',
-  '<h1 id="title">First-run setup: three things to settle</h1>',
+  replaceInPage(
+    replaceInPage(withChoice, '<pre id="log">', '<pre id="log" hidden>'),
+    '<h1 id="title">Fixture design</h1>',
+    body,
+  ).replace(/anchor: \{ selector: '#title'.*?\}, rect/, `anchor: ${pickedAnchor}, rect`),
+  '<!doctype html><html>',
+  '<!doctype html><html><head><meta charset="utf-8"></head>',
 ).replaceAll('<button ', '<button hidden ');
 
 /** v4's page has no part for the comments the review names outdated. */
