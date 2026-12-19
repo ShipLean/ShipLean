@@ -33,8 +33,9 @@ public class PeopleJourneyTests : DesignReviewSeededTest
         await Expect(row.GetByTestId(DesignReviewTestIds.RailDesignMark)).ToBeVisibleAsync();
 
         await Page.GotoAsync("/p/SHIP/design/mockups");
-        await Expect(Page.GetByTestId(DesignReviewTestIds.ListDesignBadge).First).ToBeVisibleAsync();
-        await Page.GotoAsync(ReviewPath("journey.html"));
+        var chip = Page.GetByTestId(DesignReviewTestIds.ListDesignChip).Filter(new LocatorFilterOptions { HasText = "journey.html" });
+        await Expect(chip).ToBeVisibleAsync();
+        await chip.ClickAsync();
         var frame = await FrameAsync(Page);
 
         await frame.Locator("#opt-lang input").CheckAsync();
@@ -51,9 +52,9 @@ public class PeopleJourneyTests : DesignReviewSeededTest
         await Expect(decisions.Answer(5)).ToContainTextAsync("Straight to languages");
 
         await Page.GotoAsync(ReviewPath("journey.html"));
-        await CommentOnAsync(Page, "#lede", "Is this the right lede?");
+        await CommentOnAsync(Page, "#opt-lang", "Is this the right option?");
         await Page.GetByTestId(DesignReviewTestIds.TabComments).ClickAsync();
-        await Expect(Page.GetByTestId(DesignReviewTestIds.PinRow).Filter(new LocatorFilterOptions { HasText = "Is this the right lede?" })).ToHaveCountAsync(1);
+        await Expect(Page.GetByTestId(DesignReviewTestIds.PinRow).Filter(new LocatorFilterOptions { HasText = "Is this the right option?" })).ToHaveCountAsync(1);
     }
 
     [Test]
@@ -69,14 +70,15 @@ public class PeopleJourneyTests : DesignReviewSeededTest
         await FrameAsync(tom.Page);
         await tom.Page.GetByTestId(DesignReviewTestIds.TabComments).ClickAsync();
 
-        await CommentOnAsync(Page, "#lede", "Joel: say who this is for");
-        await Expect(Row(tom.Page, "Joel: say who this is for")).ToHaveCountAsync(1);
+        await CommentOnAsync(Page, "#lede", "say who this is for");
+        await Expect(Row(tom.Page, "say who this is for")).ToHaveCountAsync(1);
 
-        await CommentOnAsync(tom.Page, "#title", "Tom: the title is long");
-        await Expect(Row(Page, "Tom: the title is long")).ToHaveCountAsync(1);
-        await Expect(Row(Page, "Joel: say who this is for").GetByTestId(DesignReviewTestIds.PinNumber)).ToHaveTextAsync("1");
-        await Expect(Row(Page, "Tom: the title is long").GetByTestId(DesignReviewTestIds.PinNumber)).ToHaveTextAsync("2");
-        await Expect(Row(tom.Page, "Joel: say who this is for")).ToContainTextAsync("Joel");
+        await CommentOnAsync(tom.Page, "#title", "the title is long");
+        await Expect(Row(Page, "the title is long")).ToHaveCountAsync(1);
+        await Expect(Row(Page, "say who this is for").GetByTestId(DesignReviewTestIds.PinNumber)).ToHaveTextAsync("1");
+        await Expect(Row(Page, "the title is long").GetByTestId(DesignReviewTestIds.PinNumber)).ToHaveTextAsync("2");
+        await Expect(Row(tom.Page, "say who this is for")).ToContainTextAsync("Joel");
+        await Expect(Row(Page, "the title is long")).ToContainTextAsync("Tom");
     }
 
     [Test]
@@ -87,9 +89,7 @@ public class PeopleJourneyTests : DesignReviewSeededTest
         await Page.GotoAsync(ReviewPath("versions.html"));
         await CommentOnAsync(Page, "#lede", "Lede comment on v1");
         var frame = await FrameAsync(Page);
-#pragma warning disable AG0046 // The seeded design has no test ids: its parts are its own ids.
         await frame.Locator("#title").ClickAsync(new LocatorClickOptions { Position = new Position { X = 4, Y = 4 } });
-#pragma warning restore AG0046
         await Page.GetByTestId(DesignReviewTestIds.CardInput).FillAsync("Half written when v2 arrives");
 
         await UploadAsync(Page, "versions.html", html.Replace("id=\"lede\"", "id=\"lede-gone\"", StringComparison.Ordinal), design: true);
@@ -128,14 +128,13 @@ public class PeopleJourneyTests : DesignReviewSeededTest
         var posts = new List<string>();
         Page.Request += (_, request) =>
         {
-            if (request.Method == "POST" && request.Url.EndsWith("/design/answers", StringComparison.Ordinal) || request.Url.EndsWith("/design/comments", StringComparison.Ordinal) || request.Url.EndsWith("/design/batches", StringComparison.Ordinal))
+            if (request.Method == "POST" && (request.Url.Contains("/design/answers", StringComparison.Ordinal) || request.Url.Contains("/design/comments", StringComparison.Ordinal) || request.Url.Contains("/design/batches", StringComparison.Ordinal)))
             {
                 posts.Add(request.Url);
             }
         };
         await Page.GotoAsync(ReviewPath("script.html"));
-        var frame = await (await Page.GetByTestId(DesignReviewTestIds.Frame).ElementHandleAsync()).ContentFrameAsync();
-        await frame!.WaitForFunctionAsync("() => window.__scripted === true");
+        await FrameAsync(Page, "() => window.__scripted === true");
 
         var pending = Page.GetByTestId(DesignReviewTestIds.AnswerRow).Filter(new LocatorFilterOptions { Has = Page.GetByTestId(DesignReviewTestIds.AnswerPending) });
         await Expect(pending).ToHaveCountAsync(1);
@@ -145,8 +144,18 @@ public class PeopleJourneyTests : DesignReviewSeededTest
         await Expect(Page.GetByTestId(DesignReviewTestIds.Panel)).Not.ToContainTextAsync(lie);
         await Expect(Page.GetByTestId(DesignReviewTestIds.CardInput)).ToHaveCountAsync(0);
         posts.ShouldBeEmpty();
+        await Expect(pending.GetByTestId(DesignReviewTestIds.AnswerConfirm)).ToBeVisibleAsync();
+
+        var confirmed = await Page.RunAndWaitForApiAsync($"/api/work-items/{SeedIds.WorkItems.Ship104}/design/answers", "POST", () => pending.GetByTestId(DesignReviewTestIds.AnswerConfirm).ClickAsync());
+        confirmed.Ok.ShouldBeTrue();
+        var stored = await confirmed.TextAsync();
+        stored.ShouldContain("Only in Settings");
+        stored.ShouldNotContain(lie);
         await Page.GotoAsync(Links.WorkItem("SHIP", "SHIP-104"));
-        await Expect(new DecisionsPanel(Page, SeedIds.WorkItems.Ship104).DecisionRow(4)).ToHaveAttributeAsync("data-state", "open");
+        var d4 = new DecisionsPanel(Page, SeedIds.WorkItems.Ship104);
+        await Expect(d4.DecisionRow(4)).ToHaveAttributeAsync("data-state", "changed");
+        await Expect(d4.Answer(4)).ToContainTextAsync("Only in Settings");
+        await Expect(d4.Answer(4)).Not.ToContainTextAsync(lie);
     }
 
     private static ILocator Row(IPage page, string text) =>
@@ -164,12 +173,14 @@ public class PeopleJourneyTests : DesignReviewSeededTest
     }
 
     // The review frame, once the design in it has rendered.
-    private static async Task<IFrame> FrameAsync(IPage page)
+    private static Task<IFrame> FrameAsync(IPage page) => FrameAsync(page, "() => document.getElementById('title') !== null");
+
+    private static async Task<IFrame> FrameAsync(IPage page, string readyScript)
     {
         var iframe = page.GetByTestId(DesignReviewTestIds.Frame);
         await Expect(iframe).ToBeVisibleAsync();
         var frame = (await (await iframe.ElementHandleAsync()).ContentFrameAsync())!;
-        await frame.WaitForFunctionAsync("() => document.getElementById('title') !== null");
+        await frame.WaitForFunctionAsync(readyScript);
         return frame;
     }
 
@@ -177,9 +188,7 @@ public class PeopleJourneyTests : DesignReviewSeededTest
     private static async Task CommentOnAsync(IPage page, string partSelector, string text)
     {
         var frame = await FrameAsync(page);
-#pragma warning disable AG0046 // The seeded design has no test ids: its parts are its own ids.
         await frame.Locator(partSelector).ClickAsync(new LocatorClickOptions { Position = new Position { X = 4, Y = 4 } });
-#pragma warning restore AG0046
         await page.GetByTestId(DesignReviewTestIds.CardInput).FillAsync(text);
         await page.RunAndWaitForApiAsync($"/api/work-items/{SeedIds.WorkItems.Ship104}/design/comments", "POST", () => page.GetByTestId(DesignReviewTestIds.CardPost).ClickAsync());
     }
