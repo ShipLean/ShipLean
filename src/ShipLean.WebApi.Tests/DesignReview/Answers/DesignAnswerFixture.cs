@@ -28,13 +28,21 @@ public abstract class DesignAnswerFixture : ApiFixture
 
     protected async Task<int> RecordDecisionAsync(string recommended = "Recommended text", params string[] alternatives)
     {
-        var recorded = await Host.Services.GetRequiredService<IDecisionRecorder>()
+        using var scope = Host.Services.CreateScope();
+        var recorded = await scope.ServiceProvider.GetRequiredService<IDecisionRecorder>()
             .RecordAsync(SeedIds.DesignReview.Feature, [new DecisionRecord(null, "Which one?", recommended, alternatives, null)]);
         return recorded.Created.Single();
     }
 
     protected async Task<int> AskQuestionAsync(params string[] options)
-        => (await Host.Services.GetRequiredService<IQuestionWrites>().AskAsync(SeedIds.DesignReview.Feature, "What do you think?", options)).Number;
+    {
+        using var scope = Host.Services.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<IQuestionWrites>().AskAsync(SeedIds.DesignReview.Feature, "What do you think?", options)).Number;
+    }
 
-    protected Task<ItemAsksDto> AsksAsync() => Host.Services.GetRequiredService<IItemAsks>().GetAsync(SeedIds.DesignReview.Feature);
+    protected async Task<ItemAsksDto> AsksAsync()
+    {
+        using var scope = Host.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IItemAsks>().GetAsync(SeedIds.DesignReview.Feature);
+    }
 }
