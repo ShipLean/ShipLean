@@ -1,6 +1,12 @@
 using System.Net;
+using System.Net.Http.Headers;
+using Dapper;
+using ShipLean.Contracts.Errors;
 using System.Text;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Hosting;
+using ShipLean.WebApi.Tests.Auth;
 using ShipLean.WebApi.Features.DesignReview;
 using ShipLean.WebApi.Tests.Sprints.Api;
 
@@ -77,5 +83,39 @@ public class DesignFrameServeTests : DesignFrameHost
 
         uploaded.ShouldNotContain(BridgeMarker);
         inFrame.Replace(Encoding.ASCII.GetString(DesignReviewScript.Tag()), string.Empty, StringComparison.Ordinal).ShouldBe(uploaded);
+    }
+
+    [Test]
+    public async Task Frame_WhenNotHtmlAndRangeRequested_ShouldAnswerPartialContent()
+    {
+        var baseUrl = await MintAsync();
+        using var anonymous = AuthClient.Create(Host, sendClientHeader: false);
+        using var request = new HttpRequestMessage(HttpMethod.Get, baseUrl + "dashboard-light.png");
+        request.Headers.Range = new RangeHeaderValue(0, 9);
+
+        using var response = await anonymous.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.PartialContent);
+        (await response.Content.ReadAsByteArrayAsync()).Length.ShouldBe(10);
+        response.Content.Headers.ContentRange?.From.ShouldBe(0);
+        response.Headers.AcceptRanges.ShouldContain("bytes");
+    }
+
+    [Test]
+    public async Task Frame_WhenDesignReviewIsTurnedOffAfterTheTokenWasMinted_ShouldRefuseTheFile()
+    {
+        var baseUrl = await MintAsync();
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE project SET design_review_enabled = false WHERE id = @id", new { id = SeedIds.Projects.Ship });
+        try
+        {
+            using var response = await GetFileAsync(baseUrl, Design);
+
+            (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.Forbidden)).Code.ShouldBe(ApiErrorCodes.DesignReviewDisabled);
+        }
+        finally
+        {
+            await connection.ExecuteAsync("UPDATE project SET design_review_enabled = true WHERE id = @id", new { id = SeedIds.Projects.Ship });
+        }
     }
 }

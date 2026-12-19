@@ -1,7 +1,7 @@
 // SHIP-2551 review frame bridge (C2, C3). Plain ES2019, no imports. The only way the in-frame scripts talk to ShipLean's panel.
 // `sl.send` posts C2's envelope to the parent; `sl.on` registers a handler for a message from the parent. Nothing else leaves the page.
 const sl = (function () {
-  const handlers = {};
+  const handlers = Object.create(null);
 
   window.addEventListener('message', function (event) {
     const data = event.data;

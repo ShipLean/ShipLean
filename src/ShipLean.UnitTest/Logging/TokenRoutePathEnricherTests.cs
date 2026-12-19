@@ -66,6 +66,14 @@ public sealed class TokenRoutePathEnricherTests
         logged.ShouldBe("/api/design-frames/{token}");
     }
 
+    [Test]
+    public void Enrich_WhenUnmatchedDesignFramePath_ShouldNotLogTheToken()
+    {
+        var logged = LoggedRequestPath("/api/design-frames/design-token-9f3a1c/a/b", null);
+
+        logged.ShouldBe("/api/design-frames/{token}");
+    }
+
     private static object? LoggedRequestPath(string requestPath, string? routeTemplate)
     {
         var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };

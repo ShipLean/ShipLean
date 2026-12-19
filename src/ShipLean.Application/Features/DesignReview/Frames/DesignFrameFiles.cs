@@ -6,6 +6,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Blobs;
+using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Errors;
 
 namespace ShipLean.Application.Features.DesignReview.Frames;
@@ -13,7 +14,7 @@ namespace ShipLean.Application.Features.DesignReview.Frames;
 // What GET /api/design-frames/{token}/{name} does: the live attachment of that exact name on the token's Feature, as the token's user (project access is
 // checked again). Like a mock-up's files, a design's sibling files need no mark. A token that is not live, an archived file, a file that is not on the
 // item and an agent session's run log to a non-admin all answer the same 404. The caller disposes the content.
-public sealed class DesignFrameFiles(ITransferTokens tokens, IProjectAccess access, IAttachmentStore store, IRunLogAttachments runLogs, NpgsqlDataSource dataSource)
+public sealed class DesignFrameFiles(ITransferTokens tokens, IProjectAccess access, IAttachmentStore store, IRunLogAttachments runLogs, IDesignReviewGate gate, NpgsqlDataSource dataSource)
 {
     private const string NotValid = "That design link is not valid.";
 
@@ -24,7 +25,9 @@ public sealed class DesignFrameFiles(ITransferTokens tokens, IProjectAccess acce
         var grant = await tokens.FindAsync(TransferKind.DesignFrame, token, cancellationToken) ?? throw ApiException.NotFound(NotValid);
         // The request acts as the token's user from here on (ICurrentUser reads the principal).
         request.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, grant.UserId.ToString())], "design-frame-token"));
-        var (_, role) = await access.RequireAsync(ProjectItem.WorkItem, grant.WorkItemId, ProjectRole.Member, cancellationToken);
+        var (projectId, role) = await access.RequireAsync(ProjectItem.WorkItem, grant.WorkItemId, ProjectRole.Member, cancellationToken);
+        // The gate is checked on every request (C8): a token minted before design review was turned off stops working at once.
+        await gate.RequireEnabledAsync(projectId, cancellationToken);
         Guid attachmentId;
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
