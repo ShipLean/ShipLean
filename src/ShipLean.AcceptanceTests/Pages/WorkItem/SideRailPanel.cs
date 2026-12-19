@@ -12,6 +12,8 @@ public sealed class SideRailPanel(IPage page)
 
     public ILocator Downloads => page.GetByTestId(WorkItemTestIds.AttachmentDownload);
 
+    public ILocator Opens => page.GetByTestId(WorkItemTestIds.AttachmentOpen);
+
     public ILocator ArchiveButtons => page.GetByTestId(WorkItemTestIds.AttachmentArchive);
 
     public ILocator FileInput => page.GetByTestId(WorkItemTestIds.AttachmentFile);
