@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Text.Json.Serialization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using ShipLean.Application.Features.DesignReview;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
@@ -15,7 +14,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.DesignReview;
 // An agent working a design over MCP, with no relay, answers its comments in the shape of the shiplean-design-reply block (C5). The tool stays listed when design review is off
 // and refuses with design_review_disabled (a tool list has no project).
 [McpServerToolType]
-internal sealed class ReplyToDesignTool(ProjectResolver projects, DesignReplyCommands commands, CaptureSupport support)
+internal sealed class ReplyToDesignTool(ProjectResolver projects, IDesignReplyCommands commands, CaptureSupport support)
 {
     [McpServerTool(Name = "reply_to_design"), McpScope(McpScopes.Write)]
     [Description("Answer the comments on a design under review: one reply per comment, posted as the design agent. changed true means you made the change, so the comment is resolved in the design's current version; changed false posts the reply and leaves the comment open (you did not make the change, or you ask a question back). Read the comments with design_review first and upload the new version with the design's upload link if you changed the page. Every comment id must be a comment on this design; nothing is stored if one is not. It fails with design_review_disabled when the project has design review off.")]
