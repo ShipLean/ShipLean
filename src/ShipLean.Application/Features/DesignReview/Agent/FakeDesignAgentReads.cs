@@ -21,7 +21,7 @@ public sealed class FakeDesignAgentReads(NpgsqlDataSource dataSource) : IDesignA
         return connected
             ? new DesignAgentDto(
                 DesignSessionState.Waiting, null,
-                [new Guid("5b0a0001-0000-4000-8000-000000000002")], [FakeDesignCommentReads.Open.Id],
+                [new Guid("5b0a0001-0000-4000-8000-000000000002")], [new Guid("5b0a0002-0000-4000-8000-000000000001")],
                 [Batch])
             : null;
     }

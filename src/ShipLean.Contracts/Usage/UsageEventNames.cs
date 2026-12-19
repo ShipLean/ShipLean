@@ -243,6 +243,7 @@ public static class UsageEventNames
     public const string DesignReviewBatchSent = "design_review.batch_sent";
     public const string DesignReviewVersionReturned = "design_review.version_returned";
     public const string DesignReviewSessionEnded = "design_review.session_ended";
+    public const string DesignReviewRead = "design_review.read";
 
     // System: the backup job emits it when a run ends, whatever started it.
     public const string BackupRunFinished = "backup.run_finished";

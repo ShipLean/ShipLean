@@ -407,6 +407,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `design_review.comment_reopened` |  | from SHIP-2551: a resolved comment opened again (property `resolved_by_agent`: `true` when the agent had resolved it); read it next to the comments the agent resolved |
 | `design_review.batch_sent` |  | from SHIP-2551: Send to agent handed a batch to the design's agent session; read the weekly batches per design |
 | `design_review.version_returned` |  | from SHIP-2551: the agent uploaded the next version of a design for a batch; read it next to `design_review.batch_sent` for the share of batches answered |
+| `design_review.read` | `design_review` | from SHIP-2551: an agent reading a design under review over MCP; read it next to `design_review.batch_sent` for how much review happens outside the relay |
 | `design_review.session_ended` |  | from SHIP-2551: someone ended a design's agent session; read it next to `design_review.batch_sent` |
 
 `DesignSystem.Get` (Design › Overview and Tokens' read) is untracked: the screen views already count it. `TaskChanges.Section` (the Task page's Changes section) is untracked: the Task page view already counts it. `task_commits.added` also counts commits sent by `report_task` once that tool adds them through the same writer.

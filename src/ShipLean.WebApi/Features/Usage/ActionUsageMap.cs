@@ -61,7 +61,9 @@ public static class ActionUsageMap
         Add(ActionUsage.SelfEmitted, "DesignFrame.Open");
         Add(ActionUsage.Track(UsageEventNames.DesignSystemRead), "DesignSystem.Read");
         Add(ActionUsage.Untracked(ScreenCounts), "DesignReviews.Get");
-        Add(ActionUsage.SelfEmitted, "DesignAnswers.Confirm", "DesignComments.Add", "DesignComments.Reopen", "DesignUpload.Upload");
+        Add(ActionUsage.SelfEmitted, "DesignAnswers.Confirm", "DesignUpload.Upload");
+        Add(ActionUsage.Track(UsageEventNames.DesignReviewCommentAdded), "DesignComments.Add");
+        Add(ActionUsage.Track(UsageEventNames.DesignReviewCommentReopened), "DesignComments.Reopen");
         Add(ActionUsage.Untracked("A reply is part of a comment thread; the comment and the batch it is sent in are what the review counts."), "DesignComments.Reply");
         Add(ActionUsage.Untracked("Resolving a comment is not a measure of the review; reopening one is counted."), "DesignComments.Resolve");
         Add(ActionUsage.Track(UsageEventNames.DesignReviewBatchSent), "DesignBatches.Send");
