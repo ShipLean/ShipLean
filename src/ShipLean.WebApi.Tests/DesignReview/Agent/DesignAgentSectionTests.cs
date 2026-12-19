@@ -1,8 +1,8 @@
 using System.Net;
-using System.Net.Http.Json;
 using Dapper;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.TestSupport;
+using ShipLean.WebApi.Tests.Sprints.Api;
 
 namespace ShipLean.WebApi.Tests.DesignReview.Agent;
 
@@ -23,7 +23,7 @@ public class DesignAgentSectionTests : DesignBatchFixture
         }
     }
 
-    private async Task<DesignAgentDto?> AgentOfAsync(string name) => (await Api.GetJsonAsync<DesignReviewDto>(ReviewUrl(name))).Agent;
+    private async Task<DesignAgentDto?> AgentOfAsync(string name) => (await Api.GetAsync<DesignReviewDto>(ReviewUrl(name))).Agent;
 
     [Test]
     public async Task AgentSection_WhenNoConnection_ShouldBeNull()
@@ -58,7 +58,7 @@ public class DesignAgentSectionTests : DesignBatchFixture
         await QueueSessionAsync(name);
         var old = await AddCommentAsync(name, attachment, "Older");
         var first = await Api.PostJsonAsync(BatchesUrl, new DesignBatchRequest(name, [old], null));
-        var batch = (await first.Content.ReadFromJsonAsync<DesignBatchDto>(JsonSerializerOptions.Web))!;
+        var batch = await first.ReadAsync<DesignBatchDto>();
         await ReturnBatchAsync(batch.Id);
         var fresh = await AddCommentAsync(name, attachment, "Newer");
 
@@ -80,7 +80,7 @@ public class DesignAgentSectionTests : DesignBatchFixture
         var answer = await AddAnswerAsync(name, attachment, "Settled answer");
         var comment = await AddCommentAsync(name, attachment, "Open comment");
         var first = await Api.PostJsonAsync(BatchesUrl, new DesignBatchRequest(name, [answer, comment], null));
-        var batch = (await first.Content.ReadFromJsonAsync<DesignBatchDto>(JsonSerializerOptions.Web))!;
+        var batch = await first.ReadAsync<DesignBatchDto>();
 
         using var end = await Api.PostJsonAsync(EndUrl, new DesignSessionEndRequest(name));
 

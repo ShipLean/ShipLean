@@ -1,11 +1,11 @@
 using System.Net;
-using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Errors;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.WebApi.Tests.Sprints.Api;
 
 namespace ShipLean.WebApi.Tests.DesignReview.Agent;
 
@@ -20,8 +20,7 @@ public class DesignBatchSendTests : DesignBatchFixture
     private async Task<DesignBatchDto> SendOkAsync(string name, IEnumerable<Guid> items, string? message = null)
     {
         using var response = await SendAsync(name, items, message);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
-        return (await response.Content.ReadFromJsonAsync<DesignBatchDto>(JsonSerializerOptions.Web))!;
+        return await response.ReadAsync<DesignBatchDto>();
     }
 
     private async Task<TransferGrant?> FindUploadAsync(string token)
@@ -84,10 +83,11 @@ public class DesignBatchSendTests : DesignBatchFixture
     public async Task Send_WhenTheSessionWentStale_ShouldReadAsFailedAndAllowANewSend()
     {
         var (name, attachment) = await ArrangeDesignAsync();
-        await QueueSessionAsync(name);
+        var firstSession = await QueueSessionAsync(name);
         var comment = await AddCommentAsync(name, attachment, "One");
         var first = await SendOkAsync(name, [comment]);
         Sessions.LiveSessionId = null;
+        await ScalarAsync<int>("WITH s AS (UPDATE agent_session SET state = 'stale', ended_at = now() WHERE id = @firstSession RETURNING 1) SELECT count(*)::int FROM s", new { firstSession });
         await QueueSessionAsync(name);
 
         var second = await SendOkAsync(name, [comment]);
@@ -168,7 +168,7 @@ public class DesignBatchSendTests : DesignBatchFixture
 
         using var response = await SendAsync(name, [comment, answer]);
 
-        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Message.ShouldContain("No repository");
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Error.ShouldContain("No repository");
         (await ScalarAsync<string>("SELECT state FROM design_batch WHERE design_name = @name", new { name })).ShouldBe("failed");
         (await ScalarAsync<bool>("SELECT batch_id IS NULL FROM design_comment WHERE id = @comment", new { comment })).ShouldBeTrue();
         (await ScalarAsync<bool>("SELECT batch_id IS NULL FROM design_answer WHERE id = @answer", new { answer })).ShouldBeTrue();

@@ -32,10 +32,7 @@ public abstract class DesignBatchFixture : ApiFixture
     [SetUp]
     public void ResetSessions()
     {
-        Sessions.Sent.Clear();
-        Sessions.Ended.Clear();
-        Sessions.LiveSessionId = null;
-        Sessions.ThrowOnSend = false;
+        Sessions.Reset();
     }
 
     protected static string BatchesUrl => $"api/work-items/{SeedIds.DesignReview.Feature}/design/batches";

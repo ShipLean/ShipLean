@@ -11,9 +11,20 @@ public sealed class RecordingDesignSessions : IDesignSessions
 {
     private readonly Queue<Guid> _sessions = new();
 
-    public List<SentBatch> Sent { get; } = [];
+    private readonly List<SentBatch> _sent = [];
+    private readonly List<(Guid FeatureId, string DesignName)> _ended = [];
 
-    public List<(Guid FeatureId, string DesignName)> Ended { get; } = [];
+    public IReadOnlyList<SentBatch> Sent => _sent;
+
+    public IReadOnlyList<(Guid FeatureId, string DesignName)> Ended => _ended;
+
+    public void Reset()
+    {
+        _sent.Clear();
+        _ended.Clear();
+        LiveSessionId = null;
+        ThrowOnSend = false;
+    }
 
     public Guid? LiveSessionId { get; set; }
 
@@ -31,7 +42,7 @@ public sealed class RecordingDesignSessions : IDesignSessions
             throw ApiException.Validation("No repository is set for this project.");
         }
 
-        Sent.Add(new SentBatch(featureId, designName, senderId, startText, promptText));
+        _sent.Add(new SentBatch(featureId, designName, senderId, startText, promptText));
         var started = LiveSessionId is null;
         var id = LiveSessionId ?? _sessions.Dequeue();
         LiveSessionId = id;
@@ -40,7 +51,7 @@ public sealed class RecordingDesignSessions : IDesignSessions
 
     public Task EndAsync(Guid featureId, string designName, Guid userId, CancellationToken cancellationToken)
     {
-        Ended.Add((featureId, designName));
+        _ended.Add((featureId, designName));
         LiveSessionId = null;
         return Task.CompletedTask;
     }
