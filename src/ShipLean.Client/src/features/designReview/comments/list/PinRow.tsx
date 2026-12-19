@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { DesignCommentDto } from '@shiplean/core/api/designReview';
 import { Chip } from '../../../../components/Chip';
 import { useReview } from '../../reviewState';
@@ -18,13 +19,20 @@ export function PinRow({
   comment: DesignCommentDto;
   outdated?: boolean;
 }) {
-  const { review, selectedId, setSelectedId, send, shownVersion } = useReview();
+  const { review, selectedId, setSelectedId, selectedGone, send, shownVersion } = useReview();
+  const rowRef = useRef<HTMLDivElement>(null);
   const touch = useTouchLayout();
   const on = selectedId === comment.id;
   const resolved = comment.resolved !== null;
-  const full = on && (touch || outdated);
+  // A resolved comment whose part the frame can't find opens in the list like an outdated one (it has no card to sit on).
+  const gone = on && selectedGone;
+  const full = on && (touch || outdated || selectedGone);
+  useEffect(() => {
+    if (on) rowRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [on]);
   const n = pinNumber(review.comments, comment.id);
   const { quote, name, selector, snippet } = comment.anchor;
+  const text = snippetText(snippet);
   const where = quote !== '' ? `“${quote}”` : name !== null && name !== '' ? name : selector;
   const last = comment.replies.at(-1);
   const replies = comment.replies.length;
@@ -37,6 +45,7 @@ export function PinRow({
 
   return (
     <div
+      ref={rowRef}
       data-testid={ids.pinRow}
       data-selected={on}
       data-state={outdated ? 'outdated' : resolved ? 'resolved' : 'open'}
@@ -44,7 +53,7 @@ export function PinRow({
     >
       <span
         data-testid={ids.pinNumber}
-        className={`mt-0.5 grid size-5 place-items-center rounded-full text-[10px] font-bold ${outdated ? 'border-[1.5px] border-dashed border-ink-muted text-ink-muted' : resolved ? 'bg-ink-muted text-panel' : 'bg-signal text-signal-ink'}`}
+        className={`mt-0.5 grid size-5 place-items-center rounded-full text-[10px] font-bold ${outdated || gone ? 'border-[1.5px] border-dashed border-ink-muted text-ink-muted' : resolved ? 'bg-ink-muted text-panel' : 'bg-signal text-signal-ink'}`}
       >
         {n}
       </span>
@@ -81,7 +90,7 @@ export function PinRow({
                   ? `This text isn’t in v${String(shownVersion)}. The comment was left on v${String(comment.version)}: “${quote}”`
                   : `This part isn’t in v${String(shownVersion)}. The comment was left on v${String(comment.version)}.`}
               </span>
-              {snippet !== '' && <code className="break-words whitespace-pre-wrap">{snippet}</code>}
+              {text !== '' && <span className="line-clamp-2 break-words">{text}</span>}
             </div>
           )}
           <Thread key={comment.id} comment={comment} />
@@ -94,6 +103,13 @@ export function PinRow({
       )}
     </div>
   );
+}
+
+// The page's snippet as plain text: parsed into an inert document (no scripts run, no images load) and only its text kept.
+function snippetText(snippet: string): string {
+  if (snippet === '') return '';
+  const doc = new DOMParser().parseFromString(snippet, 'text/html');
+  return (doc.body.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
 function Preview({

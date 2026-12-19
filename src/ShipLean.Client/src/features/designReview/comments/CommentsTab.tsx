@@ -13,9 +13,13 @@ export function CommentsTab() {
   const outdated = open.filter((comment) => missingIds.includes(comment.id));
   const resolved = review.comments.filter((comment) => comment.resolved !== null);
   const inThisVersion = resolved.every((comment) => comment.resolved?.inVersion === shownVersion);
-  const [shown, setShown] = useState(
-    resolved.some((comment) => comment.resolved?.inVersion === shownVersion),
-  );
+  // Open by default when something was resolved in the shown version; worked out again whenever the shown version changes, and
+  // the person's own Show/Hide holds only for the version it was made in.
+  const [choice, setChoice] = useState<{ version: number; shown: boolean } | null>(null);
+  const shown =
+    choice?.version === shownVersion
+      ? choice.shown
+      : resolved.some((comment) => comment.resolved?.inVersion === shownVersion);
 
   if (review.comments.length === 0) {
     return (
@@ -55,7 +59,7 @@ export function CommentsTab() {
               data-testid={ids.resolvedToggle}
               aria-expanded={shown}
               className="ml-auto cursor-pointer border-0 bg-transparent p-0 text-[length:var(--text-xs)] text-signal underline"
-              onClick={() => setShown(!shown)}
+              onClick={() => setChoice({ version: shownVersion, shown: !shown })}
             >
               {shown ? 'Hide' : 'Show'}
             </button>

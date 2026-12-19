@@ -62,10 +62,15 @@ test('CommentsTab_WhenTheFrameReportsMissing_ShouldListItAsOutdated', async ({ m
 test('CommentsTab_WhenResolvedByTheAgent_ShouldSaySo', async ({ mount, page }) => {
   await stubReview(page, 'v4');
   await open(page, mount);
+  // The list itself says it: the group's header, and in the row the agent's answer with its Agent mark.
+  await expect(page.getByTestId(ids.pinsList)).toContainText('Resolved in v4');
   await expect(page.getByTestId(ids.resolvedToggle)).toHaveText('Hide');
   const resolved = row(page, 'Finish setting up card');
   await expect(resolved).toHaveAttribute('data-state', 'resolved');
   await expect(resolved.getByTestId(ids.pinNumber)).toHaveText('1');
+  await expect(resolved).toContainText('Closing the card now asks first');
+  await expect(resolved).toContainText('Claude');
+  await expect(resolved).toContainText('Agent');
   // Selecting it opens its card, whose resolved line names the agent.
   await resolved.getByRole('button').first().click();
   await fromFrame(page, {
@@ -79,6 +84,39 @@ test('CommentsTab_WhenResolvedByTheAgent_ShouldSaySo', async ({ mount, page }) =
   await page.getByTestId(ids.resolvedToggle).click();
   await expect(row(page, 'Finish setting up card')).toHaveCount(0);
   await expect(page.getByTestId(ids.resolvedToggle)).toHaveText('Show');
+});
+
+test('CommentsTab_WhenAResolvedCommentsPartIsGone_ShouldOpenItsThreadInTheList', async ({
+  mount,
+  page,
+}) => {
+  await stubReview(page, 'v4');
+  await open(page, mount);
+  const two = row(page, 'Where does this come from');
+  await expect(two.getByTestId(ids.thread)).toHaveCount(0);
+  await two.getByRole('button').first().click();
+  await fromFrame(page, { type: 'rect', key: 'pick', rect: null, vh: 800 });
+  await expect(two.getByTestId(ids.thread)).toBeVisible();
+  await expect(two.getByTestId(ids.threadResolvedMark)).toContainText('Agent');
+  await expect(two.getByTestId(ids.pinNumber)).toHaveClass(/border-dashed/);
+  // Its part comes back: the thread goes back to a card.
+  await fromFrame(page, {
+    type: 'rect',
+    key: 'pick',
+    rect: { x: 100, y: 100, w: 50, h: 20 },
+    vh: 800,
+  });
+  await expect(two.getByTestId(ids.thread)).toHaveCount(0);
+});
+
+test('CommentsTab_WhenOpenAgainIsClicked_ShouldSelectTheComment', async ({ mount, page }) => {
+  await stubReview(page, 'v4');
+  await page.route('**/api/work-items/*/design/comments/*/reopen', (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await open(page, mount);
+  await row(page, 'Finish setting up card').getByTestId(ids.pinReopen).click();
+  await expect(row(page, 'Finish setting up card')).toHaveAttribute('data-selected', 'true');
 });
 
 test('CommentsTab_WhenReopenGetsA409_ShouldRefetchWithoutAnError', async ({ mount, page }) => {

@@ -25,6 +25,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     pick,
     setPick,
     setTrackedRect,
+    setSelectedGone,
     trackedRect,
     addChoice,
     pending,
@@ -85,10 +86,14 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
         case 'picked':
           setPick(message);
           setTrackedRect(message.rect);
+          setSelectedGone(false);
           openComments();
           break;
         case 'rect':
-          if (message.key === tracked.current) setTrackedRect(message.rect);
+          if (message.key === tracked.current) {
+            setTrackedRect(message.rect);
+            setSelectedGone(message.rect === null);
+          }
           break;
         case 'pins':
           setMissingIds(message.missing);
@@ -114,6 +119,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     addChoice,
     setPick,
     setTrackedRect,
+    setSelectedGone,
     setMissingIds,
     setSelectedId,
     setLastScroll,
@@ -163,6 +169,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     if (!ready) return;
     const anchor =
       pick?.anchor ?? (selectedKey === null ? null : (JSON.parse(selectedKey) as DesignAnchor));
+    setSelectedGone(false);
     if (anchor !== null) {
       hadPick.current = true;
       tracked.current = CARD_KEY;
@@ -174,7 +181,7 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
       send({ sl: 1, type: 'track', key: null });
       send({ sl: 1, type: 'clear' });
     }
-  }, [ready, pick, selectedKey, send, setTrackedRect]);
+  }, [ready, pick, selectedKey, send, setTrackedRect, setSelectedGone]);
 
   return (
     <div data-testid={ids.frameHost} className="relative size-full">
