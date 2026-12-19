@@ -53,6 +53,9 @@ public static class DesignReviewTestIds
     public const string OutdatedList = "design-review-outdated-list";
     public const string OutdatedRow = "design-review-outdated-row";
     public const string ResolvedToggle = "design-review-resolved-toggle";
+    public const string PinAnchor = "design-review-pin-anchor";
+    public const string PinReopen = "design-review-pin-reopen";
+    public const string PinReopenError = "design-review-pin-reopen-error";
     public const string AnswersList = "design-review-answers-list";
     public const string AnswerRow = "design-review-answer-row";
     public const string AnswerRef = "design-review-answer-ref";

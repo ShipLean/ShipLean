@@ -39,6 +39,9 @@ export interface ReviewState {
   /** Where the tracked part is now (key `pick` while a card is open), in the frame's CSS pixels. */
   trackedRect: FrameRect | null;
   setTrackedRect: (rect: FrameRect | null) => void;
+  /** True once the frame reports the selected comment's part gone (a null rect for its track): a resolved comment's thread then opens in the list. */
+  selectedGone: boolean;
+  setSelectedGone: (gone: boolean) => void;
   /** Answers picked in the design and not confirmed yet: the newest per question wins; a choice naming no ask is keyed by its value. */
   pending: readonly PendingChoice[];
   addChoice: (choice: ChoiceMessage) => void;
@@ -114,6 +117,7 @@ export function ReviewProvider({
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [pick, setPick] = useState<PickedMessage | null>(null);
   const [trackedRect, setTrackedRect] = useState<FrameRect | null>(null);
+  const [selectedGone, setSelectedGone] = useState(false);
   const [pending, setPending] = useState<readonly PendingChoice[]>([]);
   const addChoice = useCallback((choice: ChoiceMessage) => {
     const next = { q: choice.q, value: choice.value, label: choice.label };
@@ -164,6 +168,8 @@ export function ReviewProvider({
       setPick,
       trackedRect,
       setTrackedRect,
+      selectedGone,
+      setSelectedGone,
       pending,
       addChoice,
       removeChoice,
@@ -201,6 +207,7 @@ export function ReviewProvider({
       selectedId,
       pick,
       trackedRect,
+      selectedGone,
       pending,
       addChoice,
       removeChoice,
