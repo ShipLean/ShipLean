@@ -16,6 +16,7 @@ public class FeatureMockupStripTests : DesignSeededTest
         await Expect(Page.GetByTestId(FeatureTestIds.MockupStripCount)).ToHaveTextAsync("1 screen and 1 page");
         await Expect(Page.GetByTestId(FeatureTestIds.MockupStripScreen).Filter(new() { Visible = true })).ToHaveCountAsync(1);
         await Expect(Page.GetByTestId(FeatureTestIds.MockupStripMore)).ToHaveCountAsync(0);
+        await Expect(Page.GetByTestId(DesignReviewTestIds.FeatureDesignEntry)).ToContainTextAsync("review.html");
 
         await Page.GetByTestId(FeatureTestIds.MockupStripOpen).ClickAsync();
 
