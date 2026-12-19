@@ -31,7 +31,7 @@ public class PromptsTouchTests : SeededAcceptanceTest
     {
         var prompts = new PromptsMemberPage(Page);
         await prompts.OpenAsync("SHIP", "brief");
-        await Expect(prompts.StageCounts).ToHaveTextAsync(PromptsMemberPage.TwelvePromptsByStage);
+        await Expect(prompts.StageCounts).ToHaveTextAsync(PromptsMemberPage.ThirteenPromptsByStage);
 
         var list = await prompts.StageNav.BoundingBoxAsync();
         var detail = await prompts.Detail.BoundingBoxAsync();

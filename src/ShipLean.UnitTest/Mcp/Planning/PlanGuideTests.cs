@@ -46,7 +46,7 @@ public partial class PlanGuideTests
 
         PlanGuide.Read(PlanGuidePart.Guide).ShouldBeSameAs(PlanGuide.Read(PlanGuidePart.Guide));
         Enum.GetValues<PlanGuidePart>().Select(p => p.WireName())
-            .ShouldBe(["work", "guide", "brief", "report", "plan_reviewer", "code_reviewer", "fix", "lead", "retro", "retro_analysis"]);
+            .ShouldBe(["work", "design", "guide", "brief", "report", "plan_reviewer", "code_reviewer", "fix", "lead", "retro", "retro_analysis"]);
     }
 
     [Test]
@@ -56,6 +56,6 @@ public partial class PlanGuideTests
 
         error.Code.ShouldBe(ApiErrorCodes.Validation);
         error.Field.ShouldBe("part");
-        error.Message.ShouldContain("work, guide, brief, report, plan_reviewer, code_reviewer, fix, lead, retro");
+        error.Message.ShouldContain("work, design, guide, brief, report, plan_reviewer, code_reviewer, fix, lead, retro");
     }
 }
