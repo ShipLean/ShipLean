@@ -1,0 +1,15 @@
+{
+  "replies": [
+    {
+      "comment": "00000009-0000-4000-8002-000000000031",
+      "changed": true,
+      "reply": "Moved the chip left of the filter."
+    },
+    {
+      "comment": "00000009-0000-4000-8002-000000000032",
+      "changed": false,
+      "reply": "Which of the two headings do you mean?"
+    }
+  ],
+  "summary": "Collapsed the capacity summary into a chip."
+}

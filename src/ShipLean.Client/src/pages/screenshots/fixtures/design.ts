@@ -55,6 +55,7 @@ const feature = (
   label,
   screenCount,
   pageCount: 1,
+  designCount: 0,
   lastAddedLabel,
   // The server sends the first eight; the row's +N counts the rest.
   screens: screens(Math.min(screenCount, 8), width, height),
@@ -106,7 +107,15 @@ export const mockupViewerFeature: FeatureMockupsDto = {
   title: 'First-run setup wizard and grouped Settings',
   state: states.proposed as FeatureMockupsDto['state'],
   label: 'proposed',
-  pages: [{ id: 'p-setup', name: 'setup-wizard.html', sizeBytes: 412_000 }],
+  pages: [
+    {
+      id: 'p-setup',
+      name: 'setup-wizard.html',
+      sizeBytes: 412_000,
+      design: false,
+      openComments: 0,
+    },
+  ],
   screens: screens(6, 195, 390),
   lastAddedLabel: 'Thu 10 Dec',
 };

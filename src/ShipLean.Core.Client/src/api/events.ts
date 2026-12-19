@@ -1,5 +1,6 @@
 // The project event wire format. C#: ShipLean.Contracts.Events (ProjectEvent and its derived types). Ids only: a client
 // refetches what it shows. clientId is the tab whose request caused the event (null when none); a tab ignores its own.
+import type { DesignReviewChange } from './designReview';
 import type { ImportJobState } from './persisted';
 import type { WorkItemTypeId } from './refs';
 
@@ -25,6 +26,7 @@ export const PROJECT_EVENT_TYPES = [
   'asksChanged',
   'commitsChanged',
   'codeCommentsChanged',
+  'designReviewChanged',
 ] as const;
 export type ProjectEventType = (typeof PROJECT_EVENT_TYPES)[number];
 
@@ -143,6 +145,14 @@ export interface CodeCommentsChanged extends ProjectEventBase<'codeCommentsChang
   workItemId: string;
 }
 
+/** A design's review state changed. `version` is the new version's number when `change` is `version`, else null. */
+export interface DesignReviewChanged extends ProjectEventBase<'designReviewChanged'> {
+  workItemId: string;
+  designName: string;
+  change: DesignReviewChange;
+  version: number | null;
+}
+
 export interface AgentSessionChanged extends ProjectEventBase<'agentSessionChanged'> {
   workItemId: string;
   sessionId: string;
@@ -169,4 +179,5 @@ export type ProjectEvent =
   | SprintDemoChanged
   | AsksChanged
   | CommitsChanged
-  | CodeCommentsChanged;
+  | CodeCommentsChanged
+  | DesignReviewChanged;

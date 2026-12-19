@@ -45,6 +45,8 @@ export interface AttachmentDto {
   youtube: AttachmentYouTubeDto | null;
   /** A picture or HTML page on a Feature that is marked as a screen mock-up (Design › Mock-ups). */
   screenMockup: boolean;
+  /** An HTML page on a Feature that is marked as a design to review; a page can be both a screen mock-up and a design. */
+  design: boolean;
 }
 
 export type AttachmentOutcome = 'add' | 'replace' | 'tooLarge' | 'overTotal';

@@ -8,6 +8,7 @@ import {
   type AttachmentsChanged,
   type AsksChanged,
   type CodeCommentsChanged,
+  type DesignReviewChanged,
   type CommitsChanged,
   type LinksChanged,
   type AgentSessionChanged,
@@ -80,6 +81,7 @@ const examples = {
   asksChanged: typed<AsksChanged>()(events.asksChanged),
   commitsChanged: typed<CommitsChanged>()(events.commitsChanged),
   codeCommentsChanged: typed<CodeCommentsChanged>()(events.codeCommentsChanged),
+  designReviewChanged: typed<DesignReviewChanged>()(events.designReviewChanged),
 };
 
 // Compile-time: every union member is covered by a case, so a new event type fails the typecheck until it is handled.
@@ -106,6 +108,7 @@ function typeOf(event: ProjectEvent): string {
     case 'asksChanged':
     case 'commitsChanged':
     case 'codeCommentsChanged':
+    case 'designReviewChanged':
       return event.type;
   }
 }

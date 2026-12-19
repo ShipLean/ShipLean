@@ -12,6 +12,7 @@
       "label": "proposed",
       "screenCount": 2,
       "pageCount": 1,
+      "designCount": 1,
       "lastAddedLabel": "Mon 14 Dec",
       "screens": [
         {
@@ -50,6 +51,7 @@
       "label": "shipped",
       "screenCount": 0,
       "pageCount": 1,
+      "designCount": 0,
       "lastAddedLabel": "Fri 11 Dec",
       "screens": []
     }
