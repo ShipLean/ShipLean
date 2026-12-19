@@ -156,6 +156,26 @@ test('subscription_WhenRefusalCarriesStatusCode_ShouldCheckSessionToo', async ()
   expect(refusals).toEqual(['checked']);
 });
 
+// What SignalR throws when negotiate is redirected to another origin, or there is no network.
+const negotiateUnreadable = new Error(
+  'Failed to complete negotiation with the server: TypeError: Failed to fetch',
+);
+
+test('subscription_WhenReconnectNegotiateIsUnreadableAndSessionIsOver_ShouldStop', async () => {
+  const hub = fakeConnection(['ok']);
+  const { refusals, states } = await dropThenRefuse(hub, negotiateUnreadable);
+  expect(refusals).toEqual(['checked']);
+  expect(hub.spies.start).toHaveBeenCalledTimes(2);
+  expect(states.at(-1)).toBe('offline');
+});
+
+test('subscription_WhenReconnectNegotiateIsUnreadableButSessionIsFine_ShouldKeepBackingOff', async () => {
+  const hub = fakeConnection(['ok']);
+  const { states } = await dropThenRefuse(hub, negotiateUnreadable, true);
+  expect(states.at(-1)).toBe('reconnecting');
+  expect(hub.spies.start.mock.calls.length).toBeGreaterThan(3);
+});
+
 test('subscription_When403ButSessionIsFine_ShouldStayOfflineAndKeepRetrying', async () => {
   const hub = fakeConnection(['ok']);
   const { states, refusals } = await dropThenRefuse(hub, negotiateFailure(403), true);

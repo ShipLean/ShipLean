@@ -58,6 +58,34 @@ test('webPlatform_When401_ShouldRedirectToLogin', async () => {
   );
 });
 
+// What a browser gives a fetch with redirect 'manual' that met a redirect; the Response constructor can't make one.
+const opaqueRedirect = () =>
+  Object.defineProperty(Response.error(), 'type', { value: 'opaqueredirect' });
+
+test('webPlatform_WhenAProxyRedirectsManyCalls_ShouldOpenLoginOnce', async () => {
+  const fetchStub = stubFetch(opaqueRedirect());
+
+  const errors = await Promise.all(
+    ['/api/me', '/api/projects', '/api/things'].map((path) =>
+      client.api.get(path).catch((e: unknown) => e),
+    ),
+  );
+
+  for (const error of errors) expect(error).toMatchObject({ status: 401, code: 'unauthorized' });
+  expect((fetchStub.mock.calls[0] as [string, RequestInit])[1].redirect).toBe('manual');
+  expect(assign).toHaveBeenCalledTimes(1);
+  expect(assign).toHaveBeenCalledWith(`/login?returnUrl=${HERE}`);
+});
+
+test('webPlatform_WhenAProxyStillRedirectsOnLogin_ShouldNotLoop', async () => {
+  stubLocation('/login', '?returnUrl=%2F');
+  stubFetch(opaqueRedirect());
+
+  await client.api.get('/api/me').catch(() => undefined);
+
+  expect(assign).not.toHaveBeenCalled();
+});
+
 test('webPlatform_When401OnLogin_ShouldNotRedirect', async () => {
   stubLocation('/login', '?returnUrl=%2F');
   stubFetch(apiError(401, 'unauthorized', 'Wrong email or password.'));

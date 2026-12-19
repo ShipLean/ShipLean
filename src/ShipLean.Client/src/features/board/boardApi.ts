@@ -4,6 +4,7 @@ import { api } from '@shiplean/core/api/client';
 import type { FeatureHealth } from '@shiplean/core/api/screens';
 import type { BoardViewDto } from '@shiplean/core/api/views';
 import type { WorkItemCreate, WriteResult } from '@shiplean/core/api/workItems';
+import { refetchOnFocus } from '../../queries/refetchOnFocus';
 import { registerInvalidation } from '../../realtime';
 import type { Level } from '../../routes';
 import type { MoveMethod } from '../taskboard/taskboardApi';
@@ -109,7 +110,7 @@ export function useBoard(projectId: string, boardId: string, query: BoardQuery) 
     placeholderData: keepPreviousData,
     // A move in flight shows the card where it was dropped: coming back to the tab or the network must not refetch
     // over it. The last move to settle refetches.
-    refetchOnWindowFocus: () => !movesPending(boardId),
+    refetchOnWindowFocus: (focused) => !movesPending(boardId) && refetchOnFocus(focused),
     refetchOnReconnect: () => !movesPending(boardId),
   });
   return { view, settingsChanges };

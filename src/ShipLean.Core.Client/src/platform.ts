@@ -28,6 +28,9 @@ export interface Platform {
   authHeaders(): Record<string, string>;
   // Web 'same-origin', mobile 'omit' (no cookie ever rides along).
   credentials(): 'same-origin' | 'omit';
+  // What a request does with a redirect. The API never answers one, so on the web a redirect is an identity proxy
+  // starting a sign-in: 'manual' lets the client see it. Mobile 'follow' (its bearer never meets such a proxy).
+  redirect(): 'manual' | 'follow';
 }
 
 export function memoryStore(): KeyValueStore {
@@ -55,6 +58,7 @@ function defaultPlatform(): Platform {
     apiOrigin: () => '',
     authHeaders: () => ({}),
     credentials: () => 'same-origin',
+    redirect: () => 'follow',
   };
 }
 

@@ -26,7 +26,7 @@ function browserStore(store: () => Storage): KeyValueStore {
 // the first redirect stands, except that a named state replaces a plain one.
 let leavingFor: 'plain' | 'state' | undefined;
 
-// A 401 means the session is gone. Not on the sign-in page itself, where it is a wrong password.
+// A 401, or an identity proxy's redirect to its sign-in, means the session is gone. Not on the sign-in page itself, where it is a wrong password.
 function sendToLogin() {
   const { pathname, search } = window.location;
   if (isLoginPath(pathname) || leavingFor !== undefined) return;
@@ -65,4 +65,5 @@ export const webPlatform: Platform = {
   apiOrigin: () => '',
   authHeaders: () => ({ [VIEWPORT_HEADER]: viewportOf(window.innerWidth) }),
   credentials: () => 'same-origin',
+  redirect: () => 'manual',
 };

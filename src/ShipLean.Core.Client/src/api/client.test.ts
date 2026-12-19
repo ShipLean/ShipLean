@@ -237,3 +237,34 @@ test('client_WhenSendingAForm_ShouldUseTheHostsOriginHeadersAndCredentials', asy
     [client.CLIENT_HEADER]: client.clientId,
   });
 });
+
+// What a browser gives a fetch with redirect 'manual' that met a redirect; the Response constructor can't make one.
+const opaqueRedirect = () =>
+  Object.defineProperty(Response.error(), 'type', { value: 'opaqueredirect' });
+
+test.each([
+  ['a JSON call', () => client.api.get('/api/things')],
+  ['a form', () => client.sendForm('POST', '/api/files', new FormData(), 'Too large.')],
+] as const)(
+  'client_WhenAProxyRedirectsToItsSignIn_ShouldBeALostSession (%s)',
+  async (_name, send) => {
+    const fetchStub = stubFetch(opaqueRedirect());
+    seam.configurePlatform(host({ redirect: () => 'manual' }));
+
+    const error = await send().catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(client.ApiRequestError);
+    expect(error).toMatchObject({ status: 401, code: 'unauthorized' });
+    expect(reasons).toEqual(['unauthorized']);
+    expect((fetchStub.mock.calls[0] as [string, RequestInit])[1].redirect).toBe('manual');
+  },
+);
+
+test('client_WhenASignInCallIsRedirected_ShouldNotTellTheHost', async () => {
+  stubFetch(opaqueRedirect());
+
+  const error = await client.api.get('/api/things', { signIn: true }).catch((e: unknown) => e);
+
+  expect(error).toMatchObject({ status: 401, code: 'unauthorized' });
+  expect(reasons).toEqual([]);
+});

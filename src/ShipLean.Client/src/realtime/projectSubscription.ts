@@ -20,8 +20,8 @@ export interface SubscriptionDeps {
   onJoined?: (projectId: string) => void;
   /**
    * The server refused the connection or a call as if the session were over (401, 403, session_ended,
-   * password_change_required). Asks the API whether it is: resolves false when the API refuses too (its client then sends
-   * the user to sign in, and reconnecting stops), true when the API is fine (a proxy or Origin problem: keep retrying).
+   * password_change_required), or the negotiate got no readable answer. Asks the API whether it is: resolves false when the API refuses too (its client then sends
+   * the user to sign in, and reconnecting stops), true otherwise (a proxy, Origin or network problem: keep retrying).
    */
   confirmSession: () => Promise<boolean>;
 }
@@ -44,6 +44,13 @@ function isSessionRefusal(error: unknown): boolean {
   if (status === 401 || status === 403) return true;
   const message = (error as { message?: unknown } | null)?.message;
   return typeof message === 'string' && /Status code '(401|403)'/.test(message);
+}
+
+// A negotiate with no readable answer: the network is down, or an identity proxy whose session has lapsed redirected it
+// to a sign-in page on another origin. SignalR reports both as the same failed fetch, so only the API can tell them apart.
+function isNegotiateFailure(error: unknown): boolean {
+  const message = (error as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message.startsWith('Failed to complete negotiation');
 }
 
 // A hub call that failed on the server arrives as an Error whose message holds "HubException: <code>: <text>".
@@ -231,6 +238,7 @@ export function createProjectSubscription(deps: SubscriptionDeps): ProjectSubscr
         return;
       }
       setState(everConnected ? 'reconnecting' : 'offline');
+      if (isNegotiateFailure(error) && (await endIfSessionOver())) return;
       schedule(attempt + 1);
       return;
     }
