@@ -11,7 +11,7 @@ These are mock-ups and nothing is built yet. [`ship-2551-design-review.html`](sh
 | `screens/design-review.html`, `screens/design-review.css` | One design open for review. `?state=` picks the state |
 | `screens/design-assets/setup-choices.html` | The sample design, in one file, with a stand-in for the script ShipLean will add to the frame. `?v=4` is the next version |
 | `screens/design.html` with `&review` | Design › Mock-ups, the Feature, the attach dialog and Settings with design review on |
-| `screens/prompts.html?prompt=design.md` | The design guide in Ways of working. Its text is a placeholder: see [Bringing Lavish's guidance across](#bringing-lavishs-guidance-across) |
+| `screens/prompts.html?prompt=design.md` | The design guide in Ways of working. Its text is [`ship-2551-design-guide.md`](ship-2551-design-guide.md) |
 
 | `design-review.html` | State |
 |---|---|
@@ -93,11 +93,12 @@ All settled on 19 Dec 2026. The screens show these answers.
 | Wave 0 · Frame messages | Add the picked part's position, sent again as the design scrolls or resizes, and scroll-to-part in both directions. Keep the card inside the frame's edges whatever position the page reports, because a page can send any numbers | D14 |
 | Wave 0 · Script injection | The frame needs `allow-forms` in two places: the iframe in `MockupFrameView.tsx` and the policy in `AntiFramingStartupFilter.cs`, which also gets `form-action 'none'`. Today both allow scripts only, so the browser drops a form before the page hears about it and Lavish's choice forms do nothing. Other mock-ups keep today's policy | D20 |
 | Wave 0 · Script injection | Keep Lavish's always-on clicking and its list of controls that still work. Remove its own comment box: a page's scripts could read or fill it. ShipLean draws the card above the frame | D14, D15 |
+| Wave 0 · Choice markup | The value of an answer to a decision is `recommended` or `alternative:1`, `alternative:2`, the words `answer_decision` already takes. For a question it is the option's text. Anything else is shown as the person's own words | D9 |
 | Wave 0 · Design comment | Resolved needs who (a person or the agent) and in which version. Each comment, reply and answer records the batch it was sent in, so "new since the last batch" can be worked out | D16, D17 |
 | Wave 0 · Agent result | Each reply says whether the change was made. Made: resolve the comment. Not made, or a question back: leave it open | D17 |
 | Wave 0 · Batch | Takes a list of ticked ids. The server keeps only the ones that are still open | D16 |
 | Wave 0 · Review page | Ships with the three tabs and the empty card, so lanes B, C and E each own one tab | D13 |
-| Lane A · Design guide | Copy Lavish's skill and playbook text, then adapt it, as set out below. The blind comparison with Lavish can start now | D8 |
+| Lane A · Design guide | The text is written: `ship-2551-design-guide.md`. Lane A serves it. The blind comparison with Lavish can start now | D8 |
 | Lane C · ShipLean | With no agent connected, the API returns no agent section, and the Agent tab, Send and the "Next batch" label are left out | D16 |
 | Lane C · ShipLean | A new version raises the live event with its number. The page decides whether to swap or wait | D18 |
 | Lane D · agent-relay | Today a refusal is a message in the session, and the session carries on. Design sessions need a refusal ShipLean can recognise, so the batch goes back to unsent and the panel can say why | D12 |
@@ -105,7 +106,7 @@ All settled on 19 Dec 2026. The screens show these answers.
 
 ## Bringing Lavish's guidance across
 
-The way Lavish prompts an agent is the reason its pages are good, so lane A copies that text and adapts it. It is MIT licensed, © 2026 Kun Chen. The notice goes in `docs/third-party-notices.md`, next to the unslop one, and in the built-in prompt. The source text, version 0.1.100, is attached to SHIP-2551 as `lavish-guidance-0.1.100.md`.
+The way Lavish prompts an agent is the reason its pages are good, so the design guide is adapted from that text. It is written: [`ship-2551-design-guide.md`](ship-2551-design-guide.md) is the built-in `design` prompt, ready for lane A to serve. Lavish is MIT licensed, © 2026 Kun Chen. The notice is in `docs/third-party-notices.md`, and the guide ends with a credit. The source text, version 0.1.100, is attached to SHIP-2551 as `lavish-guidance-0.1.100.md`.
 
 | Lavish text | In ShipLean |
 |---|---|
@@ -120,9 +121,19 @@ The way Lavish prompts an agent is the reason its pages are good, so lane A copi
 | `revision_marking` | Leave out of the first version |
 | `code`, `slides`, export, share, layout warnings | Leave out |
 
-Part `design` should stay short: the rules that always apply, then one section per kind of page. The whole source is about 3,100 words.
+The guide adds what Lavish has no reason to say: what doesn't work in ShipLean's closed frame, stable ids so comments find their place in the next version, and one outcome for every comment in a batch.
 
-The guide is ready when the same two Features, made into pages once with it and once with Lavish, can't be told apart on quality in a blind comparison. That hasn't been done, and it can start now because it needs no code from this Feature.
+To serve it, lane A:
+
+- moves the text to `src/ShipLean.WebApi/Features/Mcp/Planning/Guide/design.md`, adds the `design` part and its prompt key, and points the third-party notice at the new path
+- leaves the part out when design review is off
+- adds this row to the stages in `work.md`, after Research, also only when design review is on:
+
+```markdown
+| **Design** | Something easier to judge by looking than by reading is an HTML page on the Feature, marked as a design. People answer its choices and comment on it in ShipLean | `planning_guide` part `design`, `design_system`, `attach_file` with `design: true` |
+```
+
+The guide is accepted when the same two Features, made into pages once with it and once with Lavish, can't be told apart on quality in a blind comparison. That hasn't been done. No agent has made a page with the guide yet. It needs no code from this Feature, so it can start now.
 
 ## Not settled by these screens
 
