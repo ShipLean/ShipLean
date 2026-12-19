@@ -1,4 +1,4 @@
-import { expect } from '@playwright/experimental-ct-react';
+import { expect, test } from '@playwright/experimental-ct-react';
 import { designTestIds as designIds } from '../../features/design/testIds';
 import { designReviewTestIds as ids } from '../../features/designReview/testIds';
 import {
@@ -19,6 +19,8 @@ import { designPage, reviewMockupsList, stubReviewShot } from './fixtures/design
 import { projectSettings } from './fixtures/workItemSettings';
 import { stubShell } from './shellStub';
 import { pageShots, type Page } from './shoot';
+import { liveDotMask } from './shootPhone';
+import { AppRoutes } from '../../AppRoutes';
 
 // Design review (design/screens/design-review*.png): the review page in each of its states, and the places a design is marked.
 // Regenerate with scripts/update-page-shots.sh src/pages/screenshots/designReview.spec.tsx.
@@ -77,6 +79,8 @@ pageShots([
     await frameOf(page).locator('input[value="recommended"]').first().check();
     await frameOf(page).locator('#skipped button[type=submit]').click();
     await expect(page.getByTestId(ids.answerPending)).toBeVisible();
+    // The pointer was left over the frame's Use this answer row, which draws a hover outline there.
+    await page.getByTestId(ids.bodyAnswers).hover();
   }),
   reviewShot('design-review-pick', 'pick', async (page) => {
     await tab(ids.tabComments, ids.bodyComments)(page);
@@ -90,9 +94,17 @@ pageShots([
     await page.getByTestId(ids.pinRow).first().click();
     await expect(page.getByTestId(ids.card)).toBeVisible();
   }),
-  reviewShot('design-review-send', 'send', settledAgent(ids.agentNextBatch)),
+  reviewShot('design-review-send', 'send', async (page) => {
+    await settledAgent(ids.agentNextBatch)(page);
+    await page
+      .getByTestId(ids.agentMessage)
+      .fill('Keep the pictures at this size. They’re easy to compare.');
+  }),
   reviewShot('design-review-working', 'working', settledAgent(ids.agentStateWorking)),
-  reviewShot('design-review-refused', 'refused', settledAgent(ids.agentStateRefused)),
+  reviewShot('design-review-refused', 'refused', async (page) => {
+    await settledAgent(ids.agentStateRefused)(page);
+    await expect(page.getByTestId(ids.agentStateRefused)).toContainText('RELAY_ALLOWED_USERS');
+  }),
   {
     // v3 with a comment half written when v4 arrives: the swap waits behind a button (D18).
     name: 'design-review-ready',
@@ -127,17 +139,6 @@ pageShots([
       await expect(page.getByTestId(ids.versionBanner)).toBeVisible();
     },
   },
-  reviewShot(
-    'design-review-v4',
-    'v4',
-    async (page) => {
-      await tab(ids.tabComments, ids.bodyComments)(page);
-      await expect(page.getByTestId(ids.outdatedRow).first()).toBeVisible();
-      await page.getByTestId(ids.pinRow).first().click();
-      await expect(page.getByTestId(ids.card)).toBeVisible();
-    },
-    4,
-  ),
   reviewShot('design-review-none', 'none', async (page) => {
     await expect(page.getByTestId(ids.tabAgent)).toHaveCount(0);
   }),
@@ -225,6 +226,8 @@ pageShots([
               ...projectSettings.general,
               designEnabled: true,
               designReviewEnabled: true,
+              agentConnectionId: 'c1',
+              agentConnections: [{ id: 'c1', name: 'agent-relay', archived: false }],
             },
           },
         }),
@@ -233,6 +236,9 @@ pageShots([
     ready: async (page: Page) => {
       await expect(page.getByTestId(settingsTestIds.designPanel)).toBeVisible();
       await expect(page.getByTestId(ids.settingsSwitch)).toBeChecked();
+      await expect(page.getByTestId(ids.settingsAgentLine)).toHaveText(
+        'Agent: agent-relay, connected.',
+      );
       await page.getByTestId(settingsTestIds.designPanel).scrollIntoViewIfNeeded();
     },
   },
@@ -247,17 +253,17 @@ async function arrangeFeature(page: Page) {
     name: REVIEW_DESIGN,
     sizeBytes: 1200,
     design: true,
-    openComments: 2,
+    openComments: 3,
     screenMockup: false,
     version: {
       name: REVIEW_DESIGN,
       attachmentId: 'att-3',
       version: 3,
       versions: 3,
-      uploadedBy: 'Priya Shah',
+      uploadedBy: 'Claude Code',
       uploadedLabel: '09:30',
     },
-    toAnswer: 3,
+    toAnswer: 2,
   };
   await page.route('**/api/projects/p1/design/mockups/SHIP-100', (route) =>
     route.fulfill(json({ ...base, pages: [...base.pages, design] })),
@@ -276,4 +282,46 @@ async function arrangeFeature(page: Page) {
       ],
     }),
   );
+}
+
+// After v4 (design-review-v4): the page is open on v3 with the comments tab showing when v4 arrives, so the banner says
+// "v4 is here". The hub is stubbed Live to raise that event, so this is its own test: pageShots asserts the Live dot is
+// offline. The dot is masked. The frame serves v4's page, which lacks the part comment 4 points at.
+for (const theme of ['light', 'dark'] as const) {
+  test(`Page_WhenV4ArrivesWithTheCommentsOpen_ShouldMatchItsScreenshot_design-review-v4_${theme}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await stubReviewShot(page, 'ready', designPage(4));
+    const hub = await stubHub(page);
+    await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+    await frameReady(page);
+    await expect(page.getByTestId(realtimeTestIds.liveDot)).toHaveAttribute('data-state', 'live');
+    await tab(ids.tabComments, ids.bodyComments)(page);
+    await hub.push({
+      type: 'designReviewChanged',
+      projectId: 'p1',
+      clientId: null,
+      workItemId: 'f1',
+      designName: REVIEW_DESIGN,
+      change: 'version',
+      version: 4,
+    });
+    await expect(page.getByTestId(ids.versionBanner)).toContainText('v4 is here');
+    await expect(page.getByTestId(ids.versionBanner)).toContainText(
+      'Mei’s newer comment is about text that’s gone',
+    );
+    await page
+      .getByTestId(ids.pinRow)
+      .filter({ hasText: 'Cost: most people' })
+      .getByTestId(ids.pinAnchor)
+      .click();
+    await expect(page.getByTestId(ids.card)).toBeVisible();
+    await expect(page).toHaveScreenshot(`design-review-v4.${theme}.png`, {
+      animations: 'disabled',
+      mask: await liveDotMask(page),
+    });
+  });
 }
