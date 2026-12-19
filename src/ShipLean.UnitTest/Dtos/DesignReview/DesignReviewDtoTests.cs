@@ -96,6 +96,7 @@ public class DesignReviewDtoTests
 
         value.State.ShouldBe(DesignSessionState.Waiting);
         value.Batches.Select(b => b.State).ShouldBe([DesignBatchState.Returned, DesignBatchState.Refused]);
+        value.Batches.Select(b => (b.Answers, b.Comments)).ShouldBe([(1, 1), (1, 2)]);
         JsonNode.DeepEquals(fixture, JsonSerializer.SerializeToNode(value, Options)).ShouldBeTrue();
     }
 
