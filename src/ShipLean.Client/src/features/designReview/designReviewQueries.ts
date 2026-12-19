@@ -22,6 +22,13 @@ import { featureMockupsKey } from '../design/designQueries';
 export const designReviewKey = (projectId: string, itemKey: string, name: string) =>
   ['design', projectId, 'review', itemKey, name] as const;
 
+// Deliberately NOT under designReviewKey: invalidating the review read (an event, or any write) must not refetch the frame,
+// because a refetch mints a new token and reloads the iframe. The frame re-mints only through `remint` (open, accepted swap).
+// First element of the frame's query key, so a blanket invalidation can skip it.
+export const designFrameKeyRoot = 'design-frame';
+export const designFrameKey = (projectId: string, itemKey: string, name: string, mints: number) =>
+  [designFrameKeyRoot, projectId, itemKey, name, mints] as const;
+
 // The one read of the review page. A designReviewChanged event for this design invalidates it (useDesignReviewEvents).
 export function useDesignReview(projectId: string, itemKey: string, name: string) {
   return useQuery({
@@ -35,7 +42,7 @@ export function useDesignReview(projectId: string, itemKey: string, name: string
 export function useDesignFrame(projectId: string, itemKey: string, name: string) {
   const [mints, setMints] = useState(0);
   const query = useQuery({
-    queryKey: ['design', projectId, 'review', itemKey, name, 'frame', mints] as const,
+    queryKey: designFrameKey(projectId, itemKey, name, mints),
     queryFn: () => createDesignFrame(projectId, itemKey, name, mints > 0),
     gcTime: 0,
     staleTime: Infinity,

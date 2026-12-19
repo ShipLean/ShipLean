@@ -105,6 +105,7 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
       </header>
       {reviewing ? (
         <DesignReviewPage
+          key={value}
           projectId={project.id}
           itemKey={data.key}
           name={value}
