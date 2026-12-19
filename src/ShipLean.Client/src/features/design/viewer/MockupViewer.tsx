@@ -1,6 +1,8 @@
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { routePath } from '../../../routes';
+import { DesignReviewPage } from '../../designReview/DesignReviewPage';
+import { useProjects } from '../../shell/useShellQueries';
 import { useFeatureMockups, useMockupFrame } from '../designQueries';
 import { isDesignDisabled } from '../designErrors';
 import { DesignOff } from '../DesignOff';
@@ -21,6 +23,8 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
   const hasPages = data !== undefined && data.pages.length > 0;
   // One token for the page's life: switching pages reuses its base URL.
   const frame = useMockupFrame(project.id, itemKey, hasPages);
+  const reviewOn =
+    useProjects().data?.find((summary) => summary.id === project.id)?.designReviewEnabled === true;
 
   if (isDesignDisabled(mockups.error) || isDesignDisabled(frame.error)) return <DesignOff />;
   if (data === undefined) return null;
@@ -44,6 +48,9 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
   const onPictures =
     file === undefined || (search.get('view') === PICTURES && data.screens.length > 0);
   const value = onPictures ? PICTURES : file;
+  // A design in a project with design review on opens as the review page (D21).
+  const reviewing =
+    reviewOn && !onPictures && data.pages.find((page) => page.name === file)?.design === true;
   const choose = (next: string) => {
     setSearch(next === PICTURES ? { view: PICTURES } : { file: next }, { replace: true });
   };
@@ -86,8 +93,12 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
           {`Open ${data.key}`}
         </Link>
       </header>
-      <MockupNote label={data.label} itemKey={data.key} stateName={data.state.name} />
-      {onPictures ? (
+      {reviewing ? (
+        <DesignReviewPage projectId={project.id} itemKey={data.key} name={value} />
+      ) : (
+        <MockupNote label={data.label} itemKey={data.key} stateName={data.state.name} />
+      )}
+      {reviewing ? null : onPictures ? (
         <MockupPictures screens={data.screens} featureKey={data.key} />
       ) : frame.data ? (
         <MockupFrameView baseUrl={frame.data.baseUrl} name={value} />
