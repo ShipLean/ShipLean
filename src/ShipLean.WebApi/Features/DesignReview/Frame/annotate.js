@@ -36,6 +36,9 @@
 
   let shadow = null;
   let layer = null;
+  let pinLayer = null;
+  const pinEls = new Map(); // pin id -> its button, kept across redraws so a press that spans one still clicks
+  let pinSig = '';
 
   function ensureShadow() {
     if (shadow) {
@@ -56,8 +59,10 @@
       'pointer-events:auto;padding:0}' +
       '.pin.on{box-shadow:0 0 0 3px rgba(47,91,216,.45),0 1px 4px rgba(0,0,0,.35);transform:scale(1.15)}';
     layer = document.createElement('div');
+    pinLayer = document.createElement('div');
     shadow.appendChild(style);
     shadow.appendChild(layer);
+    shadow.appendChild(pinLayer);
     document.documentElement.appendChild(host);
     return shadow;
   }
@@ -136,11 +141,45 @@
     };
   }
 
+  const NOT_RENDERED = 'script,style,template,noscript';
+
+  // The text nodes of el that are rendered: not inside script, style, template or noscript.
+  function renderedTextNodes(el) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        return n.parentElement && n.parentElement.closest(NOT_RENDERED) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const nodes = [];
+    let n = walker.nextNode();
+    while (n) {
+      nodes.push(n);
+      n = walker.nextNode();
+    }
+    return nodes;
+  }
+
+  function renderedText(el) {
+    return renderedTextNodes(el).map(function (n) { return n.nodeValue; }).join('');
+  }
+
   function offsetWithin(root, node, offset) {
-    const r = document.createRange();
-    r.selectNodeContents(root);
-    r.setEnd(node, offset);
-    return r.toString().length;
+    const point = document.createRange();
+    point.setStart(node, offset);
+    point.collapse(true);
+    let pos = 0;
+    const nodes = renderedTextNodes(root);
+    for (let i = 0; i < nodes.length; i++) {
+      const t = nodes[i];
+      if (t === node) {
+        return pos + offset;
+      }
+      if (point.comparePoint(t, t.nodeValue.length) >= 0) {
+        break;
+      }
+      pos += t.nodeValue.length;
+    }
+    return pos;
   }
 
   function anchorOfRange(ancestor, range, text) {
@@ -157,12 +196,12 @@
   }
 
   function rangeFor(el, start, end) {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = renderedTextNodes(el);
     const range = document.createRange();
     let pos = 0;
     let started = false;
-    let node = walker.nextNode();
-    while (node) {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
       const len = node.nodeValue.length;
       if (!started && start <= pos + len) {
         range.setStart(node, start - pos);
@@ -173,20 +212,27 @@
         return range;
       }
       pos += len;
-      node = walker.nextNode();
     }
     return null;
   }
 
-  // The first place the quote (whitespace-tolerant) occurs in the element's text, as a range, or null.
-  function findQuote(el, quote) {
+  // The place the quote (whitespace-tolerant) occurs in the element's rendered text nearest `near`, as a range, or null.
+  function findQuote(el, quote, near) {
     const words = quote.split(' ').filter(Boolean);
     if (!words.length) {
       return null;
     }
-    const pattern = new RegExp(words.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('\\s+'));
-    const match = pattern.exec(el.textContent || '');
-    return match ? rangeFor(el, match.index, match.index + match[0].length) : null;
+    const pattern = new RegExp(words.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('\\s+'), 'g');
+    const text = renderedText(el);
+    let best = null;
+    let match = pattern.exec(text);
+    while (match) {
+      if (!best || Math.abs(match.index - near) < Math.abs(best.index - near)) {
+        best = match;
+      }
+      match = pattern.exec(text);
+    }
+    return best ? rangeFor(el, best.index, best.index + best[0].length) : null;
   }
 
   // The part an anchor names in this version, or null. A text anchor is found when its quote is still at its offsets or anywhere in the
@@ -206,7 +252,7 @@
       if (range && (!anchor.quote || squash(range.toString()).indexOf(anchor.quote) >= 0)) {
         return { el: el, range: range };
       }
-      const moved = anchor.quote ? findQuote(el, anchor.quote) : null;
+      const moved = anchor.quote ? findQuote(el, anchor.quote, anchor.textStart) : null;
       return moved ? { el: el, range: moved } : null;
     }
     return { el: el, range: null };
@@ -222,6 +268,7 @@
   function draw() {
     ensureShadow();
     layer.textContent = '';
+    syncPins();
     if (hovered && (!picked || picked.el !== hovered)) {
       layer.appendChild(box('hover', hovered.getBoundingClientRect()));
     }
@@ -236,28 +283,67 @@
         layer.appendChild(box('pick', picked.el.getBoundingClientRect()));
       }
     }
+  }
+
+  // Updates the pin buttons in place, keyed by comment id: new ones are made, moved ones repositioned, gone ones removed. A button that
+  // still exists is never recreated, so a press that spans a redraw still ends in a click.
+  function syncPins() {
+    const live = new Set();
     pinList.forEach(function (pin) {
       const part = pin.part;
       const r = (part.range || part.el).getBoundingClientRect();
       if (!r.width && !r.height) {
         return;
       }
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = pin.on ? 'pin on' : 'pin';
-      el.textContent = String(pin.n);
-      el.style.left = r.right + 'px';
-      el.style.top = r.top + 'px';
-      el.addEventListener('click', function (event) {
-        if (!event.isTrusted) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        sl.send('pin', { id: pin.id });
-      });
-      layer.appendChild(el);
+      live.add(pin.id);
+      let el = pinEls.get(pin.id);
+      if (!el) {
+        el = document.createElement('button');
+        el.type = 'button';
+        el.addEventListener('click', function (event) {
+          if (!event.isTrusted) {
+            return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          sl.send('pin', { id: pin.id });
+        });
+        pinEls.set(pin.id, el);
+        pinLayer.appendChild(el);
+      }
+      const cls = pin.on ? 'pin on' : 'pin';
+      if (el.className !== cls) {
+        el.className = cls;
+      }
+      const label = String(pin.n);
+      if (el.textContent !== label) {
+        el.textContent = label;
+      }
+      const left = r.right + 'px';
+      const top = r.top + 'px';
+      if (el.style.left !== left) {
+        el.style.left = left;
+      }
+      if (el.style.top !== top) {
+        el.style.top = top;
+      }
     });
+    pinEls.forEach(function (el, id) {
+      if (!live.has(id)) {
+        el.remove();
+        pinEls.delete(id);
+      }
+    });
+  }
+
+  // What a redraw of the pins would change: id, number, state and box of every resolved part.
+  function pinSignature() {
+    return JSON.stringify(
+      pinList.map(function (pin) {
+        const r = (pin.part.range || pin.part.el).getBoundingClientRect();
+        return [pin.id, pin.n, pin.on, r.right, r.top, r.width, r.height];
+      }),
+    );
   }
 
   // ---- reporting, throttled -----------------------------------------------------------------------------------------------------------
@@ -415,7 +501,7 @@
   document.addEventListener(
     'mouseover',
     function (event) {
-      if (!picking || isControl(event.target)) {
+      if (!picking || !event.isTrusted || isControl(event.target)) {
         return;
       }
       hovered = event.target === document.documentElement || event.target === document.body ? null : event.target;
@@ -508,6 +594,7 @@
     pinData = Array.isArray(data.pins) ? data.pins : [];
     const report = resolvePins();
     lastReport = JSON.stringify(report);
+    pinSig = pinSignature();
     draw();
     sl.send('pins', report);
   });
@@ -521,7 +608,11 @@
     watchTimer = setTimeout(function () {
       watchTimer = 0;
       const report = resolvePins();
-      draw();
+      const sig = pinSignature();
+      if (sig !== pinSig) {
+        pinSig = sig;
+        draw();
+      }
       const json = JSON.stringify(report);
       if (json !== lastReport) {
         lastReport = json;

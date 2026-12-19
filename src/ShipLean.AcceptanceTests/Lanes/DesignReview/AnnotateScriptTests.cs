@@ -235,6 +235,56 @@ public class AnnotateScriptTests : DesignReviewSeededTest
     }
 
     [Test]
+    public async Task Pins_WhenTheQuoteMovedAndOccursTwice_ShouldTakeTheMatchNearestTheOldOffset()
+    {
+        await OpenAsync();
+        await Page.EvaluateAsync("() => { document.getElementById('edit').textContent = 'gamma one two gamma three'; }");
+
+        await Page.EvaluateAsync(
+            "() => window.postMessage({ sl: 1, type: 'track', key: 'k', anchor: { selector: '#edit', name: null, textStart: 13, textEnd: 18, quote: 'gamma', snippet: '' } }, '*')");
+
+        var rect = (await WaitForAsync("m.type === 'rect' && m.rect")).GetProperty("rect");
+        var second = await Page.EvaluateAsync<double>(
+            "() => { const t = document.getElementById('edit').firstChild; const r = document.createRange(); r.setStart(t, 14); r.setEnd(t, 19); return r.getBoundingClientRect().left; }");
+        rect.GetProperty("x").GetDouble().ShouldBe(second, 0.5);
+    }
+
+    [Test]
+    public async Task Pins_WhenTheQuoteSurvivesOnlyInAScript_ShouldReportItMissing()
+    {
+        await OpenAsync();
+        await Page.EvaluateAsync("() => { document.getElementById('edit').innerHTML = '<script type=\"text/plain\">gamma</script><style>.x{}</style>beta delta'; }");
+
+        await SendTextPinAsync("gamma");
+
+        var report = await WaitForAsync("m.type === 'pins' && Array.isArray(m.found)");
+        report.GetProperty("missing").EnumerateArray().Select(x => x.GetString()).ShouldBe(["t"]);
+    }
+
+    [Test]
+    public async Task Pins_WhenThePageUpdatesOftenAndAPinIsPressedSlowly_ShouldStillClick()
+    {
+        await OpenAsync();
+        await Page.EvaluateAsync(
+            "() => { const c = document.createElement('div'); c.id = 'clock'; document.body.appendChild(c); let n = 0; setInterval(() => { c.textContent = String(n++); }, 50); }");
+        var box = (await Page.GetByTestId("card").BoundingBoxAsync())!;
+        await SendPinsAsync();
+        await WaitForAsync("m.type === 'pins' && Array.isArray(m.found)");
+        await Page.WaitForTimeoutAsync(300);
+
+        await Page.Mouse.MoveAsync(box.X + box.Width, box.Y);
+        for (var i = 0; i < 6; i++)
+        {
+            await Page.Mouse.DownAsync();
+            await Page.WaitForTimeoutAsync(150);
+            await Page.Mouse.UpAsync();
+            await Page.WaitForTimeoutAsync(37);
+        }
+
+        (await Page.EvaluateAsync<int>("() => window.__msgs.filter(m => m.type === 'pin' && m.id === 'here').length")).ShouldBe(6);
+    }
+
+    [Test]
     public async Task Pins_WhenTheQuoteIsGoneFromTheElement_ShouldReportTheTextCommentMissing()
     {
         await OpenAsync();
