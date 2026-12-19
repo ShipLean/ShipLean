@@ -8,23 +8,39 @@ export function VersionBanner({
   version,
   onShow,
   onDismiss,
-  who,
-  resolved,
-  outdated,
+  holdBy = 'comment',
+  agent = 'The agent',
+  resolved = 0,
+  questions = 0,
+  outdated = [],
+  outdatedCount = 0,
 }: {
   kind: 'waiting' | 'here';
   version: number;
   onShow?: () => void;
   onDismiss?: () => void;
-  who: string | null;
-  resolved: number;
-  outdated: number;
+  /** What holds the swap: a comment being written, or an answer waiting for Confirm. */
+  holdBy?: 'comment' | 'answer';
+  /** The agent's name: who resolved, or who asked. */
+  agent?: string;
+  resolved?: number;
+  questions?: number;
+  /** The comments the new version has no part for that are in this read; `outdatedCount` is how many the frame reported. */
+  outdated?: { name: string; newer: boolean }[];
+  outdatedCount?: number;
 }) {
   const parts: string[] = [];
+  const asked = `has a question on ${String(questions)}`;
   if (resolved > 0)
-    parts.push(`${who ?? 'The agent'} resolved ${plural(resolved, 'comment', 'comments')}.`);
-  if (outdated > 0)
-    parts.push(`${plural(outdated, 'comment is', 'comments are')} about text that’s gone.`);
+    parts.push(
+      `${agent} resolved ${plural(resolved, 'comment', 'comments')}${questions > 0 ? ` and ${asked}` : ''}.`,
+    );
+  else if (questions > 0) parts.push(`${agent} ${asked}.`);
+  const [only] = outdated;
+  if (outdatedCount === 1 && outdated.length === 1 && only !== undefined)
+    parts.push(`${only.name}’s ${only.newer ? 'newer ' : ''}comment is about text that’s gone.`);
+  else if (outdatedCount > 0)
+    parts.push(`${plural(outdatedCount, 'comment is', 'comments are')} about text that’s gone.`);
   return (
     <div
       data-testid={ids.versionBanner}
@@ -41,7 +57,11 @@ export function VersionBanner({
       </b>
       {kind === 'waiting' ? (
         <>
-          <p className="col-start-2 m-0">It will show when you post or cancel your comment.</p>
+          <p className="col-start-2 m-0">
+            {holdBy === 'answer'
+              ? 'It will show when you confirm or clear your answer.'
+              : 'It will show when you post or cancel your comment.'}
+          </p>
           <p className="col-start-2 m-0">
             <button
               type="button"

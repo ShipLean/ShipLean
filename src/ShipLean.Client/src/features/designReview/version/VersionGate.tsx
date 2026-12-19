@@ -20,6 +20,7 @@ export function VersionGate({ children }: { children: ReactNode }) {
     frameReady,
     lastScroll,
     missingIds,
+    setMissingIds,
     send,
     bannerSlot,
   } = useReview();
@@ -34,9 +35,11 @@ export function VersionGate({ children }: { children: ReactNode }) {
 
   const swap = useCallback(() => {
     restore.current = { y: lastScroll, after: frameReady };
+    // The old document's outdated report is stale until the new frame sends its own `pins`.
+    setMissingIds([]);
     setShownDesign(latest);
     remint();
-  }, [lastScroll, frameReady, setShownDesign, latest, remint]);
+  }, [lastScroll, frameReady, setShownDesign, setMissingIds, latest, remint]);
 
   useEffect(() => {
     if (newer && !writing && !pendingAnswer) swap();
@@ -56,25 +59,36 @@ export function VersionGate({ children }: { children: ReactNode }) {
       ? [comment.resolved.by]
       : [],
   );
-  const banner = newer ? (
-    <VersionBanner
-      kind="waiting"
-      version={latest.version}
-      onShow={swap}
-      who={null}
-      resolved={0}
-      outdated={0}
-    />
-  ) : shownDesign.version !== openedWith && dismissed !== shownDesign.version ? (
-    <VersionBanner
-      kind="here"
-      version={shownDesign.version}
-      onDismiss={() => setDismissed(shownDesign.version)}
-      who={agentResolved[0] ?? null}
-      resolved={agentResolved.length}
-      outdated={missingIds.length}
-    />
-  ) : null;
+  // An open comment whose last word is the agent's is a question it asked (C2 leaves it open).
+  const askedBy = review.comments.flatMap((comment) => {
+    const last = comment.replies.at(-1);
+    return comment.resolved === null && last?.byAgent === true ? [last.author] : [];
+  });
+  const outdated = review.comments.filter((comment) => missingIds.includes(comment.id));
+  const holding = writing || pendingAnswer;
+  const banner =
+    newer && holding ? (
+      <VersionBanner
+        kind="waiting"
+        version={latest.version}
+        onShow={swap}
+        holdBy={writing ? 'comment' : 'answer'}
+      />
+    ) : !newer && shownDesign.version !== openedWith && dismissed !== shownDesign.version ? (
+      <VersionBanner
+        kind="here"
+        version={shownDesign.version}
+        onDismiss={() => setDismissed(shownDesign.version)}
+        agent={agentResolved[0] ?? askedBy[0] ?? 'The agent'}
+        resolved={agentResolved.length}
+        questions={askedBy.length}
+        outdated={outdated.map((comment) => ({
+          name: comment.author.split(' ')[0] ?? comment.author,
+          newer: !comment.sent,
+        }))}
+        outdatedCount={missingIds.length}
+      />
+    ) : null;
   return (
     <>
       {children}
