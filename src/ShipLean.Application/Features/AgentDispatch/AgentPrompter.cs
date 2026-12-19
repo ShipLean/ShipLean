@@ -95,6 +95,11 @@ public sealed class AgentPrompter(NpgsqlDataSource dataSource, AgentSessionNotif
             return AgentPromptOutcome.NoLiveSession;
         }
 
+        if (designSessionId is not null && signal is null && locked.StopRequestedAt is not null)
+        {
+            return AgentPromptOutcome.NoLiveSession; // a stopping design session is not live: the next Send starts a fresh one
+        }
+
         if (signal is not null)
         {
             if (locked.StopRequestedAt is not null)

@@ -16,7 +16,7 @@ public sealed class DesignSessions(NpgsqlDataSource dataSource, AgentSessionStar
         return await connection.QuerySingleOrDefaultAsync<DesignSessionLive>(new CommandDefinition(
             $"""
             SELECT id AS sessionId, state FROM agent_session
-            WHERE work_item_id = @featureId AND mode = 'design' AND design_name = @designName AND state IN {AgentSessionStates.LiveSql}
+            WHERE work_item_id = @featureId AND mode = 'design' AND design_name = @designName AND state IN {AgentSessionStates.LiveSql} AND stop_requested_at IS NULL
             """,
             new { featureId, designName }, cancellationToken: cancellationToken));
     }

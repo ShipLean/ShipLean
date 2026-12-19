@@ -133,7 +133,7 @@ public sealed class AgentSessionStarter(
             $"""
             INSERT INTO agent_session (id, work_item_id, connection_id, state, repo_url, base_branch, last_activity_at, created_by, created_at, mode, design_name)
             VALUES (@sessionId, @workItemId, @connectionId, 'submitted', @repoUrl, @baseBranch, @now, @creatorId, @now, 'design', @designName)
-            ON CONFLICT (work_item_id, design_name) WHERE state IN {AgentSessionStates.LiveSql} AND mode = 'design' DO NOTHING
+            ON CONFLICT (work_item_id, design_name) WHERE state IN {AgentSessionStates.LiveSql} AND mode = 'design' AND stop_requested_at IS NULL DO NOTHING
             """,
             new { sessionId, workItemId, connectionId = plan.ConnectionId, repoUrl = plan.RepoUrl, baseBranch = plan.BaseBranch, now, creatorId, designName }, transaction, cancellationToken: cancellationToken));
         if (inserted == 0)
