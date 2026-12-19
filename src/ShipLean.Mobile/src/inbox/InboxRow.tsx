@@ -1,4 +1,7 @@
 import type { InboxAskDto, InboxItemDto } from '@shiplean/core/api/inbox';
+import { platform } from '@shiplean/core/platform';
+import { designMentionPath } from '@shiplean/core/api/inbox';
+import { openBrowserAsync } from 'expo-web-browser';
 import { Pressable, Text, View } from 'react-native';
 import { typeName } from '@shiplean/core/api/workItemTypes';
 import { Avatar } from '../ui/Avatar';
@@ -47,7 +50,7 @@ export interface InboxRowProps {
   // The item's other asks opened in place.
   expanded: boolean;
   onToggleExpanded: () => void;
-  // A tap on the row, or on Open for a design mention (the phone has no review page): opens links.item(projectKey, item.key).
+  // A tap on the row: opens links.item(projectKey, item.key).
   onOpenItem: () => void;
 }
 
@@ -106,6 +109,12 @@ export function InboxRow({
         return;
       case 'open':
         onOpenItem();
+        return;
+      case 'openDesign':
+        // The review page is on the web only: open it in the in-app browser, as the web board is opened from BoardHeader.
+        void openBrowserAsync(
+          `${platform().apiOrigin()}${designMentionPath(item.key.slice(0, item.key.lastIndexOf('-')), item.key, intent.design)}`,
+        );
         return;
       case 'seen':
         dispatch({ ...target, kind: 'seen', mentionId: intent.mentionId, label: ask.label });

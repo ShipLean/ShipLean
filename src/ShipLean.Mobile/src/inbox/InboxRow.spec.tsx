@@ -1,4 +1,6 @@
+import { platform } from '@shiplean/core/platform';
 import type { InboxAskDto, InboxItemDto } from '@shiplean/core/api/inbox';
+import { openBrowserAsync } from 'expo-web-browser';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
 import { themes, type Scheme } from '../theme';
@@ -223,12 +225,15 @@ describe('InboxRow', () => {
     ]);
   });
 
-  it('offers Open and Seen, not Reply, on a design mention, and Open opens the item', async () => {
+  it('offers Open and Seen, not Reply, on a design mention, and Open opens the review page on the web', async () => {
     const design = { name: 'review.html', rootCommentId: 'root-1' };
     const item = anInboxItem({ key: 'SHIP-744', asks: [aMentionAsk({ design })] });
     const { actions, sheets, open } = await renderRow(item);
     await tap(inboxBtnId('SHIP-744', '@1', 'open'));
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+    expect(openBrowserAsync).toHaveBeenCalledWith(
+      `${platform().apiOrigin()}/p/SHIP/design/mockups/SHIP-744?file=review.html&comment=root-1`,
+    );
     expect(screen.queryByTestId(inboxBtnId('SHIP-744', '@1', 'reply'))).toBeNull();
     expect(screen.getByTestId(inboxBtnId('SHIP-744', '@1', 'seen'))).toBeTruthy();
     expect(actions.dispatched).toEqual([]);
