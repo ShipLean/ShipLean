@@ -26,7 +26,7 @@ public class DesignReviewScriptTests
         var bytes = DesignReviewScript.Tag().ToArray();
 
         bytes.All(b => b < 0x80).ShouldBeTrue();
-        Tag.Split("</script", StringComparison.OrdinalIgnoreCase).Length.ShouldBe(2);
+        System.Text.RegularExpressions.Regex.Count(Tag, "</script", System.Text.RegularExpressions.RegexOptions.IgnoreCase).ShouldBe(1);
     }
 
     [Test]

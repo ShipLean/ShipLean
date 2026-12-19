@@ -6,6 +6,7 @@ using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Tests.Auth;
+using ShipLean.WebApi.Tests.Sprints.Api;
 using ShipLean.Application.Fakes.Blobs;
 using ShipLean.LocalEnvironment.Blobs;
 
