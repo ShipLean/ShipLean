@@ -31,17 +31,24 @@ public static class DesignBatchSettling
         SELECT count(*)::int FROM failed
         """;
 
-    // End session: fails every open batch of the design, live or not.
+    // End session: fails every open batch of the design, live or not, and marks every batch of the design (the closed ones too) as before the end, which is what the
+    // page reads instead of comparing the detail text.
     private const string EndSql =
         """
         WITH failed AS (
-            UPDATE design_batch SET state = 'failed', detail = @detail, finished_at = @now
+            UPDATE design_batch SET state = 'failed', detail = @detail, finished_at = @now, session_ended_at = @now
             WHERE work_item_id = @featureId AND design_name = @name AND state IN ('sending', 'working')
+            RETURNING id),
+        marked AS (
+            UPDATE design_batch SET session_ended_at = @now
+            WHERE work_item_id = @featureId AND design_name = @name AND state NOT IN ('sending', 'working') AND session_ended_at IS NULL
             RETURNING id),
         answers AS (UPDATE design_answer SET batch_id = NULL WHERE batch_id IN (SELECT id FROM failed) RETURNING id),
         comments AS (UPDATE design_comment SET batch_id = NULL WHERE batch_id IN (SELECT id FROM failed) RETURNING id)
         SELECT count(*)::int FROM failed
         """;
+
+    private const string EndedSql = "SELECT session_ended_at IS NOT NULL FROM design_batch WHERE id = @id";
 
     private const string OpenSql = "SELECT EXISTS (SELECT 1 FROM design_batch WHERE work_item_id = @featureId AND design_name = @name AND state IN ('sending', 'working'))";
 
@@ -80,6 +87,16 @@ public static class DesignBatchSettling
 
     public static Task<bool> HasOpenAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid featureId, string name, CancellationToken cancellationToken)
         => connection.QuerySingleAsync<bool>(new CommandDefinition(OpenSql, new { featureId, name }, transaction, cancellationToken: cancellationToken));
+
+    // True when End session ran after this batch was sent.
+    public static Task<bool> EndedAsync(NpgsqlConnection connection, Guid batchId, CancellationToken cancellationToken)
+        => connection.QuerySingleAsync<bool>(new CommandDefinition(EndedSql, new { id = batchId }, cancellationToken: cancellationToken));
+
+    // True when an open batch of the design is on this session.
+    public static Task<bool> HasOpenOnSessionAsync(NpgsqlConnection connection, Guid featureId, string name, Guid sessionId, CancellationToken cancellationToken)
+        => connection.QuerySingleAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM design_batch WHERE work_item_id = @featureId AND design_name = @name AND agent_session_id = @sessionId AND state IN ('sending', 'working'))",
+            new { featureId, name, sessionId }, cancellationToken: cancellationToken));
 
     private sealed record OpenRow(Guid Id, string State, Guid? SessionId, DateTime CreatedAt);
 }

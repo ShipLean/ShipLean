@@ -131,7 +131,8 @@ public sealed class DesignBatchCommands(
 
         // The batch must still be `sending`: if End or a settle failed it while the session was starting, it stays failed and the session just started is ended again.
         var working = await connection.ExecuteAsync(new CommandDefinition(WorkingSql, new { id = batchId, sessionId = sent.SessionId }, cancellationToken: CancellationToken.None));
-        if (working == 0)
+        // Ends it only when this send started it and no other open batch is on it: a session that was already live belongs to whoever is using it.
+        if (working == 0 && sent.Started && !await DesignBatchSettling.HasOpenOnSessionAsync(connection, workItemId, name, sent.SessionId, CancellationToken.None))
         {
             await sessions.EndAsync(workItemId, name, currentUser.Id, CancellationToken.None);
         }
