@@ -27,7 +27,7 @@ public sealed class DesignReviewPage(
     // The live row of the name with its number among every row of that name (archived ones included), oldest first.
     private const string DesignSql =
         """
-        SELECT * FROM (
+        SELECT id, design, createdAt, uploadedBy, version, versions FROM (
             SELECT a.id, a.design, a.created_at AS createdAt, a.archived_at AS archivedAt, coalesce(a.agent_name, u.name) AS uploadedBy,
                    row_number() OVER (ORDER BY a.created_at, a.id)::int AS version, count(*) OVER ()::int AS versions
             FROM attachment a LEFT JOIN app_user u ON u.id = a.uploaded_by
