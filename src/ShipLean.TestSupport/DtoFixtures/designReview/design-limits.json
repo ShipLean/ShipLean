@@ -5,5 +5,8 @@
   "snippet": 2000,
   "commentBody": 10000,
   "batchMessage": 10000,
-  "batchItems": 200
+  "batchItems": 200,
+  "choiceValue": 10000,
+  "choiceLabel": 200,
+  "choiceQuestion": 200
 }

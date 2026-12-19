@@ -14,6 +14,9 @@ export const DESIGN_REVIEW_LIMITS = {
   commentBody: 10000,
   batchMessage: 10000,
   batchItems: 200,
+  choiceValue: 10000,
+  choiceLabel: 200,
+  choiceQuestion: 200,
 } as const;
 
 /** What a DesignReviewChanged event says moved (C#: DesignReviewChange). */

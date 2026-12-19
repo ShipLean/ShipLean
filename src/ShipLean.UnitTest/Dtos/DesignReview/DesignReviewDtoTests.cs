@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ShipLean.Application.Features.AgentDispatch;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Events;
@@ -45,7 +46,7 @@ public class DesignReviewDtoTests
         var range = fixture["range"].Deserialize<DesignAnchor>(Options)!;
 
         whole.TextStart.ShouldBeNull();
-        range.TextEnd.ShouldBe(22);
+        range.TextEnd.ShouldBe(18);
         JsonNode.DeepEquals(fixture["whole"], JsonSerializer.SerializeToNode(whole, Options)).ShouldBeTrue();
         JsonNode.DeepEquals(fixture["range"], JsonSerializer.SerializeToNode(range, Options)).ShouldBeTrue();
     }
@@ -162,6 +163,9 @@ public class DesignReviewDtoTests
             ["commentBody"] = DesignReviewLimits.CommentBody,
             ["batchMessage"] = DesignReviewLimits.BatchMessage,
             ["batchItems"] = DesignReviewLimits.BatchItems,
+            ["choiceValue"] = DesignReviewLimits.ChoiceValue,
+            ["choiceLabel"] = DesignReviewLimits.ChoiceLabel,
+            ["choiceQuestion"] = DesignReviewLimits.ChoiceQuestion,
         };
 
         JsonNode.DeepEquals(fixture, actual).ShouldBeTrue();
@@ -185,6 +189,24 @@ public class DesignReviewDtoTests
 
         wire.ShouldBe("\"design\"");
         Enum.GetValues<AgentSessionMode>().ShouldBe([AgentSessionMode.Implement, AgentSessionMode.Propose, AgentSessionMode.Demo, AgentSessionMode.Design]);
+    }
+
+    [Test]
+    public void DesignReviewChange_WhenSerialised_ShouldPinAllFourWireNames()
+    {
+        var fixture = Fixture("design-review-changes.json");
+
+        var actual = Enum.GetValues<DesignReviewChange>().Select(change => JsonSerializer.SerializeToNode(change, Options)).ToArray();
+
+        JsonNode.DeepEquals(fixture, new JsonArray(actual)).ShouldBeTrue();
+        Enum.GetValues<DesignReviewChange>().Length.ShouldBe(4);
+    }
+
+    [Test]
+    public void AgentSessionModes_WhenDesign_ShouldWriteDesignOnTheWire()
+    {
+        AgentSessionModes.ToWire(AgentSessionMode.Design).ShouldBe("design");
+        AgentSessionModes.Design.ShouldBe("design");
     }
 
     [Test]

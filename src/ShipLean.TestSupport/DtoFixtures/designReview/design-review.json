@@ -94,16 +94,7 @@
       "createdLabel": "Sat 19 Dec, 09:30",
       "sent": false,
       "resolved": null,
-      "replies": [
-        {
-          "id": "00000009-0000-4000-8002-000000000041",
-          "body": "Fixed in v3: the chip now sits left of the filter.",
-          "author": "Claude",
-          "byAgent": true,
-          "createdLabel": "Sat 19 Dec, 10:02",
-          "sent": true
-        }
-      ]
+      "replies": []
     },
     {
       "id": "00000009-0000-4000-8002-000000000032",
@@ -113,7 +104,7 @@
         "selector": "main > h1",
         "name": null,
         "textStart": 4,
-        "textEnd": 22,
+        "textEnd": 18,
         "quote": "planning board",
         "snippet": "<h1>The planning board</h1>"
       },
@@ -128,7 +119,16 @@
         "inVersion": 3,
         "label": "Sat 19 Dec, 10:02"
       },
-      "replies": []
+      "replies": [
+        {
+          "id": "00000009-0000-4000-8002-000000000041",
+          "body": "Fixed in v3: the chip now sits left of the filter.",
+          "author": "Claude",
+          "byAgent": true,
+          "createdLabel": "Sat 19 Dec, 10:02",
+          "sent": true
+        }
+      ]
     }
   ],
   "agent": {
@@ -136,11 +136,10 @@
     "detail": null,
     "nextBatch": [
       "00000009-0000-4000-8002-000000000021",
+      "00000009-0000-4000-8002-000000000023",
       "00000009-0000-4000-8002-000000000031"
     ],
-    "olderOpen": [
-      "00000009-0000-4000-8002-000000000032"
-    ],
+    "olderOpen": [],
     "batches": [
       {
         "id": "00000009-0000-4000-8002-000000000051",

@@ -13,8 +13,8 @@ export const FRAME_MESSAGE_MAX_BYTES = 16 * 1024;
 
 /** Limits for the strings C2 doesn't take from C1: a choice's label and a part's tracking key and ids. */
 export const FRAME_MESSAGE_LIMITS = {
-  choiceLabel: DESIGN_REVIEW_LIMITS.name,
-  choiceValue: DESIGN_REVIEW_LIMITS.commentBody,
+  choiceLabel: DESIGN_REVIEW_LIMITS.choiceLabel,
+  choiceValue: DESIGN_REVIEW_LIMITS.choiceValue,
   trackKey: DESIGN_REVIEW_LIMITS.name,
   commentId: 64,
   commentIds: DESIGN_REVIEW_LIMITS.batchItems,
@@ -119,7 +119,12 @@ type Fields = Record<string, unknown>;
 const isObject = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const cut = (text: string, limit: number) => (text.length > limit ? text.slice(0, limit) : text);
+// Cuts to `limit` UTF-16 units, backing off one unit rather than leaving half a surrogate pair at the end.
+const cut = (text: string, limit: number) => {
+  if (text.length <= limit) return text;
+  const last = text.charCodeAt(limit - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? limit - 1 : limit);
+};
 
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
@@ -176,7 +181,7 @@ function parseFields(type: string, data: Fields): FrameMessage | null {
       return {
         sl: 1,
         type,
-        q: q === null ? null : cut(q, DESIGN_REVIEW_LIMITS.name),
+        q: q === null ? null : cut(q, DESIGN_REVIEW_LIMITS.choiceQuestion),
         value: cut(value, FRAME_MESSAGE_LIMITS.choiceValue),
         label: cut(label, FRAME_MESSAGE_LIMITS.choiceLabel),
       };

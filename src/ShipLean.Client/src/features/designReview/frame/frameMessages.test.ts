@@ -119,7 +119,7 @@ describe('parseFrameMessage', () => {
   });
 
   test('parseFrameMessage_WhenTheJsonIsOver16KbOnlyInBytes_ShouldReturnNull', () => {
-    // 6,000 three-byte characters are 6,000 string characters but 18,000 UTF-8 bytes, and the cut keeps them under 16 KB of characters.
+    // 6,000 three-byte characters are 6,000 string characters but 18,000 UTF-8 bytes, so the string is under 16 KB of characters but the size check counts bytes.
     const data = message('choice', { q: null, value: '€'.repeat(6000), label: 'x' });
 
     expect(JSON.stringify(data).length).toBeLessThan(FRAME_MESSAGE_MAX_BYTES);
@@ -199,6 +199,18 @@ describe('parseFrameMessage', () => {
       ) as Extract<FrameMessage, { type: 'choice' }>;
 
       expect(got.value).toHaveLength(FRAME_MESSAGE_LIMITS.choiceValue);
+    });
+
+    test('parseFrameMessage_WhenTheCutFallsInsideASurrogatePair_ShouldNotLeaveALoneSurrogate', () => {
+      const limit = FRAME_MESSAGE_LIMITS.choiceLabel;
+      const label = 'a'.repeat(limit - 1) + '\u{1F600}';
+      const got = parseFrameMessage(message('choice', { q: null, value: 'v', label })) as Extract<
+        FrameMessage,
+        { type: 'choice' }
+      >;
+
+      expect(got.label).toBe('a'.repeat(limit - 1));
+      expect(got.label.isWellFormed()).toBe(true);
     });
 
     test('parseFrameMessage_WhenAChoiceQuestionIsTooLong_ShouldCutIt', () => {
