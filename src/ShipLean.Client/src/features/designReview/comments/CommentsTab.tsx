@@ -61,7 +61,7 @@ export function CommentsTab() {
               type="button"
               data-testid={ids.resolvedToggle}
               aria-expanded={shown}
-              className="ml-auto cursor-pointer border-0 bg-transparent p-0 text-[length:var(--text-xs)] text-signal underline"
+              className="ml-auto cursor-pointer border-0 bg-transparent p-0 text-[length:var(--text-xs)] text-signal underline touch:inline-flex touch:min-h-[var(--touch-target)] touch:min-w-[var(--touch-target)] touch:items-center touch:justify-center"
               onClick={() => setChoice({ version: shownVersion, shown: !shown })}
             >
               {shown ? 'Hide' : 'Show'}

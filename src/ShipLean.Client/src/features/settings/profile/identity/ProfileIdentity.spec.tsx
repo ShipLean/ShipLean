@@ -125,7 +125,7 @@ test('Identity_WhenNameAndColourEdited_ShouldPreviewThenSaveAndRefetchMe', async
   await expect(view.getByTestId(ids.profileDirty)).toHaveCount(0);
   expect(stubbed.calls).toEqual(['PUT /api/me/profile']);
   expect(stubbed.me.avatarColour).toBe('#7b4fc9');
-  expect(stubbed.gets.count).toBeGreaterThan(getsBefore);
+  await expect.poll(() => stubbed.gets.count).toBeGreaterThan(getsBefore);
   await expect(view.getByTestId(ids.profileSave)).toBeDisabled();
 });
 

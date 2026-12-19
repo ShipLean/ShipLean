@@ -61,7 +61,7 @@ export function PinRow({
       <button
         type="button"
         aria-pressed={on}
-        className="grid min-w-0 cursor-pointer gap-1 border-0 bg-transparent p-0 text-left text-ink"
+        className="grid min-w-0 cursor-pointer gap-1 border-0 bg-transparent p-0 text-left text-ink touch:min-h-[var(--touch-target)]"
         onClick={choose}
       >
         <span className="flex min-w-0 items-center gap-2 text-[length:var(--text-xs)] text-ink-muted">
