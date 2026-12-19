@@ -10,5 +10,6 @@ public sealed class DesignReviewServices : IServiceModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IDesignReviewGate, DesignReviewGate>();
+        services.AddSingleton<IDesignReviewEvents, DesignReviewEvents>();
     }
 }

@@ -21,6 +21,7 @@ public static class RouteAllowList
         new("PUT", "api/uploads/{token}", "An agent's curl has no session; the one-time URL token is the proof, and every token that is not live is 404."),
         new("PUT", "api/uploads/payloads/{token}", "An agent's curl has no session; the one-time URL token is the proof, and every token that is not live is 404."),
         new("POST", "api/uploads/demo", "An agent's curl has no session; the one-time URL token in the query is the proof, and every token that is not live is 404."),
+        new("PUT", "api/uploads/design", "An agent's curl has no session; the one-use URL token in the query is the proof, and every token that is not live is 404."),
         new("PUT", "api/uploads/video", "An agent's curl has no session; the one-time URL token in the query is the proof, and every token that is not live is 404."),
         new("PUT", "api/uploads/video/thumbnail", "An agent's curl has no session; the one-time URL token in the query is the proof, and every token that is not live is 404."),
         new("POST", "api/uploads/agent-log", "An agent's curl has no session; the one-use URL token in the query is the proof, and every token that is not live is 404."),
