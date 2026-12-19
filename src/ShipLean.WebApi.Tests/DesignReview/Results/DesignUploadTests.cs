@@ -173,6 +173,19 @@ public class DesignUploadTests : DesignResultsFixture
     }
 
     [Test]
+    public async Task Upload_WhenTheCommitFailsForAReasonAboutNoBatch_ShouldGiveTheTokenBackWhileTheBatchIsWorking()
+    {
+        var working = await StartWorkingAsync();
+        StageHook.BeforeCommit = () => throw new IOException("The attachment store is full.");
+
+        using var first = await UploadAsync(working.Token);
+        using var again = await UploadAsync(working.Token);
+
+        first.IsSuccessStatusCode.ShouldBeFalse();
+        ShouldBeHtmlOk(again);
+    }
+
+    [Test]
     public async Task Upload_WhenRefusedAfterANewerBatch_ShouldNotGiveTheTokenBack()
     {
         var working = await StartWorkingAsync();

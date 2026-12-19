@@ -7,6 +7,9 @@ namespace ShipLean.WebApi.Tests.DesignReview.Results;
 public sealed class StageHook
 {
     public Func<Task>? BeforeStage { get; set; }
+
+    // Runs just before CommitStagedAsync, and may throw as a full store or a dropped connection would.
+    public Func<Task>? BeforeCommit { get; set; }
 }
 
 // Wraps the real attachment store and runs the armed StageHook before each StageAsync, so a test can interleave an End and a Send with an upload without sleeping.
@@ -43,6 +46,14 @@ public sealed class HookedAttachmentStore(IAttachmentStore inner, StageHook hook
     public Task<AttachmentDto> SetDesignAsync(Guid id, bool design, CancellationToken cancellationToken = default)
         => inner.SetDesignAsync(id, design, cancellationToken);
 
-    public Task<IReadOnlyList<AttachmentDto>> CommitStagedAsync(Guid workItemId, IReadOnlyList<StagedAttachment> staged, Func<DbTransaction, CancellationToken, Task>? inTransaction = null, CancellationToken cancellationToken = default)
-        => inner.CommitStagedAsync(workItemId, staged, inTransaction, cancellationToken);
+    public async Task<IReadOnlyList<AttachmentDto>> CommitStagedAsync(Guid workItemId, IReadOnlyList<StagedAttachment> staged, Func<DbTransaction, CancellationToken, Task>? inTransaction = null, CancellationToken cancellationToken = default)
+    {
+        if (hook.BeforeCommit is { } run)
+        {
+            hook.BeforeCommit = null;
+            await run();
+        }
+
+        return await inner.CommitStagedAsync(workItemId, staged, inTransaction, cancellationToken);
+    }
 }

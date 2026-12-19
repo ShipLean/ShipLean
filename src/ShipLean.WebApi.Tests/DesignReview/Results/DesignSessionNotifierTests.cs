@@ -35,6 +35,45 @@ public class DesignSessionNotifierTests : DesignResultsFixture
     }
 
     [Test]
+    public async Task Activity_OfAWorkingDesignSession_ShouldRaiseNoBatchEvent([Values("thought")] string type)
+    {
+        var working = await StartWorkingAsync(1);
+        await ScalarAsync<int>("WITH u AS (UPDATE agent_session SET state = 'working' WHERE id = @session RETURNING 1) SELECT count(*)::int FROM u", new { session = working.Session });
+        var before = DesignEvents(working.Name).Count;
+
+        await ReportAsync(working.Session, type, "Looking at the page");
+
+        (await SessionStateAsync(working.Session)).ShouldBe("working");
+        DesignEvents(working.Name).Count.ShouldBe(before);
+    }
+
+    [Test]
+    public async Task Notifier_WhenAWorkingDesignSessionIsBeingStopped_ShouldRaiseTheBatchEvent()
+    {
+        var working = await StartWorkingAsync(1);
+        await ScalarAsync<int>("WITH u AS (UPDATE agent_session SET state = 'working', stop_requested_at = now() WHERE id = @session RETURNING 1) SELECT count(*)::int FROM u", new { session = working.Session });
+        var before = Raised(working.Name);
+        await using var scope = Host.Services.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<AgentSessionNotifier>().ChangedAsync(working.Session);
+
+        Raised(working.Name).ShouldBe(before + 1);
+    }
+
+    [Test]
+    public async Task ReplyHook_ShouldRaiseItsOwnBatchEventWithoutTheNotifier()
+    {
+        var working = await StartWorkingAsync(1);
+        var before = Raised(working.Name);
+        await using var scope = Host.Services.CreateAsyncScope();
+
+        // Called straight, so no AgentSessionNotifier event can be what satisfies this.
+        await scope.ServiceProvider.GetRequiredService<IDesignAgentResults>().ActivityAsync(working.Session, "error", "The agent's session failed", CancellationToken.None);
+
+        Raised(working.Name).ShouldBe(before + 1);
+    }
+
+    [Test]
     public async Task Stop_OfADesignSession_ShouldRaiseTheBatchEvent()
     {
         var working = await StartWorkingAsync(1);

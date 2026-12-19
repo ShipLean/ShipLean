@@ -86,17 +86,33 @@ public sealed class DesignUploads(
             throw;
         }
 
-        var stored = await attachments.CommitStagedAsync(grant.WorkItemId, [staged], async (transaction, ct) =>
+        IReadOnlyList<AttachmentDto> stored;
+        try
         {
-            var connection = (NpgsqlConnection)transaction.Connection!;
-            await connection.ExecuteAsync(new CommandDefinition(NoUploaderSql, new { attachmentId = staged.Id }, transaction, cancellationToken: ct));
-            // Only the batch the pre-check found, and only while it is working; if it moved on meanwhile nothing is stored.
-            var recorded = await connection.ExecuteAsync(new CommandDefinition(RecordSql, new { attachmentId = staged.Id, batchId }, transaction, cancellationToken: ct));
-            if (recorded == 0)
+            stored = await attachments.CommitStagedAsync(grant.WorkItemId, [staged], async (transaction, ct) =>
             {
-                throw ApiException.Validation(NoBatchMessage);
+                var connection = (NpgsqlConnection)transaction.Connection!;
+                await connection.ExecuteAsync(new CommandDefinition(NoUploaderSql, new { attachmentId = staged.Id }, transaction, cancellationToken: ct));
+                // Only the batch the pre-check found, and only while it is working; if it moved on meanwhile nothing is stored.
+                var recorded = await connection.ExecuteAsync(new CommandDefinition(RecordSql, new { attachmentId = staged.Id, batchId }, transaction, cancellationToken: ct));
+                if (recorded == 0)
+                {
+                    throw ApiException.Validation(NoBatchMessage);
+                }
+            }, cancellationToken);
+        }
+        catch
+        {
+            // A commit that fails for a reason that is not about the batch (no attachment space, a dropped connection) stores nothing, so while the batch is still working
+            // the link is given back for a retry; a batch that moved on (the recorded == 0 refusal included) keeps it used.
+            if (await IsWorkingAsync(batchId))
+            {
+                await tokens.ReleaseAsync(token, CancellationToken.None);
             }
-        }, cancellationToken);
+
+            throw;
+        }
+
         return stored.Single();
     }
 
