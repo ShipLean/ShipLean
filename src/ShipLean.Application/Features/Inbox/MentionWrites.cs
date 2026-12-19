@@ -7,9 +7,9 @@ using ShipLean.Contracts.Events;
 
 namespace ShipLean.Application.Features.Inbox;
 
-// IMentionWrites over comment_mention and design_comment_mention (a design mention can be marked seen, not replied to). A mention is found only when it is the current user's, and the user must be a Member of
-// its item's project; anything else is NotFound, the same as an unknown id. Each write locks the mention row in one
-// transaction; a reply publishes CommentsChanged after commit.
+// IMentionWrites over comment_mention and design_comment_mention (a design mention can be marked seen, not replied to). A mention
+// is found only when it is the current user's, and the user must be a Member of its item's project; anything else is NotFound,
+// the same as an unknown id. Each write locks the mention row in one transaction; a reply publishes CommentsChanged after commit.
 public sealed class MentionWrites(
     NpgsqlDataSource dataSource,
     ICurrentUser currentUser,

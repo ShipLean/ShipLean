@@ -50,7 +50,7 @@ public sealed class DesignMentionInboxSource(NpgsqlDataSource dataSource, TimePr
         return [.. mentions.Select(m => new InboxAskRow(m.WorkItemId, new InboxAskDto(
             InboxAskKind.Mention, "@", m.CreatedAt, DisplayDate.Relative(m.CreatedAt, clock.GetUtcNow(), viewerZone.Zone),
             m.AuthorId is { } author ? authors[author] : null, null, null, null,
-            new InboxMentionDto(m.MentionId, m.CommentId, MentionInboxSource.Excerpt(m.Body), new InboxMentionDesignDto(m.DesignName, m.RootId)),
+            new InboxMentionDto(m.MentionId, m.CommentId, InboxExcerpt.Of(m.Body), new InboxMentionDesignDto(m.DesignName, m.RootId)),
             null)))];
     }
 

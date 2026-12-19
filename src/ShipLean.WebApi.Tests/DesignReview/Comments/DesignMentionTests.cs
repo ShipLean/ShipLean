@@ -3,9 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dapper;
-using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
-using ShipLean.Application.Features.Inbox;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Inbox;
@@ -37,16 +34,21 @@ public class DesignMentionTests : ApiFixture
         return (await response.Content.ReadFromJsonAsync<DesignCommentDto>(JsonSerializerOptions.Web)).ShouldNotBeNull();
     }
 
-    private Task<IReadOnlyList<InboxAskRow>> TomsMentionsAsync()
-        => new DesignMentionInboxSource(Host.Services.GetRequiredService<NpgsqlDataSource>(), TimeProvider.System, new FixedViewerZone())
-            .OpenAsync(SeedIds.Users.Tom, SeedIds.Projects.Ship);
+    // Tom's Inbox as the phone reads it: GET api/projects/{ship}/inbox, so the registration, InboxReader and the wire shape are exercised.
+    private async Task<IReadOnlyList<InboxMentionDto>> TomsMentionsAsync()
+    {
+        using var response = await Api.ActingAs(TestUser.Of(SeedIds.Users.Tom)).GetAsync($"api/projects/{SeedIds.Projects.Ship}/inbox");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var inbox = (await response.Content.ReadFromJsonAsync<InboxDto>(WithEnums)).ShouldNotBeNull();
+        return [.. inbox.Items.Where(i => i.Key == "SHIP-104").SelectMany(i => i.Asks).Where(a => a.Kind == InboxAskKind.Mention).Select(a => a.Mention!)];
+    }
 
     [Test]
     public async Task Comment_WithAMention_ShouldReachTheirInbox()
     {
         var comment = await PostAsync(Base, Request("@Tom Okafor which option do you prefer?"));
 
-        var row = (await TomsMentionsAsync()).Select(r => r.Ask.Mention!).Single(m => m.CommentId == comment.Id);
+        var row = (await TomsMentionsAsync()).Single(m => m.CommentId == comment.Id);
         row.Design.ShouldBe(new InboxMentionDesignDto(DesignReviewSweepRows.DesignName, comment.Id));
         row.Excerpt.ShouldBe("@Tom Okafor which option do you prefer?");
     }
@@ -59,7 +61,7 @@ public class DesignMentionTests : ApiFixture
         var reply = await PostAsync($"{Base}/{root.Id}/replies", new DesignReplyRequest("@Tom Okafor over to you."));
 
         var replyId = reply.Replies.Single().Id;
-        var row = (await TomsMentionsAsync()).Select(r => r.Ask.Mention!).Single(m => m.CommentId == replyId);
+        var row = (await TomsMentionsAsync()).Single(m => m.CommentId == replyId);
         row.Design.ShouldBe(new InboxMentionDesignDto(DesignReviewSweepRows.DesignName, root.Id));
     }
 
@@ -76,21 +78,21 @@ public class DesignMentionTests : ApiFixture
     public async Task Seen_WhenDesignMention_ShouldMarkItSeenAndLeaveTheInbox()
     {
         var comment = await PostAsync(Base, Request("@Tom Okafor please look."));
-        var mention = (await TomsMentionsAsync()).Select(r => r.Ask.Mention!).Single(m => m.CommentId == comment.Id);
+        var mention = (await TomsMentionsAsync()).Single(m => m.CommentId == comment.Id);
 
         using var response = await Api.ActingAs(TestUser.Of(SeedIds.Users.Tom)).PostJsonAsync($"api/mentions/{mention.MentionId}/seen");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         await using var connection = await OpenDatabaseAsync();
         (await connection.QuerySingleAsync<string>("SELECT state FROM design_comment_mention WHERE id = @id", new { id = mention.MentionId })).ShouldBe("seen");
-        (await TomsMentionsAsync()).ShouldNotContain(r => r.Ask.Mention!.MentionId == mention.MentionId);
+        (await TomsMentionsAsync()).ShouldNotContain(r => r.MentionId == mention.MentionId);
     }
 
     [Test]
     public async Task Reply_WhenDesignMention_ShouldRefuseWithConflict()
     {
         var comment = await PostAsync(Base, Request("@Tom Okafor please look."));
-        var mention = (await TomsMentionsAsync()).Select(r => r.Ask.Mention!).Single(m => m.CommentId == comment.Id);
+        var mention = (await TomsMentionsAsync()).Single(m => m.CommentId == comment.Id);
 
         using var response = await Api.ActingAs(TestUser.Of(SeedIds.Users.Tom)).PostJsonAsync($"api/mentions/{mention.MentionId}/reply", new MentionReplyRequest("On it."));
 
@@ -107,21 +109,39 @@ public class DesignMentionTests : ApiFixture
         await connection.ExecuteAsync("UPDATE project SET design_review_enabled = false WHERE id = @id", new { id = SeedIds.Projects.Ship });
         try
         {
-            (await TomsMentionsAsync()).ShouldNotContain(r => r.Ask.Mention!.CommentId == comment.Id);
+            (await TomsMentionsAsync()).ShouldNotContain(r => r.CommentId == comment.Id);
         }
         finally
         {
             await connection.ExecuteAsync("UPDATE project SET design_review_enabled = true WHERE id = @id", new { id = SeedIds.Projects.Ship });
         }
 
-        (await TomsMentionsAsync()).ShouldContain(r => r.Ask.Mention!.CommentId == comment.Id);
+        (await TomsMentionsAsync()).ShouldContain(r => r.CommentId == comment.Id);
+    }
+
+    [Test]
+    public async Task Mention_WhenDesignIsOff_ShouldStayOutOfTheInbox()
+    {
+        var comment = await PostAsync(Base, Request("@Tom Okafor please look."));
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE project SET design_enabled = false WHERE id = @id", new { id = SeedIds.Projects.Ship });
+        try
+        {
+            (await TomsMentionsAsync()).ShouldNotContain(r => r.CommentId == comment.Id);
+        }
+        finally
+        {
+            await connection.ExecuteAsync("UPDATE project SET design_enabled = true WHERE id = @id", new { id = SeedIds.Projects.Ship });
+        }
+
+        (await TomsMentionsAsync()).ShouldContain(r => r.CommentId == comment.Id);
     }
 
     [Test]
     public async Task Answered_WhenDesignMentionSeen_ShouldListIt()
     {
         var comment = await PostAsync(Base, Request("@Tom Okafor please look."));
-        var mention = (await TomsMentionsAsync()).Select(r => r.Ask.Mention!).Single(m => m.CommentId == comment.Id);
+        var mention = (await TomsMentionsAsync()).Single(m => m.CommentId == comment.Id);
         using var seen = await Api.ActingAs(TestUser.Of(SeedIds.Users.Tom)).PostJsonAsync($"api/mentions/{mention.MentionId}/seen");
         seen.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 

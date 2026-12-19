@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Identity;
@@ -12,10 +11,8 @@ namespace ShipLean.Application.Features.Inbox;
 // The user's open @mentions: comment_mention rows for the user still open, on a comment that isn't archived, on an item not in
 // the Removed category, in a project the user is still a live member of. From is the comment's author and AgentName its agent
 // stamp; At is when the mention was made. Labels stay "@": the reader numbers them per item. Ordering is the reader's.
-public sealed partial class MentionInboxSource(NpgsqlDataSource dataSource, TimeProvider clock, IViewerZone viewerZone) : IInboxAskSource
+public sealed class MentionInboxSource(NpgsqlDataSource dataSource, TimeProvider clock, IViewerZone viewerZone) : IInboxAskSource
 {
-    private const string Ellipsis = "…";
-
     private const string OpenMentions =
         """
         m.user_id = @userId AND m.state = 'open' AND c.archived_at IS NULL
@@ -50,7 +47,7 @@ public sealed partial class MentionInboxSource(NpgsqlDataSource dataSource, Time
         return [.. mentions.Select(m => new InboxAskRow(m.WorkItemId, new InboxAskDto(
             InboxAskKind.Mention, "@", m.CreatedAt, DisplayDate.Relative(m.CreatedAt, clock.GetUtcNow(), viewerZone.Zone),
             m.AuthorId is { } author ? authors[author] : null, m.AgentName, null, null,
-            new InboxMentionDto(m.MentionId, m.CommentId, Excerpt(m.Body)), null)))];
+            new InboxMentionDto(m.MentionId, m.CommentId, InboxExcerpt.Of(m.Body)), null)))];
     }
 
     public async Task<IReadOnlyDictionary<Guid, int>> OpenCountsByProjectAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -70,30 +67,6 @@ public sealed partial class MentionInboxSource(NpgsqlDataSource dataSource, Time
             "SELECT EXISTS (SELECT 1 FROM comment_mention WHERE user_id = @userId)",
             new { userId }, cancellationToken: cancellationToken));
     }
-
-    // The comment as plain text on one line, at most InboxRules.ExcerptLength characters: a longer one is cut at the last word
-    // that fits with "…".
-    public static string Excerpt(string markdown)
-    {
-        var plain = Whitespace().Replace(Markdig.Markdown.ToPlainText(markdown), " ").Trim();
-        if (plain.Length <= InboxRules.ExcerptLength)
-        {
-            return plain;
-        }
-
-        var room = InboxRules.ExcerptLength - Ellipsis.Length;
-        var space = plain.LastIndexOf(' ', room);
-        var cut = space > 0 ? space : room;
-        if (char.IsHighSurrogate(plain[cut - 1]))
-        {
-            cut--;
-        }
-
-        return plain[..cut].TrimEnd() + Ellipsis;
-    }
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Whitespace();
 
     private sealed record Row(Guid MentionId, Guid CommentId, Guid WorkItemId, DateTimeOffset CreatedAt, string Body, Guid? AuthorId, string? AgentName);
 }

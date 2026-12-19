@@ -12,7 +12,7 @@ public sealed class DesignMentionRecorder(TimeProvider clock) : IDesignMentionRe
         DbTransaction transaction, Guid designCommentId, Guid workItemId, string body, Guid? authorUserId,
         CancellationToken cancellationToken = default)
     {
-        var mentioned = await MentionRecorder.FindAsync(transaction, workItemId, body, authorUserId, null, cancellationToken);
+        var mentioned = await MentionCandidates.FindAsync(transaction, workItemId, body, authorUserId, null, cancellationToken);
         if (mentioned.Count == 0)
         {
             return;

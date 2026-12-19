@@ -14,7 +14,7 @@ public sealed class MentionRecorder(TimeProvider clock) : IMentionRecorder
         DbTransaction transaction, Guid commentId, Guid workItemId, string body, Guid? authorUserId, string? agentName,
         CancellationToken cancellationToken = default)
     {
-        var mentioned = await FindAsync(transaction, workItemId, body, authorUserId, agentName, cancellationToken);
+        var mentioned = await MentionCandidates.FindAsync(transaction, workItemId, body, authorUserId, agentName, cancellationToken);
         await InsertAsync(transaction, commentId, workItemId, mentioned, cancellationToken);
     }
 
@@ -24,7 +24,7 @@ public sealed class MentionRecorder(TimeProvider clock) : IMentionRecorder
         DbTransaction transaction, Guid commentId, Guid workItemId, string newBody, Guid? authorUserId, string? agentName,
         CancellationToken cancellationToken = default)
     {
-        var mentioned = await FindAsync(transaction, workItemId, newBody, authorUserId, agentName, cancellationToken);
+        var mentioned = await MentionCandidates.FindAsync(transaction, workItemId, newBody, authorUserId, agentName, cancellationToken);
         await InsertAsync(transaction, commentId, workItemId, mentioned, cancellationToken);
         await transaction.Connection!.ExecuteAsync(new CommandDefinition(
             """
@@ -34,28 +34,6 @@ public sealed class MentionRecorder(TimeProvider clock) : IMentionRecorder
             new { commentId, now = clock.GetUtcNow(), mentioned = mentioned.ToArray() },
             transaction,
             cancellationToken: cancellationToken));
-    }
-
-    public static async Task<IReadOnlyList<Guid>> FindAsync(
-        DbTransaction transaction, Guid workItemId, string body, Guid? authorUserId, string? agentName, CancellationToken cancellationToken)
-    {
-        if (agentName is not null && agentName.StartsWith(MirroredComment.AgentNamePrefix, StringComparison.Ordinal))
-        {
-            return [];
-        }
-
-        var members = await transaction.Connection!.QueryAsync<MentionCandidate>(new CommandDefinition(
-            """
-            SELECT u.id AS UserId, u.name AS Name
-            FROM work_item w
-            JOIN project_member m ON m.project_id = w.project_id AND m.archived_at IS NULL
-            JOIN app_user u ON u.id = m.user_id
-            WHERE w.id = @workItemId
-            """,
-            new { workItemId },
-            transaction,
-            cancellationToken: cancellationToken));
-        return MentionText.Find(body, [.. members], agentName is null ? authorUserId : null);
     }
 
     private async Task InsertAsync(
