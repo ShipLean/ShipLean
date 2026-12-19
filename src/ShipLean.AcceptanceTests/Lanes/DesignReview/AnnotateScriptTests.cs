@@ -24,6 +24,9 @@ public class AnnotateScriptTests : DesignReviewSeededTest
     private static readonly string Design =
         "<!doctype html><html><body style=\"margin:0;font:16px sans-serif\">" +
         "<div id=\"opt-card\" data-testid=\"card\" data-name=\"Option card\" style=\"margin:40px;padding:20px;width:300px;border:1px solid #888\">Finish setting up <span data-testid=\"card-child\">card</span></div>" +
+        "<form id=\"q-form\" data-lavish-question=\"D4\" onsubmit=\"return false\" style=\"margin:40px\"><div id=\"opt-b\" data-name=\"Option B card\" style=\"padding:10px;width:240px;border:1px solid #888\">" +
+        "<h3 data-testid=\"opt-heading\" style=\"margin:0\">Only in Settings</h3><svg data-testid=\"opt-image\" width=\"60\" height=\"30\"><rect width=\"60\" height=\"30\" fill=\"#ccc\"/></svg>" +
+        "<label data-testid=\"opt-label\"><input type=\"radio\" name=\"D4\" value=\"b\" data-testid=\"opt-radio\"> B</label></div></form>" +
         "<p data-testid=\"para\" style=\"margin:40px\">Pick this exact sentence of words to quote.</p>" +
         "<form style=\"margin:40px\" onsubmit=\"return false\"><input type=\"radio\" name=\"r\" data-testid=\"radio\"> <a href=\"#top\" data-testid=\"link\">a link</a> " +
         "<button type=\"submit\" data-testid=\"submit\">Send</button></form>" +
@@ -70,6 +73,44 @@ public class AnnotateScriptTests : DesignReviewSeededTest
         anchor.GetProperty("snippet").GetString().ShouldStartWith("<div id=\"opt-card\"");
         picked.GetProperty("rect").GetProperty("x").GetDouble().ShouldBe(box.X, 1);
         picked.GetProperty("rect").GetProperty("w").GetDouble().ShouldBe(box.Width, 1);
+    }
+
+    [Test]
+    public async Task Click_WhenOnTheNonControlPartOfAnOptionCardInAQuestionForm_ShouldPickThatCard()
+    {
+        await OpenAsync();
+
+        await Page.GetByTestId("opt-heading").ClickAsync();
+
+        var picked = await WaitForAsync("m.type === 'picked'");
+        picked.GetProperty("anchor").GetProperty("selector").GetString().ShouldBe("div#opt-b > h3");
+        picked.GetProperty("anchor").GetProperty("name").GetString().ShouldBe("Option B card");
+    }
+
+    [Test]
+    public async Task Click_WhenOnAnOptionCardsImageInAQuestionForm_ShouldPickIt()
+    {
+        await OpenAsync();
+
+        await Page.GetByTestId("opt-image").ClickAsync();
+
+        var picked = await WaitForAsync("m.type === 'picked'");
+        picked.GetProperty("anchor").GetProperty("name").GetString().ShouldBe("Option B card");
+    }
+
+    [Test]
+    public async Task Click_WhenOnAnOptionCardsRadioOrLabel_ShouldSelectItAndNotPick()
+    {
+        await OpenAsync();
+
+        await Page.GetByTestId("opt-label").ClickAsync();
+        (await Page.GetByTestId("opt-radio").IsCheckedAsync()).ShouldBeTrue();
+        await Page.GetByTestId("opt-radio").ClickAsync();
+        await Page.GetByTestId("card").ClickAsync();
+
+        // The card click is the only pick: the label and the radio sent none.
+        await WaitForAsync("m.type === 'picked'");
+        (await Page.EvaluateAsync<int>("() => window.__msgs.filter(m => m.type === 'picked').length")).ShouldBe(1);
     }
 
     [Test]

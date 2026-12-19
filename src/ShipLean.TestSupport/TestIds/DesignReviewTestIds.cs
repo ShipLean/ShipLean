@@ -52,6 +52,7 @@ public static class DesignReviewTestIds
     public const string CommentsEmpty = "design-review-comments-empty";
     public const string OutdatedList = "design-review-outdated-list";
     public const string OutdatedRow = "design-review-outdated-row";
+    public const string ResolvedHeader = "design-review-resolved-header";
     public const string ResolvedToggle = "design-review-resolved-toggle";
     public const string PinAnchor = "design-review-pin-anchor";
     public const string PinReopen = "design-review-pin-reopen";
