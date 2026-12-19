@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using ShipLean.Application.Features.DesignReview;
+using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Errors;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Resolve;
@@ -14,7 +14,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.DesignReview;
 // A design under review, for an agent working on it over MCP: the answers people confirmed, every comment with its replies and whether it is resolved, and the asks the
 // page names. The tool stays listed when design review is off and refuses with design_review_disabled (a tool list has no project).
 [McpServerToolType]
-internal sealed class DesignReviewTool(ProjectResolver projects, DesignReviewPage page, CaptureSupport support)
+internal sealed class DesignReviewTool(ProjectResolver projects, IDesignReviewPage page, CaptureSupport support)
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
 

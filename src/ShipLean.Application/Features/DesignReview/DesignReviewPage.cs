@@ -20,7 +20,7 @@ public sealed class DesignReviewPage(
     IDesignCommentReads comments,
     IDesignAgentReads agent,
     TimeProvider clock,
-    IViewerZone viewerZone)
+    IViewerZone viewerZone) : IDesignReviewPage
 {
     private const string FeatureSql = "SELECT id, key, title FROM work_item WHERE project_id = @projectId AND type = 'feature' AND key = @itemKey";
 
