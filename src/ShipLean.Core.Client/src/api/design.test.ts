@@ -74,7 +74,9 @@ test('apiErrorCodes_ShouldIncludeDesignDisabled', () => {
 });
 
 test('apiErrorCodes_ShouldIncludeTheDesignReviewCodes', () => {
-  expect(apiErrorCodes).toEqual(expect.arrayContaining(['design_review_disabled', 'not_a_design', 'design_agent_busy']));
+  expect(apiErrorCodes).toEqual(
+    expect.arrayContaining(['design_review_disabled', 'not_a_design', 'design_agent_busy']),
+  );
 });
 
 describe('design client', () => {
