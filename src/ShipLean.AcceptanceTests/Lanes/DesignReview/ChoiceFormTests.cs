@@ -34,6 +34,32 @@ public class ChoiceFormTests : DesignReviewSeededTest
           <input type="text" name="t" value="Only the owner" data-testid="elsewhere-text">
           <button type="submit" data-testid="elsewhere-submit">Use this answer</button>
         </form>
+        <form data-testid="locked" data-lavish-question="D9">
+          <label><input type="radio" name="D9" value="a" data-testid="locked-a"> Offered</label>
+          <label><input type="radio" name="D9" value="b" disabled data-testid="locked-b"> Not offered</label>
+          <button type="submit">Queue answer D9</button>
+        </form>
+        <div data-lavish-question="D7" data-testid="wrapper"><form data-testid="wrapper-form"><button type="button" data-testid="wrapper-queue"
+          onclick="window.lavish.queuePrompt('D7: x', { element: this, queueKey: 'D7', text: 'Wrapped', data: { answer: 'w' } }); window.lavish.sendQueuedPrompts();">Queue</button></form></div>
+        <form data-testid="button-queue" data-lavish-question="D10">
+          <label><input type="radio" name="D10" value="a" checked> One</label>
+          <button type="submit" data-testid="button-queue-submit" onclick="window.lavish.queuePrompt('D10', { text: 'One', data: { question: 'D10', answer: 'a' } })">Queue answer D10</button>
+        </form>
+        <form data-testid="listened" data-lavish-question="D11">
+          <label><input type="radio" name="D11" value="a" checked> One</label>
+          <button type="submit" data-testid="listened-submit">Queue answer D11</button>
+        </form>
+        <form data-testid="windowed" data-lavish-question="D13">
+          <label><input type="radio" name="D13" value="a" checked> One</label>
+          <button type="submit" data-testid="windowed-submit">Queue answer D13</button>
+        </form>
+        <form data-testid="stray" action="https://example.invalid/post" method="post"><button type="submit" data-testid="stray-submit">Send</button></form>
+        <form data-testid="status" data-lavish-question="D12"><label><input type="radio" name="D12" value="a"> One</label><p role="status" data-testid="status-text">Pick one first.</p></form>
+        <script>
+          document.addEventListener('submit', e => { if (e.target.dataset.testid === 'listened') window.lavish.queuePrompt('D11', { text: 'One', data: { question: 'D11', answer: 'a' } }); }, true);
+          window.addEventListener('submit', e => { if (e.target.dataset.testid === 'windowed') window.lavish.queuePrompt('D13', { text: 'One', data: { question: 'D13', answer: 'a' } }); });
+          document.querySelector('[data-testid=stray]').addEventListener('submit', e => e.stopImmediatePropagation(), true);
+        </script>
         </body></html>
         """;
 
@@ -62,8 +88,7 @@ public class ChoiceFormTests : DesignReviewSeededTest
 
         await Page.GetByTestId("plain-submit").ClickAsync();
 
-        await Page.WaitForFunctionAsync("() => window.__choices.length > 0");
-        var sent = await SentAsync();
+        var sent = await SettledAsync();
         sent.Length.ShouldBe(1);
         sent[0].GetProperty("q").GetString().ShouldBe("D4");
         sent[0].GetProperty("value").GetString().ShouldBe("alternative:1");
@@ -78,8 +103,7 @@ public class ChoiceFormTests : DesignReviewSeededTest
 
         await Page.GetByTestId("scripted-submit").ClickAsync();
 
-        await Page.WaitForFunctionAsync("() => window.__choices.length > 0");
-        var sent = await SentAsync();
+        var sent = await SettledAsync();
         sent.Length.ShouldBe(1);
         sent[0].GetProperty("q").GetString().ShouldBe("D5");
         sent[0].GetProperty("label").GetString().ShouldBe("Welcome");
@@ -109,8 +133,7 @@ public class ChoiceFormTests : DesignReviewSeededTest
 
         await Page.GetByTestId("elsewhere-submit").ClickAsync();
 
-        await Page.WaitForFunctionAsync("() => window.__choices.length > 0");
-        var sent = await SentAsync();
+        var sent = await SettledAsync();
         sent.Length.ShouldBe(1);
         sent[0].GetProperty("q").GetString().ShouldBe("Q2");
         sent[0].GetProperty("value").GetString().ShouldBe("Only the owner");
@@ -131,6 +154,117 @@ public class ChoiceFormTests : DesignReviewSeededTest
         sent[0].GetProperty("q").GetString().ShouldBe("Q2");
         sent[0].GetProperty("value").GetString().ShouldBe("Admin");
         sent[0].GetProperty("label").GetString().ShouldBe("Admin");
+    }
+
+    [Test]
+    public async Task ChoiceForm_WhenItsSubmitButtonQueuesOnClick_ShouldSendOneChoice()
+    {
+        await OpenFrameAsync();
+
+        await Page.GetByTestId("button-queue-submit").ClickAsync();
+
+        (await SettledAsync()).Length.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task ChoiceForm_WhenPageListenersOnDocumentCaptureAndWindowQueue_ShouldSendOneChoiceEach()
+    {
+        await OpenFrameAsync();
+
+        await Page.GetByTestId("listened-submit").ClickAsync();
+        await Page.GetByTestId("windowed-submit").ClickAsync();
+
+        var sent = await SettledAsync();
+        sent.Select(m => m.GetProperty("q").GetString()).ShouldBe(["D11", "D13"], ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task QueuePrompt_WhenAskedOnAWrapperElement_ShouldFindItsQuestionAndNotThrow()
+    {
+        await OpenFrameAsync();
+
+        await Page.GetByTestId("wrapper-queue").ClickAsync();
+
+        var sent = await SettledAsync();
+        sent.Length.ShouldBe(1);
+        sent[0].GetProperty("q").GetString().ShouldBe("D7");
+    }
+
+    [Test]
+    public async Task ChoiceForm_WhenAFormWithoutAQuestionPointsElsewhere_ShouldStillSendNothingOffSite()
+    {
+        await OpenFrameAsync();
+        var url = Page.Url;
+        var offSite = new List<string>();
+        Page.Request += (_, request) => { if (request.Url.Contains("example.invalid", StringComparison.Ordinal)) offSite.Add(request.Url); };
+
+        await Page.EvaluateAsync("() => document.querySelector('[data-testid=stray]').requestSubmit()");
+
+        (await SettledAsync()).Length.ShouldBe(0);
+        Page.Url.ShouldBe(url);
+        offSite.ShouldBeEmpty();
+        (await Page.EvaluateAsync<string>("() => window.__marker")).ShouldBe("same page");
+    }
+
+    [Test]
+    public async Task Answers_WhenTheMapIsEmpty_ShouldNotChangeAnyFormsHeight()
+    {
+        await OpenFrameAsync();
+        var before = await Page.EvaluateAsync<double[]>("() => [...document.querySelectorAll('form')].map(f => f.getBoundingClientRect().height)");
+
+        await Page.EvaluateAsync("() => window.postMessage({ sl: 1, type: 'answers', answers: {} }, '*')");
+        await SettledAsync();
+
+        var after = await Page.EvaluateAsync<double[]>("() => [...document.querySelectorAll('form')].map(f => f.getBoundingClientRect().height)");
+        after.ShouldBe(before);
+        (await Page.EvaluateAsync<int>("() => document.querySelectorAll('[data-lavish-receipt]').length")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Answers_WhenDoneThenCleared_ShouldReEnableOnlyWhatItLockedAndRestoreThePagesStatusText()
+    {
+        await OpenFrameAsync();
+
+        await Page.EvaluateAsync("() => window.postMessage({ sl: 1, type: 'answers', answers: { D9: { value: 'a', label: 'Offered', done: true }, D12: { value: 'a', label: 'One', done: true } } }, '*')");
+        await Expect(Page.GetByTestId("locked-a")).ToBeDisabledAsync();
+        await Expect(Page.GetByTestId("status-text")).ToHaveTextAsync("Answered \u00b7 One");
+        await Page.EvaluateAsync("() => window.postMessage({ sl: 1, type: 'answers', answers: {} }, '*')");
+
+        await Expect(Page.GetByTestId("locked-a")).ToBeEnabledAsync();
+        await Expect(Page.GetByTestId("locked-b")).ToBeDisabledAsync();
+        await Expect(Page.GetByTestId("status-text")).ToHaveTextAsync("Pick one first.");
+    }
+
+    [Test]
+    public async Task Answers_WhenTheMapHoldsNoEntryForAFormNamedLikeAnObjectMember_ShouldNotTreatItAsAnswered()
+    {
+        await OpenFrameAsync();
+        await Page.EvaluateAsync("() => { document.querySelector('[data-testid=plain]').setAttribute('data-lavish-question', 'toString'); window.postMessage({ sl: 1, type: 'answers', answers: {} }, '*'); }");
+        await SettledAsync();
+
+        (await Page.EvaluateAsync<int>("() => document.querySelectorAll('[data-lavish-state]').length")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task QueuePrompt_WhenTheValueIsFarOverTheMessageCapInBytes_ShouldCutItToFitAndStillSend()
+    {
+        await OpenFrameAsync();
+
+        await Page.EvaluateAsync("() => window.lavish.queuePrompt('Q', { text: 'Big', data: { question: 'Q9', answer: '\u6f22'.repeat(9000) } })");
+
+        var sent = await SettledAsync();
+        sent.Length.ShouldBe(1);
+        (await Page.EvaluateAsync<int>("() => new TextEncoder().encode(JSON.stringify(window.__choices[0])).length")).ShouldBeLessThan(16 * 1024);
+        sent[0].GetProperty("value").GetString()!.Length.ShouldBeGreaterThan(1000);
+    }
+
+    // Waits for the choices to settle: a marker posted after two frames sits behind any late duplicate, so the count is final once it arrives.
+    private async Task<JsonElement[]> SettledAsync()
+    {
+        await Page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { window.postMessage({ sl: 1, type: 'choice', marker: true }, '*'); r(); })))");
+        await Page.WaitForFunctionAsync("() => window.__choices.some(m => m.marker)");
+        var all = await SentAsync();
+        return all.Where(m => !m.TryGetProperty("marker", out _)).ToArray();
     }
 
     private async Task<JsonElement[]> SentAsync() =>

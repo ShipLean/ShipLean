@@ -1,3 +1,4 @@
+// shiplean-frame: annotate
 // SHIP-2551 review frame, in-page annotation (C2, C3): picking, pins and part tracking. Adapted from the artifact SDK of lavish-axi 0.1.100
 // (MIT, Copyright (c) 2026 Kun Chen): the selector builder, the control bypass, the text-range selection and the shadow-root overlay.
 // Left out on purpose: the layout audit, the load token, attachments, Mermaid and table helpers, revisions and window.lavish.
