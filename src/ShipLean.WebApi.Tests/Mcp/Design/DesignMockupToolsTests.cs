@@ -21,6 +21,61 @@ public class DesignMockupToolsTests : McpFixture
     [OneTimeSetUp]
     public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());
 
+    private const string Html = "PGh0bWw+PGJvZHk+eDwvYm9keT48L2h0bWw+";
+
+    [Test]
+    public async Task AttachFile_WhenDesignTrue_ShouldMarkIt()
+    {
+        var key = await FeatureAsync();
+
+        var result = await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"d.html","content_type":"text/html","base64":"{{Html}}","design":true}""");
+
+        result.GetProperty("design").GetBoolean().ShouldBeTrue();
+        (await DesignMarkAsync(result.GetProperty("attachment_id").GetGuid())).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task AttachFile_WhenUploadedThroughTheLink_ShouldKeepTheDesignMark()
+    {
+        var key = await FeatureAsync();
+        var reply = await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"u.html","content_type":"text/html","design":true}""");
+        var path = new Uri(reply.GetProperty("upload_url").GetString()!).AbsolutePath;
+
+        using var response = await Client.PutAsync(path, new ByteArrayContent(Convert.FromBase64String(Html)));
+
+        response.EnsureSuccessStatusCode();
+        await using var connection = await OpenDatabaseAsync();
+        var marked = await connection.QuerySingleAsync<bool>(
+            "SELECT a.design FROM attachment a JOIN work_item w ON w.id = a.work_item_id WHERE a.name = 'u.html' AND a.archived_at IS NULL AND w.key = @key", new { key });
+        marked.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task MarkAttachment_WhenDesign_ShouldMarkWithoutTouchingTheFile()
+    {
+        var key = await FeatureAsync();
+        var added = await ToolAsync("attach_file", $$"""{"feature":"{{key}}","name":"m.html","content_type":"text/html","base64":"{{Html}}"}""");
+        var id = added.GetProperty("attachment_id").GetGuid();
+
+        var result = await ToolAsync("mark_attachment", $$"""{"item":"{{key}}","names":["m.html"],"design":true}""");
+
+        var line = result.GetProperty("results").EnumerateArray().Single();
+        (line.GetProperty("status").GetString(), line.GetProperty("design").GetBoolean(), line.GetProperty("screen_mockup").GetBoolean()).ShouldBe(("marked", true, false));
+        (await DesignMarkAsync(id)).ShouldBeTrue();
+        await using var connection = await OpenDatabaseAsync();
+        (await connection.QuerySingleAsync<int>("SELECT count(*) FROM attachment WHERE work_item_id = (SELECT work_item_id FROM attachment WHERE id = @id) AND name = 'm.html'", new { id })).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task MarkAttachment_WhenNeitherMarkGiven_ShouldBeValidation()
+    {
+        var key = await FeatureAsync();
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), "mark_attachment", $$"""{"item":"{{key}}","names":["m.html"]}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+    }
+
     [Test]
     public async Task AttachFile_WhenScreenMockupTrue_ShouldMarkIt()
     {
@@ -164,5 +219,11 @@ public class DesignMockupToolsTests : McpFixture
     {
         await using var connection = await OpenDatabaseAsync();
         return await connection.QuerySingleAsync<bool>("SELECT screen_mockup FROM attachment WHERE id = @attachmentId", new { attachmentId });
+    }
+
+    private async Task<bool> DesignMarkAsync(Guid attachmentId)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        return await connection.QuerySingleAsync<bool>("SELECT design FROM attachment WHERE id = @attachmentId", new { attachmentId });
     }
 }

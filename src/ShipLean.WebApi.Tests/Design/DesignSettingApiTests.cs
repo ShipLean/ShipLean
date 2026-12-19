@@ -32,12 +32,12 @@ public class DesignSettingApiTests : ApiFixture
     private async Task<ProjectSettingsDto> LoadAsync(ArrangedProject project)
         => await Api.GetAsync<ProjectSettingsDto>($"api/projects/{project.Id}/settings");
 
-    private Task<HttpResponseMessage> PutAsync(ArrangedProject project, ProjectSettingsDto loaded, bool? designEnabled, ApiClient? api = null)
+    private Task<HttpResponseMessage> PutAsync(ArrangedProject project, ProjectSettingsDto loaded, bool? designEnabled, ApiClient? api = null, bool? designReviewEnabled = null)
         => (api ?? Api).PutJsonAsync(
             $"api/projects/{project.Id}/settings",
             JsonSerializer.SerializeToElement(
                 new ProjectSettingsRequest(
-                    new ProjectGeneralRequest(loaded.General.Key, loaded.General.Name, loaded.General.Description, loaded.General.WorkingDays) { DesignEnabled = designEnabled },
+                    new ProjectGeneralRequest(loaded.General.Key, loaded.General.Name, loaded.General.Description, loaded.General.WorkingDays) { DesignEnabled = designEnabled, DesignReviewEnabled = designReviewEnabled },
                     [.. loaded.Members.Select(m => new MemberPut(m.Email, m.Role))],
                     loaded.Sprints,
                     new StateChanges([], [], [], [])),
@@ -58,6 +58,31 @@ public class DesignSettingApiTests : ApiFixture
         using var off = await PutAsync(project, loaded, false);
         off.StatusCode.ShouldBe(HttpStatusCode.OK, await off.Content.ReadAsStringAsync());
         (await LoadAsync(project)).General.DesignEnabled.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Settings_WhenDesignReviewTurnedOn_ShouldShowInTheShellSummary()
+    {
+        var project = await ArrangeAsync();
+
+        using var on = await PutAsync(project, await LoadAsync(project), true, designReviewEnabled: true);
+
+        on.StatusCode.ShouldBe(HttpStatusCode.OK, await on.Content.ReadAsStringAsync());
+        (await LoadAsync(project)).General.DesignReviewEnabled.ShouldBeTrue();
+        (await Api.GetAsync<List<ProjectSummaryDto>>("api/projects")).Single(p => p.Id == project.Id).DesignReviewEnabled.ShouldBeTrue();
+        Recorder.Events.Count(e => e.Name == UsageEventNames.DesignReviewSettingChanged && e.ProjectId == project.Id).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Settings_WhenDesignOff_ShouldRefuseTurningDesignReviewOn()
+    {
+        var project = await ArrangeAsync();
+
+        using var response = await PutAsync(project, await LoadAsync(project), false, designReviewEnabled: true);
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        (error.Code, error.Field).ShouldBe((ApiErrorCodes.Validation, "designReviewEnabled"));
+        (await LoadAsync(project)).General.DesignReviewEnabled.ShouldBeFalse();
     }
 
     [Test]
