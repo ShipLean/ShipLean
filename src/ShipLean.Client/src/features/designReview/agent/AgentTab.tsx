@@ -1,4 +1,62 @@
-// TODO: placeholder until the Agent tab (the session's state, the next batch, Send and Stop) replaces it.
+import { useReview } from '../reviewState';
+import { designReviewTestIds as ids } from '../testIds';
+import { BatchHistory } from './BatchHistory';
+import { EndButton } from './EndButton';
+import { NextBatchForm } from './NextBatchForm';
+import { WorkingSection } from './WorkingSection';
+
+// The design's agent (D16): what goes in the next batch, Send, and while it works what is with it and what came too late.
+// The tab exists only when `review.agent` is set. The relay's message and the parser's reason are shown as text only.
 export function AgentTab() {
-  return null;
+  const { review } = useReview();
+  const agent = review.agent;
+  if (agent === null) return null;
+  const working = agent.state === 'working';
+
+  return (
+    <div data-testid={ids.agentState} data-state={agent.state} className="grid gap-2 p-3">
+      {working ? (
+        <WorkingSection agent={agent} />
+      ) : (
+        <>
+          {agent.state === 'refused' && (
+            <div
+              data-testid={ids.agentStateRefused}
+              role="alert"
+              className="rounded-control border-l-[3px] border-alert bg-alert/10 px-2.5 py-2 text-[length:var(--text-sm)]"
+            >
+              <b>The agent didn’t take this batch.</b>{' '}
+              <span data-testid={ids.agentDetail} className="break-words">
+                {agent.detail}
+              </span>{' '}
+              Nothing was lost.
+            </div>
+          )}
+          {agent.state === 'failed' && (
+            <div
+              data-testid={ids.agentStateFailed}
+              role="alert"
+              className="rounded-control border-l-[3px] border-alert bg-alert/10 px-2.5 py-2 text-[length:var(--text-sm)]"
+            >
+              <span data-testid={ids.agentDetail} className="break-words">
+                {agent.detail}
+              </span>
+            </div>
+          )}
+          {agent.state === 'waiting' && (
+            <div className="flex min-w-0 items-center gap-2 text-[length:var(--text-sm)]">
+              <span aria-hidden className="size-2 flex-none rounded-full bg-ink-muted" />
+              <b data-testid={ids.agentStateWaiting} className="font-semibold">
+                Claude Code is waiting
+              </b>
+              <span className="text-[length:var(--text-xs)] text-ink-muted">nothing running</span>
+              <EndButton label="End session" testId={ids.agentEnd} />
+            </div>
+          )}
+          <NextBatchForm agent={agent} />
+          <BatchHistory batches={agent.batches} />
+        </>
+      )}
+    </div>
+  );
 }
