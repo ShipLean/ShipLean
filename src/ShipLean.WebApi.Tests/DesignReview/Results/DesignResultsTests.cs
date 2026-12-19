@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Net;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Agents;
@@ -197,6 +198,17 @@ public class DesignResultsTests : DesignResultsFixture
     }
 
     [Test]
+    public async Task Response_OfADesignSession_ShouldNotPostOnTheFeature()
+    {
+        var working = await StartWorkingAsync(1);
+        var before = await FeatureCommentsAsync();
+
+        await ReportAsync(working.Session, "response", "Stopped.");
+
+        (await FeatureCommentsAsync()).ShouldBe(before);
+    }
+
+    [Test]
     public async Task Elicitation_WhenNoBatchIsWorking_ShouldStoreNothing()
     {
         var working = await StartWorkingAsync(1);
@@ -206,5 +218,99 @@ public class DesignResultsTests : DesignResultsFixture
 
         (await RepliesAsync(working.Comments[0])).ShouldBeEmpty();
         (await CommentRowAsync(working.Comments[0])).Resolved.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Elicitation_WhoseTextQuotesARefusal_ShouldBeTheAgentsTurnNotARefusal()
+    {
+        var working = await StartWorkingAsync(1);
+        var quoted = $"The page says:\n\n{RefusalText}\n\n{ReplyBlock((working.Comments[0], false, "Kept."))}";
+
+        await ReportAsync(working.Session, "elicitation", quoted);
+
+        (await BatchRowAsync(working.Batch.Id)).State.ShouldBe("returned");
+        (await RepliesAsync(working.Comments[0])).ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task Elicitation_WhenTheDesignWasUnmarkedMidBatch_ShouldFailTheBatchWithADetailAndNotThrow()
+    {
+        var working = await StartWorkingAsync(1);
+        await ScalarAsync<int>("WITH u AS (UPDATE attachment SET design = false WHERE work_item_id = @item AND name = @name RETURNING 1) SELECT count(*)::int FROM u", new { item = SeedIds.DesignReview.Feature, name = working.Name });
+
+        await ReportAsync(working.Session, "elicitation", ReplyBlock((working.Comments[0], true, "Done.")));
+
+        var batch = await BatchRowAsync(working.Batch.Id);
+        batch.State.ShouldBe("failed");
+        batch.Detail.ShouldNotBeNull().ShouldContain("unmarked or archived");
+        (await RepliesAsync(working.Comments[0])).ShouldBeEmpty();
+        (await SessionStateAsync(working.Session)).ShouldBe("inputRequired");
+    }
+
+    [Test]
+    public async Task Elicitation_WithAReplyBlock_ShouldRaiseTheBatchAndCommentEvents()
+    {
+        var working = await StartWorkingAsync(1);
+        var before = DesignEvents(working.Name).Count;
+
+        await ReportAsync(working.Session, "elicitation", ReplyBlock((working.Comments[0], true, "Done.")));
+
+        var raised = DesignEvents(working.Name).Skip(before).Select(e => e.Change).ToList();
+        raised.ShouldContain(DesignReviewChange.Batch);
+        raised.ShouldContain(DesignReviewChange.Comments);
+    }
+
+    [Test]
+    public async Task Elicitation_WithNoRepliesStored_ShouldRaiseOnlyTheBatchEvent()
+    {
+        var working = await StartWorkingAsync(1);
+        var before = DesignEvents(working.Name).Count;
+
+        await ReportAsync(working.Session, "elicitation", "No block here.");
+
+        var raised = DesignEvents(working.Name).Skip(before).Select(e => e.Change).Where(c => c != DesignReviewChange.Version).ToList();
+        raised.ShouldContain(DesignReviewChange.Batch);
+        raised.ShouldNotContain(DesignReviewChange.Comments);
+    }
+
+    [Test]
+    public async Task Elicitation_WithRepliesForACommentOnAnotherDesignOrFeature_ShouldDropThem()
+    {
+        var working = await StartWorkingAsync(1);
+        var (otherName, otherAttachment) = await ArrangeDesignAsync();
+        var onOtherDesign = await AddCommentAsync(otherName, otherAttachment, "Another design");
+        var otherFeature = await ScalarAsync<Guid>("SELECT id FROM work_item WHERE type = 'feature' AND id <> @item LIMIT 1", new { item = SeedIds.DesignReview.Feature });
+        var onOtherFeature = Guid.NewGuid();
+        await ScalarAsync<int>(
+            """
+            WITH c AS (INSERT INTO design_comment (id, work_item_id, design_name, attachment_id, author_id, body, selector, quote, snippet, created_at, batch_id)
+            SELECT @id, @feature, @name, @attachment, @user, 'Other feature', '#x', 'x', '<i></i>', now(), @batch RETURNING 1) SELECT count(*)::int FROM c
+            """,
+            new { id = onOtherFeature, feature = otherFeature, name = working.Name, attachment = working.Attachment, user = SeedIds.Users.Joel, batch = working.Batch.Id });
+
+        await ReportAsync(working.Session, "elicitation", ReplyBlock((working.Comments[0], false, "Kept."), (onOtherDesign, true, "No."), (onOtherFeature, true, "No.")));
+
+        (await RepliesAsync(working.Comments[0])).ShouldHaveSingleItem();
+        (await RepliesAsync(onOtherDesign)).ShouldBeEmpty();
+        (await RepliesAsync(onOtherFeature)).ShouldBeEmpty();
+        (await CommentRowAsync(onOtherDesign)).Resolved.ShouldBeFalse();
+        (await CommentRowAsync(onOtherFeature)).Resolved.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Upload_ShouldRaiseTheVersionEventAndTrackVersionReturned()
+    {
+        var working = await StartWorkingAsync(1);
+        var usage = (ShipLean.TestSupport.Usage.RecordingUsageEvents)Host.Services.GetRequiredService<ShipLean.Contracts.Usage.IUsageEvents>();
+        usage.Clear();
+        var before = DesignEvents(working.Name).Count;
+
+        using var response = await UploadAsync(working.Token);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        DesignEvents(working.Name).Skip(before).ShouldContain(e => e.Change == DesignReviewChange.Version);
+        var tracked = usage.Events.Where(e => e.Name == ShipLean.Contracts.Usage.UsageEventNames.DesignReviewVersionReturned).ShouldHaveSingleItem();
+        tracked.Outcome.ShouldBe(ShipLean.Contracts.Usage.UsageOutcome.Ok);
+        tracked.ProjectId.ShouldBe(SeedIds.Projects.Ship);
     }
 }

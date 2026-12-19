@@ -1,7 +1,13 @@
 using System.Net;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ShipLean.Application.Events;
+using ShipLean.Contracts.Events;
+using ShipLean.WebApi.Tests.Demos;
+using ShipLean.Application.Features.WorkItemDetails.Attachments;
 using ShipLean.Application.Storage;
+using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.TestSupport.Fixtures;
@@ -22,7 +28,21 @@ public abstract class DesignResultsFixture : DesignBatchFixture
     {
         base.ConfigureTestServices!(services);
         services.AddSingleton(new AttachmentLimits(FileLimit));
+        services.AddSingleton(StageHook);
+        services.RemoveAll<IProjectEvents>();
+        services.AddSingleton<IProjectEvents>(provider => Events = new TeeProjectEvents(ActivatorUtilities.CreateInstance<InMemoryProjectEvents>(provider)));
+        services.AddScoped<IAttachmentStore>(sp => new HookedAttachmentStore(sp.GetRequiredService<AttachmentStore>(), sp.GetRequiredService<StageHook>()));
     };
+
+    // The host's bus with each publish noted at once.
+    private TeeProjectEvents Events { get; set; } = null!;
+
+    protected IReadOnlyList<DesignReviewChanged> DesignEvents(string name) => Events.Published.OfType<DesignReviewChanged>().Where(e => e.DesignName == name).ToList();
+
+    protected StageHook StageHook { get; } = new();
+
+    [SetUp]
+    public void ResetStageHook() => StageHook.BeforeStage = null;
 
     protected sealed record Working(string Name, Guid Attachment, Guid Session, DesignBatchDto Batch, IReadOnlyList<Guid> Comments, string Token);
 

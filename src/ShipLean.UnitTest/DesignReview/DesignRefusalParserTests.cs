@@ -25,14 +25,15 @@ public class DesignRefusalParserTests
         failure.ShouldBeNull();
     }
 
-    [Test]
-    public void TryParse_WithTwoBlocks_ShouldFail()
+    [TestCase("The agent says:\n```shiplean-design-refusal\n{\"reason\":\"notAllowed\",\"message\":\"No.\"}\n```")]
+    [TestCase("```shiplean-design-refusal\n{\"reason\":\"notAllowed\",\"message\":\"No.\"}\n```\nAnd then I carried on.")]
+    [TestCase("```shiplean-design-refusal\n{\"reason\":\"notAllowed\",\"message\":\"No.\"}\n```\n\n```shiplean-design-refusal\n{\"reason\":\"notAllowed\",\"message\":\"No.\"}\n```")]
+    public void TryParse_WithTextAroundOrBesideTheBlock_ShouldNotBeARefusalAndNotFail(string text)
     {
-        var one = Block("""{"reason":"notAllowed","message":"No."}""");
+        DesignRefusalParser.TryParse(text, out var message, out var failure).ShouldBeFalse();
 
-        DesignRefusalParser.TryParse(one + "\n\n" + one, out _, out var failure).ShouldBeFalse();
-
-        failure.ShouldNotBeNull().ShouldContain("2 shiplean-design-refusal blocks");
+        message.ShouldBeNull();
+        failure.ShouldBeNull();
     }
 
     [TestCase("""{"reason":"notAllowed""", "not valid JSON")]

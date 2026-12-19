@@ -19,9 +19,11 @@ public sealed class DesignReplyCommands(IProjectAccess access, IDesignReviewGate
     {
         await access.RequireAsync(projectId, ProjectRole.Member, cancellationToken);
         await gate.RequireEnabledAsync(projectId, cancellationToken);
-        if (reply.Replies.Count == 0)
+        var items = reply.Replies;
+        if (items.Count == 0 || items.Count > DesignReviewLimits.BatchItems || items.Any(i => i.Comment == Guid.Empty || i.Reply.Length == 0 || i.Reply.Length > DesignReviewLimits.CommentBody)
+            || items.Select(i => i.Comment).Distinct().Count() != items.Count)
         {
-            throw ApiException.Validation("Send at least one reply.", "replies");
+            throw ApiException.Validation($"Each reply needs a comment id (once each) and a reply of 1 to {DesignReviewLimits.CommentBody} characters; send 1 to {DesignReviewLimits.BatchItems}.", "replies");
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);

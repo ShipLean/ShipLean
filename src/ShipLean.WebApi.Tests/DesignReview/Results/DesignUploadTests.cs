@@ -106,7 +106,7 @@ public class DesignUploadTests : DesignResultsFixture
 
         using var response = await UploadAsync(working.Token, System.Text.Encoding.UTF8.GetBytes(body));
 
-        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Error.ShouldBe("The design must be an HTML page.");
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Error.ShouldBe("The design must be a UTF-8 HTML page.");
         (await UploadAsync(working.Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
@@ -147,6 +147,46 @@ public class DesignUploadTests : DesignResultsFixture
 
         (await ApiClient.ReadApiErrorAsync(older, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
         current.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    // End, then Send again, between the pre-check and the commit: the old session's link must not land on the new batch.
+    private async Task EndAndSendAgainAsync(Working working)
+    {
+        using var end = await Api.PostJsonAsync(EndUrl, new DesignSessionEndRequest(working.Name));
+        end.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await EndSessionRowAsync(working.Session);
+        await QueueSessionAsync(working.Name);
+        await SendAsync(working.Name, working.Comments);
+    }
+
+    [Test]
+    public async Task Upload_WhenANewerBatchStartedDuringTheUpload_ShouldRefuseAndStoreNothing()
+    {
+        var working = await StartWorkingAsync();
+        StageHook.BeforeStage = () => EndAndSendAgainAsync(working);
+
+        using var response = await UploadAsync(working.Token);
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Error.ShouldContain("no batch with the agent");
+        (await ScalarAsync<int>("SELECT count(*)::int FROM attachment WHERE work_item_id = @item AND name = @name", new { item = SeedIds.DesignReview.Feature, name = working.Name })).ShouldBe(1);
+        (await ScalarAsync<int>("SELECT count(*)::int FROM design_batch WHERE work_item_id = @item AND design_name = @name AND state = 'working' AND returned_attachment_id IS NOT NULL", new { item = SeedIds.DesignReview.Feature, name = working.Name })).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Upload_WhenRefusedAfterANewerBatch_ShouldNotGiveTheTokenBack()
+    {
+        var working = await StartWorkingAsync();
+        StageHook.BeforeStage = async () =>
+        {
+            await EndAndSendAgainAsync(working);
+            throw new IOException("The connection was closed.");
+        };
+
+        using var first = await UploadAsync(working.Token);
+        using var again = await UploadAsync(working.Token);
+
+        first.IsSuccessStatusCode.ShouldBeFalse();
+        (await ApiClient.ReadApiErrorAsync(again, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
     }
 
     [Test]

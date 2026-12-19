@@ -16,8 +16,8 @@ using ShipLean.Contracts.Errors;
 namespace ShipLean.Application.Features.DesignReview;
 
 // PUT api/uploads/design?token=: an agent's `curl -T` of the next version (C5). Anonymous: the designUpload token is the credential, and any token that is not live answers the same
-// 404. The request acts as the token's user, then access and the gate run as for any other route; the token is claimed before a byte of the body is read and given back on any
-// failure, so only one PUT wins and a failed one can be retried. Refused unless the design has a batch working (a newer batch revokes older links, C5) and the body is HTML
+// 404. The request acts as the token's user, then access and the gate run as for any other route; the token is claimed before a byte of the body is read; only a failure of the body, while the same batch is still working, gives it back, so only one PUT wins and a
+// failed one can be retried. Refused unless the design has a batch working (a newer batch revokes older links, C5) and the body is HTML
 // within the file limit. The name comes from the token only. The new version is attributed to the agent and has no human uploader, so a person commenting on it is not "the
 // uploader" (E2's by_uploader). The batch records the version it returned in the same transaction that stores it; it stays working until the agent ends its turn (the reply).
 [RegisterPerRequest]
@@ -26,7 +26,9 @@ public sealed class DesignUploads(
     IDesignSessions sessions, TimeProvider clock)
 {
     public const string Via = "design_upload";
-    public const string NotHtmlMessage = "The design must be an HTML page.";
+    public const string NotHtmlMessage = "The design must be a UTF-8 HTML page.";
+
+    private const string NoBatchMessage = "This design has no batch with the agent, so there is nothing to return a version for.";
 
     private const int SniffBytes = 1024;
     private const int BufferSize = 16 * 1024;
@@ -59,23 +61,53 @@ public sealed class DesignUploads(
             throw NotValid();
         }
 
-        try
-        {
-            var stored = await StoreAsync(grant, request, cancellationToken);
-            return new DesignUploaded(stored, projectId, grant.UserId);
-        }
-        catch
-        {
-            await tokens.ReleaseAsync(token, CancellationToken.None);
-            throw;
-        }
+        var stored = await StoreAsync(token, grant, request, cancellationToken);
+        return new DesignUploaded(stored, projectId, grant.UserId);
     }
 
     private static ApiException NotValid() => ApiException.NotFound("That upload link is not valid.");
 
-    private async Task<AttachmentDto> StoreAsync(TransferGrant grant, HttpRequest request, CancellationToken cancellationToken)
+    private async Task<AttachmentDto> StoreAsync(string token, TransferGrant grant, HttpRequest request, CancellationToken cancellationToken)
     {
-        await RequireWorkingBatchAsync(grant, cancellationToken);
+        var batchId = await RequireWorkingBatchAsync(grant, cancellationToken);
+        StagedAttachment staged;
+        try
+        {
+            staged = await StageBodyAsync(grant, request, cancellationToken);
+        }
+        catch
+        {
+            // Only a failure of the body gives the token back, and only while the batch it was issued for is still working: after an End or a newer batch the link stays used.
+            if (await IsWorkingAsync(batchId))
+            {
+                await tokens.ReleaseAsync(token, CancellationToken.None);
+            }
+
+            throw;
+        }
+
+        var stored = await attachments.CommitStagedAsync(grant.WorkItemId, [staged], async (transaction, ct) =>
+        {
+            var connection = (NpgsqlConnection)transaction.Connection!;
+            await connection.ExecuteAsync(new CommandDefinition(NoUploaderSql, new { attachmentId = staged.Id }, transaction, cancellationToken: ct));
+            // Only the batch the pre-check found, and only while it is working; if it moved on meanwhile nothing is stored.
+            var recorded = await connection.ExecuteAsync(new CommandDefinition(RecordSql, new { attachmentId = staged.Id, batchId }, transaction, cancellationToken: ct));
+            if (recorded == 0)
+            {
+                throw ApiException.Validation(NoBatchMessage);
+            }
+        }, cancellationToken);
+        return stored.Single();
+    }
+
+    private async Task<bool> IsWorkingAsync(Guid batchId)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(CancellationToken.None);
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition("SELECT EXISTS (SELECT 1 FROM design_batch WHERE id = @batchId AND state = 'working')", new { batchId }, cancellationToken: CancellationToken.None));
+    }
+
+    private async Task<StagedAttachment> StageBodyAsync(TransferGrant grant, HttpRequest request, CancellationToken cancellationToken)
+    {
         if (request.ContentLength > limits.MaxBytes)
         {
             throw ApiException.Validation(limits.FileTooLargeMessage);
@@ -94,29 +126,21 @@ public sealed class DesignUploads(
             throw ApiException.Validation(NotHtmlMessage);
         }
 
-        var staged = await attachments.StageAsync(
+        return await attachments.StageAsync(
             grant.WorkItemId, grant.Name, grant.ContentType, body, new AttachmentSource(grant.AgentStamp, Via), cancellationToken: cancellationToken, design: true);
-        var stored = await attachments.CommitStagedAsync(grant.WorkItemId, [staged], async (transaction, ct) =>
-        {
-            var connection = (NpgsqlConnection)transaction.Connection!;
-            var batchId = await WorkingBatchAsync(connection, (NpgsqlTransaction)transaction, grant, ct);
-            await connection.ExecuteAsync(new CommandDefinition(NoUploaderSql, new { attachmentId = staged.Id }, transaction, cancellationToken: ct));
-            await connection.ExecuteAsync(new CommandDefinition(RecordSql, new { attachmentId = staged.Id, batchId }, transaction, cancellationToken: ct));
-        }, cancellationToken);
-        return stored.Single();
     }
 
     // A batch whose session is gone is failed first, so the design only counts as working while its session is live.
-    private async Task RequireWorkingBatchAsync(TransferGrant grant, CancellationToken cancellationToken)
+    private async Task<Guid> RequireWorkingBatchAsync(TransferGrant grant, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await DesignBatchSettling.SettleAsync(connection, null, sessions, grant.WorkItemId, grant.Name, clock.GetUtcNow(), cancellationToken);
-        await WorkingBatchAsync(connection, null, grant, cancellationToken);
+        return await WorkingBatchAsync(connection, grant, cancellationToken);
     }
 
-    private static async Task<Guid> WorkingBatchAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, TransferGrant grant, CancellationToken cancellationToken)
-        => await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(WorkingSql, new { featureId = grant.WorkItemId, name = grant.Name }, transaction, cancellationToken: cancellationToken))
-            ?? throw ApiException.Validation("This design has no batch with the agent, so there is nothing to return a version for.");
+    private static async Task<Guid> WorkingBatchAsync(NpgsqlConnection connection, TransferGrant grant, CancellationToken cancellationToken)
+        => await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(WorkingSql, new { featureId = grant.WorkItemId, name = grant.Name }, cancellationToken: cancellationToken))
+            ?? throw ApiException.Validation(NoBatchMessage);
 
     // The first non-blank byte after an optional byte order mark is "<" and the first kilobyte has no NUL: an HTML page, not a picture or a binary.
     private static bool LooksLikeHtml(ArraySegment<byte> head)

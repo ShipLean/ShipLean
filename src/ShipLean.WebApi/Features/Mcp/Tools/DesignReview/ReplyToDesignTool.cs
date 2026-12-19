@@ -33,12 +33,6 @@ internal sealed class ReplyToDesignTool(ProjectResolver projects, IDesignReplyCo
         }
 
         var items = (replies ?? []).Select(r => new DesignAgentReplyItem(r.Comment, r.Changed, r.Reply?.Trim() ?? string.Empty)).ToList();
-        if (items.Any(i => i.Comment == Guid.Empty || i.Reply.Length == 0 || i.Reply.Length > DesignReviewLimits.CommentBody)
-            || items.Select(i => i.Comment).Distinct().Count() != items.Count || items.Count > DesignReviewLimits.BatchItems)
-        {
-            throw ApiException.Validation($"Each reply needs a comment id (once each) and a reply of 1 to {DesignReviewLimits.CommentBody} characters; send at most {DesignReviewLimits.BatchItems}.", "replies");
-        }
-
         var resolved = await projects.ResolveAsync(key[..dash], forWrite: true, cancellationToken);
         var outcome = await commands.ReplyAsync(resolved.Id, key, name, new DesignAgentReply(items, summary), cancellationToken);
         var baseUrl = (await support.BaseUrlAsync(cancellationToken)).TrimEnd('/');

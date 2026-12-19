@@ -2,6 +2,7 @@ using Dapper;
 using Npgsql;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.DesignReview;
+using ShipLean.Contracts.Errors;
 
 namespace ShipLean.Application.Features.DesignReview.Agent;
 
@@ -74,7 +75,18 @@ public sealed class DesignAgentResults(NpgsqlDataSource dataSource, DesignReplyA
                 return false;
             }
 
-            var outcome = await applier.ApplyAsync(connection, transaction, session.FeatureId, session.DesignName!, batchId, reply, requireAll: false, cancellationToken);
+            DesignReplyOutcome outcome;
+            try
+            {
+                outcome = await applier.ApplyAsync(connection, transaction, session.FeatureId, session.DesignName!, batchId, reply, requireAll: false, cancellationToken);
+            }
+            catch (ApiException gone) when (gone.Code == ApiErrorCodes.NotADesign)
+            {
+                // The design was unmarked or archived while the agent worked (the applier wrote nothing): the batch fails with a reason so the design is not left busy.
+                await EndAsync(connection, transaction, batchId, "failed", "The design was unmarked or archived while the agent worked, so its replies were not stored.", now, cancellationToken);
+                return false;
+            }
+
             var detail = outcome.NotOffered.Count == 0 ? null : $"The agent answered {outcome.NotOffered.Count} comment(s) that were not in this batch; those replies were not stored.";
             await connection.ExecuteAsync(new CommandDefinition(ReturnSql, new { id = batchId, detail, now }, transaction, cancellationToken: cancellationToken));
             return outcome.Replied > 0;
