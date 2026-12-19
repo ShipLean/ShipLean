@@ -16,6 +16,8 @@ public sealed class TokenRoutePathEnricher(Func<Endpoint?> currentEndpoint) : IL
     public const string TokenParameter = "token";
     public const string MockupPathPrefix = "/api/mockups/";
     public const string MockupRedacted = "/api/mockups/{token}";
+    public const string DesignFramePathPrefix = "/api/design-frames/";
+    public const string DesignFrameRedacted = "/api/design-frames/{token}";
 
     public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
     {
@@ -25,6 +27,13 @@ public sealed class TokenRoutePathEnricher(Func<Endpoint?> currentEndpoint) : IL
             && path.StartsWith(MockupPathPrefix, StringComparison.OrdinalIgnoreCase))
         {
             logEvent.AddOrUpdateProperty(new LogEventProperty(PropertyName, new ScalarValue(MockupRedacted)));
+            return;
+        }
+
+        if (logged is ScalarValue { Value: string designPath }
+            && designPath.StartsWith(DesignFramePathPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            logEvent.AddOrUpdateProperty(new LogEventProperty(PropertyName, new ScalarValue(DesignFrameRedacted)));
             return;
         }
 

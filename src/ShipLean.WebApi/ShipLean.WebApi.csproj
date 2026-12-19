@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Features\Mcp\Planning\Guide\*.md" LogicalName="planning-guide/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Features\DesignReview\Frame\*.js" LogicalName="design-review-frame/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
