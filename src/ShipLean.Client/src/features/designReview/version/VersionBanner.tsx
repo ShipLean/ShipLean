@@ -1,6 +1,5 @@
 import { designReviewTestIds as ids } from '../testIds';
-
-const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
+import { arrivedLine } from './arrivedLine';
 
 // The green strip under the panel header (design-review.html `.ver`): a new version waits, or has just arrived.
 export function VersionBanner({
@@ -29,18 +28,7 @@ export function VersionBanner({
   outdated?: { name: string; newer: boolean }[];
   outdatedCount?: number;
 }) {
-  const parts: string[] = [];
-  const asked = `has a question on ${String(questions)}`;
-  if (resolved > 0)
-    parts.push(
-      `${agent} resolved ${plural(resolved, 'comment', 'comments')}${questions > 0 ? ` and ${asked}` : ''}.`,
-    );
-  else if (questions > 0) parts.push(`${agent} ${asked}.`);
-  const [only] = outdated;
-  if (outdatedCount === 1 && outdated.length === 1 && only !== undefined)
-    parts.push(`${only.name}’s ${only.newer ? 'newer ' : ''}comment is about text that’s gone.`);
-  else if (outdatedCount > 0)
-    parts.push(`${plural(outdatedCount, 'comment is', 'comments are')} about text that’s gone.`);
+  const line = arrivedLine(agent, resolved, questions, outdated, outdatedCount);
   return (
     <div
       data-testid={ids.versionBanner}
@@ -75,7 +63,7 @@ export function VersionBanner({
         </>
       ) : (
         <>
-          {parts.length > 0 && <p className="col-start-2 m-0">{parts.join(' ')}</p>}
+          {line !== '' && <p className="col-start-2 m-0">{line}</p>}
           <p className="col-start-2 m-0">
             <button
               type="button"

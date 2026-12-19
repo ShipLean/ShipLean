@@ -38,6 +38,9 @@ export interface ReviewState {
   setPick: (pick: PickedMessage | null) => void;
   /** Where the tracked part is now (key `pick` while a card is open), in the frame's CSS pixels. */
   trackedRect: FrameRect | null;
+  /** True from a new document until its first `rect` (or a pick): the tracked rect is stale, so no card shows "gone" yet. */
+  awaitingRect: boolean;
+  setAwaitingRect: (waiting: boolean) => void;
   setTrackedRect: (rect: FrameRect | null) => void;
   /** Answers picked in the design and not confirmed yet: the newest per question wins; a choice naming no ask is keyed by its value. */
   pending: readonly PendingChoice[];
@@ -114,6 +117,7 @@ export function ReviewProvider({
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [pick, setPick] = useState<PickedMessage | null>(null);
   const [trackedRect, setTrackedRect] = useState<FrameRect | null>(null);
+  const [awaitingRect, setAwaitingRect] = useState(true);
   const [pending, setPending] = useState<readonly PendingChoice[]>([]);
   const addChoice = useCallback((choice: ChoiceMessage) => {
     const next = { q: choice.q, value: choice.value, label: choice.label };
@@ -164,6 +168,8 @@ export function ReviewProvider({
       setPick,
       trackedRect,
       setTrackedRect,
+      awaitingRect,
+      setAwaitingRect,
       pending,
       addChoice,
       removeChoice,
@@ -201,6 +207,7 @@ export function ReviewProvider({
       selectedId,
       pick,
       trackedRect,
+      awaitingRect,
       pending,
       addChoice,
       removeChoice,

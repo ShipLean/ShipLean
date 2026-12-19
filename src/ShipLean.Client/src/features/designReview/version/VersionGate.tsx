@@ -21,6 +21,7 @@ export function VersionGate({ children }: { children: ReactNode }) {
     lastScroll,
     missingIds,
     setMissingIds,
+    setAwaitingRect,
     send,
     bannerSlot,
   } = useReview();
@@ -37,9 +38,11 @@ export function VersionGate({ children }: { children: ReactNode }) {
     restore.current = { y: lastScroll, after: frameReady };
     // The old document's outdated report is stale until the new frame sends its own `pins`.
     setMissingIds([]);
+    // The new frame's first `rect` has not come: no card says "gone" before it.
+    setAwaitingRect(true);
     setShownDesign(latest);
     remint();
-  }, [lastScroll, frameReady, setShownDesign, setMissingIds, latest, remint]);
+  }, [lastScroll, frameReady, setShownDesign, setMissingIds, setAwaitingRect, latest, remint]);
 
   useEffect(() => {
     if (newer && !writing && !pendingAnswer) swap();

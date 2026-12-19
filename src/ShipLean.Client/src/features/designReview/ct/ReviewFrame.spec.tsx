@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { AppRoutes } from '../../../AppRoutes';
 import { designReviewTestIds as ids } from '../testIds';
-import { FIXTURE_PAGE, reviewRoute, stubReview } from './stubReview';
+import { FIXTURE_PAGE, replaceInPage, reviewRoute, stubReview } from './stubReview';
 
 // A `pins` message with a pin on (the `mode` message also says "on", so match inside the pins line).
 const PIN_ON = /"type":"pins".*"on":true\}/;
@@ -107,18 +107,19 @@ test('ReviewFrame_WhenTheFrameSaysReadyAgain_ShouldHideTheCardUntilTheFirstRect'
   page,
 }) => {
   // This page holds back the answer to `track` until its button is pressed, and can say `ready` again like a reload at the same URL.
-  const held = FIXTURE_PAGE.replace(
-    '<pre id="log">',
-    '<button id="reready" type="button">reready</button><button id="answer" type="button">answer</button><pre id="log">',
-  )
-    .replace(
+  const held = replaceInPage(
+    replaceInPage(
+      replaceInPage(
+        FIXTURE_PAGE,
+        '<pre id="log">',
+        '<button id="reready" type="button">reready</button><button id="answer" type="button">answer</button><pre id="log">',
+      ),
       "post({ type: 'rect', key: e.data.key, rect: RECT, vh: 600 })",
       '(window.lastKey = e.data.key)',
-    )
-    .replace(
-      "post({ type: 'ready' });",
-      "document.getElementById('reready').onclick = () => post({ type: 'ready' });\ndocument.getElementById('answer').onclick = () => post({ type: 'rect', key: window.lastKey, rect: { x: 20, y: 20, w: 50, h: 20 }, vh: 600 });\npost({ type: 'ready' });",
-    );
+    ),
+    "post({ type: 'ready' });",
+    "document.getElementById('reready').onclick = () => post({ type: 'ready' });\ndocument.getElementById('answer').onclick = () => post({ type: 'rect', key: window.lastKey, rect: { x: 20, y: 20, w: 50, h: 20 }, vh: 600 });\npost({ type: 'ready' });",
+  );
   await stubReview(page, 'rest', { framePage: held });
   await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
   const frame = page.getByTestId(ids.frame).contentFrame();

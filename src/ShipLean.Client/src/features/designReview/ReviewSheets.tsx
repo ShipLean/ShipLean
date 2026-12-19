@@ -30,6 +30,7 @@ export function ReviewSheets({ toggleSlot }: { toggleSlot: HTMLElement | null })
     setSheet: setOpen,
     pick,
     trackedRect,
+    awaitingRect,
     pendingAnswers,
     setBannerSlot,
   } = useReview();
@@ -112,7 +113,7 @@ export function ReviewSheets({ toggleSlot }: { toggleSlot: HTMLElement | null })
                   className="empty:hidden"
                 />
                 {shown.tab === 'comments' && pick !== null && (
-                  <CommentCard gone={trackedRect === null} />
+                  <CommentCard gone={!awaitingRect && trackedRect === null} />
                 )}
                 <TabBody tab={shown.tab} />
               </div>

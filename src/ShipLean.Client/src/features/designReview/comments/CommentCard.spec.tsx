@@ -2,10 +2,18 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import { AppRoutes } from '../../../AppRoutes';
 import { designReviewTestIds as ids } from '../testIds';
-import { FIXTURE_PAGE, reviewRoute, reviewStates, stubComment, stubReview } from '../ct/stubReview';
+import {
+  FIXTURE_PAGE,
+  replaceInPage,
+  reviewRoute,
+  reviewStates,
+  stubComment,
+  stubReview,
+} from '../ct/stubReview';
 
 // A page that never answers `track`: these tests send the rects themselves.
-const SILENT = FIXTURE_PAGE.replace(
+const SILENT = replaceInPage(
+  FIXTURE_PAGE,
   "post({ type: 'rect', key: e.data.key, rect: RECT, vh: 600 })",
   '0',
 );

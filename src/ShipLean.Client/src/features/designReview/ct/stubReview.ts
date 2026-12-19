@@ -303,6 +303,12 @@ const readReads = (state: ReviewStateName): DesignReviewDto[] =>
   state === 'ready' ? [reviewStates.ready(), v4Read()] : [reviewStates[state]()];
 
 /** The page the frame serves: sends `ready`, and a `picked` (its rect far outside the frame) or a `pin` on a button; logs what the parent sends. */
+/** `page.replace(from, to)` that throws when `from` is not in the page, so a fixture change fails loudly instead of doing nothing. */
+export function replaceInPage(page: string, from: string, to: string): string {
+  if (!page.includes(from)) throw new Error(`The fixture page has no "${from}" to replace.`);
+  return page.replace(from, to);
+}
+
 export const FIXTURE_PAGE = `<!doctype html><html><body style="font-family:sans-serif">
 <h1 id="title">Fixture design</h1>
 <button id="send-picked" type="button">picked</button>
