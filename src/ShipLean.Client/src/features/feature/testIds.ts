@@ -141,6 +141,7 @@ export const featureTestIds = {
 
   // Design › Mock-ups: the rail group, the strip and the drop dialog's tick
   railGroupMockup: 'feature-rail-group-mockup',
+  railGroupDesign: 'feature-rail-group-design',
   railItemMockupToggle: 'feature-rail-item-mockup-toggle',
   railMockupHint: 'feature-rail-mockup-hint',
   railMockupMore: 'feature-rail-mockup-more',

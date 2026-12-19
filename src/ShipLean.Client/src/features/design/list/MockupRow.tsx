@@ -4,6 +4,8 @@ import { routePath } from '../../../routes';
 import { MockupLabelPill } from '../MockupLabelPill';
 import { MockupScreenImage } from '../MockupScreenImage';
 import { designTestIds as ids } from '../testIds';
+import { designReviewTestIds } from '../../designReview/testIds';
+import { useDesignReviewOn } from '../../feature/mockups/useDesignReviewOn';
 import { mockupCounts } from './mockupsAddress';
 
 /** One Feature with marked files: label, key, title, counts, last added and a film of its first screens. Shipped and Dropped rows have the shorter film; Dropped fades it. */
@@ -14,6 +16,8 @@ export function MockupRow({
   projectKey: string;
   feature: DesignMockupFeatureDto;
 }) {
+  const reviewOn = useDesignReviewOn({ key: projectKey });
+  const designs = reviewOn ? feature.designCount : 0;
   const old = feature.label === 'shipped' || feature.label === 'dropped';
   const height = old ? 'h-[84px]' : 'h-[132px]';
   const more = feature.screenCount - feature.screens.length;
@@ -50,6 +54,19 @@ export function MockupRow({
           <span aria-hidden="true">·</span>
           <span>last added {feature.lastAddedLabel}</span>
         </span>
+        {designs > 0 ? (
+          <span
+            data-testid={designReviewTestIds.listDesignBadge}
+            className="inline-flex w-fit items-center gap-2 rounded-md border border-edge px-2.5 py-1 text-[length:var(--text-sm)] text-ink"
+          >
+            <span aria-hidden="true" className="text-signal">
+              💬
+            </span>
+            <span data-testid={designReviewTestIds.listDesignCount}>
+              {designs} {designs === 1 ? 'design' : 'designs'} to review
+            </span>
+          </span>
+        ) : null}
       </div>
       <div
         data-testid={ids.listRowFilm}

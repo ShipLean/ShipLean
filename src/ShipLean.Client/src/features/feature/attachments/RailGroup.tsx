@@ -12,10 +12,14 @@ const groupIds = {
 
 const mockupVisible = 4;
 
-export type RailGroupKind = AttachmentKind | 'mockup';
+export type RailGroupKind = AttachmentKind | 'mockup' | 'design';
 
 const groupTestId = (kind: RailGroupKind) =>
-  kind === 'mockup' ? ids.railGroupMockup : groupIds[kind];
+  kind === 'mockup'
+    ? ids.railGroupMockup
+    : kind === 'design'
+      ? ids.railGroupDesign
+      : groupIds[kind];
 
 export function RailGroup({
   kind,
@@ -27,8 +31,11 @@ export function RailGroup({
   onPreview,
   onRemove,
   designOn,
+  reviewOn,
   markingId,
+  markingDesignId,
   onToggleMockup,
+  onToggleDesign,
   retryingYouTube,
   onRetryYouTube,
 }: {
@@ -41,9 +48,13 @@ export function RailGroup({
   onPreview: (attachment: AttachmentDto) => void;
   onRemove: (attachment: AttachmentDto) => void;
   designOn: boolean;
+  reviewOn: boolean;
   /** The attachment whose screen mock-up mark is being saved, if any. */
   markingId: string | null;
+  /** The attachment whose design mark is being saved, if any. */
+  markingDesignId: string | null;
   onToggleMockup: (attachment: AttachmentDto) => void;
+  onToggleDesign: (attachment: AttachmentDto) => void;
   /** The attachment whose YouTube retry is in flight, if any. */
   retryingYouTube: string | null;
   onRetryYouTube: (attachment: AttachmentDto) => void;
@@ -67,8 +78,12 @@ export function RailGroup({
             onPreview={onPreview}
             onRemove={onRemove}
             designOn={designOn}
+            reviewOn={reviewOn}
+            inDesignGroup={kind === 'design'}
             markingMockup={markingId === attachment.id}
+            markingDesign={markingDesignId === attachment.id}
             onToggleMockup={onToggleMockup}
+            onToggleDesign={onToggleDesign}
             retryingYouTube={retryingYouTube === attachment.id}
             onRetryYouTube={() => onRetryYouTube(attachment)}
           />

@@ -3,6 +3,7 @@ import { useTouchShell } from '../../../touch/useTouchShell';
 import { Dialog } from '../../../components/Dialog';
 import { formatSize } from '../../workItem/side/fileSize';
 import { limitsNote } from '../attachments/attachmentGroups';
+import { designReviewTestIds } from '../../designReview/testIds';
 import { featureTestIds as ids } from '../testIds';
 import { pairsLightDark } from './pairsLightDark';
 
@@ -21,6 +22,9 @@ const badge: Record<AttachmentOutcome, string> = {
   overTotal: 'Over the item limit',
 };
 
+const tickOn = 'border-signal bg-signal-soft';
+const tickOff = 'border-edge';
+
 export const isUploadable = (entry: DropEntry) =>
   entry.outcome === 'add' || entry.outcome === 'replace';
 
@@ -30,6 +34,7 @@ export function DropOverlay({
   uploading,
   onUpload,
   mockups,
+  designs,
   onCancel,
 }: {
   itemKey: string;
@@ -37,6 +42,7 @@ export function DropOverlay({
   uploading: boolean;
   onUpload: () => void;
   mockups: { offered: boolean; checked: boolean; onChange: (checked: boolean) => void };
+  designs: { offered: boolean; checked: boolean; onChange: (checked: boolean) => void };
   onCancel: () => void;
 }) {
   const { touch } = useTouchShell();
@@ -71,8 +77,29 @@ export function DropOverlay({
       }
     >
       <div data-testid={ids.dropOverlay} className="grid gap-2">
+        {designs.offered ? (
+          <label
+            className={`grid grid-cols-[18px_minmax(0,1fr)] items-start gap-2 rounded-md border px-3 py-2.5 text-[length:var(--text-sm)] text-ink ${designs.checked ? tickOn : tickOff}`}
+          >
+            <input
+              type="checkbox"
+              data-testid={designReviewTestIds.attachDesignTick}
+              checked={designs.checked}
+              onChange={(event) => designs.onChange(event.target.checked)}
+              className="mt-[3px] touch:size-5 accent-signal"
+            />
+            <span className="grid gap-0.5">
+              <b className="font-semibold">This is a design to review</b>
+              <span className="text-[length:var(--text-xs)] text-ink-muted">
+                People can comment on it and answer its choices. For HTML pages.
+              </span>
+            </span>
+          </label>
+        ) : null}
         {mockups.offered ? (
-          <label className="grid grid-cols-[18px_minmax(0,1fr)] items-start gap-2 rounded-md border border-signal bg-signal-soft px-3 py-2.5 text-[length:var(--text-sm)] text-ink">
+          <label
+            className={`grid grid-cols-[18px_minmax(0,1fr)] items-start gap-2 rounded-md border px-3 py-2.5 text-[length:var(--text-sm)] text-ink ${mockups.checked ? tickOn : tickOff}`}
+          >
             <input
               type="checkbox"
               data-testid={ids.dropMockupTick}

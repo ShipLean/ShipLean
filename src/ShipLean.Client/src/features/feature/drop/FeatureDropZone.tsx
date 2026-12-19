@@ -4,8 +4,10 @@ import type { FeatureRegionProps } from '../FeatureRegionProps';
 import { checkUploads } from '../featureApi';
 import { featureTestIds as ids } from '../testIds';
 import { useTouchShell } from '../../../touch/useTouchShell';
+import { isHtmlPage } from '@shiplean/core/api/attachments';
 import { canMarkAsMockup } from '@shiplean/core/api/mockupFiles';
 import { useDesignOn } from '../mockups/useDesignOn';
+import { useDesignReviewOn } from '../mockups/useDesignReviewOn';
 import { uploadAttachment } from '../../workItem/side/attachmentUpload';
 import { workItemAttachmentsKey } from '../../workItem/workItemApi';
 import { DropZoneContext, type ChooseOptions } from './dropZoneContext';
@@ -30,6 +32,11 @@ export function FeatureDropZone({
   // The tick's state, and whether the chooser that is open asked for it to start on.
   const [checked, setChecked] = useState(false);
   const wantsMark = useRef(false);
+  const reviewOn = useDesignReviewOn({ id: item.projectId });
+  const [designChecked, setDesignChecked] = useState(false);
+  const wantsDesign = useRef(false);
+  const isPage = (file: File) => isHtmlPage(file.name, file.type);
+  const designOffered = reviewOn && (entries?.some((entry) => isPage(entry.file)) ?? false);
   const markable = (file: File) => canMarkAsMockup(file.name, file.type);
   const offered = designOn && (entries?.some((entry) => markable(entry.file)) ?? false);
 
@@ -46,6 +53,8 @@ export function FeatureDropZone({
       });
       setChecked(wantsMark.current);
       wantsMark.current = false;
+      setDesignChecked(wantsDesign.current);
+      wantsDesign.current = false;
       setEntries(
         files.map((file, index) => ({
           file,
@@ -69,11 +78,15 @@ export function FeatureDropZone({
         continue;
       }
       try {
-        // A markable file carries the tick when it is offered; every other file goes without the option.
+        // A markable file carries the ticks when they are offered; every other file goes without the options.
+        const options = {
+          ...(offered && markable(entry.file) ? { screenMockup: checked } : {}),
+          ...(designOffered && isPage(entry.file) ? { design: designChecked } : {}),
+        };
         await uploadAttachment(
           item.id,
           entry.file,
-          offered && markable(entry.file) ? { screenMockup: checked } : undefined,
+          Object.keys(options).length === 0 ? undefined : options,
         );
       } catch (error) {
         after.push({
@@ -136,6 +149,7 @@ export function FeatureDropZone({
       <DropZoneContext
         value={(options?: ChooseOptions) => {
           wantsMark.current = options?.screenMockup === true;
+          wantsDesign.current = options?.design === true;
           input.current?.click();
         }}
       >
@@ -148,6 +162,7 @@ export function FeatureDropZone({
           uploading={uploading}
           onUpload={() => void upload()}
           mockups={{ offered, checked, onChange: setChecked }}
+          designs={{ offered: designOffered, checked: designChecked, onChange: setDesignChecked }}
           onCancel={() => setEntries(null)}
         />
       ) : null}

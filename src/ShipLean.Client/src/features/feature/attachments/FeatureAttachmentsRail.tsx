@@ -12,16 +12,20 @@ import { itemViewerImages } from '../../attachment/viewer/itemViewerImages';
 import { useChooseFiles } from '../drop/dropZoneContext';
 import type { FeatureRegionProps } from '../FeatureRegionProps';
 import { useDesignOn } from '../mockups/useDesignOn';
+import { useDesignReviewOn } from '../mockups/useDesignReviewOn';
 import { featureTestIds as ids } from '../testIds';
 import {
   attachmentGroups,
+  designGroup,
   limitsNote,
   mockupGroup,
+  ofDesigns,
   ofKind,
   ofKindUnmarked,
   ofMockups,
 } from './attachmentGroups';
 import { ImagePreview } from './ImagePreview';
+import { useMarkDesign } from './useMarkDesign';
 import { useMarkScreenMockup } from './useMarkScreenMockup';
 import { RailGroup } from './RailGroup';
 
@@ -35,8 +39,10 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
   useAttachmentEvents(item.projectId, item.key, item.id);
   const writes = useAttachmentWrites(item.projectId, item.key, item.id);
   const mark = useMarkScreenMockup(item.projectId, item.key);
+  const markDesign = useMarkDesign(item.projectId, item.key);
   const choose = useChooseFiles();
   const designOn = useDesignOn(item.projectId);
+  const reviewOn = useDesignReviewOn({ id: item.projectId });
   const [previewing, setPreviewing] = useState<AttachmentDto | null>(null);
   const list = attachments.data ?? [];
   const { touch } = useTouchShell();
@@ -49,6 +55,7 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
   };
   // With Design on, marked files lead in their own group; off, the groups are exactly the kinds.
   const marked = designOn ? ofMockups(list) : [];
+  const designs = reviewOn ? ofDesigns(list) : [];
   const groups = [
     ...(marked.length === 0
       ? []
@@ -60,14 +67,26 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
             attachments: marked,
           },
         ]),
+    ...(designs.length === 0
+      ? []
+      : [
+          {
+            kind: 'design' as const,
+            title: designGroup.title,
+            hint: designGroup.hint(designs.length),
+            attachments: designs,
+          },
+        ]),
     ...attachmentGroups.map(({ kind, title, hint }) => ({
       kind,
       title,
       hint,
-      attachments: designOn ? ofKindUnmarked(list, kind) : ofKind(list, kind),
+      attachments: (designOn ? ofKindUnmarked(list, kind) : ofKind(list, kind)).filter(
+        (attachment) => !(reviewOn && attachment.design),
+      ),
     })),
   ].filter((group) => group.attachments.length > 0);
-  const error = writes.archive.error ?? mark.error;
+  const error = writes.archive.error ?? mark.error ?? markDesign.error;
   return (
     <div data-testid={ids.attachmentsRail}>
       {project ? (
@@ -129,8 +148,11 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
                   onPreview={preview}
                   onRemove={(attachment) => writes.archive.mutate(attachment)}
                   designOn={designOn}
+                  reviewOn={reviewOn}
                   markingId={mark.isPending ? (mark.variables?.id ?? null) : null}
+                  markingDesignId={markDesign.isPending ? (markDesign.variables?.id ?? null) : null}
                   onToggleMockup={(attachment) => mark.mutate(attachment)}
+                  onToggleDesign={(attachment) => markDesign.mutate(attachment)}
                   retryingYouTube={
                     writes.retryYouTube.isPending
                       ? (writes.retryYouTube.variables?.id ?? null)
@@ -147,7 +169,9 @@ export function FeatureAttachmentsRail({ item, projectKey }: FeatureRegionProps)
               className="m-0 text-[length:var(--text-sm)] text-ink-muted"
             >
               ▣ marks a picture or page as a screen mock-up. Press it to switch the mark on or off.
-              A page can use any file on this Feature by name.
+              {reviewOn
+                ? ' 💬 does the same for a design to review, on HTML pages. A page can use any file on this Feature by name.'
+                : ' A page can use any file on this Feature by name.'}
             </p>
           ) : null}
           <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">

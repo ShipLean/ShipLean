@@ -3,6 +3,8 @@ import { createContext, useContext } from 'react';
 export interface ChooseOptions {
   /** Opens the dialog with the Screen mock-up tick on. */
   screenMockup?: boolean;
+  /** Opens the dialog with the design tick on. */
+  design?: boolean;
 }
 
 /** Opens the drop zone's file chooser, so "+ Attach" is checked exactly like a drop. */
