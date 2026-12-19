@@ -2,7 +2,7 @@ import type { DesignAgentDto } from '@shiplean/core/api/designReview';
 import { useReview } from '../reviewState';
 import { designReviewTestIds as ids } from '../testIds';
 import { resolveBatchItems } from './batchItems';
-import { plural } from './batchText';
+import { batchSummary } from './batchText';
 import { EndButton } from './EndButton';
 import { ItemRow } from './ItemRow';
 
@@ -19,7 +19,7 @@ export function WorkingSection({ agent }: { agent: DesignAgentDto }) {
         : `Claude Code is making v${String(batch.version + 1)}`;
   return (
     <>
-      <div className="flex min-w-0 items-center gap-2 text-[length:var(--text-sm)]">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 text-[length:var(--text-sm)]">
         <span
           aria-hidden
           className="size-2 flex-none rounded-full bg-notice shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-notice)_25%,transparent)]"
@@ -27,12 +27,15 @@ export function WorkingSection({ agent }: { agent: DesignAgentDto }) {
         <b data-testid={ids.agentStateWorking} className="font-semibold">
           {title}
         </b>
+        {batch !== undefined && (
+          <span className="text-[length:var(--text-xs)] text-ink-muted">{batch.sentLabel}</span>
+        )}
         <EndButton label="Stop" testId={ids.agentStop} />
       </div>
       {batch !== undefined && (
         <p data-testid={ids.agentWhat} className="m-0 text-[length:var(--text-sm)] text-ink-muted">
-          {batch.sentBy} sent {batch.items > 0 ? plural(batch.items, 'item', 'items') : 'a batch'}{' '}
-          at {batch.sentLabel}. Anything added since then goes in the next batch.
+          {batch.sentBy} sent {batchSummary(batch.answers, batch.comments, 'a batch')}. Anything
+          added since then goes in the next batch.
         </p>
       )}
       {late.length > 0 && (

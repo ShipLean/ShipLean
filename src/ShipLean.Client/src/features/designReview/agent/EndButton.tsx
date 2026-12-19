@@ -6,19 +6,32 @@ import { useTouchLayout } from '../useTouchLayout';
 
 // Ends the design's agent session (Stop while it works, End session while it waits). On a phone the sheet sits above dialogs and
 // toasts, so it confirms inline in the sheet and its error shows in the tab, never as a toast.
-export function EndButton({ label, testId }: { label: string; testId: string }) {
+export function EndButton({
+  label,
+  testId,
+  onEnded,
+}: {
+  label: string;
+  testId: string;
+  onEnded?: () => void;
+}) {
   const { projectId, itemKey, review } = useReview();
   const touch = useTouchLayout();
   const [confirming, setConfirming] = useState(false);
   const end = useEndSession(projectId, itemKey, review.design.name);
-  const run = () =>
-    end.mutate(
-      { workItemId: review.feature.id, request: { designName: review.design.name } },
-      { onSettled: () => setConfirming(false) },
-    );
+  // The read after End drops this button, so a per-call callback would never run; the promise outlives it and the parent's does.
+  const run = () => {
+    end
+      .mutateAsync({ workItemId: review.feature.id, request: { designName: review.design.name } })
+      .then(onEnded)
+      .catch(() => undefined)
+      .finally(() => setConfirming(false));
+  };
 
   return (
-    <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+    <span
+      className={`ml-auto flex flex-wrap items-center justify-end gap-1.5 ${touch && confirming ? 'basis-full' : ''}`}
+    >
       {end.isError && (
         <span
           data-testid={ids.agentError}

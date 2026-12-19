@@ -32,11 +32,12 @@ test('AgentTab_ShouldTickEveryNewItemAndLeaveOlderOpenCommentsUnticked', async (
   const checks = page.getByTestId(ids.agentNextBatch).locator('input[type=checkbox]');
   await expect(checks.nth(0)).toBeChecked();
   await expect(checks.nth(1)).toBeChecked();
-  await expect(checks.nth(2)).toBeChecked();
-  await expect(checks.nth(3)).not.toBeChecked();
-  await expect(page.getByTestId(ids.agentOlder)).toContainText('Older open comments');
-  await expect(page.getByTestId(ids.agentOlder)).toContainText('Tom: Where does this come from?');
+  await expect(checks.nth(2)).not.toBeChecked();
+  await expect(checks.nth(3)).toBeChecked();
+  // One list: the answer, then the comments in pin order; the older one sits among them, unticked.
   await expect(rows.nth(1)).toContainText('Mei: The × on this card');
+  await expect(rows.nth(2)).toContainText('Tom: Where does this come from?');
+  await expect(page.getByText('Older open comments')).toHaveCount(0);
 });
 
 test('AgentTab_WhenSent_ShouldPostTheTickedIdsAndMessage', async ({ mount, page }) => {
@@ -60,8 +61,9 @@ test('AgentTab_WhenWorking_ShouldShowWhatIsWithTheAgentAndWhatCameTooLate', asyn
   await openAgent(page, mount, 'working');
   await expect(page.getByTestId(ids.agentStateWorking)).toHaveText('Claude Code is making v4');
   await expect(page.getByTestId(ids.agentWhat)).toHaveText(
-    'Priya Shah sent 4 items at 10:22. Anything added since then goes in the next batch.',
+    'Priya Shah sent 1 answer and 3 comments. Anything added since then goes in the next batch.',
   );
+  await expect(page.getByTestId(ids.agentStateWorking).locator('xpath=..')).toContainText('3m ago');
   await expect(page.getByTestId(ids.agentLate)).toContainText('Mei: Say which choice');
   await expect(page.getByTestId(ids.agentSend)).toHaveCount(0);
   await expect(page.getByTestId(ids.agentStop)).toBeVisible();
@@ -133,6 +135,67 @@ test('AgentTab_WhenEnded_ShouldOfferAFreshStart', async ({ mount, page }) => {
   await page.getByTestId(ids.agentEnd).click();
   await expect(page.getByTestId(ids.agentStateWaiting)).toHaveCount(0);
   await expect(page.getByTestId(ids.agentState)).toHaveAttribute('data-state', 'none');
+  await expect(page.getByText('Session ended. The next batch starts a new one.')).toBeVisible();
   await expect(page.getByTestId(ids.agentSend)).toHaveText('Send to agent');
   expect(calls.writes.some((path) => path.endsWith('/session/end'))).toBe(true);
+});
+
+test('AgentTab_ShouldKeepTheMessageBoxShort', async ({ mount, page }) => {
+  await openAgent(page, mount, 'send');
+  const box = await page.getByTestId(ids.agentMessage).boundingBox();
+  expect(Math.round(box!.height)).toBe(64);
+});
+
+test('AgentTab_WhenNothingIsTickedAndThereIsNoMessage_ShouldDisableSend', async ({
+  mount,
+  page,
+}) => {
+  await openAgent(page, mount, 'send');
+  const checks = page.getByTestId(ids.agentNextBatch).locator('input[type=checkbox]');
+  for (const check of await checks.all()) await check.uncheck();
+  await expect(page.getByText('Sends only your message')).toBeVisible();
+  await expect(page.getByTestId(ids.agentSend)).toBeDisabled();
+  await page.getByTestId(ids.agentMessage).fill('Just a note.');
+  await expect(page.getByTestId(ids.agentSend)).toBeEnabled();
+});
+
+test('AgentTab_WhenAnIdIsNotInTheRead_ShouldShowItInsteadOfDroppingIt', async ({ mount, page }) => {
+  const read = reviewStates.send();
+  const review = { ...read, agent: { ...read.agent!, nextBatch: ['a1', 'gone'] } };
+  const { sent } = await openAgent(page, mount, 'send', { review });
+  await expect(page.getByTestId(ids.agentItem).last()).toContainText('Not in this read any more');
+  await page.getByTestId(ids.agentSend).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ items: ['a1', 'gone'] });
+});
+
+test('AgentTab_WhenBusy_ShouldReadTheReviewAgain', async ({ mount, page }) => {
+  await openAgent(page, mount, 'send', {
+    sendError: { status: 409, code: 'design_agent_busy', error: 'busy' },
+  });
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === `/api/projects/p1/design/reviews/${REVIEW_ITEM}`,
+    (route) => {
+      reads += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(reviewStates.working()),
+      });
+    },
+  );
+  await page.getByTestId(ids.agentSend).click();
+  await expect(page.getByTestId(ids.agentState)).toHaveAttribute('data-state', 'working');
+  expect(reads).toBeGreaterThan(0);
+});
+
+test('AgentTab_WhenFailed_ShouldHaveAHeadlineAndNoEmptyBox', async ({ mount, page }) => {
+  const read = reviewStates.send();
+  const failed = { ...read, agent: { ...read.agent!, state: 'failed' as const, detail: null } };
+  await openAgent(page, mount, 'send', { review: failed });
+  await expect(page.getByTestId(ids.agentStateFailed)).toContainText(
+    'The agent couldn’t finish this batch.',
+  );
+  await expect(page.getByTestId(ids.agentDetail)).toHaveCount(0);
 });

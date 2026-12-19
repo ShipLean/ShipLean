@@ -1,18 +1,14 @@
-import type { DesignBatchDto } from '@shiplean/core/api/designReview';
-
-const STATE_LABELS: Record<DesignBatchDto['state'], string> = {
-  sending: 'Sending',
-  working: 'With the agent',
-  returned: 'Returned',
-  refused: 'Refused',
-  failed: 'Failed',
-};
-
-// A batch's state as a person reads it. A working batch whose upload already arrived reads "version returned" before it reads Returned.
-export function batchStateLabel(batch: DesignBatchDto): string {
-  if (batch.state === 'working' && batch.returnedVersion !== null) return 'Version returned';
-  return STATE_LABELS[batch.state];
-}
-
 export const plural = (count: number, one: string, many: string) =>
   `${String(count)} ${count === 1 ? one : many}`;
+
+/** "1 answer and 3 comments", or "only your message" when there is neither. */
+export function batchSummary(answers: number, comments: number, none = 'only your message') {
+  return (
+    [
+      answers > 0 && plural(answers, 'answer', 'answers'),
+      comments > 0 && plural(comments, 'comment', 'comments'),
+    ]
+      .filter((part) => part !== false)
+      .join(' and ') || none
+  );
+}

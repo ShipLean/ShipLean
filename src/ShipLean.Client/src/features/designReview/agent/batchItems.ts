@@ -28,7 +28,11 @@ export function resolveBatchItems(review: DesignReviewDto, ids: readonly string[
     const index = review.comments.findIndex(
       (comment) => comment.id === id || comment.replies.some((reply) => reply.id === id),
     );
-    if (index < 0) continue;
+    if (index < 0) {
+      // C1 says every id names something in the read; if one doesn't (the read moved on), show it rather than drop it.
+      items.push({ id, kind: 'comment', chip: '?', text: 'Not in this read any more' });
+      continue;
+    }
     const comment = review.comments[index];
     const reply = comment.replies.find((candidate) => candidate.id === id);
     const source = reply ?? comment;

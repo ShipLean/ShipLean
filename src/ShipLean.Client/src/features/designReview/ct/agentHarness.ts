@@ -30,11 +30,12 @@ export async function stubAgent(
         id: 'b2',
         version: 3,
         sentBy: 'Priya Shah',
-        sentLabel: '09:41',
+        sentLabel: 'just now',
         state: 'sending',
         detail: null,
         returnedVersion: null,
-        items: 3,
+        answers: 1,
+        comments: 2,
       }),
     });
   });
