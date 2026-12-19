@@ -150,27 +150,29 @@ export function ReviewFrame({ baseUrl, name }: { baseUrl: string; name: string }
     send({ sl: 1, type: 'pins', pins });
   }, [ready, review.comments, selectedId, send]);
 
-  // The part the card is on: the picked one, else the selected comment's (its thread opens on a card beside it).
+  // The part the card is on: the picked one, else the selected comment's (its thread opens on a card beside it). The selected
+  // comment is keyed by its anchor's text so a refetch of the same comment doesn't re-track.
   const selectedAnchor =
     review.comments.find((comment) => comment.id === selectedId)?.anchor ?? null;
-  const target = pick?.anchor ?? selectedAnchor;
-  const targetKey = target === null ? null : JSON.stringify(target);
+  const selectedKey = selectedAnchor === null ? null : JSON.stringify(selectedAnchor);
 
-  // Track the picked part while its card is open. Picking another part only moves the tracking: the frame replaces the highlight
+  // Track the part while its card is open. Picking another part only moves the tracking: the frame replaces the highlight
   // itself, so no `clear` is sent then. `track null` and `clear` go out only when the card closes.
   useEffect(() => {
     if (!ready) return;
-    if (targetKey !== null) {
+    const anchor =
+      pick?.anchor ?? (selectedKey === null ? null : (JSON.parse(selectedKey) as DesignAnchor));
+    if (anchor !== null) {
       hadPick.current = true;
       tracked.current = PICK_KEY;
-      send({ sl: 1, type: 'track', key: PICK_KEY, anchor: JSON.parse(targetKey) as DesignAnchor });
+      send({ sl: 1, type: 'track', key: PICK_KEY, anchor });
     } else if (hadPick.current) {
       hadPick.current = false;
       tracked.current = null;
       send({ sl: 1, type: 'track', key: null });
       send({ sl: 1, type: 'clear' });
     }
-  }, [ready, targetKey, send]);
+  }, [ready, pick, selectedKey, send]);
 
   return (
     <div data-testid={ids.frameHost} className="relative size-full">
