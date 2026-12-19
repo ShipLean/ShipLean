@@ -65,7 +65,7 @@ public static class DesignBatchItemReader
 
         // The agent's own replies are not new input for it.
         bool Offered(CommentRow row) => !row.ByAgent && (row.Unsent || (fresh && row.ParentId is null && row.Open)
-            || (fresh && row.ParentId is { } parentId && byId[parentId].Open));
+            || (fresh && row.ParentId is { } parentId && byId.TryGetValue(parentId, out var parent) && parent.Open));
         var next = answers.Where(a => a.Unsent || fresh).Select(a => a.Id).Concat(rows.Where(Offered).Select(r => r.Id)).ToList();
         IReadOnlyList<Guid> older = fresh ? [] : rows.Where(r => r.ParentId is null && !r.Unsent && r.Open).Select(r => r.Id).ToList();
         return (next, older);

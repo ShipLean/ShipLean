@@ -11,22 +11,22 @@ public static class DesignBatchRows
 {
     private const string Sql =
         """
-        SELECT b.id, (row_number() OVER (PARTITION BY b.work_item_id, b.design_name ORDER BY b.created_at, b.id))::int AS version, u.name AS sentBy, b.created_at AS createdAt, b.state, b.detail,
+        SELECT b.id, (SELECT count(*)::int FROM attachment v WHERE v.work_item_id = b.work_item_id AND v.name = b.design_name AND (v.created_at, v.id) <= (d.created_at, d.id)) AS version, u.name AS sentBy, b.created_at AS createdAt, b.state, b.detail,
                (SELECT count(*)::int FROM attachment v WHERE v.work_item_id = b.work_item_id AND v.name = b.design_name AND b.returned_attachment_id IS NOT NULL
                   AND (v.created_at, v.id) <= (r.created_at, r.id)) AS returnedVersion,
                ((SELECT count(*) FROM design_answer a WHERE a.batch_id = b.id) + (SELECT count(*) FROM design_comment c WHERE c.batch_id = b.id))::int AS items
-        FROM design_batch b JOIN app_user u ON u.id = b.sent_by LEFT JOIN attachment r ON r.id = b.returned_attachment_id
+        FROM design_batch b JOIN app_user u ON u.id = b.sent_by JOIN attachment d ON d.id = b.attachment_id LEFT JOIN attachment r ON r.id = b.returned_attachment_id
         WHERE b.work_item_id = (SELECT work_item_id FROM design_batch WHERE id = @batchId) AND b.design_name = (SELECT design_name FROM design_batch WHERE id = @batchId)
         ORDER BY b.created_at, b.id
         """;
 
     private const string DesignSql =
         """
-        SELECT b.id, (row_number() OVER (PARTITION BY b.work_item_id, b.design_name ORDER BY b.created_at, b.id))::int AS version, u.name AS sentBy, b.created_at AS createdAt, b.state, b.detail,
+        SELECT b.id, (SELECT count(*)::int FROM attachment v WHERE v.work_item_id = b.work_item_id AND v.name = b.design_name AND (v.created_at, v.id) <= (d.created_at, d.id)) AS version, u.name AS sentBy, b.created_at AS createdAt, b.state, b.detail,
                (SELECT count(*)::int FROM attachment v WHERE v.work_item_id = b.work_item_id AND v.name = b.design_name AND b.returned_attachment_id IS NOT NULL
                   AND (v.created_at, v.id) <= (r.created_at, r.id)) AS returnedVersion,
                ((SELECT count(*) FROM design_answer a WHERE a.batch_id = b.id) + (SELECT count(*) FROM design_comment c WHERE c.batch_id = b.id))::int AS items
-        FROM design_batch b JOIN app_user u ON u.id = b.sent_by LEFT JOIN attachment r ON r.id = b.returned_attachment_id
+        FROM design_batch b JOIN app_user u ON u.id = b.sent_by JOIN attachment d ON d.id = b.attachment_id LEFT JOIN attachment r ON r.id = b.returned_attachment_id
         WHERE b.work_item_id = @featureId AND b.design_name = @name
         ORDER BY b.created_at, b.id
         """;

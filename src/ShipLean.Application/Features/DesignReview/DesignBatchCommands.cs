@@ -51,7 +51,7 @@ public sealed class DesignBatchCommands(
         UPDATE design_comment SET batch_id = @id WHERE id = ANY(@comments)
         """;
 
-    private const string WorkingSql = "UPDATE design_batch SET state = 'working', agent_session_id = @sessionId WHERE id = @id";
+    private const string WorkingSql = "UPDATE design_batch SET state = 'working', agent_session_id = @sessionId WHERE id = @id AND state = 'sending'";
 
     private const string FailSql =
         """
@@ -77,20 +77,20 @@ public sealed class DesignBatchCommands(
             throw ApiException.NotADesign("That file is not marked as a design to review.");
         }
 
-        var live = await sessions.LiveAsync(workItemId, name, cancellationToken);
         var batchId = Guid.NewGuid();
         string promptText;
         string startText;
         await using (var transaction = await connection.BeginTransactionAsync(cancellationToken))
         {
             await connection.ExecuteAsync(new CommandDefinition(LockSql, new { key = $"design-batch:{workItemId}:{name}" }, transaction, cancellationToken: cancellationToken));
-            await DesignBatchSettling.SettleAsync(connection, transaction, workItemId, name, live, now, cancellationToken);
+            await DesignBatchSettling.SettleAsync(connection, transaction, sessions, workItemId, name, now, cancellationToken);
             if (await DesignBatchSettling.HasOpenAsync(connection, transaction, workItemId, name, cancellationToken))
             {
                 throw ApiException.DesignAgentBusy("A batch is already with the agent. Your items wait for the next one.");
             }
 
-            var items = await DesignBatchItemReader.ReadAsync(connection, transaction, workItemId, name, request.Items.ToHashSet(), live is null, cancellationToken);
+            var fresh = await sessions.LiveAsync(workItemId, name, cancellationToken) is null;
+            var items = await DesignBatchItemReader.ReadAsync(connection, transaction, workItemId, name, request.Items.ToHashSet(), fresh, cancellationToken);
             if (items.Count == 0 && string.IsNullOrWhiteSpace(request.Message))
             {
                 throw ApiException.Validation("Tick something to send, or write a message.");
@@ -124,12 +124,18 @@ public sealed class DesignBatchCommands(
         catch (Exception exception)
         {
             await connection.ExecuteAsync(new CommandDefinition(
-                FailSql, new { id = batchId, now, detail = exception is ApiException ? exception.Message : "The agent session could not be reached." }, cancellationToken: cancellationToken));
-            await events.ChangedAsync(projectId, workItemId, name, DesignReviewChange.Batch, cancellationToken: cancellationToken);
+                FailSql, new { id = batchId, now, detail = exception is ApiException ? exception.Message : "The agent session could not be reached." }, cancellationToken: CancellationToken.None));
+            await events.ChangedAsync(projectId, workItemId, name, DesignReviewChange.Batch, cancellationToken: CancellationToken.None);
             throw;
         }
 
-        await connection.ExecuteAsync(new CommandDefinition(WorkingSql, new { id = batchId, sessionId = sent.SessionId }, cancellationToken: cancellationToken));
+        // The batch must still be `sending`: if End or a settle failed it while the session was starting, it stays failed and the session just started is ended again.
+        var working = await connection.ExecuteAsync(new CommandDefinition(WorkingSql, new { id = batchId, sessionId = sent.SessionId }, cancellationToken: CancellationToken.None));
+        if (working == 0)
+        {
+            await sessions.EndAsync(workItemId, name, currentUser.Id, CancellationToken.None);
+        }
+
         await events.ChangedAsync(projectId, workItemId, name, DesignReviewChange.Batch, cancellationToken: cancellationToken);
         return await ReadBatchAsync(connection, batchId, now, cancellationToken);
     }
@@ -160,6 +166,11 @@ public sealed class DesignBatchCommands(
         if (string.IsNullOrWhiteSpace(request.DesignName))
         {
             throw ApiException.Validation("Say which design to send: designName is required.");
+        }
+
+        if (request.Items is null)
+        {
+            throw ApiException.Validation("Say what to send: items is required.");
         }
 
         if (request.Items.Count > DesignReviewLimits.BatchItems)

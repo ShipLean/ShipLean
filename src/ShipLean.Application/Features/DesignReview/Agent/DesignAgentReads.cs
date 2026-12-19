@@ -23,8 +23,8 @@ public sealed class DesignAgentReads(NpgsqlDataSource dataSource, IDesignSession
         }
 
         var now = clock.GetUtcNow();
+        await DesignBatchSettling.SettleAsync(connection, null, sessions, featureId, designName, now, cancellationToken);
         var live = await sessions.LiveAsync(featureId, designName, cancellationToken);
-        await DesignBatchSettling.SettleAsync(connection, null, featureId, designName, live, now, cancellationToken);
         var batches = await DesignBatchRows.ReadAsync(connection, null, featureId, designName, now, viewerZone.Zone, cancellationToken);
         var (next, older) = await DesignBatchItemReader.OfferedAsync(connection, featureId, designName, live is null, cancellationToken);
         var latest = batches.Count == 0 ? null : batches[^1];
@@ -34,11 +34,12 @@ public sealed class DesignAgentReads(NpgsqlDataSource dataSource, IDesignSession
 
     private static (DesignSessionState State, string? Detail) StateOf(DesignSessionLive? live, DesignBatchDto? latest)
     {
-        if (latest is { State: DesignBatchState.Refused or DesignBatchState.Failed } && (latest.State == DesignBatchState.Refused || live is null))
+        if (latest is { State: DesignBatchState.Refused or DesignBatchState.Failed } && (latest.State == DesignBatchState.Refused || (live is null && latest.Detail != DesignBatchSettling.SessionEndedDetail)))
         {
             return (latest.State == DesignBatchState.Refused ? DesignSessionState.Refused : DesignSessionState.Failed, latest.Detail);
         }
 
+        // A batch that End failed is not a failure of the session: C1 reads None for "no session yet or it was ended".
         if (live is null)
         {
             return (DesignSessionState.None, null);

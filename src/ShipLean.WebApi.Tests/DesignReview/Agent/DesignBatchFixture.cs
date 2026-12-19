@@ -14,7 +14,11 @@ public abstract class DesignBatchFixture : ApiFixture
 
     protected RecordingDesignSessions Sessions { get; } = new();
 
-    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddSingleton<IDesignSessions>(Sessions);
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.AddSingleton<IDesignSessions>(Sessions);
+        services.AddScoped<IDesignCommentReads, BatchIdCommentReads>();
+    };
 
     [OneTimeSetUp]
     public async Task ArrangeConnectionAsync()
@@ -95,6 +99,49 @@ public abstract class DesignBatchFixture : ApiFixture
             new { id, item = SeedIds.DesignReview.Feature, name, attachmentId, body, quote, user = SeedIds.Users.Joel });
         return id;
     }
+
+    protected async Task<Guid> AddReplyAsync(string name, Guid attachmentId, Guid parent, string body)
+    {
+        var id = Guid.NewGuid();
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO design_comment (id, work_item_id, design_name, attachment_id, parent_id, author_id, body, created_at)
+            VALUES (@id, @item, @name, @attachmentId, @parent, @user, @body, now())
+            """,
+            new { id, item = SeedIds.DesignReview.Feature, name, attachmentId, parent, body, user = SeedIds.Users.Joel });
+        return id;
+    }
+
+    // A batch row made directly, with the items stamped on it, for the tests that start from a stored state.
+    protected async Task<Guid> InsertBatchAsync(string name, Guid attachmentId, string state, Guid? sessionId, TimeSpan age, params Guid[] commentsAndAnswers)
+    {
+        var id = Guid.NewGuid();
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO design_batch (id, work_item_id, design_name, attachment_id, sent_by, created_at, state, agent_session_id)
+            VALUES (@id, @item, @name, @attachmentId, @user, now() - @age, @state, @sessionId)
+            """,
+            new { id, item = SeedIds.DesignReview.Feature, name, attachmentId, user = SeedIds.Users.Joel, age, state, sessionId });
+        await connection.ExecuteAsync(
+            "UPDATE design_comment SET batch_id = @id WHERE id = ANY(@ids); UPDATE design_answer SET batch_id = @id WHERE id = ANY(@ids)", new { id, ids = commentsAndAnswers });
+        return id;
+    }
+
+    // Connects the project to the test's agent connection, or removes it; archived keeps it but archives the connection.
+    protected async Task SetConnectionAsync(bool connected, bool archived = false)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync(
+            "UPDATE project SET agent_connection_id = CASE WHEN @connected THEN (SELECT id FROM agent_connection WHERE name = 'Batch test') END WHERE id = @project",
+            new { project = SeedIds.Projects.Ship, connected });
+        await connection.ExecuteAsync("UPDATE agent_connection SET archived_at = CASE WHEN @archived THEN now() END WHERE name = 'Batch test'", new { archived });
+    }
+
+    // Ends the design's session row so the next QueueSessionAsync may start another (one live row per design).
+    protected Task EndSessionRowAsync(Guid sessionId)
+        => ScalarAsync<int>("WITH s AS (UPDATE agent_session SET state = 'stale', ended_at = now() WHERE id = @sessionId RETURNING 1) SELECT count(*)::int FROM s", new { sessionId });
 
     protected async Task<T> ScalarAsync<T>(string sql, object parameters)
     {
