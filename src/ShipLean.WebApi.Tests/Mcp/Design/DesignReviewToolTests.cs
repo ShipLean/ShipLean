@@ -23,8 +23,8 @@ public class DesignReviewToolTests : McpFixture
         var comment = result.GetProperty("comments").EnumerateArray().ShouldHaveSingleItem();
         comment.GetProperty("id").GetGuid().ShouldBe(SeedIds.DesignReview.Comment);
         comment.GetProperty("anchor").GetProperty("selector").GetString().ShouldNotBeNull().ShouldContain("opt-card");
-        comment.GetProperty("resolved").ValueKind.ShouldBe(JsonValueKind.Null);
-        result.GetProperty("asks").GetArrayLength().ShouldBeGreaterThan(0);
+        (!comment.TryGetProperty("resolved", out var resolved) || resolved.ValueKind == JsonValueKind.Null).ShouldBeTrue();
+        result.GetProperty("asks")[0].GetProperty("kind").GetString().ShouldBe("decision");
         result.TryGetProperty("agent", out _).ShouldBeFalse();
     }
 

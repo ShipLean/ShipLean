@@ -118,13 +118,13 @@ public sealed class DesignCommentCommands(
         var projectId = await RequireAsync(workItemId, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var comment = await FindAsync(connection, workItemId, commentId, cancellationToken);
-        var changed = await connection.ExecuteAsync(new CommandDefinition(ReopenSql, new { commentId }, cancellationToken: cancellationToken));
-        if (changed > 0)
+        if (await connection.ExecuteAsync(new CommandDefinition(ReopenSql, new { commentId }, cancellationToken: cancellationToken)) == 0)
         {
-            usage.AddProperty(UsageProps.ResolvedByAgent, comment.ResolvedByAgent);
-            await events.ChangedAsync(projectId, workItemId, comment.DesignName, DesignReviewChange.Comments, cancellationToken: cancellationToken);
+            throw ApiException.Conflict("That comment is not resolved.");
         }
 
+        usage.AddProperty(UsageProps.ResolvedByAgent, comment.ResolvedByAgent);
+        await events.ChangedAsync(projectId, workItemId, comment.DesignName, DesignReviewChange.Comments, cancellationToken: cancellationToken);
         return await ReadAsync(workItemId, comment.DesignName, commentId, cancellationToken);
     }
 

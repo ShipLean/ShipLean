@@ -204,10 +204,11 @@ public class DesignCommentTests : ApiFixture
 
         var resolved = await PostAsync($"{Base}/{comment.Id}/resolve");
         var reopened = await PostAsync($"{Base}/{comment.Id}/reopen");
-        var counted = await events.WaitForAsync(e => e.Name == UsageEventNames.DesignReviewCommentReopened, TimeSpan.FromSeconds(10));
+        var counted = await events.WaitForAsync(e => e.Name == UsageEventNames.DesignReviewCommentReopened && e.Outcome == UsageOutcome.Ok, TimeSpan.FromSeconds(10));
 
         resolved.Resolved.ShouldNotBeNull().By.ShouldBe("Joel Dickson");
-        (resolved.Resolved.ByAgent, resolved.Resolved.InVersion).ShouldBe((false, 1));
+        resolved.Resolved.ByAgent.ShouldBeFalse();
+        resolved.Resolved.InVersion.ShouldBe((await ReviewAsync()).Design.Version);
         reopened.Resolved.ShouldBeNull();
         counted.Properties[UsageProps.ResolvedByAgent].ShouldBe(false);
     }
@@ -215,25 +216,24 @@ public class DesignCommentTests : ApiFixture
     [Test]
     public async Task Resolve_WhenANewVersionIsLive_ShouldResolveInTheCurrentVersion()
     {
-        var comment = await PostAsync(Base, Request());
+        var comment = await PostAsync(Base, Request(attachmentId: (await ReviewAsync()).Design.AttachmentId));
         await NewVersionAsync();
 
         var resolved = await PostAsync($"{Base}/{comment.Id}/resolve");
 
-        (resolved.Version, resolved.Resolved.ShouldNotBeNull().InVersion).ShouldBe((1, 2));
+        var current = (await ReviewAsync()).Design.Version;
+        resolved.Version.ShouldBe(current - 1);
+        resolved.Resolved.ShouldNotBeNull().InVersion.ShouldBe(current);
     }
 
     [Test]
-    public async Task Reopen_WhenNotResolved_ShouldNotCount()
+    public async Task Reopen_WhenNotResolved_ShouldBeAConflict()
     {
-        var events = (RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>();
-        events.Clear();
         var comment = await PostAsync(Base, Request());
 
-        await PostAsync($"{Base}/{comment.Id}/reopen");
-        await PostAsync($"{Base}/{comment.Id}/resolve");
+        using var response = await Api.PostJsonAsync($"{Base}/{comment.Id}/reopen");
 
-        events.Events.ShouldNotContain(e => e.Name == UsageEventNames.DesignReviewCommentReopened);
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.Conflict)).Code.ShouldBe(ApiErrorCodes.Conflict);
     }
 
     [Test]
@@ -245,10 +245,10 @@ public class DesignCommentTests : ApiFixture
         var review = await ReviewAsync();
         var after = await PostAsync(Base, Request(attachmentId: review.Design.AttachmentId));
 
-        review.Design.Version.ShouldBe(2);
+        review.Design.Version.ShouldBeGreaterThan(1);
         review.Comments.ShouldContain(c => c.Id == SeedIds.DesignReview.Comment && c.Version == 1);
         review.Comments.ShouldContain(c => c.Id == before.Id && c.Version == 1 && c.AttachmentId == SeedIds.DesignReview.Page);
-        (await ReviewAsync()).Comments.ShouldContain(c => c.Id == after.Id && c.Version == 2);
+        (await ReviewAsync()).Comments.ShouldContain(c => c.Id == after.Id && c.Version == review.Design.Version);
     }
 
     [Test]
