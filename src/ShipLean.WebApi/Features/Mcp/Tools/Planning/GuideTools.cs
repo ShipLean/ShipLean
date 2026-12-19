@@ -34,18 +34,19 @@ internal sealed class GuideTools(ProjectResolver projects, IProjectAccess access
         {
             await access.RequireAsync(resolved.Id, ProjectRole.Member, cancellationToken);
         }
-        // C8: with design review off the design part is neither listed nor served. With no project there is nothing to check, so every part is listed.
-        var designOn = resolved is null || await designReview.IsEnabledAsync(resolved.Id, cancellationToken);
-        if (wanted == PlanGuidePart.Design && !designOn)
-        {
-            await designReview.RequireEnabledAsync(resolved!.Id, cancellationToken);
-        }
         // D15: with no project the part is the caller's most recent project's, and only a caller in no project gets the built-in.
         var served = resolved ?? await projects.TryResolveRecentAsync(cancellationToken);
+        // C8: design review is checked on the project actually served, so a caller with no project argument is gated by their most recent project; in no project at all, every part is listed.
+        var designOn = served is null || await designReview.IsEnabledAsync(served.Id, cancellationToken);
+        if (wanted == PlanGuidePart.Design && !designOn)
+        {
+            // Deliberate second read: RequireEnabledAsync throws the one design_review_disabled error the rest of the app uses.
+            await designReview.RequireEnabledAsync(served!.Id, cancellationToken);
+        }
         var text = served is null
             ? builtIns.Text(KeyOf(wanted))
             : (await prompts.ResolveAsync(new PromptRequest(served.Id, KeyOf(wanted)), cancellationToken)).Text;
-        if (!designOn)
+        if (!designOn && wanted == PlanGuidePart.Work)
         {
             text = WithoutDesignRow(text);
         }

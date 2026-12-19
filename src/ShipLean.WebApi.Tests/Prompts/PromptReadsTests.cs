@@ -88,7 +88,7 @@ public class PromptReadsTests : ApiFixture
     private Task<Guid> SeedAsync(PromptVersionBuilder builder) => builder.InsertAsync(ConnectionString);
 
     [Test]
-    public async Task Page_WhenNoCustom_ShouldListTwelvePromptsInStageOrder()
+    public async Task Page_WhenNoCustom_ShouldListThirteenPromptsInStageOrder()
     {
         var page = await PageAsync(SeedIds.Projects.Empt);
 

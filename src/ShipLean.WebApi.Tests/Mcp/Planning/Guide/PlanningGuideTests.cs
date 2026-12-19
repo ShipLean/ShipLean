@@ -4,15 +4,15 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Prompts;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
-using ShipLean.WebApi.Tests.ProjectSettings.Api;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Features.Mcp.Planning;
 using ShipLean.WebApi.Features.Prompts;
 using ShipLean.WebApi.Tests.Mcp.Transport;
+using ShipLean.WebApi.Tests.ProjectSettings.Api;
 
 namespace ShipLean.WebApi.Tests.Mcp.Planning.Guide;
 
-// planning_guide: the guide or one part of it, and (with a project that has no retros) no lessons. Joel is a member of SHIP and not of PART.
+// planning_guide: the guide or one part of it, and (with a project that has no retros) no lessons. Joel is a member of SHIP and not of PART; Kai is in no project, so he gets the built-ins whatever other tests arrange for Joel.
 [TestFixture]
 public class PlanningGuideTests : McpFixture
 {
@@ -21,7 +21,7 @@ public class PlanningGuideTests : McpFixture
     [Test]
     public async Task PlanningGuide_NoPart_ShouldReturnGuide()
     {
-        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+        var token = await TokenAsync(TestUser.Kai, ReadOnly);
 
         var reply = await CallToolAsync(token, "planning_guide");
 
@@ -34,7 +34,7 @@ public class PlanningGuideTests : McpFixture
     [Test]
     public async Task PlanningGuide_WhenClientReadsOnlyText_ShouldGiveTheSummaryThenTheMarkdownThenTheJson()
     {
-        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+        var token = await TokenAsync(TestUser.Kai, ReadOnly);
 
         var reply = await CallToolAsync(token, "planning_guide", """{"part":"work"}""");
 
@@ -48,7 +48,7 @@ public class PlanningGuideTests : McpFixture
     [Test]
     public async Task PlanningGuide_EachPart_ShouldReturnThatFile()
     {
-        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+        var token = await TokenAsync(TestUser.Kai, ReadOnly);
 
         foreach (var part in Enum.GetValues<PlanGuidePart>())
         {
@@ -176,10 +176,35 @@ public class PlanningGuideTests : McpFixture
         withRow.ShouldBe(PlanGuide.Read(PlanGuidePart.Work));
     }
 
-    [Test]
-    public async Task PlanningGuide_WhenNoProject_ShouldListTheDesignPart()
+    // The most recent project is set explicitly, so the shared database's other projects don't decide it.
+    private async Task MakeRecentAsync(ArrangedProject project)
     {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync(
+            "INSERT INTO user_preference (user_id, key, json) VALUES (@joel, 'recentProjects', @json::jsonb) ON CONFLICT (user_id, key) DO UPDATE SET json = EXCLUDED.json",
+            new { joel = SeedIds.Users.Joel, json = $"[\"{project.Id}\"]" });
+    }
+
+    [Test]
+    public async Task PlanningGuide_WhenMostRecentProjectHasDesignReviewOff_ShouldGateTheDesignPartWithNoProjectArgument()
+    {
+        var off = await ArrangeAsync(designReview: false);
+        await MakeRecentAsync(off);
         var token = await TokenAsync(TestUser.Joel, ReadOnly);
+
+        var refused = await CallToolAsync(token, "planning_guide", """{"part":"design"}""");
+        var work = await CallToolAsync(token, "planning_guide", """{"part":"work"}""");
+
+        refused.IsToolError().ShouldBeTrue();
+        refused.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe("design_review_disabled");
+        work.Structured().GetProperty("parts").EnumerateArray().Select(p => p.GetString()).ShouldNotContain("design");
+        work.Structured().GetProperty("markdown").GetString()!.ShouldNotContain("| **Design** |");
+    }
+
+    [Test]
+    public async Task PlanningGuide_WhenCallerIsInNoProject_ShouldListTheDesignPart()
+    {
+        var token = await TokenAsync(TestUser.Kai, ReadOnly);
 
         var reply = await CallToolAsync(token, "planning_guide", """{"part":"design"}""");
 

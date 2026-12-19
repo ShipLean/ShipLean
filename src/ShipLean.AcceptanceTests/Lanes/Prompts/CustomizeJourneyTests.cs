@@ -20,7 +20,7 @@ public class CustomizeJourneyTests : SeededAcceptanceTest
         var prompts = new PromptsAdminPage(Page);
         await prompts.OpenAsync(Project);
 
-        // Twelve prompts across seven stages, counted in the strip.
+        // Thirteen prompts across seven stages, counted in the strip.
         await Expect(prompts.StageCounts).ToHaveTextAsync(PromptsMemberPage.ThirteenPromptsByStage);
         await Expect(prompts.Stages).ToHaveCountAsync(7);
         await Expect(prompts.Stages.First).ToContainTextAsync("Intake");
