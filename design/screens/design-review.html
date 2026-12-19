@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShipLean · Design review (reference)</title>
+<!--
+  SHIP-2551: one design open for review, /p/SCR/design/mockups/SCR-1132?file=setup-choices.html. Open in a browser; no build step.
+  It works: the sample design (design-assets/setup-choices.html) runs in a sandboxed frame and only talks to this page with
+  postMessage, so picking, confirming, commenting, replying, resolving and sending can be tried. The agent's part is faked.
+  The panel has tabs (D13). A comment is written and read on a card beside its part, and is listed in the panel too (D14).
+  ?state= rest (default) | choice | pick | threads | send | working | refused | ready (v4 waits while you write) | v4 |
+  none (agents aren't enabled, so nothing about agents shows). ?sheet=answers|comments|agent opens a phone sheet.
+-->
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shiplean.css">
+<script src="shared.js"></script>
+<link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="design-review.css">
+</head>
+<body>
+<div id="appbar"></div>
+<div id="page" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+<script>
+(() => {
+  const { esc, av, people } = SL, P = new URLSearchParams(location.search), state = P.get('state') || 'rest', phone = matchMedia('(max-width: 900px)').matches;
+  document.getElementById('appbar').outerHTML = SL.appBar('design');
+  const page = document.getElementById('page'), dark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+  const v4 = state === 'v4', sent = ['working', 'ready', 'v4'].includes(state);
+  const Q = { D4: 'What happens to the steps someone skips?', D5: 'What does the first step show?', Q2: 'What should an admin see at the end that other people don’t?' };
+  const C = (by, at, text) => ({ by, at, text });
+  const S = {
+    tab: { pick: 'comments', threads: 'comments', ready: 'comments', v4: 'comments', send: 'agent', working: 'agent', refused: 'agent' }[state] || 'answers',
+    sheet: P.get('sheet'), mode: true, draft: null, more: state === 'send', showRes: v4, rect: null,
+    agent: { working: 'working', ready: 'waiting', v4: 'waiting', refused: 'refused', none: 'none' }[state] || 'idle', open: { threads: 1, v4: 3 }[state] || null, ans: {},
+    cs: [
+      { n: 1, sel: '#shot-card', name: 'Finish setting up card', items: [C('mei', '09:41', 'The × on this card closes it for good. Can it ask first, or can people get it back from Settings?'), C('tom', '09:48', 'Back from Settings › About works for me. That row is already there.')] },
+      { n: 2, sel: '#two-min', name: 'about 2 minutes each', text: true, items: [C('tom', '09:52', 'Where does this come from? I’d drop it unless we’ve timed it.')] },
+    ],
+  };
+  if (['threads', 'send', 'refused'].includes(state) || sent) S.cs.push({ n: 3, sel: '#cost-settings', name: 'Cost: most people won’t open Settings…', items: [C('priya', '10:06', 'Say which steps. “Clean-up and speaker names” is what people would miss.')] });
+  if (sent) S.cs.push({ n: 4, sel: '#lede-2', name: 'These choices change what they see first…', text: true, late: true, items: [C('mei', '10:20', 'Say which choice does which. D5 is what they see first.')] });
+  if (state === 'choice') S.ans.D4 = { value: 'A card on Recordings', rec: true };
+  if (['send', 'refused'].includes(state) || sent) S.ans.D4 = { done: true, value: 'A card on Recordings', rec: true, by: 'priya', at: '10:09', sent };
+  if (v4) {
+    S.cs[0].items.push(C('agent', '10:31', 'Closing the card now asks first, and Settings › About has “Show setup again”. The option text says so.')); S.cs[0].res = 'agent';
+    S.cs[1].items.push(C('agent', '10:31', 'Removed. Nobody has timed it.')); S.cs[1].res = 'agent'; S.cs[1].lost = true;
+    S.cs[2].items.push(C('agent', '10:31', 'It already names those two, so I left the line as it is. Which other steps did you mean?'));
+    S.cs[3].lost = true;
+  }
+  const agentAv = '<span class="av agent">AI</span>', who = b => b === 'agent' ? `${agentAv}<b>Claude Code</b><span class="chip agent">Agent</span>` : `${av(b)}<b>${people[b].name}</b>`;
+  const spark = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8l-3 2.5V11H2.5z"/></svg>';
+  const agents = S.agent !== 'none';
+  let frame;
+  const tell = (type, d) => frame?.contentWindow?.postMessage({ sl: 1, type, ...d }, '*');
+  const opens = () => S.cs.filter(c => !c.res), count = () => Object.values(S.ans).filter(a => !a.done).length, left = () => Object.keys(Q).filter(k => !S.ans[k]?.done).length, byN = n => S.cs.find(c => c.n == n);
+
+  function answers() {
+    const row = k => { const a = S.ans[k];
+      if (a && !a.done) return `<div class="an pend"><span class="dn w">${k}</span><span class="t">${Q[k]}</span><span></span><span class="a">${esc(a.value)}</span><span class="m">You picked this${a.rec ? ' <span class="chip accent">Recommended</span>' : ''}</span><span class="act"><button class="btn primary" type="button" data-confirm="${k}">Confirm answer</button><button class="btn ghost" type="button" data-clear="${k}">Clear</button></span></div>`;
+      return `<div class="an"><span class="dn ${a ? 'd' : 'w'}">${k}</span><span class="t">${Q[k]}</span><a class="go" href="#" data-goq="${k}">Show</a>${a ? `<span class="a">${esc(a.value)}</span><span class="m"><span class="res ok"></span>${people[a.by].name} · ${a.at}</span>` : `<span class="m">${k[0] === 'Q' ? 'No answer yet' : 'Open, going with recommended'}</span>`}</div>`; };
+    const order = Object.keys(Q).sort((a, b) => (S.ans[b] && !S.ans[b].done ? 1 : 0) - (S.ans[a] && !S.ans[a].done ? 1 : 0));
+    return order.map(row).join('');
+  }
+  const composer = () => `<div class="draft"><span class="w">${av('priya')}<span class="muted">On</span><b class="ttl1">${esc(S.draft.name)}</b></span><textarea class="field" rows="3" placeholder="Comment. @ to mention someone" aria-label="Comment">${esc(S.draft.body || '')}</textarea><span class="act"><button class="btn primary" type="button" data-post>Comment</button><button class="btn ghost" type="button" data-cancel>Cancel</button><span class="spacer"></span><span class="xs muted hide-m">Ctrl+Enter</span></span></div>`;
+  const items = c => c.items.map(i => `<div class="cm"><span class="w">${who(i.by)}<span>${i.at}</span></span><p>${esc(i.text)}</p></div>`).join('');
+  const reply = c => `<textarea class="field" rows="1" placeholder="Reply" aria-label="Reply"></textarea><span class="act"><button class="btn tiny" type="button" data-reply="${c.n}">Reply</button><button class="btn tiny" type="button" data-resolve="${c.n}">${c.res ? 'Open again' : 'Resolve'}</button></span>`;
+  // A comment with a place in the design opens on its card; in the panel it stays one short row. One without a place (outdated) opens in the panel, and so does every comment on a phone.
+  const inPanel = c => phone || c.lost;
+  function thread(c) { const on = S.open === c.n, full = on && inPanel(c), last = c.items.at(-1);
+    const right = c.res ? '' : c.items.length > 1 ? `<span style="margin-left:auto">${c.items.length - 1} ${c.items.length === 2 ? 'reply' : 'replies'}</span>` : '';
+    return `<div class="th-c${on ? ' on' : ''}" data-thread="${c.n}"><span class="pin${c.lost ? ' old' : c.res ? ' gone' : ''}">${c.n}</span><span class="on-el">${c.text ? `<q>${esc(c.name)}</q>` : `<span class="ttl1">${esc(c.name)}</span>`}${c.lost && !c.res ? '<span class="chip warn">Outdated</span>' : ''}${c.late && S.agent === 'working' ? '<span class="chip">Next batch</span>' : ''}${right}</span>
+      <div class="bd">${c.lost && full ? `<div class="lost">This text isn’t in v4. The comment was left on v3: <q>${esc(c.name)}</q></div>` : ''}${full ? items(c) : `<div class="cm"><span class="w">${who(c.items[0].by)}<span>${c.items[0].at}</span></span><p>${esc(c.items[0].text)}</p></div>${last.by === 'agent' ? `<div class="cm ans"><span class="w">${who('agent')}</span><p>${esc(last.text)}</p></div>` : ''}`}
+      ${full ? reply(c) : c.res ? `<span class="act"><button class="btn tiny" type="button" data-resolve="${c.n}">Open again</button></span>` : ''}</div></div>`; }
+  function comments() { const o = opens(), r = S.cs.filter(c => c.res);
+    return `${phone && S.draft ? composer() : ''}${o.map(thread).join('') || (S.draft ? '' : '<p class="none">No open comments. Click any part of the design to comment on it, or select some text.</p>')}${r.length ? `<div class="grp"><span class="overline">${v4 ? 'Resolved in v4' : 'Resolved'}</span><span class="n">${r.length}</span><a href="#" data-res>${S.showRes ? 'Hide' : 'Show'}</a></div>${S.showRes ? r.map(thread).join('') : ''}` : ''}`; }
+  function agent() {
+    const ansNew = Object.entries(S.ans).filter(([, a]) => a.done && !a.sent), old = S.agent === 'waiting', fresh = opens().filter(c => !old || c.late || c.now), n = ansNew.length, m = fresh.length, wait = count();
+    const what = [n && `${n} ${n === 1 ? 'answer' : 'answers'}`, m && `${m} ${m === 1 ? 'comment' : 'comments'}`].filter(Boolean).join(' and ') || 'only your message';
+    const box = `<div class="pick">${ansNew.map(([k, a]) => `<label><input type="checkbox" checked><span class="dn d">${k}</span><span>${esc(a.value)}</span></label>`).join('')}${opens().map(c => `<label><input type="checkbox"${fresh.includes(c) ? ' checked' : ''}><span class="pin">${c.n}</span><span>${people[c.items[0].by].name.split(' ')[0]}: ${esc(c.items[0].text)}</span></label>`).join('')}</div>`;
+    const form = `<span class="overline">Next batch</span>${opens().length || n ? box : '<p class="hint">Nothing new. You can still send a message.</p>'}${wait ? `<p class="hint">${wait} answer isn’t confirmed, so it isn’t sent.</p>` : ''}
+      <textarea class="field" rows="3" placeholder="Anything else for the agent? (optional)" aria-label="Message to the agent">${state === 'send' ? 'Keep the pictures at this size. They’re easy to compare.' : ''}</textarea>
+      <div class="sendrow"><span class="xs muted">Sends ${what}</span><button class="btn primary" type="button" data-send>${S.agent === 'refused' ? 'Try again' : 'Send to agent'}</button></div>`;
+    if (S.agent === 'working') return `<div class="ag"><div class="l"><span class="dot run"></span><b>Claude Code is making v4</b><span class="xs muted">3 min</span><button class="btn tiny" type="button" data-stop>Stop</button></div><div class="step">Editing setup-choices.html: what the × does</div><p class="hint">Priya sent 1 answer and 3 comments at 10:12. Anything added since then goes in the next batch.</p></div>`;
+    return `<div class="ag">${S.agent === 'refused' ? `<div class="bad-b"><b>The agent didn’t take this batch.</b> agent-relay isn’t set up to act for Priya Shah. Ask whoever runs it to add Priya to <code>RELAY_ALLOWED_USERS</code>. Nothing was lost.</div>` : ''}${old ? `<div class="l"><span class="dot"></span><b>Claude Code is waiting</b><span class="xs muted">nothing running</span><button class="btn tiny" type="button" data-end>End session</button></div>` : ''}${form}</div>`;
+  }
+  const ver = () => state === 'ready' ? `<div class="ver"><span class="res ok" style="line-height:20px"></span><b>v4 is ready</b><p>It will show when you post or cancel your comment.</p><p><button class="btn tiny" type="button" data-show4>Show v4 now</button></p></div>`
+    : v4 ? `<div class="ver"><span class="res ok" style="line-height:20px"></span><b>v4 is here</b><p>Claude Code resolved 2 comments and has a question on 1. Mei’s newer comment is about text that’s gone.</p></div>` : '';
+  const TABS = () => [['answers', 'Answers', count() || left(), count() ? 'w' : 'q'], ['comments', 'Comments', opens().length, 'q'], ...(agents ? [['agent', 'Agent', '', '']] : [])];
+  const dot = { working: 'run', refused: 'bad' }, body = k => k === 'agent' ? agent() : k === 'answers' ? answers() : comments();
+  function panel() {
+    if (phone) { const w = S.sheet; return `<aside class="rv${w ? ' up' : ''}" aria-label="Review"><div class="rv-h"><b style="flex:1">${{ answers: 'Answers', comments: 'Comments', agent: 'Agent' }[w] || ''}</b><button class="btn ghost" type="button" data-close>Close</button></div><div class="rv-b">${w === 'comments' ? ver() : ''}${w ? body(w) : ''}</div></aside>${w ? '<div class="shade" data-close></div>' : ''}`; }
+    return `<aside class="rv" aria-label="Review"><div class="rv-h"><b>Review</b><span class="by">${v4 ? 'v4 · 10:31' : 'v3 · 09:30'}</span><button class="btn${S.mode ? ' on' : ''}" type="button" data-mode aria-pressed="${S.mode}" title="Turn this off to click around the design without commenting">${spark} Click to comment <kbd>C</kbd></button></div>${ver()}
+      <div class="rtabs" role="tablist">${TABS().map(([k, l, n, c]) => `<button type="button" role="tab" aria-selected="${S.tab === k}" data-tab="${k}">${l}${n ? `<span class="cnt ${c}">${n}</span>` : ''}${k === 'agent' && dot[S.agent] ? `<span class="dot ${dot[S.agent]}"></span>` : ''}</button>`).join('')}</div><div class="rv-b" role="tabpanel">${body(S.tab)}</div></aside>`;
+  }
+  // The card beside the part (D14): ShipLean's own element over the frame, so the design can't read or press it.
+  const cardFor = () => phone ? null : S.draft ? { sel: S.draft.sel, html: composer() } : S.open && !inPanel(byN(S.open)) ? { sel: byN(S.open).sel, html: `<div class="cardth"><span class="on-el"><span class="pin">${S.open}</span><span class="ttl1">${esc(byN(S.open).name)}</span><button class="x" type="button" data-shut aria-label="Close">×</button></span>${items(byN(S.open))}${reply(byN(S.open))}</div>` } : null;
+  const CW = 316;
+  function place() { const f = page.querySelector('.float'); if (!f || !S.rect) return; const W = frame.clientWidth, H = frame.clientHeight, r = S.rect, right = r.l + r.w + 22 + CW < W; f.hidden = r.t + r.h < 0 || r.t > H;
+    f.style.left = 12 + (right ? r.l + r.w + 22 : Math.max(8, r.l - CW - 14 > 0 ? r.l - CW - 14 : W - CW - 14)) + 'px'; f.style.top = 12 + Math.max(8, Math.min(r.t, H - f.offsetHeight - 10)) + 'px'; }
+  const mbar = () => `<div class="mbar" style="grid-template-columns:repeat(${agents ? 3 : 2},1fr)">${TABS().map(([k, l, n, c]) => `<button class="btn" type="button" data-sheet="${k}">${l}${n ? ` <span class="cnt ${c}">${n}</span>` : ''}</button>`).join('')}</div>`;
+
+  function build() {
+    page.innerHTML = `<div class="toolbar"><span class="lab proposed hide-m">Proposed</span><span class="key">SCR-1132</span><b class="ttl1">Phone: first-run setup wizard and grouped Settings</b><span class="spacer hide-m"></span>
+      <div class="seg hide-m" role="group" aria-label="Show"><button type="button" aria-pressed="true">setup-choices.html<span class="cnt q" style="margin-left:6px">${opens().length}</span></button><button type="button" aria-pressed="false">setup-wizard.html</button><button type="button" aria-pressed="false">Pictures<span class="chipn">19</span></button></div>
+      <button class="btn hide-m" type="button">Open in a tab</button><a class="btn hide-m" href="design.html?view=item&review">Open SCR-1132</a>${phone ? `<button class="btn on" type="button" data-mode aria-pressed="true" aria-label="Tap to comment">${spark}</button>` : ''}</div>
+      <div class="rvw"><div class="frame"><iframe sandbox="allow-scripts allow-forms" src="design-assets/setup-choices.html?theme=${dark() ? 'dark' : 'light'}${v4 ? '&v=4' : ''}" title="setup-choices.html"></iframe><div id="over"></div></div><div id="panel" style="display:contents"></div></div><div id="mbar" style="display:contents"></div>`;
+    frame = page.querySelector('iframe'); paint();
+  }
+  function sync() { tell('answers', { answers: Object.fromEntries(Object.entries(S.ans).map(([k, a]) => [k, { value: a.value, label: a.value, done: !!a.done }])) }); if (!S.draft) tell('pins', { pins: opens().filter(c => !c.lost).map(c => ({ n: c.n, sel: c.sel, on: c.n === S.open })) }); tell('track', { sel: cardFor()?.sel || null }); }
+  function paint() { const y = page.querySelector('.rv-b')?.scrollTop, c = cardFor(); page.querySelector('#panel').innerHTML = panel(); page.querySelector('#over').innerHTML = c ? `<div class="float" role="dialog" aria-label="Comment"${S.rect ? '' : ' hidden'}>${c.html}</div>` : ''; page.querySelector('#mbar').innerHTML = mbar(); const nb = page.querySelector('.rv-b'); if (nb && y) nb.scrollTop = y; place(); sync(); }
+  const drop = () => { S.draft = null; S.rect = null; tell('clear'); };
+  const showV4 = () => { location.search = '?state=v4'; };
+  addEventListener('message', e => { const m = e.data || {}; if (m.sl !== 1 || e.source !== frame?.contentWindow) return;
+    if (m.type === 'ready') { sync(); if (['pick', 'ready'].includes(state)) tell('goto', { sel: '#cost-card', off: 330, now: true, pick: true }); else if (state === 'threads' || v4) tell('goto', { sel: '#skipped', now: true, off: phone ? 60 : 110 }); }
+    if (m.type === 'choice' && Q[m.q] && !S.ans[m.q]?.done) { S.ans[m.q] = { value: String(m.value).slice(0, 200) }; if (phone) S.sheet = 'answers'; S.tab = 'answers'; paint(); }
+    if (m.type === 'picked' || m.type === 'text') { S.draft = { sel: m.sel, name: m.quote || m.name, text: !!m.quote, body: ['pick', 'ready'].includes(state) && !S.touched ? 'Does it come back after you close it and then skip another step?' : '' }; S.touched = true; S.open = null; S.rect = m.rect || null; S.tab = 'comments'; if (phone) S.sheet = 'comments'; paint(); if (!P.has('shot')) page.querySelector('.draft textarea')?.focus(); }
+    if (m.type === 'rect') { S.rect = m.rect; place(); }
+    if (m.type === 'pin') { S.draft = null; S.open = m.n; S.rect = null; S.tab = 'comments'; if (phone) S.sheet = 'comments'; paint(); page.querySelector(`[data-thread="${m.n}"]`)?.scrollIntoView({ block: 'nearest' }); } });
+  page.addEventListener('click', e => { const t = e.target.closest('[data-confirm],[data-clear],[data-goq],[data-post],[data-cancel],[data-shut],[data-reply],[data-resolve],[data-res],[data-send],[data-stop],[data-end],[data-mode],[data-tab],[data-sheet],[data-close],[data-show4],[data-thread]'); if (!t) return; const d = t.dataset; if (t.tagName === 'A') e.preventDefault();
+    const box = t.closest('.float, .bd')?.querySelector('textarea');
+    if (d.confirm) { Object.assign(S.ans[d.confirm], { done: true, by: 'priya', at: 'just now' }); SL.toast(`${d.confirm} answered on SCR-1132`); }
+    else if (d.clear) delete S.ans[d.clear];
+    else if (d.goq) return tell('goto', { sel: { D4: '#skipped', D5: '#first', Q2: '#admin' }[d.goq] });
+    else if ('post' in d) { const v = page.querySelector('.draft textarea').value.trim(); if (!v) return; const n = Math.max(0, ...S.cs.map(c => c.n)) + 1; S.cs.push({ n, sel: S.draft.sel, name: S.draft.name, text: S.draft.text, now: true, items: [C('priya', 'just now', v)] }); drop(); S.open = n; if (state === 'ready') return showV4(); }
+    else if ('cancel' in d) { drop(); if (state === 'ready') return showV4(); } else if ('show4' in d) return showV4(); else if ('shut' in d) S.open = null;
+    else if (d.reply) { const v = box.value.trim(); if (!v) return; byN(d.reply).items.push(C('priya', 'just now', v)); byN(d.reply).now = true; }
+    else if (d.resolve) { const c = byN(d.resolve); c.res = c.res ? null : 'priya'; S.open = c.res ? null : c.n; S.rect = null; }
+    else if ('res' in d) S.showRes = !S.showRes; else if ('send' in d) { S.agent = 'working'; } else if ('stop' in d) S.agent = 'waiting'; else if ('end' in d) { S.agent = 'idle'; SL.toast('Session ended. The next batch starts a new one.'); }
+    else if ('mode' in d) { S.mode = !S.mode; drop(); tell('mode', { on: S.mode }); t.classList.toggle('on', S.mode); } else if (d.tab) S.tab = d.tab; else if (d.sheet) S.sheet = d.sheet; else if ('close' in d) { S.sheet = null; drop(); }
+    else if (d.thread) { if (S.open == d.thread) return; S.draft = null; S.rect = null; S.open = +d.thread; const c = byN(d.thread); if (!c.lost) tell('goto', { sel: c.sel, off: 160 }); }
+    paint(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && (S.draft || S.open)) { drop(); S.open = null; paint(); } if (e.target.matches('input, textarea')) return; if (e.key === 'c' && !e.ctrlKey && !e.metaKey) page.querySelector('[data-mode]').click(); });
+  addEventListener('resize', place);
+  build();
+  SL.preview(['rest', 'choice', 'pick', 'threads', 'send', 'working', 'refused', 'ready', 'v4', 'none'].map(s => ({ label: s, run: () => { location.search = '?state=' + s; } })));
+  new MutationObserver(build).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+})();
+</script>
+</body>
+</html>
