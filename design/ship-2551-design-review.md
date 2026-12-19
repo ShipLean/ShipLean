@@ -58,7 +58,7 @@ On a phone (390 × 844, `mobile/images/`), comments open in a sheet instead of o
 
 ## Decisions
 
-Answered on 19 Dec 2026. D13, D14, D15 and D17 still need a yes: the review first picked the answers below, then "as recommended" was pressed for all of D13 to D20, which says the opposite for these four. The screens show the first picks.
+All settled on 19 Dec 2026. The screens show these answers.
 
 | # | Decision | Answer |
 |---|---|---|
@@ -74,11 +74,11 @@ Answered on 19 Dec 2026. D13, D14, D15 and D17 still need a yes: the review firs
 | D10 | How does the design's agent session fit with others? | One session per design, in its own `design` mode. No agent runs between batches. Start agent still works on the Feature |
 | D11 | How does the agent return its work? | A one-use upload link, and a JSON block with a reply for each comment |
 | D12 | Who can send to the agent? | Any member, as themselves. The relay's refusal is shown |
-| D13 | How is the panel laid out? | Tabs: Answers, Comments, Agent. *Needs a yes* |
-| D14 | Where do you write a comment? | On a card beside the part. The Comments tab lists every comment too, and clicking one scrolls the design to it. *Needs a yes* |
-| D15 | When can you click a part to comment? | Always, as in Lavish. Choices, links with a role and other controls keep working. *Needs a yes* |
+| D13 | How is the panel laid out? | Tabs: Answers, Comments, Agent. |
+| D14 | Where do you write a comment? | On a card beside the part. The Comments tab lists every comment too, and clicking one scrolls the design to it. |
+| D15 | When can you click a part to comment? | Always, as in Lavish. Choices, links with a role and other controls keep working. |
 | D16 | What does a batch include? | Everything new since the last batch, from everyone. Older open comments are listed, unticked. With no agent connected, there is no Send at all |
-| D17 | Who resolves a comment the agent has answered? | The agent, when it made the change. Anyone can open it again. *Needs a yes* |
+| D17 | Who resolves a comment the agent has answered? | The agent, when it made the change. Anyone can open it again. |
 | D18 | What happens when a new version arrives? | It swaps in and keeps your place. If you are writing, or have an answer to confirm, it waits |
 | D19 | How is a design marked? | Its own mark beside Screen mock-up, on the file and in the attach dialog. A page can have both |
 | D20 | How do choice forms work in the closed frame? | The review frame gets `allow-forms`, with `form-action 'none'` so a form can't post anywhere |
@@ -89,6 +89,7 @@ Answered on 19 Dec 2026. D13, D14, D15 and D17 still need a yes: the review firs
 
 | Where | Change | From |
 |---|---|---|
+| Wave 0 · Setting and mark | D2 is a second yes/no column. A comment on the Feature suggests working out a file's type from a single kind column; that option was turned down, so decide it from the content type instead | D2 |
 | Wave 0 · Frame messages | Add the picked part's position, sent again as the design scrolls or resizes, and scroll-to-part in both directions. Keep the card inside the frame's edges whatever position the page reports, because a page can send any numbers | D14 |
 | Wave 0 · Script injection | The frame needs `allow-forms` in two places: the iframe in `MockupFrameView.tsx` and the policy in `AntiFramingStartupFilter.cs`, which also gets `form-action 'none'`. Today both allow scripts only, so the browser drops a form before the page hears about it and Lavish's choice forms do nothing. Other mock-ups keep today's policy | D20 |
 | Wave 0 · Script injection | Keep Lavish's always-on clicking and its list of controls that still work. Remove its own comment box: a page's scripts could read or fill it. ShipLean draws the card above the frame | D14, D15 |
