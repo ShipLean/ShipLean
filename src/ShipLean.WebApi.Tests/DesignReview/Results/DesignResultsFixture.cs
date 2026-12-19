@@ -29,6 +29,7 @@ public abstract class DesignResultsFixture : DesignBatchFixture
     // Sends a batch of fresh comments on a fresh design and returns what the agent was given.
     protected async Task<Working> StartWorkingAsync(int comments = 2)
     {
+        await SetConnectionAsync(true);
         var (name, attachment) = await ArrangeDesignAsync();
         var session = await QueueSessionAsync(name);
         var ids = new List<Guid>();
