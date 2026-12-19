@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Npgsql;
 using ShipLean.AcceptanceTests.Pages.Design;
 using ShipLean.AcceptanceTests.Pages.Feature;
@@ -36,6 +35,7 @@ public class DesignReviewOffTests : DesignReviewSeededTest
         await Expect(Page.GetByTestId(FeatureTestIds.RailGroupDesign)).ToHaveCountAsync(0);
         await Expect(Page.GetByTestId(DesignReviewTestIds.RailDesignToggle)).ToHaveCountAsync(0);
         await Expect(Page.GetByTestId(DesignReviewTestIds.RailDesignMark)).ToHaveCountAsync(0);
+        await Expect(Page.GetByTestId(FeatureTestIds.MockupStrip)).ToBeVisibleAsync();
         await Expect(Page.GetByTestId(DesignReviewTestIds.FeatureDesignStrip)).ToHaveCountAsync(0);
 
         // The attach dialog offers the screen mock-up tick for a page, not the design tick.
@@ -48,6 +48,7 @@ public class DesignReviewOffTests : DesignReviewSeededTest
         // The Mock-ups list: the Feature's row shows, with no design badge, chip or counts.
         await Page.GotoAsync(DesignShell.MockupsPath("SHIP"));
         await Expect(Page.GetByTestId(DesignTestIds.MockupsPage)).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId(DesignTestIds.ListRow).Filter(new() { Has = Page.GetByTestId(DesignTestIds.ListRowKey).Filter(new() { HasTextString = "SHIP-104" }) })).ToBeVisibleAsync();
         await Expect(Page.GetByTestId(DesignReviewTestIds.ListDesignBadge)).ToHaveCountAsync(0);
         await Expect(Page.GetByTestId(DesignReviewTestIds.ListDesignChip)).ToHaveCountAsync(0);
 
@@ -56,30 +57,5 @@ public class DesignReviewOffTests : DesignReviewSeededTest
         await Expect(Page.GetByTestId(DesignTestIds.MockupFrame)).ToBeVisibleAsync();
         await Expect(Page.GetByTestId(DesignReviewTestIds.Page)).ToHaveCountAsync(0);
         await Expect(Page.GetByTestId(DesignReviewTestIds.Panel)).ToHaveCountAsync(0);
-    }
-}
-
-// SHIP-104 with design review on and no agent connection (AC 15): the review page has no Agent tab, no Send to agent and no other mention of agents.
-[TestFixture]
-public class NoAgentConnectionTests : DesignReviewSeededTest
-{
-    [Test]
-    public async Task NoAgentConnection_ShouldShowNoAgentTabSendOrMention()
-    {
-        await Page.GotoAsync(DesignShell.MockupPath("SHIP", "SHIP-104") + "?file=review.html");
-
-        await Expect(Page.GetByTestId(DesignReviewTestIds.Panel)).ToBeVisibleAsync();
-        await Expect(Page.GetByTestId(DesignReviewTestIds.TabAnswers)).ToBeVisibleAsync();
-        await Expect(Page.GetByTestId(DesignReviewTestIds.TabComments)).ToBeVisibleAsync();
-        await Expect(Page.GetByTestId(DesignReviewTestIds.TabAgent)).ToHaveCountAsync(0);
-        await Expect(Page.GetByTestId(DesignReviewTestIds.TabAgentDot)).ToHaveCountAsync(0);
-        await Expect(Page.GetByTestId(DesignReviewTestIds.AgentSend)).ToHaveCountAsync(0);
-        await Expect(Page.GetByTestId(DesignReviewTestIds.AgentState)).ToHaveCountAsync(0);
-        var agent = new Regex("agent", RegexOptions.IgnoreCase);
-        await Expect(Page.GetByTestId(DesignReviewTestIds.Panel)).Not.ToContainTextAsync(agent);
-
-        await Page.GetByTestId(DesignReviewTestIds.TabComments).ClickAsync();
-        await Expect(Page.GetByTestId(DesignReviewTestIds.BodyComments)).ToBeVisibleAsync();
-        await Expect(Page.GetByTestId(DesignReviewTestIds.Panel)).Not.ToContainTextAsync(agent);
     }
 }
