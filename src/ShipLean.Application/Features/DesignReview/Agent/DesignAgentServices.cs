@@ -8,5 +8,5 @@ namespace ShipLean.Application.Features.DesignReview.Agent;
 public sealed class DesignAgentServices : IServiceModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
-        => services.AddScoped<IDesignAgentReads, FakeDesignAgentReads>();
+        => services.AddScoped<IDesignAgentReads, DesignAgentReads>();
 }
