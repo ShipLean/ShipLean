@@ -2,12 +2,15 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Fakes.Blobs;
+using ShipLean.Contracts.Blobs;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.LocalEnvironment.Blobs;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Features.Mcp.Plan;
 using ShipLean.WebApi.Features.Mcp.Tools.Sprint;
@@ -47,6 +50,16 @@ public class BauHiddenSweepTests : McpFixture
     private string _token = string.Empty;
 
     protected override bool WithProbeTools => false;
+
+    // design_mockups reads SHIP-104's design files, so the host holds the seed's attachment bytes in memory.
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        base.ConfigureTestServices?.Invoke(services);
+        services.AddSingleton<IBlobStore, InMemoryBlobStore>();
+    };
+
+    [OneTimeSetUp]
+    public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());
 
     private ApiClient Joel => Api.ActingAs(TestUser.Joel);
 
