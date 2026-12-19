@@ -46,6 +46,14 @@ public partial class TouchRouteSweepTests : DesignSeededTest
         await TouchRoutes.CheckAsync(Page, screenId, _markdownAttachment);
     }
 
+    public static IEnumerable<string> ExtraRoutes() => TouchRoutes.Extra.Keys.Order(StringComparer.Ordinal);
+
+    [TestCaseSource(nameof(ExtraRoutes))]
+    public async Task ExtraRoute_WhenOpenedOnAPhone_ShouldFollowTheTouchRules(string screenId)
+    {
+        await TouchRoutes.CheckAsync(Page, screenId, _markdownAttachment);
+    }
+
     [Test]
     public void TouchRoutes_ShouldCoverEveryScreen()
     {
