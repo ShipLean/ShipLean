@@ -2,7 +2,13 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import { AppRoutes } from '../../../AppRoutes';
 import { designReviewTestIds as ids } from '../testIds';
-import { reviewRoute, reviewStates, stubComment, stubReview } from '../ct/stubReview';
+import { FIXTURE_PAGE, reviewRoute, reviewStates, stubComment, stubReview } from '../ct/stubReview';
+
+// A page that never answers `track`: these tests send the rects themselves.
+const SILENT = FIXTURE_PAGE.replace(
+  "post({ type: 'rect', key: e.data.key, rect: RECT, vh: 600 })",
+  '0',
+);
 
 const anchor = {
   selector: '#cost-card',
@@ -35,7 +41,7 @@ async function boxes(page: Page) {
 }
 
 test('Card_WhenThePageIsPicked_ShouldOpenBesideThePart', async ({ mount, page }) => {
-  await stubReview(page, 'rest');
+  await stubReview(page, 'rest', { framePage: SILENT });
   await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
   await pick(page);
   await expect(page.getByTestId(ids.card)).toBeVisible();
@@ -69,7 +75,7 @@ test('Card_WhenPosted_ShouldSendTheAnchorAndBody', async ({ mount, page }) => {
 });
 
 test('Card_WhenThePartScrolls_ShouldFollowIt', async ({ mount, page }) => {
-  await stubReview(page, 'rest');
+  await stubReview(page, 'rest', { framePage: SILENT });
   await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
   await pick(page);
   await expect(page.getByTestId(ids.card)).toBeVisible();
