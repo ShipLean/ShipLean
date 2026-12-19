@@ -12,6 +12,9 @@ public sealed class AntiFramingStartupFilter : IStartupFilter
     // A mock-up page runs scripts in a sandboxed frame of the app, so everything under this prefix is framable by this origin only.
     public const string MockupPathPrefix = "/api/mockups";
     public const string MockupPolicy = "sandbox allow-scripts; frame-ancestors 'self'";
+    // A design under review is the same, with forms allowed (but posting nowhere) so its choice forms reach the page's script (D20).
+    public const string DesignFramePathPrefix = "/api/design-frames";
+    public const string DesignFramePolicy = "sandbox allow-scripts allow-forms; form-action 'none'; frame-ancestors 'self'";
     public const string ReferrerPolicy = "Referrer-Policy";
 
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
@@ -21,10 +24,11 @@ public sealed class AntiFramingStartupFilter : IStartupFilter
             context.Response.OnStarting(() =>
             {
                 var headers = context.Response.Headers;
-                if (context.Request.Path.StartsWithSegments(MockupPathPrefix))
+                var mockup = context.Request.Path.StartsWithSegments(MockupPathPrefix);
+                if (mockup || context.Request.Path.StartsWithSegments(DesignFramePathPrefix))
                 {
                     headers.Remove(FrameOptions);
-                    headers[ContentSecurityPolicy] = MockupPolicy;
+                    headers[ContentSecurityPolicy] = mockup ? MockupPolicy : DesignFramePolicy;
                     headers.XContentTypeOptions = "nosniff";
                     headers[ReferrerPolicy] = "no-referrer";
                     return Task.CompletedTask;
