@@ -149,7 +149,8 @@
         "state": "returned",
         "detail": null,
         "returnedVersion": 3,
-        "items": 2
+        "answers": 1,
+        "comments": 1
       },
       {
         "id": "00000009-0000-4000-8002-000000000052",
@@ -159,7 +160,8 @@
         "state": "refused",
         "detail": "You are not allowed to send to this agent.",
         "returnedVersion": null,
-        "items": 3
+        "answers": 1,
+        "comments": 2
       }
     ]
   }
