@@ -3,9 +3,11 @@ using ShipLean.Contracts.Agents;
 
 namespace ShipLean.Application.Features.AgentDispatch;
 
-// TODO: replaced by the ritual session reads, which read a ritual's session as the panel draws it.
-public sealed class RitualSessionReads : IRitualSessionReads
+// A ritual's session as the Agent panel draws it, by the panel's own reader, so the activities, the labels and what a role may see of the end
+// and the delivery attempts (AgentSessionVisibility) are the panel's. Who may read the session is the caller's check: this answers null
+// only for an id that is not a ritual's session.
+public sealed class RitualSessionReads(AgentPanelReader panel) : IRitualSessionReads
 {
     public Task<AgentSessionDto?> ReadAsync(Guid sessionId, ProjectRole viewerRole, CancellationToken cancellationToken)
-        => throw new NotImplementedException("No route reaches the ritual session reads yet.");
+        => panel.RitualSessionAsync(sessionId, viewerRole, cancellationToken);
 }

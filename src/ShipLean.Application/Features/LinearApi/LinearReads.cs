@@ -142,8 +142,10 @@ public sealed class LinearReads(NpgsqlDataSource dataSource, TimeProvider time)
         $"""
         SELECT s.id, s.work_item_id AS workItemId, w.key AS itemKey, p.key AS projectKey, s.state, s.external_urls::text AS externalUrls,
                s.plan::text AS plan, s.last_activity_at AS lastActivityAt, s.created_at AS createdAt, s.ended_at AS endedAt,
-               s.created_by AS creatorId, coalesce(u.name, '') AS creatorName
-        FROM agent_session s JOIN work_item w ON w.id = s.work_item_id JOIN project p ON p.id = w.project_id JOIN app_user u ON u.id = s.created_by
+               s.created_by AS creatorId, coalesce(u.name, '') AS creatorName, s.ritual_id AS ritualId, rr.id AS runId
+        FROM agent_session s LEFT JOIN work_item w ON w.id = s.work_item_id LEFT JOIN ritual r ON r.id = s.ritual_id
+        LEFT JOIN ritual_run rr ON rr.agent_session_id = s.id
+        JOIN project p ON p.id = coalesce(w.project_id, r.project_id) JOIN app_user u ON u.id = s.created_by
         WHERE s.connection_id = @connectionId AND {Reachable}
         """;
 
@@ -169,10 +171,10 @@ public sealed class LinearReads(NpgsqlDataSource dataSource, TimeProvider time)
     private sealed record CommentRow(Guid Id, Guid IssueId, string Body, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, Guid? AuthorId, string? AuthorName);
 
     private sealed record SessionRow(
-        Guid Id, Guid WorkItemId, string ItemKey, string ProjectKey, string State, string ExternalUrls, string Plan, DateTimeOffset LastActivityAt,
-        DateTimeOffset CreatedAt, DateTimeOffset? EndedAt, Guid CreatorId, string CreatorName)
+        Guid Id, Guid? WorkItemId, string? ItemKey, string ProjectKey, string State, string ExternalUrls, string Plan, DateTimeOffset LastActivityAt,
+        DateTimeOffset CreatedAt, DateTimeOffset? EndedAt, Guid CreatorId, string CreatorName, Guid? RitualId, Guid? RunId)
     {
         public LinearSession ToSession() => new(
-            Id, WorkItemId, ItemKey, ProjectKey, State, ExternalUrls, Plan, LastActivityAt, CreatedAt, EndedAt, new LinearPerson(CreatorId, CreatorName));
+            Id, WorkItemId, ItemKey, ProjectKey, State, ExternalUrls, Plan, LastActivityAt, CreatedAt, EndedAt, new LinearPerson(CreatorId, CreatorName), RitualId, RunId);
     }
 }

@@ -3,7 +3,7 @@ using ShipLean.Contracts.Mcp;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Agents;
 
-// One agent session: how it ended, its activities newest first (next_before pages to older ones), and its delivery attempts
+// One agent session (of a work item: item is its key and ritual is absent; of a ritual: ritual is its name and item is absent): how it ended, its activities newest first (next_before pages to older ones), and its delivery attempts
 // oldest first. For a viewer who may not see delivery attempts, deliveries is empty; run_log is null unless they are a project admin.
 public sealed record GetAgentSessionResult(
     string? Project,
@@ -15,7 +15,8 @@ public sealed record GetAgentSessionResult(
 {
     public sealed record SessionView(
         [property: JsonPropertyName("id")] Guid Id,
-        [property: JsonPropertyName("item")] string Item,
+        [property: JsonPropertyName("item")] string? Item,
+        [property: JsonPropertyName("ritual")] string? Ritual,
         [property: JsonPropertyName("connection")] string Connection,
         [property: JsonPropertyName("state")] string State,
         [property: JsonPropertyName("started")] string Started,
