@@ -109,7 +109,7 @@ export function QuestionRow({ item, question }: { item: AsksItem; question: Ques
       {answer ? (
         <div
           data-testid={ids.questionAnswer}
-          className="col-span-2 col-start-2 mt-0.5 grid grid-cols-[20px_minmax(0,1fr)] gap-1.5 rounded-r-sm border-l-2 border-l-state-completed bg-canvas px-2 py-1.5 text-[length:var(--text-sm)] touch:col-span-1"
+          className="col-[2/4] mt-0.5 grid grid-cols-[20px_minmax(0,1fr)] gap-1.5 rounded-r-sm border-l-2 border-l-state-completed bg-canvas px-2 py-1.5 text-[length:var(--text-sm)] touch:col-[2/3]"
         >
           {answer.by ? <Avatar {...answer.by} /> : <span />}
           <span className="min-w-0">
@@ -131,7 +131,7 @@ export function QuestionRow({ item, question }: { item: AsksItem; question: Ques
         <span
           data-testid={ids.questionWithdrawError}
           role="alert"
-          className="col-span-2 col-start-2 text-[length:var(--text-xs)] text-alert touch:col-span-1"
+          className="col-[2/4] text-[length:var(--text-xs)] text-alert touch:col-[2/3]"
         >
           {writes.withdrawQuestion.error.message}
         </span>
