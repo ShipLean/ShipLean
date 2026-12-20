@@ -15,7 +15,8 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // A caller whose commit moved the session to a terminal state passes that state as endedState, and the notifier tracks agent_session.finished once,
 // with the end_reason that commit wrote (unknown if a writer left it null, so the measure shows the gap). A stale session is not
 // terminal (it can revive), so its callers pass no endedState and it is never counted.
-public sealed class AgentSessionNotifier(NpgsqlDataSource dataSource, IProjectEvents events, IUsageEvents usage, TimeProvider time, ILogger<AgentSessionNotifier> logger)
+public sealed class AgentSessionNotifier(
+    NpgsqlDataSource dataSource, IProjectEvents events, IUsageEvents usage, Lazy<IAgentSessionEndHooks> endHooks, TimeProvider time, ILogger<AgentSessionNotifier> logger)
 {
     public async Task ChangedAsync(Guid sessionId, string? endedState = null)
     {
@@ -49,6 +50,33 @@ public sealed class AgentSessionNotifier(NpgsqlDataSource dataSource, IProjectEv
         catch (Exception failed) when (failed is not OperationCanceledException)
         {
             logger.LogError(failed, "Could not publish AgentSessionChanged for agent session {SessionId}", sessionId);
+        }
+
+        await RunEndHooksAsync(sessionId);
+    }
+
+    // A session that is terminal or stale is hooked once: one conditional UPDATE claims end_hook_at, so a second notification or another
+    // instance finds it taken. A session that revives clears the claim (AgentReports), so its next end is hooked again.
+    private async Task RunEndHooksAsync(Guid sessionId)
+    {
+        try
+        {
+            await using var connection = await dataSource.OpenConnectionAsync();
+            var claimed = await connection.QuerySingleOrDefaultAsync<AgentEndedSession>(new CommandDefinition(
+                """
+                UPDATE agent_session SET end_hook_at = @now
+                WHERE id = @sessionId AND end_hook_at IS NULL AND state IN ('completed', 'failed', 'canceled', 'stale')
+                RETURNING id AS sessionId, connection_id AS connectionId, external_agent_id AS externalAgentId, external_run_id AS externalRunId, state
+                """,
+                new { sessionId, now = time.GetUtcNow() }));
+            if (claimed is not null)
+            {
+                await endHooks.Value.SessionEndedAsync(claimed, CancellationToken.None);
+            }
+        }
+        catch (Exception failed) when (failed is not OperationCanceledException)
+        {
+            logger.LogError(failed, "The end hook of agent session {SessionId} failed", sessionId);
         }
     }
 

@@ -24,7 +24,7 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var sessions = (await connection.QueryAsync<SessionRow>(new CommandDefinition(
             """
-            SELECT s.id, c.name AS connectionName, s.state, s.stop_requested_at AS stopRequestedAt, s.created_at AS startedAt,
+            SELECT s.id, c.name AS connectionName, s.connection_id AS connectionId, s.state, s.stop_requested_at AS stopRequestedAt, s.created_at AS startedAt,
                    s.last_activity_at AS lastActivityAt, s.ended_at AS endedAt, s.external_urls::text AS urls, s.plan::text AS plan,
                    s.end_reason AS endReason, s.end_detail AS endDetail, f.id AS runLogId, f.name AS runLogName, f.size_bytes AS runLogSizeBytes
             FROM agent_session s JOIN agent_connection c ON c.id = s.connection_id
@@ -71,6 +71,7 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
         return new AgentSessionDto(
             session.Id,
             session.ConnectionName,
+            session.ConnectionId,
             session.State,
             live,
             session.StopRequestedAt is not null,
@@ -90,7 +91,7 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
     }
 
     private sealed record SessionRow(
-        Guid Id, string ConnectionName, string State, DateTimeOffset? StopRequestedAt, DateTimeOffset StartedAt,
+        Guid Id, string ConnectionName, Guid ConnectionId, string State, DateTimeOffset? StopRequestedAt, DateTimeOffset StartedAt,
         DateTimeOffset LastActivityAt, DateTimeOffset? EndedAt, string Urls, string Plan, string? EndReason, string? EndDetail,
         Guid? RunLogId, string? RunLogName, long? RunLogSizeBytes);
 

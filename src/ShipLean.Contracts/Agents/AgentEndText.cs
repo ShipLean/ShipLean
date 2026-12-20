@@ -14,6 +14,7 @@ public static class AgentEndText
             AgentEndReasons.Stale => "The agent went quiet for 30 minutes.",
             AgentEndReasons.Canceled => "The agent session was stopped.",
             AgentEndReasons.Completed => "The agent finished.",
+            AgentEndReasons.Capacity => With("The agent platform had no room", text),
             AgentEndReasons.ProposalWithoutIssue => With("The agent session ended", text),
             AgentEndReasons.Unknown => "The agent session ended before ShipLean recorded why.",
             _ => $"The agent session ended ({endReason}).",

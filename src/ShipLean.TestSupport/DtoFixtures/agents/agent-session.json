@@ -2,6 +2,7 @@
   "live": {
     "id": "0000000e-0000-4000-8001-000000000001",
     "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
     "state": "working",
     "live": true,
     "stopRequested": false,
@@ -35,6 +36,7 @@
   "deliveryFailedAdmin": {
     "id": "0000000e-0000-4000-8001-000000000002",
     "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
     "state": "failed",
     "live": false,
     "stopRequested": false,
@@ -83,6 +85,7 @@
   "deliveryFailedMember": {
     "id": "0000000e-0000-4000-8001-000000000002",
     "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
     "state": "failed",
     "live": false,
     "stopRequested": false,
@@ -103,6 +106,7 @@
   "stale": {
     "id": "0000000e-0000-4000-8001-000000000003",
     "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
     "state": "stale",
     "live": false,
     "stopRequested": false,
