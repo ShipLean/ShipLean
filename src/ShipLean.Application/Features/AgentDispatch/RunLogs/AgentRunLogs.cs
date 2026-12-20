@@ -104,7 +104,7 @@ public sealed class AgentRunLogs(
         }
     }
 
-    private static async Task SetRunLogAsync(DbTransaction transaction, Guid sessionId, Guid workItemId, Guid attachmentId, CancellationToken cancellationToken)
+    public static async Task SetRunLogAsync(DbTransaction transaction, Guid sessionId, Guid workItemId, Guid attachmentId, CancellationToken cancellationToken)
     {
         var updated = await transaction.Connection!.ExecuteAsync(new CommandDefinition(
             "UPDATE agent_session SET run_log_attachment_id = @attachmentId WHERE id = @sessionId AND work_item_id = @workItemId",
