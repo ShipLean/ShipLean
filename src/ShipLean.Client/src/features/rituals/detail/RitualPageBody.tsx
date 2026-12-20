@@ -94,7 +94,7 @@ function Loaded({
         }
       />
       <div className="grid flex-1 grid-cols-[minmax(0,1fr)_268px] touch:flex touch:flex-col">
-        <div className="grid min-w-0 content-start gap-4 p-4 touch:px-3">
+        <div className="grid min-w-0 content-start gap-4 p-4 touch:p-3">
           <RitualRuns project={project} ritual={ritual} runId={runId} onRunChange={onRunChange} />
           <Prompt prompt={ritual.prompt} />
         </div>

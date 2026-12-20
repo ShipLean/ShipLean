@@ -38,6 +38,14 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(runNow.y).toBeGreaterThanOrEqual(title.y + title.height);
     expect(edit.y).toBeGreaterThanOrEqual(title.y + title.height);
     expect(runNow.x).toBeLessThan(40);
+    // 12 px between the bar and the first card, and at each side (design/screens/ritual-phone.light.png).
+    const bar = (await page
+      .getByTestId(ids.pageTitle)
+      .locator('xpath=ancestor::header')
+      .boundingBox())!;
+    expect(runs.y - (bar.y + bar.height)).toBe(12);
+    expect(runs.x).toBe(12);
+    expect(390 - (runs.x + runs.width)).toBe(12);
     // Runs, then prompt, then the rail.
     expect(prompt.y).toBeGreaterThan(runs.y + runs.height);
     expect(rail.y).toBeGreaterThan(prompt.y + prompt.height);
