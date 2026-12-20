@@ -19,6 +19,8 @@ export interface StubOptions {
   hold?: boolean;
   /** With `hold`: the write is not applied; the connection is cut when released. */
   drop?: boolean;
+  /** With `hold`: the write is applied, and the connection is cut when released: the answer is lost. */
+  cut?: boolean;
 }
 
 function parseForm(body: Buffer | null, contentType: string): Pick<Written, 'fields' | 'file'> {
@@ -117,7 +119,7 @@ export async function stubAssetApi(page: Page, options: StubOptions = {}) {
     if (options.hold === true) {
       if (options.drop !== true) apply(write);
       await gate;
-      if (options.drop === true) return route.abort('failed');
+      if (options.drop === true || options.cut === true) return route.abort('failed');
       return route.fulfill({ json: list }).catch(() => undefined);
     }
     apply(write);

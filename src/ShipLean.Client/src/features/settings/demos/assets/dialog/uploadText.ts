@@ -2,13 +2,11 @@ import { formatSize } from '../../../../workItem/side/fileSize';
 
 const MB = 1024 * 1024;
 
-/** "5.0 of 8.1 MB": the unit is named once when both numbers share it. */
+/** "5.0 of 8.1 MB": the total sets the unit, and it is named once. */
 export function progressText(sentBytes: number, totalBytes: number): string {
-  const total = formatSize(totalBytes);
-  if (totalBytes >= MB) return `${(sentBytes / MB).toFixed(1)} of ${total}`;
-  const sent = formatSize(sentBytes);
-  const unit = total.slice(total.indexOf(' '));
-  return sent.endsWith(unit) ? `${sent.slice(0, -unit.length)} of ${total}` : `${sent} of ${total}`;
+  if (totalBytes >= MB) return `${(sentBytes / MB).toFixed(1)} of ${formatSize(totalBytes)}`;
+  if (totalBytes >= 1024) return `${Math.round(sentBytes / 1024)} of ${formatSize(totalBytes)}`;
+  return `${sentBytes} of ${formatSize(totalBytes)}`;
 }
 
 /** The limit as the server writes it: "25 MB" for a whole number of megabytes. */

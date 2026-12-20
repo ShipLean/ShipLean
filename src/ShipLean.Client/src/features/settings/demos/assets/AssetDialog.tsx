@@ -28,7 +28,10 @@ export function AssetDialog(props: AssetDialogProps) {
       type="button"
       data-testid={ids.demoAssetSave}
       className="btn-signal touch:min-h-[var(--touch-target)]"
-      disabled={!dialog.canSave}
+      // While saving it stays focusable (aria-disabled): a disabled button would drop focus out of the dialog, and Esc
+      // would stop reaching it.
+      disabled={!dialog.canSave && !dialog.busy}
+      aria-disabled={dialog.busy ? true : undefined}
       onClick={() => void dialog.save()}
     >
       {saveLabel}

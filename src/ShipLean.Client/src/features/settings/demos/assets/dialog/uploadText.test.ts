@@ -23,6 +23,10 @@ test('progressText_WhenTheWholeFileIsUnderAKilobyte_ShouldUseBytes', () => {
   expect(progressText(10, 900)).toBe('10 of 900 B');
 });
 
+test('progressText_WhenNothingIsSentOfAFileInKilobytes_ShouldShowZeroOfIt', () => {
+  expect(progressText(0, 300 * 1024)).toBe('0 of 300 KB');
+});
+
 test('limitText_WhenTheLimitIsWholeMegabytes_ShouldDropTheDecimal', () => {
   expect(limitText(25 * MB)).toBe('25 MB');
 });
