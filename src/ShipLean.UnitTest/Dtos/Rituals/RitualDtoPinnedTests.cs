@@ -56,7 +56,7 @@ public class RitualDtoPinnedTests
         var dto = RitualFixtures.Read("ritual-run.json").Deserialize<RitualRunDetailDto>(Options)!;
 
         dto.Run.State.ShouldBe(RitualRunState.NeedsInput);
-        dto.Run.Trigger.ShouldBe(RitualRunTriggerDto.Schedule);
+        dto.Run.Trigger.ShouldBe(RitualRunTrigger.Schedule);
         dto.Session!.Live.ShouldBeTrue();
         dto.ClosingMessage.ShouldBeNull();
     }
@@ -66,7 +66,7 @@ public class RitualDtoPinnedTests
     {
         var dto = RitualFixtures.Read("ritual-runs.json").Deserialize<RitualRunsDto>(Options)!;
 
-        dto.Runs.Select(r => r.Reason).ShouldBe([null, null, RitualRunReasonDto.Missed, null]);
+        dto.Runs.Select(r => r.Reason).ShouldBe([null, null, RitualRunReason.Missed, null]);
         dto.Runs.Select(r => r.Unseen).ShouldBe([false, false, false, true]);
     }
 

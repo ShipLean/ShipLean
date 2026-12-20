@@ -1,3 +1,5 @@
+using ShipLean.Contracts.Rituals;
+
 namespace ShipLean.Application.Features.Rituals.Runs;
 
 public sealed record RitualRunStarted(

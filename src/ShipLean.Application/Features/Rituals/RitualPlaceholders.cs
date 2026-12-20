@@ -70,19 +70,19 @@ internal static class RitualPlaceholders
 
     public static RitualRunsDto Runs { get; } = new(
         [
-            new(Run102, RitualRunState.Completed, null, "Fri 18 Dec 02:00", DependencyReport, RitualRunTriggerDto.Schedule, "Schedule", "14 min", false),
-            new(Run103, RitualRunState.Completed, null, "Thu 17 Dec 15:20", "Nothing is behind.", RitualRunTriggerDto.Manual, "Priya, Run now", "6 min", false),
+            new(Run102, RitualRunState.Completed, null, "Fri 18 Dec 02:00", DependencyReport, RitualRunTrigger.Schedule, "Schedule", "14 min", false),
+            new(Run103, RitualRunState.Completed, null, "Thu 17 Dec 15:20", "Nothing is behind.", RitualRunTrigger.Manual, "Priya, Run now", "6 min", false),
             new(
-                Run104, RitualRunState.Skipped, RitualRunReasonDto.Missed, "Thu 17 Dec 02:00", "ShipLean was down until 09:10, past the 6-hour limit for a late start.",
-                RitualRunTriggerDto.Schedule, "Schedule", null, false),
+                Run104, RitualRunState.Skipped, RitualRunReason.Missed, "Thu 17 Dec 02:00", "ShipLean was down until 09:10, past the 6-hour limit for a late start.",
+                RitualRunTrigger.Schedule, "Schedule", null, false),
             new(
                 Run105, RitualRunState.Failed, null, "Tue 15 Dec 02:00", "The agent connection didn't take the job: 503 Service Unavailable.",
-                RitualRunTriggerDto.Schedule, "Schedule", null, true),
+                RitualRunTrigger.Schedule, "Schedule", null, true),
         ],
         Run105);
 
     public static RitualRunDetailDto Run { get; } = new(
-        new RitualRunDto(Run106, RitualRunState.NeedsInput, null, "Sun 20 Dec 06:00", Question, RitualRunTriggerDto.Schedule, "Schedule", null, false),
+        new RitualRunDto(Run106, RitualRunState.NeedsInput, null, "Sun 20 Dec 06:00", Question, RitualRunTrigger.Schedule, "Schedule", null, false),
         Question,
         null,
         "Sun 27 Dec 06:00",
