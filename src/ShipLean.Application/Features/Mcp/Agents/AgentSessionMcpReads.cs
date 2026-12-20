@@ -37,4 +37,19 @@ public sealed class AgentSessionMcpReads(NpgsqlDataSource dataSource)
             """,
             new { sessionId, userId }, cancellationToken: cancellationToken));
     }
+
+    // The ritual a session belongs to, with its project and the run it is the session of; null when the session is not a ritual's. It says nothing
+    // about who may read it: the tool checks the user's role in ProjectId, and answers an outsider as it answers an unknown id.
+    public async Task<RitualSessionRef?> RitualOfAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await connection.QuerySingleOrDefaultAsync<RitualSessionRef>(new CommandDefinition(
+            """
+            SELECT r.project_id AS projectId, p.key AS projectKey, r.id AS ritualId, r.name AS ritual, rr.id AS runId
+            FROM agent_session s JOIN ritual r ON r.id = s.ritual_id JOIN project p ON p.id = r.project_id
+            JOIN ritual_run rr ON rr.agent_session_id = s.id
+            WHERE s.id = @sessionId AND s.mode = 'ritual'
+            """,
+            new { sessionId }, cancellationToken: cancellationToken));
+    }
 }

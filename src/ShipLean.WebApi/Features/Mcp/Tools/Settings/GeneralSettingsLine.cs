@@ -11,6 +11,7 @@ internal sealed record GeneralSettingsLine(
     [property: JsonPropertyName("meetings_enabled")] bool MeetingsEnabled,
     [property: JsonPropertyName("design_enabled")] bool DesignEnabled,
     [property: JsonPropertyName("design_review_enabled")] bool DesignReviewEnabled,
+    [property: JsonPropertyName("rituals_enabled")] bool RitualsEnabled,
     [property: JsonPropertyName("bug_severity_weights")] IReadOnlyDictionary<int, int> BugSeverityWeights,
     [property: JsonPropertyName("repo_url")] string? RepoUrl,
     [property: JsonPropertyName("repo_base_branch")] string? RepoBaseBranch,

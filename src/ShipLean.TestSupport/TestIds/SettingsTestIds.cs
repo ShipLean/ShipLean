@@ -10,6 +10,7 @@ public static class SettingsTestIds
     public const string TabSprints = "settings-tab-sprints";
     public const string TabIntegrations = "settings-tab-integrations";
     public const string TabDemos = "settings-tab-demos";
+    public const string TabRituals = "settings-tab-rituals";
     public const string TabDirty = "settings-tab-dirty";
     public const string TabError = "settings-tab-error";
     // SHIP-732 frame touch

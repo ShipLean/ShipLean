@@ -31,7 +31,7 @@ public sealed class AgentContextDemoTests
     {
         var implement = AgentContextSamples.FullWithPrompt();
         implement.Comments.ShouldNotBeEmpty();
-        implement.Item.Attachments.ShouldNotBeNull().ShouldNotBeEmpty();
+        implement.RequiredItem.Attachments.ShouldNotBeNull().ShouldNotBeEmpty();
 
         var demo = implement.AsDemo();
         var context = AgentContextRenderer.RenderCreated(demo)["promptContext"]!.GetValue<string>();
@@ -41,7 +41,7 @@ public sealed class AgentContextDemoTests
         demo.TriggerCommentId.ShouldBeNull();
         context.ShouldNotContain("Please use the existing markdown helper.");
         context.ShouldNotContain("design.md");
-        context.ShouldContain(implement.Item.Title);
+        context.ShouldContain(implement.RequiredItem.Title);
     }
 
     [Test]

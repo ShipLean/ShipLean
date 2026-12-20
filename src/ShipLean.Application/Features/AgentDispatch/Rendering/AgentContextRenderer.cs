@@ -34,7 +34,17 @@ public static class AgentContextRenderer
         // so their payload stays as it was. A propose session's promptContext is the allowlisted one; its envelope carries only what
         // the allowlisted input holds (the issue's title and body, no url, labels, creator name or project name). shipleanRepository
         // is the checkout the relay makes for it: the GitHub issue's repository and the base ref, never the project's repo_url.
-        if (input.Mode == AgentSessionMode.Propose)
+        if (input.Mode == AgentSessionMode.Ritual)
+        {
+            // C7: a ritual session has no item. The prompt is guidance[0].body as it was saved; promptContext names the ritual and the occurrence.
+            // shipleanRepository is the checkout the relay makes, as for propose.
+            var ritual = input.Ritual ?? throw new ArgumentException("A ritual session's input needs its ritual (Ritual).", nameof(input));
+            body["promptContext"] = AgentRitualPromptContext.Render(input.Project, ritual);
+            body["shipleanMode"] = AgentSessionModes.Ritual;
+            body["shipleanRepository"] = new JsonObject { ["url"] = input.Repository.Url, ["baseRef"] = input.Repository.BaseRef };
+            body["shipleanRitual"] = Ritual(input);
+        }
+        else if (input.Mode == AgentSessionMode.Propose)
         {
             body["promptContext"] = AgentProposePromptContext.Render(
                 input, input.Propose ?? throw new ArgumentException("A propose session's input needs its GitHub issue (Propose).", nameof(input)));
@@ -67,6 +77,13 @@ public static class AgentContextRenderer
         AgentContextInput input, AgentPromptInput prompt, string sessionStatus = AgentSessionStatuses.Pending, DateTimeOffset? sessionUpdatedAt = null)
     {
         var body = Envelope("prompted", input, prompt.CreatedAt, sessionStatus, sessionUpdatedAt ?? prompt.CreatedAt);
+        // Only a ritual session says its mode on `prompted`: the relay needs it to find the ritual's own session, which has no item.
+        if (input.Mode == AgentSessionMode.Ritual)
+        {
+            body["shipleanMode"] = AgentSessionModes.Ritual;
+            body["shipleanRitual"] = Ritual(input);
+        }
+
         body["agentActivity"] = Activity(input, prompt);
         return body;
     }
@@ -110,7 +127,33 @@ public static class AgentContextRenderer
             },
         });
 
-    private static JsonObject Session(AgentContextInput input, string status, DateTimeOffset updatedAt) => new()
+    private static JsonObject Ritual(AgentContextInput input)
+    {
+        var ritual = input.Ritual ?? throw new ArgumentException("A ritual session's input needs its ritual (Ritual).", nameof(input));
+        return new JsonObject
+        {
+            ["id"] = ritual.Id,
+            ["name"] = ritual.Name,
+            ["projectKey"] = ritual.ProjectKey,
+            ["runId"] = ritual.RunId,
+            ["scheduledFor"] = ritual.ScheduledFor is { } at ? Time(at) : null,
+            ["url"] = ritual.Url,
+        };
+    }
+
+    private static JsonObject Session(AgentContextInput input, string status, DateTimeOffset updatedAt)
+    {
+        var session = SessionHead(input, status, updatedAt);
+        if (input.Mode != AgentSessionMode.Ritual)
+        {
+            session["issueId"] = input.RequiredItem.Id;
+            session["issue"] = Issue(input);
+        }
+
+        return session;
+    }
+
+    private static JsonObject SessionHead(AgentContextInput input, string status, DateTimeOffset updatedAt) => new()
     {
         ["id"] = input.SessionId,
         ["appUserId"] = input.AppUserId,
@@ -121,13 +164,11 @@ public static class AgentContextRenderer
         ["type"] = "commentThread",
         ["creatorId"] = input.Creator.Id,
         ["creator"] = User(input.Creator),
-        ["issueId"] = input.Item.Id,
-        ["issue"] = Issue(input),
     };
 
     private static JsonObject Issue(AgentContextInput input)
     {
-        var item = input.Item;
+        var item = input.RequiredItem;
         var issue = new JsonObject
         {
             ["id"] = item.Id,

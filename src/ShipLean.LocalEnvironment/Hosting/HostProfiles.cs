@@ -9,6 +9,7 @@ using ShipLean.Application.Features.IssueIntake.Inbox;
 using ShipLean.Application.Features.IssueIntake.Outbox;
 using ShipLean.Application.Features.IssueIntake.Progress;
 using ShipLean.Application.Features.IssueIntake.Rounds;
+using ShipLean.Application.Features.Rituals.Scheduling;
 using ShipLean.Application.Features.Search.Index;
 using ShipLean.Application.Features.TaskChanges.Queue;
 using ShipLean.Application.Features.WorkItemDetails.Attachments;
@@ -23,8 +24,8 @@ public static class HostProfiles
     // RoundJobWorker and ProposalJobWorker), no commit queue loop in tests (they drive CommitQueueWorker), and no scheduled backups (Back up now still runs: the backup worker stays). Tests drive ArchivedVideoSweeper themselves.
     public static IReadOnlyList<Type> RemovedHostedServices(HostProfile profile) => profile switch
     {
-        HostProfile.Test => [typeof(SearchIndexHostedService), typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(CommitQueueService), typeof(DesignReadService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService), typeof(ArchivedVideoService)],
-        HostProfile.Local => [typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService)],
+        HostProfile.Test => [typeof(SearchIndexHostedService), typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(CommitQueueService), typeof(DesignReadService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService), typeof(RitualSchedulerService), typeof(ArchivedVideoService)],
+        HostProfile.Local => [typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService), typeof(RitualSchedulerService)],
         _ => throw new ArgumentOutOfRangeException(nameof(profile), profile, "Unknown host profile."),
     };
 }

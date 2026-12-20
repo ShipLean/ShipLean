@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Amazon;
-using ShipLean.Application.Features.Backups.Cron;
+using ShipLean.Application.Cron;
+using ShipLean.Contracts.Cron;
 using ShipLean.Contracts.Backups.Dtos;
 using ShipLean.Contracts.Errors;
 

@@ -38,6 +38,7 @@ const saved: ProjectSettingsDto = {
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
   },
   members: [{ user, email: 'joel@x.test', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null, sprintNaming: 'number' },
@@ -325,5 +326,38 @@ describe('settings draft model', () => {
     };
     const latest = { ...saved, states: saved.states.filter((s) => s.id !== 'bug-new') };
     expect(rebase(latest, base, draft, saved.states).draft.states.update).toEqual([]);
+  });
+  it('toDraft_WhenRitualsAreOn_ShouldHoldRitualsEnabled', () => {
+    const on = { ...saved, general: { ...saved.general, ritualsEnabled: true } };
+    expect(toDraft(on).ritualsEnabled).toBe(true);
+    expect(toDraft(saved).ritualsEnabled).toBe(false);
+  });
+
+  it('changesBetween_WhenRitualsSwitched_ShouldListItOnTheRitualsTab', () => {
+    const base = toDraft(saved);
+    const draft = { ...base, ritualsEnabled: true };
+    expect(changesBetween(base, draft, saved.states)).toEqual([
+      { tab: 'rituals', label: 'Rituals' },
+    ]);
+    expect(changesBetween(base, base, saved.states)).toEqual([]);
+  });
+
+  it('toPut_WhenRitualsSwitched_ShouldSendRitualsEnabled', () => {
+    const draft = { ...toDraft(saved), ritualsEnabled: true };
+    const result = parse(draft, saved.states);
+    if (!('parsed' in result)) throw new Error('expected parsed');
+    expect(toPut(draft, result.parsed).general.ritualsEnabled).toBe(true);
+  });
+
+  it('rebase_WhenTeammateSwitchedRitualsAndIDidNot_ShouldTakeTheirs', () => {
+    const base = toDraft(saved);
+    const latest = { ...saved, general: { ...saved.general, ritualsEnabled: true } };
+    expect(rebase(latest, base, base, saved.states).draft.ritualsEnabled).toBe(true);
+  });
+
+  it('rebase_WhenIEditedRituals_ShouldKeepMine', () => {
+    const base = toDraft(saved);
+    const draft = { ...base, ritualsEnabled: true };
+    expect(rebase(saved, base, draft, saved.states).draft.ritualsEnabled).toBe(true);
   });
 });

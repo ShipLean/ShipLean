@@ -6,7 +6,8 @@ namespace ShipLean.Application.Features.Mcp.Agents;
 // they may see (AgentSessionVisibility.Apply). Activities are newest first; NextBefore is the cursor for the next page, null on the last.
 public sealed record AgentSessionDetail(
     AgentSessionRow Session,
-    string ItemKey,
+    string? ItemKey,
+    string? Ritual,
     AgentRunLogDto? RunLog,
     IReadOnlyList<AgentSessionDetail.Activity> Activities,
     string? NextBefore,

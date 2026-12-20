@@ -10,7 +10,7 @@ import type { UserRef, WorkItemTypeId } from '@shiplean/core/api/refs';
 import { STATE_TAB_TYPES, TYPE_LABELS } from '../states/categories';
 import { rebaseStates, removeLabel, rowsOf, typeProblems } from '../states/stateModel';
 
-export type DraftTab = 'general' | 'states' | 'members' | 'sprints';
+export type DraftTab = 'general' | 'states' | 'members' | 'sprints' | 'rituals';
 
 export interface DraftMember {
   email: string;
@@ -40,6 +40,7 @@ export interface SettingsDraft {
   meetingsEnabled: boolean;
   designEnabled: boolean;
   designReviewEnabled: boolean;
+  ritualsEnabled: boolean;
   members: DraftMember[];
   velocityWindow: string;
   velocityOverride: string;
@@ -60,6 +61,7 @@ export type DraftField =
   | 'repoBaseBranch'
   | 'holidayCountry'
   | 'designReviewEnabled'
+  | 'ritualsEnabled'
   | `bugSeverityWeight-${SeverityKey}`
   | 'velocityWindow'
   | 'velocityOverride'
@@ -101,6 +103,7 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
     meetingsEnabled: settings.general.meetingsEnabled,
     designEnabled: settings.general.designEnabled,
     designReviewEnabled: settings.general.designReviewEnabled,
+    ritualsEnabled: settings.general.ritualsEnabled,
     members: settings.members.map((m) => ({
       email: m.email,
       user: m.user,
@@ -234,6 +237,7 @@ export function toPut(draft: SettingsDraft, parsed: ParsedDraft): ProjectSetting
       meetingsEnabled: draft.meetingsEnabled,
       designEnabled: draft.designEnabled,
       designReviewEnabled: draft.designReviewEnabled,
+      ritualsEnabled: draft.ritualsEnabled,
     },
     members: draft.members.filter((m) => !m.removed).map((m) => ({ email: m.email, role: m.role })),
     sprints: {
@@ -287,6 +291,7 @@ export function rebase(
       meetingsEnabled: mine('meetingsEnabled'),
       designEnabled: mine('designEnabled'),
       designReviewEnabled: mine('designReviewEnabled'),
+      ritualsEnabled: mine('ritualsEnabled'),
       velocityWindow: mine('velocityWindow'),
       velocityOverride: mine('velocityOverride'),
       sprintNaming: mine('sprintNaming'),
@@ -330,6 +335,9 @@ export function changesBetween(
   }
   if (base.designReviewEnabled !== draft.designReviewEnabled) {
     changes.push({ tab: 'general', label: 'Design review' });
+  }
+  if (base.ritualsEnabled !== draft.ritualsEnabled) {
+    changes.push({ tab: 'rituals', label: 'Rituals' });
   }
   for (const member of draft.members) {
     const saved = base.members.find((m) => m.user.id === member.user.id);

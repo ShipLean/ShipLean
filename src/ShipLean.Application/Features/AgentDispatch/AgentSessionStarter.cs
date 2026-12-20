@@ -241,7 +241,7 @@ public sealed class AgentSessionStarter(
             """,
             new { sessionId, workItemId, connectionId = plan.ConnectionId, repoUrl = plan.RepoUrl, baseBranch = plan.BaseBranch, now, creatorId, mode = AgentSessionModes.ToWire(mode) }, transaction, cancellationToken: cancellationToken)) > 0;
 
-    private static Task InsertDeliveryAsync(NpgsqlConnection connection, DbTransaction transaction, Guid sessionId, string body, DateTimeOffset now, CancellationToken cancellationToken)
+    public static Task InsertDeliveryAsync(DbConnection connection, DbTransaction transaction, Guid sessionId, string body, DateTimeOffset now, CancellationToken cancellationToken)
         => connection.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO agent_delivery (id, session_id, seq, action, body, next_attempt_at, status, created_at)
@@ -259,7 +259,7 @@ public sealed class AgentSessionStarter(
             return body;
         }
 
-        input = input with { Item = input.Item with { Attachments = input.Item.Attachments?.Select(a => a with { Text = null }).ToList() } };
+        input = input with { Item = input.RequiredItem with { Attachments = input.RequiredItem.Attachments?.Select(a => a with { Text = null }).ToList() } };
         body = Serialize(input);
         if (Size(body) <= MaxBodyBytes || input.Comments.Count == 0)
         {

@@ -1,0 +1,50 @@
+{
+  "run": {
+    "id": "0193e000-0000-7000-8000-000000000106",
+    "state": "needsInput",
+    "reason": null,
+    "dueLabel": "Sun 20 Dec 06:00",
+    "text": "Is 3.2 released, or should I compare the docs with 3.1?",
+    "trigger": "schedule",
+    "startedByLabel": "Schedule",
+    "tookLabel": null,
+    "unseen": false
+  },
+  "question": "Is 3.2 released, or should I compare the docs with 3.1?",
+  "closingMessage": null,
+  "nextDueLabel": "Sun 27 Dec 06:00",
+  "actsAsName": "Priya Shah",
+  "session": {
+    "id": "1e3f5a7c-9d02-4b46-8e68-0a2c4e6f8b19",
+    "connectionName": "agent-relay",
+    "state": "inputRequired",
+    "live": true,
+    "stopRequested": false,
+    "startedAt": "2026-12-19T23:00:00+00:00",
+    "startedLabel": "4h ago",
+    "lastActivityAt": "2026-12-19T23:06:00+00:00",
+    "lastActivityLabel": "4h ago",
+    "endedLabel": null,
+    "urls": [],
+    "plan": [],
+    "activities": [
+      {
+        "id": "0000000f-0000-4000-8001-000000000001",
+        "type": "elicitation",
+        "body": "Is 3.2 released, or should I compare the docs with 3.1?",
+        "action": null,
+        "parameter": null,
+        "result": null,
+        "ephemeral": false,
+        "signal": null,
+        "createdAt": "2026-12-19T23:06:00+00:00",
+        "createdLabel": "4h ago"
+      }
+    ],
+    "endReason": null,
+    "endText": null,
+    "endDetail": null,
+    "runLog": null,
+    "deliveries": []
+  }
+}

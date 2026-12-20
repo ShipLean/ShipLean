@@ -155,5 +155,11 @@
     "designName": "review.html",
     "change": "version",
     "version": 3
+  },
+  "ritualChanged": {
+    "type": "ritualChanged",
+    "projectId": "00000002-0000-4000-8000-000000000001",
+    "clientId": null,
+    "ritualId": "0193e000-0000-7000-8000-000000000002"
   }
 }

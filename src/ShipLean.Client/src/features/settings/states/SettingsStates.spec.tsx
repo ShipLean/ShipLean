@@ -123,6 +123,7 @@ const saved = (): ProjectSettingsDto => ({
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
   },
   members: [{ user: joel, email: 'joel@shiplean.local', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null },

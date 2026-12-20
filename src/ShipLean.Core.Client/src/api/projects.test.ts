@@ -51,10 +51,16 @@ function typed<T>() {
 }
 
 test('projects_ShouldTypeTheFixtures', () => {
-  expect(typed<ProjectSummaryDto[]>()(projectSummaries)).toHaveLength(3);
+  const summaries = typed<ProjectSummaryDto[]>()(projectSummaries);
+  expect(summaries).toHaveLength(3);
+  expect(summaries.map((s) => typeof s.ritualsEnabled)).toEqual(['boolean', 'boolean', 'boolean']);
   expect(typed<ProjectDto>()(project).key).toBe('SHIP');
-  expect(typed<ProjectSettingsDto>()(projectSettings).general.key).toBe('SHIP');
-  expect(typed<ProjectSettingsPut>()(projectSettingsPut).members).toHaveLength(2);
+  const settings = typed<ProjectSettingsDto>()(projectSettings);
+  expect(settings.general.key).toBe('SHIP');
+  expect(typeof settings.general.ritualsEnabled).toBe('boolean');
+  const put = typed<ProjectSettingsPut>()(projectSettingsPut);
+  expect(put.members).toHaveLength(2);
+  expect(put.general.ritualsEnabled).toBe(false);
   expect(typed<ProjectCreate>()(projectCreate).firstSprint).not.toBeNull();
   expect(typed<KeyCheckDto>()(keyCheck.taken).reason).toBe('takenByAnotherProject');
   expect(typed<KeyCheckDto>()(keyCheck.free).available).toBe(true);
