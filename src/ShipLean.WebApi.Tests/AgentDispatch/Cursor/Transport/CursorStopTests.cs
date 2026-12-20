@@ -16,13 +16,14 @@ internal class CursorStopTests : CursorTransportFixture
     {
         var arranged = await ArrangeAsync(externalAgentId: "bc-stop-1", externalRunId: "run-1");
         await using var database = await OpenDatabaseAsync();
+        var before = Finishes();
 
         var result = await Transport.SendAsync(CommentRow(arranged, body: string.Empty, signal: "stop"), await ConnectionAsync(arranged), CancellationToken.None);
 
         result.ShouldBe(new AgentSendResult.Sent(null));
         CallOrder("bc-stop-1").ShouldBe([nameof(ICursorAgentsApi.CancelRunAsync), nameof(ICursorAgentsApi.ArchiveAsync)]);
         (await SessionStateAsync(database, arranged)).ShouldBe(("canceled", AgentEndReasons.Canceled));
-        Finishes().ShouldBe(1);
+        Finishes().ShouldBe(before + 1);
     }
 
     [Test]
