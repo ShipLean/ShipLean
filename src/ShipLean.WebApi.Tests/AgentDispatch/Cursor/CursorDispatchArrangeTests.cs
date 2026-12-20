@@ -1,23 +1,28 @@
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
+using ShipLean.Application.Features.AgentDispatch;
+using ShipLean.Application.Features.AgentDispatch.Transports;
 using ShipLean.Application.Features.Instance.AgentConnections;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Agents.Cursor;
-using ShipLean.TestSupport.Cursor;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.WebApi.Tests.AgentDispatch.Transports;
 
 namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor;
 
 [TestFixture]
 public class CursorDispatchArrangeTests : ApiFixture
 {
-    private readonly FakeCursorApi _api = new();
     private static readonly DateTimeOffset Start = new(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly FakeTimeProvider _clock = new(Start);
+    private readonly CursorDispatchArrange.Doubles _doubles = new(Start);
+    private readonly RecordingAgentTransport _cursorTransport = new(AgentConnectionTypes.CursorCloud, new AgentSendResult.Sent(null));
 
-    protected override Action<IServiceCollection>? ConfigureTestServices => CursorDispatchArrange.Services(_api, _clock);
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        _doubles.Services(services);
+        services.AddSingleton<IAgentTransport>(_cursorTransport);
+    };
 
     [Test]
     public async Task CreateAsync_WhenArranged_ShouldBuildACursorConnectionAndALiveSessionOnIt()
@@ -37,9 +42,43 @@ public class CursorDispatchArrangeTests : ApiFixture
     }
 
     [Test]
+    public async Task CreateAsync_WhenExternalIdsGiven_ShouldSetThemOnTheSession()
+    {
+        await using var database = await OpenDatabaseAsync();
+
+        var arranged = await CursorDispatchArrange.CreateAsync(database, Api, Host.Services, externalAgentId: "bc-1", externalRunId: "run-1", runStartedAt: Start);
+
+        var session = await database.QuerySingleAsync<(string AgentId, string RunId, DateTimeOffset StartedAt)>(
+            "SELECT external_agent_id, external_run_id, run_started_at FROM agent_session WHERE id = @id", new { id = arranged.SessionId });
+        session.ShouldBe(("bc-1", "run-1", Start));
+    }
+
+    [Test]
+    public async Task RunDueAsync_WhenTheArrangedSessionHasAQueuedDelivery_ShouldRouteItToTheCursorTransport()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var arranged = await CursorDispatchArrange.CreateAsync(database, Api, Host.Services, state: "submitted", queueCreated: true);
+
+        await Host.Services.GetRequiredService<AgentDeliverer>().RunDueAsync(CancellationToken.None);
+
+        var row = _cursorTransport.Sent.Where(r => r.SessionId == arranged.SessionId).ShouldHaveSingleItem();
+        row.ConnectionId.ShouldBe(arranged.ConnectionId);
+    }
+
+    [Test]
+    public async Task MintSubTokenAsync_WhenTheTestClockAdvances_ShouldExpireRelativeToTheTestClock()
+    {
+        _doubles.Clock.Advance(TimeSpan.FromDays(2));
+
+        var token = await _doubles.Api.MintSubTokenAsync(new CursorCall("https://api.cursor.com", "k"), "ana@example.com");
+
+        token.ExpiresAt.ShouldBe(Start.AddDays(2).AddHours(1));
+    }
+
+    [Test]
     public void Services_WhenHostStarted_ShouldRegisterTheDoublesTheTestPassed()
     {
-        Host.Services.GetRequiredService<ICursorAgentsApi>().ShouldBeSameAs(_api);
-        Host.Services.GetRequiredService<TimeProvider>().ShouldBeSameAs(_clock);
+        Host.Services.GetRequiredService<ICursorAgentsApi>().ShouldBeSameAs(_doubles.Api);
+        Host.Services.GetRequiredService<TimeProvider>().ShouldBeSameAs(_doubles.Clock);
     }
 }

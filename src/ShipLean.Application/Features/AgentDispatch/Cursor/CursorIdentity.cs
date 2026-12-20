@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using Dapper;
 using Npgsql;
 using ShipLean.Contracts.Agents;
@@ -12,7 +14,8 @@ public sealed class CursorIdentity(ICursorAgentsApi api, NpgsqlDataSource dataSo
 {
     public static readonly TimeSpan RefreshBefore = TimeSpan.FromMinutes(5);
 
-    private readonly ConcurrentDictionary<(Guid ConnectionId, Guid CreatorId), CursorSubToken> _cache = new();
+    // Keyed by a hash of the key too, so rotating a connection's key never reuses a sub-token the old key minted.
+    private readonly ConcurrentDictionary<(Guid ConnectionId, Guid CreatorId, string KeyHash), CursorSubToken> _cache = new();
 
     public async Task<string> BearerForAsync(AgentConnection connection, Guid creatorId, CancellationToken ct = default)
     {
@@ -23,7 +26,7 @@ public sealed class CursorIdentity(ICursorAgentsApi api, NpgsqlDataSource dataSo
             return key;
         }
 
-        var cacheKey = (connection.Id, creatorId);
+        var cacheKey = (connection.Id, creatorId, KeyHash(key));
         if (_cache.TryGetValue(cacheKey, out var cached) && time.GetUtcNow() < cached.ExpiresAt - RefreshBefore)
         {
             return cached.Token;
@@ -36,9 +39,15 @@ public sealed class CursorIdentity(ICursorAgentsApi api, NpgsqlDataSource dataSo
 
     public Task InvalidateAsync(Guid connectionId, Guid creatorId)
     {
-        _cache.TryRemove((connectionId, creatorId), out _);
+        foreach (var cached in _cache.Keys.Where(k => k.ConnectionId == connectionId && k.CreatorId == creatorId))
+        {
+            _cache.TryRemove(cached, out _);
+        }
+
         return Task.CompletedTask;
     }
+
+    private static string KeyHash(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
     private async Task<CursorSubToken> MintAsync(CursorCall call, Guid creatorId, CancellationToken ct)
     {
@@ -50,7 +59,7 @@ public sealed class CursorIdentity(ICursorAgentsApi api, NpgsqlDataSource dataSo
         }
         catch (CursorApiException refused) when (refused.Kind is CursorRefusalKind.Auth or CursorRefusalKind.Other)
         {
-            throw new CursorIdentityException($"{email} must be an active member of the Cursor team, and the connection's key must have the agent scope.");
+            throw new CursorIdentityException($"{email} must be an active member of the Cursor team, and the connection's key must have the agent scope.", refused);
         }
     }
 }

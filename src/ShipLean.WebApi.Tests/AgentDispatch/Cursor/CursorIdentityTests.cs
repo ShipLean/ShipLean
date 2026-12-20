@@ -76,6 +76,20 @@ public class CursorIdentityTests : ShipLean.TestSupport.Fixtures.ApiFixture
     }
 
     [Test]
+    public async Task BearerForAsync_WhenTheConnectionsKeyWasRotated_ShouldMintWithTheNewKey()
+    {
+        var identity = Identity();
+        var connection = Connection();
+        await identity.BearerForAsync(connection, Joel);
+
+        await identity.BearerForAsync(connection with { ApiKey = "crsr_ney" }, Joel);
+
+        var mints = _api.CallsTo(nameof(ICursorAgentsApi.MintSubTokenAsync));
+        mints.Count.ShouldBe(2);
+        mints[1].Call.BearerToken.ShouldBe("crsr_ney");
+    }
+
+    [Test]
     public async Task BearerForAsync_WhenInvalidated_ShouldMintAgain()
     {
         var identity = Identity();
@@ -105,6 +119,7 @@ public class CursorIdentityTests : ShipLean.TestSupport.Fixtures.ApiFixture
         var thrown = await Should.ThrowAsync<CursorIdentityException>(() => Identity().BearerForAsync(Connection(), Joel));
 
         thrown.Message.ShouldBe("joel@shiplean.local must be an active member of the Cursor team, and the connection's key must have the agent scope.");
+        thrown.InnerException.ShouldBeOfType<CursorApiException>().Status.ShouldBe(403);
     }
 
     [Test]

@@ -14,9 +14,9 @@ public class AgentSessionTokensTests : ApiFixture
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
 
-    private readonly FakeTimeProvider _clock = new(Start);
+    private readonly CursorDispatchArrange.Doubles _doubles = new(Start);
 
-    protected override Action<IServiceCollection>? ConfigureTestServices => CursorDispatchArrange.Services(new FakeCursorApi(), _clock);
+    protected override Action<IServiceCollection>? ConfigureTestServices => _doubles.Services;
 
     private IAgentSessionTokens Tokens => Host.Services.GetRequiredService<IAgentSessionTokens>();
 
@@ -35,7 +35,7 @@ public class AgentSessionTokensTests : ApiFixture
         var second = await Tokens.IssueAsync(arranged.SessionId);
 
         first.ShouldNotBe(second);
-        first.ShouldStartWith("shl_as_");
+        first.ShouldMatch("^shl_as_[A-Za-z0-9_-]{43}$");
         var found = await Tokens.FindLiveAsync(first);
         found.ShouldNotBeNull();
         found.SessionId.ShouldBe(arranged.SessionId);
@@ -85,10 +85,10 @@ public class AgentSessionTokensTests : ApiFixture
     {
         var arranged = await ArrangeAsync();
         await using var database = await OpenDatabaseAsync();
-        var first = _clock.GetUtcNow();
+        var first = _doubles.Clock.GetUtcNow();
 
         await Tokens.MarkContactedAsync(arranged.SessionId);
-        _clock.Advance(TimeSpan.FromMinutes(10));
+        _doubles.Clock.Advance(TimeSpan.FromMinutes(10));
         await Tokens.MarkContactedAsync(arranged.SessionId);
 
         var contacted = await database.ExecuteScalarAsync<DateTimeOffset>("SELECT agent_contacted_at FROM agent_session WHERE id = @id", new { id = arranged.SessionId });

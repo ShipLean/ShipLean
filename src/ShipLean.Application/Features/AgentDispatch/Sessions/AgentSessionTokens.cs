@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using Dapper;
@@ -21,7 +22,7 @@ public sealed class AgentSessionTokens(NpgsqlDataSource dataSource, TimeProvider
 
     public async Task<string> IssueAsync(Guid sessionId, CancellationToken ct = default)
     {
-        var token = AgentSessionTools.TokenPrefix + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var token = AgentSessionTools.TokenPrefix + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await connection.ExecuteAsync(new CommandDefinition(
             "INSERT INTO agent_session_token (hash, session_id, created_at) VALUES (@hash, @sessionId, @now)",
