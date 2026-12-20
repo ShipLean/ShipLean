@@ -11,6 +11,12 @@ import { ritualsTestIds as ids } from '../testIds';
 
 const relay = { id: 'c-1', name: 'agent-relay', archived: false };
 
+// The class of the label that belongs to the box: muted while the box can't be ticked, as the other muted text of the page.
+const labelIsMuted = (page: Page) =>
+  page
+    .getByTestId(ids.settingsEnabled)
+    .evaluate((input: HTMLInputElement) => input.labels?.[0]?.classList.contains('text-ink-muted'));
+
 const summary = (ritualsEnabled: boolean): ProjectSummaryDto => ({
   id: 'p1',
   key: 'SHIP',
@@ -100,6 +106,7 @@ test('RitualsSettings_WhenTheProjectHasNoAgentConnection_ShouldDisableTheBoxAndL
   );
   await expect(page.getByTestId(ids.settingsEnabled)).not.toBeChecked();
   await expect(page.getByTestId(ids.settingsEnabled)).toBeDisabled();
+  expect(await labelIsMuted(page)).toBe(true);
   await expect(page.getByTestId(ids.settingsNoConnection)).toHaveText(
     'This project has no agent connection. Choose one in the project’s General settings.Go to General',
   );
@@ -125,6 +132,7 @@ test('RitualsSettings_WhenTheProjectHasAConnectionAndRitualsIsOff_ShouldNameItAn
   await expect(page.getByTestId(ids.settingsPanel)).toContainText('Agent: agent-relay, connected.');
   await expect(page.getByTestId(ids.settingsNoConnection)).toHaveCount(0);
   await expect(box).toBeEnabled();
+  expect(await labelIsMuted(page)).toBe(false);
   await box.check();
   await expect(page.getByTestId(settings.unsaved)).toContainText('1 unsaved change');
   expect(requests).toEqual([]);
