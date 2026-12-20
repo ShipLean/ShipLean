@@ -34,6 +34,7 @@ export function aProject(overrides: Partial<ProjectSummaryDto> = {}): ProjectSum
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
     ...overrides,
   };
 }
