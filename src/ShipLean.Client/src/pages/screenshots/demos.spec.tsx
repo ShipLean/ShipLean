@@ -11,7 +11,11 @@ import {
   bauRevisions,
   demoSprints,
   demoStates,
+  assetsSettled,
+  openAddDialog,
+  openEditDialog,
   settingsStates,
+  stubAssetContent,
   stubDemo,
   stubDemoSettings,
   videoSettled,
@@ -90,6 +94,7 @@ const settingsShot = (
       route.fulfill({ json: projectSettings }),
     );
     await stubDemoSettings(page, settings);
+    await stubAssetContent(page);
   },
   ready,
   act,
@@ -99,6 +104,11 @@ const panelsReady = async (page: Page) => {
   await expect(page.getByTestId(ids.demoSettingsPanel)).toBeVisible();
   await expect(page.getByTestId(ids.demoBrandPanel)).toBeVisible();
   await expect(page.getByTestId(ids.youtubePanel)).toBeVisible();
+};
+
+const assetsReady = async (page: Page) => {
+  await panelsReady(page);
+  await expect(page.getByTestId(ids.demoAssetsPanel)).toBeVisible();
 };
 
 const refuseThenDismiss = async (page: Page, shown: string, message: string) => {
@@ -153,6 +163,20 @@ pageShots([
     await page.getByTestId(ids.demoTokensSave).click();
     await refuseThenDismiss(page, ids.demoTokensError, TOKENS_REFUSAL);
   }),
+  settingsShot('settings-demos-assets', settingsStates.withAssets, assetsReady, assetsSettled),
+  settingsShot('settings-demos-asset-add', settingsStates.withAssets, assetsReady, async (page) => {
+    await assetsSettled(page);
+    await openAddDialog(page);
+  }),
+  settingsShot(
+    'settings-demos-asset-edit',
+    settingsStates.withAssets,
+    assetsReady,
+    async (page) => {
+      await assetsSettled(page);
+      await openEditDialog(page);
+    },
+  ),
   settingsShot(
     'settings-demos-yt-off',
     settingsStates.off,

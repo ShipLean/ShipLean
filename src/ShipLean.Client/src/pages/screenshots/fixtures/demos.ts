@@ -18,6 +18,8 @@ import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { expect } from '@playwright/experimental-ct-react';
 import { demosTestIds } from '../../../features/demos/testIds';
 import { attachment, change, revision } from '../../../features/workItem/ct/stubSide';
+import { stubAssetFiles } from '../../../features/settings/demos/assets/ct/assetFiles';
+import { assets as assetList } from '../../../features/settings/demos/assets/ct/assetsData';
 import { PEOPLE } from '../shellStub';
 import { sprintsWithGoals } from './sprints';
 import type { Page } from '../shoot';
@@ -228,6 +230,79 @@ export async function stubDemoSettings(page: Page, settings: ProjectDemoSettings
     }),
   );
 }
+
+/** The lengths the mock-up draws for the two tracks and the clip, in seconds. */
+const TRACK_SECONDS = [209, 200, 14];
+
+/** Answers every asset file with a generated sound of a fixed length or a small picture, so each run draws the same. */
+export async function stubAssetContent(page: Page) {
+  const [bed, cinematic] = assetList.assets.filter((asset) => asset.preview === 'audio');
+  const clip = assetList.assets.find((asset) => asset.preview === 'video')!;
+  await stubAssetFiles(page, {
+    secondsByUrl: {
+      [`${bed.id}/content`]: TRACK_SECONDS[0],
+      [`${cinematic.id}/content`]: TRACK_SECONDS[1],
+      [`${clip.id}/content`]: TRACK_SECONDS[2],
+    },
+  });
+}
+
+/** The pinned page header's height plus a gap, in px. */
+const PINNED_HEADER = { desktop: 66, phone: 60 };
+
+/** Brings the panel into view and waits for every row, every track's length and every picture. */
+export async function assetsSettled(page: Page) {
+  const panel = page.getByTestId(demosTestIds.demoAssetsPanel);
+  await expect(page.getByTestId(demosTestIds.demoAssetRow)).toHaveCount(assetList.assets.length);
+  const plays = page.getByTestId(demosTestIds.demoAssetPlay);
+  await expect(plays).toHaveCount(3);
+  for (const play of await plays.all()) await expect(play).toContainText(/\d+:\d\d/);
+  for (const picture of await panel.locator('img').all()) {
+    await expect(picture).toHaveJSProperty('complete', true);
+  }
+  // The panel is taller than the window's free part: its top goes just under the page's pinned header, so the title
+  // and Add asset button show.
+  await panel.evaluate(
+    (el, pinned) => {
+      let scroller = el.parentElement;
+      while (scroller !== null && scroller.scrollHeight <= scroller.clientHeight) {
+        scroller = scroller.parentElement;
+      }
+      if (scroller === null) return;
+      scroller.scrollTop +=
+        el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - pinned;
+    },
+    (page.viewportSize()?.width ?? 0) <= 390 ? PINNED_HEADER.phone : PINNED_HEADER.desktop,
+  );
+  await expect(panel).toBeInViewport();
+}
+
+/** Opens the Add dialog and chooses the mock-up's file; the name and kind are guessed from it, the note is typed. */
+export async function openAddDialog(page: Page) {
+  await page.getByTestId(demosTestIds.demoAssetsAdd).click();
+  await expect(page.getByTestId(demosTestIds.demoAssetDialog)).toBeVisible();
+  await page.getByTestId(demosTestIds.demoAssetFile).setInputFiles({
+    name: 'cinematic-build.mp3',
+    mimeType: 'audio/mpeg',
+    buffer: Buffer.alloc(4404019),
+  });
+  await page.getByTestId(demosTestIds.demoAssetWhen).fill(assetList.assets[1].whenToUse!);
+  await expect(page.getByTestId(demosTestIds.demoAssetName)).toHaveValue('Cinematic build');
+  await expect(page.getByTestId(demosTestIds.demoAssetKind)).toHaveValue('music');
+  await settleDialog(page);
+}
+
+/** Opens the Edit dialog of the first asset (the explainer bed). */
+export async function openEditDialog(page: Page) {
+  await page.getByTestId(demosTestIds.demoAssetEdit).first().click();
+  await expect(page.getByTestId(demosTestIds.demoAssetDialog)).toBeVisible();
+  await expect(page.getByTestId(demosTestIds.demoAssetName)).toHaveValue(assetList.assets[0].name);
+  await settleDialog(page);
+}
+
+// No field keeps the focus ring in the shot.
+const settleDialog = (page: Page) =>
+  page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
 // ---- The BAU item the demo runs as ----
 
