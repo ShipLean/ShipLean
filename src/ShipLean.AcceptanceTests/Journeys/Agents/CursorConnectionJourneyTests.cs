@@ -101,7 +101,8 @@ public class CursorConnectionJourneyTests : CursorJourneyTest
             await agents.FormMaxLive.WaitForAsync();
         });
 
-        // The shots reopened the page, which closes the form: open it again for the edit itself.
+        // The shots (when taken) reopened the page, which closes the form, and without shots the form is still open on the row's place: reopen the page either way.
+        await agents.OpenAsync();
         await InstanceAgentsScreen.Edit(agents.Row("Cursor fake")).ClickAsync();
         await agents.FormMaxLive.FillAsync("3");
         await Page.RunAndWaitForApiAsync($"/api/instance/agent-connections/{connectionId}", "PUT", () => agents.FormSave.ClickAsync());
