@@ -11,11 +11,12 @@ internal class CursorKeepAliveTests : CursorWatchFixture
     public async Task ReadAsync_WhenARunningRunHoldsAnOpenSilentStreamPastTheStaleWindow_ShouldKeepTheSessionLive()
     {
         var arranged = await ArrangeAsync(agentId: "bc-keep-alive");
-        Doubles.Api.ScriptStream([Status("RUNNING")], thenStayOpen: true);
+        Doubles.Api.ScriptStream([new("thought", "Started", null), Status("RUNNING")], thenStayOpen: true);
         using var stop = new CancellationTokenSource(Wait);
         var reading = Watcher.ReadAsync(arranged.SessionId, stop.Token);
         await using var database = await OpenDatabaseAsync();
-        await UntilAsync(async () => CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-keep-alive").Count == 1);
+        // The thought is written before the RUNNING status is read, and the status is the next event: the run is known to be running once the stream is open and the thought is in.
+        await UntilAsync(async () => (await ActivitiesAsync(arranged)).Count == 1);
 
         // Seven times five minutes of silence: well past the 30 minute window, with no event at all.
         for (var step = 0; step < 7; step++)
