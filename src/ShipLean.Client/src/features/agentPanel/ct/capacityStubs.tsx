@@ -10,8 +10,20 @@ export const route = { hooksConfig: { route: '/p/SHIP/items/SHIP-141' } };
 
 export type PageArg = Parameters<typeof stubComments>[0];
 
-// Reads the panel and answers Start: a new submitted session, or the given refusal.
-export async function stubPanel(page: PageArg, initial: AgentPanelDto, refuse?: string) {
+export const liveSessionMessage = 'An agent session is already running on this item.';
+
+export type Refusal = { status: number; code: string; error: string };
+
+// What Start does next: refuse the way the server does (400 validation or 409 conflict), answer 200 submitted, or answer
+// 200 submitted and let the first delivery end the new session `capacity` (how a full Cursor pool really arrives).
+export type StartOutcome = 'submitted' | 'endsCapacity' | Refusal;
+
+// Reads the panel and answers Start.
+export async function stubPanel(
+  page: PageArg,
+  initial: AgentPanelDto,
+  outcome: StartOutcome = 'submitted',
+) {
   let panel = initial;
   const starts: string[] = [];
   await page.route('**/api/work-items/*/agent-sessions', (r) =>
@@ -19,29 +31,34 @@ export async function stubPanel(page: PageArg, initial: AgentPanelDto, refuse?: 
   );
   await page.route('**/api/work-items/*/agent-session', (r) => {
     starts.push(r.request().method());
-    if (refuse) {
+    if (typeof outcome === 'object') {
       return r.fulfill({
-        status: 409,
+        status: outcome.status,
         contentType: 'application/json',
-        body: JSON.stringify({ error: refuse, code: 'conflict' }),
+        body: JSON.stringify({ error: outcome.error, code: outcome.code }),
       });
     }
+    const again = outcome === 'endsCapacity';
+    const fresh = {
+      ...capacityEnd,
+      id: 's-new',
+      ...(again
+        ? { startedLabel: 'just now', endedLabel: 'just now' }
+        : {
+            state: 'submitted' as const,
+            live: true,
+            endedLabel: null,
+            endReason: null,
+            endText: null,
+            endDetail: null,
+          }),
+    };
     panel = {
       visible: true,
-      availability: { canStart: false, reason: 'liveSession', message: 'Running.', warning: null },
-      sessions: [
-        {
-          ...capacityEnd,
-          id: 's-new',
-          state: 'submitted',
-          live: true,
-          endedLabel: null,
-          endReason: null,
-          endText: null,
-          endDetail: null,
-        },
-        ...panel.sessions,
-      ],
+      availability: again
+        ? panel.availability
+        : { canStart: false, reason: 'liveSession', message: liveSessionMessage, warning: null },
+      sessions: [fresh, ...panel.sessions],
     };
     return r.fulfill({
       status: 200,

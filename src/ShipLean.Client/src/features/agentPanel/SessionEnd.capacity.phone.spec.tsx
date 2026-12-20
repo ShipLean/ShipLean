@@ -5,7 +5,7 @@ import { agentPanelTestIds as ids } from './testIds';
 
 // The capacity end on a phone (mock-up B4) at 390×844 with touch.
 
-test('SessionEnd_WhenCapacityOnAPhone_ShouldWrapAndKeepRetryTouchSized', async ({
+test('SessionEnd_WhenCapacityOnAPhone_ShouldNotScrollSidewaysAndKeepRetryTouchSized', async ({
   mount,
   page,
 }) => {

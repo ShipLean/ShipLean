@@ -4,8 +4,9 @@ import { RetryButton, type SessionRetry } from './RetryButton';
 import { agentPanelTestIds as ids } from './testIds';
 
 // Why a session that is not live ended: the sentence the server built, the detail when this viewer may see it, and the
-// run log link when there is one. A capacity end offers Retry when the panel passes one. The server already applied who sees what, so this shows exactly what it is given. The
-// detail and the sentence come from agents and receivers, so they render as text.
+// run log link when there is one. A capacity end offers Retry when the panel passes one. The server already applied who
+// sees what, so this shows exactly what it is given. The detail and the sentence come from agents and receivers, so they
+// render as text.
 export function SessionEnd({ session, retry }: { session: AgentSessionDto; retry?: SessionRetry }) {
   if (session.live || !session.endText) return null;
   const { endText, endDetail, runLog } = session;

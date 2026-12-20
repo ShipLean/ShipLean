@@ -1,7 +1,13 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { SessionEnd } from './SessionEnd';
-import { atCapacityPanel, capacityEnd, capacityPanel, poolName } from './ct/capacityFixtures';
-import { mountPanel, stubPanel } from './ct/capacityStubs';
+import {
+  atCapacity,
+  atCapacityPanel,
+  capacityEnd,
+  capacityPanel,
+  poolName,
+} from './ct/capacityFixtures';
+import { liveSessionMessage, mountPanel, stubPanel } from './ct/capacityStubs';
 import { endedSession } from './ct/fixtures';
 import { agentPanelTestIds as ids } from './testIds';
 
@@ -32,16 +38,94 @@ test('SessionEnd_WhenRetryIsPressed_ShouldStartASessionAndShowItSubmitted', asyn
   await expect(screen.getByTestId(ids.retry)).toHaveCount(0);
 });
 
-test('SessionEnd_WhenRetryIsRefused_ShouldShowTheStartError', async ({ mount, page }) => {
-  const refusal =
-    'The agent platform still has no room: pool eu-build has no free workers (8 of 8 busy). Try again when a session ends.';
-  await stubPanel(page, capacityPanel, refusal);
+test('SessionEnd_WhenRetryIsRefusedAtCapacity_ShouldShowTheStartError', async ({ mount, page }) => {
+  // The limit filled up between the panel read and the click: Start answers 400 with C3's fixed message.
+  await stubPanel(page, capacityPanel, {
+    status: 400,
+    code: 'validation',
+    error: atCapacity.message,
+  });
   const screen = await mountPanel(mount, page);
 
   await screen.getByTestId(ids.retry).click();
 
-  await expect(screen.getByTestId(ids.actionError)).toHaveText(refusal);
+  await expect(screen.getByTestId(ids.actionError)).toHaveText(atCapacity.message);
   await expect(screen.getByTestId(ids.retry)).toBeEnabled();
+});
+
+test('SessionEnd_WhenRetryFindsALiveSession_ShouldShowTheStartError', async ({ mount, page }) => {
+  await stubPanel(page, capacityPanel, {
+    status: 409,
+    code: 'conflict',
+    error: liveSessionMessage,
+  });
+  const screen = await mountPanel(mount, page);
+
+  await screen.getByTestId(ids.retry).click();
+
+  await expect(screen.getByTestId(ids.actionError)).toHaveText(liveSessionMessage);
+});
+
+test('SessionEnd_WhenTheRetriedSessionEndsCapacityAgain_ShouldShowItWithRetryAndFoldTheFirst', async ({
+  mount,
+  page,
+}) => {
+  const { starts } = await stubPanel(page, capacityPanel, 'endsCapacity');
+  const screen = await mountPanel(mount, page);
+
+  await screen.getByTestId(ids.retry).click();
+
+  await expect(screen.getByTestId(ids.earlierSession)).toHaveCount(1);
+  await expect(screen.getByTestId(ids.sessionEnd).first()).toContainText(capacityEnd.endText!);
+  await expect(screen.getByTestId(ids.sessionEnd).last()).toBeHidden();
+  await expect(screen.getByTestId(ids.retry)).toBeVisible();
+  await expect(screen.getByTestId(ids.actionError)).toHaveCount(0);
+  expect(starts).toHaveLength(1);
+});
+
+test('SessionEnd_WhenTheStartIsBlocked_ShouldHideRetryOnACapacityEnd', async ({ mount, page }) => {
+  await stubPanel(page, { ...capacityPanel, availability: atCapacity });
+  const screen = await mountPanel(mount, page);
+
+  await expect(screen.getByTestId(ids.sessionEnd)).toContainText(capacityEnd.endText!);
+  await expect(screen.getByTestId(ids.retry)).toHaveCount(0);
+});
+
+test('SessionEnd_WhenACapacityEndIsAnEarlierSession_ShouldOfferNoRetry', async ({
+  mount,
+  page,
+}) => {
+  const current = endedSession('s-current', {
+    state: 'completed',
+    endReason: 'completed',
+    endText: 'The agent finished.',
+  });
+  await stubPanel(page, { ...capacityPanel, sessions: [current, capacityEnd] });
+  const screen = await mountPanel(mount, page);
+
+  await screen.getByTestId(ids.earlierSession).locator('summary').click();
+
+  await expect(screen.getByTestId(ids.sessionEnd)).toHaveCount(2);
+  await expect(screen.getByTestId(ids.retry)).toHaveCount(0);
+});
+
+test('SessionEnd_WhenARunIsCanceledInCursor_ShouldShowItsDetailAndNoRetry', async ({
+  mount,
+  page,
+}) => {
+  const canceled = endedSession('s-canceled', {
+    state: 'failed',
+    endReason: 'canceled',
+    endText: 'The agent session was stopped.',
+    endDetail: 'Cursor cancelled the run.',
+  });
+  await stubPanel(page, { ...capacityPanel, sessions: [canceled] });
+  const screen = await mountPanel(mount, page);
+
+  const end = screen.getByTestId(ids.sessionEnd);
+  await expect(end).toContainText('The agent session was stopped.');
+  await expect(end).toContainText('Cursor cancelled the run.');
+  await expect(screen.getByTestId(ids.retry)).toHaveCount(0);
 });
 
 test('SessionEnd_WhenTheStartIsAtCapacity_ShouldShowItsMessageAndNoStart', async ({
