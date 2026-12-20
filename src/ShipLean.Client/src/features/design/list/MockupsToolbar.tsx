@@ -14,10 +14,13 @@ export function MockupsToolbar({
   counts,
   label,
   onLabel,
+  reviewOn = false,
 }: {
   counts: DesignMockupCountsDto;
   label: MockupLabel | null;
   onLabel: (label: MockupLabel | null) => void;
+  /** Design review is on: the subtitle names designs too. */
+  reviewOn?: boolean;
 }) {
   return (
     <div
@@ -26,7 +29,9 @@ export function MockupsToolbar({
     >
       <b className="text-[length:var(--text-md)]">Mock-ups</b>
       <span className="text-[length:var(--text-sm)] text-ink-muted touch:hidden">
-        Files marked “Screen mock-up” on this project’s Features
+        {reviewOn
+          ? 'Screen mock-ups and designs to review on this project’s Features'
+          : 'Files marked “Screen mock-up” on this project’s Features'}
       </span>
       <span className="flex-1" />
       <div

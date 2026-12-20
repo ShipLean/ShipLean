@@ -29,6 +29,7 @@ public sealed class AgentReports(
     ICommentStore comments,
     IPullRequestLinks pullRequestLinks,
     AgentSessionNotifier notifier,
+    IDesignAgentResults designResults,
     IGitHubIssueStore githubIssues,
     IIssueJobs issueJobs,
     TimeProvider time,
@@ -91,7 +92,15 @@ public sealed class AgentReports(
         await transaction.CommitAsync(cancellationToken);
         await notifier.ChangedAsync(create.SessionId, ended);
 
-        if (create.Type is Response or Error)
+        if (session.Mode == AgentSessionModes.Design)
+        {
+            // A design session's output is the design's, never the Feature's: it settles the design's batch and posts no comment.
+            if (create.Type is Elicitation or Response or Error)
+            {
+                await designResults.ActivityAsync(create.SessionId, create.Type, create.Body!, cancellationToken);
+            }
+        }
+        else if (create.Type is Response or Error)
         {
             await PostCommentAsync(reporter, session, create.Body!, cancellationToken);
         }
@@ -155,7 +164,7 @@ public sealed class AgentReports(
             $"""
             SELECT s.work_item_id AS workItemId, s.created_by AS createdBy
             FROM agent_session s JOIN work_item w ON w.id = s.work_item_id
-            WHERE s.connection_id = @connectionId AND (w.id = @id OR w.key = @key)
+            WHERE s.connection_id = @connectionId AND (w.id = @id OR w.key = @key) AND s.mode <> 'design'
               AND (s.state NOT IN {AgentSessionStates.TerminalSql} OR coalesce(s.ended_at, s.last_activity_at) >= @since)
             ORDER BY s.created_at DESC LIMIT 1
             """,
@@ -211,7 +220,7 @@ public sealed class AgentReports(
                 UPDATE agent_session SET state = @next, last_activity_at = @now, ended_at = @ended, end_reason = @reason, end_detail = @detail
                 WHERE id = @id
                   AND (state <> 'stale' OR @next NOT IN ('working', 'inputRequired')
-                       OR NOT EXISTS (SELECT 1 FROM agent_session o WHERE o.work_item_id = @workItemId AND o.id <> @id AND o.state IN {AgentSessionStates.LiveSql}))
+                       OR NOT EXISTS (SELECT 1 FROM agent_session o WHERE o.work_item_id = @workItemId AND o.id <> @id AND o.design_name IS NOT DISTINCT FROM (SELECT design_name FROM agent_session WHERE id = @id) AND o.state IN {AgentSessionStates.LiveSql}))
                 """,
                 new { id = create.SessionId, workItemId = session.WorkItemId, next, now, ended, reason = end.Reason, detail = end.Detail }, transaction, cancellationToken: cancellationToken));
         }

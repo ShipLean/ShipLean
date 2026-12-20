@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Dapper;
 using Npgsql;
 using ShipLean.AcceptanceTests.Harness;
+using ShipLean.AcceptanceTests.Lanes.Design;
 using ShipLean.AcceptanceTests.Lanes.WorkItem.Side;
 using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
@@ -11,9 +12,9 @@ using ShipLean.TestSupport.Fixtures;
 namespace ShipLean.AcceptanceTests.Lanes.Touch;
 
 // The phone route sweep (K9): every signed-in SPA route not exempt by decision, opened at 390×844 on the seed, checked
-// against the touch rules. Run one route with --filter "FullyQualifiedName~TouchRouteSweepTests&Name~<screenId>".
+// against the touch rules; the Mock-ups routes open SHIP-104's files, so the host holds the seed blobs. Run one route with --filter "FullyQualifiedName~TouchRouteSweepTests&Name~<screenId>".
 [TestFixture]
-public partial class TouchRouteSweepTests : SeededAcceptanceTest
+public partial class TouchRouteSweepTests : DesignSeededTest
 {
     private const string AttachmentName = "touch-sweep.md";
 
@@ -41,6 +42,14 @@ public partial class TouchRouteSweepTests : SeededAcceptanceTest
 
     [TestCaseSource(nameof(SweptRoutes))]
     public async Task Route_WhenOpenedOnAPhone_ShouldFollowTheTouchRules(string screenId)
+    {
+        await TouchRoutes.CheckAsync(Page, screenId, _markdownAttachment);
+    }
+
+    public static IEnumerable<string> ExtraRoutes() => TouchRoutes.Extra.Keys.Order(StringComparer.Ordinal);
+
+    [TestCaseSource(nameof(ExtraRoutes))]
+    public async Task ExtraRoute_WhenOpenedOnAPhone_ShouldFollowTheTouchRules(string screenId)
     {
         await TouchRoutes.CheckAsync(Page, screenId, _markdownAttachment);
     }

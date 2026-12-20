@@ -62,7 +62,7 @@ public sealed partial class ProjectSettingsService
 
     private async Task<ReadyChange> PrepareAsync(Guid projectId, ProjectRow current, ProjectSettingsChange change, IReadOnlyList<MemberPut>? members, CancellationToken cancellationToken)
     {
-        var general = await CheckHolidayCountryAsync(await CheckAgentAsync(KeepUnprovided(CheckGeneral(change.General), current), current.AgentConnectionId, cancellationToken), current.HolidayCountry, cancellationToken);
+        var general = await CheckHolidayCountryAsync(await CheckAgentAsync(CheckDesignReview(KeepUnprovided(CheckGeneral(change.General), current), current), current.AgentConnectionId, cancellationToken), current.HolidayCountry, cancellationToken);
         CheckForecast(change.Sprints);
         var sprints = change.Sprints with { SprintNaming = change.Sprints.SprintNaming ?? current.Forecast.SprintNaming };
         var resolved = members is null ? null : await ResolveMembersAsync(members, cancellationToken);
@@ -100,8 +100,18 @@ public sealed partial class ProjectSettingsService
             TrackDesignSetting(projectId, general.DesignEnabled ?? current.DesignEnabled, surface);
         }
 
+        if (general.DesignReviewEnabled != current.DesignReviewEnabled)
+        {
+            TrackDesignReviewSetting(projectId, general.DesignReviewEnabled ?? current.DesignReviewEnabled, surface);
+        }
+
         return saved;
     }
+
+    private void TrackDesignReviewSetting(Guid projectId, bool enabled, UsageSurface surface)
+        => usage.Track(new UsageEvent(
+            UsageEventNames.DesignReviewSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
+            surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Enabled] = enabled }));
 
     private void TrackDesignSetting(Guid projectId, bool enabled, UsageSurface surface)
         => usage.Track(new UsageEvent(
@@ -214,8 +224,14 @@ public sealed partial class ProjectSettingsService
         }
 
         return new ProjectGeneralPut(
-            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled);
+            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled);
     }
+
+    // Design review needs Design on: turning it on while Design is off is refused. A review switch left on when Design is turned off stays saved but inert.
+    private static ProjectGeneralPut CheckDesignReview(ProjectGeneralPut general, ProjectRow current)
+        => general is { DesignReviewEnabled: true, DesignEnabled: false } && !current.DesignReviewEnabled
+            ? throw ApiException.Validation("Turn Design on before turning design review on.", "designReviewEnabled")
+            : general;
 
     // Exactly the severities 1 (critical) to 4 (low), each a positive whole number: Inspection's weighted count reads all four.
     private static void CheckWeights(IReadOnlyDictionary<int, int>? weights)
@@ -248,6 +264,7 @@ public sealed partial class ProjectSettingsService
             BugSeverityWeights = general.BugSeverityWeights ?? current.Weights,
             MeetingsEnabled = general.MeetingsEnabled ?? current.MeetingsEnabled,
             DesignEnabled = general.DesignEnabled ?? current.DesignEnabled,
+            DesignReviewEnabled = general.DesignReviewEnabled ?? current.DesignReviewEnabled,
         };
 
     // A connection can be picked only while it is not archived; keeping the one already chosen is always allowed.
@@ -386,12 +403,12 @@ public sealed partial class ProjectSettingsService
             UPDATE project SET name = @name, description = @description, working_days = @days::smallint[],
                                velocity_window = @window, velocity_override = @override, sprint_naming = @naming, updated_at = @now,
                                agent_connection_id = @agentConnectionId, repo_url = @repoUrl, repo_base_branch = @repoBaseBranch, holiday_country = @holidayCountry::char(2),
-                               bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled
+                               bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled, design_review_enabled = @designReviewEnabled
             WHERE id = @projectId
             """,
             new { projectId, name = general.Name, description = general.Description, days = general.WorkingDays.ToArray(), window = forecast.VelocityWindow, @override = forecast.VelocityOverride,
                 naming = forecast.SprintNaming == SprintNaming.YearQuarterNumber ? "yearQuarterNumber" : "number",
-                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, now = clock.GetUtcNow(),
+                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, now = clock.GetUtcNow(),
                 weights = JsonSerializer.Serialize(general.BugSeverityWeights!.ToDictionary(w => w.Key.ToString(CultureInfo.InvariantCulture), w => w.Value)) },
             transaction, cancellationToken: cancellationToken));
         if (updated == 0)

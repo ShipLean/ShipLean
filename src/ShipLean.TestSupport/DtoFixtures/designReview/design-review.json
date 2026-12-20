@@ -1,0 +1,169 @@
+{
+  "feature": {
+    "id": "00000005-0000-4000-8001-000000000104",
+    "key": "SHIP-104",
+    "title": "Rework the quarterly planning board so teams can compare capacity, dependencies and risk across every squad without leaving the page"
+  },
+  "design": {
+    "name": "quarterly-planning-board-redesign-exploration-with-all-the-pricing-and-onboarding-variants-for-the-enterprise-trial-flow-v2.html",
+    "attachmentId": "00000009-0000-4000-8002-000000000011",
+    "version": 3,
+    "versions": 3,
+    "uploadedLabel": "Sat 19 Dec, 10:02",
+    "uploadedBy": "Claude"
+  },
+  "asks": [
+    {
+      "ref": "D4",
+      "kind": "decision",
+      "number": 4,
+      "text": "How should the capacity summary behave when the board is narrow?",
+      "options": [
+        {
+          "value": "recommended",
+          "label": "Collapse it into a chip that opens a popover"
+        },
+        {
+          "value": "alternative:1",
+          "label": "Wrap it onto a second row"
+        },
+        {
+          "value": "alternative:2",
+          "label": "Hide it below 700 pixels"
+        }
+      ],
+      "settledLabel": null
+    },
+    {
+      "ref": "Q2",
+      "kind": "question",
+      "number": 2,
+      "text": "Should the squad filter remember its last choice?",
+      "options": [],
+      "settledLabel": "Yes, per person"
+    }
+  ],
+  "answers": [
+    {
+      "id": "00000009-0000-4000-8002-000000000021",
+      "question": "D4",
+      "value": "recommended",
+      "label": "Collapse it into a chip that opens a popover",
+      "recordedAs": "decision",
+      "author": "Priya Raghunathan-Whitfield",
+      "createdLabel": "Sat 19 Dec, 09:12",
+      "sent": false
+    },
+    {
+      "id": "00000009-0000-4000-8002-000000000022",
+      "question": "Q2",
+      "value": "Yes, per person, and clear it when the sprint changes",
+      "label": "Yes, per person, and clear it when the sprint changes",
+      "recordedAs": "question",
+      "author": "Joel",
+      "createdLabel": "Sat 19 Dec, 09:20",
+      "sent": true
+    },
+    {
+      "id": "00000009-0000-4000-8002-000000000023",
+      "question": null,
+      "value": "Use the compact header",
+      "label": "Compact header",
+      "recordedAs": "none",
+      "author": "Joel",
+      "createdLabel": "Sat 19 Dec, 09:21",
+      "sent": false
+    }
+  ],
+  "comments": [
+    {
+      "id": "00000009-0000-4000-8002-000000000031",
+      "attachmentId": "00000009-0000-4000-8002-000000000011",
+      "version": 2,
+      "anchor": {
+        "selector": "#opt-card > .chip:nth-of-type(2)",
+        "name": "Capacity summary",
+        "textStart": null,
+        "textEnd": null,
+        "quote": "The planning board header should keep the squad filter, the sprint switcher and the capacity summary on one line at every width, and when the viewport is too narrow the summary should collapse into a single chip that opens a popover instead of wrapping onto a second row. The planning board header should keep the squad filter, the sprint switcher and the capacity summary on one line at every width, and when the viewport is too narrow the summary should collapse into a single chip that opens a pop",
+        "snippet": "<div class=\"opt-card\" data-lavish-name=\"Capacity summary\"><span class=\"chip\">12 of 15 points</span></div>"
+      },
+      "body": "This chip is cut off on the phone, and the popover has nothing to anchor to.",
+      "author": "Priya Raghunathan-Whitfield",
+      "byAgent": false,
+      "createdLabel": "Sat 19 Dec, 09:30",
+      "sent": false,
+      "resolved": null,
+      "replies": []
+    },
+    {
+      "id": "00000009-0000-4000-8002-000000000032",
+      "attachmentId": "00000009-0000-4000-8002-000000000011",
+      "version": 2,
+      "anchor": {
+        "selector": "main > h1",
+        "name": null,
+        "textStart": 4,
+        "textEnd": 18,
+        "quote": "planning board",
+        "snippet": "<h1>The planning board</h1>"
+      },
+      "body": "Say 'board', not 'planning board'.",
+      "author": "Joel",
+      "byAgent": false,
+      "createdLabel": "Sat 19 Dec, 09:35",
+      "sent": true,
+      "resolved": {
+        "by": "Claude",
+        "byAgent": true,
+        "inVersion": 3,
+        "label": "Sat 19 Dec, 10:02"
+      },
+      "replies": [
+        {
+          "id": "00000009-0000-4000-8002-000000000041",
+          "body": "Fixed in v3: the chip now sits left of the filter.",
+          "author": "Claude",
+          "byAgent": true,
+          "createdLabel": "Sat 19 Dec, 10:02",
+          "sent": true
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "state": "waiting",
+    "detail": null,
+    "nextBatch": [
+      "00000009-0000-4000-8002-000000000021",
+      "00000009-0000-4000-8002-000000000023",
+      "00000009-0000-4000-8002-000000000031"
+    ],
+    "olderOpen": [],
+    "batches": [
+      {
+        "id": "00000009-0000-4000-8002-000000000051",
+        "version": 2,
+        "sentBy": "Joel",
+        "sentLabel": "Sat 19 Dec, 09:40",
+        "state": "returned",
+        "detail": null,
+        "returnedVersion": 3,
+        "answers": 1,
+        "comments": 1
+      },
+      {
+        "id": "00000009-0000-4000-8002-000000000052",
+        "version": 3,
+        "sentBy": "Priya Raghunathan-Whitfield",
+        "sentLabel": "Sat 19 Dec, 10:10",
+        "state": "refused",
+        "detail": "You are not allowed to send to this agent.",
+        "returnedVersion": null,
+        "answers": 1,
+        "comments": 2
+      }
+    ]
+  },
+  "agentName": "Claude Code"
+}

@@ -10,7 +10,7 @@ public sealed class DesignServices : IServiceModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IDesignGate, DesignGate>();
-        services.AddSingleton<IDesignMockupReads, DesignMockupReads>();
+        services.AddScoped<IDesignMockupReads, DesignMockupReads>();
         services.AddSingleton<DesignSystemRows>();
         services.AddSingleton<IDesignEngine, DesignEngine>();
         services.AddSingleton<DesignHostPause>();

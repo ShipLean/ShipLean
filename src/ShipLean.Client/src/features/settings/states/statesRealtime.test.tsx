@@ -44,6 +44,7 @@ const settings: ProjectSettingsDto = {
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
     designEnabled: false,
+    designReviewEnabled: false,
   },
   members: [],
   sprints: { velocityWindow: 3, velocityOverride: null },

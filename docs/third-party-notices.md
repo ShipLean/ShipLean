@@ -28,9 +28,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Lavish (the design guide)
+## Lavish (the design guide and the review frame scripts)
 
-The design guide (`design/ship-2551-design-guide.md`, shown in `design/screens/prompts.html`) is adapted from the skill, playbooks and design guidance in [lavish-axi](https://github.com/kunchenguid/lavish-axi) 0.1.100, under this licence:
+The design guide (`src/ShipLean.WebApi/Features/Mcp/Planning/Guide/design.md`, shown in `design/screens/prompts.html`) is adapted from the skill, playbooks and design guidance in [lavish-axi](https://github.com/kunchenguid/lavish-axi) 0.1.100, and the review frame's scripts `src/ShipLean.WebApi/Features/DesignReview/Frame/annotate.js` (adapted from the package's artifact SDK: selector builder, control bypass, text-range selection and shadow-root overlay) and `choices.js` (Lavish's `window.lavish` and choice-form API) are adapted from the same package, all under this licence:
 
 ```text
 MIT License

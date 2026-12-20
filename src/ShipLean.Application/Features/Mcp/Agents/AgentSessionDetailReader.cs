@@ -24,7 +24,7 @@ public sealed class AgentSessionDetailReader(NpgsqlDataSource dataSource, IAgent
             FROM agent_session s
             JOIN agent_connection c ON c.id = s.connection_id
             LEFT JOIN attachment f ON f.id = s.run_log_attachment_id AND f.archived_at IS NULL
-            WHERE s.work_item_id = @itemId AND (@session::uuid IS NULL OR s.id = @session)
+            WHERE s.work_item_id = @itemId AND s.mode <> 'design' AND (@session::uuid IS NULL OR s.id = @session)
             ORDER BY s.created_at DESC, s.id DESC
             LIMIT 1
             """,

@@ -26,6 +26,8 @@ export interface ProjectSummaryDto {
   meetingsEnabled: boolean;
   /** Design is turned on for the project (C#: ProjectSummaryDto.DesignEnabled). */
   designEnabled: boolean;
+  /** Design review is on for the project: the effective value (Design on AND the review switch on), so it is false while Design is off (C#: ProjectSummaryDto.DesignReviewEnabled). */
+  designReviewEnabled: boolean;
 }
 
 export interface ProjectDto {
@@ -86,6 +88,8 @@ export interface ProjectGeneralSettings {
   meetingsEnabled: boolean;
   /** The project's Design switch. */
   designEnabled: boolean;
+  /** The project's design review switch. Inert while Design is off. */
+  designReviewEnabled: boolean;
 }
 
 /** How the project names the sprints it makes by default; changing it renames nothing. */
@@ -120,6 +124,8 @@ export interface ProjectGeneralPut {
   meetingsEnabled?: boolean | null;
   /** Null (or left out) keeps the saved switch. */
   designEnabled?: boolean | null;
+  /** Null (or left out) keeps the saved switch. */
+  designReviewEnabled?: boolean | null;
 }
 
 export interface MemberPut {

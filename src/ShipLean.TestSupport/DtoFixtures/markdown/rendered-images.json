@@ -21,7 +21,8 @@
       "agentName": null,
       "via": null,
       "youtube": null,
-      "screenMockup": false
+      "screenMockup": false,
+      "design": false
     }
   ],
   "rendered": {

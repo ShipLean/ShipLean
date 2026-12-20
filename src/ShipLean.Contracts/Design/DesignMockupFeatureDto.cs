@@ -2,7 +2,7 @@ using ShipLean.Contracts.Refs;
 
 namespace ShipLean.Contracts.Design;
 
-// One row of Design › Mock-ups: a Feature with at least one live marked file. Screens holds the first 8; LastAddedLabel is the short day of the newest marked file.
+// One row of Design › Mock-ups: a Feature with at least one live marked file. Screens holds the first 8; LastAddedLabel is the short day of the newest marked file. DesignCount is how many of its pages are designs. Designs lists them (null when design review is off).
 public sealed record DesignMockupFeatureDto(
     Guid Id,
     string Key,
@@ -12,4 +12,6 @@ public sealed record DesignMockupFeatureDto(
     int ScreenCount,
     int PageCount,
     string LastAddedLabel,
-    IReadOnlyList<MockupScreenDto> Screens);
+    IReadOnlyList<MockupScreenDto> Screens,
+    int DesignCount = 0,
+    IReadOnlyList<DesignMockupLinkDto>? Designs = null);

@@ -58,7 +58,17 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.AttachmentArchived), "Attachments.Archive");
         Add(ActionUsage.Track(UsageEventNames.AttachmentMockupMarked), "Attachments.ScreenMockup");
         Add(ActionUsage.Track(UsageEventNames.DesignMockupOpened), "MockupFrame.Open");
+        Add(ActionUsage.SelfEmitted, "DesignFrame.Open");
         Add(ActionUsage.Track(UsageEventNames.DesignSystemRead), "DesignSystem.Read");
+        Add(ActionUsage.Untracked(ScreenCounts), "DesignReviews.Get");
+        Add(ActionUsage.SelfEmitted, "DesignAnswers.Confirm", "DesignUpload.Upload");
+        Add(ActionUsage.Track(UsageEventNames.DesignReviewCommentAdded), "DesignComments.Add");
+        Add(ActionUsage.Track(UsageEventNames.DesignReviewCommentReopened), "DesignComments.Reopen");
+        Add(ActionUsage.Untracked("A reply is part of a comment thread; the comment and the batch it is sent in are what the review counts."), "DesignComments.Reply");
+        Add(ActionUsage.Untracked("Resolving a comment is not a measure of the review; reopening one is counted."), "DesignComments.Resolve");
+        Add(ActionUsage.Track(UsageEventNames.DesignReviewBatchSent), "DesignBatches.Send");
+        Add(ActionUsage.Track(UsageEventNames.DesignReviewSessionEnded), "DesignBatches.End");
+        Add(ActionUsage.Track(UsageEventNames.AttachmentDesignMarked), "DesignMark.Set");
         Add(ActionUsage.Track(UsageEventNames.DesignCheckStoryAdded), "DesignSystem.AddStory");
         Add(ActionUsage.Track(UsageEventNames.LinkAdded), "WorkItemLinks.Add");
         Add(ActionUsage.Track(UsageEventNames.LinkCardAdded), "LinkCards.Add");
@@ -215,6 +225,7 @@ public static class ActionUsageMap
             "Uploads.Upload",
             "Downloads.Download",
             "MockupFiles.Serve",
+            "DesignFrameFiles.Serve",
             "LinkCardImages.Favicon",
             "LinkCardImages.Image");
         Add(ActionUsage.Untracked("Anonymous, one-time upload token: the delivery that follows publishes SprintDemoChanged, and the demo's creation is counted by SprintDemo.Create."), "DemoUpload.Upload");

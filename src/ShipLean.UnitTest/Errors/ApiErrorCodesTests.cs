@@ -31,6 +31,9 @@ public class ApiErrorCodesTests
     [TestCase(ApiErrorCodes.RepoUnreadable, 422)]
     [TestCase(ApiErrorCodes.ExternalIdTaken, 409)]
     [TestCase(ApiErrorCodes.DesignDisabled, 403)]
+    [TestCase(ApiErrorCodes.DesignReviewDisabled, 403)]
+    [TestCase(ApiErrorCodes.NotADesign, 400)]
+    [TestCase(ApiErrorCodes.DesignAgentBusy, 409)]
     public void StatusFor_WhenANarrowedCode_ShouldMatchItsParent(string code, int status)
     {
         ApiErrorCodes.StatusFor(code).ShouldBe(status);

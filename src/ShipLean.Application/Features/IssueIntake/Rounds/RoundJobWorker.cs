@@ -123,7 +123,7 @@ public sealed class RoundJobWorker(
     private async Task<bool> ClaimSessionAsync(IssueJob job, GitHubIssueRecord issue, DbTransaction transaction, CancellationToken cancellationToken)
     {
         var sessionId = await transaction.Connection!.QuerySingleAsync<Guid>(new CommandDefinition(
-            $"SELECT id FROM agent_session WHERE work_item_id = @WorkItemId AND state IN {AgentSessionLiveStates.Sql}",
+            $"SELECT id FROM agent_session WHERE work_item_id = @WorkItemId AND mode <> 'design' AND state IN {AgentSessionLiveStates.Sql}",
             new { issue.WorkItemId },
             transaction,
             cancellationToken: cancellationToken));

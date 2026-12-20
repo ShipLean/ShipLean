@@ -11,7 +11,18 @@ const feature: FeatureMockupsDto = {
   title: 'Dashboard widgets',
   state: { id: 's1', name: 'New', category: 'proposed' },
   label: 'proposed',
-  pages: [{ id: 'a1', name: 'dash board.html', sizeBytes: 120 }],
+  pages: [
+    {
+      id: 'a1',
+      name: 'dash board.html',
+      sizeBytes: 120,
+      design: false,
+      openComments: 0,
+      screenMockup: true,
+      version: null,
+      toAnswer: 0,
+    },
+  ],
   screens: [],
   lastAddedLabel: '17 Dec',
 };

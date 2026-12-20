@@ -2,7 +2,7 @@ namespace ShipLean.Contracts.Projects;
 
 // AgentConnections are the connections the admin can pick (plus the saved choice, flagged, if it was archived); RepoBaseBranch
 // is as saved, null meaning main; HolidayCountry is the ISO code of the country whose public holidays the project skips, null meaning None. BugSeverityWeights maps
-// a bug's severity (1 critical to 4 low) to its weight in Inspection's weighted escaping-bug count (SHIP-1398 item D16; default 8/4/2/1). MeetingsEnabled is the project's Meetings switch and DesignEnabled its Design switch (off by default).
+// a bug's severity (1 critical to 4 low) to its weight in Inspection's weighted escaping-bug count (SHIP-1398 item D16; default 8/4/2/1). MeetingsEnabled is the project's Meetings switch and DesignEnabled its Design switch (off by default). DesignReviewEnabled is the design review switch (off by default; inert while Design is off).
 public sealed record ProjectGeneralSettings(
     string Key,
     string Name,
@@ -15,4 +15,5 @@ public sealed record ProjectGeneralSettings(
     IReadOnlyList<AgentConnectionOption> AgentConnections,
     IReadOnlyDictionary<int, int> BugSeverityWeights,
     bool MeetingsEnabled,
-    bool DesignEnabled = false);
+    bool DesignEnabled = false,
+    bool DesignReviewEnabled = false);

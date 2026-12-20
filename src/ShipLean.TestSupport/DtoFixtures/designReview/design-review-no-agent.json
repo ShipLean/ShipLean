@@ -1,0 +1,20 @@
+{
+  "feature": {
+    "id": "00000005-0000-4000-8001-000000000104",
+    "key": "SHIP-104",
+    "title": "Dashboard widgets"
+  },
+  "design": {
+    "name": "review.html",
+    "attachmentId": "00000009-0000-4000-8002-000000000011",
+    "version": 1,
+    "versions": 1,
+    "uploadedLabel": "Sat 19 Dec, 09:00",
+    "uploadedBy": null
+  },
+  "asks": [],
+  "answers": [],
+  "comments": [],
+  "agent": null,
+  "agentName": "Claude Code"
+}

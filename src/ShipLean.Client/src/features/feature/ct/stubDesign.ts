@@ -7,10 +7,10 @@ interface Page {
 }
 
 /**
- * Stubs GET /api/projects with the CT project (p1, SHIP) and the Design switch on or off, as useDesignOn reads it: the
+ * Stubs GET /api/projects with the CT project (p1, SHIP) and the Design switch on or off (design review on too when `reviewOn`), as useDesignOn reads it: the
  * Feature page harness has no shell project.
  */
-export async function stubDesignOn(page: Page, on: boolean) {
+export async function stubDesignOn(page: Page, on: boolean, reviewOn = false) {
   await page.route('**/api/projects', (route) =>
     route.fulfill({
       status: 200,
@@ -24,6 +24,7 @@ export async function stubDesignOn(page: Page, on: boolean) {
           memberCount: 1,
           isOnlyAdmin: true,
           designEnabled: on,
+          designReviewEnabled: on && reviewOn,
         },
       ]),
     }),

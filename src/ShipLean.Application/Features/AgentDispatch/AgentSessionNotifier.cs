@@ -2,6 +2,7 @@ using Dapper;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Usage;
 
@@ -24,7 +25,7 @@ public sealed class AgentSessionNotifier(NpgsqlDataSource dataSource, IProjectEv
             await using var connection = await dataSource.OpenConnectionAsync();
             var ids = await connection.QuerySingleOrDefaultAsync<SessionIds>(new CommandDefinition(
                 """
-                SELECT w.project_id AS projectId, s.work_item_id AS workItemId, s.end_reason AS endReason
+                SELECT w.project_id AS projectId, s.work_item_id AS workItemId, s.end_reason AS endReason, s.mode, s.design_name AS designName, (s.state <> 'working' OR s.stop_requested_at IS NOT NULL) AS designMoved
                 FROM agent_session s JOIN work_item w ON w.id = s.work_item_id
                 WHERE s.id = @sessionId
                 """,
@@ -32,7 +33,14 @@ public sealed class AgentSessionNotifier(NpgsqlDataSource dataSource, IProjectEv
             if (ids is not null)
             {
                 await events.PublishAsync(new AgentSessionChanged(ids.ProjectId, ids.WorkItemId, sessionId));
-                if (endedState is not null)
+                // A design session's change (a stale sweep, a Stop, a failed delivery) also moves the design's batch, so an open review page refetches its agent section. A session that is working and not being stopped
+                // only wrote a thought or an action, which moves nothing on the page, so it publishes nothing; the reply and refusal paths raise their own event (DesignAgentResults).
+                if (ids.Mode == AgentSessionModes.Design && ids.DesignName is not null && ids.DesignMoved)
+                {
+                    await events.PublishAsync(new DesignReviewChanged(ids.ProjectId, ids.WorkItemId, ids.DesignName, DesignReviewChange.Batch, null));
+                }
+
+                if (endedState is not null && ids.Mode != AgentSessionModes.Design) // design sessions are not the Feature's agent runs
                 {
                     TrackFinished(ids.ProjectId, endedState, ids.EndReason);
                 }
@@ -57,5 +65,5 @@ public sealed class AgentSessionNotifier(NpgsqlDataSource dataSource, IProjectEv
             $"system:{nameof(AgentSessionNotifier)}", time.GetUtcNow(), new Dictionary<string, object> { [UsageProps.EndReason] = endReason ?? AgentEndReasons.Unknown }));
     }
 
-    private sealed record SessionIds(Guid ProjectId, Guid WorkItemId, string? EndReason);
+    private sealed record SessionIds(Guid ProjectId, Guid WorkItemId, string? EndReason, string Mode, string? DesignName, bool DesignMoved);
 }

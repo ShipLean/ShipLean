@@ -21,7 +21,8 @@
       "agentName": null,
       "via": null,
       "youtube": null,
-      "screenMockup": true
+      "screenMockup": true,
+      "design": true
     },
     {
       "id": "00000009-0000-4000-8001-000000000002",
@@ -38,7 +39,8 @@
       "agentName": null,
       "via": null,
       "youtube": null,
-      "screenMockup": false
+      "screenMockup": false,
+      "design": false
     },
     {
       "id": "00000009-0000-4000-8001-000000000003",
@@ -61,7 +63,8 @@
       "agentName": "Claude Code (claude.ai)",
       "via": "attach_file",
       "youtube": null,
-      "screenMockup": false
+      "screenMockup": false,
+      "design": false
     },
     {
       "id": "00000009-0000-4000-8001-000000000004",
@@ -84,7 +87,8 @@
       "agentName": null,
       "via": null,
       "youtube": null,
-      "screenMockup": false
+      "screenMockup": false,
+      "design": false
     },
     {
       "id": "00000009-0000-4000-8001-000000000005",
@@ -113,7 +117,8 @@
         "failure": null,
         "warning": null
       },
-      "screenMockup": false
+      "screenMockup": false,
+      "design": false
     },
     {
       "id": "00000009-0000-4000-8001-000000000006",
@@ -142,7 +147,8 @@
         "failure": "The YouTube upload limit for today is used up. Retry tomorrow.",
         "warning": null
       },
-      "screenMockup": false
+      "screenMockup": false,
+      "design": false
     }
   ]
 }

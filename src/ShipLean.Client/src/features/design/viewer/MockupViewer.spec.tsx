@@ -25,7 +25,18 @@ function feature(label: MockupLabel, extra: Partial<FeatureMockupsDto> = {}): Fe
     title: 'Dashboard widgets',
     state: { id: 's1', ...states[label] } as FeatureMockupsDto['state'],
     label,
-    pages: [{ id: 'a1', name: 'dash board.html', sizeBytes: 120 }],
+    pages: [
+      {
+        id: 'a1',
+        name: 'dash board.html',
+        sizeBytes: 120,
+        design: false,
+        openComments: 0,
+        screenMockup: true,
+        version: null,
+        toAnswer: 0,
+      },
+    ],
     screens: [shot('home')],
     lastAddedLabel: '17 Dec',
     ...extra,
@@ -90,8 +101,26 @@ for (const [label, text] of notes) {
 test('Viewer_WhenTwoPages_ShouldSwitchFramesByFileQuery', async ({ mount, page }) => {
   const dto = feature('proposed', {
     pages: [
-      { id: 'a1', name: 'one.html', sizeBytes: 1 },
-      { id: 'a2', name: 'two.html', sizeBytes: 1 },
+      {
+        id: 'a1',
+        name: 'one.html',
+        sizeBytes: 1,
+        design: false,
+        openComments: 0,
+        screenMockup: true,
+        version: null,
+        toAnswer: 0,
+      },
+      {
+        id: 'a2',
+        name: 'two.html',
+        sizeBytes: 1,
+        design: false,
+        openComments: 0,
+        screenMockup: true,
+        version: null,
+        toAnswer: 0,
+      },
     ],
   });
   const calls = await open(page, mount, dto);

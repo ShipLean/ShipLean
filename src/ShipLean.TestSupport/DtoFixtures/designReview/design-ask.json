@@ -1,0 +1,31 @@
+{
+  "decision": {
+    "ref": "D4",
+    "kind": "decision",
+    "number": 4,
+    "text": "How should the capacity summary behave when the board is narrow?",
+    "options": [
+      {
+        "value": "recommended",
+        "label": "Collapse it into a chip that opens a popover"
+      },
+      {
+        "value": "alternative:1",
+        "label": "Wrap it onto a second row"
+      },
+      {
+        "value": "alternative:2",
+        "label": "Hide it below 700 pixels"
+      }
+    ],
+    "settledLabel": null
+  },
+  "question": {
+    "ref": "Q2",
+    "kind": "question",
+    "number": 2,
+    "text": "Should the squad filter remember its last choice?",
+    "options": [],
+    "settledLabel": "Yes, per person"
+  }
+}

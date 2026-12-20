@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { ProjectSettingsDto } from '@shiplean/core/api/projects';
 import { WORK_ITEM_TYPE_IDS } from '@shiplean/core/api/refs';
+import { designReviewTestIds as dr } from '../../designReview/testIds';
 import { settingsTestIds as ids } from '../testIds';
 import { SettingsDraftHarness } from './ct/SettingsDraftHarness';
 import { PROJECT_ID } from './ct/projectDto';
@@ -27,6 +28,7 @@ const saved = (): ProjectSettingsDto => ({
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
     designEnabled: false,
+    designReviewEnabled: false,
   },
   members: [{ user: joel, email: 'joel@shiplean.local', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null, sprintNaming: 'number' },
@@ -96,4 +98,68 @@ test('DesignPanel_ShouldSitBeforeMeetings', async ({ mount, page }) => {
   const meetings = await view.getByTestId(ids.meetingsPanel).boundingBox();
 
   expect(design!.y).toBeLessThan(meetings!.y);
+});
+
+test('DesignPanel_WhenDesignOff_ShouldDisableTheReviewSwitch', async ({ mount, page }) => {
+  await stub(page);
+  await page.route(`**/api/projects/${PROJECT_ID}/settings`, async (route) => {
+    const dto = saved();
+    await route.fulfill({
+      json: { ...dto, general: { ...dto.general, designReviewEnabled: true } },
+    });
+  });
+  const view = await mount(<SettingsDraftHarness role="admin" />, {
+    hooksConfig: { route: '/p/SHIP/settings/general' },
+  });
+  const review = view.getByTestId(dr.settingsSwitch);
+
+  await expect(review).toBeChecked();
+  await expect(review).toBeDisabled();
+  await expect(view.getByTestId(dr.settingsSwitchNote)).toContainText('needs Design to be on');
+  await view.getByTestId(ids.designEnabled).check();
+  await expect(review).toBeEnabled();
+  await expect(view.getByTestId(dr.settingsSwitchNote)).toHaveCount(0);
+});
+
+test('DesignPanel_WhenAnAgentIsConnected_ShouldNameIt', async ({ mount, page }) => {
+  await stub(page);
+  await page.route(`**/api/projects/${PROJECT_ID}/settings`, async (route) => {
+    const dto = saved();
+    const connection = { id: 'c1', name: 'agent-relay', archived: false };
+    await route.fulfill({
+      json: {
+        ...dto,
+        general: { ...dto.general, agentConnectionId: 'c1', agentConnections: [connection] },
+      },
+    });
+  });
+  const view = await mount(<SettingsDraftHarness role="admin" />, {
+    hooksConfig: { route: '/p/SHIP/settings/general' },
+  });
+
+  await expect(view.getByTestId(dr.settingsAgentLine)).toHaveText('Agent: agent-relay, connected.');
+});
+
+test('DesignPanel_WhenNoAgentIsConnected_ShouldShowNoAgentLine', async ({ mount, page }) => {
+  await stub(page);
+  const view = await mount(<SettingsDraftHarness role="admin" />, {
+    hooksConfig: { route: '/p/SHIP/settings/general' },
+  });
+
+  await expect(view.getByTestId(ids.designPanel)).toBeVisible();
+  await expect(view.getByTestId(dr.settingsAgentLine)).toHaveCount(0);
+});
+
+test('DesignPanel_WhenReviewSwitchChanged_ShouldCountAsAnUnsavedChange', async ({
+  mount,
+  page,
+}) => {
+  await stub(page);
+  const view = await mount(<SettingsDraftHarness role="admin" />, {
+    hooksConfig: { route: '/p/SHIP/settings/general' },
+  });
+  await view.getByTestId(ids.designEnabled).check();
+  await view.getByTestId(dr.settingsSwitch).check();
+
+  await expect(view.getByTestId(ids.unsaved)).toContainText('2 unsaved changes');
 });

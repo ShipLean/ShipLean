@@ -1,6 +1,9 @@
 import type { ProjectDto } from '@shiplean/core/api/projects';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { routePath } from '../../../routes';
+import { DesignReviewPage } from '../../designReview/DesignReviewPage';
+import { useProjects } from '../../shell/useShellQueries';
 import { useFeatureMockups, useMockupFrame } from '../designQueries';
 import { isDesignDisabled } from '../designErrors';
 import { DesignOff } from '../DesignOff';
@@ -21,6 +24,10 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
   const hasPages = data !== undefined && data.pages.length > 0;
   // One token for the page's life: switching pages reuses its base URL.
   const frame = useMockupFrame(project.id, itemKey, hasPages);
+  // On a phone the review page's click-to-comment toggle sits in this header row (the page portals it in).
+  const [toggleSlot, setToggleSlot] = useState<HTMLElement | null>(null);
+  const reviewOn =
+    useProjects().data?.find((summary) => summary.id === project.id)?.designReviewEnabled === true;
 
   if (isDesignDisabled(mockups.error) || isDesignDisabled(frame.error)) return <DesignOff />;
   if (data === undefined) return null;
@@ -44,12 +51,21 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
   const onPictures =
     file === undefined || (search.get('view') === PICTURES && data.screens.length > 0);
   const value = onPictures ? PICTURES : file;
+  // A design in a project with design review on opens as the review page (D21).
+  const reviewing =
+    reviewOn && !onPictures && data.pages.find((page) => page.name === file)?.design === true;
   const choose = (next: string) => {
     setSearch(next === PICTURES ? { view: PICTURES } : { file: next }, { replace: true });
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      className={
+        reviewing
+          ? 'flex min-h-0 flex-1 flex-col touch:fixed touch:inset-x-0 touch:top-[calc(var(--mobile-bar-height)+env(safe-area-inset-top))] touch:bottom-0 touch:bg-[var(--color-bg)]'
+          : 'flex min-h-0 flex-1 flex-col'
+      }
+    >
       <header
         data-testid={designTestIds.mockupHeader}
         className="flex min-h-11 flex-none flex-wrap items-center gap-2 border-b border-edge bg-panel px-4 py-2 touch:px-3"
@@ -82,12 +98,23 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
             Open in a tab
           </a>
         )}
+        {reviewing && <span ref={setToggleSlot} className="contents" />}
         <Link className="btn" data-testid={designTestIds.mockupOpenItem} to={itemPath}>
           {`Open ${data.key}`}
         </Link>
       </header>
-      <MockupNote label={data.label} itemKey={data.key} stateName={data.state.name} />
-      {onPictures ? (
+      {reviewing ? (
+        <DesignReviewPage
+          key={value}
+          projectId={project.id}
+          itemKey={data.key}
+          name={value}
+          toggleSlot={toggleSlot}
+        />
+      ) : (
+        <MockupNote label={data.label} itemKey={data.key} stateName={data.state.name} />
+      )}
+      {reviewing ? null : onPictures ? (
         <MockupPictures screens={data.screens} featureKey={data.key} />
       ) : frame.data ? (
         <MockupFrameView baseUrl={frame.data.baseUrl} name={value} />

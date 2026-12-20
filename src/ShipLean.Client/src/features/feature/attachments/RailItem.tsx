@@ -1,3 +1,4 @@
+import { DesignMarkIcon } from '../../designReview/DesignMarkIcon';
 import { Link } from 'react-router-dom';
 import { isHtmlPage, type AttachmentDto } from '@shiplean/core/api/attachments';
 import { routePath } from '../../../routes';
@@ -5,6 +6,7 @@ import { PlayMarker } from '../../workItem/side/PlayMarker';
 import { AttachmentYouTube } from '../../workItem/side/AttachmentYouTube';
 import { canMarkAsMockup } from '@shiplean/core/api/mockupFiles';
 import { formatSize } from '../../workItem/side/fileSize';
+import { designReviewTestIds } from '../../designReview/testIds';
 import { featureTestIds as ids } from '../testIds';
 
 const rowClass =
@@ -19,8 +21,12 @@ export function RailItem({
   onPreview,
   onRemove,
   designOn,
+  reviewOn,
+  inDesignGroup,
   markingMockup,
+  markingDesign,
   onToggleMockup,
+  onToggleDesign,
   retryingYouTube,
   onRetryYouTube,
 }: {
@@ -30,8 +36,13 @@ export function RailItem({
   onPreview: (attachment: AttachmentDto) => void;
   onRemove: (attachment: AttachmentDto) => void;
   designOn: boolean;
+  reviewOn: boolean;
+  /** Listed under Designs to review: the link opens the review page. */
+  inDesignGroup: boolean;
   markingMockup: boolean;
+  markingDesign: boolean;
   onToggleMockup: (attachment: AttachmentDto) => void;
+  onToggleDesign: (attachment: AttachmentDto) => void;
   retryingYouTube: boolean;
   onRetryYouTube: () => void;
 }) {
@@ -61,11 +72,15 @@ export function RailItem({
           }
           title={attachment.kind === 'video' ? `Play ${attachment.name}` : undefined}
           className={rowClass}
-          to={routePath('workItemAttachment', {
-            key: projectKey,
-            itemKey,
-            attachmentId: attachment.id,
-          })}
+          to={
+            inDesignGroup && reviewOn
+              ? routePath('designMockup', { key: projectKey, itemKey }, { file: attachment.name })
+              : routePath('workItemAttachment', {
+                  key: projectKey,
+                  itemKey,
+                  attachmentId: attachment.id,
+                })
+          }
         >
           {content}
         </Link>
@@ -89,6 +104,21 @@ export function RailItem({
           onClick={() => onToggleMockup(attachment)}
         >
           ▣
+        </button>
+      )}
+      {reviewOn && html && (
+        <button
+          type="button"
+          data-testid={designReviewTestIds.railDesignToggle}
+          aria-label={`Design to review: ${attachment.name}`}
+          aria-pressed={attachment.design}
+          disabled={markingDesign}
+          className="size-5.5 flex-none rounded-control border border-transparent text-ink-muted hover:border-edge aria-pressed:bg-signal-soft aria-pressed:text-signal disabled:opacity-50 touch:h-10 touch:min-w-10 focus-visible:outline-2 focus-visible:outline-signal"
+          onClick={() => onToggleDesign(attachment)}
+        >
+          <span data-testid={attachment.design ? designReviewTestIds.railDesignMark : undefined}>
+            <DesignMarkIcon />
+          </span>
         </button>
       )}
       <button

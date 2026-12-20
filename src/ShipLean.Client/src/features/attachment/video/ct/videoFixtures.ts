@@ -17,6 +17,7 @@ const attachment: AttachmentDto = {
   via: null,
   youtube: null,
   screenMockup: false,
+  design: false,
 };
 
 /** A C2 response whose video is the 8-second fixture. */

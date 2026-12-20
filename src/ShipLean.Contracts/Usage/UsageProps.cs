@@ -86,6 +86,15 @@ public static class UsageProps
     // How long a queued commit waited in the commit queue, in whole seconds, on task_commits.queue_resolved.
     public const string WaitSeconds = "wait_seconds";
 
+    // What an answer was recorded as, on design_review.answer_confirmed: "decision", "question" or "none".
+    public const string Recorded = "recorded";
+
+    // Whether the comment's author uploaded the design version it was written on, on design_review.comment_added.
+    public const string ByUploader = "by_uploader";
+
+    // Whether the comment had been resolved by the agent before it was reopened, on design_review.comment_reopened.
+    public const string ResolvedByAgent = "resolved_by_agent";
+
     public static readonly IReadOnlySet<string> All = typeof(UsageProps)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.IsLiteral)

@@ -20,6 +20,12 @@ public interface ITransferTokens
     // The same, inside the caller's transaction: the revoke is undone if it rolls back.
     Task RevokeAsync(TransferKind kind, Guid workItemId, DbTransaction transaction, CancellationToken cancellationToken = default);
 
+    // Ends only the unused tokens of that kind for that work item and that file name (a design's upload links); other names and spent tokens are left alone.
+    Task RevokeAsync(TransferKind kind, Guid workItemId, string name, CancellationToken cancellationToken = default);
+
+    // The same, inside the caller's transaction.
+    Task RevokeAsync(TransferKind kind, Guid workItemId, string name, DbTransaction transaction, CancellationToken cancellationToken = default);
+
     // True when the token was revoked or is unknown (it can win nothing). Reads the row FOR SHARE, so it waits for an
     // uncommitted revoke of that row instead of reading around it.
     Task<bool> IsRevokedAsync(string token, DbTransaction transaction, CancellationToken cancellationToken = default);

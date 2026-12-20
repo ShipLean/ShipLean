@@ -10,6 +10,7 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // `prompted` agent_delivery plus a `prompt` agent_activity row, written in one transaction that holds the session row's lock
 // (SELECT ... FOR UPDATE), so the delivery's seq is max + 1 with no gap or duplicate. Stop also sets stop_requested_at; the session
 // stays live until the agent answers (C2 turns its `response` into canceled) or AgentDeliverer cancels it after 10 minutes.
+// A design session's batch and End go through PromptDesignAsync and StopDesignAsync, by session id; the item paths never see a design session.
 // A comment with an agent stamp is never a prompt: that is how an agent's own comments stay out of its own inbox.
 public sealed class AgentPrompter(NpgsqlDataSource dataSource, AgentSessionNotifier notifier, TimeProvider time, ILogger<AgentPrompter> logger) : IAgentPrompts
 {
@@ -30,7 +31,7 @@ public sealed class AgentPrompter(NpgsqlDataSource dataSource, AgentSessionNotif
             }
 
             var author = await UserAsync(connection, authorId, cancellationToken);
-            await QueueAsync(comment.WorkItemId, author, comment.Body, commentId.ToString(), null, comment.CreatedAt, cancellationToken);
+            await QueueAsync(comment.WorkItemId, null, author, comment.Body, commentId.ToString(), null, comment.CreatedAt, cancellationToken);
         }
         catch (Exception failed) when (failed is not OperationCanceledException)
         {
@@ -42,7 +43,23 @@ public sealed class AgentPrompter(NpgsqlDataSource dataSource, AgentSessionNotif
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var author = await UserAsync(connection, userId, cancellationToken);
-        return await QueueAsync(workItemId, author, string.Empty, null, AgentPromptInput.StopSignal, time.GetUtcNow(), cancellationToken);
+        return await QueueAsync(workItemId, null, author, string.Empty, null, AgentPromptInput.StopSignal, time.GetUtcNow(), cancellationToken);
+    }
+
+    // A design session is addressed by its id: the batch is a `prompted` delivery with the batch text as its body (C5). Item comments never reach it.
+    public async Task<AgentPromptOutcome> PromptDesignAsync(Guid workItemId, Guid sessionId, Guid userId, string body, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var author = await UserAsync(connection, userId, cancellationToken);
+        return await QueueAsync(workItemId, sessionId, author, body, null, null, time.GetUtcNow(), cancellationToken);
+    }
+
+    // Ends a design session the way Stop ends the item's: a `prompted` with signal "stop".
+    public async Task<AgentPromptOutcome> StopDesignAsync(Guid workItemId, Guid sessionId, Guid userId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var author = await UserAsync(connection, userId, cancellationToken);
+        return await QueueAsync(workItemId, sessionId, author, string.Empty, null, AgentPromptInput.StopSignal, time.GetUtcNow(), cancellationToken);
     }
 
     private static Task<AgentUserInput> UserAsync(NpgsqlConnection connection, Guid userId, CancellationToken cancellationToken)
@@ -50,15 +67,17 @@ public sealed class AgentPrompter(NpgsqlDataSource dataSource, AgentSessionNotif
             "SELECT id::text AS id, name, email FROM app_user WHERE id = @userId", new { userId }, cancellationToken: cancellationToken));
 
     private async Task<AgentPromptOutcome> QueueAsync(
-        Guid workItemId, AgentUserInput author, string body, string? commentId, string? signal, DateTimeOffset at, CancellationToken cancellationToken)
+        Guid workItemId, Guid? designSessionId, AgentUserInput author, string body, string? commentId, string? signal, DateTimeOffset at, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var session = await connection.QuerySingleOrDefaultAsync<AgentSessionRow>(new CommandDefinition(
             $"""
             SELECT id, connection_id AS connectionId, created_by AS createdBy, created_at AS createdAt, repo_url AS repoUrl, base_branch AS baseBranch
-            FROM agent_session WHERE work_item_id = @workItemId AND state IN {AgentSessionStates.LiveSql}
+            FROM agent_session
+            WHERE work_item_id = @workItemId AND state IN {AgentSessionStates.LiveSql}
+              AND (@designSessionId::uuid IS NULL AND mode <> 'design' OR id = @designSessionId AND mode = 'design')
             """,
-            new { workItemId }, cancellationToken: cancellationToken));
+            new { workItemId, designSessionId }, cancellationToken: cancellationToken));
         if (session is null)
         {
             return AgentPromptOutcome.NoLiveSession;
@@ -74,6 +93,11 @@ public sealed class AgentPrompter(NpgsqlDataSource dataSource, AgentSessionNotif
         if (locked is null)
         {
             return AgentPromptOutcome.NoLiveSession;
+        }
+
+        if (designSessionId is not null && signal is null && locked.StopRequestedAt is not null)
+        {
+            return AgentPromptOutcome.NoLiveSession; // a stopping design session is not live: the next Send starts a fresh one
         }
 
         if (signal is not null)

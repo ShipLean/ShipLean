@@ -82,6 +82,24 @@ export interface InboxMentionDto {
   commentId: string;
   /** Plain text, at most 280 characters, cut on a word with "…". */
   excerpt: string;
+  /** Set for a mention in a design comment or reply; commentId is then the design comment's id. */
+  design: InboxMentionDesignDto | null;
+}
+
+/** Where a design mention lives: the design's file and the root comment of its thread. */
+export interface InboxMentionDesignDto {
+  name: string;
+  rootCommentId: string;
+}
+
+/** The review page's path for a design mention: /p/{projectKey}/design/mockups/{featureKey}?file={name}&comment={rootId}. */
+export function designMentionPath(
+  projectKey: string,
+  featureKey: string,
+  design: InboxMentionDesignDto,
+): string {
+  const query = new URLSearchParams({ file: design.name, comment: design.rootCommentId });
+  return `/p/${projectKey}/design/mockups/${featureKey}?${query.toString()}`;
 }
 
 export interface InboxStatusDto {

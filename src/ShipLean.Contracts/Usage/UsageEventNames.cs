@@ -234,6 +234,18 @@ public static class UsageEventNames
     public const string DesignCheckStoryAdded = "design.check_story_added";
     public const string DesignSystemFetched = "design.system_fetched";
 
+    public const string DesignReviewSettingChanged = "design_review.setting_changed";
+    public const string AttachmentDesignMarked = "attachment.design_marked";
+    public const string DesignReviewOpened = "design_review.opened";
+    public const string DesignReviewAnswerConfirmed = "design_review.answer_confirmed";
+    public const string DesignReviewCommentAdded = "design_review.comment_added";
+    public const string DesignReviewCommentReopened = "design_review.comment_reopened";
+    public const string DesignReviewBatchSent = "design_review.batch_sent";
+    public const string DesignReviewVersionReturned = "design_review.version_returned";
+    public const string DesignReviewSessionEnded = "design_review.session_ended";
+    public const string DesignReviewRead = "design_review.read";
+    public const string DesignReviewReplied = "design_review.replied";
+
     // System: the backup job emits it when a run ends, whatever started it.
     public const string BackupRunFinished = "backup.run_finished";
 

@@ -33,6 +33,7 @@ export function projectSummary(key: string): ProjectSummaryDto {
     isOnlyAdmin: false,
     meetingsEnabled: false,
     designEnabled: false,
+    designReviewEnabled: false,
   };
 }
 

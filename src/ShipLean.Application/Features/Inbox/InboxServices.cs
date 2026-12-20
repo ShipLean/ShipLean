@@ -14,8 +14,10 @@ public sealed class InboxServices : IServiceModule
         services.AddScoped<IInboxAskSource, AskInboxSource>();
         services.AddScoped<IInboxAskSource, StatusLineInboxSource>();
         services.AddScoped<IInboxAskSource, MentionInboxSource>();
+        services.AddScoped<IInboxAskSource, DesignMentionInboxSource>();
         services.AddScoped<IAnsweredReader, AnsweredReader>();
         services.AddScoped<IMentionRecorder, MentionRecorder>();
+        services.AddScoped<IDesignMentionRecorder, DesignMentionRecorder>();
         services.AddScoped<IMentionWrites, MentionWrites>();
     }
 }

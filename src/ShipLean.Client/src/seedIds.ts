@@ -550,6 +550,13 @@ export const seedIds = {
     screenDark: '00000005-0000-4000-8003-000000000913',
     pageStyles: '00000005-0000-4000-8003-000000000914',
   },
+  designReview: {
+    page: '00000005-0000-4000-8003-000000000915',
+    comment: '00000005-0000-4000-8004-000000000916',
+    decisionD4: 'D4',
+    decisionD5: 'D5',
+    questionQ2: 'Q2',
+  },
   jiraConnections: {
     mob: '0000000a-0000-4000-8003-000000000001',
   },

@@ -13,7 +13,19 @@
       {
         "id": "00000009-0000-4000-8002-000000000004",
         "name": "dashboard.html",
-        "sizeBytes": 307
+        "sizeBytes": 307,
+        "design": true,
+        "openComments": 2,
+        "screenMockup": false,
+        "version": {
+          "name": "dashboard.html",
+          "attachmentId": "00000009-0000-4000-8002-000000000004",
+          "version": 3,
+          "versions": 3,
+          "uploadedLabel": "today 09:30",
+          "uploadedBy": "Claude Code"
+        },
+        "toAnswer": 2
       }
     ],
     "screens": [

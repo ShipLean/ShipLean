@@ -17,6 +17,7 @@ export const designOnShell: ShellOverrides = {
       isOnlyAdmin: false,
       meetingsEnabled: false,
       designEnabled: true,
+      designReviewEnabled: false,
     },
   ],
   members: SHELL_MEMBERS,
