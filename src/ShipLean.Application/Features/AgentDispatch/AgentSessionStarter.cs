@@ -241,7 +241,7 @@ public sealed class AgentSessionStarter(
             """,
             new { sessionId, workItemId, connectionId = plan.ConnectionId, repoUrl = plan.RepoUrl, baseBranch = plan.BaseBranch, now, creatorId, mode = AgentSessionModes.ToWire(mode) }, transaction, cancellationToken: cancellationToken)) > 0;
 
-    private static Task InsertDeliveryAsync(NpgsqlConnection connection, DbTransaction transaction, Guid sessionId, string body, DateTimeOffset now, CancellationToken cancellationToken)
+    public static Task InsertDeliveryAsync(DbConnection connection, DbTransaction transaction, Guid sessionId, string body, DateTimeOffset now, CancellationToken cancellationToken)
         => connection.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO agent_delivery (id, session_id, seq, action, body, next_attempt_at, status, created_at)

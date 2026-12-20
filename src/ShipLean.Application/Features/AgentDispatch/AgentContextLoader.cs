@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text;
 using System.Text.Json;
 using Dapper;
@@ -22,6 +23,27 @@ namespace ShipLean.Application.Features.AgentDispatch;
 internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlobStore>? blobs = null, ILogger? logger = null)
 {
     public const int InlineAttachmentBytes = 200 * 1024;
+
+    // A ritual session's input: no item. Reads the project, the person it acts as and the instance's base URL on the connection it is given (the
+    // caller's transaction when it has one, so a start opens no connection of its own). The address of the run is built from base_url only.
+    public static async Task<AgentContextInput> LoadRitualAsync(DbConnection connection, DbTransaction? transaction, AgentRitualFacts facts, CancellationToken cancellationToken)
+    {
+        var project = await connection.QuerySingleAsync<AgentProjectInput>(new CommandDefinition(
+            "SELECT id::text AS id, key, name FROM project WHERE id = @projectId", new { facts.ProjectId }, transaction, cancellationToken: cancellationToken));
+        var creator = await connection.QuerySingleAsync<AgentUserInput>(new CommandDefinition(
+            "SELECT id::text AS id, name, email FROM app_user WHERE id = @creatorId", new { facts.CreatorId }, transaction, cancellationToken: cancellationToken));
+        var baseUrl = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
+            "SELECT base_url FROM instance_settings", transaction: transaction, cancellationToken: cancellationToken));
+        var ritual = new AgentRitualInput(
+            facts.RitualId.ToString(), facts.Name, project.Key, facts.RunId.ToString(), facts.ScheduledFor, RitualRunUrl(baseUrl, project.Key, facts.RitualId, facts.RunId));
+        return new AgentContextInput(
+            facts.SessionId.ToString(), facts.ConnectionId.ToString(), facts.CreatedAt, creator, project, new AgentRepositoryInput(facts.RepoUrl, facts.BaseBranch),
+            null, null, null, [], null, facts.Guidance, Mode: AgentSessionMode.Ritual, Ritual: ritual);
+    }
+
+    // TODO: McpOpenUrls.RitualRun(baseUrl, projectKey, ritualId, runId) replaces this once the client skeleton's address helper is on this branch.
+    private static string RitualRunUrl(string? baseUrl, string projectKey, Guid ritualId, Guid runId)
+        => $"{(string.IsNullOrWhiteSpace(baseUrl) ? string.Empty : baseUrl.TrimEnd('/'))}/p/{Uri.EscapeDataString(projectKey)}/rituals/{ritualId}?run={runId}";
 
     public async Task<AgentContextInput> LoadAsync(
         Guid workItemId, Guid sessionId, DateTimeOffset createdAt, Guid connectionId, Guid creatorId, AgentRepositoryInput repository, string? guidance, CancellationToken cancellationToken)
