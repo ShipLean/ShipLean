@@ -1,6 +1,9 @@
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Application.Features.AgentDispatch.Transports;
 using ShipLean.Contracts.Agents.Cursor;
+using ShipLean.Contracts.Events;
+using ShipLean.WebApi.Tests.Sprints.Api;
 using ShipLean.TestSupport.Cursor;
 
 namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor.Transport;
@@ -42,6 +45,17 @@ internal class CursorCreatedTests : CursorTransportFixture
         await using var database = await OpenDatabaseAsync();
         (await database.QuerySingleAsync<DateTimeOffset>("SELECT run_started_at FROM agent_session WHERE id = @id", new { id = arranged.SessionId }))
             .ShouldBe(Doubles.Clock.GetUtcNow());
+    }
+
+    [Test]
+    public async Task SendAsync_WhenCreated_ShouldPublishAgentSessionChangedSoTheOpenPanelShowsTheCursorLink()
+    {
+        var arranged = await ArrangeAsync(state: "submitted");
+        using var watch = new ProjectEventWatch(Host.Services.GetRequiredService<IProjectEvents>(), arranged.Project.Project.Id);
+
+        await Transport.SendAsync(CreatedRow(arranged), await ConnectionAsync(arranged), CancellationToken.None);
+
+        (await watch.NextAsync<AgentSessionChanged>(e => e.SessionId == arranged.SessionId)).WorkItemId.ShouldBe(arranged.ItemId);
     }
 
     [Test]

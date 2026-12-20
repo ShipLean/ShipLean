@@ -1,3 +1,4 @@
+using ShipLean.Application.Features.AgentDispatch.Transports;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Agents.Cursor;
 
@@ -64,5 +65,40 @@ internal class CursorEndFailureTests : CursorTransportFixture
 
         thrown.ToString().ShouldNotContain(CursorDispatchArrange.ApiKey);
         thrown.ToString().ShouldNotContain(ShipLean.TestSupport.Cursor.CursorWire.SubToken);
+    }
+}
+
+[TestFixture]
+internal class CursorBareSubTokenLeakTests : CursorTransportFixture
+{
+    private const string Echo = $"denied for {ShipLean.TestSupport.Cursor.CursorWire.SubToken}";
+
+    [Test]
+    public async Task SessionEndedAsync_WhenCursorEchoesTheSubTokenWithoutBearer_ShouldThrowWithoutIt()
+    {
+        var arranged = await ArrangeAsync(state: "failed", externalAgentId: "bc-leak-bare", externalRunId: "run-1");
+        Doubles.Api.Script(nameof(ICursorAgentsApi.ArchiveAsync), new CursorApiException(500, Echo, CursorRefusalKind.Other));
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(
+            () => Transport.SessionEndedAsync(new AgentEndedSession(arranged.SessionId, arranged.ConnectionId, "bc-leak-bare", "run-1", "failed"), CancellationToken.None));
+
+        thrown.ToString().ShouldNotContain(ShipLean.TestSupport.Cursor.CursorWire.SubToken);
+    }
+}
+
+[TestFixture]
+internal class CursorBareSubTokenSendLeakTests : CursorTransportFixture
+{
+    [Test]
+    public async Task SendAsync_WhenCursorEchoesTheSubTokenWithoutBearer_ShouldReturnTextWithoutIt()
+    {
+        var arranged = await ArrangeAsync(externalAgentId: "bc-leak-send", externalRunId: "run-1");
+        Doubles.Api.Script(nameof(ICursorAgentsApi.GetRunAsync), new CursorApiException(500, $"denied for {ShipLean.TestSupport.Cursor.CursorWire.SubToken}", CursorRefusalKind.Other));
+
+        var result = await Transport.SendAsync(CommentRow(arranged), await ConnectionAsync(arranged), CancellationToken.None);
+
+        var failed = result.ShouldBeOfType<AgentSendResult.Failed>();
+        failed.Error.ShouldNotContain(ShipLean.TestSupport.Cursor.CursorWire.SubToken);
+        failed.Error.ShouldContain("500");
     }
 }

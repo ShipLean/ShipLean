@@ -18,6 +18,7 @@ public sealed class CursorAgentTransport(
     AgentSessionNotifier notifier, IAgentConnections connections, TimeProvider time) : IAgentTransport
 {
     private const string CursorLabel = "Cursor";
+    private const string StaleReason = "The session went stale; start a new one.";
     private const string NoRoom = "Cursor has no room for another agent.";
 
     public string Type => AgentConnectionTypes.CursorCloud;
@@ -127,7 +128,13 @@ public sealed class CursorAgentTransport(
             return new AgentSendResult.Failed(null, "The follow-up has no text.");
         }
 
-        var running = session.ExternalRunId is { } runId && (await CallAsync(connection, session.CreatedBy, call => api.GetRunAsync(call, agentId, runId, ct), ct)).Status == "RUNNING";
+        if (session.State == AgentSessionStates.Stale)
+        {
+            // D16: a stale session's token is refused and nothing would revive it, so a run started now would be lost.
+            return new AgentSendResult.Failed(null, StaleReason);
+        }
+
+        var running = session.ExternalRunId is { } runId && await IsRunningAsync(connection, session, agentId, runId, ct);
         if (!running)
         {
             // The agent was archived when its session ended: a comment after the end wakes it up.
@@ -147,6 +154,19 @@ public sealed class CursorAgentTransport(
         return new AgentSendResult.Sent(null);
     }
 
+    // A run Cursor no longer knows (404) is not running.
+    private async Task<bool> IsRunningAsync(AgentConnection connection, SessionRow session, string agentId, string runId, CancellationToken ct)
+    {
+        try
+        {
+            return (await CallAsync(connection, session.CreatedBy, call => api.GetRunAsync(call, agentId, runId, ct), ct)).Status == "RUNNING";
+        }
+        catch (CursorApiException gone) when (gone.Status == 404)
+        {
+            return false;
+        }
+    }
+
     // Stop: cancel the run, then end the session canceled; the end hook archives the agent.
     private async Task<AgentSendResult> StopAsync(AgentDeliveryRow row, AgentConnection connection, SessionRow session, string agentId, CancellationToken ct)
     {
@@ -160,17 +180,20 @@ public sealed class CursorAgentTransport(
         }
 
         await using var database = await dataSource.OpenConnectionAsync(ct);
-        await database.ExecuteAsync(new CommandDefinition(
+        var endedIds = await database.QueryAsync<Guid>(new CommandDefinition(
             $"""
             WITH ended AS (
                 UPDATE agent_session SET state = 'canceled', ended_at = @now, end_reason = @reason, end_detail = NULL
                 WHERE id = @sessionId AND state IN {AgentSessionStates.LiveSql}
-                RETURNING id)
-            UPDATE agent_delivery d SET status = 'failed', claimed_until = NULL, last_error = 'The session was canceled.'
-            FROM ended WHERE d.session_id = ended.id AND d.status = 'pending' AND d.id <> @deliveryId
+                RETURNING id),
+            dropped AS (
+                UPDATE agent_delivery d SET status = 'failed', claimed_until = NULL, last_error = 'The session was canceled.'
+                FROM ended WHERE d.session_id = ended.id AND d.status = 'pending' AND d.id <> @deliveryId)
+            SELECT id FROM ended
             """,
             new { sessionId = row.SessionId, deliveryId = row.Id, now = time.GetUtcNow(), reason = AgentEndReasons.Canceled }, cancellationToken: ct));
-        await notifier.ChangedAsync(row.SessionId, AgentSessionStates.Canceled);
+        // Only a session this Stop ended is counted: a stale or already completed one keeps its state and its finish.
+        await notifier.ChangedAsync(row.SessionId, endedIds.Any() ? AgentSessionStates.Canceled : null);
         return new AgentSendResult.Sent(null);
     }
 
@@ -179,23 +202,38 @@ public sealed class CursorAgentTransport(
     {
         var origin = connection.Cursor!.ApiOrigin;
         var bearer = await identity.BearerForAsync(connection, creatorId, ct);
+        var bearers = new List<string?> { connection.ApiKey, bearer };
         var authRetried = false;
         var transientRetried = false;
-        while (true)
+        try
         {
-            try
+            return await RunAsync();
+        }
+        catch (CursorApiException refused)
+        {
+            // Leaves here for good: the key and every bearer used are taken out of Cursor's words before anything above sees them.
+            throw new CursorApiException(refused.Status, CursorSessionEnd.SafeText(refused.Body, [.. bearers]), refused.Kind);
+        }
+
+        async Task<T> RunAsync()
+        {
+            while (true)
             {
-                return await operation(new CursorCall(origin, bearer));
-            }
-            catch (CursorApiException refused) when (refused.Status == 401 && !authRetried)
-            {
-                authRetried = true;
-                await identity.InvalidateAsync(connection.Id, creatorId);
-                bearer = await identity.BearerForAsync(connection, creatorId, ct);
-            }
-            catch (CursorApiException refused) when (refused.Kind == CursorRefusalKind.Transient && !transientRetried)
-            {
-                transientRetried = true;
+                try
+                {
+                    return await operation(new CursorCall(origin, bearer));
+                }
+                catch (CursorApiException refused) when (refused.Status == 401 && !authRetried)
+                {
+                    authRetried = true;
+                    await identity.InvalidateAsync(connection.Id, creatorId);
+                    bearer = await identity.BearerForAsync(connection, creatorId, ct);
+                    bearers.Add(bearer);
+                }
+                catch (CursorApiException refused) when (refused.Kind == CursorRefusalKind.Transient && !transientRetried)
+                {
+                    transientRetried = true;
+                }
             }
         }
     }
@@ -217,7 +255,7 @@ public sealed class CursorAgentTransport(
         await using var database = await dataSource.OpenConnectionAsync(ct);
         return await database.QuerySingleAsync<SessionRow>(new CommandDefinition(
             """
-            SELECT created_by AS CreatedBy, repo_url AS RepoUrl, base_branch AS BaseBranch, external_agent_id AS ExternalAgentId, external_run_id AS ExternalRunId
+            SELECT created_by AS CreatedBy, repo_url AS RepoUrl, base_branch AS BaseBranch, external_agent_id AS ExternalAgentId, external_run_id AS ExternalRunId, state AS State
             FROM agent_session WHERE id = @sessionId
             """,
             new { sessionId }, cancellationToken: ct));
@@ -238,6 +276,8 @@ public sealed class CursorAgentTransport(
             WHERE id = @sessionId
             """,
             new { sessionId, agentId, runId, url, label = CursorLabel, now = time.GetUtcNow() }, cancellationToken: ct));
+        // The Cursor link is a change to the session: an open Agent panel refetches through the notifier's AgentSessionChanged event (no state change, so no endedState).
+        await notifier.ChangedAsync(sessionId);
     }
 
     private async Task RecordRunAsync(Guid sessionId, string runId, CancellationToken ct)
@@ -248,5 +288,5 @@ public sealed class CursorAgentTransport(
             new { sessionId, runId, now = time.GetUtcNow() }, cancellationToken: ct));
     }
 
-    private sealed record SessionRow(Guid CreatedBy, string? RepoUrl, string? BaseBranch, string? ExternalAgentId, string? ExternalRunId);
+    private sealed record SessionRow(Guid CreatedBy, string? RepoUrl, string? BaseBranch, string? ExternalAgentId, string? ExternalRunId, string State);
 }
