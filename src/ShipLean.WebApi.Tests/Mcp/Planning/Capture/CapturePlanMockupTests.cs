@@ -184,30 +184,91 @@ public class CapturePlanMockupTests : McpFixture
         reply.Structured().GetProperty("warnings").GetArrayLength().ShouldBe(0);
     }
 
-    [Test]
-    public async Task CapturePlan_MockupFileOnTheFeatureInAnUnreadableRepo_ShouldPreviewWithoutWarning()
+    // The address is refused as repo_unreadable: the instance has no connection for the host.
+    private const string UnconfiguredHostRepo = "git.example.test/acme/ship";
+
+    private static string SecretRepo => $"github.com/{FakeCodeHost.Secret}";
+
+    // A plan whose first task names a design/ path, so reading it on the Secret repo answers Unreadable, and whose second task
+    // names the mock-up line.
+    private static (JsonObject Arguments, string SecondTask) PlanWithAnUnreadableReadThenFeatureFile(string key, string mockupLine)
     {
-        var key = await CreateFeatureAsync("Has a mock-up, repo unreadable");
+        var (arguments, _) = PlanOnFeature(key, "Mock-up: `design/screens/board.html`", SecretRepo);
+        var second = arguments["stories"]![0]!["tasks"]![1]!.AsObject();
+        second["brief"] = second["brief"]!.GetValue<string>() + UiLine + mockupLine + "\n";
+        return (arguments, second["title"]!.GetValue<string>());
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileOnTheFeatureWhenTheAddressIsUnreadable_ShouldPreviewWithTheRepoWarning()
+    {
+        var key = await CreateFeatureAsync("Has a mock-up, host not configured");
         await AttachAsync(key, "board.png");
-        var (arguments, _) = PlanOnFeature(key, "Mock-up: `board.png`", repo: $"github.com/{FakeCodeHost.Secret}");
+        var (arguments, _) = PlanOnFeature(key, "Mock-up: `board.png`\n\nSee design/screens/board.html.", repo: UnconfiguredHostRepo);
 
         var reply = await PreviewAsync(arguments);
 
         reply.IsToolError().ShouldBeFalse(reply.Body);
-        reply.Structured().GetProperty("warnings").GetArrayLength().ShouldBe(0);
+        var warning = reply.Structured().GetProperty("warnings").EnumerateArray().Single();
+        warning.GetProperty("field").GetString().ShouldBe("repo");
+        warning.GetProperty("message").GetString()!.ShouldContain("repo_unreadable");
     }
 
     [Test]
-    public async Task CapturePlan_MissingMockupFileInAnUnreadableRepo_ShouldBeValidation()
+    public async Task CapturePlan_MissingMockupFileWhenTheAddressIsUnreadable_ShouldBeValidation()
     {
-        var key = await CreateFeatureAsync("Has a mock-up, repo unreadable, wrong name");
+        var key = await CreateFeatureAsync("Lacks a mock-up, host not configured");
         await AttachAsync(key, "board.png");
-        var (arguments, task) = PlanOnFeature(key, "Mock-up: `bord.png`", repo: $"github.com/{FakeCodeHost.Secret}");
+        var (arguments, task) = PlanOnFeature(key, "Mock-up: `bord.png`", repo: UnconfiguredHostRepo);
 
         var reply = await PreviewAsync(arguments);
 
         reply.IsToolError().ShouldBeTrue();
         Error(reply).GetProperty("message").GetString()!.ShouldContain($"Task \"{task}\" names the mock-up bord.png, which isn't attached to {key}.");
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileOnTheFeatureAfterAnUnreadableRead_ShouldPreviewWithTheRepoWarning()
+    {
+        var key = await CreateFeatureAsync("Has a mock-up, read unreadable");
+        await AttachAsync(key, "board.png");
+        var (arguments, _) = PlanWithAnUnreadableReadThenFeatureFile(key, "Mock-up: `board.png`");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        var warning = reply.Structured().GetProperty("warnings").EnumerateArray().Single();
+        warning.GetProperty("field").GetString().ShouldBe("repo");
+        warning.GetProperty("message").GetString()!.ShouldContain("repo_unreadable");
+    }
+
+    [Test]
+    public async Task CapturePlan_MissingMockupFileAfterAnUnreadableRead_ShouldBeValidationForTheLaterTask()
+    {
+        var key = await CreateFeatureAsync("Lacks a mock-up, read unreadable");
+        await AttachAsync(key, "board.png");
+        var (arguments, secondTask) = PlanWithAnUnreadableReadThenFeatureFile(key, "Mock-up: `bord.png`");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue();
+        Error(reply).GetProperty("field").GetString().ShouldBe("stories[0].tasks[1].brief");
+        Error(reply).GetProperty("message").GetString()!.ShouldContain($"Task \"{secondTask}\" names the mock-up bord.png, which isn't attached to {key}.");
+    }
+
+    [TestCase("- Mock-up: `board.png`")]
+    [TestCase("**Mock-up:** `board.png`")]
+    [TestCase("**Mock-up**: `board.png`")]
+    [TestCase("  * mock-up: `board.png`")]
+    public async Task CapturePlan_MockupLineWithAListMarkOrBold_ShouldBeRead(string line)
+    {
+        var key = await CreateFeatureAsync("Has a mock-up on a marked line");
+        var (arguments, task) = PlanOnFeature(key, line);
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue();
+        Error(reply).GetProperty("message").GetString()!.ShouldContain($"Task \"{task}\" names the mock-up board.png, which isn't attached to {key}.");
     }
 
     [Test]

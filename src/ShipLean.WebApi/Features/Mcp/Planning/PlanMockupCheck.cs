@@ -12,7 +12,6 @@ namespace ShipLean.WebApi.Features.Mcp.Planning;
 public static partial class PlanMockupCheck
 {
     public const string OptOutLine = "Mock-up: none (no visual change)";
-    private const string MockupLinePrefix = "Mock-up:";
 
     // files: the repository, when it can be read; repoUnreadable: the code host can't read it, so design/ paths are skipped
     // (PlanCodeChecks warns). featureFiles: the plan's Feature, null for a Feature the plan creates.
@@ -92,8 +91,7 @@ public static partial class PlanMockupCheck
     // The .png and .html names, without a folder, in backquotes on the brief's `Mock-up:` lines, once each ignoring letter case.
     private static List<string> FeatureNames(string markdown)
         => [.. markdown.Split('\n')
-            .Select(line => line.Trim().TrimStart('-', '*', ' '))
-            .Where(line => line.StartsWith(MockupLinePrefix, StringComparison.OrdinalIgnoreCase))
+            .Where(line => MockupLine().IsMatch(line))
             .SelectMany(line => Backquoted().Matches(line).Select(m => m.Groups[1].Value.Trim()))
             .Where(name => name.Length > 0 && !name.Contains('/') && IsMockup(name))
             .DistinctBy(name => name, StringComparer.OrdinalIgnoreCase)];
@@ -105,6 +103,10 @@ public static partial class PlanMockupCheck
         => markdown.Split('\n').Any(line => string.Equals(line.Trim().TrimStart('-', '*', ' '), OptOutLine, StringComparison.OrdinalIgnoreCase));
 
     private static PlanFinding Error(PlanBrief brief, string message) => new(PlanFindingSeverity.Error, brief.Field, message);
+
+    // The line starts with Mock-up:, after a list marker or bold marks: `- Mock-up:`, `**Mock-up:**`, `**Mock-up**:`.
+    [GeneratedRegex(@"^[-*\s]*Mock-up(?:\*\*)?:", RegexOptions.IgnoreCase)]
+    private static partial Regex MockupLine();
 
     [GeneratedRegex("`([^`]+)`")]
     private static partial Regex Backquoted();
