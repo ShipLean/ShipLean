@@ -13,10 +13,14 @@ internal sealed class UploadUrlPrompt : ISprintDemoPrompt
     // The channel the last render was given (null before any render).
     public DemoPromptChannel? LastChannel { get; private set; }
 
-    public string Render(SprintDemoData data, DemoUploadTarget upload, DemoBrand brand, DemoPromptChannel channel, string template)
+    // The assets the last render was given (null when there were none).
+    public DemoPromptAssets? LastAssets { get; private set; }
+
+    public string Render(SprintDemoData data, DemoUploadTarget upload, DemoBrand brand, DemoPromptChannel channel, string template, DemoPromptAssets? assets = null)
     {
         LastBrand = brand;
         LastChannel = channel;
+        LastAssets = assets;
         return Fail ? throw new InvalidOperationException("The prompt failed.") : $"Upload to {upload.Url}";
     }
 }

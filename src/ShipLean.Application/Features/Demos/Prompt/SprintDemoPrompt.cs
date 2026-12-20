@@ -23,7 +23,7 @@ public sealed partial class SprintDemoPrompt : ISprintDemoPrompt
 
     private static readonly JsonSerializerOptions DataJson = new(JsonSerializerDefaults.Web);
 
-    public string Render(SprintDemoData data, DemoUploadTarget upload, DemoBrand brand, DemoPromptChannel channel, string template)
+    public string Render(SprintDemoData data, DemoUploadTarget upload, DemoBrand brand, DemoPromptChannel channel, string template, DemoPromptAssets? assets = null)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -38,6 +38,9 @@ public sealed partial class SprintDemoPrompt : ISprintDemoPrompt
             ["logo_block"] = LogoBlock(brand),
             ["tokens_css"] = InText(brand.TokensCss),
             ["sprint_data_json"] = Fenced(InJson(JsonSerializer.Serialize(data, DataJson)), "json"),
+            ["voices_block"] = DemoAssetPromptBlocks.Voices(assets),
+            ["assets_block"] = DemoAssetPromptBlocks.Assets(assets),
+            ["music_block"] = DemoAssetPromptBlocks.Music(assets, ReadResource("sprint-demo/sprint-demo-music.md"), Block(PartResource("ffmpeg", channel))),
         };
         // One pass, so a value that happens to hold "{{name}}" is never filled a second time. The channel blocks are template text, not data:
         // they are spliced in before the pass and their own placeholders are filled by it.
@@ -46,11 +49,11 @@ public sealed partial class SprintDemoPrompt : ISprintDemoPrompt
 
     // K11: a rendered prompt holds no "{{". Data is escaped, never filled: a pair of braces gets a space between, in a URL a %7B,
     // and in the JSON block a \u007b escape, which stays valid JSON and reads back as the same text.
-    private static string InText(string value) => OpenBrace().Replace(value, "{ ");
+    public static string InText(string value) => OpenBrace().Replace(value, "{ ");
 
     // A URL also sits single-quoted in a shell fence, and a relay demo run is refused any command holding $, a backquote or ~ (C2): those,
     // a quote and a space are percent-encoded, which names the same resource. A ShipLean link holds none of them, so it renders unchanged.
-    private static string InUrl(string value) => value
+    public static string InUrl(string value) => value
         .Replace("{", "%7B", StringComparison.Ordinal)
         .Replace("'", "%27", StringComparison.Ordinal)
         .Replace("$", "%24", StringComparison.Ordinal)
