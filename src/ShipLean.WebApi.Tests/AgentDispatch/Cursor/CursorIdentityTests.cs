@@ -82,11 +82,11 @@ public class CursorIdentityTests : ShipLean.TestSupport.Fixtures.ApiFixture
         var connection = Connection();
         await identity.BearerForAsync(connection, Joel);
 
-        await identity.BearerForAsync(connection with { ApiKey = "crsr_new_key" }, Joel);
+        await identity.BearerForAsync(connection with { ApiKey = "crsr_ney" }, Joel);
 
         var mints = _api.CallsTo(nameof(ICursorAgentsApi.MintSubTokenAsync));
         mints.Count.ShouldBe(2);
-        mints[1].Call.BearerToken.ShouldBe("crsr_new_key");
+        mints[1].Call.BearerToken.ShouldBe("crsr_ney");
     }
 
     [Test]
