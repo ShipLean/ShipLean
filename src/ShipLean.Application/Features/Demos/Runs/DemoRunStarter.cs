@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Storage;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Demos;
@@ -14,7 +15,7 @@ using ShipLean.Contracts.WorkItems;
 namespace ShipLean.Application.Features.Demos.Runs;
 
 // K6. The sprint data and the brand's blob work are read before any transaction and take no lock. The decision (DecideAsync) runs on the winner's
-// transaction only: the sprint's requested fields, the revoke of the old links, the new link, the brand's logo link and the prompt. No sprint row
+// transaction only: the sprint's requested fields, the revoke of the old links, the new link, the brand's logo link, the assets' links and the prompt. No sprint row
 // lock is held across IWorkItemStore, and IWorkItemStore is never called inside a decision.
 public sealed class DemoRunStarter(
     NpgsqlDataSource dataSource,
@@ -24,6 +25,7 @@ public sealed class DemoRunStarter(
     ISprintDemoPrompt prompt,
     IPromptResolver prompts,
     IDemoBrandSource brandSource,
+    DemoAssetPromptSource assetSource,
     ITransferTokens transfers,
     IProjectEvents events,
     AttachmentLimits limits,
@@ -65,13 +67,14 @@ public sealed class DemoRunStarter(
     {
         var data = await sprintData.ReadAsync(request.SprintId, cancellationToken);
         var inspection = await brandSource.InspectAsync(request.ProjectId, cancellationToken);
+        var assets = await assetSource.ChooseAsync(request.ProjectId, request.BaseUrl, cancellationToken);
         var outcome = await sessions.StartWinnerAsync(
             request.ItemId, request.UserId, null,
             async (transaction, token) =>
             {
                 // After the starter's guards, so a blocked start records no serving. The serving is on its own connection.
                 var template = await ResolveTemplateAsync(request, DemoPromptChannel.Session, token);
-                return (await DecideAsync(transaction, request, data, inspection, token)).Finish(prompt, data, DemoPromptChannel.Session, template.Text).Instructions;
+                return (await DecideAsync(transaction, request, data, inspection, assets, token)).Finish(prompt, data, DemoPromptChannel.Session, template.Text).Instructions;
             },
             cancellationToken, AgentSessionMode.Demo);
         if (outcome.SessionId is not null)
@@ -86,6 +89,7 @@ public sealed class DemoRunStarter(
     {
         var data = await sprintData.ReadAsync(request.SprintId, cancellationToken);
         var inspection = await brandSource.InspectAsync(request.ProjectId, cancellationToken);
+        var assets = await assetSource.ChooseAsync(request.ProjectId, request.BaseUrl, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.ExecuteAsync(new CommandDefinition(
@@ -98,7 +102,7 @@ public sealed class DemoRunStarter(
             throw ApiException.Conflict("An agent session is already making this demo.");
         }
 
-        var decision = await DecideAsync(transaction, request, data, inspection, cancellationToken);
+        var decision = await DecideAsync(transaction, request, data, inspection, assets, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         // Nothing is stored with the handover's text, so it is resolved after the commit: a demo that rolls back leaves no serving behind.
         var template = await ResolveTemplateAsync(request, DemoPromptChannel.Handover, cancellationToken);
@@ -141,7 +145,7 @@ public sealed class DemoRunStarter(
     // The winner's writes, all on the transaction. The old links are revoked before the new one is issued; the sprint row is written after the
     // link so it carries the link's own expiry.
     private async Task<Decision> DecideAsync(
-        DbTransaction transaction, DemoRunRequest request, SprintDemoData data, DemoBrandInspection inspection, CancellationToken cancellationToken)
+        DbTransaction transaction, DemoRunRequest request, SprintDemoData data, DemoBrandInspection inspection, DemoAssetChoice assets, CancellationToken cancellationToken)
     {
         var connection = transaction.Connection!;
         await transfers.RevokeAsync(TransferKind.Demo, request.ItemId, transaction, cancellationToken);
@@ -157,6 +161,8 @@ public sealed class DemoRunStarter(
             new { userId = request.UserId, via = request.Via, now = time.GetUtcNow(), expires = issued.ExpiresAt, sprintId = request.SprintId }, transaction, cancellationToken: cancellationToken));
         var brand = await brandSource.PrepareAsync(
             inspection, request.ProjectId, request.ItemId, request.UserId, request.AuthorizationId, request.AgentStamp, request.BaseUrl, transaction, cancellationToken);
+        var promptAssets = await assetSource.LinkAsync(
+            assets, request.ProjectId, request.UserId, request.AuthorizationId, request.AgentStamp, request.BaseUrl, transaction, cancellationToken);
         var itemKey = await connection.ExecuteScalarAsync<string>(new CommandDefinition(
             "SELECT key FROM work_item WHERE id = @itemId", new { itemId = request.ItemId }, transaction, cancellationToken: cancellationToken)) ?? string.Empty;
         var baseUrl = request.BaseUrl.TrimEnd('/');
@@ -173,13 +179,14 @@ public sealed class DemoRunStarter(
                 limits.MaxDemoBytes,
                 brand,
                 string.Empty),
-            target);
+            target,
+            promptAssets);
     }
 
     // The writes' result: everything but the rendered instructions, which need the resolved prompt.
-    private sealed record Decision(SprintDemoHandover Handover, DemoUploadTarget Target)
+    private sealed record Decision(SprintDemoHandover Handover, DemoUploadTarget Target, DemoPromptAssets? Assets)
     {
         public SprintDemoHandover Finish(ISprintDemoPrompt prompt, SprintDemoData data, DemoPromptChannel channel, string template)
-            => Handover with { Instructions = prompt.Render(data, Target, Handover.Brand, channel, template) };
+            => Handover with { Instructions = prompt.Render(data, Target, Handover.Brand, channel, template, Assets) };
     }
 }

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using ShipLean.Application.Features.AgentDispatch;
+using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Features.Demos.Runs;
 using ShipLean.Application.Storage;
 using ShipLean.Contracts.Agents;
@@ -318,7 +319,7 @@ public class DemoRunStarterTests : ApiFixture
         var services = scope.ServiceProvider;
         var starter = new DemoRunStarter(
             shortTimeout, services.GetRequiredService<IWorkItemStore>(), services.GetRequiredService<AgentSessionStarter>(),
-            services.GetRequiredService<ISprintDemoData>(), services.GetRequiredService<ISprintDemoPrompt>(), services.GetRequiredService<IPromptResolver>(), services.GetRequiredService<IDemoBrandSource>(),
+            services.GetRequiredService<ISprintDemoData>(), services.GetRequiredService<ISprintDemoPrompt>(), services.GetRequiredService<IPromptResolver>(), services.GetRequiredService<IDemoBrandSource>(), services.GetRequiredService<DemoAssetPromptSource>(),
             services.GetRequiredService<ITransferTokens>(), services.GetRequiredService<IProjectEvents>(), services.GetRequiredService<AttachmentLimits>(), TimeProvider.System);
         await using var holder = await OpenDatabaseAsync();
         await using var holding = await holder.BeginTransactionAsync();
@@ -344,7 +345,7 @@ public class DemoRunStarterTests : ApiFixture
         var services = scope.ServiceProvider;
         var starter = new DemoRunStarter(
             shortTimeout, services.GetRequiredService<IWorkItemStore>(), services.GetRequiredService<AgentSessionStarter>(),
-            services.GetRequiredService<ISprintDemoData>(), services.GetRequiredService<ISprintDemoPrompt>(), services.GetRequiredService<IPromptResolver>(), services.GetRequiredService<IDemoBrandSource>(),
+            services.GetRequiredService<ISprintDemoData>(), services.GetRequiredService<ISprintDemoPrompt>(), services.GetRequiredService<IPromptResolver>(), services.GetRequiredService<IDemoBrandSource>(), services.GetRequiredService<DemoAssetPromptSource>(),
             services.GetRequiredService<ITransferTokens>(), services.GetRequiredService<IProjectEvents>(), services.GetRequiredService<AttachmentLimits>(), TimeProvider.System);
         await using var holder = await OpenDatabaseAsync();
         await using var holding = await holder.BeginTransactionAsync();
@@ -395,7 +396,7 @@ public class DemoRunStarterTests : ApiFixture
         var services = scope.ServiceProvider;
         var starter = new DemoRunStarter(
             services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<IWorkItemStore>(), services.GetRequiredService<AgentSessionStarter>(),
-            services.GetRequiredService<ISprintDemoData>(), services.GetRequiredService<ISprintDemoPrompt>(), services.GetRequiredService<IPromptResolver>(), services.GetRequiredService<IDemoBrandSource>(),
+            services.GetRequiredService<ISprintDemoData>(), services.GetRequiredService<ISprintDemoPrompt>(), services.GetRequiredService<IPromptResolver>(), services.GetRequiredService<IDemoBrandSource>(), services.GetRequiredService<DemoAssetPromptSource>(),
             services.GetRequiredService<ITransferTokens>(), events, services.GetRequiredService<AttachmentLimits>(), TimeProvider.System);
 
         await starter.HandOverAsync(DemoRunArrange.Request(projectId, sprintId, itemId, "mcp"), CancellationToken.None);
