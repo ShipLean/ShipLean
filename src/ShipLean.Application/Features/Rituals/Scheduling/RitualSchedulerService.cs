@@ -46,7 +46,8 @@ public sealed class RitualSchedulerService(IServiceScopeFactory scopes, TimeProv
             await using var scope = scopes.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<RitualScheduler>().TickAsync(stoppingToken);
         }
-        catch (Exception failed) when (failed is not OperationCanceledException)
+        // A cancellation that doesn't come from the host stopping (a timeout inside the pass) is a failed pass like any other.
+        catch (Exception failed) when (failed is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
         {
             logger.LogError(failed, "The ritual scheduler pass failed; it tries again in {Seconds} seconds", Every.TotalSeconds);
         }

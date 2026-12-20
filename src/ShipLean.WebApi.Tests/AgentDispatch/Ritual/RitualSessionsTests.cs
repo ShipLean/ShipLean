@@ -86,6 +86,32 @@ public class RitualSessionsTests : ApiFixture
         (await CountAsync(database, "transfer_token")).ShouldBe(tokensBefore);
     }
 
+    [TestCase("https://ship.example/", "https://ship.example")]
+    [TestCase("https://ship.example", "https://ship.example")]
+    [TestCase("   ", "")]
+    public async Task Start_ShouldAddressTheRunFromTheInstanceBaseUrl(string baseUrl, string origin)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var arranged = await ArrangeAsync(database);
+        var original = await database.ExecuteScalarAsync<string>("SELECT base_url FROM instance_settings");
+        await database.ExecuteAsync("UPDATE instance_settings SET base_url = @baseUrl", new { baseUrl });
+        var start = StartFor(arranged);
+        try
+        {
+            await using var transaction = await database.BeginTransactionAsync();
+            var sessionId = (await StartAsync(transaction, start)).ShouldNotBeNull();
+            await transaction.CommitAsync();
+
+            var delivery = (await DeliveriesAsync(database, sessionId)).ShouldHaveSingleItem();
+            JsonNode.Parse(delivery.Body)!["shipleanRitual"]!["url"]!.GetValue<string>()
+                .ShouldBe($"{origin}/p/SHIP/rituals/{arranged.RitualId}?run={start.RunId}");
+        }
+        finally
+        {
+            await database.ExecuteAsync("UPDATE instance_settings SET base_url = @original", new { original });
+        }
+    }
+
     [Test]
     public async Task Start_WhenTheCallerRollsBack_ShouldLeaveNoSessionAndNoDelivery()
     {

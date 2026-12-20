@@ -1,3 +1,5 @@
+using ShipLean.Contracts.Agents;
+
 namespace ShipLean.Application.Features.Rituals.Views;
 
 // The statements of the views. A run is always read with RunColumns and RunJoins, on a table aliased `u`, so the list, the pages of runs and
@@ -103,8 +105,11 @@ internal static class RitualViewSql
                           WHERE u.ritual_id = r.id AND u.seen_at IS NULL AND (u.outcome = 'blocked' OR s.state IN ('failed', 'stale'))))
         """;
 
-    public const string Seen = """
+    // Marks the run and every older run of the ritual, except a run whose session is still live: that one is opened again when it has ended, so
+    // a run that fails later still counts in the mark. A run without a session (skipped, blocked, missed) is never live.
+    public const string Seen = $"""
         UPDATE ritual_run SET seen_at = @now, seen_by = @userId
         WHERE ritual_id = @ritualId AND seen_at IS NULL AND (created_at, id) <= (@createdAt, @runId)
+          AND NOT EXISTS (SELECT 1 FROM agent_session s WHERE s.id = ritual_run.agent_session_id AND s.state IN {AgentSessionLiveStates.Sql})
         """;
 }

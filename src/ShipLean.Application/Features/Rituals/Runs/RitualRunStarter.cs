@@ -2,7 +2,6 @@ using System.Data.Common;
 using System.Net;
 using Dapper;
 using Npgsql;
-using ShipLean.Application.Features.AgentDispatch;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
@@ -35,7 +34,7 @@ public sealed class RitualRunStarter(
 
     private const string MemberSql = "SELECT EXISTS (SELECT 1 FROM project_member WHERE project_id = @projectId AND user_id = @userId AND archived_at IS NULL)";
 
-    private const string LiveSessionSql = $"SELECT state FROM agent_session WHERE ritual_id = @ritualId AND mode = 'ritual' AND state IN {AgentSessionStates.LiveSql} LIMIT 1";
+    private const string LiveSessionSql = $"SELECT state FROM agent_session WHERE ritual_id = @ritualId AND mode = 'ritual' AND state IN {AgentSessionLiveStates.Sql} LIMIT 1";
 
     private const string InsertRunSql =
         """
@@ -184,7 +183,7 @@ public sealed class RitualRunStarter(
         => await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(LiveSessionSql, new { ritualId }, transaction, cancellationToken: cancellationToken)) switch
         {
             null => null,
-            AgentSessionStates.InputRequired => RitualRunReason.WaitingForAnswer,
+            "inputRequired" => RitualRunReason.WaitingForAnswer,
             _ => RitualRunReason.StillRunning,
         };
 
