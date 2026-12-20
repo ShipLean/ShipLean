@@ -74,7 +74,7 @@ public sealed class RitualViews(
             DisplayDate.ZoneCity(zone),
             ritual.Cron,
             NextRuns(ritual, now, zone),
-            new RitualRunsAsDto(ritual.SavedById, ritual.SavedByName, ritual.SavedByIsMember, DisplayDate.ShortDay(ritual.SavedAt, now, zone)),
+            new RitualRunsAsDto(ritual.SavedById, ritual.SavedByName, ritual.SavedByInitials, ritual.SavedByColour, ritual.SavedByPhotoUrl, ritual.SavedByIsMember, DisplayDate.ShortDay(ritual.SavedAt, now, zone)),
             new RitualConnectionDto(ritual.OwnConnectionName ?? ritual.ProjectConnectionName ?? "No agent connection", ritual.OwnConnectionName is null),
             ritual.RunCount,
             ritual.FirstRunAt is { } first ? DisplayDate.ShortDay(first, now, zone) : null);

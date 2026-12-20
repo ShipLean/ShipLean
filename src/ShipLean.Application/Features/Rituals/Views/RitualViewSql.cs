@@ -1,3 +1,4 @@
+using ShipLean.Application.Identity;
 using ShipLean.Contracts.Agents;
 
 namespace ShipLean.Application.Features.Rituals.Views;
@@ -57,15 +58,15 @@ internal static class RitualViewSql
         SELECT NOT EXISTS (SELECT 1 FROM project p JOIN agent_connection c ON c.id = p.agent_connection_id AND c.archived_at IS NULL WHERE p.id = @projectId)
         """;
 
-    public const string Detail = """
+    public const string Detail = $"""
         SELECT r.id AS Id, r.name AS Name, r.prompt AS Prompt, r.cron AS Cron, r.enabled AS Enabled, r.next_due_at AS NextDueAt, r.saved_by AS SavedById,
-               saver.name AS SavedByName,
+               u.name AS SavedByName, u.initials AS SavedByInitials, u.avatar_colour AS SavedByColour, {UserRefs.PhotoUrlSql} AS SavedByPhotoUrl,
                EXISTS (SELECT 1 FROM project_member m WHERE m.project_id = r.project_id AND m.user_id = r.saved_by AND m.archived_at IS NULL) AS SavedByIsMember,
                r.saved_at AS SavedAt, own.name AS OwnConnectionName, shared.name AS ProjectConnectionName,
                (SELECT count(*) FROM ritual_run x WHERE x.ritual_id = r.id)::int AS RunCount,
                (SELECT min(x.created_at) FROM ritual_run x WHERE x.ritual_id = r.id) AS FirstRunAt
         FROM ritual r
-        JOIN app_user saver ON saver.id = r.saved_by
+        JOIN app_user u ON u.id = r.saved_by
         JOIN project p ON p.id = r.project_id
         LEFT JOIN agent_connection own ON own.id = r.connection_id
         LEFT JOIN agent_connection shared ON shared.id = p.agent_connection_id AND shared.archived_at IS NULL

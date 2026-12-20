@@ -73,6 +73,9 @@ test('rituals_ShouldTypeEveryFixture', () => {
 
   expect(rituals.rituals.map((r) => r.enabled)).toEqual([true, true, false]);
   expect(one.runsAs.isMember).toBe(true);
+  expect(one.runsAs.initials).toBe('PS');
+  expect(one.runsAs.avatarColour).toBe('#2f7fd8');
+  expect(one.runsAs.photoUrl).toBeNull();
   expect(marked.count).toBe(2);
   expect(edit.ritual?.schedule.kind).toBe('daysOfWeek');
   expect(body.schedule.days).toEqual([1, 2, 3, 4, 5]);
