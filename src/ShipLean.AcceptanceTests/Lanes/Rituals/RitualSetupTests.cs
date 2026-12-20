@@ -9,10 +9,11 @@ using ShipLean.TestSupport.TestIds;
 
 namespace ShipLean.AcceptanceTests.Lanes.Rituals;
 
-// Joel, the admin of Storefront (SHIP), sets rituals up on the real app. SHIP has Rituals on and two rituals in the seed but no agent connection,
+// Joel, the admin of Storefront (SHIP), in Asia/Bangkok (BangkokViewerTest sets his zone through the real endpoint, so the server's
+// one-minute user cache sees it), sets rituals up on the real app. SHIP has Rituals on and two rituals in the seed but no agent connection,
 // so each test first gives the project one with the builders. The hosted scheduler is off in the test host, so nothing runs.
 [TestFixture]
-public class RitualSetupTests : SeededAcceptanceTest
+public class RitualSetupTests : BangkokViewerTest
 {
     private const string SeededRitual = "Nightly dependency check";
     private const string UtcCron = "0 19 * * 0-4";
@@ -48,7 +49,6 @@ public class RitualSetupTests : SeededAcceptanceTest
     public async Task AdminWritesARitualAndSeesItsNextRuns_WhenSaved_ShouldPreviewFiveRunsAndListIt()
     {
         await ArrangeConnectionAsync();
-        await SetZoneAsync("Asia/Bangkok");
         var name = $"Weekday stale check {Guid.NewGuid():N}";
         var form = new RitualFormPage(Page);
         var rituals = new RitualsListPage(Page);
@@ -145,16 +145,6 @@ public class RitualSetupTests : SeededAcceptanceTest
             "UPDATE project SET agent_connection_id = COALESCE(agent_connection_id, @connectionId) WHERE id = @projectId", connection);
         command.Parameters.AddWithValue("connectionId", connectionId);
         command.Parameters.AddWithValue("projectId", SeedIds.Projects.Ship);
-        await command.ExecuteNonQueryAsync();
-    }
-
-    // The seed does not say which zone the admin is in, so the journey sets one that is not UTC.
-    private async Task SetZoneAsync(string zone)
-    {
-        await using var connection = await OpenDatabaseAsync();
-        await using var command = new NpgsqlCommand("UPDATE app_user SET time_zone = @zone WHERE id = @userId", connection);
-        command.Parameters.AddWithValue("zone", zone);
-        command.Parameters.AddWithValue("userId", SeedIds.Users.Joel);
         await command.ExecuteNonQueryAsync();
     }
 
