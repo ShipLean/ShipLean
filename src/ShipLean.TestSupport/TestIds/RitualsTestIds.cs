@@ -45,6 +45,8 @@ public static class RitualsTestIds
     public const string RunsError = "ritual-runs-error";
     public const string RunsRetry = "ritual-runs-retry";
     public const string RunsMore = "ritual-runs-more";
+    public const string RunsCount = "ritual-runs-count";
+    public const string RunsEmpty = "ritual-runs-empty";
     public const string RunRow = "ritual-run-row";
     public const string RunDue = "ritual-run-due";
     public const string RunText = "ritual-run-text";
@@ -59,7 +61,9 @@ public static class RitualsTestIds
     public const string RunQuestion = "ritual-run-question";
     public const string RunReplyText = "ritual-run-reply-text";
     public const string RunReplySend = "ritual-run-reply-send";
+    public const string RunAnswered = "ritual-run-answered";
     public const string RunStop = "ritual-run-stop";
+    public const string RunStopConfirm = "ritual-run-stop-confirm";
     public const string RunActionError = "ritual-run-action-error";
     public const string RailSchedule = "ritual-rail-schedule";
     public const string RailNextRuns = "ritual-rail-next-runs";
