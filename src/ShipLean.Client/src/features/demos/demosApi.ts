@@ -2,6 +2,7 @@
 // rest. Own writes set or invalidate directly (a tab ignores its own events).
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiRequestError } from '@shiplean/core/api/client';
 import {
   addDemoAsset,
   checkYouTube,
@@ -148,8 +149,10 @@ export const useCheckYouTube = (projectId: string) =>
 export const useDisconnectYouTube = (projectId: string) =>
   useYouTubeWrite<void, YouTubeDisconnectDto>(projectId, (id) => disconnectYouTube(id));
 
-// The asset writes answer the whole list: fold it into the cached settings. An upload can be cancelled, and its last
-// byte may have arrived before the cancel did: after a cancel the settings are read again, whether or not it was kept.
+// The asset writes answer the whole list: fold it into the cached settings. An upload that was cancelled, or that failed
+// with no answer (status 0), may still have been saved, and behind a sign-in proxy a lapsed session shows up in an
+// upload only as that failure: after either, the settings are read again. Reading goes through fetch, which notices the
+// sign-in redirect and tells the host.
 function useAssetsWrite<V>(
   projectId: string,
   write: (projectId: string, variables: V) => Promise<DemoAssetsDto>,
@@ -162,7 +165,7 @@ function useAssetsWrite<V>(
         settings === undefined ? settings : { ...settings, assets },
       ),
     onSettled: (_assets, error) =>
-      error?.name === 'AbortError'
+      error?.name === 'AbortError' || (error instanceof ApiRequestError && error.status === 0)
         ? queryClient.invalidateQueries({ queryKey: demoSettingsKey(projectId) })
         : undefined,
   });
