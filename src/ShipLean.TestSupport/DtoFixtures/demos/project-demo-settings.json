@@ -47,5 +47,9 @@
     "visibility": null,
     "checkedLabel": null,
     "refusal": null
+  },
+  "assets": {
+    "maxBytes": 26214400,
+    "assets": []
   }
 }

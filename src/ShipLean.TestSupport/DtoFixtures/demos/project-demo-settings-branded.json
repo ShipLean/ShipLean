@@ -47,5 +47,9 @@
     "visibility": "unlisted",
     "checkedLabel": "Checked today at 09:30",
     "refusal": null
+  },
+  "assets": {
+    "maxBytes": 26214400,
+    "assets": []
   }
 }
