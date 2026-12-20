@@ -60,7 +60,7 @@ public class RitualRunStateTextTests : RitualViewsFixture
         });
         yield return new("failed", "failed", null, "The agent connection didn't take the job: 503 Service Unavailable.", async (c, r, p) =>
         {
-            var session = await AgentSessionSeeds.ForRitual(r, p.ConnectionId).WithState("failed").WithEndReason(AgentEndReasons.DeliveryFailed).WithEndDetail("503 Service Unavailable").WithCreatedAt(Due).InsertAsync(c);
+            var session = await AgentSessionSeeds.ForRitual(r, p.ConnectionId).WithState("failed").WithEndReason(AgentEndReasons.DeliveryFailed).WithEndDetail("503 Service Unavailable.").WithCreatedAt(Due).InsertAsync(c);
             await AttachAsync(c, r, session);
         });
         yield return new("stale", "stale", null, "The agent went quiet for 30 minutes.", async (c, r, p) =>

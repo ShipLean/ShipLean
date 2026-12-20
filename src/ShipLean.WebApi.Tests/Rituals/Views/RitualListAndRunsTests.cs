@@ -76,7 +76,7 @@ public class RitualListAndRunsTests : RitualViewsFixture
                 // The 20th and 21st newest share their time, so the page boundary falls between two runs of one instant.
                 var at = Past.AddMinutes(-(i switch { 20 => 19, _ => i }));
 
-                created.Add((await RitualSeeds.InsertRunAsync(connection, ritual, "skipped", "stillRunning", createdAt: at), at));
+                created.Add((await RitualSeeds.InsertRunAsync(connection, ritual, "skipped", "stillRunning", scheduledFor: Past.AddDays(-i - 1), createdAt: at), at));
             }
         }
 
@@ -86,7 +86,8 @@ public class RitualListAndRunsTests : RitualViewsFixture
         var second = await GetAsync(Url(project.ProjectId, $"/{ritual}/runs?before={before}"));
 
         var ids = first["runs"]!.AsArray().Concat(second["runs"]!.AsArray()).Select(r => r!["id"]!.GetValue<Guid>()).ToList();
-        (first["runs"]!.AsArray().Count, second["runs"]!.AsArray().Count, before, second["nextBefore"], ids).ShouldBe((20, 2, expected[19], null, expected));
+        (first["runs"]!.AsArray().Count, second["runs"]!.AsArray().Count, before, second["nextBefore"]).ShouldBe((20, 2, expected[19], null));
+        ids.ShouldBe(expected);
     }
 
     [Test]
@@ -232,7 +233,8 @@ public class RitualListAndRunsTests : RitualViewsFixture
         var forFew = await CountQueriesAsync(Url(few.ProjectId));
         var forMany = await CountQueriesAsync(Url(many.ProjectId));
 
-        (forFew > 0, forMany).ShouldBe((true, forFew));
+        // The access check, the gate, the list and the connection check at least.
+        (forFew >= 4, forMany).ShouldBe((true, forFew));
     }
 
     // The Bangkok date of an instant the way a short day reads: "13 Mar" in this year, with the year in another.
@@ -253,24 +255,21 @@ public class RitualListAndRunsTests : RitualViewsFixture
         }
     }
 
-    // The Npgsql commands that ran inside the one request, counted by the activities the driver starts for them.
+    // The Npgsql commands that ran in the request's trace, counted by the activities the driver starts for them. The trace is the one of the
+    // command that read the rituals, so a command another part of the app runs at the same time is not counted.
     private async Task<int> CountQueriesAsync(string url)
     {
-        var traces = new System.Collections.Concurrent.ConcurrentBag<ActivityTraceId>();
-        var commands = new System.Collections.Concurrent.ConcurrentBag<ActivityTraceId>();
+        var commands = new System.Collections.Concurrent.ConcurrentBag<(ActivityTraceId Trace, bool ReadsRituals)>();
         using var listener = new ActivityListener
         {
+            // The request needs an activity of its own for the commands inside it to share a trace.
             ShouldListenTo = source => source.Name is "Npgsql" or "Microsoft.AspNetCore",
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
                 if (activity.Source.Name == "Npgsql")
                 {
-                    commands.Add(activity.TraceId);
-                }
-                else if (activity.OperationName == "Microsoft.AspNetCore.Hosting.HttpRequestIn" && (activity.GetTagItem("url.path") as string)?.EndsWith("/rituals", StringComparison.Ordinal) == true)
-                {
-                    traces.Add(activity.TraceId);
+                    commands.Add((activity.TraceId, activity.TagObjects.Any(tag => (tag.Value as string)?.Contains("FROM ritual r", StringComparison.Ordinal) == true)));
                 }
             },
         };
@@ -278,7 +277,7 @@ public class RitualListAndRunsTests : RitualViewsFixture
 
         await GetAsync(url);
 
-        var trace = traces.ShouldHaveSingleItem();
-        return commands.Count(t => t == trace);
+        var trace = commands.Where(c => c.ReadsRituals).Select(c => c.Trace).Distinct().ShouldHaveSingleItem();
+        return commands.Count(c => c.Trace == trace);
     }
 }

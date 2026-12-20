@@ -87,9 +87,10 @@ public class RitualRunAnswerTests : RitualViewsFixture
             run = await RitualSeeds.InsertRunAsync(connection, ritual, "skipped", "stillRunning", createdAt: At);
         }
 
+        var readsBefore = Reads.Calls.Count;
         var detail = await GetAsync(Url(project.ProjectId, $"/{ritual}/runs/{run}"));
 
-        (detail["session"], detail["question"], detail["nextDueLabel"]!.GetValue<string>(), Reads.Calls.Count).ShouldBe((null, null, detail["nextDueLabel"]!.GetValue<string>(), 0));
+        (detail["session"], detail["question"], detail["nextDueLabel"]!.GetValue<string>(), Reads.Calls.Count - readsBefore).ShouldBe((null, null, "Mon 4 Mar 19:00", 0));
     }
 
     [Test]
@@ -294,7 +295,8 @@ public class RitualRunAnswerTests : RitualViewsFixture
 
         await using var connection = await OpenDatabaseAsync();
         var seenAt = await connection.QuerySingleAsync<DateTimeOffset?>("SELECT seen_at FROM ritual_run WHERE id = @run", new { run = w.Run });
-        (list["rituals"]!.AsArray().Count, runs.Count, detail["run"]!["id"]!.GetValue<Guid>(), refused, seenAt).ShouldBe((1, 1, w.Run, new List<string> { "forbidden", "forbidden", "forbidden" }, null));
+        (list["rituals"]!.AsArray().Count, runs.Count, detail["run"]!["id"]!.GetValue<Guid>(), seenAt).ShouldBe((1, 1, w.Run, null));
+        refused.ShouldBe([ApiErrorCodes.Forbidden, ApiErrorCodes.Forbidden, ApiErrorCodes.Forbidden]);
         Sessions.Calls.Count(c => c.Method is "ReplyAsync" or "StopAsync" && c.Arguments[0] is Guid id && id == w.Session).ShouldBe(0);
     }
 
