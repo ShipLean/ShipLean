@@ -84,7 +84,7 @@ public sealed class AgentReports(
             new { id, sessionId = create.SessionId, type = create.Type, body = create.Body, action = create.Action, parameter = create.Parameter, result = create.Result, ephemeral = create.Ephemeral, signal = create.Signal, now },
             transaction, cancellationToken: cancellationToken));
         var ended = await MoveStateAsync(connection, transaction, session, create, now, cancellationToken);
-        if (create.Type == Response && session.Mode == AgentSessionModes.Propose && !await EnqueueProposalAsync(transaction, session, create, cancellationToken))
+        if (create.Type == Response && session.Mode == AgentSessionModes.Propose && session.WorkItemId is { } proposalItem && !await EnqueueProposalAsync(transaction, proposalItem, create, cancellationToken))
         {
             ended = await FailAsync(connection, transaction, create.SessionId, now, cancellationToken);
         }
@@ -100,9 +100,9 @@ public sealed class AgentReports(
                 await designResults.ActivityAsync(create.SessionId, create.Type, create.Body!, cancellationToken);
             }
         }
-        else if (create.Type is Response or Error)
+        else if (create.Type is Response or Error && session.WorkItemId is { } itemId) // a ritual's session has no item to comment on: its log is the output
         {
-            await PostCommentAsync(reporter, session, create.Body!, cancellationToken);
+            await PostCommentAsync(reporter, session, itemId, create.Body!, cancellationToken);
         }
 
         return id;
@@ -220,9 +220,9 @@ public sealed class AgentReports(
                 UPDATE agent_session SET state = @next, last_activity_at = @now, ended_at = @ended, end_reason = @reason, end_detail = @detail
                 WHERE id = @id
                   AND (state <> 'stale' OR @next NOT IN ('working', 'inputRequired')
-                       OR NOT EXISTS (SELECT 1 FROM agent_session o WHERE o.work_item_id = @workItemId AND o.id <> @id AND o.design_name IS NOT DISTINCT FROM (SELECT design_name FROM agent_session WHERE id = @id) AND o.state IN {AgentSessionStates.LiveSql}))
+                       OR NOT EXISTS (SELECT 1 FROM agent_session o WHERE o.work_item_id IS NOT DISTINCT FROM (SELECT work_item_id FROM agent_session WHERE id = @id) AND o.ritual_id IS NOT DISTINCT FROM (SELECT ritual_id FROM agent_session WHERE id = @id) AND o.id <> @id AND o.design_name IS NOT DISTINCT FROM (SELECT design_name FROM agent_session WHERE id = @id) AND o.state IN {AgentSessionStates.LiveSql}))
                 """,
-                new { id = create.SessionId, workItemId = session.WorkItemId, next, now, ended, reason = end.Reason, detail = end.Detail }, transaction, cancellationToken: cancellationToken));
+                new { id = create.SessionId, next, now, ended, reason = end.Reason, detail = end.Detail }, transaction, cancellationToken: cancellationToken));
         }
         catch (PostgresException refused) when (refused.SqlState == PostgresErrorCodes.UniqueViolation)
         {
@@ -240,12 +240,12 @@ public sealed class AgentReports(
 
     // False when the session's item has no GitHub issue. The starter refuses that, so it means the issue was repointed or the session
     // was started some other way: the response is kept, no job is made, and the caller fails the session, so the relay stops retrying.
-    private async Task<bool> EnqueueProposalAsync(NpgsqlTransaction transaction, LockedSession session, AgentActivityCreate create, CancellationToken cancellationToken)
+    private async Task<bool> EnqueueProposalAsync(NpgsqlTransaction transaction, Guid workItemId, AgentActivityCreate create, CancellationToken cancellationToken)
     {
-        var issue = await githubIssues.FindByWorkItemAsync(session.WorkItemId, transaction, cancellationToken);
+        var issue = await githubIssues.FindByWorkItemAsync(workItemId, transaction, cancellationToken);
         if (issue is null)
         {
-            logger.LogWarning("Propose session {SessionId} answered on item {WorkItemId}, which has no GitHub issue; the session is failed and no proposal job is made", create.SessionId, session.WorkItemId);
+            logger.LogWarning("Propose session {SessionId} answered on item {WorkItemId}, which has no GitHub issue; the session is failed and no proposal job is made", create.SessionId, workItemId);
             return false;
         }
 
@@ -280,27 +280,33 @@ public sealed class AgentReports(
 
     // The activity is committed already, so a comment that cannot be written (a body over the limit) is logged, not thrown back
     // at an agent whose report did land.
-    private async Task PostCommentAsync(AgentReporter reporter, LockedSession session, string body, CancellationToken cancellationToken)
+    private async Task PostCommentAsync(AgentReporter reporter, LockedSession session, Guid workItemId, string body, CancellationToken cancellationToken)
     {
         try
         {
-            await comments.AddAsAgentAsync(session.WorkItemId, new CommentCreate(body), reporter.Name, session.CreatedBy, cancellationToken);
+            await comments.AddAsAgentAsync(workItemId, new CommentCreate(body), reporter.Name, session.CreatedBy, cancellationToken);
         }
         catch (Exception failed) when (failed is not OperationCanceledException)
         {
-            logger.LogWarning(failed, "Could not post an agent's response as a comment on item {WorkItemId}", session.WorkItemId);
+            logger.LogWarning(failed, "Could not post an agent's response as a comment on item {WorkItemId}", workItemId);
         }
     }
 
-    private async Task LinkPullRequestAsync(AgentReporter reporter, Guid workItemId, AgentExternalUrl url, CancellationToken cancellationToken)
+    // A ritual's session has no item: the link stays on the session's external URLs and nothing is linked.
+    private async Task LinkPullRequestAsync(AgentReporter reporter, Guid? workItemId, AgentExternalUrl url, CancellationToken cancellationToken)
     {
+        if (workItemId is not { } itemId)
+        {
+            return;
+        }
+
         try
         {
-            await pullRequestLinks.LinkAsync(workItemId, url.Url, url.Label, $"agent {reporter.Name}", cancellationToken);
+            await pullRequestLinks.LinkAsync(itemId, url.Url, url.Label, $"agent {reporter.Name}", cancellationToken);
         }
         catch (Exception failed) when (failed is not OperationCanceledException)
         {
-            logger.LogError(failed, "Could not link {Url} to item {WorkItemId}", url.Url, workItemId);
+            logger.LogError(failed, "Could not link {Url} to item {WorkItemId}", url.Url, itemId);
         }
     }
 
@@ -356,7 +362,7 @@ public sealed class AgentReports(
 
     private sealed record StoredUrl(string Url, string? Label);
 
-    private sealed record LockedSession(Guid WorkItemId, string State, DateTimeOffset? StopRequestedAt, Guid CreatedBy, string ExternalUrls, string Plan, string Mode);
+    private sealed record LockedSession(Guid? WorkItemId, string State, DateTimeOffset? StopRequestedAt, Guid CreatedBy, string ExternalUrls, string Plan, string Mode);
 
     private sealed record SessionOnItem(Guid WorkItemId, Guid CreatedBy);
 }
