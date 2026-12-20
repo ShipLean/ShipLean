@@ -51,6 +51,15 @@ const mount = async (
     { runs: options.runs ?? fixtures.runs, ritual: options.ritual ?? ritual },
     options.writes,
   );
+  // A one-run read answers with the run that was asked for, and 404 for one the ritual doesn't have.
+  const known = [...(options.runs ?? fixtures.runs).runs, ...pageTwo.runs];
+  await page.route(/\/rituals\/[^/]+\/runs\/[^/?]+$/, (route) => {
+    const asked = route.request().url().split('/').pop()!;
+    const run = known.find((candidate) => candidate.id === asked);
+    return run === undefined
+      ? route.fulfill({ status: 404, json: { error: 'Not found', code: 'not_found' } })
+      : route.fulfill({ json: detailOf(run) });
+  });
   // The next page, and the open run of a linked run that is older than the first page.
   await page.route(/\/rituals\/[^/]+\/runs\?before=/, (route) => route.fulfill({ json: pageTwo }));
   if (options.older === true) {
@@ -87,11 +96,11 @@ test('RitualRuns_WhenOpened_ShouldListTheRunsNewestFirstWithTheCountAndWhatTheSe
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
   await expect(page.getByTestId(ids.runsCount)).toHaveText('43 runs since 22 Oct');
-  await expect(page.getByTestId(ids.runDue).first()).toHaveText(first.dueLabel);
-  await expect(page.getByTestId(ids.runText).first()).toHaveText(first.text);
+  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runDue).first()).toHaveText(first.dueLabel);
+  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runText).first()).toHaveText(first.text);
   await expect(page.getByTestId(ids.runStartedBy).nth(1)).toHaveText(second.startedByLabel);
   await expect(page.getByTestId(ids.runTook).first()).toHaveText(first.tookLabel!);
-  await expect(page.getByTestId(ids.runStateChip)).toHaveCount(4);
+  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runStateChip)).toHaveCount(4);
   await expect(page.getByTestId(ids.runPanel)).toHaveCount(0);
 });
 
@@ -128,7 +137,7 @@ test('RitualRuns_WhenOperatedWithTheKeyboard_ShouldOpenWithEnterAndCloseWithSpac
   await mount(page);
   await mountComponent(<RitualRunsHarness ritual={ritual} />);
 
-  const due = page.getByTestId(ids.runDue).nth(1);
+  const due = page.getByTestId(ids.runRow).getByTestId(ids.runDue).nth(1);
   await due.focus();
   await page.keyboard.press('Enter');
 
@@ -165,7 +174,6 @@ test('RitualRuns_WhenTheOpenPanelIsClicked_ShouldStayOpen', async ({
   await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={first.id} />);
   await expect(page.getByTestId(ids.runPanel)).toBeAttached();
 
-  // The placeholder panel has no size; a click inside the real one reaches the same ancestors.
   await page.getByTestId(ids.runPanel).dispatchEvent('click');
 
   await expect(page.getByTestId(ids.runPanel)).toHaveAttribute('data-run-id', first.id);
@@ -180,14 +188,14 @@ test('RitualRuns_WhenTheLinkedRunIsOlderThanTheFirstPage_ShouldShowItAfterTheLoa
   await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={olderId} />);
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(5);
-  await expect(page.getByTestId(ids.runDue).last()).toHaveText(older.dueLabel);
+  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runDue).last()).toHaveText(older.dueLabel);
   await expect(page.getByTestId(ids.runRow).last()).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId(ids.runPanel)).toHaveAttribute('data-run-id', olderId);
 
   await page.getByTestId(ids.runsMore).click();
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(6);
-  await expect(page.getByTestId(ids.runDue).filter({ hasText: older.dueLabel })).toHaveCount(1);
+  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runDue).filter({ hasText: older.dueLabel })).toHaveCount(1);
   await expect(page.getByTestId(ids.runPanel)).toHaveCount(1);
 });
 
@@ -360,7 +368,7 @@ test('RitualRuns_WhenSeenFails_ShouldShowNoErrorAndNotSendItAgain', async ({
   await expect(page.getByTestId(ids.runPanel)).toHaveAttribute('data-run-id', first.id);
 });
 
-test('RitualRuns_WhenTheLinkedRunDoesNotExist_ShouldShowThePanelWithoutLoadingPagesOrSendingSeen', async ({
+test('RitualRuns_WhenTheLinkedRunDoesNotExist_ShouldShowThePanelErrorWithoutLoadingPagesOrSendingSeen', async ({
   mount: mountComponent,
   page,
 }) => {
@@ -371,7 +379,9 @@ test('RitualRuns_WhenTheLinkedRunDoesNotExist_ShouldShowThePanelWithoutLoadingPa
   );
   await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={missing} strict />);
 
-  await expect(page.getByTestId(ids.runPanel)).toHaveAttribute('data-run-id', missing);
+  // The panel shows its error, not a run.
+  await expect(page.getByTestId(ids.runError)).toHaveText("This run doesn't exist.");
+  await expect(page.getByTestId(ids.runPanel)).toHaveCount(0);
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
   await reread(page);
 
@@ -386,7 +396,7 @@ test('RitualRuns_WhenTheRunsAreReadAgainWhileARunIsOpen_ShouldKeepTheRowsTheOpen
 }) => {
   await mount(page);
   await mountComponent(<RitualRunsHarness ritual={ritual} />);
-  const due = page.getByTestId(ids.runDue).nth(2);
+  const due = page.getByTestId(ids.runRow).getByTestId(ids.runDue).nth(2);
   await due.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId(ids.runPanel)).toHaveAttribute('data-run-id', third.id);
@@ -424,7 +434,7 @@ test('RitualRuns_WhenARefetchFailsWhileARunIsOpen_ShouldKeepTheTableAndTheSameOp
   await expect(page.getByTestId(ids.runPanel)).toBeAttached();
   // React never sets this: it survives only if the panel is the same element.
   await page.getByTestId(ids.runPanel).evaluate((el) => el.setAttribute('data-kept', 'yes'));
-  const due = page.getByTestId(ids.runDue).first();
+  const due = page.getByTestId(ids.runRow).getByTestId(ids.runDue).first();
   await due.focus();
   await page.route(/\/rituals\/[^/]+\/runs$/, (route) =>
     route.fulfill({ status: 500, json: { error: 'Server error', code: 'server_error' } }),
@@ -465,7 +475,7 @@ test('RitualRuns_WhenTheNextPageFails_ShouldSaySoBesideTheButtonAndLoadItOnTheSe
   await expect(page.getByTestId(ids.runRow)).toHaveCount(6);
   await expect(page.getByTestId(ids.runsError)).toHaveCount(0);
   await expect(page.getByTestId(ids.runsMore)).toHaveCount(0);
-  const labels = await page.getByTestId(ids.runDue).allTextContents();
+  const labels = await page.getByTestId(ids.runRow).getByTestId(ids.runDue).allTextContents();
   expect(new Set(labels).size).toBe(labels.length);
 });
 

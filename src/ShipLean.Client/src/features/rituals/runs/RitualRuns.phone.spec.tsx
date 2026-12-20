@@ -24,9 +24,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByTestId(ids.runPanel)).toBeAttached();
 
     const row = (await page.getByTestId(ids.runRow).nth(1).boundingBox())!;
-    const due = (await page.getByTestId(ids.runDue).nth(1).boundingBox())!;
-    const chip = (await page.getByTestId(ids.runStateChip).nth(1).boundingBox())!;
-    const text = (await page.getByTestId(ids.runText).nth(1).boundingBox())!;
+    const due = (await page.getByTestId(ids.runRow).getByTestId(ids.runDue).nth(1).boundingBox())!;
+    const chip = (await page.getByTestId(ids.runRow).getByTestId(ids.runStateChip).nth(1).boundingBox())!;
+    const text = (await page.getByTestId(ids.runRow).getByTestId(ids.runText).nth(1).boundingBox())!;
     const by = (await page.getByTestId(ids.runStartedBy).nth(1).boundingBox())!;
     const took = (await page.getByTestId(ids.runTook).nth(1).boundingBox())!;
     // Date and state share the first line, the text is under both, the last line holds who and how long.

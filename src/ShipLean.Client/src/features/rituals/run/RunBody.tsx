@@ -60,6 +60,7 @@ export function RunBody({
   return (
     <section
       data-testid={ids.runPanel}
+      data-run-id={runId}
       data-state={run.state}
       aria-label="Run"
       className="grid min-w-0 gap-3 rounded-control border border-edge bg-panel p-3 text-[length:var(--text-sm)] [overflow-wrap:anywhere]"
