@@ -18,7 +18,7 @@ namespace ShipLean.Application.Features.Rituals.Scheduling;
 // is written and the time has moved on and only the announcement (the event and the usage record) is lost. That is acceptable: the
 // run is the record, and the next read of the ritual shows it; the other order (publish, then commit) could announce a run that was
 // rolled back, or start it twice.
-public sealed class RitualScheduler(NpgsqlDataSource dataSource, IRitualRunStarter starter, ICronSchedule cron, ILogger<RitualScheduler> logger)
+public class RitualScheduler(NpgsqlDataSource dataSource, IRitualRunStarter starter, ICronSchedule cron, ILogger<RitualScheduler> logger)
 {
     // The most a late start may be late, whatever the interval.
     public static readonly TimeSpan LateLimitCap = TimeSpan.FromHours(6);
@@ -35,9 +35,9 @@ public sealed class RitualScheduler(NpgsqlDataSource dataSource, IRitualRunStart
 
     private const string MoveOnSql = "UPDATE ritual SET next_due_at = @nextDueAt WHERE id = @id";
 
-    // Repeats until nothing is due. A ritual that fails is rolled back, logged and left out of the rest of this pass, so one broken
+    // Virtual only so a test can replace the pass of the loop that runs it. Repeats until nothing is due. A ritual that fails is rolled back, logged and left out of the rest of this pass, so one broken
     // ritual neither holds up the others nor is tried again in a tight loop.
-    public async Task<RitualTickResult> TickAsync(CancellationToken cancellationToken)
+    public virtual async Task<RitualTickResult> TickAsync(CancellationToken cancellationToken)
     {
         var skip = new List<Guid>();
         var claimed = 0;
@@ -78,7 +78,7 @@ public sealed class RitualScheduler(NpgsqlDataSource dataSource, IRitualRunStart
             await transaction.CommitAsync(cancellationToken);
             return new Round(id, false, runs);
         }
-        catch (Exception failed) when (failed is not OperationCanceledException)
+        catch (Exception failed) when (failed is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogError(failed, "Ritual {RitualId} could not be handled for {DueAt:O}; it stays due and is tried again on the next pass", id, nextDueAt);
             return new Round(id, true, []);
@@ -130,7 +130,7 @@ public sealed class RitualScheduler(NpgsqlDataSource dataSource, IRitualRunStart
         {
             await starter.PublishAsync(run, cancellationToken);
         }
-        catch (Exception failed) when (failed is not OperationCanceledException)
+        catch (Exception failed) when (failed is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogError(failed, "Run {RunId} of ritual {RitualId} was written but could not be announced", run.RunId, run.RitualId);
         }

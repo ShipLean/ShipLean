@@ -201,6 +201,23 @@ public class RitualSchedulerTests : ApiFixture
         await SwitchOffAsync(failing);
     }
 
+    [Test]
+    public async Task Tick_WhenTheStarterIsCancelledByATimeoutForOneRitual_ShouldLeaveItDueAndStartTheOthers()
+    {
+        var due = Ago(TimeSpan.FromMinutes(10));
+        var timedOut = await RitualAsync(Hourly(due), due);
+        var good = await RitualAsync(Hourly(due), due);
+        var inner = _starter.OnStart;
+        _starter.OnStart = request => request.RitualId == timedOut ? throw new TaskCanceledException("The start timed out.") : inner(request);
+
+        var result = await Scheduler().TickAsync(CancellationToken.None);
+
+        CallsFor(good, nameof(IRitualRunStarter.StartAsync)).Count.ShouldBe(1);
+        (await NextDueAsync(timedOut)).ShouldBe(due);
+        result.Failed.ShouldBe(1);
+        await SwitchOffAsync(timedOut);
+    }
+
     private async Task SwitchOffAsync(Guid ritualId)
     {
         await using var connection = await OpenDatabaseAsync();
