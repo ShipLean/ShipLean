@@ -4,6 +4,7 @@ import type {
   AgentSessionDto,
 } from '@shiplean/core/api/agentSessions';
 import { SessionDeliveries } from './SessionDeliveries';
+import type { SessionRetry } from './RetryButton';
 import { SessionEnd } from './SessionEnd';
 import { agentPanelTestIds as ids } from './testIds';
 
@@ -94,7 +95,13 @@ function Activity({ activity, live }: { activity: AgentActivityDto; live: boolea
 }
 
 // A session's links, plan and activity log. Text from the agent is rendered as text.
-export function SessionBody({ session }: { session: AgentSessionDto }) {
+export function SessionBody({
+  session,
+  retry,
+}: {
+  session: AgentSessionDto;
+  retry?: SessionRetry;
+}) {
   return (
     <div className="grid gap-3">
       {session.urls.length > 0 ? (
@@ -155,7 +162,7 @@ export function SessionBody({ session }: { session: AgentSessionDto }) {
       )}
       {session.live ? null : (
         <>
-          <SessionEnd session={session} />
+          <SessionEnd session={session} retry={retry} />
           <SessionDeliveries session={session} />
         </>
       )}

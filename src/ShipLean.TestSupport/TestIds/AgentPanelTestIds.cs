@@ -31,4 +31,6 @@ public static class AgentPanelTestIds
     public const string SessionDeliveryOutcome = "agent-panel-session-delivery-outcome";
     public const string SessionDeliveriesToggle = "agent-panel-session-deliveries-toggle";
     public const string StartWarning = "agent-panel-start-warning";
+    public const string Retry = "agent-panel-retry";
+    public const string RetryNote = "agent-panel-retry-note";
 }

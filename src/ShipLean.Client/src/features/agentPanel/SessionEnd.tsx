@@ -1,11 +1,13 @@
 import type { AgentSessionDto } from '@shiplean/core/api/agentSessions';
 import { formatSize } from '../workItem/side/fileSize';
+import { RetryButton, type SessionRetry } from './RetryButton';
 import { agentPanelTestIds as ids } from './testIds';
 
 // Why a session that is not live ended: the sentence the server built, the detail when this viewer may see it, and the
-// run log link when there is one. The server already applied who sees what, so this shows exactly what it is given. The
-// detail and the sentence come from agents and receivers, so they render as text.
-export function SessionEnd({ session }: { session: AgentSessionDto }) {
+// run log link when there is one. A capacity end offers Retry when the panel passes one. The server already applied who
+// sees what, so this shows exactly what it is given. The detail and the sentence come from agents and receivers, so they
+// render as text.
+export function SessionEnd({ session, retry }: { session: AgentSessionDto; retry?: SessionRetry }) {
   if (session.live || !session.endText) return null;
   const { endText, endDetail, runLog } = session;
   // endText can already end with the detail (a failed delivery does); say it once.
@@ -34,6 +36,9 @@ export function SessionEnd({ session }: { session: AgentSessionDto }) {
         >
           Run log ({formatSize(runLog.sizeBytes)})
         </a>
+      ) : null}
+      {session.endReason === 'capacity' && retry ? (
+        <RetryButton connectionName={session.connectionName} retry={retry} />
       ) : null}
     </section>
   );
