@@ -74,7 +74,8 @@ function failureOf(error: unknown): { field: Field | undefined; message: string 
 
 const labelClass =
   'text-[length:var(--text-sm)] font-semibold text-ink touch:text-[length:var(--text-md)]';
-const inputClass = 'field w-full touch:text-[length:var(--text-input-touch)]';
+const inputClass =
+  'field w-full touch:min-h-(--touch-target) touch:text-[length:var(--text-input-touch)]';
 
 // The new and edit form (design/screens/ritual-form.light.png): the fields in a card and a rail that shows what the schedule
 // will do. The header's Cancel and Save are `actions`. It runs edge to edge, so the body adds its own gutter.
@@ -335,7 +336,7 @@ function LoadedForm({
               <select
                 id={connectionFieldId}
                 data-testid={ids.formConnection}
-                className={`field w-fit max-w-full touch:w-full touch:max-w-[360px] touch:text-[length:var(--text-input-touch)]`}
+                className={`field w-fit max-w-full touch:min-h-(--touch-target) touch:w-full touch:max-w-[360px] touch:text-[length:var(--text-input-touch)]`}
                 value={connectionId}
                 onChange={(event) => {
                   setConnectionId(event.target.value);
@@ -373,8 +374,8 @@ function FieldError({ message }: { message: string | undefined }) {
 }
 
 const railHeading =
-  'm-0 text-[length:var(--text-2xs)] font-semibold tracking-[0.05em] text-ink-muted uppercase touch:text-[length:var(--text-xs)] touch:tracking-[0.06em]';
-const railText = 'text-[length:var(--text-sm)] touch:text-[length:var(--text-md)]';
+  'm-0 text-[length:var(--text-2xs)] font-semibold tracking-[0.05em] text-ink-muted uppercase';
+const railText = 'text-[length:var(--text-sm)]';
 
 function Rail({
   projectId,
@@ -452,7 +453,7 @@ function Rail({
       </section>
       <section data-testid={ids.railRunsAs} className="grid gap-[5px] touch:gap-2">
         <h2 className={railHeading}>Runs as</h2>
-        <p className="m-0 flex items-center gap-2 text-[length:var(--text-sm)] text-ink touch:text-[length:var(--text-lg)]">
+        <p className="m-0 flex items-center gap-2 text-[length:var(--text-sm)] text-ink">
           {me === undefined ? null : (
             <Avatar
               name={me.name}
