@@ -46,7 +46,7 @@ export function ConnectionHealth({ connection }: { connection: AgentConnectionDt
             <span
               role="alert"
               data-testid={ids.agentsConnectionTestResult}
-              className="min-w-0 [overflow-wrap:anywhere] text-alert"
+              className="min-w-0 flex-auto [overflow-wrap:anywhere] text-alert"
             >
               {errorText(test.error)}
             </span>
@@ -59,7 +59,8 @@ export function ConnectionHealth({ connection }: { connection: AgentConnectionDt
 
 // Success colour only for a 2xx. Any other answer reached the receiver, which is neither good nor a failure (D6), so it is muted.
 function answerClass(result: AgentConnectionTest): string {
-  if (!result.reached) return 'min-w-0 [overflow-wrap:anywhere] text-alert';
+  // A refusal's reason takes its own line under the button when it does not fit beside it (D24).
+  if (!result.reached) return 'min-w-0 flex-auto [overflow-wrap:anywhere] text-alert';
   const ok = result.httpStatus !== null && result.httpStatus >= 200 && result.httpStatus < 300;
   return ok
     ? 'min-w-0 [overflow-wrap:anywhere] text-good'

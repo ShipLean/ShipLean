@@ -33,11 +33,9 @@ const ready = async (page: Page) => {
 };
 
 const cursorRow = (page: Page) =>
-  page
-    .getByTestId(ids.agentsRow)
-    .filter({
-      has: page.getByTestId(ids.agentsName).filter({ hasText: 'Cursor · eu-build pool' }),
-    });
+  page.getByTestId(ids.agentsRow).filter({
+    has: page.getByTestId(ids.agentsName).filter({ hasText: 'Cursor · eu-build pool' }),
+  });
 
 const fillAdd = async (page: Page) => {
   await page.getByTestId(ids.agentsAdd).click();
@@ -46,6 +44,10 @@ const fillAdd = async (page: Page) => {
   await page.getByTestId(ids.agentsFormKey).fill('key_0123456789abcdefghijklmn');
   await page.getByTestId(ids.agentsFormPool).fill('eu-build');
 };
+
+// The form runs below the fold of the page's own scroller: bring all of it, down to Save, into the shot.
+const showWholeForm = (page: Page) =>
+  page.getByTestId(ids.agentsFormSave).evaluate((save) => save.scrollIntoView({ block: 'end' }));
 
 const reason =
   "Cursor refused this key: it has no agent scope. Create one with the agent scope in Cursor's team settings.";
@@ -64,7 +66,10 @@ pageShots([
     shell: false,
     arrange: arrange(),
     ready,
-    act: fillAdd,
+    act: async (page) => {
+      await fillAdd(page);
+      await showWholeForm(page);
+    },
   },
   {
     name: 'cursor-agents-key-error',
@@ -76,6 +81,7 @@ pageShots([
       await fillAdd(page);
       await page.getByTestId(ids.agentsFormSave).click();
       await expect(page.getByTestId(ids.agentsFieldError)).toHaveText(reason);
+      await showWholeForm(page);
     },
   },
   {
@@ -97,7 +103,8 @@ pageShots([
       testAnswer: {
         reached: false,
         httpStatus: 403,
-        error: "Cursor won't issue a token for you: you are not a member of the Cursor team.",
+        error:
+          'Cursor refused a token for ana.lindqvist@example.com: they must be an active member of the Cursor team, and the key must have the agent scope.',
       },
     }),
     ready,

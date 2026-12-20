@@ -28,6 +28,7 @@ phonePageShots([
     name: 'cursor-agents-add-phone',
     route: '/instance/agents',
     shell: false,
+    fullPage: true,
     arrange,
     ready: async (page) => {
       await expect(page.getByTestId(ids.agentsRow)).toHaveCount(2);
