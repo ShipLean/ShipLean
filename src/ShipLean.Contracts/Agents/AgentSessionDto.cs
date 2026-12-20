@@ -5,7 +5,7 @@ namespace ShipLean.Contracts.Agents;
 // session. Times are ISO strings with server labels. EndedLabel is null while the session has not ended. Activities run oldest
 // first; ephemeral ones are dropped unless the newest activity is one, which is kept alone. EndReason, EndText, EndDetail and RunLog
 // are set for a session that is not live, as AgentSessionVisibility lets the viewer see them; Deliveries are its delivery attempts,
-// oldest first, empty when the viewer may not see them.
+// oldest first, empty when the viewer may not see them. Usage is what a Cursor run used, set once the run has ended; null for any other session.
 public sealed record AgentSessionDto(
     Guid Id,
     string ConnectionName,
@@ -25,4 +25,5 @@ public sealed record AgentSessionDto(
     string? EndText,
     string? EndDetail,
     AgentRunLogDto? RunLog,
-    IReadOnlyList<AgentDeliveryAttemptDto> Deliveries);
+    IReadOnlyList<AgentDeliveryAttemptDto> Deliveries,
+    AgentUsageDto? Usage = null);

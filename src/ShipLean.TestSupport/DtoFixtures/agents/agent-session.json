@@ -11,8 +11,18 @@
     "lastActivityAt": "2026-10-24T13:58:00+00:00",
     "lastActivityLabel": "2 minutes ago",
     "endedLabel": null,
-    "urls": [{ "label": "Pull request", "url": "https://github.com/ShipLean/ShipLean/pull/12" }],
-    "plan": [{ "content": "Write the migration", "status": "completed" }],
+    "urls": [
+      {
+        "label": "Pull request",
+        "url": "https://github.com/ShipLean/ShipLean/pull/12"
+      }
+    ],
+    "plan": [
+      {
+        "content": "Write the migration",
+        "status": "completed"
+      }
+    ],
     "activities": [
       {
         "id": "0000000f-0000-4000-8001-000000000001",
@@ -31,7 +41,8 @@
     "endText": null,
     "endDetail": null,
     "runLog": null,
-    "deliveries": []
+    "deliveries": [],
+    "usage": null
   },
   "deliveryFailedAdmin": {
     "id": "0000000e-0000-4000-8001-000000000002",
@@ -80,7 +91,8 @@
         "nextAttemptAt": null,
         "nextAttemptLabel": null
       }
-    ]
+    ],
+    "usage": null
   },
   "deliveryFailedMember": {
     "id": "0000000e-0000-4000-8001-000000000002",
@@ -101,7 +113,8 @@
     "endText": "The agent connection didn't take the job",
     "endDetail": null,
     "runLog": null,
-    "deliveries": []
+    "deliveries": [],
+    "usage": null
   },
   "capacityEnded": {
     "id": "0000000e-0000-4000-8001-000000000004",
@@ -122,7 +135,8 @@
     "endText": "The agent platform had no room: No worker is free in pool build-farm.",
     "endDetail": "No worker is free in pool build-farm.",
     "runLog": null,
-    "deliveries": []
+    "deliveries": [],
+    "usage": null
   },
   "stale": {
     "id": "0000000e-0000-4000-8001-000000000003",
@@ -155,6 +169,56 @@
         "nextAttemptAt": null,
         "nextAttemptLabel": null
       }
-    ]
+    ],
+    "usage": null
+  },
+  "completedWithUsage": {
+    "id": "0000000e-0000-4000-8001-000000000001",
+    "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
+    "state": "completed",
+    "live": false,
+    "stopRequested": false,
+    "startedAt": "2026-10-24T13:40:00+00:00",
+    "startedLabel": "20 minutes ago",
+    "lastActivityAt": "2026-10-24T13:58:00+00:00",
+    "lastActivityLabel": "2 minutes ago",
+    "endedLabel": "1 minute ago",
+    "urls": [
+      {
+        "label": "Pull request",
+        "url": "https://github.com/ShipLean/ShipLean/pull/12"
+      }
+    ],
+    "plan": [
+      {
+        "content": "Write the migration",
+        "status": "completed"
+      }
+    ],
+    "activities": [
+      {
+        "id": "0000000f-0000-4000-8001-000000000001",
+        "type": "thought",
+        "body": "Reading the schema.",
+        "action": null,
+        "parameter": null,
+        "result": null,
+        "ephemeral": false,
+        "signal": null,
+        "createdAt": "2026-10-24T13:58:00+00:00",
+        "createdLabel": "2 minutes ago"
+      }
+    ],
+    "endReason": null,
+    "endText": null,
+    "endDetail": null,
+    "runLog": null,
+    "deliveries": [],
+    "usage": {
+      "inputTokens": 1200,
+      "outputTokens": 340,
+      "costUsd": 0.42
+    }
   }
 }
