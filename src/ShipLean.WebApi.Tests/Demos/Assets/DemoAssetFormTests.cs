@@ -181,7 +181,7 @@ public class DemoAssetFormTests : DemoAssetWriteFixtureTests
     }
 
     [Test]
-    public async Task Add_WhenAFieldIsRefused_ShouldReadTheFormToTheEndAndAnswerWithTheMessage()
+    public async Task Add_WhenAFieldIsRefusedAndTheFormHoldsABigFile_ShouldStillAnswerWithTheMessage()
     {
         var refusal = await RefusedAddAsync(Fields(string.Empty), new FilePart("big.mp3", "audio/mpeg", new byte[FileLimit - 1024]));
 
