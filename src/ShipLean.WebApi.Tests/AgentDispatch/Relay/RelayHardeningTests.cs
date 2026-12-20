@@ -138,6 +138,16 @@ public class RelayHardeningTests
     }
 
     [Test]
+    public async Task Node_WhenTheConnectTimeoutIsNotAPositiveInteger_ShouldFallBackToTheDefault()
+    {
+        RequireRuntime("node");
+
+        var lines = await RunAsync("node", "/echo", [Initialize], Trusted(new() { ["HTTPS_PROXY"] = _harness.ProxyUrl, ["SHIPLEAN_RELAY_CONNECT_TIMEOUT_MS"] = "-5" }));
+
+        JsonNode.Parse(lines.Single())!["result"]!["authorized"]!.GetValue<bool>().ShouldBeTrue();
+    }
+
+    [Test]
     public async Task Node_WhenHttpsProxyCannotBeParsed_ShouldAnswerAnErrorAndNotGoDirect()
     {
         RequireRuntime("node");

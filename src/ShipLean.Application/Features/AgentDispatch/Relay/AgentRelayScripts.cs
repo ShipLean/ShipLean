@@ -2,7 +2,10 @@ namespace ShipLean.Application.Features.AgentDispatch.Relay;
 
 // The stdio relay a self-hosted pool runs: JSON-RPC lines on stdin go to ShipLean over HTTPS, answers come back on stdout.
 // It reads SHIPLEAN_MCP_URL and SHIPLEAN_TOKEN from its environment, honours HTTPS_PROXY, NO_PROXY and SSL_CERT_FILE, accepts only an
-// https URL without credentials in it and never follows a redirect. The Python and Node bodies sit inside single quotes in the launcher,
+// https URL without credentials in it and never follows a redirect. Through an HTTPS_PROXY with user:pass in it the Node relay sends
+// Proxy-Authorization (Basic) on CONNECT. SHIPLEAN_RELAY_CONNECT_TIMEOUT_MS (a positive integer, default 30000, which AgentRelayLaunch
+// sets) is how long Node waits for the proxy to answer CONNECT. When SSL_CERT_FILE is set but cannot be read, Python and Node answer
+// each request with a JSON-RPC error instead of exiting. The Python and Node bodies sit inside single quotes in the launcher,
 // so they must not contain one.
 public static class AgentRelayScripts
 {
@@ -26,7 +29,10 @@ def opener():
         ctx = ssl.create_default_context()
         cafile = os.environ.get("SSL_CERT_FILE")
         if cafile:
-            ctx.load_verify_locations(cafile)
+            try:
+                ctx.load_verify_locations(cafile)
+            except Exception:
+                return None
         openers.append(urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), NoRedirect))
     return openers[0]
 session = [None]
@@ -50,9 +56,8 @@ for line in sys.stdin:
     if not allowed(URL):
         fail(rid, REFUSED)
         continue
-    try:
-        client = opener()
-    except Exception:
+    client = opener()
+    if client is None:
         fail(rid, CAFAIL)
         continue
     headers = {"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
@@ -82,7 +87,8 @@ const URL_TEXT = process.env.SHIPLEAN_MCP_URL || "";
 const TOKEN = process.env.SHIPLEAN_TOKEN || "";
 const REFUSED = "ShipLean relay refused the URL: only an https ShipLean agent endpoint is allowed.";
 const CAFAIL = "ShipLean relay could not read SSL_CERT_FILE.";
-const CONNECT_MS = Number(process.env.SHIPLEAN_RELAY_CONNECT_TIMEOUT_MS) || 30000;
+const CONNECT_RAW = Number(process.env.SHIPLEAN_RELAY_CONNECT_TIMEOUT_MS);
+const CONNECT_MS = Number.isInteger(CONNECT_RAW) && CONNECT_RAW > 0 ? CONNECT_RAW : 30000;
 let CA = undefined, CA_LOADED = false;
 function loadCa() { if (!CA_LOADED) { CA = process.env.SSL_CERT_FILE ? fs.readFileSync(process.env.SSL_CERT_FILE) : undefined; CA_LOADED = true; } }
 let session = null;

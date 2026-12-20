@@ -21,6 +21,7 @@ public class AgentRelayLaunchTests
         server.Env.ShouldNotBeNull();
         server.Env["SHIPLEAN_MCP_URL"].ShouldBe(Url.AbsoluteUri);
         server.Env["SHIPLEAN_TOKEN"].ShouldBe(Token);
+        server.Env["SHIPLEAN_RELAY_CONNECT_TIMEOUT_MS"].ShouldBe("30000");
         server.Url.ShouldBeNull();
         server.Headers.ShouldBeNull();
     }

@@ -288,8 +288,14 @@ internal sealed class RelayProcess : IAsyncDisposable
             _process.Kill(entireProcessTree: true);
         }
 
-        await _process.WaitForExitAsync();
-        await _drain;
+        // Bounded, so a process that will not die fails the test in seconds instead of passing after it ends on its own.
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await _process.WaitForExitAsync(bound.Token);
+        if (await Task.WhenAny(_drain, Task.Delay(Timeout.Infinite, bound.Token)) != _drain)
+        {
+            throw new TimeoutException("The relay's stderr did not close.");
+        }
+
         _process.Dispose();
     }
 }
