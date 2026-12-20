@@ -120,6 +120,7 @@ export async function stubShell(page: Page, overrides: ShellOverrides = {}) {
       meetingsEnabled: false,
       designEnabled: false,
       designReviewEnabled: false,
+      ritualsEnabled: false,
     },
   ];
   const sprints = overrides.sprints ?? SHELL_SPRINTS;
