@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Usage;
@@ -33,5 +34,16 @@ public class AgentConnectionCreatedUsageTests : CursorAdminFixture
         await AgentConnectionsWire.CreateAsync(Api, $"Relay usage {Guid.NewGuid():N}");
 
         Created("api:AgentConnections.Create").Properties.GetValueOrDefault(UsageProps.ConnectionType).ShouldBe(AgentConnectionTypes.LinearCompatible);
+    }
+
+    [Test]
+    public async Task Create_WhenTheTypeIsUnknown_ShouldRefuseItOnTypeAndTrackNoType()
+    {
+        Recorder.Clear();
+
+        using var response = await Api.PostJsonAsync(AgentConnectionsWire.Route, Body($"Unknown {Guid.NewGuid():N}", NewKey(), type: "foo"));
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Field.ShouldBe("type");
+        Recorder.Events.Where(e => e.Name == UsageEventNames.InstanceAgentConnectionCreated).Select(e => e.Properties.GetValueOrDefault(UsageProps.ConnectionType)).ShouldNotContain("foo");
     }
 }

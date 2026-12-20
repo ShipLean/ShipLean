@@ -32,11 +32,12 @@ public sealed class AgentConnectionsController(IAgentConnections connections, Ag
     [ProducesResponseType<AgentConnectionIssuedDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status403Forbidden)]
-    public Task<AgentConnectionIssuedDto> Create(AgentConnectionPut body, CancellationToken cancellationToken)
+    public async Task<AgentConnectionIssuedDto> Create(AgentConnectionPut body, CancellationToken cancellationToken)
     {
-        // The type on the event, so Cursor adds count next to relay adds (an unknown type is a validation error from the admin).
-        scope.AddProperty(UsageProps.ConnectionType, body?.Type ?? AgentConnectionTypes.LinearCompatible);
-        return admin.CreateAsync(body!, cancellationToken);
+        // The type on the event comes from the connection the admin created, never from the request.
+        var issued = await admin.CreateAsync(body, cancellationToken);
+        scope.AddProperty(UsageProps.ConnectionType, issued.Connection.Type);
+        return issued;
     }
 
     [HttpPut("{id:guid}")]

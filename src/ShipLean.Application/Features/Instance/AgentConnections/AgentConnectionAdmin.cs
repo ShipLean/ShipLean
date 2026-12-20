@@ -23,6 +23,10 @@ public sealed class AgentConnectionAdmin(NpgsqlDataSource dataSource, AgentConne
         {
             return await CreateCursorAsync(body, cancellationToken);
         }
+        if (body?.Type is not null && body.Type != AgentConnectionTypes.LinearCompatible)
+        {
+            throw ApiException.Validation($"The connection type must be {AgentConnectionTypes.LinearCompatible} or {AgentConnectionTypes.CursorCloud}.", "type");
+        }
         var (name, url) = Check(body);
         var secret = AgentConnectionSecrets.New();
         var token = AgentConnectionSecrets.New();
