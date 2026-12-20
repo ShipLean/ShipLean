@@ -20,9 +20,9 @@ public sealed class CursorModelsController(IAgentConnections connections) : ApiC
     public async Task<IReadOnlyList<CursorModelDto>> List(Guid id, CancellationToken cancellationToken)
     {
         var connection = await connections.GetAsync(id, cancellationToken);
-        if (connection is not { Type: AgentConnectionTypes.CursorCloud })
+        if (connection is null)
         {
-            throw ApiException.NotFound("There is no such Cursor connection.");
+            throw ApiException.NotFound("There is no such agent connection.");
         }
         // TODO: ask Cursor with ICursorAgentsApi.ListModelsAsync, using the connection's key, instead of this fixed list.
         return [new CursorModelDto("composer-2", "Composer 2"), new CursorModelDto("auto", "Auto")];

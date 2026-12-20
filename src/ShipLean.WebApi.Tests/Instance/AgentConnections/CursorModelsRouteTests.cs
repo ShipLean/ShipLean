@@ -19,18 +19,15 @@ public class CursorModelsRouteTests : ApiFixture
     }
 
     [Test]
-    public async Task CursorModels_WhenNonAdminOrUnknownOrNotCursor_ShouldBeRefused()
+    public async Task CursorModels_WhenNonAdminOrUnknown_ShouldBeRefused()
     {
         var id = await CreateCursorAsync("Models guarded");
-        var linear = (await AgentConnectionsWire.CreateAsync(Api, "Not cursor")).Connection.Id;
 
         using var nonAdmin = await Api.ActingAs(TestUser.Mei).GetAsync($"{AgentConnectionsWire.Route}/{id}/cursor-models");
         using var unknown = await Api.GetAsync($"{AgentConnectionsWire.Route}/{Guid.NewGuid()}/cursor-models");
-        using var notCursor = await Api.GetAsync($"{AgentConnectionsWire.Route}/{linear}/cursor-models");
 
         (await ApiClient.ReadApiErrorAsync(nonAdmin, HttpStatusCode.Forbidden)).Code.ShouldBe(ApiErrorCodes.Forbidden);
         (await ApiClient.ReadApiErrorAsync(unknown, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
-        (await ApiClient.ReadApiErrorAsync(notCursor, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
     }
 
     [Test]
