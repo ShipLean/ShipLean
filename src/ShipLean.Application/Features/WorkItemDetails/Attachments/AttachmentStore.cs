@@ -1,4 +1,3 @@
-using ShipLean.Application.Images;
 using ShipLean.Application.Storage;
 using System.Data.Common;
 using Dapper;
@@ -27,12 +26,6 @@ public sealed class AttachmentStore(
     AttachmentLimits limits,
     IViewerZone viewerZone) : IAttachmentStore
 {
-    private const string FallbackContentType = "application/octet-stream";
-
-    private const string BinaryOctetStream = "binary/octet-stream";
-
-    private const string SvgContentType = "image/svg+xml";
-
     private const string RunLogNameReserved = "That name is reserved for an agent run log.";
 
     private static readonly string SelectLive = $"SELECT {AttachmentRow.Columns} {AttachmentRow.From} WHERE a.id = @id AND a.archived_at IS NULL";
@@ -446,77 +439,11 @@ public sealed class AttachmentStore(
     // A Markdown file over this size is stored but not searchable by its text.
     private const long MaxSearchTextBytes = 1024 * 1024;
 
-    private const int MaxNameLength = 255;
+    private static string NewRef() => AttachmentFiles.NewRef();
 
-    private const int MaxContentTypeLength = 255;
+    private static string StoredContentType(string? contentType, string name) => AttachmentFiles.StoredContentType(contentType, name, AttachmentFiles.VideoTypeOf);
 
-    private static string NewRef() => $"attachments/{Guid.NewGuid():N}";
-
-    // A content type the browser would not accept becomes a download of unknown type, never an error or a header the response
-    // cannot carry. Only the media type and a charset are kept, and a result over MaxContentTypeLength falls back too.
-    private static string CleanContentType(string? contentType)
-    {
-        if (!MediaTypeHeaderValue.TryParse(contentType, out var parsed) || !parsed.MediaType.HasValue)
-        {
-            return FallbackContentType;
-        }
-
-        var clean = parsed.Charset.HasValue ? $"{parsed.MediaType.Value}; charset={parsed.Charset.Value}" : parsed.MediaType.Value;
-        return clean.Length > MaxContentTypeLength || clean.Any(char.IsControl) ? FallbackContentType : clean;
-    }
-
-    // A file that arrives with no usable type (missing or octet-stream) and a video name is stored under that video's type, so it is
-    // kind Video and plays with ranges. A declared type is never overridden, and the bytes are never sniffed.
-    private static string StoredContentType(string? contentType, string name)
-    {
-        var clean = CleanContentType(contentType);
-        if (!clean.Equals(FallbackContentType, StringComparison.OrdinalIgnoreCase) && !clean.Equals(BinaryOctetStream, StringComparison.OrdinalIgnoreCase))
-        {
-            return clean;
-        }
-
-        return Path.GetExtension(name).ToUpperInvariant() switch
-        {
-            ".MP4" or ".M4V" => "video/mp4",
-            ".WEBM" => "video/webm",
-            ".MOV" => "video/quicktime",
-            _ => clean,
-        };
-    }
-
-    private static string RequireName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw ApiException.Validation("An attachment needs a name.");
-        }
-
-        var trimmed = AttachmentNames.Clean(name);
-        if (trimmed.Length == 0)
-        {
-            throw ApiException.Validation("An attachment needs a name.");
-        }
-
-        if (trimmed.Length > MaxNameLength)
-        {
-            throw ApiException.Validation($"An attachment name is at most {MaxNameLength} characters.");
-        }
-
-        if (trimmed.Any(char.IsControl))
-        {
-            throw ApiException.Validation("An attachment name cannot contain control characters.");
-        }
-
-        if (trimmed.Any(IsBidiControl))
-        {
-            throw ApiException.Validation("An attachment name cannot contain direction-control characters.");
-        }
-
-        return trimmed;
-    }
-
-    // The embedding, override and isolate controls: they make a name display as something other than what is stored.
-    private static bool IsBidiControl(char c) => c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
+    private static string RequireName(string? name) => AttachmentFiles.RequireName(name);
 
     // The text of a stored file for search. Postgres text cannot hold NUL, so those are dropped.
     private async Task<string?> ReadTextAsync(string storageRef, CancellationToken cancellationToken)
@@ -534,31 +461,8 @@ public sealed class AttachmentStore(
         }
     }
 
-    // An SVG is read whole (it is within the file limit), cleaned, and the cleaned bytes are stored as image/svg+xml whatever
-    // type was declared. Bytes that are not an SVG document are kept as they came but as an opaque download type, never an image.
-    private async Task<(long Size, string ContentType, bool Sanitized)> PutAsync(string storageRef, Stream content, string name, string contentType, long maxBytes, CancellationToken cancellationToken)
-    {
-        await using var limited = new CountingLimitStream(content, maxBytes);
-        if (!IsSvg(name, contentType))
-        {
-            return (await blobs.PutAsync(storageRef, limited, contentType, cancellationToken), contentType, false);
-        }
-
-        using var buffer = new MemoryStream();
-        await limited.CopyToAsync(buffer, cancellationToken);
-        buffer.Position = 0;
-        if (!SvgSanitizer.TrySanitize(buffer, out var clean))
-        {
-            buffer.Position = 0;
-            return (await blobs.PutAsync(storageRef, buffer, FallbackContentType, cancellationToken), FallbackContentType, false);
-        }
-
-        await using var cleanStream = new MemoryStream(clean);
-        return (await blobs.PutAsync(storageRef, cleanStream, SvgContentType, cancellationToken), SvgContentType, true);
-    }
-
-    private static bool IsSvg(string name, string contentType)
-        => Path.GetExtension(name).Equals(".svg", StringComparison.OrdinalIgnoreCase) || contentType.StartsWith(SvgContentType, StringComparison.OrdinalIgnoreCase);
+    private Task<(long Size, string ContentType, bool Sanitized)> PutAsync(string storageRef, Stream content, string name, string contentType, long maxBytes, CancellationToken cancellationToken)
+        => AttachmentFiles.PutAsync(blobs, storageRef, content, name, contentType, maxBytes, cancellationToken);
 
     private async Task PublishChangedAsync(NpgsqlConnection connection, Guid workItemId, CancellationToken cancellationToken)
     {

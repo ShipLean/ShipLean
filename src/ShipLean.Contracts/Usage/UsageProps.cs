@@ -95,6 +95,9 @@ public static class UsageProps
     // What an answer was recorded as, on design_review.answer_confirmed: "decision", "question" or "none".
     public const string Recorded = "recorded";
 
+    // The kind of the demo asset a project_demo.asset_downloaded is for (a DemoAssetKind in camelCase: music, voice, logo, image, font, clip or other).
+    public const string AssetKind = "asset_kind";
+
     // Whether the comment's author uploaded the design version it was written on, on design_review.comment_added.
     public const string ByUploader = "by_uploader";
 

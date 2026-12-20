@@ -1,0 +1,109 @@
+{
+  "maxBytes": 26214400,
+  "assets": [
+    {
+      "id": "00000a55-0000-4000-8000-000000000001",
+      "name": "ShipLean explainer bed",
+      "kind": "music",
+      "whenToUse": "Drum and bass, energetic. Hit at 1:09, final drop at 3:14. For explainers, not sprint demos.",
+      "source": "Generated, Pro plan, 11 Dec 2026",
+      "fileName": "ship-it-lean.mp3",
+      "contentType": "audio/mpeg",
+      "sizeBytes": 4613734,
+      "addedLabel": "added Fri 11 Dec 2026 by Priya Shah",
+      "preview": "audio",
+      "contentUrl": "/api/projects/00000002-0000-4000-8000-000000000001/demo-assets/00000a55-0000-4000-8000-000000000001/content?v=00000a77000040008000000000000001"
+    },
+    {
+      "id": "00000a55-0000-4000-8000-000000000002",
+      "name": "Cinematic Build",
+      "kind": "music",
+      "whenToUse": "Calm start that builds slowly and sits well under a voice. Good for sprint demos.",
+      "source": null,
+      "fileName": "cinematic-build.mp3",
+      "contentType": "audio/mpeg",
+      "sizeBytes": 4404019,
+      "addedLabel": "added Fri 11 Dec 2026 by Priya Shah",
+      "preview": "audio",
+      "contentUrl": "/api/projects/00000002-0000-4000-8000-000000000001/demo-assets/00000a55-0000-4000-8000-000000000002/content?v=00000a77000040008000000000000002"
+    },
+    {
+      "id": "00000a55-0000-4000-8000-000000000008",
+      "name": "Narrator voice",
+      "kind": "voice",
+      "whenToUse": "For Keith in sprint demos.",
+      "source": "A teammate who agreed to it, 20 Dec 2026",
+      "fileName": "narrator.safetensors",
+      "contentType": "application/octet-stream",
+      "sizeBytes": 14403384,
+      "addedLabel": "added Fri 11 Dec 2026 by Priya Shah",
+      "preview": "none",
+      "contentUrl": "/api/projects/00000002-0000-4000-8000-000000000001/demo-assets/00000a55-0000-4000-8000-000000000008/content?v=00000a77000040008000000000000008"
+    },
+    {
+      "id": "00000a55-0000-4000-8000-000000000003",
+      "name": "Logo for dark backgrounds",
+      "kind": "logo",
+      "whenToUse": "On dark slides, the end card and over video.",
+      "source": "Ours",
+      "fileName": "shiplean-logo-on-dark.svg",
+      "contentType": "image/svg+xml",
+      "sizeBytes": 5120,
+      "addedLabel": "added Fri 11 Dec 2026 by Priya Shah",
+      "preview": "image",
+      "contentUrl": "/api/projects/00000002-0000-4000-8000-000000000001/demo-assets/00000a55-0000-4000-8000-000000000003/content?v=00000a77000040008000000000000003"
+    },
+    {
+      "id": "00000a55-0000-4000-8000-000000000004",
+      "name": "Mark without the name",
+      "kind": "logo",
+      "whenToUse": "Thumbnails and any spot under 60 px wide.",
+      "source": "Ours",
+      "fileName": "shiplean-mark-dark.svg",
+      "contentType": "image/svg+xml",
+      "sizeBytes": 1024,
+      "addedLabel": "added Fri 11 Dec 2026 by Priya Shah",
+      "preview": "image",
+      "contentUrl": "/api/projects/00000002-0000-4000-8000-000000000001/demo-assets/00000a55-0000-4000-8000-000000000004/content?v=00000a77000040008000000000000004"
+    },
+    {
+      "id": "00000a55-0000-4000-8000-000000000005",
+      "name": "End card, 1600 × 900",
+      "kind": "image",
+      "whenToUse": "The last 5 seconds of every video except sprint demos.",
+      "source": "Ours",
+      "fileName": "end-card.png",
+      "contentType": "image/png",
+      "sizeBytes": 317440,
+      "addedLabel": "added Fri 11 Dec 2026 by Priya Shah",
+      "preview": "image",
+      "contentUrl": "/api/projects/00000002-0000-4000-8000-000000000001/demo-assets/00000a55-0000-4000-8000-000000000005/content?v=00000a77000040008000000000000005"
+    },
+    {
+      "id": "00000a55-0000-4000-8000-000000000006",
+      "name": "Inter",
+      "kind": "font",
+      "whenToUse": "All text on slides and cards.",
+      "source": "SIL Open Font License 1.1",
+      "fileName": "InterVariable.woff2",
+      "contentType": "font/woff2",
+      "sizeBytes": 352256,
+      "addedLabel": "added Fri 11 Dec 2026 by Priya Shah",
+      "preview": "none",
+      "contentUrl": "/api/projects/00000002-0000-4000-8000-000000000001/demo-assets/00000a55-0000-4000-8000-000000000006/content?v=00000a77000040008000000000000006"
+    },
+    {
+      "id": "00000a55-0000-4000-8000-000000000007",
+      "name": "Dragging a story across the board on a laptop and a phone, side by side, light theme",
+      "kind": "clip",
+      "whenToUse": null,
+      "source": null,
+      "fileName": "board-drag-side-by-side.mp4",
+      "contentType": "video/mp4",
+      "sizeBytes": 8493466,
+      "addedLabel": "added Fri 11 Dec 2026 by Priya Shah",
+      "preview": "video",
+      "contentUrl": "/api/projects/00000002-0000-4000-8000-000000000001/demo-assets/00000a55-0000-4000-8000-000000000007/content?v=00000a77000040008000000000000007"
+    }
+  ]
+}

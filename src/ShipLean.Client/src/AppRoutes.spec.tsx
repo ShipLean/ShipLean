@@ -162,17 +162,37 @@ test('RitualNew_WhenOpened_ShouldNotReadTheList', async ({ mount, page }) => {
   await expect(page.getByTestId(ritualsTestIds.form)).toBeAttached();
   await expect
     .poll(() => requests.map((r) => `${r.method} ${r.url}`))
-    .toEqual(['GET /api/projects/id-SHIP/rituals/form']);
+    .toEqual([
+      'GET /api/projects/id-SHIP/rituals/form',
+      'POST /api/projects/id-SHIP/rituals/schedule-preview',
+    ]);
 });
 
+// The page waits for the form's read alone. Only the loaded form reads the ritual, for who it runs as, and the schedule's preview.
 test('RitualEdit_WhenOpened_ShouldAskTheFormNotTheRitual', async ({ mount, page }) => {
   await stubProjectApi(page);
   const { requests } = await stubRituals(page);
+  let answerTheForm = () => {};
+  const held = new Promise<void>((resolve) => {
+    answerTheForm = resolve;
+  });
+  // The stub notes a request when it answers it, so one the page sent beside the form's comes before it in the list.
+  await page.route('**/rituals/form?*', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const asked = page.waitForRequest('**/rituals/form?*');
   await mount(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritualId}/edit` } });
+  await asked;
   await expect(page.getByTestId(ritualsTestIds.form)).toBeAttached();
+  answerTheForm();
   await expect
     .poll(() => requests.map((r) => `${r.method} ${r.url}`))
-    .toEqual([`GET /api/projects/id-SHIP/rituals/form?ritualId=${ritualId}`]);
+    .toEqual([
+      `GET /api/projects/id-SHIP/rituals/form?ritualId=${ritualId}`,
+      `GET /api/projects/id-SHIP/rituals/${ritualId}`,
+      'POST /api/projects/id-SHIP/rituals/schedule-preview',
+    ]);
 });
 
 test('Rituals_WhenListOpened_ShouldMountTheListSlotAndNoDisabledMessage', async ({

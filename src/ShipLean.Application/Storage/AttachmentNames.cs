@@ -1,4 +1,4 @@
-namespace ShipLean.Application.Features.WorkItemDetails.Attachments;
+namespace ShipLean.Application.Storage;
 
 internal static class AttachmentNames
 {

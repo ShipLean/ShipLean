@@ -1,17 +1,19 @@
 using Agoda.IoC.Core;
+using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.TaskChanges;
+using ShipLean.WebApi.Features.Mcp.Planning.Capture;
 using ShipLean.WebApi.Features.Mcp.Tools.Planning;
 
 namespace ShipLean.WebApi.Features.Mcp.Planning;
 
 // The checks of a plan's briefs against the repository it works in (the repo argument), run by the capture_plan preview after
-// the shape rules: PlanQuoteCheck and PlanMockupCheck. A repository the code host can't read (repo_unreadable) is a warning, not an error, so a
+// the shape rules: PlanQuoteCheck and PlanMockupCheck. The mock-up check also reads the files on the Feature the plan goes under. A repository the code host can't read (repo_unreadable) is a warning, not an error, so a
 // token problem doesn't block planning.
 [RegisterPerRequest]
-public sealed class PlanCodeChecks(ICodeHost host, IRepoAddresses addresses)
+public sealed class PlanCodeChecks(ICodeHost host, IRepoAddresses addresses, IAttachmentStore attachments)
 {
-    public async Task<IReadOnlyList<PlanFinding>> CheckAsync(CapturePlanInput plan, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PlanFinding>> CheckAsync(CapturePlanInput plan, CapturePlanTarget? feature, CancellationToken cancellationToken)
     {
         var findings = new List<PlanFinding>();
         PlanRepoFiles? files = null;
@@ -31,8 +33,11 @@ public sealed class PlanCodeChecks(ICodeHost host, IRepoAddresses addresses)
         if (!unreadable)
         {
             await PlanQuoteCheck.CheckAsync(plan, files, findings, cancellationToken);
-            await PlanMockupCheck.CheckAsync(plan, files, findings, cancellationToken);
         }
+
+        // Files on the Feature need no repository, so they are checked when the code host can't read it too.
+        var featureFiles = feature is null ? null : await PlanFeatureFiles.ReadAsync(attachments, feature, cancellationToken);
+        await PlanMockupCheck.CheckAsync(plan, files, unreadable, featureFiles, findings, cancellationToken);
 
         if (unreadable || files is { Unreadable: true })
         {

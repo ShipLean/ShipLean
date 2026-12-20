@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Features.Demos.Brand;
 using ShipLean.Application.Features.Demos.Data;
 using ShipLean.Application.Features.Demos.Prompt;
@@ -9,6 +10,7 @@ using ShipLean.Application.Features.Demos.Settings;
 using ShipLean.Application.Features.Demos.Upload;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Demos;
+using ShipLean.Contracts.Demos.Assets;
 
 namespace ShipLean.Application.Features.Demos;
 
@@ -34,6 +36,11 @@ public sealed class DemosServices : IServiceModule
         services.AddScoped<IDemoBrandSource, DemoBrandSource>();
         services.AddScoped<IDemoLogoUpload, DemoLogoUpload>();
         services.AddScoped<IDemoLogoDownload, DemoLogoDownload>();
+        services.AddScoped<IDemoAssets, DemoAssets>();
+        services.AddScoped<IDemoAssetWrites, DemoAssetWrites>();
+        services.AddScoped<IDemoAssetForms, DemoAssetForms>();
+        services.AddScoped<IDemoAssetFiles, DemoAssetFiles>();
+        services.AddScoped<IDemoAssetTransfers, DemoAssetTransfers>();
         services.AddHostedService<SprintDemoAutomaticSubscriber>();
     }
 }

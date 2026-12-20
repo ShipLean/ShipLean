@@ -69,4 +69,34 @@ public static class DemosTestIds
     public const string DemoNumberFeaturesMoved = "demo-number-features-moved";
     public const string DemoAgentSaid = "demo-agent-said";
     public const string DemoFacts = "demo-facts";
+
+    // Assets panel
+    public const string DemoAssetsPanel = "demo-assets-panel";
+    public const string DemoAssetsAdd = "demo-assets-add";
+    public const string DemoAssetsEmpty = "demo-assets-empty";
+    public const string DemoAssetGroup = "demo-asset-group";
+    public const string DemoAssetRow = "demo-asset-row";
+    public const string DemoAssetPreview = "demo-asset-preview";
+    public const string DemoAssetPlay = "demo-asset-play";
+    public const string DemoAssetSeek = "demo-asset-seek";
+    public const string DemoAssetPlayError = "demo-asset-play-error";
+    public const string DemoAssetVideoDialog = "demo-asset-video-dialog";
+    public const string DemoAssetVideo = "demo-asset-video";
+    public const string DemoAssetNoNote = "demo-asset-no-note";
+    public const string DemoAssetDownload = "demo-asset-download";
+    public const string DemoAssetEdit = "demo-asset-edit";
+    public const string DemoAssetDialog = "demo-asset-dialog";
+    public const string DemoAssetFile = "demo-asset-file";
+    public const string DemoAssetFileError = "demo-asset-file-error";
+    public const string DemoAssetProgress = "demo-asset-progress";
+    public const string DemoAssetUploadCancel = "demo-asset-upload-cancel";
+    public const string DemoAssetName = "demo-asset-name";
+    public const string DemoAssetNameError = "demo-asset-name-error";
+    public const string DemoAssetKind = "demo-asset-kind";
+    public const string DemoAssetWhen = "demo-asset-when";
+    public const string DemoAssetSource = "demo-asset-source";
+    public const string DemoAssetError = "demo-asset-error";
+    public const string DemoAssetSave = "demo-asset-save";
+    public const string DemoAssetCancel = "demo-asset-cancel";
+    public const string DemoAssetRemove = "demo-asset-remove";
 }

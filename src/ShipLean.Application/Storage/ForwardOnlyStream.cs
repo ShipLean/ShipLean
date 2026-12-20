@@ -1,4 +1,4 @@
-namespace ShipLean.Application.Features.WorkItemDetails.Attachments;
+namespace ShipLean.Application.Storage;
 
 // A stream that is read forward, asynchronously, and nothing else: no seeking, no writing, no synchronous reads. Its reader overrides ReadAsync.
 public abstract class ForwardOnlyStream : Stream

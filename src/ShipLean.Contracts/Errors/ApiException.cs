@@ -27,6 +27,8 @@ public sealed class ApiException(string code, string message) : Exception(messag
 
     public static ApiException Conflict(string message) => new(ApiErrorCodes.Conflict, message);
 
+    public static ApiException Conflict(string message, string field) => new(ApiErrorCodes.Conflict, message) { Field = field };
+
     public static ApiException Validation(string message) => new(ApiErrorCodes.Validation, message);
 
     public static ApiException Validation(string message, string field) => new(ApiErrorCodes.Validation, message) { Field = field };
