@@ -45,7 +45,15 @@ for (const state of states) {
         detail.session.connectionName,
       );
       await expect(panel(page)).toContainText(`Started ${detail.session.startedLabel}`);
-      await expect(panel(page)).toContainText(detail.actsAsName);
+      if (state === 'needsInput') {
+        // A run that waits says since when and not as whom, as the mock-up does (RunSessionLine.spec.tsx has the words).
+        await expect(panel(page)).toContainText(
+          `waiting since ${detail.session.lastActivityLabel}`,
+        );
+        await expect(panel(page).getByTestId(ids.runSession)).not.toContainText(detail.actsAsName);
+      } else {
+        await expect(panel(page)).toContainText(detail.actsAsName);
+      }
       if (detail.session.endedLabel !== null) {
         await expect(panel(page)).toContainText(`ended ${detail.session.endedLabel}`);
       }

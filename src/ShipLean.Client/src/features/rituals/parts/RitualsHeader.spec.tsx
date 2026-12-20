@@ -89,3 +89,15 @@ test('RitualsHeader_WhenOnlyATitle_ShouldShowNoSubtitleOrButtons', async ({ moun
   await expect(page.getByTestId(ids.pageTitle)).toHaveText('New ritual');
   await expect(page.getByTestId(ids.pageSubtitle)).toHaveCount(0);
 });
+
+test('RitualsHeader_WhenTheTitleIsOneLineWithAButton_ShouldBe51PxTallLikeTheMockUp', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await mount(<RitualsHeader title="Rituals" actions={buttons} />);
+
+  // 11 px above and below the 28 px button, and the 1 px border: the border sits at 88 to 89 under the 38 px top bar.
+  const bar = (await page.getByTestId(ids.header).boundingBox())!;
+  expect(bar.height).toBe(51);
+});

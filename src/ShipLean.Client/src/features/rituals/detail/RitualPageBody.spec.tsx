@@ -319,7 +319,7 @@ test('RitualPage_AtDesktopWidth_ShouldRunTheRailToTheBottomOfTheWindow', async (
   await mountComponent(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
-  const rail = (await page.getByTestId(ids.railSchedule).locator('xpath=..').boundingBox())!;
+  const rail = (await page.getByTestId(ids.rail).boundingBox())!;
   expect(rail.y + rail.height).toBeGreaterThanOrEqual(900 - 1);
 });
 
@@ -331,7 +331,7 @@ test('RitualPage_AtDesktopWidth_ShouldDrawTheRailLikeTheFormsWithNoBackgroundOfI
   await mountComponent(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
-  const rail = page.getByTestId(ids.railSchedule).locator('xpath=..');
+  const rail = page.getByTestId(ids.rail);
   expect((await rail.boundingBox())!.width).toBe(268);
   expect(await rail.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
     'rgba(0, 0, 0, 0)',

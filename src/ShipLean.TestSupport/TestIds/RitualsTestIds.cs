@@ -9,6 +9,7 @@ public static class RitualsTestIds
     public const string RitualPage = "page-ritual";
     public const string RitualNewPage = "page-ritual-new";
     public const string RitualEditPage = "page-ritual-edit";
+    public const string Header = "rituals-header";
     public const string PageTitle = "rituals-page-title";
     public const string PageSubtitle = "rituals-page-subtitle";
     public const string Disabled = "rituals-disabled";
@@ -24,6 +25,9 @@ public static class RitualsTestIds
     public const string RowNext = "rituals-row-next";
     public const string RowNextUtc = "rituals-row-next-utc";
     public const string RowLastRun = "rituals-row-last-run";
+    public const string RowLastRunLine = "rituals-row-last-run-line";
+    public const string RowLastRunText = "rituals-row-last-run-text";
+    public const string RowLastRunTime = "rituals-row-last-run-time";
     public const string ZoneNote = "rituals-zone-note";
     public const string Empty = "rituals-empty";
     public const string Starter = "rituals-starter";
@@ -53,9 +57,13 @@ public static class RitualsTestIds
     public const string RunStartedBy = "ritual-run-started-by";
     public const string RunTook = "ritual-run-took";
     public const string RunPanel = "ritual-run-panel";
+    public const string RunArea = "ritual-run-area";
+    public const string RunsHead = "ritual-runs-head";
+    public const string PromptHead = "ritual-prompt-head";
     public const string RunLoading = "ritual-run-loading";
     public const string RunError = "ritual-run-error";
     public const string RunRetry = "ritual-run-retry";
+    public const string RunSession = "ritual-run-session";
     public const string RunActivity = "ritual-run-activity";
     public const string RunClosing = "ritual-run-closing";
     public const string RunQuestion = "ritual-run-question";
@@ -65,6 +73,7 @@ public static class RitualsTestIds
     public const string RunStop = "ritual-run-stop";
     public const string RunStopConfirm = "ritual-run-stop-confirm";
     public const string RunActionError = "ritual-run-action-error";
+    public const string Rail = "ritual-rail";
     public const string RailSchedule = "ritual-rail-schedule";
     public const string RailNextRuns = "ritual-rail-next-runs";
     public const string RailRunsAs = "ritual-rail-runs-as";

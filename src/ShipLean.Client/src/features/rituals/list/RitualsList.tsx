@@ -73,7 +73,7 @@ export function RitualsList({ project }: { project: ProjectDto }) {
           <RitualsTable project={project} list={list} />
           <p
             data-testid={ritualsTestIds.zoneNote}
-            className="m-0 text-[length:var(--text-md)] text-ink-muted"
+            className="m-0 text-[length:var(--text-sm)] text-ink-muted touch:text-[length:var(--text-md)]"
           >
             {`Times are in your time zone, ${list.zoneLabel}.`}
           </p>
@@ -89,7 +89,7 @@ export function RitualsList({ project }: { project: ProjectDto }) {
 function HeaderActions({ project, canManage }: { project: ProjectDto; canManage: boolean }) {
   if (!canManage) {
     return (
-      <span className="text-[length:var(--text-md)] text-ink-muted touch:hidden">
+      <span className="text-[length:var(--text-sm)] text-ink-muted touch:hidden">
         Project admins can add and change rituals.
       </span>
     );
@@ -110,14 +110,14 @@ function RitualsTable({ project, list }: { project: ProjectDto; list: RitualList
     'h-[30px] border-b border-edge px-2.5 text-left text-[length:var(--text-xs)] font-medium whitespace-nowrap text-ink-muted first:pl-3.5';
   return (
     <div className="overflow-hidden rounded-lg border border-edge bg-panel">
-      <table className="w-full table-fixed border-collapse text-[length:var(--text-md)] touch:block">
+      <table className="w-full table-fixed border-collapse text-[length:var(--text-base)] touch:block touch:text-[length:var(--text-md)]">
         <thead className="touch:hidden">
           <tr>
             <th className={`${head} w-[27%]`}>Ritual</th>
             <th className={`${head} w-[17%]`}>Runs</th>
             <th className={`${head} w-[14%]`}>Next</th>
             <th className={head}>Last run</th>
-            <th className={`${head} w-[72px]`}>On</th>
+            <th className={`${head} w-[52px]`}>On</th>
           </tr>
         </thead>
         <tbody className="touch:block">
@@ -214,9 +214,22 @@ function RitualRow({
             >
               <RunStateChip state={lastRun.state} />
             </Link>
-            <span className="flex min-w-0 items-start gap-1 pt-px text-[length:var(--text-sm)] leading-[1.4]">
-              <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{lastRun.text}</span>
-              <span className="flex-none whitespace-nowrap text-ink-muted">{lastRun.atLabel}</span>
+            <span
+              data-testid={ritualsTestIds.rowLastRunLine}
+              className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1 pt-px text-[length:var(--text-sm)] leading-[1.4]"
+            >
+              <span
+                data-testid={ritualsTestIds.rowLastRunText}
+                className="line-clamp-2 max-w-full min-w-0 [overflow-wrap:anywhere]"
+              >
+                {lastRun.text}
+              </span>
+              <span
+                data-testid={ritualsTestIds.rowLastRunTime}
+                className="flex-none whitespace-nowrap text-ink-muted"
+              >
+                {lastRun.atLabel}
+              </span>
             </span>
           </div>
         )}

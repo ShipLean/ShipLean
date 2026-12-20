@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { MountResult } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import type { RitualListDto } from '@shiplean/core/api/rituals';
+import { ritualsList } from '../../../pages/screenshots/fixtures/rituals';
 import { stubRituals } from '../ct/stubRituals';
 import {
   listWithLongName,
@@ -357,4 +358,55 @@ test('RitualsList_WhenTheLastRunHasAParagraphOf2000Characters_ShouldCutItAfterTw
 
   await expectLastRunCutAfterTwoLines(page);
   await noSidewaysScroll(page);
+});
+
+test('RitualsList_WhenTheLastRunIsShort_ShouldPutTheTimeOnTheTextsLine', async ({
+  mount,
+  page,
+}) => {
+  await show(mount, page);
+
+  const cell = rowOf(page, running.id).getByTestId(ids.rowLastRun);
+  const cut = (await cell.getByTestId(ids.rowLastRunText).boundingBox())!;
+  const time = (await cell.getByTestId(ids.rowLastRunTime).boundingBox())!;
+  const parts = {
+    textTop: cut.y,
+    textRight: cut.x + cut.width,
+    timeTop: time.y,
+    timeLeft: time.x,
+  };
+  // The same line, after the text.
+  expect(Math.abs(parts.timeTop - parts.textTop)).toBeLessThan(4);
+  expect(parts.timeLeft).toBeGreaterThanOrEqual(parts.textRight);
+});
+
+test('RitualsList_WhenTheLastRunIsTwoLines_ShouldShowItWholeAndNeverNarrowItForTheTime', async ({
+  mount,
+  page,
+}) => {
+  await show(mount, page, ritualsList);
+
+  const cell = rowOf(page, completed.id).getByTestId(ids.rowLastRun);
+  const row = (await cell.getByTestId(ids.rowLastRunLine).boundingBox())!;
+  const box = (await cell.getByTestId(ids.rowLastRunText).boundingBox())!;
+  const time = (await cell.getByTestId(ids.rowLastRunTime).boundingBox())!;
+  const cutFacts = await cell.getByTestId(ids.rowLastRunText).evaluate((cut) => ({
+    whole: cut.scrollHeight <= cut.clientHeight,
+    text: cut.textContent,
+    lines: cut.getBoundingClientRect().height / parseFloat(getComputedStyle(cut).lineHeight),
+  }));
+  const parts = {
+    ...cutFacts,
+    rowWidth: row.width,
+    boxWidth: box.width,
+    under: time.y >= box.y + box.height - 1,
+    after: time.x >= box.x + box.width && time.y < box.y + box.height,
+  };
+  expect(parts.text).toBe('3 packages behind. Opened pull request #482 with the two safe updates.');
+  expect(parts.whole).toBe(true);
+  expect(parts.lines).toBeLessThanOrEqual(2.05);
+  // The time is under the text or after it. With the time under, the text has the whole width; with it after, the text is one line.
+  expect(parts.under || parts.after).toBe(true);
+  if (parts.under) expect(parts.boxWidth).toBeGreaterThanOrEqual(parts.rowWidth - 1);
+  else expect(parts.lines).toBeLessThan(1.5);
 });

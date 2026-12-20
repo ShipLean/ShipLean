@@ -175,8 +175,13 @@ export function RitualRuns({
       data-testid={ids.runs}
       className="min-w-0 overflow-hidden rounded-[8px] border border-edge bg-panel"
     >
-      <header className="flex min-h-9 items-baseline gap-2 border-b border-edge px-[14px] py-1">
-        <h2 className="m-0 text-[length:var(--text-md)] leading-9 font-semibold text-ink">Runs</h2>
+      <header
+        data-testid={ids.runsHead}
+        className="flex min-h-9 items-center gap-2 border-b border-edge px-[14px] py-1 touch:items-baseline"
+      >
+        <h2 className="m-0 text-[length:var(--text-md)] font-semibold text-ink touch:leading-9">
+          Runs
+        </h2>
         {countText === null ? null : (
           <span
             data-testid={ids.runsCount}
@@ -212,7 +217,7 @@ function Row({
         data-testid={ids.runRow}
         aria-expanded={open}
         onClick={onToggle}
-        className={`cursor-pointer border-b border-edge/60 hover:bg-signal-soft/55 touch:grid touch:grid-cols-[minmax(0,1fr)_auto] touch:gap-x-[10px] touch:gap-y-[3px] touch:border-edge touch:px-3 touch:py-[10px] ${open ? 'bg-signal-soft/45' : ''}`}
+        className={`cursor-pointer border-b border-edge/60 hover:bg-signal-soft/55 touch:grid touch:grid-cols-[minmax(0,1fr)_auto] touch:gap-x-[10px] touch:gap-y-[3px] touch:border-edge touch:px-3 touch:py-[10px] ${open ? 'border-b-0 bg-signal-soft/45 touch:border-b' : ''}`}
       >
         <td className="h-10 py-[5px] pr-[10px] pl-[14px] align-middle whitespace-nowrap touch:col-start-1 touch:row-start-1 touch:h-auto touch:p-0">
           <button
@@ -247,8 +252,13 @@ function Row({
         </td>
       </tr>
       {open ? (
-        <tr className="touch:block">
-          <td colSpan={5} className="px-[14px] pt-0 pb-[10px] touch:block touch:px-[10px]">
+        <tr className="touch:block [&:last-child>td]:border-b-0">
+          {/* The tint of the selected row runs on around the card (the design's `.open > td`). */}
+          <td
+            data-testid={ids.runArea}
+            colSpan={5}
+            className="border-b border-edge/60 bg-signal-soft/45 px-[14px] pt-0 pb-[14px] touch:block touch:bg-transparent touch:px-[10px] touch:pb-[10px]"
+          >
             {panel}
           </td>
         </tr>
