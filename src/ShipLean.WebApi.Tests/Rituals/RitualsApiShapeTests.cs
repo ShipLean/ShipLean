@@ -1,5 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ShipLean.Application.Features.Rituals.Views;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.TestSupport;
@@ -22,6 +25,9 @@ public class RitualsApiShapeTests : ApiFixture
     private const string PutBody = """{"name":"Nightly dependency check","prompt":"Check this repository for outdated and vulnerable packages.","schedule":{"kind":"daysOfWeek","time":"02:00","days":[1,2,3,4,5],"dayOfMonth":null,"everyHours":null,"cron":null},"connectionId":null,"enabled":true}""";
 
     private Guid _off;
+
+    // The views answer from the pinned fixtures, as the temporary views did, because the real ones read rows and labels of the day (Rituals/Views tests them).
+    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.Replace(ServiceDescriptor.Scoped<IRitualViews, FixtureRitualViews>());
 
     // The route, its HTTP method, its path after api/projects/{projectId}/, its body, the status it answers and what it answers (a fixture or a literal).
     public sealed record Route(string Name, string Method, string Path, string? Body, HttpStatusCode Status, string? Answer, bool Admin)
