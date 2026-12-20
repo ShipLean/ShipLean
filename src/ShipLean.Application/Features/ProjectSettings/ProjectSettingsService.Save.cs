@@ -105,8 +105,18 @@ public sealed partial class ProjectSettingsService
             TrackDesignReviewSetting(projectId, general.DesignReviewEnabled ?? current.DesignReviewEnabled, surface);
         }
 
+        if (general.RitualsEnabled != current.RitualsEnabled)
+        {
+            TrackRitualsSetting(projectId, general.RitualsEnabled ?? current.RitualsEnabled, surface);
+        }
+
         return saved;
     }
+
+    private void TrackRitualsSetting(Guid projectId, bool enabled, UsageSurface surface)
+        => usage.Track(new UsageEvent(
+            UsageEventNames.RitualsSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
+            surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Enabled] = enabled }));
 
     private void TrackDesignReviewSetting(Guid projectId, bool enabled, UsageSurface surface)
         => usage.Track(new UsageEvent(

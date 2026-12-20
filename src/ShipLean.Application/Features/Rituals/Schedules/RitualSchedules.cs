@@ -1,0 +1,16 @@
+using ShipLean.Contracts.Rituals;
+
+namespace ShipLean.Application.Features.Rituals.Schedules;
+
+// TODO: replaced by the schedule code, which converts the picker to one UTC cron and back.
+public sealed class RitualSchedules : IRitualSchedules
+{
+    public RitualSchedulePreview Preview(RitualSchedule schedule, DateTimeOffset now, TimeZoneInfo zone)
+        => throw new NotImplementedException("No route reaches the schedules yet.");
+
+    public RitualSchedule Read(string cron, DateTimeOffset now, TimeZoneInfo zone)
+        => throw new NotImplementedException("No route reaches the schedules yet.");
+
+    public string Describe(string cron, DateTimeOffset now, TimeZoneInfo zone)
+        => throw new NotImplementedException("No route reaches the schedules yet.");
+}
