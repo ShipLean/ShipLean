@@ -13,6 +13,7 @@ public class BlobWritersTests
     private static readonly string[] FreshKeyWriters =
     [
         "AttachmentStore",
+        "DemoAssetWrites",
         "DemoLogoUpload",
         "OpenGraphSource",
         "ProfileEndpoints",
