@@ -142,6 +142,12 @@ public static class ActionUsageMap
             "UsersAdmin.SetInstanceAdmin",
             "UsersAdmin.Unlock");
         Add(ActionUsage.Track(UsageEventNames.InstanceSearchReindexed), "SearchAdmin.Reindex");
+        Add(ActionUsage.Track(UsageEventNames.RitualSaved), "Rituals.Create", "Rituals.Update");
+        Add(ActionUsage.Track(UsageEventNames.RitualSwitched), "Rituals.SetEnabled");
+        Add(ActionUsage.Track(UsageEventNames.RitualRunOpened), "RitualRuns.Seen");
+        Add(ActionUsage.Track(UsageEventNames.RitualRunAnswered), "RitualRuns.Reply");
+        Add(ActionUsage.Track(UsageEventNames.RitualRunStopped), "RitualRuns.Stop");
+        Add(ActionUsage.SelfEmitted, "Rituals.RunNow");
         Add(ActionUsage.Track(UsageEventNames.BackupSettingsSaved), "Backups.Put");
         Add(ActionUsage.Track(UsageEventNames.BackupConnectionTested), "Backups.Test");
         Add(ActionUsage.Track(UsageEventNames.BackupRunStarted), "Backups.Run");
@@ -212,7 +218,8 @@ public static class ActionUsageMap
             "FeatureSlug.Check",
             "BacklogWrites.Duplicates",
             "Analytics.Test",
-            "Backups.CronPreview");
+            "Backups.CronPreview",
+            "Rituals.SchedulePreview");
         Add(
             ActionUsage.Untracked(Noise),
             "Preferences.Get",
@@ -247,6 +254,12 @@ public static class ActionUsageMap
             "AgentSession.Sessions",
             "Analytics.Get",
             "Backups.Get",
+            "Rituals.List",
+            "Rituals.Mark",
+            "Rituals.Form",
+            "Rituals.Get",
+            "RitualRuns.List",
+            "RitualRuns.Get",
             "Auth.Instance",
             "GoogleSignIn.Start",
             "BoardSettings.Get",

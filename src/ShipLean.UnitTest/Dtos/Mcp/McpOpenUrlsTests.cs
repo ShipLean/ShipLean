@@ -57,6 +57,17 @@ public class McpOpenUrlsTests
     }
 
     [Test]
+    public void RitualRun_ShouldPointAtTheRitualWithTheRunOpen()
+    {
+        var ritual = Guid.Parse("0000000f-0000-4000-8001-000000000001");
+        var run = Guid.Parse("0000000f-0000-4000-8002-000000000002");
+        var pattern = RoutePatterns()["ritual"].Replace(":key", "SHIP", StringComparison.Ordinal).Replace(":ritualId", ritual.ToString(), StringComparison.Ordinal);
+
+        McpOpenUrls.RitualRun(Base, "SHIP", ritual, run).ShouldBe($"https://planner.example.com{pattern}?run={run}");
+        Regex.IsMatch(RoutesTs(), @"pattern: '/p/:key/rituals/:ritualId',\s*query: \['run'").ShouldBeTrue();
+    }
+
+    [Test]
     public void Planning_ShouldBeTheStoriesBacklogInPlanningMode()
     {
         var patterns = RoutePatterns();

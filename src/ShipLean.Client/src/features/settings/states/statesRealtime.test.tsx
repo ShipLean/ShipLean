@@ -45,6 +45,7 @@ const settings: ProjectSettingsDto = {
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
   },
   members: [],
   sprints: { velocityWindow: 3, velocityOverride: null },

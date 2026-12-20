@@ -28,6 +28,8 @@ export interface ProjectSummaryDto {
   designEnabled: boolean;
   /** Design review is on for the project: the effective value (Design on AND the review switch on), so it is false while Design is off (C#: ProjectSummaryDto.DesignReviewEnabled). */
   designReviewEnabled: boolean;
+  /** Rituals is turned on for the project (C#: ProjectSummaryDto.RitualsEnabled). */
+  ritualsEnabled: boolean;
 }
 
 export interface ProjectDto {
@@ -90,6 +92,8 @@ export interface ProjectGeneralSettings {
   designEnabled: boolean;
   /** The project's design review switch. Inert while Design is off. */
   designReviewEnabled: boolean;
+  /** The project's Rituals switch. Turning it on needs a live agent connection. */
+  ritualsEnabled: boolean;
 }
 
 /** How the project names the sprints it makes by default; changing it renames nothing. */
@@ -126,6 +130,8 @@ export interface ProjectGeneralPut {
   designEnabled?: boolean | null;
   /** Null (or left out) keeps the saved switch. */
   designReviewEnabled?: boolean | null;
+  /** Null (or left out) keeps the saved switch. */
+  ritualsEnabled?: boolean | null;
 }
 
 export interface MemberPut {

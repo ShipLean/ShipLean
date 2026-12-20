@@ -19,6 +19,7 @@ import {
   inspectionRoutes,
   meetingsRoutes,
   retrosRoutes,
+  ritualsRoutes,
   sprintsRoutes,
 } from './sections';
 import { InspectionSubmenu } from './InspectionSubmenu';
@@ -29,6 +30,7 @@ import { DesignSubmenu } from './DesignSubmenu';
 import { meetingsTestIds } from '../../meetings/testIds';
 import { MeetingsIcon } from './MeetingsIcon';
 import { RetrosSubmenu } from './RetrosSubmenu';
+import { RitualsMenuItem } from './RitualsMenuItem';
 import { SprintsSubmenu } from './SprintsSubmenu';
 
 // The frame's left side: the ShipLean mark, the project button and its picker, the sections of the project and the
@@ -210,6 +212,9 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
           >
             Ways of working
           </NavItem>
+          {project?.ritualsEnabled ? (
+            <RitualsMenuItem projectId={project.id} projectKey={key} active={is(ritualsRoutes)} />
+          ) : null}
           <NavItem
             icon="⇪"
             testId={ids.navJiraImport}

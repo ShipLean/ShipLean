@@ -31,12 +31,16 @@
 //     /p/:key/retros/insights     Retrospective insights  ?view=themes|actions|impact&range=6|3|all|w6|w12
 //     /p/:key/meetings            Meetings list  ?from=&to=&attendee=&unlinked=&words= (only when the project has Meetings on)
 //     /p/:key/meetings/:meetingKey   one meeting, meetingKey like SHIP-2400 (/items/:itemKey of a meeting redirects here)
+//     /p/:key/rituals             Rituals list (only when the project has Rituals on)
+//     /p/:key/rituals/new         a new ritual  ?starter=dependencyCheck|stalePullRequests|backlogTidy
+//     /p/:key/rituals/:ritualId   one ritual and its runs  ?run=<runId> (the run open)
+//     /p/:key/rituals/:ritualId/edit   the ritual's form
 //     /p/:key/design/mockups     Design › Mock-ups: every Feature's marked screens  ?label=proposed|inProgress|shipped|dropped (only when the project has Design on)
 //     /p/:key/design/mockups/:itemKey   one Feature's mock-ups  ?file=<name>&view=page|pictures
 //     /p/:key/inspection          Inspection (desktop only)  ?view=overview|leadtime|period|quality|json&range=&cut=&p=&select=&tab=tasks|features
 //     /p/:key/ways-of-working     Ways of working: the project's agent prompts  ?prompt=<key> (the prompt open, like planReviewer)
 //     /p/:key/import              Jira import
-//     /p/:key/settings/:tab       tab: general | states | members | sprints | integrations | demos | inspection
+//     /p/:key/settings/:tab       tab: general | states | members | sprints | integrations | demos | inspection | rituals
 //                                 (/p/:key/settings/prompts, the old Prompts tab, redirects to Ways of working keeping ?prompt=)
 //     /p/:key/settings            the settings index on a phone (each pane a sub-page); above 900px it goes to General
 //   The three backlogs also take ?new=epic|feature|story|bug|action: the new-item row (or dialog) open with that type, see newItemPath.
@@ -67,6 +71,7 @@ export const projectSettingsTabs = [
   'integrations',
   'demos',
   'inspection',
+  'rituals',
 ] as const;
 export type ProjectSettingsTab = (typeof projectSettingsTabs)[number];
 
@@ -79,6 +84,7 @@ export const projectSettingsTabLabels: Record<ProjectSettingsTab, string> = {
   integrations: 'Integrations',
   demos: 'Demos',
   inspection: 'Inspection',
+  rituals: 'Rituals',
 };
 
 export const instanceSettingsTabs = [
@@ -130,6 +136,10 @@ export interface RouteParams {
   retroInsights: ProjectParams;
   meetings: ProjectParams;
   meeting: ProjectParams & { meetingKey: string };
+  rituals: ProjectParams;
+  ritualNew: ProjectParams;
+  ritual: ProjectParams & { ritualId: string };
+  ritualEdit: ProjectParams & { ritualId: string };
   designOverview: ProjectParams;
   designTokens: ProjectParams;
   designMockups: ProjectParams;
@@ -217,6 +227,9 @@ export interface RouteQuery {
   attendee?: string;
   unlinked?: string;
   words?: string;
+  // Rituals: the starter a new ritual opens with (dependencyCheck, stalePullRequests or backlogTidy), and the run open on a ritual.
+  starter?: string;
+  run?: string;
 }
 
 interface RouteDef<I extends RouteId> {
@@ -419,6 +432,33 @@ const routeDefs: { [I in RouteId]: RouteDef<I> } = {
     crumbs: (p) => ['Meetings', p.meetingKey],
   },
   // Design: Overview and Tokens read the project's design system; Mock-ups (SHIP-2473) are the list and one Feature's viewer.
+  // Rituals (SHIP-2676): the list, a new ritual, one ritual with its runs, and its form. `ritualNew` comes before `ritual`, so
+  // "new" is never read as a ritual's id.
+  rituals: {
+    pattern: '/p/:key/rituals',
+    query: ['item'],
+    installLevel: false,
+    crumbs: () => ['Rituals'],
+  },
+  ritualNew: {
+    pattern: '/p/:key/rituals/new',
+    query: ['starter', 'item'],
+    installLevel: false,
+    crumbs: () => ['Rituals', 'New ritual'],
+  },
+  // The ritual crumb says "Ritual" until a page that knows the name replaces it.
+  ritual: {
+    pattern: '/p/:key/rituals/:ritualId',
+    query: ['run', 'item'],
+    installLevel: false,
+    crumbs: () => ['Rituals', 'Ritual'],
+  },
+  ritualEdit: {
+    pattern: '/p/:key/rituals/:ritualId/edit',
+    query: ['item'],
+    installLevel: false,
+    crumbs: () => ['Rituals', 'Ritual', 'Edit'],
+  },
   designOverview: {
     pattern: '/p/:key/design',
     query: ['tier', 'item'],

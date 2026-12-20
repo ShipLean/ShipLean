@@ -33,7 +33,11 @@ The address of every screen is in `src/ShipLean.Client/src/routes.ts` (ids, path
 | Project | `taskboard` | `/p/:key/sprints/:sprintId/taskboard` | `settings` |
 | Project | `jiraImport` | `/p/:key/import` | |
 | Project | `waysOfWorking` | `/p/:key/ways-of-working` (side menu, under Inspection and above Jira import; `/p/:key/settings/prompts` redirects here, keeping `prompt`) | `prompt` (a prompt key, `guide`, `planReviewer`…): the prompt open, set by picking a stage or chip, default the first |
-| Project | `projectSettings` | `/p/:key/settings/:tab` (general, states, members, sprints, integrations, demos, inspection) | `demos` takes `youtube` (pending, denied, error): where the browser lands after Google's consent screen, which the panel reads once and then removes |
+| Project | `rituals` | `/p/:key/rituals` (side menu, only while the project has Rituals on; the item carries the mark for runs that need an admin, see [rituals.md](rituals.md#the-mark-in-the-side-menu)) | |
+| Project | `ritualNew` | `/p/:key/rituals/new` | `starter` (the starter that fills the form) |
+| Project | `ritual` | `/p/:key/rituals/:ritualId` | `run` (the run open) |
+| Project | `ritualEdit` | `/p/:key/rituals/:ritualId/edit` | |
+| Project | `projectSettings` | `/p/:key/settings/:tab` (general, states, members, sprints, integrations, demos, inspection, rituals) | `demos` takes `youtube` (pending, denied, error): where the browser lands after Google's consent screen, which the panel reads once and then removes |
 
 An unknown address (under `/p/:key` or anywhere else, such as `/nowhere`), an unknown or inaccessible project key, a sprint id the project does not have and a tab that does not exist all show the not-found state (`pagesTestIds.notFound`).
 

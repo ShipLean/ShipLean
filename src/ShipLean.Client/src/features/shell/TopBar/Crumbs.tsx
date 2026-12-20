@@ -4,6 +4,8 @@ import { useLocation, useParams } from 'react-router-dom';
 import { projectByKeyQuery, sprintsQuery } from '../../../pages/projectQueries';
 import { crumbTrail, matchRoute, type RouteId } from '../../../routes';
 import { useTouchShell } from '../../../touch/useTouchShell';
+import { getRitual } from '@shiplean/core/api/rituals';
+import { ritualKeys } from '../../rituals/ritualQueries';
 import { attachmentMarkdownKey, fetchAttachmentMarkdown } from '../../feature/featureApi';
 import { shellTestIds as ids } from '../testIds';
 
@@ -88,12 +90,27 @@ export function Crumbs() {
     enabled: attachmentId !== undefined && attachmentProject.data !== undefined,
   });
   const fileName = attachmentId === undefined ? undefined : attachment.data?.attachment.name;
+  // The ritual page's last crumb is the ritual's name, read from the page's own query; it says "Ritual" until it loads.
+  const ritualParams =
+    route?.id === 'ritual' ? (route.params as { key: string; ritualId: string }) : undefined;
+  const ritualProject = useQuery({
+    ...projectByKeyQuery(ritualParams?.key ?? ''),
+    enabled: ritualParams !== undefined,
+  });
+  const ritualProjectId = ritualProject.data?.id ?? '';
+  const ritual = useQuery({
+    queryKey: ritualKeys.one(ritualProjectId, ritualParams?.ritualId ?? ''),
+    queryFn: () => getRitual(ritualProjectId, ritualParams?.ritualId ?? ''),
+    enabled: ritualParams !== undefined && ritualProject.data !== undefined,
+  });
+  const ritualName = ritualParams === undefined ? undefined : ritual.data?.name;
   const routeTrail = route
     ? crumbTrail(route.id, route.params as never, route.query)
     : [key ?? 'ShipLean'];
   const trail = routeTrail.map((crumb, index) => {
     if (index === 2 && sprintName !== undefined) return sprintName;
     if (index === routeTrail.length - 1 && fileName !== undefined) return fileName;
+    if (index === routeTrail.length - 1 && ritualName !== undefined) return ritualName;
     return crumb;
   });
   const { nav, cut } = useCutFromLeft(touch, trail);

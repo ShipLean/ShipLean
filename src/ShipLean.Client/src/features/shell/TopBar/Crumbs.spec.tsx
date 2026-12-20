@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { SHELL_PROJECT, SHELL_SPRINTS, stubShell } from '../../../pages/screenshots/shellStub';
+import { ritualFixtures } from '../../rituals/fixtures';
+import { stubRituals } from '../../rituals/ct/stubRituals';
 import { shellTestIds as ids } from '../testIds';
 import { Crumbs } from './Crumbs';
 
@@ -44,4 +46,39 @@ test('Crumbs_WhenSprintStillLoading_ShouldShowSprint', async ({ mount, page }) =
     body: JSON.stringify(SHELL_SPRINTS),
   });
   await expect(page.getByTestId(ids.crumb)).toHaveText(['SHIP', 'Sprints', sprint.name, 'Backlog']);
+});
+
+// SHIP-2780: the ritual page's last crumb is the ritual's name, and says "Ritual" until it loads.
+const ritual = ritualFixtures.ritual;
+
+test('Crumbs_WhenOnARitual_ShouldShowTheRitualName', async ({ mount, page }) => {
+  await stubShell(page);
+  await stubRituals(page);
+  await mount(<Crumbs />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
+
+  await expect(page.getByTestId(ids.crumb)).toHaveText(['SHIP', 'Rituals', ritual.name]);
+});
+
+test('Crumbs_WhenRitualStillLoading_ShouldShowRitual', async ({ mount, page }) => {
+  await stubShell(page);
+  let release: (route: Route) => void = () => undefined;
+  const held = new Promise<Route>((resolve) => (release = resolve));
+  await page.route(`**/api/projects/${SHELL_PROJECT.id}/rituals/${ritual.id}`, (route) =>
+    release(route),
+  );
+  await mount(<Crumbs />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
+  const route = await held;
+
+  await expect(page.getByTestId(ids.crumb)).toHaveText(['SHIP', 'Rituals', 'Ritual']);
+
+  await route.fulfill({ json: ritual });
+  await expect(page.getByTestId(ids.crumb)).toHaveText(['SHIP', 'Rituals', ritual.name]);
+});
+
+test('Crumbs_WhenOnARitualForm_ShouldKeepRitualAsTheMiddleCrumb', async ({ mount, page }) => {
+  await stubShell(page);
+  await stubRituals(page);
+  await mount(<Crumbs />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}/edit` } });
+
+  await expect(page.getByTestId(ids.crumb)).toHaveText(['SHIP', 'Rituals', 'Ritual', 'Edit']);
 });

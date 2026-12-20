@@ -33,3 +33,4 @@ export const designRoutes: readonly RouteId[] = [
   'designMockup',
 ];
 export const meetingsRoutes: readonly RouteId[] = ['meetings', 'meeting'];
+export const ritualsRoutes: readonly RouteId[] = ['rituals', 'ritualNew', 'ritual', 'ritualEdit'];

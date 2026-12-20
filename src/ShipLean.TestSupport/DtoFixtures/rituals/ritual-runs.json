@@ -1,0 +1,49 @@
+{
+  "runs": [
+    {
+      "id": "0193e000-0000-7000-8000-000000000102",
+      "state": "completed",
+      "reason": null,
+      "dueLabel": "Fri 18 Dec 02:00",
+      "text": "3 packages are behind. I opened pull request #482 with the two safe updates, and SHIP-432 covers the React Router 8 upgrade.",
+      "trigger": "schedule",
+      "startedByLabel": "Schedule",
+      "tookLabel": "14 min",
+      "unseen": false
+    },
+    {
+      "id": "0193e000-0000-7000-8000-000000000103",
+      "state": "completed",
+      "reason": null,
+      "dueLabel": "Thu 17 Dec 15:20",
+      "text": "Nothing is behind.",
+      "trigger": "manual",
+      "startedByLabel": "Priya, Run now",
+      "tookLabel": "6 min",
+      "unseen": false
+    },
+    {
+      "id": "0193e000-0000-7000-8000-000000000104",
+      "state": "skipped",
+      "reason": "missed",
+      "dueLabel": "Thu 17 Dec 02:00",
+      "text": "ShipLean was down until 09:10, past the 6-hour limit for a late start.",
+      "trigger": "schedule",
+      "startedByLabel": "Schedule",
+      "tookLabel": null,
+      "unseen": false
+    },
+    {
+      "id": "0193e000-0000-7000-8000-000000000105",
+      "state": "failed",
+      "reason": null,
+      "dueLabel": "Tue 15 Dec 02:00",
+      "text": "The agent connection didn't take the job: 503 Service Unavailable.",
+      "trigger": "schedule",
+      "startedByLabel": "Schedule",
+      "tookLabel": null,
+      "unseen": true
+    }
+  ],
+  "nextBefore": "0193e000-0000-7000-8000-000000000105"
+}

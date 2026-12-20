@@ -40,6 +40,7 @@ const projects: ProjectSummaryDto[] = [
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
   },
 ];
 

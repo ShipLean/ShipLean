@@ -1,0 +1,14 @@
+{
+  "name": "Nightly dependency check",
+  "prompt": "Check this repository for outdated and vulnerable packages.",
+  "schedule": {
+    "kind": "daysOfWeek",
+    "time": "02:00",
+    "days": [1, 2, 3, 4, 5],
+    "dayOfMonth": null,
+    "everyHours": null,
+    "cron": null
+  },
+  "connectionId": null,
+  "enabled": true
+}

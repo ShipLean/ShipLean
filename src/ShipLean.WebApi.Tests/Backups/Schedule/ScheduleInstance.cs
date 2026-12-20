@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
-using ShipLean.Application.Features.Backups.Cron;
+using ShipLean.Application.Cron;
+using ShipLean.Contracts.Cron;
 using ShipLean.Application.Features.Backups.Modules;
 using ShipLean.Application.Features.Backups.Runs;
 using ShipLean.Application.Features.Backups.Schedule;
