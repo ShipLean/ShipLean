@@ -7,11 +7,11 @@ namespace ShipLean.Application.Features.Rituals.Schedules;
 public sealed class RitualSchedules(ICronSchedule cron) : IRitualSchedules
 {
     public RitualSchedulePreview Preview(RitualSchedule schedule, DateTimeOffset now, TimeZoneInfo zone)
-        => throw new NotImplementedException("No route reaches the schedules yet.");
+        => throw new NotImplementedException($"No route reaches the schedules yet ({cron.GetType().Name}).");
 
     public RitualSchedule Read(string cron, DateTimeOffset now, TimeZoneInfo zone)
-        => throw new NotImplementedException("No route reaches the schedules yet.");
+        => throw new NotImplementedException($"No route reaches the schedules yet ({cron.GetType().Name}).");
 
     public string Describe(string cron, DateTimeOffset now, TimeZoneInfo zone)
-        => throw new NotImplementedException("No route reaches the schedules yet.");
+        => throw new NotImplementedException($"No route reaches the schedules yet ({cron.GetType().Name}).");
 }

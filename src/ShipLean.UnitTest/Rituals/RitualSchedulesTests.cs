@@ -257,7 +257,7 @@ public class RitualSchedulesTests
     {
         var schedules = Schedules();
 
-        schedules.Read("0 19 27 * *", Now, Bangkok).ShouldBeEquivalentTo(Monthly("02:00", 28).Kind == RitualScheduleKind.Monthly ? Custom("0 19 27 * *") : null);
+        schedules.Read("0 19 27 * *", Now, Bangkok).ShouldBeEquivalentTo(Custom("0 19 27 * *"));
         schedules.Describe("0 19 27 * *", Now, Bangkok).ShouldBe("Day 28 of every month at 02:00");
     }
 
