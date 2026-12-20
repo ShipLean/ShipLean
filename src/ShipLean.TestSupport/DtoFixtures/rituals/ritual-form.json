@@ -1,0 +1,29 @@
+{
+  "zoneLabel": "Bangkok",
+  "defaultConnectionName": "agent-relay",
+  "connections": [
+    {
+      "id": "0193e000-0000-7000-8000-000000000201",
+      "name": "agent-relay"
+    },
+    {
+      "id": "0193e000-0000-7000-8000-000000000202",
+      "name": "docs-relay"
+    }
+  ],
+  "ritual": {
+    "id": "0193e000-0000-7000-8000-000000000002",
+    "name": "Nightly dependency check",
+    "prompt": "Check this repository for outdated and vulnerable packages.",
+    "schedule": {
+      "kind": "daysOfWeek",
+      "time": "02:00",
+      "days": [1, 2, 3, 4, 5],
+      "dayOfMonth": null,
+      "everyHours": null,
+      "cron": null
+    },
+    "connectionId": null,
+    "enabled": true
+  }
+}

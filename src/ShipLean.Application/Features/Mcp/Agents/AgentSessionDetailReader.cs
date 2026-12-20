@@ -13,22 +13,21 @@ namespace ShipLean.Application.Features.Mcp.Agents;
 public sealed class AgentSessionDetailReader(NpgsqlDataSource dataSource, IAgentDeliveryAttempts attempts)
 {
     // The session (it belongs to the item) or the item's newest; null when there is none.
-    public async Task<AgentSessionDetail?> ReadAsync(Guid itemId, string itemKey, Guid? session, string? before, int limit, CancellationToken cancellationToken)
+    public Task<AgentSessionDetail?> ReadAsync(Guid itemId, string itemKey, Guid? session, string? before, int limit, CancellationToken cancellationToken)
+        => ReadAsync(ItemSessionQuery, new { itemId, session }, itemKey, null, before, limit, cancellationToken);
+
+    // A ritual's session; null when the id is not one. The caller checked that the user is in the ritual's project.
+    public Task<AgentSessionDetail?> ReadRitualSessionAsync(Guid session, string ritual, string? before, int limit, CancellationToken cancellationToken)
+        => ReadAsync(RitualSessionQuery, new { session }, null, ritual, before, limit, cancellationToken);
+
+    private async Task<AgentSessionDetail?> ReadAsync(
+        string query, object arguments, string? itemKey, string? ritual, string? before, int limit, CancellationToken cancellationToken)
     {
         var cursor = ParseCursor(before);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var row = await connection.QuerySingleOrDefaultAsync<SessionRow>(new CommandDefinition(
-            """
-            SELECT s.id, c.name AS connection, s.state, s.created_at AS started, s.ended_at AS ended, s.end_reason AS endReason, s.end_detail AS endDetail,
-                   f.id AS runLogId, f.name AS runLogName, f.size_bytes AS runLogSizeBytes
-            FROM agent_session s
-            JOIN agent_connection c ON c.id = s.connection_id
-            LEFT JOIN attachment f ON f.id = s.run_log_attachment_id AND f.archived_at IS NULL
-            WHERE s.work_item_id = @itemId AND s.mode <> 'design' AND (@session::uuid IS NULL OR s.id = @session)
-            ORDER BY s.created_at DESC, s.id DESC
-            LIMIT 1
-            """,
-            new { itemId, session }, cancellationToken: cancellationToken));
+            query,
+            arguments, cancellationToken: cancellationToken));
         if (row is null)
         {
             return null;
@@ -62,11 +61,28 @@ public sealed class AgentSessionDetailReader(NpgsqlDataSource dataSource, IAgent
         return new AgentSessionDetail(
             new AgentSessionRow(row.Id, row.Connection, row.State, row.Started, row.Ended, row.EndReason, row.EndDetail),
             itemKey,
+            ritual,
             runLog,
             [.. shown.Select(ToActivity)],
             more ? CursorOf(row.Id, shown[^1]) : null,
             deliveries);
     }
+
+    private const string SessionSelect =
+        """
+        SELECT s.id, c.name AS connection, s.state, s.created_at AS started, s.ended_at AS ended, s.end_reason AS endReason, s.end_detail AS endDetail,
+               f.id AS runLogId, f.name AS runLogName, f.size_bytes AS runLogSizeBytes
+        FROM agent_session s
+        JOIN agent_connection c ON c.id = s.connection_id
+        LEFT JOIN attachment f ON f.id = s.run_log_attachment_id AND f.archived_at IS NULL
+        """;
+
+    private const string SessionOrder = "ORDER BY s.created_at DESC, s.id DESC LIMIT 1";
+
+    private const string ItemSessionQuery =
+        $"{SessionSelect} WHERE s.work_item_id = @itemId AND s.mode <> 'design' AND (@session::uuid IS NULL OR s.id = @session) {SessionOrder}";
+
+    private const string RitualSessionQuery = $"{SessionSelect} WHERE s.id = @session AND s.mode = 'ritual' {SessionOrder}";
 
     private static AgentSessionDetail.Activity ToActivity(ActivityRow a)
     {

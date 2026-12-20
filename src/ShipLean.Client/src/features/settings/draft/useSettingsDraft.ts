@@ -15,6 +15,14 @@ import {
   type FieldError,
 } from './model';
 
+function isRitualsEnabledRefusal(body: unknown): boolean {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    (body as { field?: unknown }).field === 'ritualsEnabled'
+  );
+}
+
 export type SaveResult = { ok: true } | { ok: false; errors: FieldError[] };
 
 // The one draft of every tab: edited in place, applied by one save, put back by discard. A newer saved document (a
@@ -45,18 +53,23 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
     }
   }
 
-  const errors = showErrors ? validate(draft, settings.states) : [];
+  // The server refuses the Rituals switch without a live agent connection with a `validation` error on that field: it is
+  // shown at the field, with the errors Save finds itself.
+  const [serverErrors, setServerErrors] = useState<FieldError[]>([]);
+  const errors = [...(showErrors ? validate(draft, settings.states) : []), ...serverErrors];
 
   const discard = () => {
     setDraft(base);
     setShowErrors(false);
     setSaveError(undefined);
+    setServerErrors([]);
     setStale(false);
   };
 
   // Resolves with the errors to jump to, or ok. A refusal from the server is `saveError`, shown as its own message.
   const save = async (): Promise<SaveResult> => {
     setSaveError(undefined);
+    setServerErrors([]);
     const result = parse(draft, settings.states);
     setShowErrors(true);
     if ('errors' in result) return { ok: false, errors: result.errors };
@@ -75,6 +88,13 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
       return { ok: true };
     } catch (failure) {
       if (!(failure instanceof ApiRequestError)) throw failure;
+      if (failure.code === 'validation' && isRitualsEnabledRefusal(failure.body)) {
+        const refused: FieldError[] = [
+          { tab: 'rituals', field: 'ritualsEnabled', message: failure.message },
+        ];
+        setServerErrors(refused);
+        return { ok: false, errors: refused };
+      }
       setSaveError(failure.message);
       return { ok: false, errors: [] };
     } finally {

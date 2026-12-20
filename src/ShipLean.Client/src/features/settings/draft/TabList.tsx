@@ -11,6 +11,7 @@ const TEST_IDS: Record<ProjectSettingsTab, string> = {
   integrations: settingsTestIds.tabIntegrations,
   demos: settingsTestIds.tabDemos,
   inspection: inspectionTestIds.settingsTabInspection,
+  rituals: settingsTestIds.tabRituals,
 };
 const ORDER: ProjectSettingsTab[] = [
   'general',
@@ -20,6 +21,7 @@ const ORDER: ProjectSettingsTab[] = [
   'integrations',
   'demos',
   'inspection',
+  'rituals',
 ];
 
 /** The settings panes as a column of tabs, at desktop only: at touch the index (SettingsIndex) lists them instead. */

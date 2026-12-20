@@ -30,6 +30,22 @@ public class GuideContentTests
     }
 
     [Test]
+    public void Guide_UiTasks_ShouldSayToAttachTheMockupToTheFeature()
+    {
+        var start = Guide.IndexOf("**UI tasks name their mock-up.**", StringComparison.Ordinal);
+        start.ShouldBeGreaterThan(-1);
+        var paragraph = Guide[start..Guide.IndexOf('\n', start)];
+
+        paragraph.ShouldContain("`attach_file`");
+        paragraph.ShouldContain("`read_attachment`");
+        paragraph.ShouldContain("`Mock-up:`");
+        paragraph.ShouldContain("Feature");
+        paragraph.ShouldContain("`design/`");
+        paragraph.ShouldContain("`Mock-up: none (no visual change)`");
+        paragraph.ShouldNotContain("merges before");
+    }
+
+    [Test]
     public void CodeReviewer_ShouldTellReviewerToLogReview()
     {
         var reviewer = PlanGuide.Read(PlanGuidePart.CodeReviewer);

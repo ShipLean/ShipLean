@@ -5,6 +5,7 @@ import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import { routePath, type ProjectSettingsTab } from '../../../routes';
 import { useTopBar } from '../../../touch/TopBar';
 import { useTouchShell } from '../../../touch/useTouchShell';
+import { RitualsSettings } from '../../rituals/settings/RitualsSettings';
 import { settingsTestIds } from '../testIds';
 import { GeneralTab } from './GeneralTab';
 import { MembersTab } from './MembersTab';
@@ -162,6 +163,9 @@ export function LoadedSettings({
           )}
           {tab === 'members' && <MembersTab {...tabProps} changedMembers={changedMembers} />}
           {tab === 'sprints' && <SprintsTab project={project} {...tabProps} />}
+          {tab === 'rituals' && (
+            <RitualsSettings project={project} saved={settings.general} {...tabProps} />
+          )}
           <SettingsDraftContext.Provider value={{ settings, focus: focusRequest, ...tabProps }}>
             {tab === 'states' && states}
             {tab === 'integrations' && integrations}

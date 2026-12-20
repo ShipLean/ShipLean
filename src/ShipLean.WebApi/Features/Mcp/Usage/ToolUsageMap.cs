@@ -58,6 +58,8 @@ public static class ToolUsageMap
         ["sprint_status"] = UsageEventNames.SprintStatusViewed,
         ["sprint_review"] = UsageEventNames.SprintReviewed,
         ["create_sprint_demo"] = UsageEventNames.SprintDemoCreated,
+        ["demo_assets"] = UsageEventNames.ProjectDemoAssetsListed,
+        ["save_demo_asset"] = UsageEventNames.ProjectDemoAssetMcpSaveCalled,
         ["log_retrospective"] = UsageEventNames.RetroPointAdded,
         ["list_retrospectives"] = UsageEventNames.RetroListed,
         ["decide_retro_actions"] = UsageEventNames.RetroActionsDecided,

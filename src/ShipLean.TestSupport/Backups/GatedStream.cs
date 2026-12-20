@@ -1,4 +1,4 @@
-using ShipLean.Application.Features.WorkItemDetails.Attachments;
+using ShipLean.Application.Storage;
 
 namespace ShipLean.TestSupport.Backups;
 

@@ -10,6 +10,7 @@ namespace ShipLean.Application.Features.AgentDispatch.Rendering;
 // implement one with Mode set to Demo (the demo prompt is its Guidance). Propose is set exactly when Mode is
 // Propose: the loader then builds an allowlisted input (AgentContextLoader.LoadProposeAsync) and the promptContext is AgentProposePromptContext.
 // In propose mode Repository is the GitHub issue's repository (rendered as shipleanRepository, not in promptContext) and Project.Name is blank.
+// Item is null only for a ritual session, whose Ritual says which ritual and run it is; every other mode has an item and no Ritual.
 // RunLogUrl is the session's one-use agent-log upload link (C10): RenderCreated adds it to the guidance as one line; null leaves the guidance as it is.
 public sealed record AgentContextInput(
     string SessionId,
@@ -18,7 +19,7 @@ public sealed record AgentContextInput(
     AgentUserInput Creator,
     AgentProjectInput Project,
     AgentRepositoryInput Repository,
-    AgentItemInput Item,
+    AgentItemInput? Item,
     AgentRelatedItemInput? Parent,
     AgentRelatedItemInput? Feature,
     IReadOnlyList<AgentCommentInput> Comments,
@@ -28,14 +29,18 @@ public sealed record AgentContextInput(
     IReadOnlyList<AgentRelatedItemInput>? Ancestors = null,
     AgentSessionMode Mode = AgentSessionMode.Implement,
     AgentProposeInput? Propose = null,
-    string? RunLogUrl = null)
+    string? RunLogUrl = null,
+    AgentRitualInput? Ritual = null)
 {
+    // Every mode but ritual has an item.
+    public AgentItemInput RequiredItem => Item ?? throw new InvalidOperationException("This session has no work item.");
+
     // A demo session works from the sprint data in its guidance alone. The demo item's comments and attachments are earlier runs' output
     // (an old script that says "slides only", a failed run's report), so they are left out and can't steer a new run.
     public AgentContextInput AsDemo()
-        => this with { Mode = AgentSessionMode.Demo, Comments = [], TriggerCommentId = null, Item = Item with { Attachments = [] } };
+        => this with { Mode = AgentSessionMode.Demo, Comments = [], TriggerCommentId = null, Item = RequiredItem with { Attachments = [] } };
 
     // A design session works from its batch alone: the item's comments and attachments are not sent (item comments never prompt it, D10).
     public AgentContextInput AsDesign()
-        => this with { Mode = AgentSessionMode.Design, Comments = [], TriggerCommentId = null, Item = Item with { Attachments = [] } };
+        => this with { Mode = AgentSessionMode.Design, Comments = [], TriggerCommentId = null, Item = RequiredItem with { Attachments = [] } };
 }

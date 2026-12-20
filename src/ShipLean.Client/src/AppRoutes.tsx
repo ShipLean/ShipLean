@@ -19,6 +19,10 @@ import { DesignOverviewPage } from './pages/DesignOverviewPage';
 import { DesignTokensPage } from './pages/DesignTokensPage';
 import { DesignMockupsPage } from './pages/DesignMockupsPage';
 import { MeetingsPage } from './pages/MeetingsPage';
+import { RitualEditPage } from './pages/RitualEditPage';
+import { RitualNewPage } from './pages/RitualNewPage';
+import { RitualPage } from './pages/RitualPage';
+import { RitualsPage } from './pages/RitualsPage';
 import { NewProjectPage } from './pages/NewProjectPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -92,6 +96,10 @@ export function AppRoutes() {
           <Route path={routePattern('retroInsights')} element={<RetroInsightsPage />} />
           <Route path={routePattern('meetings')} element={<MeetingsPage />} />
           <Route path={routePattern('meeting')} element={<MeetingPage />} />
+          <Route path={routePattern('rituals')} element={<RitualsPage />} />
+          <Route path={routePattern('ritualNew')} element={<RitualNewPage />} />
+          <Route path={routePattern('ritual')} element={<RitualPage />} />
+          <Route path={routePattern('ritualEdit')} element={<RitualEditPage />} />
           <Route path={routePattern('designOverview')} element={<DesignOverviewPage />} />
           <Route path={routePattern('designTokens')} element={<DesignTokensPage />} />
           <Route path={routePattern('designMockups')} element={<DesignMockupsPage />} />

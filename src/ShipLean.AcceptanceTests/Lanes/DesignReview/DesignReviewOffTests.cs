@@ -1,4 +1,5 @@
 using Npgsql;
+using ShipLean.AcceptanceTests.Harness;
 using ShipLean.AcceptanceTests.Pages.Design;
 using ShipLean.AcceptanceTests.Pages.Feature;
 using ShipLean.AcceptanceTests.Pages.WorkItem;
@@ -57,5 +58,14 @@ public class DesignReviewOffTests : DesignReviewSeededTest
         await Expect(Page.GetByTestId(DesignTestIds.MockupFrame)).ToBeVisibleAsync();
         await Expect(Page.GetByTestId(DesignReviewTestIds.Page)).ToHaveCountAsync(0);
         await Expect(Page.GetByTestId(DesignReviewTestIds.Panel)).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task DesignReviewOff_WhenTheAttachmentAddressIsOpened_ShouldShowThePlainPage()
+    {
+        await Page.GotoAsync($"{Links.WorkItem("SHIP", "SHIP-104")}/attachments/{SeedIds.DesignReview.Page}");
+
+        await Expect(new AttachmentPage(Page).HtmlScreen).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId(DesignReviewTestIds.Page)).ToHaveCountAsync(0);
     }
 }

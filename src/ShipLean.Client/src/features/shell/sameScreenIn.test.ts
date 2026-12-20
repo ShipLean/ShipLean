@@ -97,3 +97,13 @@ test('sameScreenIn_WhenInspection_ShouldKeepViewRangeAndCutAndDropTheSprint', ()
     ),
   ).toBe('/p/PAY/inspection?view=leadtime&range=quarter');
 });
+
+test('sameScreenIn_WhenRitualRoute_ShouldFallBackToTheRitualsList', () => {
+  for (const path of ['/p/SHIP/rituals/r-1', '/p/SHIP/rituals/r-1/edit']) {
+    expect(sameScreenIn(matchRoute(path, '?run=run-9'), 'PAY')).toBe('/p/PAY/rituals');
+  }
+  expect(sameScreenIn(matchRoute('/p/SHIP/rituals'), 'PAY')).toBe('/p/PAY/rituals');
+  expect(sameScreenIn(matchRoute('/p/SHIP/rituals/new', '?starter=backlogTidy'), 'PAY')).toBe(
+    '/p/PAY/rituals/new?starter=backlogTidy',
+  );
+});

@@ -27,6 +27,8 @@ public sealed class ApiException(string code, string message) : Exception(messag
 
     public static ApiException Conflict(string message) => new(ApiErrorCodes.Conflict, message);
 
+    public static ApiException Conflict(string message, string field) => new(ApiErrorCodes.Conflict, message) { Field = field };
+
     public static ApiException Validation(string message) => new(ApiErrorCodes.Validation, message);
 
     public static ApiException Validation(string message, string field) => new(ApiErrorCodes.Validation, message) { Field = field };
@@ -66,6 +68,8 @@ public sealed class ApiException(string code, string message) : Exception(messag
     public static ApiException BadSha(string message) => new(ApiErrorCodes.BadSha, message) { Field = "sha" };
 
     public static ApiException MeetingsDisabled(string message) => new(ApiErrorCodes.MeetingsDisabled, message);
+
+    public static ApiException RitualsDisabled(string message) => new(ApiErrorCodes.RitualsDisabled, message);
 
     public static ApiException DesignDisabled(string message) => new(ApiErrorCodes.DesignDisabled, message);
 

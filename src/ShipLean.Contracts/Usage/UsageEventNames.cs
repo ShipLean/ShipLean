@@ -211,6 +211,10 @@ public static class UsageEventNames
     public const string ProjectDemoSettingsChanged = "project_demo.settings_changed";
     public const string IssueIntakeSettingsChanged = "issue_intake.settings_changed";
     public const string ProjectDemoBrandChanged = "project_demo.brand_changed";
+    public const string ProjectDemoAssetChanged = "project_demo.asset_changed";
+    public const string ProjectDemoAssetsListed = "project_demo.assets_listed";
+    public const string ProjectDemoAssetMcpSaveCalled = "project_demo.asset_mcp_save_called";
+    public const string ProjectDemoAssetDownloaded = "project_demo.asset_downloaded";
     public const string ProjectYouTubeChanged = "project_youtube.changed";
     public const string BackupSettingsSaved = "backup.settings_saved";
     public const string BackupConnectionTested = "backup.connection_tested";
@@ -245,6 +249,16 @@ public static class UsageEventNames
     public const string DesignReviewSessionEnded = "design_review.session_ended";
     public const string DesignReviewRead = "design_review.read";
     public const string DesignReviewReplied = "design_review.replied";
+
+    // Rituals. ritual.run_started comes from the run starter for every run, scheduled or by Run now; a finished run needs no
+    // event of its own because agent_session.finished covers it.
+    public const string RitualSaved = "ritual.saved";
+    public const string RitualSwitched = "ritual.switched";
+    public const string RitualRunStarted = "ritual.run_started";
+    public const string RitualRunOpened = "ritual.run_opened";
+    public const string RitualRunAnswered = "ritual.run_answered";
+    public const string RitualRunStopped = "ritual.run_stopped";
+    public const string RitualsSettingChanged = "rituals.setting_changed";
 
     // System: the backup job emits it when a run ends, whatever started it.
     public const string BackupRunFinished = "backup.run_finished";

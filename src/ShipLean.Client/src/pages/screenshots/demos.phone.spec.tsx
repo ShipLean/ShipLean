@@ -1,7 +1,19 @@
 import { expect } from '@playwright/experimental-ct-react';
 import { demosTestIds as ids } from '../../features/demos/testIds';
 import type { SprintDemoDto } from '@shiplean/core/api/demos';
-import { demoSprints, demoStates, stubDemo, videoSettled } from './fixtures/demos';
+import {
+  assetsSettled,
+  demoSprints,
+  demoStates,
+  openAddDialog,
+  openEditDialog,
+  settingsStates,
+  stubAssetContent,
+  stubDemo,
+  stubDemoSettings,
+  videoSettled,
+} from './fixtures/demos';
+import { projectSettings } from './fixtures/workItemSettings';
 import { stubSprintFigures } from './fixtures/sprints';
 import { stubShell } from './shellStub';
 import type { Page } from './shoot';
@@ -64,7 +76,35 @@ const scrollTo = (testId: string) => async (page: Page) => {
   await expect(box).toBeInViewport();
 };
 
+// The Demos settings tab with the Assets panel (settings-demos-assets and its two dialogs, on a phone).
+const assetsShot = (name: string, act: (page: Page) => Promise<void>) => ({
+  name,
+  route: '/p/SHIP/settings/demos',
+  shell: true,
+  arrange: async (page: Page) => {
+    await stubShell(page);
+    await page.route('**/api/projects/p1/settings', (route) =>
+      route.fulfill({ json: projectSettings }),
+    );
+    await stubDemoSettings(page, settingsStates.withAssets);
+    await stubAssetContent(page);
+  },
+  ready: async (page: Page) => {
+    await expect(page.getByTestId(ids.demoAssetsPanel)).toBeVisible();
+  },
+  act,
+});
+
 phonePageShots([
+  assetsShot('settings-demos-assets', assetsSettled),
+  assetsShot('settings-demos-asset-add', async (page) => {
+    await assetsSettled(page);
+    await openAddDialog(page);
+  }),
+  assetsShot('settings-demos-asset-edit', async (page) => {
+    await assetsSettled(page);
+    await openEditDialog(page);
+  }),
   demoShot('sprint-demo-closable', demoStates.closable),
   demoShot('sprint-demo-none', demoStates.none),
   demoShot('sprint-demo-blocked', demoStates.blocked),

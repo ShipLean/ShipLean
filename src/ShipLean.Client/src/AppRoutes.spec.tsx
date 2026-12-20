@@ -11,6 +11,9 @@ import { settingsTestIds } from './features/settings/testIds';
 import { taskChangesTestIds } from './features/taskChanges/testIds';
 import { designTestIds } from './features/design/testIds';
 import { meetingsTestIds } from './features/meetings/testIds';
+import { ritualFixtures } from './features/rituals/fixtures';
+import { stubRituals } from './features/rituals/ct/stubRituals';
+import { ritualsTestIds } from './features/rituals/testIds';
 import { inspectionMetricsTestIds } from './features/inspectionMetrics/testIds';
 import { pagesTestIds } from './features/pages/testIds';
 import { RouteHistoryHarness } from './pages/ct/RouteHistoryHarness';
@@ -94,6 +97,10 @@ const scaffolds: Record<RouteId, { path: string; testId: string }> = {
   retroInsights: { path: '/p/SHIP/retros/insights', testId: pagesTestIds.retroInsightsPage },
   meetings: { path: '/p/SHIP/meetings', testId: meetingsTestIds.meetingsPage },
   meeting: { path: '/p/SHIP/meetings/SHIP-2400', testId: meetingsTestIds.meetingPage },
+  rituals: { path: '/p/SHIP/rituals', testId: ritualsTestIds.ritualsPage },
+  ritualNew: { path: '/p/SHIP/rituals/new', testId: ritualsTestIds.ritualNewPage },
+  ritual: { path: '/p/SHIP/rituals/rit-1', testId: ritualsTestIds.ritualPage },
+  ritualEdit: { path: '/p/SHIP/rituals/rit-1/edit', testId: ritualsTestIds.ritualEditPage },
   designOverview: { path: '/p/SHIP/design', testId: designTestIds.overviewPage },
   designTokens: { path: '/p/SHIP/design/tokens', testId: designTestIds.tokensPage },
   designMockups: { path: '/p/SHIP/design/mockups', testId: designTestIds.mockupsPage },
@@ -116,6 +123,117 @@ for (const [id, scaffold] of Object.entries(scaffolds)) {
     await expect(page.getByTestId(scaffold.testId)).toBeVisible();
   });
 }
+
+// SHIP-2676 C8: every Rituals route opens its page with the right heading and a body that is still empty.
+const ritualId = ritualFixtures.ritual.id;
+const ritualHeadings = [
+  { route: '/p/SHIP/rituals', heading: 'Rituals', body: null },
+  { route: '/p/SHIP/rituals/new', heading: 'New ritual', body: ritualsTestIds.form },
+  {
+    route: `/p/SHIP/rituals/${ritualId}`,
+    heading: ritualFixtures.ritual.name,
+    body: ritualsTestIds.pageBody,
+  },
+  {
+    route: `/p/SHIP/rituals/${ritualId}/edit`,
+    heading: 'Edit ritual',
+    body: ritualsTestIds.form,
+  },
+] as const;
+for (const { route, heading, body } of ritualHeadings) {
+  test(`Rituals_WhenOpened_ShouldShowTheHeading_${route.replace(/[^a-z]+/gi, '_')}`, async ({
+    mount,
+    page,
+  }) => {
+    await stubProjectApi(page);
+    await stubRituals(page);
+    await mount(<AppRoutes />, { hooksConfig: { route } });
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    // The bodies are placeholders with no size yet, so they are attached, not visible.
+    if (body !== null) await expect(page.getByTestId(body)).toBeAttached();
+  });
+}
+
+// The new ritual page asks the form's read to find a turned-off project (the form needs it anyway), never the whole list.
+test('RitualNew_WhenOpened_ShouldNotReadTheList', async ({ mount, page }) => {
+  await stubProjectApi(page);
+  const { requests } = await stubRituals(page);
+  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/rituals/new' } });
+  await expect(page.getByTestId(ritualsTestIds.form)).toBeAttached();
+  await expect
+    .poll(() => requests.map((r) => `${r.method} ${r.url}`))
+    .toEqual([
+      'GET /api/projects/id-SHIP/rituals/form',
+      'POST /api/projects/id-SHIP/rituals/schedule-preview',
+    ]);
+});
+
+// The page waits for the form's read alone. Only the loaded form reads the ritual, for who it runs as, and the schedule's preview.
+test('RitualEdit_WhenOpened_ShouldAskTheFormNotTheRitual', async ({ mount, page }) => {
+  await stubProjectApi(page);
+  const { requests } = await stubRituals(page);
+  let answerTheForm = () => {};
+  const held = new Promise<void>((resolve) => {
+    answerTheForm = resolve;
+  });
+  // The stub notes a request when it answers it, so one the page sent beside the form's comes before it in the list.
+  await page.route('**/rituals/form?*', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const asked = page.waitForRequest('**/rituals/form?*');
+  await mount(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritualId}/edit` } });
+  await asked;
+  await expect(page.getByTestId(ritualsTestIds.form)).toBeAttached();
+  answerTheForm();
+  await expect
+    .poll(() => requests.map((r) => `${r.method} ${r.url}`))
+    .toEqual([
+      `GET /api/projects/id-SHIP/rituals/form?ritualId=${ritualId}`,
+      `GET /api/projects/id-SHIP/rituals/${ritualId}`,
+      'POST /api/projects/id-SHIP/rituals/schedule-preview',
+    ]);
+});
+
+test('Rituals_WhenListOpened_ShouldMountTheListSlotAndNoDisabledMessage', async ({
+  mount,
+  page,
+}) => {
+  await stubProjectApi(page);
+  await stubRituals(page);
+  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/rituals' } });
+  await expect(page.getByTestId(ritualsTestIds.list)).toBeAttached();
+  await expect(page.getByTestId(ritualsTestIds.disabled)).toHaveCount(0);
+});
+
+for (const route of ['/p/SHIP/rituals', '/p/SHIP/rituals/new', `/p/SHIP/rituals/${ritualId}`]) {
+  test(`Rituals_WhenTheProjectHasThemOff_ShouldShowTheTurnedOffMessage_${route.replace(/[^a-z]+/gi, '_')}`, async ({
+    mount,
+    page,
+  }) => {
+    await stubProjectApi(page);
+    await page.route(/\/api\/projects\/[^/]+\/rituals(\/.*)?$/, (r) =>
+      r.fulfill({
+        status: 403,
+        json: { error: 'Rituals are turned off.', code: 'rituals_disabled' },
+      }),
+    );
+    await mount(<AppRoutes />, { hooksConfig: { route } });
+    await expect(page.getByTestId(ritualsTestIds.disabled)).toBeVisible();
+    await expect(page.getByTestId(ritualsTestIds.list)).toHaveCount(0);
+    await expect(page.getByTestId(ritualsTestIds.pageBody)).toHaveCount(0);
+  });
+}
+
+test('Ritual_WhenItDoesNotExist_ShouldShowNotFound', async ({ mount, page }) => {
+  await stubProjectApi(page);
+  await page.route(/\/api\/projects\/[^/]+\/rituals\/.*$/, (r) =>
+    r.fulfill({ status: 404, json: { error: 'Not found.', code: 'not_found' } }),
+  );
+  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/rituals/missing' } });
+  await expect(page.getByTestId(pagesTestIds.notFound)).toBeVisible();
+  await expect(page.getByTestId(ritualsTestIds.pageBody)).toHaveCount(0);
+});
 
 test('Backlog_WhenUnknownKey_ShouldShowNotFound', async ({ mount, page }) => {
   await stubProjectApi(page);

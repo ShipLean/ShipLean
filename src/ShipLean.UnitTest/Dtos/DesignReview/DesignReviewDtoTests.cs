@@ -184,12 +184,12 @@ public class DesignReviewDtoTests
     }
 
     [Test]
-    public void AgentSessionMode_WhenDesign_ShouldBeTheLastModeOnTheWire()
+    public void AgentSessionMode_WhenListed_ShouldHaveEveryModeInOrderAndDesignOnTheWireAsDesign()
     {
         var wire = JsonSerializer.Serialize(AgentSessionMode.Design, Options);
 
         wire.ShouldBe("\"design\"");
-        Enum.GetValues<AgentSessionMode>().ShouldBe([AgentSessionMode.Implement, AgentSessionMode.Propose, AgentSessionMode.Demo, AgentSessionMode.Design]);
+        Enum.GetValues<AgentSessionMode>().ShouldBe([AgentSessionMode.Implement, AgentSessionMode.Propose, AgentSessionMode.Demo, AgentSessionMode.Design, AgentSessionMode.Ritual]);
     }
 
     [Test]

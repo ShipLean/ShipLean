@@ -94,6 +94,9 @@ public class BauToolCoverageTests
         ["design_mockups"] = Kind.ListsItems,
         // Reads the project's repository; it lists no work items.
         ["design_system"] = Kind.NoItems,
+        // Names no work item: it lists and saves a project's demo assets.
+        ["demo_assets"] = Kind.NoItems,
+        ["save_demo_asset"] = Kind.NoItems,
         // Reads (and replies on) one design on one Feature by key; a Feature is never a bau item.
         ["design_review"] = Kind.ByKeyOnly,
         ["reply_to_design"] = Kind.ByKeyOnly,

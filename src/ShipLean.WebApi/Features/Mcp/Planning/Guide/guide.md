@@ -207,7 +207,7 @@ public const int MaxTaskBriefBytes = 10 * 1024;
 ```
 ````
 
-**UI tasks name their mock-up.** A task whose brief names a path under `src/ShipLean.Client/src/` or `src/ShipLean.Mobile/src/` is a UI task: its brief names its mock-up by path under `design/` (a `.png` or `.html`, such as `design/screens/<screen>.png`), and the mock-up merges before the plan is captured. The `capture_plan` preview refuses a UI task that names no mock-up, or names a `design/` path that isn't on the shared branch (or `main`). A UI task with no visual change says so on a line of its own, `Mock-up: none (no visual change)`, and previews with a warning.
+**UI tasks name their mock-up.** A task whose brief names a path under `src/ShipLean.Client/src/` or `src/ShipLean.Mobile/src/` is a UI task. Attach its mock-up (a `.png` or `.html`) to the Feature with `attach_file` before you capture the plan, and name it in the brief on a line that starts with `Mock-up:`, each file name in backquotes: ``Mock-up: `board.light.png`, `board.html` ``. The implementer reads it with `read_attachment`. It doesn't have to be in git. A path under `design/` in the repository works too, and the preview checks it there on the shared branch (or `main`). The `capture_plan` preview refuses a UI task that names no mock-up, a file that isn't attached to the Feature, and a `design/` path that isn't in the repository. A UI task with no visual change says so on a line of its own, `Mock-up: none (no visual change)`, and previews with a warning.
 
 The implementer starts with `pick_up` on its task, which assigns it and starts it.
 

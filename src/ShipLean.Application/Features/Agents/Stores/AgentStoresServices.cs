@@ -18,5 +18,6 @@ public sealed class AgentStoresServices : IServiceModule
         services.AddSingleton<IAgentTokens, AgentTokens>();
         services.AddSingleton<IAgentTokenIssuer, AgentTokenIssuer>();
         services.AddSingleton<ITransferTokens, TransferTokens>();
+        services.AddSingleton<IProjectTransferTokens, TransferTokens>();
     }
 }

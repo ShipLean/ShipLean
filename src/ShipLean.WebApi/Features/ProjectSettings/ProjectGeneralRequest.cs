@@ -72,6 +72,9 @@ public sealed record ProjectGeneralRequest(string? Key, string Name, string Desc
     // Null (or left out) keeps the saved design review switch. It can only be turned on while Design is on.
     public bool? DesignReviewEnabled { get; init; }
 
+    // Null (or left out) keeps the saved Rituals switch. Turning it on needs a live agent connection.
+    public bool? RitualsEnabled { get; init; }
+
     [JsonIgnore]
     public ProvidedAgentFields Provided => _provided;
 }

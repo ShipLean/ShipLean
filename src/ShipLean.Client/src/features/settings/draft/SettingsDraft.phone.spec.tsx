@@ -45,6 +45,7 @@ const saved = (): ProjectSettingsDto => ({
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
   },
   members: [
     { user: joel, email: 'joel@shiplean.local', role: 'admin', status: 'active' },
@@ -192,6 +193,7 @@ test('SettingsPhone_WhenOpenedWithNoPane_ShouldListThePanesWithoutTabsOrHeader',
     /^Integrations/,
     /^Demos/,
     /^Inspection/,
+    /^Rituals/,
   ]);
   await expect(page.getByTestId(ids.tabRow)).toHaveCount(0);
   await expect(page.getByTestId('harness-back')).toHaveCount(0);
@@ -215,7 +217,7 @@ test('SettingsDraft_ShouldNotOfferAPromptsTab', async ({ mount, page }) => {
   });
   const rows = page.getByTestId(ids.settingsIndexRow);
   await expect(rows.filter({ hasText: /^Inspection/ })).toBeVisible();
-  await expect(rows.filter({ hasText: /Prompts/ })).toHaveCount(0);
+  await expect(rows.filter({ hasText: /^Prompts/ })).toHaveCount(0);
   await expect(page.getByTestId('settings-tab-prompts')).toHaveCount(0);
 });
 

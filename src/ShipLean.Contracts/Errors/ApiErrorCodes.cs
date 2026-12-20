@@ -16,7 +16,7 @@ namespace ShipLean.Contracts.Errors;
 // targetKey, enabled, runAsUserId, repoUrl) in ApiError.Field where there is one. `not_task_or_bug` and `bad_sha` (400) and
 // `repo_unreadable` (422) are the commit commands' refusals: commits go only on a Task or Bug, a sha must be 7 to 64 hex
 // characters naming a commit that exists, and the instance token must be able to read the repository. `meetings_disabled`
-// (403) is a meeting tool or page used in a project that has Meetings off. `external_id_taken` (409, field externalId) is a meeting
+// (403) is a meeting tool or page used in a project that has Meetings off, and `rituals_disabled` (403) a ritual route used in a project that has Rituals off. `external_id_taken` (409, field externalId) is a meeting
 // external ID another meeting of the project already has.
 public static class ApiErrorCodes
 {
@@ -54,9 +54,10 @@ public static class ApiErrorCodes
     public const string DesignReviewDisabled = "design_review_disabled";
     public const string NotADesign = "not_a_design";
     public const string DesignAgentBusy = "design_agent_busy";
+    public const string RitualsDisabled = "rituals_disabled";
 
     public static IReadOnlyList<string> All { get; } =
-        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, NotHtml, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken, DesignDisabled, DesignReviewDisabled, NotADesign, DesignAgentBusy];
+        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, NotHtml, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken, DesignDisabled, DesignReviewDisabled, NotADesign, DesignAgentBusy, RitualsDisabled];
 
     // not_found 404; validation 400; out_of_scope and blocked 422 (understood, refused);
     // conflict, ambiguous, needs_confirmation, slug_taken and link_duplicate 409 (state must change or the caller must decide).
@@ -65,7 +66,7 @@ public static class ApiErrorCodes
         NotFound => 404,
         Validation or LinkInvalidUrl or NotMarkdown or NotVideo or NotHtml or MarkdownTooLarge or NoRepoUrl or NotMember or NotTaskOrBug or BadSha or NotADesign => 400,
         Unauthorized or SessionEnded => 401,
-        Forbidden or PasswordChangeRequired or MeetingsDisabled or DesignDisabled or DesignReviewDisabled => 403,
+        Forbidden or PasswordChangeRequired or MeetingsDisabled or DesignDisabled or DesignReviewDisabled or RitualsDisabled => 403,
         RateLimited => 429,
         Internal => 500,
         NotConfigured => 503,

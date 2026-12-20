@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Blobs;
 using ShipLean.Contracts.Demos;
+using ShipLean.Contracts.Demos.Assets;
 using ShipLean.Contracts.Errors;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
@@ -338,5 +339,304 @@ public class DemoEndpointShapeTests : ApiFixture
         var error = await ErrorOfAsync(response, HttpStatusCode.NotFound);
         error.Code.ShouldBe(ApiErrorCodes.NotFound);
         error.Field.ShouldBe(null);
+    }
+
+    private static readonly string FirstAsset = "00000a55-0000-4000-8000-000000000001";
+
+    private static readonly byte[] Bytes = [10, 11, 12, 13, 14, 15];
+
+    private static string Assets => $"api/projects/{Project}/demo-assets";
+
+    private static DemoAssetsDto PinnedAssets() => Dto<DemoAssetsDto>(Pinned("demo-assets.json"));
+
+    private static ApiException Refusal(string code, string field) => code switch
+    {
+        ApiErrorCodes.Validation => ApiException.Validation("Refused.", field),
+        ApiErrorCodes.Conflict => ApiException.Conflict("Refused.", field),
+        _ => ApiException.NotFound("That asset does not exist."),
+    };
+
+    private void ArrangeAsset(string contentType = "audio/mpeg", bool inline = false, string fileName = "ship-it-lean.mp3")
+        => _fakes.AssetFiles.Add(Guid.Parse(Project), Guid.Parse(FirstAsset), Guid.Parse("00000a77-0000-4000-8000-000000000001"), fileName, contentType, Bytes, inline);
+
+    [Test]
+    public async Task AddAsset_ShouldAnswerThePinnedList()
+    {
+        var pinned = Pinned("demo-assets.json");
+        _fakes.AssetForms.Add.Returns(true);
+        _fakes.Assets.List.Returns(PinnedAssets());
+
+        using var response = await SendFileAsync(HttpMethod.Post, Assets);
+
+        JsonNode.DeepEquals(await BodyOfAsync(response), pinned).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task EditAsset_ShouldAnswerThePinnedListForThatAsset()
+    {
+        var pinned = Pinned("demo-assets.json");
+        _fakes.AssetForms.Edit.Returns(true);
+        _fakes.Assets.List.Returns(PinnedAssets());
+
+        using var response = await SendFileAsync(HttpMethod.Put, $"{Assets}/{FirstAsset}");
+
+        JsonNode.DeepEquals(await BodyOfAsync(response), pinned).ShouldBeTrue();
+        _fakes.AssetForms.EditedAsset.ShouldBe(Guid.Parse(FirstAsset));
+    }
+
+    [Test]
+    public async Task RemoveAsset_ShouldAnswerThePinnedListAfterTheWrite()
+    {
+        var pinned = Pinned("demo-assets.json");
+        _fakes.Assets.List.Returns(PinnedAssets());
+
+        using var response = await Api.DeleteAsync($"{Assets}/{FirstAsset}");
+
+        JsonNode.DeepEquals(await BodyOfAsync(response), pinned).ShouldBeTrue();
+        _fakes.AssetWrites.Calls.Select(c => (c.Method, c.AssetId)).ShouldBe([("Remove", (Guid?)Guid.Parse(FirstAsset))]);
+    }
+
+    [Test]
+    public async Task RestoreAsset_ShouldAnswerThePinnedListAfterTheWrite()
+    {
+        var pinned = Pinned("demo-assets.json");
+        _fakes.Assets.List.Returns(PinnedAssets());
+
+        using var response = await Api.PostJsonAsync($"{Assets}/{FirstAsset}/restore");
+
+        JsonNode.DeepEquals(await BodyOfAsync(response), pinned).ShouldBeTrue();
+        _fakes.AssetWrites.Calls.Select(c => (c.Method, c.AssetId)).ShouldBe([("Restore", (Guid?)Guid.Parse(FirstAsset))]);
+    }
+
+    [TestCase(ApiErrorCodes.Validation, HttpStatusCode.BadRequest, "file")]
+    [TestCase(ApiErrorCodes.Validation, HttpStatusCode.BadRequest, "name")]
+    [TestCase(ApiErrorCodes.Validation, HttpStatusCode.BadRequest, "kind")]
+    [TestCase(ApiErrorCodes.Validation, HttpStatusCode.BadRequest, "whenToUse")]
+    [TestCase(ApiErrorCodes.Validation, HttpStatusCode.BadRequest, "source")]
+    [TestCase(ApiErrorCodes.Conflict, HttpStatusCode.Conflict, "name")]
+    public async Task AddAsset_WhenRefused_ShouldAnswerItsStatusCodeAndField(string code, HttpStatusCode status, string field)
+    {
+        _fakes.AssetForms.Add.Throws(Refusal(code, field));
+
+        using var response = await SendFileAsync(HttpMethod.Post, Assets);
+
+        var error = await ErrorOfAsync(response, status);
+        (error.Code, error.Field).ShouldBe((code, field));
+    }
+
+    [TestCase(ApiErrorCodes.Validation, HttpStatusCode.BadRequest, "file")]
+    [TestCase(ApiErrorCodes.Conflict, HttpStatusCode.Conflict, "name")]
+    [TestCase(ApiErrorCodes.NotFound, HttpStatusCode.NotFound, null)]
+    public async Task EditAsset_WhenRefused_ShouldAnswerItsStatusCodeAndField(string code, HttpStatusCode status, string? field)
+    {
+        _fakes.AssetForms.Edit.Throws(Refusal(code, field ?? string.Empty));
+
+        using var response = await SendFileAsync(HttpMethod.Put, $"{Assets}/{FirstAsset}");
+
+        var error = await ErrorOfAsync(response, status);
+        (error.Code, error.Field).ShouldBe((code, field));
+    }
+
+    [Test]
+    public async Task RemoveAsset_WhenUnknown_ShouldBeNotFound()
+    {
+        _fakes.AssetWrites.Refusal = ApiException.NotFound("That asset does not exist.");
+
+        using var response = await Api.DeleteAsync($"{Assets}/{FirstAsset}");
+
+        var error = await ErrorOfAsync(response, HttpStatusCode.NotFound);
+        (error.Code, error.Field).ShouldBe((ApiErrorCodes.NotFound, null));
+    }
+
+    [TestCase(ApiErrorCodes.Conflict, HttpStatusCode.Conflict, "name")]
+    [TestCase(ApiErrorCodes.NotFound, HttpStatusCode.NotFound, null)]
+    public async Task RestoreAsset_WhenRefused_ShouldAnswerItsStatusCodeAndField(string code, HttpStatusCode status, string? field)
+    {
+        _fakes.AssetWrites.Refusal = Refusal(code, field ?? string.Empty);
+
+        using var response = await Api.PostJsonAsync($"{Assets}/{FirstAsset}/restore");
+
+        var error = await ErrorOfAsync(response, status);
+        (error.Code, error.Field).ShouldBe((code, field));
+    }
+
+    [Test]
+    public async Task GetAssetContent_ShouldCarryTheSafeHeadersAndBeCachedOnlyForTheCurrentFile()
+    {
+        ArrangeAsset("image/svg+xml", inline: true, fileName: "logo.svg");
+
+        using var current = await Api.GetAsync($"{Assets}/{FirstAsset}/content?v=00000a77000040008000000000000001");
+        using var older = await Api.GetAsync($"{Assets}/{FirstAsset}/content?v=00000a77000040008000000000000000");
+
+        current.StatusCode.ShouldBe(HttpStatusCode.OK);
+        current.Content.Headers.ContentType!.MediaType.ShouldBe("image/svg+xml");
+        current.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("inline");
+        current.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
+        current.Headers.GetValues("Cross-Origin-Resource-Policy").ShouldBe(["same-origin"]);
+        current.Headers.GetValues("Content-Security-Policy").Single().ShouldStartWith(SafeCsp);
+        current.Headers.CacheControl!.ToString().ShouldBe("max-age=31536000, private, immutable");
+        older.Headers.CacheControl!.ToString().ShouldBe("no-cache, private");
+    }
+
+    [Test]
+    public async Task GetAssetContent_WhenAudio_ShouldAnswerARange()
+    {
+        ArrangeAsset();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{Assets}/{FirstAsset}/content");
+        request.Headers.Add(ClientHeader.Name, ApiClient.ClientId);
+        request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(1, 3);
+
+        using var response = await Api.Http.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.PartialContent);
+        response.Content.Headers.ContentRange!.ToString().ShouldBe("bytes 1-3/6");
+        (await response.Content.ReadAsByteArrayAsync()).ShouldBe([11, 12, 13]);
+        response.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
+        response.Headers.GetValues("Content-Security-Policy").Single().ShouldStartWith("sandbox");
+    }
+
+    [Test]
+    public async Task GetAssetContent_WhenNoRangeIsAsked_ShouldBeWhole()
+    {
+        ArrangeAsset();
+
+        using var response = await Api.GetAsync($"{Assets}/{FirstAsset}/content");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsByteArrayAsync()).ShouldBe(Bytes);
+    }
+
+    [Test]
+    public async Task GetAssetContent_WhenUnknown_ShouldBeNotFound()
+    {
+        using var response = await Api.GetAsync($"{Assets}/{FirstAsset}/content");
+
+        var error = await ErrorOfAsync(response, HttpStatusCode.NotFound);
+        (error.Code, error.Field).ShouldBe((ApiErrorCodes.NotFound, null));
+    }
+
+    [Test]
+    public async Task DownloadAsset_ShouldBeAnAttachmentWithTheSafeHeadersAndAnswerARange()
+    {
+        _fakes.AssetTransfers.Download.Returns(() => new DemoAssetContent(Guid.Parse("00000a77-0000-4000-8000-000000000001"), "ship-it-lean.mp3", "audio/mpeg", new MemoryStream(Bytes), true));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/downloads/demo-asset?token=live-token");
+        request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(2, null);
+        request.Headers.Add(TestAuthentication.UserHeader, TestAuthentication.AnonymousValue);
+
+        using var response = await Api.Http.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.PartialContent);
+        _fakes.AssetTransfers.LastToken.ShouldBe("live-token");
+        response.Content.Headers.ContentRange!.ToString().ShouldBe("bytes 2-5/6");
+        response.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("attachment");
+        response.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
+        response.Headers.GetValues("Cross-Origin-Resource-Policy").ShouldBe(["same-origin"]);
+        response.Headers.GetValues("Content-Security-Policy").Single().ShouldStartWith("sandbox");
+        response.Headers.CacheControl!.ToString().ShouldBe("no-cache, private");
+    }
+
+    [Test]
+    public async Task DownloadAsset_WhenAnSvg_ShouldKeepTheSvgPolicyAndDownloadItWhole()
+    {
+        _fakes.AssetTransfers.Download.Returns(() => new DemoAssetContent(Guid.NewGuid(), "logo.svg", "image/svg+xml", new MemoryStream(Bytes), false));
+
+        using var response = await Api.ActingAs(TestUser.Anonymous).GetAsync("api/downloads/demo-asset?token=live-token");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("attachment");
+        response.Headers.GetValues("Content-Security-Policy").Single().ShouldStartWith(SafeCsp);
+    }
+
+    [Test]
+    public async Task DownloadAsset_WhenTokenDead_ShouldBeNotFound()
+    {
+        _fakes.AssetTransfers.Download.Throws(ApiException.NotFound("That download link is not valid."));
+
+        using var response = await Api.ActingAs(TestUser.Anonymous).GetAsync("api/downloads/demo-asset?token=dead-token");
+
+        var error = await ErrorOfAsync(response, HttpStatusCode.NotFound);
+        (error.Code, error.Field, error.Error).ShouldBe((ApiErrorCodes.NotFound, null, "That download link is not valid."));
+    }
+
+    [Test]
+    public async Task UploadAsset_WhenAccepted_ShouldAnswerTheUploadedShape()
+    {
+        _fakes.AssetTransfers.Upload.Returns(new DemoAssetUploadedDto("Cinematic Build", DemoAssetKind.Music, "bed.mp3", 4404019, true));
+        using var request = new HttpRequestMessage(HttpMethod.Put, "api/uploads/demo-asset?token=live-token") { Content = new ByteArrayContent(Bytes) };
+        request.Headers.Add(TestAuthentication.UserHeader, TestAuthentication.AnonymousValue);
+
+        using var response = await Api.Http.SendAsync(request);
+
+        var expected = new JsonObject { ["name"] = "Cinematic Build", ["kind"] = "music", ["fileName"] = "bed.mp3", ["sizeBytes"] = 4404019, ["replaced"] = true };
+        JsonNode.DeepEquals(await BodyOfAsync(response), expected).ShouldBeTrue();
+        _fakes.AssetTransfers.LastToken.ShouldBe("live-token");
+    }
+
+    [Test]
+    public async Task UploadAsset_WhenTokenDead_ShouldBeNotFound()
+    {
+        _fakes.AssetTransfers.Upload.Throws(ApiException.NotFound("That upload link is not valid."));
+        using var request = new HttpRequestMessage(HttpMethod.Put, "api/uploads/demo-asset?token=dead-token") { Content = new ByteArrayContent(Bytes) };
+        request.Headers.Add(TestAuthentication.UserHeader, TestAuthentication.AnonymousValue);
+
+        using var response = await Api.Http.SendAsync(request);
+
+        var error = await ErrorOfAsync(response, HttpStatusCode.NotFound);
+        (error.Code, error.Field, error.Error).ShouldBe((ApiErrorCodes.NotFound, null, "That upload link is not valid."));
+    }
+
+    private static IReadOnlyList<(HttpMethod Method, string Path)> AssetRoutes() =>
+    [
+        (HttpMethod.Post, Assets),
+        (HttpMethod.Put, $"{Assets}/{FirstAsset}"),
+        (HttpMethod.Delete, $"{Assets}/{FirstAsset}"),
+        (HttpMethod.Post, $"{Assets}/{FirstAsset}/restore"),
+    ];
+
+    // The fakes have no reply set, so a call that reached the body would fail loudly: the refusal comes first.
+    [Test]
+    public async Task AssetWrites_WhenCallerIsOnlyAMember_ShouldBeForbiddenBeforeTheBody()
+    {
+        var answers = new List<(string Route, HttpStatusCode Status)>();
+        foreach (var (method, path) in AssetRoutes())
+        {
+            using var response = await SendAsAsync(TestUser.Priya, method, path);
+            answers.Add(($"{method} {path}", response.StatusCode));
+        }
+
+        answers.Where(a => a.Status != HttpStatusCode.Forbidden).ShouldBeEmpty();
+        _fakes.AssetWrites.Calls.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task AssetRoutes_WhenCallerIsNoMember_ShouldBeNotFound()
+    {
+        var answers = new List<(string Route, HttpStatusCode Status)>();
+        foreach (var (method, path) in AssetRoutes().Append((HttpMethod.Get, $"{Assets}/{FirstAsset}/content")))
+        {
+            using var response = await SendAsAsync(TestUser.Kai, method, path);
+            answers.Add(($"{method} {path}", response.StatusCode));
+        }
+
+        answers.Where(a => a.Status != HttpStatusCode.NotFound).ShouldBeEmpty();
+        _fakes.AssetWrites.Calls.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task GetAssetContent_WhenCallerIsAMember_ShouldBeServed()
+    {
+        ArrangeAsset();
+
+        using var response = await SendAsAsync(TestUser.Priya, HttpMethod.Get, $"{Assets}/{FirstAsset}/content");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private async Task<HttpResponseMessage> SendAsAsync(TestUser user, HttpMethod method, string path)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Add(ClientHeader.Name, ApiClient.ClientId);
+        request.Headers.Add(TestAuthentication.UserHeader, user.Id?.ToString() ?? TestAuthentication.AnonymousValue);
+        return await Api.Http.SendAsync(request);
     }
 }

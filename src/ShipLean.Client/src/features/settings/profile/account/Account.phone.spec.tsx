@@ -23,6 +23,7 @@ const projects: ProjectSummaryDto[] = [
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
   },
   {
     id: 'id-PAY',
@@ -34,6 +35,7 @@ const projects: ProjectSummaryDto[] = [
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
   },
 ];
 

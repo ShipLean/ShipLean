@@ -45,6 +45,15 @@ public class UsageEventNamesTests
             .ShouldBe(("agent_session.viewed", "instance.agent_connection_tested", "agent_session.run_log_uploaded"));
     }
 
+    // The Rituals events (C4), pinned so the mapping tasks and the docs' event table agree on the wire names.
+    [Test]
+    public void RitualNames_ShouldBePinned()
+    {
+        (UsageEventNames.RitualSaved, UsageEventNames.RitualSwitched, UsageEventNames.RitualRunStarted, UsageEventNames.RitualRunOpened,
+            UsageEventNames.RitualRunAnswered, UsageEventNames.RitualRunStopped, UsageEventNames.RitualsSettingChanged)
+            .ShouldBe(("ritual.saved", "ritual.switched", "ritual.run_started", "ritual.run_opened", "ritual.run_answered", "ritual.run_stopped", "rituals.setting_changed"));
+    }
+
     [Test]
     public void ScreenIds_WhenChecked_ShouldHoldTheClientRoutes()
     {

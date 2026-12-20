@@ -38,7 +38,8 @@ public static class UsageProps
     // How a work item was moved (MoveMethods) on work_item.moved, or how the user signed in (SignInMethods) on auth.signed_in.
     public const string Method = "method";
 
-    // What started a backup run, on backup.run_finished: "scheduled" or "manual".
+    // What started a backup run, on backup.run_finished: "scheduled" or "manual". A ritual's run uses it too, on ritual.run_started:
+    // "schedule" or "manual".
     public const string Trigger = "trigger";
 
     // How a decision was answered, on decision.confirmed / decision.changed: recommended, alternative or own.
@@ -47,7 +48,8 @@ public static class UsageProps
     // How an opted-in MCP tool call got its arguments: "payload" (uploaded with create_payload_upload) or "inline".
     public const string Input = "input";
 
-    // Why a device session ended, on device_session.ended: one of DeviceSessionEndReasons.
+    // Why a device session ended, on device_session.ended: one of DeviceSessionEndReasons. A ritual's run uses it too, on
+    // ritual.run_started when the run was skipped or blocked: the reason in camelCase (stillRunning, noConnection and so on).
     public const string Reason = "reason";
 
     // Where a Feature timeline was opened from, on timeline.opened: "feature" (Open timeline on the Feature page) or "link".
@@ -72,6 +74,10 @@ public static class UsageProps
     // Which built-in prompt (its camelCase key) a prompts.* event is about.
     public const string Prompt = "prompt";
 
+    // The mode of the agent session that finished (implement, propose, demo, design or ritual), on agent_session.finished, so a
+    // ritual's runs compare with sessions on work items.
+    public const string AgentMode = "agent_mode";
+
     // Why an agent session ended, on agent_session.finished: one of AgentEndReasons.
     public const string EndReason = "end_reason";
 
@@ -91,6 +97,9 @@ public static class UsageProps
 
     // What an answer was recorded as, on design_review.answer_confirmed: "decision", "question" or "none".
     public const string Recorded = "recorded";
+
+    // The kind of the demo asset a project_demo.asset_downloaded is for (a DemoAssetKind in camelCase: music, voice, logo, image, font, clip or other).
+    public const string AssetKind = "asset_kind";
 
     // Whether the comment's author uploaded the design version it was written on, on design_review.comment_added.
     public const string ByUploader = "by_uploader";
