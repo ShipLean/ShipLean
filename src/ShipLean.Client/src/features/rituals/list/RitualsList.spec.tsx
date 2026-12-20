@@ -3,8 +3,14 @@ import type { MountResult } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import type { RitualListDto } from '@shiplean/core/api/rituals';
 import { stubRituals } from '../ct/stubRituals';
-import { listWithLongName, LONG_RITUAL_NAME, ritualFixtures } from '../fixtures';
+import {
+  listWithLongName,
+  listWithLongRunText,
+  LONG_RITUAL_NAME,
+  ritualFixtures,
+} from '../fixtures';
 import { ritualsTestIds as ids } from '../testIds';
+import { expectLastRunCutAfterTwoLines } from './ct/cutAfterTwoLines';
 import { listHarnessIds } from './ct/harnessIds';
 import { RitualsListHarness } from './ct/RitualsListHarness';
 
@@ -341,4 +347,14 @@ test('RitualsList_WhenARefetchChangesARow_ShouldKeepTheFocusAndTheScrollPosition
   );
   await expect(name).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+});
+
+test('RitualsList_WhenTheLastRunHasAParagraphOf2000Characters_ShouldCutItAfterTwoLinesAndKeepTheTime', async ({
+  mount,
+  page,
+}) => {
+  await show(mount, page, listWithLongRunText);
+
+  await expectLastRunCutAfterTwoLines(page);
+  await noSidewaysScroll(page);
 });

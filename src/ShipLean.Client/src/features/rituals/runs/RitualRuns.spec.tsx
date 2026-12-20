@@ -8,7 +8,7 @@ import type {
 } from '@shiplean/core/api/rituals';
 import { stubShell } from '../../../pages/screenshots/shellStub';
 import { stubRituals, type RitualWrites } from '../ct/stubRituals';
-import { ritualFixtures } from '../fixtures';
+import { LONG_RUN_TEXT, ritualFixtures } from '../fixtures';
 import { ritualsTestIds as ids } from '../testIds';
 import { harnessIds } from './ct/harnessIds';
 import { RitualRunsHarness } from './ct/RitualRunsHarness';
@@ -613,3 +613,50 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('RitualRuns_WhenARunHasAParagraphOf2000Characters_ShouldCutItAfterTwoLinesAndNotScrollSideways', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const long = { ...first, text: LONG_RUN_TEXT };
+  await mount(page, { runs: { runs: [long, second], nextBefore: null } });
+  await mountComponent(<RitualRunsHarness ritual={ritual} />);
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(2);
+
+  // A line is the height of the one-line text in the next row. The text is the part of the cell that is cut, which is not the
+  // cell: a cell is as tall as its row.
+  const heights = await page.getByTestId(ids.runRow).evaluateAll(
+    (rows, id) =>
+      rows.slice(0, 2).map((row) => {
+        const cell = row.querySelector(`[data-testid="${id}"]`)!;
+        return (cell.firstElementChild ?? cell).getBoundingClientRect().height;
+      }),
+    ids.runText,
+  );
+  const lines = heights[0] / heights[1];
+  expect(lines).toBeLessThanOrEqual(2.05);
+  expect(lines).toBeGreaterThan(1.5);
+  // The cut text is still all in the page: only what is shown is cut.
+  await expect(page.getByTestId(ids.runText).first()).toHaveText(LONG_RUN_TEXT);
+  const sizes = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+});
+
+test('RitualRuns_WhenTheOpenRunHasAParagraphOf2000Characters_ShouldShowItWholeInThePanel', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const long = { ...first, text: LONG_RUN_TEXT };
+  await mount(page, { runs: { runs: [long, second], nextBefore: null } });
+  await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={long.id} />);
+
+  await expect(page.getByTestId(ids.runPanel)).toBeAttached();
+  await expect(page.getByTestId(ids.runRow).first().getByTestId(ids.runText)).toHaveText(
+    LONG_RUN_TEXT,
+  );
+});
