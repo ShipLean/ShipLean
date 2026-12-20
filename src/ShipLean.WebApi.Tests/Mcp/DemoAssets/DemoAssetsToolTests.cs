@@ -53,6 +53,19 @@ public class DemoAssetsToolTests : DemoAssetToolFixture
     }
 
     [Test]
+    public async Task DemoAssets_WhenAVoiceFileIsListed_ShouldNameItForTheVoiceLoader()
+    {
+        var project = await ProjectAsync();
+        await ArrangeAsync(project, a => a.WithName("Narrator voice").OfKind(DemoAssetKind.Voice).WithNote("For anna.").WithFile("narrator.safetensors", "application/octet-stream", Song));
+
+        var reply = await CallAsync("demo_assets", project, "{}");
+
+        var command = reply.Structured().GetProperty("assets").EnumerateArray().Single().GetProperty("command").GetString()!;
+        LocalNameOf(command).ShouldBe("asset-1.safetensors");
+        command.ShouldStartWith("curl --fail -sS -o asset-1.safetensors '");
+    }
+
+    [Test]
     public async Task DemoAssets_WhenAKindIsGiven_ShouldListOnlyThatKind()
     {
         var project = await ProjectAsync();

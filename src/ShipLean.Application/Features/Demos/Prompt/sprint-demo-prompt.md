@@ -139,7 +139,7 @@ Every line read out and every line on a slide follows these rules, from the unsl
 
 ### The audio
 
-Write the narration before anything else: one text per segment, a WAV per segment, and `durations.json` (segment id to seconds), so timing follows speech. Then level every WAV to the same loudness, because the voices differ.
+Write the narration before anything else: one text per segment, a WAV per segment, and `durations.json` (segment id to seconds), so timing follows speech. Then level every WAV to the same loudness, because the voices differ.{{voices_block}}
 
 ```python
 import json, os, soundfile as sf
@@ -241,7 +241,7 @@ Put a logo on a page **only through `<img src="logo-file">`** with a local file,
 
 Slides use only `--color-bg`, `--color-surface`, `--color-text`, `--color-muted`, `--color-accent`, `--color-accent-fg` and `--font-sans`, through `var(--name)`. If the file's `@import` of a web font fails, carry on with the system font.
 
-Render the logo, unchanged, to a transparent PNG at a fixed height of 40 px with Playwright (a page holding only the `<img>`, `omitBackground: true` on the screenshot). Don't recolour or stretch it. Overlay it bottom right on **every** frame, slides and clips alike, with ffmpeg `overlay` (below).
+Render the logo, unchanged, to a transparent PNG at a fixed height of 40 px with Playwright (a page holding only the `<img>`, `omitBackground: true` on the screenshot). Don't recolour or stretch it. Overlay it bottom right on **every** frame, slides and clips alike, with ffmpeg `overlay` (below).{{assets_block}}
 
 ## 11. Assembly
 
@@ -275,7 +275,7 @@ title=Intro
   -c copy -pix_fmt yuv420p -movflags +faststart demo.mp4
 ```
 
-If `demo.mp4` is over {{max_video_mb}} MB, raise `-crf` on the segments (28, then 32) and join again. Output is H.264 and AAC, `yuv420p`, 720p, `+faststart`.
+If `demo.mp4` is over {{max_video_mb}} MB, raise `-crf` on the segments (28, then 32) and join again. Output is H.264 and AAC, `yuv420p`, 720p, `+faststart`.{{music_block}}
 
 Write `chapters.json` with the same chapters:
 
