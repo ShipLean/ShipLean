@@ -45,4 +45,25 @@ internal class CursorStartingTimeoutTests : CursorWatchFixture
         CallsFor(nameof(ICursorAgentsApi.CancelRunAsync), "bc-start-running").ShouldBeEmpty();
         (await SessionAsync(arranged)).ShouldBe(("completed", AgentEndReasons.Completed, null));
     }
+
+    [Test]
+    public async Task ReadAsync_WhenTheStreamIsOpenAndTheRunStaysStartingPastFifteenMinutes_ShouldCancelItFromTheTimer()
+    {
+        var arranged = await ArrangeAsync(agentId: "bc-start-timer", startedAgo: TimeSpan.FromMinutes(1));
+        Doubles.Api.Script(nameof(ICursorAgentsApi.GetRunAsync), new CursorRun("CREATING", null));
+        Doubles.Api.ScriptStream([], thenStayOpen: true);
+        using var stop = new CancellationTokenSource(Wait);
+        var reading = Watcher.ReadAsync(arranged.SessionId, stop.Token);
+        await UntilAsync(() => Task.FromResult(CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-start-timer").Count == 1));
+
+        await UntilAsync(async () =>
+        {
+            Doubles.Clock.Advance(TimeSpan.FromMinutes(1));
+            return (await SessionAsync(arranged)).State == "failed";
+        });
+
+        await reading;
+        CallsFor(nameof(ICursorAgentsApi.CancelRunAsync), "bc-start-timer").ShouldHaveSingleItem();
+        (await SessionAsync(arranged)).ShouldBe(("failed", AgentEndReasons.AgentError, CursorRunMap.StartedTooLate));
+    }
 }

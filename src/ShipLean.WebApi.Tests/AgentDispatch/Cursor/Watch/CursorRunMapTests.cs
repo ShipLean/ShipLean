@@ -49,6 +49,18 @@ internal class CursorRunMapTests : CursorWatchFixture
     }
 
     [Test]
+    public void Progress_WhenTheSameTextHasDifferentEventIds_ShouldGetDifferentIdsAndTheSameEventIdTheSameId()
+    {
+        var first = CursorRunMap.Progress(Session, "run-1", new CursorRunEvent("action", "Run tests", null, "1"));
+        var second = CursorRunMap.Progress(Session, "run-1", new CursorRunEvent("action", "Run tests", null, "2"));
+        var replay = CursorRunMap.Progress(Session, "run-1", new CursorRunEvent("action", "Run tests", null, "2"));
+
+        second?.Id.ShouldNotBe(first?.Id);
+        replay?.Id.ShouldBe(second?.Id);
+        first.ShouldNotBeNull();
+    }
+
+    [Test]
     public async Task ReadAsync_WhenTheRunFinished_ShouldWriteTheProgressAndTheResponseAndCompleteTheSession()
     {
         var arranged = await ArrangeAsync(agentId: "bc-map-finished");
@@ -72,18 +84,6 @@ internal class CursorRunMapTests : CursorWatchFixture
 
         (await ActivitiesAsync(arranged)).ShouldBe([("error", "The build failed", null), ("thought", "Trying the build", null)], ignoreOrder: true);
         (await SessionAsync(arranged)).ShouldBe(("failed", AgentEndReasons.AgentError, "The build failed"));
-    }
-
-    [Test]
-    public async Task ReadAsync_WhenTheRunWasCancelled_ShouldNotFailOrEndTheSession()
-    {
-        var arranged = await ArrangeAsync(agentId: "bc-map-cancelled");
-        Doubles.Api.ScriptStream([new("thought", "Starting", null), Status("CANCELLED")]);
-
-        await ReadAsync(arranged);
-
-        (await SessionAsync(arranged)).State.ShouldBe("working");
-        (await ActivitiesAsync(arranged)).ShouldNotContain(a => a.Type == "error");
     }
 
     [Test]

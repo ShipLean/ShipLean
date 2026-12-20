@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
 using Dapper;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using ShipLean.Application.Database;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Agents.Cursor;
 using ShipLean.Contracts.Errors;
@@ -13,24 +15,28 @@ namespace ShipLean.Application.Features.AgentDispatch.Cursor;
 // Reads each live Cursor session's run and shows it in the Agent panel (design section 4). Every 30 seconds a pass starts a reader for each live
 // session on a cursor-cloud connection that has a run id (a session whose create got a 409 has none: it is skipped and goes stale, D17); a reader that
 // ends (the run finished, the stream could not be kept, an instance restarted) is started again by a later pass while the session is live.
-// One reader per session across instances: it holds a Postgres advisory lock on a connection of its own for as long as it reads, which the database
-// releases if the instance dies. Per event it writes at most one activity and moves the session's last activity (the column the stale sweeper reads), so
+// One instance reads at a time: the leader holds one Postgres advisory lock on an unpooled connection of its own that the database ends within a minute if the
+// instance dies (the way backup leases do), checks it on every pass, and cancels its readers if it loses it; within an instance there is one reader per session. Per event it writes at most one activity and moves the session's last activity (the column the stale sweeper reads), so
 // a running agent is never swept stale (D10); while it holds an open stream for a RUNNING run a timer moves it at least every 5 minutes, because the
 // client reconnects a silent stream after 90 seconds and yields no keep-alives.
-// The run's end is written through IAgentReports (the response completes the session, the error fails it) only while the session is live, and its usage goes
-// on the session first. A run Cursor still has not started after 15 minutes is cancelled and the session fails. A refusal or a lost stream ends nothing:
+// The run's end is written through IAgentReports (the response completes the session, the error fails it) only while the session is live and still on that run,
+// and its usage goes on the session first. A run cancelled inside Cursor ends the session canceled with one conditional UPDATE (D21), and a run seen ended is not read again. A run Cursor still has not started after 15 minutes is cancelled and the session fails. A refusal or a lost stream ends nothing:
 // the reader returns and a later pass opens it again.
 public sealed class CursorRunWatcher(
-    NpgsqlDataSource dataSource, IServiceScopeFactory scopes, ICursorAgentsApi api, ICursorIdentity identity, IAgentConnections connections,
-    CursorUsageWriter usage, TimeProvider time, ILogger<CursorRunWatcher> logger) : BackgroundService
+    NpgsqlDataSource dataSource, IConfiguration configuration, IServiceScopeFactory scopes, ICursorAgentsApi api, ICursorIdentity identity, IAgentConnections connections,
+    AgentSessionNotifier notifier, CursorUsageWriter usage, TimeProvider time, ILogger<CursorRunWatcher> logger) : BackgroundService
 {
     private const string RunningStatus = "RUNNING";
-    private const string Lease = "SELECT pg_try_advisory_lock(hashtextextended(@key, 0))";
-    private const string Unlease = "SELECT pg_advisory_unlock(hashtextextended(@key, 0))";
+    private const string LeaderKey = "cursor-run-watcher";
+    private const string TakeLeader = "SELECT pg_try_advisory_lock(hashtextextended(@key, 0))";
+    private const string CheckLeader = "SELECT 1";
+
+    // The server ends a lease session idle for 60 s, so a host that vanishes without closing its socket frees the lock within a minute; a pass checks every 30 s.
+    private const string LeaseSessionOptions = "-c idle_session_timeout=60000";
 
     private const string Candidates =
         $"""
-        SELECT s.id FROM agent_session s JOIN agent_connection c ON c.id = s.connection_id
+        SELECT s.id AS Id, s.external_run_id AS RunId FROM agent_session s JOIN agent_connection c ON c.id = s.connection_id
         WHERE c.type = 'cursor-cloud' AND s.external_agent_id IS NOT NULL AND s.external_run_id IS NOT NULL AND s.state IN {AgentSessionLiveStates.Sql}
         """;
 
@@ -41,7 +47,20 @@ public sealed class CursorRunWatcher(
         WHERE s.id = @sessionId AND c.type = 'cursor-cloud' AND s.external_agent_id IS NOT NULL AND s.external_run_id IS NOT NULL AND s.state IN {AgentSessionLiveStates.Sql}
         """;
 
-    private const string IsLive = $"SELECT EXISTS (SELECT 1 FROM agent_session WHERE id = @sessionId AND state IN {AgentSessionLiveStates.Sql})";
+    private const string IsLive = $"SELECT EXISTS (SELECT 1 FROM agent_session WHERE id = @sessionId AND external_run_id = @runId AND state IN {AgentSessionLiveStates.Sql})";
+
+    // Cursor ended the run (Stop ends its own session first and finds nothing here): one conditional UPDATE, so only the writer that changed a row notifies.
+    private const string EndCancelled =
+        $"""
+        WITH ended AS (
+            UPDATE agent_session SET state = 'canceled', ended_at = @now, end_reason = @reason, end_detail = NULL
+            WHERE id = @sessionId AND external_run_id = @runId AND state IN {AgentSessionLiveStates.Sql}
+            RETURNING id),
+        dropped AS (
+            UPDATE agent_delivery d SET status = 'failed', claimed_until = NULL, last_error = 'The session was canceled.'
+            FROM ended WHERE d.session_id = ended.id AND d.status = 'pending')
+        SELECT id FROM ended
+        """;
 
     private const string Touch = $"UPDATE agent_session SET last_activity_at = @now WHERE id = @sessionId AND state IN {AgentSessionLiveStates.Sql} AND last_activity_at < @now";
 
@@ -53,6 +72,12 @@ public sealed class CursorRunWatcher(
     private static readonly HashSet<string> Terminal = new(["FINISHED", "ERROR", "CANCELLED"], StringComparer.Ordinal);
 
     private readonly ConcurrentDictionary<Guid, Task> _reading = new();
+    private readonly ConcurrentDictionary<Guid, string> _ended = new();
+
+    // True while this instance holds the leader lock.
+    public bool IsLeader => _leader is not null;
+
+    private Leadership? _leader;
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
@@ -72,7 +97,7 @@ public sealed class CursorRunWatcher(
         {
             do
             {
-                await PassAsync(stoppingToken);
+                await LeadAndPassAsync(stoppingToken);
             }
             while (await timer.WaitForNextTickAsync(stoppingToken));
         }
@@ -80,67 +105,141 @@ public sealed class CursorRunWatcher(
         {
             // The host is stopping: the readers stop with the same token.
         }
+        finally
+        {
+            await LoseLeadershipAsync();
+        }
 
         await Task.WhenAll(_reading.Values);
     }
 
-    private async Task PassAsync(CancellationToken stoppingToken)
+    // One tick: keeps or takes the leader lock, and only the leader runs a pass.
+    private async Task LeadAndPassAsync(CancellationToken stoppingToken)
     {
         try
         {
-            await using var connection = await dataSource.OpenConnectionAsync(stoppingToken);
-            var ids = await connection.QueryAsync<Guid>(new CommandDefinition(Candidates, cancellationToken: stoppingToken));
-            foreach (var id in ids.Where(id => !_reading.ContainsKey(id)))
+            if (_leader is not null && !await _leader.IsAliveAsync(logger, stoppingToken))
             {
-                _reading[id] = ReadInBackgroundAsync(id, stoppingToken);
+                await LoseLeadershipAsync();
+            }
+
+            _leader ??= await TryLeadAsync(stoppingToken);
+            if (_leader is not null)
+            {
+                await PassAsync(_leader.Token);
             }
         }
         catch (Exception failed) when (failed is not OperationCanceledException)
         {
             logger.LogError(failed, "The Cursor run watcher pass failed");
+            await LoseLeadershipAsync();
         }
     }
 
-    private async Task ReadInBackgroundAsync(Guid sessionId, CancellationToken stoppingToken)
+    private async Task<Leadership?> TryLeadAsync(CancellationToken stoppingToken)
     {
-        await Task.Yield();
+        var connection = new NpgsqlConnection(LeaseConnectionString());
         try
         {
-            await ReadAsync(sessionId, stoppingToken);
+            await connection.OpenAsync(stoppingToken);
+            if (await connection.ExecuteScalarAsync<bool>(new CommandDefinition(TakeLeader, new { key = LeaderKey }, cancellationToken: stoppingToken)))
+            {
+                return new Leadership(connection, stoppingToken);
+            }
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
+
+        await connection.DisposeAsync();
+        return null;
+    }
+
+    // The app's connection string, pinned to UTC as every session is, with pooling off and the idle timeout.
+    private string LeaseConnectionString()
+        => new NpgsqlConnectionStringBuilder(DatabaseServices.PinUtc(configuration[DatabaseServices.ConnectionKey]
+            ?? throw new InvalidOperationException($"{DatabaseServices.ConnectionKey} is not set."))) { Pooling = false, Options = LeaseSessionOptions }.ConnectionString;
+
+    // Cancels the readers and closes the lease connection, which frees the lock.
+    private async Task LoseLeadershipAsync()
+    {
+        var leader = _leader;
+        _leader = null;
+        if (leader is not null)
+        {
+            await leader.DisposeAsync();
+        }
+    }
+
+    private async Task PassAsync(CancellationToken leadership)
+    {
+        IReadOnlyList<Candidate> candidates;
+        await using (var connection = await dataSource.OpenConnectionAsync(leadership))
+        {
+            candidates = [.. await connection.QueryAsync<Candidate>(new CommandDefinition(Candidates, cancellationToken: leadership))];
+        }
+
+        var current = candidates.ToDictionary(c => c.Id, c => c.RunId);
+        foreach (var gone in _ended.Where(e => !current.TryGetValue(e.Key, out var run) || run != e.Value).Select(e => e.Key))
+        {
+            _ended.TryRemove(gone, out _);
+        }
+
+        // ReadAsync claims the session before its first await, so the reader is in _reading when this loop moves on.
+        foreach (var candidate in candidates.Where(c => !_ended.TryGetValue(c.Id, out var run) || run != c.RunId))
+        {
+            _ = ReadInBackgroundAsync(candidate.Id, leadership);
+        }
+    }
+
+    private async Task ReadInBackgroundAsync(Guid sessionId, CancellationToken leadership)
+    {
+        try
+        {
+            await ReadAsync(sessionId, leadership);
         }
         catch (Exception failed) when (failed is not OperationCanceledException)
         {
             logger.LogError(failed, "Reading the Cursor run of agent session {SessionId} failed", sessionId);
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (leadership.IsCancellationRequested)
         {
-            // The host is stopping.
+            // The host is stopping or this instance lost the lead.
+        }
+    }
+
+    // Reads the session's run until it ends or the token is cancelled. Returns at once when this instance already reads the session, or when the session is not
+    // a live cursor session with a run.
+    public async Task ReadAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_reading.TryAdd(sessionId, done.Task))
+        {
+            return;
+        }
+
+        try
+        {
+            var session = await LoadAsync(sessionId, cancellationToken);
+            var connection = session is null ? null : await connections.GetAsync(session.ConnectionId, cancellationToken);
+            if (session is not null && connection?.Cursor is not null)
+            {
+                await ReadRunAsync(sessionId, session, connection, cancellationToken);
+            }
         }
         finally
         {
             _reading.TryRemove(sessionId, out _);
+            done.SetResult();
         }
     }
 
-    // Reads the session's run until it ends or the token is cancelled. Returns at once when another reader holds the session, or when the session is not a live
-    // cursor session with a run.
-    public async Task ReadAsync(Guid sessionId, CancellationToken cancellationToken)
+    private async Task<SessionRow?> LoadAsync(Guid sessionId, CancellationToken cancellationToken)
     {
-        await using var lease = await TryLeaseAsync(sessionId, cancellationToken);
-        if (lease is null)
-        {
-            return;
-        }
-
         await using var database = await dataSource.OpenConnectionAsync(cancellationToken);
-        var session = await database.QuerySingleOrDefaultAsync<SessionRow>(new CommandDefinition(Load, new { sessionId }, cancellationToken: cancellationToken));
-        var connection = session is null ? null : await connections.GetAsync(session.ConnectionId, cancellationToken);
-        if (session is null || connection?.Cursor is null)
-        {
-            return;
-        }
-
-        await ReadRunAsync(sessionId, session, connection, cancellationToken);
+        return await database.QuerySingleOrDefaultAsync<SessionRow>(new CommandDefinition(Load, new { sessionId }, cancellationToken: cancellationToken));
     }
 
     private async Task ReadRunAsync(Guid sessionId, SessionRow session, AgentConnection connection, CancellationToken cancellationToken)
@@ -210,7 +309,12 @@ public sealed class CursorRunWatcher(
     // True when the run has ended and reading is done.
     private async Task<bool> HandleAsync(Watched run, CursorRunEvent runEvent, CancellationToken stop)
     {
-        await TouchAsync(run, stop);
+        var terminal = runEvent is { Kind: "status", Status: { } ended } && Terminal.Contains(ended);
+        if (!terminal)
+        {
+            await TouchAsync(run, stop);
+        }
+
         var clean = runEvent with { Text = runEvent.Text is null ? null : CursorSessionEnd.SafeText(runEvent.Text, [.. run.Secrets]) };
         if (clean.Kind != "status" || clean.Status == RunningStatus)
         {
@@ -235,16 +339,33 @@ public sealed class CursorRunWatcher(
 
     private async Task EndAsync(Watched run, string status, CancellationToken stop, string? summary = null)
     {
+        _ended[run.SessionId] = run.RunId;
         await usage.StoreAsync(run.Call, run.SessionId, run.AgentId, run.RunId, stop);
         if (status == "CANCELLED")
         {
-            // Stop cancelled the run and ends its session itself; a run cancelled in Cursor leaves the session to go stale.
+            // Stop cancels the run and ends its session itself, so it finds the session ended here and nothing changes; a run cancelled inside Cursor ends it now.
+            await EndCancelledAsync(run, stop);
             return;
         }
 
         var text = status == "FINISHED" ? run.Response : run.Error;
         text ??= summary is null ? await SummaryAsync(run, stop) : CursorRunMap.Limit(CursorSessionEnd.SafeText(summary, [.. run.Secrets]));
         await WriteTerminalAsync(run, status == "FINISHED" ? CursorRunMap.Finished(run.SessionId, run.RunId, text) : CursorRunMap.Errored(run.SessionId, run.RunId, text), stop);
+    }
+
+    private async Task EndCancelledAsync(Watched run, CancellationToken stop)
+    {
+        IReadOnlyList<Guid> ended;
+        await using (var database = await dataSource.OpenConnectionAsync(stop))
+        {
+            ended = [.. await database.QueryAsync<Guid>(new CommandDefinition(
+                EndCancelled, new { sessionId = run.SessionId, runId = run.RunId, now = time.GetUtcNow(), reason = AgentEndReasons.Canceled }, cancellationToken: stop))];
+        }
+
+        if (ended.Count > 0)
+        {
+            await notifier.ChangedAsync(run.SessionId, AgentSessionStates.Canceled);
+        }
     }
 
     // The stream is gone, but the run may have ended meanwhile: ask for it once (design section 4). A run still going is left for a later pass to read again.
@@ -281,7 +402,7 @@ public sealed class CursorRunWatcher(
     private async Task WriteTerminalAsync(Watched run, AgentActivityCreate create, CancellationToken stop)
     {
         await using var database = await dataSource.OpenConnectionAsync(stop);
-        if (await database.ExecuteScalarAsync<bool>(new CommandDefinition(IsLive, new { sessionId = run.SessionId }, cancellationToken: stop)))
+        if (await database.ExecuteScalarAsync<bool>(new CommandDefinition(IsLive, new { sessionId = run.SessionId, runId = run.RunId }, cancellationToken: stop)))
         {
             await WriteAsync(run, create, stop);
         }
@@ -385,19 +506,6 @@ public sealed class CursorRunWatcher(
         return true;
     }
 
-    private async Task<ReadLease?> TryLeaseAsync(Guid sessionId, CancellationToken cancellationToken)
-    {
-        var key = $"cursor-run-watch:{sessionId}";
-        var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        if (await connection.ExecuteScalarAsync<bool>(new CommandDefinition(Lease, new { key }, cancellationToken: cancellationToken)))
-        {
-            return new ReadLease(connection, key);
-        }
-
-        await connection.DisposeAsync();
-        return null;
-    }
-
     private sealed class Watched(
         Guid sessionId, string agentId, string runId, AgentReporter reporter, CursorCall call, IReadOnlyList<string?> secrets, DateTimeOffset startedAt, DateTimeOffset lastTouch)
     {
@@ -424,14 +532,56 @@ public sealed class CursorRunWatcher(
         public string? Error { get; set; }
     }
 
-    private sealed class ReadLease(NpgsqlConnection connection, string key) : IAsyncDisposable
+    // The leader lock: the lease connection, and a token the readers share that is cancelled when the lock is given up or lost.
+    private sealed class Leadership : IAsyncDisposable
     {
+        private readonly NpgsqlConnection _connection;
+        private readonly CancellationTokenSource _lead;
+
+        public Leadership(NpgsqlConnection connection, CancellationToken stoppingToken)
+        {
+            _connection = connection;
+            _lead = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        }
+
+        public CancellationToken Token => _lead.Token;
+
+        // False when the lease connection is gone (the server ended it or the network did), so the lock is too.
+        public async Task<bool> IsAliveAsync(ILogger logger, CancellationToken stoppingToken)
+        {
+            try
+            {
+                await _connection.ExecuteScalarAsync<int>(new CommandDefinition(CheckLeader, cancellationToken: stoppingToken));
+                return true;
+            }
+            catch (Exception lost) when (lost is NpgsqlException or InvalidOperationException)
+            {
+                logger.LogWarning(lost, "The Cursor run watcher lost its leader lock");
+                return false;
+            }
+        }
+
         public async ValueTask DisposeAsync()
         {
-            await connection.ExecuteScalarAsync<bool>(new CommandDefinition(Unlease, new { key }));
-            await connection.DisposeAsync();
+            try
+            {
+                await _lead.CancelAsync();
+            }
+            finally
+            {
+                try
+                {
+                    await _connection.DisposeAsync();
+                }
+                finally
+                {
+                    _lead.Dispose();
+                }
+            }
         }
     }
+
+    private sealed record Candidate(Guid Id, string RunId);
 
     private sealed record SessionRow(Guid ConnectionId, Guid CreatedBy, string AgentId, string RunId, DateTimeOffset? RunStartedAt);
 }

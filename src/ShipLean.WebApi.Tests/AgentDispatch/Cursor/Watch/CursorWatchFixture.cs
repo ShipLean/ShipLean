@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using ShipLean.Application.Features.AgentDispatch.Cursor;
 using ShipLean.Contracts.Agents.Cursor;
+using ShipLean.Contracts.Usage;
+using ShipLean.TestSupport.Usage;
 using ShipLean.TestSupport.Cursor;
 using ShipLean.TestSupport.Fixtures;
 
@@ -68,6 +70,27 @@ internal abstract class CursorWatchFixture : ApiFixture
 
     protected IReadOnlyList<CursorApiCall> CallsFor(string method, string agentId)
         => [.. Doubles.Api.CallsTo(method).Where(c => c.Arguments.Count > 0 && c.Arguments[0] is string id && id == agentId)];
+
+    private const string DropFunction = "DROP FUNCTION IF EXISTS watch_test_fn() CASCADE";
+
+    // Runs a test step with a trigger the test defines (a CREATE FUNCTION watch_test_fn() statement and the CREATE TRIGGER that calls it): it fires when the reader
+    // writes, which lets a test change the session at the moment between the reader's check and its write. Dropping the function drops the trigger.
+    protected async Task WithTriggerAsync(string createFunction, string createTrigger, Func<Task> act)
+    {
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync(createFunction);
+        await database.ExecuteAsync(createTrigger);
+        try
+        {
+            await act();
+        }
+        finally
+        {
+            await database.ExecuteAsync(DropFunction);
+        }
+    }
+
+    protected int Finishes() => ((RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>()).Events.Count(e => e.Name == UsageEventNames.AgentSessionFinished);
 
     protected static CursorRunEvent Status(string status) => new("status", null, status);
 }

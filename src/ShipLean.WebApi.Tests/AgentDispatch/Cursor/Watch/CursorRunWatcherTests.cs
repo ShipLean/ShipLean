@@ -49,35 +49,51 @@ internal class CursorRunWatcherTests : CursorWatchFixture
     }
 
     [Test]
-    public async Task ReadAsync_WhenAnotherInstanceIsReadingTheSession_ShouldReadNothingAndPostNothing()
+    public async Task ReadAsync_WhenThisInstanceAlreadyReadsTheSession_ShouldReadNothingAndPostNothing()
     {
-        var arranged = await ArrangeAsync(agentId: "bc-watch-lease");
+        var arranged = await ArrangeAsync(agentId: "bc-watch-one-reader");
         Doubles.Api.ScriptStream([new("thought", "From the first reader", null), Status("RUNNING")], thenStayOpen: true);
         using var stop = new CancellationTokenSource(Wait);
         var first = Watcher.ReadAsync(arranged.SessionId, stop.Token);
         await UntilAsync(async () => (await ActivitiesAsync(arranged)).Count == 1);
-        var second = ActivatorUtilities.CreateInstance<CursorRunWatcher>(Host.Services);
 
-        await second.ReadAsync(arranged.SessionId, stop.Token);
+        await Watcher.ReadAsync(arranged.SessionId, stop.Token);
 
-        CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-watch-lease").ShouldHaveSingleItem();
+        CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-watch-one-reader").ShouldHaveSingleItem();
         (await ActivitiesAsync(arranged)).ShouldBe([("thought", "From the first reader", null)]);
         await stop.CancelAsync();
         await first;
     }
 
     [Test]
-    public async Task ReadAsync_WhenTheFirstReaderIsDone_ShouldLetAnotherInstanceTakeTheSession()
+    public async Task ReadAsync_WhenTwoThoughtsHaveTheSameTextAndDifferentEventIds_ShouldWriteTwoActivities()
     {
-        var arranged = await ArrangeAsync(agentId: "bc-watch-lease-free");
-        Doubles.Api.ScriptStream([new("thought", "Read", null)], thenFail: Dropped());
+        var arranged = await ArrangeAsync(agentId: "bc-watch-ids");
+        Doubles.Api.ScriptStream([new("action", "Run tests", null, "1"), new("action", "Run tests", null, "2"), new("action", "Run tests", null, "2")], thenFail: Dropped());
         Doubles.Api.Script(nameof(ICursorAgentsApi.GetRunAsync), new CursorRun("RUNNING", null));
+
         await ReadAsync(arranged);
-        var second = ActivatorUtilities.CreateInstance<CursorRunWatcher>(Host.Services);
 
-        await second.ReadAsync(arranged.SessionId, CancellationToken.None);
+        (await ActivitiesAsync(arranged)).Count.ShouldBe(2);
+    }
 
-        CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-watch-lease-free").Count.ShouldBe(2);
+    [Test]
+    public async Task ReadAsync_WhenTheRunWasStartedAgainAfterItsResponse_ShouldNotLetTheOldResponseEndTheSession()
+    {
+        var arranged = await ArrangeAsync(agentId: "bc-watch-new-run");
+        Doubles.Api.ScriptStream([new("thought", "Working", null), new("response", "Done with run one", null), Status("FINISHED")]);
+        Doubles.Api.Script(nameof(ICursorAgentsApi.GetRunAsync), new CursorRun("FINISHED", null));
+
+        // Writing the thought is the moment a follow-up starts run-2 on the session.
+        await WithTriggerAsync(
+            """
+            CREATE FUNCTION watch_test_fn() RETURNS trigger AS $$ BEGIN UPDATE agent_session SET external_run_id = 'run-2' WHERE id = NEW.session_id; RETURN NEW; END $$ LANGUAGE plpgsql
+            """,
+            "CREATE TRIGGER watch_test AFTER INSERT ON agent_activity FOR EACH ROW EXECUTE FUNCTION watch_test_fn()",
+            () => ReadAsync(arranged));
+
+        (await SessionAsync(arranged)).State.ShouldBe("working");
+        (await ActivitiesAsync(arranged)).ShouldBe([("thought", "Working", null)]);
     }
 
     [Test]

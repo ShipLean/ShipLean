@@ -27,8 +27,8 @@ public static class CursorRunMap
 
         return runEvent.Kind switch
         {
-            "thought" => new AgentActivityCreate(sessionId, "thought", text, null, null, null, true, null, IdFor(sessionId, runId, runEvent.Kind, text)),
-            "action" => new AgentActivityCreate(sessionId, "action", null, text, null, null, false, null, IdFor(sessionId, runId, runEvent.Kind, text)),
+            "thought" => new AgentActivityCreate(sessionId, "thought", text, null, null, null, true, null, IdFor(sessionId, runId, runEvent.Kind, runEvent.Id ?? text)),
+            "action" => new AgentActivityCreate(sessionId, "action", null, text, null, null, false, null, IdFor(sessionId, runId, runEvent.Kind, runEvent.Id ?? text)),
             _ => null,
         };
     }
