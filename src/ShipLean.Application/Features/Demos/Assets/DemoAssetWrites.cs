@@ -83,8 +83,9 @@ public sealed class DemoAssetWrites(NpgsqlDataSource dataSource, ICurrentUser cu
                 """,
                 new { assetId, projectId, attachmentId = stored.Id, clean.Name, kind = KindText(clean.Kind), clean.WhenToUse, clean.Source, user = currentUser.Id, now },
                 transaction, cancellationToken: cancellationToken)));
-            await transaction.CommitAsync(cancellationToken);
+            // From here the rows may be saved, even if the request is cancelled or the answer is lost while the commit runs: a stray file is better than an asset without one.
             saved = true;
+            await transaction.CommitAsync(CancellationToken.None);
             return assetId;
         }
         finally
@@ -122,8 +123,9 @@ public sealed class DemoAssetWrites(NpgsqlDataSource dataSource, ICurrentUser cu
                 """,
                 new { assetId, fileId, clean.Name, kind = KindText(clean.Kind), clean.WhenToUse, clean.Source, user = currentUser.Id, now },
                 transaction, cancellationToken: cancellationToken)));
-            await transaction.CommitAsync(cancellationToken);
+            // From here the rows may be saved, even if the request is cancelled or the answer is lost while the commit runs: a stray file is better than an asset without one.
             saved = true;
+            await transaction.CommitAsync(CancellationToken.None);
         }
         finally
         {
@@ -192,10 +194,13 @@ public sealed class DemoAssetWrites(NpgsqlDataSource dataSource, ICurrentUser cu
             throw ApiException.Validation(KindMessage, "kind");
         }
 
-        var note = Text(fields.WhenToUse, MaxNoteLength, "When to use it can be at most 500 characters.", "whenToUse");
-        var source = Text(fields.Source, MaxSourceLength, "Source and licence can be at most 300 characters.", "source");
+        var note = Text(WithoutNulls(fields.WhenToUse), MaxNoteLength, "When to use it can be at most 500 characters.", "whenToUse");
+        var source = Text(WithoutNulls(fields.Source), MaxSourceLength, "Source and licence can be at most 300 characters.", "source");
         return new DemoAssetFields(name, fields.Kind, note, source);
     }
+
+    // Postgres text cannot hold a null character, so a note loses them before it is trimmed and counted.
+    private static string? WithoutNulls(string? value) => value?.Replace("\0", string.Empty, StringComparison.Ordinal);
 
     private static string? Text(string? value, int max, string message, string field)
     {

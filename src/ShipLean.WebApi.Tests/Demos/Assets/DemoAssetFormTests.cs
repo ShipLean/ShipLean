@@ -189,6 +189,30 @@ public class DemoAssetFormTests : DemoAssetWriteFixtureTests
     }
 
     [Test]
+    public async Task Add_WhenTheNotesHoldNullCharacters_ShouldSaveThemWithoutThem()
+    {
+        var name = UniqueName("Null notes");
+
+        var list = await ReadListAsync(await AddAsync(TestUser.Joel, Fields(name, whenToUse: "  Calm\0 bed.  ", source: "Licence\0 A"), Mp3()));
+
+        var asset = list.Assets.Single(a => a.Name == name);
+        asset.WhenToUse.ShouldBe("Calm bed.");
+        asset.Source.ShouldBe("Licence A");
+    }
+
+    [Test]
+    public async Task Add_WhenANoteHoldsOnlyNullCharacters_ShouldStoreNull()
+    {
+        var name = UniqueName("Only null notes");
+
+        var list = await ReadListAsync(await AddAsync(TestUser.Joel, Fields(name, whenToUse: "\0\0", source: " \0 "), Mp3()));
+
+        var asset = list.Assets.Single(a => a.Name == name);
+        asset.WhenToUse.ShouldBeNull();
+        asset.Source.ShouldBeNull();
+    }
+
+    [Test]
     public async Task Add_WhenTheFileIsExactlyTheLimit_ShouldSaveItAndStoreItsBytes()
     {
         var name = UniqueName("File inside");
