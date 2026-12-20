@@ -84,7 +84,7 @@ test('each kind calls onChange with the exact schedule', async ({ mount }) => {
     },
     { kind: 'monthly', time: '09:30', days: null, dayOfMonth: 1, everyHours: null, cron: null },
     { kind: 'everyHours', time: '09:30', days: null, dayOfMonth: null, everyHours: 4, cron: null },
-    { kind: 'custom', time: '09:30', days: null, dayOfMonth: null, everyHours: null, cron: '' },
+    { kind: 'custom', time: null, days: null, dayOfMonth: null, everyHours: null, cron: '' },
     { kind: 'everyDay', time: '09:30', days: null, dayOfMonth: null, everyHours: null, cron: null },
   ]);
 });
@@ -193,23 +193,51 @@ test('the time is kept between kinds and the fields a kind does not use are null
   await expect(m.component.getByTestId(ids.scheduleTime)).toHaveValue('02:00');
 });
 
-test('going to a kind and back does not crash when the old fields are null', async ({ mount }) => {
-  const m = await mountPicker(mount, { ...custom, time: null });
+test('a custom schedule from the server has no time: another kind starts at 09:00', async ({
+  mount,
+}) => {
+  const m = await mountPicker(mount, custom);
   const kind = m.component.getByTestId(ids.scheduleKind);
   await kind.selectOption('daysOfWeek');
-  await expect(m.component.getByTestId(ids.scheduleTime)).toHaveValue('');
+  await expect(m.component.getByTestId(ids.scheduleTime)).toHaveValue('09:00');
   await kind.selectOption('custom');
   await kind.selectOption('monthly');
-  expect(m.calls.map((c) => c.kind)).toEqual(['daysOfWeek', 'custom', 'monthly']);
-  expect(m.calls[0]).toEqual({
-    kind: 'daysOfWeek',
-    time: null,
-    days: [1],
-    dayOfMonth: null,
-    everyHours: null,
-    cron: null,
-  });
-  expect(m.calls[2].dayOfMonth).toBe(1);
+  expect(m.calls).toEqual([
+    {
+      kind: 'daysOfWeek',
+      time: '09:00',
+      days: [1],
+      dayOfMonth: null,
+      everyHours: null,
+      cron: null,
+    },
+    { kind: 'custom', time: null, days: null, dayOfMonth: null, everyHours: null, cron: '' },
+    { kind: 'monthly', time: '09:00', days: null, dayOfMonth: 1, everyHours: null, cron: null },
+  ]);
+});
+
+test('custom sends no time and the picker remembers the last one for the way back', async ({
+  mount,
+}) => {
+  const m = await mountPicker(mount, weekdays);
+  const kind = m.component.getByTestId(ids.scheduleKind);
+  await m.component.getByTestId(ids.scheduleTime).fill('04:15');
+  await kind.selectOption('custom');
+  await kind.selectOption('everyHours');
+  expect(m.calls.map((c) => [c.kind, c.time])).toEqual([
+    ['daysOfWeek', '04:15'],
+    ['custom', null],
+    ['everyHours', '04:15'],
+  ]);
+});
+
+test('a time cleared by the person is remembered as typed, not replaced', async ({ mount }) => {
+  const m = await mountPicker(mount, weekdays);
+  const kind = m.component.getByTestId(ids.scheduleKind);
+  await m.component.getByTestId(ids.scheduleTime).fill('');
+  await kind.selectOption('custom');
+  await kind.selectOption('everyDay');
+  expect(m.calls.map((c) => c.time)).toEqual(['', null, '']);
 });
 
 test('custom cron shows the cron, says UTC, has no time and passes on what is typed', async ({
@@ -251,4 +279,71 @@ test('an error shows below the fields, is read out, and none shows without one',
   const fields = (await m.component.getByTestId(ids.scheduleDay).first().boundingBox())!;
   const text = (await error.boundingBox())!;
   expect(text.y).toBeGreaterThan(fields.y + fields.height - 1);
+});
+
+test('the hint shows for every kind, below the error, and the error may say the same words', async ({
+  mount,
+}) => {
+  const hint = 'Runs must be at least 1 hour apart.';
+  const count = async (m: Mounted) =>
+    ((await m.component.getByTestId(ids.schedulePicker).textContent()) ?? '').split(hint).length -
+    1;
+  for (const initial of [
+    weekdays,
+    everyDay,
+    custom,
+    { ...everyDay, kind: 'monthly', dayOfMonth: 3 } as RitualSchedule,
+  ]) {
+    const m = await mountPicker(mount, initial);
+    expect(await count(m), initial.kind).toBe(1);
+    await m.component.unmount();
+  }
+  const m = await mountPicker(mount, weekdays, { error: hint });
+  expect(await count(m)).toBe(2);
+  const text = (await m.component.getByTestId(ids.schedulePicker).textContent()) ?? '';
+  expect(text.endsWith(hint)).toBe(true);
+});
+
+test('every field is described by the error and the hint, or by the hint alone', async ({
+  mount,
+}) => {
+  const names = [
+    ids.scheduleKind,
+    ids.scheduleTime,
+    ids.scheduleDay,
+    ids.scheduleDayOfMonth,
+    ids.scheduleEveryHours,
+    ids.scheduleCron,
+  ];
+  const read = async (m: Mounted, id: string) =>
+    m.component
+      .getByTestId(id)
+      .first()
+      .evaluate((el) => {
+        const tokens = (el.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .filter((t) => t !== '');
+        return tokens.map((t) => document.getElementById(t)?.textContent ?? null);
+      });
+  const hint = 'Runs must be at least 1 hour apart.';
+  const plain = await mountPicker(mount, weekdays);
+  expect(await read(plain, ids.scheduleKind)).toEqual([hint]);
+  expect(await read(plain, ids.scheduleTime)).toEqual([hint]);
+  await plain.component.unmount();
+  for (const [initial, error] of [
+    [weekdays, 'Pick at least one day.'],
+    [{ ...everyDay, kind: 'monthly', dayOfMonth: 3 } as RitualSchedule, 'Pick at least one day.'],
+    [
+      { ...everyDay, kind: 'everyHours', everyHours: 4 } as RitualSchedule,
+      'Pick at least one day.',
+    ],
+    [custom, 'The cron has 4 fields.'],
+  ] as const) {
+    const m = await mountPicker(mount, initial, { error });
+    for (const id of names) {
+      if ((await m.component.getByTestId(id).count()) === 0) continue;
+      expect(await read(m, id), id).toEqual([error, hint]);
+    }
+    await m.component.unmount();
+  }
 });

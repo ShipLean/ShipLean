@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import type { RitualSchedule, RitualScheduleKind } from '@shiplean/core/api/rituals';
 import { ritualsTestIds as ids } from '../testIds';
 
@@ -29,6 +29,10 @@ const startDay = 1;
 const startDayOfMonth = 1;
 const startEveryHours = 4;
 
+// The form's own default time, for a custom schedule (which has none) that changes to a kind that needs one.
+const startTime = '09:00';
+const hint = 'Runs must be at least 1 hour apart.';
+
 const hoursLabel = (hours: number) => (hours === 1 ? 'every hour' : `every ${hours} hours`);
 
 const controlClass =
@@ -41,11 +45,20 @@ function normalized(days: readonly number[]): number[] {
   return [...new Set(days)].sort((a, b) => a - b);
 }
 
-/** The schedule for another kind: the time stays, a field the new kind doesn't use is null, one it uses keeps its value or starts. */
-function withKind(value: RitualSchedule, kind: RitualScheduleKind): RitualSchedule {
+/**
+ * The schedule for another kind: a field the new kind doesn't use is null, one it uses keeps its value or starts. Custom has no
+ * time, so the time the picker had is `remembered` for the way back; a custom schedule that never had one starts at 09:00.
+ */
+function withKind(
+  value: RitualSchedule,
+  kind: RitualScheduleKind,
+  remembered: string | null,
+): RitualSchedule {
+  const time =
+    kind === 'custom' ? null : value.kind === 'custom' ? (remembered ?? startTime) : value.time;
   return {
     kind,
-    time: value.time,
+    time,
     days:
       kind === 'daysOfWeek' ? (value.days === null ? [startDay] : normalized(value.days)) : null,
     dayOfMonth: kind === 'monthly' ? (value.dayOfMonth ?? startDayOfMonth) : null,
@@ -68,8 +81,11 @@ export function SchedulePicker({
   error: string | null;
 }) {
   const errorId = useId();
+  const hintId = useId();
+  // The last time the schedule had before it became custom.
+  const lastTime = useRef<string | null>(null);
   const invalid = error === null ? undefined : true;
-  const describedBy = error === null ? undefined : errorId;
+  const describedBy = error === null ? hintId : `${errorId} ${hintId}`;
   const days = value.days === null ? [] : normalized(value.days);
   const custom = value.kind === 'custom';
   const toggle = (day: number) =>
@@ -94,7 +110,11 @@ export function SchedulePicker({
           aria-describedby={describedBy}
           className={controlClass}
           value={value.kind}
-          onChange={(event) => onChange(withKind(value, event.target.value as RitualScheduleKind))}
+          onChange={(event) => {
+            const next = event.target.value as RitualScheduleKind;
+            if (value.kind !== 'custom') lastTime.current = value.time;
+            onChange(withKind(value, next, lastTime.current));
+          }}
         >
           {kinds.map((kind) => (
             <option key={kind.id} value={kind.id}>
@@ -186,6 +206,7 @@ export function SchedulePicker({
               data-testid={ids.scheduleDay}
               data-day={day}
               aria-pressed={days.includes(day)}
+              aria-describedby={describedBy}
               className={dayClass}
               onClick={() => toggle(day)}
             >
@@ -204,6 +225,9 @@ export function SchedulePicker({
           {error}
         </p>
       )}
+      <p id={hintId} className="m-0 text-[length:var(--text-xs)] text-ink-muted">
+        {hint}
+      </p>
     </div>
   );
 }
