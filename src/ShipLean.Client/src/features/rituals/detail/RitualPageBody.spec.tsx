@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import type { RitualDto } from '@shiplean/core/api/rituals';
 import { AppRoutes } from '../../../AppRoutes';
+import { componentTestIds } from '../../../components/testIds';
 import { stubShell } from '../../../pages/screenshots/shellStub';
 import { pagesTestIds } from '../../pages/testIds';
 import { stubRituals, type RitualReads } from '../ct/stubRituals';
@@ -54,6 +55,9 @@ for (const scheme of ['light', 'dark'] as const) {
       `Last to save it, ${ritual.runsAs.savedLabel}`,
     );
     await expect(page.getByTestId(ids.railRunsAs)).not.toContainText('no longer');
+    const avatar = page.getByTestId(ids.railRunsAs).getByTestId(componentTestIds.avatar);
+    await expect(avatar).toHaveText(ritual.runsAs.initials);
+    await expect(avatar).toHaveCSS('background-color', 'rgb(47, 127, 216)');
     await expect(page.getByTestId(ids.railConnection)).toContainText(
       'agent-relay (project default)',
     );
@@ -117,6 +121,8 @@ test('RitualPageBody_WhenThePersonHasLeft_ShouldSayItAndTellAnAdminSavingMakesIt
 
   const rail = page.getByTestId(ids.railRunsAs);
   await expect(rail).toContainText(`${ritual.runsAs.name} is no longer a member of this project.`);
+  // The person who left still has their avatar.
+  await expect(rail.getByTestId(componentTestIds.avatar)).toHaveText(ritual.runsAs.initials);
   await expect(rail).toContainText('Scheduled runs are blocked.');
   await expect(rail).toContainText('Saving this ritual makes it run as you.');
 });

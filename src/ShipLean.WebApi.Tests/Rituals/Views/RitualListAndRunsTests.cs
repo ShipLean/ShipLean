@@ -184,6 +184,9 @@ public class RitualListAndRunsTests : RitualViewsFixture
             .ShouldBe((3, "Tue 5 Mar 02:00", "4 Mar 19:00 UTC", "Wed 6 Mar 02:00", Future));
         var runsAs = detail["runsAs"]!;
         (runsAs["id"]!.GetValue<Guid>(), runsAs["name"]!.GetValue<string>(), runsAs["isMember"]!.GetValue<bool>(), runsAs["savedLabel"]!.GetValue<string>()).ShouldBe((SeedIds.Users.Priya, "Priya Shah", true, ShortDay(Past)));
+        (runsAs["initials"]!.GetValue<string>(), runsAs["avatarColour"]!.GetValue<string>()).ShouldBe(("PS", "#2f7fd8"));
+        // The seed gives Priya a photo.
+        runsAs["photoUrl"]!.GetValue<string>().ShouldStartWith($"/api/users/{SeedIds.Users.Priya}/photo?v=");
         (detail["connection"]!["name"]!.GetValue<string>(), detail["connection"]!["isDefault"]!.GetValue<bool>(), detail["runCount"]!.GetValue<int>(), detail["firstRunLabel"]!.GetValue<string>())
             .ShouldBe((project.ConnectionName, true, 2, ShortDay(Past.AddDays(10))));
     }
@@ -199,12 +202,17 @@ public class RitualListAndRunsTests : RitualViewsFixture
             var ownId = await AgentSessionSeeds.InsertConnectionAsync(connection);
             own = await connection.QuerySingleAsync<string>("SELECT name FROM agent_connection WHERE id = @ownId", new { ownId });
             ritual = await new RitualSeeds(project.ProjectId).WithConnection(ownId).WithSavedBy(SeedIds.Users.Sam).InsertAsync(connection);
+            await connection.ExecuteAsync("UPDATE app_user SET avatar_photo_blob = 'photo', photo_version = 3 WHERE id = @sam", new { sam = SeedIds.Users.Sam });
         }
 
         var detail = await GetAsync(Url(project.ProjectId, $"/{ritual}"));
 
         (detail["connection"]!["name"]!.GetValue<string>(), detail["connection"]!["isDefault"]!.GetValue<bool>(), detail["runsAs"]!["isMember"]!.GetValue<bool>(), detail["runCount"]!.GetValue<int>(), detail["firstRunLabel"])
             .ShouldBe((own, false, false, 0, null));
+        // The person who left still has their avatar.
+        var runsAs = detail["runsAs"]!;
+        (runsAs["initials"]!.GetValue<string>(), runsAs["avatarColour"]!.GetValue<string>(), runsAs["photoUrl"]!.GetValue<string>())
+            .ShouldBe(("SR", "#c9611a", $"/api/users/{SeedIds.Users.Sam}/photo?v=3"));
     }
 
     [Test]

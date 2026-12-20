@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import type { RitualDto } from '@shiplean/core/api/rituals';
+import { Avatar } from '../../../components/Avatar';
 import { routePath } from '../../../routes';
 import { RitualsHeader } from '../parts/RitualsHeader';
 import { RitualSwitch } from '../parts/RitualSwitch';
@@ -223,7 +224,16 @@ function Rail({ ritual }: { ritual: RitualDto }) {
       </section>
       <section data-testid={ids.railRunsAs}>
         <h2 className={overline}>Runs as</h2>
-        <p className="m-0 text-ink">{runsAs.name}</p>
+        <p className="m-0 flex items-center gap-2 text-ink">
+          <Avatar
+            name={runsAs.name}
+            initials={runsAs.initials}
+            avatarColour={runsAs.avatarColour}
+            photoUrl={runsAs.photoUrl}
+            size="lg"
+          />
+          <span className="min-w-0 break-words">{runsAs.name}</span>
+        </p>
         {runsAs.isMember ? null : (
           <p className="m-0 text-alert">
             {`${runsAs.name} is no longer a member of this project. Scheduled runs are blocked.`}

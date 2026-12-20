@@ -127,6 +127,10 @@ export interface RitualSchedulePreviewDto {
 export interface RitualRunsAsDto {
   id: string;
   name: string;
+  /** What a UserRef carries, for the avatar; they stay once the person left. */
+  initials: string;
+  avatarColour: string;
+  photoUrl: string | null;
   /** False once the person left the project: scheduled runs are blocked. */
   isMember: boolean;
   savedLabel: string;

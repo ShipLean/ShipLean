@@ -27,6 +27,9 @@
   "runsAs": {
     "id": "0193e000-0000-7000-8000-000000000301",
     "name": "Priya Shah",
+    "initials": "PS",
+    "avatarColour": "#2f7fd8",
+    "photoUrl": null,
     "isMember": true,
     "savedLabel": "12 Dec"
   },
