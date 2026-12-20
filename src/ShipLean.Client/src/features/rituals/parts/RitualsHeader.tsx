@@ -19,7 +19,10 @@ export function RitualsHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex min-w-0 items-center justify-between gap-x-3 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:flex-wrap touch:px-3">
+    <header
+      data-testid={ritualsTestIds.header}
+      className="flex min-w-0 items-center justify-between gap-x-3 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:flex-wrap touch:px-3"
+    >
       <div className="flex min-w-0 items-center gap-x-3">
         <h1
           data-testid={ritualsTestIds.pageTitle}

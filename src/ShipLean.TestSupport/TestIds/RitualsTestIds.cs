@@ -9,6 +9,7 @@ public static class RitualsTestIds
     public const string RitualPage = "page-ritual";
     public const string RitualNewPage = "page-ritual-new";
     public const string RitualEditPage = "page-ritual-edit";
+    public const string Header = "rituals-header";
     public const string PageTitle = "rituals-page-title";
     public const string PageSubtitle = "rituals-page-subtitle";
     public const string Disabled = "rituals-disabled";
@@ -65,6 +66,7 @@ public static class RitualsTestIds
     public const string RunStop = "ritual-run-stop";
     public const string RunStopConfirm = "ritual-run-stop-confirm";
     public const string RunActionError = "ritual-run-action-error";
+    public const string Rail = "ritual-rail";
     public const string RailSchedule = "ritual-rail-schedule";
     public const string RailNextRuns = "ritual-rail-next-runs";
     public const string RailRunsAs = "ritual-rail-runs-as";

@@ -194,6 +194,7 @@ function Rail({ ritual }: { ritual: RitualDto }) {
   const { runsAs, connection } = ritual;
   return (
     <aside
+      data-testid={ids.rail}
       aria-label="Schedule, next runs, who it runs as and connection"
       className="grid min-w-0 content-start gap-[18px] border-l border-edge p-4 text-[length:var(--text-sm)] touch:border-t touch:border-l-0 touch:px-3"
     >
