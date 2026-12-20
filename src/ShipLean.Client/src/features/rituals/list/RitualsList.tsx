@@ -66,7 +66,7 @@ export function RitualsList({ project }: { project: ProjectDto }) {
         }
       />
       {hasRituals ? (
-        <div className="grid gap-3 p-4 touch:p-3">
+        <div className="grid gap-3 p-4 touch:gap-[14px] touch:p-3">
           {list.connectionMissing ? (
             <RitualsBlocked project={project} canManage={list.canManage} />
           ) : null}
@@ -110,7 +110,7 @@ function RitualsTable({ project, list }: { project: ProjectDto; list: RitualList
     'h-[30px] border-b border-edge px-2.5 text-left text-[length:var(--text-xs)] font-medium whitespace-nowrap text-ink-muted first:pl-3.5';
   return (
     <div className="overflow-hidden rounded-lg border border-edge bg-panel">
-      <table className="w-full table-fixed border-collapse text-[length:var(--text-base)] touch:block touch:text-[length:var(--text-md)]">
+      <table className="w-full table-fixed border-collapse text-[length:var(--text-base)] touch:block">
         <thead className="touch:hidden">
           <tr>
             <th className={`${head} w-[27%]`}>Ritual</th>

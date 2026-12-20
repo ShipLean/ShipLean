@@ -75,3 +75,45 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
   });
 }
+
+// The mock-up's phone rules (design/ship-2676-rituals.html, `.head{padding:10px 12px}` and its 10 px gaps): the bar pads 10 px
+// above and below and 12 px at the sides, its title has a 1.25 line, and the groups sit 10 px apart.
+test('RitualsHeader_OnAPhone_ShouldPadTenByTwelveWithTenPixelGapsAndATitleLineOfOnePointTwoFive', async ({
+  mount,
+  page,
+}) => {
+  await mount(
+    <RitualsHeader
+      title={LONG_RITUAL_NAME}
+      beside={<span data-testid="beside">On</span>}
+      actions={
+        <>
+          <button type="button" data-testid="run-now" className="btn">
+            Run now
+          </button>
+          <button type="button" data-testid="edit" className="btn">
+            Edit
+          </button>
+        </>
+      }
+    />,
+  );
+
+  const bar = await page.getByTestId(ids.header).evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      top: style.paddingTop,
+      bottom: style.paddingBottom,
+      left: style.paddingLeft,
+      right: style.paddingRight,
+      rowGap: style.rowGap,
+    };
+  });
+  expect(bar).toEqual({ top: '10px', bottom: '10px', left: '12px', right: '12px', rowGap: '10px' });
+  const title = (await page.getByTestId(ids.pageTitle).boundingBox())!;
+  const runNow = (await page.getByTestId('run-now').boundingBox())!;
+  const edit = (await page.getByTestId('edit').boundingBox())!;
+  expect(runNow.y - (title.y + title.height)).toBe(10);
+  expect(edit.x - (runNow.x + runNow.width)).toBe(10);
+  await expect(page.getByTestId(ids.pageTitle)).toHaveCSS('line-height', '22.5px');
+});

@@ -116,3 +116,19 @@ test('RitualsList_WhenTheLastRunHasAParagraphOf2000CharactersOnAPhone_ShouldCutI
   }));
   expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
 });
+
+// The mock-up's phone rules: the names are 13 px, the card and the note under it are 14 px apart.
+test('RitualsList_OnAPhone_ShouldSetTheNamesInThirteenPixelsAndKeepTheNoteFourteenUnderTheCard', async ({
+  mount,
+  page,
+}) => {
+  await stubRituals(page, { list: listWithLongName });
+  await mount(<RitualsListHarness />, { hooksConfig: { route } });
+  await expect(page.getByTestId(ids.row)).toHaveCount(4);
+
+  await expect(page.getByTestId(ids.rowName).first()).toHaveCSS('font-size', '13px');
+  const lastRow = (await page.getByTestId(ids.row).last().boundingBox())!;
+  const note = (await page.getByTestId(ids.zoneNote).boundingBox())!;
+  // The card's border is 1 px below the last row.
+  expect(note.y - (lastRow.y + lastRow.height + 1)).toBe(14);
+});

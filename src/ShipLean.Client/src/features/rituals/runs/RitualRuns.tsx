@@ -175,10 +175,8 @@ export function RitualRuns({
       data-testid={ids.runs}
       className="min-w-0 overflow-hidden rounded-[8px] border border-edge bg-panel"
     >
-      <header className="flex min-h-9 items-center gap-2 border-b border-edge px-[14px] py-1 touch:items-baseline">
-        <h2 className="m-0 text-[length:var(--text-md)] font-semibold text-ink touch:leading-9">
-          Runs
-        </h2>
+      <header className="flex min-h-9 items-center gap-2 border-b border-edge px-[14px] py-1">
+        <h2 className="m-0 text-[length:var(--text-md)] font-semibold text-ink">Runs</h2>
         {countText === null ? null : (
           <span
             data-testid={ids.runsCount}
@@ -231,19 +229,19 @@ function Row({
         </td>
         <td
           data-testid={ids.runText}
-          className="px-[10px] py-[5px] align-middle text-[length:var(--text-sm)] break-words text-ink touch:col-span-2 touch:p-0"
+          className="px-[10px] py-[5px] align-middle text-[length:var(--text-sm)] break-words text-ink touch:col-span-2 touch:p-0 touch:leading-[var(--leading)]"
         >
           <div className="line-clamp-2">{run.text}</div>
         </td>
         <td
           data-testid={ids.runStartedBy}
-          className="px-[10px] py-[5px] align-middle text-[length:var(--text-sm)] text-ink-muted touch:col-start-1 touch:p-0 touch:text-[length:var(--text-xs)]"
+          className="px-[10px] py-[5px] align-middle text-[length:var(--text-sm)] text-ink-muted touch:col-start-1 touch:p-0 touch:text-[length:var(--text-xs)] touch:leading-[var(--leading)]"
         >
           {run.startedByLabel}
         </td>
         <td
           data-testid={ids.runTook}
-          className="px-[10px] py-[5px] align-middle text-[length:var(--text-sm)] whitespace-nowrap text-ink-muted touch:col-start-2 touch:p-0 touch:text-right touch:text-[length:var(--text-xs)]"
+          className="px-[10px] py-[5px] align-middle text-[length:var(--text-sm)] whitespace-nowrap text-ink-muted touch:col-start-2 touch:p-0 touch:text-right touch:text-[length:var(--text-xs)] touch:leading-[var(--leading)]"
         >
           {run.tookLabel ?? '–'}
         </td>
@@ -253,7 +251,7 @@ function Row({
           {/* The tint of the selected row runs on around the card (the design's `.open > td`). */}
           <td
             colSpan={5}
-            className="border-b border-edge/60 bg-signal-soft/45 px-[14px] pt-0 pb-[14px] touch:block touch:bg-transparent touch:px-[10px] touch:pb-[10px]"
+            className="border-b border-edge/60 bg-signal-soft/45 px-[14px] pt-0 pb-[14px] touch:block touch:px-[10px] touch:pb-[10px]"
           >
             {panel}
           </td>

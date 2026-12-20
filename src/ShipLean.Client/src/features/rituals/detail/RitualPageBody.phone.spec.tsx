@@ -86,3 +86,23 @@ test('RitualPageBody_At390pxWhenRunNowIsRefused_ShouldShowTheMessageUnderTheButt
   expect(text.y).toBeGreaterThanOrEqual(runNow.y + runNow.height);
   expect(text.x + text.width).toBeLessThanOrEqual(390);
 });
+
+// The mock-up's phone rules: the cards are 14 px apart, the buttons 10 px, and the rail pads 16 px.
+test('RitualPageBody_OnAPhone_ShouldKeepTheCardsFourteenApartTheButtonsTenAndTheRailPaddedSixteen', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  await stubRituals(page);
+  await mount(<RitualPageBodyHarness ritualId={ritual.id} />);
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
+
+  const runs = (await page.getByTestId(ids.runs).boundingBox())!;
+  const prompt = (await page.getByTestId(ids.prompt).locator('..').boundingBox())!;
+  expect(prompt.y - (runs.y + runs.height)).toBe(14);
+  const runNow = (await page.getByTestId(ids.runNow).boundingBox())!;
+  const edit = (await page.getByTestId(ids.edit).boundingBox())!;
+  expect(edit.x - (runNow.x + runNow.width)).toBe(10);
+  await expect(page.getByTestId(ids.rail)).toHaveCSS('padding-left', '16px');
+  await expect(page.getByTestId(ids.rail)).toHaveCSS('padding-right', '16px');
+});

@@ -21,12 +21,12 @@ export function RitualsHeader({
   return (
     <header
       data-testid={ritualsTestIds.header}
-      className="flex min-w-0 items-center justify-between gap-x-3 gap-y-2 border-b border-edge bg-panel px-4 py-[11px] touch:flex-wrap touch:px-3 touch:py-3"
+      className="flex min-w-0 items-center justify-between gap-x-3 gap-y-2 border-b border-edge bg-panel px-4 py-[11px] touch:flex-wrap touch:gap-[10px] touch:px-3 touch:py-[10px]"
     >
-      <div className="flex min-w-0 items-center gap-x-3">
+      <div className="flex min-w-0 items-center gap-x-3 touch:gap-x-[10px]">
         <h1
           data-testid={ritualsTestIds.pageTitle}
-          className="m-0 min-w-0 text-[length:var(--text-lg)] leading-[1.3] font-semibold break-words text-ink"
+          className="m-0 min-w-0 text-[length:var(--text-lg)] leading-[1.3] font-semibold break-words text-ink touch:leading-[1.25]"
         >
           {title}
         </h1>
@@ -41,7 +41,7 @@ export function RitualsHeader({
         )}
       </div>
       {actions === undefined ? null : (
-        <div className="flex flex-none items-center gap-2">{actions}</div>
+        <div className="flex flex-none items-center gap-2 touch:gap-[10px]">{actions}</div>
       )}
     </header>
   );
