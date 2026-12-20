@@ -20,7 +20,8 @@ internal class CursorRunWatcherTests : CursorWatchFixture
 
         await ReadAsync(arranged);
 
-        CallsFor(nameof(ICursorAgentsApi.GetRunAsync), "bc-watch-drop-done").ShouldHaveSingleItem();
+        // The watcher asks once, and the end hook asks once more before it archives the agent (D28).
+        CallsFor(nameof(ICursorAgentsApi.GetRunAsync), "bc-watch-drop-done").Count.ShouldBe(2);
         (await ActivitiesAsync(arranged)).ShouldBe([("response", "Opened the pull request.", null), ("thought", "Almost there", null)], ignoreOrder: true);
         (await SessionAsync(arranged)).ShouldBe(("completed", AgentEndReasons.Completed, null));
     }
