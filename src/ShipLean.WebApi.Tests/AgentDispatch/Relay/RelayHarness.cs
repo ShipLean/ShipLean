@@ -79,9 +79,9 @@ internal sealed class RelayHarness : IAsyncDisposable
         _app.MapPost("/redirect", () =>
         {
             _hits.Enqueue("redirect");
-            return Results.Redirect("/target", permanent: false, preserveMethod: true);
+            return Results.Redirect("/target");
         });
-        _app.MapPost("/target", () =>
+        _app.Map("/target", () =>
         {
             _hits.Enqueue("target");
             return Results.Text("{}", "application/json");
