@@ -48,7 +48,9 @@ export function RitualsEmpty({ project, canManage }: { project: ProjectDto; canM
                 to={routePath('ritualNew', { key: project.key }, { starter: starter.id })}
               >
                 <b className="font-semibold">{starter.name}</b>
-                <span className="text-[length:var(--text-xs)] text-ink-muted">{starter.text}</span>
+                <span className="text-[length:var(--text-sm)] text-ink-muted touch:text-[length:var(--text-xs)]">
+                  {starter.text}
+                </span>
               </Link>
             ))}
           </div>

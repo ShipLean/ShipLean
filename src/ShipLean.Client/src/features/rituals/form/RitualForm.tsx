@@ -72,7 +72,8 @@ function failureOf(error: unknown): { field: Field | undefined; message: string 
   return { field, message: error.message };
 }
 
-const labelClass = 'text-[length:var(--text-md)] font-semibold text-ink';
+const labelClass =
+  'text-[length:var(--text-sm)] font-semibold text-ink touch:text-[length:var(--text-md)]';
 const inputClass = 'field w-full touch:text-[length:var(--text-input-touch)]';
 
 // The new and edit form (design/screens/ritual-form.light.png): the fields in a card and a rail that shows what the schedule
@@ -274,8 +275,8 @@ function LoadedForm({
               {saveError}
             </p>
           )}
-          <div className="grid gap-5 rounded-panel border border-edge bg-panel p-4 touch:p-3">
-            <div className="grid gap-1.5">
+          <div className="grid gap-4 rounded-panel border border-edge bg-panel p-4 touch:gap-5 touch:p-3">
+            <div className="grid gap-[5px] touch:gap-1.5">
               <label htmlFor={nameId} className={labelClass}>
                 Name
               </label>
@@ -292,7 +293,7 @@ function LoadedForm({
               />
               <FieldError message={errors.name} />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-[5px] touch:gap-1.5">
               <span className={labelClass}>Schedule</span>
               <SchedulePicker
                 value={schedule}
@@ -304,14 +305,15 @@ function LoadedForm({
                 error={scheduleError}
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-[5px] touch:gap-1.5">
               <label htmlFor={promptId} className={labelClass}>
                 Prompt
               </label>
               <textarea
                 id={promptId}
                 data-testid={ids.formPrompt}
-                className={`${inputClass} h-auto min-h-[220px] resize-y py-2 font-mono leading-normal`}
+                rows={11}
+                className={`${inputClass} h-auto min-h-0 resize-y py-2 font-mono leading-normal touch:min-h-[220px]`}
                 maxLength={20000}
                 value={prompt}
                 onChange={(event) => {
@@ -320,20 +322,20 @@ function LoadedForm({
                 }}
               />
               <FieldError message={errors.prompt} />
-              <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">
+              <p className="m-0 text-[length:var(--text-xs)] leading-normal text-ink-muted touch:text-[length:var(--text-sm)]">
                 Markdown, up to 20,000 characters. The agent also gets the project’s repository and
                 base branch. Its last message is what people see on the run, so say what it should
                 contain.
               </p>
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-[5px] touch:gap-1.5">
               <label htmlFor={connectionFieldId} className={labelClass}>
                 Agent connection
               </label>
               <select
                 id={connectionFieldId}
                 data-testid={ids.formConnection}
-                className={`${inputClass} max-w-[360px]`}
+                className={`field w-fit max-w-full touch:w-full touch:max-w-[360px] touch:text-[length:var(--text-input-touch)]`}
                 value={connectionId}
                 onChange={(event) => {
                   setConnectionId(event.target.value);
@@ -371,7 +373,8 @@ function FieldError({ message }: { message: string | undefined }) {
 }
 
 const railHeading =
-  'm-0 text-[length:var(--text-xs)] font-semibold tracking-[0.06em] text-ink-muted uppercase';
+  'm-0 text-[length:var(--text-2xs)] font-semibold tracking-[0.05em] text-ink-muted uppercase touch:text-[length:var(--text-xs)] touch:tracking-[0.06em]';
+const railText = 'text-[length:var(--text-sm)] touch:text-[length:var(--text-md)]';
 
 function Rail({
   projectId,
@@ -394,37 +397,31 @@ function Rail({
   const { preview: good } = preview;
 
   return (
-    <aside className="grid content-start gap-5 border-l border-edge p-4 touch:border-t touch:border-l-0 touch:p-3">
-      <section data-testid={ids.railSchedule} className="grid gap-2">
+    <aside className="grid content-start gap-[18px] border-l border-edge p-4 touch:gap-5 touch:border-t touch:border-l-0 touch:p-3">
+      <section data-testid={ids.railSchedule} className="grid gap-[5px] touch:gap-2">
         <h2 className={railHeading}>What you’ll get</h2>
         {good === null ? (
-          <p className="m-0 text-[length:var(--text-md)] text-ink-muted">
+          <p className={`m-0 ${railText} text-ink-muted`}>
             {preview.error === null
               ? 'Checking the schedule…'
               : 'Fix the schedule to see its next runs.'}
           </p>
         ) : (
           <>
-            <p
-              data-testid={ids.previewText}
-              className="m-0 text-[length:var(--text-md)] font-semibold text-ink"
-            >
+            <p data-testid={ids.previewText} className={`m-0 ${railText} font-semibold text-ink`}>
               {good.text}
             </p>
-            <p
-              data-testid={ids.previewCron}
-              className="m-0 text-[length:var(--text-md)] text-ink-muted"
-            >
+            <p data-testid={ids.previewCron} className={`m-0 ${railText} text-ink-muted`}>
               Saved as <code className="font-mono text-[length:var(--text-sm)]">{good.cron}</code>{' '}
               UTC
             </p>
-            <h2 className={`${railHeading} mt-3`}>Next 5 runs</h2>
+            <h2 className={`${railHeading} mt-4 mb-[5px] touch:mt-3 touch:mb-0`}>Next 5 runs</h2>
             <ul className="m-0 grid list-none p-0">
               {good.nextRuns.map((run) => (
                 <li
                   key={run.at}
                   data-testid={ids.previewNextRun}
-                  className="flex items-baseline justify-between gap-2 border-b border-edge py-1.5 text-[length:var(--text-sm)] last:border-b-0"
+                  className="flex items-baseline justify-between gap-2 border-b border-edge/50 py-[3px] text-[length:var(--text-sm)] last:border-b-0 touch:border-edge touch:py-1.5"
                 >
                   <span>{run.label}</span>
                   <span className="font-mono text-[length:var(--text-xs)] text-ink-muted">
@@ -453,9 +450,9 @@ function Rail({
           </div>
         ) : null}
       </section>
-      <section data-testid={ids.railRunsAs} className="grid gap-2">
+      <section data-testid={ids.railRunsAs} className="grid gap-[5px] touch:gap-2">
         <h2 className={railHeading}>Runs as</h2>
-        <p className="m-0 flex items-center gap-2 text-[length:var(--text-lg)] text-ink">
+        <p className="m-0 flex items-center gap-2 text-[length:var(--text-sm)] text-ink touch:text-[length:var(--text-lg)]">
           {me === undefined ? null : (
             <Avatar
               name={me.name}
@@ -468,13 +465,13 @@ function Rail({
           <span>You</span>
         </p>
         {runsAs === null ? null : (
-          <p className="m-0 text-[length:var(--text-md)] text-ink">
+          <p className={`m-0 ${railText} text-ink`}>
             Saving makes this ritual run as you. It now runs as {runsAs.name}.
           </p>
         )}
-        <p className="m-0 text-[length:var(--text-md)] text-ink-muted">
-          What the agent changes in ShipLean shows as you, through the agent. It stops if you leave
-          the project.
+        <p className={`m-0 ${railText} text-ink-muted`}>
+          Runs start in your name, and stop if you leave the project. If the agent can change
+          ShipLean, its changes show as the account it is signed in with.
         </p>
       </section>
     </aside>

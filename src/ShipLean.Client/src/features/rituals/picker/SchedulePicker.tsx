@@ -225,7 +225,10 @@ export function SchedulePicker({
           {error}
         </p>
       )}
-      <p id={hintId} className="m-0 text-[length:var(--text-xs)] text-ink-muted">
+      <p
+        id={hintId}
+        className="m-0 -mt-[3px] text-[length:var(--text-xs)] text-ink-muted touch:mt-0"
+      >
         {hint}
       </p>
     </div>

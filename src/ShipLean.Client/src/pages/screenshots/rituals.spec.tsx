@@ -27,11 +27,12 @@ import { projectSettings } from './fixtures/workItemSettings';
 import { stubShell } from './shellStub';
 import type { Page } from './shoot';
 
-// The Rituals screens against their mock-ups (design/screens/rituals*.png, ritual*.png), light and dark. Each picture is mounted at
-// the width its mock-up was drawn at (the mock-up PNG's width over its 2× scale). Four mock-ups show only the page's own area
-// (rituals-empty, rituals-blocked) or one card (ritual-run-question): those are mounted with the side menu's 216 px added to the
-// width, and the card's picture is cut to the card and 24 px around it. The pictures also show the parts SHIP-2802 asks for: the
-// form's four parts in ritual-form and the run's in ritual and ritual-run-question.
+// The Rituals screens against their mock-ups (design/screens/rituals*.png, ritual*.png), light and dark. Each picture is
+// mounted at the width its mock-up was drawn at (the mock-up PNG's width over its 2× scale). Three mock-ups show only the
+// page's own area (rituals-empty, rituals-blocked) or one card (ritual-run-question): the first two are mounted with the
+// side menu's 216 px added to the width. The card's picture is cut to the card and 8 px around it: the table cell's own
+// padding is 10 px, so no part of the row above shows. The pictures also show the parts SHIP-2802 asks for: the form's four
+// parts in ritual-form and the run's in ritual and ritual-run-question.
 // Regenerate with scripts/update-page-shots.sh rituals.
 
 const SIDE_MENU = 216;
@@ -52,7 +53,7 @@ interface RitualShot {
   ready: (page: Page) => Promise<void>;
   /** Changes the screen the way a person does before the picture. */
   act?: (page: Page) => Promise<void>;
-  /** Cuts the picture to the card with this test id and 24 px around it. */
+  /** Cuts the picture to the card with this test id and 8 px around it. */
   card?: string;
 }
 
@@ -103,7 +104,8 @@ const shots: RitualShot[] = [
   {
     name: 'ritual-run-question',
     route: `/p/SHIP/rituals/${docsRitualId}?run=${waitingDetail.run.id}`,
-    width: 1280,
+    // 1216 px: the card is then 672 px wide, as in the mock-up.
+    width: 1216,
     height: 900,
     reads: { ritual: docsRitual, runs: docsRuns, run: waitingDetail },
     ready: async (page) => {
@@ -124,6 +126,8 @@ const shots: RitualShot[] = [
     },
     act: async (page) => {
       await page.getByTestId(ids.formName).fill('Nightly dependency check');
+      // The name field has the focus after typing; the mock-up shows the form at rest.
+      await page.getByTestId(ids.formName).blur();
     },
   },
   {
@@ -150,7 +154,7 @@ const shots: RitualShot[] = [
     width: 1280,
     height: 560,
     role: 'member',
-    reads: { list: ritualsListAsMember },
+    reads: { list: ritualsListAsMember, mark: { count: 0 } },
     ready: async (page) => {
       await expect(page.getByTestId(ids.row)).toHaveCount(ritualsListAsMember.rituals.length);
       await expect(page.getByTestId(ids.newRitual)).toHaveCount(0);
@@ -179,6 +183,7 @@ for (const shot of shots) {
       const role = shot.role ?? 'admin';
       await stubShell(page, {
         project: { role },
+        me: { avatarColour: '#2f7fd8' },
         projects: projectWithRituals(shot.ritualsEnabled ?? true, role),
       });
       await stubRituals(page, shot.reads);
@@ -192,7 +197,7 @@ for (const shot of shots) {
       let clip: { x: number; y: number; width: number; height: number } | undefined;
       if (shot.card !== undefined) {
         const box = (await page.getByTestId(shot.card).boundingBox())!;
-        clip = { x: box.x - 24, y: box.y - 24, width: box.width + 48, height: box.height + 48 };
+        clip = { x: box.x - 8, y: box.y - 8, width: box.width + 16, height: box.height + 16 };
       }
       await expect(page).toHaveScreenshot(`${shot.name}.${theme}.png`, {
         animations: 'disabled',
