@@ -47,6 +47,20 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('RitualRunPanel_WhenTheRunAsksOnAPhone_ShouldGiveTheBoxSendAndStopATouchTarget', async ({
+  mount,
+  page,
+}) => {
+  await stubRun(page, runDetails.needsInput);
+  await mount(<RitualRunHarness canManage />, route);
+
+  for (const id of [ids.runReplyText, ids.runReplySend, ids.runStop]) {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    expect(box.height, id).toBeGreaterThanOrEqual(32);
+    expect(box.width, id).toBeGreaterThanOrEqual(32);
+  }
+});
+
 test('RunStop_WhenAskedOnAPhone_ShouldFillTheScreenAndCancelWithTheCloseButton', async ({
   mount,
   page,
