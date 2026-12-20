@@ -38,15 +38,30 @@ internal sealed class CursorDispatchArrange
 
     public static Guid CreatorId => SeedIds.Users.Joel;
 
-    // Replaces the Cursor API and the clock in the host with the test's doubles. Pass the result as the fixture's ConfigureTestServices.
-    public static Action<IServiceCollection> Services(FakeCursorApi api, FakeTimeProvider clock) => services =>
+    // The doubles a Cursor fixture shares with its host: one clock, and a fake Cursor API that reads that clock (so sub-token expiry follows
+    // the test's clock). Pass Services as the fixture's ConfigureTestServices.
+    public sealed class Doubles
     {
-        services.Replace(ServiceDescriptor.Singleton<ICursorAgentsApi>(api));
-        services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
-    };
+        public Doubles(DateTimeOffset start)
+        {
+            Clock = new FakeTimeProvider(start);
+            Api = new FakeCursorApi(clock: Clock);
+        }
+
+        public FakeTimeProvider Clock { get; }
+
+        public FakeCursorApi Api { get; }
+
+        public Action<IServiceCollection> Services => services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<ICursorAgentsApi>(Api));
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
+        };
+    }
 
     public static async Task<CursorDispatchArrange> CreateAsync(
-        NpgsqlConnection database, ApiClient api, IServiceProvider services, CursorConnectionSettings? settings = null, string state = "working")
+        NpgsqlConnection database, ApiClient api, IServiceProvider services, CursorConnectionSettings? settings = null, string state = "working",
+        string? externalAgentId = null, string? externalRunId = null, DateTimeOffset? runStartedAt = null, bool queueCreated = false)
     {
         var keys = services.GetRequiredService<CursorKeySecrets>();
         var secrets = services.GetRequiredService<AgentConnectionSecrets>();
@@ -78,6 +93,24 @@ internal sealed class CursorDispatchArrange
             VALUES (@sessionId, @itemId, @connectionId, @state, 'https://github.com/ShipLean/ShipLean.git', 'develop', now(), @creator, now())
             """,
             new { sessionId, itemId = item.Id, connectionId, state, creator = SeedIds.Users.Joel });
+        if (externalAgentId is not null || externalRunId is not null || runStartedAt is not null)
+        {
+            await database.ExecuteAsync(
+                "UPDATE agent_session SET external_agent_id = @externalAgentId, external_run_id = @externalRunId, run_started_at = @runStartedAt WHERE id = @sessionId",
+                new { sessionId, externalAgentId, externalRunId, runStartedAt });
+        }
+
+        if (queueCreated)
+        {
+            // Due since the epoch, so a pass on any clock sends it. The body is the payload without the webhook fields; a transport double ignores it.
+            await database.ExecuteAsync(
+                """
+                INSERT INTO agent_delivery (id, session_id, seq, action, body, attempts, next_attempt_at, status, created_at)
+                VALUES (@id, @sessionId, 1, 'created', '{"action":"created","type":"AgentSessionEvent"}'::jsonb, 0, to_timestamp(0), 'pending', now())
+                """,
+                new { id = Guid.NewGuid(), sessionId });
+        }
+
         return new CursorDispatchArrange(project, connectionId, item.Id, sessionId);
     }
 }
