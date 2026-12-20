@@ -63,7 +63,7 @@ public sealed class DemoAssetsPanel(IPage page)
 
     public ILocator AssetRemove => page.GetByTestId(DemosTestIds.DemoAssetRemove);
 
-    // A WAV file of silence, 8000 samples a second, mono, 16 bits: a whole number of seconds long, so a slow machine still has time to play it.
+    // A WAV file of silence, 8000 samples a second, mono, 16 bits, a whole number of seconds long. Tests use 30 seconds or more: the length is what gives a slow machine time to be seen playing before the sound ends and the player goes back to the start.
     public static byte[] Wav(int seconds)
     {
         const int rate = 8000;
@@ -105,7 +105,7 @@ public sealed class DemoAssetsPanel(IPage page)
         var play = row.GetByTestId(DemosTestIds.DemoAssetPlay);
         await Assertions.Expect(play).ToContainTextAsync(new Regex(@"\d:\d\d"));
         await play.ClickAsync();
-        await Assertions.Expect(row.GetByTestId(DemosTestIds.DemoAssetSeek)).ToHaveAttributeAsync("aria-valuetext", new Regex(@"^0:0[1-9] of 0:0[2-9]"));
+        await Assertions.Expect(row.GetByTestId(DemosTestIds.DemoAssetSeek)).ToHaveAttributeAsync("aria-valuetext", new Regex(@"^(?!0:00 )\d+:\d\d of \d+:\d\d$"));
         await play.ClickAsync();
         await Assertions.Expect(play).ToHaveAttributeAsync("aria-label", new Regex("^Play "));
     }

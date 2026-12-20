@@ -61,7 +61,7 @@ public class SettingsIntegrationsDemosTouchTests : SeededAcceptanceTest
 
         await assets.AssetsAdd.TapAsync();
         await Expect(assets.AssetDialog).ToBeVisibleAsync();
-        await assets.ChooseFileAsync("phone-bed.wav", "audio/wav", DemoAssetsPanel.Wav(2));
+        await assets.ChooseFileAsync("phone-bed.wav", "audio/wav", DemoAssetsPanel.Wav(30));
         await assets.AssetName.FillAsync(name);
         await assets.AssetKind.SelectOptionAsync("music");
         await assets.AssetWhen.FillAsync("Quiet, under a voice.");

@@ -14,7 +14,7 @@ using ShipLean.TestSupport.TestIds;
 namespace ShipLean.AcceptanceTests.Lanes.Demos;
 
 // A project's Assets panel on the real page, over the real store: an admin adds a sound, plays it, changes its note and file, removes it and brings it back; a member plays
-// and downloads one but is offered no way to change it. Both work in SHIP, each with an asset of its own name.
+// and downloads one but is offered no way to change it. The admin works in SHIP, whose panel starts empty; the member's test has MOB (Joel its admin, Priya a member) so that neither depends on the order the tests run in.
 [TestFixture]
 public class DemoAssetsJourneyTests : SeededAcceptanceTest
 {
@@ -43,8 +43,8 @@ public class DemoAssetsJourneyTests : SeededAcceptanceTest
     {
         const string name = "Journey admin bed";
         var assets = new DemoAssetsPanel(Page);
-        var firstFile = DemoAssetsPanel.Wav(2);
-        var secondFile = DemoAssetsPanel.Wav(3);
+        var firstFile = DemoAssetsPanel.Wav(30);
+        var secondFile = DemoAssetsPanel.Wav(31);
         await assets.GotoAsync("SHIP");
         await Expect(assets.AssetsEmpty).ToBeVisibleAsync();
 
@@ -79,6 +79,7 @@ public class DemoAssetsJourneyTests : SeededAcceptanceTest
         edited.Status.ShouldBe(200, await edited.TextAsync());
         await Expect(assets.AssetDialog).ToHaveCountAsync(0);
         await Expect(row).ToContainTextAsync("Louder, for the end card.");
+        await Expect(row).ToContainTextAsync("journey-bed-2.wav");
         var replaced = await AssetOnServerAsync(name);
         replaced.GetProperty("fileName").GetString().ShouldBe("journey-bed-2.wav");
         replaced.GetProperty("contentUrl").GetString().ShouldNotBe(stored.GetProperty("contentUrl").GetString());
@@ -86,11 +87,11 @@ public class DemoAssetsJourneyTests : SeededAcceptanceTest
 
         // Remove it, then Undo.
         await row.GetByTestId(DemosTestIds.DemoAssetEdit).ClickAsync();
+        // Undo stays for a few seconds after the DELETE is answered: only the row's going is checked before it is clicked.
         var removed = await Page.RunAndWaitForApiAsync(assetRoute, "DELETE", () => assets.AssetRemove.ClickAsync());
-        removed.Status.ShouldBe(200, await removed.TextAsync());
         await Expect(row).ToHaveCountAsync(0);
-        await Expect(assets.AssetsEmpty).ToBeVisibleAsync();
         var restored = await Page.RunAndWaitForApiAsync($"{assetRoute}/restore", "POST", () => Page.GetByTestId(ComponentTestIds.ToastAction).ClickAsync());
+        removed.Status.ShouldBe(200, await removed.TextAsync());
         restored.Status.ShouldBe(200, await restored.TextAsync());
         await Expect(row).ToHaveCountAsync(1);
 
@@ -108,16 +109,16 @@ public class DemoAssetsJourneyTests : SeededAcceptanceTest
         const string name = "Journey member bed";
         const string fileName = "member-bed.wav";
         var assets = new DemoAssetsPanel(Page);
-        var file = DemoAssetsPanel.Wav(2);
+        var file = DemoAssetsPanel.Wav(30);
         await using (var connection = new NpgsqlConnection(ConnectionString))
         {
             await connection.OpenAsync();
-            await new DemoAssetBuilder(SeedIds.Projects.Ship).WithName(name).OfKind(DemoAssetKind.Music).WithNote("Shared with the team.").WithFile(fileName, "audio/wav", file)
+            await new DemoAssetBuilder(SeedIds.Projects.Mob).WithName(name).OfKind(DemoAssetKind.Music).WithNote("Shared with the team.").WithFile(fileName, "audio/wav", file)
                 .InsertAsync(connection, Host.Services.GetRequiredService<IBlobStore>());
         }
 
         // The admin sees the buttons on the asset by the same locators the member is checked with.
-        await assets.GotoAsync("SHIP");
+        await assets.GotoAsync("MOB");
         var row = assets.RowNamed(name);
         await Expect(row).ToContainTextAsync("Shared with the team.");
         await Expect(assets.AssetsAdd).ToBeVisibleAsync();
@@ -125,7 +126,7 @@ public class DemoAssetsJourneyTests : SeededAcceptanceTest
 
         await SignOutAsync();
         await SignInAsync(TestUser.Priya.Email!, TestUser.Priya.Password!);
-        await assets.GotoAsync("SHIP");
+        await assets.GotoAsync("MOB");
         await Expect(row).ToContainTextAsync("Shared with the team.");
         await Expect(assets.AssetsAdd).ToHaveCountAsync(0);
         await Expect(row.GetByTestId(DemosTestIds.DemoAssetEdit)).ToHaveCountAsync(0);

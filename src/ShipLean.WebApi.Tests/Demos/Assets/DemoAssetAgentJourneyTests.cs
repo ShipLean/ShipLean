@@ -1,4 +1,5 @@
 using System.Net;
+using Dapper;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -26,6 +27,24 @@ public partial class DemoAssetAgentJourneyTests : DemoAssetToolFixture
 
     private static readonly Regex AssetCommand = AssetCommandPattern();
 
+    private string _baseUrl = string.Empty;
+
+    // The links name the instance's address, as they do for an agent that follows them: the address of this host, so the whole address is fetched as it is.
+    [OneTimeSetUp]
+    public async Task PointLinksAtThisHost()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        _baseUrl = await connection.QuerySingleAsync<string>("SELECT base_url FROM instance_settings");
+        await connection.ExecuteAsync("UPDATE instance_settings SET base_url = @baseUrl", new { baseUrl = Host.BaseUrl });
+    }
+
+    [OneTimeTearDown]
+    public async Task RestoreBaseUrl()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE instance_settings SET base_url = @baseUrl", new { baseUrl = _baseUrl });
+    }
+
     // The real sprint demo prompt, over a sprint with its data named by a double.
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
@@ -41,18 +60,17 @@ public partial class DemoAssetAgentJourneyTests : DemoAssetToolFixture
     private static partial Regex QuotedUrlPattern();
 
     // What an agent's shell does with a command: it takes the address in single quotes and fetches it with nothing else.
-    private async Task<(HttpStatusCode Status, byte[] Bytes)> FetchAsync(string command)
+    private static async Task<(HttpStatusCode Status, byte[] Bytes)> FetchAsync(string command)
     {
-        var address = new Uri(QuotedUrl.Match(command).Groups[1].Value);
-        using var plain = Host.CreateClient();
-        using var response = await plain.GetAsync(address.PathAndQuery);
+        using var plain = new HttpClient();
+        using var response = await plain.GetAsync(QuotedUrl.Match(command).Groups[1].Value);
         return (response.StatusCode, await response.Content.ReadAsByteArrayAsync());
     }
 
-    private async Task SendFileAsync(string uploadUrl, byte[] bytes)
+    private static async Task SendFileAsync(string uploadUrl, byte[] bytes)
     {
-        using var plain = Host.CreateClient();
-        using var response = await plain.PutAsync(new Uri(uploadUrl).PathAndQuery, new ByteArrayContent(bytes));
+        using var plain = new HttpClient();
+        using var response = await plain.PutAsync(uploadUrl, new ByteArrayContent(bytes));
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
@@ -133,8 +151,8 @@ public partial class DemoAssetAgentJourneyTests : DemoAssetToolFixture
         reply.IsToolError().ShouldBeFalse(reply.Body);
         var commands = AssetCommand.Matches(string.Join("\n", reply.Texts())).Select(m => (File: m.Groups[1].Value, Url: m.Groups[2].Value)).ToList();
         commands.Select(c => c.File).ShouldBe(["asset-1.safetensors", "asset-2.mp3"]);
-        using var plain = Host.CreateClient();
-        (await plain.GetByteArrayAsync(new Uri(commands[0].Url).PathAndQuery)).ShouldBe(voiceBytes);
-        (await plain.GetByteArrayAsync(new Uri(commands[1].Url).PathAndQuery)).ShouldBe(musicBytes);
+        using var plain = new HttpClient();
+        (await plain.GetByteArrayAsync(commands[0].Url)).ShouldBe(voiceBytes);
+        (await plain.GetByteArrayAsync(commands[1].Url)).ShouldBe(musicBytes);
     }
 }
