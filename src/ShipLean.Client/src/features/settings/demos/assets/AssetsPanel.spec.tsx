@@ -175,6 +175,7 @@ test('Panel_WhenAddIsPressed_ShouldOpenTheDialogForANewAsset', async ({ mount, p
   await page.getByTestId(ids.demoAssetsAdd).click();
 
   await expect(page.getByTestId(ids.demoAssetDialog)).toContainText('Add asset');
+  await expect(page.getByTestId(ids.demoAssetName)).toHaveValue('');
 });
 
 test('Panel_WhenEditIsPressed_ShouldOpenTheDialogForThatAssetAndCloseAgain', async ({
@@ -188,6 +189,7 @@ test('Panel_WhenEditIsPressed_ShouldOpenTheDialogForThatAssetAndCloseAgain', asy
 
   const dialog = page.getByTestId(ids.demoAssetDialog);
   await expect(dialog).toContainText('Edit asset');
+  await expect(page.getByTestId(ids.demoAssetName)).toHaveValue(assets.assets[3].name);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });

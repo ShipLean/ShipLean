@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { DemoAssetsDto, ProjectDemoSettingsDto } from '@shiplean/core/api/demos';
+import { ApiRequestError } from '@shiplean/core/api/client';
 import { assets, settingsWithAssets } from '../settings/demos/assets/ct/assetsData';
 
 const calls = vi.hoisted(() => ({ reads: 0 }));
@@ -120,6 +121,34 @@ test('useAddDemoAsset_WhenTheUploadIsCancelled_ShouldReadTheSettingsAgain', asyn
   await act(() => hooks.add.mutateAsync({ form }).catch(() => undefined));
 
   expect(calls.reads).toBe(1);
+});
+
+test('useAddDemoAsset_WhenTheNetworkFails_ShouldReadTheSettingsAgain', async () => {
+  writes.addDemoAsset.mockRejectedValue(
+    new ApiRequestError('The upload failed. Check your connection.', 0, 'internal_error'),
+  );
+
+  await act(() => hooks.add.mutateAsync({ form }).catch(() => undefined));
+
+  expect(calls.reads).toBe(1);
+});
+
+test('useEditDemoAsset_WhenTheNetworkFails_ShouldReadTheSettingsAgain', async () => {
+  writes.editDemoAsset.mockRejectedValue(
+    new ApiRequestError('The upload failed. Check your connection.', 0, 'internal_error'),
+  );
+
+  await act(() => hooks.edit.mutateAsync({ assetId: 'a1', form }).catch(() => undefined));
+
+  expect(calls.reads).toBe(1);
+});
+
+test('useAddDemoAsset_WhenTheServerAnswersWithARefusal_ShouldNotReadTheSettings', async () => {
+  writes.addDemoAsset.mockRejectedValue(new ApiRequestError('Refused.', 409, 'conflict'));
+
+  await act(() => hooks.add.mutateAsync({ form }).catch(() => undefined));
+
+  expect(calls.reads).toBe(0);
 });
 
 test('useEditDemoAsset_WhenTheServerRefuses_ShouldKeepTheCachedSettingsAndNotRead', async () => {
