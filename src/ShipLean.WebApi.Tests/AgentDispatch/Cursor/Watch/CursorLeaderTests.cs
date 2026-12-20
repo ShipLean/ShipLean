@@ -11,7 +11,7 @@ internal class CursorLeaderTests : CursorWatchFixture
     [Test]
     public async Task Pass_WhenAnotherInstanceIsTheLeader_ShouldLeaveTheReadingToTheLeader()
     {
-        await UntilAsync(() => Task.FromResult(Watcher.IsLeader));
+        await UntilAsync(() => LeaderHeldAsync());
         var arranged = await ArrangeAsync(agentId: "bc-leader-one");
         using var second = ActivatorUtilities.CreateInstance<CursorRunWatcher>(Host.Services);
         await second.StartAsync(CancellationToken.None);
@@ -24,14 +24,13 @@ internal class CursorLeaderTests : CursorWatchFixture
         });
 
         CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-leader-one").ShouldHaveSingleItem();
-        second.IsLeader.ShouldBeFalse();
         await second.StopAsync(CancellationToken.None);
     }
 
     [Test]
     public async Task Pass_WhenARunWasSeenEndedAndItsSessionIsStillLiveOnIt_ShouldNotReadItAgain()
     {
-        await UntilAsync(() => Task.FromResult(Watcher.IsLeader));
+        await UntilAsync(() => LeaderHeldAsync());
         var ended = await ArrangeAsync(agentId: "bc-leader-ended");
         var other = await ArrangeAsync(agentId: "bc-leader-other");
         Doubles.Api.ScriptStream([Status("FINISHED")]);
@@ -49,5 +48,46 @@ internal class CursorLeaderTests : CursorWatchFixture
         });
 
         CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-leader-ended").ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task Pass_WhenTheCandidatesQueryFailsOnce_ShouldKeepTheOpenReaders()
+    {
+        await UntilAsync(LeaderHeldAsync);
+        var open = await ArrangeAsync(agentId: "bc-leader-blip-open");
+        Doubles.Api.ScriptStream([new("thought", "Working", null)], thenStayOpen: true);
+        await UntilAsync(() =>
+        {
+            Doubles.Clock.Advance(CursorRunWatcher.PassEvery);
+            return Task.FromResult(CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-leader-blip-open").Count == 1);
+        });
+        await using var database = await OpenDatabaseAsync();
+
+        // A pass while the query cannot run: its failure is logged and nothing is dropped.
+        var before = await LastPassAsync();
+        await Dapper.SqlMapper.ExecuteAsync(database, "ALTER TABLE agent_connection RENAME COLUMN type TO type_blip");
+        try
+        {
+            await UntilAsync(async () =>
+            {
+                Doubles.Clock.Advance(CursorRunWatcher.PassEvery);
+                return await LastPassAsync() > before;
+            });
+        }
+        finally
+        {
+            await Dapper.SqlMapper.ExecuteAsync(database, "ALTER TABLE agent_connection RENAME COLUMN type_blip TO type");
+        }
+
+        // The next pass reads the second session; the first one's reader was not cancelled, so it is not opened again.
+        var next = await ArrangeAsync(agentId: "bc-leader-blip-next");
+        await UntilAsync(() =>
+        {
+            Doubles.Clock.Advance(CursorRunWatcher.PassEvery);
+            return Task.FromResult(CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-leader-blip-next").Count > 0);
+        });
+        CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-leader-blip-open").ShouldHaveSingleItem();
+        (await SessionAsync(open)).State.ShouldBe("working");
+        (await SessionAsync(next)).State.ShouldBe("working");
     }
 }

@@ -15,7 +15,7 @@ internal class CursorCancelledRunTests : CursorWatchFixture
 
         await ReadAsync(arranged);
 
-        (await SessionAsync(arranged)).ShouldBe(("canceled", AgentEndReasons.Canceled, null));
+        (await SessionAsync(arranged)).ShouldBe(("canceled", AgentEndReasons.Canceled, "Cursor cancelled the run."));
         Finishes().ShouldBe(before + 1);
         CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-cancelled").ShouldHaveSingleItem();
     }
@@ -27,6 +27,7 @@ internal class CursorCancelledRunTests : CursorWatchFixture
         Doubles.Api.ScriptStream([new("thought", "Starting", null), Status("CANCELLED")]);
         var before = Finishes();
 
+        // The usage is written before the cancel, so this trigger ends the session first; reordering those two fails the finish count here.
         // Storing the usage is the moment Stop ends the session: the write that stores it ends it too.
         await WithTriggerAsync(
             """

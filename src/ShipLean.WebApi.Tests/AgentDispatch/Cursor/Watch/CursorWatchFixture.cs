@@ -30,7 +30,8 @@ internal abstract class CursorWatchFixture : ApiFixture
         var now = Doubles.Clock.GetUtcNow();
         var arranged = await CursorDispatchArrange.CreateAsync(
             database, Api, Host.Services, new CursorConnectionSettings(), state, agentId, runId, now - (startedAgo ?? TimeSpan.Zero));
-        await database.ExecuteAsync("UPDATE agent_session SET last_activity_at = @now WHERE id = @id", new { id = arranged.SessionId, now });
+        // The agent has called ShipLean: the unreachable sweeper (25 minutes on this clock) must not fail sessions whose tests advance the clock far.
+        await database.ExecuteAsync("UPDATE agent_session SET last_activity_at = @now, agent_contacted_at = @now WHERE id = @id", new { id = arranged.SessionId, now });
         return arranged;
     }
 
@@ -75,6 +76,8 @@ internal abstract class CursorWatchFixture : ApiFixture
 
     // Runs a test step with a trigger the test defines (a CREATE FUNCTION watch_test_fn() statement and the CREATE TRIGGER that calls it): it fires when the reader
     // writes, which lets a test change the session at the moment between the reader's check and its write. Dropping the function drops the trigger.
+    // The function has a fixed name and the trigger applies to the whole database: that is safe only because each test class has its own database and runs its
+    // tests one at a time.
     protected async Task WithTriggerAsync(string createFunction, string createTrigger, Func<Task> act)
     {
         await using var database = await OpenDatabaseAsync();
@@ -88,6 +91,25 @@ internal abstract class CursorWatchFixture : ApiFixture
         {
             await database.ExecuteAsync(DropFunction);
         }
+    }
+
+    // True while some instance holds the watcher's leader lock in this database (pg_locks, the key the watcher hashes).
+    protected async Task<bool> LeaderHeldAsync()
+    {
+        await using var database = await OpenDatabaseAsync();
+        return await database.ExecuteScalarAsync<bool>(
+            """
+            SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                AND ((classid::bigint << 32) | objid::bigint) = hashtextextended('cursor-run-watcher', 0))
+            """);
+    }
+
+    // When the watcher's candidates query last ran on any connection (its text stays in pg_stat_activity), so a test can tell that a pass has happened.
+    protected async Task<DateTimeOffset?> LastPassAsync()
+    {
+        await using var database = await OpenDatabaseAsync();
+        return await database.ExecuteScalarAsync<DateTimeOffset?>(
+            "SELECT max(query_start) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND query LIKE '%s.external_run_id AS RunId%' AND datname = current_database()");
     }
 
     protected int Finishes() => ((RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>()).Events.Count(e => e.Name == UsageEventNames.AgentSessionFinished);

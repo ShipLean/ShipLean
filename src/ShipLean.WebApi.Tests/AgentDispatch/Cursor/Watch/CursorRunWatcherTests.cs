@@ -1,3 +1,4 @@
+using Dapper;
 using ShipLean.Application.Features.AgentDispatch.Cursor;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Agents.Cursor;
@@ -104,5 +105,44 @@ internal class CursorRunWatcherTests : CursorWatchFixture
         await ReadAsync(arranged);
 
         CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-watch-no-run").ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task ReadAsync_WhenTheFirstEndWriteFails_ShouldEndTheSessionOnALaterPass()
+    {
+        await UntilAsync(LeaderHeldAsync);
+        var arranged = await ArrangeAsync(agentId: "bc-watch-end-retry");
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync("UPDATE agent_session SET end_detail = 'armed' WHERE id = @id", new { id = arranged.SessionId });
+        }
+
+        Doubles.Api.ScriptStream([new("response", "Done after a blip", null), Status("FINISHED")]);
+
+        // Storing the usage is the first end write: it fails while the session is armed. The run is read again by a later pass, which only happens if it was not marked ended.
+        await WithTriggerAsync(
+            """
+            CREATE FUNCTION watch_test_fn() RETURNS trigger AS $$ BEGIN
+                IF OLD.end_detail = 'armed' THEN RAISE EXCEPTION 'the end write failed'; END IF;
+                RETURN NEW; END $$ LANGUAGE plpgsql
+            """,
+            "CREATE TRIGGER watch_test BEFORE UPDATE OF usage ON agent_session FOR EACH ROW EXECUTE FUNCTION watch_test_fn()",
+            () => UntilAsync(() =>
+            {
+                Doubles.Clock.Advance(CursorRunWatcher.PassEvery);
+                return Task.FromResult(CallsFor(nameof(ICursorAgentsApi.StreamRunAsync), "bc-watch-end-retry").Count >= 2);
+            }));
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync("UPDATE agent_session SET end_detail = NULL WHERE id = @id", new { id = arranged.SessionId });
+        }
+
+        await UntilAsync(async () =>
+        {
+            Doubles.Clock.Advance(CursorRunWatcher.PassEvery);
+            return (await SessionAsync(arranged)).State == "completed";
+        });
+
+        (await ActivitiesAsync(arranged)).ShouldContain(a => a.Type == "response" && a.Body == "Done after a blip");
     }
 }

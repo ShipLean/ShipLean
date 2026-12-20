@@ -53,7 +53,7 @@ public sealed class CursorRunWatcher(
     private const string EndCancelled =
         $"""
         WITH ended AS (
-            UPDATE agent_session SET state = 'canceled', ended_at = @now, end_reason = @reason, end_detail = NULL
+            UPDATE agent_session SET state = 'canceled', ended_at = @now, end_reason = @reason, end_detail = @detail
             WHERE id = @sessionId AND external_run_id = @runId AND state IN {AgentSessionLiveStates.Sql}
             RETURNING id),
         dropped AS (
@@ -61,6 +61,9 @@ public sealed class CursorRunWatcher(
             FROM ended WHERE d.session_id = ended.id AND d.status = 'pending')
         SELECT id FROM ended
         """;
+
+    // Stop keeps its own NULL detail, so the Agent panel can tell who cancelled the run.
+    private const string CancelledDetail = "Cursor cancelled the run.";
 
     private const string Touch = $"UPDATE agent_session SET last_activity_at = @now WHERE id = @sessionId AND state IN {AgentSessionLiveStates.Sql} AND last_activity_at < @now";
 
@@ -73,9 +76,6 @@ public sealed class CursorRunWatcher(
 
     private readonly ConcurrentDictionary<Guid, Task> _reading = new();
     private readonly ConcurrentDictionary<Guid, string> _ended = new();
-
-    // True while this instance holds the leader lock.
-    public bool IsLeader => _leader is not null;
 
     private Leadership? _leader;
 
@@ -114,6 +114,7 @@ public sealed class CursorRunWatcher(
     }
 
     // One tick: keeps or takes the leader lock, and only the leader runs a pass.
+    // Only the lease check decides leadership: a pass that fails (a blip in the candidates query) is logged and the open readers carry on.
     private async Task LeadAndPassAsync(CancellationToken stoppingToken)
     {
         try
@@ -132,7 +133,6 @@ public sealed class CursorRunWatcher(
         catch (Exception failed) when (failed is not OperationCanceledException)
         {
             logger.LogError(failed, "The Cursor run watcher pass failed");
-            await LoseLeadershipAsync();
         }
     }
 
@@ -339,18 +339,21 @@ public sealed class CursorRunWatcher(
 
     private async Task EndAsync(Watched run, string status, CancellationToken stop, string? summary = null)
     {
-        _ended[run.SessionId] = run.RunId;
         await usage.StoreAsync(run.Call, run.SessionId, run.AgentId, run.RunId, stop);
         if (status == "CANCELLED")
         {
             // Stop cancels the run and ends its session itself, so it finds the session ended here and nothing changes; a run cancelled inside Cursor ends it now.
             await EndCancelledAsync(run, stop);
-            return;
+        }
+        else
+        {
+            var text = status == "FINISHED" ? run.Response : run.Error;
+            text ??= summary is null ? await SummaryAsync(run, stop) : CursorRunMap.Limit(CursorSessionEnd.SafeText(summary, [.. run.Secrets]));
+            await WriteTerminalAsync(run, status == "FINISHED" ? CursorRunMap.Finished(run.SessionId, run.RunId, text) : CursorRunMap.Errored(run.SessionId, run.RunId, text), stop);
         }
 
-        var text = status == "FINISHED" ? run.Response : run.Error;
-        text ??= summary is null ? await SummaryAsync(run, stop) : CursorRunMap.Limit(CursorSessionEnd.SafeText(summary, [.. run.Secrets]));
-        await WriteTerminalAsync(run, status == "FINISHED" ? CursorRunMap.Finished(run.SessionId, run.RunId, text) : CursorRunMap.Errored(run.SessionId, run.RunId, text), stop);
+        // Only now is the run done with: if a write above threw, a later pass reads it again.
+        _ended[run.SessionId] = run.RunId;
     }
 
     private async Task EndCancelledAsync(Watched run, CancellationToken stop)
@@ -359,7 +362,7 @@ public sealed class CursorRunWatcher(
         await using (var database = await dataSource.OpenConnectionAsync(stop))
         {
             ended = [.. await database.QueryAsync<Guid>(new CommandDefinition(
-                EndCancelled, new { sessionId = run.SessionId, runId = run.RunId, now = time.GetUtcNow(), reason = AgentEndReasons.Canceled }, cancellationToken: stop))];
+                EndCancelled, new { sessionId = run.SessionId, runId = run.RunId, now = time.GetUtcNow(), reason = AgentEndReasons.Canceled, detail = CancelledDetail }, cancellationToken: stop))];
         }
 
         if (ended.Count > 0)
