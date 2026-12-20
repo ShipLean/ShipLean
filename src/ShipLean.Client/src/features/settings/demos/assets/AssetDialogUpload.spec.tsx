@@ -232,6 +232,9 @@ test('Upload_WhenCancelledAndTheServerHadSavedIt_ShouldStayOpenWithEverythingTyp
   const readsBefore = api.reads();
 
   await page.getByTestId(ids.demoAssetUploadCancel).click();
+  // The fields unlock when focus goes back to the file input. pressSequentially doesn't wait for that itself: keys
+  // typed into a locked field are lost.
+  await expect(page.getByTestId(ids.demoAssetFile)).toBeFocused();
   await page.getByTestId(ids.demoAssetWhen).pressSequentially(' and more');
   await page.getByTestId(ids.demoAssetSource).fill('Typed after the cancel');
 
