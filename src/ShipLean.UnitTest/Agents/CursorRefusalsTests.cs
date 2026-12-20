@@ -22,8 +22,24 @@ public class CursorRefusalsTests
     [TestCase(400, """{"error":{"message":"repository url is not valid"}}""", CursorRefusalKind.Other)]
     [TestCase(404, """{"error":{"message":"Agent not found"}}""", CursorRefusalKind.Other)]
     [TestCase(500, """{"error":{"message":"Internal error"}}""", CursorRefusalKind.Other)]
+    [TestCase(400, """{"error":{"message":"Invalid delimiter in field"}}""", CursorRefusalKind.Other)]
+    [TestCase(400, """{"error":{"message":"unlimited is not a valid plan"}}""", CursorRefusalKind.Other)]
+    [TestCase(400, """{"error":{"message":"Bad request, see https://docs.example.com/limits"}}""", CursorRefusalKind.Other)]
+    [TestCase(400, """{"limits":"x","error":{"message":"repository url is not valid"}}""", CursorRefusalKind.Other)]
+    [TestCase(400, """{"error":{"message":"Prompt exceeds the size limit"}}""", CursorRefusalKind.Other)]
+    [TestCase(400, """{"error":{"message":"Prompt exceeds the length limit"}}""", CursorRefusalKind.Other)]
+    [TestCase(413, """{"error":{"message":"Payload too large, concurrent uploads limit"}}""", CursorRefusalKind.Other)]
+    [TestCase(429, "Slow down", CursorRefusalKind.Capacity)]
+    [TestCase(429, "", CursorRefusalKind.Capacity)]
     public void Classify_WhenAnAnswerOrNone_ShouldGiveItsKind(int? status, string body, CursorRefusalKind expected)
     {
         new CursorRefusals().Classify(status, body).ShouldBe(expected);
+    }
+
+    // Pinned by the whole-word rule: "worker" is a limit word, so a worker that crashed reads as Capacity. Cursor's real bodies are SHIP-2701's to capture.
+    [Test]
+    public void Classify_WhenAWorkerCrashedOn500_ShouldBeCapacityBecauseWorkerIsAWholeWord()
+    {
+        new CursorRefusals().Classify(500, """{"error":{"message":"worker crashed"}}""").ShouldBe(CursorRefusalKind.Capacity);
     }
 }

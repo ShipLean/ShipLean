@@ -1,13 +1,23 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using ShipLean.Contracts.Agents.Cursor;
 
 namespace ShipLean.Application.Features.AgentDispatch.Cursor;
 
-// Reads a Cursor refusal into a kind: 401 and 403 are Auth, 409 is Duplicate, an answer whose body names a limit is Capacity, no answer
-// or a 502, 503 or 504 is Transient, and anything else is Other. The body is searched for the limit words, so a 5xx that says
-// "concurrent agent limit reached" is Capacity, not Transient.
-public sealed class CursorRefusals : ICursorRefusals
+// Reads a Cursor refusal into a kind: 401 and 403 are Auth, 409 is Duplicate, any 429 is Capacity, an answer whose error message names a
+// limit as a whole word is Capacity, no answer or a 502, 503 or 504 is Transient, and anything else is Other. A 413 or a "size limit" or
+// "length limit" phrase is a request that is too big, never Capacity. The message is the JSON "message" or "error" field when the body is
+// JSON, else the raw body, and links are ignored, so a JSON key or a link such as ".../limits" does not count.
+public sealed partial class CursorRefusals : ICursorRefusals
 {
-    private static readonly string[] LimitWords = ["worker", "capacity", "concurrent", "quota", "limit"];
+    [GeneratedRegex(@"\b(workers?|capacity|concurren(t|cy)|quota|limits?)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex LimitWords();
+
+    [GeneratedRegex(@"\b(size|length)\s+limits?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex SizeLimit();
+
+    [GeneratedRegex(@"https?://\S+", RegexOptions.IgnoreCase)]
+    private static partial Regex Link();
 
     public CursorRefusalKind Classify(int? status, string body)
     {
@@ -26,11 +36,51 @@ public sealed class CursorRefusals : ICursorRefusals
             return CursorRefusalKind.Duplicate;
         }
 
-        if (LimitWords.Any(word => body.Contains(word, StringComparison.OrdinalIgnoreCase)))
+        if (status == 429)
+        {
+            return CursorRefusalKind.Capacity;
+        }
+
+        var message = Link().Replace(MessageOf(body), " ");
+        if (status != 413 && !SizeLimit().IsMatch(message) && LimitWords().IsMatch(message))
         {
             return CursorRefusalKind.Capacity;
         }
 
         return status is 502 or 503 or 504 ? CursorRefusalKind.Transient : CursorRefusalKind.Other;
+    }
+
+    private static string MessageOf(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                return FieldText(doc.RootElement, "message") ?? FieldText(doc.RootElement, "error") ?? body;
+            }
+        }
+        catch (JsonException)
+        {
+            return body;
+        }
+
+        return body;
+    }
+
+    // A string field, or for an object field (such as {"error":{"message":"..."}}) its own message or error.
+    private static string? FieldText(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var value))
+        {
+            return null;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Object => FieldText(value, "message") ?? FieldText(value, "error"),
+            _ => null,
+        };
     }
 }

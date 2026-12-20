@@ -1,14 +1,22 @@
 using System.Net;
 using System.Text.Json;
+using System.Threading.Channels;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
+using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Projects;
 using Npgsql;
 using ShipLean.Application.Features.AgentDispatch;
 using ShipLean.Application.Features.AgentDispatch.Rendering;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Agents.Cursor;
+using ShipLean.Contracts.Refs;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Logging;
 using ShipLean.WebApi.Tests.Instance.AgentConnections;
 
 namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor.Capacity;
@@ -20,7 +28,60 @@ public class AgentStartLimitsTests : ApiFixture
     private static readonly DateTimeOffset Start = new(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
     private readonly CursorDispatchArrange.Doubles _doubles = new(Start);
 
-    protected override Action<IServiceCollection>? ConfigureTestServices => _doubles.Services;
+    private readonly RecordedLogs _logs = new();
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        _doubles.Services(services);
+        services.RemoveAll<ILoggerFactory>();
+        services.AddSingleton<ILoggerFactory>(_logs);
+        services.Remove(services.Single(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(AgentDispatchSubscriber)));
+    };
+
+    private readonly Channel<(ProjectEvent Event, Exception? Failure)> _handled = Channel.CreateUnbounded<(ProjectEvent, Exception?)>();
+    private IDisposable _probe = null!;
+
+    // The host's own subscriber is removed and the same AgentTrigger is subscribed here, so the test waits for exactly the move it caused.
+    [OneTimeSetUp]
+    public void Probe()
+    {
+        var trigger = Host.Services.GetRequiredService<AgentTrigger>();
+        _probe = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(null, async projectEvent =>
+        {
+            Exception? failure = null;
+            try
+            {
+                await trigger.HandleAsync(projectEvent, CancellationToken.None);
+            }
+            catch (Exception failed)
+            {
+                failure = failed;
+            }
+
+            _handled.Writer.TryWrite((projectEvent, failure));
+        });
+    }
+
+    [OneTimeTearDown]
+    public void StopProbe() => _probe.Dispose();
+
+    private async Task HandledAsync(Guid workItemId)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        while (true)
+        {
+            var (projectEvent, failure) = await _handled.Reader.ReadAsync(timeout.Token);
+            if (failure is not null)
+            {
+                throw failure;
+            }
+
+            if (projectEvent is WorkItemUpdated updated && updated.Id == workItemId)
+            {
+                return;
+            }
+        }
+    }
 
     private IAgentStartLimits Limits => Host.Services.GetRequiredService<IAgentStartLimits>();
 
@@ -123,16 +184,19 @@ public class AgentStartLimitsTests : ApiFixture
     }
 
     [Test]
-    public async Task StartAsync_WhenABoardAutomationMeetsTheCap_ShouldRefuseTheSameWay()
+    public async Task Move_WhenABoardAutomationMeetsTheCap_ShouldOpenNoSessionAndLogOneAtCapacityWarning()
     {
         await using var database = await OpenDatabaseAsync();
         var arranged = await CursorDispatchArrange.CreateAsync(database, Api, Host.Services, new CursorConnectionSettings(MaxLiveSessionsPerProject: 1));
+        await AgentDispatchArrange.AddTransitionAsync(database, arranged.Project.Project.Id, WorkItemTypeId.Story, null, arranged.Project.Active);
         var item = await arranged.Project.CreateItemAsync(Api);
 
-        var outcome = await Host.Services.GetRequiredService<AgentSessionStarter>().StartAsync(
-            item.Id, CursorDispatchArrange.CreatorId, null, null, new AgentTransitionInput("New", "Active"), CancellationToken.None);
+        await AgentDispatchArrange.MoveAsync(Api, item.Id, item.Revision, arranged.Project.Active);
 
-        (outcome.Block, outcome.SessionId, (await AgentDispatchArrange.SessionsAsync(database, item.Id)).Count).ShouldBe((AgentStartBlock.AtCapacity, null, 0));
+        await HandledAsync(item.Id);
+        var warnings = _logs.Events.Where(e => e.StartsWith("Warning ShipLean", StringComparison.Ordinal) && e.Contains("AgentTrigger", StringComparison.Ordinal) && e.Contains("AtCapacity", StringComparison.Ordinal)).ToArray();
+
+        (warnings.Length, (await AgentDispatchArrange.SessionsAsync(database, item.Id)).Count).ShouldBe((1, 0), string.Join('\n', _logs.Events));
     }
 
     [Test]

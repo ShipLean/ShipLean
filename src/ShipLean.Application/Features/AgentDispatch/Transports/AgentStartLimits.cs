@@ -7,7 +7,7 @@ namespace ShipLean.Application.Features.AgentDispatch.Transports;
 
 // A Cursor connection's cap on live sessions per project (CursorConnectionSettings.MaxLiveSessionsPerProject): implement and demo sessions of
 // the connection on the project's items that hold a live slot count; design sessions are never checked and other connection types are never
-// capped. Two Starts that read the count at the same moment can both pass it, so a project can overshoot the cap by one; that is accepted
+// capped. Two Starts that read the count at the same moment can both pass it, so a project can overshoot the cap by one per concurrent start; that is accepted
 // (the cap protects Cursor's workers, not a hard quota), and a start that meets the cap ends as AtCapacity with no retry (D7).
 internal sealed class AgentStartLimits(NpgsqlDataSource dataSource) : IAgentStartLimits
 {
