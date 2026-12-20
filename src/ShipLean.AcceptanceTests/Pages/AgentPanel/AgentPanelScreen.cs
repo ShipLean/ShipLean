@@ -9,13 +9,14 @@ public sealed class AgentPanelScreen(IPage page)
 
     public ILocator Connection => Panel.GetByTestId(AgentPanelTestIds.Connection);
 
-    public ILocator State => Panel.GetByTestId(AgentPanelTestIds.State);
+    // The current session's state: the first in the panel, ahead of the ones under Earlier sessions.
+    public ILocator State => Panel.GetByTestId(AgentPanelTestIds.State).First;
 
     public ILocator Start => Panel.GetByTestId(AgentPanelTestIds.Start);
 
     public ILocator StartBlocked => Panel.GetByTestId(AgentPanelTestIds.StartBlocked);
 
-    public ILocator SessionEnd => Panel.GetByTestId(AgentPanelTestIds.SessionEnd);
+    public ILocator SessionEnd => Panel.GetByTestId(AgentPanelTestIds.SessionEnd).First;
 
     public ILocator Retry => Panel.GetByTestId(AgentPanelTestIds.Retry);
 
