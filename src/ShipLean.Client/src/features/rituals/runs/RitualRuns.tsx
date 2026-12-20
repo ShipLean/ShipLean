@@ -175,7 +175,10 @@ export function RitualRuns({
       data-testid={ids.runs}
       className="min-w-0 overflow-hidden rounded-[8px] border border-edge bg-panel"
     >
-      <header className="flex min-h-9 items-center gap-2 border-b border-edge px-[14px] py-1 touch:items-baseline">
+      <header
+        data-testid={ids.runsHead}
+        className="flex min-h-9 items-center gap-2 border-b border-edge px-[14px] py-1 touch:items-baseline"
+      >
         <h2 className="m-0 text-[length:var(--text-md)] font-semibold text-ink touch:leading-9">
           Runs
         </h2>
@@ -252,6 +255,7 @@ function Row({
         <tr className="touch:block [&:last-child>td]:border-b-0">
           {/* The tint of the selected row runs on around the card (the design's `.open > td`). */}
           <td
+            data-testid={ids.runArea}
             colSpan={5}
             className="border-b border-edge/60 bg-signal-soft/45 px-[14px] pt-0 pb-[14px] touch:block touch:bg-transparent touch:px-[10px] touch:pb-[10px]"
           >

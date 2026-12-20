@@ -9,32 +9,39 @@ import { ritualsTestIds as ids } from '../../testIds';
  */
 export const expectLastRunCutAfterTwoLines = async (page: Page) => {
   const cell = page.getByTestId(ids.row).nth(1).getByTestId(ids.rowLastRun);
-  const parts = await cell.evaluate((td) => {
-    const text = td.firstElementChild!.lastElementChild!;
-    const cut = text.firstElementChild!;
-    const time = text.lastElementChild!;
-    const style = getComputedStyle(td);
+  const cutText = await cell.getByTestId(ids.rowLastRunText).evaluate((cut) => {
     const lineHeight = parseFloat(getComputedStyle(cut).lineHeight);
-    const timeBox = time.getBoundingClientRect();
-    const cellBox = td.getBoundingClientRect();
-    const content =
-      cellBox.height -
-      parseFloat(style.paddingTop) -
-      parseFloat(style.paddingBottom) -
-      parseFloat(style.borderBottomWidth);
     return {
       lines: cut.getBoundingClientRect().height / lineHeight,
       reallyCut: cut.scrollHeight > cut.clientHeight,
-      content: content / lineHeight,
-      time: time.textContent,
-      timeVisible: getComputedStyle(time).visibility === 'visible' && timeBox.width > 20,
-      timeInside:
-        timeBox.left >= cellBox.left &&
-        timeBox.right <= cellBox.right &&
-        timeBox.top >= cellBox.top &&
-        timeBox.bottom <= cellBox.bottom,
+      lineHeight,
     };
   });
+  const time = cell.getByTestId(ids.rowLastRunTime);
+  const timeBox = (await time.boundingBox())!;
+  const timeVisible = await time.evaluate(
+    (element) => getComputedStyle(element).visibility === 'visible',
+  );
+  const cellBox = (await cell.boundingBox())!;
+  const style = await cell.evaluate((td) => {
+    const computed = getComputedStyle(td);
+    return {
+      padding: parseFloat(computed.paddingTop) + parseFloat(computed.paddingBottom),
+      border: parseFloat(computed.borderBottomWidth),
+    };
+  });
+  const parts = {
+    lines: cutText.lines,
+    reallyCut: cutText.reallyCut,
+    content: (cellBox.height - style.padding - style.border) / cutText.lineHeight,
+    time: await time.textContent(),
+    timeVisible: timeVisible && timeBox.width > 20,
+    timeInside:
+      timeBox.x >= cellBox.x &&
+      timeBox.x + timeBox.width <= cellBox.x + cellBox.width &&
+      timeBox.y >= cellBox.y &&
+      timeBox.y + timeBox.height <= cellBox.y + cellBox.height,
+  };
   // The text: at most two lines high, and really cut.
   expect(parts.lines).toBeGreaterThan(1.5);
   expect(parts.lines).toBeLessThanOrEqual(2.05);

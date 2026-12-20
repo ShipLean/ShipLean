@@ -18,17 +18,11 @@ const mount = async (page: Page) => {
   await stubRituals(page, { ritual });
 };
 
-const styleOf = (page: Page, testId: string, ancestor: 'tr' | 'td') =>
-  page
-    .getByTestId(testId)
-    .locator(`xpath=ancestor::${ancestor}[1]`)
-    .evaluate((element) => {
-      const style = getComputedStyle(element);
-      return {
-        background: style.backgroundColor,
-        borderBottom: style.borderBottomWidth,
-      };
-    });
+const areaStyle = (page: Page) =>
+  page.getByTestId(ids.runArea).evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { background: style.backgroundColor, borderBottom: style.borderBottomWidth };
+  });
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`RitualPage_WhenARunIsOpen_ShouldTintTheAreaUnderItsRowLikeTheRowAndEndItWithALine_${scheme}`, async ({
@@ -43,12 +37,10 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await expect(page.getByTestId(ids.runPanel)).toBeVisible();
     const row = page.getByTestId(ids.runRow).first();
-    const rowStyle = await row.evaluate((element) => {
-      const cell = element.firstElementChild!;
-      const style = getComputedStyle(cell);
-      return { background: getComputedStyle(element).backgroundColor, cell: style.backgroundColor };
-    });
-    const area = await styleOf(page, ids.runPanel, 'td');
+    const rowStyle = await row.evaluate((element) => ({
+      background: getComputedStyle(element).backgroundColor,
+    }));
+    const area = await areaStyle(page);
     // The tint is on the row and, under the card, on the area: the same colour, and not transparent.
     expect(rowStyle.background).not.toBe('rgba(0, 0, 0, 0)');
     expect(area.background).toBe(rowStyle.background);
@@ -67,11 +59,7 @@ test('RitualPage_AtDesktopWidth_ShouldGiveTheCardsOfRunsAndPromptA36PxHead', asy
   await mountComponent(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
-  const head = async (title: string) =>
-    (await page
-      .getByRole('heading', { name: title, exact: true })
-      .locator('xpath=..')
-      .boundingBox())!.height;
-  expect(await head('Runs')).toBe(36);
-  expect(await head('Prompt')).toBe(36);
+  const head = async (testId: string) => (await page.getByTestId(testId).boundingBox())!.height;
+  expect(await head(ids.runsHead)).toBe(36);
+  expect(await head(ids.promptHead)).toBe(36);
 });
