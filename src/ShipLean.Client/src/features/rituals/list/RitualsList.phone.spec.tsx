@@ -53,6 +53,21 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('RitualsList_WhenOnAPhone_ShouldGiveTheNameAndTheLastRunLinkATouchTarget', async ({
+  mount,
+  page,
+}) => {
+  await stubRituals(page);
+  await mount(<RitualsListHarness />, { hooksConfig: { route } });
+  const first = page.getByTestId(ids.row).first();
+
+  const name = (await first.getByTestId(ids.rowName).boundingBox())!;
+  const lastRunLink = (await first.getByTestId(ids.rowLastRun).getByRole('link').boundingBox())!;
+
+  expect(name.height).toBeGreaterThanOrEqual(32);
+  expect(lastRunLink.height).toBeGreaterThanOrEqual(32);
+});
+
 test('RitualsList_WhenACardIsTappedOnAPhone_ShouldOpenTheRitual', async ({ mount, page }) => {
   await stubRituals(page);
   await mount(<RitualsListHarness />, { hooksConfig: { route } });

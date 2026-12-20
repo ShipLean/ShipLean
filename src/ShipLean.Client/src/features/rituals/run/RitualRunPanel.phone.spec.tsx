@@ -47,6 +47,20 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('RitualRunPanel_WhenTheRunAsksOnAPhone_ShouldGiveTheBoxSendAndStopATouchTarget', async ({
+  mount,
+  page,
+}) => {
+  await stubRun(page, runDetails.needsInput);
+  await mount(<RitualRunHarness canManage />, route);
+
+  for (const id of [ids.runReplyText, ids.runReplySend, ids.runStop]) {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    expect(box.height, id).toBeGreaterThanOrEqual(32);
+    expect(box.width, id).toBeGreaterThanOrEqual(32);
+  }
+});
+
 test('RunStop_WhenAskedOnAPhone_ShouldFillTheScreenAndCancelWithTheCloseButton', async ({
   mount,
   page,
@@ -56,6 +70,8 @@ test('RunStop_WhenAskedOnAPhone_ShouldFillTheScreenAndCancelWithTheCloseButton',
 
   await page.getByTestId(ids.runPanel).getByTestId(ids.runStop).click();
   await expect(page.getByTestId(componentTestIds.dialog)).toBeVisible();
+  const confirm = (await page.getByTestId(ids.runStopConfirm).boundingBox())!;
+  expect(confirm.height).toBeGreaterThanOrEqual(32);
   await page.getByTestId(touchTestIds.dialogClose).click();
   await expect(page.getByTestId(componentTestIds.dialog)).toHaveCount(0);
   expect(stub.calls('/stop')).toHaveLength(0);

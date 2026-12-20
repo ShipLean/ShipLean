@@ -78,7 +78,7 @@ export function RunReply({
       <button
         type="button"
         data-testid={ids.runReplySend}
-        className="btn-signal"
+        className="btn-signal touch:min-h-(--touch-target)"
         disabled={off || text.trim() === ''}
         onClick={send}
       >
