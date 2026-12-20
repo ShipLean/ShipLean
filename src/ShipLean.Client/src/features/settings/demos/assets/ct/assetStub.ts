@@ -1,6 +1,6 @@
 import type { Page, Route } from 'playwright';
 import type { DemoAssetDto, DemoAssetKind, DemoAssetsDto } from '@shiplean/core/api/demos';
-import { assets as fixtureAssets, settingsWithAssets } from '../ct/assetsData';
+import { assets as fixtureAssets, settingsWithAssets } from './assetsData';
 
 export interface Written {
   method: string;

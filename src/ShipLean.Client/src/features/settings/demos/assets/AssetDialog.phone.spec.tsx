@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { touchTestIds } from '../../../../touch/testIds';
 import { demosTestIds as ids } from '../../../demos/testIds';
-import { AssetDialogHarness } from './dialog/AssetDialogHarness';
-import { stubAssetApi } from './dialog/assetStub';
+import { AssetDialogHarness } from './ct/AssetDialogHarness';
+import { stubAssetApi } from './ct/assetStub';
 import { adminProject, assets } from './ct/assetsData';
 
 const project = adminProject.id;

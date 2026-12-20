@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import { componentTestIds } from '../../../../components/testIds';
 import { demosTestIds as ids } from '../../../demos/testIds';
 import { AssetDialog } from './AssetDialog';
-import { AssetDialogHarness } from './dialog/AssetDialogHarness';
-import { harnessIds } from './dialog/harnessIds';
-import { refusal, stubAssetApi } from './dialog/assetStub';
+import { AssetDialogHarness } from './ct/AssetDialogHarness';
+import { harnessIds } from './ct/harnessIds';
+import { refusal, stubAssetApi } from './ct/assetStub';
 import { adminProject, assets } from './ct/assetsData';
 
 const project = adminProject.id;

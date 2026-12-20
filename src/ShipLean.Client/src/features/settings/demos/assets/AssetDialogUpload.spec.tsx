@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { componentTestIds } from '../../../../components/testIds';
 import { demosTestIds as ids } from '../../../demos/testIds';
-import { FileBoxFor } from './dialog/FileBoxFor';
-import { AssetDialogHarness } from './dialog/AssetDialogHarness';
-import { harnessIds } from './dialog/harnessIds';
-import { stubAssetApi, type StubOptions } from './dialog/assetStub';
+import { FileBoxFor } from './ct/FileBoxFor';
+import { AssetDialogHarness } from './ct/AssetDialogHarness';
+import { harnessIds } from './ct/harnessIds';
+import { stubAssetApi, type StubOptions } from './ct/assetStub';
 import { adminProject } from './ct/assetsData';
 
 const project = adminProject.id;

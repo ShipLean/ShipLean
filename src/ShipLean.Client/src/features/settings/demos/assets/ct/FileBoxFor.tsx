@@ -1,4 +1,4 @@
-import { AssetFileBox } from './AssetFileBox';
+import { AssetFileBox } from '../dialog/AssetFileBox';
 
 /** The file box in one state of an upload, for specs that look at it alone. */
 export function FileBoxFor({
