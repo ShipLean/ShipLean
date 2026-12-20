@@ -1,4 +1,4 @@
-namespace ShipLean.Application.Features.Backups.Cron;
+namespace ShipLean.Contracts.Cron;
 
 // The backup schedule's cron rules (decision D2): 5 fields, UTC, runs at least an hour apart over the next 400 days.
 // The server is the only parser; the Backups tab shows Preview's description and next runs.

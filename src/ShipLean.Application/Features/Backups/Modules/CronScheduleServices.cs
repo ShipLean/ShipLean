@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ShipLean.Application.Features.Backups.Cron;
+using ShipLean.Application.Cron;
+using ShipLean.Contracts.Cron;
 using ShipLean.Contracts;
 
 namespace ShipLean.Application.Features.Backups.Modules;
