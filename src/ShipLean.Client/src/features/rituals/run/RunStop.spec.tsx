@@ -8,12 +8,11 @@ import { runDetails, withSession } from './ct/runFixtures';
 import { stubRun } from './ct/stubRun';
 
 // Stop on a live run: it asks once in a dialog, sends one request, and shows "Stopping…" until the server says the run
-// stopped, also after a reload (the session's stopRequested). The Stop in the dialog has the same test id, so it is found
-// inside the dialog.
+// stopped, also after a reload (the session's stopRequested). The Stop in the dialog is runStopConfirm.
 const route = { hooksConfig: { route: '/p/SHIP/rituals/r?run=1' } };
 const stopButton = (page: Page) => page.getByTestId(ids.runPanel).getByTestId(ids.runStop);
 const dialog = (page: Page) => page.getByTestId(componentTestIds.dialog);
-const confirm = (page: Page) => dialog(page).getByTestId(ids.runStop);
+const confirm = (page: Page) => dialog(page).getByTestId(ids.runStopConfirm);
 
 for (const state of ['needsInput', 'working', 'starting'] as const) {
   test(`RunStop_When${state}_ShouldAskThenStopOnceAndShowStopping`, async ({ mount, page }) => {

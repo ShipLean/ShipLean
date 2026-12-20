@@ -139,3 +139,23 @@ export const withSession = (
   ...detail,
   session: detail.session === null ? null : { ...detail.session, ...extra },
 });
+
+/** An elicitation activity: the agent's question. */
+export const elicitation = (id: number, body: string): AgentActivityDto =>
+  activity(id, body, { type: 'elicitation' });
+
+/** The activity the server adds when it takes an answer; a stop sends the same type with the signal `stop`. */
+export const answerPrompt = (
+  id: number,
+  body: string,
+  signal: string | null = null,
+): AgentActivityDto => activity(id, body, { type: 'prompt', signal });
+
+/** The waiting run with this activity log; its question is the one the server sends. */
+export const waitingWith = (
+  activities: AgentActivityDto[],
+  question: string = QUESTION,
+): RitualRunDetailDto => ({
+  ...withActivities(runDetails.needsInput, activities),
+  question,
+});

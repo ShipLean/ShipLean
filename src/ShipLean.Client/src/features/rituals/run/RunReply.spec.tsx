@@ -3,7 +3,7 @@ import type { Page } from 'playwright';
 import { ritualsTestIds as ids } from '../testIds';
 import { runHarnessIds } from './ct/harnessIds';
 import { RitualRunHarness } from './ct/RitualRunHarness';
-import { runDetails } from './ct/runFixtures';
+import { QUESTION, answerPrompt, elicitation, runDetails, waitingWith } from './ct/runFixtures';
 import { stubRun } from './ct/stubRun';
 
 // The reply box of a run that waits for an answer (design/screens/ritual-run-question.light.png): who has it, what Send does
@@ -166,3 +166,142 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(sendBox.x + sendBox.width).toBeLessThan(stop.x);
   });
 }
+
+// What the server does with an answer: it adds a prompt activity (no signal) after the question and leaves the run in Needs
+// input until the agent acts. So whether a question is answered is read from the activity log.
+const first = elicitation(1, QUESTION);
+const answer = answerPrompt(2, 'yes, 3.2 is out');
+
+test('RunReply_WhenTheNextQuestionComesBeforeAnyOtherStateWasRead_ShouldGiveAnEmptyBoxThatIsOn', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const stub = await stubRun(page, waitingWith([first]));
+  await mount(<RitualRunHarness canManage />, route);
+
+  await box(page).fill('yes, 3.2 is out');
+  await send(page).click();
+  await expect.poll(() => stub.reads().length).toBe(2);
+  expect(stub.calls('/reply')).toHaveLength(1);
+
+  // The agent asks again and the run never showed another state.
+  stub.setRun(waitingWith([first, answer, elicitation(3, 'Which branch?')], 'Which branch?'));
+  await page.getByTestId(runHarnessIds.refetch).click();
+  await expect(page.getByTestId(ids.runQuestion)).toContainText('Which branch?');
+  await expect(box(page)).toBeEnabled();
+  await expect(box(page)).toHaveValue('');
+  await box(page).fill('main');
+  await send(page).click();
+  await expect.poll(() => stub.calls('/reply').length).toBe(2);
+  expect(stub.calls('/reply')[1].body).toEqual({ text: 'main' });
+});
+
+test('RunReply_WhenTheNextQuestionHasTheSameText_ShouldStillGiveAnEmptyBoxThatIsOn', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const stub = await stubRun(page, waitingWith([first]));
+  await mount(<RitualRunHarness canManage />, route);
+
+  await box(page).fill('yes, 3.2 is out');
+  await send(page).click();
+  await expect.poll(() => stub.reads().length).toBe(2);
+
+  stub.setRun(waitingWith([first, answer, elicitation(3, QUESTION)]));
+  await page.getByTestId(runHarnessIds.refetch).click();
+  await expect(box(page)).toBeEnabled();
+  await expect(box(page)).toHaveValue('');
+  await box(page).fill('no, still 3.1');
+  await send(page).click();
+  await expect.poll(() => stub.calls('/reply').length).toBe(2);
+});
+
+test('RunReply_WhenTheRunIsOpenedWithTheQuestionAlreadyAnswered_ShouldShowNoBoxAndTheAnswerOnce', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await stubRun(page, waitingWith([first, answer]));
+  await mount(<RitualRunHarness canManage />, route);
+
+  const panel = page.getByTestId(ids.runPanel);
+  await expect(page.getByTestId(ids.runAnswered)).toHaveText(
+    "Answer sent. The agent hasn't picked it up yet.",
+  );
+  await expect(box(page)).toHaveCount(0);
+  await expect(send(page)).toHaveCount(0);
+  await expect(page.getByTestId(ids.runQuestion)).toHaveCount(0);
+  // The question and the answer are in the list, each once; Stop and the line about skipped runs stay.
+  await expect(panel.getByText(QUESTION)).toHaveCount(1);
+  await expect(panel.getByText('yes, 3.2 is out')).toHaveCount(1);
+  await expect(panel).toContainText('New runs are skipped while this one waits.');
+  await expect(page.getByTestId(ids.runStop)).toBeVisible();
+});
+
+test('RunReply_WhenSomeoneElseAnswersWhileTextIsInTheBox_ShouldRemoveTheBoxKeepTheTextAndSendNothing', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const stub = await stubRun(page, waitingWith([first]));
+  await mount(<RitualRunHarness canManage />, route);
+
+  await box(page).fill('my answer');
+  stub.setRun(waitingWith([first, answer]));
+  await page.getByTestId(runHarnessIds.refetch).click();
+
+  await expect(page.getByTestId(ids.runAnswered)).toBeVisible();
+  await expect(box(page)).toHaveCount(0);
+  await expect(send(page)).toHaveCount(0);
+  await expect(page.getByTestId(ids.runPanel)).toContainText('Your reply: my answer');
+  expect(stub.calls('/reply')).toHaveLength(0);
+});
+
+test('RunReply_WhenAStopPromptFollowsTheQuestion_ShouldNotCountAsAnAnswer', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await stubRun(page, waitingWith([first, answerPrompt(2, '', 'stop')]));
+  await mount(<RitualRunHarness canManage />, route);
+
+  await expect(page.getByTestId(ids.runQuestion)).toBeVisible();
+  await expect(box(page)).toBeEnabled();
+  await expect(page.getByTestId(ids.runAnswered)).toHaveCount(0);
+});
+
+test('RunReply_WhenTheRunWaitsWithNoQuestionInTheLog_ShouldStillShowTheQuestionAndTheBox', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await stubRun(page, waitingWith([]));
+  await mount(<RitualRunHarness canManage />, route);
+
+  await expect(page.getByTestId(ids.runQuestion)).toContainText(QUESTION);
+  await expect(box(page)).toBeEnabled();
+  await expect(page.getByTestId(ids.runAnswered)).toHaveCount(0);
+});
+
+test('RunReply_WhenTheRunChangesWithTextInTheBox_ShouldNotCarryTheTextToTheOtherRun', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await stubRun(page, waitingWith([first]));
+  await mount(<RitualRunHarness canManage otherRunId="other-run" />, route);
+
+  // Both runs are read once, so switching shows the cached run at once, with no loading in between.
+  const toggle = page.getByTestId(runHarnessIds.switch);
+  await expect(box(page)).toBeVisible();
+  await toggle.click();
+  await expect(box(page)).toBeVisible();
+  await toggle.click();
+  await expect(box(page)).toBeVisible();
+
+  await box(page).fill('for the first run');
+  await toggle.click();
+  await expect(box(page)).toHaveValue('');
+});

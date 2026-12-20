@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { ritualKeys } from '../../ritualQueries';
@@ -20,8 +21,18 @@ const project: ProjectDto = {
 
 // The panel as a run's row opens it: in a box of its own that scrolls, with a button that reads the run again the way a
 // ritualChanged event does.
-export function RitualRunHarness({ canManage, height }: { canManage: boolean; height?: number }) {
+export function RitualRunHarness({
+  canManage,
+  height,
+  otherRunId,
+}: {
+  canManage: boolean;
+  height?: number;
+  /** A second run the "switch" button opens instead, to check that nothing typed moves from one run to the other. */
+  otherRunId?: string;
+}) {
   const client = useQueryClient();
+  const [runId, setRunId] = useState(RUN_ID);
   return (
     <div className="p-3">
       <button
@@ -36,6 +47,15 @@ export function RitualRunHarness({ canManage, height }: { canManage: boolean; he
       >
         refetch
       </button>
+      {otherRunId === undefined ? null : (
+        <button
+          type="button"
+          data-testid={runHarnessIds.switch}
+          onClick={() => setRunId((current) => (current === RUN_ID ? otherRunId : RUN_ID))}
+        >
+          switch
+        </button>
+      )}
       <div
         data-testid={runHarnessIds.scroller}
         className="overflow-auto"
@@ -44,7 +64,7 @@ export function RitualRunHarness({ canManage, height }: { canManage: boolean; he
         <RitualRunPanel
           project={project}
           ritualId={RITUAL_ID}
-          runId={RUN_ID}
+          runId={runId}
           canManage={canManage}
         />
       </div>
