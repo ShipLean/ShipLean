@@ -842,7 +842,8 @@ public class SprintDemoPromptTests
         var text = Render(brand: DefaultBrand with { LogoSvg = null });
 
         text.ShouldContain("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 160 32\"");
-        text.ShouldContain(">ShipLean</text>");
+        text.ShouldContain("<path fill=\"#1c2638\" d=\"M44.98 23.73");
+        text.ShouldNotContain("<text");
         text.ShouldContain("The default logo, as SVG.");
         text.ShouldNotContain("curl --fail -sS -o logo");
     }
