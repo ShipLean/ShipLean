@@ -110,7 +110,7 @@ function RitualsTable({ project, list }: { project: ProjectDto; list: RitualList
     'h-[30px] border-b border-edge px-2.5 text-left text-[length:var(--text-xs)] font-medium whitespace-nowrap text-ink-muted first:pl-3.5';
   return (
     <div className="overflow-hidden rounded-lg border border-edge bg-panel">
-      <table className="w-full table-fixed border-collapse touch:block">
+      <table className="w-full table-fixed border-collapse text-[length:var(--text-md)] touch:block">
         <thead className="touch:hidden">
           <tr>
             <th className={`${head} w-[27%]`}>Ritual</th>
@@ -201,7 +201,7 @@ function RitualRow({
         className={`${cell} min-w-0 touch:col-span-2 touch:row-start-4 touch:mt-1`}
       >
         {lastRun === null ? (
-          <span className="text-ink-muted">No runs yet</span>
+          <span className="text-ink-muted touch:text-[length:var(--text-sm)]">No runs yet</span>
         ) : (
           <div className="flex items-start gap-2">
             <Link
