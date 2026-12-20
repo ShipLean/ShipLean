@@ -17,6 +17,7 @@
   "session": {
     "id": "1e3f5a7c-9d02-4b46-8e68-0a2c4e6f8b19",
     "connectionName": "agent-relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
     "state": "inputRequired",
     "live": true,
     "stopRequested": false,
@@ -45,6 +46,7 @@
     "endText": null,
     "endDetail": null,
     "runLog": null,
-    "deliveries": []
+    "deliveries": [],
+    "usage": null
   }
 }
