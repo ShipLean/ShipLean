@@ -96,8 +96,12 @@ test('RitualRuns_WhenOpened_ShouldListTheRunsNewestFirstWithTheCountAndWhatTheSe
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
   await expect(page.getByTestId(ids.runsCount)).toHaveText('43 runs since 22 Oct');
-  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runDue).first()).toHaveText(first.dueLabel);
-  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runText).first()).toHaveText(first.text);
+  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runDue).first()).toHaveText(
+    first.dueLabel,
+  );
+  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runText).first()).toHaveText(
+    first.text,
+  );
   await expect(page.getByTestId(ids.runStartedBy).nth(1)).toHaveText(second.startedByLabel);
   await expect(page.getByTestId(ids.runTook).first()).toHaveText(first.tookLabel!);
   await expect(page.getByTestId(ids.runRow).getByTestId(ids.runStateChip)).toHaveCount(4);
@@ -188,14 +192,18 @@ test('RitualRuns_WhenTheLinkedRunIsOlderThanTheFirstPage_ShouldShowItAfterTheLoa
   await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={olderId} />);
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(5);
-  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runDue).last()).toHaveText(older.dueLabel);
+  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runDue).last()).toHaveText(
+    older.dueLabel,
+  );
   await expect(page.getByTestId(ids.runRow).last()).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId(ids.runPanel)).toHaveAttribute('data-run-id', olderId);
 
   await page.getByTestId(ids.runsMore).click();
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(6);
-  await expect(page.getByTestId(ids.runRow).getByTestId(ids.runDue).filter({ hasText: older.dueLabel })).toHaveCount(1);
+  await expect(
+    page.getByTestId(ids.runRow).getByTestId(ids.runDue).filter({ hasText: older.dueLabel }),
+  ).toHaveCount(1);
   await expect(page.getByTestId(ids.runPanel)).toHaveCount(1);
 });
 
