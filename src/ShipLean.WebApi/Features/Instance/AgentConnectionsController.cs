@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using ShipLean.Application.Features.Instance.AgentConnections;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Usage;
 using ShipLean.WebApi.Features.Auth;
 using ShipLean.WebApi.Infrastructure;
 
@@ -19,7 +20,7 @@ namespace ShipLean.WebApi.Features.Instance;
 // POST api/instance/agent-connections/{id}/test                -> AgentConnectionTestDto (a signed ping with no item data)
 [InstanceAdmin]
 [Route("api/instance/agent-connections")]
-public sealed class AgentConnectionsController(IAgentConnections connections, AgentConnectionAdmin admin, IAgentConnectionHealth health, IAgentConnectionTester tester) : ApiControllerBase
+public sealed class AgentConnectionsController(IAgentConnections connections, AgentConnectionAdmin admin, IAgentConnectionHealth health, IAgentConnectionTester tester, IUsageScope scope) : ApiControllerBase
 {
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<AgentConnectionDto>>(StatusCodes.Status200OK)]
@@ -31,7 +32,12 @@ public sealed class AgentConnectionsController(IAgentConnections connections, Ag
     [ProducesResponseType<AgentConnectionIssuedDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status403Forbidden)]
-    public Task<AgentConnectionIssuedDto> Create(AgentConnectionPut body, CancellationToken cancellationToken) => admin.CreateAsync(body, cancellationToken);
+    public Task<AgentConnectionIssuedDto> Create(AgentConnectionPut body, CancellationToken cancellationToken)
+    {
+        // The type on the event, so Cursor adds count next to relay adds (an unknown type is a validation error from the admin).
+        scope.AddProperty(UsageProps.ConnectionType, body?.Type ?? AgentConnectionTypes.LinearCompatible);
+        return admin.CreateAsync(body!, cancellationToken);
+    }
 
     [HttpPut("{id:guid}")]
     [ProducesResponseType<AgentConnectionDto>(StatusCodes.Status200OK)]

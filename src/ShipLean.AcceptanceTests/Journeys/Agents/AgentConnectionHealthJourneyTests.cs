@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using ShipLean.AcceptanceTests.Harness;
+using ShipLean.AcceptanceTests.Pages.Agents;
 using ShipLean.TestSupport.AgentReceiver;
-using ShipLean.TestSupport.TestIds;
 
 namespace ShipLean.AcceptanceTests.Journeys.Agents;
 
@@ -31,15 +31,16 @@ public class AgentConnectionHealthJourneyTests : SeededAcceptanceTest
         var signingSecret = issued.GetProperty("signingSecret").GetString()!;
 
         // Act: Test connection on the row.
-        await Page.GotoAsync(Links.InstanceSettings("agents"));
-        var row = Page.GetByTestId(SettingsTestIds.AgentsRow);
+        var agents = new InstanceAgentsScreen(Page);
+        await agents.OpenAsync();
+        var row = agents.Rows;
         await Expect(row).ToHaveCountAsync(1);
-        await row.GetByTestId(SettingsTestIds.AgentsConnectionTest).ClickAsync();
+        await InstanceAgentsScreen.TestConnection(row).ClickAsync();
 
         // Assert: the row shows the status the receiver answered, not an all-clear, and the receiver got one signed ping.
-        var result = row.GetByTestId(SettingsTestIds.AgentsConnectionTestResult);
+        var result = InstanceAgentsScreen.TestResult(row);
         await Expect(result).ToHaveTextAsync("Answered 502 BadGateway");
-        await Expect(row.GetByTestId(SettingsTestIds.AgentsConnectionTest)).ToBeEnabledAsync();
+        await Expect(InstanceAgentsScreen.TestConnection(row)).ToBeEnabledAsync();
         receiver.Received.ShouldHaveSingleItem().IsSignedWith(signingSecret).ShouldBeTrue();
     }
 }
