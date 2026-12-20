@@ -335,7 +335,7 @@ function LoadedForm({
               <select
                 id={connectionFieldId}
                 data-testid={ids.formConnection}
-                className={`${inputClass} max-w-[360px]`}
+                className={`field w-fit max-w-full touch:w-full touch:max-w-[360px] touch:text-[length:var(--text-input-touch)]`}
                 value={connectionId}
                 onChange={(event) => {
                   setConnectionId(event.target.value);

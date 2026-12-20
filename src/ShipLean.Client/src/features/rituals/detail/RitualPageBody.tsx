@@ -172,14 +172,14 @@ function RunNowAndEdit({
 function Prompt({ prompt }: { prompt: string }) {
   return (
     <section className="min-w-0 overflow-hidden rounded-[8px] border border-edge bg-panel">
-      <header className="flex min-h-9 items-baseline border-b border-edge px-[14px] py-1">
-        <h2 className="m-0 text-[length:var(--text-md)] leading-9 font-semibold text-ink">
+      <header className="flex min-h-9 items-center border-b border-edge px-[14px] py-1 touch:items-baseline">
+        <h2 className="m-0 text-[length:var(--text-md)] font-semibold text-ink touch:leading-9">
           Prompt
         </h2>
       </header>
       <pre
         data-testid={ids.prompt}
-        className="m-0 px-[14px] py-3 font-mono text-[length:var(--text-sm)] leading-[1.6] break-words whitespace-pre-wrap text-ink [overflow-wrap:anywhere]"
+        className="m-0 p-[14px] font-mono touch:py-3 text-[length:var(--text-sm)] leading-[1.6] break-words whitespace-pre-wrap text-ink [overflow-wrap:anywhere]"
       >
         {prompt}
       </pre>

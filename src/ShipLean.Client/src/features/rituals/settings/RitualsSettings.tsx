@@ -49,34 +49,34 @@ export function RitualsSettings({
   const locked = readOnly || (connection === undefined && !draft.ritualsEnabled);
   return (
     <Panel title="Rituals" badge="Admins only" testId={ritualsTestIds.settingsPanel}>
-      <div className="grid justify-items-start gap-1.5 text-[length:var(--text-sm)]">
+      <div className="grid justify-items-start gap-[9px] text-[length:var(--text-sm)] touch:gap-1.5">
         <label
-          className={`flex items-center gap-2 font-medium ${locked ? 'text-ink-muted' : 'text-ink'}`}
+          className={`flex items-start gap-2 text-[length:var(--text-base)] font-semibold touch:items-center touch:text-[length:var(--text-sm)] touch:font-medium ${locked ? 'text-ink-muted' : 'text-ink'}`}
         >
           <input
             type="checkbox"
             id="settings-field-ritualsEnabled"
             data-testid={ritualsTestIds.settingsEnabled}
-            className="touch:size-[var(--touch-target)]"
+            className="mt-[3px] touch:mt-0 touch:size-[var(--touch-target)]"
             checked={draft.ritualsEnabled}
             disabled={locked}
             onChange={(e) => setDraft((d) => ({ ...d, ritualsEnabled: e.target.checked }))}
           />
           Run prompts on a schedule in {project.key}
         </label>
-        <span className="max-w-xl text-ink-muted">
+        <span className="max-w-[68ch] touch:max-w-xl text-ink-muted">
           Adds Rituals to the side menu. Admins write prompts and choose when an agent runs them.
           Off for every project until an admin turns it on. Turning it off stops new runs and
           deletes nothing.
         </span>
         {connection === undefined ? null : (
-          <span className="max-w-xl text-ink-muted">
+          <span className="max-w-[68ch] touch:max-w-xl text-ink-muted">
             Agent: <b className="font-semibold text-ink">{connection.name}</b>, connected.
             {saved.ritualsEnabled ? <RitualsOn projectId={project.id} /> : null}
           </span>
         )}
         {connection !== undefined && unsavedChoice ? (
-          <span className="max-w-xl text-ink-muted">
+          <span className="max-w-[68ch] touch:max-w-xl text-ink-muted">
             The connection chosen in General is not saved yet. Rituals uses {connection.name} until
             you save it.
           </span>
@@ -85,7 +85,7 @@ export function RitualsSettings({
         {connection === undefined ? (
           <div
             data-testid={ritualsTestIds.settingsNoConnection}
-            className="flex w-full flex-wrap items-center justify-between gap-3 rounded-control border border-edge border-l-4 border-l-caution px-3 py-2 text-ink"
+            className="flex w-full flex-wrap items-center justify-between gap-3 rounded-control border border-l-[3px] border-edge border-l-caution px-3 py-[9px] text-ink touch:border-l-4 touch:py-2"
           >
             <span>
               {unsavedChoice && draft.agentConnectionId !== ''

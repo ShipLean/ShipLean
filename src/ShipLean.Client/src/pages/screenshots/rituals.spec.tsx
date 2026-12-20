@@ -154,7 +154,7 @@ const shots: RitualShot[] = [
     width: 1280,
     height: 560,
     role: 'member',
-    reads: { list: ritualsListAsMember },
+    reads: { list: ritualsListAsMember, mark: { count: 0 } },
     ready: async (page) => {
       await expect(page.getByTestId(ids.row)).toHaveCount(ritualsListAsMember.rituals.length);
       await expect(page.getByTestId(ids.newRitual)).toHaveCount(0);

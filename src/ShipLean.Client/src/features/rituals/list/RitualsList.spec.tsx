@@ -358,3 +358,42 @@ test('RitualsList_WhenTheLastRunHasAParagraphOf2000Characters_ShouldCutItAfterTw
   await expectLastRunCutAfterTwoLines(page);
   await noSidewaysScroll(page);
 });
+
+test('RitualsList_WhenTheLastRunIsShort_ShouldPutTheTimeOnTheTextsLine', async ({
+  mount,
+  page,
+}) => {
+  await show(mount, page);
+
+  const parts = await rowOf(page, running.id)
+    .getByTestId(ids.rowLastRun)
+    .evaluate((td) => {
+      const text = td.firstElementChild!.lastElementChild!;
+      const cut = text.firstElementChild!.getBoundingClientRect();
+      const time = text.lastElementChild!.getBoundingClientRect();
+      return { textTop: cut.top, textRight: cut.right, timeTop: time.top, timeLeft: time.left };
+    });
+  // The same line, after the text.
+  expect(Math.abs(parts.timeTop - parts.textTop)).toBeLessThan(4);
+  expect(parts.timeLeft).toBeGreaterThanOrEqual(parts.textRight);
+});
+
+test('RitualsList_WhenTheLastRunNeedsTwoLines_ShouldKeepItWholeAndPutTheTimeOnItsLastLine', async ({
+  mount,
+  page,
+}) => {
+  await show(mount, page);
+
+  const parts = await rowOf(page, completed.id)
+    .getByTestId(ids.rowLastRun)
+    .evaluate((td) => {
+      const text = td.firstElementChild!.lastElementChild!;
+      const cut = text.firstElementChild!.getBoundingClientRect();
+      const time = text.lastElementChild!.getBoundingClientRect();
+      return { cutHeight: cut.height, cutRight: cut.right, cutBottom: cut.bottom, time };
+    });
+  // Two lines, and the time beside the second one: its bottom is the text's bottom and it follows the text's column.
+  expect(parts.cutHeight).toBeGreaterThan(25);
+  expect(Math.abs(parts.time.bottom - parts.cutBottom)).toBeLessThan(4);
+  expect(parts.time.left).toBeGreaterThanOrEqual(parts.cutRight);
+});

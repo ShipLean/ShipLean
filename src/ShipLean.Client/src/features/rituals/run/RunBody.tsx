@@ -77,7 +77,7 @@ export function RunBody({
       data-run-id={runId}
       data-state={run.state}
       aria-label="Run"
-      className="grid min-w-0 gap-3 rounded-control border border-edge bg-panel p-3 text-[length:var(--text-sm)] [overflow-wrap:anywhere]"
+      className="grid min-w-0 gap-[10px] rounded-[8px] border border-edge bg-panel px-[14px] py-3 text-[length:var(--text-sm)] [overflow-wrap:anywhere] touch:gap-3 touch:rounded-control touch:px-3"
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {session === null ? null : (

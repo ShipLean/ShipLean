@@ -34,7 +34,7 @@ export function RitualsHeader({
         {subtitle === undefined ? null : (
           <span
             data-testid={ritualsTestIds.pageSubtitle}
-            className="min-w-0 text-[length:var(--text-md)] text-ink-muted touch:hidden"
+            className="min-w-0 text-[length:var(--text-sm)] text-ink-muted touch:hidden"
           >
             {subtitle}
           </span>

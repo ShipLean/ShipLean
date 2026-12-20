@@ -89,7 +89,7 @@ export function RitualsList({ project }: { project: ProjectDto }) {
 function HeaderActions({ project, canManage }: { project: ProjectDto; canManage: boolean }) {
   if (!canManage) {
     return (
-      <span className="text-[length:var(--text-md)] text-ink-muted touch:hidden">
+      <span className="text-[length:var(--text-sm)] text-ink-muted touch:hidden">
         Project admins can add and change rituals.
       </span>
     );
@@ -214,8 +214,10 @@ function RitualRow({
             >
               <RunStateChip state={lastRun.state} />
             </Link>
-            <span className="flex min-w-0 items-start gap-1 pt-px text-[length:var(--text-sm)] leading-[1.4]">
-              <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{lastRun.text}</span>
+            <span className="flex min-w-0 flex-1 items-end gap-1 pt-px text-[length:var(--text-sm)] leading-[1.4]">
+              <span className="line-clamp-2 max-w-full min-w-0 [overflow-wrap:anywhere]">
+                {lastRun.text}
+              </span>
               <span className="flex-none whitespace-nowrap text-ink-muted">{lastRun.atLabel}</span>
             </span>
           </div>
