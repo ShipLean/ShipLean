@@ -1,0 +1,47 @@
+{
+  "canManage": true,
+  "zoneLabel": "Bangkok",
+  "connectionMissing": false,
+  "rituals": [
+    {
+      "id": "0193e000-0000-7000-8000-000000000001",
+      "name": "Broken link check",
+      "scheduleText": "Every 2 hours, starting at 00:00",
+      "enabled": true,
+      "nextDueAt": "2026-12-20T05:00:00+00:00",
+      "nextDueLabel": "Today 12:00",
+      "nextDueUtcLabel": "05:00 UTC",
+      "lastRun": {
+        "id": "0193e000-0000-7000-8000-000000000101",
+        "state": "working",
+        "text": "Checking 412 links on the help pages",
+        "atLabel": "Today 10:00"
+      }
+    },
+    {
+      "id": "0193e000-0000-7000-8000-000000000002",
+      "name": "Nightly dependency check",
+      "scheduleText": "Weekdays at 02:00",
+      "enabled": true,
+      "nextDueAt": "2026-12-20T19:00:00+00:00",
+      "nextDueLabel": "Mon 21 Dec 02:00",
+      "nextDueUtcLabel": "Sun 19:00 UTC",
+      "lastRun": {
+        "id": "0193e000-0000-7000-8000-000000000102",
+        "state": "completed",
+        "text": "3 packages are behind. I opened pull request #482 with the two safe updates, and SHIP-432 covers the React Router 8 upgrade.",
+        "atLabel": "Fri 02:00"
+      }
+    },
+    {
+      "id": "0193e000-0000-7000-8000-000000000003",
+      "name": "Stale pull request sweep",
+      "scheduleText": "Mondays at 09:00",
+      "enabled": false,
+      "nextDueAt": null,
+      "nextDueLabel": null,
+      "nextDueUtcLabel": null,
+      "lastRun": null
+    }
+  ]
+}

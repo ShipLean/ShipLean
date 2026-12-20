@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rituals: prompts an agent runs on a schedule</title>
+<style>
+/*
+ * ShipLean design tokens: "Nord Frost" palette (deepened), compact density.
+ * Inter for all text; light and dark themes.
+ * Source of truth for colour, type, spacing and density. Mirrored in tokens.json.
+ * See design/README.md for usage rules.
+ *
+ * Theming:
+ *   - Light is the default.
+ *   - Follows the OS (prefers-color-scheme) unless overridden.
+ *   - Force a theme with <html data-theme="light"> or <html data-theme="dark">.
+ * Density:
+ *   - Compact is the default. <html data-density="comfortable"> loosens it.
+ */
+
+
+
+:root {
+  color-scheme: light;
+
+  /* Colour: light */
+  --color-bg: #e8eef7;          /* page background */
+  --color-surface: #f7f9fd;     /* bars, cards, tables, inputs */
+  --color-surface-2: #dfe7f3;   /* table headers, section rows, progress track */
+  --color-border: #cdd9ea;
+  --color-text: #1c2638;
+  --color-muted: #52627c;       /* secondary text, meta, icons */
+  --color-accent: #2563c9;      /* primary actions, focus, selection, progress */
+  --color-accent-fg: #ffffff;   /* text on accent */
+  --color-accent-soft: #dae6fb; /* selected/pressed backgrounds, row hover */
+  --color-ok: #3f8a3a;
+  --color-warn: #b7701b;
+  --color-info: #1d7fb8;
+  --color-danger: #c2353b;
+  --color-purple: #6f45bf;
+  --shadow-raised: 0 1px 2px rgb(16 24 40 / .08), 0 4px 12px -6px rgb(16 24 40 / .12);
+  --shadow-dialog: 0 24px 56px -16px rgb(16 24 40 / .35), 0 2px 6px rgb(16 24 40 / .08);
+  --scrim: rgb(28 38 56 / .28);
+
+  /* Paper cards: the same in both themes (see design/README.md). Only the edge, shadow and ring follow the theme. */
+  --paper-index: #ffffff;          /* story, feature, epic */
+  --paper-bug: #ffe0e5;
+  --paper-postit: #fff9d3;         /* task */
+  --paper-postit-muted: #6e5d22;   /* meta text on a post-it */
+  --paper-edge-mix: #1c2638;       /* edge = paper mixed with this ... */
+  --paper-edge-amount: 15%;        /* ... by this much */
+  --paper-postit-edge-mix: #a8860f;
+  --paper-postit-edge-amount: 38%;
+  --paper-shadow: 0 1px 2px rgb(16 24 40 / .1), 0 3px 8px -4px rgb(16 24 40 / .16);
+  /* The page accent, captured before a .paper scope overrides --color-accent. */
+  --theme-accent: var(--color-accent);
+
+  /* Typography: Inter everywhere */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+  --text-2xs: 10.5px;  /* overlines, status labels */
+  --text-xs: 11px;     /* meta, table headers */
+  --text-sm: 12px;     /* controls, table cells */
+  --text-base: 13px;   /* body */
+  --text-md: 14px;     /* section headings */
+  --text-lg: 18px;     /* page / screen titles */
+  --text-body15: 15px;  /* phone body text (native sizes) */
+  --leading: 1.45;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Shape & space (4px grid) */
+  --radius-xs: 3px;    /* type icons */
+  --radius-sm: 6px;    /* buttons, inputs */
+  --radius-md: 8px;    /* tables, panels */
+  --radius-lg: 10px;   /* app frame, modals */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+
+  /* Density: compact (default) */
+  --bar-height: 38px;      /* top app bar */
+  --control-height: 28px;  /* buttons, inputs, selects */
+  --row-height: 32px;      /* table / list rows */
+  --rail-width: 280px;     /* right-hand summary rail */
+  --sidebar-width: 216px;  /* left side menu: project picker + navigation */
+  --dialog-width: 680px;   /* wide dialogs (sprint end) */
+
+  /* Touch shell (SHIP-713; rules in SHIP-805): the frame at 900px and below. Same values in light and dark. */
+  --touch-target: 32px;       /* controls, icon buttons, list and sheet rows (SHIP-805 rule 13) */
+  --mobile-bar-height: 48px;  /* top bar at 900px and below */
+  --drawer-width: 304px;      /* navigation drawer at 900px and below (never more than 86vw) */
+  --text-input-touch: 16px;   /* text inputs at 900px and below: below 16px, iOS Safari zooms the page on focus */
+  --text-body-touch: 15px;    /* Markdown and long text at 900px and below */
+  /* Behind the drawer and every sheet (SHIP-805 rule 9). --scrim stays the desktop one. */
+  --scrim-touch: rgb(10 16 28 / .45);
+
+  /* Work item types: a separate palette from the UI colours above. Use only on type icons. */
+  --type-epic: #d0731c;
+  --type-feature: #7b4fc9;
+  --type-story: #2f7fd8;
+  --type-bug: #cc3d3d;
+  --type-task: #c9951a;
+  --type-action: #1f8f6a;   /* Action item (retro action, SHIP-82) */
+  --type-bau: #5f6f82;   /* BAU (made by ShipLean, SHIP-303) */
+  --type-meeting: #0f8a9d;
+
+  /* Charts (validated for CVD separation against --color-surface) */
+  --chart-committed: #16a089;
+  --chart-completed: #2563c9;
+  --progress-current-sprint: #1d4ea6; /* progress bar: open work in the current sprint (dark blue) */
+  --progress-other-sprint: #8fb5ee; /* progress bar: open work in another sprint (light blue) */
+}
+
+:root[data-density="comfortable"] {
+  --bar-height: 44px;
+  --control-height: 32px;
+  --row-height: 38px;
+  --rail-width: 320px;
+  --sidebar-width: 248px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-bg: #171e2d;
+    --color-surface: #1f2839;
+    --color-surface-2: #29344a;
+    --color-border: #334058;
+    --color-text: #eef2f8;
+    --color-muted: #a0aec6;
+    --color-accent: #5cc8f0;
+    --color-accent-fg: #06192a;
+    --color-accent-soft: #163a57;
+    --color-ok: #9fdc8a;
+    --color-warn: #f4cf72;
+    --color-info: #7aa7f5;
+    --color-danger: #f08a8f;
+    --color-purple: #b79cf5;
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / .4), 0 6px 16px -8px rgb(0 0 0 / .6);
+    --shadow-dialog: 0 28px 64px -16px rgb(0 0 0 / .75), 0 2px 6px rgb(0 0 0 / .4);
+    --scrim: rgb(5 9 16 / .55);
+  --paper-edge-mix: #000000;
+  --paper-edge-amount: 28%;
+  --paper-postit-edge-mix: #000000;
+  --paper-postit-edge-amount: 28%;
+  --paper-shadow: 0 1px 1px rgb(0 0 0 / .45), 0 8px 18px -8px rgb(0 0 0 / .85);
+    --paper-edge-mix: #000000;
+    --paper-edge-amount: 28%;
+    --paper-postit-edge-mix: #000000;
+    --paper-postit-edge-amount: 28%;
+    --paper-shadow: 0 1px 1px rgb(0 0 0 / .45), 0 8px 18px -8px rgb(0 0 0 / .85);
+    --type-epic: #f0a35a;
+    --type-feature: #a989f0;
+    --type-story: #5aa5f5;
+    --type-bug: #f07070;
+    --type-task: #e6b84a;
+    --type-action: #4cc79a;
+    --type-bau: #a3b1c2;
+    --type-meeting: #4cc3d6;
+    --chart-committed: #1fa88c;
+    --chart-completed: #3b82e0;
+    --progress-current-sprint: #4a8fef;
+    --progress-other-sprint: #2e5f96;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #171e2d;
+  --color-surface: #1f2839;
+  --color-surface-2: #29344a;
+  --color-border: #334058;
+  --color-text: #eef2f8;
+  --color-muted: #a0aec6;
+  --color-accent: #5cc8f0;
+  --color-accent-fg: #06192a;
+  --color-accent-soft: #163a57;
+  --color-ok: #9fdc8a;
+  --color-warn: #f4cf72;
+  --color-info: #7aa7f5;
+  --color-danger: #f08a8f;
+  --color-purple: #b79cf5;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / .4), 0 6px 16px -8px rgb(0 0 0 / .6);
+  --shadow-dialog: 0 28px 64px -16px rgb(0 0 0 / .75), 0 2px 6px rgb(0 0 0 / .4);
+  --scrim: rgb(5 9 16 / .55);
+  --paper-edge-mix: #000000;
+  --paper-edge-amount: 28%;
+  --paper-postit-edge-mix: #000000;
+  --paper-postit-edge-amount: 28%;
+  --paper-shadow: 0 1px 1px rgb(0 0 0 / .45), 0 8px 18px -8px rgb(0 0 0 / .85);
+  --type-epic: #f0a35a;
+  --type-feature: #a989f0;
+  --type-story: #5aa5f5;
+  --type-bug: #f07070;
+  --type-task: #e6b84a;
+  --type-action: #4cc79a;
+  --type-bau: #a3b1c2;
+  --type-meeting: #4cc3d6;
+  --chart-committed: #1fa88c;
+  --chart-completed: #3b82e0;
+  --progress-current-sprint: #4a8fef;
+  --progress-other-sprint: #2e5f96;
+}
+
+/* State category → colour. States are custom per project, so colour follows the category, never the name. */
+:root {
+  --state-proposed: var(--color-muted);
+  --state-in-progress: var(--color-info);
+  --state-resolved: var(--color-warn);
+  --state-completed: var(--color-ok);
+  --state-removed: var(--color-danger);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--color-bg)}
+body{margin:0;color:var(--color-text);font:15px/1.55 var(--font-sans);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--color-accent)} code{font-family:var(--font-mono);font-size:.92em}
+[hidden]{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding:32px 28px 96px}
+.wrap>section{margin-top:56px}
+h1{margin:0 0 10px;font-size:32px;line-height:1.15;letter-spacing:-.02em;font-weight:700}
+.wrap>section>h2,.sech{margin:0 0 6px;font-size:22px;line-height:1.25;letter-spacing:-.01em}
+.lead{margin:0 0 18px;max-width:74ch;color:var(--color-muted)}
+.lead b{color:var(--color-text);font-weight:600}
+/* top */
+.top{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:36px;align-items:start}
+.top p{margin:0 0 12px;max-width:66ch}
+.ba{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:20px;border-top:2px solid var(--color-border)}
+.ba>div{padding:12px 18px 0 0;min-width:0}.ba>div+div{padding-left:18px;border-left:1px solid var(--color-border);margin-top:-2px;border-top:2px solid var(--color-accent)}
+.ba h3{margin:0 0 4px;font-size:13px;color:var(--color-muted)}.ba>div+div h3{color:var(--color-accent)}.ba p{margin:0;font-size:14px}
+.decide{background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow-raised);min-width:0}
+.decide h2{margin:0 0 8px;font-size:16px}
+.decide ol{list-style:none;margin:0;padding:0}
+.decide li a{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--color-border);text-decoration:none;color:var(--color-text);font-size:14px;line-height:1.35}
+.decide li a:hover span:last-child{text-decoration:underline}
+.dn{font:600 12px/19px var(--font-mono);color:var(--color-accent)}
+.done{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;margin:18px 0 0;padding:10px 0 0;border-top:2px solid var(--color-accent);font-size:14px;max-width:80ch}
+.settled{margin:10px 0 0!important;padding-top:10px;border-top:1px solid var(--color-border);font-size:13px;color:var(--color-muted)}
+/* diagram */
+svg.dg{display:block;width:100%;height:auto}svg.dg text{fill:var(--color-text);font:500 13px var(--font-sans)}svg.dg .s{fill:var(--color-muted);font-weight:400;font-size:12px}
+svg.dg .n{fill:var(--color-surface);stroke:var(--color-border);stroke-width:1.2}svg.dg .new{stroke:var(--color-accent);stroke-width:1.8;fill:var(--color-accent-soft)}
+svg.dg .a{fill:none;stroke:var(--color-muted);stroke-width:1.4}svg.dg .a.k{stroke:var(--color-accent)}svg.dg .back{stroke-dasharray:4 4}
+svg.dg .b{font-weight:600}.dg-v{display:none!important;max-width:400px;margin:0 auto}
+.keyl{margin:8px 0 0;font-size:13px;color:var(--color-muted)}
+.keyl i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1.5px solid var(--color-border);background:var(--color-surface);vertical-align:-1px;margin-right:5px}.keyl i.new{border-color:var(--color-accent);background:var(--color-accent-soft)}
+/* captions and layout of screens */
+.cap{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:26px 0 8px;font-size:14px}.cap b{font-weight:600}.cap span{color:var(--color-muted)}
+.cap .spacer{flex:1}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+.two>*,.three>*{min-width:0}.two .cap,.three .cap{margin-top:18px}
+.switch{display:inline-flex;border:1px solid var(--color-border);border-radius:8px;overflow:hidden;background:var(--color-surface)}
+.switch button{border:0;border-right:1px solid var(--color-border);background:none;padding:5px 12px;font-size:13px;cursor:pointer;color:var(--color-muted)}.switch button:last-child{border:0}.switch button[aria-pressed=true]{background:var(--color-accent-soft);color:var(--color-text);font-weight:600}
+/* decision forms */
+form[data-lavish-question]{margin:34px 0 0;padding:20px 0 0;border-top:3px solid var(--color-accent)}
+form[data-lavish-question]>h3{margin:0 0 4px;font-size:18px;line-height:1.3}form[data-lavish-question]>p.why{margin:0 0 14px;max-width:78ch;color:var(--color-muted);font-size:14.5px}
+.options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}
+.option{display:grid;grid-row:span 4;grid-template-rows:subgrid;align-content:start;min-width:0;padding:14px 16px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface)}
+.option:has(input[type=radio][name^=D]:checked){border-color:var(--color-accent);box-shadow:0 0 0 1px var(--color-accent)}
+.option>label{font-weight:600;font-size:15px;line-height:1.35;cursor:pointer;display:grid;grid-template-columns:16px minmax(0,1fr);gap:9px;align-items:start}.option>label input{margin:3px 0 0;accent-color:var(--color-accent)}
+.option .rec{align-self:start;margin-left:25px;font-size:12px;font-weight:600;color:var(--color-ok)}.option .norec{height:19px}
+.draw{border:1px solid var(--color-border);border-radius:8px;background:color-mix(in srgb,var(--color-bg) 35%,var(--color-surface));padding:12px;font-size:12px;line-height:1.45;min-height:132px;display:grid;align-content:center;gap:8px;min-width:0}
+.option dl{align-content:start;display:grid;grid-template-columns:92px minmax(0,1fr);gap:6px 10px;margin:0;font-size:13.5px;line-height:1.45}.option dt{color:var(--color-muted)}.option dd{margin:0}
+.send{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}.send button{border:0;border-radius:8px;background:var(--color-accent);color:var(--color-accent-fg);font-weight:600;font-size:14px;padding:9px 16px;cursor:pointer}.send p{margin:0;font-size:14px;font-weight:500}
+:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+table.states{width:100%;border-collapse:collapse;font-size:14px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:10px;overflow:hidden}
+table.states th{text-align:left;font-size:12.5px;color:var(--color-muted);font-weight:500;padding:8px 12px;border-bottom:1px solid var(--color-border)}table.states td{padding:8px 12px;border-top:1px solid color-mix(in srgb,var(--color-border) 60%,transparent);vertical-align:top}table.states tr:first-child td{border-top:0}
+.unk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}.unk h3{margin:0 0 6px;font-size:16px}.unk ul{margin:0;padding-left:18px}.unk li{margin:0 0 9px}
+
+/* ===== ShipLean's own look, inside .scr ===== */
+.scr{container:scr/inline-size;border:1px solid var(--color-border);border-radius:10px;overflow:hidden;background:var(--color-bg);box-shadow:var(--shadow-raised);font:var(--text-base)/var(--leading) var(--font-sans);min-width:0}
+.scr *{min-width:0}
+.scr .shell>div:last-child{display:flex;flex-direction:column}.scr .shell>div:last-child>:last-child{flex:1}.scr .shell{display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr)}.scr .shell.bare{grid-template-columns:minmax(0,1fr)}
+.scr .side{background:var(--color-surface-2);border-right:1px solid var(--color-border);padding:8px;display:flex;flex-direction:column;gap:2px}
+.scr .logo{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;font-size:var(--text-sm);font-weight:700;color:var(--color-muted)}.scr .logo i{width:14px;height:14px;border-radius:4px;background:var(--color-accent)}
+.scr .proj{display:flex;align-items:center;gap:8px;padding:5px 8px;margin-bottom:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);line-height:1.2}.scr .proj b{display:block;font-weight:600}.scr .proj small{font-size:var(--text-2xs);color:var(--color-muted)}.scr .proj span:nth-child(2){flex:1}
+.scr .pkey{display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 4px;border-radius:3px;background:var(--color-accent);color:var(--color-accent-fg);font:700 var(--text-2xs)/1 var(--font-mono);flex:none}
+.scr .nav{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:6px;color:var(--color-muted);font-weight:500}.scr .nav .ic{width:16px;text-align:center;flex:none;line-height:1}.scr .nav svg{vertical-align:-2px}
+.scr .nav.on{background:var(--color-surface);color:var(--color-text);font-weight:600;box-shadow:var(--shadow-raised)}
+.mark{margin-left:auto;min-width:16px;height:16px;padding:0 5px;border-radius:999px;background:var(--color-danger);color:var(--color-surface);font:600 10px/16px var(--font-sans);text-align:center}
+.scr .me{margin-top:auto;padding:8px;border-top:1px solid var(--color-border);display:flex;gap:8px;align-items:center;font-size:var(--text-sm)}
+.av{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font:600 9px/1 var(--font-sans);color:#fff;flex:none}
+.scr .bar{display:flex;align-items:center;gap:6px;height:38px;padding:0 16px;background:var(--color-surface);border-bottom:1px solid var(--color-border);font-size:var(--text-sm);color:var(--color-muted);white-space:nowrap}.scr .bar b{color:var(--color-text);font-weight:600;overflow:hidden;text-overflow:ellipsis}.scr .bar .spacer{flex:1}
+.scr .live{display:inline-flex;gap:6px;align-items:center;font-size:var(--text-xs);font-weight:600;color:var(--color-ok)}.scr .live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--color-ok)}
+.scr .m{display:none}.scr .ham{border:0;background:none;width:32px;height:32px;font-size:17px;color:var(--color-text)}
+.scr .main{padding:16px;display:grid;gap:14px;align-content:start}
+.scr .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 16px;background:var(--color-surface);border-bottom:1px solid var(--color-border)}.scr .head h4{margin:0;font-size:var(--text-lg);font-weight:600;line-height:1.25}.scr .head .spacer{flex:1}
+.scr .sub,.muted{color:var(--color-muted)}.scr .sub{font-size:var(--text-sm)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--color-border);background:var(--color-surface);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--color-text)}.btn:hover{background:var(--color-surface-2)}.btn.primary{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-accent-fg)}.btn[disabled]{opacity:.5;cursor:default}
+.btn[aria-pressed=true]{background:var(--color-accent-soft);border-color:var(--color-accent);font-weight:600}
+.field{height:28px;padding:0 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);font-size:12px;min-width:0}.field.mono{font-family:var(--font-mono)}textarea.field{height:auto;padding:8px 10px;line-height:1.5;resize:vertical;width:100%;display:block}
+.chip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:500;background:var(--color-surface-2);white-space:nowrap}.chip.accent{background:var(--color-accent-soft)}.chip.ok{background:color-mix(in srgb,var(--color-ok) 18%,transparent)}.chip.warn{background:color-mix(in srgb,var(--color-warn) 22%,transparent)}.chip.danger{background:color-mix(in srgb,var(--color-danger) 18%,transparent)}
+.scr .panel{background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;overflow:hidden}.scr .panel>header{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 14px;border-bottom:1px solid var(--color-border)}.scr .panel h5{margin:0;font-size:var(--text-md);font-weight:600}.scr .panel .spacer{flex:1}
+table.list{width:100%;border-collapse:collapse}table.rr{table-layout:fixed}table.list th{height:30px;padding:0 10px;text-align:left;font-size:var(--text-xs);font-weight:500;color:var(--color-muted);border-bottom:1px solid var(--color-border);white-space:nowrap}table.list td{height:40px;padding:5px 10px;border-bottom:1px solid color-mix(in srgb,var(--color-border) 60%,transparent);vertical-align:middle}table.list tr:last-child>td{border-bottom:0}table.list th:first-child,table.list td:first-child{padding-left:14px}
+.scr .nm{color:var(--color-text);font-weight:600;text-decoration:none}.scr .nm:hover{text-decoration:underline}.scr .d2{display:block;font-size:var(--text-xs);color:var(--color-muted);line-height:1.4}.scr .nw{white-space:nowrap}
+.scr .res{display:flex;gap:8px;align-items:flex-start}.scr .res .chip{flex:none}.scr .res>span:last-child{font-size:var(--text-sm);line-height:1.4;padding-top:1px}
+.scr tr.off .nm,.scr tr.off td{color:var(--color-muted)}
+.sw{position:relative;display:inline-block;width:32px;height:18px;flex:none;vertical-align:middle}.sw input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer;z-index:1}.sw i{position:absolute;inset:0;border-radius:999px;background:var(--color-muted);opacity:.55}.sw i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .12s}.sw input:checked+i{background:var(--color-accent);opacity:1}.sw input:checked+i::after{left:16px}.sw input:focus-visible+i{outline:2px solid var(--color-accent);outline-offset:2px}.sw input:disabled{cursor:default}.sw input:disabled+i{opacity:.35}
+.scr .split{display:grid;grid-template-columns:minmax(0,1fr) 268px}.scr .rail{border-left:1px solid var(--color-border);padding:16px;display:grid;gap:18px;align-content:start;font-size:var(--text-sm)}.scr .rail h6,.ov{margin:0 0 5px;font-size:var(--text-2xs);font-weight:600;color:var(--color-muted);text-transform:uppercase;letter-spacing:.05em}.scr .rail p{margin:0}
+.runs{list-style:none;margin:0;padding:0;font-size:12px}.runs li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--color-border) 50%,transparent);white-space:nowrap}.runs li:last-child{border:0}.runs li span{color:var(--color-muted);font-family:var(--font-mono);font-size:11px}
+.scr .open>td{background:color-mix(in srgb,var(--color-accent-soft) 45%,transparent);height:auto!important;padding:0 14px 14px!important}.scr tr.sel>td{background:color-mix(in srgb,var(--color-accent-soft) 45%,transparent);border-bottom:0}
+.sess{border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);padding:12px 14px;display:grid;gap:10px;font-size:var(--text-sm)}.sess p{margin:0}.sess .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sess ol{list-style:none;margin:0;padding:0}.sess li{padding:5px 0;border-top:1px solid color-mix(in srgb,var(--color-border) 60%,transparent)}.sess li:first-child{border:0}.sess li small{color:var(--color-muted);font-size:var(--text-2xs);margin-left:8px}.sess .ask{border-left:2px solid var(--color-warn);background:var(--color-surface-2);padding:8px 10px;border-radius:6px}.sess .end{border-left:2px solid var(--color-border);background:var(--color-surface-2);padding:8px 10px;border-radius:6px}
+.reply{display:flex;gap:8px}.reply .field{flex:1}
+.note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 12px;border:1px solid var(--color-border);border-left:3px solid var(--color-warn);border-radius:6px;background:var(--color-surface);font-size:var(--text-sm)}.note>span{flex:1 1 220px}
+.scr .empty{padding:26px 20px;display:grid;gap:14px;justify-items:start}.scr .empty h5{margin:0;font-size:var(--text-lg)}.scr .empty p{margin:0;max-width:56ch;color:var(--color-muted)}.starters{display:grid;gap:8px;width:100%}.starters button{display:grid;gap:1px;text-align:left;padding:9px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);cursor:pointer}.starters button:hover{border-color:var(--color-accent)}.starters b{font-weight:600}.starters span{font-size:12px;color:var(--color-muted)}
+.frm{display:grid;gap:16px;padding:16px}.frm>div>label.l,.frm .l{display:block;margin:0 0 5px;font-size:var(--text-sm);font-weight:600}.hint{margin:5px 0 0;font-size:var(--text-xs);color:var(--color-muted);line-height:1.5}.err{color:var(--color-danger);font-size:12px;margin:5px 0 0}
+.line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}.days{display:inline-flex;gap:4px;flex-wrap:wrap}.days .btn{padding:0;width:38px;justify-content:center}
+.scr .bar,.scr .head{flex:none}.scr .sets{display:grid;grid-template-columns:180px minmax(0,1fr)}.scr .tabs{padding:8px;background:var(--color-surface);border-right:1px solid var(--color-border);display:grid;gap:2px;align-content:start}.scr .tabs span{padding:6px 8px;border-radius:6px;font-size:var(--text-sm);color:var(--color-muted)}.scr .tabs .on{background:var(--color-accent-soft);color:var(--color-text);font-weight:600}
+.ck{display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:13px}.ck input{margin:3px 0 0;accent-color:var(--color-accent)}.ck.dis{color:var(--color-muted)}
+.setb{padding:14px 16px;display:grid;gap:9px}.setb p{margin:0;font-size:var(--text-sm);color:var(--color-muted);max-width:68ch}.setb .ag b{color:var(--color-text)}
+.phone{width:100%;max-width:390px;margin:0 auto}.phone .scr{border-radius:26px;border-width:6px;border-color:var(--color-text)}
+.pre{margin:0;padding:14px;white-space:pre-wrap;font:12px/1.6 var(--font-mono);overflow-wrap:anywhere}
+@container scr (max-width:900px){
+ table.rit,table.rit tbody,table.rr,table.rr tbody{display:block;width:100%}
+ .shell{grid-template-columns:minmax(0,1fr)!important}.side{display:none!important}
+ .bar{height:48px!important;padding:0 10px!important}.bar .m{display:inline-grid!important;place-items:center}.bar b{font-size:14px}
+ .split{grid-template-columns:minmax(0,1fr)!important}.rail{border-left:0!important;border-top:1px solid var(--color-border)}
+ .main{padding:12px!important}.head{padding:10px 12px!important}
+ table.rit thead,table.rr thead{display:none}
+ table.rit tr,table.rr tr:not(.open){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:10px 12px;border-bottom:1px solid var(--color-border)}table.rit tr:last-child{border-bottom:0}
+ table.rit td,table.rr tr:not(.open) td{height:auto;padding:0!important;border:0}
+ table.rit td:nth-child(1){grid-column:1;grid-row:1}table.rit td:nth-child(2){grid-column:1;grid-row:2;font-size:12px;color:var(--color-muted)}table.rit td:nth-child(3){grid-column:1/-1;grid-row:3;font-size:12px}table.rit td:nth-child(3)::before{content:"Next: ";color:var(--color-muted)}table.rit td:nth-child(3) .d2{display:inline}table.rit td:nth-child(4){grid-column:1/-1;grid-row:4;margin-top:4px}table.rit td:nth-child(5){grid-column:2;grid-row:1/3;align-self:center}
+ table.rr tr:not(.open) td:nth-child(2){grid-column:2;grid-row:1}table.rr tr:not(.open) td:nth-child(3){grid-column:1/-1}table.rr tr:not(.open) td:nth-child(4){grid-column:1;font-size:11px;color:var(--color-muted)}table.rr tr:not(.open) td:nth-child(5){grid-column:2;text-align:right;font-size:11px;color:var(--color-muted)}
+ table.rr .open{display:block}table.rr .open>td{display:block;padding:0 10px 10px!important}
+ .sel>td{background:none!important}table.rr tr.sel{background:color-mix(in srgb,var(--color-accent-soft) 45%,transparent)}
+ .sets{grid-template-columns:minmax(0,1fr)!important}.tabs{display:none!important}
+ .btn:not(.days .btn){height:32px}.field{height:32px}.days .btn{height:32px}
+ .hide-n{display:none!important}
+}
+@media(max-width:980px){.top{grid-template-columns:minmax(0,1fr)}.options,.three{grid-template-columns:minmax(0,1fr)}.two,.unk{grid-template-columns:minmax(0,1fr)}.option .norec{display:none}}
+@media(max-width:700px){.wrap{padding:20px 14px 72px}h1{font-size:26px}.dg-h{display:none!important}.dg-v{display:block!important}.ba{grid-template-columns:minmax(0,1fr)}.ba>div+div{padding-left:0;border-left:0;margin-top:14px}.wrap>section{margin-top:44px}
+ table.states thead{display:none}table.states tr{display:grid;gap:3px;padding:10px 12px;border-top:1px solid var(--color-border)}table.states td{padding:0;border:0}table.states td:nth-child(4)::before{content:"Mark: ";color:var(--color-muted)}.option dl{grid-template-columns:84px minmax(0,1fr)}}
+
+@media(max-width:980px){.options[data-two]{grid-template-columns:minmax(0,1fr)!important}}
+</style></head><body>
+<main class="wrap">
+<div class="top" id="top"><div id="summary"><h1>Rituals: prompts an agent runs on a schedule</h1>
+<p>Some agent work comes round every night or every Monday, and today a person has to start it each time. Rituals lets a project save the prompt once, choose when it runs, and read what each run did.</p>
+<p>Nothing here is built. The screens use sample data and don’t save. You can try the schedule picker, the Admin and Member switch, and opening a run.</p>
+<div class="ba" id="before-after"><div id="today"><h3>Today</h3><p>An agent starts when someone presses Start agent, or when an item changes state (Automations). Nothing starts on a clock.</p></div><div id="proposed"><h3>Proposed</h3><p>A Rituals page in the side menu, for projects that turn it on. Each ritual has a schedule, a prompt and a list of its runs.</p></div></div></div>
+<aside class="decide" id="decide"><h2>Nothing left to decide</h2><ol><li><a href="#d11"><span class="dn">D11</span><span>A time picker in your zone; custom cron in UTC</span></a></li><li><a href="#d12"><span class="dn">D12</span><span>Runs act as the admin who last saved</span></a></li><li><a href="#d13"><span class="dn">D13</span><span>A failure marks Rituals in the side menu</span></a></li><li><a href="#d14"><span class="dn">D14</span><span>An unanswered question pauses the ritual</span></a></li></ol><p class="settled">D1 to D15 are all settled.</p></aside></div>
+
+<section id="flow"><h2>How a ritual becomes a run</h2><svg class="dg dg-h" viewBox="0 36 1180 150" role="img" aria-label="An admin saves a ritual. When it is due, one ShipLean node starts a run, which opens an agent session on the project’s connection. The agent works in the repository and in ShipLean, and its closing message comes back to the run."><defs><marker id="m1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="var(--color-muted)"/></marker><marker id="m1k" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="var(--color-accent)"/></marker></defs><g id="n-admin"><title>Admin</title><rect class="n" x="4" y="60" width="130" height="62" rx="9"/><text class="b" x="69.0" y="84" text-anchor="middle">Admin</text><text class="s" x="69.0" y="102" text-anchor="middle">writes and saves</text></g><g id="a-save"><title>prompt, time</title><path class="a k" d="M134 91H226" marker-end="url(#m1k)"/><text class="s" x="180" y="80" text-anchor="middle">prompt, time</text></g><g id="n-ritual"><title>Ritual</title><rect class="n new" x="228" y="48" width="172" height="86" rx="9"/><text class="b" x="314.0" y="72" text-anchor="middle">Ritual</text><text class="s" x="314.0" y="90" text-anchor="middle">prompt, UTC cron,</text><text class="s" x="314.0" y="106" text-anchor="middle">when it is next due</text></g><g id="a-due"><title>due now</title><path class="a k" d="M400 91H496" marker-end="url(#m1k)"/><text class="s" x="448" y="80" text-anchor="middle">due now</text></g><g id="n-node"><title>One ShipLean node</title><rect class="n new" x="498" y="48" width="172" height="86" rx="9"/><text class="b" x="584.0" y="72" text-anchor="middle">One ShipLean node</text><text class="s" x="584.0" y="90" text-anchor="middle">any node can claim it,</text><text class="s" x="584.0" y="106" text-anchor="middle">and only one does</text></g><g id="a-start"><title>starts</title><path class="a k" d="M670 91H756" marker-end="url(#m1k)"/><text class="s" x="713" y="80" text-anchor="middle">starts</text></g><g id="n-run"><title>Run</title><rect class="n new" x="758" y="48" width="150" height="86" rx="9"/><text class="b" x="833.0" y="72" text-anchor="middle">Run</text><text class="s" x="833.0" y="90" text-anchor="middle">state, time,</text><text class="s" x="833.0" y="106" text-anchor="middle">closing message</text></g><g id="a-sess"><title>agent session</title><path class="a" d="M908 91H1000" marker-end="url(#m1)"/><text class="s" x="954" y="80" text-anchor="middle">agent session</text></g><g id="n-agent"><title>Your agent</title><rect class="n" x="1002" y="48" width="174" height="86" rx="9"/><text class="b" x="1089.0" y="72" text-anchor="middle">Your agent</text><text class="s" x="1089.0" y="90" text-anchor="middle">on the project’s</text><text class="s" x="1089.0" y="106" text-anchor="middle">connection</text></g><g id="a-back"><title>closing message</title><path class="a k back" d="M1024 134V172H833V136" marker-end="url(#m1k)"/><text class="s" x="928" y="164" text-anchor="middle">closing message</text></g><g id="n-out"><title>What the agent can change</title><text class="s" x="1176" y="160" text-anchor="end">branches, pull requests</text><text class="s" x="1176" y="177" text-anchor="end">and ShipLean items</text></g></svg><svg class="dg dg-v" viewBox="0 0 340 500" role="img" aria-label="The same flow, top to bottom"><defs><marker id="m2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="var(--color-muted)"/></marker><marker id="m2k" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="var(--color-accent)"/></marker></defs><g id="v-admin"><title>Admin</title><rect class="n" x="60" y="4" width="180" height="56" rx="9"/><text class="b" x="150.0" y="28" text-anchor="middle">Admin</text><text class="s" x="150.0" y="46" text-anchor="middle">writes and saves</text></g><g id="va1"><title>prompt, time</title><path class="a k" d="M150 60V96" marker-end="url(#m2k)"/><text class="s" x="162" y="83" text-anchor="start">prompt, time</text></g><g id="v-ritual"><title>Ritual</title><rect class="n new" x="60" y="98" width="180" height="78" rx="9"/><text class="b" x="150.0" y="122" text-anchor="middle">Ritual</text><text class="s" x="150.0" y="140" text-anchor="middle">prompt, UTC cron,</text><text class="s" x="150.0" y="156" text-anchor="middle">when it is next due</text></g><g id="va2"><title>due now</title><path class="a k" d="M150 176V212" marker-end="url(#m2k)"/><text class="s" x="162" y="199" text-anchor="start">due now</text></g><g id="v-node"><title>One ShipLean node</title><rect class="n new" x="60" y="214" width="180" height="78" rx="9"/><text class="b" x="150.0" y="238" text-anchor="middle">One ShipLean node</text><text class="s" x="150.0" y="256" text-anchor="middle">any node can claim it,</text><text class="s" x="150.0" y="272" text-anchor="middle">and only one does</text></g><g id="va3"><title>starts</title><path class="a k" d="M150 292V328" marker-end="url(#m2k)"/><text class="s" x="162" y="315" text-anchor="start">starts</text></g><g id="v-run"><title>Run</title><rect class="n new" x="60" y="330" width="180" height="62" rx="9"/><text class="b" x="150.0" y="354" text-anchor="middle">Run</text><text class="s" x="150.0" y="372" text-anchor="middle">state, time, message</text></g><g id="va4"><title>agent session</title><path class="a" d="M150 392V428" marker-end="url(#m2)"/><text class="s" x="162" y="415" text-anchor="start">agent session</text></g><g id="v-agent"><title>Your agent</title><rect class="n" x="60" y="430" width="180" height="62" rx="9"/><text class="b" x="150.0" y="454" text-anchor="middle">Your agent</text><text class="s" x="150.0" y="472" text-anchor="middle">repository, ShipLean items</text></g><g id="va5"><title>closing message</title><path class="a k back" d="M240 461H290V361H242" marker-end="url(#m2k)"/><text class="s" x="296" y="405">closing</text><text class="s" x="296" y="420">msg</text></g></svg><p class="keyl"><i class="new"></i>New &nbsp;&nbsp;<i></i>Exists today &nbsp;&nbsp; Dashed: what comes back</p></section>
+
+<section id="list"><h2>The Rituals page</h2><p class="lead">Everyone in the project sees every ritual and its runs. Admins add them, change them and turn them on or off (D7). The list is in the order they run next.</p>
+<div class="cap"><b>Rituals</b><span>with one running, one waiting for an answer and one failed</span><span class="spacer"></span><div class="switch" role="group" aria-label="Signed in as"><button type="button" data-role="admin" aria-pressed="true">Admin</button><button type="button" data-role="member" aria-pressed="false">Member</button></div></div><div class="scr" id="list-screen"><div class="shell"><div class="side"><span class="logo"><i></i>ShipLean</span><div class="proj"><span class="pkey">SHIP</span><span><b>Storefront</b><small>5 members</small></span><span class="muted">▾</span></div><span class="nav"><span class="ic">☰</span>Backlogs</span><span class="nav"><span class="ic">▦</span>Boards</span><span class="nav"><span class="ic">◷</span>Sprints</span><span class="nav"><span class="ic">↺</span>Retrospectives</span><span class="nav"><span class="ic">◔</span>Inspection</span><span class="nav"><span class="ic">✎</span>Ways of working</span><span class="nav on" id="list-nav-rituals" ><span class="ic"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7V4.5a1.5 1.5 0 0 0-1.5-1.5H4a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 4 13.5h2.5M5.5 1.8v2.4M10.5 1.8v2.4M2.5 6.5h11"/><circle cx="11.2" cy="11.2" r="3.3"/><path d="M11.2 9.6v1.7l1.1.7"/></svg></span>Rituals<span class="mark" data-admin id="list-mark" title="2 rituals need a look">2</span></span><span class="nav"><span class="ic">⇪</span>Jira import</span><span class="nav"><span class="ic">⚙</span>Settings</span><div class="me"><span class="av" style="background:#2f7fd8">PS</span>Priya Shah</div></div><div><div class="bar"><span class="m ham" aria-hidden="true">☰</span><span class="hide-n">SHIP</span><span class="hide-n">›</span><b>Rituals</b><span class="spacer"></span><span class="live">Live</span></div><div class="head"><h4>Rituals</h4><span class="sub">Prompts an agent runs on a schedule</span><span class="spacer"></span><a class="btn primary" data-admin href="#form-screen">New ritual</a><span class="sub" data-member hidden>Project admins can add and change rituals.</span></div><div class="main"><div class="panel"><table class="list rit"><thead><tr><th style="width:27%">Ritual</th><th style="width:17%">Runs</th><th style="width:14%">Next</th><th>Last run</th><th style="width:52px">On</th></tr></thead><tbody><tr id="list-links"><td><a class="nm" href="#run-screen">Broken link check</a></td><td>Every 2 hours, starting at 00:00</td><td><span class="nw">Today 12:00</span> <span class="d2">05:00 UTC</span></td><td><span class="res"><span class="chip accent">Working</span><span>Checking 412 links on the help pages <span class="muted nw">Today 10:00</span></span></span></td><td><span data-admin><span class="sw"><input type="checkbox" role="switch" aria-label="Run Broken link check" checked><i></i></span></span><span data-member hidden class="sub">On</span></td></tr><tr id="list-deps"><td><a class="nm" href="#run-screen">Nightly dependency check</a></td><td>Weekdays at 02:00</td><td><span class="nw">Mon 21 Dec 02:00</span> <span class="d2">Sun 19:00 UTC</span></td><td><span class="res"><span class="chip ok">Completed</span><span>3 packages behind. Opened pull request #482 with the two safe updates. <span class="muted nw">Fri 02:00</span></span></span></td><td><span data-admin><span class="sw"><input type="checkbox" role="switch" aria-label="Run Nightly dependency check" checked><i></i></span></span><span data-member hidden class="sub">On</span></td></tr><tr id="list-tidy"><td><a class="nm" href="#run-screen">Monday backlog tidy</a></td><td>Mondays at 08:00</td><td><span class="nw">Mon 21 Dec 08:00</span> <span class="d2">01:00 UTC</span></td><td><span class="res"><span class="chip danger">Failed</span><span>The agent reported an error: the ShipLean MCP refused the token (401). <span class="muted nw">Mon 14 Dec</span></span></span></td><td><span data-admin><span class="sw"><input type="checkbox" role="switch" aria-label="Run Monday backlog tidy" checked><i></i></span></span><span data-member hidden class="sub">On</span></td></tr><tr id="list-prs"><td><a class="nm" href="#run-screen">Stale pull request sweep</a></td><td>Mondays at 09:00</td><td><span class="nw">Mon 21 Dec 09:00</span> <span class="d2">02:00 UTC</span></td><td><span class="res"><span class="chip ok">Completed</span><span>Nothing has waited longer than 5 days. <span class="muted nw">Mon 14 Dec</span></span></span></td><td><span data-admin><span class="sw"><input type="checkbox" role="switch" aria-label="Run Stale pull request sweep" checked><i></i></span></span><span data-member hidden class="sub">On</span></td></tr><tr id="list-docs"><td><a class="nm" href="#run-screen">Check that every public docs page still matches the released API, and open a bug for each one that doesn’t</a></td><td>Sundays at 06:00</td><td><span class="nw">Sun 27 Dec 06:00</span> <span class="d2">Sat 23:00 UTC</span></td><td><span class="res"><span class="chip warn">Needs input</span><span>Asks: “Is 3.2 released, or should I compare with 3.1?” New runs are skipped until it is answered. <span class="muted nw">Today 06:00</span></span></span></td><td><span data-admin><span class="sw"><input type="checkbox" role="switch" aria-label="Run Check that every public docs page still matches the released API, and open a bug for each one that doesn’t" checked><i></i></span></span><span data-member hidden class="sub">On</span></td></tr><tr id="list-flaky" class=off><td><a class="nm" href="#run-screen">Flaky test hunt</a></td><td>Every day at 04:00</td><td><span class="nw">Off</span></td><td><span class="res"><span class="chip ok">Completed</span><span>Two flaky tests fixed, one still open as SHIP-431. <span class="muted nw">2 Dec</span></span></span></td><td><span data-admin><span class="sw"><input type="checkbox" role="switch" aria-label="Run Flaky test hunt"><i></i></span></span><span data-member hidden class="sub">Off</span></td></tr></tbody></table></div><p class="sub" style="margin:0">Times are in your time zone, Bangkok.</p></div></div></div></div>
+<div class="two"><div><div class="cap"><b>Nothing yet</b><span>A starter fills in the form for you to change</span></div><div class="scr" id="empty-screen"><div class="shell bare"><div><div class="bar"><span class="m ham" aria-hidden="true">☰</span><span class="hide-n">SHIP</span><span class="hide-n">›</span><b>Rituals</b><span class="spacer"></span><span class="live">Live</span></div><div class="head"><h4>Rituals</h4></div><div class="empty"><h5>No rituals yet</h5><p>Write a prompt once and choose when an agent should run it. Start from one of these, or from an empty page.</p><div class="starters"><button type="button" id="starter-deps"><b>Dependency check</b><span>Weekdays at 02:00. Finds outdated packages and opens a pull request for the safe updates.</span></button><button type="button" id="starter-prs"><b>Stale pull request sweep</b><span>Mondays at 09:00. Lists pull requests that have waited too long and says who they wait for.</span></button><button type="button" id="starter-tidy"><b>Backlog tidy</b><span>Mondays at 08:00. Finds duplicate and outdated stories and comments on them.</span></button></div><a class="btn primary" href="#form-screen">New ritual</a></div></div></div></div></div><div><div class="cap"><b>The agent connection was removed</b></div><div class="scr" id="blocked-screen"><div class="shell bare"><div><div class="bar"><span class="m ham" aria-hidden="true">☰</span><span class="hide-n">SHIP</span><span class="hide-n">›</span><b>Rituals</b><span class="spacer"></span><span class="live">Live</span></div><div class="head"><h4>Rituals</h4><span class="spacer"></span><button class="btn primary" type="button">New ritual</button></div><div class="main"><div class="note" id="blocked-note"><span><b>Rituals can’t start.</b> This project has no agent connection. Runs that come due are listed as blocked, and nothing is deleted.</span><button class="btn" type="button">Choose a connection</button></div><div class="panel"><table class="list rit"><thead><tr><th style="width:27%">Ritual</th><th style="width:17%">Runs</th><th style="width:14%">Next</th><th>Last run</th><th style="width:52px">On</th></tr></thead><tbody><tr id="blk-links"><td><a class="nm" href="#run-screen">Broken link check</a></td><td>Every 2 hours, starting at 00:00</td><td><span class="nw">Today 12:00</span> <span class="d2">05:00 UTC</span></td><td><span class="res"><span class="chip danger">Blocked</span><span>This project has no agent connection. <span class="muted nw">Today 10:00</span></span></span></td><td><span data-admin><span class="sw"><input type="checkbox" role="switch" aria-label="Run Broken link check" checked><i></i></span></span><span data-member hidden class="sub">On</span></td></tr><tr id="blk-deps"><td><a class="nm" href="#run-screen">Nightly dependency check</a></td><td>Weekdays at 02:00</td><td><span class="nw">Mon 21 Dec 02:00</span> <span class="d2">Sun 19:00 UTC</span></td><td><span class="res"><span class="chip danger">Blocked</span><span>This project has no agent connection. <span class="muted nw">Fri 02:00</span></span></span></td><td><span data-admin><span class="sw"><input type="checkbox" role="switch" aria-label="Run Nightly dependency check" checked><i></i></span></span><span data-member hidden class="sub">On</span></td></tr><tr id="blk-tidy"><td><a class="nm" href="#run-screen">Monday backlog tidy</a></td><td>Mondays at 08:00</td><td><span class="nw">Mon 21 Dec 08:00</span> <span class="d2">01:00 UTC</span></td><td><span class="res"><span class="chip danger">Blocked</span><span>This project has no agent connection. <span class="muted nw">Mon 14 Dec</span></span></span></td><td><span data-admin><span class="sw"><input type="checkbox" role="switch" aria-label="Run Monday backlog tidy" checked><i></i></span></span><span data-member hidden class="sub">On</span></td></tr></tbody></table></div></div></div></div></div></div></div></section>
+
+<section id="ritual"><h2>One ritual and its runs</h2><p class="lead">A run keeps its whole agent session. The agent’s closing message is the result, so it is what the list shows.</p>
+<div class="cap"><b>Nightly dependency check</b><span>with Friday’s run open</span></div><div class="scr" id="run-screen"><div class="shell"><div class="side"><span class="logo"><i></i>ShipLean</span><div class="proj"><span class="pkey">SHIP</span><span><b>Storefront</b><small>5 members</small></span><span class="muted">▾</span></div><span class="nav"><span class="ic">☰</span>Backlogs</span><span class="nav"><span class="ic">▦</span>Boards</span><span class="nav"><span class="ic">◷</span>Sprints</span><span class="nav"><span class="ic">↺</span>Retrospectives</span><span class="nav"><span class="ic">◔</span>Inspection</span><span class="nav"><span class="ic">✎</span>Ways of working</span><span class="nav on" id="run-nav-rituals" ><span class="ic"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7V4.5a1.5 1.5 0 0 0-1.5-1.5H4a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 4 13.5h2.5M5.5 1.8v2.4M10.5 1.8v2.4M2.5 6.5h11"/><circle cx="11.2" cy="11.2" r="3.3"/><path d="M11.2 9.6v1.7l1.1.7"/></svg></span>Rituals<span class="mark" data-admin id="run-mark" title="2 rituals need a look">2</span></span><span class="nav"><span class="ic">⇪</span>Jira import</span><span class="nav"><span class="ic">⚙</span>Settings</span><div class="me"><span class="av" style="background:#2f7fd8">PS</span>Priya Shah</div></div><div><div class="bar"><span class="m ham" aria-hidden="true">☰</span><span class="hide-n">SHIP</span><span class="hide-n">›</span><span class="hide-n">Rituals</span><span class="hide-n">›</span><b>Nightly dependency check</b><span class="spacer"></span><span class="live">Live</span></div><div class="head"><h4>Nightly dependency check</h4><span class="sw"><input type="checkbox" role="switch" aria-label="Run Nightly dependency check" checked><i></i></span><span class="sub hide-n">On</span><span class="spacer"></span><button class="btn" type="button" id="run-screen-runnow">Run now</button><a class="btn" href="#form-screen">Edit</a></div><div class="split"><div class="main"><div class="panel" id="run-screen-runs"><header><h5>Runs</h5><span class="sub">43 runs since 22 Oct</span></header><table class="list rr"><thead><tr><th style="width:142px">Due</th><th style="width:92px">State</th><th>What happened</th><th style="width:104px">Started by</th><th style="width:58px">Took</th></tr></thead><tbody><tr id="run-screen-r1" class=sel><td class="nw"><button type="button" class="btn" style="height:24px;padding:0 7px" data-run="run-screen-r1-open" aria-expanded="true">Fri 18 Dec 02:00</button></td><td><span class="chip ok">Completed</span></td><td class="sub" style="color:inherit">3 packages are behind. I opened pull request #482 with the two safe updates…</td><td class="sub">Schedule</td><td class="sub nw">14 min</td></tr><tr class="open" id="run-screen-r1-open"><td colspan="5"><div class="sess" id="run-screen-r1-session"><div class="hd"><b>agent-relay</b><span class="chip ok">Completed</span><span class="sub">Started Fri 02:00 · ended 02:14 · as Priya Shah</span></div><p><a href="#run-screen">Pull request #482</a> &nbsp; <a href="#run-screen">Agent’s page</a></p><ol><li>Listed 214 packages, 3 are behind<small>02:02</small></li><li>Updated <b>Npgsql</b> and <b>Markdig</b>, ran the tests<small>02:11</small></li><li>Created story SHIP-432 for <b>React Router 8</b><small>02:13</small></li></ol><div class="end" id="run-screen-r1-closing"><p class="ov">Closing message</p><p>3 packages are behind. I opened pull request #482 with the two safe updates, and SHIP-432 covers the React Router 8 upgrade.</p></div></div></td></tr><tr id="run-screen-r2"><td class="nw"><span style="padding-left:8px">Thu 17 Dec 15:20</span></td><td><span class="chip ok">Completed</span></td><td class="sub" style="color:inherit">Nothing is behind.</td><td class="sub">Priya, Run now</td><td class="sub nw">6 min</td></tr><tr id="run-screen-r3"><td class="nw"><span style="padding-left:8px">Thu 17 Dec 02:00</span></td><td><span class="chip ">Skipped</span></td><td class="sub" style="color:inherit">ShipLean was down until 09:10, past the 6-hour limit for a late start.</td><td class="sub">Schedule</td><td class="sub nw">–</td></tr><tr id="run-screen-r4"><td class="nw"><span style="padding-left:8px">Wed 16 Dec 02:00</span></td><td><span class="chip ok">Completed</span></td><td class="sub" style="color:inherit">1 package is behind, a major version. <span class="nw">SHIP-419</span> covers it.</td><td class="sub">Schedule</td><td class="sub nw">9 min</td></tr><tr id="run-screen-r5"><td class="nw"><span style="padding-left:8px">Tue 15 Dec 02:00</span></td><td><span class="chip danger">Failed</span></td><td class="sub" style="color:inherit">The agent connection didn’t take the job: 503 Service Unavailable.</td><td class="sub">Schedule</td><td class="sub nw">–</td></tr><tr id="run-screen-r6"><td class="nw"><span style="padding-left:8px">Mon 14 Dec 02:00</span></td><td><span class="chip ok">Completed</span></td><td class="sub" style="color:inherit">ShipLean was down at 02:00, so this run started late. Nothing is behind.</td><td class="sub">Schedule, at 05:40</td><td class="sub nw">7 min</td></tr></tbody></table></div><div class="panel" id="run-screen-prompt"><header><h5>Prompt</h5></header><pre class="pre">Check this repository for outdated and vulnerable packages.
+
+1. List every package that is behind, with its current and latest version.
+2. For patch and minor updates, make one branch, update them, run the tests and open a pull request.
+3. Don&#x27;t update a major version. Create a story in ShipLean for it, with the breaking changes from its release notes.
+
+Finish with one sentence that says how many packages are behind and what you opened.</pre></div></div><div class="rail"><div id="run-screen-sched"><h6>Schedule</h6><p><b>Weekdays at 02:00</b></p><p class="sub">Bangkok. Saved as <code>0 19 * * 0-4</code> UTC</p></div>
+<div id="run-screen-next"><h6>Next runs</h6><ol class="runs"><li>Mon 21 Dec 02:00</li><li>Tue 22 Dec 02:00</li><li>Wed 23 Dec 02:00</li></ol></div>
+<div id="run-screen-as"><h6>Runs as</h6><p><span class="av" style="background:#2f7fd8">PS</span> Priya Shah</p><p class="sub">Last to save it, 12 Dec</p></div>
+<div id="run-screen-conn"><h6>Connection</h6><p>agent-relay <span class="sub">(project default)</span></p></div></div></div></div></div></div>
+<div class="cap" id="states"><b>Every state a run can have</b></div><table class="states"><thead><tr><th style="width:130px">State</th><th>When</th><th>What the row says</th><th style="width:110px">Counts in the mark</th></tr></thead><tbody><tr id="st-starting"><td><span class="chip ">Starting</span></td><td>The run is created and waits for the agent to take it.</td><td>“Waiting for agent-relay”</td><td>No</td></tr><tr id="st-working"><td><span class="chip accent">Working</span></td><td>The agent is on it.</td><td>What it is doing now</td><td>No</td></tr><tr id="st-needs-input"><td><span class="chip warn">Needs input</span></td><td>The agent asked a question.</td><td>The question. Admins can reply or stop on the run</td><td>Yes, until answered or stopped</td></tr><tr id="st-completed"><td><span class="chip ok">Completed</span></td><td>The agent finished.</td><td>Its closing message</td><td>No</td></tr><tr id="st-failed"><td><span class="chip danger">Failed</span></td><td>The agent reported an error, or the connection didn’t take the job.</td><td>The reason, and a link to the run log when there is one</td><td>Yes, until an admin opens it</td></tr><tr id="st-stale"><td><span class="chip warn">Stale</span></td><td>The agent went quiet for 30 minutes.</td><td>“The agent went quiet for 30 minutes.”</td><td>Yes, until an admin opens it</td></tr><tr id="st-canceled"><td><span class="chip ">Canceled</span></td><td>Someone pressed Stop.</td><td>Who stopped it</td><td>No</td></tr><tr id="st-skipped"><td><span class="chip ">Skipped</span></td><td>The last run was still going (D3) or waiting for an answer (D14), or ShipLean was down for too long (D4).</td><td>Which of these</td><td>No</td></tr><tr id="st-blocked"><td><span class="chip danger">Blocked</span></td><td>No agent connection, no repository, or Rituals was turned off.</td><td>The same message Start agent shows</td><td>Yes, until an admin opens it</td></tr></tbody></table>
+<p class="done" id="d13"><span class="dn">D13</span><span>A failed, stale or blocked run marks Rituals in the side menu until an admin opens the run. A question stays marked until it is answered or the run is stopped.</span></p><template><h3>D13 · Where does a failed or blocked run show, besides the ritual itself?</h3><p class="why">Nobody is watching at 02:00, so a ritual can fail for weeks unless something outside its own page says so.</p><div class="options"><div class="option" id="d13-mark"><label><input type="radio" name="D13" value="recommended"> <span>A. A mark in the side menu</span></label><span class="rec">Recommended</span><div class="draw"><div><div class="side" style="padding:6px;border-radius:6px;background:var(--color-surface-2)"><span class="nav" style="display:flex;gap:8px;height:26px;align-items:center;color:var(--color-muted)"><span>✎</span>Ways of working</span><span class="nav" style="display:flex;gap:8px;height:26px;align-items:center;font-weight:600"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7V4.5a1.5 1.5 0 0 0-1.5-1.5H4a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 4 13.5h2.5M5.5 1.8v2.4M10.5 1.8v2.4M2.5 6.5h11"/><circle cx="11.2" cy="11.2" r="3.3"/><path d="M11.2 9.6v1.7l1.1.7"/></svg> Rituals<span class="mark">2</span></span></div></div></div><dl><dt>People see</dt><dd>Admins see how many rituals failed, are blocked or wait for an answer. A failure clears when an admin opens the run, and a question when it is answered.</dd><dt>Goes wrong</dt><dd>An admin who doesn’t open ShipLean sees nothing.</dd><dt>Cost</dt><dd>A count in the side menu, like recurring themes under Retrospectives.</dd></dl></div><div class="option" id="d13-inbox"><label><input type="radio" name="D13" value="alternative:1"> <span>B. The mark, and the phone app’s Inbox</span></label><span class="norec"></span><div class="draw"><div><div class="side" style="padding:6px;border-radius:6px;background:var(--color-surface-2)"><span class="nav" style="display:flex;gap:8px;height:26px;align-items:center;color:var(--color-muted)"><span>✎</span>Ways of working</span><span class="nav" style="display:flex;gap:8px;height:26px;align-items:center;font-weight:600"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7V4.5a1.5 1.5 0 0 0-1.5-1.5H4a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 4 13.5h2.5M5.5 1.8v2.4M10.5 1.8v2.4M2.5 6.5h11"/><circle cx="11.2" cy="11.2" r="3.3"/><path d="M11.2 9.6v1.7l1.1.7"/></svg> Rituals<span class="mark">2</span></span></div></div><div class="note" style="border-left-color:var(--color-accent)"><span><b>Monday backlog tidy failed</b><br><span class="muted">Inbox · 2h</span></span></div></div><dl><dt>People see</dt><dd>The person it runs as also gets an Inbox entry on their phone.</dd><dt>Goes wrong</dt><dd>A ritual that fails every hour needs one entry, not 24.</dd><dt>Cost</dt><dd>Inbox entries belong to work items today, so the Inbox needs a second kind.</dd></dl></div><div class="option" id="d13-page"><label><input type="radio" name="D13" value="alternative:2"> <span>C. Only on the Rituals page</span></label><span class="norec"></span><div class="draw"><div><div class="side" style="padding:6px;border-radius:6px;background:var(--color-surface-2)"><span class="nav" style="display:flex;gap:8px;height:26px;align-items:center;color:var(--color-muted)"><span>✎</span>Ways of working</span><span class="nav" style="display:flex;gap:8px;height:26px;align-items:center;font-weight:600"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7V4.5a1.5 1.5 0 0 0-1.5-1.5H4a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 4 13.5h2.5M5.5 1.8v2.4M10.5 1.8v2.4M2.5 6.5h11"/><circle cx="11.2" cy="11.2" r="3.3"/><path d="M11.2 9.6v1.7l1.1.7"/></svg> Rituals</span></div></div></div><dl><dt>People see</dt><dd>Nothing until someone opens Rituals.</dd><dt>Goes wrong</dt><dd>A broken ritual goes unnoticed.</dd><dt>Cost</dt><dd>None.</dd></dl></div></div><div class="send"><button type="submit">Queue answer D13</button><p role="status"></p></div></template>
+<div style="margin-top:34px;max-width:640px"><div class="cap"><b>A run that waits for an answer</b><span>A ritual has no work item to comment on, so the reply box is on the run</span></div><div class="scr" id="ask-screen"><div class="shell bare"><div><div class="main"><div class="sess"><div class="hd"><b>agent-relay</b><span class="chip warn">Needs input</span><span class="sub">Started today 06:00 · waiting since 06:09</span></div><div class="ask" id="ask-question"><p><b>The agent asks:</b> Is 3.2 released, or should I compare the docs with 3.1?</p></div><p class="muted" id="ask-paused">New runs are skipped while this one waits. Next due: Sun 27 Dec 06:00.</p><div class="reply" id="ask-reply"><input class="field" aria-label="Your reply" placeholder="Reply to the agent"><button class="btn primary" type="button">Send</button><button class="btn" type="button">Stop</button></div></div></div></div></div></div></div>
+<p class="done" id="d14"><span class="dn">D14</span><span>While a run waits for an answer, new runs are skipped. It does not time out: an admin replies or stops the run.</span></p><template><h3>D14 · A run asks a question and nobody answers. What happens when the next run is due?</h3><p class="why">A waiting session never times out today, and a new run is skipped while the last one is live (D3). Together, one unanswered question stops the ritual for good.</p><div class="options"><div class="option" id="d14-end"><label><input type="radio" name="D14" value="recommended"> <span>A. End the waiting run and start the new one</span></label><span class="rec">Recommended</span><div class="draw"><div style="display:grid;gap:6px"><div style="display:grid;grid-template-columns:66px auto minmax(0,1fr);gap:8px;align-items:center"><span class="muted">Sun 20</span><span class="chip warn">Not answered</span><span class="muted">waited 7 days</span></div><div style="display:grid;grid-template-columns:66px auto minmax(0,1fr);gap:8px;align-items:center"><span class="muted">Sun 27</span><span class="chip accent">Working</span><span class="muted">started on time</span></div></div></div><dl><dt>People see</dt><dd>The question stays on the old run, marked Not answered.</dd><dt>Goes wrong</dt><dd>The new run may ask the same question again.</dd><dt>Cost</dt><dd>An hourly ritual gives you an hour to answer.</dd></dl></div><div class="option" id="d14-skip"><label><input type="radio" name="D14" value="alternative:1"> <span>B. Skip new runs until someone answers</span></label><span class="norec"></span><div class="draw"><div style="display:grid;gap:6px"><div style="display:grid;grid-template-columns:66px auto minmax(0,1fr);gap:8px;align-items:center"><span class="muted">Sun 20</span><span class="chip warn">Needs input</span><span class="muted">still waiting</span></div><div style="display:grid;grid-template-columns:66px auto minmax(0,1fr);gap:8px;align-items:center"><span class="muted">Sun 27</span><span class="chip ">Skipped</span><span class="muted">waiting for an answer</span></div><div style="display:grid;grid-template-columns:66px auto minmax(0,1fr);gap:8px;align-items:center"><span class="muted">Sun 3 Jan</span><span class="chip ">Skipped</span><span class="muted">waiting for an answer</span></div></div></div><dl><dt>People see</dt><dd>A growing list of skipped runs.</dd><dt>Goes wrong</dt><dd>The ritual stops until an admin notices.</dd><dt>Cost</dt><dd>No new code. This is what D3 does now.</dd></dl></div><div class="option" id="d14-fail"><label><input type="radio" name="D14" value="alternative:2"> <span>C. A question ends the run as failed</span></label><span class="norec"></span><div class="draw"><div style="display:grid;gap:6px"><div style="display:grid;grid-template-columns:66px auto minmax(0,1fr);gap:8px;align-items:center"><span class="muted">Sun 20</span><span class="chip danger">Failed</span><span class="muted">asked a question</span></div><div style="display:grid;grid-template-columns:66px auto minmax(0,1fr);gap:8px;align-items:center"><span class="muted">Sun 27</span><span class="chip accent">Working</span><span class="muted">started on time</span></div></div></div><dl><dt>People see</dt><dd>The question, as the reason it failed.</dd><dt>Goes wrong</dt><dd>A run that needed one small answer is lost.</dd><dt>Cost</dt><dd>Nobody can reply, so prompts must cover everything.</dd></dl></div></div><div class="send"><button type="submit">Queue answer D14</button><p role="status"></p></div></template></section>
+
+<section id="edit"><h2>Writing a ritual</h2><p class="lead">Change the schedule to see the runs and the cron it is saved as. A time is converted with the offset at the moment you save, and stays at that UTC time (D5, D15).</p>
+<div class="cap"><b>New ritual</b><span>Edit is the same page</span></div><div class="scr" id="form-screen"><div class="shell"><div class="side"><span class="logo"><i></i>ShipLean</span><div class="proj"><span class="pkey">SHIP</span><span><b>Storefront</b><small>5 members</small></span><span class="muted">▾</span></div><span class="nav"><span class="ic">☰</span>Backlogs</span><span class="nav"><span class="ic">▦</span>Boards</span><span class="nav"><span class="ic">◷</span>Sprints</span><span class="nav"><span class="ic">↺</span>Retrospectives</span><span class="nav"><span class="ic">◔</span>Inspection</span><span class="nav"><span class="ic">✎</span>Ways of working</span><span class="nav on" id="form-nav-rituals" ><span class="ic"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7V4.5a1.5 1.5 0 0 0-1.5-1.5H4a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 4 13.5h2.5M5.5 1.8v2.4M10.5 1.8v2.4M2.5 6.5h11"/><circle cx="11.2" cy="11.2" r="3.3"/><path d="M11.2 9.6v1.7l1.1.7"/></svg></span>Rituals</span><span class="nav"><span class="ic">⇪</span>Jira import</span><span class="nav"><span class="ic">⚙</span>Settings</span><div class="me"><span class="av" style="background:#2f7fd8">PS</span>Priya Shah</div></div><div><div class="bar"><span class="m ham" aria-hidden="true">☰</span><span class="hide-n">SHIP</span><span class="hide-n">›</span><span class="hide-n">Rituals</span><span class="hide-n">›</span><b>New ritual</b><span class="spacer"></span><span class="live">Live</span></div><div class="head"><h4>New ritual</h4><span class="spacer"></span><button class="btn" type="button">Cancel</button><button class="btn primary" type="button" id="save">Save and turn on</button></div>
+<div class="split"><div class="main"><div class="panel"><div class="frm">
+<div id="f-name"><label class="l" for="name">Name</label><input class="field" id="name" style="width:min(420px,100%)" value="Nightly dependency check"></div>
+<div id="f-sched"><span class="l">Schedule</span><div class="line"><select class="field" id="freq" aria-label="How often"><option value="day">Every day</option><option value="week" selected>On days of the week</option><option value="month">Once a month</option><option value="hours">Every few hours</option><option value="cron">Custom cron (UTC)</option></select>
+<span id="w-dom" hidden>on day <select class="field" id="dom" aria-label="Day of the month"><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option></select></span>
+<span id="w-every" hidden><select class="field" id="every" aria-label="Hours between runs"><option value="1">every hour</option><option value="2">every 2 hours</option><option value="3">every 3 hours</option><option value="4">every 4 hours</option><option value="6" selected>every 6 hours</option><option value="8">every 8 hours</option><option value="12">every 12 hours</option></select></span>
+<span id="w-at"><span id="at-l">at</span> <input class="field" id="at" value="02:00" aria-label="Time, 24-hour" inputmode="numeric" maxlength="5" style="width:58px"> <span class="muted">Bangkok</span></span>
+<span id="w-cron" hidden><input class="field mono" id="cron" value="0 19 * * 0-4" aria-label="Cron expression, UTC" spellcheck="false"> <span class="muted">UTC</span></span></div>
+<div class="line days" id="w-days" style="margin-top:8px"><button class="btn" type="button" data-day="1" aria-pressed="true">Mon</button><button class="btn" type="button" data-day="2" aria-pressed="true">Tue</button><button class="btn" type="button" data-day="3" aria-pressed="true">Wed</button><button class="btn" type="button" data-day="4" aria-pressed="true">Thu</button><button class="btn" type="button" data-day="5" aria-pressed="true">Fri</button><button class="btn" type="button" data-day="6" aria-pressed="false">Sat</button><button class="btn" type="button" data-day="0" aria-pressed="false">Sun</button></div>
+<p class="err" id="p-err" role="alert" hidden></p><p class="hint">Runs must be at least 1 hour apart.</p></div>
+<div id="f-prompt"><label class="l" for="prompt">Prompt</label><textarea class="field mono" id="prompt" rows="11">Check this repository for outdated and vulnerable packages.
+
+1. List every package that is behind, with its current and latest version.
+2. For patch and minor updates, make one branch, update them, run the tests and open a pull request.
+3. Don&#x27;t update a major version. Create a story in ShipLean for it, with the breaking changes from its release notes.
+
+Finish with one sentence that says how many packages are behind and what you opened.</textarea><p class="hint">Markdown, up to 20,000 characters. The agent also gets the project’s repository and base branch. Its last message is what people see on the run, so say what it should contain.</p></div>
+<div id="f-conn"><label class="l" for="conn">Agent connection</label><select class="field" id="conn"><option>Project default (agent-relay)</option><option>relay-gpu</option></select></div>
+</div></div></div>
+<div class="rail" id="f-preview"><div id="p-ok"><h6>What you’ll get</h6><p><b id="p-words"></b></p><p class="sub">Saved as <code id="p-cron"></code> UTC</p><h6 style="margin-top:16px">Next 5 runs</h6><ol class="runs" id="p-runs"></ol></div><div id="f-as"><h6>Runs as</h6><p><span class="av" style="background:#2f7fd8">PS</span> You</p><p class="sub">What the agent changes in ShipLean shows as you, through the agent. It stops if you leave the project.</p></div></div></div></div></div></div>
+<p class="done" id="d11"><span class="dn">D11</span><span>Admins pick how often, the days and one time in their own zone, saved as one UTC cron. Custom cron is typed in UTC.</span></p><template><h3>D11 · How does an admin enter the schedule?</h3><p class="why">Times are entered in the admin’s zone and stored in UTC (D5). A single UTC cron can’t hold every cron someone could type in local time. In Bangkok, weekdays at 02:00 is Sunday to Thursday in UTC, while weekdays at 10:00 is Monday to Friday.</p><div class="options" style="grid-template-columns:repeat(2,minmax(0,1fr))" data-two><div class="option" id="d11-picker"><label><input type="radio" name="D11" value="recommended"> <span>A. A picker in your time zone. Custom cron takes UTC</span></label><span class="rec">Recommended</span><div class="draw"><div class="line"><span class="field" style="line-height:26px">On days of the week ▾</span> at <span class="field" style="line-height:26px">02:00</span> Bangkok</div><div class="line days"><span class="btn" aria-pressed="true">Mon</span><span class="btn" aria-pressed="true">Tue</span><span class="btn" aria-pressed="true">Wed</span><span class="btn" aria-pressed="true">Thu</span><span class="btn" aria-pressed="true">Fri</span><span class="btn" aria-pressed="false">Sat</span><span class="btn" aria-pressed="false">Sun</span></div></div><dl><dt>Admin does</dt><dd>Picks how often, the days and one time.</dd><dt>Goes wrong</dt><dd>Nothing to refuse: every choice fits in one UTC cron.</dd><dt>Cost</dt><dd>One time of day per ritual. 02:00 and 10:00 on weekdays needs a second ritual or a UTC cron.</dd></dl></div><div class="option" id="d11-local"><label><input type="radio" name="D11" value="alternative:1"> <span>B. Cron text in your time zone, converted when saved</span></label><span class="norec"></span><div class="draw"><div class="line"><span class="field mono" style="line-height:26px">0 2,10 * * 1-5</span> Bangkok</div><span class="err" style="margin:0">This can’t be saved as one UTC schedule. Use one time, or the same days at every time.</span></div><dl><dt>Admin does</dt><dd>Types five fields, as for backups, in local time.</dd><dt>Goes wrong</dt><dd>Some valid crons are refused, for a reason that is hard to explain.</dd><dt>Cost</dt><dd>A converter for lists, ranges and steps, with its own tests.</dd></dl></div></div><div class="send"><button type="submit">Queue answer D11</button><p role="status"></p></div></template><p class="done" id="d12"><span class="dn">D12</span><span>A scheduled run acts as the admin who last saved the ritual. If they leave the project, runs are blocked until another admin saves it.</span></p><template><h3>D12 · Who does a scheduled run act as?</h3><p class="why">Every agent session is stored with the person who started it. The agent connection can refuse a person it doesn’t know, and a schedule has nobody pressing the button.</p><div class="options"><div class="option" id="d12-saver"><label><input type="radio" name="D12" value="recommended"> <span>A. The admin who last saved it</span></label><span class="rec">Recommended</span><div class="draw"><div><span class="av" style="background:#2f7fd8">PS</span> <b>Priya Shah</b></div><span class="muted">Last to save it, 12 Dec</span></div><dl><dt>People see</dt><dd>“Priya Shah, via agent-relay” on what it changes.</dd><dt>Goes wrong</dt><dd>Priya leaves the project: runs are blocked until another admin saves the ritual.</dd><dt>Cost</dt><dd>Fixing a typo in the prompt moves the ritual to your name.</dd></dl></div><div class="option" id="d12-chosen"><label><input type="radio" name="D12" value="alternative:1"> <span>B. A person chosen on the ritual</span></label><span class="norec"></span><div class="draw"><div class="line">Runs as <span class="field" style="line-height:26px">Tom Okafor ▾</span></div><span class="muted">Set by Priya Shah</span></div><dl><dt>People see</dt><dd>“Tom Okafor, via agent-relay”, even if Tom never opened it.</dd><dt>Goes wrong</dt><dd>The same block if Tom leaves.</dd><dt>Cost</dt><dd>One more field, and a rule for whose name an admin may use.</dd></dl></div><div class="option" id="d12-service"><label><input type="radio" name="D12" value="alternative:2"> <span>C. A ShipLean service user</span></label><span class="norec"></span><div class="draw"><div><span class="av" style="background:var(--color-muted)">SL</span> <b>ShipLean</b></div><span class="muted">Not a member of any project</span></div><dl><dt>People see</dt><dd>“ShipLean, via agent-relay”. Nobody’s name is on it.</dd><dt>Goes wrong</dt><dd>A ritual can misbehave with no person responsible for it.</dd><dt>Cost</dt><dd>A new kind of user, with project access, that each agent connection must learn to accept.</dd></dl></div></div><div class="send"><button type="submit">Queue answer D12</button><p role="status"></p></div></template></section>
+
+<section id="settings"><h2>Turning it on</h2><p class="lead">Rituals is off for every project and needs an agent connection. While it is off, the side menu doesn’t show it (D10).</p>
+<div class="cap"><b>No agent connection</b><span>The box can’t be ticked</span></div><div class="scr" id="settings-screen"><div class="shell"><div class="side"><span class="logo"><i></i>ShipLean</span><div class="proj"><span class="pkey">SHIP</span><span><b>Storefront</b><small>5 members</small></span><span class="muted">▾</span></div><span class="nav"><span class="ic">☰</span>Backlogs</span><span class="nav"><span class="ic">▦</span>Boards</span><span class="nav"><span class="ic">◷</span>Sprints</span><span class="nav"><span class="ic">↺</span>Retrospectives</span><span class="nav"><span class="ic">◔</span>Inspection</span><span class="nav"><span class="ic">✎</span>Ways of working</span><span class="nav"><span class="ic">⇪</span>Jira import</span><span class="nav on"><span class="ic">⚙</span>Settings</span><div class="me"><span class="av" style="background:#2f7fd8">PS</span>Priya Shah</div></div><div><div class="bar"><span class="m ham" aria-hidden="true">☰</span><span class="hide-n">SHIP</span><span class="hide-n">›</span><span class="hide-n">Settings</span><span class="hide-n">›</span><b>Rituals</b><span class="spacer"></span><span class="live">Live</span></div><div class="head"><h4>Project settings</h4><span class="sub hide-n">Storefront · changes apply to everyone in the project</span><span class="spacer"></span><button class="btn" type="button" disabled>Discard</button><button class="btn primary" type="button" disabled>Save</button></div><div class="sets"><div class="tabs"><span>General</span><span>States</span><span>Members</span><span>Sprints & forecast</span><span>Integrations</span><span>Demos</span><span>Inspection</span><span class=on>Rituals</span></div><div class="main"><div class="panel" id="set-none"><header><h5>Rituals</h5><span class="chip accent">Admins only</span></header><div class="setb"><label class="ck dis"><input type="checkbox" disabled> Run prompts on a schedule in SHIP</label><p>Adds Rituals to the side menu. Admins write prompts and choose when an agent runs them. Off for every project until an admin turns it on. Turning it off stops new runs and deletes nothing.</p><div class="note"><span>This project has no agent connection. Choose one in the project’s General settings.</span><button class="btn" type="button">Go to General</button></div></div></div></div></div></div></div></div>
+<div class="two"><div><div class="cap"><b>Ready to turn on</b></div><div class="scr"><div class="panel" id="set-off"><header><h5>Rituals</h5><span class="chip accent">Admins only</span></header><div class="setb"><label class="ck"><input type="checkbox"> Run prompts on a schedule in SHIP</label><p>Adds Rituals to the side menu. Admins write prompts and choose when an agent runs them. Off for every project until an admin turns it on. Turning it off stops new runs and deletes nothing.</p><p class="ag">Agent: <b>agent-relay</b>, connected.</p></div></div></div></div><div><div class="cap"><b>On</b></div><div class="scr"><div class="panel" id="set-on"><header><h5>Rituals</h5><span class="chip accent">Admins only</span></header><div class="setb"><label class="ck"><input type="checkbox" checked> Run prompts on a schedule in SHIP</label><p>Adds Rituals to the side menu. Admins write prompts and choose when an agent runs them. Off for every project until an admin turns it on. Turning it off stops new runs and deletes nothing.</p><p class="ag">Agent: <b>agent-relay</b>, connected. <b>5 rituals on</b>, next run today at 12:00.</p></div></div></div></div></div></section>
+
+<section id="phone"><h2>On a phone</h2><p class="lead">The same pages at 390 px. Admins can switch a ritual on or off, run it now and answer a question from here.</p>
+<div class="two"><div class="phone"><div class="scr" id="phone-list"><div class="shell bare"><div><div class="bar"><span class="m ham" aria-hidden="true">☰</span><span class="hide-n">SHIP</span><span class="hide-n">›</span><b>Rituals</b><span class="spacer"></span><span class="live">Live</span></div><div class="head"><h4>Rituals</h4><span class="spacer"></span><button class="btn primary" type="button">New ritual</button></div><div class="main"><div class="panel"><table class="list rit"><thead><tr><th style="width:27%">Ritual</th><th style="width:17%">Runs</th><th style="width:14%">Next</th><th>Last run</th><th style="width:52px">On</th></tr></thead><tbody><tr id="ph-links"><td><a class="nm" href="#run-screen">Broken link check</a></td><td>Every 2 hours, starting at 00:00</td><td><span class="nw">Today 12:00</span> <span class="d2">05:00 UTC</span></td><td><span class="res"><span class="chip accent">Working</span><span>Checking 412 links on the help pages <span class="muted nw">Today 10:00</span></span></span></td><td><span><span class="sw"><input type="checkbox" role="switch" aria-label="Run Broken link check" checked><i></i></span></span><span hidden class="sub">On</span></td></tr><tr id="ph-deps"><td><a class="nm" href="#run-screen">Nightly dependency check</a></td><td>Weekdays at 02:00</td><td><span class="nw">Mon 21 Dec 02:00</span> <span class="d2">Sun 19:00 UTC</span></td><td><span class="res"><span class="chip ok">Completed</span><span>3 packages behind. Opened pull request #482 with the two safe updates. <span class="muted nw">Fri 02:00</span></span></span></td><td><span><span class="sw"><input type="checkbox" role="switch" aria-label="Run Nightly dependency check" checked><i></i></span></span><span hidden class="sub">On</span></td></tr><tr id="ph-tidy"><td><a class="nm" href="#run-screen">Monday backlog tidy</a></td><td>Mondays at 08:00</td><td><span class="nw">Mon 21 Dec 08:00</span> <span class="d2">01:00 UTC</span></td><td><span class="res"><span class="chip danger">Failed</span><span>The agent reported an error: the ShipLean MCP refused the token (401). <span class="muted nw">Mon 14 Dec</span></span></span></td><td><span><span class="sw"><input type="checkbox" role="switch" aria-label="Run Monday backlog tidy" checked><i></i></span></span><span hidden class="sub">On</span></td></tr><tr id="ph-docs"><td><a class="nm" href="#run-screen">Check that every public docs page still matches the released API, and open a bug for each one that doesn’t</a></td><td>Sundays at 06:00</td><td><span class="nw">Sun 27 Dec 06:00</span> <span class="d2">Sat 23:00 UTC</span></td><td><span class="res"><span class="chip warn">Needs input</span><span>Asks: “Is 3.2 released, or should I compare with 3.1?” New runs are skipped until it is answered. <span class="muted nw">Today 06:00</span></span></span></td><td><span><span class="sw"><input type="checkbox" role="switch" aria-label="Run Check that every public docs page still matches the released API, and open a bug for each one that doesn’t" checked><i></i></span></span><span hidden class="sub">On</span></td></tr></tbody></table></div></div></div></div></div></div><div class="phone"><div class="scr" id="phone-run"><div class="shell bare"><div><div class="bar"><span class="m ham" aria-hidden="true">☰</span><span class="hide-n">SHIP</span><span class="hide-n">›</span><span class="hide-n">Rituals</span><span class="hide-n">›</span><b>Nightly dependency check</b><span class="spacer"></span><span class="live">Live</span></div><div class="head"><h4>Nightly dependency check</h4><span class="sw"><input type="checkbox" role="switch" aria-label="Run Nightly dependency check" checked><i></i></span><span class="sub hide-n">On</span><span class="spacer"></span><button class="btn" type="button" id="phone-run-runnow">Run now</button><a class="btn" href="#form-screen">Edit</a></div><div class="split"><div class="main"><div class="panel" id="phone-run-runs"><header><h5>Runs</h5><span class="sub"></span></header><table class="list rr"><thead><tr><th style="width:142px">Due</th><th style="width:92px">State</th><th>What happened</th><th style="width:104px">Started by</th><th style="width:58px">Took</th></tr></thead><tbody><tr id="phone-run-r1" class=sel><td class="nw"><button type="button" class="btn" style="height:24px;padding:0 7px" data-run="phone-run-r1-open" aria-expanded="true">Fri 18 Dec 02:00</button></td><td><span class="chip ok">Completed</span></td><td class="sub" style="color:inherit">3 packages are behind. I opened pull request #482 with the two safe updates…</td><td class="sub">Schedule</td><td class="sub nw">14 min</td></tr><tr class="open" id="phone-run-r1-open"><td colspan="5"><div class="sess" id="phone-run-r1-session"><div class="hd"><b>agent-relay</b><span class="chip ok">Completed</span><span class="sub">Started Fri 02:00 · ended 02:14 · as Priya Shah</span></div><p><a href="#run-screen">Pull request #482</a> &nbsp; <a href="#run-screen">Agent’s page</a></p><ol><li>Listed 214 packages, 3 are behind<small>02:02</small></li><li>Updated <b>Npgsql</b> and <b>Markdig</b>, ran the tests<small>02:11</small></li><li>Created story SHIP-432 for <b>React Router 8</b><small>02:13</small></li></ol><div class="end" id="phone-run-r1-closing"><p class="ov">Closing message</p><p>3 packages are behind. I opened pull request #482 with the two safe updates, and SHIP-432 covers the React Router 8 upgrade.</p></div></div></td></tr><tr id="phone-run-r2"><td class="nw"><span style="padding-left:8px">Thu 17 Dec 15:20</span></td><td><span class="chip ok">Completed</span></td><td class="sub" style="color:inherit">Nothing is behind.</td><td class="sub">Priya, Run now</td><td class="sub nw">6 min</td></tr></tbody></table></div></div></div></div></div></div></div></div></section>
+
+<section id="left"><div class="unk"><div id="unknown"><h3>Not known yet</h3><ul><li id="u-items">A run can’t list the items it changed. The agent’s ShipLean token says who it acts for, but not which session it belongs to. Until that changes, the closing message has to name them.</li><li id="u-refuse">Whether agent-relay accepts a run that nobody pressed a button for. It would run as the admin who last saved the ritual (D12), but this hasn’t been tried.</li></ul></div><div id="left-out"><h3>Left out</h3><ul><li id="o-cluster">How several nodes share the work (D9). It changes nothing on screen, and <b>rituals-design.md</b> on this Feature covers it.</li><li id="o-delete">Deleting a ritual. Turn it off for now; archiving can come later.</li><li id="o-tools">Tools for agents to create or change rituals.</li></ul></div></div></section>
+</main>
+<script>
+// Choice forms: picking sends nothing, the button queues one answer for the person to confirm in ShipLean.
+for (const form of document.querySelectorAll('form[data-lavish-question]')) {
+  const status = form.querySelector('[role=status]');
+  form.addEventListener('change', () => { status.textContent = ''; });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const picked = form.querySelector('input:checked');
+    if (!picked) { status.textContent = 'Pick one first.'; return; }
+    if (!window.lavish) { status.textContent = 'Open this design in ShipLean to answer.'; return; }
+    const question = form.dataset.lavishQuestion;
+    const label = picked.closest('label').textContent.trim();
+    window.lavish.queuePrompt(`${question}: ${label}`, { text: label, element: form, data: { question, answer: picked.value } });
+    status.textContent = 'Picked. Confirm it in the Review panel.';
+  });
+}
+// Admin or member on the list
+for (const b of document.querySelectorAll('[data-role]')) b.addEventListener('click', () => {
+  document.querySelectorAll('[data-role]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const admin = b.dataset.role === 'admin', list = document.getElementById('list-screen');
+  list.querySelectorAll('[data-admin]').forEach(x => { x.hidden = !admin; });
+  list.querySelectorAll('[data-member]').forEach(x => { x.hidden = admin; });
+});
+// Open and close a run
+for (const b of document.querySelectorAll('[data-run]')) b.addEventListener('click', () => {
+  const row = document.getElementById(b.dataset.run), open = row.hidden;
+  row.hidden = !open; b.setAttribute('aria-expanded', open); b.closest('tr').classList.toggle('sel', open);
+});
+// The schedule picker. Bangkok is UTC+7 all year. The picker writes one UTC cron, and the preview is worked out from that cron.
+(() => {
+  const $ = id => document.getElementById(id); if (!$('freq')) return;
+  const OFF = 7, NOW = Date.UTC(2026, 11, 20, 3, 24), DAY = 864e5, D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const p2 = n => String(n).padStart(2, '0'), mod = (a, b) => ((a % b) + b) % b;
+  const days = new Set([1, 2, 3, 4, 5]);
+  const label = t => { const d = new Date(t); return `${D[d.getUTCDay()]} ${d.getUTCDate()} ${M[d.getUTCMonth()]} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
+  function set(text, min, max) {
+    const out = new Set();
+    for (const part of text.split(',')) {
+      const m = /^(\*|\d+)(?:-(\d+))?(?:\/(\d+))?$/.exec(part); if (!m) return null;
+      const a = m[1] === '*' ? min : +m[1], b = m[1] === '*' || (m[3] && !m[2]) ? max : m[2] ? +m[2] : a, step = +(m[3] || 1);
+      if (a < min || b > max || a > b || !step) return null;
+      for (let i = a; i <= b; i += step) out.add(i);
+    }
+    return out;
+  }
+  function next(cron) {
+    const f = cron.trim().split(/\s+/);
+    if (f.length !== 5) return { error: 'Enter 5 fields: minute, hour, day of month, month and day of week.' };
+    const last = f[2] === 'L', s = [set(f[0], 0, 59), set(f[1], 0, 23), last ? new Set() : set(f[2], 1, 31), set(f[3], 1, 12), set(f[4].replace(/7/g, '0'), 0, 6)];
+    if (s.includes(null)) return { error: 'Check each field: minute 0-59, hour 0-23, day of month 1-31, month 1-12 and day of week 0-6.' };
+    const runs = []; let prev = null, start = Math.floor(NOW / DAY) * DAY;
+    for (let i = 0; i < 400; i++) {
+      const d = new Date(start + i * DAY), dom = last ? new Date(+d + DAY).getUTCDate() === 1 : s[2].has(d.getUTCDate());
+      if (!dom || !s[3].has(d.getUTCMonth() + 1) || !s[4].has(d.getUTCDay())) continue;
+      for (const h of [...s[1]].sort((a, b) => a - b)) for (const m of [...s[0]].sort((a, b) => a - b)) {
+        const t = +d + h * 36e5 + m * 6e4; if (t <= NOW) continue;
+        if (prev !== null && t - prev < 36e5) return { error: 'Runs must be at least 1 hour apart.' };
+        prev = t; if (runs.length < 5) runs.push(t);
+      }
+    }
+    return runs.length ? { runs } : { error: "This schedule doesn't run in the next 400 days." };
+  }
+  function draw() {
+    const tm = /^([01]?\d|2[0-3]):([0-5]\d)$/.test($('at').value), f = $('freq').value, [h, m] = (tm ? $('at').value : '02:00').split(':').map(Number), u = h - OFF, shift = u < 0 ? -1 : 0, hh = mod(u, 24), at = `${p2(h)}:${p2(m)}`;
+    $('w-days').hidden = f !== 'week'; $('w-dom').hidden = f !== 'month'; $('w-every').hidden = f !== 'hours'; $('w-at').hidden = f === 'cron'; $('w-cron').hidden = f !== 'cron'; $('at-l').textContent = f === 'hours' ? 'starting at' : 'at';
+    let cron, words;
+    if (f === 'day') { cron = `${m} ${hh} * * *`; words = `Every day at ${at}`; }
+    if (f === 'week') {
+      const on = [...days].sort((a, b) => mod(a - 1, 7) - mod(b - 1, 7)), key = on.join();
+      cron = on.length ? `${m} ${hh} * * ${on.map(x => mod(x + shift, 7)).sort().join(',').replace('0,1,2,3,4', '0-4').replace('1,2,3,4,5', '1-5')}` : '';
+      words = key === '1,2,3,4,5' ? `Weekdays at ${at}` : on.length === 7 - 0 ? `Every day at ${at}` : on.length === 1 ? `${['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'][on[0]]} at ${at}` : `${on.map(x => D[x]).join(', ')} at ${at}`;
+    }
+    if (f === 'month') { const d = +$('dom').value + shift; cron = `${m} ${hh} ${d < 1 ? 'L' : d} * *`; words = `Day ${$('dom').value} of every month at ${at}`; }
+    if (f === 'hours') { const n = +$('every').value, hs = [...Array(24 / n)].map((_, i) => mod(u + i * n, 24)).sort((a, b) => a - b); cron = `${m} ${n === 1 ? '*' : hs.join(',')} * * *`; words = n === 1 ? (m ? `Every hour, at ${m} minutes past` : 'Every hour, on the hour') : `Every ${n} hours, starting at ${at}`; }
+    if (f === 'cron') { cron = $('cron').value; words = 'Custom schedule'; }
+    const r = !tm && f !== 'cron' ? { error: 'Enter a time from 00:00 to 23:59.' } : cron ? next(cron) : { error: 'Pick at least one day.' };
+    $('p-err').hidden = !r.error; $('p-err').textContent = r.error || ''; $('p-ok').hidden = !!r.error; $('save').disabled = !!r.error;
+    if (r.error) return;
+    $('p-words').textContent = words; $('p-cron').textContent = cron;
+    $('p-runs').replaceChildren(...r.runs.map(t => { const li = document.createElement('li'), s = document.createElement('span'); li.append(label(t + OFF * 36e5)); s.textContent = `${label(t).slice(4)} UTC`; li.append(s); return li; }));
+  }
+  for (const id of ['freq', 'at', 'dom', 'every', 'cron']) $(id).addEventListener('input', draw);
+  for (const b of document.querySelectorAll('[data-day]')) b.addEventListener('click', () => { const d = +b.dataset.day; days.has(d) ? days.delete(d) : days.add(d); b.setAttribute('aria-pressed', days.has(d)); draw(); });
+  const h = location.hash.match(/^#sched=(\w+)/); if (h) $('freq').value = h[1];
+  draw();
+})();
+</script></body></html>
