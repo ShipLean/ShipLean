@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { ritualsTestIds } from '../testIds';
 
-// The bar at the top of every Rituals screen (design/screens/rituals.light.png, ritual.light.png, ritual-form.light.png): the
-// title, what sits beside it (a ritual's switch), a line of subtitle and the buttons at the right end. It runs edge to edge
-// under the top bar, so a screen cancels the page's gutter around it. A long title wraps, and on a phone the buttons drop
-// under it.
+// The bar at the top of every Rituals screen (design/screens/rituals.light.png, ritual.light.png, ritual-form.light.png,
+// rituals-phone.light.png, ritual-phone.light.png): the title, what sits beside it (a ritual's switch) and a line of subtitle in
+// one group that can shrink, and the buttons in another at the right end. It runs edge to edge under the top bar, so a screen
+// cancels the page's gutter around it. On a desktop the buttons stay on the title's line and a long title wraps beside them.
+// On a phone the subtitle is hidden and the groups wrap: buttons that fit stay at the right of the title, buttons that don't
+// drop under it at the left.
 export function RitualsHeader({
   title,
   subtitle,
@@ -17,24 +19,26 @@ export function RitualsHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:px-3">
-      <h1
-        data-testid={ritualsTestIds.pageTitle}
-        className="m-0 min-w-0 text-[length:var(--text-lg)] leading-[1.3] font-semibold break-words text-ink"
-      >
-        {title}
-      </h1>
-      {beside}
-      {subtitle === undefined ? null : (
-        <span
-          data-testid={ritualsTestIds.pageSubtitle}
-          className="min-w-0 text-[length:var(--text-md)] text-ink-muted touch:basis-full"
+    <header className="flex min-w-0 items-center justify-between gap-x-3 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:flex-wrap touch:px-3">
+      <div className="flex min-w-0 items-center gap-x-3">
+        <h1
+          data-testid={ritualsTestIds.pageTitle}
+          className="m-0 min-w-0 text-[length:var(--text-lg)] leading-[1.3] font-semibold break-words text-ink"
         >
-          {subtitle}
-        </span>
-      )}
+          {title}
+        </h1>
+        {beside}
+        {subtitle === undefined ? null : (
+          <span
+            data-testid={ritualsTestIds.pageSubtitle}
+            className="min-w-0 text-[length:var(--text-md)] text-ink-muted touch:hidden"
+          >
+            {subtitle}
+          </span>
+        )}
+      </div>
       {actions === undefined ? null : (
-        <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex flex-none items-center gap-2">{actions}</div>
       )}
     </header>
   );

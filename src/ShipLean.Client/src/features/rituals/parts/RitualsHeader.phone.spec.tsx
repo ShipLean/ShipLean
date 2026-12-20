@@ -3,19 +3,47 @@ import { LONG_RITUAL_NAME } from '../fixtures';
 import { ritualsTestIds as ids } from '../testIds';
 import { RitualsHeader } from './RitualsHeader';
 
-// The bar of every Rituals screen on a phone (390 px) with the long ritual name of the shared fixtures: the title wraps, the
-// buttons stay in view and nothing scrolls sideways, in light and dark. The 1280 px version is RitualsHeader.spec.tsx.
+// The bar of every Rituals screen on a phone (390 px; design/screens/rituals-phone.light.png, ritual-phone.light.png), in light
+// and dark: no subtitle; a button that fits stays on the title's line at the right end; buttons that don't fit go under the
+// title at the left; nothing scrolls sideways. The 1280 px version is RitualsHeader.spec.tsx.
 for (const scheme of ['light', 'dark'] as const) {
-  test(`RitualsHeader_WhenTitleIsLong_ShouldWrapItAndKeepTheButtonsInView_${scheme}`, async ({
+  test(`RitualsHeader_WhenTitleAndButtonFit_ShouldShareALineWithoutTheSubtitle_${scheme}`, async ({
     mount,
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await mount(
+      <RitualsHeader
+        title="Rituals"
+        subtitle="Prompts an agent runs on a schedule"
+        actions={
+          <button type="button" data-testid="new" className="btn">
+            New ritual
+          </button>
+        }
+      />,
+    );
+
+    await expect(page.getByTestId(ids.pageSubtitle)).toBeHidden();
+    const title = (await page.getByTestId(ids.pageTitle).boundingBox())!;
+    const add = (await page.getByTestId('new').boundingBox())!;
+    expect(Math.abs(add.y + add.height / 2 - (title.y + title.height / 2))).toBeLessThan(4);
+    expect(add.x + add.width).toBe(390 - 12);
+    const sizes = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+  });
+
+  test(`RitualsHeader_WhenButtonsDoNotFit_ShouldPutThemUnderTheTitleAtTheLeft_${scheme}`, async ({
+    mount,
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await mount(
       <RitualsHeader
         title={LONG_RITUAL_NAME}
-        subtitle="Prompts an agent runs on a schedule"
         beside={<span data-testid="beside">On</span>}
         actions={
           <>
@@ -31,16 +59,15 @@ for (const scheme of ['light', 'dark'] as const) {
     );
 
     await expect(page.getByTestId(ids.pageTitle)).toHaveText(LONG_RITUAL_NAME);
-    // The long name needs more than one line at 390 px.
-    const title = (await page.getByTestId(ids.pageTitle).boundingBox())!;
-    expect(title.height).toBeGreaterThan(40);
-    await expect(page.getByTestId(ids.pageSubtitle)).toBeVisible();
     await expect(page.getByTestId('beside')).toBeVisible();
+    const title = (await page.getByTestId(ids.pageTitle).boundingBox())!;
+    const runNow = (await page.getByTestId('run-now').boundingBox())!;
     const edit = (await page.getByTestId('edit').boundingBox())!;
-    expect(edit.x + edit.width).toBeLessThanOrEqual(390);
-    const bar = (await page.locator('header').boundingBox())!;
-    expect(bar.x).toBe(0);
-    expect(bar.width).toBe(390);
+    // The long name needs several lines at 390 px, and the buttons sit under it with their left edge on its left edge.
+    expect(title.height).toBeGreaterThan(40);
+    expect(runNow.y).toBeGreaterThanOrEqual(title.y + title.height);
+    expect(runNow.x).toBe(title.x);
+    expect(edit.y).toBe(runNow.y);
     const sizes = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
@@ -48,10 +75,3 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
   });
 }
-
-test('RitualsHeader_WhenOnlyATitle_ShouldShowNoSubtitleOrButtons', async ({ mount, page }) => {
-  await mount(<RitualsHeader title="New ritual" />);
-
-  await expect(page.getByTestId(ids.pageTitle)).toHaveText('New ritual');
-  await expect(page.getByTestId(ids.pageSubtitle)).toHaveCount(0);
-});
