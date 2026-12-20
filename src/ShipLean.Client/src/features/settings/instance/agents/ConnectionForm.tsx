@@ -347,7 +347,7 @@ function Choice({
   text: string;
 }): ReactNode {
   return (
-    <label className="grid max-w-xs gap-0.5">
+    <label className="grid gap-0.5">
       <span className="flex items-center gap-2">
         <input
           type="radio"
