@@ -21,7 +21,8 @@ internal class CursorStopTests : CursorTransportFixture
         var result = await Transport.SendAsync(CommentRow(arranged, body: string.Empty, signal: "stop"), await ConnectionAsync(arranged), CancellationToken.None);
 
         result.ShouldBe(new AgentSendResult.Sent(null));
-        CallOrder("bc-stop-1").ShouldBe([nameof(ICursorAgentsApi.CancelRunAsync), nameof(ICursorAgentsApi.ArchiveAsync)]);
+        // The end hook asks Cursor about the run before archiving (D28): the canned answer is FINISHED, so it cancels nothing a second time.
+        CallOrder("bc-stop-1").ShouldBe([nameof(ICursorAgentsApi.CancelRunAsync), nameof(ICursorAgentsApi.GetRunAsync), nameof(ICursorAgentsApi.ArchiveAsync)]);
         (await SessionStateAsync(database, arranged)).ShouldBe(("canceled", AgentEndReasons.Canceled));
         Finishes().ShouldBe(before + 1);
     }
