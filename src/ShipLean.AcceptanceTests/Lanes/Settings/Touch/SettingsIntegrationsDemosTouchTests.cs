@@ -49,4 +49,33 @@ public class SettingsIntegrationsDemosTouchTests : SeededAcceptanceTest
         await Expect(demos.Environment).ToHaveValueAsync("make seed && make run");
         (await TouchRules.ViolationsAsync(Page, demos.Panel)).ShouldBeEmpty();
     }
+
+    [Test]
+    public async Task DemoAssets_WhenAddedOnAPhone_ShouldShowInThePanel()
+    {
+        const string name = "Phone bed";
+        var assets = new DemoAssetsPanel(Page);
+        await assets.GotoAsync("SHIP");
+        await Expect(assets.AssetsEmpty).ToBeVisibleAsync();
+        (await TouchRules.ViolationsAsync(Page, assets.AssetsPanel)).ShouldBeEmpty();
+
+        await assets.AssetsAdd.TapAsync();
+        await Expect(assets.AssetDialog).ToBeVisibleAsync();
+        await assets.ChooseFileAsync("phone-bed.wav", "audio/wav", DemoAssetsPanel.Wav(2));
+        await assets.AssetName.FillAsync(name);
+        await assets.AssetKind.SelectOptionAsync("music");
+        await assets.AssetWhen.FillAsync("Quiet, under a voice.");
+        (await TouchRules.ViolationsAsync(Page, assets.AssetDialog)).ShouldBeEmpty();
+        await Page.RunAndWaitForApiAsync(
+            $"/api/projects/{SeedIds.Projects.Ship}/demo-assets", "POST", () => assets.AssetSave.TapAsync());
+
+        await Expect(assets.AssetDialog).ToHaveCountAsync(0);
+        var row = assets.RowNamed(name);
+        await Expect(row).ToContainTextAsync("Quiet, under a voice.");
+        (await TouchRules.ViolationsAsync(Page, assets.AssetsPanel)).ShouldBeEmpty();
+
+        await row.GetByTestId(DemosTestIds.DemoAssetEdit).TapAsync();
+        await Expect(assets.AssetDialog).ToBeVisibleAsync();
+        (await TouchRules.ViolationsAsync(Page, assets.AssetDialog)).ShouldBeEmpty();
+    }
 }

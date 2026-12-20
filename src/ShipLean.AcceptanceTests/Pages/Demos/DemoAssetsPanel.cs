@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ShipLean.AcceptanceTests.Harness;
 using ShipLean.TestSupport.TestIds;
 
@@ -61,4 +62,51 @@ public sealed class DemoAssetsPanel(IPage page)
     public ILocator AssetCancel => page.GetByTestId(DemosTestIds.DemoAssetCancel);
 
     public ILocator AssetRemove => page.GetByTestId(DemosTestIds.DemoAssetRemove);
+
+    // A WAV file of silence, 8000 samples a second, mono, 16 bits: a whole number of seconds long, so a slow machine still has time to play it.
+    public static byte[] Wav(int seconds)
+    {
+        const int rate = 8000;
+        var dataLength = seconds * rate * 2;
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + dataLength);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(rate);
+        writer.Write(rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(dataLength);
+        writer.Write(new byte[dataLength]);
+        writer.Flush();
+        return stream.ToArray();
+    }
+
+    public async Task GotoAsync(string projectKey)
+    {
+        await page.GotoAsync(Links.ProjectSettings(projectKey, "demos"));
+        await AssetsPanel.WaitForAsync();
+    }
+
+    // The row of the asset with this name.
+    public ILocator RowNamed(string name) => AssetRow.Filter(new() { HasText = name });
+
+    public Task ChooseFileAsync(string fileName, string mimeType, byte[] bytes) =>
+        AssetFile.SetInputFilesAsync(new FilePayload { Name = fileName, MimeType = mimeType, Buffer = bytes });
+
+    // Plays the row's sound for real: waits until its audio element has loaded (the row shows its length), presses play, and waits until the seek bar says the time has moved.
+    public static async Task PlayUntilTimeMovesAsync(ILocator row)
+    {
+        var play = row.GetByTestId(DemosTestIds.DemoAssetPlay);
+        await Assertions.Expect(play).ToContainTextAsync(new Regex(@"\d:\d\d"));
+        await play.ClickAsync();
+        await Assertions.Expect(row.GetByTestId(DemosTestIds.DemoAssetSeek)).ToHaveAttributeAsync("aria-valuetext", new Regex(@"^0:0[1-9] of 0:0[2-9]"));
+        await play.ClickAsync();
+        await Assertions.Expect(play).ToHaveAttributeAsync("aria-label", new Regex("^Play "));
+    }
 }
