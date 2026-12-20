@@ -96,7 +96,7 @@ public class AllowedSweepTests : ApiFixture
             """
             INSERT INTO agent_connection (id, type, name, receiver_url, signing_secret_protected, signing_secret_last4, callback_token_hash, callback_token_last4,
                                           created_at, updated_at, cursor, api_key_protected, api_key_last4)
-            VALUES (@id, 'cursor-cloud', @name, 'https://api.cursor.com', 'x', 'xxxx', @hash, 'xxxx', now(), now(), @cursor::jsonb, @protected, 'last')
+            VALUES (@id, 'cursor-cloud', @name, 'https://api.cursor.com', @secret, 'xxxx', @hash, 'xxxx', now(), now(), @cursor::jsonb, @protected, 'last')
             """,
             new
             {
@@ -104,6 +104,7 @@ public class AllowedSweepTests : ApiFixture
                 name = $"Sweep {AgentConnectionSweepIds.Cursor}",
                 hash = AgentConnectionSweepIds.Cursor.ToByteArray(),
                 cursor = System.Text.Json.JsonSerializer.Serialize(new CursorConnectionSettings(), System.Text.Json.JsonSerializerOptions.Web),
+                secret = Host.Services.GetRequiredService<AgentConnectionSecrets>().Protect(AgentConnectionSecrets.New()),
                 @protected = Host.Services.GetRequiredService<CursorKeySecrets>().Protect("sweep-cursor-key-last"),
             });
     }
