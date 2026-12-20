@@ -355,4 +355,102 @@ public class DisplayDateTests
 #pragma warning restore AG0051
         return TimeZoneInfo.CreateCustomTimeZone("midnight-dst", TimeSpan.FromHours(-3), "midnight-dst", "standard", "summer", [rule]);
     }
+
+    [TestCase("Asia/Bangkok", "2026-12-20T19:00:00+00:00", "07:00:00")]
+    [TestCase("America/New_York", "2026-12-20T19:00:00+00:00", "-05:00:00")]
+    [TestCase("America/New_York", "2026-07-20T19:00:00+00:00", "-04:00:00")]
+    [TestCase("Asia/Kolkata", "2026-12-20T19:00:00+00:00", "05:30:00")]
+    [TestCase("UTC", "2026-12-20T19:00:00+00:00", "00:00:00")]
+    public void OffsetAt_WhenZone_ShouldBeTheOffsetInForceAtThatMoment(string zone, string now, string expected)
+    {
+        DisplayDate.OffsetAt(Parse(now), Zone(zone)).ShouldBe(TimeSpan.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [TestCase("Asia/Bangkok", "Bangkok")]
+    [TestCase("America/New_York", "New York")]
+    [TestCase("Asia/Kolkata", "Kolkata")]
+    [TestCase("UTC", "UTC")]
+    public void ZoneCity_WhenZone_ShouldNameTheCity(string zone, string expected)
+    {
+        DisplayDate.ZoneCity(Zone(zone)).ShouldBe(expected);
+    }
+
+    [TestCase("Asia/Bangkok", "2026-12-20T19:00:00+00:00", "Mon 21 Dec 02:00")]
+    [TestCase("America/New_York", "2026-12-20T19:00:00+00:00", "Sun 20 Dec 14:00")]
+    [TestCase("Asia/Kolkata", "2026-12-20T19:00:00+00:00", "Mon 21 Dec 00:30")]
+    [TestCase("UTC", "2026-12-20T19:00:00+00:00", "Sun 20 Dec 19:00")]
+    [TestCase("Asia/Bangkok", "2026-12-31T18:00:00+00:00", "Fri 1 Jan 01:00")]
+    public void DayClock_WhenInstant_ShouldReadWeekdayDayMonthAndTimeInTheZone(string zone, string instant, string expected)
+    {
+        DisplayDate.DayClock(Parse(instant), Zone(zone)).ShouldBe(expected);
+    }
+
+    [TestCase("Asia/Bangkok", "2026-12-20T05:00:00+00:00", "Today 12:00")]
+    [TestCase("Asia/Bangkok", "2026-12-20T19:00:00+00:00", "Mon 21 Dec 02:00")]
+    [TestCase("America/New_York", "2026-12-20T05:00:00+00:00", "Sun 20 Dec 00:00")]
+    [TestCase("America/New_York", "2026-12-20T02:00:00+00:00", "Today 21:00")]
+    [TestCase("Asia/Kolkata", "2026-12-20T05:00:00+00:00", "Today 10:30")]
+    [TestCase("UTC", "2026-12-20T12:00:00+00:00", "Today 12:00")]
+    [TestCase("UTC", "2026-12-21T00:00:00+00:00", "Mon 21 Dec 00:00")]
+    public void NextClock_WhenInstant_ShouldSayTodayOnlyOnTheViewersDay(string zone, string instant, string expected)
+    {
+        // now is 03:00 UTC on Sun 20 Dec: 10:00 that day in Bangkok, 22:00 on Sat 19 Dec in New York.
+        DisplayDate.NextClock(Parse(instant), Parse("2026-12-20T03:00:00+00:00"), Zone(zone)).ShouldBe(expected);
+    }
+
+    [TestCase("Asia/Bangkok", "2026-12-20T01:00:00+00:00", "Today 08:00")]
+    [TestCase("Asia/Bangkok", "2026-12-18T19:00:00+00:00", "Sat 02:00")]
+    [TestCase("Asia/Bangkok", "2026-12-13T19:00:00+00:00", "Mon 02:00")]
+    [TestCase("Asia/Bangkok", "2026-12-12T19:00:00+00:00", "Sun 13 Dec 02:00")]
+    [TestCase("America/New_York", "2026-12-19T20:00:00+00:00", "Today 15:00")]
+    [TestCase("America/New_York", "2026-12-19T01:00:00+00:00", "Fri 20:00")]
+    [TestCase("Asia/Kolkata", "2026-12-18T19:00:00+00:00", "Sat 00:30")]
+    [TestCase("UTC", "2026-12-19T02:00:00+00:00", "Sat 02:00")]
+    [TestCase("UTC", "2026-12-13T02:00:00+00:00", "Sun 13 Dec 02:00")]
+    public void LastClock_WhenInstant_ShouldNameTheWeekdayWithinAWeekAndTheDayBeyond(string zone, string instant, string expected)
+    {
+        // now is 03:00 UTC on Sun 20 Dec.
+        DisplayDate.LastClock(Parse(instant), Parse("2026-12-20T03:00:00+00:00"), Zone(zone)).ShouldBe(expected);
+    }
+
+    [TestCase("Asia/Bangkok", "2026-12-20T05:00:00+00:00", "05:00 UTC")]
+    [TestCase("Asia/Bangkok", "2026-12-20T19:00:00+00:00", "Sun 19:00 UTC")]
+    [TestCase("Asia/Bangkok", "2026-12-31T18:00:00+00:00", "Thu 18:00 UTC")]
+    [TestCase("America/New_York", "2026-12-20T19:00:00+00:00", "19:00 UTC")]
+    [TestCase("America/New_York", "2026-12-20T02:00:00+00:00", "Sun 02:00 UTC")]
+    [TestCase("Asia/Kolkata", "2026-12-20T19:00:00+00:00", "Sun 19:00 UTC")]
+    [TestCase("Asia/Kolkata", "2026-12-20T10:00:00+00:00", "10:00 UTC")]
+    [TestCase("UTC", "2026-12-20T19:00:00+00:00", "19:00 UTC")]
+    public void UtcClock_WhenInstant_ShouldAddTheUtcDayOnlyWhenTheDatesDiffer(string zone, string instant, string expected)
+    {
+        DisplayDate.UtcClock(Parse(instant), Zone(zone)).ShouldBe(expected);
+    }
+
+    [TestCase("2026-12-20T19:00:00+00:00", "20 Dec 19:00 UTC")]
+    [TestCase("2026-12-31T23:59:00+00:00", "31 Dec 23:59 UTC")]
+    [TestCase("2027-01-01T00:00:00+00:00", "1 Jan 00:00 UTC")]
+    [TestCase("2026-12-21T02:00:00+07:00", "20 Dec 19:00 UTC")]
+    public void UtcDayClock_WhenInstant_ShouldReadInUtcWhateverTheOffset(string instant, string expected)
+    {
+        DisplayDate.UtcDayClock(Parse(instant)).ShouldBe(expected);
+    }
+
+    [TestCase(0, "under 1 min")]
+    [TestCase(59, "under 1 min")]
+    [TestCase(60, "1 min")]
+    [TestCase(840, "14 min")]
+    [TestCase(3599, "59 min")]
+    [TestCase(3600, "1 h")]
+    [TestCase(7500, "2 h 5 min")]
+    [TestCase(90000, "25 h")]
+    public void Took_WhenDuration_ShouldRoundDownToWholeMinutes(int seconds, string expected)
+    {
+        DisplayDate.Took(TimeSpan.FromSeconds(seconds)).ShouldBe(expected);
+    }
+
+    [Test]
+    public void Took_WhenNegative_ShouldReadUnderAMinute()
+    {
+        DisplayDate.Took(TimeSpan.FromSeconds(-5)).ShouldBe("under 1 min");
+    }
 }

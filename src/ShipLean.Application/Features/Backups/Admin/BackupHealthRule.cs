@@ -1,4 +1,5 @@
-using ShipLean.Application.Features.Backups.Cron;
+using ShipLean.Application.Cron;
+using ShipLean.Contracts.Cron;
 using ShipLean.Application.Features.Backups.Runs;
 using ShipLean.Contracts.Backups.Dtos;
 using BackupRunState = ShipLean.Application.Features.Backups.Runs.BackupRunState;

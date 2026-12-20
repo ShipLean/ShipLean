@@ -185,6 +185,70 @@ public static class DisplayDate
         return $"{day} at {Time(value, zone)}";
     }
 
+    // The offset a save converts with: the zone's offset at that moment, daylight saving included. Rituals store UTC, so the
+    // offset in force when a schedule is saved is the one its UTC time keeps.
+    public static TimeSpan OffsetAt(DateTimeOffset now, TimeZoneInfo zone) => zone.GetUtcOffset(now);
+
+    // The city of an IANA zone ("Bangkok", "America/New_York" reads "New York"), for "Times are in Bangkok time"; UTC reads "UTC".
+    public static string ZoneCity(TimeZoneInfo zone)
+    {
+        var id = zone.Id;
+        return id.Contains('/', StringComparison.Ordinal)
+            ? id[(id.LastIndexOf('/') + 1)..].Replace('_', ' ')
+            : id.Replace('_', ' ');
+    }
+
+    // A moment as weekday, day, month and time in the viewer's zone, without a comma ("Mon 21 Dec 02:00").
+    public static string DayClock(DateTimeOffset value, TimeZoneInfo zone) =>
+        $"{WeekdayDay(DayOf(value, zone))} {Time(value, zone)}";
+
+    // A coming moment: "Today 12:00" on the viewer's day, else DayClock ("Mon 21 Dec 02:00").
+    public static string NextClock(DateTimeOffset value, DateTimeOffset now, TimeZoneInfo zone) =>
+        DaysUntil(value, now, zone) == 0 ? $"Today {Time(value, zone)}" : DayClock(value, zone);
+
+    // A moment that has passed: "Today 10:00", the weekday and time ("Fri 02:00") within the last 6 days, else DayClock.
+    public static string LastClock(DateTimeOffset value, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var days = DaysUntil(value, now, zone);
+        return days switch
+        {
+            0 => $"Today {Time(value, zone)}",
+            < 0 and >= -6 => $"{ShortWeekday(value, zone)} {Time(value, zone)}",
+            _ => DayClock(value, zone),
+        };
+    }
+
+    // A moment in UTC, shown beside the viewer's own time: "05:00 UTC" when it falls on the same date in both, else with its
+    // UTC weekday ("Sun 19:00 UTC"), so a schedule that crosses a date line is not mistaken for the local one.
+    public static string UtcClock(DateTimeOffset value, TimeZoneInfo zone)
+    {
+        var utc = value.ToUniversalTime();
+        var time = utc.ToString("HH:mm", CultureInfo.InvariantCulture);
+        return DayOf(value, zone) == DateOnly.FromDateTime(utc.DateTime)
+            ? $"{time} UTC"
+            : $"{utc.ToString("ddd", CultureInfo.InvariantCulture)} {time} UTC";
+    }
+
+    // A moment in UTC with its date ("20 Dec 19:00 UTC"), for what the server stores.
+    public static string UtcDayClock(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("d MMM HH:mm", CultureInfo.InvariantCulture) + " UTC";
+
+    // How long a run took, in whole minutes rounded down: "under 1 min", "14 min", "2 h 5 min", "2 h".
+    public static string Took(TimeSpan duration)
+    {
+        var minutes = (int)duration.TotalMinutes;
+        if (minutes < 1)
+        {
+            return "under 1 min";
+        }
+        if (minutes < 60)
+        {
+            return $"{minutes.ToString(CultureInfo.InvariantCulture)} min";
+        }
+        var hours = (minutes / 60).ToString(CultureInfo.InvariantCulture);
+        return minutes % 60 == 0 ? $"{hours} h" : $"{hours} h {(minutes % 60).ToString(CultureInfo.InvariantCulture)} min";
+    }
+
     // A zone as the Profile page names it, with its offset now: "Asia/Bangkok (UTC+07:00)", "UTC (UTC+00:00)".
     public static string ZoneLabel(TimeZoneInfo zone, DateTimeOffset now)
     {

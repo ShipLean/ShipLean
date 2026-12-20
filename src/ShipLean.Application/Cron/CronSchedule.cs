@@ -1,7 +1,8 @@
 using Cronos;
+using ShipLean.Contracts.Cron;
 using CronExpressionDescriptor;
 
-namespace ShipLean.Application.Features.Backups.Cron;
+namespace ShipLean.Application.Cron;
 
 // Cronos parses (standard 5 fields, UTC) and CronExpressionDescriptor describes. The gap rule walks every occurrence in
 // the next 400 days (at most 20,000 of them), so an expression that runs too often only on some days, such as

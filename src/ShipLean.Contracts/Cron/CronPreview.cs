@@ -1,4 +1,4 @@
-namespace ShipLean.Application.Features.Backups.Cron;
+namespace ShipLean.Contracts.Cron;
 
 // A cron expression explained: Valid with no Error, or the reason it is refused. Description (CronExpressionDescriptor,
 // 24-hour) and NextRuns (UTC) are filled whenever the expression parses, also when it runs too often; an expression that

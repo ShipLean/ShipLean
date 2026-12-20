@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ShipLean.Application.Features.Backups.Cron;
+using ShipLean.Application.Cron;
+using ShipLean.Contracts.Cron;
 using ShipLean.Application.Features.Backups.Engine;
 using ShipLean.Application.Features.Backups.Runs;
 
