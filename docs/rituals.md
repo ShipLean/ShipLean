@@ -18,7 +18,7 @@ A ritual's session has no work item. Anything that reads agent sessions may meet
 
 ## Turning it on
 
-Rituals is off for every project. A project admin turns it on in **Project settings › Rituals**. It needs an agent connection ([agents.md](agents.md)). With no live connection the box can't be ticked, and the tab links to agent setup; saving it on through the API without one is a `validation` error on the field `ritualsEnabled`.
+Rituals is off for every project. A project admin turns it on in **Project settings › Rituals**. It needs an agent connection ([agents.md](agents.md)). With no live connection the box can't be ticked, and the tab links to Project settings › General, where the connection is chosen; saving it on through the API without one is a `validation` error on the field `ritualsEnabled`.
 
 While it is on, the side menu has Rituals (`/p/:key/rituals`). While it is off the item is hidden, and every ritual route answers `rituals_disabled` (403).
 
@@ -68,7 +68,7 @@ When you open a ritual later, ShipLean reads the stored cron back in your zone. 
 
 ## Runs
 
-Open a ritual to see its runs, newest first, 20 at a time. Each row says when it was due, what started it (the schedule, or a person's **Run now**), how long it took and a line about what happened. Run now starts a run at once. It is refused with `conflict` while a run of that ritual is live, with `blocked` when it can't start, and with `rate_limited` within a minute of the last Run now.
+Open a ritual to see its runs, newest first, 20 at a time. Each row says when it was due, what started it (the schedule, or a person's **Run now**), how long it took and a line about what happened. Run now starts a run at once. It also works on a ritual that is switched off, and it doesn't change when the next scheduled run is due. It is refused with `conflict` while a run of that ritual is live, with `blocked` when it can't start, and with `rate_limited` within a minute of the last Run now.
 
 ### Every state a run can have
 
@@ -78,7 +78,7 @@ Open a ritual to see its runs, newest first, 20 at a time. Each row says when it
 | Working | The agent is on it. | Nothing. |
 | Needs input | The agent asked a question ([below](#a-run-that-waits-for-an-answer)). | Reply, or Stop. |
 | Completed | The agent finished. The row shows its closing message. | Nothing. |
-| Failed | The agent reported an error, or the connection didn't take the job. | Open the run for the reason and the run log, if there is one. Fix the cause. |
+| Failed | The agent reported an error, or the connection didn't take the job. | Open the run for the reason. A ritual's session gets no run-log link. Fix the cause. |
 | Stale | The agent went quiet for 30 minutes. | Open the run. Check the relay and the agent. |
 | Canceled | Someone pressed Stop. | Nothing. |
 | Skipped | The run didn't start because of an earlier one, or because ShipLean was down. The reason says which. | See the reasons below. |
@@ -100,7 +100,7 @@ A run is checked in this order, and the first failure is the reason.
 |---|---|---|
 | `ritualsOff` | Rituals is off for the project. | Turn it on in Project settings › Rituals. |
 | `actorLeft` | The person the run acts as is no longer a member. | Have an admin open the ritual and save it. See [Who a run acts as](#who-a-run-acts-as). |
-| `noConnection` | The project has no live agent connection. | Choose one in the project's settings. |
+| `noConnection` | The ritual has no live agent connection. A ritual uses its own connection, or the project's when it has none. | Choose a connection in the ritual, or in the project's settings when the ritual uses the project's. |
 | `noRepository` | The project has no repository. | Set the repository on the project. |
 
 A blocked run is not retried. The next time on the schedule is a new run.
@@ -129,7 +129,7 @@ Every node checks for due rituals. Each due time starts one run however many nod
 
 Runs missed while every node was down are not replayed. When a node finds several due times in the past, it starts the latest one if it is still within the late-start limit, and records the older ones as one skipped run with the reason `missed` and how many times it covers.
 
-The limit is the smaller of half the schedule's interval and 6 hours. A run later than that is not started: its time is recorded as missed, and the run's line says how long ShipLean was down and what the limit was. A latest time inside the limit follows the normal rules, so it is still skipped if the previous run waits for an answer.
+The limit is the smaller of half the schedule's interval and 6 hours. A run later than that is not started: its time is recorded as missed, and the run's line says so. For one missed time it reads "ShipLean was down until {time}, past the 6-hour limit for a late start." (the limit can also read "30-minute" or "90-minute"). For several it reads "{count} runs were missed while ShipLean was down." A latest time inside the limit follows the normal rules, so it is still skipped if the previous run waits for an answer.
 
 ## agent-relay
 
