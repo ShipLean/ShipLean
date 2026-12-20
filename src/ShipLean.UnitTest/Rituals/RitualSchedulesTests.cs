@@ -253,12 +253,12 @@ public class RitualSchedulesTests
     }
 
     [Test]
-    public void Describe_WhenDayTwentyEightInBangkok_ShouldBeDayTwentySevenLocally()
+    public void Describe_WhenDayTwentySevenUtcCrossesMidnightInBangkok_ShouldSayUtc()
     {
         var schedules = Schedules();
 
         schedules.Read("0 19 27 * *", Now, Bangkok).ShouldBeEquivalentTo(Custom("0 19 27 * *"));
-        schedules.Describe("0 19 27 * *", Now, Bangkok).ShouldBe("Day 28 of every month at 02:00");
+        schedules.Describe("0 19 27 * *", Now, Bangkok).ShouldBe("Day 27 of every month at 19:00 UTC");
     }
 
     [Test]
