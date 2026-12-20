@@ -82,7 +82,7 @@ public class RelayForwardsTests
         var lines = await RunAsync(runtime, "/echo", [Initialize], env);
 
         lines.Count.ShouldBe(1);
-        lines[0].ShouldContain("error");
+        JsonNode.Parse(lines[0])!["result"]!["authorized"]!.GetValue<bool>().ShouldBeTrue();
         _harness.Connects.Count.ShouldBeGreaterThan(before);
         _harness.Connects.Last().ShouldStartWith("CONNECT 127.0.0.1:");
     }
