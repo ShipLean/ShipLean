@@ -86,7 +86,7 @@ test('RitualRuns_WhenOpened_ShouldListTheRunsNewestFirstWithTheCountAndWhatTheSe
   await mountComponent(<RitualRunsHarness ritual={ritual} />);
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
-  await expect(page.getByTestId(ids.runs)).toContainText('43 runs since 22 Oct');
+  await expect(page.getByTestId(ids.runsCount)).toHaveText('43 runs since 22 Oct');
   await expect(page.getByTestId(ids.runDue).first()).toHaveText(first.dueLabel);
   await expect(page.getByTestId(ids.runText).first()).toHaveText(first.text);
   await expect(page.getByTestId(ids.runStartedBy).nth(1)).toHaveText(second.startedByLabel);
@@ -220,7 +220,8 @@ test('RitualRuns_WhenThereAreNoRuns_ShouldShowNoRowsAndNoButton', async ({
     <RitualRunsHarness ritual={{ ...ritual, runCount: 0, firstRunLabel: null }} />,
   );
 
-  await expect(page.getByTestId(ids.runs)).toContainText('No runs yet');
+  await expect(page.getByTestId(ids.runsEmpty)).toHaveText('No runs yet.');
+  await expect(page.getByTestId(ids.runsCount)).toHaveCount(0);
   await expect(page.getByTestId(ids.runRow)).toHaveCount(0);
   await expect(page.getByTestId(ids.runsMore)).toHaveCount(0);
   await expect(page.getByTestId(ids.runsLoading)).toHaveCount(0);
@@ -399,6 +400,177 @@ test('RitualRuns_WhenTheRunsAreReadAgainWhileARunIsOpen_ShouldKeepTheRowsTheOpen
   expect(await page.getByTestId(ids.runRow).nth(3).boundingBox()).toEqual(before);
 });
 
+test('RitualRuns_WhenTheRitualHasOneRun_ShouldSayRunNotRuns', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  const single = { ...ritual, runCount: 1 };
+  await mount(page, { ritual: single, runs: { runs: [first], nextBefore: null } });
+  await mountComponent(<RitualRunsHarness ritual={single} />);
+
+  await expect(page.getByTestId(ids.runsCount)).toHaveText('1 run since 22 Oct');
+});
+
+// One frame after the answer, so a state change the answer caused has been drawn.
+const drawn = (page: Page) =>
+  page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(0))));
+
+test('RitualRuns_WhenARefetchFailsWhileARunIsOpen_ShouldKeepTheTableAndTheSameOpenPanel', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  await mount(page);
+  await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={first.id} />);
+  await expect(page.getByTestId(ids.runPanel)).toBeAttached();
+  // React never sets this: it survives only if the panel is the same element.
+  await page.getByTestId(ids.runPanel).evaluate((el) => el.setAttribute('data-kept', 'yes'));
+  const due = page.getByTestId(ids.runDue).first();
+  await due.focus();
+  await page.route(/\/rituals\/[^/]+\/runs$/, (route) =>
+    route.fulfill({ status: 500, json: { error: 'Server error', code: 'server_error' } }),
+  );
+
+  await reread(page);
+  await drawn(page);
+
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
+  await expect(page.getByTestId(ids.runsError)).toHaveCount(0);
+  await expect(page.getByTestId(ids.runPanel)).toHaveAttribute('data-kept', 'yes');
+  await expect(due).toBeFocused();
+});
+
+test('RitualRuns_WhenTheNextPageFails_ShouldSaySoBesideTheButtonAndLoadItOnTheSecondPress', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  await mount(page);
+  let calls = 0;
+  await page.route(/\/rituals\/[^/]+\/runs\?before=/, (route) => {
+    calls += 1;
+    return calls === 1
+      ? route.fulfill({ status: 500, json: { error: 'Server error', code: 'server_error' } })
+      : route.fallback();
+  });
+  await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={first.id} />);
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
+
+  await page.getByTestId(ids.runsMore).click();
+
+  await expect(page.getByTestId(ids.runsError)).toBeVisible();
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
+  await expect(page.getByTestId(ids.runPanel)).toHaveAttribute('data-run-id', first.id);
+  await expect(page.getByTestId(ids.runsMore)).toBeEnabled();
+  await page.getByTestId(ids.runsMore).click();
+
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(6);
+  await expect(page.getByTestId(ids.runsError)).toHaveCount(0);
+  await expect(page.getByTestId(ids.runsMore)).toHaveCount(0);
+  const labels = await page.getByTestId(ids.runDue).allTextContents();
+  expect(new Set(labels).size).toBe(labels.length);
+});
+
+// A run whose state the spec changes: the list and the run answer with `live.state`.
+const stubState = async (page: Page, live: { state: RitualRunDto['state'] }) => {
+  const now = () => ({ ...first, state: live.state });
+  await page.route(/\/rituals\/[^/]+\/runs$/, (route) =>
+    route.fulfill({ json: { runs: [now(), second, third], nextBefore: null } }),
+  );
+  await page.route(new RegExp(`/rituals/[^/]+/runs/${first.id}$`), (route) =>
+    route.fulfill({ json: detailOf(now()) }),
+  );
+};
+
+test('RitualRuns_WhenALiveRunEndsWhileOpen_ShouldSendSeenOnceMoreAndNoMoreAfterThat', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  const live = { state: 'working' as RitualRunDto['state'] };
+  const sent = await mount(page);
+  await stubState(page, live);
+  await mountComponent(<RitualRunsHarness ritual={ritual} strict />);
+  await page.getByTestId(ids.runRow).first().click();
+  await expect.poll(() => sent.seen().length).toBe(1);
+
+  live.state = 'completed';
+  await reread(page);
+  await expect.poll(() => sent.seen().length).toBe(2);
+  await reread(page);
+  await reread(page);
+  await drawn(page);
+
+  expect(sent.seen()).toHaveLength(2);
+});
+
+test('RitualRuns_WhenALiveRunIsReadAgainAndIsStillLive_ShouldSendSeenOnce', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  const live = { state: 'needsInput' as RitualRunDto['state'] };
+  const sent = await mount(page);
+  await stubState(page, live);
+  await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={first.id} strict />);
+  await expect.poll(() => sent.seen().length).toBe(1);
+
+  await reread(page);
+  await reread(page);
+  await drawn(page);
+
+  expect(sent.seen()).toHaveLength(1);
+});
+
+test('RitualRuns_WhenALiveRunIsClosedBeforeItEnds_ShouldSendSeenAgainOnlyWhenOpenedAfterItEnded', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  const live = { state: 'starting' as RitualRunDto['state'] };
+  const sent = await mount(page);
+  await stubState(page, live);
+  await mountComponent(<RitualRunsHarness ritual={ritual} strict />);
+  const row = page.getByTestId(ids.runRow).first();
+  await row.click();
+  await expect.poll(() => sent.seen().length).toBe(1);
+  await row.click();
+  await expect(page.getByTestId(ids.runPanel)).toHaveCount(0);
+
+  live.state = 'completed';
+  await reread(page);
+  await drawn(page);
+  expect(sent.seen()).toHaveLength(1);
+  await row.click();
+
+  await expect.poll(() => sent.seen().length).toBe(2);
+  await reread(page);
+  await drawn(page);
+  expect(sent.seen()).toHaveLength(2);
+});
+
+test('RitualRuns_WhenALinkedRunNotLoadedYetIsLiveThenEnds_ShouldSendSeenForEachAndNotTwiceWhenTheRowAndTheReadDisagree', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  const live = { state: 'working' as RitualRunDto['state'] };
+  const sent = await mount(page, { older: true });
+  await page.route(new RegExp(`/rituals/[^/]+/runs/${olderId}$`), (route) =>
+    route.fulfill({ json: detailOf({ ...older, state: live.state }) }),
+  );
+  await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={olderId} strict />);
+  await expect.poll(() => sent.seen().length).toBe(1);
+
+  // The run ends; its page then loads with the run already ended, and the read of the run says the same.
+  live.state = 'completed';
+  await page.route(/\/rituals\/[^/]+\/runs\?before=/, (route) =>
+    route.fulfill({
+      json: { ...pageTwo, runs: [{ ...older, state: 'completed' }] },
+    }),
+  );
+  await page.getByTestId(ids.runsMore).click();
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(5);
+  await reread(page);
+  await drawn(page);
+
+  expect(sent.seen()).toHaveLength(2);
+});
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`RitualRuns_At1280px_ShouldFitTheCardAndNothingScrollsSideways_${scheme}`, async ({
     mount: mountComponent,
@@ -416,8 +588,8 @@ for (const scheme of ['light', 'dark'] as const) {
     }));
     expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
     const card = (await page.getByTestId(ids.runs).boundingBox())!;
-    const lastDue = (await page.getByTestId(ids.runTook).last().boundingBox())!;
-    expect(lastDue.x + lastDue.width).toBeLessThanOrEqual(card.x + card.width);
+    const lastTook = (await page.getByTestId(ids.runTook).last().boundingBox())!;
+    expect(lastTook.x + lastTook.width).toBeLessThanOrEqual(card.x + card.width);
     await page.screenshot({
       path: `${process.env.RITUAL_SHOTS ?? 'test-results'}/ritual-runs-${scheme}.png`,
     });

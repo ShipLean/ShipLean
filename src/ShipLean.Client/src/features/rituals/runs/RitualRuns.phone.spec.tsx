@@ -42,9 +42,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const card = (await page.getByTestId(ids.runs).boundingBox())!;
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.x + card.width).toBeLessThanOrEqual(390);
-    // innerText leaves out what is hidden.
-    const shown = await page.getByTestId(ids.runs).evaluate((el) => (el as HTMLElement).innerText);
-    expect(shown).not.toContain('runs since');
+    await expect(page.getByTestId(ids.runsCount)).toBeHidden();
     const sizes = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,

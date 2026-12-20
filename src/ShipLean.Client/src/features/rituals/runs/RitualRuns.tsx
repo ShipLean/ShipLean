@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
-import type { RitualDto, RitualRunDto } from '@shiplean/core/api/rituals';
+import type { RitualDto, RitualRunDto, RitualRunState } from '@shiplean/core/api/rituals';
 import { RunStateChip } from '../parts/RunStateChip';
 import { RitualRunPanel } from '../run/RitualRunPanel';
 import { useMarkRunSeen, useRitualRun, useRitualRuns } from '../ritualQueries';
@@ -37,20 +37,30 @@ export function RitualRuns({
   const inRows = runId !== undefined && rows.some((run) => run.id === runId);
   const extra = !inRows && runId !== undefined ? linked.data?.run : undefined;
   const shown = extra === undefined ? rows : [...rows, extra];
-  const exists = inRows || linked.data !== undefined;
+  // The run's state as far as the page knows. The row and the run's own read can differ for a moment: a run that either says has
+  // ended has ended, because a run never goes live again.
+  const states = [rows.find((run) => run.id === runId)?.state, linked.data?.run.state];
+  const known = states.some((state) => state !== undefined);
+  const ended = states.some((state) => state !== undefined && !liveStates.has(state));
 
-  // Opening a run as an admin marks it and every older one as seen: once for each run, however often the effect runs again
-  // (strict mode, the runs read again) and whether or not the request worked. A run that doesn't exist is not marked.
-  const marked = useRef(new Set<string>());
+  // Opening a run as an admin marks it and every older one as seen, but the server skips a run that is still live. So the mark
+  // goes once when the run is opened and, when it was live then, once more after it has ended while it is open. A run is marked
+  // at most once for each of the two, however often this runs again (strict mode, the runs read again), and a failed request is
+  // not tried again. A run that doesn't exist is not marked.
+  const marked = useRef(new Map<string, 'live' | 'ended'>());
   const { mutate } = markSeen;
   useEffect(() => {
-    if (!ritual.canManage || runId === undefined || !exists || marked.current.has(runId)) return;
-    marked.current.add(runId);
+    if (!ritual.canManage || runId === undefined || !known) return;
+    const last = marked.current.get(runId);
+    if (last === 'ended' || (last === 'live' && !ended)) return;
+    marked.current.set(runId, ended ? 'ended' : 'live');
     mutate(runId);
-  }, [ritual.canManage, runId, exists, mutate]);
+  }, [ritual.canManage, runId, known, ended, mutate]);
 
   const countText =
-    ritual.firstRunLabel === null ? null : `${ritual.runCount} runs since ${ritual.firstRunLabel}`;
+    ritual.firstRunLabel === null
+      ? null
+      : `${ritual.runCount} ${ritual.runCount === 1 ? 'run' : 'runs'} since ${ritual.firstRunLabel}`;
   const panel =
     runId === undefined ? null : (
       <RitualRunPanel
@@ -71,7 +81,7 @@ export function RitualRuns({
         Loading runs…
       </p>
     );
-  } else if (runs.isError) {
+  } else if (runs.data === undefined) {
     body = (
       <div
         data-testid={ids.runsError}
@@ -93,7 +103,10 @@ export function RitualRuns({
     body = (
       <>
         {shown.length === 0 && panel === null ? (
-          <p className="m-0 px-[14px] py-3 text-[length:var(--text-sm)] text-ink-muted">
+          <p
+            data-testid={ids.runsEmpty}
+            className="m-0 px-[14px] py-3 text-[length:var(--text-sm)] text-ink-muted"
+          >
             No runs yet.
           </p>
         ) : (
@@ -132,7 +145,7 @@ export function RitualRuns({
           </table>
         )}
         {runs.hasNextPage ? (
-          <div className="border-t border-edge p-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-edge p-2">
             <button
               type="button"
               data-testid={ids.runsMore}
@@ -142,6 +155,15 @@ export function RitualRuns({
             >
               Show older runs
             </button>
+            {runs.isFetchNextPageError ? (
+              <span
+                data-testid={ids.runsError}
+                role="alert"
+                className="text-[length:var(--text-sm)] text-ink"
+              >
+                The older runs could not be loaded.
+              </span>
+            ) : null}
           </div>
         ) : null}
       </>
@@ -156,7 +178,10 @@ export function RitualRuns({
       <header className="flex min-h-9 items-baseline gap-2 border-b border-edge px-[14px] py-1">
         <h2 className="m-0 text-[length:var(--text-md)] leading-9 font-semibold text-ink">Runs</h2>
         {countText === null ? null : (
-          <span className="text-[length:var(--text-sm)] text-ink-muted touch:hidden">
+          <span
+            data-testid={ids.runsCount}
+            className="text-[length:var(--text-sm)] text-ink-muted touch:hidden"
+          >
             {countText}
           </span>
         )}
@@ -165,6 +190,8 @@ export function RitualRuns({
     </section>
   );
 }
+
+const liveStates: ReadonlySet<RitualRunState> = new Set(['starting', 'working', 'needsInput']);
 
 const columnWidths = ['w-[142px]', 'w-[92px]', '', 'w-[120px]', 'w-[58px]'];
 
