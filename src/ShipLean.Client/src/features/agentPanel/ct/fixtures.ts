@@ -36,6 +36,7 @@ export const endedSession = (
 ): AgentSessionDto => ({
   id,
   connectionName: 'Relay',
+  connectionId: '00000010-0000-4000-8001-000000000001',
   state: 'completed',
   live: false,
   stopRequested: false,

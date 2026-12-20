@@ -2,6 +2,7 @@
   "live": {
     "id": "0000000e-0000-4000-8001-000000000001",
     "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
     "state": "working",
     "live": true,
     "stopRequested": false,
@@ -35,6 +36,7 @@
   "deliveryFailedAdmin": {
     "id": "0000000e-0000-4000-8001-000000000002",
     "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
     "state": "failed",
     "live": false,
     "stopRequested": false,
@@ -83,6 +85,7 @@
   "deliveryFailedMember": {
     "id": "0000000e-0000-4000-8001-000000000002",
     "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
     "state": "failed",
     "live": false,
     "stopRequested": false,
@@ -100,9 +103,31 @@
     "runLog": null,
     "deliveries": []
   },
+  "capacityEnded": {
+    "id": "0000000e-0000-4000-8001-000000000004",
+    "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
+    "state": "failed",
+    "live": false,
+    "stopRequested": false,
+    "startedAt": "2026-10-24T12:00:00+00:00",
+    "startedLabel": "2 hours ago",
+    "lastActivityAt": "2026-10-24T12:00:00+00:00",
+    "lastActivityLabel": "2 hours ago",
+    "endedLabel": "2 hours ago",
+    "urls": [],
+    "plan": [],
+    "activities": [],
+    "endReason": "capacity",
+    "endText": "The agent platform had no room: No worker is free in pool build-farm.",
+    "endDetail": "No worker is free in pool build-farm.",
+    "runLog": null,
+    "deliveries": []
+  },
   "stale": {
     "id": "0000000e-0000-4000-8001-000000000003",
     "connectionName": "Home relay",
+    "connectionId": "00000010-0000-4000-8001-000000000001",
     "state": "stale",
     "live": false,
     "stopRequested": false,

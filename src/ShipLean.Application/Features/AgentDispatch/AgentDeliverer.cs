@@ -1,35 +1,23 @@
-using System.Net;
-using System.Net.Http.Headers;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using ShipLean.Application.Features.AgentDispatch.Transports;
 using ShipLean.Contracts.Agents;
 
 namespace ShipLean.Application.Features.AgentDispatch;
 
-// Sends the agent_delivery outbox, the way Linear sends a webhook (headers checked against https://linear.app/developers/webhooks).
+// Sends the agent_delivery outbox through the transport of the session's connection type (Transports/): the signed webhook of a linear-compatible
+// connection is LinearWebhookTransport. A transport answers Sent, Failed or Capacity; Capacity is never retried: the session ends failed with the end reason capacity.
 // A pass (RunDueAsync) claims the due row of one session at a time with FOR UPDATE SKIP LOCKED and a lease (claimed_until), only
 // ever a session's lowest pending row, so a session's rows go out strictly in seq order and two instances never send the same row.
-// webhookTimestamp and webhookId go into the body at send time and the signature covers exactly the bytes sent.
-// A 200 is sent; anything else (another status, a redirect, a timeout, no connection) is a failure and follows AgentDeliverySchedule.
+// A failure (for a webhook: another status than 200, a redirect, a timeout, no connection) follows AgentDeliverySchedule.
 // Only a `created` that runs out of retries fails its session; a `prompted` that does is marked failed and logged, and the session carries on.
 // A send is at least once: a row whose "sent" mark could not be written is sent again, so receivers dedupe on Linear-Delivery (the relay does).
 // Every send (a try that counts towards attempts) is recorded in agent_delivery_attempt with its status, scrubbed error, duration
 // and next try time. The error is scrubbed (AgentErrorText.Scrub) once, where it is built, so the attempt row, last_error, the
 // warning logs and the end detail all get the same safe value.
 // The hosted loop is AgentDeliveryService; tests drive a pass directly with their own clock.
-public sealed class AgentDeliverer(
-    NpgsqlDataSource dataSource,
-    IAgentConnections connections,
-    IHttpClientFactory httpClients,
-    AgentSessionNotifier notifier,
-    IAgentDeliveryAttempts deliveryAttempts,
-    TimeProvider time,
-    ILogger<AgentDeliverer> logger)
+public sealed class AgentDeliverer
 {
     public const string HttpClientName = "agent-delivery";
     public const string EventHeaderValue = "AgentSessionEvent";
@@ -40,7 +28,34 @@ public sealed class AgentDeliverer(
     // The agent has this long after Stop to answer before the session is canceled.
     private static readonly TimeSpan StopGrace = TimeSpan.FromMinutes(10);
 
-    private static readonly JsonSerializerOptions BodyOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private readonly NpgsqlDataSource dataSource;
+    private readonly IAgentConnections connections;
+    private readonly AgentTransports transports;
+    private readonly AgentSessionNotifier notifier;
+    private readonly IAgentDeliveryAttempts deliveryAttempts;
+    private readonly TimeProvider time;
+    private readonly ILogger<AgentDeliverer> logger;
+
+    // The webhook only: what a host that sends nothing but linear-compatible deliveries needs (and what the delivery tests build).
+    public AgentDeliverer(
+        NpgsqlDataSource dataSource, IAgentConnections connections, IHttpClientFactory httpClients, AgentSessionNotifier notifier,
+        IAgentDeliveryAttempts deliveryAttempts, TimeProvider time, ILogger<AgentDeliverer> logger)
+        : this(dataSource, connections, new AgentTransports([new LinearWebhookTransport(httpClients, time)]), notifier, deliveryAttempts, time, logger)
+    {
+    }
+
+    internal AgentDeliverer(
+        NpgsqlDataSource dataSource, IAgentConnections connections, AgentTransports transports, AgentSessionNotifier notifier,
+        IAgentDeliveryAttempts deliveryAttempts, TimeProvider time, ILogger<AgentDeliverer> logger)
+    {
+        this.dataSource = dataSource;
+        this.connections = connections;
+        this.transports = transports;
+        this.notifier = notifier;
+        this.deliveryAttempts = deliveryAttempts;
+        this.time = time;
+        this.logger = logger;
+    }
 
     // Sends every row that is due now. Returns how many it tried.
     public async Task<int> RunDueAsync(CancellationToken cancellationToken)
@@ -115,6 +130,7 @@ public sealed class AgentDeliverer(
         AgentConnection? agent = null;
         int? status = null;
         string? raw;
+        string? capacity = null;
         var at = time.GetUtcNow();
         var started = time.GetTimestamp();
         try
@@ -126,7 +142,21 @@ public sealed class AgentDeliverer(
             }
             else
             {
-                (status, raw) = await SendAsync(row, agent, cancellationToken);
+                var sent = await transports.For(agent.Type).SendAsync(row, agent, cancellationToken);
+                switch (sent)
+                {
+                    case AgentSendResult.Sent ok:
+                        (status, raw) = (ok.Status, null);
+                        break;
+                    case AgentSendResult.Failed failed:
+                        (status, raw) = (failed.Status, failed.Error);
+                        break;
+                    case AgentSendResult.Capacity full:
+                        (status, raw, capacity) = (null, full.Reason, full.Reason);
+                        break;
+                    default:
+                        throw new InvalidOperationException("Unknown agent send result.");
+                }
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -147,7 +177,7 @@ public sealed class AgentDeliverer(
         var attempt = row.Attempts + 1;
         // One reading of the clock for this failure: the attempt row's next_attempt_at and the delivery row's are the same instant.
         var now = time.GetUtcNow();
-        var nextAttemptAt = error is not null && AgentDeliverySchedule.RetryAfter(row.Action, attempt) is { } wait ? now + wait : (DateTimeOffset?)null;
+        var nextAttemptAt = error is not null && capacity is null && AgentDeliverySchedule.RetryAfter(row.Action, attempt) is { } wait ? now + wait : (DateTimeOffset?)null;
         await deliveryAttempts.RecordAsync(new AgentDeliveryAttemptCreate(row.Id, row.ConnectionId, attempt, at, status, error, durationMs, nextAttemptAt), cancellationToken);
 
         if (error is null)
@@ -156,35 +186,7 @@ public sealed class AgentDeliverer(
             return;
         }
 
-        await FailedAsync(row, agent?.Name ?? row.ConnectionId.ToString(), error, now, cancellationToken);
-    }
-
-    // The receiver's HTTP status (null when nothing was sent) and the raw error, null when the receiver answered 200.
-    private async Task<(int? Status, string? Error)> SendAsync(AgentDeliveryRow row, AgentConnection agent, CancellationToken cancellationToken)
-    {
-        if (!Uri.TryCreate(agent.ReceiverUrl, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
-        {
-            return (null, "The receiver URL is not an http(s) address.");
-        }
-
-        var sentAt = time.GetUtcNow().ToUnixTimeMilliseconds();
-        var body = JsonNode.Parse(row.Body)!.AsObject();
-        body["webhookTimestamp"] = sentAt;
-        body["webhookId"] = agent.Id.ToString();
-        var bytes = Encoding.UTF8.GetBytes(body.ToJsonString(BodyOptions));
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new ByteArrayContent(bytes) };
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-        request.Headers.AcceptCharset.Add(new StringWithQualityHeaderValue("utf-8"));
-        request.Headers.TryAddWithoutValidation("Linear-Delivery", row.Id.ToString());
-        request.Headers.TryAddWithoutValidation("Linear-Event", EventHeaderValue);
-        request.Headers.TryAddWithoutValidation(LinearSignature.Header, LinearSignature.Sign(agent.SigningSecret, bytes));
-        request.Headers.TryAddWithoutValidation("Linear-Timestamp", sentAt.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        request.Headers.UserAgent.ParseAdd("Linear-Webhook");
-
-        using var response = await httpClients.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        var status = (int)response.StatusCode;
-        return (status, response.StatusCode == HttpStatusCode.OK ? null : $"The receiver answered {status} {response.StatusCode}.");
+        await FailedAsync(row, agent?.Name ?? row.ConnectionId.ToString(), error, now, capacity is not null, cancellationToken);
     }
 
     // The receiver has the delivery already, so a failed write is tried once more before it is left pending: left pending, the row is
@@ -218,11 +220,11 @@ public sealed class AgentDeliverer(
             new { id = row.Id }, cancellationToken: cancellationToken));
     }
 
-    private async Task FailedAsync(AgentDeliveryRow row, string connectionName, string error, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task FailedAsync(AgentDeliveryRow row, string connectionName, string error, DateTimeOffset now, bool capacity, CancellationToken cancellationToken)
     {
         var attempts = row.Attempts + 1;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        if (AgentDeliverySchedule.RetryAfter(row.Action, attempts) is { } wait)
+        if (!capacity && AgentDeliverySchedule.RetryAfter(row.Action, attempts) is { } wait)
         {
             await connection.ExecuteAsync(new CommandDefinition(
                 "UPDATE agent_delivery SET attempts = @attempts, next_attempt_at = @next, claimed_until = NULL, last_error = @error WHERE id = @id AND status = 'pending'",
@@ -253,7 +255,7 @@ public sealed class AgentDeliverer(
             new { id = row.Id, attempts, error }, transaction, cancellationToken: cancellationToken));
         var failedSessions = await connection.ExecuteAsync(new CommandDefinition(
             $"UPDATE agent_session SET state = 'failed', ended_at = @now, end_reason = @reason, end_detail = @detail WHERE id = @sessionId AND state IN {AgentSessionStates.LiveSql}",
-            new { sessionId = row.SessionId, now, reason = AgentEndReasons.DeliveryFailed, detail = AgentEndDetail.DeliveryFailed(error, attempts) }, transaction, cancellationToken: cancellationToken));
+            new { sessionId = row.SessionId, now, reason = capacity ? AgentEndReasons.Capacity : AgentEndReasons.DeliveryFailed, detail = capacity ? error : AgentEndDetail.DeliveryFailed(error, attempts) }, transaction, cancellationToken: cancellationToken));
         await connection.ExecuteAsync(new CommandDefinition(
             "UPDATE agent_delivery SET status = 'failed', claimed_until = NULL, last_error = 'The session failed.' WHERE session_id = @sessionId AND status = 'pending'",
             new { sessionId = row.SessionId }, transaction, cancellationToken: cancellationToken));
