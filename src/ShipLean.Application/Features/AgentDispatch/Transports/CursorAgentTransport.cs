@@ -10,7 +10,7 @@ namespace ShipLean.Application.Features.AgentDispatch.Transports;
 // The cursor-cloud connection's transport: deliveries become Cursor Cloud Agents calls, made as the session's creator (ICursorIdentity).
 //   created  -> POST /v1/agents with the id bc-<session>; a 409 counts as sent. The session gets the agent's id, its run id and its Cursor URL.
 //   prompted -> a comment is a run (steer while one is active, after unarchiving the agent); Stop cancels the run and ends the session canceled.
-//   ended    -> the agent is archived, safe to repeat.
+//   ended    -> the run is cancelled when Cursor still reports it live (D28), then the agent is archived; safe to repeat.
 // A 401 forgets the person's sub-token and tries once more; a plain transient refusal gets one more try. Capacity is never retried: it comes back
 // as AgentSendResult.Capacity and the deliverer decides (D7, D12). Nothing here puts a key or token in an error: texts go through CursorSessionEnd.SafeText.
 public sealed class CursorAgentTransport(
@@ -61,6 +61,12 @@ public sealed class CursorAgentTransport(
             var row = await LoadSessionAsync(session.SessionId, cancellationToken);
             await CallAsync(connection, row.CreatedBy, async call =>
             {
+                // D28: an agent ShipLean has given up on must not keep running, so a run Cursor still reports as live is cancelled before the archive.
+                if (session.ExternalRunId is { } runId && !await IsTerminalAsync(call, session.ExternalAgentId, runId, cancellationToken))
+                {
+                    await CursorSessionEnd.CancelRunAsync(api, call, session.ExternalAgentId, runId, cancellationToken);
+                }
+
                 await CursorSessionEnd.ArchiveAsync(api, call, session.ExternalAgentId, cancellationToken);
                 return 0;
             }, cancellationToken);
@@ -152,6 +158,19 @@ public sealed class CursorAgentTransport(
         }
 
         return new AgentSendResult.Sent(null);
+    }
+
+    // A run Cursor no longer knows (404) has nothing left to cancel.
+    private async Task<bool> IsTerminalAsync(CursorCall call, string agentId, string runId, CancellationToken ct)
+    {
+        try
+        {
+            return (await api.GetRunAsync(call, agentId, runId, ct)).Status is "FINISHED" or "ERROR" or "CANCELLED";
+        }
+        catch (CursorApiException gone) when (gone.Status == 404)
+        {
+            return true;
+        }
     }
 
     // A run Cursor no longer knows (404) is not running.
