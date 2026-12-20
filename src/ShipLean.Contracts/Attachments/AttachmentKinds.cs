@@ -10,6 +10,9 @@ public static class AttachmentKinds
     // The stored media types that are a video. Judged by type only, never by the file name.
     public static readonly string[] VideoTypes = ["video/mp4", "video/webm", "video/quicktime"];
 
+    // The stored media types that are a sound a browser plays. Judged by type only, never by the file name.
+    public static readonly string[] AudioTypes = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/wav", "audio/x-wav", "audio/ogg", "audio/webm", "audio/flac"];
+
     public static AttachmentKind Of(string name, string contentType)
     {
         var extension = Path.GetExtension(name);
