@@ -14,6 +14,14 @@ export const ritualsPhoneList: RitualListDto = {
 
 /** ritual-phone: the runs list holds two runs, Friday's open under its row. */
 export const nightlyPhoneRuns: RitualRunsDto = {
-  runs: nightlyRuns.runs.slice(0, 2),
+  // The mock-up cuts Friday's text by hand after "safe updates", with the three dots in the text itself.
+  runs: nightlyRuns.runs.slice(0, 2).map((run, index) =>
+    index === 0
+      ? {
+          ...run,
+          text: '3 packages are behind. I opened pull request #482 with the two safe updates…',
+        }
+      : run,
+  ),
   nextBefore: null,
 };

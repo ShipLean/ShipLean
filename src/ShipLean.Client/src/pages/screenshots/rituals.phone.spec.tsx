@@ -37,7 +37,7 @@ const shots: PhoneShot[] = [
   {
     name: 'rituals-phone',
     route: '/p/SHIP/rituals',
-    height: 670,
+    height: 760,
     reads: { list: ritualsPhoneList },
     ready: async (page) => {
       await expect(page.getByTestId(ids.row)).toHaveCount(ritualsPhoneList.rituals.length);
@@ -46,7 +46,7 @@ const shots: PhoneShot[] = [
   {
     name: 'ritual-phone',
     route: `/p/SHIP/rituals/${nightlyRitualId}?run=${fridayRun.id}`,
-    height: 675,
+    height: 700,
     reads: { ritual: nightlyRitual, runs: nightlyPhoneRuns, run: fridayDetail },
     ready: async (page) => {
       await expect(page.getByTestId(ids.runRow)).toHaveCount(nightlyPhoneRuns.runs.length);
@@ -57,7 +57,7 @@ const shots: PhoneShot[] = [
   {
     name: 'ritual-form-phone',
     route: '/p/SHIP/rituals/new?starter=dependencyCheck',
-    height: 2000,
+    height: 1300,
     reads: { form: { ...ritualFixtures.form, ritual: null } },
     ready: async (page) => {
       await expect(page.getByTestId(ids.formPrompt)).not.toHaveValue('');
@@ -67,7 +67,7 @@ const shots: PhoneShot[] = [
   {
     name: 'ritual-run-question-phone',
     route: `/p/SHIP/rituals/${docsRitualId}?run=${waitingDetail.run.id}`,
-    height: 1100,
+    height: 1000,
     reads: { ritual: docsRitual, runs: docsRuns, run: waitingDetail },
     ready: async (page) => {
       await expect(page.getByTestId(ids.runQuestion)).toBeVisible();
