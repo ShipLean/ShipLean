@@ -482,7 +482,8 @@ public class DemoAssetTransferTests : McpFixture
         var project = await ProjectAsync();
         var path = await UploadLinkAsync(project, NewAsset("Fresh bed"));
 
-        await Should.ThrowAsync<HttpRequestException>(() => Client.PutAsync(path, new BreaksOffContent()));
+        await Should.ThrowAsync<HttpRequestException>(() => Client.PutAsync(path, new BreaksOffContent(_fault.PutEntered, Wait)));
+        _fault.PutEntered.IsCompleted.ShouldBeTrue();
         await WaitUntilGivenBackAsync(path);
         using var retry = await PutAsync(path, Song);
 
@@ -657,7 +658,18 @@ public class DemoAssetTransferTests : McpFixture
     {
         private int _mode;
 
-        public void Reset() => Volatile.Write(ref _mode, 0);
+        private TaskCompletionSource _putEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Completes when a blob put has been entered, which happens after the link was claimed.
+        public Task PutEntered => _putEntered.Task;
+
+        public void NotePutEntered() => _putEntered.TrySetResult();
+
+        public void Reset()
+        {
+            Volatile.Write(ref _mode, 0);
+            _putEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
 
         public void FailNextSaveAfterCommit() => Volatile.Write(ref _mode, 1);
 
@@ -722,6 +734,12 @@ public class DemoAssetTransferTests : McpFixture
     private sealed class FailingBlobStore(IBlobStore inner, SaveThenFail fault) : IBlobStore
     {
         public Task<long> PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)
+        {
+            fault.NotePutEntered();
+            return PutOnceAsync(key, content, contentType, cancellationToken);
+        }
+
+        private Task<long> PutOnceAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)
             => fault.Take(4) ? throw new IOException("The blob store failed.") : inner.PutAsync(key, content, contentType, cancellationToken);
 
         public Task<BlobContent?> GetAsync(string key, CancellationToken cancellationToken) => inner.GetAsync(key, cancellationToken);
@@ -734,12 +752,16 @@ public class DemoAssetTransferTests : McpFixture
     }
 
     // A request that sends some bytes and then breaks off, as a dropped connection does.
-    private sealed class BreaksOffContent : HttpContent
+    // It breaks off only once the server has claimed the link and started storing (entered), so a give-back is what the test waits for.
+    private sealed class BreaksOffContent(Task entered, TimeSpan bound) : HttpContent
     {
         protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
         {
             await stream.WriteAsync(new byte[100]);
             await stream.FlushAsync();
+            using var limit = new CancellationTokenSource();
+            await Task.WhenAny(entered, Task.Delay(bound, limit.Token));
+            await limit.CancelAsync();
             throw new IOException("The client broke off.");
         }
 
