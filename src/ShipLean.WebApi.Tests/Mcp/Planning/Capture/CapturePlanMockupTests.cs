@@ -1,7 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Features.WorkItems;
+using ShipLean.Contracts.Attachments;
+using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Plans;
 using ShipLean.TestSupport.TaskChanges;
@@ -108,5 +114,206 @@ public class CapturePlanMockupTests : McpFixture
 
         reply.IsToolError().ShouldBeTrue();
         Error(reply).GetProperty("field").GetString().ShouldBe("repo");
+    }
+
+    // A Feature as the person would make it, and a file attached to it.
+    private async Task<string> CreateFeatureAsync(string title)
+    {
+        using var scope = Host.Services.CreateScope();
+        var outcome = await scope.ServiceProvider.GetRequiredService<IWorkItemStore>().CreateAsync(
+            new WorkItemCreate(SeedIds.Projects.Ship, WorkItemTypeId.Feature, title, null, null, new WorkItemChanges()) { Goal = "A goal." },
+            WriteOptions.User);
+        return outcome.Written!.Key;
+    }
+
+    private async Task<Guid> AttachAsync(string key, string name, string contentType = "image/png")
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var id = await connection.QuerySingleAsync<Guid>("SELECT id FROM work_item WHERE key = @key", new { key });
+        using var scope = Host.Services.CreateScope();
+        await using var content = new MemoryStream([1, 2, 3]);
+        return (await scope.ServiceProvider.GetRequiredService<IAttachmentStore>().AddAsync(id, name, contentType, content)).Id;
+    }
+
+    private async Task RemoveFileAsync(Guid attachmentId)
+    {
+        using var scope = Host.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IAttachmentStore>().ArchiveAsync(attachmentId);
+    }
+
+    // The plan lands under the Feature, and the first task's brief names the mock-up line.
+    private static (JsonObject Arguments, string Task) PlanOnFeature(string key, string mockupLine, string? repo = Repo)
+    {
+        var (arguments, task) = PlanWithFirstBrief(UiLine + mockupLine + "\n");
+        arguments["feature"] = new JsonObject { ["key"] = key };
+        if (repo is null)
+        {
+            arguments.Remove("repo");
+        }
+        else
+        {
+            arguments["repo"] = repo;
+        }
+        return (arguments, task);
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileOnTheFeature_ShouldPreviewWithoutWarning()
+    {
+        var key = await CreateFeatureAsync("Has a mock-up");
+        await AttachAsync(key, "board.png");
+        var (arguments, _) = PlanOnFeature(key, "Mock-up: `board.png`");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("warnings").GetArrayLength().ShouldBe(0);
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileOnTheFeatureWithoutRepo_ShouldPreviewWithoutWarning()
+    {
+        var key = await CreateFeatureAsync("Has a mock-up, no repo");
+        await AttachAsync(key, "board.png");
+        await AttachAsync(key, "board.html", "text/html");
+        var (arguments, _) = PlanOnFeature(key, "Mock-up: `board.png`, `board.html`", repo: null);
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("warnings").GetArrayLength().ShouldBe(0);
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileOnTheFeatureInAnUnreadableRepo_ShouldPreviewWithoutWarning()
+    {
+        var key = await CreateFeatureAsync("Has a mock-up, repo unreadable");
+        await AttachAsync(key, "board.png");
+        var (arguments, _) = PlanOnFeature(key, "Mock-up: `board.png`", repo: $"github.com/{FakeCodeHost.Secret}");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("warnings").GetArrayLength().ShouldBe(0);
+    }
+
+    [Test]
+    public async Task CapturePlan_MissingMockupFileInAnUnreadableRepo_ShouldBeValidation()
+    {
+        var key = await CreateFeatureAsync("Has a mock-up, repo unreadable, wrong name");
+        await AttachAsync(key, "board.png");
+        var (arguments, task) = PlanOnFeature(key, "Mock-up: `bord.png`", repo: $"github.com/{FakeCodeHost.Secret}");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue();
+        Error(reply).GetProperty("message").GetString()!.ShouldContain($"Task \"{task}\" names the mock-up bord.png, which isn't attached to {key}.");
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileNamedInOtherLetterCase_ShouldPreview()
+    {
+        var key = await CreateFeatureAsync("Has a mock-up in capitals");
+        await AttachAsync(key, "Board.PNG");
+        var (arguments, _) = PlanOnFeature(key, "Mock-up: `board.png`");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileMissingFromTheFeature_ShouldNameItOncePerTask()
+    {
+        var key = await CreateFeatureAsync("Lacks a mock-up");
+        await AttachAsync(key, "board.png");
+        var (arguments, task) = PlanOnFeature(key, "Mock-up: `board.png`, `board-empty.png`, `Board-Empty.png`");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue();
+        Error(reply).GetProperty("field").GetString().ShouldBe("stories[0].tasks[0].brief");
+        var message = Error(reply).GetProperty("message").GetString()!;
+        message.ShouldContain($"Task \"{task}\" names the mock-up board-empty.png, which isn't attached to {key}. Attach it with attach_file, or fix the name.");
+        message.Split("names the mock-up").Length.ShouldBe(2);
+        message.ShouldNotContain("names the mock-up board.png");
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileRemovedFromTheFeature_ShouldBeValidation()
+    {
+        var key = await CreateFeatureAsync("Removed its mock-up");
+        await RemoveFileAsync(await AttachAsync(key, "board.png"));
+        var (arguments, _) = PlanOnFeature(key, "Mock-up: `board.png`");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue();
+        Error(reply).GetProperty("message").GetString()!.ShouldContain("names the mock-up board.png, which isn't attached to");
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileOnAnotherFeature_ShouldBeValidation()
+    {
+        var key = await CreateFeatureAsync("Plans here");
+        var other = await CreateFeatureAsync("Holds the file");
+        await AttachAsync(other, "board.png");
+        var (arguments, _) = PlanOnFeature(key, "Mock-up: `board.png`");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue();
+        Error(reply).GetProperty("message").GetString()!.ShouldContain($"which isn't attached to {key}.");
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupThatIsAPdf_ShouldBeValidation()
+    {
+        var key = await CreateFeatureAsync("Has a pdf");
+        await AttachAsync(key, "board.pdf", "application/pdf");
+        var (arguments, task) = PlanOnFeature(key, "Mock-up: `board.pdf`");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue();
+        Error(reply).GetProperty("message").GetString()!.ShouldContain($"Task \"{task}\" changes UI");
+        Error(reply).GetProperty("message").GetString()!.ShouldContain("names no mock-up");
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileOnANewFeature_ShouldBeValidationToCreateTheFeatureFirst()
+    {
+        var (arguments, task) = PlanWithFirstBrief(UiLine + "Mock-up: `board.png`\n");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue();
+        Error(reply).GetProperty("message").GetString()!.ShouldContain(
+            $"Task \"{task}\" names the mock-up board.png, but the Feature doesn't exist yet. Create it with create_feature, attach the mock-up, and pass its key.");
+    }
+
+    [Test]
+    public async Task CapturePlan_MockupFileOnTheFeatureAndAMissingDesignPath_ShouldBeRefusedForThePathOnly()
+    {
+        var key = await CreateFeatureAsync("Has one of two");
+        await AttachAsync(key, "board.png");
+        var (arguments, task) = PlanOnFeature(key, "Mock-up: `board.png`, `design/screens/board-empty.png`");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue();
+        var message = Error(reply).GetProperty("message").GetString()!;
+        message.ShouldContain($"Task \"{task}\" names design/screens/board-empty.png, which isn't in acme/storefront");
+        message.ShouldNotContain("names the mock-up");
+    }
+
+    [Test]
+    public async Task CapturePlan_UiTaskWithoutMockup_ShouldAskForTheMockupLineBeforeADesignPath()
+    {
+        var (arguments, _) = PlanWithFirstBrief(UiLine);
+
+        var message = Error(await PreviewAsync(arguments)).GetProperty("message").GetString()!;
+
+        message.IndexOf("Mock-up:", StringComparison.Ordinal).ShouldBeLessThan(message.IndexOf("design/", StringComparison.Ordinal));
     }
 }
