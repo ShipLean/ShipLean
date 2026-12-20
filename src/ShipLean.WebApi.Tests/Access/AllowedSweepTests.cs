@@ -2,6 +2,9 @@ using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ShipLean.Application.Features.Backups.Admin;
+using ShipLean.Application.Features.Instance.AgentConnections;
+using ShipLean.Contracts.Agents.Cursor;
+using ShipLean.TestSupport.Cursor;
 using ShipLean.Application.Fakes.Blobs;
 using ShipLean.Contracts.Backups.Dtos;
 using ShipLean.Contracts.Blobs;
@@ -32,6 +35,7 @@ public class AllowedSweepTests : ApiFixture
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         services.AddSingleton<IBlobStore, InMemoryBlobStore>();
+        services.Replace(ServiceDescriptor.Singleton<ICursorAgentsApi>(new FakeCursorApi()));
         InspectionSweepHost.UseFakeSource(services);
         services.RemoveAll<IBackupAdmin>();
         services.AddSingleton<IBackupAdmin>(new FakeBackupAdmin(
@@ -87,6 +91,22 @@ public class AllowedSweepTests : ApiFixture
                 """,
                 new { id, name = $"Sweep {id}", hash = id.ToByteArray() });
         }
+        // cursor-models answers 404 for anything but a live cursor-cloud connection, so the sweep has one, with a key the fake API accepts.
+        await Dapper.SqlMapper.ExecuteAsync(connection,
+            """
+            INSERT INTO agent_connection (id, type, name, receiver_url, signing_secret_protected, signing_secret_last4, callback_token_hash, callback_token_last4,
+                                          created_at, updated_at, cursor, api_key_protected, api_key_last4)
+            VALUES (@id, 'cursor-cloud', @name, 'https://api.cursor.com', @secret, 'xxxx', @hash, 'xxxx', now(), now(), @cursor::jsonb, @protected, 'last')
+            """,
+            new
+            {
+                id = AgentConnectionSweepIds.Cursor,
+                name = $"Sweep {AgentConnectionSweepIds.Cursor}",
+                hash = AgentConnectionSweepIds.Cursor.ToByteArray(),
+                cursor = System.Text.Json.JsonSerializer.Serialize(new CursorConnectionSettings(), System.Text.Json.JsonSerializerOptions.Web),
+                secret = Host.Services.GetRequiredService<AgentConnectionSecrets>().Protect(AgentConnectionSecrets.New()),
+                @protected = Host.Services.GetRequiredService<CursorKeySecrets>().Protect("sweep-cursor-key-last"),
+            });
     }
 
     // The point- and theme-keyed retro routes and the video retry route need real rows: a made-up id is a 404 whether or not access is checked.
