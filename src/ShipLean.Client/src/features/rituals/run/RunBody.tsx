@@ -46,17 +46,18 @@ export function RunBody({
   // comes from the read alone) is shown as it always was: the question and a box.
   const log = session?.activities ?? [];
   const needsInput = run.state === 'needsInput';
-  const openIndex = needsInput
-    ? log.findLastIndex((activity) => activity.type === 'elicitation')
-    : -1;
-  const open = openIndex < 0 ? undefined : log[openIndex];
+  const lastIndex = log.reduce(
+    (found, activity, index) => (activity.type === 'elicitation' ? index : found),
+    -1,
+  );
+  const lastQuestion = lastIndex < 0 ? undefined : log[lastIndex];
+  const open = needsInput ? lastQuestion : undefined;
   const answered =
     open !== undefined &&
-    log.slice(openIndex + 1).some((activity) => activity.type === 'prompt' && !activity.signal);
+    log.slice(lastIndex + 1).some((activity) => activity.type === 'prompt' && !activity.signal);
   const waiting = needsInput && question !== null && !answered;
   // The reply belongs to the session's last question, whatever state the run is in now, so a refusal and the text typed for
   // it outlast the run's move to Working.
-  const lastQuestion = log.findLast((activity) => activity.type === 'elicitation');
   const replying = useRunReply(project.id, ritualId, runId, lastQuestion?.id ?? 'no-question');
   // The question box shows an open question, so the list leaves it out (by its id); an answered one stays in the list.
   const activities =
