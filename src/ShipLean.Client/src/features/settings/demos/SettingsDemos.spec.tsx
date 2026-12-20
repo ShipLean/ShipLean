@@ -3,6 +3,7 @@ import settings from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/proj
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { componentTestIds } from '../../../components/testIds';
 import { demosTestIds as ids } from '../../demos/testIds';
+import { settingsWithAssets } from './assets/ct/assetsData';
 import { SettingsDemosHarness } from './ct/SettingsDemosHarness';
 import { SettingsDemos } from './SettingsDemos';
 
@@ -107,4 +108,36 @@ test('Environment_ShouldExplainItNeverRunsAgainstProduction', async ({ mount, pa
   await expect(page.getByTestId(ids.demoSettingsPanel)).toContainText(
     "How an agent starts a local seeded copy of this project. It's never run against production.",
   );
+});
+
+test('AssetsPanel_ShouldSitBetweenTheBrandAndYouTubePanels', async ({ mount, page }) => {
+  await page.route('**/api/projects/*/demo-settings', (route) => route.fulfill({ json: settings }));
+  await mount(<SettingsDemos project={project} />);
+
+  const panels = page.locator(
+    `[data-testid="${ids.demoBrandPanel}"], [data-testid="${ids.demoAssetsPanel}"], [data-testid="${ids.youtubePanel}"]`,
+  );
+  await expect(panels).toHaveCount(3);
+  const order = await panels.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute('data-testid')),
+  );
+  expect(order).toEqual([ids.demoBrandPanel, ids.demoAssetsPanel, ids.youtubePanel]);
+});
+
+test('AssetsPanel_ShouldShowItsTitleAndHowManyAssetsThereAre', async ({ mount, page }) => {
+  await page.route('**/api/projects/*/demo-settings', (route) =>
+    route.fulfill({ json: settingsWithAssets }),
+  );
+  await mount(<SettingsDemos project={project} />);
+
+  const panel = page.getByTestId(ids.demoAssetsPanel);
+  await expect(panel.getByRole('heading', { name: 'Assets' })).toBeVisible();
+  await expect(panel.locator('header')).toHaveText('Assets8');
+});
+
+test('AssetsPanel_WhenMember_ShouldStillShow', async ({ mount, page }) => {
+  await page.route('**/api/projects/*/demo-settings', (route) => route.fulfill({ json: settings }));
+  await mount(<SettingsDemos project={{ ...project, role: 'member' } as ProjectDto} />);
+
+  await expect(page.getByTestId(ids.demoAssetsPanel).locator('header')).toHaveText('Assets0');
 });

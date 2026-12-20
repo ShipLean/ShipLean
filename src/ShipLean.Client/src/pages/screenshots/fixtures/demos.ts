@@ -6,7 +6,9 @@ import youtubeFailed from '../../../../../ShipLean.TestSupport/DtoFixtures/demos
 import working from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-working.json' with { type: 'json' };
 import settingsDefault from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/project-demo-settings.json' with { type: 'json' };
 import settingsBranded from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/project-demo-settings-branded.json' with { type: 'json' };
+import demoAssets from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/demo-assets.json' with { type: 'json' };
 import type {
+  DemoAssetsDto,
   ProjectDemoSettingsDto,
   SprintDemoDto,
   YouTubeProjectDto,
@@ -206,6 +208,8 @@ export const settingsStates = {
   off: asSettings(settingsDefault),
   /** The project's own logo and tokens, and a connected channel. */
   branded: asSettings(settingsBranded),
+  /** Eight assets, every kind but Other (demo-assets.json), one with a very long name. */
+  withAssets: { ...asSettings(settingsDefault), assets: demoAssets as DemoAssetsDto },
   notConnected: withYouTube({ ...channel, status: 'notConnected', channelTitle: null }),
   pending: withYouTube(channel),
   refused: withYouTube({
