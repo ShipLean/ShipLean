@@ -1,14 +1,17 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Features.Demos.Brand;
 using ShipLean.Application.Features.Demos.Upload;
 using ShipLean.Contracts.Blobs;
 using ShipLean.Contracts.Demos;
+using ShipLean.Contracts.Demos.Assets;
+using ShipLean.TestSupport.Demos;
 
 namespace ShipLean.WebApi.Tests.Demos;
 
-// The six seams behind the demo routes, as small fakes that return or throw what a test sets. DemoEndpointShapeTests registers them, so the routes' final
+// The seams behind the demo routes, as small fakes that return or throw what a test sets. DemoEndpointShapeTests registers them, so the routes' final
 // shapes are pinned over these and never over the stubs. A route whose fake has no reply set fails loudly.
 public sealed class DemoEndpointFakes
 {
@@ -24,6 +27,16 @@ public sealed class DemoEndpointFakes
 
     public DemoUploadsFake Uploads { get; } = new();
 
+    public DemoAssetsFake Assets { get; } = new();
+
+    public DemoAssetFormsFake AssetForms { get; } = new();
+
+    public FakeDemoAssetWrites AssetWrites { get; } = new();
+
+    public FakeDemoAssetFiles AssetFiles { get; } = new();
+
+    public DemoAssetTransfersFake AssetTransfers { get; } = new();
+
     public void Install(IServiceCollection services)
     {
         Register<ISprintDemos>(services, Demos);
@@ -32,6 +45,11 @@ public sealed class DemoEndpointFakes
         Register<IDemoLogoUpload>(services, LogoUpload);
         Register<IDemoLogoDownload>(services, LogoDownload);
         Register<IDemoUploads>(services, Uploads);
+        Register<IDemoAssets>(services, Assets);
+        Register<IDemoAssetForms>(services, AssetForms);
+        Register<IDemoAssetWrites>(services, AssetWrites);
+        Register<IDemoAssetFiles>(services, AssetFiles);
+        Register<IDemoAssetTransfers>(services, AssetTransfers);
     }
 
     public void Clear()
@@ -42,6 +60,11 @@ public sealed class DemoEndpointFakes
         LogoUpload.Clear();
         LogoDownload.Clear();
         Uploads.Clear();
+        Assets.Clear();
+        AssetForms.Clear();
+        AssetWrites.Clear();
+        AssetFiles.Clear();
+        AssetTransfers.Clear();
     }
 
     private static void Register<T>(IServiceCollection services, T fake)
@@ -185,6 +208,75 @@ public sealed class DemoEndpointFakes
         }
 
         public Task<DemoUploadedDto> UploadAsync(string token, HttpRequest request, CancellationToken cancellationToken = default)
+        {
+            LastToken = token;
+            return Task.FromResult(Upload.Take());
+        }
+    }
+    public sealed class DemoAssetsFake : IDemoAssets
+    {
+        public Reply<DemoAssetsDto> List { get; } = new();
+
+        public void Clear() => List.Clear();
+
+        public Task<DemoAssetsDto> ListAsync(Guid projectId, CancellationToken cancellationToken = default) => Task.FromResult(List.Take());
+
+        public Task<IReadOnlyList<DemoAssetFile>> FilesAsync(Guid projectId, DemoAssetKind? kind = null, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException("No demo route lists the files links are made from.");
+    }
+
+    // The page's form: what the route does with it is the real reader's; here a call answers nothing or throws, and the route then lists.
+    public sealed class DemoAssetFormsFake : IDemoAssetForms
+    {
+        public Reply<bool> Add { get; } = new();
+
+        public Reply<bool> Edit { get; } = new();
+
+        public Guid? EditedAsset { get; private set; }
+
+        public void Clear()
+        {
+            Add.Clear();
+            Edit.Clear();
+            EditedAsset = null;
+        }
+
+        public Task AddAsync(Guid projectId, HttpRequest request, CancellationToken cancellationToken = default)
+        {
+            Add.Take();
+            return Task.CompletedTask;
+        }
+
+        public Task EditAsync(Guid projectId, Guid assetId, HttpRequest request, CancellationToken cancellationToken = default)
+        {
+            EditedAsset = assetId;
+            Edit.Take();
+            return Task.CompletedTask;
+        }
+    }
+
+    public sealed class DemoAssetTransfersFake : IDemoAssetTransfers
+    {
+        public Reply<DemoAssetContent> Download { get; } = new();
+
+        public Reply<DemoAssetUploadedDto> Upload { get; } = new();
+
+        public string? LastToken { get; private set; }
+
+        public void Clear()
+        {
+            Download.Clear();
+            Upload.Clear();
+            LastToken = null;
+        }
+
+        public Task<DemoAssetContent> DownloadAsync(string token, HttpRequest request, CancellationToken cancellationToken = default)
+        {
+            LastToken = token;
+            return Task.FromResult(Download.Take());
+        }
+
+        public Task<DemoAssetUploadedDto> UploadAsync(string token, HttpRequest request, CancellationToken cancellationToken = default)
         {
             LastToken = token;
             return Task.FromResult(Upload.Take());

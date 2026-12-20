@@ -68,6 +68,7 @@ The distinct id of an actor is `user:<guid>`, `agent:<authorizationId>` (`agent:
 
 - **No free text, ever.** Never put a title, description, comment, search query, attachment name, project name, state name or user-typed URL into an event. Values are ids, catalogue names, enum-like strings, numbers and booleans. The only places a name can leave the server are the people's names above and `agent_name` / `agent_host`, which identify a client, not content.
 - **Downloads are not streams.** A ranged request (any `Range` header) to a download counts nothing, because a media element always sends ranges and a playing stream would otherwise count once per chunk. A video page open counts once, from `AttachmentVideo.View`; the Download button and other files send no range and count once each. A video or HTML page's failed Markdown read (and an HTML page's failed video read) is still an `attachment.viewed` with outcome `error`, so count `outcome=ok` and read `attachment_kind`. `Attachments.Download` is self-emitted after the file is opened, so a download that fails (not found, cancelled) emits nothing, where it used to emit `attachment.viewed` with outcome `error` or `cancelled`; it takes its surface from the signed-in user like a tracked action, so a phone-app download is `app` to tell page opens from downloads.
+- **Demo asset downloads** follow the same rule: `project_demo.asset_downloaded` counts a file fetched through a download link once, and a ranged request counts nothing. Its `asset_kind` property (`UsageProps.AssetKind`) is the asset's kind only: a person types an asset's name, file name and notes, so none of them is ever a property.
 - Property keys come from `UsageProps` and `AnalyticsProps`, never literals. Values are `string` (200 characters at most), `long`, `double` or `bool`.
 - Never let analytics slow or fail a request: no `await` on delivery in a request path, no exception escapes `Track`.
 - Never log a site key in full (the last 4 characters at most).
@@ -323,6 +324,10 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `project_demo.settings_changed` |  | `ProjectDemoSettings.Put` |
 | `issue_intake.settings_changed` |  | `IssueIntakeSettings.Put` |
 | `project_demo.brand_changed` |  | `DemoBrand.ReplaceLogo`, `DemoBrand.RemoveLogo`, `DemoBrand.PutTokens` |
+| `project_demo.asset_changed` |  | `DemoAssets.Add`, `DemoAssets.Edit`, `DemoAssets.Remove`, `DemoAssets.Restore` (the page's four writes on a project's demo assets) |
+| `project_demo.assets_listed` | `demo_assets` |  |
+| `project_demo.asset_mcp_save_called` | `save_demo_asset` | read next to `project_demo.asset_changed` over the same weeks: an agent's saves against the page's |
+| `project_demo.asset_downloaded` |  | self-emitted by the download link route `DemoAssetDownload.Download` after a successful open, only without a `Range` header, with `asset_kind` (`music`, `voice`, `logo`, `image`, `font`, `clip` or `other`; never the asset's name, file name or notes). Compare with `project_demo.assets_listed` over the same weeks: the share of lists an agent follows with a download. The page's own player and previews (`DemoAssets.Content`) and the upload link (`DemoAssetUpload.Upload`) count nothing |
 | `project_youtube.changed` |  | `YouTube.Check`, `YouTube.Disconnect` |
 | `board.settings_changed` |  | `BoardSettings.Put` |
 | `board.filter_opened` |  | self-emitted: ProjectUsage.BoardFilterOpened (the board's Filter control opened: the sheet on a phone, the bar elsewhere; `level` is the board: `features`, `stories` or `epics`) |
