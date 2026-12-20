@@ -175,6 +175,7 @@ test('projectSettingsSlots_ShouldFrameEveryTabAndHandOverTheThreeContents', () =
     'integrations',
     'demos',
     'inspection',
+    'rituals',
   ] as const) {
     const { settingsDraft } = projectSettingsSlots(project, tab);
     expect(settingsDraft).toMatchObject({ project, tab });
@@ -319,6 +320,10 @@ test('pageRouteIds_ShouldNameTheScreenEachPageReports', () => {
     retroInsights: 'retroInsights',
     meetings: 'meetings',
     meeting: 'meeting',
+    rituals: 'rituals',
+    ritualNew: 'ritualNew',
+    ritual: 'ritual',
+    ritualEdit: 'ritualEdit',
     designOverview: 'designOverview',
     designTokens: 'designTokens',
     designMockups: 'designMockups',
