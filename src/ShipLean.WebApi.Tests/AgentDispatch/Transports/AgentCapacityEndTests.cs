@@ -44,4 +44,27 @@ public class AgentCapacityEndTests : ApiFixture
         (await database.QuerySingleAsync<string>("SELECT status FROM agent_delivery WHERE session_id = @sessionId", new { sessionId })).ShouldBe("failed");
         AgentEndText.For(session.Reason!, session.Detail).ShouldBe($"The agent platform had no room: {Reason}");
     }
+
+    [Test]
+    public async Task RunDue_WhenAFollowUpGetsCapacity_ShouldFailItWithoutRetryAndLeaveTheSessionRunning()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (_, _, sessionId) = await SeamArrange.OpenSessionAsync(database, Api, AgentConnectionTypes.CursorCloud);
+        await database.ExecuteAsync("UPDATE agent_delivery SET status = 'sent', attempts = 1 WHERE session_id = @sessionId", new { sessionId });
+        await database.ExecuteAsync(
+            """
+            INSERT INTO agent_delivery (id, session_id, seq, action, body, next_attempt_at, status, created_at)
+            VALUES (@id, @sessionId, 2, 'prompted', '{"action":"prompted"}'::jsonb, now() - interval '1 minute', 'pending', now())
+            """,
+            new { id = Guid.NewGuid(), sessionId });
+        var deliverer = Host.Services.GetRequiredService<AgentDeliverer>();
+
+        await deliverer.RunDueAsync(CancellationToken.None);
+        await deliverer.RunDueAsync(CancellationToken.None);
+
+        var follow = await database.QuerySingleAsync<(string Status, int Attempts)>("SELECT status, attempts FROM agent_delivery WHERE session_id = @sessionId AND seq = 2", new { sessionId });
+        follow.ShouldBe(("failed", 1));
+        _cursor.Sent.Count(r => r.SessionId == sessionId && r.Action == "prompted").ShouldBe(1);
+        (await database.QuerySingleAsync<string>("SELECT state FROM agent_session WHERE id = @sessionId", new { sessionId })).ShouldBe("submitted");
+    }
 }

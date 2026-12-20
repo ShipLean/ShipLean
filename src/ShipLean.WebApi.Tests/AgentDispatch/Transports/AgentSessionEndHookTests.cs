@@ -95,6 +95,35 @@ public class AgentSessionEndHookTests : ApiFixture
         (await database.QuerySingleAsync<bool>("SELECT end_hook_at IS NOT NULL FROM agent_session WHERE id = @sessionId", new { sessionId })).ShouldBeTrue();
     }
 
+    [Test]
+    public async Task Notify_WhenTheHookTimesOut_ShouldNotThrowToTheCaller()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (arranged, _, sessionId) = await OpenSessionAsync(database);
+        _hooks.FailNext(new TaskCanceledException("The hook timed out."));
+
+        await ReportAsync(arranged, sessionId, "response", "Done.");
+
+        HooksOf(sessionId).ShouldHaveSingleItem();
+        (await database.QuerySingleAsync<string>("SELECT state FROM agent_session WHERE id = @sessionId", new { sessionId })).ShouldBe("completed");
+    }
+
+    [Test]
+    public async Task Sweep_WhenTheFirstHookTimesOut_ShouldStillHookBothStaleSessions()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (_, _, first) = await OpenSessionAsync(database);
+        var (_, _, second) = await OpenSessionAsync(database);
+        await GoSilentAsync(database, first);
+        await GoSilentAsync(database, second);
+        _hooks.FailNext(new TaskCanceledException("The hook timed out."));
+
+        await Host.Services.GetRequiredService<AgentStaleSweeper>().SweepAsync(CancellationToken.None);
+
+        HooksOf(first).Count.ShouldBe(1);
+        HooksOf(second).Count.ShouldBe(1);
+    }
+
     private async Task<(AgentDispatchArrange Arranged, Guid ItemId, Guid SessionId)> OpenSessionAsync(NpgsqlConnection database)
     {
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api);

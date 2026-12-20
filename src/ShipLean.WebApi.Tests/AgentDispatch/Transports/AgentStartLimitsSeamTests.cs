@@ -47,6 +47,22 @@ public class AgentStartLimitsSeamTests : ApiFixture
     }
 
     [Test]
+    public async Task Availability_WhenTheItemHasALiveSessionAndTheLimitIsFull_ShouldAnswerLiveSession()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var arranged = await AgentDispatchArrange.CreateAsync(database, Api);
+        var item = await arranged.CreateItemAsync(Api);
+        using var started = await Api.PostJsonAsync($"api/work-items/{item.Id}/agent-session");
+        started.StatusCode.ShouldBe(HttpStatusCode.OK, await started.Content.ReadAsStringAsync());
+        _limits.Fill(arranged.Project.Id);
+
+        using var response = await Api.GetAsync($"api/work-items/{item.Id}/agent-session/availability");
+
+        var availability = JsonSerializer.Deserialize<AgentStartAvailabilityDto>(await response.Content.ReadAsStringAsync(), Wire)!;
+        availability.Reason.ShouldBe(AgentStartBlock.LiveSession);
+    }
+
+    [Test]
     public async Task Start_WhenTheLimitAnswersNull_ShouldOpenASession()
     {
         await using var database = await OpenDatabaseAsync();

@@ -71,12 +71,26 @@ public sealed class AgentSessionNotifier(
                 new { sessionId, now = time.GetUtcNow() }));
             if (claimed is not null)
             {
-                await endHooks.Value.SessionEndedAsync(claimed, CancellationToken.None);
+                await CallHookAsync(claimed);
             }
         }
         catch (Exception failed) when (failed is not OperationCanceledException)
         {
-            logger.LogError(failed, "The end hook of agent session {SessionId} failed", sessionId);
+            logger.LogError(failed, "Could not claim the end hook of agent session {SessionId}", sessionId);
+        }
+    }
+
+    // A hook's failure is never thrown to the caller that ended the session, whatever it is: a hook's own timeout is a TaskCanceledException,
+    // and the hook gets no token of the caller's, so a cancellation here is the hook's, not the caller's.
+    private async Task CallHookAsync(AgentEndedSession claimed)
+    {
+        try
+        {
+            await endHooks.Value.SessionEndedAsync(claimed, CancellationToken.None);
+        }
+        catch (Exception failed)
+        {
+            logger.LogError(failed, "The end hook of agent session {SessionId} failed", claimed.SessionId);
         }
     }
 
