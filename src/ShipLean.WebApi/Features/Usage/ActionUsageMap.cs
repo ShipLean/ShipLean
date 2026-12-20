@@ -117,6 +117,7 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.ProjectDemoSettingsChanged), "ProjectDemoSettings.Put");
         Add(ActionUsage.Track(UsageEventNames.IssueIntakeSettingsChanged), "IssueIntakeSettings.Put");
         Add(ActionUsage.Track(UsageEventNames.ProjectDemoBrandChanged), "DemoBrand.ReplaceLogo", "DemoBrand.RemoveLogo", "DemoBrand.PutTokens");
+        Add(ActionUsage.Track(UsageEventNames.ProjectDemoAssetChanged), "DemoAssets.Add", "DemoAssets.Edit", "DemoAssets.Remove", "DemoAssets.Restore");
         Add(ActionUsage.Track(UsageEventNames.ProjectYouTubeChanged), "YouTube.Check", "YouTube.Disconnect");
         Add(ActionUsage.Track(UsageEventNames.InstanceSettingsChanged), "Instance.PutSettings");
         Add(ActionUsage.Track(UsageEventNames.InstanceIntegrationsChanged), "Integrations.Put");
@@ -235,6 +236,8 @@ public static class ActionUsageMap
         Add(ActionUsage.Untracked("Only builds Google's consent address; nothing changes until the callback and the check, and the check is counted by YouTube.Check."), "YouTube.Start");
         Add(ActionUsage.Untracked("Anonymous browser redirect from Google with no session of its own; the connection it stores is counted by YouTube.Check when the person confirms it."), "YouTube.Callback");
         Add(ActionUsage.Untracked("Anonymous, token-authenticated download of the project's logo for the agent making a demo; the demo's creation is counted by SprintDemo.Create."), "DemoLogoDownload.Download");
+        Add(ActionUsage.Untracked("Anonymous, token-authenticated download of a demo asset's file: the download counts itself as project_demo.asset_downloaded, once, only without a Range header."), "DemoAssetDownload.Download");
+        Add(ActionUsage.Untracked("Anonymous, one-time upload token: the link's issue is counted by the save tool's own event, project_demo.asset_mcp_save_called."), "DemoAssetUpload.Upload");
         Add(ActionUsage.Untracked("Anonymous, signature-authenticated webhook: counted as a system event where it is handled."), "Webhooks.GitHub", "Webhooks.GitLab");
         Add(ActionUsage.Untracked("The item detail view loads the item by key (ProjectWorkItems.ByKey), which is the one that counts; tracking both would count a view twice."), "WorkItems.Get");
         Add(
@@ -274,6 +277,7 @@ public static class ActionUsageMap
             "ProjectCreation.FirstSprint",
             "ProjectForecast.Get",
             "ProjectDemoSettings.Get",
+            "DemoAssets.Content",
             "Projects.ByKey",
             "Projects.Get",
             "Projects.List",

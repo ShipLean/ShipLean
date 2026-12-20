@@ -211,6 +211,10 @@ public static class UsageEventNames
     public const string ProjectDemoSettingsChanged = "project_demo.settings_changed";
     public const string IssueIntakeSettingsChanged = "issue_intake.settings_changed";
     public const string ProjectDemoBrandChanged = "project_demo.brand_changed";
+    public const string ProjectDemoAssetChanged = "project_demo.asset_changed";
+    public const string ProjectDemoAssetsListed = "project_demo.assets_listed";
+    public const string ProjectDemoAssetMcpSaveCalled = "project_demo.asset_mcp_save_called";
+    public const string ProjectDemoAssetDownloaded = "project_demo.asset_downloaded";
     public const string ProjectYouTubeChanged = "project_youtube.changed";
     public const string BackupSettingsSaved = "backup.settings_saved";
     public const string BackupConnectionTested = "backup.connection_tested";

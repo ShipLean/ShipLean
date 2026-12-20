@@ -27,6 +27,8 @@ public static class RouteAllowList
         new("PUT", "api/uploads/video/thumbnail", "An agent's curl has no session; the one-time URL token in the query is the proof, and every token that is not live is 404."),
         new("POST", "api/uploads/agent-log", "An agent's curl has no session; the one-use URL token in the query is the proof, and every token that is not live is 404."),
         new("GET", "api/downloads/demo-logo", "An agent's curl has no session; the project-logo URL token in the query is the proof, and every token that is not live is 404."),
+        new("GET", "api/downloads/demo-asset", "An agent's curl has no session; the demo-asset URL token in the query is the proof, and every token that is not live is 404."),
+        new("PUT", "api/uploads/demo-asset", "An agent's curl has no session; the one-time URL token in the query is the proof, and every token that is not live is 404."),
         new("GET", "api/youtube/callback", "Google's browser comes back with no session of its own; the service validates the signed state, the signed-in user and their Admin role, and a signed-out caller is redirected with youtube=error and nothing stored."),
         new("POST", "api/webhooks/github", "GitHub delivers pull request events with no session; the shared secret's signature is the proof, and the endpoint is 404 while its secret is unset."),
         new("POST", "api/auth/device-sessions/exchange", "The phone app has no session yet: the single-use code and its PKCE verifier are the proof; anything else is 400 Sign-in expired.", Body: """{"code":"sweep-code","verifier":"sweep-verifier"}"""),
