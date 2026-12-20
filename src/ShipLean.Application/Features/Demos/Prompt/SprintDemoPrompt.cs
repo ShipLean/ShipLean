@@ -77,7 +77,7 @@ public sealed partial class SprintDemoPrompt : ISprintDemoPrompt
         }
         var svg = InText(brand.LogoSvg ?? ReadResource(DefaultLogoResource));
         var reason = brand.LogoFallbackReason is null ? string.Empty : InText(brand.LogoFallbackReason) + " Repeat this in your closing comment.\n\n";
-        return reason + "The default logo, as SVG. Save it as `logo.svg`. If Inter isn't installed on this machine its wordmark falls back to a system font; say so in your closing comment.\n\n"
+        return reason + "The default logo, as SVG. Save it as `logo.svg`.\n\n"
                + Fenced(svg.Trim(), "svg");
     }
 

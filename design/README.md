@@ -294,7 +294,7 @@ The brand assets are kept with the website in [ShipLean/shiplean.app](https://gi
 |---|---|
 | `logo/shiplean-mark-light.svg` | The mark on light backgrounds: gradient square, white boat. |
 | `logo/shiplean-mark-dark.svg` | The mark on dark backgrounds: mint-to-cyan gradient, navy boat. |
-| `logo/shiplean-logo-on-light.svg`, `logo/shiplean-logo-on-dark.svg` | The mark with the **ShipLean** wordmark. The wordmark is live SVG text in Inter 700, so it needs Inter installed; outline it before sending it to print. |
+| `logo/shiplean-logo-on-light.svg`, `logo/shiplean-logo-on-dark.svg` | The mark with the **ShipLean** wordmark. The wordmark is Inter 700 drawn as outlines, so it needs no font. |
 | `logo/shiplean-mark-mono.svg` | The boat alone in `currentColor`, for one-colour use. |
 | `logo/shiplean-avatar-mark.png` | 512×512 PNG of the light mark, for avatars. |
 | `logo/favicon.svg` | One file that switches between the light and dark mark with the visitor's theme. `src/ShipLean.Client/public/favicon.svg` is a copy. |
