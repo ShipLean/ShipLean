@@ -165,7 +165,7 @@ function RitualRow({
       <td className={`${cell} min-w-0 touch:col-start-1 touch:row-start-1`}>
         <Link
           data-testid={ritualsTestIds.rowName}
-          className={`font-semibold [overflow-wrap:anywhere] hover:underline ${focusRing} ${ritual.enabled ? 'text-ink' : 'text-ink-muted'}`}
+          className={`font-semibold [overflow-wrap:anywhere] hover:underline touch:inline-flex touch:min-h-(--touch-target) touch:items-center ${focusRing} ${ritual.enabled ? 'text-ink' : 'text-ink-muted'}`}
           to={ritualPath}
         >
           {ritual.name}
@@ -210,7 +210,7 @@ function RitualRow({
                 { key: project.key, ritualId: ritual.id },
                 { run: lastRun.id },
               )}
-              className={`flex-none rounded-full ${focusRing}`}
+              className={`flex-none rounded-full touch:inline-flex touch:min-h-(--touch-target) touch:items-center ${focusRing}`}
             >
               <RunStateChip state={lastRun.state} />
             </Link>
