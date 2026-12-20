@@ -9,6 +9,7 @@ internal static class AgentSessionModes
     public const string Propose = "propose";
     public const string Demo = "demo";
     public const string Design = "design";
+    public const string Ritual = "ritual";
 
     public static string ToWire(AgentSessionMode mode) => mode switch
     {
@@ -16,6 +17,7 @@ internal static class AgentSessionModes
         AgentSessionMode.Propose => Propose,
         AgentSessionMode.Demo => Demo,
         AgentSessionMode.Design => Design,
+        AgentSessionMode.Ritual => Ritual,
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown agent session mode."),
     };
 }
