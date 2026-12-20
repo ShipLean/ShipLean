@@ -46,3 +46,27 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+// docs/mobile.md rule 13: every field and select is at least --touch-target (32 px) high on a phone, and the rail uses the
+// ritual page's rail sizes (12 px text; design/ship-2676-rituals.html `.rail`).
+test('RitualForm_OnAPhone_ShouldGiveEveryFieldAndSelectTheTouchTargetHeightAndTheRailTwelvePixelText', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  await stubRituals(page);
+  await mount(<RitualFormHarness ritualId={saved.id} />, {
+    hooksConfig: { route: `/p/SHIP/rituals/${saved.id}/edit` },
+  });
+  await expect(page.getByTestId(ids.previewNextRun)).toHaveCount(5);
+
+  for (const id of [ids.formName, ids.scheduleKind, ids.scheduleTime, ids.formConnection]) {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    expect(box.height, id).toBeGreaterThanOrEqual(32);
+  }
+  const textSizes = await page
+    .getByTestId(ids.railRunsAs)
+    .evaluate((rail) => [...rail.querySelectorAll('p')].map((p) => getComputedStyle(p).fontSize));
+  expect(new Set(textSizes)).toEqual(new Set(['12px']));
+  await expect(page.getByTestId(ids.previewText)).toHaveCSS('font-size', '12px');
+});
