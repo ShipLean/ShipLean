@@ -259,7 +259,7 @@ public sealed class AgentSessionStarter(
             return body;
         }
 
-        input = input with { Item = input.Item with { Attachments = input.Item.Attachments?.Select(a => a with { Text = null }).ToList() } };
+        input = input with { Item = input.RequiredItem with { Attachments = input.RequiredItem.Attachments?.Select(a => a with { Text = null }).ToList() } };
         body = Serialize(input);
         if (Size(body) <= MaxBodyBytes || input.Comments.Count == 0)
         {

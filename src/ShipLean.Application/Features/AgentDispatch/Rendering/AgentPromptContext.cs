@@ -11,7 +11,7 @@ internal static class AgentPromptContext
     public static string Render(AgentContextInput input)
     {
         var xml = new StringBuilder();
-        var item = input.Item;
+        var item = input.RequiredItem;
         xml.Append("<issue identifier=\"").Append(AgentXml.Escape(item.Key)).Append("\">\n");
         xml.Append("  <title>").Append(AgentXml.Escape(item.Title)).Append("</title>\n");
         xml.Append("  <description>").Append(AgentXml.Escape(AgentDescription.WithCriteria(item.Description, item.Criteria))).Append("</description>\n");
@@ -72,7 +72,7 @@ internal static class AgentPromptContext
     // Type, state (the move that fired the session when there is one, else the current state), assignee, sprint and points; each only when known.
     private static void AppendDetails(StringBuilder xml, AgentContextInput input)
     {
-        var item = input.Item;
+        var item = input.RequiredItem;
         if (!string.IsNullOrEmpty(item.Type))
         {
             xml.Append("  <type>").Append(AgentXml.Escape(item.Type)).Append("</type>\n");
