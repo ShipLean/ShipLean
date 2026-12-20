@@ -9,6 +9,8 @@ public sealed class InstanceAgentsScreen(IPage page)
 
     public ILocator Row(string name) => Rows.Filter(new LocatorFilterOptions { Has = page.GetByTestId(SettingsTestIds.AgentsName).Filter(new LocatorFilterOptions { HasText = name }) });
 
+    public ILocator Panel => page.GetByTestId(SettingsTestIds.AgentsPanel);
+
     public ILocator Add => page.GetByTestId(SettingsTestIds.AgentsAdd);
 
     public ILocator TypeLinear => page.GetByTestId(SettingsTestIds.AgentsTypeLinear);
@@ -44,6 +46,8 @@ public sealed class InstanceAgentsScreen(IPage page)
     public ILocator FormSave => page.GetByTestId(SettingsTestIds.AgentsFormSave);
 
     public ILocator FieldError => page.GetByTestId(SettingsTestIds.AgentsFieldError);
+
+    public static ILocator Edit(ILocator row) => row.GetByTestId(SettingsTestIds.AgentsEdit);
 
     public static ILocator TypeBadge(ILocator row) => row.GetByTestId(SettingsTestIds.AgentsTypeBadge);
 
