@@ -71,7 +71,7 @@ public static class CursorJson
     }
 
     public static IReadOnlyList<CursorModel> ReadModels(string json)
-        => [.. (Parse(json)["models"] as JsonArray ?? throw new JsonException("The models answer has no models list.")).Select(model => new CursorModel(Required(model!, "id"), Required(model!, "name")))];
+        => [.. (Parse(json)["models"] as JsonArray ?? throw new JsonException("The models answer has no models list.")).Select(model => ReadModel(model))];
 
     // An SSE event's data is a JSON object with a text and, on a status event, a status.
     public static CursorRunEvent ReadRunEvent(SseMessage message)
@@ -79,6 +79,9 @@ public static class CursorJson
         var node = Parse(message.Data);
         return new CursorRunEvent(message.Event, node["text"]?.GetValue<string>(), node["status"]?.GetValue<string>());
     }
+
+    private static CursorModel ReadModel(JsonNode? model)
+        => model is null ? throw new JsonException("The models list has an empty entry.") : new CursorModel(Required(model, "id"), Required(model, "name"));
 
     private static JsonObject RepoNode(CursorRepo repo)
     {

@@ -9,14 +9,21 @@ namespace ShipLean.Application.Features.AgentDispatch.Cursor;
 
 // Cursor's Cloud Agents API over the named HttpClient `cursor-api`. Every non-2xx answer, an unreachable server, a timeout and an answer
 // that cannot be read throw CursorApiException, classified by ICursorRefusals; the exception's message leaves the body out and its Body
-// is scrubbed. A run's stream is read with ResponseHeadersRead, resumes from Last-Event-ID after a dropped connection (a bounded number of
-// times) and, when it ends without a terminal status event, asks for the run once and yields its status.
-public sealed class CursorAgentsHttpApi(IHttpClientFactory clients, ICursorRefusals refusals) : ICursorAgentsApi
+// is scrubbed. A run's stream is read with ResponseHeadersRead and resumes from Last-Event-ID, after a short wait, when the connection drops,
+// goes 90 seconds without bytes, or closes while the run is still going; consecutive failures are bounded and any event resets the count.
+// A stream that closes cleanly asks for the run once: a terminal status (FINISHED, ERROR, CANCELLED) is yielded and ends it.
+public sealed class CursorAgentsHttpApi(IHttpClientFactory clients, ICursorRefusals refusals, TimeProvider time) : ICursorAgentsApi
 {
     public const int MaxReconnects = 3;
 
-    private const string Running = "RUNNING";
+    public static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(90);
+    public static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(1);
+
     private const string StatusKind = "status";
+    private const int MaxErrorBodyChars = 65536;
+    private const string UnreadableText = "Cursor's answer could not be read.";
+
+    private static readonly HashSet<string> TerminalStatuses = new(["FINISHED", "ERROR", "CANCELLED"], StringComparer.Ordinal);
 
     public async Task<CursorSubToken> MintSubTokenAsync(CursorCall call, string email, CancellationToken ct = default)
         => await SendAsync(call, HttpMethod.Post, "/v1/sub-tokens", CursorJson.SubTokenRequest(email), CursorJson.ReadSubToken, ct);
@@ -49,44 +56,45 @@ public sealed class CursorAgentsHttpApi(IHttpClientFactory clients, ICursorRefus
     {
         var path = $"/v1/agents/{Escape(agentId)}/runs/{Escape(runId)}/stream";
         string? lastId = null;
-        var reconnects = 0;
+        var drops = 0;
         while (true)
         {
+            if (drops > 0)
+            {
+                await Task.Delay(ReconnectDelay, time, ct);
+            }
+
             using var response = await OpenStreamAsync(call, path, lastId, ct);
+            using var idle = new CancellationTokenSource(IdleTimeout, time);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, idle.Token);
+            await using var body = await ReadStreamAsync(response, ct);
+            idle.CancelAfter(IdleTimeout);
+            await using var messages = CursorSse.ReadAsync(body, () => idle.CancelAfter(IdleTimeout), linked.Token).GetAsyncEnumerator(linked.Token);
             var terminal = false;
             var dropped = false;
-            await using var body = await response.Content.ReadAsStreamAsync(ct);
-            var messages = CursorSse.ReadAsync(body, ct).GetAsyncEnumerator(ct);
-            await using (messages)
+            while (!terminal)
             {
-                while (!terminal)
+                SseMessage message;
+                try
                 {
-                    SseMessage message;
-                    try
+                    if (!await messages.MoveNextAsync())
                     {
-                        if (!await messages.MoveNextAsync())
-                        {
-                            break;
-                        }
-
-                        message = messages.Current;
-                    }
-                    catch (IOException) when (!ct.IsCancellationRequested)
-                    {
-                        dropped = true;
-                        break;
-                    }
-                    catch (HttpRequestException) when (!ct.IsCancellationRequested)
-                    {
-                        dropped = true;
                         break;
                     }
 
-                    lastId = message.Id ?? lastId;
-                    var runEvent = ReadEvent(message);
-                    terminal = runEvent is { Kind: StatusKind, Status: not null and not Running };
-                    yield return runEvent;
+                    message = messages.Current;
                 }
+                catch (Exception lost) when (!ct.IsCancellationRequested && lost is IOException or HttpRequestException or OperationCanceledException)
+                {
+                    dropped = true;
+                    break;
+                }
+
+                drops = 0;
+                lastId = message.Id ?? lastId;
+                var runEvent = ReadEvent(message);
+                terminal = runEvent is { Kind: StatusKind, Status: { } status } && TerminalStatuses.Contains(status);
+                yield return runEvent;
             }
 
             if (terminal)
@@ -94,20 +102,33 @@ public sealed class CursorAgentsHttpApi(IHttpClientFactory clients, ICursorRefus
                 yield break;
             }
 
-            if (dropped)
+            if (!dropped)
             {
-                reconnects++;
-                if (reconnects > MaxReconnects)
+                var run = await GetRunAsync(call, agentId, runId, ct);
+                if (TerminalStatuses.Contains(run.Status))
                 {
-                    throw Refused(null, string.Empty);
+                    yield return new CursorRunEvent(StatusKind, null, run.Status);
+                    yield break;
                 }
-
-                continue;
             }
 
-            var run = await GetRunAsync(call, agentId, runId, ct);
-            yield return new CursorRunEvent(StatusKind, null, run.Status);
-            yield break;
+            drops++;
+            if (drops > MaxReconnects)
+            {
+                throw Refused(null, string.Empty, "The Cursor stream kept closing before the run ended.");
+            }
+        }
+    }
+
+    private async Task<Stream> ReadStreamAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            return await response.Content.ReadAsStreamAsync(ct);
+        }
+        catch (IOException)
+        {
+            throw Refused(null, string.Empty);
         }
     }
 
@@ -127,14 +148,23 @@ public sealed class CursorAgentsHttpApi(IHttpClientFactory clients, ICursorRefus
     {
         using var request = NewRequest(call, method, path, json);
         using var response = await SendRawAsync(request, HttpCompletionOption.ResponseContentRead, ct);
-        var text = await response.Content.ReadAsStringAsync(ct);
+        string text;
+        try
+        {
+            text = await response.Content.ReadAsStringAsync(ct);
+        }
+        catch (IOException)
+        {
+            throw Refused(null, string.Empty);
+        }
+
         try
         {
             return read(text);
         }
         catch (Exception unreadable) when (unreadable is JsonException or FormatException or InvalidOperationException)
         {
-            throw Refused((int)response.StatusCode, string.Empty);
+            throw Refused((int)response.StatusCode, string.Empty, UnreadableText);
         }
     }
 
@@ -163,13 +193,30 @@ public sealed class CursorAgentsHttpApi(IHttpClientFactory clients, ICursorRefus
 
         using (response)
         {
-            var body = await response.Content.ReadAsStringAsync(ct);
-            throw Refused((int)response.StatusCode, body);
+            var status = (int)response.StatusCode;
+            throw Refused(status, await ReadErrorBodyAsync(response, status, ct));
         }
     }
 
-    private CursorApiException Refused(int? status, string body)
-        => new(status, AgentErrorText.Scrub(body) ?? string.Empty, refusals.Classify(status, body));
+    // At most MaxErrorBodyChars of the body: an error answer is never worth more.
+    private async Task<string> ReadErrorBodyAsync(HttpResponseMessage response, int status, CancellationToken ct)
+    {
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var buffer = new char[MaxErrorBodyChars];
+            var count = await reader.ReadBlockAsync(buffer, ct);
+            return new string(buffer, 0, count);
+        }
+        catch (IOException)
+        {
+            throw Refused(status, string.Empty);
+        }
+    }
+
+    private CursorApiException Refused(int? status, string body, string? message = null)
+        => new(status, AgentErrorText.Scrub(body) ?? string.Empty, refusals.Classify(status, body), message);
 
     private CursorRunEvent ReadEvent(SseMessage message)
     {
@@ -179,7 +226,7 @@ public sealed class CursorAgentsHttpApi(IHttpClientFactory clients, ICursorRefus
         }
         catch (Exception unreadable) when (unreadable is JsonException or FormatException or InvalidOperationException)
         {
-            throw Refused(null, string.Empty);
+            throw Refused(null, string.Empty, UnreadableText);
         }
     }
 
