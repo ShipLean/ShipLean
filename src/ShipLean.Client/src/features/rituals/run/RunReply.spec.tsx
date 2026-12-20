@@ -312,3 +312,43 @@ test('RunReply_WhenTheRunChangesWithTextInTheBox_ShouldNotCarryTheTextToTheOther
   await toggle.click();
   await expect(box(page)).toHaveValue('');
 });
+
+test('RunReply_WhenTheNextQuestionComesWhileTheFirstAnswerIsOnItsWay_ShouldSendTheNewAnswerAndKeepItWhenTheFirstOneLands', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const stub = await stubRun(page, waitingWith([first]));
+  const releaseFirst = stub.hold('reply');
+  await mount(<RitualRunHarness canManage />, route);
+  await box(page).fill('yes, 3.2 is out');
+  await send(page).click();
+  await expect.poll(() => stub.calls('/reply').length).toBe(1);
+
+  // The answer is still held when a read brings the next question: its box is empty and on.
+  const releaseSecond = stub.hold('reply');
+  stub.setRun(waitingWith([first, elicitation(3, 'Which branch?')], 'Which branch?'));
+  await page.getByTestId(runHarnessIds.refetch).click();
+  await expect(page.getByTestId(ids.runQuestion)).toContainText('Which branch?');
+  await expect(box(page)).toBeEnabled();
+  await expect(box(page)).toHaveValue('');
+  await box(page).fill('main');
+  await send(page).dblclick();
+
+  await expect.poll(() => stub.calls('/reply').length).toBe(2);
+  expect(stub.calls('/reply')[1].body).toEqual({ text: 'main' });
+
+  // The first answer lands, and the read it causes comes back: what is typed and the state of the second are as they were.
+  const reads = stub.reads().length;
+  releaseFirst();
+  await expect.poll(() => stub.reads().length).toBeGreaterThan(reads);
+  await expect(box(page)).toHaveValue('main');
+  await expect(box(page)).toBeDisabled();
+  await expect(send(page)).toBeDisabled();
+  await expect(page.getByTestId(ids.runQuestion)).toContainText('Which branch?');
+  expect(stub.calls('/reply')).toHaveLength(2);
+
+  releaseSecond();
+  await expect.poll(() => stub.reads().length).toBeGreaterThan(reads + 1);
+  await expect(box(page)).toHaveValue('');
+});

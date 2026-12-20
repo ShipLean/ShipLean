@@ -18,8 +18,9 @@ export function useRunReply(
   const reply = useReplyToRun(projectId, ritualId, runId);
   const text = draft.key === questionKey ? draft.text : '';
   const setText = (value: string) => setDraft({ key: questionKey, text: value });
-  // A second click lands before React shows isPending.
-  const sending = useRef(false);
+  // A second click lands before React shows isPending. The guard belongs to a question: when the next one arrives while an
+  // answer is on its way, reset() drops that answer's callbacks, so nothing would ever clear a flag that is the same for all.
+  const sending = useRef<string | null>(null);
   // A refusal belongs to the question it was for.
   const { reset } = reply;
   useEffect(() => {
@@ -29,16 +30,17 @@ export function useRunReply(
   const taken = sentFor === questionKey;
   const send = () => {
     const answer = text.trim();
-    if (answer === '' || reply.isPending || taken || sending.current) return;
-    sending.current = true;
+    if (answer === '' || reply.isPending || taken || sending.current === questionKey) return;
     const key = questionKey;
+    sending.current = key;
     reply.mutate(answer, {
       onSuccess: () => {
         setSentFor(key);
-        setText('');
+        // Only what was typed for this question: the text for a later one stays.
+        setDraft((current) => (current.key === key ? { key, text: '' } : current));
       },
       onSettled: () => {
-        sending.current = false;
+        if (sending.current === key) sending.current = null;
       },
     });
   };
