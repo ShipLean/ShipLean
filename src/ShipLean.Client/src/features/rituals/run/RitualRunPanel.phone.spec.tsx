@@ -70,6 +70,8 @@ test('RunStop_WhenAskedOnAPhone_ShouldFillTheScreenAndCancelWithTheCloseButton',
 
   await page.getByTestId(ids.runPanel).getByTestId(ids.runStop).click();
   await expect(page.getByTestId(componentTestIds.dialog)).toBeVisible();
+  const confirm = (await page.getByTestId(ids.runStopConfirm).boundingBox())!;
+  expect(confirm.height).toBeGreaterThanOrEqual(32);
   await page.getByTestId(touchTestIds.dialogClose).click();
   await expect(page.getByTestId(componentTestIds.dialog)).toHaveCount(0);
   expect(stub.calls('/stop')).toHaveLength(0);

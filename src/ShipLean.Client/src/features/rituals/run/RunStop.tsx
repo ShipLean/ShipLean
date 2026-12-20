@@ -32,7 +32,7 @@ export function RunStop({ stopping, onStop }: { stopping: boolean; onStop: () =>
             <button
               type="button"
               data-testid={ids.runStopConfirm}
-              className="btn-danger-ghost ml-auto"
+              className="btn-danger-ghost ml-auto touch:min-h-(--touch-target)"
               onClick={() => {
                 setAsking(false);
                 onStop();
