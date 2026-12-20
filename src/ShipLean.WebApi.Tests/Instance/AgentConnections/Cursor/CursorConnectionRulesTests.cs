@@ -45,14 +45,87 @@ public class CursorConnectionRulesTests : CursorAdminFixture
         field.ShouldBe("cursor.agentOrigin");
     }
 
-    [TestCase("-leading-dash")]
-    [TestCase("pool/with/slash")]
+    [TestCase("bad\u0007bell")]
+    [TestCase("tab\tpool")]
     [TestCase("a very long pool name that goes on and on and on and on and on and on and on and on and on and on and on and on")]
-    public async Task Create_WhenPoolNameIsMalformed_ShouldBlameThePoolField(string pool)
+    public async Task Create_WhenPoolNameIsTooLongOrHasControlCharacters_ShouldBlameThePoolField(string pool)
     {
         var field = await RefusedFieldAsync(Body($"Pool {Guid.NewGuid():N}", NewKey(), new CursorConnectionSettings(Pool: pool)));
 
         field.ShouldBe("cursor.pool");
+    }
+
+    [TestCase("-leading-dash")]
+    [TestCase("team/eu:pool 1")]
+    public async Task Create_WhenPoolNameHasOrdinaryPunctuation_ShouldBeSaved(string pool)
+    {
+        var connection = await CreatedAsync(Body($"Pool ok {Guid.NewGuid():N}", NewKey(), new CursorConnectionSettings(Pool: pool)));
+
+        connection.Cursor!.Pool.ShouldBe(pool);
+    }
+
+    [TestCase("https://api.cursor.com/v1")]
+    [TestCase("https://api.cursor.com/?x=1")]
+    public async Task Create_WhenApiOriginHasAPathOrQuery_ShouldBlameTheApiOriginField(string origin)
+    {
+        var field = await RefusedFieldAsync(Body($"Origin path {Guid.NewGuid():N}", NewKey(), new CursorConnectionSettings(ApiOrigin: origin)));
+
+        field.ShouldBe("cursor.apiOrigin");
+    }
+
+    [TestCase("https://shiplean.example.com/mcp")]
+    [TestCase("https://shiplean.example.com/?x=1")]
+    public async Task Create_WhenAgentOriginHasAPathOrQuery_ShouldBlameTheAgentOriginField(string origin)
+    {
+        var field = await RefusedFieldAsync(Body($"Agent path {Guid.NewGuid():N}", NewKey(), new CursorConnectionSettings(AgentOrigin: origin)));
+
+        field.ShouldBe("cursor.agentOrigin");
+    }
+
+    [Test]
+    public async Task Create_WhenOriginsEndInASlash_ShouldBeSaved()
+    {
+        var connection = await CreatedAsync(Body($"Slash {Guid.NewGuid():N}", NewKey(), new CursorConnectionSettings(ApiOrigin: "https://api.cursor.com/", AgentOrigin: "https://shiplean.example.com/")));
+
+        connection.ReceiverUrl.ShouldBe("https://api.cursor.com/");
+    }
+
+    [Test]
+    public async Task Update_WhenTheApiOriginChangesAndKeyIsNull_ShouldBlameApiKeyAndKeepTheRow()
+    {
+        var key = NewKey();
+        var created = await CreatedAsync(Body($"Origin move {Guid.NewGuid():N}", key));
+
+        using var response = await Api.PutJsonAsync($"{AgentConnectionsWire.Route}/{created.Id}",
+            Body(created.Name, null, new CursorConnectionSettings(ApiOrigin: "https://elsewhere.example.com")));
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Field.ShouldBe("apiKey");
+        (await AgentConnectionsWire.GetAsync(Host, created.Id))!.ReceiverUrl.ShouldBe(created.ReceiverUrl);
+        CallsWith(nameof(ICursorAgentsApi.ListModelsAsync), key).ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task Update_WhenTheApiOriginChangesWithANewKey_ShouldCheckTheKeyAtTheNewOrigin()
+    {
+        var created = await CreatedAsync(Body($"Origin move key {Guid.NewGuid():N}", NewKey()));
+        var fresh = NewKey();
+
+        using var response = await Api.PutJsonAsync($"{AgentConnectionsWire.Route}/{created.Id}",
+            Body(created.Name, fresh, new CursorConnectionSettings(ApiOrigin: "https://elsewhere.example.com")));
+        var (updated, _) = await AgentConnectionsWire.ReadAsync<AgentConnectionDto>(response);
+
+        updated.ReceiverUrl.ShouldBe("https://elsewhere.example.com");
+        CallsWith(nameof(ICursorAgentsApi.ListModelsAsync), fresh).ShouldHaveSingleItem().Call.ApiOrigin.ShouldBe("https://elsewhere.example.com");
+    }
+
+    [Test]
+    public async Task Update_WhenACursorTypeIsSentToARelayRow_ShouldBlameTheTypeField()
+    {
+        var relay = await AgentConnectionsWire.CreateAsync(Api, $"Relay retype {Guid.NewGuid():N}");
+
+        using var response = await Api.PutJsonAsync($"{AgentConnectionsWire.Route}/{relay.Connection.Id}", Body(relay.Connection.Name, NewKey()));
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Field.ShouldBe("type");
     }
 
     [Test]
@@ -111,10 +184,10 @@ public class CursorConnectionRulesTests : CursorAdminFixture
         var created = await CreatedAsync(Body($"Edit {Guid.NewGuid():N}", key));
 
         using var response = await Api.PutJsonAsync($"{AgentConnectionsWire.Route}/{created.Id}",
-            Body(created.Name, null, new CursorConnectionSettings(ApiOrigin: "http://localhost:9555", Pool: "night-pool", MaxLiveSessionsPerProject: 9)));
+            Body(created.Name, null, new CursorConnectionSettings(Pool: "night-pool", MaxLiveSessionsPerProject: 9)));
         var (updated, _) = await AgentConnectionsWire.ReadAsync<AgentConnectionDto>(response);
 
-        updated.ReceiverUrl.ShouldBe("http://localhost:9555");
+        updated.ReceiverUrl.ShouldBe(created.ReceiverUrl);
         updated.Cursor!.Pool.ShouldBe("night-pool");
         updated.ApiKeyLast4.ShouldBe(key[^4..]);
         (await AgentConnectionsWire.GetAsync(Host, created.Id))!.ApiKey.ShouldBe(key);

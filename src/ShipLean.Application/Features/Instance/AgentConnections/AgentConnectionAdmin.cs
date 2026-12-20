@@ -52,13 +52,13 @@ public sealed class AgentConnectionAdmin(NpgsqlDataSource dataSource, AgentConne
         var name = Name(body.Name);
         var settings = CursorConnectionRules.Settings(body.Cursor);
         var key = CursorConnectionRules.Key(body.ApiKey, required: true)!;
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await RequireFreeNameAsync(connection, name, null, cancellationToken);
         await RequireAcceptedKeyAsync(settings, key, cancellationToken);
         var secret = AgentConnectionSecrets.New();
         var token = AgentConnectionSecrets.New();
         var id = Guid.CreateVersion7();
         var now = clock.GetUtcNow();
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await RequireFreeNameAsync(connection, name, null, cancellationToken);
         await WriteNamedAsync(connection, new CommandDefinition(
             """
             INSERT INTO agent_connection (id, type, name, receiver_url, signing_secret_protected, signing_secret_last4, callback_token_hash, callback_token_last4,
@@ -98,7 +98,8 @@ public sealed class AgentConnectionAdmin(NpgsqlDataSource dataSource, AgentConne
     }
 
     // Edit a cursor-cloud connection: the settings and the API origin, and the key only when a new one is sent (null keeps the saved one).
-    // A new key is checked against Cursor first; nothing is written when Cursor refuses it.
+    // A new key is checked against Cursor first; nothing is written when Cursor refuses it. An edit sends the whole cursor object (a missing one means
+    // the defaults), and changing the API origin needs the key again, so the saved key is never sent to an address the admin has just chosen.
     private async Task<AgentConnectionDto> UpdateCursorAsync(NpgsqlConnection connection, AgentConnectionDto current, AgentConnectionPut? body, CancellationToken cancellationToken)
     {
         if (current.ArchivedAt is not null)
@@ -109,6 +110,10 @@ public sealed class AgentConnectionAdmin(NpgsqlDataSource dataSource, AgentConne
         var settings = CursorConnectionRules.Settings(body?.Cursor);
         var key = CursorConnectionRules.Key(body?.ApiKey, required: false);
         await RequireFreeNameAsync(connection, name, current.Id, cancellationToken);
+        if (key is null && settings.ApiOrigin != current.ReceiverUrl)
+        {
+            throw ApiException.Validation("Enter the API key again to change the API origin.", "apiKey");
+        }
         if (key is not null)
         {
             await RequireAcceptedKeyAsync(settings, key, cancellationToken);
@@ -140,15 +145,13 @@ public sealed class AgentConnectionAdmin(NpgsqlDataSource dataSource, AgentConne
         }
         catch (CursorApiException refused) when (refused.Kind == CursorRefusalKind.Auth)
         {
-            throw ApiException.Validation("Cursor refused this key. Use an API key from your Cursor team that has the agent scope.", "apiKey");
+            throw ApiException.Validation("Cursor refused this key: it has no agent scope. Create one with the agent scope in Cursor's team settings.", "apiKey");
         }
         catch (CursorApiException failed)
         {
-            throw ApiException.Validation(
-                failed.Status is { } status
-                    ? $"Cursor could not check this key (it answered {status}). Try again in a moment."
-                    : "Cursor could not be reached to check this key. Check the API origin, then try again.",
-                "apiKey");
+            throw failed.Status is { } status
+                ? ApiException.Validation($"Cursor could not check this key (it answered {status}). Try again in a moment.", "apiKey")
+                : ApiException.Validation("Cursor could not be reached to check this key. Check the API origin, then try again.", "cursor.apiOrigin");
         }
     }
 

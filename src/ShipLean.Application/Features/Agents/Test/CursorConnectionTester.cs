@@ -38,7 +38,7 @@ public sealed class CursorConnectionTester(ICursorAgentsApi api, NpgsqlDataSourc
             catch (CursorApiException refused)
             {
                 return Failed(refused, started, refused.Kind is CursorRefusalKind.Auth or CursorRefusalKind.Other
-                    ? $"{email} must be an active member of the Cursor team, and the connection's key must have the agent scope."
+                    ? $"Cursor refused a token for {email}: they must be an active member of the Cursor team, and the key must have the agent scope."
                     : Unanswered(refused, "mint a token for you"));
             }
         }

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using ShipLean.Contracts.Agents.Cursor;
 using ShipLean.Contracts.Errors;
 
@@ -6,7 +5,7 @@ namespace ShipLean.Application.Features.Instance.AgentConnections;
 
 // What a cursor-cloud connection must satisfy before it is saved: the settings (origins, pool, model, cap) and the shape of the key.
 // Whether Cursor accepts the key is a separate check, made against Cursor itself (AgentConnectionAdmin).
-public static partial class CursorConnectionRules
+public static class CursorConnectionRules
 {
     public const int MinKeyLength = 8;
     public const int MaxKeyLength = 500;
@@ -49,7 +48,7 @@ public static partial class CursorConnectionRules
             : key;
     }
 
-    // https, or http on localhost; no credentials or fragment.
+    // https, or http on localhost; no credentials, query or fragment, and no path (the paths are added to it).
     private static string Origin(string? value, string field, string label)
     {
         var text = value?.Trim() ?? string.Empty;
@@ -57,16 +56,18 @@ public static partial class CursorConnectionRules
             && Uri.TryCreate(text, UriKind.Absolute, out var uri)
             && uri.UserInfo.Length == 0
             && uri.Fragment.Length == 0
+            && uri.Query.Length == 0
+            && uri.AbsolutePath == "/"
             && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback));
-        return ok ? text : throw ApiException.Validation($"{label} must be an https address, or an http address on localhost, with no credentials.", field);
+        return ok ? text : throw ApiException.Validation($"{label} must be an https address, or an http address on localhost, with no credentials, path or query.", field);
     }
 
     private static string? Pool(string? value)
     {
         var pool = Blank(value);
-        return pool is null || PoolName().IsMatch(pool)
+        return pool is null || (pool.Length <= MaxPoolLength && !pool.Any(char.IsControl))
             ? pool
-            : throw ApiException.Validation($"A pool name starts with a letter or digit and has at most {MaxPoolLength} letters, digits, spaces, dots, dashes and underscores.", "cursor.pool");
+            : throw ApiException.Validation($"A pool name has at most {MaxPoolLength} characters and no control characters.", "cursor.pool");
     }
 
     private static string? Model(string? value)
@@ -78,7 +79,4 @@ public static partial class CursorConnectionRules
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._ -]{0,99}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
-    private static partial Regex PoolName();
 }

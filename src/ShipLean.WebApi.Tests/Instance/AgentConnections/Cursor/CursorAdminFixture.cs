@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Agents.Cursor;
 using ShipLean.TestSupport.Cursor;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Logging;
 
 namespace ShipLean.WebApi.Tests.Instance.AgentConnections.Cursor;
 
@@ -13,7 +15,15 @@ public abstract class CursorAdminFixture : ApiFixture
 {
     protected FakeCursorApi FakeCursor { get; } = new();
 
-    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.Replace(ServiceDescriptor.Singleton<ICursorAgentsApi>(FakeCursor));
+    // The host's logger, so a test can read every line the app wrote while it handled the key.
+    protected RecordedLogs Logs { get; } = new();
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.Replace(ServiceDescriptor.Singleton<ICursorAgentsApi>(FakeCursor));
+        services.RemoveAll<ILoggerFactory>();
+        services.AddSingleton<ILoggerFactory>(Logs);
+    };
 
     [SetUp]
     public void AcceptEveryKey()

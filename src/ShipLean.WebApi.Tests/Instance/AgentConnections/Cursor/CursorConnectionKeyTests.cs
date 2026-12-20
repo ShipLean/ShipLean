@@ -64,6 +64,31 @@ public class CursorConnectionKeyTests : CursorAdminFixture
     }
 
     [Test]
+    public async Task Create_WhenCursorCannotBeReached_ShouldBlameTheApiOrigin()
+    {
+        var name = $"Unreachable {Guid.NewGuid():N}";
+        FakeCursor.Script(nameof(ICursorAgentsApi.ListModelsAsync), new CursorApiException(null, "no route", CursorRefusalKind.Transient));
+
+        using var response = await Api.PostJsonAsync(AgentConnectionsWire.Route, Body(name, NewKey()));
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Field.ShouldBe("cursor.apiOrigin");
+        (await CountNamedAsync(name)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Create_WhenTheNameIsTaken_ShouldNotCallCursor()
+    {
+        var name = $"Taken {Guid.NewGuid():N}";
+        await CreatedAsync(name, NewKey());
+        var key = NewKey();
+
+        using var response = await Api.PostJsonAsync(AgentConnectionsWire.Route, Body(name, key));
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Field.ShouldBe("name");
+        CallsWith(nameof(ICursorAgentsApi.ListModelsAsync), key).ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task Update_WhenANewKeyIsSent_ShouldCheckItAndReplaceTheSavedOne()
     {
         var created = await CreatedAsync($"Rotate {Guid.NewGuid():N}", NewKey());
