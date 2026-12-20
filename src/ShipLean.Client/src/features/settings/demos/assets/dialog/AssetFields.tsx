@@ -80,50 +80,52 @@ export function AssetFields({
 
   return (
     <>
-      <div className="min-w-0">
-        <label className={label} htmlFor={`${base}-name`}>
-          Name
-        </label>
-        <input
-          id={`${base}-name`}
-          ref={register('name')}
-          data-testid={ids.demoAssetName}
-          className={control}
-          value={values.name}
-          maxLength={NAME_LIMIT}
-          disabled={locked}
-          aria-invalid={invalid('name')}
-          aria-describedby={described('name')}
-          onChange={(event) => onChange({ name: event.target.value })}
-        />
-        <FieldError id={errorId('name')} testId={ids.demoAssetNameError}>
-          {under('name')}
-        </FieldError>
-      </div>
-      <div className="min-w-0">
-        <label className={label} htmlFor={`${base}-kind`}>
-          Kind
-        </label>
-        <select
-          id={`${base}-kind`}
-          ref={register('kind')}
-          data-testid={ids.demoAssetKind}
-          className={control}
-          value={values.kind}
-          disabled={locked}
-          aria-invalid={invalid('kind')}
-          aria-describedby={described('kind')}
-          onChange={(event) => onChange({ kind: event.target.value as DemoAssetKind })}
-        >
-          {DEMO_ASSET_KINDS.map((kind) => (
-            <option key={kind} value={kind}>
-              {KIND_LABELS[kind]}
-            </option>
-          ))}
-        </select>
-        <FieldError id={errorId('kind')} testId={ids.demoAssetError}>
-          {under('kind')}
-        </FieldError>
+      <div className="grid grid-cols-[minmax(0,1fr)_130px] gap-3 touch:grid-cols-1">
+        <div className="min-w-0">
+          <label className={label} htmlFor={`${base}-name`}>
+            Name
+          </label>
+          <input
+            id={`${base}-name`}
+            ref={register('name')}
+            data-testid={ids.demoAssetName}
+            className={control}
+            value={values.name}
+            maxLength={NAME_LIMIT}
+            disabled={locked}
+            aria-invalid={invalid('name')}
+            aria-describedby={described('name')}
+            onChange={(event) => onChange({ name: event.target.value })}
+          />
+          <FieldError id={errorId('name')} testId={ids.demoAssetNameError}>
+            {under('name')}
+          </FieldError>
+        </div>
+        <div className="min-w-0">
+          <label className={label} htmlFor={`${base}-kind`}>
+            Kind
+          </label>
+          <select
+            id={`${base}-kind`}
+            ref={register('kind')}
+            data-testid={ids.demoAssetKind}
+            className={control}
+            value={values.kind}
+            disabled={locked}
+            aria-invalid={invalid('kind')}
+            aria-describedby={described('kind')}
+            onChange={(event) => onChange({ kind: event.target.value as DemoAssetKind })}
+          >
+            {DEMO_ASSET_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {KIND_LABELS[kind]}
+              </option>
+            ))}
+          </select>
+          <FieldError id={errorId('kind')} testId={ids.demoAssetError}>
+            {under('kind')}
+          </FieldError>
+        </div>
       </div>
       <div className="min-w-0">
         <label className={label} htmlFor={`${base}-when`}>
