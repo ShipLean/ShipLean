@@ -61,6 +61,7 @@ export type DraftField =
   | 'repoBaseBranch'
   | 'holidayCountry'
   | 'designReviewEnabled'
+  | 'ritualsEnabled'
   | `bugSeverityWeight-${SeverityKey}`
   | 'velocityWindow'
   | 'velocityOverride'

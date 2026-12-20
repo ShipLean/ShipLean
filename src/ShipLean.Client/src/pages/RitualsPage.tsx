@@ -23,19 +23,9 @@ function RitualsBody({ project }: { project: ProjectDto }) {
   const off = isRitualsDisabled(useRituals(project.id).error);
   if (off) return <RitualsDisabled />;
   return (
-    <>
-      <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 data-testid={ritualsTestIds.pageTitle} className="page-title m-0">
-          Rituals
-        </h1>
-        <span
-          data-testid={ritualsTestIds.pageSubtitle}
-          className="text-[length:var(--text-md)] text-ink-muted"
-        >
-          Prompts an agent runs on a schedule
-        </span>
-      </div>
+    // The list's header bar runs edge to edge over the page's 16px gutter (design/screens/rituals.light.png).
+    <div className="-m-4">
       <RitualsList {...ritualsList} />
-    </>
+    </div>
   );
 }

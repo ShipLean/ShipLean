@@ -154,6 +154,27 @@ for (const { route, heading, body } of ritualHeadings) {
   });
 }
 
+// The new ritual page asks the form's read to find a turned-off project (the form needs it anyway), never the whole list.
+test('RitualNew_WhenOpened_ShouldNotReadTheList', async ({ mount, page }) => {
+  await stubProjectApi(page);
+  const { requests } = await stubRituals(page);
+  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/rituals/new' } });
+  await expect(page.getByTestId(ritualsTestIds.form)).toBeAttached();
+  await expect
+    .poll(() => requests.map((r) => `${r.method} ${r.url}`))
+    .toEqual(['GET /api/projects/id-SHIP/rituals/form']);
+});
+
+test('RitualEdit_WhenOpened_ShouldAskTheFormNotTheRitual', async ({ mount, page }) => {
+  await stubProjectApi(page);
+  const { requests } = await stubRituals(page);
+  await mount(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritualId}/edit` } });
+  await expect(page.getByTestId(ritualsTestIds.form)).toBeAttached();
+  await expect
+    .poll(() => requests.map((r) => `${r.method} ${r.url}`))
+    .toEqual([`GET /api/projects/id-SHIP/rituals/form?ritualId=${ritualId}`]);
+});
+
 test('Rituals_WhenListOpened_ShouldMountTheListSlotAndNoDisabledMessage', async ({
   mount,
   page,

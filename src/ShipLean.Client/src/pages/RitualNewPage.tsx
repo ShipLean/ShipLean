@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { RitualForm } from '../features/rituals/form/RitualForm';
 import { RitualsDisabled } from '../features/rituals/RitualsDisabled';
-import { type RitualStarterId, useRituals } from '../features/rituals/ritualQueries';
+import { type RitualStarterId, useRitualForm } from '../features/rituals/ritualQueries';
 import { isRitualsDisabled } from '../features/rituals/ritualsErrors';
 import { ritualsTestIds } from '../features/rituals/testIds';
 import { pageRouteIds } from './pageRouteIds';
@@ -15,7 +15,8 @@ const starters: readonly RitualStarterId[] = [
   'backlogTidy',
 ];
 
-// A new ritual (design/screens/ritual-form.light.png). ?starter= opens the form with one of the starter prompts.
+// A new ritual (design/screens/ritual-form.light.png). ?starter= opens the form with one of the starter prompts. The page asks
+// the form's own read to find rituals_disabled, so it is one request, not two.
 export function RitualNewPage() {
   const [params] = useSearchParams();
   const starter = starters.find((id) => id === params.get('starter'));
@@ -33,13 +34,13 @@ function RitualNewBody({
   project: ProjectDto;
   starter: RitualStarterId | undefined;
 }) {
-  const off = isRitualsDisabled(useRituals(project.id).error);
+  const off = isRitualsDisabled(useRitualForm(project.id, undefined).error);
   if (off) return <RitualsDisabled />;
   const { ritualForm } = ritualFormSlots(project, undefined, starter);
   return (
-    <>
-      <h1 className="page-title mb-4">New ritual</h1>
+    // The form's header bar and rail run edge to edge over the page's 16px gutter (design/screens/ritual-form.light.png).
+    <div className="-m-4">
       <RitualForm {...ritualForm} />
-    </>
+    </div>
   );
 }

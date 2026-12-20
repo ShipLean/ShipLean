@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { RitualForm } from '../features/rituals/form/RitualForm';
 import { RitualsDisabled } from '../features/rituals/RitualsDisabled';
-import { useRitual } from '../features/rituals/ritualQueries';
+import { useRitualForm } from '../features/rituals/ritualQueries';
 import { isRitualNotFound, isRitualsDisabled } from '../features/rituals/ritualsErrors';
 import { ritualsTestIds } from '../features/rituals/testIds';
 import { NotFoundState } from './NotFoundState';
@@ -10,7 +10,7 @@ import { pageRouteIds } from './pageRouteIds';
 import { ProjectScreen } from './ProjectScreen';
 import { ritualFormSlots } from './ritualsSlots';
 
-// A ritual's form. The page adds the turned-off message and the not-found state; the form renders whatever the load state.
+// A ritual's form. The page asks the form's own read, so it is one request, and adds the turned-off message and the not-found state; the form renders whatever the load state.
 export function RitualEditPage() {
   const { ritualId = '' } = useParams();
   return (
@@ -21,14 +21,13 @@ export function RitualEditPage() {
 }
 
 function RitualEditBody({ project, ritualId }: { project: ProjectDto; ritualId: string }) {
-  const error = useRitual(project.id, ritualId).error;
+  const error = useRitualForm(project.id, ritualId).error;
   if (isRitualsDisabled(error)) return <RitualsDisabled />;
   if (isRitualNotFound(error)) return <NotFoundState />;
   const { ritualForm } = ritualFormSlots(project, ritualId, undefined);
   return (
-    <>
-      <h1 className="page-title mb-4">Edit ritual</h1>
+    <div className="-m-4">
       <RitualForm {...ritualForm} />
-    </>
+    </div>
   );
 }

@@ -10,8 +10,7 @@ import { NotFoundState } from './NotFoundState';
 import { pageRouteIds } from './pageRouteIds';
 import { ProjectScreen } from './ProjectScreen';
 
-// One ritual and its runs (design/screens/ritual.light.png). The open run is in ?run=. The page adds the ritual's name as
-// the heading, the turned-off message and the not-found state; the body renders whatever the load state.
+// One ritual and its runs (design/screens/ritual.light.png). The open run is in ?run=. The page adds the turned-off message and the not-found state; the body renders whatever the load state.
 export function RitualPage() {
   const { ritualId = '' } = useParams();
   return (
@@ -29,12 +28,8 @@ function RitualBody({ project, ritualId }: { project: ProjectDto; ritualId: stri
   if (isRitualNotFound(ritual.error)) return <NotFoundState />;
   const runId = params.get('run') ?? undefined;
   return (
-    <>
-      {ritual.data === undefined ? null : (
-        <h1 data-testid={ritualsTestIds.pageTitle} className="page-title mb-4 break-words">
-          {ritual.data.name}
-        </h1>
-      )}
+    // The header bar and the rail run edge to edge over the page's 16px gutter (design/screens/ritual.light.png).
+    <div className="-m-4">
       <RitualPageBody
         project={project}
         ritualId={ritualId}
@@ -45,6 +40,6 @@ function RitualBody({ project, ritualId }: { project: ProjectDto; ritualId: stri
           })
         }
       />
-    </>
+    </div>
   );
 }
