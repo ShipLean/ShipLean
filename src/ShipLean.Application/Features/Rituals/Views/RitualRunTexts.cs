@@ -46,7 +46,8 @@ internal static class RitualRunTexts
 
     public static RitualRunTrigger Trigger(RitualRunRow run) => run.Trigger == "manual" ? RitualRunTrigger.Manual : RitualRunTrigger.Schedule;
 
-    public static bool StartedLate(RitualRunRow run) => run.ScheduledFor is { } due && run.CreatedAt - due > LateAfter;
+    // Only a run that started can have started late: a skipped or blocked one is written when a node claims it, whenever that was.
+    public static bool StartedLate(RitualRunRow run) => run.Outcome == "started" && run.ScheduledFor is { } due && run.CreatedAt - due > LateAfter;
 
     public static bool NeedsAttention(RitualRunRow run) => State(run) is RitualRunState.Failed or RitualRunState.Stale or RitualRunState.Blocked;
 

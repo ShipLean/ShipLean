@@ -24,8 +24,12 @@ public class RitualRunStateTextTests : RitualViewsFixture
     private static Task<(Guid RunId, Guid SessionId)> StartedAsync(NpgsqlConnection c, Guid ritual, Arranged p, string state)
         => RitualSeeds.InsertStartedRunAsync(c, ritual, p.ConnectionId, state, scheduledFor: Due, createdAt: Due);
 
-    private static Task<Guid> NotStartedAsync(NpgsqlConnection c, Guid ritual, string outcome, string reason, int? missedCount = null, int? limit = null, Guid? actsAs = null)
-        => RitualSeeds.InsertRunAsync(c, ritual, outcome, reason, scheduledFor: Due, createdAt: Due, missedCount: missedCount, lateLimitMinutes: limit, actsAs: actsAs);
+    // A run that did not start is written when a node claims it, which is after its due time for a missed one: 7 h 10 min later is 09:10 in Bangkok.
+    private static Task<Guid> NotStartedAsync(NpgsqlConnection c, Guid ritual, string outcome, string reason, int? missedCount = null, int? limit = null, Guid? actsAs = null, TimeSpan? writtenAfter = null)
+        => RitualSeeds.InsertRunAsync(c, ritual, outcome, reason, scheduledFor: Due, createdAt: Due + (writtenAfter ?? TimeSpan.Zero), missedCount: missedCount, lateLimitMinutes: limit, actsAs: actsAs);
+
+    private static readonly TimeSpan Missed = TimeSpan.FromHours(7) + TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan TenMinutes = TimeSpan.FromMinutes(10);
 
     private static IEnumerable<StateCase> Cases()
     {
@@ -74,13 +78,15 @@ public class RitualRunStateTextTests : RitualViewsFixture
             await AddStopDeliveryAsync(c, session, "Priya Shah");
         });
         yield return new("skipped, still running", "skipped", "stillRunning", "The last run was still going.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "stillRunning"));
+        yield return new("skipped, still running, written 10 minutes late", "skipped", "stillRunning", "The last run was still going.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "stillRunning", writtenAfter: TenMinutes));
         yield return new("skipped, waiting", "skipped", "waitingForAnswer", "The last run was waiting for an answer.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "waitingForAnswer"));
-        yield return new("skipped, missed, 6 hours", "skipped", "missed", "ShipLean was down until 02:00, past the 6-hour limit for a late start.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "missed", 1, 360));
-        yield return new("skipped, missed, 30 minutes", "skipped", "missed", "ShipLean was down until 02:00, past the 30-minute limit for a late start.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "missed", 1, 30));
-        yield return new("skipped, missed, 90 minutes", "skipped", "missed", "ShipLean was down until 02:00, past the 90-minute limit for a late start.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "missed", 1, 90));
-        yield return new("skipped, several missed", "skipped", "missed", "3 runs were missed while ShipLean was down.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "missed", 3, 360));
+        yield return new("skipped, missed, 6 hours", "skipped", "missed", "ShipLean was down until 09:10, past the 6-hour limit for a late start.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "missed", 1, 360, writtenAfter: Missed));
+        yield return new("skipped, missed, 30 minutes", "skipped", "missed", "ShipLean was down until 09:10, past the 30-minute limit for a late start.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "missed", 1, 30, writtenAfter: Missed));
+        yield return new("skipped, missed, 90 minutes", "skipped", "missed", "ShipLean was down until 09:10, past the 90-minute limit for a late start.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "missed", 1, 90, writtenAfter: Missed));
+        yield return new("skipped, several missed", "skipped", "missed", "3 runs were missed while ShipLean was down.", async (c, r, _) => await NotStartedAsync(c, r, "skipped", "missed", 3, 360, writtenAfter: Missed));
         yield return new("blocked, no connection", "blocked", "noConnection", "This project has no agent connection. Choose one in the project's General settings.", async (c, r, _) => await NotStartedAsync(c, r, "blocked", "noConnection"));
         yield return new("blocked, no repository", "blocked", "noRepository", "This project has no repository. Add its URL in the project's General settings.", async (c, r, _) => await NotStartedAsync(c, r, "blocked", "noRepository"));
+        yield return new("blocked, no connection, written 10 minutes late", "blocked", "noConnection", "This project has no agent connection. Choose one in the project's General settings.", async (c, r, _) => await NotStartedAsync(c, r, "blocked", "noConnection", writtenAfter: TenMinutes));
         yield return new("blocked, rituals off", "blocked", "ritualsOff", "Rituals was turned off.", async (c, r, _) => await NotStartedAsync(c, r, "blocked", "ritualsOff"));
         yield return new("blocked, actor left", "blocked", "actorLeft", "Sam Rivera left the project. Save the ritual to run it as you.", async (c, r, _) => await NotStartedAsync(c, r, "blocked", "actorLeft", actsAs: SeedIds.Users.Sam));
     }
@@ -119,8 +125,8 @@ public class RitualRunStateTextTests : RitualViewsFixture
 
         var run = await OnlyRunAsync(project, (c, r) => state.Arrange(c, r, project));
 
-        (run["state"]!.GetValue<string>(), run["reason"]?.GetValue<string>(), run["text"]!.GetValue<string>())
-            .ShouldBe((state.State, state.Reason, state.Text.Replace("{connection}", project.ConnectionName, StringComparison.Ordinal)));
+        (run["state"]!.GetValue<string>(), run["reason"]?.GetValue<string>(), run["text"]!.GetValue<string>(), run["startedByLabel"]!.GetValue<string>())
+            .ShouldBe((state.State, state.Reason, state.Text.Replace("{connection}", project.ConnectionName, StringComparison.Ordinal), "Schedule"));
     }
 
     [Test]
