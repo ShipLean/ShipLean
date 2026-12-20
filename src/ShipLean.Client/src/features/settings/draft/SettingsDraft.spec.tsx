@@ -605,8 +605,5 @@ test('SettingsDraft_WhenRitualsTabOpened_ShouldShowItsPanelWithTheSavedSettings'
   });
   await expect(view.getByTestId(ids.tabRituals)).toHaveAttribute('aria-current', 'page');
   await expect(view.getByTestId(ritualsTestIds.settingsPanel)).toBeAttached();
-  await expect(view.getByTestId(ritualsTestIds.settingsPanel)).toHaveAttribute(
-    'data-saved-enabled',
-    'false',
-  );
+  await expect(view.getByTestId(ritualsTestIds.settingsEnabled)).not.toBeChecked();
 });
