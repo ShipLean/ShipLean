@@ -34,6 +34,7 @@ export function summary(key: string, name: string, memberCount = 3): ProjectSumm
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
   };
 }
 
