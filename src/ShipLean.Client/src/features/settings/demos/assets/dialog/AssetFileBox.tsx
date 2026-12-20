@@ -1,8 +1,8 @@
-import type { DragEvent } from 'react';
+import { useId, type DragEvent } from 'react';
 import { demosTestIds as ids } from '../../../../demos/testIds';
 import { formatSize } from '../../../../workItem/side/fileSize';
 import type { RegisterField } from './AssetFields';
-import { progressText } from './uploadText';
+import { progressText, type UploadProgress } from './uploadText';
 
 export interface FileBoxProps {
   /** The name and size of what will be saved; null on Add before a file is chosen. */
@@ -12,8 +12,12 @@ export interface FileBoxProps {
   addedLabel: string | null;
   /** The refusal for this file: the box turns red and shows it. */
   error: string | null;
-  /** The bytes sent so far, while an upload runs. */
-  progress: { sent: number; total: number } | null;
+  /** The bytes sent so far, while an upload runs; null when there is no bar to draw. */
+  progress: UploadProgress | null;
+  /** A file is being sent: the box offers Cancel instead of the chooser. */
+  uploading: boolean;
+  /** Anything is busy (a save without a file, a remove, an upload): the chooser is off and a drop is ignored. */
+  locked: boolean;
   /** Every byte is sent and the server has not answered yet. */
   saving: boolean;
   /** The first word of the button that opens the chooser: Choose a file, Choose another, Replace file. */
@@ -25,13 +29,13 @@ export interface FileBoxProps {
 
 /** The file part of the dialog: choose or drop a file, see it, watch it upload, and cancel. */
 export function AssetFileBox(props: FileBoxProps) {
-  const { fileName, error, progress, saving } = props;
-  const uploading = progress !== null;
+  const { fileName, error, progress, saving, uploading, locked } = props;
+  const errorId = useId();
 
   const drop = (event: DragEvent) => {
     event.preventDefault();
     const file = event.dataTransfer.files[0];
-    if (!uploading && file !== undefined) props.onPick(file);
+    if (!locked && file !== undefined) props.onPick(file);
   };
 
   const sizeLine =
@@ -78,13 +82,20 @@ export function AssetFileBox(props: FileBoxProps) {
             Cancel
           </button>
         ) : (
-          <label className="btn relative col-start-2 row-span-2 row-start-1 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-signal">
+          <label
+            className={`btn relative col-start-2 row-span-2 row-start-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-signal ${
+              locked ? 'opacity-50' : 'cursor-pointer'
+            }`}
+          >
             {props.buttonLabel}
             <input
               ref={props.register('file')}
               type="file"
               className="sr-only"
               data-testid={ids.demoAssetFile}
+              disabled={locked}
+              aria-invalid={error === null ? undefined : true}
+              aria-describedby={error === null ? undefined : errorId}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 // The same file chosen again after a refusal must still report a change.
@@ -106,6 +117,7 @@ export function AssetFileBox(props: FileBoxProps) {
       </div>
       {error === null ? null : (
         <p
+          id={errorId}
           data-testid={ids.demoAssetFileError}
           role="alert"
           className="m-0 text-[length:var(--text-xs)] text-alert"

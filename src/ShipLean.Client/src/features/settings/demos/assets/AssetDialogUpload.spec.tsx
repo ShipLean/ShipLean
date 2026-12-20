@@ -1,3 +1,4 @@
+import type { Page } from 'playwright';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { componentTestIds } from '../../../../components/testIds';
 import { demosTestIds as ids } from '../../../demos/testIds';
@@ -54,21 +55,12 @@ test('FileBox_WhenUploadingAFewMegabytes_ShouldShowTheNumbersLikeTheMockUp', asy
   mount,
   page,
 }) => {
-  await mount(<FileBoxFor sent={5 * MB} total={8.1 * MB} saving={false} />);
+  await mount(<FileBoxFor sent={5 * MB} total={8.1 * MB} />);
 
-  const box = page.getByTestId(ids.demoAssetUploadCancel).locator('xpath=..');
+  const box = page.getByTestId(harnessIds.fileBox);
   await expect(box).toContainText('board-drag-side-by-side.mp4');
   await expect(box).toContainText('5.0 of 8.1 MB');
   await expect(page.getByTestId(ids.demoAssetProgress)).toHaveJSProperty('value', 5 * MB);
-});
-
-test('FileBox_WhenEveryByteIsSent_ShouldSaySavingInsteadOfTheNumbers', async ({ mount, page }) => {
-  await mount(<FileBoxFor sent={8.1 * MB} total={8.1 * MB} saving />);
-
-  const bar = page.getByTestId(ids.demoAssetProgress);
-  await expect(bar).toBeVisible();
-  await expect(bar.locator('xpath=..')).toContainText('Saving…');
-  await expect(bar.locator('xpath=..')).not.toContainText('8.1 of');
 });
 
 test('Upload_WhenTheServerAnswers_ShouldCloseTheDialog', async ({ mount, page }) => {
@@ -157,24 +149,116 @@ test('Upload_WhenTheConnectionFails_ShouldSayItReadTheSettingsAgainAndKeepTheTex
   await expect(page.getByTestId(harnessIds.closes)).toHaveText('0');
 });
 
-test('Upload_WhenCancelledButTheServerHadSavedIt_ShouldSaySoAndClose', async ({ mount, page }) => {
-  await startUpload(mount, page, { hold: true });
+// `page.route` reports no upload steps: the page's XMLHttpRequest reports the ones a test asks for.
+async function reportUploadSteps(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      lastXhr?: XMLHttpRequest;
+      emitProgress?: (loaded: number, total: number) => void;
+    };
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (body) {
+      w.lastXhr = this;
+      return send.call(this, body);
+    };
+    w.emitProgress = (loaded, total) =>
+      w.lastXhr!.upload.dispatchEvent(
+        new ProgressEvent('progress', { lengthComputable: true, loaded, total }),
+      );
+  });
+}
 
-  await page.getByTestId(ids.demoAssetUploadCancel).click();
+const emit = (page: Page, loaded: number, total: number) =>
+  page.evaluate(
+    ([l, t]) =>
+      (window as unknown as { emitProgress: (a: number, b: number) => void }).emitProgress(l, t),
+    [loaded, total],
+  );
 
-  await expect(page.getByTestId(componentTestIds.toast)).toContainText('Saved Ship it lean');
-  await expect(page.getByTestId(harnessIds.closes)).toHaveText('1');
-  await expect(page.getByTestId(harnessIds.names)).toContainText('Ship it lean');
-});
-
-test('Upload_WhenTheAnswerIsLostButTheServerHadSavedIt_ShouldSaySoAndClose', async ({
+test('Upload_WhenTheBrowserReportsSteps_ShouldShowTheNumbersThenSayingSavingWhenEveryByteIsSent', async ({
   mount,
   page,
 }) => {
-  const api = await startUpload(mount, page, { hold: true, drop: false, cut: true });
+  await reportUploadSteps(page);
+  await startUpload(mount, page, { hold: true });
+  const dialog = page.getByTestId(ids.demoAssetDialog);
 
-  api.release();
+  await emit(page, 150_000, 300_000);
+  await expect(dialog).toContainText('146 of 293 KB');
+  await expect(dialog).not.toContainText('Saving…');
+  await expect(page.getByTestId(ids.demoAssetProgress)).toHaveJSProperty('value', 150_000);
 
-  await expect(page.getByTestId(componentTestIds.toast)).toContainText('Saved Ship it lean');
+  await emit(page, 300_000, 300_000);
+  await expect(dialog).toContainText('Saving…');
+  await expect(dialog).not.toContainText('of 293 KB');
+});
+
+test('Upload_WhenTheBrowserReportsNoTotal_ShouldUseTheFileSizeForTheBar', async ({
+  mount,
+  page,
+}) => {
+  await reportUploadSteps(page);
+  await startUpload(mount, page, { hold: true });
+
+  await emit(page, 100_000, 0);
+
+  await expect(page.getByTestId(ids.demoAssetDialog)).toContainText('98 of 293 KB');
+  await expect(page.getByTestId(ids.demoAssetProgress)).toHaveJSProperty('max', 300_000);
+  await expect(page.getByTestId(ids.demoAssetDialog)).not.toContainText('Saving…');
+});
+
+test('Upload_WhenTheFileHasNoBytes_ShouldGoStraightToSavingWithoutABar', async ({
+  mount,
+  page,
+}) => {
+  const api = await stubAssetApi(page, { hold: true });
+  await mount(<AssetDialogHarness projectId={project} assetId={null} />);
+  await page
+    .getByTestId(ids.demoAssetFile)
+    .setInputFiles({ name: 'empty.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(0) });
+  await page.getByTestId(ids.demoAssetSave).click();
+  await expect.poll(() => api.writes.length).toBe(1);
+
+  await expect(page.getByTestId(ids.demoAssetDialog)).toContainText('Saving…');
+  await expect(page.getByTestId(ids.demoAssetProgress)).toHaveCount(0);
+  await expect(page.getByTestId(ids.demoAssetUploadCancel)).toBeVisible();
+});
+
+test('Upload_WhenCancelledAndTheServerHadSavedIt_ShouldStayOpenWithEverythingTyped', async ({
+  mount,
+  page,
+}) => {
+  const api = await startUpload(mount, page, { hold: true });
+  const readsBefore = api.reads();
+
+  await page.getByTestId(ids.demoAssetUploadCancel).click();
+  await page.getByTestId(ids.demoAssetWhen).pressSequentially(' and more');
+  await page.getByTestId(ids.demoAssetSource).fill('Typed after the cancel');
+
+  // The settings read again now hold the saved asset: wait for that read, then look.
+  await expect.poll(api.reads).toBeGreaterThan(readsBefore);
+  await expect(page.getByTestId(harnessIds.names)).toContainText('Ship it lean');
+  const dialog = page.getByTestId(ids.demoAssetDialog);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('ship-it-lean.mp3');
+  await expect(page.getByTestId(ids.demoAssetWhen)).toHaveValue('Typed note and more');
+  await expect(page.getByTestId(ids.demoAssetSource)).toHaveValue('Typed after the cancel');
+  await expect(page.getByTestId(ids.demoAssetName)).toHaveValue('Ship it lean');
+  await expect(page.getByTestId(componentTestIds.toast)).toHaveCount(0);
+  await expect(page.getByTestId(harnessIds.closes)).toHaveText('0');
+});
+
+test('Upload_WhenCancelledWithTheKeyboard_ShouldKeepFocusInTheDialogSoEscapeStillCloses', async ({
+  mount,
+  page,
+}) => {
+  await startUpload(mount, page);
+  await page.getByTestId(ids.demoAssetUploadCancel).focus();
+
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByTestId(ids.demoAssetProgress)).toHaveCount(0);
+  await expect(page.getByTestId(ids.demoAssetFile)).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId(harnessIds.closes)).toHaveText('1');
 });

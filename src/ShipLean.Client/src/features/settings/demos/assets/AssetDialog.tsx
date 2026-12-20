@@ -45,6 +45,8 @@ export function AssetDialog(props: AssetDialogProps) {
       addedLabel={file === null ? (live?.addedLabel ?? null) : null}
       error={dialog.fileError}
       progress={dialog.progress}
+      uploading={withFile && phase !== 'idle'}
+      locked={dialog.busy}
       saving={phase === 'saving' && withFile}
       buttonLabel={withFile ? 'Choose another' : editing ? 'Replace file' : 'Choose a file'}
       register={dialog.register}

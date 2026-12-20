@@ -1,3 +1,4 @@
+import type { Page } from 'playwright';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { touchTestIds } from '../../../../touch/testIds';
 import { demosTestIds as ids } from '../../../demos/testIds';
@@ -8,24 +9,28 @@ import { adminProject, assets } from './ct/assetsData';
 const project = adminProject.id;
 const CLIP = assets.assets[7];
 
-async function expectNoSidewaysScroll(page: import('playwright').Page) {
-  const widths = await page.evaluate(() => {
-    const dialog = document.querySelector('[data-testid="demo-asset-dialog"]')!;
-    const body = [...dialog.querySelectorAll('div')].find(
-      (div) => div.scrollHeight > 0 && getComputedStyle(div).overflow === 'auto',
-    )!;
-    return {
-      page: document.documentElement.scrollWidth,
-      window: window.innerWidth,
-      dialog: dialog.scrollWidth,
-      dialogClient: dialog.clientWidth,
-      body: body.scrollWidth,
-      bodyClient: body.clientWidth,
-    };
-  });
+// Nothing may reach past the screen's right edge, and neither the page nor the dialog may scroll sideways.
+async function expectNoSidewaysScroll(page: Page) {
+  const widths = await page.getByTestId(ids.demoAssetDialog).evaluate((dialog) => ({
+    page: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+    dialog: dialog.scrollWidth,
+    dialogClient: dialog.clientWidth,
+  }));
   expect(widths.page).toBeLessThanOrEqual(widths.window);
   expect(widths.dialog).toBeLessThanOrEqual(widths.dialogClient);
-  expect(widths.body).toBeLessThanOrEqual(widths.bodyClient);
+  const inside = [
+    ids.demoAssetName,
+    ids.demoAssetKind,
+    ids.demoAssetWhen,
+    ids.demoAssetSource,
+    ids.demoAssetCancel,
+  ];
+  for (const id of inside) {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(widths.window);
+  }
 }
 
 test('Dialog_OnAPhone_ShouldFillTheScreenWithSaveAtTheTop', async ({ mount, page }) => {
@@ -68,11 +73,15 @@ test('Dialog_OnAPhone_ShouldKeepEveryControlTapSizedAndNotScrollSideways', async
     page.getByTestId(ids.demoAssetSave),
     page.getByTestId(ids.demoAssetCancel),
     page.getByTestId(ids.demoAssetRemove),
-    page.getByTestId(ids.demoAssetFile).locator('xpath=..'),
   ];
   for (const control of controls) {
     expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(32);
   }
+  // The file chooser is a button-looking label around the (hidden) input.
+  const chooser = await page
+    .getByTestId(ids.demoAssetFile)
+    .evaluate((input: HTMLInputElement) => input.labels![0].getBoundingClientRect().height);
+  expect(chooser).toBeGreaterThanOrEqual(32);
 });
 
 test('Dialog_OnAPhoneWithTextThatHasNoSpaces_ShouldWrapIt', async ({ mount, page }) => {

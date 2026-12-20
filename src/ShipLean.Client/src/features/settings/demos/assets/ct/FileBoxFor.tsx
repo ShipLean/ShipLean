@@ -1,27 +1,24 @@
 import { AssetFileBox } from '../dialog/AssetFileBox';
+import { harnessIds } from './harnessIds';
 
-/** The file box in one state of an upload, for specs that look at it alone. */
-export function FileBoxFor({
-  sent,
-  total,
-  saving,
-}: {
-  sent: number;
-  total: number;
-  saving: boolean;
-}) {
+/** The file box in the middle of an upload, for specs that look at its numbers and bar alone. */
+export function FileBoxFor({ sent, total }: { sent: number; total: number }) {
   return (
-    <AssetFileBox
-      fileName="board-drag-side-by-side.mp4"
-      sizeBytes={total}
-      addedLabel={null}
-      error={null}
-      progress={{ sent, total }}
-      saving={saving}
-      buttonLabel="Choose another"
-      register={() => () => undefined}
-      onPick={() => undefined}
-      onCancelUpload={() => undefined}
-    />
+    <div data-testid={harnessIds.fileBox}>
+      <AssetFileBox
+        fileName="board-drag-side-by-side.mp4"
+        sizeBytes={total}
+        addedLabel={null}
+        error={null}
+        progress={{ sent, total }}
+        uploading
+        locked
+        saving={false}
+        buttonLabel="Choose another"
+        register={() => () => undefined}
+        onPick={() => undefined}
+        onCancelUpload={() => undefined}
+      />
+    </div>
   );
 }

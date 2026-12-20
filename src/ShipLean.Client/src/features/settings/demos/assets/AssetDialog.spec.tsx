@@ -449,6 +449,244 @@ test('Dialog_WhenAskedForADoubleClickOnSave_ShouldSendOnce', async ({ mount, pag
   expect(api.writes).toHaveLength(1);
 });
 
+// A drop on the dialog's file part. The event bubbles from the input to the box that takes drops.
+async function dropFile(page: import('playwright').Page, name: string) {
+  const transfer = await page.evaluateHandle((fileName) => {
+    const data = new DataTransfer();
+    data.items.add(new File(['bytes'], fileName, { type: 'audio/mpeg' }));
+    return data;
+  }, name);
+  await page.getByTestId(ids.demoAssetFile).dispatchEvent('drop', { dataTransfer: transfer });
+}
+
+test('Dialog_WhenReplacingAMusicFileWithAPicture_ShouldKeepTheNameKindAndNotes', async ({
+  mount,
+  page,
+}) => {
+  const api = await stubAssetApi(page);
+  await mount(<AssetDialogHarness projectId={project} assetId={BED.id} />);
+
+  await page.getByTestId(ids.demoAssetFile).setInputFiles({
+    name: 'cover.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('png'),
+  });
+
+  await expect(page.getByTestId(ids.demoAssetDialog)).toContainText('cover.png');
+  await expect(page.getByTestId(ids.demoAssetName)).toHaveValue(BED.name);
+  await expect(page.getByTestId(ids.demoAssetKind)).toHaveValue('music');
+  await page.getByTestId(ids.demoAssetSave).click();
+  await expect(page.getByTestId(harnessIds.closes)).toHaveText('1');
+  expect(api.writes[0]).toMatchObject({
+    method: 'PUT',
+    fields: {
+      name: BED.name,
+      kind: 'music',
+      whenToUse: BED.whenToUse,
+      source: BED.source,
+    },
+    file: { name: 'cover.png' },
+  });
+});
+
+test('Dialog_WhenASecondFileIsChosenOnAdd_ShouldGuessAgainWhileNothingWasChanged', async ({
+  mount,
+  page,
+}) => {
+  await stubAssetApi(page);
+  await mount(<AssetDialogHarness projectId={project} assetId={null} />);
+  await page.getByTestId(ids.demoAssetFile).setInputFiles(mp3());
+  await expect(page.getByTestId(ids.demoAssetName)).toHaveValue('Ship it lean');
+
+  await page.getByTestId(ids.demoAssetFile).setInputFiles({
+    name: 'end-card.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('png'),
+  });
+
+  await expect(page.getByTestId(ids.demoAssetName)).toHaveValue('End card');
+  await expect(page.getByTestId(ids.demoAssetKind)).toHaveValue('image');
+});
+
+test('Dialog_WhenASecondFileIsChosenAfterTheKindWasChanged_ShouldGuessTheNameAndKeepTheKind', async ({
+  mount,
+  page,
+}) => {
+  await stubAssetApi(page);
+  await mount(<AssetDialogHarness projectId={project} assetId={null} />);
+  await page.getByTestId(ids.demoAssetFile).setInputFiles(mp3());
+  await page.getByTestId(ids.demoAssetKind).selectOption('voice');
+
+  await page.getByTestId(ids.demoAssetFile).setInputFiles({
+    name: 'end-card.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('png'),
+  });
+
+  await expect(page.getByTestId(ids.demoAssetName)).toHaveValue('End card');
+  await expect(page.getByTestId(ids.demoAssetKind)).toHaveValue('voice');
+});
+
+test('Dialog_WhenASecondFileIsChosenAfterTheNameWasChanged_ShouldKeepTheNameAndGuessTheKind', async ({
+  mount,
+  page,
+}) => {
+  await stubAssetApi(page);
+  await mount(<AssetDialogHarness projectId={project} assetId={null} />);
+  await page.getByTestId(ids.demoAssetFile).setInputFiles(mp3());
+  await page.getByTestId(ids.demoAssetName).fill('My own name');
+
+  await page.getByTestId(ids.demoAssetFile).setInputFiles({
+    name: 'end-card.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('png'),
+  });
+
+  await expect(page.getByTestId(ids.demoAssetName)).toHaveValue('My own name');
+  await expect(page.getByTestId(ids.demoAssetKind)).toHaveValue('image');
+});
+
+// A small limit keeps the files small: the check is the same at any size.
+const SMALL = { ...assets, maxBytes: MB };
+const sized = (name: string, mimeType: string, bytes: number) => ({
+  name,
+  mimeType,
+  buffer: Buffer.alloc(bytes, 1),
+});
+
+test('Dialog_WhenTheFileIsExactlyTheLimit_ShouldAllowIt', async ({ mount, page }) => {
+  await stubAssetApi(page, { list: SMALL });
+  await mount(<AssetDialogHarness projectId={project} assetId={null} />);
+
+  await page.getByTestId(ids.demoAssetFile).setInputFiles(sized('bed.wav', 'audio/wav', MB));
+
+  await expect(page.getByTestId(ids.demoAssetDialog)).toContainText('bed.wav');
+  await expect(page.getByTestId(ids.demoAssetFileError)).toHaveCount(0);
+  await expect(page.getByTestId(ids.demoAssetSave)).toBeEnabled();
+});
+
+test('Dialog_WhenTheFileIsOneByteOverTheLimit_ShouldRefuseIt', async ({ mount, page }) => {
+  const api = await stubAssetApi(page, { list: SMALL });
+  await mount(<AssetDialogHarness projectId={project} assetId={null} />);
+
+  await page.getByTestId(ids.demoAssetFile).setInputFiles(sized('bed.wav', 'audio/wav', MB + 1));
+
+  await expect(page.getByTestId(ids.demoAssetFileError)).toHaveText(
+    'An asset can be at most 1 MB. Save the track as an MP3 and try again.',
+  );
+  await expect(page.getByTestId(ids.demoAssetSave)).toBeDisabled();
+  expect(api.writes).toHaveLength(0);
+});
+
+test('Dialog_WhenAnMp3IsOverTheLimit_ShouldNotAdviseSavingAnMp3', async ({ mount, page }) => {
+  await stubAssetApi(page, { list: SMALL });
+  await mount(<AssetDialogHarness projectId={project} assetId={null} />);
+
+  await page.getByTestId(ids.demoAssetFile).setInputFiles(sized('bed.mp3', 'audio/mpeg', MB + 1));
+
+  await expect(page.getByTestId(ids.demoAssetFileError)).toHaveText(
+    'An asset can be at most 1 MB.',
+  );
+});
+
+test('Dialog_WhenTheFileIsRefused_ShouldLinkTheFileInputToTheRefusal', async ({ mount, page }) => {
+  await stubAssetApi(page, { list: SMALL });
+  await mount(<AssetDialogHarness projectId={project} assetId={null} />);
+  const input = page.getByTestId(ids.demoAssetFile);
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+
+  await input.setInputFiles(sized('bed.mp3', 'audio/mpeg', MB + 1));
+
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveAccessibleDescription('An asset can be at most 1 MB.');
+});
+
+test('Dialog_WhenAFileIsDroppedOnAnIdleDialog_ShouldChooseIt', async ({ mount, page }) => {
+  await stubAssetApi(page);
+  await mount(<AssetDialogHarness projectId={project} assetId={null} />);
+
+  await dropFile(page, 'dropped-bed.mp3');
+
+  await expect(page.getByTestId(ids.demoAssetDialog)).toContainText('dropped-bed.mp3');
+  await expect(page.getByTestId(ids.demoAssetName)).toHaveValue('Dropped bed');
+});
+
+test('Dialog_WhileSavingWithoutAFile_ShouldLockTheFileInputAndIgnoreADrop', async ({
+  mount,
+  page,
+}) => {
+  const api = await stubAssetApi(page, { hold: true });
+  await mount(<AssetDialogHarness projectId={project} assetId={BED.id} />);
+  await expect(page.getByTestId(ids.demoAssetFile)).toBeEnabled();
+  await page.getByTestId(ids.demoAssetSave).click();
+  await expect.poll(() => api.writes.length).toBe(1);
+
+  await expect(page.getByTestId(ids.demoAssetFile)).toBeDisabled();
+  await dropFile(page, 'dropped-bed.mp3');
+
+  await expect(page.getByTestId(ids.demoAssetDialog)).not.toContainText('dropped-bed.mp3');
+  await expect(page.getByTestId(ids.demoAssetDialog)).toContainText('ship-it-lean.mp3');
+});
+
+test('Dialog_WhileRemoving_ShouldLockTheFileInputAndIgnoreADrop', async ({ mount, page }) => {
+  const api = await stubAssetApi(page, { hold: true });
+  await mount(<AssetDialogHarness projectId={project} assetId={BED.id} />);
+  await page.getByTestId(ids.demoAssetRemove).click();
+  await expect.poll(() => api.writes.length).toBe(1);
+
+  await expect(page.getByTestId(ids.demoAssetFile)).toBeDisabled();
+  await dropFile(page, 'dropped-bed.mp3');
+
+  await expect(page.getByTestId(ids.demoAssetDialog)).not.toContainText('dropped-bed.mp3');
+});
+
+test('Dialog_WhenRemoveIsClickedTwiceInOneTask_ShouldSendOneDelete', async ({ mount, page }) => {
+  const api = await stubAssetApi(page, { hold: true });
+  await mount(<AssetDialogHarness projectId={project} assetId={BED.id} />);
+
+  await page.getByTestId(ids.demoAssetRemove).evaluate((button: HTMLElement) => {
+    button.click();
+    button.click();
+  });
+
+  await expect.poll(() => api.writes.length).toBe(1);
+  api.release();
+  await expect(page.getByTestId(harnessIds.closes)).toHaveText('1');
+  expect(api.writes.map((write) => write.method)).toEqual(['DELETE']);
+});
+
+test('Dialog_WhenUndoIsClickedTwiceInOneTask_ShouldRestoreOnce', async ({ mount, page }) => {
+  const api = await stubAssetApi(page);
+  await mount(<AssetDialogHarness projectId={project} assetId={BED.id} />);
+  await page.getByTestId(ids.demoAssetRemove).click();
+  await expect(page.getByTestId(harnessIds.names)).not.toContainText(BED.name);
+
+  await page.getByTestId(componentTestIds.toastAction).evaluate((button: HTMLElement) => {
+    button.click();
+    button.click();
+  });
+
+  await expect(page.getByTestId(harnessIds.names)).toContainText(BED.name);
+  expect(api.writes.map((write) => write.method)).toEqual(['DELETE', 'POST']);
+});
+
+test('Dialog_WhenRemoveFinishesAfterTheDialogWasClosed_ShouldCloseOnlyOnce', async ({
+  mount,
+  page,
+}) => {
+  const api = await stubAssetApi(page, { hold: true });
+  await mount(<AssetDialogHarness projectId={project} assetId={BED.id} />);
+  await page.getByTestId(ids.demoAssetRemove).click();
+  await expect.poll(() => api.writes.length).toBe(1);
+  await page.getByTestId(ids.demoAssetCancel).click();
+  await expect(page.getByTestId(harnessIds.closes)).toHaveText('1');
+
+  api.release();
+
+  await expect(page.getByTestId(componentTestIds.toast)).toContainText(`Removed ${BED.name}`);
+  await expect(page.getByTestId(harnessIds.closes)).toHaveText('1');
+});
+
 test('AssetDialog_WhenAdding_ShouldShowItsTitleAndClose', async ({ mount, page }) => {
   let closed = 0;
   await mount(

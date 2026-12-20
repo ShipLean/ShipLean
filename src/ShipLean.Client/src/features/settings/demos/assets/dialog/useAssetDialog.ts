@@ -17,7 +17,7 @@ import {
 } from '../../../../demos/demosApi';
 import { guessAsset, isAudio, isMp3 } from '../assetGuess';
 import type { AssetField, AssetFieldValues, RegisterField } from './AssetFields';
-import { tooLargeText } from './uploadText';
+import { tooLargeText, uploadStart, uploadStep, type UploadProgress } from './uploadText';
 
 export type Phase = 'idle' | 'sending' | 'saving';
 
@@ -26,34 +26,9 @@ interface Refusal {
   message: string;
 }
 
-/** What was sent when the answer may have been lost: if the list later holds it, it was saved after all. */
-interface Attempt {
-  knownIds: ReadonlySet<string>;
-  assetId: string | null;
-  name: string;
-  fileName: string;
-  sizeBytes: number;
-  contentUrl: string | null;
-}
-
 const FIELDS: readonly string[] = ['name', 'kind', 'whenToUse', 'source', 'file'];
 const asField = (field: string | undefined): AssetField | null =>
   field !== undefined && FIELDS.includes(field) ? (field as AssetField) : null;
-
-/** The asset in the list that an unanswered upload turns out to have saved, if any. */
-function savedByAttempt(list: DemoAssetsDto, attempt: Attempt): DemoAssetDto | undefined {
-  return list.assets.find((candidate) =>
-    attempt.assetId === null
-      ? !attempt.knownIds.has(candidate.id) &&
-        candidate.name.toLowerCase() === attempt.name.toLowerCase() &&
-        candidate.fileName === attempt.fileName &&
-        candidate.sizeBytes === attempt.sizeBytes
-      : candidate.id === attempt.assetId &&
-        candidate.contentUrl !== attempt.contentUrl &&
-        candidate.fileName === attempt.fileName &&
-        candidate.sizeBytes === attempt.sizeBytes,
-  );
-}
 
 /** Everything the Add and Edit dialog does: its fields, the file, saving with progress, refusals, Remove and Undo. */
 export function useAssetDialog({
@@ -89,14 +64,14 @@ export function useAssetDialog({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [removing, setRemoving] = useState(false);
-  const [progress, setProgress] = useState<{ sent: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ field: AssetField } | null>(null);
 
   const touched = useRef({ name: false, kind: false });
   const controller = useRef<AbortController | null>(null);
   const sending = useRef(false);
   const mounted = useRef(false);
-  const attempt = useRef<Attempt | null>(null);
+  const removingNow = useRef(false);
   const elements = useRef<Partial<Record<AssetField, HTMLElement | null>>>({});
   const register: RegisterField = (field) => (element) => {
     elements.current[field] = element;
@@ -116,17 +91,6 @@ export function useAssetDialog({
     elements.current[focusRequest.field]?.focus();
   }, [focusRequest]);
 
-  // An upload that was cancelled or lost its answer may have been saved: when the list read again holds it, say so.
-  useEffect(() => {
-    const pending = attempt.current;
-    if (pending === null) return;
-    const saved = savedByAttempt(assets, pending);
-    if (saved === undefined) return;
-    attempt.current = null;
-    showToast(`Saved ${saved.name}. The upload had finished before it stopped.`);
-    onClose();
-  }, [assets, onClose]);
-
   const busy = phase !== 'idle' || removing;
   const canSave =
     !busy && values.name.trim() !== '' && (opened !== null || file !== null) && fileError === null;
@@ -139,6 +103,8 @@ export function useAssetDialog({
   };
 
   const pick = (chosen: File) => {
+    // The file part is locked while anything is busy: a drop must not change what is being saved.
+    if (busy) return;
     setFile(chosen);
     setRefusal(null);
     setFileError(
@@ -170,7 +136,11 @@ export function useAssetDialog({
   };
 
   const fail = (error: unknown) => {
-    if (error instanceof Error && error.name === 'AbortError') return;
+    if (error instanceof Error && error.name === 'AbortError') {
+      // The Cancel button that had focus is gone: focus goes to the file input once it is back.
+      setFocusRequest({ field: 'file' });
+      return;
+    }
     if (!(error instanceof ApiRequestError)) {
       refuse({ field: null, message: 'Something went wrong. Try again.' });
       return;
@@ -205,32 +175,25 @@ export function useAssetDialog({
     };
     const options: UploadOptions = { signal: abort.signal };
     setRefusal(null);
-    setPhase(file === null ? 'saving' : 'sending');
-    if (file !== null) {
-      setProgress({ sent: 0, total: file.size });
-      attempt.current = {
-        knownIds: new Set(assets.assets.map((other) => other.id)),
-        assetId: opened?.id ?? null,
-        name: form.name,
-        fileName: file.name,
-        sizeBytes: file.size,
-        contentUrl: live?.contentUrl ?? null,
-      };
+    if (file === null) {
+      setPhase('saving');
+    } else {
+      const start = uploadStart(file.size);
+      setProgress(start.progress);
+      setPhase(start.saving ? 'saving' : 'sending');
       options.onProgress = (sent, total) => {
         if (!mounted.current) return;
-        setProgress({ sent, total });
-        if (sent >= total) setPhase('saving');
+        const step = uploadStep(sent, total, file.size);
+        setProgress(step.progress);
+        if (step.saving) setPhase('saving');
       };
     }
     try {
       await (opened === null
         ? add.mutateAsync({ form, options })
         : edit.mutateAsync({ assetId: opened.id, form, options }));
-      attempt.current = null;
       if (mounted.current) onClose();
     } catch (error) {
-      // Only a lost answer or a cancel can leave a saved file behind; a refusal saved nothing.
-      if (error instanceof ApiRequestError && error.status !== 0) attempt.current = null;
       if (mounted.current) fail(error);
     } finally {
       sending.current = false;
@@ -245,23 +208,29 @@ export function useAssetDialog({
   // The dialog closes on Remove, so the toast and its Undo don't depend on this component being mounted: they use
   // the promise, never the callbacks of `mutate`, and the toast store.
   const removeAsset = async () => {
-    if (opened === null || busy) return;
+    // Like save: a second click in the same task must not send again.
+    if (opened === null || busy || removingNow.current) return;
+    removingNow.current = true;
     const name = live?.name ?? opened.name;
     setRemoving(true);
     setRefusal(null);
     try {
       await remove.mutateAsync(opened.id);
     } catch (error) {
+      removingNow.current = false;
       if (mounted.current) {
         setRemoving(false);
         fail(error);
       }
       return;
     }
+    let undone = false;
     showToast(`Removed ${name}`, {
       action: {
         label: 'Undo',
         onClick: () => {
+          if (undone) return;
+          undone = true;
           restore.mutateAsync(opened.id).catch((error: unknown) => {
             showToast(error instanceof Error ? error.message : 'That could not be restored.', {
               tone: 'danger',
@@ -270,7 +239,7 @@ export function useAssetDialog({
         },
       },
     });
-    onClose();
+    if (mounted.current) onClose();
   };
 
   return {

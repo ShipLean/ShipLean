@@ -3,4 +3,5 @@ export const harnessIds = {
   reopen: 'harness-reopen',
   names: 'harness-names',
   refresh: 'harness-refresh',
+  fileBox: 'harness-file-box',
 } as const;
