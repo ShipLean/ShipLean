@@ -96,3 +96,34 @@ test('RitualRuns_WhenARunHasAParagraphOf2000CharactersOnAPhone_ShouldCutItAfterT
   }));
   expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
 });
+
+// The mock-up's phone rules: the tint of the open run runs on around its card (`.open>td` keeps it), the card's header is
+// 36 px, and a row's text and its last line use the 1.45 line.
+test('RitualRuns_OnAPhoneWithARunOpen_ShouldTintTheCardsSurroundAndKeepTheDesignsHeaderAndLines', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  await stubRituals(page);
+  await mount(<RitualRunsHarness ritual={ritual} initialRunId={first.id} />);
+  await expect(page.getByTestId(ids.runPanel)).toBeAttached();
+
+  const around = await page.getByTestId(ids.runPanel).evaluate((panel) => {
+    const style = getComputedStyle(panel.parentElement!);
+    return { colour: style.backgroundColor, left: style.paddingLeft, bottom: style.paddingBottom };
+  });
+  const selected = await page
+    .getByTestId(ids.runRow)
+    .first()
+    .evaluate((row) => getComputedStyle(row).backgroundColor);
+  expect(around.colour).toBe(selected);
+  expect(around.colour).not.toBe('rgba(0, 0, 0, 0)');
+  expect([around.left, around.bottom]).toEqual(['10px', '10px']);
+  const card = (await page.getByTestId(ids.runs).boundingBox())!;
+  const firstRow = (await page.getByTestId(ids.runRow).first().boundingBox())!;
+  // The card's border, its 36 px header (border included), then the first row.
+  expect(firstRow.y - card.y).toBe(37);
+  const text = page.getByTestId(ids.runText).first();
+  await expect(text).toHaveCSS('line-height', '17.4px');
+  await expect(page.getByTestId(ids.runStartedBy).first()).toHaveCSS('line-height', '15.95px');
+});

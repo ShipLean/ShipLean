@@ -8,7 +8,7 @@ import { ritualsTestIds as ids } from '../testIds';
 import { RunActions } from './RunActions';
 import { RunReplyRefusal, useRunReply } from './RunReply';
 
-const note = 'text-[length:var(--text-xs)] text-ink-muted';
+const note = 'text-[length:var(--text-xs)] text-ink-muted touch:text-[length:var(--text-sm)]';
 
 // The line beside the chip (design/screens/ritual.light.png, ritual-run-question.light.png): a run that waits for an answer says
 // since when; a run that works says when it last did something; one that ended says when, and as whom it ran.
@@ -77,7 +77,7 @@ export function RunBody({
       data-run-id={runId}
       data-state={run.state}
       aria-label="Run"
-      className="grid min-w-0 gap-[10px] rounded-[8px] border border-edge bg-panel px-[14px] py-3 text-[length:var(--text-sm)] [overflow-wrap:anywhere] touch:gap-3 touch:rounded-control touch:px-3"
+      className="grid min-w-0 gap-[10px] rounded-[8px] border border-edge bg-panel px-[14px] py-3 text-[length:var(--text-sm)] [overflow-wrap:anywhere] touch:leading-[var(--leading)]"
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {session === null ? null : (
@@ -132,7 +132,7 @@ export function RunBody({
         <section
           data-testid={ids.runClosing}
           aria-label="Closing message"
-          className="grid min-w-0 gap-1 rounded-control border-l-2 border-l-edge bg-sunken px-2.5 py-2"
+          className="grid min-w-0 gap-1 rounded-control border-l-2 border-l-edge bg-sunken px-2.5 py-2 touch:gap-[5px]"
         >
           <div className="text-[length:var(--text-2xs)] font-semibold tracking-wide text-ink-muted uppercase">
             Closing message

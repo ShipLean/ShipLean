@@ -94,7 +94,7 @@ function Loaded({
         }
       />
       <div className="grid flex-1 grid-cols-[minmax(0,1fr)_268px] touch:flex touch:flex-col">
-        <div className="grid min-w-0 content-start gap-4 p-4 touch:p-3">
+        <div className="grid min-w-0 content-start gap-4 p-4 touch:gap-[14px] touch:p-3">
           <RitualRuns project={project} ritual={ritual} runId={runId} onRunChange={onRunChange} />
           <Prompt prompt={ritual.prompt} />
         </div>
@@ -136,7 +136,7 @@ function RunNowAndEdit({
 
   return (
     <div className="grid justify-items-end gap-1 touch:justify-items-start">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 touch:gap-[10px]">
         <button
           type="button"
           data-testid={ids.runNow}
@@ -174,11 +174,9 @@ function Prompt({ prompt }: { prompt: string }) {
     <section className="min-w-0 overflow-hidden rounded-[8px] border border-edge bg-panel">
       <header
         data-testid={ids.promptHead}
-        className="flex min-h-9 items-center border-b border-edge px-[14px] py-1 touch:items-baseline"
+        className="flex min-h-9 items-center border-b border-edge px-[14px] py-1"
       >
-        <h2 className="m-0 text-[length:var(--text-md)] font-semibold text-ink touch:leading-9">
-          Prompt
-        </h2>
+        <h2 className="m-0 text-[length:var(--text-md)] font-semibold text-ink">Prompt</h2>
       </header>
       <pre
         data-testid={ids.prompt}
@@ -199,7 +197,7 @@ function Rail({ ritual }: { ritual: RitualDto }) {
     <aside
       data-testid={ids.rail}
       aria-label="Schedule, next runs, who it runs as and connection"
-      className="grid min-w-0 content-start gap-[18px] border-l border-edge p-4 text-[length:var(--text-sm)] touch:border-t touch:border-l-0 touch:px-3"
+      className="grid min-w-0 content-start gap-[18px] border-l border-edge p-4 text-[length:var(--text-sm)] touch:border-t touch:border-l-0"
     >
       <section data-testid={ids.railSchedule}>
         <h2 className={overline}>Schedule</h2>

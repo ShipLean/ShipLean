@@ -76,3 +76,22 @@ test('RunStop_WhenAskedOnAPhone_ShouldFillTheScreenAndCancelWithTheCloseButton',
   await expect(page.getByTestId(componentTestIds.dialog)).toHaveCount(0);
   expect(stub.calls('/stop')).toHaveLength(0);
 });
+
+// The mock-up's `.sess` on a phone is the one of the desktop: 14 px at the sides, 10 px between its parts, an 8 px corner, and
+// the 12 px line of the page's 1.45.
+test('RitualRunPanel_OnAPhone_ShouldPadFourteenWithTenPixelGapsAndAnEightPixelCorner', async ({
+  mount,
+  page,
+}) => {
+  await stubRun(page, runDetails.completed);
+  await mount(<RitualRunHarness canManage />, route);
+
+  const panel = page.getByTestId(ids.runPanel);
+  await expect(panel).toHaveCSS('padding-left', '14px');
+  await expect(panel).toHaveCSS('padding-right', '14px');
+  await expect(panel).toHaveCSS('row-gap', '10px');
+  await expect(panel).toHaveCSS('border-top-left-radius', '8px');
+  await expect(panel).toHaveCSS('line-height', '17.4px');
+  // The line beside the agent's name is 12 px, like the page's text.
+  await expect(page.getByTestId(ids.runSession)).toHaveCSS('font-size', '12px');
+});
