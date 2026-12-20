@@ -25,6 +25,6 @@ public sealed class AgentConnectionsRows : IAccessSweepRows
         new("POST", "api/instance/agent-connections/{id:guid}/test", ProjectRole.Member,
             Url: $"api/instance/agent-connections/{AgentConnectionSweepIds.Live}/test", InstanceScoped: true),
         new("GET", "api/instance/agent-connections/{id:guid}/cursor-models", ProjectRole.Member,
-            Url: $"api/instance/agent-connections/{AgentConnectionSweepIds.Live}/cursor-models", InstanceScoped: true),
+            Url: $"api/instance/agent-connections/{AgentConnectionSweepIds.Cursor}/cursor-models", InstanceScoped: true),
     ];
 }
