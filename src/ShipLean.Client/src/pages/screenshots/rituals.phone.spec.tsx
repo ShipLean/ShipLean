@@ -20,11 +20,9 @@ import { liveDotMask } from './shootPhone';
 import { stubShell } from './shellStub';
 
 // The Rituals screens on a phone, light and dark. rituals-phone and ritual-phone are the mock-ups' pictures: drawn at 390 px
-// and 2×, as tall as the mock-up PNG over its scale. The form and a run that waits for an answer have no mock-up: they are
+// wide (the phone project's scale 1, like every phone baseline), as tall as the mock-up PNG over its 2× scale. The form and a run that waits for an answer have no mock-up: they are
 // taller than the screen, so the viewport is made as tall as the page and nothing is cut off.
 // Regenerate with scripts/update-page-shots.sh rituals.phone.
-
-test.use({ deviceScaleFactor: 2 });
 
 interface PhoneShot {
   name: string;
