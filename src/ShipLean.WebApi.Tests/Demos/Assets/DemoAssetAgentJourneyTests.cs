@@ -2,10 +2,16 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ShipLean.Contracts.Blobs;
+using ShipLean.Contracts.Demos;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Demos.Assets;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.WebApi.Tests.Demos;
 using ShipLean.WebApi.Tests.Mcp.DemoAssets;
 using ShipLean.WebApi.Tests.ProjectSettings.Api;
 
@@ -17,6 +23,19 @@ namespace ShipLean.WebApi.Tests.Demos.Assets;
 public partial class DemoAssetAgentJourneyTests : DemoAssetToolFixture
 {
     private static readonly Regex QuotedUrl = QuotedUrlPattern();
+
+    private static readonly Regex AssetCommand = AssetCommandPattern();
+
+    // The real sprint demo prompt, over a sprint with its data named by a double.
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        base.ConfigureTestServices!(services);
+        services.RemoveAll<ISprintDemoData>();
+        services.AddScoped<ISprintDemoData, SprintNamedDemoData>();
+    };
+
+    [GeneratedRegex(@"curl --fail -sS -o (asset-\d+\.[a-z0-9]+) '([^']+)'")]
+    private static partial Regex AssetCommandPattern();
 
     [GeneratedRegex("'([^']+)'")]
     private static partial Regex QuotedUrlPattern();
@@ -96,5 +115,26 @@ public partial class DemoAssetAgentJourneyTests : DemoAssetToolFixture
         var (status, fetched) = await FetchAsync(asset.GetProperty("command").GetString()!);
         status.ShouldBe(HttpStatusCode.OK);
         fetched.ShouldBe(newBytes);
+    }
+
+    [Test]
+    public async Task CreateSprintDemo_WhenTheProjectHasAMusicAndAVoice_ShouldGiveLinksThatReturnEachAssetsBytes()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, _, sprint) = await DemoRunCalls.ArrangeAsync(database, Api);
+        byte[] voiceBytes = [9, 8, 7, 6, 5];
+        byte[] musicBytes = [1, 2, 3, 4, 5, 6, 7, 8];
+        var blobs = Host.Services.GetRequiredService<IBlobStore>();
+        await new DemoAssetBuilder(project.Id).WithName("Journey music").OfKind(DemoAssetKind.Music).WithNote("Suits sprint demos.").WithFile("bed.mp3", "audio/mpeg", musicBytes).InsertAsync(database, blobs);
+        await new DemoAssetBuilder(project.Id).WithName("Narrator voice").OfKind(DemoAssetKind.Voice).WithNote("For anna.").WithFile("narrator.safetensors", "application/octet-stream", voiceBytes).InsertAsync(database, blobs);
+
+        var reply = await CallAsync("create_sprint_demo", project, $$"""{"sprint":"{{sprint}}"}""");
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        var commands = AssetCommand.Matches(string.Join("\n", reply.Texts())).Select(m => (File: m.Groups[1].Value, Url: m.Groups[2].Value)).ToList();
+        commands.Select(c => c.File).ShouldBe(["asset-1.safetensors", "asset-2.mp3"]);
+        using var plain = Host.CreateClient();
+        (await plain.GetByteArrayAsync(new Uri(commands[0].Url).PathAndQuery)).ShouldBe(voiceBytes);
+        (await plain.GetByteArrayAsync(new Uri(commands[1].Url).PathAndQuery)).ShouldBe(musicBytes);
     }
 }
