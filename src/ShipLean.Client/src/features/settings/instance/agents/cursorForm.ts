@@ -21,7 +21,9 @@ export const isCursor = (type: string | undefined) => type === connectionTypes.c
 /** The models Cursor offers this connection's key; only asked for once the connection exists. */
 export const useCursorModels = (id: string | undefined) =>
   useQuery({
-    queryKey: ['instance', 'agent-connections', id, 'cursor-models'],
+    // Outside the connections list key on purpose: a list refetch must not call Cursor. Cursor's models rarely change.
+    queryKey: ['instance', 'cursor-models', id],
+    staleTime: 5 * 60_000,
     queryFn: () => getCursorModels(id ?? ''),
     enabled: id !== undefined,
   });

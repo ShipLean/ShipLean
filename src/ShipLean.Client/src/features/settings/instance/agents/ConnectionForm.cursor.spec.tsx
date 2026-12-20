@@ -69,8 +69,8 @@ const stub = async (
     if (path.endsWith('/health'))
       return route.fulfill({
         json: {
-          lastDeliveredAt: null,
-          lastDeliveredLabel: null,
+          lastDeliveredAt: '2026-12-20T10:00:00Z',
+          lastDeliveredLabel: '12 minutes ago',
           failedLast24h: 0,
           lastFailedAt: null,
           lastFailedLabel: null,
@@ -217,12 +217,16 @@ test('ConnectionRow_WhenCursor_ShouldShowTypePoolKeyEndingAndNoRegenerateButtons
   await stub(page, [
     relay,
     cursor,
-    { ...cursor, id: 'c-3', cursor: { ...cursor.cursor!, pool: null } },
+    { ...cursor, id: 'c-3', name: 'Cursor · no pool', cursor: { ...cursor.cursor!, pool: null } },
   ]);
   const view = await mount(<InstanceAgents />);
   const rows = view.getByTestId(ids.agentsRow);
   await expect(rows).toHaveCount(3);
-  const row = rows.nth(1);
+  const named = (name: string) =>
+    rows.filter({ has: page.getByTestId(ids.agentsName).filter({ hasText: name }) });
+  const row = named('Cursor · eu-build pool');
+  const noPool = named('Cursor · no pool');
+  const relayRow = named('Home relay');
 
   await expect(row.getByTestId(ids.agentsTypeBadge)).toHaveText('Cursor');
   await expect(row.getByTestId(ids.agentsEndpoint)).toHaveText('api.cursor.com · pool eu-build');
@@ -230,14 +234,36 @@ test('ConnectionRow_WhenCursor_ShouldShowTypePoolKeyEndingAndNoRegenerateButtons
   await expect(row.getByTestId(ids.agentsRunsAs)).toHaveText('Runs as the person who starts it');
   await expect(row.getByTestId(ids.agentsLimit)).toHaveText('Up to 5 live per project');
   await expect(row.getByTestId(ids.agentsModel)).toHaveText('claude-4.6-sonnet');
+  await expect(row.getByTestId(ids.agentsConnectionHealth)).toContainText(
+    'Last agent started 12 minutes ago',
+  );
   await expect(row.getByTestId(ids.agentsRegenerateSecret)).toHaveCount(0);
   await expect(row.getByTestId(ids.agentsRegenerateToken)).toHaveCount(0);
   await expect(row.getByTestId(ids.agentsEdit)).toBeVisible();
-  await expect(rows.nth(2).getByTestId(ids.agentsEndpoint)).toHaveText(
-    'api.cursor.com · Cursor cloud',
+  await expect(noPool.getByTestId(ids.agentsEndpoint)).toHaveText('api.cursor.com · Cursor cloud');
+  await expect(relayRow.getByTestId(ids.agentsRegenerateSecret)).toBeVisible();
+  await expect(relayRow.getByTestId(ids.agentsTypeBadge)).toHaveCount(0);
+  await expect(relayRow.getByTestId(ids.agentsConnectionHealth)).toContainText(
+    'Last delivered 12 minutes ago',
   );
-  await expect(rows.nth(0).getByTestId(ids.agentsRegenerateSecret)).toBeVisible();
-  await expect(rows.nth(0).getByTestId(ids.agentsTypeBadge)).toHaveCount(0);
+});
+
+test('ConnectionForm_WhenMaxLiveIsCleared_ShouldKeepItEmptyUntilSubmitted', async ({
+  mount,
+  page,
+}) => {
+  const seen = await stub(page, []);
+  const view = await mount(<InstanceAgents />);
+  await view.getByTestId(ids.agentsAdd).click();
+  await view.getByTestId(ids.agentsTypeCursor).check();
+  await view.getByTestId(ids.agentsFormName).fill('Cursor');
+  await view.getByTestId(ids.agentsFormKey).fill('key_0123456789abcdef');
+  await view.getByTestId(ids.agentsFormMaxLive).fill('');
+  await expect(view.getByTestId(ids.agentsFormMaxLive)).toHaveValue('');
+  await view.getByTestId(ids.agentsFormMaxLive).fill('12');
+  await view.getByTestId(ids.agentsFormSave).click();
+  await expect(view.getByTestId(ids.agentsTypeBadge)).toBeVisible();
+  expect(seen.bodies[0].cursor?.maxLiveSessionsPerProject).toBe(12);
 });
 
 test('ConnectionForm_WhenEditingCursor_ShouldKeepTheSavedKeyUnlessAReplacementIsTyped', async ({

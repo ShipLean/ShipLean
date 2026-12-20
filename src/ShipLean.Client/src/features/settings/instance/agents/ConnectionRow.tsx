@@ -100,7 +100,7 @@ export function ConnectionRow({
         />
       ) : (
         <>
-          <div className="flex min-w-0 items-baseline gap-2 text-[length:var(--text-sm)]">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-[length:var(--text-sm)]">
             <b data-testid={ids.agentsName} className="text-ink">
               {connection.name}
             </b>
@@ -119,7 +119,7 @@ export function ConnectionRow({
                 </span>
                 <span
                   data-testid={ids.agentsEndpoint}
-                  className="min-w-0 truncate font-mono text-ink-muted"
+                  className="min-w-0 font-mono text-ink-muted [overflow-wrap:anywhere]"
                 >
                   {endpointText(cursor)}
                 </span>

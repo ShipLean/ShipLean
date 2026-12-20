@@ -21,7 +21,60 @@ test('ConnectionForm_WhenCursorAddedOnAPhone_ShouldFitTheScreen', async ({ mount
     ids.agentsFormAgentOrigin,
     ids.agentsFormSave,
   ]) {
+    await expect(view.getByTestId(id)).toBeVisible();
     const box = await view.getByTestId(id).boundingBox();
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+    expect(box).not.toBeNull();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
   }
+});
+
+test('ConnectionRow_WhenCursorOnAPhone_ShouldWrapTheEndpointInsideTheScreen', async ({
+  mount,
+  page,
+}) => {
+  const row = {
+    id: 'c-2',
+    type: 'cursor-cloud',
+    name: 'Cursor · eu-build pool',
+    receiverUrl: 'https://api.cursor.com',
+    cursor: {
+      apiOrigin: 'https://api.cursor.com',
+      auth: 'serviceAccount',
+      pool: 'eu-build',
+      defaultModel: 'claude-4.6-sonnet',
+      agentOrigin: null,
+      autoCreatePr: true,
+      demoCapable: false,
+      maxLiveSessionsPerProject: 5,
+    },
+    apiKeyLast4: '7f3a',
+    createdAt: '2026-10-28T09:00:00Z',
+    updatedAt: '2026-10-28T09:00:00Z',
+    archivedAt: null,
+  };
+  await page.route('**/api/instance/agent-connections/c-2/health', (route) =>
+    route.fulfill({
+      json: {
+        lastDeliveredAt: null,
+        lastDeliveredLabel: null,
+        failedLast24h: 0,
+        lastFailedAt: null,
+        lastFailedLabel: null,
+        lastError: null,
+      },
+    }),
+  );
+  await page.route('**/api/instance/agent-connections', (route) => route.fulfill({ json: [row] }));
+  const view = await mount(<InstanceAgents />);
+
+  for (const id of [ids.agentsName, ids.agentsTypeBadge, ids.agentsEndpoint, ids.agentsModel]) {
+    await expect(view.getByTestId(id)).toBeVisible();
+    const box = await view.getByTestId(id).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  }
+  const name = await view.getByTestId(ids.agentsName).boundingBox();
+  const endpoint = await view.getByTestId(ids.agentsEndpoint).boundingBox();
+  expect(endpoint!.y).toBeGreaterThan(name!.y);
+  await expect(view.getByTestId(ids.agentsEndpoint)).toHaveText('api.cursor.com · pool eu-build');
 });

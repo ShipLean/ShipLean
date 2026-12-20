@@ -42,6 +42,10 @@ export function ConnectionForm({
 }: ConnectionFormProps) {
   const [put, setPut] = useState(initial);
   const [replacingKey, setReplacingKey] = useState(saved === undefined);
+  // Kept as typed so a cleared field stays empty while typing; the number is read on submit and the server blames a bad one.
+  const [maxLiveText, setMaxLiveText] = useState(
+    String(initial.cursor?.maxLiveSessionsPerProject ?? 5),
+  );
   const blamed = errorField(error);
   const message = error ? errorText(error) : undefined;
   const cursorForm = isCursor(put.type);
@@ -139,6 +143,7 @@ export function ConnectionForm({
             <span className={hint}>
               A Cursor team key with the agent scope. Stored encrypted; after saving only its last
               four show.
+              {saved === undefined ? '' : ' Leave a replacement blank to keep the saved key.'}
             </span>
             {underField('apiKey')}
           </div>
@@ -257,9 +262,9 @@ export function ConnectionForm({
               min={1}
               max={50}
               className={input}
-              value={cursor.maxLiveSessionsPerProject}
+              value={maxLiveText}
               disabled={pending}
-              onChange={(e) => setCursor({ maxLiveSessionsPerProject: Number(e.target.value) })}
+              onChange={(e) => setMaxLiveText(e.target.value)}
             />
             <span className={hint}>
               Board automations and Start agent stop at this many live sessions in one project on
@@ -309,8 +314,20 @@ export function ConnectionForm({
           type="button"
           data-testid={ids.agentsFormSave}
           className="btn-signal"
-          disabled={pending || !isFormComplete(put, replacingKey && saved === undefined)}
-          onClick={() => onSubmit(toPut(replacingKey ? put : { ...put, apiKey: null }))}
+          disabled={pending || !isFormComplete(put, saved === undefined)}
+          onClick={() => {
+            const sent = replacingKey ? put : { ...put, apiKey: null };
+            onSubmit(
+              toPut(
+                sent.cursor
+                  ? {
+                      ...sent,
+                      cursor: { ...sent.cursor, maxLiveSessionsPerProject: Number(maxLiveText) },
+                    }
+                  : sent,
+              ),
+            );
+          }}
         >
           {submitLabel}
         </button>
