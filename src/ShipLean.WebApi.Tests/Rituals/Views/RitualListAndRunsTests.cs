@@ -269,7 +269,7 @@ public class RitualListAndRunsTests : RitualViewsFixture
             {
                 if (activity.Source.Name == "Npgsql")
                 {
-                    commands.Add((activity.TraceId, activity.TagObjects.Any(tag => (tag.Value as string)?.Contains("FROM ritual r", StringComparison.Ordinal) == true)));
+                    commands.Add((activity.TraceId, activity.TagObjects.Any(tag => (tag.Value as string)?.Contains("FROM ritual_run x WHERE x.ritual_id = r.id ORDER BY", StringComparison.Ordinal) == true)));
                 }
             },
         };
