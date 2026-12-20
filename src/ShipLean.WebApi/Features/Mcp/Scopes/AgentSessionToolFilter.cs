@@ -16,7 +16,7 @@ namespace ShipLean.WebApi.Features.Mcp.Scopes;
 // children. Every item the call names is resolved through ItemResolver (so an unknown or inaccessible key is the usual not_found) and must be
 // the session's item or a child of it; the keys are read from the arguments the tool will bind, wherever they sit in them (the item, key and
 // feature arguments, and the same names inside each entry of a batch), so one foreign key refuses the whole call before anything is written.
-// A call with no session token passes through untouched. It sits after the payload filter (a payload can fill the item argument) and
+// A call with no session token passes through untouched; one whose principal carries the session claim but has no session context is refused. It sits after the payload filter (a payload can fill the item argument) and
 // before the scope filter, as ToolErrorServices chains it; a refusal is an ApiException the error filter turns into the forbidden tool error.
 // tools/list may still list every tool.
 public static class AgentSessionToolFilter
@@ -27,9 +27,21 @@ public static class AgentSessionToolFilter
         => async (request, cancellationToken) =>
         {
             var session = request.Services?.GetService<ICurrentRequest>()?.Items?[AgentClaims.SessionItemKey] as AgentSessionTokenIdentity;
+            var claimed = request.User?.HasClaim(claim => claim.Type == AgentClaims.SessionClaim) == true;
             if (session is null)
             {
+                // Fails closed: a principal that carries the session claim but has no session context is never let through as an ordinary caller.
+                if (claimed)
+                {
+                    Refuse(request, request.Params?.Name ?? string.Empty, "the session context is missing");
+                }
+
                 return await next(request, cancellationToken);
+            }
+
+            if (!claimed || request.User!.FindFirst(AgentClaims.SessionClaim)?.Value != session.SessionId.ToString())
+            {
+                Refuse(request, request.Params?.Name ?? string.Empty, "the principal does not carry this session");
             }
 
             var tool = request.Params?.Name ?? string.Empty;

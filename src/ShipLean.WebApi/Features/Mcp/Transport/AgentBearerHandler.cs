@@ -124,12 +124,20 @@ public sealed class AgentBearerHandler(
             return AuthenticateResult.Fail("Invalid token.");
         }
 
+        // The creator must still be an active person in the session's project, as for any other bearer: a disabled or removed creator's token
+        // is refused like an unknown one, before it marks contact or moves activity.
+        if (!await sessionActivity.CreatorMayActAsync(session.CreatorId, session.ProjectId, Context.RequestAborted))
+        {
+            Context.Items[RefusalItem] = limiter.TryRecordFailure(Context.Connection.RemoteIpAddress) ? Refusal.BadToken : Refusal.TooManyFailures;
+            return AuthenticateResult.Fail("Creator can no longer act.");
+        }
+
         await sessionTokens.MarkContactedAsync(session.SessionId, Context.RequestAborted);
         await sessionActivity.TouchAsync(session.SessionId, Context.RequestAborted);
         Context.Items[AgentClaims.SessionItemKey] = session;
         Context.Items[RequestCurrentAgent.ItemKey] = new AgentIdentity(session.ConnectionName, AgentConnectionTypes.CursorCloud, true);
         Context.Items[RequestConnectedAgent.SignalsItemKey] = SignalsFor(null, session.ConnectionName);
-        return AuthenticateResult.Success(new AuthenticationTicket(AgentClaims.ForSession(session.CreatorId, [McpScopes.Read, McpScopes.Write]), Scheme.Name));
+        return AuthenticateResult.Success(new AuthenticationTicket(AgentClaims.ForSession(session.CreatorId, session.SessionId, [McpScopes.Read, McpScopes.Write]), Scheme.Name));
     }
 
     // The gateway header is the person: the setting names it and the request carries a single usable value.

@@ -196,5 +196,47 @@ public class SessionTokenMcpTests : McpFixture
         (await database.QuerySingleAsync<DateTimeOffset?>("SELECT agent_contacted_at FROM agent_session WHERE id = @id", new { id = arranged.Cursor.SessionId })).ShouldNotBeNull();
     }
 
+    // The database is shared by the tests of this fixture, so each of these restores the creator before it ends.
+    [Test]
+    public async Task Call_WhenTheCreatorIsDisabledMidSession_ShouldAnswer401AndNotMoveLastActivity()
+    {
+        var arranged = await ArrangeAsync();
+        (await CallToolAsync(arranged.Token, "get_work_item", $$"""{"key":"{{arranged.Key}}"}""")).IsToolError().ShouldBeFalse();
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync("UPDATE agent_session SET last_activity_at = now() - interval '25 minutes' WHERE id = @id", new { id = arranged.Cursor.SessionId });
+        await database.ExecuteAsync("UPDATE app_user SET disabled_at = now() WHERE id = @id", new { id = CursorDispatchArrange.CreatorId });
+        try
+        {
+            var reply = await CallToolAsync(arranged.Token, "comment", $$"""{"item":"{{arranged.Key}}","text":"Still here."}""");
+
+            reply.Status.ShouldBe(HttpStatusCode.Unauthorized);
+            (await CommentCountAsync(arranged.Cursor.ItemId)).ShouldBe(0);
+            (await database.QuerySingleAsync<bool>("SELECT last_activity_at < now() - interval '20 minutes' FROM agent_session WHERE id = @id", new { id = arranged.Cursor.SessionId })).ShouldBeTrue();
+        }
+        finally
+        {
+            await database.ExecuteAsync("UPDATE app_user SET disabled_at = NULL WHERE id = @id", new { id = CursorDispatchArrange.CreatorId });
+        }
+    }
+
+    [Test]
+    public async Task Call_WhenTheCreatorLeftTheProjectMidSession_ShouldAnswer401ForEveryTool()
+    {
+        var arranged = await ArrangeAsync();
+        await using var database = await OpenDatabaseAsync();
+        var member = new { user = CursorDispatchArrange.CreatorId, project = arranged.Cursor.Project.Project.Id };
+        await database.ExecuteAsync("UPDATE project_member SET archived_at = now() WHERE user_id = @user AND project_id = @project", member);
+        try
+        {
+            var reply = await CallToolAsync(arranged.Token, "attach_run_log", """{"log":"Late log."}""");
+
+            reply.Status.ShouldBe(HttpStatusCode.Unauthorized);
+        }
+        finally
+        {
+            await database.ExecuteAsync("UPDATE project_member SET archived_at = NULL WHERE user_id = @user AND project_id = @project", member);
+        }
+    }
+
     private sealed record Arranged(CursorDispatchArrange Cursor, string Key, Guid OtherId, string OtherKey, string Token);
 }

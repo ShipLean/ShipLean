@@ -4,15 +4,15 @@ using ShipLean.Contracts.Agents;
 
 namespace ShipLean.Application.Features.AgentDispatch;
 
-// A cursor-cloud session whose run is going (run_started_at is set: the run has left starting) but whose agent has never called ShipLean
-// (agent_contacted_at is still null) 10 minutes later is failed at once, with end reason agentError, so a bad agent setup shows in a few
-// minutes. A run still starting has no run_started_at and is left to the run watcher's own 15-minute rule. Other connection types are never
-// touched. One idempotent UPDATE, safe on every instance and on every pass; the session's queued deliveries are dropped with it.
+// A cursor-cloud session whose agent has never called ShipLean (agent_contacted_at is still null) 25 minutes after run_started_at is failed
+// at once, with end reason agentError. run_started_at is when the transport created the Cursor run, not when it left starting, so the 25
+// minutes are the run watcher's 15-minute starting timeout plus 10 (D18): a slow start is reported by the watcher, not as unreachable. A
+// session with no run_started_at has no run yet and is left alone. Other connection types are never touched. One idempotent UPDATE, safe on every instance and on every pass; the session's queued deliveries are dropped with it.
 public sealed class AgentUnreachableSweeper(NpgsqlDataSource dataSource, AgentSessionNotifier notifier, TimeProvider time)
 {
-    public static readonly TimeSpan Silence = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan Silence = TimeSpan.FromMinutes(25);
 
-    public const string Detail = "The agent couldn't reach ShipLean within 10 minutes of its run starting.";
+    public const string Detail = "The agent couldn't reach ShipLean within 25 minutes of its run being created.";
 
     private const string Sql =
         $"""

@@ -4,10 +4,11 @@ using ShipLean.Application.Features.AgentDispatch;
 using ShipLean.Contracts.Agents;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.WebApi.Tests.AgentDispatch.Cursor;
+using ShipLean.WebApi.Tests.AgentDispatch.Transports;
 
 namespace ShipLean.WebApi.Tests.AgentDispatch.AgentUnreachable;
 
-// A cursor-cloud session whose run is going but whose agent never called ShipLean fails 10 minutes after the run started.
+// A cursor-cloud session whose run is going but whose agent never called ShipLean fails 25 minutes after the Cursor run was created (15 minutes starting plus 10).
 [TestFixture]
 public class AgentUnreachableSweeperTests : ApiFixture
 {
@@ -15,7 +16,13 @@ public class AgentUnreachableSweeperTests : ApiFixture
 
     private readonly CursorDispatchArrange.Doubles _doubles = new(Start);
 
-    protected override Action<IServiceCollection>? ConfigureTestServices => _doubles.Services;
+    private readonly RecordingEndHooks _hooks = new();
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        _doubles.Services(services);
+        services.AddSingleton<IAgentSessionEndHooks>(_hooks);
+    };
 
     private AgentUnreachableSweeper Sweeper => Host.Services.GetRequiredService<AgentUnreachableSweeper>();
 
@@ -34,10 +41,10 @@ public class AgentUnreachableSweeperTests : ApiFixture
     }
 
     [Test]
-    public async Task SweepAsync_WhenTheAgentNeverCalledShipLeanTenMinutesAfterTheRunStarted_ShouldFailTheSessionWithTheReason()
+    public async Task SweepAsync_WhenTheAgentNeverCalledShipLeanTwentyFiveMinutesAfterTheRunWasCreated_ShouldFailTheSessionWithTheReason()
     {
         var arranged = await ArrangeAsync();
-        _doubles.Clock.Advance(TimeSpan.FromMinutes(10));
+        _doubles.Clock.Advance(TimeSpan.FromMinutes(25));
 
         await Sweeper.SweepAsync(CancellationToken.None);
 
@@ -46,10 +53,10 @@ public class AgentUnreachableSweeperTests : ApiFixture
     }
 
     [Test]
-    public async Task SweepAsync_WhenTheRunStartedLessThanTenMinutesAgo_ShouldLeaveTheSession()
+    public async Task SweepAsync_WhenTheRunWasCreatedLessThanTwentyFiveMinutesAgo_ShouldLeaveTheSession()
     {
         var arranged = await ArrangeAsync();
-        _doubles.Clock.Advance(TimeSpan.FromMinutes(9) + TimeSpan.FromSeconds(59));
+        _doubles.Clock.Advance(TimeSpan.FromMinutes(24) + TimeSpan.FromSeconds(59));
 
         var failed = await Sweeper.SweepAsync(CancellationToken.None);
 
@@ -71,7 +78,7 @@ public class AgentUnreachableSweeperTests : ApiFixture
     }
 
     [Test]
-    public async Task SweepAsync_WhenTheRunIsStillStarting_ShouldLeaveItToTheRunWatcher()
+    public async Task SweepAsync_WhenNoRunWasCreatedYet_ShouldLeaveTheSession()
     {
         await using var database = await OpenDatabaseAsync();
         var arranged = await CursorDispatchArrange.CreateAsync(database, Api, Host.Services, externalAgentId: "bc-1", externalRunId: "run-1");
@@ -119,11 +126,29 @@ public class AgentUnreachableSweeperTests : ApiFixture
         await using var arrangeDatabase = await OpenDatabaseAsync();
         // Not due for the delivery service, which also ticks on the fake clock: the sweeper alone ends this session.
         await arrangeDatabase.ExecuteAsync("UPDATE agent_delivery SET next_attempt_at = '2100-01-01T00:00:00Z' WHERE session_id = @id", new { id = arranged.SessionId });
-        _doubles.Clock.Advance(TimeSpan.FromMinutes(11));
+        _doubles.Clock.Advance(TimeSpan.FromMinutes(26));
 
         await Sweeper.SweepAsync(CancellationToken.None);
 
         await using var database = await OpenDatabaseAsync();
         (await database.QuerySingleAsync<string>("SELECT status FROM agent_delivery WHERE session_id = @id", new { id = arranged.SessionId })).ShouldBe("failed");
+    }
+
+    [Test]
+    public async Task SweepAsync_WhenTheSessionFailsAsUnreachable_ShouldRunTheEndHookOnceForIt()
+    {
+        var arranged = await ArrangeAsync();
+        _doubles.Clock.Advance(TimeSpan.FromMinutes(25));
+
+        await Sweeper.SweepAsync(CancellationToken.None);
+        await Sweeper.SweepAsync(CancellationToken.None);
+
+        // The hosted sweep ticks on the same fake clock and may be the one that fails the session, so wait for its hook to land.
+        SpinWait.SpinUntil(() => _hooks.Ended.Any(e => e.SessionId == arranged.SessionId), TimeSpan.FromSeconds(5));
+
+        var ended = _hooks.Ended.Where(e => e.SessionId == arranged.SessionId).ToList();
+        ended.Count.ShouldBe(1);
+        ended[0].State.ShouldBe("failed");
+        ended[0].ExternalAgentId.ShouldBe("bc-1");
     }
 }

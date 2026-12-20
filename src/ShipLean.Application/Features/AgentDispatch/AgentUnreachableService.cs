@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ShipLean.Application.Features.AgentDispatch;
 
-// The hosted loop around AgentUnreachableSweeper, every minute (its threshold is 10 minutes). Like AgentStaleService it starts without the
+// The hosted loop around AgentUnreachableSweeper, every minute (its threshold is 25 minutes after the run was created). Like AgentStaleService it starts without the
 // starter's execution context, and a pass that fails is logged rather than allowed to stop the host.
 public sealed class AgentUnreachableService(AgentUnreachableSweeper sweeper, TimeProvider time, ILogger<AgentUnreachableService> logger) : BackgroundService
 {
