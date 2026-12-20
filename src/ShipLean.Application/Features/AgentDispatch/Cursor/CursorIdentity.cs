@@ -57,7 +57,7 @@ public sealed class CursorIdentity(ICursorAgentsApi api, NpgsqlDataSource dataSo
         {
             return await api.MintSubTokenAsync(call, email, ct);
         }
-        catch (CursorApiException refused) when (refused.Kind is CursorRefusalKind.Auth or CursorRefusalKind.Other)
+        catch (CursorApiException refused) when (refused.Kind == CursorRefusalKind.Auth)
         {
             throw new CursorIdentityException($"{email} must be an active member of the Cursor team, and the connection's key must have the agent scope.", refused);
         }

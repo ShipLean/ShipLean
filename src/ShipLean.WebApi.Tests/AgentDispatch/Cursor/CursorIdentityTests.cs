@@ -131,4 +131,16 @@ public class CursorIdentityTests : ShipLean.TestSupport.Fixtures.ApiFixture
 
         thrown.Kind.ShouldBe(CursorRefusalKind.Transient);
     }
+
+    [TestCase(CursorRefusalKind.Other)]
+    [TestCase(CursorRefusalKind.Capacity)]
+    [TestCase(CursorRefusalKind.Duplicate)]
+    public async Task BearerForAsync_WhenTheMintIsRefusedForAnyReasonButAuth_ShouldPassTheCursorErrorThrough(CursorRefusalKind kind)
+    {
+        _api.Script(nameof(ICursorAgentsApi.MintSubTokenAsync), new CursorApiException(429, "slow down", kind));
+
+        var thrown = await Should.ThrowAsync<CursorApiException>(() => Identity().BearerForAsync(Connection(), Joel));
+
+        thrown.Kind.ShouldBe(kind);
+    }
 }
