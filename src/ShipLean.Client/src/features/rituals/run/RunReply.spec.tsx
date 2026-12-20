@@ -56,7 +56,10 @@ test('RunReply_WhenSent_ShouldPostTheTextOnceAndNotAllowTheSameAnswerAgainWhileT
   await expect(page.getByTestId(ids.runQuestion)).toHaveCount(0);
 });
 
-test('RunReply_WhenTheServerRefuses_ShouldShowItsMessageAndKeepTheText', async ({ mount, page }) => {
+test('RunReply_WhenTheServerRefuses_ShouldShowItsMessageAndKeepTheText', async ({
+  mount,
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const stub = await stubRun(page, runDetails.needsInput);
   stub.control.reply = {
@@ -92,7 +95,11 @@ test('RunReply_WhenSomeoneAnsweredFirst_ShouldShowTheServersMessageReloadTheRunA
   stub.setRun(runDetails.working);
   await send(page).click();
 
-  await expect(page.getByTestId(ids.runActionError)).toContainText('Someone answered this run first.');
+  await expect(page.getByTestId(ids.runActionError)).toContainText(
+    'Someone answered this run first.',
+  );
+  // The box is gone with the question, and what was typed is still on the screen.
+  await expect(page.getByTestId(ids.runActionError)).toContainText('my answer');
   await expect.poll(() => stub.reads().length).toBe(2);
   await expect(page.getByTestId(ids.runStateChip)).toHaveAttribute('data-state', 'working');
 });
@@ -132,7 +139,9 @@ test('RunReply_WhenAMember_ShouldSeeTheQuestionWithoutTheBox', async ({ mount, p
   await mount(<RitualRunHarness canManage={false} />, route);
 
   await expect(page.getByTestId(ids.runQuestion)).toBeVisible();
-  await expect(page.getByTestId(ids.runPanel)).toContainText('New runs are skipped while this one waits.');
+  await expect(page.getByTestId(ids.runPanel)).toContainText(
+    'New runs are skipped while this one waits.',
+  );
   await expect(box(page)).toHaveCount(0);
   await expect(send(page)).toHaveCount(0);
   await expect(page.getByTestId(ids.runStop)).toHaveCount(0);

@@ -5,13 +5,7 @@ import { agentPanelTestIds as agent } from '../../agentPanel/testIds';
 import { ritualsTestIds as ids } from '../testIds';
 import { runHarnessIds } from './ct/harnessIds';
 import { RitualRunHarness } from './ct/RitualRunHarness';
-import {
-  QUESTION,
-  activity,
-  runDetails,
-  withActivities,
-  withSession,
-} from './ct/runFixtures';
+import { QUESTION, activity, runDetails, withActivities, withSession } from './ct/runFixtures';
 import { stubRun } from './ct/stubRun';
 
 // One run opened in its row (design/screens/ritual.light.png) or its card, at 1280 px, in light and dark. The reply box is
@@ -57,6 +51,8 @@ for (const state of states) {
       }
     }
     if (state === 'completed') {
+      // The closing message says it; "Why it ended: The agent finished." would say it twice.
+      await expect(panel(page).getByTestId(agent.sessionEnd)).toHaveCount(0);
       await expect(panel(page).getByTestId(ids.runClosing)).toContainText('Nothing is behind.');
     } else {
       await expect(panel(page).getByTestId(ids.runClosing)).toHaveCount(0);
@@ -84,9 +80,12 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.emulateMedia({ colorScheme: scheme });
-    await stubRun(page, withSession(runDetails.completed, {
-      urls: [{ label: 'Pull request #482', url: 'https://example.test/pull/482' }],
-    }));
+    await stubRun(
+      page,
+      withSession(runDetails.completed, {
+        urls: [{ label: 'Pull request #482', url: 'https://example.test/pull/482' }],
+      }),
+    );
     await mount(<RitualRunHarness canManage />, route);
 
     const link = panel(page).getByTestId(agent.link);
@@ -124,7 +123,7 @@ test('RitualRunPanel_WhenTheReadFails_ShouldShowTheErrorWithRetryAndRetryReadsAg
 }) => {
   const stub = await stubRun(page, {
     status: 500,
-    json: { code: 'internal', error: 'Something went wrong.' },
+    json: { code: 'internal_error', error: 'Something went wrong.' },
   });
   await mount(<RitualRunHarness canManage />, route);
 
@@ -157,7 +156,10 @@ test('RitualRunPanel_WhenARefetchFailsAfterTheRunLoaded_ShouldKeepShowingTheRun'
   await mount(<RitualRunHarness canManage />, route);
   await expect(panel(page)).toBeVisible();
 
-  stub.control.read = { status: 500, json: { code: 'internal', error: 'Something went wrong.' } };
+  stub.control.read = {
+    status: 500,
+    json: { code: 'internal_error', error: 'Something went wrong.' },
+  };
   await page.getByTestId(runHarnessIds.refetch).click();
   await expect.poll(() => stub.reads().length).toBe(2);
   await expect(panel(page)).toBeVisible();
@@ -235,7 +237,9 @@ test('RitualRunPanel_WhenTheClosingMessageHasHtml_ShouldShowItAsText', async ({ 
   await expect(closing.locator('b, img')).toHaveCount(0);
   expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
   // The line break is kept.
-  expect(await closing.evaluate((element) => (element as HTMLElement).innerText)).toContain('\nsecond line');
+  expect(await closing.evaluate((element) => (element as HTMLElement).innerText)).toContain(
+    '\nsecond line',
+  );
 });
 
 test('RitualRunPanel_WhenAnActivityOfTheQuestionIsInTheLog_ShouldShowTheQuestionOnce', async ({

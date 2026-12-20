@@ -80,10 +80,16 @@ test('RunStop_WhenTheSessionHasStopRequested_ShouldShowStoppingFromTheRead', asy
   await expect(page.getByTestId(ids.runPanel).getByTestId(ids.runStop)).toHaveCount(0);
 });
 
-test('RunStop_WhenTheServerRefuses_ShouldShowItsMessageAndAllowStopAgain', async ({ mount, page }) => {
+test('RunStop_WhenTheServerRefuses_ShouldShowItsMessageAndAllowStopAgain', async ({
+  mount,
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const stub = await stubRun(page, runDetails.working);
-  stub.control.stop = { status: 409, json: { code: 'conflict', error: 'The run is no longer live.' } };
+  stub.control.stop = {
+    status: 409,
+    json: { code: 'conflict', error: 'The run is no longer live.' },
+  };
   await mount(<RitualRunHarness canManage />, route);
 
   await stopButton(page).click();

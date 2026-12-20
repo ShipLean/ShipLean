@@ -20,13 +20,7 @@ const project: ProjectDto = {
 
 // The panel as a run's row opens it: in a box of its own that scrolls, with a button that reads the run again the way a
 // ritualChanged event does.
-export function RitualRunHarness({
-  canManage,
-  height,
-}: {
-  canManage: boolean;
-  height?: number;
-}) {
+export function RitualRunHarness({ canManage, height }: { canManage: boolean; height?: number }) {
   const client = useQueryClient();
   return (
     <div className="p-3">

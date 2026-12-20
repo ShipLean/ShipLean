@@ -1,8 +1,9 @@
+import type { AgentActivityDto, AgentSessionDto } from '@shiplean/core/api/agentSessions';
 import type {
-  AgentActivityDto,
-  AgentSessionDto,
-} from '@shiplean/core/api/agentSessions';
-import type { RitualRunDetailDto, RitualRunReason, RitualRunState } from '@shiplean/core/api/rituals';
+  RitualRunDetailDto,
+  RitualRunReason,
+  RitualRunState,
+} from '@shiplean/core/api/rituals';
 import { ritualFixtures } from '../../fixtures';
 
 export const RITUAL_ID = ritualFixtures.ritual.id;
@@ -70,21 +71,17 @@ export const runDetails: Record<RitualRunState, RitualRunDetailDto> = {
     }),
   }),
   needsInput: waiting,
-  completed: withState(
-    'completed',
-    'Nothing is behind.',
-    {
-      closingMessage: 'Nothing is behind.',
-      session: session({
-        state: 'completed',
-        live: false,
-        endedLabel: 'Sun 06:14',
-        endReason: 'completed',
-        endText: 'The agent finished.',
-        activities: [activity(1, 'Listed 214 packages, 3 are behind')],
-      }),
-    },
-  ),
+  completed: withState('completed', 'Nothing is behind.', {
+    closingMessage: 'Nothing is behind.',
+    session: session({
+      state: 'completed',
+      live: false,
+      endedLabel: 'Sun 06:14',
+      endReason: 'completed',
+      endText: 'The agent finished.',
+      activities: [activity(1, 'Listed 214 packages, 3 are behind')],
+    }),
+  }),
   failed: withState('failed', 'The agent reported an error.', {
     session: session({
       state: 'failed',

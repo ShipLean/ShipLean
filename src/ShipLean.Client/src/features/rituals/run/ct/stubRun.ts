@@ -22,12 +22,18 @@ const runRoute = /\/api\/projects\/[^/]+\/rituals\/[^/]+\/runs\/[^/?]+(\/reply|\
  */
 export async function stubRun(page: Page, initial: RunReply | RitualRunDetailDto) {
   const requests: RunRequest[] = [];
-  const control = {
-    read: 'status' in initial ? (initial as RunReply) : ({ status: 200, json: initial } as RunReply),
-    reply: { status: 204 } as RunReply,
-    stop: { status: 204 } as RunReply,
-    replyGate: undefined as Promise<void> | undefined,
-    stopGate: undefined as Promise<void> | undefined,
+  const control: {
+    read: RunReply;
+    reply: RunReply;
+    stop: RunReply;
+    replyGate: Promise<void> | undefined;
+    stopGate: Promise<void> | undefined;
+  } = {
+    read: 'status' in initial ? initial : { status: 200, json: initial },
+    reply: { status: 204 },
+    stop: { status: 204 },
+    replyGate: undefined,
+    stopGate: undefined,
   };
 
   await page.route(runRoute, async (route) => {
@@ -67,7 +73,9 @@ export async function stubRun(page: Page, initial: RunReply | RitualRunDetailDto
   };
 
   const calls = (suffix: string) =>
-    requests.filter((request) => request.method === 'POST' && request.url.split('?')[0].endsWith(suffix));
+    requests.filter(
+      (request) => request.method === 'POST' && request.url.split('?')[0].endsWith(suffix),
+    );
   const reads = () => requests.filter((request) => request.method === 'GET');
 
   return { requests, control, hold, setRun, calls, reads };
