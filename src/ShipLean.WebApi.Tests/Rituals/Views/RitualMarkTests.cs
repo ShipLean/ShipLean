@@ -1,3 +1,4 @@
+using Dapper;
 using Npgsql;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
@@ -148,5 +149,70 @@ public class RitualMarkTests : RitualViewsFixture
         var after = (await GetAsync(Url(project.ProjectId, "/mark")))["count"]!.GetValue<int>();
 
         ((int)seen.StatusCode, before, after).ShouldBe((204, 1, 0));
+    }
+
+    private async Task<(Guid Project, Guid Ritual, Guid Run, Guid Session)> ArrangeLiveRunAsync(string state)
+    {
+        var project = await ArrangeAsync();
+        await using var connection = await OpenDatabaseAsync();
+        var ritual = await RitualAsync(connection, project.ProjectId);
+        var (run, session) = await RitualSeeds.InsertStartedRunAsync(connection, ritual, project.ConnectionId, state, createdAt: At);
+        return (project.ProjectId, ritual, run, session);
+    }
+
+    private async Task<int> MarkAsync(Guid project) => (await GetAsync(Url(project, "/mark")))["count"]!.GetValue<int>();
+
+    private async Task OpenAsync(Guid project, Guid ritual, Guid run)
+    {
+        using var response = await Api.PostJsonAsync(Url(project, $"/{ritual}/runs/{run}/seen"));
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.NoContent);
+    }
+
+    private async Task EndAsync(Guid session, string state)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE agent_session SET state = @state WHERE id = @session", new { state, session });
+    }
+
+    [TestCase("working")]
+    [TestCase("inputRequired")]
+    public async Task Mark_WhenALiveRunWasOpenedAndThenFailed_ShouldCountTheRitual(string openedWhile)
+    {
+        var (project, ritual, run, session) = await ArrangeLiveRunAsync(openedWhile);
+
+        await OpenAsync(project, ritual, run);
+        await EndAsync(session, "failed");
+
+        (await MarkAsync(project)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Seen_WhenTheRunIsLive_ShouldMarkTheOlderEndedRunsAndLeaveTheLiveOneUnseen()
+    {
+        var (project, ritual, run, _) = await ArrangeLiveRunAsync("working");
+        Guid older;
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            older = await RitualSeeds.InsertRunAsync(connection, ritual, "blocked", "noConnection", createdAt: At.AddHours(-2));
+        }
+
+        await OpenAsync(project, ritual, run);
+
+        await using var check = await OpenDatabaseAsync();
+        var seen = (await check.QueryAsync<(Guid Id, bool Seen)>("SELECT id, seen_at IS NOT NULL FROM ritual_run WHERE ritual_id = @ritual", new { ritual })).ToDictionary(r => r.Id, r => r.Seen);
+        (seen[older], seen[run], await MarkAsync(project)).ShouldBe((true, false, 0));
+    }
+
+    [Test]
+    public async Task Seen_AgainAfterTheRunEnded_ShouldMarkItAndTheMarkGoesAway()
+    {
+        var (project, ritual, run, session) = await ArrangeLiveRunAsync("working");
+        await OpenAsync(project, ritual, run);
+        await EndAsync(session, "failed");
+        var before = await MarkAsync(project);
+
+        await OpenAsync(project, ritual, run);
+
+        (before, await MarkAsync(project)).ShouldBe((1, 0));
     }
 }
