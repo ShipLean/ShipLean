@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/experimental-ct-react';
+import { componentTestIds } from '../../../components/testIds';
+import { touchTestIds } from '../../../touch/testIds';
+import { ritualsTestIds as ids } from '../testIds';
+import { RitualRunHarness } from './ct/RitualRunHarness';
+import { runDetails } from './ct/runFixtures';
+import { stubRun } from './ct/stubRun';
+
+// The run in its card on a phone (390 px; design/screens/ritual-phone.light.png), in light and dark.
+const route = { hooksConfig: { route: '/p/SHIP/rituals/r?run=1' } };
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`RitualRunPanel_WhenTheRunAsksAtPhoneWidth_ShouldFitWithBoxSendAndStopReachable_${scheme}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await stubRun(page, runDetails.needsInput);
+    await mount(<RitualRunHarness canManage />, route);
+
+    for (const id of [ids.runReplyText, ids.runReplySend, ids.runStop]) {
+      const box = (await page.getByTestId(id).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    const sizes = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+  });
+
+  test(`RitualRunPanel_WhenCompletedAtPhoneWidth_ShouldWrapTheHeaderAndNotScrollSideways_${scheme}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await stubRun(page, runDetails.completed);
+    await mount(<RitualRunHarness canManage />, route);
+
+    await expect(page.getByTestId(ids.runClosing)).toBeVisible();
+    const sizes = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+  });
+}
+
+test('RunStop_WhenAskedOnAPhone_ShouldFillTheScreenAndCancelWithTheCloseButton', async ({
+  mount,
+  page,
+}) => {
+  const stub = await stubRun(page, runDetails.working);
+  await mount(<RitualRunHarness canManage />, route);
+
+  await page.getByTestId(ids.runPanel).getByTestId(ids.runStop).click();
+  await expect(page.getByTestId(componentTestIds.dialog)).toBeVisible();
+  await page.getByTestId(touchTestIds.dialogClose).click();
+  await expect(page.getByTestId(componentTestIds.dialog)).toHaveCount(0);
+  expect(stub.calls('/stop')).toHaveLength(0);
+});

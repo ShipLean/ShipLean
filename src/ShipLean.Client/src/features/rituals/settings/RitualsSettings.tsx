@@ -50,7 +50,9 @@ export function RitualsSettings({
   return (
     <Panel title="Rituals" badge="Admins only" testId={ritualsTestIds.settingsPanel}>
       <div className="grid justify-items-start gap-1.5 text-[length:var(--text-sm)]">
-        <label className="flex items-center gap-2 font-medium text-ink">
+        <label
+          className={`flex items-center gap-2 font-medium ${locked ? 'text-ink-muted' : 'text-ink'}`}
+        >
           <input
             type="checkbox"
             id="settings-field-ritualsEnabled"
