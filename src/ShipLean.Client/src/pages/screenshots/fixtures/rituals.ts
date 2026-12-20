@@ -13,7 +13,7 @@ import { ritualFixtures } from '../../../features/rituals/fixtures';
 // The sample data of the Rituals mock-ups (design/screens/rituals*.png, ritual*.png): the rows, the run open under its row and
 // the prompt each picture shows. The pinned wire fixtures give the shapes; the pictures need the mock-ups' own texts.
 
-const [broken, nightly, , stale] = ritualFixtures.list.rituals;
+const [broken, nightly, stale] = ritualFixtures.list.rituals;
 
 const long =
   'Check that every public docs page still matches the released API, and open a bug for each one that doesn’t';
