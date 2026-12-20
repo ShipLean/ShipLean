@@ -30,6 +30,15 @@ public static class AttachmentKinds
         return VideoTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase) ? AttachmentKind.Video : AttachmentKind.File;
     }
 
+    // Whether a browser may show a stored file in place: only the image types, judged by the stored type and never the file name, and an SVG only once it was cleaned
+    // when it was stored. The same rule as AttachmentServing.IsInline, for features that may not reach the attachments feature.
+    public static bool IsInlineImage(string contentType, bool sanitized)
+    {
+        var mediaType = contentType.Split(';')[0].Trim();
+        return ImageTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase)
+            && (sanitized || !mediaType.Equals("image/svg+xml", StringComparison.OrdinalIgnoreCase));
+    }
+
     // An HTML page by its .html or .htm name or its text/html type. It opens in the mock-up sandbox, never in the app's origin.
     public static bool IsHtmlPage(string name, string contentType)
     {

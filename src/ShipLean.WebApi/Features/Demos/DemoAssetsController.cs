@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Demos.Assets;
 using ShipLean.Contracts.Errors;
-using ShipLean.WebApi.Features.WorkItemDetails.Attachments;
 using ShipLean.WebApi.Infrastructure;
 
 namespace ShipLean.WebApi.Features.Demos;
@@ -80,14 +80,48 @@ public sealed class DemoAssetsController(IDemoAssetForms forms, IDemoAssetWrites
         return Serve(Response, file, file.Inline);
     }
 
-    // Shared with the link route: the stored type, no sniffing, the sandbox policy, same-origin only, and ranges for audio and video (AttachmentFileResult).
+    // Shared with the link route. The stored type with no sniffing, a sandbox policy for any client that renders it anyway, same-origin only, and ranges so a player can
+    // skip through audio and video. Not AttachmentFileResult: a feature reaches another only through Contracts.
     public static FileStreamResult Serve(HttpResponse response, DemoAssetContent file, bool inline)
     {
         response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
-        return new AttachmentFileResult(file.Content, file.ContentType, file.FileName, inline, file.AttachmentId)
+        return new AssetFileResult(file, inline);
+    }
+
+    private sealed class AssetFileResult(DemoAssetContent file, bool inline) : FileStreamResult(file.Content, ServedType(file.ContentType))
+    {
+        private const string QuickTimeType = "video/quicktime";
+
+        private const string Mp4Type = "video/mp4";
+
+        private const string SvgType = "image/svg+xml";
+
+        // An SVG may load nothing from elsewhere whatever the sanitiser missed (only its own styles and data: images).
+        private const string SvgPolicy = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:";
+
+        // A declared video/quicktime can stop an H.264 MOV that browsers play as MP4, so it is served as MP4 (the stored type is unchanged).
+        private static string ServedType(string stored)
+            => stored.Split(';')[0].Trim().Equals(QuickTimeType, StringComparison.OrdinalIgnoreCase) ? Mp4Type : stored;
+
+        public override Task ExecuteResultAsync(ActionContext context)
         {
-            EnableRangeProcessing = true,
-            EntityTag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{file.AttachmentId:N}\""),
-        };
+            EnableRangeProcessing = true;
+            EntityTag = new EntityTagHeaderValue($"\"{file.AttachmentId:N}\"");
+            var headers = context.HttpContext.Response.Headers;
+            if (inline)
+            {
+                var disposition = new ContentDispositionHeaderValue("inline");
+                disposition.SetHttpFileName(file.FileName);
+                headers.ContentDisposition = disposition.ToString();
+            }
+            else
+            {
+                FileDownloadName = file.FileName;
+            }
+
+            headers.XContentTypeOptions = "nosniff";
+            headers.ContentSecurityPolicy = ContentType.StartsWith(SvgType, StringComparison.OrdinalIgnoreCase) ? SvgPolicy : "sandbox";
+            return base.ExecuteResultAsync(context);
+        }
     }
 }

@@ -1,6 +1,5 @@
 using Dapper;
 using Npgsql;
-using ShipLean.Application.Features.WorkItemDetails.Attachments;
 using ShipLean.Application.Storage;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Attachments;
@@ -81,7 +80,7 @@ public sealed class DemoAssets(NpgsqlDataSource dataSource, AttachmentLimits lim
             return DemoAssetPreview.Video;
         }
 
-        return AttachmentServing.IsInline(contentType, sanitized) ? DemoAssetPreview.Image : DemoAssetPreview.None;
+        return AttachmentKinds.IsInlineImage(contentType, sanitized) ? DemoAssetPreview.Image : DemoAssetPreview.None;
     }
 
     private static DemoAssetKind KindOf(string stored) => Enum.Parse<DemoAssetKind>(stored, ignoreCase: true);
