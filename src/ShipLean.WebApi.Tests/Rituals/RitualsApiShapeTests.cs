@@ -3,9 +3,11 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ShipLean.Application.Features.Rituals.Admin;
+using ShipLean.Application.Features.Rituals.Runs;
 using ShipLean.Application.Features.Rituals.Views;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Rituals;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
@@ -27,12 +29,25 @@ public class RitualsApiShapeTests : ApiFixture
 
     private Guid _off;
 
-    // The views answer from the pinned fixtures, as the temporary views did, because the real ones read rows and labels of the day (Rituals/Views tests them).
+    // The views, the admin service and Run now answer from the pinned fixtures, as the temporary services did, because the real ones read rows and
+    // labels of the day (Rituals/Views, Rituals/Admin and Rituals/Runs test them).
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         services.Replace(ServiceDescriptor.Scoped<IRitualViews, FixtureRitualViews>());
         services.Replace(ServiceDescriptor.Scoped<IRitualAdmin, FixtureRitualAdmin>());
+        services.Replace(ServiceDescriptor.Scoped<IRitualRunNow, FixtureRitualRunNow>());
     };
+
+    // Run now as the pinned fixture has it: the access, role and gate checks of the real one, then the run id of the fixture.
+    private sealed class FixtureRitualRunNow(IProjectAccess access, IRitualsGate gate) : IRitualRunNow
+    {
+        public async Task<RitualRunNowDto> RunAsync(Guid projectId, Guid ritualId, CancellationToken cancellationToken)
+        {
+            await access.RequireAsync(projectId, ProjectRole.Admin, cancellationToken);
+            await gate.RequireEnabledAsync(projectId, cancellationToken);
+            return new RitualRunNowDto(new Guid("0193e000-0000-7000-8000-000000000106"));
+        }
+    }
 
     // The route, its HTTP method, its path after api/projects/{projectId}/, its body, the status it answers and what it answers (a fixture or a literal).
     public sealed record Route(string Name, string Method, string Path, string? Body, HttpStatusCode Status, string? Answer, bool Admin)
