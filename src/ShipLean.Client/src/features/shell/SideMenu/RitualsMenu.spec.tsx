@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { ProjectSummaryDto } from '@shiplean/core/api/projects';
 import { stubShell } from '../../../pages/screenshots/shellStub';
 import { stubRituals } from '../../rituals/ct/stubRituals';
+import { ritualFixtures } from '../../rituals/fixtures';
+import { RitualRunsShellHarness } from '../../rituals/runs/ct/RitualRunsShellHarness';
 import { ritualsTestIds as ids } from '../../rituals/testIds';
 import { ShellHarness } from '../ct/ShellHarness';
 import { shellTestIds } from '../testIds';
@@ -69,4 +71,39 @@ test('SideMenu_WhenOnARitualPage_ShouldLightRituals', async ({ mount, page }) =>
   });
 
   await expect(page.getByTestId(ids.menuItem)).toHaveAttribute('aria-current', 'page');
+});
+
+test('SideMenu_WhenAnAdminOpensAFailedRun_ShouldReadTheMarkAgainAndShowTheLowerNumber', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, { projects: [summary(true)] });
+  await stubRituals(page);
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    sent.push(
+      `${request.method()} ${request
+        .url()
+        .split('?')[0]
+        .replace(/^https?:\/\/[^/]+/, '')}`,
+    );
+  });
+  // The mark counts the rituals with an unseen failed run: the server lowers it once it has taken `seen`.
+  let count = 2;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/seen')) count = 1;
+  });
+  await page.route(/\/rituals\/mark$/, (route) => route.fulfill({ json: { count } }));
+  const failed = ritualFixtures.runs.runs.findIndex((run) => run.state === 'failed');
+  await mount(<RitualRunsShellHarness />, {
+    hooksConfig: { route: `/p/SHIP/rituals/${ritualFixtures.ritual.id}` },
+  });
+  await expect(page.getByTestId(ids.menuMark)).toHaveText('2');
+
+  await page.getByTestId(ids.runRow).nth(failed).click();
+
+  await expect(page.getByTestId(ids.menuMark)).toHaveText('1');
+  expect(sent.filter((line) => line.startsWith('POST') && line.endsWith('/seen'))).toHaveLength(1);
+  // Once when the menu mounted, once more after `seen` succeeded.
+  expect(sent.filter((line) => line.endsWith('/rituals/mark'))).toHaveLength(2);
 });
