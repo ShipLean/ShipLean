@@ -1,6 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
 using Dapper;
 using Npgsql;
-using ShipLean.Application.Features.Agents.Stores;
 using ShipLean.Contracts.Agents;
 
 namespace ShipLean.Application.Features.AgentDispatch.Sessions;
@@ -20,11 +21,11 @@ public sealed class AgentSessionTokens(NpgsqlDataSource dataSource, TimeProvider
 
     public async Task<string> IssueAsync(Guid sessionId, CancellationToken ct = default)
     {
-        var token = AgentSessionTools.TokenPrefix + StoreSecrets.New();
+        var token = AgentSessionTools.TokenPrefix + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await connection.ExecuteAsync(new CommandDefinition(
             "INSERT INTO agent_session_token (hash, session_id, created_at) VALUES (@hash, @sessionId, @now)",
-            new { hash = StoreSecrets.Hash(token), sessionId, now = time.GetUtcNow() }, cancellationToken: ct));
+            new { hash = Hash(token), sessionId, now = time.GetUtcNow() }, cancellationToken: ct));
         return token;
     }
 
@@ -37,7 +38,7 @@ public sealed class AgentSessionTokens(NpgsqlDataSource dataSource, TimeProvider
 
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         return await connection.QuerySingleOrDefaultAsync<AgentSessionTokenIdentity>(
-            new CommandDefinition(FindSql, new { hash = StoreSecrets.Hash(token) }, cancellationToken: ct));
+            new CommandDefinition(FindSql, new { hash = Hash(token) }, cancellationToken: ct));
     }
 
     public async Task MarkContactedAsync(Guid sessionId, CancellationToken ct = default)
@@ -47,4 +48,6 @@ public sealed class AgentSessionTokens(NpgsqlDataSource dataSource, TimeProvider
             "UPDATE agent_session SET agent_contacted_at = @now WHERE id = @sessionId AND agent_contacted_at IS NULL",
             new { sessionId, now = time.GetUtcNow() }, cancellationToken: ct));
     }
+
+    private static byte[] Hash(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
 }
