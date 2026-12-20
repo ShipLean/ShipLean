@@ -9,7 +9,11 @@ public sealed class DemoAccessSweepRows : IAccessSweepRows
 {
     private static readonly string Assets = $"api/projects/{SeedIds.Projects.Ship}/demo-assets";
 
+    // The asset the PUT and the content GET read. Nothing here changes it, whatever order the rows run in.
     private const string AssetId = "00000a55-0000-4000-8000-000000000001";
+
+    // The asset of the DELETE and the restore: no other row uses it, so removing it cannot change what another row finds, and restoring it works whether or not it was removed.
+    private const string RemovedAssetId = "00000a55-0000-4000-8000-000000000009";
 
     public IEnumerable<AccessSweepRow> Rows =>
     [
@@ -24,9 +28,9 @@ public sealed class DemoAccessSweepRows : IAccessSweepRows
         new("PUT", "api/projects/{id:guid}/demo-brand/tokens", ProjectRole.Admin, Body: """{"tokens":null}"""),
         new("POST", "api/projects/{id:guid}/demo-assets", ProjectRole.Admin),
         new("PUT", "api/projects/{id:guid}/demo-assets/{assetId:guid}", ProjectRole.Admin, Url: $"{Assets}/{AssetId}"),
-        new("DELETE", "api/projects/{id:guid}/demo-assets/{assetId:guid}", ProjectRole.Admin, Url: $"{Assets}/{AssetId}"),
-        new("POST", "api/projects/{id:guid}/demo-assets/{assetId:guid}/restore", ProjectRole.Admin, Url: $"{Assets}/{AssetId}/restore"),
-        // The content row's allowed leg refuses a 404, so it needs a real asset of SHIP (AllowedSweepTests seeds one, as it does the demo logo) and the store that opens files.
+        new("DELETE", "api/projects/{id:guid}/demo-assets/{assetId:guid}", ProjectRole.Admin, Url: $"{Assets}/{RemovedAssetId}"),
+        new("POST", "api/projects/{id:guid}/demo-assets/{assetId:guid}/restore", ProjectRole.Admin, Url: $"{Assets}/{RemovedAssetId}/restore"),
+        // The allowed leg refuses a 404, so these rows need real assets of SHIP with files (AllowedSweepTests seeds both, as it does the demo logo) and the store that opens them.
         new("GET", "api/projects/{id:guid}/demo-assets/{assetId:guid}/content", ProjectRole.Member, Url: $"{Assets}/{AssetId}/content"),
     ];
 }

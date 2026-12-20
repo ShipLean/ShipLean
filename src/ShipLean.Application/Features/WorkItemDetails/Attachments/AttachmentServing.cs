@@ -7,19 +7,13 @@ namespace ShipLean.Application.Features.WorkItemDetails.Attachments;
 // sanitised when it was stored (rows from before uploads were sanitised were not), or it downloads too.
 public static class AttachmentServing
 {
-    private const string SvgType = "image/svg+xml";
+    public static bool IsInline(string contentType, bool sanitized) => AttachmentKinds.IsInlineImage(contentType, sanitized);
 
-    public static bool IsInline(string contentType, bool sanitized)
-    {
-        var mediaType = contentType.Split(';')[0].Trim();
-        return AttachmentKinds.ImageTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase)
-            && (sanitized || !mediaType.Equals(SvgType, StringComparison.OrdinalIgnoreCase));
-    }
-
-    // A file a browser plays and seeks with ranged requests. Still served as an attachment: <video src> plays it all the same.
+    // A sound or video a browser plays and seeks with ranged requests. Still served as an attachment: <video src> plays it all the same.
     public static bool IsPlayable(string contentType)
     {
         var mediaType = contentType.Split(';')[0].Trim();
-        return AttachmentKinds.VideoTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase);
+        return AttachmentKinds.VideoTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase)
+            || AttachmentKinds.AudioTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase);
     }
 }
