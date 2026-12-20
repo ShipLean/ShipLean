@@ -6,6 +6,7 @@ import type {
   AgentConnectionIssuedDto,
   AgentConnectionPut,
   AgentConnectionTest,
+  CursorModelDto,
 } from './model';
 
 export const agentConnectionsKey = ['instance', 'agent-connections'] as const;
@@ -61,3 +62,7 @@ export const useConnectionHealth = (id: string) =>
 
 /** Test connection. A test is not stored, so nothing is invalidated. */
 export const useTestConnection = () => useMutation({ mutationFn: test });
+
+/** GET .../{id}/cursor-models: the models Cursor offers this connection's key. */
+export const getCursorModels = (id: string) =>
+  api.get<CursorModelDto[]>(`${route}/${id}/cursor-models`);

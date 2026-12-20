@@ -5,7 +5,7 @@ using ShipLean.Contracts.Agents;
 namespace ShipLean.Application.Features.Instance.AgentConnections;
 
 // IAgentConnections over agent_connection. Only GetAsync decrypts the signing secret.
-public sealed class AgentConnections(NpgsqlDataSource dataSource, AgentConnectionSecrets secrets) : IAgentConnections
+public sealed class AgentConnections(NpgsqlDataSource dataSource, AgentConnectionSecrets secrets, CursorKeySecrets cursorKeys) : IAgentConnections
 {
     public async Task<IReadOnlyList<AgentConnectionDto>> ListAsync(CancellationToken cancellationToken = default)
     {
@@ -33,5 +33,6 @@ public sealed class AgentConnections(NpgsqlDataSource dataSource, AgentConnectio
     }
 
     private AgentConnection With(AgentConnectionRow row)
-        => new(row.Id, row.Type, row.Name, row.ReceiverUrl, secrets.Unprotect(row.SigningSecretProtected), row.ArchivedAt);
+        => new(row.Id, row.Type, row.Name, row.ReceiverUrl, secrets.Unprotect(row.SigningSecretProtected), row.ArchivedAt,
+            row.CursorSettings, row.ApiKeyProtected is null ? null : cursorKeys.Unprotect(row.ApiKeyProtected));
 }
