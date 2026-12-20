@@ -73,7 +73,7 @@ export function RitualsList({ project }: { project: ProjectDto }) {
           <RitualsTable project={project} list={list} />
           <p
             data-testid={ritualsTestIds.zoneNote}
-            className="m-0 text-[length:var(--text-md)] text-ink-muted"
+            className="m-0 text-[length:var(--text-sm)] text-ink-muted touch:text-[length:var(--text-md)]"
           >
             {`Times are in your time zone, ${list.zoneLabel}.`}
           </p>
@@ -110,7 +110,7 @@ function RitualsTable({ project, list }: { project: ProjectDto; list: RitualList
     'h-[30px] border-b border-edge px-2.5 text-left text-[length:var(--text-xs)] font-medium whitespace-nowrap text-ink-muted first:pl-3.5';
   return (
     <div className="overflow-hidden rounded-lg border border-edge bg-panel">
-      <table className="w-full table-fixed border-collapse text-[length:var(--text-md)] touch:block">
+      <table className="w-full table-fixed border-collapse text-[length:var(--text-base)] touch:block touch:text-[length:var(--text-md)]">
         <thead className="touch:hidden">
           <tr>
             <th className={`${head} w-[27%]`}>Ritual</th>

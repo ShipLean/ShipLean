@@ -27,11 +27,12 @@ import { projectSettings } from './fixtures/workItemSettings';
 import { stubShell } from './shellStub';
 import type { Page } from './shoot';
 
-// The Rituals screens against their mock-ups (design/screens/rituals*.png, ritual*.png), light and dark. Each picture is mounted at
-// the width its mock-up was drawn at (the mock-up PNG's width over its 2× scale). Four mock-ups show only the page's own area
-// (rituals-empty, rituals-blocked) or one card (ritual-run-question): those are mounted with the side menu's 216 px added to the
-// width, and the card's picture is cut to the card and 8 px around it (the table cell's own padding is 10 px, so no part of the row above shows). The pictures also show the parts SHIP-2802 asks for: the
-// form's four parts in ritual-form and the run's in ritual and ritual-run-question.
+// The Rituals screens against their mock-ups (design/screens/rituals*.png, ritual*.png), light and dark. Each picture is
+// mounted at the width its mock-up was drawn at (the mock-up PNG's width over its 2× scale). Three mock-ups show only the
+// page's own area (rituals-empty, rituals-blocked) or one card (ritual-run-question): the first two are mounted with the
+// side menu's 216 px added to the width. The card's picture is cut to the card and 8 px around it: the table cell's own
+// padding is 10 px, so no part of the row above shows. The pictures also show the parts SHIP-2802 asks for: the form's four
+// parts in ritual-form and the run's in ritual and ritual-run-question.
 // Regenerate with scripts/update-page-shots.sh rituals.
 
 const SIDE_MENU = 216;
