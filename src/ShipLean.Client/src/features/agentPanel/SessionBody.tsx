@@ -14,7 +14,15 @@ const planGlyph: Record<AgentPlanStatus, { glyph: string; label: string }> = {
   canceled: { glyph: '✕', label: 'Canceled' },
 };
 
-function Activity({ activity, live }: { activity: AgentActivityDto; live: boolean }) {
+function Activity({
+  activity,
+  live,
+  replyHint,
+}: {
+  activity: AgentActivityDto;
+  live: boolean;
+  replyHint: boolean;
+}) {
   const when = (
     <span className="ml-2 text-[length:var(--text-2xs)] text-ink-muted">
       {activity.createdLabel}
@@ -33,7 +41,7 @@ function Activity({ activity, live }: { activity: AgentActivityDto; live: boolea
           <b className="font-semibold">The agent asks:</b> {activity.body}
           {when}
         </div>
-        {live ? (
+        {live && replyHint ? (
           <div
             data-testid={ids.elicitationHint}
             className="text-[length:var(--text-xs)] text-ink-muted"
@@ -93,8 +101,22 @@ function Activity({ activity, live }: { activity: AgentActivityDto; live: boolea
   );
 }
 
-// A session's links, plan and activity log. Text from the agent is rendered as text.
-export function SessionBody({ session }: { session: AgentSessionDto }) {
+// A session's links, plan and activity log. Text from the agent is rendered as text. The options are for a session that has
+// no work item to comment on (a ritual's): all three default to what the item page shows.
+//   replyHint  the "Reply in a comment below to answer." line under a live question
+//   showEnd    the "Why it ended" box of a session that is over
+//   showEmpty  "No activity yet." for a session with no activities
+export function SessionBody({
+  session,
+  replyHint = true,
+  showEnd = true,
+  showEmpty = true,
+}: {
+  session: AgentSessionDto;
+  replyHint?: boolean;
+  showEnd?: boolean;
+  showEmpty?: boolean;
+}) {
   return (
     <div className="grid gap-3">
       {session.urls.length > 0 ? (
@@ -145,17 +167,22 @@ export function SessionBody({ session }: { session: AgentSessionDto }) {
       {session.activities.length > 0 ? (
         <ol data-testid={ids.activities} aria-label="Activity" className="m-0 grid list-none p-0">
           {session.activities.map((activity) => (
-            <Activity key={activity.id} activity={activity} live={session.live} />
+            <Activity
+              key={activity.id}
+              activity={activity}
+              live={session.live}
+              replyHint={replyHint}
+            />
           ))}
         </ol>
-      ) : (
+      ) : showEmpty ? (
         <p data-testid={ids.empty} className="m-0 text-[length:var(--text-sm)] text-ink-muted">
           No activity yet.
         </p>
-      )}
+      ) : null}
       {session.live ? null : (
         <>
-          <SessionEnd session={session} />
+          {showEnd ? <SessionEnd session={session} /> : null}
           <SessionDeliveries session={session} />
         </>
       )}
