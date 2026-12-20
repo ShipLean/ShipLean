@@ -7,7 +7,7 @@ using ShipLean.TestSupport.Fixtures;
 namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor;
 
 // The wire contract the real ICursorAgentsApi must meet: each method is driven against FakeCursorServer, whose canned bodies pin the shapes.
-// These are RED (the client answers NotConfigured) until the task "Cursor HTTP client" (story SHIP-2689, wave 1 run lane) lands; that task
+// These are RED (the client answers NotConfigured) until the task "Cursor HTTP client", SHIP-2690 (story SHIP-2689, wave 1 run lane) lands; that task
 // turns them green without changing them.
 [TestFixture]
 public class CursorAgentsApiContractTests : ApiFixture
@@ -27,7 +27,7 @@ public class CursorAgentsApiContractTests : ApiFixture
     }
 
     [TearDown]
-    public async Task Dispose() => await _server.DisposeAsync();
+    public async Task DisposeServer() => await _server.DisposeAsync();
 
     [Test]
     public async Task MintSubTokenAsync_WhenAskedForAnEmail_ShouldPostForUserEmailAndReadTheToken()
@@ -49,7 +49,10 @@ public class CursorAgentsApiContractTests : ApiFixture
             "composer-2",
             new CursorEnv("pool", "team-pool"),
             [new CursorRepo("https://git/r", "main")],
-            [new CursorMcpServer("shiplean", "http", Url: "https://ship/mcp", Headers: new Dictionary<string, string> { ["Authorization"] = "Bearer t" })],
+            [
+                new CursorMcpServer("shiplean", "http", Url: CursorWire.McpUrl, Headers: new Dictionary<string, string> { ["Authorization"] = $"Bearer {CursorWire.McpToken}" }),
+                new CursorMcpServer("shiplean-relay", "stdio", "python3", ["relay.py", "--agent"], new Dictionary<string, string> { ["SHIPLEAN_TOKEN"] = CursorWire.McpToken }),
+            ],
             true);
 
         var created = await _api.CreateAgentAsync(_call, create);
@@ -65,9 +68,29 @@ public class CursorAgentsApiContractTests : ApiFixture
         body["env"]!["name"]!.GetValue<string>().ShouldBe("team-pool");
         body["repos"]![0]!["url"]!.GetValue<string>().ShouldBe("https://git/r");
         body["repos"]![0]!["startingRef"]!.GetValue<string>().ShouldBe("main");
-        body["mcpServers"]![0]!["name"]!.GetValue<string>().ShouldBe("shiplean");
-        body["mcpServers"]![0]!["url"]!.GetValue<string>().ShouldBe("https://ship/mcp");
+        JsonNode.DeepEquals(body["mcpServers"], JsonNode.Parse($"[{CursorWire.McpHttpServerJson},{CursorWire.McpStdioServerJson}]")).ShouldBeTrue();
         body["autoCreatePR"]!.GetValue<bool>().ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task CreateAgentAsync_WhenModelAndEnvAreNull_ShouldLeaveTheirKeysOutOfTheBody()
+    {
+        await _api.CreateAgentAsync(_call, new CursorAgentCreate(CursorWire.AgentId, "Fix it", null, null, [], [], false));
+
+        var body = JsonNode.Parse(Single(CursorWire.CreateAgent).Body)!.AsObject();
+        body.ContainsKey("model").ShouldBeFalse();
+        body.ContainsKey("env").ShouldBeFalse();
+        body["autoCreatePR"]!.GetValue<bool>().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task CreateRunAsync_WhenNotSteering_ShouldLeaveDeliveryOutOfTheBody()
+    {
+        await _api.CreateRunAsync(_call, CursorWire.AgentId, new CursorRunCreate("Next", false));
+
+        var body = JsonNode.Parse(Single(CursorWire.CreateRun).Body)!.AsObject();
+        body["prompt"]!["text"]!.GetValue<string>().ShouldBe("Next");
+        body.ContainsKey("delivery").ShouldBeFalse();
     }
 
     [Test]
@@ -131,8 +154,28 @@ public class CursorAgentsApiContractTests : ApiFixture
             new CursorRunEvent("status", null, "FINISHED"),
         ]);
         var seen = Single(CursorWire.StreamRun);
+        seen.Path.ShouldBe($"/v1/agents/{CursorWire.AgentId}/runs/{CursorWire.RunId}/stream");
         seen.Bearer.ShouldBe(Bearer);
         seen.Headers["Accept"].ShouldContain("text/event-stream");
+    }
+
+    [Test]
+    public async Task StreamRunAsync_WhenTheRunFails_ShouldYieldTheErrorEventAndSkipTheKeepAlive()
+    {
+        _server.Answer(CursorWire.StreamRun, 200, CursorWire.StreamFailedBody, CursorWire.SseType);
+        var events = new List<CursorRunEvent>();
+
+        await foreach (var runEvent in _api.StreamRunAsync(_call, CursorWire.AgentId, CursorWire.RunId))
+        {
+            events.Add(runEvent);
+        }
+
+        events.ShouldBe(
+        [
+            new CursorRunEvent("thought", "Trying", null),
+            new CursorRunEvent("error", "Boom", null),
+            new CursorRunEvent("status", null, "ERROR"),
+        ]);
     }
 
     [Test]
@@ -141,7 +184,9 @@ public class CursorAgentsApiContractTests : ApiFixture
         var run = await _api.GetRunAsync(_call, CursorWire.AgentId, CursorWire.RunId);
 
         run.ShouldBe(new CursorRun("FINISHED", "Opened a pull request."));
-        Single(CursorWire.GetRun).Bearer.ShouldBe(Bearer);
+        var seen = Single(CursorWire.GetRun);
+        seen.Path.ShouldBe($"/v1/agents/{CursorWire.AgentId}/runs/{CursorWire.RunId}");
+        seen.Bearer.ShouldBe(Bearer);
     }
 
     [Test]
@@ -151,6 +196,7 @@ public class CursorAgentsApiContractTests : ApiFixture
 
         usage.ShouldBe(new CursorUsage(1200, 340, 0.42m));
         var seen = Single(CursorWire.GetUsage);
+        seen.Path.ShouldBe($"/v1/agents/{CursorWire.AgentId}/usage");
         seen.Query.ShouldBe($"runId={CursorWire.RunId}");
         seen.Bearer.ShouldBe(Bearer);
     }
@@ -185,6 +231,7 @@ public class CursorAgentsApiContractTests : ApiFixture
         var refused = await Should.ThrowAsync<CursorApiException>(() => _api.CreateAgentAsync(_call, create));
 
         refused.Status.ShouldBe(409);
+        refused.Body.ShouldBe(CursorWire.ErrorBody);
         refused.Kind.ShouldBe(CursorRefusalKind.Duplicate);
     }
 
@@ -198,6 +245,24 @@ public class CursorAgentsApiContractTests : ApiFixture
         refused.Status.ShouldBe(503);
         refused.Kind.ShouldBe(CursorRefusalKind.Transient);
         refused.Body.ShouldBe("unavailable");
+    }
+
+    [Test]
+    public async Task ListModelsAsync_WhenTheServerIsUnreachable_ShouldThrowATransientRefusalWithNoStatus()
+    {
+        var closed = new CursorCall(await ClosedOriginAsync(), Bearer);
+
+        var refused = await Should.ThrowAsync<CursorApiException>(() => _api.ListModelsAsync(closed));
+
+        refused.Status.ShouldBeNull();
+        refused.Kind.ShouldBe(CursorRefusalKind.Transient);
+    }
+
+    // An origin nothing listens on: a server is started to learn a free port, then stopped.
+    private static async Task<string> ClosedOriginAsync()
+    {
+        await using var gone = await FakeCursorServer.StartAsync();
+        return gone.Url;
     }
 
     private FakeCursorServer.ReceivedCursorRequest Single(string route) => _server.Received.Single(r => r.Route == route);

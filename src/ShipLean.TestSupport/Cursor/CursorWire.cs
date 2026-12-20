@@ -39,12 +39,28 @@ public static class CursorWire
 
     public const string ModelsBody = """{"models":[{"id":"composer-2","name":"Composer 2"},{"id":"claude-sonnet","name":"Sonnet"}]}""";
 
-    // One SSE event per block: `event:` is the kind, `data:` a JSON object with the text and, on a status event, the status.
+    // One SSE event per block: `event:` is the kind, `data:` a JSON object with the text and, on a status event, the status. A line that
+    // starts with a colon is a keep-alive comment and no event.
     public const string StreamBody =
-        "event: thought\ndata: {\"text\":\"Reading the item\"}\n\n"
+        ": ping\n\n"
+        + "event: thought\ndata: {\"text\":\"Reading the item\"}\n\n"
         + "event: action\ndata: {\"text\":\"Edited Program.cs\"}\n\n"
         + "event: response\ndata: {\"text\":\"Done.\"}\n\n"
         + "event: status\ndata: {\"status\":\"FINISHED\"}\n\n";
+
+    // The mcpServers entries of a create, pinned in both forms. "type" is the transport discriminator (CursorMcpServer.Transport). The http
+    // form carries url and headers; the stdio form carries command, args and env. The keys of the other form are left out.
+    public const string McpUrl = "https://ship.example/mcp";
+    public const string McpToken = "shl_as_abc123";
+    public const string McpHttpServerJson = $$$"""{"name":"shiplean","type":"http","url":"{{{McpUrl}}}","headers":{"Authorization":"Bearer {{{McpToken}}}"}}""";
+    public const string McpStdioServerJson = $$$"""{"name":"shiplean-relay","type":"stdio","command":"python3","args":["relay.py","--agent"],"env":{"SHIPLEAN_TOKEN":"{{{McpToken}}}"}}""";
+
+    // A run that fails: a keep-alive comment first, then an error event and an ERROR status.
+    public const string StreamFailedBody =
+        ": ping\n\n"
+        + "event: thought\ndata: {\"text\":\"Trying\"}\n\n"
+        + "event: error\ndata: {\"text\":\"Boom\"}\n\n"
+        + "event: status\ndata: {\"status\":\"ERROR\"}\n\n";
 
     public const string ErrorBody = """{"error":{"message":"Nope"}}""";
 }

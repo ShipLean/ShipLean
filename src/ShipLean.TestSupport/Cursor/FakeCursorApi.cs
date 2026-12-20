@@ -1,13 +1,15 @@
-using System.Globalization;
+using ShipLean.Application.Features.AgentDispatch.Cursor;
 using ShipLean.Contracts.Agents.Cursor;
 
 namespace ShipLean.TestSupport.Cursor;
 
 // The in-process stand-in for Cursor's API: every call is recorded, and each method answers what the test scripted for it, or a canned answer
 // in the contract's shape. Script a method with Script(nameof(ICursorAgentsApi.X), answers): the answers go out in order and the last one
-// repeats. An answer that is an Exception is thrown (a CursorApiException for a refusal). A stream's answer is an IReadOnlyList of CursorRunEvent.
-public sealed class FakeCursorApi : ICursorAgentsApi
+// repeats. An answer that is an Exception is thrown; Refuse scripts a refusal, ScriptStream a run stream.
+public sealed class FakeCursorApi(ICursorRefusals? refusals = null, TimeProvider? clock = null) : ICursorAgentsApi
 {
+    private readonly ICursorRefusals _refusals = refusals ?? new CursorRefusals();
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly object _gate = new();
     private readonly List<CursorApiCall> _calls = [];
     private readonly Dictionary<string, Queue<object>> _scripted = [];
@@ -33,8 +35,16 @@ public sealed class FakeCursorApi : ICursorAgentsApi
         }
     }
 
+    // A refusal as Cursor would send it: the kind comes from the real classifier, so the fake follows it when the classifier grows.
+    public void Refuse(string method, int status, string body)
+        => Script(method, new CursorApiException(status, body, _refusals.Classify(status, body)));
+
+    // The answer of StreamRunAsync: the events in order, then (optionally) the failure, or the stream stays open until the caller cancels.
+    public void ScriptStream(IReadOnlyList<CursorRunEvent> events, Exception? thenFail = null, bool thenStayOpen = false)
+        => Script(nameof(StreamRunAsync), new ScriptedStream(events, thenFail, thenStayOpen));
+
     public Task<CursorSubToken> MintSubTokenAsync(CursorCall call, string email, CancellationToken ct = default)
-        => Answer(nameof(MintSubTokenAsync), call, [email], () => new CursorSubToken(CursorWire.SubToken, DateTimeOffset.Parse(CursorWire.SubTokenExpiresAt, CultureInfo.InvariantCulture)));
+        => Answer(nameof(MintSubTokenAsync), call, [email], () => new CursorSubToken(CursorWire.SubToken, _clock.GetUtcNow().AddHours(1)));
 
     public Task<CursorAgentCreated> CreateAgentAsync(CursorCall call, CursorAgentCreate create, CancellationToken ct = default)
         => Answer(nameof(CreateAgentAsync), call, [create], () => new CursorAgentCreated(create.AgentId, CursorWire.RunId, CursorWire.AgentUrl));
@@ -54,12 +64,21 @@ public sealed class FakeCursorApi : ICursorAgentsApi
     public async IAsyncEnumerable<CursorRunEvent> StreamRunAsync(
         CursorCall call, string agentId, string runId, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
     {
-        var events = await Answer<IReadOnlyList<CursorRunEvent>>(
-            nameof(StreamRunAsync), call, [agentId, runId], () => [new CursorRunEvent("status", null, "FINISHED")]);
-        foreach (var runEvent in events)
+        var stream = await Answer(nameof(StreamRunAsync), call, [agentId, runId], () => new ScriptedStream([new CursorRunEvent("status", null, "FINISHED")], null, false));
+        foreach (var runEvent in stream.Events)
         {
             ct.ThrowIfCancellationRequested();
             yield return runEvent;
+        }
+
+        if (stream.ThenFail is not null)
+        {
+            throw stream.ThenFail;
+        }
+
+        if (stream.ThenStayOpen)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
         }
     }
 
@@ -93,6 +112,3 @@ public sealed class FakeCursorApi : ICursorAgentsApi
         };
     }
 }
-
-// One call the fake saw: the method name (nameof(ICursorAgentsApi.X)), the CursorCall and the other arguments in order.
-public sealed record CursorApiCall(string Method, CursorCall Call, IReadOnlyList<object> Arguments);

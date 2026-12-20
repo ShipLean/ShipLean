@@ -8,5 +8,5 @@ public sealed class AgentRelayLaunch : IAgentRelayLaunch
 
     // TODO: a self-hosted pool gets the stdio relay script once the relay script task ships it; until then every launch is the http form.
     public CursorMcpServer For(Uri mcpUrl, string token, bool selfHostedPool)
-        => new(ServerName, "http", Url: mcpUrl.ToString(), Headers: new Dictionary<string, string> { ["Authorization"] = $"Bearer {token}" });
+        => new(ServerName, "http", Url: mcpUrl.AbsoluteUri, Headers: new Dictionary<string, string> { ["Authorization"] = $"Bearer {token}" });
 }

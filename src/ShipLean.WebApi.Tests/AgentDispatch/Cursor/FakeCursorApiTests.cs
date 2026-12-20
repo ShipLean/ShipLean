@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using ShipLean.Contracts.Agents.Cursor;
 using ShipLean.TestSupport.Cursor;
 
@@ -60,7 +61,7 @@ public class FakeCursorApiTests
     {
         var fake = new FakeCursorApi();
         IReadOnlyList<CursorRunEvent> scripted = [new("thought", "hm", null), new("status", null, "FINISHED")];
-        fake.Script(nameof(ICursorAgentsApi.StreamRunAsync), scripted);
+        fake.ScriptStream(scripted);
 
         var seen = new List<CursorRunEvent>();
         await foreach (var runEvent in fake.StreamRunAsync(Call, "bc-1", "run-1"))
@@ -93,6 +94,78 @@ public class FakeCursorApiTests
         ]);
         usage.InputTokens.ShouldBeGreaterThan(0);
         models.ShouldNotBeEmpty();
+    }
+
+    [Test]
+    public async Task StreamRunAsync_WhenScriptedToFailAfterEvents_ShouldYieldThemThenThrow()
+    {
+        var fake = new FakeCursorApi();
+        fake.ScriptStream([new("thought", "a", null), new("action", "b", null)], new CursorApiException(500, "boom", CursorRefusalKind.Transient));
+        var seen = new List<string>();
+
+        var failure = await Should.ThrowAsync<CursorApiException>(async () =>
+        {
+            await foreach (var runEvent in fake.StreamRunAsync(Call, "bc-1", "run-1"))
+            {
+                seen.Add(runEvent.Kind);
+            }
+        });
+
+        seen.ShouldBe(["thought", "action"]);
+        failure.Status.ShouldBe(500);
+    }
+
+    [Test]
+    public async Task StreamRunAsync_WhenScriptedToStayOpen_ShouldBlockAfterItsEventsUntilCancelled()
+    {
+        var fake = new FakeCursorApi();
+        fake.ScriptStream([new("thought", "a", null)], thenStayOpen: true);
+        using var cancel = new CancellationTokenSource();
+        var seen = new List<string>();
+
+        await Should.ThrowAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var runEvent in fake.StreamRunAsync(Call, "bc-1", "run-1", cancel.Token))
+            {
+                seen.Add(runEvent.Kind);
+                await cancel.CancelAsync();
+            }
+        });
+
+        seen.ShouldBe(["thought"]);
+    }
+
+    [Test]
+    public async Task Refuse_WhenGivenAStatus_ShouldThrowWithTheKindTheRealClassifierGives()
+    {
+        var fake = new FakeCursorApi();
+        fake.Refuse(nameof(ICursorAgentsApi.ArchiveAsync), 401, "no");
+
+        var refused = await Should.ThrowAsync<CursorApiException>(() => fake.ArchiveAsync(Call, "bc-1"));
+
+        refused.Status.ShouldBe(401);
+        refused.Body.ShouldBe("no");
+        refused.Kind.ShouldBe(CursorRefusalKind.Auth);
+    }
+
+    [Test]
+    public async Task MintSubTokenAsync_WhenNothingScripted_ShouldExpireAnHourAfterTheClock()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000));
+        var fake = new FakeCursorApi(clock: clock);
+
+        var token = await fake.MintSubTokenAsync(Call, "ana@example.com");
+
+        token.ExpiresAt.ShouldBe(clock.GetUtcNow().AddHours(1));
+    }
+
+    [Test]
+    public void CursorSubToken_WhenPrinted_ShouldNotShowTheToken()
+    {
+        var token = new CursorSubToken("secret-token", DateTimeOffset.FromUnixTimeSeconds(1_800_000_000));
+
+        token.ToString().ShouldNotContain("secret-token");
+        token.ToString().ShouldContain("ExpiresAt");
     }
 
     [Test]
