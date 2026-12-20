@@ -60,10 +60,10 @@ public static class TouchRoutes
         ["meetings"] = new(_ => MeetingsShell.ListPath(Project), [MeetingsTestIds.MeetingsPage]),
         ["meeting"] = new(_ => MeetingsShell.MeetingPath(Project, "SHIP-88"), [MeetingsTestIds.MeetingPage]),
         // Each Rituals route names an id its loaded screen renders: the list's row, the form's name field (new, and the seeded
-        // ritual's edit form), and the ritual's page body, which the page shows once the ritual has been read.
+        // ritual's edit form), the ritual page's body and its first run row (the runs are read apart from the ritual).
         ["rituals"] = new(_ => $"/p/{Project}/rituals", [RitualsTestIds.Row]),
         ["ritualNew"] = new(_ => $"/p/{Project}/rituals/new", [RitualsTestIds.FormName]),
-        ["ritual"] = new(_ => $"/p/{Project}/rituals/{SeedIds.Rituals.RitualNightly}", [RitualsTestIds.PageBody]),
+        ["ritual"] = new(_ => $"/p/{Project}/rituals/{SeedIds.Rituals.RitualNightly}", [RitualsTestIds.PageBody, RitualsTestIds.RunRow]),
         ["ritualEdit"] = new(_ => $"/p/{Project}/rituals/{SeedIds.Rituals.RitualNightly}/edit", [RitualsTestIds.FormName]),
         // Design is on for SHIP and SHIP-104 has marked files (SeedIds.Design); the rows need the Design endpoints.
         // The seeded project has no repository, so the loaded query renders the "No repository set" card on both pages.
