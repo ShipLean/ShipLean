@@ -619,6 +619,43 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('RitualRuns_WhenARunTookUnderAMinuteOrNearlyADay_ShouldShowTheWholeLabelInsideTheCell', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const labels = ['under 1 min', '23 h 59 min'];
+  const runs = labels.map((tookLabel, index) => ({
+    ...fixtures.runs.runs[index],
+    state: 'completed' as const,
+    tookLabel,
+  }));
+  await mount(page, { runs: { runs, nextBefore: null } });
+  await mountComponent(<RitualRunsHarness ritual={ritual} />);
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(2);
+
+  // The cell's box doesn't grow with its text, so measure the text itself: it must end inside the cell's content box and the card.
+  const ends = await page.getByTestId(ids.runTook).evaluateAll((cells) =>
+    cells.map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const style = getComputedStyle(cell);
+      const box = cell.getBoundingClientRect();
+      return {
+        text: cell.textContent,
+        textEnd: range.getBoundingClientRect().right,
+        contentEnd: box.right - parseFloat(style.paddingRight),
+      };
+    }),
+  );
+  const card = (await page.getByTestId(ids.runs).boundingBox())!;
+  expect(ends.map((end) => end.text)).toEqual(labels);
+  for (const end of ends) {
+    expect(end.textEnd, end.text ?? '').toBeLessThanOrEqual(end.contentEnd + 0.5);
+    expect(end.textEnd, end.text ?? '').toBeLessThanOrEqual(card.x + card.width);
+  }
+});
+
 test('RitualRuns_WhenARunHasAParagraphOf2000Characters_ShouldCutItAfterTwoLinesAndNotScrollSideways', async ({
   mount: mountComponent,
   page,
