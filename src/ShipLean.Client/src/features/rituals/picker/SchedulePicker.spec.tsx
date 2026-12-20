@@ -4,7 +4,8 @@ import { ritualsTestIds as ids } from '../testIds';
 import { SchedulePickerHarness } from './ct/SchedulePickerHarness';
 
 // The schedule part of the ritual form (design/screens/ritual-form.light.png). The picker only edits the schedule it is given:
-// each spec reads what it handed to onChange.
+// each spec reads what it handed to onChange. The spy lives in the test process, so a call arrives a moment after the action:
+// the specs poll for it.
 const weekdays: RitualSchedule = {
   kind: 'daysOfWeek',
   time: '02:00',
@@ -73,20 +74,36 @@ test('each kind calls onChange with the exact schedule', async ({ mount }) => {
   await kind.selectOption('everyHours');
   await kind.selectOption('custom');
   await kind.selectOption('everyDay');
-  expect(m.calls).toEqual([
-    {
-      kind: 'daysOfWeek',
-      time: '09:30',
-      days: [1],
-      dayOfMonth: null,
-      everyHours: null,
-      cron: null,
-    },
-    { kind: 'monthly', time: '09:30', days: null, dayOfMonth: 1, everyHours: null, cron: null },
-    { kind: 'everyHours', time: '09:30', days: null, dayOfMonth: null, everyHours: 4, cron: null },
-    { kind: 'custom', time: null, days: null, dayOfMonth: null, everyHours: null, cron: '' },
-    { kind: 'everyDay', time: '09:30', days: null, dayOfMonth: null, everyHours: null, cron: null },
-  ]);
+  await expect
+    .poll(() => m.calls)
+    .toEqual([
+      {
+        kind: 'daysOfWeek',
+        time: '09:30',
+        days: [1],
+        dayOfMonth: null,
+        everyHours: null,
+        cron: null,
+      },
+      { kind: 'monthly', time: '09:30', days: null, dayOfMonth: 1, everyHours: null, cron: null },
+      {
+        kind: 'everyHours',
+        time: '09:30',
+        days: null,
+        dayOfMonth: null,
+        everyHours: 4,
+        cron: null,
+      },
+      { kind: 'custom', time: null, days: null, dayOfMonth: null, everyHours: null, cron: '' },
+      {
+        kind: 'everyDay',
+        time: '09:30',
+        days: null,
+        dayOfMonth: null,
+        everyHours: null,
+        cron: null,
+      },
+    ]);
 });
 
 test('the day of the month and the hours between runs are chosen from their lists', async ({
@@ -96,7 +113,9 @@ test('the day of the month and the hours between runs are chosen from their list
   const dom = monthly.component.getByTestId(ids.scheduleDayOfMonth);
   await expect(dom.locator('option')).toHaveCount(27);
   await dom.selectOption('27');
-  expect(monthly.calls).toEqual([{ ...everyDay, kind: 'monthly', dayOfMonth: 27 }]);
+  await expect
+    .poll(() => monthly.calls)
+    .toEqual([{ ...everyDay, kind: 'monthly', dayOfMonth: 27 }]);
 });
 
 test('every few hours offers 1, 2, 3, 4, 6, 8 and 12 and says starting at', async ({ mount }) => {
@@ -114,7 +133,7 @@ test('every few hours offers 1, 2, 3, 4, 6, 8 and 12 and says starting at', asyn
   ]);
   await expect(m.component.getByTestId(ids.schedulePicker)).toContainText('starting at');
   await hours.selectOption('12');
-  expect(m.calls).toEqual([{ ...everyDay, kind: 'everyHours', everyHours: 12 }]);
+  await expect.poll(() => m.calls).toEqual([{ ...everyDay, kind: 'everyHours', everyHours: 12 }]);
 });
 
 test('days work with the keyboard and are always sent sorted without duplicates', async ({
@@ -128,11 +147,13 @@ test('days work with the keyboard and are always sent sorted without duplicates'
   await page.keyboard.press('Enter');
   await day(m, 'Mon').focus();
   await page.keyboard.press('Space');
-  expect(m.calls.map((c) => c.days)).toEqual([
-    [0, 1, 5],
-    [0, 1, 5, 6],
-    [0, 5, 6],
-  ]);
+  await expect
+    .poll(() => m.calls.map((c) => c.days))
+    .toEqual([
+      [0, 1, 5],
+      [0, 1, 5, 6],
+      [0, 5, 6],
+    ]);
   await expect(day(m, 'Sat')).toHaveAttribute('aria-pressed', 'true');
   await expect(day(m, 'Mon')).toHaveAttribute('aria-pressed', 'false');
 });
@@ -144,7 +165,7 @@ test('a day that arrives twice is sent once; the last day removed sends an empty
   await day(m, 'Tue').click();
   await day(m, 'Tue').click();
   await day(m, 'Wed').click();
-  expect(m.calls.map((c) => c.days)).toEqual([[2, 3], [3], []]);
+  await expect.poll(() => m.calls.map((c) => c.days)).toEqual([[2, 3], [3], []]);
 });
 
 test('a schedule that arrives with no days can pick one', async ({ mount }) => {
@@ -154,7 +175,7 @@ test('a schedule that arrives with no days can pick one', async ({ mount }) => {
     'false',
   );
   await day(m, 'Thu').click();
-  expect(m.calls.map((c) => c.days)).toEqual([[4]]);
+  await expect.poll(() => m.calls.map((c) => c.days)).toEqual([[4]]);
 });
 
 test('the time is passed on as typed, also when it is cleared or not a time', async ({ mount }) => {
@@ -163,8 +184,8 @@ test('the time is passed on as typed, also when it is cleared or not a time', as
   await time.fill('');
   await time.fill('7:5');
   await time.fill('25:99');
-  expect(m.calls.map((c) => c.time)).toEqual(['', '7:5', '25:99']);
-  expect(m.calls[0]).toEqual({ ...weekdays, time: '' });
+  await expect.poll(() => m.calls.map((c) => c.time)).toEqual(['', '7:5', '25:99']);
+  await expect.poll(() => m.calls[0]).toEqual({ ...weekdays, time: '' });
 });
 
 test('a time of null shows as empty', async ({ mount }) => {
@@ -180,16 +201,18 @@ test('the time is kept between kinds and the fields a kind does not use are null
   await kind.selectOption('monthly');
   await kind.selectOption('everyHours');
   await kind.selectOption('daysOfWeek');
-  expect(m.calls.map((c) => c.time)).toEqual(['02:00', '02:00', '02:00']);
-  expect(m.calls[0]).toEqual({
-    kind: 'monthly',
-    time: '02:00',
-    days: null,
-    dayOfMonth: 1,
-    everyHours: null,
-    cron: null,
-  });
-  expect(m.calls[2].days).toEqual([1]);
+  await expect.poll(() => m.calls.map((c) => c.time)).toEqual(['02:00', '02:00', '02:00']);
+  await expect
+    .poll(() => m.calls[0])
+    .toEqual({
+      kind: 'monthly',
+      time: '02:00',
+      days: null,
+      dayOfMonth: 1,
+      everyHours: null,
+      cron: null,
+    });
+  await expect.poll(() => m.calls[2].days).toEqual([1]);
   await expect(m.component.getByTestId(ids.scheduleTime)).toHaveValue('02:00');
 });
 
@@ -202,18 +225,20 @@ test('a custom schedule from the server has no time: another kind starts at 09:0
   await expect(m.component.getByTestId(ids.scheduleTime)).toHaveValue('09:00');
   await kind.selectOption('custom');
   await kind.selectOption('monthly');
-  expect(m.calls).toEqual([
-    {
-      kind: 'daysOfWeek',
-      time: '09:00',
-      days: [1],
-      dayOfMonth: null,
-      everyHours: null,
-      cron: null,
-    },
-    { kind: 'custom', time: null, days: null, dayOfMonth: null, everyHours: null, cron: '' },
-    { kind: 'monthly', time: '09:00', days: null, dayOfMonth: 1, everyHours: null, cron: null },
-  ]);
+  await expect
+    .poll(() => m.calls)
+    .toEqual([
+      {
+        kind: 'daysOfWeek',
+        time: '09:00',
+        days: [1],
+        dayOfMonth: null,
+        everyHours: null,
+        cron: null,
+      },
+      { kind: 'custom', time: null, days: null, dayOfMonth: null, everyHours: null, cron: '' },
+      { kind: 'monthly', time: '09:00', days: null, dayOfMonth: 1, everyHours: null, cron: null },
+    ]);
 });
 
 test('custom sends no time and the picker remembers the last one for the way back', async ({
@@ -224,11 +249,13 @@ test('custom sends no time and the picker remembers the last one for the way bac
   await m.component.getByTestId(ids.scheduleTime).fill('04:15');
   await kind.selectOption('custom');
   await kind.selectOption('everyHours');
-  expect(m.calls.map((c) => [c.kind, c.time])).toEqual([
-    ['daysOfWeek', '04:15'],
-    ['custom', null],
-    ['everyHours', '04:15'],
-  ]);
+  await expect
+    .poll(() => m.calls.map((c) => [c.kind, c.time]))
+    .toEqual([
+      ['daysOfWeek', '04:15'],
+      ['custom', null],
+      ['everyHours', '04:15'],
+    ]);
 });
 
 test('a time cleared by the person is remembered as typed, not replaced', async ({ mount }) => {
@@ -237,7 +264,7 @@ test('a time cleared by the person is remembered as typed, not replaced', async 
   await m.component.getByTestId(ids.scheduleTime).fill('');
   await kind.selectOption('custom');
   await kind.selectOption('everyDay');
-  expect(m.calls.map((c) => c.time)).toEqual(['', null, '']);
+  await expect.poll(() => m.calls.map((c) => c.time)).toEqual(['', null, '']);
 });
 
 test('custom cron shows the cron, says UTC, has no time and passes on what is typed', async ({
@@ -251,10 +278,12 @@ test('custom cron shows the cron, says UTC, has no time and passes on what is ty
   await expect(m.component.getByTestId(ids.scheduleDay)).toHaveCount(0);
   await cron.fill('');
   await cron.fill('not a cron');
-  expect(m.calls).toEqual([
-    { ...custom, cron: '' },
-    { ...custom, cron: 'not a cron' },
-  ]);
+  await expect
+    .poll(() => m.calls)
+    .toEqual([
+      { ...custom, cron: '' },
+      { ...custom, cron: 'not a cron' },
+    ]);
 });
 
 test('the cron field is not shown for the other kinds', async ({ mount }) => {
