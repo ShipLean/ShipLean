@@ -46,6 +46,36 @@ public sealed class RitualFormPage(IPage page)
         await ScheduleCron.FillAsync(cron);
     }
 
+    public ILocator ScheduleTime => page.GetByTestId(RitualsTestIds.ScheduleTime);
+
+    public ILocator Day(string label) => page.GetByTestId(RitualsTestIds.ScheduleDay).Filter(new() { HasText = label });
+
+    // Picks "On days of the week" and clicks each day (the picker starts with Monday on), then types the time.
+    public async Task PickDaysOfWeekAsync(IReadOnlyList<string> moreDays, string time)
+    {
+        await ScheduleKind.SelectOptionAsync("daysOfWeek");
+        foreach (var day in moreDays)
+        {
+            await Day(day).ClickAsync();
+        }
+        await ScheduleTime.FillAsync(time);
+    }
+
+    // The picker shows the kind, the time and exactly these days again.
+    public async Task ExpectPickedAsync(string kind, string time, IReadOnlyList<string> on, IReadOnlyList<string> off)
+    {
+        await Assertions.Expect(ScheduleKind).ToHaveValueAsync(kind);
+        await Assertions.Expect(ScheduleTime).ToHaveValueAsync(time);
+        foreach (var day in on)
+        {
+            await Assertions.Expect(Day(day)).ToHaveAttributeAsync("aria-pressed", "true");
+        }
+        foreach (var day in off)
+        {
+            await Assertions.Expect(Day(day)).ToHaveAttributeAsync("aria-pressed", "false");
+        }
+    }
+
     // Saves and waits for the create call; the form then goes to the new ritual's page.
     public async Task<IResponse> SaveAsync() =>
         await page.RunAndWaitForApiAsync(

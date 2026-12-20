@@ -15,6 +15,9 @@ namespace ShipLean.AcceptanceTests.Lanes.Rituals;
 public class RitualSetupTests : SeededAcceptanceTest
 {
     private const string SeededRitual = "Nightly dependency check";
+    private const string UtcCron = "0 19 * * 0-4";
+    private const string WeekdayWords = "Weekdays at 02:00";
+    private const string BangkokZone = "Bangkok";
 
     [Test]
     public async Task AdminTurnsRitualsOnAndSeesTheMenu_WhenRitualsIsOff_ShouldShowTheMenuItemAndTheList()
@@ -45,26 +48,42 @@ public class RitualSetupTests : SeededAcceptanceTest
     public async Task AdminWritesARitualAndSeesItsNextRuns_WhenSaved_ShouldPreviewFiveRunsAndListIt()
     {
         await ArrangeConnectionAsync();
+        await SetZoneAsync("Asia/Bangkok");
         var name = $"Weekday stale check {Guid.NewGuid():N}";
         var form = new RitualFormPage(Page);
         var rituals = new RitualsListPage(Page);
 
-        await form.OpenNewAsync("SHIP");
+        // Monday to Friday at 02:00 in Bangkok (UTC+7) is Sunday to Thursday at 19:00 UTC: the day shifts back.
+        await rituals.OpenAsync("SHIP");
+        await rituals.NewRitual.ClickAsync();
+        await Expect(form.Name).ToBeVisibleAsync();
         await form.FillAsync(name, "List the pull requests nobody has touched for a month.");
-        await form.UseCustomCronAsync("30 6 * * 1-5");
+        await form.PickDaysOfWeekAsync(["Tue", "Wed", "Thu", "Fri"], "02:00");
 
-        await Expect(form.PreviewCron).ToContainTextAsync("30 6 * * 1-5");
+        await Expect(form.PreviewText).ToHaveTextAsync(WeekdayWords);
+        await Expect(form.PreviewCron).ToHaveTextAsync($"Saved as {UtcCron} UTC");
         await Expect(form.PreviewNextRuns).ToHaveCountAsync(5);
+        await Expect(form.PreviewNextRuns.First).ToContainTextAsync("02:00");
+        await Expect(form.PreviewNextRuns.First).ToContainTextAsync("19:00 UTC");
 
         (await form.SaveAsync()).Ok.ShouldBeTrue();
         await Expect(Page.GetByTestId(RitualsTestIds.RitualPage)).ToBeVisibleAsync();
-        await Expect(Page.GetByTestId(RitualsTestIds.RailNextRuns)).ToBeVisibleAsync();
+        var schedule = Page.GetByTestId(RitualsTestIds.RailSchedule);
+        await Expect(schedule).ToContainTextAsync(WeekdayWords);
+        await Expect(schedule).ToContainTextAsync(BangkokZone);
+        await Expect(schedule).ToContainTextAsync($"Saved as {UtcCron} UTC");
 
         await rituals.OpenAsync("SHIP");
         var row = rituals.RowOf(name);
         await Expect(row).ToHaveCountAsync(1);
-        await Expect(row.GetByTestId(RitualsTestIds.RowSchedule)).Not.ToBeEmptyAsync();
-        await Expect(row.GetByTestId(RitualsTestIds.RowNext)).Not.ToHaveTextAsync("Off");
+        await Expect(row.GetByTestId(RitualsTestIds.RowSchedule)).ToHaveTextAsync(WeekdayWords);
+        await Expect(row.GetByTestId(RitualsTestIds.RowNext)).ToContainTextAsync("02:00");
+        await Expect(row.GetByTestId(RitualsTestIds.RowNextUtc)).ToContainTextAsync("19:00 UTC");
+
+        // The way back from UTC gives what was picked.
+        await row.GetByTestId(RitualsTestIds.RowName).ClickAsync();
+        await Page.GetByTestId(RitualsTestIds.Edit).ClickAsync();
+        await form.ExpectPickedAsync("daysOfWeek", "02:00", ["Mon", "Tue", "Wed", "Thu", "Fri"], ["Sat", "Sun"]);
     }
 
     [Test]
@@ -126,6 +145,16 @@ public class RitualSetupTests : SeededAcceptanceTest
             "UPDATE project SET agent_connection_id = COALESCE(agent_connection_id, @connectionId) WHERE id = @projectId", connection);
         command.Parameters.AddWithValue("connectionId", connectionId);
         command.Parameters.AddWithValue("projectId", SeedIds.Projects.Ship);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    // The seed does not say which zone the admin is in, so the journey sets one that is not UTC.
+    private async Task SetZoneAsync(string zone)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await using var command = new NpgsqlCommand("UPDATE app_user SET time_zone = @zone WHERE id = @userId", connection);
+        command.Parameters.AddWithValue("zone", zone);
+        command.Parameters.AddWithValue("userId", SeedIds.Users.Joel);
         await command.ExecuteNonQueryAsync();
     }
 
