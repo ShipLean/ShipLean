@@ -57,6 +57,7 @@ public static class RitualsTestIds
     public const string RunLoading = "ritual-run-loading";
     public const string RunError = "ritual-run-error";
     public const string RunRetry = "ritual-run-retry";
+    public const string RunSession = "ritual-run-session";
     public const string RunActivity = "ritual-run-activity";
     public const string RunClosing = "ritual-run-closing";
     public const string RunQuestion = "ritual-run-question";

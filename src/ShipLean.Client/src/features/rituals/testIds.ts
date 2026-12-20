@@ -54,6 +54,7 @@ export const ritualsTestIds = {
   runLoading: 'ritual-run-loading',
   runError: 'ritual-run-error',
   runRetry: 'ritual-run-retry',
+  runSession: 'ritual-run-session',
   runActivity: 'ritual-run-activity',
   runClosing: 'ritual-run-closing',
   runQuestion: 'ritual-run-question',

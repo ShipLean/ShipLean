@@ -91,7 +91,9 @@ export function RunBody({
             Due {run.dueLabel}
           </span>
         ) : (
-          <span className={note}>{sessionLine(run.state, session, actsAsName)}</span>
+          <span data-testid={ids.runSession} className={note}>
+            {sessionLine(run.state, session, actsAsName)}
+          </span>
         )}
       </div>
       {session === null ? (
