@@ -6,23 +6,18 @@ using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 
-namespace ShipLean.WebApi.Tests.Instance.AgentConnections;
+namespace ShipLean.WebApi.Tests.Instance.AgentConnections.Cursor;
 
 // Creating a cursor-cloud connection: the key goes in encrypted and never comes out of a read.
 [TestFixture]
-public class CursorConnectionCreateTests : ApiFixture
+public class CursorConnectionCreateTests : CursorAdminFixture
 {
-    private const string Key = "key_0123456789abcdef";
-
     private static readonly CursorConnectionSettings Settings = new("https://api.cursor.com", CursorAuthModes.SharedKey, "build-pool", "composer-2", null, false, true, 7);
-
-    private static object Body(string name, string? key = Key, CursorConnectionSettings? settings = null)
-        => new { name, receiverUrl = "ignored", type = AgentConnectionTypes.CursorCloud, cursor = settings ?? Settings, apiKey = key };
 
     [Test]
     public async Task CursorConnection_WhenCreated_ShouldReadBackWithoutTheKey()
     {
-        var (issued, text) = await AgentConnectionsWire.ReadAsync<AgentConnectionIssuedDto>(await Api.PostJsonAsync(AgentConnectionsWire.Route, Body("Cursor pool")));
+        var (issued, text) = await AgentConnectionsWire.ReadAsync<AgentConnectionIssuedDto>(await Api.PostJsonAsync(AgentConnectionsWire.Route, Body("Cursor pool", settings: Settings)));
 
         issued.Connection.Type.ShouldBe(AgentConnectionTypes.CursorCloud);
         issued.Connection.ApiKeyLast4.ShouldBe("cdef");
@@ -30,15 +25,15 @@ public class CursorConnectionCreateTests : ApiFixture
         issued.Connection.ReceiverUrl.ShouldBe("https://api.cursor.com");
         issued.SigningSecret.ShouldBeNull();
         issued.CallbackToken.ShouldBeNull();
-        text.ShouldNotContain(Key);
+        text.ShouldNotContain(DefaultKey);
         var (_, listText) = await AgentConnectionsWire.ReadAsync<List<AgentConnectionDto>>(await Api.GetAsync(AgentConnectionsWire.Route));
-        listText.ShouldNotContain(Key);
+        listText.ShouldNotContain(DefaultKey);
         var read = await AgentConnectionsWire.GetAsync(Host, issued.Connection.Id);
-        read!.ApiKey.ShouldBe(Key);
+        read!.ApiKey.ShouldBe(DefaultKey);
         read.Cursor.ShouldBe(Settings);
         await using var connection = await OpenDatabaseAsync();
         var stored = await Dapper.SqlMapper.QuerySingleAsync<string>(connection, "SELECT t::text FROM agent_connection t WHERE id = @id", new { id = issued.Connection.Id });
-        stored.ShouldNotContain(Key);
+        stored.ShouldNotContain(DefaultKey);
     }
 
     [Test]
