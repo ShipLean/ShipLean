@@ -277,3 +277,77 @@ test('RitualRunPanel_WhenAnEarlierQuestionWasAnswered_ShouldNotTellToReplyInACom
   await expect(panel(page).getByTestId(agent.elicitation)).toContainText('Which branch?');
   await expect(panel(page).getByTestId(agent.elicitationHint)).toHaveCount(0);
 });
+
+// The closing message is shown in its box, so the thought and response that say the same words end the list are not listed too.
+const closingT = 'Nothing is behind.';
+const completedWith = (activities: ReturnType<typeof activity>[]) =>
+  withActivities(runDetails.completed, activities);
+
+test('RitualRunPanel_WhenTheLogEndsWithAThoughtAndAResponseThatAreTheClosingMessage_ShouldShowItOnceInTheBox', async ({
+  mount,
+  page,
+}) => {
+  await stubRun(
+    page,
+    completedWith([
+      activity(1, 'Listed 214 packages', { type: 'action', action: 'List packages' }),
+      activity(2, closingT, { type: 'thought' }),
+      activity(3, closingT, { type: 'response' }),
+    ]),
+  );
+  await mount(<RitualRunHarness canManage />, route);
+
+  await expect(panel(page).getByTestId(ids.runClosing)).toContainText(closingT);
+  await expect(panel(page).getByText(closingT)).toHaveCount(1);
+  await expect(panel(page).getByTestId(agent.activity)).toHaveCount(1);
+  await expect(panel(page).getByTestId(agent.activity)).toContainText('List packages');
+});
+
+test('RitualRunPanel_WhenAnEarlierThoughtSaysTheClosingMessage_ShouldKeepIt', async ({
+  mount,
+  page,
+}) => {
+  await stubRun(
+    page,
+    completedWith([
+      activity(1, closingT, { type: 'thought' }),
+      activity(2, 'Listed 214 packages', { type: 'action', action: 'List packages' }),
+      activity(3, closingT, { type: 'thought' }),
+      activity(4, closingT, { type: 'response' }),
+    ]),
+  );
+  await mount(<RitualRunHarness canManage />, route);
+
+  await expect(panel(page).getByTestId(agent.activity)).toHaveCount(2);
+  await expect(panel(page).getByTestId(agent.activities).getByText(closingT)).toHaveCount(1);
+  await expect(panel(page).getByText(closingT)).toHaveCount(2);
+});
+
+test('RitualRunPanel_WhenTheClosingMessageWasTheWholeLog_ShouldNotSayNoActivityYet', async ({
+  mount,
+  page,
+}) => {
+  await stubRun(
+    page,
+    completedWith([
+      activity(1, closingT, { type: 'thought' }),
+      activity(2, closingT, { type: 'response' }),
+    ]),
+  );
+  await mount(<RitualRunHarness canManage />, route);
+
+  await expect(panel(page).getByTestId(ids.runClosing)).toContainText(closingT);
+  await expect(panel(page).getByTestId(agent.activity)).toHaveCount(0);
+  await expect(panel(page).getByTestId(agent.empty)).toHaveCount(0);
+});
+
+test('RitualRunPanel_WhenAStoppedRunEndsWithAResponse_ShouldListIt', async ({ mount, page }) => {
+  await stubRun(
+    page,
+    withActivities(runDetails.canceled, [activity(1, 'Stopped on request.', { type: 'response' })]),
+  );
+  await mount(<RitualRunHarness canManage />, route);
+
+  await expect(panel(page).getByTestId(ids.runClosing)).toHaveCount(0);
+  await expect(panel(page).getByTestId(agent.activity)).toContainText('Stopped on request.');
+});

@@ -196,7 +196,9 @@ export function RitualRuns({
 
 const liveStates: ReadonlySet<RitualRunState> = new Set(['starting', 'working', 'needsInput']);
 
-const columnWidths = ['w-[142px]', 'w-[92px]', '', 'w-[120px]', 'w-[58px]'];
+// The last column is wider than the design's: the server's labels run from "under 1 min" to "23 h 59 min", and the design only
+// drew "14 min", so 58 px cut them.
+const columnWidths = ['w-[142px]', 'w-[92px]', '', 'w-[120px]', 'w-[104px]'];
 
 function Row({
   run,
