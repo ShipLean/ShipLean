@@ -21,9 +21,9 @@
     "live": true,
     "stopRequested": false,
     "startedAt": "2026-12-19T23:00:00+00:00",
-    "startedLabel": "4 hours ago",
+    "startedLabel": "4h ago",
     "lastActivityAt": "2026-12-19T23:06:00+00:00",
-    "lastActivityLabel": "4 hours ago",
+    "lastActivityLabel": "4h ago",
     "endedLabel": null,
     "urls": [],
     "plan": [],
@@ -38,7 +38,7 @@
         "ephemeral": false,
         "signal": null,
         "createdAt": "2026-12-19T23:06:00+00:00",
-        "createdLabel": "4 hours ago"
+        "createdLabel": "4h ago"
       }
     ],
     "endReason": null,
