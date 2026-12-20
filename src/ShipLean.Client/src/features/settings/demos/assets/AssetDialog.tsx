@@ -47,7 +47,7 @@ export function AssetDialog(props: AssetDialogProps) {
       progress={dialog.progress}
       saving={phase === 'saving' && withFile}
       buttonLabel={withFile ? 'Choose another' : editing ? 'Replace file' : 'Choose a file'}
-      inputRef={dialog.fileInput}
+      register={dialog.register}
       onPick={dialog.pick}
       onCancelUpload={dialog.cancelUpload}
     />
@@ -95,7 +95,7 @@ export function AssetDialog(props: AssetDialogProps) {
           values={dialog.values}
           locked={dialog.busy}
           refusal={dialog.refusal}
-          refs={dialog.refs}
+          register={dialog.register}
           onChange={dialog.change}
         />
         {generalRefusal === null ? null : (

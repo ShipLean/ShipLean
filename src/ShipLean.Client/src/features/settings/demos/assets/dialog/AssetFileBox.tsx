@@ -1,6 +1,7 @@
-import { useRef, type DragEvent, type RefObject } from 'react';
+import type { DragEvent } from 'react';
 import { demosTestIds as ids } from '../../../../demos/testIds';
 import { formatSize } from '../../../../workItem/side/fileSize';
+import type { RegisterField } from './AssetFields';
 import { progressText } from './uploadText';
 
 export interface FileBoxProps {
@@ -17,7 +18,7 @@ export interface FileBoxProps {
   saving: boolean;
   /** The first word of the button that opens the chooser: Choose a file, Choose another, Replace file. */
   buttonLabel: string;
-  inputRef: RefObject<HTMLInputElement | null>;
+  register: RegisterField;
   onPick: (file: File) => void;
   onCancelUpload: () => void;
 }
@@ -26,11 +27,9 @@ export interface FileBoxProps {
 export function AssetFileBox(props: FileBoxProps) {
   const { fileName, error, progress, saving } = props;
   const uploading = progress !== null;
-  const dragDepth = useRef(0);
 
   const drop = (event: DragEvent) => {
     event.preventDefault();
-    dragDepth.current = 0;
     const file = event.dataTransfer.files[0];
     if (!uploading && file !== undefined) props.onPick(file);
   };
@@ -82,7 +81,7 @@ export function AssetFileBox(props: FileBoxProps) {
           <label className="btn relative col-start-2 row-span-2 row-start-1 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-signal">
             {props.buttonLabel}
             <input
-              ref={props.inputRef}
+              ref={props.register('file')}
               type="file"
               className="sr-only"
               data-testid={ids.demoAssetFile}
@@ -98,7 +97,7 @@ export function AssetFileBox(props: FileBoxProps) {
         {progress !== null ? (
           <progress
             data-testid={ids.demoAssetProgress}
-            className="col-span-full mt-1.5 h-1.5 w-full accent-signal"
+            className="col-span-full mt-1.5 h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-signal [&::-webkit-progress-bar]:bg-sunken [&::-webkit-progress-value]:bg-signal"
             aria-label="Upload progress"
             max={progress.total}
             value={progress.sent}

@@ -16,7 +16,7 @@ import {
   useRestoreDemoAsset,
 } from '../../../../demos/demosApi';
 import { guessAsset, isAudio, isMp3 } from '../assetGuess';
-import type { AssetField, AssetFieldRefs, AssetFieldValues } from './AssetFields';
+import type { AssetField, AssetFieldValues, RegisterField } from './AssetFields';
 import { tooLargeText } from './uploadText';
 
 export type Phase = 'idle' | 'sending' | 'saving';
@@ -97,14 +97,10 @@ export function useAssetDialog({
   const sending = useRef(false);
   const mounted = useRef(false);
   const attempt = useRef<Attempt | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const fieldRefs: AssetFieldRefs = {
-    name: useRef<HTMLInputElement>(null),
-    kind: useRef<HTMLSelectElement>(null),
-    whenToUse: useRef<HTMLTextAreaElement>(null),
-    source: useRef<HTMLInputElement>(null),
+  const elements = useRef<Partial<Record<AssetField, HTMLElement | null>>>({});
+  const register: RegisterField = (field) => (element) => {
+    elements.current[field] = element;
   };
-  const refs = useRef(fieldRefs);
 
   useEffect(() => {
     mounted.current = true;
@@ -117,8 +113,7 @@ export function useAssetDialog({
   // Focus goes to the refused field once the form is enabled again.
   useEffect(() => {
     if (focusRequest === null) return;
-    const target = focusRequest.field === 'file' ? fileInput : refs.current[focusRequest.field];
-    target.current?.focus();
+    elements.current[focusRequest.field]?.focus();
   }, [focusRequest]);
 
   // An upload that was cancelled or lost its answer may have been saved: when the list read again holds it, say so.
@@ -289,8 +284,7 @@ export function useAssetDialog({
     progress,
     busy,
     canSave,
-    refs: fieldRefs,
-    fileInput,
+    register,
     change,
     pick,
     save,

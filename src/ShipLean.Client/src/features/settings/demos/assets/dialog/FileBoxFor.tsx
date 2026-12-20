@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { AssetFileBox } from './AssetFileBox';
 
 /** The file box in one state of an upload, for specs that look at it alone. */
@@ -11,7 +10,6 @@ export function FileBoxFor({
   total: number;
   saving: boolean;
 }) {
-  const input = useRef<HTMLInputElement>(null);
   return (
     <AssetFileBox
       fileName="board-drag-side-by-side.mp4"
@@ -21,7 +19,7 @@ export function FileBoxFor({
       progress={{ sent, total }}
       saving={saving}
       buttonLabel="Choose another"
-      inputRef={input}
+      register={() => () => undefined}
       onPick={() => undefined}
       onCancelUpload={() => undefined}
     />

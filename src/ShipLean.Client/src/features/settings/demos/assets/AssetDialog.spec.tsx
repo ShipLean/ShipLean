@@ -203,6 +203,8 @@ test('Dialog_WhenTheServerRefusesTheFile_ShouldShowItInTheBoxAndAcceptTheSameFil
   await expect(input).toBeFocused();
   await expect(page.getByTestId(ids.demoAssetSave)).toBeDisabled();
 
+  // A file input reports a change only when its value changes: it is emptied after each pick.
+  await expect(input).toHaveValue('');
   refuse = false;
   await input.setInputFiles(mp3());
 

@@ -1,15 +1,11 @@
-import { useId, type ReactNode, type RefObject } from 'react';
+import { useId, type ReactNode } from 'react';
 import { DEMO_ASSET_KINDS, type DemoAssetKind } from '@shiplean/core/api/demos';
 import { demosTestIds as ids } from '../../../../demos/testIds';
 
 export type AssetField = 'name' | 'kind' | 'whenToUse' | 'source' | 'file';
 
-export interface AssetFieldRefs {
-  name: RefObject<HTMLInputElement | null>;
-  kind: RefObject<HTMLSelectElement | null>;
-  whenToUse: RefObject<HTMLTextAreaElement | null>;
-  source: RefObject<HTMLInputElement | null>;
-}
+/** Gives the dialog each control, so it can move focus to a refused field. */
+export type RegisterField = (field: AssetField) => (element: HTMLElement | null) => void;
 
 export interface AssetFieldValues {
   name: string;
@@ -35,7 +31,7 @@ export const SOURCE_LIMIT = 300;
 
 const label = 'mb-1 block text-[length:var(--text-xs)] font-semibold text-ink';
 const hint = 'm-0 mt-1 text-[length:var(--text-xs)] leading-normal text-ink-muted';
-const control = 'field w-full touch:min-h-[var(--touch-target)]';
+const control = 'field w-full touch:min-h-[var(--touch-target)] aria-invalid:border-alert';
 
 function Optional() {
   return <span className="font-normal text-ink-muted"> (optional)</span>;
@@ -67,13 +63,13 @@ export function AssetFields({
   values,
   locked,
   refusal,
-  refs,
+  register,
   onChange,
 }: {
   values: AssetFieldValues;
   locked: boolean;
   refusal: { field: AssetField | null; message: string } | null;
-  refs: AssetFieldRefs;
+  register: RegisterField;
   onChange: (patch: Partial<AssetFieldValues>) => void;
 }) {
   const base = useId();
@@ -91,7 +87,7 @@ export function AssetFields({
           </label>
           <input
             id={`${base}-name`}
-            ref={refs.name}
+            ref={register('name')}
             data-testid={ids.demoAssetName}
             className={control}
             value={values.name}
@@ -111,7 +107,7 @@ export function AssetFields({
           </label>
           <select
             id={`${base}-kind`}
-            ref={refs.kind}
+            ref={register('kind')}
             data-testid={ids.demoAssetKind}
             className={control}
             value={values.kind}
@@ -138,7 +134,7 @@ export function AssetFields({
         </label>
         <textarea
           id={`${base}-when`}
-          ref={refs.whenToUse}
+          ref={register('whenToUse')}
           data-testid={ids.demoAssetWhen}
           className={`${control} h-auto py-1.5`}
           rows={3}
@@ -166,7 +162,7 @@ export function AssetFields({
         </label>
         <input
           id={`${base}-source`}
-          ref={refs.source}
+          ref={register('source')}
           data-testid={ids.demoAssetSource}
           className={control}
           value={values.source}
