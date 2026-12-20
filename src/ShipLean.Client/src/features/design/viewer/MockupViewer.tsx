@@ -52,8 +52,10 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
     file === undefined || (search.get('view') === PICTURES && data.screens.length > 0);
   const value = onPictures ? PICTURES : file;
   // A design in a project with design review on opens as the review page (D21).
-  const reviewing =
-    reviewOn && !onPictures && data.pages.find((page) => page.name === file)?.design === true;
+  const design = onPictures
+    ? undefined
+    : data.pages.find((page) => page.name === file && page.design);
+  const reviewing = reviewOn && design !== undefined;
   const choose = (next: string) => {
     setSearch(next === PICTURES ? { view: PICTURES } : { file: next }, { replace: true });
   };
@@ -96,6 +98,16 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
             rel="noopener"
           >
             Open in a tab
+          </a>
+        )}
+        {reviewing && (
+          <a
+            className="btn touch:hidden"
+            data-testid={designTestIds.mockupDownload}
+            href={`/api/attachments/${encodeURIComponent(design.id)}/content`}
+            download={design.name}
+          >
+            Download
           </a>
         )}
         {reviewing && <span ref={setToggleSlot} className="contents" />}

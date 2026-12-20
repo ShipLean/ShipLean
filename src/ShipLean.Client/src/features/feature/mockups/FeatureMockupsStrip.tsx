@@ -141,7 +141,7 @@ export function FeatureMockupsStrip({ item, projectKey }: FeatureRegionProps) {
             </Link>
           </header>
           {screens.length > 0 ? (
-            <div data-testid={ids.mockupStripFilm} className="flex h-[236px] gap-2 overflow-x-auto">
+            <div data-testid={ids.mockupStripFilm} className="flex gap-2 overflow-x-auto">
               {screens.slice(0, SHOWN).map((screen) => (
                 <Link key={screen.light.id} to={pictures} className="flex-none">
                   <MockupScreenImage

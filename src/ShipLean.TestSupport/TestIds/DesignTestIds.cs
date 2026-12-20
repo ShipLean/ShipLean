@@ -28,6 +28,7 @@ public static class DesignTestIds
     public const string MockupPageSelect = "design-mockup-page-select";
     public const string MockupFrameRetry = "design-mockup-frame-retry";
     public const string MockupOpenTab = "design-mockup-open-tab";
+    public const string MockupDownload = "design-mockup-download";
     public const string MockupOpenItem = "design-mockup-open-item";
     public const string MockupNote = "design-mockup-note";
     public const string MockupFrame = "design-mockup-frame";

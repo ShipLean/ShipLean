@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import type { AttachmentFrameDto } from '@shiplean/core/api/attachments';
 import { AppRoutes } from '../../../AppRoutes';
+import { attachmentTestIds } from '../../attachment/testIds';
 import { designOnShell } from '../../design/ct/designShell';
 import { designTestIds } from '../../design/testIds';
 import { designReviewTestIds as ids } from '../testIds';
 import { ReviewHeaderHarness } from './ReviewHeaderHarness';
-import { reviewRoute, stubReview } from './stubReview';
+import { REVIEW_DESIGN, REVIEW_ITEM, reviewRoute, stubReview } from './stubReview';
 import type { ReviewStateName } from './stubReview';
 
 async function open(
@@ -12,8 +14,10 @@ async function open(
   mount: (c: React.JSX.Element, o: { hooksConfig: { route: string } }) => Promise<unknown>,
   state: ReviewStateName,
   route = reviewRoute(),
+  arrange?: () => Promise<void>,
 ) {
   const calls = await stubReview(page, state);
+  await arrange?.();
   await mount(<AppRoutes />, { hooksConfig: { route } });
   return calls;
 }
@@ -128,4 +132,74 @@ test('ReviewPage_WhenReviewIsTurnedOffUnderIt_ShouldFallBackToThePlainViewer', a
   await expect(page.getByTestId(designTestIds.mockupFrame)).toBeVisible();
   await expect(page.getByTestId(designTestIds.designOff)).toHaveCount(0);
   await expect(page.getByTestId(ids.page)).toHaveCount(0);
+});
+
+// A work item's side panel and shared links open the file's attachment address.
+async function stubAttachment(page: Parameters<typeof stubReview>[0], design: boolean) {
+  const refuse = (code: string) => ({
+    status: 400,
+    contentType: 'application/json',
+    body: JSON.stringify({ code, error: 'Not that kind of file.' }),
+  });
+  const view: AttachmentFrameDto = {
+    attachment: {
+      id: 'att-3',
+      workItemId: 'f1',
+      name: REVIEW_DESIGN,
+      contentType: 'text/html',
+      sizeBytes: 1200,
+      uploadedBy: null,
+      createdAt: '2026-12-19T09:30:00Z',
+      createdLabel: '09:30',
+      downloadUrl: '/api/attachments/att-3/content',
+      kind: 'file',
+      replacedCount: 0,
+      agentName: null,
+      via: null,
+      youtube: null,
+      screenMockup: false,
+      design,
+    },
+    workItem: {
+      id: 'f1',
+      key: REVIEW_ITEM,
+      title: 'First-run setup',
+      type: { id: 'feature', name: 'Feature' },
+    },
+    frame: { baseUrl: '/api/mockups/tok/' },
+  };
+  await page.route('**/api/attachments/att-3/markdown', (route) =>
+    route.fulfill(refuse('not_markdown')),
+  );
+  await page.route('**/api/attachments/att-3/video', (route) => route.fulfill(refuse('not_video')));
+  await page.route('**/api/attachments/att-3/frame', (route) =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(view) }),
+  );
+}
+const attachmentRoute = `/p/SHIP/items/${REVIEW_ITEM}/attachments/att-3`;
+
+test('AttachmentAddress_WhenTheFileIsADesign_ShouldOpenItsReview', async ({ mount, page }) => {
+  await open(page, mount, 'rest', attachmentRoute, () => stubAttachment(page, true));
+  await expect(page.getByTestId(ids.page)).toBeVisible();
+  await expect(page.getByTestId(ids.panel)).toBeVisible();
+  await expect(page.getByTestId(ids.frame)).toHaveAttribute(
+    'src',
+    `/api/design-frames/tok/${REVIEW_DESIGN}`,
+  );
+});
+
+test('AttachmentAddress_WhenTheFileIsNotADesign_ShouldShowThePlainPage', async ({
+  mount,
+  page,
+}) => {
+  await open(page, mount, 'rest', attachmentRoute, () => stubAttachment(page, false));
+  await expect(page.getByTestId(attachmentTestIds.htmlScreen)).toBeVisible();
+  await expect(page.getByTestId(ids.page)).toHaveCount(0);
+});
+
+test('ReviewPage_ShouldOfferTheDesignAsADownload', async ({ mount, page }) => {
+  await open(page, mount, 'rest');
+  const download = page.getByTestId(designTestIds.mockupDownload);
+  await expect(download).toHaveAttribute('href', '/api/attachments/att-3/content');
+  await expect(download).toHaveAttribute('download', REVIEW_DESIGN);
 });
