@@ -8,12 +8,15 @@ using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Features.Demos.Runs;
 using ShipLean.Application.Storage;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Blobs;
 using ShipLean.Contracts.Demos;
+using ShipLean.Contracts.Demos.Assets;
 using ShipLean.Contracts.Prompts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.WebApi.Tests.AgentDispatch;
 using ShipLean.WebApi.Tests.Sprints.Api;
@@ -402,6 +405,149 @@ public class DemoRunStarterTests : ApiFixture
         await starter.HandOverAsync(DemoRunArrange.Request(projectId, sprintId, itemId, "mcp"), CancellationToken.None);
 
         events.TokenVisibleAtPublish.ShouldBe(true);
+    }
+
+    // SHIP-2679 C6: a sprint demo's prompt lists the project's assets, each with a 24 hour link made on the run's transaction.
+    private static string TokenOf(string url) => Uri.UnescapeDataString(url[(url.IndexOf("token=", StringComparison.Ordinal) + "token=".Length)..]);
+
+    private static async Task<int> AssetTokensAsync(NpgsqlConnection database, Guid projectId, params Guid[] attachmentIds)
+        => await database.ExecuteScalarAsync<int>(
+            "SELECT count(*)::int FROM transfer_token WHERE project_id = @projectId AND kind = 'demoAsset' AND (cardinality(@attachmentIds) = 0 OR attachment_id = ANY(@attachmentIds))",
+            new { projectId, attachmentIds });
+
+    private async Task RunAsync(IServiceScope scope, DemoRunRequest request, bool session)
+    {
+        if (session)
+        {
+            (await StarterOf(scope).StartSessionAsync(request, CancellationToken.None)).SessionId.ShouldNotBeNull();
+        }
+        else
+        {
+            await StarterOf(scope).HandOverAsync(request with { Via = "mcp" }, CancellationToken.None);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Run_WithAssets_ShouldHandOverLinksThatFindTheRightFiles(bool session)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId, itemId) = await NewDemoAsync(database);
+        var blobs = Host.Services.GetRequiredService<IBlobStore>();
+        var voice = await new DemoAssetBuilder(projectId).WithName("Kay voice").OfKind(DemoAssetKind.Voice).WithNote("For anna.").WithFile("kay.safetensors", "application/octet-stream", [9, 8, 7]).InsertAsync(database, blobs);
+        var music = await new DemoAssetBuilder(projectId).WithName("Cinematic Build").OfKind(DemoAssetKind.Music).WithNote("Suits sprint demos.").WithSource("A library").WithFile("build.mp3", "audio/mpeg", [1, 2, 3, 4]).InsertAsync(database, blobs);
+        var image = await new DemoAssetBuilder(projectId).WithName("Wide").OfKind(DemoAssetKind.Image).WithFile("wide.png", "image/png", [5, 6]).InsertAsync(database, blobs);
+        var removed = await new DemoAssetBuilder(projectId).WithName("Gone").OfKind(DemoAssetKind.Music).WithNote("Old.").Removed().InsertAsync(database, blobs);
+        var bare = await new DemoAssetBuilder(projectId).WithName("Spoken").OfKind(DemoAssetKind.Voice).WithFile("spoken.safetensors", "application/octet-stream", [1]).InsertAsync(database, blobs);
+        using var scope = NewScope();
+
+        await RunAsync(scope, DemoRunArrange.Request(projectId, sprintId, itemId), session);
+
+        var listed = _prompt.LastAssets.ShouldNotBeNull();
+        listed.Assets.Select(a => a.Name).ShouldBe(["Kay voice", "Cinematic Build", "Wide"]);
+        listed.Assets.Select(a => a.LocalName).ShouldBe(["asset-1.safetensors", "asset-2.mp3", "asset-3.png"]);
+        listed.NotListed.ShouldBe(0);
+        (listed.ExpiresAt - TimeProvider.System.GetUtcNow()).ShouldBeGreaterThan(TimeSpan.FromHours(23));
+        var expected = new[] { voice, music, image };
+        var bytes = new[] { new byte[] { 9, 8, 7 }, [1, 2, 3, 4], [5, 6] };
+        for (var i = 0; i < expected.Length; i++)
+        {
+            listed.Assets[i].Url.ShouldStartWith("https://planner.example.com/api/downloads/demo-asset?token=");
+            var grant = await scope.ServiceProvider.GetRequiredService<IProjectTransferTokens>().FindAsync(ProjectTransferKind.DemoAsset, TokenOf(listed.Assets[i].Url));
+            grant.ShouldNotBeNull();
+            grant.AttachmentId.ShouldBe(expected[i].AttachmentId);
+            grant.ProjectId.ShouldBe(projectId);
+            var content = await scope.ServiceProvider.GetRequiredService<IDemoAssetFiles>().OpenExactAsync(projectId, grant.AttachmentId!.Value);
+            await using var stream = content.Content;
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy);
+            copy.ToArray().ShouldBe(bytes[i]);
+        }
+
+        (await AssetTokensAsync(database, projectId)).ShouldBe(3);
+        (await AssetTokensAsync(database, projectId, removed.AttachmentId, bare.AttachmentId)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Run_WithNoAssets_ShouldListNoneAndIssueNoAssetLink()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId, itemId) = await NewDemoAsync(database);
+        using var scope = NewScope();
+
+        await RunAsync(scope, DemoRunArrange.Request(projectId, sprintId, itemId), session: true);
+
+        _prompt.LastAssets.ShouldBeNull();
+        (await AssetTokensAsync(database, projectId)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Session_WhenTheDemoRollsBack_ShouldLeaveNoAssetLink()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId, itemId) = await NewDemoAsync(database);
+        await new DemoAssetBuilder(projectId).WithName("Build").OfKind(DemoAssetKind.Music).WithNote("Suits sprint demos.").InsertAsync(database, Host.Services.GetRequiredService<IBlobStore>());
+        using var scope = NewScope();
+
+        _prompt.Fail = true;
+        try
+        {
+            await Should.ThrowAsync<InvalidOperationException>(() => StarterOf(scope).StartSessionAsync(DemoRunArrange.Request(projectId, sprintId, itemId), CancellationToken.None));
+        }
+        finally
+        {
+            _prompt.Fail = false;
+        }
+
+        _prompt.LastAssets.ShouldNotBeNull().Assets.ShouldHaveSingleItem();
+        (await AssetTokensAsync(database, projectId)).ShouldBe(0);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Run_WithSixtyLongAssets_ShouldStopAtTheLimitCountTheRestAndLinkOnlyTheListed(bool session)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId, itemId) = await NewDemoAsync(database);
+        var blobs = Host.Services.GetRequiredService<IBlobStore>();
+        var attachments = new Dictionary<string, Guid>();
+        for (var i = 0; i < 60; i++)
+        {
+            var name = $"Long {i:00} " + new string('n', 100);
+            var (_, attachmentId) = await new DemoAssetBuilder(projectId).WithName(name).OfKind(DemoAssetKind.Image).WithNote(new string('t', 500)).WithSource(new string('s', 300)).WithFile($"f{i}.png", "image/png", [1]).InsertAsync(database, blobs);
+            attachments[name] = attachmentId;
+        }
+
+        using var scope = NewScope();
+
+        await RunAsync(scope, DemoRunArrange.Request(projectId, sprintId, itemId), session);
+
+        var listed = _prompt.LastAssets.ShouldNotBeNull();
+        listed.Assets.Count.ShouldBeInRange(1, 59);
+        (listed.Assets.Count + listed.NotListed).ShouldBe(60);
+        var linked = listed.Assets.Select(a => attachments[a.Name]).ToArray();
+        (await AssetTokensAsync(database, projectId)).ShouldBe(listed.Assets.Count);
+        (await AssetTokensAsync(database, projectId, linked)).ShouldBe(listed.Assets.Count);
+        (await AssetTokensAsync(database, projectId, [.. attachments.Values.Except(linked)])).ShouldBe(0);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Run_WhenAnotherProjectHasAssets_ShouldSeeNothingOfThem(bool session)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (otherProjectId, _, _) = await NewDemoAsync(database);
+        var (projectId, sprintId, itemId) = await NewDemoAsync(database);
+        var theirs = await new DemoAssetBuilder(otherProjectId).WithName("Theirs").OfKind(DemoAssetKind.Music).WithNote("Suits sprint demos.").InsertAsync(database, Host.Services.GetRequiredService<IBlobStore>());
+        using var scope = NewScope();
+
+        await RunAsync(scope, DemoRunArrange.Request(projectId, sprintId, itemId), session);
+
+        _prompt.LastAssets.ShouldBeNull();
+        (await AssetTokensAsync(database, projectId)).ShouldBe(0);
+        (await AssetTokensAsync(database, otherProjectId)).ShouldBe(0);
+        var failure = await Should.ThrowAsync<ApiException>(() => scope.ServiceProvider.GetRequiredService<IDemoAssetFiles>().OpenExactAsync(projectId, theirs.AttachmentId));
+        failure.Code.ShouldBe(ApiErrorCodes.NotFound);
     }
 
     [Test]
