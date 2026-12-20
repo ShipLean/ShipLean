@@ -13,14 +13,18 @@ const ritual = ritualFixtures.ritual;
 const runNowUrl = `/api/projects/p1/rituals/${ritual.id}/run-now`;
 const newRunId = '0193e000-0000-7000-8000-000000000999';
 
-const refusal = (status: number, code: string, error: string) => ({ status, json: { error, code } });
+const refusal = (status: number, code: string, error: string) => ({
+  status,
+  json: { error, code },
+});
 
 const mount = async (page: Page, writes: RitualWrites = {}) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await stubShell(page);
   const { requests } = await stubRituals(page, { ritual }, writes);
   return {
-    posts: () => requests.filter((request) => request.method === 'POST' && request.url === runNowUrl),
+    posts: () =>
+      requests.filter((request) => request.method === 'POST' && request.url === runNowUrl),
   };
 };
 
@@ -43,8 +47,18 @@ test('RunNow_WhenItStarts_ShouldOpenTheNewRunAndShowNoMessage', async ({
 const refusals = [
   ['AlreadyRunning', 409, 'conflict', 'This ritual is already running.'],
   ['WaitingForAnswer', 409, 'conflict', 'This ritual is waiting for an answer.'],
-  ['Blocked', 422, 'blocked', "This project has no agent connection. Choose one in the project's General settings."],
-  ['TooSoon', 429, 'rate_limited', 'This ritual was run a moment ago. Wait a minute and try again.'],
+  [
+    'Blocked',
+    422,
+    'blocked',
+    "This project has no agent connection. Choose one in the project's General settings.",
+  ],
+  [
+    'TooSoon',
+    429,
+    'rate_limited',
+    'This ritual was run a moment ago. Wait a minute and try again.',
+  ],
 ] as const;
 
 for (const [name, status, code, message] of refusals) {
@@ -72,7 +86,11 @@ test('RunNow_WhenARefusalIsFollowedByAPressThatWorks_ShouldRemoveTheMessage', as
   page,
 }) => {
   await mount(page);
-  let answer: { status: number; json: unknown } = refusal(409, 'conflict', 'This ritual is already running.');
+  let answer: { status: number; json: unknown } = refusal(
+    409,
+    'conflict',
+    'This ritual is already running.',
+  );
   await page.route(runNowUrl, (route) => route.fulfill(answer));
   await mountComponent(<RitualPageBodyHarness ritualId={ritual.id} />);
 

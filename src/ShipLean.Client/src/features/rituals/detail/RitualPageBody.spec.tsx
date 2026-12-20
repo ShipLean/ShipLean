@@ -36,7 +36,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByTestId(ids.ritualSwitch)).toBeChecked();
     await expect(page.getByTestId(ids.pageSubtitle)).toHaveText('On');
     await expect(page.getByTestId(ids.runNow)).toHaveText('Run now');
-    await expect(page.getByTestId(ids.edit)).toHaveAttribute('href', `/p/SHIP/rituals/${ritual.id}/edit`);
+    await expect(page.getByTestId(ids.edit)).toHaveAttribute(
+      'href',
+      `/p/SHIP/rituals/${ritual.id}/edit`,
+    );
     await expect(page.getByTestId(ids.runs)).toBeVisible();
     await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
     expect(await page.getByTestId(ids.prompt).textContent()).toBe(ritual.prompt);
@@ -51,7 +54,9 @@ for (const scheme of ['light', 'dark'] as const) {
       `Last to save it, ${ritual.runsAs.savedLabel}`,
     );
     await expect(page.getByTestId(ids.railRunsAs)).not.toContainText('no longer');
-    await expect(page.getByTestId(ids.railConnection)).toContainText('agent-relay (project default)');
+    await expect(page.getByTestId(ids.railConnection)).toContainText(
+      'agent-relay (project default)',
+    );
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }
@@ -81,7 +86,9 @@ test('RitualPageBody_WhenRitualIsOff_ShouldShowOffAndStillOfferRunNow', async ({
   await expect(page.getByTestId(ids.ritualSwitch)).not.toBeChecked();
   await expect(page.getByTestId(ids.pageSubtitle)).toHaveText('Off');
   await expect(page.getByTestId(ids.runNow)).toBeEnabled();
-  await expect(page.getByTestId(ids.railNextRuns)).toContainText('No runs are scheduled while it is off.');
+  await expect(page.getByTestId(ids.railNextRuns)).toContainText(
+    'No runs are scheduled while it is off.',
+  );
 });
 
 test('RitualPageBody_WhenItNeverRan_ShouldShowTheEmptyRunsAndTheRail', async ({
@@ -131,17 +138,23 @@ test('RitualPageBody_WhenPromptHasTwentyThousandCharacters_ShouldShowAllOfItWith
   mount: mountComponent,
   page,
 }) => {
-  const prompt = Array.from({ length: 400 }, (_, i) => `${String(i).padStart(3, '0')} ${'x'.repeat(46)}`).join('\n');
-  expect(prompt.length).toBe(20000 - 1);
-  const long = `${prompt}.`;
+  const lines = Array.from(
+    { length: 400 },
+    (_, i) => `${String(i).padStart(3, '0')} ${'x'.repeat(44)}`,
+  ).join('\n');
+  const long = `${lines}\n${'z'.repeat(20000 - lines.length - 1)}`;
+  expect(long.length).toBe(20000);
   await mount(page, { ritual: { ...ritual, prompt: long } });
   await mountComponent(<RitualPageBodyHarness ritualId={ritual.id} />);
 
   const box = page.getByTestId(ids.prompt);
   expect(await box.textContent()).toBe(long);
   // Every line is on its own line: 400 lines of text, none cut off.
-  const lines = await box.evaluate((element) => element.getClientRects()[0].height / parseFloat(getComputedStyle(element).lineHeight));
-  expect(Math.round(lines)).toBeGreaterThanOrEqual(400);
+  const rows = await box.evaluate(
+    (element) =>
+      element.getClientRects()[0].height / parseFloat(getComputedStyle(element).lineHeight),
+  );
+  expect(Math.round(rows)).toBeGreaterThanOrEqual(401);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
@@ -166,14 +179,17 @@ test('RitualPageBody_WhenPromptHoldsHtml_ShouldShowItAsText', async ({
   mount: mountComponent,
   page,
 }) => {
-  const prompt = '<b>bold</b>\n<img src="x" onerror="window.pwned = 1">\n<script>window.pwned = 2</script>';
+  const prompt =
+    '<b>bold</b>\n<img src="x" onerror="window.pwned = 1">\n<script>window.pwned = 2</script>';
   await mount(page, { ritual: { ...ritual, prompt } });
   await mountComponent(<RitualPageBodyHarness ritualId={ritual.id} />);
 
   const box = page.getByTestId(ids.prompt);
   expect(await box.textContent()).toBe(prompt);
   await expect(box.locator('b, img, script')).toHaveCount(0);
-  expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
+  expect(
+    await page.evaluate(() => (window as unknown as { pwned?: number }).pwned),
+  ).toBeUndefined();
 });
 
 test('RitualPageBody_WhenNameIsLong_ShouldWrapTheTitleBesideTheButtons', async ({
@@ -223,7 +239,10 @@ test('RitualPageBody_WhenTheRequestFails_ShouldShowTheErrorAndReadAgainOnRetry',
   let fail = true;
   await page.route(/\/rituals\/[^/?]+$/, (route) =>
     fail
-      ? route.fulfill({ status: 500, json: { error: 'Something went wrong.', code: 'internal_error' } })
+      ? route.fulfill({
+          status: 500,
+          json: { error: 'Something went wrong.', code: 'internal_error' },
+        })
       : route.fulfill({ json: ritual }),
   );
   await mountComponent(<RitualPageBodyHarness ritualId={ritual.id} />);
@@ -245,7 +264,10 @@ test('RitualPageBody_WhenARefetchFails_ShouldKeepThePageWithItsOpenRun', async (
   let fail = false;
   await page.route(/\/rituals\/[^/?]+$/, (route) =>
     fail
-      ? route.fulfill({ status: 500, json: { error: 'Something went wrong.', code: 'internal_error' } })
+      ? route.fulfill({
+          status: 500,
+          json: { error: 'Something went wrong.', code: 'internal_error' },
+        })
       : route.fulfill({ json: ritual }),
   );
   await mountComponent(<RitualPageBodyHarness ritualId={ritual.id} initialRunId={open} />);
@@ -263,7 +285,9 @@ test('RitualPageBody_WhenARefetchFails_ShouldKeepThePageWithItsOpenRun', async (
   await expect(page.getByTestId(ids.loadError)).toHaveCount(0);
   await expect(page.getByTestId(ids.pageTitle)).toHaveText(ritual.name);
   await expect(panel).toHaveAttribute('data-run-id', open);
-  expect(await panel.evaluate((element) => (element as unknown as { mark?: string }).mark)).toBe('same node');
+  expect(await panel.evaluate((element) => (element as unknown as { mark?: string }).mark)).toBe(
+    'same node',
+  );
   expect(await page.getByTestId(ids.prompt).textContent()).toBe(ritual.prompt);
 });
 
@@ -279,4 +303,16 @@ test('RitualPage_WhenTheRitualDoesNotExist_ShouldShowNotFoundInsteadOfTheBody', 
 
   await expect(page.getByTestId(pagesTestIds.notFound)).toBeVisible();
   await expect(page.getByTestId(ids.pageBody)).toHaveCount(0);
+});
+
+test('RitualPage_AtDesktopWidth_ShouldRunTheRailToTheBottomOfTheWindow', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  await mount(page);
+  await mountComponent(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
+
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
+  const rail = (await page.getByTestId(ids.railSchedule).locator('xpath=..').boundingBox())!;
+  expect(rail.y + rail.height).toBeGreaterThanOrEqual(900 - 1);
 });

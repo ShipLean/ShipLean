@@ -31,7 +31,7 @@ export function RitualPageBodyHarness({
   const [changes, setChanges] = useState<(string | undefined)[]>([]);
   const queryClient = useQueryClient();
   return (
-    <>
+    <div className="p-4">
       <div className="-m-4">
         <RitualPageBody
           project={project}
@@ -57,6 +57,6 @@ export function RitualPageBodyHarness({
       >
         reread
       </button>
-    </>
+    </div>
   );
 }
