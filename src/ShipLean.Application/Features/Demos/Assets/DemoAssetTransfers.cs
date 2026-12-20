@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
@@ -66,6 +67,10 @@ public sealed class DemoAssetTransfers(
         var draft = grant.Draft ?? throw ApiException.NotFound(BadUpload);
         ActAs(request, grant.UserId);
         await RequireRoleAsync(grant.ProjectId, ProjectRole.Admin, BadUpload, cancellationToken);
+        // An edit is for an asset that is still there, whatever length is declared. What it left out is taken from the asset as it is now.
+        var live = draft.AssetId is { } assetToEdit
+            ? (await assets.FilesAsync(grant.ProjectId, null, cancellationToken)).FirstOrDefault(f => f.AssetId == assetToEdit) ?? throw ApiException.NotFound(BadUpload)
+            : null;
         if (request.ContentLength > limits.MaxBytes)
         {
             throw TooLarge();
@@ -77,43 +82,58 @@ public sealed class DemoAssetTransfers(
             throw ApiException.NotFound(BadUpload);
         }
 
-        IReadOnlyList<DemoAssetFile> before = [];
         var saved = false;
         try
         {
-            before = await assets.FilesAsync(grant.ProjectId, null, cancellationToken);
             // The store counts the bytes and refuses the one past the limit, so Kestrel's own cap (30 MB by default) is lifted.
             if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } cap)
             {
                 cap.MaxRequestBodySize = null;
             }
 
-            var assetId = await SaveAsync(grant, draft, request.Body, cancellationToken);
+            var assetId = await SaveAsync(grant, draft, Merged(draft, live), request.Body, cancellationToken);
             saved = true;
             return await UploadedAsync(grant.ProjectId, assetId, draft);
         }
         catch (ApiException error) when (error.Code == ApiErrorCodes.NotFound)
         {
-            await GiveBackUnlessSavedAsync(token, saved, grant.ProjectId, draft, before);
+            await GiveBackAsync(token, saved, error);
             throw ApiException.NotFound(BadUpload);
         }
-        catch
+        catch (Exception error)
         {
-            await GiveBackUnlessSavedAsync(token, saved, grant.ProjectId, draft, before);
+            await GiveBackAsync(token, saved, error);
             throw;
         }
     }
 
-    private async Task<Guid> SaveAsync(ProjectTransferGrant grant, DemoAssetDraft draft, Stream body, CancellationToken cancellationToken)
+    // The fields an edit left out come from the live asset, so an upload never undoes a change made since the link was made.
+    private static DemoAssetFields Merged(DemoAssetDraft draft, DemoAssetFile? live)
+    {
+        var fields = draft.Fields;
+        if (live is null)
+        {
+            return fields;
+        }
+
+        var left = draft.LeftOut;
+        var name = left.HasFlag(DemoAssetDraft.Left.Name) ? live.Name : fields.Name;
+        var kind = left.HasFlag(DemoAssetDraft.Left.Kind) ? live.Kind : fields.Kind;
+        var whenToUse = left.HasFlag(DemoAssetDraft.Left.WhenToUse) ? live.WhenToUse : fields.WhenToUse;
+        var source = left.HasFlag(DemoAssetDraft.Left.Source) ? live.Source : fields.Source;
+        return new DemoAssetFields(name, kind, whenToUse, source);
+    }
+
+    private async Task<Guid> SaveAsync(ProjectTransferGrant grant, DemoAssetDraft draft, DemoAssetFields fields, Stream body, CancellationToken cancellationToken)
     {
         var upload = new DemoAssetUpload(grant.Name, grant.ContentType, body);
         var source = new AttachmentSource(grant.AgentStamp, Via);
         if (draft.AssetId is not { } assetId)
         {
-            return await writes.AddAsync(grant.ProjectId, draft.Fields, upload, source, cancellationToken);
+            return await writes.AddAsync(grant.ProjectId, fields, upload, source, cancellationToken);
         }
 
-        await writes.EditAsync(grant.ProjectId, assetId, draft.Fields, upload, source, cancellationToken);
+        await writes.EditAsync(grant.ProjectId, assetId, fields, upload, source, cancellationToken);
         return assetId;
     }
 
@@ -125,30 +145,24 @@ public sealed class DemoAssetTransfers(
         return new DemoAssetUploadedDto(file.Name, file.Kind, file.FileName, file.SizeBytes, draft.AssetId is not null);
     }
 
-    // The link is given back for a retry only when the save did not happen. A save the store reported is never undone. When the store failed instead, the asset shows
-    // whether its commit went through anyway (an edit's file changed, or an add's name is held by an asset that was not there before): then the link stays spent.
-    private async Task GiveBackUnlessSavedAsync(string token, bool saved, Guid projectId, DemoAssetDraft draft, IReadOnlyList<DemoAssetFile> before)
+    // When the link is given back for a retry. The save returned: it is spent, whatever fails afterwards. The save threw a DbException: its commit may have gone through,
+    // so it stays spent and the agent asks for a new link. Anything else (a refusal, a cancelled request, a body that broke off, a blob store that failed) happened before the
+    // commit, which DemoAssetWrites does last and with no cancellation: give it back. If giving it back fails, the first failure is still the answer.
+    private async Task GiveBackAsync(string token, bool saved, Exception error)
     {
-        if (saved || await CommittedAsync(projectId, draft, before))
+        if (saved || error is DbException)
         {
             return;
         }
 
-        await tokens.ReleaseAsync(token, CancellationToken.None);
-    }
-
-    private async Task<bool> CommittedAsync(Guid projectId, DemoAssetDraft draft, IReadOnlyList<DemoAssetFile> before)
-    {
-        var now = await assets.FilesAsync(projectId, null, CancellationToken.None);
-        if (draft.AssetId is not { } assetId)
+        try
         {
-            var name = draft.Fields.Name.Trim();
-            return now.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase) && before.All(b => b.AssetId != f.AssetId));
+            await tokens.ReleaseAsync(token, CancellationToken.None);
         }
-
-        var was = before.FirstOrDefault(f => f.AssetId == assetId);
-        var current = now.FirstOrDefault(f => f.AssetId == assetId);
-        return was is not null && current is not null && was.AttachmentId != current.AttachmentId;
+        catch (DbException)
+        {
+            // The first failure is the answer.
+        }
     }
 
     private async Task RequireRoleAsync(Guid projectId, ProjectRole role, string message, CancellationToken cancellationToken)

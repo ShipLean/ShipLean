@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Microsoft.Net.Http.Headers;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using ShipLean.Application.Storage;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Attachments;
@@ -23,7 +24,6 @@ internal sealed class SaveDemoAssetTool(
     ICurrentAgent agent, CaptureSupport support)
 {
     private const string Via = "save_demo_asset";
-    private const int MaxFileNameLength = 255;
     private const string DefaultContentType = "application/octet-stream";
 
     [McpServerTool(Name = "save_demo_asset"), McpScope(McpScopes.Write)]
@@ -43,7 +43,8 @@ internal sealed class SaveDemoAssetTool(
         await access.RequireAsync(resolved.Id, ProjectRole.Admin, cancellationToken);
         var current = string.IsNullOrWhiteSpace(asset) ? null : await FindAsync(resolved.Id, asset, cancellationToken);
         var fields = current is null ? NewFields(name, kind, when_to_use, source, file_name) : ChangedFields(current, name, kind, when_to_use, source);
-        var cleanFileName = file_name is null ? null : CleanFileName(file_name);
+        var leftOut = current is null ? DemoAssetDraft.Left.None : LeftOut(name, kind, when_to_use, source);
+        var cleanFileName = file_name is null ? null : StoredFileNames.Require(file_name, "file_name");
         var contentType = CleanContentType(content_type);
         var clean = await writes.CheckAsync(resolved.Id, current?.AssetId, fields, cancellationToken);
         var baseUrl = await support.BaseUrlAsync(cancellationToken);
@@ -59,7 +60,7 @@ internal sealed class SaveDemoAssetTool(
 
         DemoAssetLinkHost.RequireOpenable(baseUrl);
         var issued = await transfers.IssueAsync(
-            new NewProjectTransfer(ProjectTransferKind.DemoAssetUpload, resolved.Id, null, new DemoAssetDraft(current?.AssetId, clean), cleanFileName!, contentType, currentUser.Id,
+            new NewProjectTransfer(ProjectTransferKind.DemoAssetUpload, resolved.Id, null, new DemoAssetDraft(current?.AssetId, clean, leftOut), cleanFileName!, contentType, currentUser.Id,
                 support.AgentAuthorizationId(), AgentStamp.Of(agent) ?? "Agent"),
             null, cancellationToken);
         var url = DemoAssetLinks.Upload(baseUrl, issued.Token);
@@ -104,15 +105,15 @@ internal sealed class SaveDemoAssetTool(
             whenToUse ?? current.WhenToUse,
             source ?? current.Source);
 
-    private static string CleanFileName(string fileName)
+    // The fields of an edit the agent did not give: the upload takes them from the asset as it is then.
+    private static DemoAssetDraft.Left LeftOut(string? name, string? kind, string? whenToUse, string? source)
     {
-        var clean = fileName.Trim();
-        if (clean.Length == 0 || clean.Length > MaxFileNameLength || clean.Any(char.IsControl))
-        {
-            throw ApiException.Validation($"file_name must be a file name of 1 to {MaxFileNameLength} characters with no control characters.", "file_name");
-        }
-
-        return clean;
+        var left = DemoAssetDraft.Left.None;
+        left |= name is null ? DemoAssetDraft.Left.Name : DemoAssetDraft.Left.None;
+        left |= string.IsNullOrWhiteSpace(kind) ? DemoAssetDraft.Left.Kind : DemoAssetDraft.Left.None;
+        left |= whenToUse is null ? DemoAssetDraft.Left.WhenToUse : DemoAssetDraft.Left.None;
+        left |= source is null ? DemoAssetDraft.Left.Source : DemoAssetDraft.Left.None;
+        return left;
     }
 
     private static string CleanContentType(string? contentType)

@@ -20,6 +20,8 @@ public class SprintReadsCarryNoDemoFieldsTests
     private static readonly Regex DemoField = new("demo_", RegexOptions.Compiled);
     // A wire name such as [JsonPropertyName("demo_item")] on an MCP result names a JSON property, not a sprint column.
     private static readonly Regex WireName = new(@"JsonPropertyName\(""demo_\w+""\)", RegexOptions.Compiled);
+    // The names of the two MCP tools that list and save a project's demo assets (contract C5), as the quoted string a tool attribute or a usage map holds. They name a tool, not a sprint column.
+    private static readonly Regex ToolName = new(@"""(?:demo_assets|save_demo_asset)""", RegexOptions.Compiled);
     private static readonly Regex SelectStar = new(@"SELECT\s+(?:DISTINCT\s+)?(?:\w+\.)?\*\s+FROM\s+sprint\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex ToJsonb = new(@"to_jsonb\(\s*(?:sprint|s)\s*\)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -69,6 +71,18 @@ public class SprintReadsCarryNoDemoFieldsTests
         Violations([("ShipLean.WebApi/Features/Mcp/Tools/Sprint/CreateSprintDemoResult.cs", wire + "\n\"SELECT demo_video_attachment_id FROM sprint\"")]).ShouldNotBeEmpty();
     }
 
+    [Test]
+    public void Violations_WhenOnlyTheDemoAssetToolNamesAreQuoted_ShouldBeEmptyButAColumnOrALongerNameBesideThemShouldReport()
+    {
+        const string names = "[McpServerTool(Name = \"demo_assets\")] [McpServerTool(Name = \"save_demo_asset\")] [\"demo_assets\"] = Event";
+        const string path = "ShipLean.WebApi/Features/Mcp/Tools/DemoAssets/DemoAssetsTool.cs";
+        Violations([(path, names)]).ShouldBeEmpty();
+        Violations([(path, names + "\n\"SELECT demo_video_attachment_id FROM sprint\"")]).ShouldNotBeEmpty();
+        Violations([(path, "Name = \"demo_assets_x\"")]).ShouldNotBeEmpty();
+        Violations([(path, "Name = \"save_demo_asset_x\"")]).ShouldNotBeEmpty();
+        Violations([(path, "Name = \"xdemo_assets\"")]).ShouldNotBeEmpty();
+    }
+
     [TestCase("\"SELECT * FROM sprint WHERE id = @id\"")]
     [TestCase("\"SELECT s.* FROM sprint s\"")]
     [TestCase("\"select  DISTINCT\n *   from sprint\"")]
@@ -92,7 +106,7 @@ public class SprintReadsCarryNoDemoFieldsTests
         foreach (var (path, text) in files)
         {
             var inDemoFeature = path.Contains("/Features/Demos/", StringComparison.Ordinal);
-            if (!inDemoFeature && DemoField.IsMatch(WireName.Replace(text, string.Empty)))
+            if (!inDemoFeature && DemoField.IsMatch(ToolName.Replace(WireName.Replace(text, string.Empty), string.Empty)))
             {
                 found.Add($"{path}: names a demo_ field");
             }

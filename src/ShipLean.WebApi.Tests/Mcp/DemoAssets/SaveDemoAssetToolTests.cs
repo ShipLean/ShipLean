@@ -116,7 +116,7 @@ public class SaveDemoAssetToolTests : DemoAssetToolFixture
         var result = await OkAsync("save_demo_asset", project, """{"asset":"Bed","source":"Bought","file_name":"new.mp3"}""");
 
         result.GetProperty("saved").GetBoolean().ShouldBeFalse();
-        (await GrantOfAsync(result)).Draft.ShouldBe(new DemoAssetDraft(assetId, new DemoAssetFields("Bed", DemoAssetKind.Music, "Old note.", "Bought")));
+        (await GrantOfAsync(result)).Draft.ShouldBe(new DemoAssetDraft(assetId, new DemoAssetFields("Bed", DemoAssetKind.Music, "Old note.", "Bought"), DemoAssetDraft.Left.Name | DemoAssetDraft.Left.Kind | DemoAssetDraft.Left.WhenToUse));
         var unchanged = (await FilesAsync(project)).Single();
         (unchanged.AttachmentId, unchanged.Source).ShouldBe((attachmentId, "Own work"));
     }
@@ -129,8 +129,89 @@ public class SaveDemoAssetToolTests : DemoAssetToolFixture
 
         var result = await OkAsync("save_demo_asset", project, """{"asset":"Bed","when_to_use":"","file_name":"new.mp3"}""");
 
-        (await GrantOfAsync(result)).Draft.ShouldBe(new DemoAssetDraft(assetId, new DemoAssetFields("Bed", DemoAssetKind.Music, null, "Own work")));
+        (await GrantOfAsync(result)).Draft.ShouldBe(new DemoAssetDraft(assetId, new DemoAssetFields("Bed", DemoAssetKind.Music, null, "Own work"), DemoAssetDraft.Left.Name | DemoAssetDraft.Left.Kind | DemoAssetDraft.Left.Source));
         (await FilesAsync(project)).Single().WhenToUse.ShouldBe("Old note.");
+    }
+
+    private async Task<string> PutAsync(JsonElement result, byte[] bytes)
+    {
+        var uri = new Uri(result.GetProperty("upload_url").GetString()!);
+        using var response = await Client.PutAsync(uri.PathAndQuery, new ByteArrayContent(bytes));
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    // The link was made with only a new file and a source. The note and the name were changed on the page since: the upload keeps them.
+    [Test]
+    public async Task SaveDemoAsset_WhenTheAssetChangesBeforeTheFileArrives_ShouldKeepWhatWasLeftOutAsItIsNow()
+    {
+        var project = await ProjectAsync();
+        var (assetId, _) = await ArrangeAsync(project, a => a.WithName("Bed").OfKind(DemoAssetKind.Music).WithNote("Old note.").WithSource("Own work"));
+        var result = await OkAsync("save_demo_asset", project, """{"asset":"Bed","source":"Bought","file_name":"new.mp3"}""");
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync("UPDATE demo_asset SET name = 'Renamed', when_to_use = 'Changed on the page.', kind = 'logo' WHERE id = @assetId", new { assetId });
+        }
+
+        await PutAsync(result, [1, 2, 3]);
+
+        var saved = (await FilesAsync(project)).Single();
+        (saved.AssetId, saved.Name, saved.Kind, saved.WhenToUse, saved.Source, saved.FileName).ShouldBe((assetId, "Renamed", DemoAssetKind.Logo, "Changed on the page.", "Bought", "new.mp3"));
+    }
+
+    [Test]
+    public async Task SaveDemoAsset_WhenTheNoteWasClearedInTheCall_ShouldStayClearedWhateverItBecameOnThePage()
+    {
+        var project = await ProjectAsync();
+        var (assetId, _) = await ArrangeAsync(project, a => a.WithName("Bed").OfKind(DemoAssetKind.Music).WithNote("Old note.").WithSource("Own work"));
+        var result = await OkAsync("save_demo_asset", project, """{"asset":"Bed","when_to_use":"","file_name":"new.mp3"}""");
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync("UPDATE demo_asset SET when_to_use = 'Written again.', name = 'Renamed' WHERE id = @assetId", new { assetId });
+        }
+
+        await PutAsync(result, [1, 2, 3]);
+
+        var saved = (await FilesAsync(project)).Single();
+        (saved.Name, saved.WhenToUse, saved.Source).ShouldBe(("Renamed", null, "Own work"));
+    }
+
+    [Test]
+    public async Task SaveDemoAsset_WhenThereIsNothingToChange_ShouldSucceedAndLeaveTheFieldsAsTheyAre()
+    {
+        var project = await ProjectAsync();
+        await ArrangeAsync(project, a => a.WithName("Bed").OfKind(DemoAssetKind.Music).WithNote("Old note.").WithSource("Own work"));
+        var before = (await FilesAsync(project)).Single();
+
+        var result = await OkAsync("save_demo_asset", project, """{"asset":"Bed"}""");
+
+        result.GetProperty("saved").GetBoolean().ShouldBeTrue();
+        (await FilesAsync(project)).Single().ShouldBe(before);
+    }
+
+    [TestCase("dir/")]
+    [TestCase("folder\\")]
+    [TestCase("a\u202Eb.mp3")]
+    [TestCase("   ")]
+    public async Task SaveDemoAsset_WhenTheUploadWouldRefuseTheFileName_ShouldRefuseOnFileNameAndIssueNoLink(string fileName)
+    {
+        var project = await ProjectAsync();
+
+        var refusal = Error(await CallAsync("save_demo_asset", project, JsonSerializer.Serialize(new { name = "Bed", kind = "music", file_name = fileName })));
+
+        (refusal.Code, refusal.Field).ShouldBe((ApiErrorCodes.Validation, "file_name"));
+        (await LinkCountAsync(project)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task SaveDemoAsset_WhenTheFileNameHasADirectory_ShouldCarryTheCleanedName()
+    {
+        var project = await ProjectAsync();
+
+        var result = await OkAsync("save_demo_asset", project, """{"name":"Bed","kind":"music","file_name":" music/bed.mp3 "}""");
+
+        result.GetProperty("file_name").GetString().ShouldBe("bed.mp3");
+        (await GrantOfAsync(result)).Name.ShouldBe("bed.mp3");
     }
 
     [Test]

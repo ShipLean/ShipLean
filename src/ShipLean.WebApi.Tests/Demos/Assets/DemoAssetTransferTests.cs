@@ -6,6 +6,8 @@ using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Npgsql;
+using ShipLean.Application.Fakes.Blobs;
 using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Storage;
 using ShipLean.Contracts;
@@ -54,6 +56,8 @@ public class DemoAssetTransferTests : McpFixture
         services.AddSingleton(_fault);
         services.RemoveAll<IDemoAssetWrites>();
         services.AddScoped<IDemoAssetWrites>(sp => new CommitThenFailWrites(ActivatorUtilities.CreateInstance<DemoAssetWrites>(sp), _fault));
+        services.RemoveAll<IBlobStore>();
+        services.AddSingleton<IBlobStore>(new FailingBlobStore(new InMemoryBlobStore(), _fault));
         services.RemoveAll<ILoggerFactory>();
         services.AddSingleton<ILoggerFactory>(new LoggerFactory([_logs]));
     };
@@ -135,13 +139,31 @@ public class DemoAssetTransferTests : McpFixture
         return Client.SendAsync(request);
     }
 
+    // The whole of a 404: its body and every header but the ones that differ by request (the date and a trace or request id).
     private static async Task<string> BodyOfAsync(HttpResponseMessage response, string message)
     {
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         var body = await response.Content.ReadAsStringAsync();
         var error = JsonSerializer.Deserialize<ApiError>(body, JsonSerializerOptions.Web)!;
         (error.Code, error.Error).ShouldBe((ApiErrorCodes.NotFound, message));
-        return body;
+        var headers = response.Headers.Concat(response.Content.Headers)
+            .Where(h => !h.Key.Equals("Date", StringComparison.OrdinalIgnoreCase) && !h.Key.Contains("request-id", StringComparison.OrdinalIgnoreCase)
+                && !h.Key.Equals("traceparent", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(h => h.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(h => $"{h.Key}: {string.Join(",", h.Value)}");
+        return $"{string.Join("\n", headers)}\n\n{body}";
+    }
+
+    // Waits for a state, with a bound: the upload's link is given back (not spent) once the server has dealt with a request the client broke off.
+    private async Task WaitUntilGivenBackAsync(string path)
+    {
+        using var limit = new CancellationTokenSource(Wait);
+        await using var database = await OpenDatabaseAsync();
+        while (await database.ExecuteScalarAsync<bool>("SELECT used_at IS NOT NULL FROM transfer_token WHERE token_hash = sha256(convert_to(@token, 'UTF8'))", new { token = TokenOf(path) }))
+        {
+            limit.Token.ThrowIfCancellationRequested();
+            await Task.Yield();
+        }
     }
 
     [Test]
@@ -423,6 +445,119 @@ public class DemoAssetTransferTests : McpFixture
         (await AttachmentCountAsync(project)).ShouldBe(1);
     }
 
+    // A database failure before the commit looks the same from outside as one during it, so the link stays spent and the agent asks for a new one.
+    [Test]
+    public async Task Upload_WhenTheDatabaseFailedBeforeTheCommit_ShouldKeepTheLinkSpent()
+    {
+        var project = await ProjectAsync();
+        var path = await UploadLinkAsync(project, NewAsset("Fresh bed"));
+        _fault.FailNextSaveWithDatabaseErrorBeforeCommit();
+
+        using var failed = await PutAsync(path, [1, 1, 1]);
+        using var retry = await PutAsync(path, [2, 2, 2]);
+
+        failed.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        await BodyOfAsync(retry, "That upload link is not valid.");
+        (await FilesAsync(project)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Upload_WhenTheBlobStoreFailed_ShouldGiveTheLinkBack()
+    {
+        var project = await ProjectAsync();
+        var path = await UploadLinkAsync(project, NewAsset("Fresh bed"));
+        _fault.FailNextBlobPut();
+
+        using var failed = await PutAsync(path, [1, 1, 1]);
+        using var retry = await PutAsync(path, [2, 2, 2]);
+
+        failed.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        retry.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await FilesAsync(project)).Count.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Upload_WhenTheBodyBreaksOff_ShouldGiveTheLinkBack()
+    {
+        var project = await ProjectAsync();
+        var path = await UploadLinkAsync(project, NewAsset("Fresh bed"));
+
+        await Should.ThrowAsync<HttpRequestException>(() => Client.PutAsync(path, new BreaksOffContent()));
+        await WaitUntilGivenBackAsync(path);
+        using var retry = await PutAsync(path, Song);
+
+        retry.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await FilesAsync(project)).Count.ShouldBe(1);
+        (await AttachmentCountAsync(project)).ShouldBe(1);
+    }
+
+    // Someone else replaced the file since the link was made. That is not a sign that this save happened, so a refusal still gives the link back.
+    [Test]
+    public async Task Upload_WhenTooBigForAnAssetWhoseFileSomeoneElseReplaced_ShouldGiveTheLinkBack()
+    {
+        var project = await ProjectAsync();
+        var (assetId, _) = await AssetAsync(project);
+        var draft = new DemoAssetDraft(assetId, new DemoAssetFields("Bed", DemoAssetKind.Music, null, null));
+        var path = await UploadLinkAsync(project, draft, "mine.mp3");
+        using (var other = await PutAsync(await UploadLinkAsync(project, draft, "theirs.mp3"), [4, 4]))
+        {
+            other.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using var tooBig = await PutChunkedAsync(path, new byte[Limit + 1]);
+        using var retry = await PutAsync(path, [5, 5, 5]);
+
+        (await ApiClient.ReadApiErrorAsync(tooBig, HttpStatusCode.BadRequest)).Field.ShouldBe("file");
+        retry.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var saved = (await FilesAsync(project)).Single();
+        saved.FileName.ShouldBe("mine.mp3");
+        (await BytesOfAsync(project, saved.AttachmentId)).ShouldBe([5, 5, 5]);
+    }
+
+    [Test]
+    public async Task Upload_WhenAnAssetWasRemovedAndTheLengthIsOverTheLimit_ShouldAnswerTheCommonNotFound()
+    {
+        var project = await ProjectAsync();
+        var (assetId, _) = await AssetAsync(project);
+        var path = await UploadLinkAsync(project, new DemoAssetDraft(assetId, new DemoAssetFields("Bed", DemoAssetKind.Music, null, null)));
+        await SqlAsync("UPDATE demo_asset SET archived_at = now() WHERE id = @id", new { id = assetId });
+
+        using var response = await PutAsync(path, new byte[Limit + 1]);
+
+        (await BodyOfAsync(response, "That upload link is not valid.")).ShouldContain("not_found");
+    }
+
+    [Test]
+    public async Task Upload_WhenAnEditLeftFieldsOutAndTheAssetChangedSince_ShouldKeepWhatChangedAndApplyWhatWasGiven()
+    {
+        var project = await ProjectAsync();
+        var (assetId, _) = await AssetAsync(project);
+        var made = new DemoAssetFields("Bed", DemoAssetKind.Music, "Under a voice.", "Own work");
+        var path = await UploadLinkAsync(project, new DemoAssetDraft(assetId, made with { Source = "Bought" }, DemoAssetDraft.Left.Name | DemoAssetDraft.Left.Kind | DemoAssetDraft.Left.WhenToUse));
+        await SqlAsync("UPDATE demo_asset SET name = 'Renamed', kind = 'logo', when_to_use = NULL WHERE id = @id", new { id = assetId });
+
+        using var response = await PutAsync(path, [3, 3]);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var saved = (await FilesAsync(project)).Single();
+        (saved.Name, saved.Kind, saved.WhenToUse, saved.Source).ShouldBe(("Renamed", DemoAssetKind.Logo, null, "Bought"));
+    }
+
+    [Test]
+    public async Task Upload_WhenTheLinkNamesEveryField_ShouldSaveThoseAndNotTheLiveOnes()
+    {
+        var project = await ProjectAsync();
+        var (assetId, _) = await AssetAsync(project);
+        var path = await UploadLinkAsync(project, new DemoAssetDraft(assetId, new DemoAssetFields("Chosen", DemoAssetKind.Voice, null, "Given")));
+        await SqlAsync("UPDATE demo_asset SET name = 'Renamed' WHERE id = @id", new { id = assetId });
+
+        using var response = await PutAsync(path, [3, 3]);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var saved = (await FilesAsync(project)).Single();
+        (saved.Name, saved.Kind, saved.WhenToUse, saved.Source).ShouldBe(("Chosen", DemoAssetKind.Voice, null, "Given"));
+    }
+
     [Test]
     public async Task Upload_WhenTheSaveFailedBeforeCommitting_ShouldGiveTheLinkBack()
     {
@@ -517,7 +652,7 @@ public class DemoAssetTransferTests : McpFixture
 
     private sealed record UploadedBody(string Name, string Kind, string FileName, long SizeBytes, bool Replaced);
 
-    // What the next save does after it has run or before it runs, once. Set by a test, taken by the writes.
+    // What the next save does, once: set by a test, taken by the writes or the blob store.
     private sealed class SaveThenFail
     {
         private int _mode;
@@ -528,12 +663,15 @@ public class DemoAssetTransferTests : McpFixture
 
         public void FailNextSaveBeforeCommit() => Volatile.Write(ref _mode, 2);
 
-        public bool TakeAfter() => Interlocked.CompareExchange(ref _mode, 0, 1) == 1;
+        public void FailNextSaveWithDatabaseErrorBeforeCommit() => Volatile.Write(ref _mode, 3);
 
-        public bool TakeBefore() => Interlocked.CompareExchange(ref _mode, 0, 2) == 2;
+        public void FailNextBlobPut() => Volatile.Write(ref _mode, 4);
+
+        public bool Take(int mode) => Interlocked.CompareExchange(ref _mode, 0, mode) == mode;
     }
 
-    // The real writes, with a failure that comes from outside them: after a save committed, or before it did.
+    // The real writes, with a failure that comes from outside them: a database error after a save committed (what a lost connection looks like), a database error before
+    // it did, or another kind of failure before it did.
     private sealed class CommitThenFailWrites(IDemoAssetWrites inner, SaveThenFail fault) : IDemoAssetWrites
     {
         public Task<DemoAssetFields> CheckAsync(Guid projectId, Guid? assetId, DemoAssetFields fields, CancellationToken cancellationToken = default)
@@ -560,18 +698,55 @@ public class DemoAssetTransferTests : McpFixture
 
         private void Before()
         {
-            if (fault.TakeBefore())
+            if (fault.Take(2))
             {
-                throw new IOException("The connection dropped before the save.");
+                throw new IOException("The save failed before the commit.");
+            }
+
+            if (fault.Take(3))
+            {
+                throw new NpgsqlException("The database failed before the commit.");
             }
         }
 
         private void After()
         {
-            if (fault.TakeAfter())
+            if (fault.Take(1))
             {
-                throw new IOException("The connection dropped as the save committed.");
+                throw new NpgsqlException("The connection dropped as the save committed.");
             }
+        }
+    }
+
+    // A blob store whose next put fails, as a full disk or a lost bucket would.
+    private sealed class FailingBlobStore(IBlobStore inner, SaveThenFail fault) : IBlobStore
+    {
+        public Task<long> PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)
+            => fault.Take(4) ? throw new IOException("The blob store failed.") : inner.PutAsync(key, content, contentType, cancellationToken);
+
+        public Task<BlobContent?> GetAsync(string key, CancellationToken cancellationToken) => inner.GetAsync(key, cancellationToken);
+
+        public Task<Stream?> OpenAtAsync(string key, long offset, CancellationToken cancellationToken) => inner.OpenAtAsync(key, offset, cancellationToken);
+
+        public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken) => inner.ExistsAsync(key, cancellationToken);
+
+        public Task DeleteAsync(string key, CancellationToken cancellationToken) => inner.DeleteAsync(key, cancellationToken);
+    }
+
+    // A request that sends some bytes and then breaks off, as a dropped connection does.
+    private sealed class BreaksOffContent : HttpContent
+    {
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.WriteAsync(new byte[100]);
+            await stream.FlushAsync();
+            throw new IOException("The client broke off.");
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
         }
     }
 }

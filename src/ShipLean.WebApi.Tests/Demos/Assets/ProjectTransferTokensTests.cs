@@ -65,6 +65,33 @@ public class ProjectTransferTokensTests : McpFixture
     }
 
     [Test]
+    public async Task Find_WhenAnEditLeavesFieldsOut_ShouldCarryWhichOnes()
+    {
+        var left = DemoAssetDraft.Left.Name | DemoAssetDraft.Left.WhenToUse;
+        var edit = new DemoAssetDraft(Guid.NewGuid(), new DemoAssetFields("Logo", DemoAssetKind.Logo, null, "Ours"), left);
+
+        var issued = await IssueAsync(Upload(SeedIds.Users.Joel, edit));
+
+        (await FindAsync(ProjectTransferKind.DemoAssetUpload, issued.Token))!.Draft.ShouldBe(edit);
+    }
+
+    [Test]
+    public async Task Find_WhenTheStoredDraftHasNoLeftOut_ShouldReadItAsNoneLeftOut()
+    {
+        var issued = await IssueAsync(Upload(SeedIds.Users.Joel, NewDraft));
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            // A link made before LeftOut existed.
+            await connection.ExecuteAsync(
+                "UPDATE transfer_token SET asset_draft = asset_draft - 'leftOut' WHERE token_hash = sha256(convert_to(@token, 'UTF8'))", new { token = issued.Token });
+            (await connection.ExecuteScalarAsync<bool>(
+                "SELECT NOT asset_draft ? 'leftOut' FROM transfer_token WHERE token_hash = sha256(convert_to(@token, 'UTF8'))", new { token = issued.Token })).ShouldBeTrue();
+        }
+
+        (await FindAsync(ProjectTransferKind.DemoAssetUpload, issued.Token))!.Draft.ShouldBe(NewDraft);
+    }
+
+    [Test]
     public async Task Find_WhenAnUploadLinkIsIssued_ShouldCarryItsDraft()
     {
         var edit = new DemoAssetDraft(Guid.NewGuid(), new DemoAssetFields("Logo", DemoAssetKind.Logo, null, "Ours"));
