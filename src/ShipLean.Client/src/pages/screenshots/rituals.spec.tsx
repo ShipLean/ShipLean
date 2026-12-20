@@ -104,7 +104,8 @@ const shots: RitualShot[] = [
   {
     name: 'ritual-run-question',
     route: `/p/SHIP/rituals/${docsRitualId}?run=${waitingDetail.run.id}`,
-    width: 1280,
+    // 1216 px: the card is then 672 px wide, as in the mock-up.
+    width: 1216,
     height: 900,
     reads: { ritual: docsRitual, runs: docsRuns, run: waitingDetail },
     ready: async (page) => {
