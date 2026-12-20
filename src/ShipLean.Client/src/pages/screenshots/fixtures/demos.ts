@@ -257,8 +257,11 @@ export async function assetsSettled(page: Page) {
   const plays = page.getByTestId(demosTestIds.demoAssetPlay);
   await expect(plays).toHaveCount(3);
   for (const play of await plays.all()) await expect(play).toContainText(/\d+:\d\d/);
-  for (const picture of await panel.locator('img').all()) {
-    await expect(picture).toHaveJSProperty('complete', true);
+  // `complete` is also true for a picture that failed to load, so the stubbed picture's own width is awaited.
+  const pictures = panel.locator('img');
+  await expect(pictures).toHaveCount(3);
+  for (const picture of await pictures.all()) {
+    await expect(picture).toHaveJSProperty('naturalWidth', 160);
   }
   // The panel is taller than the window's free part: its top goes just under the page's pinned header, so the title
   // and Add asset button show.
@@ -268,7 +271,7 @@ export async function assetsSettled(page: Page) {
       while (scroller !== null && scroller.scrollHeight <= scroller.clientHeight) {
         scroller = scroller.parentElement;
       }
-      if (scroller === null) return;
+      if (scroller === null) throw new Error('Nothing around the Assets panel scrolls.');
       scroller.scrollTop +=
         el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - pinned;
     },
