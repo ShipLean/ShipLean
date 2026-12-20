@@ -8,5 +8,9 @@ namespace ShipLean.Application.Features.Agents.Test;
 public sealed class AgentConnectionTestServices : IServiceModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
-        => services.AddSingleton<IAgentConnectionTester, AgentConnectionTester>();
+    {
+        services.AddSingleton<AgentConnectionTester>();
+        services.AddScoped<CursorConnectionTester>();
+        services.AddScoped<IAgentConnectionTester, AgentConnectionTestRouter>();
+    }
 }

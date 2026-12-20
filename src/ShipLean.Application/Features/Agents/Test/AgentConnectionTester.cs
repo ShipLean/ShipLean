@@ -13,7 +13,7 @@ namespace ShipLean.Application.Features.Agents.Test;
 // AgentConnectionTesterParityTests fails when either drifts.
 // Any HTTP answer counts as reached, because even a 4xx for a type the relay does not know proves the address and the signature got there.
 // Nothing is stored: a test is not a delivery attempt.
-public sealed class AgentConnectionTester(IAgentConnections connections, IHttpClientFactory httpClients, TimeProvider time) : IAgentConnectionTester
+public sealed class AgentConnectionTester(IAgentConnections connections, IHttpClientFactory httpClients, TimeProvider time)
 {
     public const string PingType = "ping";
     public const string HttpClientName = "agent-delivery";
