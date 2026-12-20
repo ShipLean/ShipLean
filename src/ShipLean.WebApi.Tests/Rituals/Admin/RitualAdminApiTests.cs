@@ -362,11 +362,12 @@ public class RitualAdminApiTests : ApiFixture
         var due = await LaterAsync();
         var id = await SeedAsync(project.ProjectId, s => s.WithNextDueAt(due));
         var before = await StoredAsync(id);
+        var previewsBefore = _schedules.Calls.Count(c => c.Method == "Preview");
 
         using var response = await Api.ActingAs(TestUser.Priya).PutJsonAsync(Url(project.ProjectId, $"/{id}/enabled"), new JsonObject { ["enabled"] = true });
 
         var after = await StoredAsync(id);
-        (response.StatusCode, after.NextDueAt, after.SavedBy, _schedules.Calls.Count(c => c.Method == "Preview")).ShouldBe((HttpStatusCode.NoContent, due, before.SavedBy, 0));
+        (response.StatusCode, after.NextDueAt, after.SavedBy, _schedules.Calls.Count(c => c.Method == "Preview") - previewsBefore).ShouldBe((HttpStatusCode.NoContent, due, before.SavedBy, 0));
     }
 
     [Test]
