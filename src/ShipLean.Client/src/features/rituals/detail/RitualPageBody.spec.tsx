@@ -316,3 +316,42 @@ test('RitualPage_AtDesktopWidth_ShouldRunTheRailToTheBottomOfTheWindow', async (
   const rail = (await page.getByTestId(ids.railSchedule).locator('xpath=..').boundingBox())!;
   expect(rail.y + rail.height).toBeGreaterThanOrEqual(900 - 1);
 });
+
+test('RitualPage_AtDesktopWidth_ShouldDrawTheRailLikeTheFormsWithNoBackgroundOfItsOwn', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  await mount(page);
+  await mountComponent(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
+
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
+  const rail = page.getByTestId(ids.railSchedule).locator('xpath=..');
+  expect((await rail.boundingBox())!.width).toBe(268);
+  expect(await rail.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  // The text is --text-sm and the small heads --text-2xs.
+  const sizes = await page.evaluate(() => {
+    const size = (token: string) => {
+      const probe = document.createElement('span');
+      probe.style.fontSize = `var(${token})`;
+      document.body.append(probe);
+      const px = parseFloat(getComputedStyle(probe).fontSize);
+      probe.remove();
+      return px;
+    };
+    return { sm: size('--text-sm'), xxs: size('--text-2xs') };
+  });
+  const fontSize = (testId: string, selector: string) =>
+    page
+      .getByTestId(testId)
+      .locator(selector)
+      .first()
+      .evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+  expect(await fontSize(ids.railSchedule, 'p')).toBe(sizes.sm);
+  expect(await fontSize(ids.railConnection, 'p')).toBe(sizes.sm);
+  expect(await fontSize(ids.railRunsAs, 'p')).toBe(sizes.sm);
+  expect(await fontSize(ids.railSchedule, 'h2')).toBe(sizes.xxs);
+  // The runs table gets the room.
+  expect((await page.getByTestId(ids.runs).boundingBox())!.width).toBeGreaterThan(900 - 268);
+});

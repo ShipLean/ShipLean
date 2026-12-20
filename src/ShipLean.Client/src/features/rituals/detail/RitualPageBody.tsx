@@ -92,7 +92,7 @@ function Loaded({
           ) : undefined
         }
       />
-      <div className="grid flex-1 grid-cols-[minmax(0,1fr)_calc(var(--rail-width)+72px)] touch:flex touch:flex-col">
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)_268px] touch:flex touch:flex-col">
         <div className="grid min-w-0 content-start gap-4 p-4 touch:px-3">
           <RitualRuns project={project} ritual={ritual} runId={runId} onRunChange={onRunChange} />
           <Prompt prompt={ritual.prompt} />
@@ -187,14 +187,14 @@ function Prompt({ prompt }: { prompt: string }) {
 }
 
 const overline =
-  'm-0 mb-1 text-[length:var(--text-2xs)] font-semibold tracking-[0.06em] text-ink-muted uppercase';
+  'm-0 mb-[5px] text-[length:var(--text-2xs)] font-semibold tracking-[0.05em] text-ink-muted uppercase';
 
 function Rail({ ritual }: { ritual: RitualDto }) {
   const { runsAs, connection } = ritual;
   return (
     <aside
       aria-label="Schedule, next runs, who it runs as and connection"
-      className="grid min-w-0 content-start gap-5 border-l border-edge bg-panel px-4 py-4 text-[length:var(--text-md)] touch:border-t touch:border-l-0 touch:px-3"
+      className="grid min-w-0 content-start gap-[18px] border-l border-edge p-4 text-[length:var(--text-sm)] touch:border-t touch:border-l-0 touch:px-3"
     >
       <section data-testid={ids.railSchedule}>
         <h2 className={overline}>Schedule</h2>
