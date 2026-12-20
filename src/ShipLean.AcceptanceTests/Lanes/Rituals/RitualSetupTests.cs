@@ -1,0 +1,138 @@
+using Npgsql;
+using ShipLean.AcceptanceTests.Harness;
+using ShipLean.AcceptanceTests.Pages.Realtime;
+using ShipLean.AcceptanceTests.Pages.Rituals;
+using ShipLean.AcceptanceTests.Pages.Settings;
+using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.TestIds;
+
+namespace ShipLean.AcceptanceTests.Lanes.Rituals;
+
+// Joel, the admin of Storefront (SHIP), sets rituals up on the real app. SHIP has Rituals on and two rituals in the seed but no agent connection,
+// so each test first gives the project one with the builders. The hosted scheduler is off in the test host, so nothing runs.
+[TestFixture]
+public class RitualSetupTests : SeededAcceptanceTest
+{
+    private const string SeededRitual = "Nightly dependency check";
+
+    [Test]
+    public async Task AdminTurnsRitualsOnAndSeesTheMenu_WhenRitualsIsOff_ShouldShowTheMenuItemAndTheList()
+    {
+        await ArrangeConnectionAsync();
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            await ProjectRituals.SetEnabledAsync(connection, SeedIds.Projects.Ship, false);
+        }
+        var settings = new SettingsDraftPage(Page);
+        var rituals = new RitualsListPage(Page);
+        var enabled = Page.GetByTestId(RitualsTestIds.SettingsEnabled);
+
+        await settings.OpenAsync("rituals");
+        await Expect(Page.GetByTestId(RitualsTestIds.SettingsPanel)).ToBeVisibleAsync();
+        await Expect(enabled).Not.ToBeCheckedAsync();
+        await Expect(rituals.MenuItem).ToHaveCountAsync(0);
+
+        await enabled.CheckAsync();
+        (await settings.SaveAsync()).Ok.ShouldBeTrue();
+
+        await Expect(rituals.MenuItem).ToBeVisibleAsync();
+        await rituals.MenuItem.ClickAsync();
+        await Expect(rituals.RowOf(SeededRitual)).ToBeVisibleAsync();
+    }
+
+    [Test]
+    public async Task AdminWritesARitualAndSeesItsNextRuns_WhenSaved_ShouldPreviewFiveRunsAndListIt()
+    {
+        await ArrangeConnectionAsync();
+        var name = $"Weekday stale check {Guid.NewGuid():N}";
+        var form = new RitualFormPage(Page);
+        var rituals = new RitualsListPage(Page);
+
+        await form.OpenNewAsync("SHIP");
+        await form.FillAsync(name, "List the pull requests nobody has touched for a month.");
+        await form.UseCustomCronAsync("30 6 * * 1-5");
+
+        await Expect(form.PreviewCron).ToContainTextAsync("30 6 * * 1-5");
+        await Expect(form.PreviewNextRuns).ToHaveCountAsync(5);
+
+        (await form.SaveAsync()).Ok.ShouldBeTrue();
+        await Expect(Page.GetByTestId(RitualsTestIds.RitualPage)).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId(RitualsTestIds.RailNextRuns)).ToBeVisibleAsync();
+
+        await rituals.OpenAsync("SHIP");
+        var row = rituals.RowOf(name);
+        await Expect(row).ToHaveCountAsync(1);
+        await Expect(row.GetByTestId(RitualsTestIds.RowSchedule)).Not.ToBeEmptyAsync();
+        await Expect(row.GetByTestId(RitualsTestIds.RowNext)).Not.ToHaveTextAsync("Off");
+    }
+
+    [Test]
+    public async Task AdminPicksACronThatRunsTooOftenAndCannotSave_WhenCronIsEveryFiveMinutes_ShouldShowTheServersMessageAndSaveNothing()
+    {
+        await ArrangeConnectionAsync();
+        var name = $"Too often {Guid.NewGuid():N}";
+        var form = new RitualFormPage(Page);
+        var rituals = new RitualsListPage(Page);
+
+        await form.OpenNewAsync("SHIP");
+        await form.FillAsync(name, "Say hello.");
+        await form.UseCustomCronAsync("*/5 * * * *");
+
+        await Expect(form.ScheduleError).ToHaveTextAsync("Runs must be at least 1 hour apart.");
+        await Expect(form.SaveButton).ToBeDisabledAsync();
+        await Expect(form.PreviewNextRuns).ToHaveCountAsync(0);
+
+        await rituals.OpenAsync("SHIP");
+        await Expect(rituals.RowOf(SeededRitual)).ToBeVisibleAsync();
+        await Expect(rituals.RowOf(name)).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task RitualSavedInAnotherTabAppearsWithoutAReload_WhenAnotherTabSaves_ShouldShowTheRowOnTheOpenList()
+    {
+        await ArrangeConnectionAsync();
+        var name = $"Saved elsewhere {Guid.NewGuid():N}";
+        var rituals = new RitualsListPage(Page);
+        await rituals.OpenAsync("SHIP");
+        await new LiveStatus(Page).WaitUntilLiveAsync();
+        await Expect(rituals.RowOf(name)).ToHaveCountAsync(0);
+
+        var other = await Page.Context.NewPageAsync();
+        try
+        {
+            var form = new RitualFormPage(other);
+            await form.OpenNewAsync("SHIP");
+            await form.FillAsync(name, "Say hello.");
+            await form.UseCustomCronAsync("0 5 * * *");
+            await Expect(form.PreviewNextRuns).ToHaveCountAsync(5);
+            (await form.SaveAsync()).Ok.ShouldBeTrue();
+            await Expect(other.GetByTestId(RitualsTestIds.RitualPage)).ToBeVisibleAsync();
+        }
+        finally
+        {
+            await other.CloseAsync();
+        }
+
+        await Expect(rituals.RowOf(name)).ToHaveCountAsync(1);
+    }
+
+    // Gives SHIP a live agent connection when it has none; the seed has none.
+    private async Task ArrangeConnectionAsync()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var connectionId = await AgentSessionSeeds.InsertConnectionAsync(connection);
+        await using var command = new NpgsqlCommand(
+            "UPDATE project SET agent_connection_id = COALESCE(agent_connection_id, @connectionId) WHERE id = @projectId", connection);
+        command.Parameters.AddWithValue("connectionId", connectionId);
+        command.Parameters.AddWithValue("projectId", SeedIds.Projects.Ship);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private async Task<NpgsqlConnection> OpenDatabaseAsync()
+    {
+        var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        return connection;
+    }
+}
