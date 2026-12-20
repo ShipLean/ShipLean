@@ -158,7 +158,7 @@ public sealed class DemoAssetWrites(NpgsqlDataSource dataSource, ICurrentUser cu
             SELECT d.attachment_id AS AttachmentId, d.archived_at AS ArchivedAt, a.blob_deleted_at AS BlobDeletedAt
             FROM demo_asset d JOIN attachment a ON a.id = d.attachment_id
             WHERE d.id = @assetId AND d.project_id = @projectId
-            FOR UPDATE OF d
+            FOR UPDATE OF d, a
             """,
             new { assetId, projectId }, transaction, cancellationToken: cancellationToken)) ?? throw ApiException.NotFound(NotFound);
         if (current.ArchivedAt is null)

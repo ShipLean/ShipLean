@@ -17,7 +17,11 @@ public sealed class ArchivedVideoSweeper(NpgsqlDataSource dataSource, IBlobStore
 
     private sealed record Due(string StorageRef, long SizeBytes);
 
-    // The number of blobs deleted.
+    private sealed record Locked(DateTimeOffset? ArchivedAt, DateTimeOffset? BlobDeletedAt);
+
+    // The number of blobs deleted. Each blob is deleted under a lock on every row that names it: a restore takes the same lock, so it either runs first (the
+    // rows are live when they are read here and the blob stays) or after (the rows are stamped and it refuses). A blob that is skipped is not counted, and it is no longer
+    // due on the next pass (live, within grace or stamped), so a pass that deletes nothing ends the service's loop.
     public async Task<int> SweepAsync(CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -33,19 +37,41 @@ public sealed class ArchivedVideoSweeper(NpgsqlDataSource dataSource, IBlobStore
             """,
             new { before = clock.GetUtcNow() - Grace, limit = BatchSize }, cancellationToken: cancellationToken))).ToList();
 
-        foreach (var storageRef in due.Select(v => v.StorageRef))
+        var deleted = new List<Due>();
+        foreach (var video in due)
         {
-            await blobs.DeleteAsync(storageRef, cancellationToken);
-            await connection.ExecuteAsync(new CommandDefinition(
-                "UPDATE attachment SET blob_deleted_at = @now WHERE storage_ref = @storageRef AND blob_deleted_at IS NULL",
-                new { now = clock.GetUtcNow(), storageRef }, cancellationToken: cancellationToken));
+            if (await DeleteIfStillDueAsync(connection, video.StorageRef, cancellationToken))
+            {
+                deleted.Add(video);
+            }
         }
 
-        if (due.Count > 0)
+        if (deleted.Count > 0)
         {
-            logger.LogInformation("Deleted {Count} archived video files, {Bytes} bytes", due.Count, due.Sum(v => v.SizeBytes));
+            logger.LogInformation("Deleted {Count} archived video files, {Bytes} bytes", deleted.Count, deleted.Sum(v => v.SizeBytes));
         }
 
-        return due.Count;
+        return deleted.Count;
+    }
+
+    // Locks the rows of one blob and judges them as they are now (a plain SELECT ... FOR UPDATE reads the row again after a wait, a NOT EXISTS beside it does not).
+    private async Task<bool> DeleteIfStillDueAsync(NpgsqlConnection connection, string storageRef, CancellationToken cancellationToken)
+    {
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var rows = (await connection.QueryAsync<Locked>(new CommandDefinition(
+            "SELECT archived_at AS ArchivedAt, blob_deleted_at AS BlobDeletedAt FROM attachment WHERE storage_ref = @storageRef FOR UPDATE",
+            new { storageRef }, transaction, cancellationToken: cancellationToken))).ToList();
+        var before = clock.GetUtcNow() - Grace;
+        if (rows.Count == 0 || rows.Any(r => r.ArchivedAt is null || r.ArchivedAt >= before || r.BlobDeletedAt is not null))
+        {
+            return false;
+        }
+
+        await blobs.DeleteAsync(storageRef, cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE attachment SET blob_deleted_at = @now WHERE storage_ref = @storageRef AND blob_deleted_at IS NULL",
+            new { now = clock.GetUtcNow(), storageRef }, transaction, cancellationToken: cancellationToken));
+        await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 }
