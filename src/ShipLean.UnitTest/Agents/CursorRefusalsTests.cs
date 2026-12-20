@@ -15,7 +15,10 @@ public class CursorRefusalsTests
     [TestCase(400, """{"error":{"message":"No worker is available in pool build-farm"}}""", CursorRefusalKind.Capacity)]
     [TestCase(402, """{"error":{"message":"Monthly usage quota exceeded"}}""", CursorRefusalKind.Capacity)]
     [TestCase(503, """{"error":{"message":"Cloud capacity is exhausted, try later"}}""", CursorRefusalKind.Capacity)]
-    [TestCase(500, "Too many concurrent runs", CursorRefusalKind.Capacity)]
+    [TestCase(500, "Too many concurrent runs", CursorRefusalKind.Other)]
+    [TestCase(503, """{"error":{"message":"No workers available in pool build-farm"}}""", CursorRefusalKind.Capacity)]
+    [TestCase(502, "<html><body>Bad Gateway: concurrent connection limit reached</body></html>", CursorRefusalKind.Transient)]
+    [TestCase(504, "Gateway timeout: worker quota limit", CursorRefusalKind.Transient)]
     [TestCase(502, "<html><body>Bad Gateway</body></html>", CursorRefusalKind.Transient)]
     [TestCase(503, """{"error":{"message":"Service temporarily unavailable"}}""", CursorRefusalKind.Transient)]
     [TestCase(null, "", CursorRefusalKind.Transient)]
@@ -36,10 +39,10 @@ public class CursorRefusalsTests
         new CursorRefusals().Classify(status, body).ShouldBe(expected);
     }
 
-    // Pinned by the whole-word rule: "worker" is a limit word, so a worker that crashed reads as Capacity. Cursor's real bodies are SHIP-2701's to capture.
+    // A 5xx other than 503 is never Capacity, even when the body names a worker.
     [Test]
-    public void Classify_WhenAWorkerCrashedOn500_ShouldBeCapacityBecauseWorkerIsAWholeWord()
+    public void Classify_WhenA500NamesAWorker_ShouldBeOther()
     {
-        new CursorRefusals().Classify(500, """{"error":{"message":"worker crashed"}}""").ShouldBe(CursorRefusalKind.Capacity);
+        new CursorRefusals().Classify(500, """{"error":{"message":"worker crashed"}}""").ShouldBe(CursorRefusalKind.Other);
     }
 }

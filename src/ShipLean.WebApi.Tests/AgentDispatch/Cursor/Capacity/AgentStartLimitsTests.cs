@@ -194,7 +194,7 @@ public class AgentStartLimitsTests : ApiFixture
         await AgentDispatchArrange.MoveAsync(Api, item.Id, item.Revision, arranged.Project.Active);
 
         await HandledAsync(item.Id);
-        var warnings = _logs.Events.Where(e => e.StartsWith("Warning ShipLean", StringComparison.Ordinal) && e.Contains("AgentTrigger", StringComparison.Ordinal) && e.Contains("AtCapacity", StringComparison.Ordinal)).ToArray();
+        var warnings = _logs.Events.Where(e => e.StartsWith("Warning ShipLean", StringComparison.Ordinal) && e.Contains("AgentTrigger", StringComparison.Ordinal) && e.Contains("AtCapacity", StringComparison.Ordinal) && e.Contains(item.Id.ToString(), StringComparison.Ordinal)).ToArray();
 
         (warnings.Length, (await AgentDispatchArrange.SessionsAsync(database, item.Id)).Count).ShouldBe((1, 0), string.Join('\n', _logs.Events));
     }

@@ -48,6 +48,24 @@ public class CursorConnectionTestTests : CursorAdminFixture
         text.ShouldNotContain(key);
     }
 
+    [TestCase(400)]
+    [TestCase(429)]
+    [TestCase(500)]
+    [TestCase(503)]
+    public async Task Test_WhenTheSubTokenRefusalIsNotAuth_ShouldNameCursorsStatusNotTeamMembership(int status)
+    {
+        var (id, key) = await CreatedAsync(CursorAuthModes.ServiceAccount);
+        FakeCursor.Refuse(nameof(ICursorAgentsApi.MintSubTokenAsync), status, $"refused for {key}");
+
+        var (result, text) = await TestAsync(id);
+
+        result.Reached.ShouldBeFalse();
+        result.HttpStatus.ShouldBe(status);
+        result.Error!.ShouldContain($"Cursor answered {status}");
+        result.Error!.ShouldNotContain("member of the Cursor team");
+        text.ShouldNotContain(key);
+    }
+
     [Test]
     public async Task Test_WhenSharedKey_ShouldSkipTheSubToken()
     {
