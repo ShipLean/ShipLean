@@ -38,6 +38,7 @@ export const apiErrorCodes = [
   'design_review_disabled',
   'not_a_design',
   'design_agent_busy',
+  'rituals_disabled',
 ] as const;
 
 export type ApiErrorCode = (typeof apiErrorCodes)[number];

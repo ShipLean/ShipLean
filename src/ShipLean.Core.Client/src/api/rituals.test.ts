@@ -7,6 +7,7 @@ import run from '../../../ShipLean.TestSupport/DtoFixtures/rituals/ritual-run.js
 import runs from '../../../ShipLean.TestSupport/DtoFixtures/rituals/ritual-runs.json';
 import preview from '../../../ShipLean.TestSupport/DtoFixtures/rituals/ritual-schedule-preview.json';
 import ritual from '../../../ShipLean.TestSupport/DtoFixtures/rituals/ritual.json';
+import { apiErrorCodes, ApiRequestError, type ApiError } from './client';
 import { noContent, ok, sent, stubFetch } from '../test-support/fetchStub';
 import {
   createRitual,
@@ -226,5 +227,19 @@ describe('rituals client', () => {
     await stopRitualRun('proj', 'r1', 'run1');
 
     expect(sent(fetchStub)).toMatchObject({ url: `${base}/r1/runs/run1/stop`, method: 'POST' });
+  });
+
+  test('listRituals_WhenRitualsIsOff_ShouldThrowTheRitualsDisabledError', async () => {
+    const body = typed<ApiError>()({
+      error: 'Rituals is turned off for this project.',
+      code: 'rituals_disabled',
+    });
+    stubFetch(new Response(JSON.stringify(body), { status: 403 }));
+
+    const error = await listRituals('proj').catch((caught: unknown) => caught);
+
+    expect(apiErrorCodes).toContain(body.code);
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect(error).toMatchObject({ status: 403, code: 'rituals_disabled' });
   });
 });
