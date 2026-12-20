@@ -28,10 +28,11 @@ internal static class RitualAdminSql
         """;
 
     // Reads the ritual's row and holds its lock until the transaction ends. The scheduler moves next_due_at in a transaction of its own under
-    // the same lock, so what this returns is the row after any run that was claimed first. The clock is read after the lock is won, because
-    // now() would be the time the transaction began.
+    // the same lock, so what this returns is the row after any run that was claimed first. The clock is not read here: Postgres may work out
+    // a select list before it waits for a lock, so a clock in this statement could be older than the lock. Clock is read as a statement of its
+    // own once the lock is held.
     public const string Lock = """
-        SELECT cron AS Cron, enabled AS Enabled, next_due_at AS NextDueAt, clock_timestamp() AS Now
+        SELECT cron AS Cron, enabled AS Enabled, next_due_at AS NextDueAt
         FROM ritual WHERE id = @ritualId AND project_id = @projectId FOR UPDATE
         """;
 

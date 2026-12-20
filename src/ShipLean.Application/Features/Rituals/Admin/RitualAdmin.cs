@@ -14,7 +14,8 @@ namespace ShipLean.Application.Features.Rituals.Admin;
 // The scheduler moves next_due_at in a transaction of its own, under a lock on the ritual's row. An edit and a switch therefore read the row
 // FOR UPDATE inside the transaction that writes it: they see the due time as the last committed run left it, decide there whether the cron
 // or the switch changed, and write before the lock is released. Nothing is decided from a read made before the lock, so an edit can't put
-// back a due time that has already run. The clock they use is read after the lock is won.
+// back a due time that has already run. The clock they use is read by a statement of its own once the lock is held (a clock in the locking
+// statement could be worked out before the wait).
 public sealed class RitualAdmin(
     NpgsqlDataSource dataSource,
     IProjectAccess access,
@@ -194,8 +195,11 @@ public sealed class RitualAdmin(
 
     // not_found when the ritual is not in this project.
     private static async Task<LockedRitual> LockAsync(NpgsqlConnection connection, DbTransaction transaction, Guid projectId, Guid ritualId, CancellationToken cancellationToken)
-        => await connection.QuerySingleOrDefaultAsync<LockedRitual>(new CommandDefinition(RitualAdminSql.Lock, new { ritualId, projectId }, transaction, cancellationToken: cancellationToken))
+    {
+        var row = await connection.QuerySingleOrDefaultAsync<RitualRowLock>(new CommandDefinition(RitualAdminSql.Lock, new { ritualId, projectId }, transaction, cancellationToken: cancellationToken))
             ?? throw RitualNotFound();
+        return new LockedRitual(row.Cron, row.Enabled, row.NextDueAt, await ClockAsync(connection, transaction, cancellationToken));
+    }
 
     private static ApiException RitualNotFound() => ApiException.NotFound("Ritual not found.");
 
