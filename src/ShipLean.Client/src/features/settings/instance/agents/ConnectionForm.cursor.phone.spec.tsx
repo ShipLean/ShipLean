@@ -40,7 +40,7 @@ test('ConnectionRow_WhenCursorOnAPhone_ShouldWrapTheEndpointInsideTheScreen', as
     cursor: {
       apiOrigin: 'https://api.cursor.com',
       auth: 'serviceAccount',
-      pool: 'eu-build',
+      pool: 'eu-build-west-2-large-gpu-runners',
       defaultModel: 'claude-4.6-sonnet',
       agentOrigin: null,
       autoCreatePr: true,
@@ -75,6 +75,12 @@ test('ConnectionRow_WhenCursorOnAPhone_ShouldWrapTheEndpointInsideTheScreen', as
   }
   const name = await view.getByTestId(ids.agentsName).boundingBox();
   const endpoint = await view.getByTestId(ids.agentsEndpoint).boundingBox();
-  expect(endpoint!.y).toBeGreaterThan(name!.y);
-  await expect(view.getByTestId(ids.agentsEndpoint)).toHaveText('api.cursor.com · pool eu-build');
+  // The endpoint sits on its own line under the name, and nothing in it is clipped.
+  expect(endpoint!.y).toBeGreaterThanOrEqual(name!.y + name!.height);
+  expect(
+    await view.getByTestId(ids.agentsEndpoint).evaluate((e) => e.scrollWidth <= e.clientWidth),
+  ).toBe(true);
+  await expect(view.getByTestId(ids.agentsEndpoint)).toHaveText(
+    'api.cursor.com · pool eu-build-west-2-large-gpu-runners',
+  );
 });

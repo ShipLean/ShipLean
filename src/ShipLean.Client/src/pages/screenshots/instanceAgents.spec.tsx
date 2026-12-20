@@ -43,11 +43,16 @@ const fillAdd = async (page: Page) => {
   await page.getByTestId(ids.agentsFormName).fill('Cursor · eu-build pool');
   await page.getByTestId(ids.agentsFormKey).fill('key_0123456789abcdefghijklmn');
   await page.getByTestId(ids.agentsFormPool).fill('eu-build');
+  await page.getByTestId(ids.agentsFormPool).blur();
 };
 
 // The form runs below the fold of the page's own scroller: bring all of it, down to Save, into the shot.
-const showWholeForm = (page: Page) =>
-  page.getByTestId(ids.agentsFormSave).evaluate((save) => save.scrollIntoView({ block: 'end' }));
+const showWholeForm = async (page: Page) => {
+  await page
+    .getByTestId(ids.agentsFormSave)
+    .evaluate((save) => save.scrollIntoView({ block: 'end' }));
+  await page.mouse.move(0, 0);
+};
 
 const reason =
   "Cursor refused this key: it has no agent scope. Create one with the agent scope in Cursor's team settings.";
@@ -93,6 +98,7 @@ pageShots([
     act: async (page) => {
       await cursorRow(page).getByTestId(ids.agentsEdit).click();
       await expect(page.getByTestId(ids.agentsFormModel).locator('option')).toHaveCount(3);
+      await showWholeForm(page);
     },
   },
   {
@@ -111,6 +117,7 @@ pageShots([
     act: async (page) => {
       await cursorRow(page).getByTestId(ids.agentsConnectionTest).click();
       await expect(page.getByTestId(ids.agentsConnectionTestResult)).toBeVisible();
+      await page.mouse.move(0, 0);
     },
   },
 ]);

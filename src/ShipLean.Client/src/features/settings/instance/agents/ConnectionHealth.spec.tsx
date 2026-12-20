@@ -129,6 +129,8 @@ test('ConnectionHealth_WhenNothingAnswers_ShouldShowTheError', async ({ mount, p
   await expect(result).toHaveCSS('color', await tokenColour(page, '--color-danger'));
 });
 
+// Guards the existing wrapping of the row: the test also passes with no flex class on the reason (checked for D24), because a flex-wrap item
+// wider than the space left moves to its own line by itself.
 test('ConnectionHealth_WhenARefusalReasonIsLong_ShouldPutItOnItsOwnLineBelowTheButton', async ({
   mount,
   page,
