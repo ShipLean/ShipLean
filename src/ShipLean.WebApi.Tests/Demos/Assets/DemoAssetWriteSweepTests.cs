@@ -21,16 +21,22 @@ public class DemoAssetWriteSweepTests : DemoAssetWriteFixtureTests
 
     private HoldableBlobStore Held => _held ?? throw new InvalidOperationException("The host has not started.");
 
-    // Lets every delete through until a key is held: then the delete of that key says it has arrived and waits to be let go.
+    // Lets every delete through until a key is held: then the delete of that key says it has arrived and waits to be let go. The tests of the class share the
+    // store, so each Hold starts anew: a signal left over from the test before would let the delete through.
     private sealed class HoldableBlobStore(InMemoryBlobStore inner) : IBlobStore
     {
-        private readonly TaskCompletionSource _arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource _arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private string? _key;
 
         public Task Arrived => _arrived.Task;
 
-        public void Hold(string key) => _key = key;
+        public void Hold(string key)
+        {
+            _arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _key = key;
+        }
 
         public void Release() => _release.TrySetResult();
 
@@ -121,9 +127,11 @@ public class DemoAssetWriteSweepTests : DemoAssetWriteFixtureTests
         await Held.Arrived;
 
         using var restored = await SendAsync(TestUser.Joel, HttpMethod.Post, AssetsPath(null, secondId, "restore"));
+        var sweptDuringTheRestore = sweep.IsCompleted;
         Held.Release();
         var deleted = await sweep;
 
+        sweptDuringTheRestore.ShouldBeFalse();
         restored.StatusCode.ShouldBe(HttpStatusCode.OK);
         deleted.ShouldBe(1);
         (await AssetLiveAsync(secondId)).ShouldBeTrue();
