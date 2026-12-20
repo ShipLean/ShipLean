@@ -13,11 +13,17 @@ namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor.Journeys;
 
 // The base of the end-to-end Cursor journeys: the real app on Kestrel over a real database, the real Cursor HTTP client talking to a FakeCursorServer
 // on loopback, and the host's clock a FakeTimeProvider that a journey advances to wake the delivery loop (3 s), the run watcher (30 s) and the sweepers.
-// A journey names its Cursor requests by the agent's id (bc-<session>), so the class's one server can serve several sessions.
+// The fake answers every create with the canned agent id (CursorWire.AgentId), so a journey names its later Cursor requests by that id, not bc-<session>;
+// a class's one server therefore serves one agent at a time, and a journey that starts several counts requests before and after.
 internal abstract class CursorJourneyFixture : ApiFixture
 {
     protected static readonly TimeSpan DeliveryEvery = TimeSpan.FromSeconds(3);
     protected static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
+    // The run is live and its stream says so, then closes: the reader waits out its reconnect delay on the fake clock, so a 30 s watcher tick cannot
+    // finish the session behind a journey's back (the canned stream ends FINISHED).
+    protected const string StillRunning = ": ping\n\nevent: status\ndata: {\"status\":\"RUNNING\"}\n\n";
+
+    private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
 
     // The clock starts at the real time: rows the app writes with the database's now() (a delivery's due time) are then due on it as in production.
     protected FakeTimeProvider Clock { get; } = new(TimeProvider.System.GetUtcNow());
@@ -101,8 +107,7 @@ internal abstract class CursorJourneyFixture : ApiFixture
         using var bound = new CancellationTokenSource(Wait);
         while (!await condition())
         {
-            bound.Token.ThrowIfCancellationRequested();
-            await Task.Yield();
+            await Task.Delay(Poll, bound.Token);
         }
     }
 

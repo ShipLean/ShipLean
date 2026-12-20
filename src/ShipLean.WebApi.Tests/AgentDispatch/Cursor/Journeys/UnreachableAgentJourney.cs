@@ -1,3 +1,4 @@
+using ShipLean.Application.Features.AgentDispatch;
 using ShipLean.TestSupport.Cursor;
 
 namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor.Journeys;
@@ -7,9 +8,6 @@ namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor.Journeys;
 [TestFixture]
 internal class UnreachableAgentJourney : CursorJourneyFixture
 {
-    // The run is live and its stream says so, then closes: the reader waits out its reconnect delay on the fake clock.
-    private const string StillRunning = ": ping\n\nevent: status\ndata: {\"status\":\"RUNNING\"}\n\n";
-
     [Test]
     public async Task Unreachable_WhenTheAgentNeverContactsShipLean_ShouldFailTheSessionCancelTheRunAndArchiveTheAgentOnce()
     {
@@ -27,6 +25,8 @@ internal class UnreachableAgentJourney : CursorJourneyFixture
 
         var ended = await SessionReadAsync(itemId, sessionId);
         ended["endReason"]!.GetValue<string>().ShouldBe("agentError");
+        // The panel prefixes the stored detail with "The agent reported an error: ".
+        ended["endText"]!.GetValue<string>().ShouldEndWith(AgentUnreachableSweeper.Detail);
         var cancel = RequestsFor(CursorWire.CancelRun, agentId).ShouldHaveSingleItem();
         cancel.Path.ShouldEndWith("/runs/run-1/cancel");
         RequestsFor(CursorWire.Archive, agentId).Count.ShouldBe(1);

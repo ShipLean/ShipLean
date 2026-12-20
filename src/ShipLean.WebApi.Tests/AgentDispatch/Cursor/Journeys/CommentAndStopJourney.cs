@@ -18,6 +18,7 @@ internal class CommentAndStopJourney : CursorJourneyFixture
         var sessionId = await StartAgentAsync(itemId);
         var agentId = CursorWire.AgentId;
         Cursor.Answer(CursorWire.GetRun, 200, Running);
+        Cursor.Answer(CursorWire.StreamRun, 200, StillRunning, CursorWire.SseType);
         await DeliverAsync(sessionId);
         var beforeComment = Cursor.Received.Count(r => r.Route == CursorWire.CreateRun);
 
@@ -30,6 +31,7 @@ internal class CommentAndStopJourney : CursorJourneyFixture
         Cursor.Received.Count(r => r.Route == CursorWire.CreateRun).ShouldBe(beforeComment + 1);
         (await StateAsync(sessionId)).ShouldNotBe("canceled");
 
+        // The fake is told what Cursor reports once the cancel lands: the run is CANCELLED, so the end hook sees a terminal run and sends no second cancel.
         Cursor.Answer(CursorWire.GetRun, 200, Cancelled);
         using var stopped = await Api.PostJsonAsync($"api/work-items/{itemId}/agent-session/stop");
         stopped.StatusCode.ShouldBe(HttpStatusCode.NoContent);

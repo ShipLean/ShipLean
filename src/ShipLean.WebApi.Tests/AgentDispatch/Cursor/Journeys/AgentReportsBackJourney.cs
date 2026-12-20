@@ -38,6 +38,7 @@ internal class AgentReportsBackJourney : CursorJourneyFixture
             taskKey = await database.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @taskId", new { taskId });
         }
 
+        Cursor.Answer(CursorWire.StreamRun, 200, StillRunning, CursorWire.SseType);
         var sessionId = await StartAgentAsync(itemId);
         await DeliverAsync(sessionId);
         var created = CreateOf(sessionId);

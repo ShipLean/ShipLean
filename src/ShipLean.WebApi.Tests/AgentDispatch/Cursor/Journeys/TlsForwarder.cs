@@ -11,7 +11,8 @@ using Microsoft.Extensions.Logging;
 namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor.Journeys;
 
 // An https front for the test host: the stdio relay only talks https, and the host listens on plain http. It listens on loopback with a certificate of its
-// own (CertFile is what the relay trusts through SSL_CERT_FILE) and passes each request on to the host unchanged: method, path, Authorization, Accept, body.
+// own (CertFile is what the relay trusts through SSL_CERT_FILE) and passes each request on to the host: method, path, Authorization, Accept, Content-Type and body. It drops the query string and every other request or
+// response header (Mcp-Session-Id, for one), which is fine for the stateless /mcp today.
 internal sealed class TlsForwarder : IAsyncDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("forwarder").FullName;

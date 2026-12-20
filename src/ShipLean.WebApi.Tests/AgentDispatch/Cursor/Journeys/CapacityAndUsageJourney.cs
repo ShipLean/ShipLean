@@ -21,9 +21,10 @@ internal class CapacityAndUsageJourney : CursorJourneyFixture
         await UntilAsync(async () => await StateAsync(first) == "failed");
         var refused = await SessionReadAsync(itemId, first);
         refused["endReason"]!.GetValue<string>().ShouldBe("capacity");
-        refused["endText"]!.GetValue<string>().ShouldNotBeNullOrWhiteSpace();
+        refused["endText"]!.GetValue<string>().ShouldContain("All workers are busy");
         refused["usage"].ShouldBeNull();
         var creates = Cursor.Received.Count(r => r.Route == CursorWire.CreateAgent);
+        creates.ShouldBe(1);
 
         var retried = await StartAgentAsync(itemId);
         await DeliverAsync(retried);

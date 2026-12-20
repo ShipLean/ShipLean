@@ -89,4 +89,30 @@ internal class CursorEndCancelsRunTests : CursorTransportFixture
 
         CallsFor(Archive, agentId).Count.ShouldBe(2);
     }
+
+    [Test]
+    public async Task SessionEndedAsync_WhenCursorCannotSayWhetherTheRunIsLive_ShouldCancelAndStillArchive()
+    {
+        var (ended, agentId) = await ArrangeEndedAsync("bc-d28-getrun500");
+        Doubles.Api.Script(GetRun, new CursorApiException(500, "boom", CursorRefusalKind.Other));
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => Transport.SessionEndedAsync(ended, CancellationToken.None));
+
+        CallOrder(agentId).ShouldBe([GetRun, Cancel, Archive]);
+        thrown.Message.ShouldContain("check the run");
+    }
+
+    [Test]
+    public async Task SessionEndedAsync_WhenTheCancelFails_ShouldStillArchiveAndNameTheCancelWithoutSecrets()
+    {
+        var (ended, agentId) = await ArrangeEndedAsync("bc-d28-cancel500");
+        Doubles.Api.Script(GetRun, new CursorRun("RUNNING", null));
+        Doubles.Api.Script(Cancel, new CursorApiException(500, $"boom {CursorDispatchArrange.ApiKey}", CursorRefusalKind.Other));
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => Transport.SessionEndedAsync(ended, CancellationToken.None));
+
+        CallOrder(agentId).ShouldBe([GetRun, Cancel, Archive]);
+        thrown.Message.ShouldContain("cancel the run");
+        thrown.Message.ShouldNotContain(CursorDispatchArrange.ApiKey);
+    }
 }
