@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Agents;
 
 namespace ShipLean.Application.Features.AgentDispatch;
 
@@ -10,7 +11,7 @@ public sealed class AgentUnreachableServices : IServiceModule
     {
         services.AddSingleton<AgentUnreachableSweeper>();
         services.AddHostedService<AgentUnreachableService>();
-        services.AddSingleton<AgentSessionActivity>();
-        services.AddScoped<RunLogs.AgentSessionRunLogs>();
+        services.AddSingleton<IAgentSessionActivity, AgentSessionActivity>();
+        services.AddScoped<IAgentSessionRunLogs, RunLogs.AgentSessionRunLogs>();
     }
 }

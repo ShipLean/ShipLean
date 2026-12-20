@@ -8,9 +8,9 @@ namespace ShipLean.Application.Features.AgentDispatch.RunLogs;
 // attach_run_log: an agent holding a session token sends the tail of its own output as text. Stored the way the upload link stores it (the
 // attachment agent-run-<session id>.log on the session's item, stamped with the connection's name, set as the session's run log in the same
 // transaction), but the caller is already the session's creator on /mcp, so no transfer link is needed. At most 1 MiB.
-public sealed class AgentSessionRunLogs(IAttachmentStore attachments)
+public sealed class AgentSessionRunLogs(IAttachmentStore attachments) : IAgentSessionRunLogs
 {
-    public async Task StoreAsync(AgentSessionTokenIdentity session, string log, CancellationToken cancellationToken)
+    public async Task StoreAsync(AgentSessionTokenIdentity session, string log, CancellationToken cancellationToken = default)
     {
         var bytes = Encoding.UTF8.GetBytes(log);
         if (bytes.Length == 0)

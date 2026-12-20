@@ -3,7 +3,6 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
-using ShipLean.Application.Features.AgentDispatch;
 using ShipLean.Application.Identity;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
@@ -38,7 +37,7 @@ public sealed class AgentBearerHandler(
     McpGatewaySettings gateway,
     IUserDirectory directory,
     IAgentSessionTokens sessionTokens,
-    AgentSessionActivity sessionActivity)
+    IAgentSessionActivity sessionActivity)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private const string RefusalItem = "shiplean.mcp.refusal";
