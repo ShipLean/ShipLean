@@ -34,7 +34,7 @@ export function AssetsPanel({ project, assets, readOnly }: AssetsPanelProps) {
     <Panel
       title="Assets"
       testId={ids.demoAssetsPanel}
-      count={list.length === 0 ? undefined : list.length}
+      count={list.length}
       action={
         readOnly ? undefined : (
           <button
@@ -68,7 +68,7 @@ export function AssetsPanel({ project, assets, readOnly }: AssetsPanelProps) {
               aria-label={KIND_TITLES[group.kind]}
               className="border-t border-edge"
             >
-              <header className="flex flex-wrap items-baseline gap-2 px-4 pt-3 pb-1.5 text-[length:var(--text-xs)] text-ink-muted touch:px-3">
+              <div className="flex flex-wrap items-baseline gap-2 px-4 pt-3 pb-1.5 text-[length:var(--text-xs)] text-ink-muted touch:px-3">
                 <h3 className="text-[length:var(--text-sm)] font-semibold text-ink">
                   {KIND_TITLES[group.kind]}
                 </h3>
@@ -76,7 +76,7 @@ export function AssetsPanel({ project, assets, readOnly }: AssetsPanelProps) {
                 {KIND_LINES[group.kind] === undefined ? null : (
                   <span>{KIND_LINES[group.kind]}</span>
                 )}
-              </header>
+              </div>
               <ul>
                 {group.assets.map((asset) => {
                   const onEdit = readOnly ? undefined : () => setEditing({ asset });

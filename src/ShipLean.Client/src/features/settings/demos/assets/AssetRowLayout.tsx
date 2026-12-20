@@ -4,7 +4,7 @@ import { demosTestIds as ids } from '../../../demos/testIds';
 import { formatSize } from '../../../workItem/side/fileSize';
 
 export const PREVIEW_BOX =
-  'grid h-11 w-[92px] place-items-center overflow-hidden rounded-control border border-edge bg-sunken text-ink';
+  'grid h-11 w-[92px] place-items-center overflow-hidden rounded-control border border-edge text-ink';
 
 /**
  * One asset's row: the preview cell, the name with `file · size`, the note and source, and the buttons. At 900 px and

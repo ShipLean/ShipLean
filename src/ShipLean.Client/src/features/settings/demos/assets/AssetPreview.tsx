@@ -14,7 +14,7 @@ export function AssetPreview({ asset }: { asset: DemoAssetDto }) {
     return (
       <span
         data-testid={ids.demoAssetPreview}
-        className={`${PREVIEW_BOX} ${chequered ? CHEQUERED : ''}`}
+        className={`${PREVIEW_BOX} ${chequered ? CHEQUERED : 'bg-sunken'}`}
       >
         <img
           src={asset.contentUrl}
@@ -27,7 +27,7 @@ export function AssetPreview({ asset }: { asset: DemoAssetDto }) {
   return (
     <span
       data-testid={ids.demoAssetPreview}
-      className={`${PREVIEW_BOX} font-semibold ${asset.kind === 'font' ? 'text-[21px] tracking-[-0.02em]' : 'text-[13px]'}`}
+      className={`${PREVIEW_BOX} bg-sunken font-semibold ${asset.kind === 'font' ? 'text-[21px] tracking-[-0.02em]' : 'text-[13px]'}`}
     >
       {label(asset)}
     </span>
