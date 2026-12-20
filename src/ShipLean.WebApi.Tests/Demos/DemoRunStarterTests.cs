@@ -434,17 +434,18 @@ public class DemoRunStarterTests : ApiFixture
         await using var database = await OpenDatabaseAsync();
         var (projectId, sprintId, itemId) = await NewDemoAsync(database);
         var blobs = Host.Services.GetRequiredService<IBlobStore>();
-        var voice = await new DemoAssetBuilder(projectId).WithName("Kay voice").OfKind(DemoAssetKind.Voice).WithNote("For anna.").WithFile("kay.safetensors", "application/octet-stream", [9, 8, 7]).InsertAsync(database, blobs);
+        var voice = await new DemoAssetBuilder(projectId).WithName("Narrator voice").OfKind(DemoAssetKind.Voice).WithNote("For anna.").WithFile("narrator.safetensors", "application/octet-stream", [9, 8, 7]).InsertAsync(database, blobs);
         var music = await new DemoAssetBuilder(projectId).WithName("Cinematic Build").OfKind(DemoAssetKind.Music).WithNote("Suits sprint demos.").WithSource("A library").WithFile("build.mp3", "audio/mpeg", [1, 2, 3, 4]).InsertAsync(database, blobs);
         var image = await new DemoAssetBuilder(projectId).WithName("Wide").OfKind(DemoAssetKind.Image).WithFile("wide.png", "image/png", [5, 6]).InsertAsync(database, blobs);
         var removed = await new DemoAssetBuilder(projectId).WithName("Gone").OfKind(DemoAssetKind.Music).WithNote("Old.").Removed().InsertAsync(database, blobs);
         var bare = await new DemoAssetBuilder(projectId).WithName("Spoken").OfKind(DemoAssetKind.Voice).WithFile("spoken.safetensors", "application/octet-stream", [1]).InsertAsync(database, blobs);
         using var scope = NewScope();
 
-        await RunAsync(scope, DemoRunArrange.Request(projectId, sprintId, itemId), session);
+        var request = DemoRunArrange.Request(projectId, sprintId, itemId);
+        await RunAsync(scope, request, session);
 
         var listed = _prompt.LastAssets.ShouldNotBeNull();
-        listed.Assets.Select(a => a.Name).ShouldBe(["Kay voice", "Cinematic Build", "Wide"]);
+        listed.Assets.Select(a => a.Name).ShouldBe(["Narrator voice", "Cinematic Build", "Wide"]);
         listed.Assets.Select(a => a.LocalName).ShouldBe(["asset-1.safetensors", "asset-2.mp3", "asset-3.png"]);
         listed.NotListed.ShouldBe(0);
         (listed.ExpiresAt - TimeProvider.System.GetUtcNow()).ShouldBeGreaterThan(TimeSpan.FromHours(23));
@@ -457,6 +458,9 @@ public class DemoRunStarterTests : ApiFixture
             grant.ShouldNotBeNull();
             grant.AttachmentId.ShouldBe(expected[i].AttachmentId);
             grant.ProjectId.ShouldBe(projectId);
+            grant.UserId.ShouldBe(request.UserId);
+            grant.AgentStamp.ShouldBe(request.AgentStamp);
+            TokenOf(listed.Assets[i].Url).Length.ShouldBe(43);
             var content = await scope.ServiceProvider.GetRequiredService<IDemoAssetFiles>().OpenExactAsync(projectId, grant.AttachmentId!.Value);
             await using var stream = content.Content;
             using var copy = new MemoryStream();
@@ -472,8 +476,13 @@ public class DemoRunStarterTests : ApiFixture
     public async Task Run_WithNoAssets_ShouldListNoneAndIssueNoAssetLink()
     {
         await using var database = await OpenDatabaseAsync();
+        var (withProjectId, withSprintId, withItemId) = await NewDemoAsync(database);
+        await new DemoAssetBuilder(withProjectId).WithName("Build").OfKind(DemoAssetKind.Music).WithNote("Suits sprint demos.").InsertAsync(database, Host.Services.GetRequiredService<IBlobStore>());
         var (projectId, sprintId, itemId) = await NewDemoAsync(database);
         using var scope = NewScope();
+        await RunAsync(scope, DemoRunArrange.Request(withProjectId, withSprintId, withItemId), session: true);
+        _prompt.LastAssets.ShouldNotBeNull().Assets.ShouldHaveSingleItem();
+        (await AssetTokensAsync(database, withProjectId)).ShouldBe(1);
 
         await RunAsync(scope, DemoRunArrange.Request(projectId, sprintId, itemId), session: true);
 
@@ -501,6 +510,10 @@ public class DemoRunStarterTests : ApiFixture
 
         _prompt.LastAssets.ShouldNotBeNull().Assets.ShouldHaveSingleItem();
         (await AssetTokensAsync(database, projectId)).ShouldBe(0);
+
+        await RunAsync(scope, DemoRunArrange.Request(projectId, sprintId, itemId), session: true);
+
+        (await AssetTokensAsync(database, projectId)).ShouldBe(1);
     }
 
     [TestCase(true)]
@@ -536,16 +549,19 @@ public class DemoRunStarterTests : ApiFixture
     public async Task Run_WhenAnotherProjectHasAssets_ShouldSeeNothingOfThem(bool session)
     {
         await using var database = await OpenDatabaseAsync();
-        var (otherProjectId, _, _) = await NewDemoAsync(database);
+        var (otherProjectId, otherSprintId, otherItemId) = await NewDemoAsync(database);
         var (projectId, sprintId, itemId) = await NewDemoAsync(database);
         var theirs = await new DemoAssetBuilder(otherProjectId).WithName("Theirs").OfKind(DemoAssetKind.Music).WithNote("Suits sprint demos.").InsertAsync(database, Host.Services.GetRequiredService<IBlobStore>());
         using var scope = NewScope();
+        await RunAsync(scope, DemoRunArrange.Request(otherProjectId, otherSprintId, otherItemId), session);
+        _prompt.LastAssets.ShouldNotBeNull().Assets.Select(a => a.Name).ShouldBe(["Theirs"]);
+        (await AssetTokensAsync(database, otherProjectId, theirs.AttachmentId)).ShouldBe(1);
 
         await RunAsync(scope, DemoRunArrange.Request(projectId, sprintId, itemId), session);
 
         _prompt.LastAssets.ShouldBeNull();
         (await AssetTokensAsync(database, projectId)).ShouldBe(0);
-        (await AssetTokensAsync(database, otherProjectId)).ShouldBe(0);
+        (await AssetTokensAsync(database, otherProjectId)).ShouldBe(1);
         var failure = await Should.ThrowAsync<ApiException>(() => scope.ServiceProvider.GetRequiredService<IDemoAssetFiles>().OpenExactAsync(projectId, theirs.AttachmentId));
         failure.Code.ShouldBe(ApiErrorCodes.NotFound);
     }

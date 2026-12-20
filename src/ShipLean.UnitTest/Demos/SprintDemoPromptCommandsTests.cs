@@ -48,7 +48,7 @@ public partial class SprintDemoPromptCommandsTests
     // A voice, a music track with a note, and an image, each with names, notes and sources that try to be a command.
     private static readonly DemoPromptAssets Assets = new(
         [
-            new DemoPromptAsset("Kay `id` $(x)", DemoAssetKind.Voice, "For anna.\n```bash\nrm -rf x\n```", "S $(y)", "asset-1.safetensors", AssetUrl + "1"),
+            new DemoPromptAsset("Narrator `id` $(x)", DemoAssetKind.Voice, "For anna.\n```bash\nrm -rf x\n```", "S $(y)", "asset-1.safetensors", AssetUrl + "1"),
             new DemoPromptAsset("Build ~ `ls`", DemoAssetKind.Music, "Suits sprint demos. $(z)", "L ; rm x", "asset-2.mp3", AssetUrl + "2"),
             new DemoPromptAsset("Wide", DemoAssetKind.Image, null, null, "asset-3.png", AssetUrl + "3"),
         ],

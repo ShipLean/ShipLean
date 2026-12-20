@@ -1223,16 +1223,24 @@ public class SprintDemoPromptTests
     private static DemoPromptAssets Linked(DemoAssetChoice choice)
         => new(
             [.. choice.Files.Select((f, i) => new DemoPromptAsset(
-                f.Name, f.Kind, f.WhenToUse, f.Source, DemoAssetPromptSource.LocalNameOf(i + 1, f), $"{AssetsBase}/api/downloads/demo-asset?token=ASSETTOKEN{i + 1}"))],
+                f.Name, f.Kind, f.WhenToUse, f.Source, DemoAssetLinks.LocalName(i + 1, f.FileName), LinkOf(i + 1)))],
             choice.NotListed,
             new DateTimeOffset(2026, 11, 6, 9, 30, 0, TimeSpan.Zero));
 
     private static DemoPromptAssets Linked(params DemoAssetFile[] files) => Linked(DemoAssetPromptSource.Pick(files, AssetsBase));
 
+    // A real token is 32 random bytes in base64url: 43 characters.
+    private static string TokenOf(int number) => $"ASSETTOKEN{number}".PadRight(43, 'x');
+
+    private static string LinkOf(int number) => DemoAssetLinks.Download(AssetsBase, TokenOf(number));
+
+    // The bytes the voices and assets blocks add to a prompt: the whole text with them, less the text without. The assets here have no music note.
+    private static int BlocksBytes(DemoPromptAssets assets) => Encoding.UTF8.GetByteCount(RenderWith(assets)) - Encoding.UTF8.GetByteCount(RenderWith(null));
+
     private static string RenderWith(DemoPromptAssets? assets, DemoPromptChannel channel = DemoPromptChannel.Handover, SprintDemoData? data = null)
         => new SprintDemoPrompt().Render(data ?? Data("Run the app with make dev."), Upload, DefaultBrand, channel, Template, assets);
 
-    private static readonly DemoAssetFile Voice = Asset("Kay voice", DemoAssetKind.Voice, "For stuart_bell.", "VOICESOURCE", "kay.safetensors");
+    private static readonly DemoAssetFile Voice = Asset("Narrator voice", DemoAssetKind.Voice, "For stuart_bell.", "VOICESOURCE", "narrator.safetensors");
 
     private static readonly DemoAssetFile Music = Asset("Cinematic Build", DemoAssetKind.Music, "Calm start. Suits sprint demos.", "Studio library, licence 7", "build.MP3");
 
@@ -1258,6 +1266,7 @@ public class SprintDemoPromptTests
         RenderWith(Linked(), channel).ShouldBe(without);
         RenderWith(Linked(Asset("Spoken", DemoAssetKind.Voice, null, null, "spoken.safetensors"), Asset("Wave", DemoAssetKind.Voice, "For anna.", null, "wave.wav")), channel).ShouldBe(without);
         without.ShouldNotContain("project's own");
+        RenderWith(Linked(Voice, Music), channel).ShouldNotBe(without);
     }
 
     [TestCase(DemoPromptChannel.Handover)]
@@ -1270,8 +1279,11 @@ public class SprintDemoPromptTests
         var voices = text.IndexOf("These are the project's own voice files.", StringComparison.Ordinal);
         voices.ShouldBeGreaterThan(text.IndexOf("because the voices differ.\n\nThese are", StringComparison.Ordinal));
         voices.ShouldBeLessThan(text.IndexOf("```python", StringComparison.Ordinal));
-        text.ShouldContain("because the voices differ.\n\nThese are the project's own voice files. Use a voice only for the presenter its note names (anna, stuart_bell or cosette)");
-        text.ShouldContain("- **Kay voice** (voice). For stuart_bell.\n```bash\ncurl --fail -sS -o asset-1.safetensors '" + AssetsBase + "/api/downloads/demo-asset?token=ASSETTOKEN1'\n```");
+        text.ShouldContain("because the voices differ.\n\nThese are the project's own voice files. Use a voice only for the presenter its note names, and keep the built-in voice for every presenter no note names.");
+        text.ShouldContain("A note may name a presenter by name or by Pocket TTS voice: Ann or `anna`, Keith or `stuart_bell`, Becky or `cosette`, as in the table in step 2.");
+        text.ShouldContain("Replace PRESENTER with that presenter's Pocket TTS voice from the table in step 2 (`anna`, `stuart_bell` or `cosette`), never the presenter's name, and VOICE_FILE with the file name in that voice's own command above.");
+        text.ShouldContain("| Keith | `stuart_bell` |");
+        text.ShouldContain("- **Narrator voice** (voice). For stuart_bell.\n```bash\ncurl --fail -sS -o asset-1.safetensors '" + AssetsBase + "/api/downloads/demo-asset?token=" + TokenOf(1) + "'\n```");
         text.ShouldContain("voices[\"PRESENTER\"] = m.get_state_for_audio_prompt(\"VOICE_FILE\")");
         text.ShouldContain("If a file does not download or does not load, keep the built-in voice and say so in your closing comment.");
         text.ShouldContain("The presenter keeps the name from step 2.");
@@ -1293,7 +1305,7 @@ public class SprintDemoPromptTests
         text.ShouldContain("The links work until 2026-11-06 09:30 UTC. If a link fails, go on without that file and say so in your closing comment.");
         text.ShouldContain("The logo on every frame stays the one above. Never write an asset link in a comment, an activity, a message, a slide or the script.");
         text.ShouldContain("List the assets you used, with their sources, in your closing comment.");
-        text.ShouldContain("- **Wide logo** (logo). Wide frames. Source: Brand kit\n```bash\ncurl --fail -sS -o asset-1.svg '" + AssetsBase + "/api/downloads/demo-asset?token=ASSETTOKEN1'\n```\n");
+        text.ShouldContain("- **Wide logo** (logo). Wide frames. Source: Brand kit\n```bash\ncurl --fail -sS -o asset-1.svg '" + AssetsBase + "/api/downloads/demo-asset?token=" + TokenOf(1) + "'\n```\n");
         text.ShouldContain("- **Plain** (image).\n```bash\ncurl --fail -sS -o asset-2.png '");
         text.IndexOf("These are the project's own files", StringComparison.Ordinal).ShouldBeGreaterThan(text.IndexOf("--color-bg: #e8eef7", StringComparison.Ordinal));
         text.IndexOf("These are the project's own files", StringComparison.Ordinal).ShouldBeLessThan(text.IndexOf("## 11. Assembly", StringComparison.Ordinal));
@@ -1301,13 +1313,89 @@ public class SprintDemoPromptTests
         text.ShouldNotContain("more files are not listed");
     }
 
-    [Test]
-    public void Render_WhenSomeAreNotListed_ShouldSayHowManyAndNotNameThem()
-    {
-        var text = RenderWith(new DemoPromptAssets([.. Linked(Music).Assets], 7, Upload.ExpiresAt));
+    private static DemoAssetFile Long(string name, DemoAssetKind kind, string fileName)
+        => Asset(name, kind, new string('t', 500), new string('s', 300), fileName);
 
-        text.ShouldContain("7 more files are not listed here.");
+    [TestCase(DemoPromptChannel.Handover)]
+    [TestCase(DemoPromptChannel.Session)]
+    public void Render_WhenSomeAreNotListed_ShouldSayHowManyAndNameOnlyTheListed(DemoPromptChannel channel)
+    {
+        var files = Enumerable.Range(0, 40).Select(i => Long($"Image {i:00}", DemoAssetKind.Image, $"i{i}.png")).ToList();
+        var choice = DemoAssetPromptSource.Pick(files, AssetsBase);
+
+        var text = RenderWith(Linked(choice), channel);
+
+        choice.NotListed.ShouldBeInRange(1, 39);
+        text.ShouldContain($"{choice.NotListed} more files are not listed here.");
+        text.ShouldContain("- **Image 00** (image).");
+        text.ShouldContain($"- **Image {choice.Files.Count - 1:00}** (image).");
+        text.ShouldNotContain($"Image {choice.Files.Count:00}");
+        text.ShouldNotContain("Image 39");
+    }
+
+    [Test]
+    public void Render_WhenOnlyVoicesAreListedAndSomeAreNot_ShouldSayHowManyInTheVoicesBlock()
+    {
+        var voices = Enumerable.Range(0, 40).Select(i => Long($"Voice {i:00}", DemoAssetKind.Voice, $"v{i}.safetensors")).ToList();
+        var choice = DemoAssetPromptSource.Pick(voices, AssetsBase);
+
+        var text = RenderWith(Linked(choice));
+
+        choice.NotListed.ShouldBeInRange(1, 39);
+        text.ShouldContain($"{choice.NotListed} more files are not listed here.");
+        text.ShouldContain("These are the project's own voice files.");
+        text.ShouldNotContain("These are the project's own files for its videos.");
+        text.ShouldContain("- **Voice 00** (voice).");
+        text.ShouldNotContain("Voice 39");
+        RenderWith(Linked(Long("Only image", DemoAssetKind.Image, "o.png"))).ShouldNotContain("more file");
+    }
+
+    [Test]
+    public void Render_WhenOneIsNotListed_ShouldSayOneFile()
+    {
         RenderWith(new DemoPromptAssets([.. Linked(Music).Assets], 1, Upload.ExpiresAt)).ShouldContain("1 more file is not listed here.");
+    }
+
+    // Pick measures the rendered blocks, with links as long as real ones.
+    [Test]
+    public void Pick_WhenSixtyShortAssets_ShouldListAllOfThem()
+    {
+        var files = Enumerable.Range(0, 60).Select(i => Asset($"Track {i:00}", DemoAssetKind.Music, "Calm.", null, $"t{i}.mp3")).ToList();
+
+        var choice = DemoAssetPromptSource.Pick(files, AssetsBase);
+
+        choice.Files.Count.ShouldBe(60);
+        choice.NotListed.ShouldBe(0);
+    }
+
+    [Test]
+    public void Pick_WhenAFullListIsRendered_ShouldFitAndTheNextAssetWouldNot()
+    {
+        var files = Enumerable.Range(0, 60).Select(i => i % 5 == 0 ? Long($"Voice {i:00}", DemoAssetKind.Voice, $"v{i}.safetensors") : Long($"Image {i:00}", DemoAssetKind.Image, $"i{i}.png")).ToList();
+
+        var choice = DemoAssetPromptSource.Pick(files, AssetsBase);
+
+        choice.NotListed.ShouldBeGreaterThan(0);
+        BlocksBytes(Linked(choice)).ShouldBeLessThanOrEqualTo(16 * 1024);
+        var next = new DemoAssetChoice([.. choice.Files, Next(files, choice)], choice.NotListed - 1);
+        BlocksBytes(Linked(next)).ShouldBeGreaterThan(16 * 1024);
+    }
+
+    // The asset Pick would have listed next: the candidates are the voices, then the rest, in the order given.
+    private static DemoAssetFile Next(IReadOnlyList<DemoAssetFile> files, DemoAssetChoice choice)
+        => files.Where(f => f.Kind == DemoAssetKind.Voice).Concat(files.Where(f => f.Kind != DemoAssetKind.Voice)).First(f => !choice.Files.Contains(f));
+
+    [Test]
+    public void Pick_WhenNotesAreLongEmoji_ShouldStayAtOrUnderTheLimit()
+    {
+        var emoji = string.Concat(Enumerable.Repeat("\U0001F3B5", 500));
+        var files = Enumerable.Range(0, 12).Select(i => Asset($"Emoji {i:00}", DemoAssetKind.Image, emoji, emoji[..600], $"e{i}.png")).ToList();
+
+        var choice = DemoAssetPromptSource.Pick(files, AssetsBase);
+
+        choice.Files.Count.ShouldBeInRange(2, 11);
+        BlocksBytes(Linked(choice)).ShouldBeLessThanOrEqualTo(16 * 1024);
+        BlocksBytes(Linked(new DemoAssetChoice([.. choice.Files, files[choice.Files.Count]], choice.NotListed - 1))).ShouldBeGreaterThan(16 * 1024);
     }
 
     [TestCase(DemoPromptChannel.Handover)]
@@ -1316,7 +1404,10 @@ public class SprintDemoPromptTests
     {
         var text = RenderWith(Linked(Music), channel);
 
-        text.ShouldContain("-stream_loop -1 -i TRACK");
+        var ffmpeg = Block($"sprint-demo-ffmpeg-{channel.ToString().ToLowerInvariant()}.md");
+        text.ShouldContain($"```bash\n{ffmpeg} -hide_banner -v error -y -i voice.mp4 -stream_loop -1 -i TRACK \\\n  -filter_complex \"[1:a]loudnorm=I=-36:TP=-6,");
+        text.ShouldContain($"movflags +faststart demo.mp4\n{ffmpeg} -hide_banner -nostats -i voice.mp4 -map 0:a -af ebur128 -f null -\n{ffmpeg} -hide_banner -nostats -i demo.mp4 -map 0:a -af ebur128 -f null -\n```");
+        text.ShouldNotContain("{{");
         text.ShouldContain("loudnorm=I=-36:TP=-6");
         text.ShouldContain("amix=inputs=2:duration=first:normalize=0");
         text.ShouldContain("-map 0:a -af ebur128 -f null -");
@@ -1339,6 +1430,7 @@ public class SprintDemoPromptTests
         text.ShouldNotContain("Music. Add music only when");
         text.ShouldNotContain("loudnorm=I=-36");
         text.ShouldNotContain("-stream_loop");
+        RenderWith(Linked(Asset("Quiet bed", DemoAssetKind.Music, "Suits sprint demos.", "A library", "bed.mp3"))).ShouldContain("Music. Add music only when");
     }
 
     [Test]
@@ -1353,7 +1445,7 @@ public class SprintDemoPromptTests
             Voice,
         ], AssetsBase);
 
-        choice.Files.Select(f => f.Name).ShouldBe(["Kay voice"]);
+        choice.Files.Select(f => f.Name).ShouldBe(["Narrator voice"]);
         choice.NotListed.ShouldBe(0);
     }
 
@@ -1420,7 +1512,7 @@ public class SprintDemoPromptTests
         lines.Count.ShouldBe(2);
         lines.ShouldAllBe(l => !l.Contains('`') && l.Contains("$(x)") && l.Contains("{ {upload_url}}", StringComparison.Ordinal));
         text.Split('\n').Where(l => l.StartsWith("curl ", StringComparison.Ordinal) && l.Contains("-o asset-", StringComparison.Ordinal))
-            .ShouldAllBe(l => l == $"curl --fail -sS -o asset-{(l.Contains("safetensors", StringComparison.Ordinal) ? "1.safetensors" : "2.png")} '{AssetsBase}/api/downloads/demo-asset?token=ASSETTOKEN{(l.Contains("safetensors", StringComparison.Ordinal) ? 1 : 2)}'");
+            .ShouldAllBe(l => l == $"curl --fail -sS -o asset-{(l.Contains("safetensors", StringComparison.Ordinal) ? "1.safetensors" : "2.png")} '{LinkOf(l.Contains("safetensors", StringComparison.Ordinal) ? 1 : 2)}'");
     }
 
     [Test]
@@ -1435,9 +1527,9 @@ public class SprintDemoPromptTests
     }
 
     [Test]
-    public void Render_WhenLargestDataAndAFullAssetBlock_ShouldStayUnderThreeHundredKilobytes()
+    public void Render_WhenDataAtItsCapAndAFullAssetBlock_ShouldStayUnderThreeHundredKilobytes()
     {
-        var stories = Enumerable.Range(0, 50).Select(i => Story($"KEY-{i}", new string('s', 600), 10, 30)).ToList();
+        var stories = Enumerable.Range(0, 20).Select(i => Story($"KEY-{i}", new string('s', 600), 10, 30)).ToList();
         var points = Enumerable.Range(0, 40).Select(i => new SprintDemoRetroPoint("Theme " + i, new string('p', 400))).ToList();
         var retro = new SprintDemoRetroData(points, points, points, points);
         var feature = Feature("KEY-1") with { Why = new string('w', 4096), Stories = stories, Retro = retro };
@@ -1449,16 +1541,6 @@ public class SprintDemoPromptTests
         assets.Assets.Count.ShouldBeGreaterThan(10);
         Encoding.UTF8.GetByteCount(text).ShouldBeLessThan(300 * 1024);
         text.ShouldNotContain("{{");
-    }
-
-    // DemoAssetLinks.LocalName keeps an extension of at most 8 characters, so it would name a voice file asset-3.bin.
-    [Test]
-    public void LocalNameOf_ForAVoice_ShouldKeepTheSafetensorsExtension()
-    {
-        DemoAssetPromptSource.LocalNameOf(3, Voice).ShouldBe("asset-3.safetensors");
-        DemoAssetPromptSource.LocalNameOf(4, Music).ShouldBe("asset-4.mp3");
-        DemoAssetPromptSource.LocalNameOf(5, Asset("Odd", DemoAssetKind.Other, null, null, "x.$(y)")).ShouldBe("asset-5.bin");
-        DemoAssetLinks.LocalName(3, "kay.safetensors").ShouldBe("asset-3.bin");
     }
 
     private static int CountOf(string text, string needle)

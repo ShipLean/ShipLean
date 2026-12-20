@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Text;
 using Agoda.IoC.Core;
 using ShipLean.Application.Features.Demos.Prompt;
 using ShipLean.Contracts.Agents;
@@ -15,6 +16,9 @@ public sealed class DemoAssetPromptSource(IDemoAssets assets, IProjectTransferTo
     // The voices and the other assets together, as bytes of prompt text.
     public const int MaxBytes = 16 * 1024;
 
+    // A link's token is 32 random bytes in base64url. Feature code can't reach the generator (Agents.Stores), so a test pins this length against a real link.
+    private const int TokenLength = 43;
+
     private const string VoiceExtension = ".safetensors";
 
     private static readonly TimeSpan LinkLifetime = TimeSpan.FromHours(24);
@@ -23,17 +27,17 @@ public sealed class DemoAssetPromptSource(IDemoAssets assets, IProjectTransferTo
         => Pick(await assets.FilesAsync(projectId, null, cancellationToken), baseUrl);
 
     // Voices first (those with a note and a .safetensors file; any other voice is left out and not counted), then assets with a note, then the rest, each
-    // group in the order given. It stops at the first asset that does not fit, so what is left out is always the last in that order.
+    // group in the order given. Each asset is added only if the voices and assets blocks, rendered for it and those before it, stay within 16 KB with links
+    // as long as real ones and the sentence that counts what is left. It stops at the first asset that does not fit, so what is left out is always the end.
     public static DemoAssetChoice Pick(IReadOnlyList<DemoAssetFile> files, string baseUrl)
     {
-        var baseUrlBytes = System.Text.Encoding.UTF8.GetByteCount(baseUrl.TrimEnd('/'));
         var candidates = files.Where(IsVoice).Concat(files.Where(f => f.Kind != DemoAssetKind.Voice && HasNote(f))).Concat(files.Where(f => f.Kind != DemoAssetKind.Voice && !HasNote(f))).ToList();
+        var token = new string('x', TokenLength);
         var chosen = new List<DemoAssetFile>();
-        var used = 0;
         foreach (var file in candidates)
         {
-            used += DemoAssetPromptBlocks.EntryBytes(file, chosen.Count + 1, baseUrlBytes);
-            if (used > MaxBytes)
+            var trial = new List<DemoAssetFile>([.. chosen, file]);
+            if (Bytes(trial, candidates.Count - trial.Count, baseUrl, token) > MaxBytes)
             {
                 break;
             }
@@ -42,6 +46,15 @@ public sealed class DemoAssetPromptSource(IDemoAssets assets, IProjectTransferTo
         }
 
         return new DemoAssetChoice(chosen, candidates.Count - chosen.Count);
+    }
+
+    private static int Bytes(IReadOnlyList<DemoAssetFile> files, int notListed, string baseUrl, string token)
+    {
+        var listed = new DemoPromptAssets(
+            [.. files.Select((f, i) => new DemoPromptAsset(f.Name, f.Kind, f.WhenToUse, f.Source, DemoAssetLinks.LocalName(i + 1, f.FileName), DemoAssetLinks.Download(baseUrl, token)))],
+            notListed,
+            DateTimeOffset.UnixEpoch);
+        return Encoding.UTF8.GetByteCount(DemoAssetPromptBlocks.Voices(listed)) + Encoding.UTF8.GetByteCount(DemoAssetPromptBlocks.Assets(listed));
     }
 
     // Null when nothing is listed, so the prompt is the one a project without assets gets.
@@ -62,17 +75,11 @@ public sealed class DemoAssetPromptSource(IDemoAssets assets, IProjectTransferTo
                 transaction, cancellationToken);
             expiresAt = issued.ExpiresAt < expiresAt ? issued.ExpiresAt : expiresAt;
             listed.Add(new DemoPromptAsset(
-                file.Name, file.Kind, file.WhenToUse, file.Source, LocalNameOf(listed.Count + 1, file), DemoAssetLinks.Download(baseUrl, issued.Token)));
+                file.Name, file.Kind, file.WhenToUse, file.Source, DemoAssetLinks.LocalName(listed.Count + 1, file.FileName), DemoAssetLinks.Download(baseUrl, issued.Token)));
         }
 
         return new DemoPromptAssets(listed, choice.NotListed, expiresAt);
     }
-
-    // The name in the agent's shell, from the number alone and a clean extension. DemoAssetLinks.LocalName keeps an extension of at most 8 characters, so a
-    // voice file (".safetensors" has 11) would become ".bin", which the voice loader does not read. A voice is chosen only when its file ends in ".safetensors".
-    // TODO: use DemoAssetLinks.LocalName for voices too once its extension limit allows ".safetensors".
-    public static string LocalNameOf(int number, DemoAssetFile file)
-        => file.Kind == DemoAssetKind.Voice ? $"asset-{number}{VoiceExtension}" : DemoAssetLinks.LocalName(number, file.FileName);
 
     private static bool HasNote(DemoAssetFile file) => !string.IsNullOrWhiteSpace(file.WhenToUse);
 
