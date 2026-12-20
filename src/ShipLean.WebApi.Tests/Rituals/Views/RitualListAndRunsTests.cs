@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Identity;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
@@ -263,11 +265,12 @@ public class RitualListAndRunsTests : RitualViewsFixture
         }
     }
 
-    // The Npgsql commands that ran in the request's trace, counted by the activities the driver starts for them. The trace is the one of the
-    // command that read the rituals, so a command another part of the app runs at the same time is not counted.
+    // The Npgsql commands that ran in this request's trace, counted by the activities the driver starts for them. The listener hears the whole
+    // process, also other tests reading their own list, so the request carries a trace started here and only that one is counted. Opening a
+    // connection has an activity without a query text. The signed-in user is cached for a minute: forgotten first, every count reads it once.
     private async Task<int> CountQueriesAsync(string url)
     {
-        var commands = new System.Collections.Concurrent.ConcurrentBag<(ActivityTraceId Trace, bool ReadsRituals)>();
+        var commands = new System.Collections.Concurrent.ConcurrentBag<ActivityTraceId>();
         using var listener = new ActivityListener
         {
             // The request needs an activity of its own for the commands inside it to share a trace.
@@ -275,17 +278,18 @@ public class RitualListAndRunsTests : RitualViewsFixture
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
-                if (activity.Source.Name == "Npgsql")
+                if (activity.Source.Name == "Npgsql" && activity.GetTagItem("db.query.text") is not null)
                 {
-                    commands.Add((activity.TraceId, activity.TagObjects.Any(tag => (tag.Value as string)?.Contains("FROM ritual_run x WHERE x.ritual_id = r.id ORDER BY", StringComparison.Ordinal) == true)));
+                    commands.Add(activity.TraceId);
                 }
             },
         };
         ActivitySource.AddActivityListener(listener);
 
+        Host.Services.GetRequiredService<UserSessions>().Forget(SeedIds.Users.Joel);
+        using var request = new Activity(nameof(CountQueriesAsync)).Start();
         await GetAsync(url);
 
-        var trace = commands.Where(c => c.ReadsRituals).Select(c => c.Trace).Distinct().ShouldHaveSingleItem();
-        return commands.Count(c => c.Trace == trace);
+        return commands.Count(trace => trace == request.TraceId);
     }
 }
