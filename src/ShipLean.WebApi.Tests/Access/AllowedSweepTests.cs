@@ -8,6 +8,7 @@ using ShipLean.Contracts.Blobs;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.AccessSweep;
 using ShipLean.TestSupport.Backups;
+using ShipLean.TestSupport.Builders;
 using ShipLean.LocalEnvironment.Blobs;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
@@ -71,6 +72,19 @@ public class AllowedSweepTests : ApiFixture
         await Dapper.SqlMapper.ExecuteAsync(connection,
             "INSERT INTO project_demo_settings (project_id, logo_blob, logo_version) VALUES (@project, @key, 1) ON CONFLICT (project_id) DO UPDATE SET logo_blob = @key",
             new { project = SeedIds.Projects.Ship, key });
+    }
+
+    // The demo asset content GET answers 404 for an asset that is not there, and the allowed leg refuses a 404: SHIP gets one with a file (DemoAccessSweepRows).
+    // The PUT, DELETE and restore rows come before the GET row and leave it live.
+    [OneTimeSetUp]
+    public async Task InsertDemoAssetSweepRow()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await new DemoAssetBuilder(SeedIds.Projects.Ship)
+            .WithId(Guid.Parse("00000a55-0000-4000-8000-000000000001"))
+            .WithName("Sweep clip")
+            .WithFile("sweep.mp4", "video/mp4", [1, 2, 3])
+            .InsertAsync(connection, Host.Services.GetRequiredService<IBlobStore>());
     }
 
     // The seed has no agent connection, and the instance rows for them need one to find (the 404 check): see AgentConnectionSweepIds.
