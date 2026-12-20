@@ -40,20 +40,20 @@ public sealed class RitualScheduler(NpgsqlDataSource dataSource, IRitualRunStart
     public async Task<RitualTickResult> TickAsync(CancellationToken cancellationToken)
     {
         var skip = new List<Guid>();
-        var started = 0;
+        var claimed = 0;
         while (true)
         {
             var round = await RoundAsync([.. skip], cancellationToken);
             if (round is null)
             {
-                return new RitualTickResult(started, skip.Count);
+                return new RitualTickResult(claimed, skip.Count);
             }
             if (round.Failed)
             {
                 skip.Add(round.RitualId);
                 continue;
             }
-            started++;
+            claimed++;
             foreach (var run in round.Runs)
             {
                 await PublishAsync(run, cancellationToken);
@@ -80,7 +80,7 @@ public sealed class RitualScheduler(NpgsqlDataSource dataSource, IRitualRunStart
         }
         catch (Exception failed) when (failed is not OperationCanceledException)
         {
-            logger.LogError(failed, "Ritual {RitualId} could not be started for {DueAt:O}; it stays due and is tried again on the next pass", id, nextDueAt);
+            logger.LogError(failed, "Ritual {RitualId} could not be handled for {DueAt:O}; it stays due and is tried again on the next pass", id, nextDueAt);
             return new Round(id, true, []);
         }
     }

@@ -1,6 +1,5 @@
 using ShipLean.Application.Features.AgentDispatch;
 using ShipLean.Application.Features.Backups.Schedule;
-using ShipLean.Application.Features.Rituals.Scheduling;
 using ShipLean.Application.Features.Demos.Videos;
 using ShipLean.Application.Features.Demos.YouTube;
 using ShipLean.Application.Features.Design;
@@ -10,6 +9,7 @@ using ShipLean.Application.Features.IssueIntake.Inbox;
 using ShipLean.Application.Features.IssueIntake.Outbox;
 using ShipLean.Application.Features.IssueIntake.Progress;
 using ShipLean.Application.Features.IssueIntake.Rounds;
+using ShipLean.Application.Features.Rituals.Scheduling;
 using ShipLean.Application.Features.Search.Index;
 using ShipLean.Application.Features.TaskChanges.Queue;
 using ShipLean.Application.Features.WorkItemDetails.Attachments;

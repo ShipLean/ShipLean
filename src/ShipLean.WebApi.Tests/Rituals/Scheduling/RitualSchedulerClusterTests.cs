@@ -12,8 +12,8 @@ using ShipLean.TestSupport.Rituals;
 namespace ShipLean.WebApi.Tests.Rituals.Scheduling;
 
 // Two nodes (two hosts on one database) tick at once over 20 due rituals, ten times. Each due time ends with exactly one run, and no
-// node had a ritual fail: the claim lets a node pass over a row the other holds, so the unique index is never the thing that stops a
-// second start. The run starter is the plain row writer, one instance for both hosts.
+// node had a ritual fail. The row lock (FOR UPDATE) is what prevents a double start, with the unique index behind it; SKIP LOCKED only
+// keeps the nodes from waiting for each other, and RitualSchedulerLockTests covers that. The run starter is the plain row writer, one instance for both hosts.
 [TestFixture]
 public class RitualSchedulerClusterTests : ApiFixture
 {
@@ -61,7 +61,7 @@ public class RitualSchedulerClusterTests : ApiFixture
             var runs = (await connection.QueryAsync<(Guid RitualId, DateTimeOffset ScheduledFor)>(
                 "SELECT ritual_id, scheduled_for FROM ritual_run WHERE ritual_id = ANY(@ids)", new { ids = ids.ToArray() })).ToList();
             runs.Select(r => (r.RitualId, r.ScheduledFor)).Order().ShouldBe(ids.Select(id => (id, due)).Order(), $"round {round}");
-            (results.Sum(r => r.Started), results.Sum(r => r.Failed)).ShouldBe((Rituals, 0), $"round {round}");
+            (results.Sum(r => r.Claimed), results.Sum(r => r.Failed)).ShouldBe((Rituals, 0), $"round {round}");
             (await connection.QuerySingleAsync<int>("SELECT count(*)::int FROM ritual WHERE id = ANY(@ids) AND next_due_at = @next", new { ids = ids.ToArray(), next = due.AddHours(1) })).ShouldBe(Rituals);
         }
     }

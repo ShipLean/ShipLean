@@ -80,7 +80,7 @@ public class RitualSchedulerTests : ApiFixture
         starts[0].Arguments[0].ShouldBe(new RitualRunRequest(ritual, RitualRunTrigger.Schedule, due, null));
         (await NextDueAsync(ritual)).ShouldBe(due.AddHours(1));
         _starter.Published.Count(p => p.RitualId == ritual).ShouldBe(1);
-        (first.Started, first.Failed, second.Started).ShouldBe((1, 0, 0));
+        (first.Claimed, first.Failed, second.Claimed).ShouldBe((1, 0, 0));
     }
 
     [Test]
@@ -177,7 +177,7 @@ public class RitualSchedulerTests : ApiFixture
         CallsFor(good, nameof(IRitualRunStarter.StartAsync)).Count.ShouldBe(1);
         CallsFor(broken, nameof(IRitualRunStarter.StartAsync)).ShouldBeEmpty();
         (await NextDueAsync(broken)).ShouldBe(due);
-        (result.Started, result.Failed).ShouldBe((1, 1));
+        (result.Claimed, result.Failed).ShouldBe((1, 1));
         _logs.Events.Count(e => e.Contains(broken.ToString(), StringComparison.Ordinal)).ShouldBe(1);
         await SwitchOffAsync(broken);
     }
