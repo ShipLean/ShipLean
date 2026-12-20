@@ -40,7 +40,7 @@ public sealed class AgentContextProposeTests
             Creator = minimal.Creator with { Name = "" },
             Project = minimal.Project with { Name = "" },
             Repository = new AgentRepositoryInput("https://github.com/ShipLean/ShipLean", "main"),
-            Item = new AgentItemInput(minimal.Item.Id, minimal.Item.Key, "Login button says Sing in", "The login page says \"Sing in\".\n\nIt should say \"Sign in\".", "", [], []),
+            Item = new AgentItemInput(minimal.RequiredItem.Id, minimal.RequiredItem.Key, "Login button says Sing in", "The login page says \"Sing in\".\n\nIt should say \"Sign in\".", "", [], []),
             Parent = null,
             Feature = null,
             Ancestors = null,

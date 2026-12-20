@@ -111,6 +111,77 @@ public sealed class AgentPrompter(NpgsqlDataSource dataSource, AgentSessionNotif
                 "UPDATE agent_session SET stop_requested_at = @at WHERE id = @id", new { id = session.Id, at }, transaction, cancellationToken: cancellationToken));
         }
 
+        await WritePromptAsync(connection, transaction, session.Id, input, author, body, commentId, signal, at, locked, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        await notifier.ChangedAsync(session.Id);
+        return AgentPromptOutcome.Queued;
+    }
+
+    // A ritual session has no item, so it is addressed by its id. A reply is taken only while the session waits for an answer and no Stop was pressed.
+    public Task<bool> PromptRitualAsync(Guid sessionId, Guid userId, string text, CancellationToken cancellationToken)
+        => QueueRitualAsync(sessionId, userId, text, null, cancellationToken);
+
+    // Stop asks the agent to stop and leaves the session live until it answers, as for an item's session. Pressed again while stopping it queues nothing and is still true.
+    public Task<bool> StopRitualAsync(Guid sessionId, Guid userId, CancellationToken cancellationToken)
+        => QueueRitualAsync(sessionId, userId, string.Empty, AgentPromptInput.StopSignal, cancellationToken);
+
+    private async Task<bool> QueueRitualAsync(Guid sessionId, Guid userId, string body, string? signal, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var facts = await connection.QuerySingleOrDefaultAsync<RitualPromptRow>(new CommandDefinition(
+            """
+            SELECT s.id AS sessionId, s.connection_id AS connectionId, s.created_by AS createdBy, s.created_at AS createdAt, s.repo_url AS repoUrl, s.base_branch AS baseBranch,
+                   r.id AS ritualId, r.name, r.project_id AS projectId, u.id AS runId, u.scheduled_for AS scheduledFor
+            FROM agent_session s JOIN ritual r ON r.id = s.ritual_id JOIN ritual_run u ON u.agent_session_id = s.id
+            WHERE s.id = @sessionId AND s.mode = 'ritual'
+            """,
+            new { sessionId }, cancellationToken: cancellationToken));
+        if (facts is null)
+        {
+            return false;
+        }
+
+        var author = await UserAsync(connection, userId, cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var locked = await connection.QuerySingleOrDefaultAsync<LockedSession>(new CommandDefinition(
+            $"SELECT state, last_activity_at AS lastActivityAt, stop_requested_at AS stopRequestedAt FROM agent_session WHERE id = @sessionId AND state IN {AgentSessionStates.LiveSql} FOR UPDATE",
+            new { sessionId }, transaction, cancellationToken: cancellationToken));
+        if (locked is null || signal is null && (locked.State != AgentSessionStates.InputRequired || locked.StopRequestedAt is not null))
+        {
+            return false;
+        }
+
+        if (signal is not null && locked.StopRequestedAt is not null)
+        {
+            return true; // already stopping: one stop is queued
+        }
+
+        var at = time.GetUtcNow();
+        if (signal is not null)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "UPDATE agent_session SET stop_requested_at = @at WHERE id = @sessionId", new { sessionId, at }, transaction, cancellationToken: cancellationToken));
+        }
+
+        var input = await AgentContextLoader.LoadRitualAsync(
+            connection, transaction,
+            new AgentRitualFacts(facts.SessionId, facts.CreatedAt, facts.ConnectionId, facts.CreatedBy, facts.ProjectId, facts.RitualId, facts.Name, facts.RunId, facts.ScheduledFor, facts.RepoUrl, facts.BaseBranch, null),
+            cancellationToken);
+        await WritePromptAsync(connection, transaction, sessionId, input, author, body, null, signal, at, locked, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        await notifier.ChangedAsync(sessionId);
+        return true;
+    }
+
+    private sealed record RitualPromptRow(
+        Guid SessionId, Guid ConnectionId, Guid CreatedBy, DateTimeOffset CreatedAt, string RepoUrl, string BaseBranch, Guid RitualId, string Name, Guid ProjectId, Guid RunId,
+        DateTimeOffset? ScheduledFor);
+
+    // The `prompted` delivery and the `prompt` activity of one prompt, on the transaction that holds the session row's lock.
+    private async Task WritePromptAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid sessionId, AgentContextInput input, AgentUserInput author, string body, string? commentId, string? signal,
+        DateTimeOffset at, LockedSession locked, CancellationToken cancellationToken)
+    {
         var activityId = Guid.CreateVersion7();
         var rendered = AgentContextRenderer.RenderPrompted(
             input, new AgentPromptInput(activityId.ToString(), author, at, body, commentId, signal), AgentSessionStates.ToLinearStatus(locked.State), locked.LastActivityAt).ToJsonString();
@@ -119,13 +190,10 @@ public sealed class AgentPrompter(NpgsqlDataSource dataSource, AgentSessionNotif
             INSERT INTO agent_delivery (id, session_id, seq, action, body, next_attempt_at, status, created_at)
             SELECT @id, @sessionId, coalesce(max(seq), 0) + 1, 'prompted', @body::jsonb, @now, 'pending', @now FROM agent_delivery WHERE session_id = @sessionId
             """,
-            new { id = Guid.CreateVersion7(), sessionId = session.Id, body = rendered, now = time.GetUtcNow() }, transaction, cancellationToken: cancellationToken));
+            new { id = Guid.CreateVersion7(), sessionId = sessionId, body = rendered, now = time.GetUtcNow() }, transaction, cancellationToken: cancellationToken));
         await connection.ExecuteAsync(new CommandDefinition(
             "INSERT INTO agent_activity (id, session_id, type, body, signal, created_at) VALUES (@id, @sessionId, 'prompt', @body, @signal, @at)",
-            new { id = activityId, sessionId = session.Id, body = signal is null ? body : null, signal, at }, transaction, cancellationToken: cancellationToken));
-        await transaction.CommitAsync(cancellationToken);
-        await notifier.ChangedAsync(session.Id);
-        return AgentPromptOutcome.Queued;
+            new { id = activityId, sessionId = sessionId, body = signal is null ? body : null, signal, at }, transaction, cancellationToken: cancellationToken));
     }
 
     private sealed record LockedSession(string State, DateTimeOffset LastActivityAt, DateTimeOffset? StopRequestedAt);

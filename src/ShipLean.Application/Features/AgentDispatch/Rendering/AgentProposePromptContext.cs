@@ -17,8 +17,8 @@ internal static class AgentProposePromptContext
         xml.Append("<github-issue repository=\"").Append(AgentXml.Escape(propose.Repository))
             .Append("\" number=\"").Append(propose.Number.ToString(CultureInfo.InvariantCulture))
             .Append("\" author-login=\"").Append(AgentXml.Escape(propose.AuthorLogin)).Append("\">\n");
-        xml.Append("  <title>").Append(AgentXml.Escape(input.Item.Title)).Append("</title>\n");
-        xml.Append("  <body>").Append(AgentXml.Escape(input.Item.Description)).Append("</body>\n");
+        xml.Append("  <title>").Append(AgentXml.Escape(input.RequiredItem.Title)).Append("</title>\n");
+        xml.Append("  <body>").Append(AgentXml.Escape(input.RequiredItem.Description)).Append("</body>\n");
         xml.Append("</github-issue>\n");
 
         if (input.Comments.Count > 0)
