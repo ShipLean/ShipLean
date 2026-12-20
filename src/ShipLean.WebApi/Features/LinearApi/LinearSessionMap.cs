@@ -16,7 +16,7 @@ internal static class LinearSessionMap
             ["slugId"] = session.Id.ToString("N")[..8],
             ["status"] = LinearStatuses.Of(session.State),
             ["type"] = "commentThread",
-            ["url"] = McpOpenUrls.WorkItem(baseUrl, session.ProjectKey, session.ItemKey),
+            ["url"] = AddressOf(session, baseUrl),
             ["createdAt"] = session.CreatedAt,
             ["startedAt"] = session.CreatedAt,
             ["updatedAt"] = session.LastActivityAt,
@@ -31,7 +31,10 @@ internal static class LinearSessionMap
             ["appUser"] = LinearPersonMap.App(request.Caller),
             ["issue"] = (LinearLazy)(async context =>
             {
-                var issue = await request.Reads.FindIssueAsync(request.Caller.ConnectionId, session.WorkItemId.ToString(), context.RequestAborted);
+                // A ritual's session is about no item.
+                var issue = session.WorkItemId is { } workItemId
+                    ? await request.Reads.FindIssueAsync(request.Caller.ConnectionId, workItemId.ToString(), context.RequestAborted)
+                    : null;
                 object? mapped = issue is null ? null : LinearIssueMap.Of(issue, baseUrl, request);
                 return mapped;
             }),
@@ -42,4 +45,10 @@ internal static class LinearSessionMap
             }),
         };
     }
+
+    // The item for an item's session, the run for a ritual's.
+    private static string AddressOf(LinearSession session, string baseUrl)
+        => session is { RitualId: { } ritualId, RunId: { } runId }
+            ? McpOpenUrls.RitualRun(baseUrl, session.ProjectKey, ritualId, runId)
+            : McpOpenUrls.WorkItem(baseUrl, session.ProjectKey, session.ItemKey!);
 }

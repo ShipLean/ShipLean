@@ -19,31 +19,58 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task<IReadOnlyList<AgentSessionDto>> SessionsAsync(Guid workItemId, ProjectRole viewerRole, CancellationToken cancellationToken)
+    // An item's sessions, newest first; design sessions are the design band's, not the panel's.
+    public Task<IReadOnlyList<AgentSessionDto>> SessionsAsync(Guid workItemId, ProjectRole viewerRole, CancellationToken cancellationToken)
+        => ReadAsync(ritual: false, new { workItemId }, viewerRole, cancellationToken);
+
+    // One ritual's session by its id, drawn as the panel draws an item's; empty when the id is not a ritual's session. Who may read it is the caller's check.
+    public async Task<AgentSessionDto?> RitualSessionAsync(Guid sessionId, ProjectRole viewerRole, CancellationToken cancellationToken)
+        => (await ReadAsync(ritual: true, new { sessionId }, viewerRole, cancellationToken)).SingleOrDefault();
+
+    private const string ItemSessions = "s.work_item_id = @workItemId AND s.mode <> 'design'";
+
+    private const string RitualSession = "s.id = @sessionId AND s.mode = 'ritual'";
+
+    private const string SessionsOrder = "ORDER BY s.created_at DESC, s.id DESC";
+
+    private const string ActivitiesOrder = ") x WHERE x.rn <= @cap ORDER BY x.created_at, x.id";
+
+    private const string SessionsSql =
+        """
+        SELECT s.id, c.name AS connectionName, s.state, s.stop_requested_at AS stopRequestedAt, s.created_at AS startedAt,
+               s.last_activity_at AS lastActivityAt, s.ended_at AS endedAt, s.external_urls::text AS urls, s.plan::text AS plan,
+               s.end_reason AS endReason, s.end_detail AS endDetail, f.id AS runLogId, f.name AS runLogName, f.size_bytes AS runLogSizeBytes
+        FROM agent_session s JOIN agent_connection c ON c.id = s.connection_id
+        LEFT JOIN attachment f ON f.id = s.run_log_attachment_id AND f.archived_at IS NULL
+        WHERE
+        """;
+
+    private const string ActivitiesSql =
+        """
+        SELECT x.session_id AS sessionId, x.id, x.type, x.body, x.action, x.parameter, x.result, x.ephemeral, x.signal, x.created_at AS createdAt
+        FROM (
+            SELECT a.*, row_number() OVER (PARTITION BY a.session_id ORDER BY a.created_at DESC, a.id DESC) AS rn
+            FROM agent_activity a JOIN agent_session s ON s.id = a.session_id
+            WHERE a.replaced_at IS NULL AND
+        """;
+
+    private const string ItemSessionsQuery = $"{SessionsSql} {ItemSessions} {SessionsOrder}";
+
+    private const string RitualSessionsQuery = $"{SessionsSql} {RitualSession} {SessionsOrder}";
+
+    private const string ItemActivitiesQuery = $"{ActivitiesSql} {ItemSessions}{ActivitiesOrder}";
+
+    private const string RitualActivitiesQuery = $"{ActivitiesSql} {RitualSession}{ActivitiesOrder}";
+
+    private async Task<IReadOnlyList<AgentSessionDto>> ReadAsync(bool ritual, object arguments, ProjectRole viewerRole, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var parameters = new DynamicParameters(arguments);
+        parameters.Add("cap", MaxActivities);
         var sessions = (await connection.QueryAsync<SessionRow>(new CommandDefinition(
-            """
-            SELECT s.id, c.name AS connectionName, s.state, s.stop_requested_at AS stopRequestedAt, s.created_at AS startedAt,
-                   s.last_activity_at AS lastActivityAt, s.ended_at AS endedAt, s.external_urls::text AS urls, s.plan::text AS plan,
-                   s.end_reason AS endReason, s.end_detail AS endDetail, f.id AS runLogId, f.name AS runLogName, f.size_bytes AS runLogSizeBytes
-            FROM agent_session s JOIN agent_connection c ON c.id = s.connection_id
-            LEFT JOIN attachment f ON f.id = s.run_log_attachment_id AND f.archived_at IS NULL
-            WHERE s.work_item_id = @workItemId AND s.mode <> 'design'
-            ORDER BY s.created_at DESC, s.id DESC
-            """,
-            new { workItemId }, cancellationToken: cancellationToken))).ToList();
+            ritual ? RitualSessionsQuery : ItemSessionsQuery, parameters, cancellationToken: cancellationToken))).ToList();
         var activities = (await connection.QueryAsync<ActivityRow>(new CommandDefinition(
-            """
-            SELECT x.session_id AS sessionId, x.id, x.type, x.body, x.action, x.parameter, x.result, x.ephemeral, x.signal, x.created_at AS createdAt
-            FROM (
-                SELECT a.*, row_number() OVER (PARTITION BY a.session_id ORDER BY a.created_at DESC, a.id DESC) AS rn
-                FROM agent_activity a JOIN agent_session s ON s.id = a.session_id
-                WHERE s.work_item_id = @workItemId AND s.mode <> 'design' AND a.replaced_at IS NULL) x
-            WHERE x.rn <= @cap
-            ORDER BY x.created_at, x.id
-            """,
-            new { workItemId, cap = MaxActivities }, cancellationToken: cancellationToken))).ToLookup(a => a.SessionId);
+            ritual ? RitualActivitiesQuery : ItemActivitiesQuery, parameters, cancellationToken: cancellationToken))).ToLookup(a => a.SessionId);
 
         Guid[] ended = [.. sessions.Where(s => !IsLive(s.State)).Select(s => s.Id)];
         var deliveries = await attempts.ForSessionsAsync(ended, cancellationToken);
