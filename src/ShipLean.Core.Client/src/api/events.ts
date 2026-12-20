@@ -27,6 +27,7 @@ export const PROJECT_EVENT_TYPES = [
   'commitsChanged',
   'codeCommentsChanged',
   'designReviewChanged',
+  'ritualChanged',
 ] as const;
 export type ProjectEventType = (typeof PROJECT_EVENT_TYPES)[number];
 
@@ -158,6 +159,11 @@ export interface AgentSessionChanged extends ProjectEventBase<'agentSessionChang
   sessionId: string;
 }
 
+/** A ritual, its runs or a run's session changed. */
+export interface RitualChanged extends ProjectEventBase<'ritualChanged'> {
+  ritualId: string;
+}
+
 export type ProjectEvent =
   | WorkItemCreated
   | WorkItemUpdated
@@ -180,4 +186,5 @@ export type ProjectEvent =
   | AsksChanged
   | CommitsChanged
   | CodeCommentsChanged
-  | DesignReviewChanged;
+  | DesignReviewChanged
+  | RitualChanged;
