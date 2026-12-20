@@ -214,7 +214,7 @@ function RitualRow({
             >
               <RunStateChip state={lastRun.state} />
             </Link>
-            <span className="flex min-w-0 flex-1 items-end gap-1 pt-px text-[length:var(--text-sm)] leading-[1.4]">
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1 pt-px text-[length:var(--text-sm)] leading-[1.4]">
               <span className="line-clamp-2 max-w-full min-w-0 [overflow-wrap:anywhere]">
                 {lastRun.text}
               </span>

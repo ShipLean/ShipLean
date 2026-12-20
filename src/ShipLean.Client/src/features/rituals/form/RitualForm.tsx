@@ -470,8 +470,8 @@ function Rail({
           </p>
         )}
         <p className={`m-0 ${railText} text-ink-muted`}>
-          What the agent changes in ShipLean shows as you, through the agent. It stops if you leave
-          the project.
+          Runs start in your name, and stop if you leave the project. If the agent can change
+          ShipLean, its changes show as the account it is signed in with.
         </p>
       </section>
     </aside>

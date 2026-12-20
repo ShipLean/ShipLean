@@ -465,7 +465,7 @@ test('RitualForm_WhenNew_ShouldSayTheRitualRunsAsYou', async ({ mount: mountComp
 
   await expect(page.getByTestId(ids.railRunsAs)).toContainText('You');
   await expect(page.getByTestId(ids.railRunsAs)).toContainText(
-    'What the agent changes in ShipLean shows as you, through the agent. It stops if you leave the project.',
+    'Runs start in your name, and stop if you leave the project. If the agent can change ShipLean, its changes show as the account it is signed in with.',
   );
 });
 
