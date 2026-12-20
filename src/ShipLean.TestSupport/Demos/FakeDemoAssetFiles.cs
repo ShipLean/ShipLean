@@ -1,31 +1,67 @@
-using System.Collections.Concurrent;
 using ShipLean.Contracts.Demos.Assets;
 using ShipLean.Contracts.Errors;
 
 namespace ShipLean.TestSupport.Demos;
 
-// IDemoAssetFiles over files a test adds: each open returns a new seekable stream of the same bytes, and any other asset or file is the same 404 the store gives.
+// IDemoAssetFiles over files a test adds, as contract C2 has it: an asset's last added file is its current one, a file that was replaced or removed is a 404 both
+// ways, and so is another project's asset. Each open returns a new seekable stream of the same bytes. Safe to use from several threads.
 public sealed class FakeDemoAssetFiles : IDemoAssetFiles
 {
     private sealed record Held(Guid ProjectId, Guid AssetId, Guid AttachmentId, string FileName, string ContentType, byte[] Bytes, bool Inline);
 
-    private readonly ConcurrentBag<Held> _held = [];
+    private readonly Lock _gate = new();
 
-    public void Clear() => _held.Clear();
+    private readonly List<Held> _held = [];
 
-    // The asset's current file. A file that was replaced is added with the asset's id and a new attachment id: only the last one added is current.
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            _held.Clear();
+        }
+    }
+
+    // Adds an asset's file in the order given; a later file for the same asset replaces the earlier one, which then opens no more.
     public void Add(Guid projectId, Guid assetId, Guid attachmentId, string fileName, string contentType, byte[] bytes, bool inline = false)
-        => _held.Add(new Held(projectId, assetId, attachmentId, fileName, contentType, bytes, inline));
+    {
+        lock (_gate)
+        {
+            _held.Add(new Held(projectId, assetId, attachmentId, fileName, contentType, bytes, inline));
+        }
+    }
+
+    // Removes the asset: none of its files opens any more, by asset or by file.
+    public void Remove(Guid projectId, Guid assetId)
+    {
+        lock (_gate)
+        {
+            _held.RemoveAll(h => h.ProjectId == projectId && h.AssetId == assetId);
+        }
+    }
 
     public Task<DemoAssetContent> OpenAsync(Guid projectId, Guid assetId, CancellationToken cancellationToken = default)
-        => Task.FromResult(Opened(_held.Where(h => h.ProjectId == projectId && h.AssetId == assetId)));
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(Opened(Current(projectId, assetId)));
+        }
+    }
 
     public Task<DemoAssetContent> OpenExactAsync(Guid projectId, Guid attachmentId, CancellationToken cancellationToken = default)
-        => Task.FromResult(Opened(_held.Where(h => h.ProjectId == projectId && h.AttachmentId == attachmentId)));
-
-    private static DemoAssetContent Opened(IEnumerable<Held> matches)
     {
-        var held = matches.FirstOrDefault() ?? throw ApiException.NotFound("That asset does not exist.");
-        return new DemoAssetContent(held.AttachmentId, held.FileName, held.ContentType, new MemoryStream(held.Bytes), held.Inline);
+        lock (_gate)
+        {
+            var asked = _held.LastOrDefault(h => h.ProjectId == projectId && h.AttachmentId == attachmentId);
+            var current = asked is null ? null : Current(projectId, asked.AssetId);
+            return Task.FromResult(Opened(current is not null && current.AttachmentId == attachmentId ? current : null));
+        }
+    }
+
+    private Held? Current(Guid projectId, Guid assetId) => _held.LastOrDefault(h => h.ProjectId == projectId && h.AssetId == assetId);
+
+    private static DemoAssetContent Opened(Held? held)
+    {
+        var file = held ?? throw ApiException.NotFound("That asset does not exist.");
+        return new DemoAssetContent(file.AttachmentId, file.FileName, file.ContentType, new MemoryStream(file.Bytes), file.Inline);
     }
 }

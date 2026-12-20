@@ -94,6 +94,11 @@ public class ProjectTransferTokensTests : McpFixture
         (await FindAsync(ProjectTransferKind.DemoAsset, workItem.Token)).ShouldBeNull();
         (await FindAsync(ProjectTransferKind.DemoAssetUpload, workItem.Token)).ShouldBeNull();
         (await WithAsync((tokens, _) => tokens.FindAsync(TransferKind.Demo, workItem.Token))).ShouldNotBeNull();
+
+        var upload = await IssueAsync(Upload(SeedIds.Users.Joel, lifetime: Day));
+        (await FindAsync(ProjectTransferKind.DemoAssetUpload, upload.Token)).ShouldNotBeNull();
+        (await FindAsync(ProjectTransferKind.DemoAsset, upload.Token)).ShouldBeNull();
+        (await FindAsync(ProjectTransferKind.DemoAssetUpload, project.Token)).ShouldBeNull();
     }
 
     [Test]
