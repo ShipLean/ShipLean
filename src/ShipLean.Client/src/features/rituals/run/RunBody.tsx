@@ -26,26 +26,33 @@ export function RunBody({
   canManage: boolean;
 }) {
   const { run, session, question, closingMessage, nextDueLabel, actsAsName } = detail;
-  const waiting = run.state === 'needsInput' && question !== null;
-  const replying = useRunReply(project.id, ritualId, runId, waiting);
-  // The open question is the session's last elicitation; the question box shows it, so the list does not say it twice.
+  // The server takes an answer by adding a prompt activity (no signal) after the question and leaves the run in Needs input until
+  // the agent acts. So the open question is the session's last elicitation, and it is answered when such a prompt follows it
+  // (a stop prompt carries the signal `stop` and is not an answer). A waiting run whose log has no elicitation (the question
+  // comes from the read alone) is shown as it always was: the question and a box.
+  const log = session?.activities ?? [];
+  const needsInput = run.state === 'needsInput';
+  const openIndex = needsInput
+    ? log.findLastIndex((activity) => activity.type === 'elicitation')
+    : -1;
+  const open = openIndex < 0 ? undefined : log[openIndex];
+  const answered =
+    open !== undefined &&
+    log.slice(openIndex + 1).some((activity) => activity.type === 'prompt' && !activity.signal);
+  const waiting = needsInput && question !== null && !answered;
+  // The reply belongs to the session's last question, whatever state the run is in now, so a refusal and the text typed for
+  // it outlast the run's move to Working.
+  const lastQuestion = log.findLast((activity) => activity.type === 'elicitation');
+  const replying = useRunReply(project.id, ritualId, runId, lastQuestion?.id ?? 'no-question');
+  // The question box shows an open question, so the list leaves it out (by its id); an answered one stays in the list.
   const activities =
-    session === null || !waiting
-      ? session?.activities
-      : session.activities.filter(
-          (activity, index, all) =>
-            !(
-              index === all.length - 1 &&
-              activity.type === 'elicitation' &&
-              activity.body === question
-            ),
-        );
+    waiting && open !== undefined ? log.filter((activity) => activity.id !== open.id) : log;
 
   // The question shown, nothing else to list: leave out the empty body so it doesn't add a gap.
   const bodyIsEmpty =
     waiting &&
     session !== null &&
-    (activities ?? []).length === 0 &&
+    activities.length === 0 &&
     session.urls.length === 0 &&
     session.plan.length === 0 &&
     session.live;
@@ -84,26 +91,31 @@ export function RunBody({
         </p>
       ) : bodyIsEmpty ? null : (
         <SessionBody
-          session={{ ...session, activities: activities ?? session.activities }}
+          session={{ ...session, activities }}
           replyHint={false}
           showEnd={run.state !== 'completed'}
           showEmpty={!waiting}
         />
       )}
       {waiting ? (
-        <>
-          <div
-            data-testid={ids.runQuestion}
-            className="min-w-0 rounded-control border-l-2 border-l-caution bg-sunken px-2.5 py-2 whitespace-pre-wrap"
-          >
-            <b className="font-semibold">The agent asks:</b> {question}
-          </div>
-          <p className="m-0 text-ink-muted">
-            {nextDueLabel === null
-              ? 'New runs are skipped while this one waits.'
-              : `New runs are skipped while this one waits. Next due: ${nextDueLabel}.`}
-          </p>
-        </>
+        <div
+          data-testid={ids.runQuestion}
+          className="min-w-0 rounded-control border-l-2 border-l-caution bg-sunken px-2.5 py-2 whitespace-pre-wrap"
+        >
+          <b className="font-semibold">The agent asks:</b> {question}
+        </div>
+      ) : null}
+      {answered ? (
+        <p data-testid={ids.runAnswered} className="m-0 text-ink-muted">
+          Answer sent. The agent hasn&apos;t picked it up yet.
+        </p>
+      ) : null}
+      {waiting || answered ? (
+        <p className="m-0 text-ink-muted">
+          {nextDueLabel === null
+            ? 'New runs are skipped while this one waits.'
+            : `New runs are skipped while this one waits. Next due: ${nextDueLabel}.`}
+        </p>
       ) : null}
       {closingMessage === null ? null : (
         <section

@@ -25,6 +25,7 @@ export function RitualRunPanel({
   if (detail !== undefined) {
     return (
       <RunBody
+        key={runId}
         project={project}
         ritualId={ritualId}
         runId={runId}

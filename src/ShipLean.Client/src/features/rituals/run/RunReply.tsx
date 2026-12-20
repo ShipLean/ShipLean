@@ -2,29 +2,47 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useReplyToRun } from '../ritualQueries';
 import { ritualsTestIds as ids } from '../testIds';
 
-/** What an admin has typed for the run and where the answer stands. It lives above the box, so it outlasts the box. */
-export function useRunReply(projectId: string, ritualId: string, runId: string, waiting: boolean) {
-  const [text, setText] = useState('');
+/**
+ * What an admin has typed for the open question and where the answer stands. It lives above the box, so it outlasts the box.
+ * Both the text and the lock after Send belong to the question (the id of its elicitation), not to the run: a new question
+ * starts with an empty box that is on, also when its text equals the old one.
+ */
+export function useRunReply(
+  projectId: string,
+  ritualId: string,
+  runId: string,
+  questionKey: string,
+) {
+  const [draft, setDraft] = useState({ key: questionKey, text: '' });
+  const [sentFor, setSentFor] = useState<string | null>(null);
   const reply = useReplyToRun(projectId, ritualId, runId);
+  const text = draft.key === questionKey ? draft.text : '';
+  const setText = (value: string) => setDraft({ key: questionKey, text: value });
   // A second click lands before React shows isPending.
   const sending = useRef(false);
-  // The run moved on after it took the answer: the next question gets a box that is on again.
-  const { reset, isSuccess } = reply;
+  // A refusal belongs to the question it was for.
+  const { reset } = reply;
   useEffect(() => {
-    if (!waiting && isSuccess) reset();
-  }, [waiting, isSuccess, reset]);
+    reset();
+  }, [questionKey, reset]);
+  // Between the server taking the answer and the next read showing it (a prompt after the question), the box stays off.
+  const taken = sentFor === questionKey;
   const send = () => {
     const answer = text.trim();
-    if (answer === '' || reply.isPending || reply.isSuccess || sending.current) return;
+    if (answer === '' || reply.isPending || taken || sending.current) return;
     sending.current = true;
+    const key = questionKey;
     reply.mutate(answer, {
-      onSuccess: () => setText(''),
+      onSuccess: () => {
+        setSentFor(key);
+        setText('');
+      },
       onSettled: () => {
         sending.current = false;
       },
     });
   };
-  return { text, setText, reply, send };
+  return { text, setText, reply, send, taken };
 }
 
 export type RunReplyState = ReturnType<typeof useRunReply>;
@@ -41,8 +59,8 @@ export function RunReply({
   stopping: boolean;
   stopControl: ReactNode;
 }) {
-  const { text, setText, reply, send } = replying;
-  const off = reply.isPending || reply.isSuccess || stopping;
+  const { text, setText, reply, send, taken } = replying;
+  const off = reply.isPending || taken || stopping;
   return (
     <div className="flex min-w-0 items-start gap-2">
       <textarea
@@ -69,8 +87,8 @@ export function RunReply({
   );
 }
 
-// The server's words when it refused the answer (someone answered first, the run is no longer waiting). The run is read again,
-// so the box may be gone by now: the text stays, shown here so it isn't lost.
+// What stays on screen when the box is gone but the person had typed: the server's words when it refused the answer (someone
+// answered first), and the text itself, which is never lost. Also when someone else's answer took the box away.
 export function RunReplyRefusal({
   replying,
   waiting,
@@ -79,13 +97,19 @@ export function RunReplyRefusal({
   waiting: boolean;
 }) {
   const { reply, text } = replying;
-  if (!reply.isError) return null;
-  return (
+  const unsent = !waiting && text.trim() !== '';
+  if (!reply.isError && !unsent) return null;
+  const body = (
+    <>
+      {reply.isError ? <p className="m-0">{reply.error.message}</p> : null}
+      {unsent ? <p className="m-0 whitespace-pre-wrap text-ink-muted">Your reply: {text}</p> : null}
+    </>
+  );
+  return reply.isError ? (
     <div data-testid={ids.runActionError} role="alert" className="grid min-w-0 gap-1 text-alert">
-      <p className="m-0">{reply.error.message}</p>
-      {!waiting && text.trim() !== '' ? (
-        <p className="m-0 whitespace-pre-wrap text-ink-muted">Your reply: {text}</p>
-      ) : null}
+      {body}
     </div>
+  ) : (
+    <div className="grid min-w-0 gap-1">{body}</div>
   );
 }

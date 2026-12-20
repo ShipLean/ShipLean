@@ -4,7 +4,7 @@ import { agentPanelTestIds as agent } from '../../agentPanel/testIds';
 import { ritualsTestIds as ids } from '../testIds';
 
 // Stop, asked once in a dialog (a run can't be undone), then "Stopping…" in its place until the server says the run is over.
-// The Stop in the dialog carries the same test id: it is the only one inside the dialog.
+// The Stop in the dialog is runStopConfirm.
 export function RunStop({ stopping, onStop }: { stopping: boolean; onStop: () => void }) {
   const [asking, setAsking] = useState(false);
   if (stopping) {
@@ -31,7 +31,7 @@ export function RunStop({ stopping, onStop }: { stopping: boolean; onStop: () =>
           footer={
             <button
               type="button"
-              data-testid={ids.runStop}
+              data-testid={ids.runStopConfirm}
               className="btn-danger-ghost ml-auto"
               onClick={() => {
                 setAsking(false);

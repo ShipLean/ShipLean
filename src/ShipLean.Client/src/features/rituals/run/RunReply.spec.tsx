@@ -3,7 +3,14 @@ import type { Page } from 'playwright';
 import { ritualsTestIds as ids } from '../testIds';
 import { runHarnessIds } from './ct/harnessIds';
 import { RitualRunHarness } from './ct/RitualRunHarness';
-import { QUESTION, answerPrompt, elicitation, runDetails, waitingWith } from './ct/runFixtures';
+import {
+  QUESTION,
+  answerPrompt,
+  elicitation,
+  runDetails,
+  waitingWith,
+  withActivities,
+} from './ct/runFixtures';
 import { stubRun } from './ct/stubRun';
 
 // The reply box of a run that waits for an answer (design/screens/ritual-run-question.light.png): who has it, what Send does
@@ -92,7 +99,7 @@ test('RunReply_WhenSomeoneAnsweredFirst_ShouldShowTheServersMessageReloadTheRunA
 
   await box(page).fill('my answer');
   // By the time the refusal arrives the run is working; the run is read again and the text is not lost.
-  stub.setRun(runDetails.working);
+  stub.setRun(withActivities(runDetails.working, [first, answer]));
   await send(page).click();
 
   await expect(page.getByTestId(ids.runActionError)).toContainText(
