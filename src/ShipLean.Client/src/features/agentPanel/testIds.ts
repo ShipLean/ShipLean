@@ -1,6 +1,7 @@
 export const agentPanelTestIds = {
   panel: 'agent-panel',
   connection: 'agent-panel-connection',
+  current: 'agent-panel-current',
   state: 'agent-panel-state',
   started: 'agent-panel-started',
   lastActivity: 'agent-panel-last-activity',
