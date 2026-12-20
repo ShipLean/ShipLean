@@ -20,7 +20,7 @@ Uploading a file with the same name makes a new version. The live row is the new
 
 ## Opening a design
 
-A design opens in the existing viewer route, `/p/:key/design/mockups/:itemKey?file=<name>`: when the file is a design and review is on, the viewer shows the review page. There is no new route. The page reads `GET api/projects/{projectId}/design/reviews/{itemKey}`; the Feature strip and the Mock-ups list show each design with its open-comment count and the number of asks still to answer.
+A design opens in the existing viewer route, `/p/:key/design/mockups/:itemKey?file=<name>`: when the file is a design and review is on, the viewer shows the review page. There is no new route. The file's attachment address (`/p/:key/items/:itemKey/attachments/:attachmentId`), which a work item's side panel and shared links use, goes there too; with review off it shows the plain page. The page reads `GET api/projects/{projectId}/design/reviews/{itemKey}`; the Feature strip and the Mock-ups list show each design with its open-comment count and the number of asks still to answer.
 
 ## The frame and its policy
 

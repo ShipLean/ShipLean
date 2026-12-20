@@ -92,6 +92,17 @@ test('HtmlPage_WhenShown_ShouldKeepDownloadAndOpenInATab', async ({ mount, page 
   );
 });
 
+test('HtmlPage_WhenADesignAndReviewIsOff_ShouldStayOnThePlainPage', async ({ mount, page }) => {
+  await stubHtmlPage(page, {
+    status: 200,
+    body: { ...htmlView, attachment: { ...htmlView.attachment, design: true } },
+  });
+  const screen = await mount(<AttachmentHarness {...mountProps} />);
+
+  await expect(screen.getByTestId(designTestIds.mockupFrame)).toBeVisible();
+  await expect(screen.getByTestId(ids.htmlDownload)).toBeVisible();
+});
+
 test('HtmlPage_WhenTheFrameReadIsNotFound_ShouldShowTheUnavailableState', async ({
   mount,
   page,
