@@ -34,7 +34,7 @@ export function AssetsPanel({ project, assets, readOnly }: AssetsPanelProps) {
     <Panel
       title="Assets"
       testId={ids.demoAssetsPanel}
-      count={list.length}
+      count={list.length === 0 ? undefined : list.length}
       action={
         readOnly ? undefined : (
           <button
@@ -49,10 +49,12 @@ export function AssetsPanel({ project, assets, readOnly }: AssetsPanelProps) {
       }
     >
       {list.length === 0 ? (
-        <div className="grid gap-2 py-1.5 text-[length:var(--text-sm)]">
-          <p data-testid={ids.demoAssetsEmpty} className="text-ink-muted">
-            <strong className="block font-semibold text-ink">No assets yet.</strong> {EMPTY}
-          </p>
+        <div
+          data-testid={ids.demoAssetsEmpty}
+          className="grid gap-3 py-1.5 text-[length:var(--text-sm)]"
+        >
+          <strong className="font-semibold text-ink">No assets yet</strong>
+          <p className="text-ink-muted">{EMPTY}</p>
           {readOnly ? <p className="text-ink-muted">{MEMBER_LINE}</p> : null}
         </div>
       ) : (
@@ -83,7 +85,7 @@ export function AssetsPanel({ project, assets, readOnly }: AssetsPanelProps) {
                   if (asset.preview === 'audio') {
                     return (
                       <AudioAssetRow
-                        key={asset.id}
+                        key={`${asset.id}:${asset.contentUrl}`}
                         asset={asset}
                         playback={playback}
                         onEdit={onEdit}
@@ -93,7 +95,7 @@ export function AssetsPanel({ project, assets, readOnly }: AssetsPanelProps) {
                   if (asset.preview === 'video') {
                     return (
                       <ClipAssetRow
-                        key={asset.id}
+                        key={`${asset.id}:${asset.contentUrl}`}
                         asset={asset}
                         playback={playback}
                         onEdit={onEdit}

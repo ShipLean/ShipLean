@@ -10,8 +10,9 @@ const INTRO =
 const MEMBER_LINE = 'A project admin can add and change them.';
 const VOICES_LINE = 'A sprint demo uses one when its note names the presenter.';
 const LOGOS_LINE = 'More versions of the logo. Sprint demos use the one under Demo brand.';
+const EMPTY_TITLE = 'No assets yet';
 const EMPTY =
-  'No assets yet. Add the music, voices, logos, images, fonts and clips your videos reuse, and say when to use each one. Agents look here before they make a video.';
+  'Add the music, voices, logos, images, fonts and clips your videos reuse, and say when to use each one. Agents look here before they make a video.';
 
 const GROUPS = [
   ['Music', 2],
@@ -59,9 +60,13 @@ test('Row_WhenItHasANoteAndASource_ShouldShowEveryPart', async ({ mount, page })
   await expect(bed.getByTestId(ids.demoAssetNoNote)).toHaveCount(0);
   const download = bed.getByTestId(ids.demoAssetDownload);
   await expect(download).toHaveText('Download');
+  await expect(download).toHaveAccessibleName(`Download ${assets.assets[0].name}`);
   await expect(download).toHaveAttribute('href', assets.assets[0].contentUrl);
   await expect(download).toHaveAttribute('download', 'ship-it-lean.mp3');
   await expect(bed.getByTestId(ids.demoAssetEdit)).toHaveText('Edit');
+  await expect(bed.getByTestId(ids.demoAssetEdit)).toHaveAccessibleName(
+    `Edit ${assets.assets[0].name}`,
+  );
 });
 
 test('Row_WhenItHasNoSource_ShouldSayNoSourceNoted', async ({ mount, page }) => {
@@ -134,21 +139,31 @@ test('Panel_WhenMember_ShouldHideAddAndEditAndExplainWhoCanChangeThem', async ({
   await expect(page.getByTestId(ids.demoAssetEdit)).toHaveCount(0);
 });
 
-test('Panel_WhenEmptyForAnAdmin_ShouldSayWhatToAddAndOfferAdd', async ({ mount, page }) => {
+test('Panel_WhenEmptyForAnAdmin_ShouldTitleItWithoutACountAndOfferAdd', async ({ mount, page }) => {
   await mount(
     <AssetsPanel project={adminProject} assets={{ ...assets, assets: [] }} readOnly={false} />,
   );
 
-  await expect(page.getByTestId(ids.demoAssetsEmpty)).toHaveText(EMPTY);
+  const empty = page.getByTestId(ids.demoAssetsEmpty);
+  await expect(empty).toContainText(EMPTY);
+  await expect(empty).toHaveText(new RegExp(`^${EMPTY_TITLE}(?!\\.)`));
+  // The header has the title and the button, and no count; the body has the title on its own and the text.
+  await expect(page.getByTestId(ids.demoAssetsPanel)).toHaveText(
+    `AssetsAdd asset${EMPTY_TITLE}${EMPTY}`,
+  );
   await expect(page.getByTestId(ids.demoAssetsAdd)).toBeVisible();
   await expect(page.getByTestId(ids.demoAssetGroup)).toHaveCount(0);
 });
 
-test('Panel_WhenEmptyForAMember_ShouldSayTheSameWithoutAdd', async ({ mount, page }) => {
+test('Panel_WhenEmptyForAMember_ShouldSayTheSameWithoutAddAndWithTheMemberLine', async ({
+  mount,
+  page,
+}) => {
   await mount(<AssetsPanel project={memberProject} assets={{ ...assets, assets: [] }} readOnly />);
 
-  await expect(page.getByTestId(ids.demoAssetsEmpty)).toHaveText(EMPTY);
-  await expect(page.getByTestId(ids.demoAssetsPanel)).toContainText(MEMBER_LINE);
+  await expect(page.getByTestId(ids.demoAssetsPanel)).toHaveText(
+    `Assets${EMPTY_TITLE}${EMPTY}${MEMBER_LINE}`,
+  );
   await expect(page.getByTestId(ids.demoAssetsAdd)).toHaveCount(0);
 });
 
@@ -176,3 +191,31 @@ test('Panel_WhenEditIsPressed_ShouldOpenTheDialogForThatAssetAndCloseAgain', asy
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });
+
+// Text with no spaces in it, as people type: a file name, a note and a source. Nothing may push the panel wider.
+const longText = {
+  ...assets.assets[0],
+  fileName: `${'f'.repeat(120)}.mp3`,
+  whenToUse: 'N'.repeat(500),
+  source: 'S'.repeat(300),
+};
+for (const width of [1000, 900, 390]) {
+  test(`Row_WhenTheTextHasNoSpacesAt${width}_ShouldWrapInsideThePanel`, async ({ mount, page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await stubAssetFiles(page);
+    const list = { ...assets, assets: [longText, ...assets.assets.slice(1)] };
+    await mount(<AssetsPanel project={adminProject} assets={list} readOnly={false} />);
+    const row = page.getByTestId(ids.demoAssetRow).nth(0);
+    await expect(row).toContainText('N'.repeat(500));
+    await expect(row.getByTestId(ids.demoAssetDownload)).toBeVisible();
+
+    const panel = page.getByTestId(ids.demoAssetsPanel);
+    const sizes = await panel.evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+    }));
+    expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+    const [rowBox, panelBox] = [(await row.boundingBox())!, (await panel.boundingBox())!];
+    expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width + 0.5);
+  });
+}

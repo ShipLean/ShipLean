@@ -21,6 +21,15 @@ export function useAudioPlayback(assetId: string, { playingId, setPlayingId }: P
     return () => element?.pause();
   }, []);
 
+  // The file can't be played, or went bad on the way: drop the player and give the turn up.
+  const fail = () => {
+    audio.current?.pause();
+    setPlaying(false);
+    setStarted(false);
+    setFailed(true);
+    if (playingId === assetId) setPlayingId(null);
+  };
+
   const toggle = () => {
     const element = audio.current;
     if (element === null) return;
@@ -28,9 +37,11 @@ export function useAudioPlayback(assetId: string, { playingId, setPlayingId }: P
       element.pause();
       return;
     }
+    // Take the turn now: a sound that is still starting must not play behind a clip or another sound.
+    setPlayingId(assetId);
     element.play().catch((error: unknown) => {
       // A pause while it was starting is not a failure; a file the browser can't decode is.
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setFailed(true);
+      if (!(error instanceof DOMException && error.name === 'AbortError')) fail();
     });
   };
 
@@ -52,10 +63,11 @@ export function useAudioPlayback(assetId: string, { playingId, setPlayingId }: P
       if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration);
     },
     onTimeUpdate: (event) => setTime(event.currentTarget.currentTime),
-    onPlay: () => {
+    onPlay: (event) => {
+      // The event is queued when play() is asked for: a sound that was stopped since is not playing.
+      if (event.currentTarget.paused) return;
       setPlaying(true);
       setStarted(true);
-      setPlayingId(assetId);
     },
     onPause: () => setPlaying(false),
     onEnded: (event) => {
@@ -65,7 +77,7 @@ export function useAudioPlayback(assetId: string, { playingId, setPlayingId }: P
       setStarted(false);
       setPlayingId(null);
     },
-    onError: () => setFailed(true),
+    onError: fail,
   };
 
   return [audio, { events, duration, time, playing, started, failed, toggle, seek }] as const;

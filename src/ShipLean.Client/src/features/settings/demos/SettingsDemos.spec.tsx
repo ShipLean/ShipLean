@@ -132,12 +132,12 @@ test('AssetsPanel_ShouldShowItsTitleAndHowManyAssetsThereAre', async ({ mount, p
 
   const panel = page.getByTestId(ids.demoAssetsPanel);
   await expect(panel.getByRole('heading', { name: 'Assets' })).toBeVisible();
-  await expect(panel.locator('header')).toHaveText('Assets8');
+  await expect(panel.locator('header')).toHaveText('Assets8Add asset');
 });
 
 test('AssetsPanel_WhenMember_ShouldStillShow', async ({ mount, page }) => {
   await page.route('**/api/projects/*/demo-settings', (route) => route.fulfill({ json: settings }));
   await mount(<SettingsDemos project={{ ...project, role: 'member' } as ProjectDto} />);
 
-  await expect(page.getByTestId(ids.demoAssetsPanel).locator('header')).toHaveText('Assets0');
+  await expect(page.getByTestId(ids.demoAssetsPanel).locator('header')).toHaveText('Assets');
 });

@@ -38,7 +38,7 @@ export function AssetRowLayout({
         </div>
         {underName}
       </div>
-      <div className="leading-[1.45] touch:col-span-full">
+      <div className="min-w-0 leading-[1.45] [overflow-wrap:anywhere] touch:col-span-full">
         {asset.whenToUse === null ? (
           <>
             <span data-testid={ids.demoAssetNoNote} className="font-medium text-caution">
@@ -57,6 +57,7 @@ export function AssetRowLayout({
         <a
           data-testid={ids.demoAssetDownload}
           className="btn touch:flex-1"
+          aria-label={`Download ${asset.name}`}
           href={asset.contentUrl}
           download={asset.fileName}
         >
@@ -66,6 +67,7 @@ export function AssetRowLayout({
           <button
             type="button"
             data-testid={ids.demoAssetEdit}
+            aria-label={`Edit ${asset.name}`}
             className="btn touch:flex-1"
             onClick={onEdit}
           >

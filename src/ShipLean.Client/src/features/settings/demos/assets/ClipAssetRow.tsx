@@ -34,7 +34,7 @@ export function ClipAssetRow({
             disabled={failed}
             onClick={() => {
               // A sound that is playing gives way to the clip.
-              playback.setPlayingId(null);
+              playback.setPlayingId(asset.id);
               setOpen(true);
             }}
           >
@@ -86,6 +86,7 @@ function ClipDialog({ asset, onClose }: { asset: DemoAssetDto; onClose: () => vo
       <video
         ref={video}
         data-testid={ids.demoAssetVideo}
+        aria-label={asset.name}
         src={asset.contentUrl}
         controls
         autoPlay

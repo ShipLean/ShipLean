@@ -44,20 +44,33 @@ function answerRange(route: Route, bytes: Buffer, contentType: string) {
 
 /**
  * Answers every asset content request a panel makes: sound for the audio and video previews (a browser plays a WAV in
- * either element), a picture for the rest. `brokenIds` get bytes no browser can play, so their element fails to load.
+ * either element), a picture for the rest. A url that contains one of `brokenUrls` gets bytes no browser can play, so
+ * its element fails to load; a url that contains a key of `secondsByUrl` gets a sound of that length.
  */
 export async function stubAssetFiles(
   page: Page,
-  options: { seconds?: number; brokenIds?: string[] } = {},
+  options: {
+    seconds?: number;
+    brokenUrls?: string[];
+    secondsByUrl?: Record<string, number>;
+  } = {},
 ) {
-  const wav = silentWav(options.seconds ?? 3);
+  const wavs = new Map<number, Buffer>();
+  const wavOf = (seconds: number) => {
+    if (!wavs.has(seconds)) wavs.set(seconds, silentWav(seconds));
+    return wavs.get(seconds)!;
+  };
   await page.route('**/demo-assets/*/content*', (route) => {
-    const id = /demo-assets\/([^/]+)\/content/.exec(route.request().url())?.[1] ?? '';
+    const url = route.request().url();
+    const id = /demo-assets\/([^/]+)\/content/.exec(url)?.[1] ?? '';
     const preview = assets.assets.find((asset) => asset.id === id)?.preview;
-    if (options.brokenIds?.includes(id) === true) {
+    if (options.brokenUrls?.some((part) => url.includes(part)) === true) {
       return route.fulfill({ body: 'not a sound', contentType: 'audio/mpeg' });
     }
-    if (preview === 'audio' || preview === 'video') return answerRange(route, wav, 'audio/wav');
+    if (preview === 'audio' || preview === 'video') {
+      const own = Object.entries(options.secondsByUrl ?? {}).find(([part]) => url.includes(part));
+      return answerRange(route, wavOf(own?.[1] ?? options.seconds ?? 3), 'audio/wav');
+    }
     return route.fulfill({ body: PICTURE, contentType: 'image/svg+xml' });
   });
 }
