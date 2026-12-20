@@ -53,6 +53,7 @@ export const endedSession = (
   endDetail: null,
   runLog: null,
   deliveries: [],
+  usage: null,
   ...extra,
 });
 
