@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Rituals;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
@@ -592,5 +593,119 @@ public class RitualAdminApiTests : ApiFixture
         using var response = await Api.ActingAs(TestUser.Priya).PutJsonAsync(Url(project.ProjectId, $"/{id}"), Body(prompt: string.Empty));
 
         (response.StatusCode, await StoredAsync(id)).ShouldBe((HttpStatusCode.BadRequest, before));
+    }
+
+    private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(20);
+
+    // Polls the server (each poll is a round trip, no sleep) until a backend of this database waits on a lock in a statement about a ritual,
+    // or the request ends, or the time is up.
+    private async Task WaitUntilBlockedOrFinishedAsync(Task request)
+    {
+        using var timeout = new CancellationTokenSource(LockTimeout);
+        await using var connection = await OpenDatabaseAsync();
+        while (!request.IsCompleted && !timeout.IsCancellationRequested)
+        {
+            var waiting = await connection.QuerySingleAsync<int>(
+                "SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%ritual%'");
+            if (waiting > 0)
+            {
+                return;
+            }
+
+            await Task.Yield();
+        }
+    }
+
+    private List<RitualChanged> Changes(Guid projectId, out IDisposable subscription)
+    {
+        var seen = new List<RitualChanged>();
+        subscription = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(projectId, e =>
+        {
+            if (e is RitualChanged changed)
+            {
+                lock (seen)
+                {
+                    seen.Add(changed);
+                }
+            }
+
+            return Task.CompletedTask;
+        });
+        return seen;
+    }
+
+    [Test]
+    public async Task Update_WhenTheSchedulerHoldsTheRow_ShouldWaitAndKeepTheDueTimeTheSchedulerWrote()
+    {
+        var project = await ArrangeAsync();
+        var id = await SeedAsync(project.ProjectId);
+        var later = await LaterAsync();
+        var committed = false;
+        await using var scheduler = await OpenDatabaseAsync();
+        await using var transaction = await scheduler.BeginTransactionAsync();
+        try
+        {
+            await scheduler.ExecuteAsync("SELECT 1 FROM ritual WHERE id = @id FOR UPDATE", new { id }, transaction);
+            await scheduler.ExecuteAsync("UPDATE ritual SET next_due_at = @later WHERE id = @id", new { id, later }, transaction);
+
+            var put = Api.PutJsonAsync(Url(project.ProjectId, $"/{id}"), Body(prompt: "A new prompt."));
+            await WaitUntilBlockedOrFinishedAsync(put);
+
+            put.IsCompleted.ShouldBeFalse("the edit must wait for the scheduler's row lock");
+            await transaction.CommitAsync();
+            committed = true;
+            using var response = await put;
+
+            var stored = await StoredAsync(id);
+            (response.StatusCode, stored.NextDueAt, stored.Prompt).ShouldBe((HttpStatusCode.NoContent, later, "A new prompt."));
+        }
+        finally
+        {
+            if (!committed)
+            {
+                await transaction.RollbackAsync();
+            }
+        }
+    }
+
+    [Test]
+    public async Task SetEnabled_WhenTheSchedulerSwitchedItOffWhileWaiting_ShouldChangeNothingAndPublishNothing()
+    {
+        var project = await ArrangeAsync();
+        var id = await SeedAsync(project.ProjectId);
+        var changes = Changes(project.ProjectId, out var subscription);
+        var committed = false;
+        await using var scheduler = await OpenDatabaseAsync();
+        await using var transaction = await scheduler.BeginTransactionAsync();
+        try
+        {
+            await scheduler.ExecuteAsync("SELECT 1 FROM ritual WHERE id = @id FOR UPDATE", new { id }, transaction);
+            await scheduler.ExecuteAsync("UPDATE ritual SET enabled = false, next_due_at = NULL WHERE id = @id", new { id }, transaction);
+
+            var put = Api.PutJsonAsync(Url(project.ProjectId, $"/{id}/enabled"), new JsonObject { ["enabled"] = false });
+            await WaitUntilBlockedOrFinishedAsync(put);
+
+            put.IsCompleted.ShouldBeFalse("the switch must wait for the scheduler's row lock");
+            await transaction.CommitAsync();
+            committed = true;
+            using var response = await put;
+
+            var stored = await StoredAsync(id);
+            int published;
+            lock (changes)
+            {
+                published = changes.Count;
+            }
+
+            (response.StatusCode, stored.Enabled, stored.NextDueAt, published).ShouldBe((HttpStatusCode.NoContent, false, null, 0));
+        }
+        finally
+        {
+            subscription.Dispose();
+            if (!committed)
+            {
+                await transaction.RollbackAsync();
+            }
+        }
     }
 }
