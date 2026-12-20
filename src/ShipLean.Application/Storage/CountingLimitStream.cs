@@ -1,10 +1,10 @@
 using ShipLean.Contracts.Errors;
 
-namespace ShipLean.Application.Features.WorkItemDetails.Attachments;
+namespace ShipLean.Application.Storage;
 
 // Reads the inner stream and throws ApiException.Validation as soon as more than the limit has been read, so an oversize
 // file is never stored and a hostile source cannot fill the disk.
-internal sealed class CountingLimitStream(Stream inner, long maxBytes) : ForwardOnlyStream
+internal sealed class CountingLimitStream(Stream inner, long maxBytes, string noun = "An attachment", string? field = null) : ForwardOnlyStream
 {
     private long _read;
 
@@ -19,7 +19,8 @@ internal sealed class CountingLimitStream(Stream inner, long maxBytes) : Forward
         _read += read;
         if (_read > maxBytes)
         {
-            throw ApiException.Validation($"An attachment can be at most {maxBytes / (1024 * 1024)} MB.");
+            var message = $"{noun} can be at most {maxBytes / (1024 * 1024)} MB.";
+            throw field is null ? ApiException.Validation(message) : ApiException.Validation(message, field);
         }
 
         return read;

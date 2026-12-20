@@ -1,7 +1,7 @@
 using ShipLean.Application.Uploads;
 using ShipLean.Contracts.Errors;
 
-namespace ShipLean.Application.Features.WorkItemDetails.Attachments;
+namespace ShipLean.Application.Storage;
 
 // Reads the part of a multipart body that holds the file and turns a body that ends early into a validation error. Only reads
 // are wrapped: a failure while the store writes the bytes is not the sender's mistake and passes through.
