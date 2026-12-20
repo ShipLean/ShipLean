@@ -35,15 +35,12 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
         var baseUrl = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
             "SELECT base_url FROM instance_settings", transaction: transaction, cancellationToken: cancellationToken));
         var ritual = new AgentRitualInput(
-            facts.RitualId.ToString(), facts.Name, project.Key, facts.RunId.ToString(), facts.ScheduledFor, RitualRunUrl(baseUrl, project.Key, facts.RitualId, facts.RunId));
+            facts.RitualId.ToString(), facts.Name, project.Key, facts.RunId.ToString(), facts.ScheduledFor,
+            McpOpenUrls.RitualRun(string.IsNullOrWhiteSpace(baseUrl) ? string.Empty : baseUrl, project.Key, facts.RitualId, facts.RunId));
         return new AgentContextInput(
             facts.SessionId.ToString(), facts.ConnectionId.ToString(), facts.CreatedAt, creator, project, new AgentRepositoryInput(facts.RepoUrl, facts.BaseBranch),
             null, null, null, [], null, facts.Guidance, Mode: AgentSessionMode.Ritual, Ritual: ritual);
     }
-
-    // TODO: McpOpenUrls.RitualRun(baseUrl, projectKey, ritualId, runId) replaces this once the client skeleton's address helper is on this branch.
-    private static string RitualRunUrl(string? baseUrl, string projectKey, Guid ritualId, Guid runId)
-        => $"{(string.IsNullOrWhiteSpace(baseUrl) ? string.Empty : baseUrl.TrimEnd('/'))}/p/{Uri.EscapeDataString(projectKey)}/rituals/{ritualId}?run={runId}";
 
     public async Task<AgentContextInput> LoadAsync(
         Guid workItemId, Guid sessionId, DateTimeOffset createdAt, Guid connectionId, Guid creatorId, AgentRepositoryInput repository, string? guidance, CancellationToken cancellationToken)

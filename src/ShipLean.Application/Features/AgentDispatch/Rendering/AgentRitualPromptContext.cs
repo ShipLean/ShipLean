@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Text;
+using ShipLean.Core;
 
 namespace ShipLean.Application.Features.AgentDispatch.Rendering;
 
@@ -13,7 +13,7 @@ internal static class AgentRitualPromptContext
         xml.Append("<ritual project=\"").Append(AgentXml.Escape(project.Key)).Append("\" name=\"").Append(AgentXml.Escape(ritual.Name)).Append('"');
         if (ritual.ScheduledFor is { } at)
         {
-            xml.Append(" scheduled-for=\"").Append(at.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)).Append('"');
+            xml.Append(" scheduled-for=\"").Append(DisplayDate.Format(at)).Append('"');
         }
 
         return xml.Append(" />").ToString();
