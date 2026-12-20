@@ -1,6 +1,7 @@
 // The sprint demo, its project settings, brand and YouTube wire shapes, and every demo route. C#: ShipLean.Contracts.Demos.
 // Round-tripped by demos.test.ts over TestSupport/DtoFixtures/demos. Labels are made by the server; the client formats nothing.
 import { api, sendForm } from './client';
+import { sendFormWithProgress, type UploadOptions } from './upload';
 import type { AgentStartBlock } from './agentSessions';
 import type { StateRef, WorkItemTypeId } from './refs';
 
@@ -141,12 +142,62 @@ export interface YouTubeProjectDto {
   refusal: string | null;
 }
 
+export const DEMO_ASSET_KINDS = [
+  'music',
+  'voice',
+  'logo',
+  'image',
+  'font',
+  'clip',
+  'other',
+] as const;
+export type DemoAssetKind = (typeof DEMO_ASSET_KINDS)[number];
+
+/** What a browser can do with the stored type. */
+export const DEMO_ASSET_PREVIEWS = ['audio', 'video', 'image', 'none'] as const;
+export type DemoAssetPreview = (typeof DEMO_ASSET_PREVIEWS)[number];
+
+/** One demo asset: a file with a name, a kind, a note on when to use it and a source. */
+export interface DemoAssetDto {
+  id: string;
+  name: string;
+  kind: DemoAssetKind;
+  whenToUse: string | null;
+  source: string | null;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  /** About the current file, made by the server ("added Fri 11 Dec 2026 by Priya Shah"). */
+  addedLabel: string;
+  preview: DemoAssetPreview;
+  /** `/api/projects/{id}/demo-assets/{assetId}/content?v={fileId}`. */
+  contentUrl: string;
+}
+
+/** Ordered by kind as DEMO_ASSET_KINDS lists them, then by name. */
+export interface DemoAssetsDto {
+  maxBytes: number;
+  assets: DemoAssetDto[];
+}
+
+/** What the Add and Edit dialogs send. `file` is the last part of the form; without it an edit keeps the file. */
+export interface DemoAssetForm {
+  name: string;
+  kind: DemoAssetKind;
+  whenToUse: string;
+  source: string;
+  file?: File;
+}
+
+export type { UploadOptions };
+
 export interface ProjectDemoSettingsDto {
   automatic: boolean;
   environment: string;
   agentCheck: DemoAgentCheckDto;
   brand: ProjectDemoBrandDto;
   youTube: YouTubeProjectDto;
+  assets: DemoAssetsDto;
 }
 
 export interface ProjectDemoSettingsPut {
@@ -237,3 +288,44 @@ export const checkYouTube = (projectId: string, request: YouTubeCheckRequest) =>
   api.post<YouTubeProjectDto>(`/api/projects/${projectId}/youtube/check`, request);
 export const disconnectYouTube = (projectId: string) =>
   api.post<YouTubeDisconnectDto>(`/api/projects/${projectId}/youtube/disconnect`);
+
+const assetsPath = (projectId: string) => `/api/projects/${projectId}/demo-assets`;
+
+// The parts go in the order the server reads them: the fields first, the file last.
+function assetForm(form: DemoAssetForm): FormData {
+  const data = new FormData();
+  data.append('name', form.name);
+  data.append('kind', form.kind);
+  data.append('whenToUse', form.whenToUse);
+  data.append('source', form.source);
+  if (form.file !== undefined) data.append('file', form.file, form.file.name);
+  return data;
+}
+
+const ASSET_TOO_LARGE = 'That file is too large to upload. Pick a smaller one';
+
+export const addDemoAsset = (projectId: string, form: DemoAssetForm, options?: UploadOptions) =>
+  sendFormWithProgress<DemoAssetsDto>(
+    'POST',
+    assetsPath(projectId),
+    assetForm(form),
+    ASSET_TOO_LARGE,
+    options,
+  );
+export const editDemoAsset = (
+  projectId: string,
+  assetId: string,
+  form: DemoAssetForm,
+  options?: UploadOptions,
+) =>
+  sendFormWithProgress<DemoAssetsDto>(
+    'PUT',
+    `${assetsPath(projectId)}/${assetId}`,
+    assetForm(form),
+    ASSET_TOO_LARGE,
+    options,
+  );
+export const removeDemoAsset = (projectId: string, assetId: string) =>
+  api.delete<DemoAssetsDto>(`${assetsPath(projectId)}/${assetId}`);
+export const restoreDemoAsset = (projectId: string, assetId: string) =>
+  api.post<DemoAssetsDto>(`${assetsPath(projectId)}/${assetId}/restore`);

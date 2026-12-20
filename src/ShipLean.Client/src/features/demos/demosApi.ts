@@ -3,21 +3,28 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  addDemoAsset,
   checkYouTube,
   createSprintDemo,
   disconnectYouTube,
+  editDemoAsset,
   fetchDemoSettings,
   fetchSprintDemo,
+  removeDemoAsset,
   removeDemoLogo,
+  restoreDemoAsset,
   retryYouTube,
   saveDemoSettings,
   saveDemoTokens,
   startYouTube,
   uploadDemoLogo,
+  type DemoAssetForm,
+  type DemoAssetsDto,
   type DemoTokensPut,
   type ProjectDemoSettingsDto,
   type ProjectDemoSettingsPut,
   type SprintDemoDto,
+  type UploadOptions,
   type YouTubeCheckRequest,
   type YouTubeDisconnectDto,
   type YouTubeProjectDto,
@@ -140,3 +147,44 @@ export const useCheckYouTube = (projectId: string) =>
   useYouTubeWrite<YouTubeCheckRequest, YouTubeProjectDto>(projectId, checkYouTube);
 export const useDisconnectYouTube = (projectId: string) =>
   useYouTubeWrite<void, YouTubeDisconnectDto>(projectId, (id) => disconnectYouTube(id));
+
+// The asset writes answer the whole list: fold it into the cached settings. An upload can be cancelled, and its last
+// byte may have arrived before the cancel did: after a cancel the settings are read again, whether or not it was kept.
+function useAssetsWrite<V>(
+  projectId: string,
+  write: (projectId: string, variables: V) => Promise<DemoAssetsDto>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: V) => write(projectId, variables),
+    onSuccess: (assets) =>
+      queryClient.setQueryData<ProjectDemoSettingsDto>(demoSettingsKey(projectId), (settings) =>
+        settings === undefined ? settings : { ...settings, assets },
+      ),
+    onSettled: (_assets, error) =>
+      error?.name === 'AbortError'
+        ? queryClient.invalidateQueries({ queryKey: demoSettingsKey(projectId) })
+        : undefined,
+  });
+}
+
+export interface AssetUpload {
+  form: DemoAssetForm;
+  options?: UploadOptions;
+}
+export interface AssetEditUpload extends AssetUpload {
+  assetId: string;
+}
+
+export const useAddDemoAsset = (projectId: string) =>
+  useAssetsWrite<AssetUpload>(projectId, (id, { form, options }) =>
+    addDemoAsset(id, form, options),
+  );
+export const useEditDemoAsset = (projectId: string) =>
+  useAssetsWrite<AssetEditUpload>(projectId, (id, { assetId, form, options }) =>
+    editDemoAsset(id, assetId, form, options),
+  );
+export const useRemoveDemoAsset = (projectId: string) =>
+  useAssetsWrite<string>(projectId, removeDemoAsset);
+export const useRestoreDemoAsset = (projectId: string) =>
+  useAssetsWrite<string>(projectId, restoreDemoAsset);
