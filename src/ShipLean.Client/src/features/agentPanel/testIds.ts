@@ -28,4 +28,6 @@ export const agentPanelTestIds = {
   sessionDeliveryOutcome: 'agent-panel-session-delivery-outcome',
   sessionDeliveriesToggle: 'agent-panel-session-deliveries-toggle',
   startWarning: 'agent-panel-start-warning',
+  retry: 'agent-panel-retry',
+  retryNote: 'agent-panel-retry-note',
 } as const;
