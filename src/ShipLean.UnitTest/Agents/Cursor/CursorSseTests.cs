@@ -182,7 +182,7 @@ public class CursorSseTests
         var task = CollectNowAsync(handler, CancellationToken.None);
         await blocked.Task;
 
-        _time.Advance(CursorAgentsHttpApi.IdleTimeout);
+        _time.Advance(TimeSpan.FromSeconds(90));
         await DriveAsync(task, CursorAgentsHttpApi.ReconnectDelay);
         var events = await task;
 
