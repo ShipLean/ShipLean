@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { RitualSchedule, RitualSchedulePreviewDto } from '@shiplean/core/api/rituals';
@@ -26,7 +26,10 @@ const { useSchedulePreview } = await import('./useSchedulePreview');
 
 const first = ritualFixtures.form.ritual!.schedule;
 const second: RitualSchedule = { ...first, time: '09:30' };
-const secondAnswer: RitualSchedulePreviewDto = { ...ritualFixtures.preview, text: 'Weekdays at 09:30' };
+const secondAnswer: RitualSchedulePreviewDto = {
+  ...ritualFixtures.preview,
+  text: 'Weekdays at 09:30',
+};
 const failure: RitualSchedulePreviewDto = {
   error: 'Runs must be at least 1 hour apart.',
   cron: null,
@@ -36,13 +39,14 @@ const failure: RitualSchedulePreviewDto = {
 
 let root: Root;
 const queryClient = new QueryClient();
-let latest: ReturnType<typeof useSchedulePreview>;
-let retry: () => void;
+const seen: { value?: ReturnType<typeof useSchedulePreview> } = {};
+const latest = () => seen.value!;
 
 function Probe({ schedule }: { schedule: RitualSchedule }) {
   const preview = useSchedulePreview('p1', schedule);
-  latest = preview;
-  retry = preview.retry;
+  useEffect(() => {
+    seen.value = preview;
+  });
   return null;
 }
 
@@ -91,7 +95,7 @@ test('useSchedulePreview_WhenAnAnswerComesBackAfterANewChange_ShouldIgnoreIt', a
   await act(async () => calls[1].resolve(secondAnswer));
   await act(async () => calls[0].resolve(ritualFixtures.preview));
 
-  expect(latest.preview?.text).toBe('Weekdays at 09:30');
+  expect(latest().preview?.text).toBe('Weekdays at 09:30');
 });
 
 test('useSchedulePreview_WhenTheNextAnswerIsPending_ShouldKeepTheLastGoodPreview', async () => {
@@ -101,8 +105,8 @@ test('useSchedulePreview_WhenTheNextAnswerIsPending_ShouldKeepTheLastGoodPreview
   await show(second);
   await wait(300);
 
-  expect(latest.loading).toBe(true);
-  expect(latest.preview?.text).toBe('Weekdays at 02:00');
+  expect(latest().loading).toBe(true);
+  expect(latest().preview?.text).toBe('Weekdays at 02:00');
 });
 
 test('useSchedulePreview_WhenTheAnswerIsAnError_ShouldGiveTheErrorAndNoPreview', async () => {
@@ -113,9 +117,9 @@ test('useSchedulePreview_WhenTheAnswerIsAnError_ShouldGiveTheErrorAndNoPreview',
   await wait(300);
   await act(async () => calls[1].resolve(failure));
 
-  expect(latest.error).toBe('Runs must be at least 1 hour apart.');
-  expect(latest.preview).toBeNull();
-  expect(latest.failed).toBe(false);
+  expect(latest().error).toBe('Runs must be at least 1 hour apart.');
+  expect(latest().preview).toBeNull();
+  expect(latest().failed).toBe(false);
 });
 
 test('useSchedulePreview_WhenTheRequestFails_ShouldMarkItFailedKeepThePreviewAndAskAgainOnRetry', async () => {
@@ -126,10 +130,10 @@ test('useSchedulePreview_WhenTheRequestFails_ShouldMarkItFailedKeepThePreviewAnd
   await wait(300);
   await act(async () => calls[1].reject());
 
-  expect(latest.failed).toBe(true);
-  expect(latest.error).toBeNull();
+  expect(latest().failed).toBe(true);
+  expect(latest().error).toBeNull();
 
-  await act(async () => retry());
+  await act(async () => latest().retry());
   await wait(300);
   expect(calls).toHaveLength(3);
   expect(calls[2].schedule).toEqual(second);
