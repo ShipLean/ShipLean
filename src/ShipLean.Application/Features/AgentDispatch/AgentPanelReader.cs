@@ -26,7 +26,7 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
             """
             SELECT s.id, c.name AS connectionName, s.connection_id AS connectionId, s.state, s.stop_requested_at AS stopRequestedAt, s.created_at AS startedAt,
                    s.last_activity_at AS lastActivityAt, s.ended_at AS endedAt, s.external_urls::text AS urls, s.plan::text AS plan,
-                   s.end_reason AS endReason, s.end_detail AS endDetail, f.id AS runLogId, f.name AS runLogName, f.size_bytes AS runLogSizeBytes
+                   s.end_reason AS endReason, s.end_detail AS endDetail, f.id AS runLogId, f.name AS runLogName, f.size_bytes AS runLogSizeBytes, s.usage::text AS usage
             FROM agent_session s JOIN agent_connection c ON c.id = s.connection_id
             LEFT JOIN attachment f ON f.id = s.run_log_attachment_id AND f.archived_at IS NULL
             WHERE s.work_item_id = @workItemId AND s.mode <> 'design'
@@ -87,13 +87,14 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
             end.EndText,
             end.EndDetail,
             end.RunLog,
-            end.ShowDeliveries ? deliveries : []);
+            end.ShowDeliveries ? deliveries : [],
+            session.Usage is null ? null : JsonSerializer.Deserialize<AgentUsageDto>(session.Usage, Json));
     }
 
     private sealed record SessionRow(
         Guid Id, string ConnectionName, Guid ConnectionId, string State, DateTimeOffset? StopRequestedAt, DateTimeOffset StartedAt,
         DateTimeOffset LastActivityAt, DateTimeOffset? EndedAt, string Urls, string Plan, string? EndReason, string? EndDetail,
-        Guid? RunLogId, string? RunLogName, long? RunLogSizeBytes);
+        Guid? RunLogId, string? RunLogName, long? RunLogSizeBytes, string? Usage);
 
     private sealed record ActivityRow(
         Guid SessionId, Guid Id, string Type, string? Body, string? Action, string? Parameter, string? Result,

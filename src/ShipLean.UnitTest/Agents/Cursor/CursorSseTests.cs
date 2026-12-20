@@ -63,7 +63,7 @@ public class CursorSseTests
 
         var events = await CollectAsync(handler);
 
-        events.ShouldBe([new CursorRunEvent("thought", "one", null), new CursorRunEvent("status", null, "FINISHED")]);
+        events.ShouldBe([new CursorRunEvent("thought", "one", null, "7"), new CursorRunEvent("status", null, "FINISHED", "8")]);
         handler.Requests.Count.ShouldBe(2);
         handler.Requests[0].LastEventId.ShouldBeNull();
         handler.Requests[1].LastEventId.ShouldBe("7");
@@ -141,7 +141,7 @@ public class CursorSseTests
 
         var events = await CollectAsync(handler);
 
-        events.ShouldBe([new CursorRunEvent("thought", "one", null), new CursorRunEvent("status", null, "FINISHED")]);
+        events.ShouldBe([new CursorRunEvent("thought", "one", null, "7"), new CursorRunEvent("status", null, "FINISHED")]);
         handler.Requests.Select(r => r.Path).ShouldBe([StreamPath, RunPath, StreamPath]);
         handler.Requests[2].LastEventId.ShouldBe("7");
     }
@@ -186,7 +186,7 @@ public class CursorSseTests
         await DriveAsync(task, CursorAgentsHttpApi.ReconnectDelay);
         var events = await task;
 
-        events.ShouldBe([new CursorRunEvent("thought", "one", null), new CursorRunEvent("status", null, "FINISHED")]);
+        events.ShouldBe([new CursorRunEvent("thought", "one", null, "7"), new CursorRunEvent("status", null, "FINISHED")]);
         handler.Requests[1].LastEventId.ShouldBe("7");
     }
 

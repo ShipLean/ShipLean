@@ -77,7 +77,7 @@ public static class CursorJson
     public static CursorRunEvent ReadRunEvent(SseMessage message)
     {
         var node = Parse(message.Data);
-        return new CursorRunEvent(message.Event, node["text"]?.GetValue<string>(), node["status"]?.GetValue<string>());
+        return new CursorRunEvent(message.Event, node["text"]?.GetValue<string>(), node["status"]?.GetValue<string>(), message.Id);
     }
 
     private static CursorModel ReadModel(JsonNode? model)

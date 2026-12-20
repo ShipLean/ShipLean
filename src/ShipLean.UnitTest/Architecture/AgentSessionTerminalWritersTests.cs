@@ -28,6 +28,7 @@ public class AgentSessionTerminalWritersTests
         "src/ShipLean.Application/Features/AgentDispatch/AgentReports.cs",
         "src/ShipLean.Application/Features/AgentDispatch/AgentStaleSweeper.cs",
         "src/ShipLean.Application/Features/AgentDispatch/AgentUnreachableSweeper.cs",
+        "src/ShipLean.Application/Features/AgentDispatch/Cursor/CursorRunWatcher.cs",
         "src/ShipLean.Application/Features/AgentDispatch/Transports/CursorAgentTransport.cs",
     ];
 
@@ -96,9 +97,10 @@ public class AgentSessionTerminalWritersTests
             "src/ShipLean.Application/Features/AgentDispatch/AgentReports.cs 2",
             "src/ShipLean.Application/Features/AgentDispatch/AgentStaleSweeper.cs 1",
             "src/ShipLean.Application/Features/AgentDispatch/AgentUnreachableSweeper.cs 1",
+            "src/ShipLean.Application/Features/AgentDispatch/Cursor/CursorRunWatcher.cs 1",
             "src/ShipLean.Application/Features/AgentDispatch/Transports/CursorAgentTransport.cs 1",
         ]);
-        writers.Count.ShouldBe(7);
+        writers.Count.ShouldBe(8);
     }
 
     [Test]
