@@ -5,8 +5,17 @@ namespace ShipLean.Application.Features.AgentDispatch.Relay;
 public sealed class AgentRelayLaunch : IAgentRelayLaunch
 {
     public const string ServerName = "shiplean";
+    public const string UrlVariable = "SHIPLEAN_MCP_URL";
+    public const string TokenVariable = "SHIPLEAN_TOKEN";
 
-    // TODO: a self-hosted pool gets the stdio relay script once the relay script task ships it; until then every launch is the http form.
+    // A self-hosted pool gets the stdio relay, with the URL and the token in the environment so neither shows in a process list.
+    // Cursor's cloud calls ShipLean directly over http.
     public CursorMcpServer For(Uri mcpUrl, string token, bool selfHostedPool)
-        => new(ServerName, "http", Url: mcpUrl.AbsoluteUri, Headers: new Dictionary<string, string> { ["Authorization"] = $"Bearer {token}" });
+        => selfHostedPool
+            ? new CursorMcpServer(
+                ServerName, "stdio", Command: "sh", Args: ["-c", AgentRelayScripts.Launcher],
+                Env: new Dictionary<string, string> { [UrlVariable] = mcpUrl.AbsoluteUri, [TokenVariable] = token })
+            : new CursorMcpServer(
+                ServerName, "http", Url: mcpUrl.AbsoluteUri,
+                Headers: new Dictionary<string, string> { ["Authorization"] = $"Bearer {token}" });
 }
