@@ -7,7 +7,7 @@ import {
 } from '../../routes';
 
 // Where picking a project goes: the screen you are on, in that project (same route id, same query). A sprint's pages
-// fall back to All sprints (the sprint is another project's), a meeting to the Meetings list, a mock-up viewer to Design › Mock-ups, a work item, its attachment or its Feature board to the Stories backlog, and
+// fall back to All sprints (the sprint is another project's), a meeting to the Meetings list, a ritual to the Rituals list, a mock-up viewer to Design › Mock-ups, a work item, its attachment or its Feature board to the Stories backlog, and
 // anything that is not a project screen (an install-level page, an unknown address) to the Stories backlog too.
 export function sameScreenIn(route: MatchedRoute | undefined, key: string): string {
   if (route === undefined || isInstanceLevel(route.id)) return routePath('storiesBacklog', { key });
@@ -27,6 +27,10 @@ export function sameScreenIn(route: MatchedRoute | undefined, key: string): stri
     case 'meeting':
       // The meeting belongs to the old project; its list is the nearest screen.
       return routePath('meetings', { key });
+    case 'ritual':
+    case 'ritualEdit':
+      // The ritual belongs to the old project; the Rituals list is the nearest screen.
+      return routePath('rituals', { key });
     case 'designMockup':
       // The Feature belongs to the old project; the Mock-ups list is the nearest screen.
       return routePath('designMockups', { key });

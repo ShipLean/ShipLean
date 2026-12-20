@@ -7,6 +7,7 @@ export const settingsTestIds = {
   tabSprints: 'settings-tab-sprints',
   tabIntegrations: 'settings-tab-integrations',
   tabDemos: 'settings-tab-demos',
+  tabRituals: 'settings-tab-rituals',
   tabDirty: 'settings-tab-dirty',
   tabError: 'settings-tab-error',
   // SHIP-732 frame touch

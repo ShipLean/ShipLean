@@ -2,15 +2,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, test, vi } from 'vitest';
+import { ApiRequestError } from '@shiplean/core/api/client';
 import type { ProjectSettingsDto, ProjectSettingsPut } from '@shiplean/core/api/projects';
 import { WORK_ITEM_TYPE_IDS } from '@shiplean/core/api/refs';
 
 const puts: ProjectSettingsPut[] = [];
+let refusal: ApiRequestError | undefined;
 vi.mock('../settingsApi', () => ({
   projectSettingsKey: (id: string) => ['projects', id, 'settings'],
   saveProjectSettings: (_id: string, put: ProjectSettingsPut) => {
     puts.push(put);
-    return Promise.resolve(teammate);
+    return refusal === undefined ? Promise.resolve(teammate) : Promise.reject(refusal);
   },
 }));
 
@@ -125,4 +127,70 @@ test('rebase_WhenOnlyItemCountsChangedWhileDirty_ShouldTakeTheCountsWithoutTheSt
   });
   expect(seen.hook?.stale).toBe(false);
   expect(seen.hook?.draft.name).toBe('Storefront Plus');
+});
+
+function mountProbe(settings: ProjectSettingsDto) {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const client = new QueryClient();
+  const root = createRoot(document.createElement('div'));
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <Probe settings={settings} />
+      </QueryClientProvider>,
+    ),
+  );
+}
+
+const refused = (field: string | undefined) =>
+  new ApiRequestError('Rituals need an agent connection.', 400, 'validation', {
+    error: 'Rituals need an agent connection.',
+    code: 'validation',
+    field,
+  });
+
+test('save_WhenServerRefusesTheRitualsSwitch_ShouldPutTheErrorOnItsField', async () => {
+  mountProbe(loaded);
+  act(() => seen.hook?.setDraft((d) => ({ ...d, ritualsEnabled: true })));
+  refusal = refused('ritualsEnabled');
+  let result: Awaited<ReturnType<NonNullable<typeof seen.hook>['save']>> | undefined;
+  await act(async () => {
+    result = await seen.hook?.save();
+  });
+  refusal = undefined;
+
+  const expected = [
+    { tab: 'rituals', field: 'ritualsEnabled', message: 'Rituals need an agent connection.' },
+  ];
+  expect(result).toEqual({ ok: false, errors: expected });
+  expect(seen.hook?.errors).toEqual(expected);
+  expect(seen.hook?.saveError).toBeUndefined();
+});
+
+test('save_WhenRitualsErrorShownAndSavedAgain_ShouldClearItOnSuccess', async () => {
+  mountProbe(loaded);
+  act(() => seen.hook?.setDraft((d) => ({ ...d, ritualsEnabled: true })));
+  refusal = refused('ritualsEnabled');
+  await act(async () => {
+    await seen.hook?.save();
+  });
+  refusal = undefined;
+  await act(async () => {
+    await seen.hook?.save();
+  });
+
+  expect(seen.hook?.errors).toEqual([]);
+});
+
+test('save_WhenServerRefusesAnotherField_ShouldKeepItAsTheSaveMessage', async () => {
+  mountProbe(loaded);
+  act(() => seen.hook?.setDraft((d) => ({ ...d, ritualsEnabled: true })));
+  refusal = refused(undefined);
+  await act(async () => {
+    await seen.hook?.save();
+  });
+  refusal = undefined;
+
+  expect(seen.hook?.errors).toEqual([]);
+  expect(seen.hook?.saveError).toBe('Rituals need an agent connection.');
 });

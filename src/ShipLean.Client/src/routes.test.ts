@@ -192,6 +192,24 @@ const samples: {
     path: '/p/SHIP/meetings/SHIP-2400',
     crumbs: ['SHIP', 'Meetings', 'SHIP-2400'],
   },
+  rituals: { params: project, path: '/p/SHIP/rituals', crumbs: ['SHIP', 'Rituals'] },
+  ritualNew: {
+    params: project,
+    query: { starter: 'backlogTidy' },
+    path: '/p/SHIP/rituals/new?starter=backlogTidy',
+    crumbs: ['SHIP', 'Rituals', 'New ritual'],
+  },
+  ritual: {
+    params: { ...project, ritualId: 'r 1' },
+    query: { run: 'run-9' },
+    path: '/p/SHIP/rituals/r%201?run=run-9',
+    crumbs: ['SHIP', 'Rituals', 'Ritual'],
+  },
+  ritualEdit: {
+    params: { ...project, ritualId: 'r-1' },
+    path: '/p/SHIP/rituals/r-1/edit',
+    crumbs: ['SHIP', 'Rituals', 'Ritual', 'Edit'],
+  },
   designOverview: {
     params: project,
     query: { tier: 'DS3' },
@@ -440,4 +458,59 @@ test('routes_SprintRetro_ShouldKeepDecidePointViewAndWrittenBy', () => {
 test('routes_WhenInspectionHasNoView_ShouldCrumbOverview', () => {
   expect(crumbTrail('inspectionMetrics', project)).toEqual(['SHIP', 'Inspection', 'Overview']);
   expect(matchRoute('/p/SHIP/inspection')?.id).toBe('inspectionMetrics');
+});
+
+// SHIP-2676 C8: Rituals is the last settings tab, and its four routes match (new before the ritual's id).
+test('routes_WhenSettingsTabIsRituals_ShouldMatchItAfterInspection', () => {
+  expect(matchRoute('/p/SHIP/settings/rituals')?.id).toBe('projectSettings');
+  expect(projectSettingsTabs[projectSettingsTabs.length - 1]).toBe('rituals');
+  expect(projectSettingsTabs.indexOf('inspection')).toBe(projectSettingsTabs.length - 2);
+  expect(crumbTrail('projectSettings', { key: 'SHIP', tab: 'rituals' })).toEqual([
+    'SHIP',
+    'Settings',
+    'Rituals',
+  ]);
+});
+
+test('routes_WhenRitualsAddresses_ShouldMatchEachRoute', () => {
+  expect(matchRoute('/p/SHIP/rituals')?.id).toBe('rituals');
+  expect(matchRoute('/p/SHIP/rituals/new', '?starter=backlogTidy')).toMatchObject({
+    id: 'ritualNew',
+    query: { starter: 'backlogTidy' },
+  });
+  expect(matchRoute('/p/SHIP/rituals/r-1', '?run=run-9')).toMatchObject({
+    id: 'ritual',
+    params: { key: 'SHIP', ritualId: 'r-1' },
+    query: { run: 'run-9' },
+  });
+  expect(matchRoute('/p/SHIP/rituals/r-1/edit')).toMatchObject({
+    id: 'ritualEdit',
+    params: { ritualId: 'r-1' },
+  });
+});
+
+test('routes_WhenRitualsRoutesBuilt_ShouldGiveTheAddressesAndCrumbs', () => {
+  expect(routePath('rituals', { key: 'SHIP' })).toBe('/p/SHIP/rituals');
+  expect(routePath('ritualNew', { key: 'SHIP' }, { starter: 'dependencyCheck' })).toBe(
+    '/p/SHIP/rituals/new?starter=dependencyCheck',
+  );
+  expect(routePath('ritual', { key: 'SHIP', ritualId: 'r-1' }, { run: 'run-9' })).toBe(
+    '/p/SHIP/rituals/r-1?run=run-9',
+  );
+  expect(routePath('ritualEdit', { key: 'SHIP', ritualId: 'r-1' })).toBe(
+    '/p/SHIP/rituals/r-1/edit',
+  );
+  expect(crumbTrail('rituals', { key: 'SHIP' })).toEqual(['SHIP', 'Rituals']);
+  expect(crumbTrail('ritualNew', { key: 'SHIP' })).toEqual(['SHIP', 'Rituals', 'New ritual']);
+  expect(crumbTrail('ritual', { key: 'SHIP', ritualId: 'r-1' })).toEqual([
+    'SHIP',
+    'Rituals',
+    'Ritual',
+  ]);
+  expect(crumbTrail('ritualEdit', { key: 'SHIP', ritualId: 'r-1' })).toEqual([
+    'SHIP',
+    'Rituals',
+    'Ritual',
+    'Edit',
+  ]);
 });

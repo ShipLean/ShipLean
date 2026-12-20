@@ -1,0 +1,100 @@
+namespace ShipLean.TestSupport.TestIds;
+
+public static class RitualsTestIds
+{
+    // Shell: the side menu item and its mark, the four pages, the turned-off message
+    public const string MenuItem = "rituals-menu-item";
+    public const string MenuMark = "rituals-menu-mark";
+    public const string RitualsPage = "page-rituals";
+    public const string RitualPage = "page-ritual";
+    public const string RitualNewPage = "page-ritual-new";
+    public const string RitualEditPage = "page-ritual-edit";
+    public const string PageTitle = "rituals-page-title";
+    public const string PageSubtitle = "rituals-page-subtitle";
+    public const string Disabled = "rituals-disabled";
+    // The list (rituals.light.png), its empty and blocked states
+    public const string List = "rituals-list";
+    public const string ListLoading = "rituals-list-loading";
+    public const string ListError = "rituals-list-error";
+    public const string ListRetry = "rituals-list-retry";
+    public const string NewRitual = "rituals-new";
+    public const string Row = "rituals-row";
+    public const string RowName = "rituals-row-name";
+    public const string RowSchedule = "rituals-row-schedule";
+    public const string RowNext = "rituals-row-next";
+    public const string RowNextUtc = "rituals-row-next-utc";
+    public const string RowLastRun = "rituals-row-last-run";
+    public const string ZoneNote = "rituals-zone-note";
+    public const string Empty = "rituals-empty";
+    public const string Starter = "rituals-starter";
+    public const string Blocked = "rituals-blocked";
+    public const string BlockedAction = "rituals-blocked-action";
+    // Parts shared by the screens
+    public const string RunStateChip = "ritual-run-state";
+    public const string RitualSwitch = "ritual-switch";
+    // One ritual (ritual.light.png): the header, the runs, the open run, the rail and the prompt
+    public const string PageBody = "ritual-page-body";
+    public const string Loading = "ritual-loading";
+    public const string LoadError = "ritual-load-error";
+    public const string LoadRetry = "ritual-load-retry";
+    public const string RunNow = "ritual-run-now";
+    public const string RunNowError = "ritual-run-now-error";
+    public const string Edit = "ritual-edit";
+    public const string Runs = "ritual-runs";
+    public const string RunsLoading = "ritual-runs-loading";
+    public const string RunsError = "ritual-runs-error";
+    public const string RunsRetry = "ritual-runs-retry";
+    public const string RunsMore = "ritual-runs-more";
+    public const string RunRow = "ritual-run-row";
+    public const string RunDue = "ritual-run-due";
+    public const string RunText = "ritual-run-text";
+    public const string RunStartedBy = "ritual-run-started-by";
+    public const string RunTook = "ritual-run-took";
+    public const string RunPanel = "ritual-run-panel";
+    public const string RunLoading = "ritual-run-loading";
+    public const string RunError = "ritual-run-error";
+    public const string RunRetry = "ritual-run-retry";
+    public const string RunActivity = "ritual-run-activity";
+    public const string RunClosing = "ritual-run-closing";
+    public const string RunQuestion = "ritual-run-question";
+    public const string RunReplyText = "ritual-run-reply-text";
+    public const string RunReplySend = "ritual-run-reply-send";
+    public const string RunStop = "ritual-run-stop";
+    public const string RunActionError = "ritual-run-action-error";
+    public const string RailSchedule = "ritual-rail-schedule";
+    public const string RailNextRuns = "ritual-rail-next-runs";
+    public const string RailRunsAs = "ritual-rail-runs-as";
+    public const string RailConnection = "ritual-rail-connection";
+    public const string Prompt = "ritual-prompt";
+    // The form (ritual-form.light.png)
+    public const string Form = "ritual-form";
+    public const string FormLoading = "ritual-form-loading";
+    public const string FormError = "ritual-form-error";
+    public const string FormRetry = "ritual-form-retry";
+    public const string FormName = "ritual-form-name";
+    public const string FormPrompt = "ritual-form-prompt";
+    public const string FormConnection = "ritual-form-connection";
+    public const string FormSave = "ritual-form-save";
+    public const string FormCancel = "ritual-form-cancel";
+    public const string FormSaveError = "ritual-form-save-error";
+    public const string FieldError = "ritual-field-error";
+    public const string SchedulePicker = "ritual-schedule-picker";
+    public const string ScheduleKind = "ritual-schedule-kind";
+    public const string ScheduleTime = "ritual-schedule-time";
+    public const string ScheduleDay = "ritual-schedule-day";
+    public const string ScheduleDayOfMonth = "ritual-schedule-day-of-month";
+    public const string ScheduleEveryHours = "ritual-schedule-every-hours";
+    public const string ScheduleCron = "ritual-schedule-cron";
+    public const string ScheduleZone = "ritual-schedule-zone";
+    public const string ScheduleError = "ritual-schedule-error";
+    public const string PreviewText = "ritual-preview-text";
+    public const string PreviewCron = "ritual-preview-cron";
+    public const string PreviewNextRun = "ritual-preview-next-run";
+    public const string PreviewError = "ritual-preview-error";
+    public const string PreviewRetry = "ritual-preview-retry";
+    // Project settings › Rituals (ritual-settings.light.png)
+    public const string SettingsPanel = "ritual-settings-panel";
+    public const string SettingsEnabled = "ritual-settings-enabled";
+    public const string SettingsNoConnection = "ritual-settings-no-connection";
+    public const string SettingsGoToGeneral = "ritual-settings-go-to-general";
+}
