@@ -22,6 +22,8 @@ export interface PageShot {
   act?: (page: Page) => Promise<void>;
   /** True for pages inside the project shell: the helper waits for the Live dot (Offline: CT has no hub) and masks it. */
   shell: boolean;
+  /** Phone shots only: capture the whole scrolled page, not just the viewport, for a screen whose form runs below the fold. */
+  fullPage?: boolean;
 }
 
 const THEMES = ['light', 'dark'] as const;

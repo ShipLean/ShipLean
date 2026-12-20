@@ -129,6 +129,32 @@ test('ConnectionHealth_WhenNothingAnswers_ShouldShowTheError', async ({ mount, p
   await expect(result).toHaveCSS('color', await tokenColour(page, '--color-danger'));
 });
 
+// Guards the existing wrapping of the row: the test also passes with no flex class on the reason (checked for D24), because a flex-wrap item
+// wider than the space left moves to its own line by itself.
+test('ConnectionHealth_WhenARefusalReasonIsLong_ShouldPutItOnItsOwnLineBelowTheButton', async ({
+  mount,
+  page,
+}) => {
+  const server = await stub(page, healthyConnection, {
+    ...testUnreachable,
+    error: 'The receiver refused the connection: no route to host from the ShipLean server.',
+  });
+  server.release();
+  const view = await mount(
+    <div style={{ width: 300 }}>
+      <ConnectionHealth connection={relay} />
+    </div>,
+  );
+
+  await view.getByTestId(ids.agentsConnectionTest).click();
+
+  const button = await view.getByTestId(ids.agentsConnectionTest).boundingBox();
+  const result = await view.getByTestId(ids.agentsConnectionTestResult).boundingBox();
+  expect(button).not.toBeNull();
+  expect(result).not.toBeNull();
+  expect(result!.y).toBeGreaterThanOrEqual(button!.y + button!.height);
+});
+
 test('ConnectionHealth_WhenTheConnectionIsArchived_ShouldNotOfferTheTest', async ({
   mount,
   page,
