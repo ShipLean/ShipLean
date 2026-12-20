@@ -4,10 +4,10 @@ namespace ShipLean.Contracts.Rituals;
 public sealed record RitualRunDto(
     Guid Id,
     RitualRunState State,
-    RitualRunReasonDto? Reason,
+    RitualRunReason? Reason,
     string DueLabel,
     string Text,
-    RitualRunTriggerDto Trigger,
+    RitualRunTrigger Trigger,
     string StartedByLabel,
     string? TookLabel,
     bool Unseen);

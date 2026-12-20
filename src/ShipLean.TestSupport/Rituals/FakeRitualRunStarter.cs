@@ -1,5 +1,6 @@
 using System.Data.Common;
 using ShipLean.Application.Features.Rituals.Runs;
+using ShipLean.Contracts.Rituals;
 
 namespace ShipLean.TestSupport.Rituals;
 
