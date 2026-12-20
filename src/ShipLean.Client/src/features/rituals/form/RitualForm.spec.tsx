@@ -3,6 +3,7 @@ import type { Page } from 'playwright';
 import type {
   RitualDto,
   RitualFormDto,
+  RitualSchedule,
   RitualSchedulePreviewDto,
 } from '@shiplean/core/api/rituals';
 import { stubShell } from '../../../pages/screenshots/shellStub';
@@ -14,9 +15,8 @@ import { harnessIds } from './ct/harnessIds';
 import { RitualFormHarness } from './ct/RitualFormHarness';
 import { ritualStarters } from './ritualStarters';
 
-// The new and edit form at 1280 px (design/screens/ritual-form.light.png). SchedulePicker is a placeholder here (another task
-// fills it): a spec can read what the form hands it (kind, zone, error) but cannot change the schedule, so the debounce and the
-// late answer are checked in useSchedulePreview.test.tsx. The phone is RitualForm.phone.spec.tsx.
+// The new and edit form at 1280 px (design/screens/ritual-form.light.png). SchedulePicker is the real one: a spec reads the zone
+// and the error through the picker's test ids and changes the schedule through its controls. The phone is RitualForm.phone.spec.tsx.
 const fixtures = ritualFixtures;
 const savedRitual = fixtures.form.ritual!;
 const me = '0193e000-0000-7000-8000-000000000301';
@@ -61,7 +61,7 @@ test('RitualForm_WhenNew_ShouldStartEmptyWithSaveOffAndSaveAndTurnOnAfterTyping'
   await expect(page.getByTestId(ids.pageTitle)).toHaveText('New ritual');
   await expect(page.getByTestId(ids.formName)).toHaveValue('');
   await expect(page.getByTestId(ids.formPrompt)).toHaveValue('');
-  await expect(page.getByTestId(ids.schedulePicker)).toHaveAttribute('data-zone', 'Bangkok');
+  await expect(page.getByTestId(ids.scheduleZone)).toHaveText('Bangkok');
   await expect(page.getByTestId(ids.formSave)).toHaveText('Save and turn on');
   await expect(page.getByTestId(ids.formSave)).toBeDisabled();
   await expect(page.getByTestId(ids.formConnection)).toHaveValue('');
@@ -255,8 +255,7 @@ test('RitualForm_WhenThePreviewSaysTheScheduleIsWrong_ShouldShowTheErrorOnThePic
     hooksConfig: { route: '/p/SHIP/rituals/new?starter=dependencyCheck' },
   });
 
-  await expect(page.getByTestId(ids.schedulePicker)).toHaveAttribute(
-    'data-error',
+  await expect(page.getByTestId(ids.scheduleError)).toHaveText(
     'Runs must be at least 1 hour apart.',
   );
   await expect(page.getByTestId(ids.formSave)).toBeDisabled();
@@ -389,10 +388,7 @@ test('RitualForm_WhenTheServerRefusesTheSchedule_ShouldShowItOnThePickerAndKeepW
 
   await page.getByTestId(ids.formSave).click();
 
-  await expect(page.getByTestId(ids.schedulePicker)).toHaveAttribute(
-    'data-error',
-    'The cron has 4 fields.',
-  );
+  await expect(page.getByTestId(ids.scheduleError)).toHaveText('The cron has 4 fields.');
   await expect(page.getByTestId(ids.formName)).toHaveValue('Backlog tidy');
   await expect(page.getByTestId(ids.formSaveError)).toHaveCount(0);
 });
@@ -535,3 +531,174 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+// The schedule preview with the real picker (SHIP-2791). The page clock is paused and moved by hand, and the answers to the
+// preview are held until the spec gives them, so the delay and the order of the answers are the spec's.
+interface HeldPreview {
+  schedule: RitualSchedule;
+  answer: (json: RitualSchedulePreviewDto) => Promise<void>;
+}
+
+const holdPreviews = async (page: Page) => {
+  const held: HeldPreview[] = [];
+  await page.route(`**${base}/schedule-preview`, (route) => {
+    const { schedule } = route.request().postDataJSON() as { schedule: RitualSchedule };
+    held.push({ schedule, answer: (json) => route.fulfill({ json }) });
+  });
+  return held;
+};
+
+const pauseClock = async (page: Page) => {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+};
+
+const good = (text: string): RitualSchedulePreviewDto => ({ ...fixtures.preview, text });
+const wrong = (error: string): RitualSchedulePreviewDto => ({
+  error,
+  cron: null,
+  text: null,
+  nextRuns: [],
+});
+
+// A round trip to the page: what the page was going to send has been sent by now.
+const settle = (page: Page) => page.getByTestId(ids.scheduleKind).inputValue();
+
+const openDependencyCheck = async (
+  page: Page,
+  mountComponent: Parameters<Parameters<typeof test>[2]>[0]['mount'],
+) => {
+  await pauseClock(page);
+  await mount(page);
+  const held = await holdPreviews(page);
+  await mountComponent(<RitualFormHarness starter="dependencyCheck" />, {
+    hooksConfig: { route: '/p/SHIP/rituals/new?starter=dependencyCheck' },
+  });
+  // The form loads through query timers, which only move when the spec moves the clock.
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1);
+      return page.getByTestId(ids.formName).count();
+    })
+    .toBe(1);
+  await page.clock.runFor(300);
+  await expect.poll(() => held.length).toBe(1);
+  await held[0].answer(good('Weekdays at 02:00'));
+  await expect(page.getByTestId(ids.previewText)).toHaveText('Weekdays at 02:00');
+  return held;
+};
+
+test('RitualForm_WhenTheScheduleChanges_ShouldAskTheServerOnceThreeHundredMillisecondsAfterTheLastChange', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  const held = await openDependencyCheck(page, mountComponent);
+
+  await page.getByTestId(ids.scheduleKind).selectOption('everyHours');
+  await page.clock.runFor(200);
+  await page.getByTestId(ids.scheduleEveryHours).selectOption('2');
+  await page.clock.runFor(299);
+  await settle(page);
+  expect(held).toHaveLength(1);
+
+  await page.clock.runFor(1);
+  await expect.poll(() => held.length).toBe(2);
+  expect(held[1].schedule).toEqual({
+    kind: 'everyHours',
+    time: '02:00',
+    days: null,
+    dayOfMonth: null,
+    everyHours: 2,
+    cron: null,
+  });
+  await page.clock.runFor(5000);
+  await settle(page);
+  expect(held).toHaveLength(2);
+});
+
+test('RitualForm_WhenAnAnswerForAnEarlierScheduleComesBackLate_ShouldIgnoreIt', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  const held = await openDependencyCheck(page, mountComponent);
+
+  await page.getByTestId(ids.scheduleKind).selectOption('everyHours');
+  await page.clock.runFor(300);
+  await expect.poll(() => held.length).toBe(2);
+  await page.getByTestId(ids.scheduleEveryHours).selectOption('2');
+  await page.clock.runFor(300);
+  await expect.poll(() => held.length).toBe(3);
+
+  await held[2].answer(good('Every 2 hours, starting at 02:00'));
+  await expect(page.getByTestId(ids.previewText)).toHaveText('Every 2 hours, starting at 02:00');
+  await held[1].answer(wrong('An old answer that must not show.'));
+  await page.clock.runFor(1);
+  await settle(page);
+
+  await expect(page.getByTestId(ids.scheduleError)).toHaveCount(0);
+  await expect(page.getByTestId(ids.previewText)).toHaveText('Every 2 hours, starting at 02:00');
+  await expect(page.getByTestId(ids.formSave)).toBeEnabled();
+});
+
+test('RitualForm_WhenTheServerSaysTheChangedScheduleIsWrong_ShouldShowItAtThePickerTurnSaveOffAndClearItAfterTheNextGoodAnswer', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  const held = await openDependencyCheck(page, mountComponent);
+  await expect(page.getByTestId(ids.formSave)).toBeEnabled();
+
+  await page.getByTestId(ids.scheduleKind).selectOption('everyHours');
+  await page.clock.runFor(300);
+  await expect.poll(() => held.length).toBe(2);
+  await held[1].answer(wrong('Runs must be at least 1 hour apart.'));
+  await expect(page.getByTestId(ids.scheduleError)).toHaveText(
+    'Runs must be at least 1 hour apart.',
+  );
+  await expect(page.getByTestId(ids.formSave)).toBeDisabled();
+
+  await page.getByTestId(ids.scheduleEveryHours).selectOption('2');
+  await page.clock.runFor(300);
+  await expect.poll(() => held.length).toBe(3);
+  await held[2].answer(good('Every 2 hours, starting at 02:00'));
+  await expect(page.getByTestId(ids.scheduleError)).toHaveCount(0);
+  await expect(page.getByTestId(ids.formSave)).toBeEnabled();
+});
+
+test('RitualForm_WhenACustomRitualChangesToEveryDay_ShouldSaveTimeNineOClock', async ({
+  mount: mountComponent,
+  page,
+}) => {
+  const customSchedule: RitualSchedule = {
+    kind: 'custom',
+    time: null,
+    days: null,
+    dayOfMonth: null,
+    everyHours: null,
+    cron: '0 19 * * 0-4',
+  };
+  const { requests } = await mount(page, {
+    me,
+    reads: { form: formWith({ schedule: customSchedule }) },
+  });
+  await mountComponent(<RitualFormHarness ritualId={savedRitual.id} />, {
+    hooksConfig: { route: `/p/SHIP/rituals/${savedRitual.id}/edit` },
+  });
+  await expect(page.getByTestId(ids.scheduleCron)).toHaveValue('0 19 * * 0-4');
+
+  await page.getByTestId(ids.scheduleKind).selectOption('everyDay');
+  await expect(page.getByTestId(ids.scheduleTime)).toHaveValue('09:00');
+  await page.getByTestId(ids.formSave).click();
+
+  await expect(page.getByTestId(harnessIds.location)).toHaveText(
+    `/p/SHIP/rituals/${savedRitual.id}`,
+  );
+  const put = requests.find((r) => r.method === 'PUT')!;
+  expect((put.body as { schedule: RitualSchedule }).schedule).toEqual({
+    kind: 'everyDay',
+    time: '09:00',
+    days: null,
+    dayOfMonth: null,
+    everyHours: null,
+    cron: null,
+  });
+});
