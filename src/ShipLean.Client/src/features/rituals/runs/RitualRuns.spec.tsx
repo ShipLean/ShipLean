@@ -34,7 +34,12 @@ const pageTwo: RitualRunsDto = {
   ],
   nextBefore: null,
 };
-const detailOf = (run: RitualRunDto): RitualRunDetailDto => ({ ...fixtures.run, run });
+// What the server answers for one run: a completed run's closing message is the text its row shows.
+const detailOf = (run: RitualRunDto): RitualRunDetailDto => ({
+  ...fixtures.run,
+  run,
+  closingMessage: run.state === 'completed' ? run.text : fixtures.run.closingMessage,
+});
 
 const mount = async (
   page: Page,
@@ -655,8 +660,20 @@ test('RitualRuns_WhenTheOpenRunHasAParagraphOf2000Characters_ShouldShowItWholeIn
   await mount(page, { runs: { runs: [long, second], nextBefore: null } });
   await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={long.id} />);
 
-  await expect(page.getByTestId(ids.runPanel)).toBeAttached();
-  await expect(page.getByTestId(ids.runRow).first().getByTestId(ids.runText)).toHaveText(
-    LONG_RUN_TEXT,
-  );
+  // The panel shows the text as the closing message, whole: nothing in it is cut, and it is taller than the row's two lines.
+  const closing = page.getByTestId(ids.runPanel).getByTestId(ids.runClosing);
+  await expect(closing).toContainText(LONG_RUN_TEXT);
+  const shown = await closing.evaluate((element) => ({
+    cut: [element, ...element.querySelectorAll('*')].some(
+      (part) => part.scrollHeight > part.clientHeight,
+    ),
+    height: element.getBoundingClientRect().height,
+  }));
+  const cell = await page
+    .getByTestId(ids.runRow)
+    .first()
+    .getByTestId(ids.runText)
+    .evaluate((td) => (td.firstElementChild ?? td).getBoundingClientRect().height);
+  expect(shown.cut).toBe(false);
+  expect(shown.height).toBeGreaterThan(cell * 3);
 });
