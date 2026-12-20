@@ -117,7 +117,7 @@ function RitualsTable({ project, list }: { project: ProjectDto; list: RitualList
             <th className={`${head} w-[17%]`}>Runs</th>
             <th className={`${head} w-[14%]`}>Next</th>
             <th className={head}>Last run</th>
-            <th className={`${head} w-[72px]`}>On</th>
+            <th className={`${head} w-[52px]`}>On</th>
           </tr>
         </thead>
         <tbody className="touch:block">
