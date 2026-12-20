@@ -1,5 +1,6 @@
 import type { ProjectDto } from '@shiplean/core/api/projects';
-import type { RitualRunDetailDto } from '@shiplean/core/api/rituals';
+import type { AgentSessionDto } from '@shiplean/core/api/agentSessions';
+import type { RitualRunDetailDto, RitualRunState } from '@shiplean/core/api/rituals';
 import { SessionBody } from '../../agentPanel/SessionBody';
 import { agentPanelTestIds as agent } from '../../agentPanel/testIds';
 import { RunStateChip } from '../parts/RunStateChip';
@@ -8,6 +9,19 @@ import { RunActions } from './RunActions';
 import { RunReplyRefusal, useRunReply } from './RunReply';
 
 const note = 'text-[length:var(--text-xs)] text-ink-muted';
+
+// The line beside the chip (design/screens/ritual.light.png, ritual-run-question.light.png): a run that waits for an answer says
+// since when; a run that works says when it last did something; one that ended says when, and as whom it ran.
+function sessionLine(state: RitualRunState, session: AgentSessionDto, actsAsName: string) {
+  if (state === 'needsInput') {
+    return `Started ${session.startedLabel} · waiting since ${session.lastActivityLabel}`;
+  }
+  const since =
+    session.endedLabel === null
+      ? `last activity ${session.lastActivityLabel}`
+      : `ended ${session.endedLabel}`;
+  return `Started ${session.startedLabel} · ${since} · as ${actsAsName}`;
+}
 
 // The run itself: the connection, the state and when, the session's links and activities, the question or the closing
 // message, and for an admin the reply box and Stop. The server already left out what a member may not see (the delivery
@@ -77,13 +91,7 @@ export function RunBody({
             Due {run.dueLabel}
           </span>
         ) : (
-          <span className={note}>
-            {`Started ${session.startedLabel} · ${
-              session.endedLabel === null
-                ? `last activity ${session.lastActivityLabel}`
-                : `ended ${session.endedLabel}`
-            } · as ${actsAsName}`}
-          </span>
+          <span className={note}>{sessionLine(run.state, session, actsAsName)}</span>
         )}
       </div>
       {session === null ? (
