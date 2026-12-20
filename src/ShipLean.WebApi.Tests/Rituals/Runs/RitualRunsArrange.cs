@@ -3,6 +3,8 @@ using Npgsql;
 using ShipLean.Contracts;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Fixtures;
+using ShipLean.WebApi.Tests.Instance.AgentConnections;
 using ShipLean.WebApi.Tests.ProjectSettings.Api;
 
 namespace ShipLean.WebApi.Tests.Rituals.Runs;
@@ -16,12 +18,12 @@ internal static class RitualRunsArrange
 
     public sealed record Arranged(Guid ProjectId, Guid ConnectionId);
 
-    public static async Task<Arranged> ProjectAsync(NpgsqlConnection connection, bool ritualsOn = true, bool withConnection = true, bool withRepository = true)
+    public static async Task<Arranged> ProjectAsync(NpgsqlConnection connection, ApiClient api, bool ritualsOn = true, bool withConnection = true, bool withRepository = true)
     {
         var project = await ArrangedProject.CreateAsync(
             connection, (SeedIds.Users.Joel, ProjectRole.Admin), (SeedIds.Users.Priya, ProjectRole.Admin), (SeedIds.Users.Mei, ProjectRole.Member));
         await ProjectRituals.SetEnabledAsync(connection, project.Id, ritualsOn);
-        var connectionId = await AgentSessionSeeds.InsertConnectionAsync(connection);
+        var connectionId = await ConnectionAsync(api);
         await connection.ExecuteAsync(
             "UPDATE project SET agent_connection_id = @connectionId, repo_url = @repoUrl, repo_base_branch = @branch WHERE id = @id",
             new
@@ -33,6 +35,9 @@ internal static class RitualRunsArrange
             });
         return new Arranged(project.Id, connectionId);
     }
+
+    // A connection whose secret can be read, as Start agent needs: made through the API, as the instance settings do.
+    public static async Task<Guid> ConnectionAsync(ApiClient api) => (await AgentConnectionsWire.CreateAsync(api, $"Relay {Guid.NewGuid():N}")).Connection.Id;
 
     public sealed record RunRow(string Outcome, string? Reason, Guid? AgentSessionId, Guid ActsAs, Guid? StartedBy, string Trigger, string ClaimedByHost);
 

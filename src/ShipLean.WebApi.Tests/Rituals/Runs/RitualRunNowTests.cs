@@ -23,14 +23,13 @@ public class RitualRunNowTests : ApiFixture
     private static async Task<Failure> FailureAsync(HttpResponseMessage response)
     {
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
-        var error = body["error"] ?? body;
-        return new Failure(response.StatusCode, error["code"]!.GetValue<string>(), error["message"]!.GetValue<string>());
+        return new Failure(response.StatusCode, body["code"]!.GetValue<string>(), body["error"]!.GetValue<string>());
     }
 
     private async Task<(RitualRunsArrange.Arranged Project, Guid Ritual)> ArrangeAsync(bool ritualsOn = true, bool withConnection = true, bool enabled = true)
     {
         await using var connection = await OpenDatabaseAsync();
-        var project = await RitualRunsArrange.ProjectAsync(connection, ritualsOn, withConnection);
+        var project = await RitualRunsArrange.ProjectAsync(connection, Api, ritualsOn, withConnection);
         var ritual = await new RitualSeeds(project.ProjectId).WithEnabled(enabled).InsertAsync(connection);
         return (project, ritual);
     }

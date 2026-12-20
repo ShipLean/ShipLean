@@ -42,7 +42,7 @@ public class RitualRunRaceTests : ApiFixture
     private async Task<(RitualRunsArrange.Arranged Project, Guid Ritual)> ArrangeAsync(string winnerState)
     {
         await using var connection = await OpenDatabaseAsync();
-        var project = await RitualRunsArrange.ProjectAsync(connection);
+        var project = await RitualRunsArrange.ProjectAsync(connection, Api);
         var ritual = await new RitualSeeds(project.ProjectId).InsertAsync(connection);
         Sessions.Race = async start =>
         {
