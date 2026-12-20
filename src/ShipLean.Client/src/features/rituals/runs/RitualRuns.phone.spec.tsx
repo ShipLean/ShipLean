@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { stubShell } from '../../../pages/screenshots/shellStub';
 import { stubRituals } from '../ct/stubRituals';
-import { ritualFixtures } from '../fixtures';
+import { LONG_RUN_TEXT, ritualFixtures } from '../fixtures';
 import { ritualsTestIds as ids } from '../testIds';
 import { RitualRunsHarness } from './ct/RitualRunsHarness';
 
@@ -24,9 +24,17 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByTestId(ids.runPanel)).toBeAttached();
 
     const row = (await page.getByTestId(ids.runRow).nth(1).boundingBox())!;
-    const due = (await page.getByTestId(ids.runDue).nth(1).boundingBox())!;
-    const chip = (await page.getByTestId(ids.runStateChip).nth(1).boundingBox())!;
-    const text = (await page.getByTestId(ids.runText).nth(1).boundingBox())!;
+    const due = (await page.getByTestId(ids.runRow).getByTestId(ids.runDue).nth(1).boundingBox())!;
+    const chip = (await page
+      .getByTestId(ids.runRow)
+      .getByTestId(ids.runStateChip)
+      .nth(1)
+      .boundingBox())!;
+    const text = (await page
+      .getByTestId(ids.runRow)
+      .getByTestId(ids.runText)
+      .nth(1)
+      .boundingBox())!;
     const by = (await page.getByTestId(ids.runStartedBy).nth(1).boundingBox())!;
     const took = (await page.getByTestId(ids.runTook).nth(1).boundingBox())!;
     // Date and state share the first line, the text is under both, the last line holds who and how long.
@@ -54,3 +62,37 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('RitualRuns_WhenARunHasAParagraphOf2000CharactersOnAPhone_ShouldCutItAfterTwoLinesAndNotScrollSideways', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  await stubRituals(page, {
+    runs: {
+      runs: [{ ...first, text: LONG_RUN_TEXT }, ...ritualFixtures.runs.runs.slice(1)],
+      nextBefore: null,
+    },
+  });
+  await mount(<RitualRunsHarness ritual={ritual} />);
+  await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
+
+  // A line is the height of the one-line text in the next row. The text is the part of the cell that is cut, which is not the
+  // cell: a cell is as tall as its row.
+  const heights = await page.getByTestId(ids.runRow).evaluateAll(
+    (rows, id) =>
+      rows.slice(0, 2).map((row) => {
+        const cell = row.querySelector(`[data-testid="${id}"]`)!;
+        return (cell.firstElementChild ?? cell).getBoundingClientRect().height;
+      }),
+    ids.runText,
+  );
+  const lines = heights[0] / heights[1];
+  expect(lines).toBeLessThanOrEqual(2.05);
+  expect(lines).toBeGreaterThan(1.5);
+  const sizes = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+});

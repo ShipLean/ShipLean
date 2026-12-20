@@ -231,7 +231,7 @@ function Row({
           data-testid={ids.runText}
           className="px-[10px] py-[5px] align-middle text-[length:var(--text-sm)] break-words text-ink touch:col-span-2 touch:p-0"
         >
-          {run.text}
+          <div className="line-clamp-2">{run.text}</div>
         </td>
         <td
           data-testid={ids.runStartedBy}

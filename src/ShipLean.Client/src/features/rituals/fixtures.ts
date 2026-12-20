@@ -69,3 +69,21 @@ export const longRitualForm: RitualFormDto = {
   ...ritualFixtures.form,
   ritual: { ...formRitual, id: longRitual.id, name: LONG_RITUAL_NAME, prompt: longRitual.prompt },
 };
+
+/** One paragraph of 2,000 characters with no line break, to check a run's text is cut after two lines. */
+export const LONG_RUN_TEXT = Array.from(
+  { length: 286 },
+  (_, index) => `word${String(index).padStart(3, '0')}`,
+)
+  .join(' ')
+  .slice(0, 2000);
+
+/** The list with a 2,000-character text in the last run of its second ritual. */
+export const listWithLongRunText: RitualListDto = {
+  ...ritualFixtures.list,
+  rituals: ritualFixtures.list.rituals.map((ritual, index) =>
+    index === 1 && ritual.lastRun !== null
+      ? { ...ritual, lastRun: { ...ritual.lastRun, text: LONG_RUN_TEXT } }
+      : ritual,
+  ),
+};

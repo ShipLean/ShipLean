@@ -214,9 +214,9 @@ function RitualRow({
             >
               <RunStateChip state={lastRun.state} />
             </Link>
-            <span className="min-w-0 text-[length:var(--text-sm)] leading-[1.4] [overflow-wrap:anywhere] pt-px">
-              {lastRun.text}{' '}
-              <span className="whitespace-nowrap text-ink-muted">{lastRun.atLabel}</span>
+            <span className="flex min-w-0 items-start gap-1 pt-px text-[length:var(--text-sm)] leading-[1.4]">
+              <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{lastRun.text}</span>
+              <span className="flex-none whitespace-nowrap text-ink-muted">{lastRun.atLabel}</span>
             </span>
           </div>
         )}

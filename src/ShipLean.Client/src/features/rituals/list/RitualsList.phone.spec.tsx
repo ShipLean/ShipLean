@@ -1,7 +1,13 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { stubRituals } from '../ct/stubRituals';
-import { listWithLongName, LONG_RITUAL_NAME, ritualFixtures } from '../fixtures';
+import {
+  listWithLongName,
+  listWithLongRunText,
+  LONG_RITUAL_NAME,
+  ritualFixtures,
+} from '../fixtures';
 import { ritualsTestIds as ids } from '../testIds';
+import { expectLastRunCutAfterTwoLines } from './ct/cutAfterTwoLines';
 import { listHarnessIds } from './ct/harnessIds';
 import { RitualsListHarness } from './ct/RitualsListHarness';
 
@@ -69,7 +75,29 @@ test('RitualsList_WhenTheSwitchIsTappedOnAPhone_ShouldNotOpenTheRitual', async (
 
   await toggle.click();
 
-  await expect.poll(() => requests.some((request) => request.method === 'PUT')).toBe(true);
+  await expect
+    .poll(() =>
+      requests.some(
+        (request) =>
+          request.method === 'PUT' && request.url.split('?')[0].includes(`/${running.id}/`),
+      ),
+    )
+    .toBe(true);
   await expect(page.getByTestId(listHarnessIds.location)).toHaveText(route);
-  expect(running.id).toBeTruthy();
+});
+
+test('RitualsList_WhenTheLastRunHasAParagraphOf2000CharactersOnAPhone_ShouldCutItAfterTwoLinesAndKeepTheTime', async ({
+  mount,
+  page,
+}) => {
+  await stubRituals(page, { list: listWithLongRunText });
+  await mount(<RitualsListHarness />, { hooksConfig: { route } });
+  await expect(page.getByTestId(ids.row)).toHaveCount(3);
+
+  await expectLastRunCutAfterTwoLines(page);
+  const sizes = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
 });
