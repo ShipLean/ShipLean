@@ -11,6 +11,7 @@ namespace ShipLean.AcceptanceTests.Journeys.Agents;
 // Start agent on a project whose connection is a Cursor connection at a FakeCursorServer: the agent is created on the fake and the panel shows it
 // working; the run watcher reads the run to its FINISHED status and the panel shows it done; the session end archives the agent on the fake.
 // The acceptance host has no delivery loop, so the test runs the due delivery itself and hands the session to the app's own run watcher.
+// The watcher's own 30 s loop IS live in the acceptance host, so the fake's stream and run answers are scripted before Start agent: whichever pass reads the run first sees the same script.
 [TestFixture]
 public class CursorAgentJourney : CursorJourneyTest
 {
@@ -24,15 +25,17 @@ public class CursorAgentJourney : CursorJourneyTest
         await new WorkItemScreen(Page).OpenAsync("SHIP", key);
         var panel = new AgentPanelScreen(Page);
 
+        // The run is scripted first: Cursor streams a first thought and closes, and says RUNNING when the run is read after it.
+        cursor.Answer(CursorWire.StreamRun, 200, "event: thought\ndata: {\"text\":\"Reading the item\"}\n\n", CursorWire.SseType);
+        cursor.Answer(CursorWire.GetRun, 200, """{"status":"RUNNING"}""");
+
         // Act 1: Start agent, then the delivery creates the agent on Cursor.
         var started = await Page.RunAndWaitForApiAsync($"/api/work-items/{itemId}/agent-session", "POST", () => panel.Start.ClickAsync());
         var sessionId = JsonDocument.Parse(await started.TextAsync()).RootElement.GetProperty("sessionId").GetGuid();
         await DeliverDueAsync();
         cursor.Received.Count(r => r.Route == CursorWire.CreateAgent).ShouldBe(1);
 
-        // Act 2: the watcher reads the run. Cursor streams a first thought and closes, and says RUNNING when the run is read after it; the watcher reconnects while the run is not terminal.
-        cursor.Answer(CursorWire.StreamRun, 200, "event: thought\ndata: {\"text\":\"Reading the item\"}\n\n", CursorWire.SseType);
-        cursor.Answer(CursorWire.GetRun, 200, """{"status":"RUNNING"}""");
+        // Act 2: the watcher reads the run; it reconnects while the run is not terminal.
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var watcher = Host.Services.GetRequiredService<CursorRunWatcher>();
         var reading = watcher.ReadAsync(sessionId, limit.Token);
