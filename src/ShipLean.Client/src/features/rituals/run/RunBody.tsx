@@ -60,8 +60,19 @@ export function RunBody({
   // it outlast the run's move to Working.
   const replying = useRunReply(project.id, ritualId, runId, lastQuestion?.id ?? 'no-question');
   // The question box shows an open question, so the list leaves it out (by its id); an answered one stays in the list.
-  const activities =
+  const withoutQuestion =
     waiting && open !== undefined ? log.filter((activity) => activity.id !== open.id) : log;
+  // The closing message has its own box, so the thought and response at the end of the log that say the same words are left out.
+  let end = withoutQuestion.length;
+  while (
+    closingMessage !== null &&
+    end > 0 &&
+    (withoutQuestion[end - 1].type === 'response' || withoutQuestion[end - 1].type === 'thought') &&
+    withoutQuestion[end - 1].body === closingMessage
+  ) {
+    end -= 1;
+  }
+  const activities = withoutQuestion.slice(0, end);
 
   // The question shown, nothing else to list: leave out the empty body so it doesn't add a gap.
   const bodyIsEmpty =
@@ -106,7 +117,7 @@ export function RunBody({
           session={{ ...session, activities }}
           replyHint={false}
           showEnd={run.state !== 'completed'}
-          showEmpty={!waiting}
+          showEmpty={!waiting && activities.length === log.length}
         />
       )}
       {waiting ? (
