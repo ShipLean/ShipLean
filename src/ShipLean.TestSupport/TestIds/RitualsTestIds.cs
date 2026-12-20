@@ -25,6 +25,9 @@ public static class RitualsTestIds
     public const string RowNext = "rituals-row-next";
     public const string RowNextUtc = "rituals-row-next-utc";
     public const string RowLastRun = "rituals-row-last-run";
+    public const string RowLastRunLine = "rituals-row-last-run-line";
+    public const string RowLastRunText = "rituals-row-last-run-text";
+    public const string RowLastRunTime = "rituals-row-last-run-time";
     public const string ZoneNote = "rituals-zone-note";
     public const string Empty = "rituals-empty";
     public const string Starter = "rituals-starter";
@@ -54,6 +57,9 @@ public static class RitualsTestIds
     public const string RunStartedBy = "ritual-run-started-by";
     public const string RunTook = "ritual-run-took";
     public const string RunPanel = "ritual-run-panel";
+    public const string RunArea = "ritual-run-area";
+    public const string RunsHead = "ritual-runs-head";
+    public const string PromptHead = "ritual-prompt-head";
     public const string RunLoading = "ritual-run-loading";
     public const string RunError = "ritual-run-error";
     public const string RunRetry = "ritual-run-retry";

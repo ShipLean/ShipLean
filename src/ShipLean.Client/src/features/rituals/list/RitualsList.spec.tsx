@@ -366,14 +366,15 @@ test('RitualsList_WhenTheLastRunIsShort_ShouldPutTheTimeOnTheTextsLine', async (
 }) => {
   await show(mount, page);
 
-  const parts = await rowOf(page, running.id)
-    .getByTestId(ids.rowLastRun)
-    .evaluate((td) => {
-      const text = td.firstElementChild!.lastElementChild!;
-      const cut = text.firstElementChild!.getBoundingClientRect();
-      const time = text.lastElementChild!.getBoundingClientRect();
-      return { textTop: cut.top, textRight: cut.right, timeTop: time.top, timeLeft: time.left };
-    });
+  const cell = rowOf(page, running.id).getByTestId(ids.rowLastRun);
+  const cut = (await cell.getByTestId(ids.rowLastRunText).boundingBox())!;
+  const time = (await cell.getByTestId(ids.rowLastRunTime).boundingBox())!;
+  const parts = {
+    textTop: cut.y,
+    textRight: cut.x + cut.width,
+    timeTop: time.y,
+    timeLeft: time.x,
+  };
   // The same line, after the text.
   expect(Math.abs(parts.timeTop - parts.textTop)).toBeLessThan(4);
   expect(parts.timeLeft).toBeGreaterThanOrEqual(parts.textRight);
@@ -385,24 +386,22 @@ test('RitualsList_WhenTheLastRunIsTwoLines_ShouldShowItWholeAndNeverNarrowItForT
 }) => {
   await show(mount, page, ritualsList);
 
-  const parts = await rowOf(page, completed.id)
-    .getByTestId(ids.rowLastRun)
-    .evaluate((td) => {
-      const text = td.firstElementChild!.lastElementChild!;
-      const row = text.getBoundingClientRect();
-      const cut = text.firstElementChild!;
-      const box = cut.getBoundingClientRect();
-      const time = text.lastElementChild!.getBoundingClientRect();
-      return {
-        whole: cut.scrollHeight <= cut.clientHeight,
-        text: cut.textContent,
-        lines: box.height / parseFloat(getComputedStyle(cut).lineHeight),
-        rowWidth: row.width,
-        boxWidth: box.width,
-        under: time.top >= box.bottom - 1,
-        after: time.left >= box.right && time.top < box.bottom,
-      };
-    });
+  const cell = rowOf(page, completed.id).getByTestId(ids.rowLastRun);
+  const row = (await cell.getByTestId(ids.rowLastRunLine).boundingBox())!;
+  const box = (await cell.getByTestId(ids.rowLastRunText).boundingBox())!;
+  const time = (await cell.getByTestId(ids.rowLastRunTime).boundingBox())!;
+  const cutFacts = await cell.getByTestId(ids.rowLastRunText).evaluate((cut) => ({
+    whole: cut.scrollHeight <= cut.clientHeight,
+    text: cut.textContent,
+    lines: cut.getBoundingClientRect().height / parseFloat(getComputedStyle(cut).lineHeight),
+  }));
+  const parts = {
+    ...cutFacts,
+    rowWidth: row.width,
+    boxWidth: box.width,
+    under: time.y >= box.y + box.height - 1,
+    after: time.x >= box.x + box.width && time.y < box.y + box.height,
+  };
   expect(parts.text).toBe('3 packages behind. Opened pull request #482 with the two safe updates.');
   expect(parts.whole).toBe(true);
   expect(parts.lines).toBeLessThanOrEqual(2.05);

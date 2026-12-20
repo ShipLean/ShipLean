@@ -12,7 +12,7 @@ Both send a prompt to an agent. They differ in what starts it.
 |---|---|---|
 | Starts on | A work item changing state ([agents.md](agents.md#sending-an-item-to-an-agent-board-automations)) | A clock |
 | The session belongs to | The work item | The ritual |
-| Output | Comments and activities on the item | The session's activity log on the ritual's run. The agent creates or comments on items through MCP when the prompt tells it to |
+| Output | Comments and activities on the item | The session's activity log on the ritual's run. When the prompt tells it to, the agent creates or comments on items through MCP, if [the relay gives it ShipLean's MCP](#shiplean-items-from-a-run) |
 
 A ritual's session has no work item. Anything that reads agent sessions may meet one without an item; in `get_agent_session`, `session.item` is null for it and `session.ritual` holds the ritual's name. A ritual session never posts a comment and never links a pull request to an item.
 
@@ -145,13 +145,21 @@ When either is wrong, the relay posts an error on the session, and the run ends 
 | The person isn't on `RELAY_ALLOWED_USERS` | `agent-relay: <email> is not allowed to start sessions on this relay.` (`<email>` is the admin's email, or `an unknown user` when there is none) |
 | A relay too old to know rituals | `agent-relay: this relay does not know the session's mode.` |
 
+### ShipLean items from a run
+
+By default a ritual's agent can't read or change ShipLean's work items: agent-relay starts it without any MCP server. If the prompt asks for items, the agent does the rest and says in its closing message what it couldn't do. Two of the starters need items: Backlog tidy for everything it does, and Dependency check for the stories about major versions.
+
+To allow it, whoever runs the relay sets `RELAY_RITUAL_MCP_CONFIG` to an MCP config file that names this ShipLean, and signs in once on the relay's host. The relay's README has the steps under "Ritual sessions".
+
+Every ritual on that relay then reads and writes ShipLean as the person who signed in, whoever the run acts as, in every project that person can open. Use an account that is a member of only the projects whose rituals need it.
+
 ## Writing a good prompt
 
 A ritual runs with nobody watching, so the prompt has to make sense alone.
 
 - One job. "Check for outdated packages and open one pull request for the safe updates" is a ritual. Three chores in one prompt make a run that is hard to read and slow to finish, and a slow run makes the next one `stillRunning`.
 - Say what the last message should say. The closing message is the line each run shows in the list. Ask for the result in a sentence or two, and for the links: "End with how many packages are behind, and the pull request or item you opened." The text is shown as plain text with its line breaks.
-- Say where the output goes. The session has no item. If you want an item or a comment, say which, and the agent makes it through MCP.
+- Say where the output goes. The session has no item. If you want an item or a comment, say which, and turn on [the relay's MCP setting](#shiplean-items-from-a-run): without it the agent can't make it.
 - Say when to ask. To ask a question, the agent ends its turn with one fenced block, and agent-relay posts its text as the question:
 
   ````markdown

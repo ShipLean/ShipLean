@@ -172,7 +172,10 @@ function RunNowAndEdit({
 function Prompt({ prompt }: { prompt: string }) {
   return (
     <section className="min-w-0 overflow-hidden rounded-[8px] border border-edge bg-panel">
-      <header className="flex min-h-9 items-center border-b border-edge px-[14px] py-1">
+      <header
+        data-testid={ids.promptHead}
+        className="flex min-h-9 items-center border-b border-edge px-[14px] py-1"
+      >
         <h2 className="m-0 text-[length:var(--text-md)] font-semibold text-ink">Prompt</h2>
       </header>
       <pre
