@@ -4,6 +4,7 @@ import { WORK_ITEM_TYPE_IDS } from '@shiplean/core/api/refs';
 import demoSettings from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/project-demo-settings.json' with { type: 'json' };
 import { demosTestIds as demosIds } from '../../demos/testIds';
 import { inspectionTestIds } from '../../inspection/testIds';
+import { ritualsTestIds } from '../../rituals/testIds';
 import { settingsTestIds as ids } from '../testIds';
 import { SettingsDraftHarness } from './ct/SettingsDraftHarness';
 import { PROJECT_ID } from './ct/projectDto';
@@ -249,6 +250,7 @@ test('Draft_WhenAgentFieldsEdited_ShouldSendThemWithGeneral', async ({ mount, pa
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
+    ritualsEnabled: false,
   });
 });
 
@@ -369,6 +371,7 @@ test('Tabs_ShouldListDemosThenInspectionLast', async ({ mount, page }) => {
       ids.tabIntegrations,
       ids.tabDemos,
       inspectionTestIds.settingsTabInspection,
+      ids.tabRituals,
     ]
       .map((testId) => `[data-testid="${testId}"]`)
       .join(', '),
@@ -381,10 +384,11 @@ test('Tabs_ShouldListDemosThenInspectionLast', async ({ mount, page }) => {
     'Integrations',
     'Demos',
     'Inspection',
+    'Rituals',
   ]);
   await expect(
     view.getByRole('navigation', { name: 'Settings sections' }).getByRole('link').last(),
-  ).toHaveAttribute('data-testid', inspectionTestIds.settingsTabInspection);
+  ).toHaveAttribute('data-testid', ids.tabRituals);
 });
 
 // SHIP-2280 D2: the prompts live on their own page, Ways of working, and Project settings has no Prompts tab.
@@ -589,4 +593,20 @@ test('Draft_WhenReadOnly_ShouldDisableTheMeetingsSwitch', async ({ mount, page }
   });
 
   await expect(view.getByTestId(ids.meetingsEnabled)).toBeDisabled();
+});
+
+test('SettingsDraft_WhenRitualsTabOpened_ShouldShowItsPanelWithTheSavedSettings', async ({
+  mount,
+  page,
+}) => {
+  await stub(page);
+  const view = await mount(<SettingsDraftHarness role="admin" />, {
+    hooksConfig: { route: '/p/SHIP/settings/rituals' },
+  });
+  await expect(view.getByTestId(ids.tabRituals)).toHaveAttribute('aria-current', 'page');
+  await expect(view.getByTestId(ritualsTestIds.settingsPanel)).toBeAttached();
+  await expect(view.getByTestId(ritualsTestIds.settingsPanel)).toHaveAttribute(
+    'data-saved-enabled',
+    'false',
+  );
 });
