@@ -74,17 +74,23 @@ public class AllowedSweepTests : ApiFixture
             new { project = SeedIds.Projects.Ship, key });
     }
 
-    // The demo asset content GET answers 404 for an asset that is not there, and the allowed leg refuses a 404: SHIP gets one with a file (DemoAccessSweepRows).
-    // The PUT, DELETE and restore rows come before the GET row and leave it live.
+    // The demo asset rows answer 404 for an asset that is not there, and the allowed leg refuses a 404: SHIP gets two, each with a file (DemoAccessSweepRows).
+    // 0001 is read by the PUT and the content GET and changed by nothing; 0009 belongs to the DELETE and the restore, which work in either order.
     [OneTimeSetUp]
-    public async Task InsertDemoAssetSweepRow()
+    public async Task InsertDemoAssetSweepRows()
     {
         await using var connection = await OpenDatabaseAsync();
+        var blobs = Host.Services.GetRequiredService<IBlobStore>();
         await new DemoAssetBuilder(SeedIds.Projects.Ship)
             .WithId(Guid.Parse("00000a55-0000-4000-8000-000000000001"))
             .WithName("Sweep clip")
             .WithFile("sweep.mp4", "video/mp4", [1, 2, 3])
-            .InsertAsync(connection, Host.Services.GetRequiredService<IBlobStore>());
+            .InsertAsync(connection, blobs);
+        await new DemoAssetBuilder(SeedIds.Projects.Ship)
+            .WithId(Guid.Parse("00000a55-0000-4000-8000-000000000009"))
+            .WithName("Sweep removed clip")
+            .WithFile("sweep-removed.mp4", "video/mp4", [1, 2, 3])
+            .InsertAsync(connection, blobs);
     }
 
     // The seed has no agent connection, and the instance rows for them need one to find (the 404 check): see AgentConnectionSweepIds.
