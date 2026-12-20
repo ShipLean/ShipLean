@@ -53,6 +53,7 @@ const session = (id: string, extra: Partial<AgentSessionDto> = {}): AgentSession
   endDetail: null,
   runLog: null,
   deliveries: [],
+  usage: null,
   ...extra,
 });
 

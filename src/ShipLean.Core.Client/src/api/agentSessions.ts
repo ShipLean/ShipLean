@@ -105,6 +105,13 @@ export interface AgentRunLog {
   url: string;
 }
 
+/** What a Cursor run used, stored when the run ended. costUsd is null when Cursor reports no cost. */
+export interface AgentUsageDto {
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+}
+
 export interface AgentSessionDto {
   id: string;
   connectionName: string;
@@ -134,6 +141,8 @@ export interface AgentSessionDto {
   runLog: AgentRunLog | null;
   /** Oldest first. Empty for a member. */
   deliveries: AgentDeliveryAttempt[];
+  /** What a Cursor run used; null for a session that has none (a relay session, or a run still going). */
+  usage: AgentUsageDto | null;
 }
 
 export interface AgentPanelDto {

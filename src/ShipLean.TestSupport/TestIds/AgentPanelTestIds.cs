@@ -3,6 +3,7 @@ namespace ShipLean.TestSupport.TestIds;
 public static class AgentPanelTestIds
 {
     public const string Panel = "agent-panel";
+    public const string Current = "agent-panel-current";
     public const string Connection = "agent-panel-connection";
     public const string State = "agent-panel-state";
     public const string Started = "agent-panel-started";

@@ -77,7 +77,7 @@ export function AgentPanel({ project, itemKey }: { project: ProjectDto; itemKey:
         </p>
       ) : null}
       {current ? (
-        <div className="grid gap-3">
+        <div data-testid={ids.current} className="grid gap-3">
           <SessionHeader session={current} />
           <SessionBody
             session={current}
