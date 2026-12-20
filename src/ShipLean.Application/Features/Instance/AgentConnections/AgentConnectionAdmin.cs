@@ -1,8 +1,10 @@
 using Agoda.IoC.Core;
+using System.Text.Json;
 using Dapper;
 using Npgsql;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Agents.Cursor;
 using ShipLean.Contracts.Errors;
 
 namespace ShipLean.Application.Features.Instance.AgentConnections;
@@ -10,13 +12,17 @@ namespace ShipLean.Application.Features.Instance.AgentConnections;
 // What an instance admin does to connections (the caller is checked by [InstanceAdmin] on the controller). A signing secret
 // goes in encrypted and a callback token as its hash; each comes out once, in the answer to the call that made it.
 [RegisterPerRequest]
-public sealed class AgentConnectionAdmin(NpgsqlDataSource dataSource, AgentConnectionSecrets secrets, ICurrentUser currentUser, TimeProvider clock)
+public sealed class AgentConnectionAdmin(NpgsqlDataSource dataSource, AgentConnectionSecrets secrets, CursorKeySecrets cursorKeys, ICurrentUser currentUser, TimeProvider clock)
 {
     private const int MaxName = 80;
     private const int MaxUrl = 2000;
 
     public async Task<AgentConnectionIssuedDto> CreateAsync(AgentConnectionPut body, CancellationToken cancellationToken)
     {
+        if (body?.Type == AgentConnectionTypes.CursorCloud)
+        {
+            return await CreateCursorAsync(body, cancellationToken);
+        }
         var (name, url) = Check(body);
         var secret = AgentConnectionSecrets.New();
         var token = AgentConnectionSecrets.New();
@@ -37,6 +43,40 @@ public sealed class AgentConnectionAdmin(NpgsqlDataSource dataSource, AgentConne
             },
             cancellationToken: cancellationToken));
         return new AgentConnectionIssuedDto(await ReadAsync(connection, id, cancellationToken), secret, token);
+    }
+
+    // A cursor-cloud connection: the settings as jsonb, the key encrypted, the API origin as receiver_url, and a generated signing secret and
+    // callback token that nothing uses (the columns are NOT NULL). Neither is returned.
+    private async Task<AgentConnectionIssuedDto> CreateCursorAsync(AgentConnectionPut body, CancellationToken cancellationToken)
+    {
+        var name = Name(body.Name);
+        var settings = CheckCursor(body.Cursor);
+        var key = body.ApiKey?.Trim();
+        if (string.IsNullOrEmpty(key))
+        {
+            throw ApiException.Validation("A Cursor connection needs an API key.", "apiKey");
+        }
+        var secret = AgentConnectionSecrets.New();
+        var token = AgentConnectionSecrets.New();
+        var id = Guid.CreateVersion7();
+        var now = clock.GetUtcNow();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await RequireFreeNameAsync(connection, name, null, cancellationToken);
+        await WriteNamedAsync(connection, new CommandDefinition(
+            """
+            INSERT INTO agent_connection (id, type, name, receiver_url, signing_secret_protected, signing_secret_last4, callback_token_hash, callback_token_last4,
+                                          cursor, api_key_protected, api_key_last4, created_by, created_at, updated_by, updated_at)
+            VALUES (@id, @type, @name, @url, @protected, @secretLast4, @tokenHash, @tokenLast4, @cursor::jsonb, @keyProtected, @keyLast4, @userId, @now, @userId, @now)
+            """,
+            new
+            {
+                id, type = AgentConnectionTypes.CursorCloud, name, url = settings.ApiOrigin, @protected = secrets.Protect(secret), secretLast4 = AgentConnectionSecrets.LastFour(secret),
+                tokenHash = IAgentConnections.HashCallbackToken(token), tokenLast4 = AgentConnectionSecrets.LastFour(token),
+                cursor = JsonSerializer.Serialize(settings, JsonSerializerOptions.Web), keyProtected = cursorKeys.Protect(key), keyLast4 = AgentConnectionSecrets.LastFour(key),
+                userId = currentUser.Id, now,
+            },
+            cancellationToken: cancellationToken));
+        return new AgentConnectionIssuedDto(await ReadAsync(connection, id, cancellationToken), null, null);
     }
 
     public async Task<AgentConnectionDto> UpdateAsync(Guid id, AgentConnectionPut body, CancellationToken cancellationToken)
@@ -86,14 +126,29 @@ public sealed class AgentConnectionAdmin(NpgsqlDataSource dataSource, AgentConne
         return await ReadAsync(connection, id, cancellationToken);
     }
 
-    private static (string Name, string Url) Check(AgentConnectionPut? body)
+    private static (string Name, string Url) Check(AgentConnectionPut? body) => (Name(body?.Name), ReceiverUrl(body?.ReceiverUrl));
+
+    private static string Name(string? value)
     {
-        var name = body?.Name?.Trim() ?? string.Empty;
-        if (name.Length == 0 || name.Length > MaxName || name.Any(char.IsControl))
+        var name = value?.Trim() ?? string.Empty;
+        return name.Length == 0 || name.Length > MaxName || name.Any(char.IsControl)
+            ? throw ApiException.Validation($"A connection needs a name of at most {MaxName} characters.", "name")
+            : name;
+    }
+
+    // The minimum a stored row must satisfy; the admin rules (origin and pool checks, the key check against Cursor) come with the admin server.
+    private static CursorConnectionSettings CheckCursor(CursorConnectionSettings? settings)
+    {
+        var cursor = settings ?? new CursorConnectionSettings();
+        if (cursor.Auth is not (CursorAuthModes.ServiceAccount or CursorAuthModes.SharedKey))
         {
-            throw ApiException.Validation($"A connection needs a name of at most {MaxName} characters.", "name");
+            throw ApiException.Validation("Auth must be serviceAccount or sharedKey.", "cursor.auth");
         }
-        return (name, ReceiverUrl(body?.ReceiverUrl));
+        if (cursor.MaxLiveSessionsPerProject is < CursorConnectionSettings.MinLiveSessionsPerProject or > CursorConnectionSettings.MaxLiveSessionsPerProjectLimit)
+        {
+            throw ApiException.Validation("Max live sessions per project must be from 1 to 50.", "cursor.maxLiveSessionsPerProject");
+        }
+        return cursor with { ApiOrigin = ReceiverUrl(cursor.ApiOrigin) };
     }
 
     // https, or http on localhost; no credentials or fragment.

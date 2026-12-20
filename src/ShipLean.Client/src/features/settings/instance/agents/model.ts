@@ -1,4 +1,30 @@
-/** GET api/instance/agent-connections (C#: AgentConnectionDto). A secret or token is never in it, only its last four characters. */
+/** How a Cursor connection authenticates as the person who started a session (C#: CursorAuthModes). */
+export type CursorAuth = 'serviceAccount' | 'sharedKey';
+
+/** The settings of a cursor-cloud connection (C#: CursorConnectionSettings). */
+export interface CursorConnectionSettings {
+  apiOrigin: string;
+  auth: CursorAuth;
+  pool: string | null;
+  defaultModel: string | null;
+  agentOrigin: string | null;
+  autoCreatePr: boolean;
+  demoCapable: boolean;
+  maxLiveSessionsPerProject: number;
+}
+
+/** One model Cursor offers a connection's key (C#: CursorModelDto). */
+export interface CursorModelDto {
+  id: string;
+  name: string;
+}
+
+export const connectionTypes = {
+  linearCompatible: 'linear-compatible',
+  cursorCloud: 'cursor-cloud',
+} as const;
+
+/** GET api/instance/agent-connections (C#: AgentConnectionDto). A secret, token or key is never in it, only its last four characters. */
 export interface AgentConnectionDto {
   id: string;
   type: string;
@@ -9,6 +35,9 @@ export interface AgentConnectionDto {
   createdAt: string;
   updatedAt: string;
   archivedAt: string | null;
+  /** Set on a cursor-cloud connection only; the server always sends both, null on any other type. */
+  cursor?: CursorConnectionSettings | null;
+  apiKeyLast4?: string | null;
 }
 
 /** The answer to creating a connection or regenerating a key (C#: AgentConnectionIssuedDto): the plaintext, once. */
@@ -22,6 +51,11 @@ export interface AgentConnectionIssuedDto {
 export interface AgentConnectionPut {
   name: string;
   receiverUrl: string;
+  /** Defaults to linear-compatible when left out. */
+  type?: string;
+  cursor?: CursorConnectionSettings | null;
+  /** Write-only; null on an edit keeps the saved key. */
+  apiKey?: string | null;
 }
 
 /** GET api/instance/agent-connections/{id}/health (C#: AgentConnectionHealthDto). */

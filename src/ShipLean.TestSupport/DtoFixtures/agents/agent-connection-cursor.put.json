@@ -1,0 +1,41 @@
+{
+  "cursorCloud": {
+    "name": "Cursor pool",
+    "receiverUrl": "https://api.cursor.com",
+    "type": "cursor-cloud",
+    "cursor": {
+      "apiOrigin": "https://api.cursor.com",
+      "auth": "serviceAccount",
+      "pool": "build-pool",
+      "defaultModel": "composer-2",
+      "agentOrigin": "https://shiplean.example.com",
+      "autoCreatePr": true,
+      "demoCapable": false,
+      "maxLiveSessionsPerProject": 5
+    },
+    "apiKey": "key_0123456789abcdef"
+  },
+  "cursorCloudKeepKey": {
+    "name": "Cursor cloud",
+    "receiverUrl": "https://api.cursor.com",
+    "type": "cursor-cloud",
+    "cursor": {
+      "apiOrigin": "https://api.cursor.com",
+      "auth": "sharedKey",
+      "pool": null,
+      "defaultModel": null,
+      "agentOrigin": null,
+      "autoCreatePr": false,
+      "demoCapable": true,
+      "maxLiveSessionsPerProject": 50
+    },
+    "apiKey": null
+  },
+  "linearCompatible": {
+    "name": "Home relay",
+    "receiverUrl": "https://relay.example.com/hook",
+    "type": "linear-compatible",
+    "cursor": null,
+    "apiKey": null
+  }
+}
