@@ -23,6 +23,7 @@ internal sealed class RelayHarness : IAsyncDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("relay").FullName;
     private readonly ConcurrentQueue<string> _hits = new();
     private readonly ConcurrentQueue<string> _connects = new();
+    private readonly ConcurrentQueue<string> _proxyAuth = new();
     private WebApplication? _app;
     private TcpListener? _proxy;
     private X509Certificate2? _serverCert;
@@ -81,6 +82,11 @@ internal sealed class RelayHarness : IAsyncDisposable
             _hits.Enqueue("redirect");
             return Results.Redirect("/target");
         });
+        _app.MapPost("/unicode", async (HttpRequest http) =>
+        {
+            var message = JsonNode.Parse(await new StreamReader(http.Body).ReadToEndAsync())!;
+            return Results.Text($"{{\"jsonrpc\":\"2.0\",\"id\":{message["id"]},\"result\":{{\"text\":\"h\u00e9llo \u2713\"}}}}", "application/json; charset=utf-8");
+        });
         _app.Map("/target", () =>
         {
             _hits.Enqueue("target");
@@ -98,8 +104,13 @@ internal sealed class RelayHarness : IAsyncDisposable
 
     public string Url(string path) => EchoUrl.TrimEnd('/') + path;
 
-    public async Task<IReadOnlyList<string>> RunAsync(
-        string script, IReadOnlyList<string> toolDirs, IReadOnlyList<string> requests, IReadOnlyDictionary<string, string> env)
+    public IReadOnlyCollection<string> ProxyAuthorizations => _proxyAuth;
+
+    // When set, the proxy accepts a CONNECT and never answers it.
+    public bool ProxySilent { get; set; }
+
+    public RelayProcess Launch(
+        string script, IReadOnlyList<string> toolDirs, IReadOnlyDictionary<string, string> env, TimeSpan? bound = null)
     {
         var bin = Path.Combine(_dir, "bin-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(bin);
@@ -120,21 +131,26 @@ internal sealed class RelayHarness : IAsyncDisposable
             start.Environment[key] = value;
         }
 
-        using var process = Process.Start(start)!;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        return RelayProcess.Spawn(start, bound ?? TimeSpan.FromSeconds(60));
+    }
+
+    public async Task<IReadOnlyList<string>> RunAsync(
+        string script, IReadOnlyList<string> toolDirs, IReadOnlyList<string> requests, IReadOnlyDictionary<string, string> env)
+    {
+        await using var process = Launch(script, toolDirs, env);
         foreach (var request in requests)
         {
-            await process.StandardInput.WriteLineAsync(request);
+            await process.WriteLineAsync(request);
         }
 
-        process.StandardInput.Close();
+        process.CloseInput();
         var lines = new List<string>();
-        while (await process.StandardOutput.ReadLineAsync(timeout.Token) is { } line)
+        while (await process.ReadLineAsync() is { } line)
         {
             lines.Add(line);
         }
 
-        await process.WaitForExitAsync(timeout.Token);
+        await process.WaitForExitAsync();
         return lines;
     }
 
@@ -159,15 +175,121 @@ internal sealed class RelayHarness : IAsyncDisposable
         {
             try
             {
-                using var client = await _proxy!.AcceptTcpClientAsync();
-                using var reader = new StreamReader(client.GetStream(), Encoding.ASCII);
-                _connects.Enqueue(await reader.ReadLineAsync() ?? "");
-                await client.GetStream().WriteAsync("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"u8.ToArray());
+                var client = await _proxy!.AcceptTcpClientAsync();
+                _ = Task.Run(() => TunnelAsync(client));
             }
             catch (Exception e) when (e is ObjectDisposedException or SocketException or InvalidOperationException)
             {
                 return;
             }
         }
+    }
+
+    // A real CONNECT proxy: answers 200 and pipes the bytes both ways, so the bearer can be seen arriving through it.
+    private async Task TunnelAsync(TcpClient client)
+    {
+        using var _ = client;
+        try
+        {
+            var stream = client.GetStream();
+            var head = new StringBuilder();
+            var one = new byte[1];
+            while (!head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal) && await stream.ReadAsync(one) == 1)
+            {
+                head.Append((char)one[0]);
+            }
+
+            var lines = head.ToString().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+            _connects.Enqueue(lines[0]);
+            foreach (var line in lines.Where(l => l.StartsWith("Proxy-Authorization:", StringComparison.OrdinalIgnoreCase)))
+            {
+                _proxyAuth.Enqueue(line["Proxy-Authorization:".Length..].Trim());
+            }
+
+            if (ProxySilent)
+            {
+                while (await stream.ReadAsync(one) > 0)
+                {
+                    // Hold the connection open and say nothing until the relay gives up and closes it.
+                }
+
+                return;
+            }
+
+            var target = lines[0].Split(' ')[1].Split(':');
+            using var upstream = new TcpClient();
+            await upstream.ConnectAsync(target[0], int.Parse(target[1], System.Globalization.CultureInfo.InvariantCulture));
+            await stream.WriteAsync("HTTP/1.1 200 Connection Established\r\n\r\n"u8.ToArray());
+            var up = upstream.GetStream();
+            await Task.WhenAny(stream.CopyToAsync(up), up.CopyToAsync(stream));
+        }
+        catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
+        {
+            // The relay closed its side: the tunnel is over.
+        }
+    }
+}
+
+// A relay process: kills itself when disposed, drains stderr so a chatty relay cannot fill the pipe, and bounds every read.
+internal sealed class RelayProcess : IAsyncDisposable
+{
+    private readonly Process _process;
+    private readonly DateTimeOffset _deadline;
+    private readonly Task _drain;
+
+    private RelayProcess(Process process, TimeSpan bound)
+    {
+        _process = process;
+        _deadline = TimeProvider.System.GetUtcNow() + bound;
+        _drain = Task.Run(async () =>
+        {
+            var chunk = new char[4096];
+            while (await process.StandardError.ReadAsync(chunk.AsMemory()) > 0)
+            {
+                // Discard it: only the pipe has to keep emptying.
+            }
+        });
+        Id = process.Id;
+    }
+
+    public int Id { get; }
+
+    private TimeSpan Left => TimeSpan.FromTicks(Math.Max(0, (_deadline - TimeProvider.System.GetUtcNow()).Ticks));
+
+    public static RelayProcess Spawn(ProcessStartInfo start, TimeSpan bound) => new(Process.Start(start)!, bound);
+
+    public Task WriteLineAsync(string line) => _process.StandardInput.WriteLineAsync(line);
+
+    public void CloseInput() => _process.StandardInput.Close();
+
+    public async Task<string?> ReadLineAsync()
+    {
+        using var bound = new CancellationTokenSource(Left);
+        return await _process.StandardOutput.ReadLineAsync(bound.Token);
+    }
+
+    public async Task WaitForExitAsync()
+    {
+        using var bound = new CancellationTokenSource(Left);
+        await _process.WaitForExitAsync(bound.Token);
+    }
+
+    public async Task<bool> SignalAsync(string signal)
+    {
+        using var kill = Process.Start(new ProcessStartInfo("kill", [$"-{signal}", Id.ToString(System.Globalization.CultureInfo.InvariantCulture)]));
+        await kill!.WaitForExitAsync();
+        return kill.ExitCode == 0;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (!_process.HasExited)
+        {
+            _process.Kill(entireProcessTree: true);
+        }
+
+        await _process.WaitForExitAsync();
+        await _drain;
+        _process.Dispose();
     }
 }

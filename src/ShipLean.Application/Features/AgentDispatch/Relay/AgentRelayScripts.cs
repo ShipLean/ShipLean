@@ -19,15 +19,20 @@ REFUSED = "ShipLean relay refused the URL: only an https ShipLean agent endpoint
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
-ctx = ssl.create_default_context()
-cafile = os.environ.get("SSL_CERT_FILE")
-if cafile:
-    ctx.load_verify_locations(cafile)
-opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), NoRedirect)
+CAFAIL = "ShipLean relay could not read SSL_CERT_FILE."
+openers = []
+def opener():
+    if not openers:
+        ctx = ssl.create_default_context()
+        cafile = os.environ.get("SSL_CERT_FILE")
+        if cafile:
+            ctx.load_verify_locations(cafile)
+        openers.append(urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), NoRedirect))
+    return openers[0]
 session = [None]
 def out(text):
-    sys.stdout.write(text + "\n")
-    sys.stdout.flush()
+    sys.stdout.buffer.write((text + "\n").encode("utf-8"))
+    sys.stdout.buffer.flush()
 def fail(rid, message):
     if rid is not None:
         out(json.dumps({"jsonrpc": "2.0", "id": rid, "error": {"code": -32000, "message": message}}))
@@ -45,11 +50,16 @@ for line in sys.stdin:
     if not allowed(URL):
         fail(rid, REFUSED)
         continue
+    try:
+        client = opener()
+    except Exception:
+        fail(rid, CAFAIL)
+        continue
     headers = {"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
     if session[0]:
         headers["Mcp-Session-Id"] = session[0]
     try:
-        with opener.open(urllib.request.Request(URL, data=line.encode("utf-8"), headers=headers, method="POST"), timeout=120) as res:
+        with client.open(urllib.request.Request(URL, data=line.encode("utf-8"), headers=headers, method="POST"), timeout=120) as res:
             body = res.read().decode("utf-8")
             sid = res.headers.get("Mcp-Session-Id")
             if sid:
@@ -71,7 +81,10 @@ const https = require("https"), http = require("http"), tls = require("tls"), fs
 const URL_TEXT = process.env.SHIPLEAN_MCP_URL || "";
 const TOKEN = process.env.SHIPLEAN_TOKEN || "";
 const REFUSED = "ShipLean relay refused the URL: only an https ShipLean agent endpoint is allowed.";
-const CA = process.env.SSL_CERT_FILE ? fs.readFileSync(process.env.SSL_CERT_FILE) : undefined;
+const CAFAIL = "ShipLean relay could not read SSL_CERT_FILE.";
+const CONNECT_MS = Number(process.env.SHIPLEAN_RELAY_CONNECT_TIMEOUT_MS) || 30000;
+let CA = undefined, CA_LOADED = false;
+function loadCa() { if (!CA_LOADED) { CA = process.env.SSL_CERT_FILE ? fs.readFileSync(process.env.SSL_CERT_FILE) : undefined; CA_LOADED = true; } }
 let session = null;
 function out(text) { process.stdout.write(text + "\n"); }
 function fail(id, message) { if (id !== undefined && id !== null) out(JSON.stringify({ jsonrpc: "2.0", id: id, error: { code: -32000, message: message } })); }
@@ -84,7 +97,7 @@ function bypass(host) {
 function proxyOf(host) {
   const raw = process.env.HTTPS_PROXY || process.env.https_proxy;
   if (!raw || bypass(host)) return null;
-  try { return new URL(raw); } catch (e) { return null; }
+  return new URL(raw);
 }
 function send(url, body) {
   return new Promise((resolve, reject) => {
@@ -105,8 +118,11 @@ function send(url, body) {
       req.end(body);
     };
     if (!proxy) { run(null); return; }
-    const connect = http.request({ method: "CONNECT", hostname: proxy.hostname, port: proxy.port || 80, path: url.hostname + ":" + port });
-    connect.on("connect", (res, socket) => { if (res.statusCode === 200) run(socket); else reject(new Error("proxy")); });
+    const connectHeaders = {};
+    if (proxy.username || proxy.password) connectHeaders["Proxy-Authorization"] = "Basic " + Buffer.from(decodeURIComponent(proxy.username) + ":" + decodeURIComponent(proxy.password)).toString("base64");
+    const connect = http.request({ method: "CONNECT", hostname: proxy.hostname, port: proxy.port || 80, path: url.hostname + ":" + port, headers: connectHeaders, timeout: CONNECT_MS });
+    connect.on("timeout", () => connect.destroy(new Error("proxy timeout")));
+    connect.on("connect", (res, socket) => { if (res.statusCode === 200) { socket.setTimeout(0); run(socket); } else reject(new Error("proxy")); });
     connect.on("error", reject);
     connect.end();
   });
@@ -120,6 +136,7 @@ readline.createInterface({ input: process.stdin }).on("line", (raw) => {
     try { id = JSON.parse(line).id; } catch (e) { id = null; }
     const url = parse();
     if (!url) { fail(id, REFUSED); return; }
+    try { loadCa(); } catch (e) { fail(id, CAFAIL); return; }
     try {
       const res = await send(url, line);
       if (res.headers["mcp-session-id"]) session = res.headers["mcp-session-id"];
@@ -139,7 +156,11 @@ fail() {
   [ -n "$2" ] && printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"%s"}}\n' "$2" "$1"
   return 0
 }
-idof() { printf '%s' "$1" | grep -oE '"id" *: *("[^"]*"|[0-9]+)' | head -n 1 | sed 's/^"id" *: *//'; }
+idof() {
+  v=$(printf '%s' "$1" | grep -oE '"id" *: *("[^"]*"|[0-9]+) *} *$' | head -n 1 | sed 's/^"id" *: *//; s/ *} *$//')
+  [ -n "$v" ] || v=$(printf '%s' "$1" | grep -oE '"id" *: *("[^"]*"|[0-9]+)' | head -n 1 | sed 's/^"id" *: *//')
+  printf '%s' "$v"
+}
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import ssl' >/dev/null 2>&1; then
   exec python3 -c '
 """;
@@ -160,6 +181,7 @@ if command -v curl >/dev/null 2>&1; then
   umask 077
   tmp=$(mktemp -d) || exit 1
   trap 'rm -rf "$tmp"' EXIT
+  trap 'rm -rf "$tmp"; exit 1' HUP INT TERM
   sid=""
   while IFS= read -r line; do
     [ -n "$line" ] || continue
@@ -172,9 +194,10 @@ if command -v curl >/dev/null 2>&1; then
     printf 'Authorization: Bearer %s\nContent-Type: application/json\nAccept: application/json, text/event-stream\n' "$SHIPLEAN_TOKEN" > "$tmp/h"
     [ -n "$sid" ] && printf 'Mcp-Session-Id: %s\n' "$sid" >> "$tmp/h"
     printf '%s' "$line" > "$tmp/in"
-    set -- -sS --proto =https --max-time 120 -H @"$tmp/h" -D "$tmp/rh" -o "$tmp/body" -w '%{http_code}' --data-binary @"$tmp/in"
+    set -- -sS --proto =https --max-redirs 0 --max-time 120 -H @"$tmp/h" -D "$tmp/rh" -o "$tmp/body" -w '%{http_code}' --data-binary @"$tmp/in"
     [ -n "$SSL_CERT_FILE" ] && set -- "$@" --cacert "$SSL_CERT_FILE"
-    code=$(curl "$@" "$SHIPLEAN_MCP_URL" 2>/dev/null)
+    code=$(curl -q "$@" "$SHIPLEAN_MCP_URL" 2>/dev/null)
+    rm -f "$tmp/h"
     case "$code" in
       2??) ;;
       000) fail "ShipLean could not be reached." "$id"; continue ;;
