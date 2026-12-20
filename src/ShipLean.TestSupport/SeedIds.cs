@@ -538,6 +538,14 @@ public static class SeedIds
         public const string QuestionQ2 = "Q2";
     }
 
+    // SHIP's rituals (db/seed/0018_ship_rituals.sql): RitualNightly has two runs skipped as missed, RitualRunMissed the newer; RitualLongName has a name over 80 characters and no runs.
+    public static class Rituals
+    {
+        public static readonly Guid RitualNightly = new("0000000f-0000-4000-8001-000000000001");
+        public static readonly Guid RitualLongName = new("0000000f-0000-4000-8001-000000000002");
+        public static readonly Guid RitualRunMissed = new("0000000f-0000-4000-8002-000000000002");
+    }
+
     public static class ImportJobs
     {
         public static readonly Guid MobImport = new("00000006-0000-4000-8000-000000000001");

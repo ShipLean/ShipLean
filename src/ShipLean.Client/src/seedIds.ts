@@ -557,6 +557,11 @@ export const seedIds = {
     decisionD5: 'D5',
     questionQ2: 'Q2',
   },
+  rituals: {
+    ritualNightly: '0000000f-0000-4000-8001-000000000001',
+    ritualLongName: '0000000f-0000-4000-8001-000000000002',
+    ritualRunMissed: '0000000f-0000-4000-8002-000000000002',
+  },
   jiraConnections: {
     mob: '0000000a-0000-4000-8003-000000000001',
   },

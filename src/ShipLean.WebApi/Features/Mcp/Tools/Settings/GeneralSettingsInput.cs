@@ -27,6 +27,9 @@ public sealed record GeneralSettingsInput
     [JsonPropertyName("design_review_enabled"), Description("Whether the project reviews designs: HTML pages on a Feature marked as designs get a review page with comments and answers. Needs design_enabled on; refused while Design is off.")]
     public bool? DesignReviewEnabled { get; init; }
 
+    [JsonPropertyName("rituals_enabled"), Description("Whether the project runs rituals: saved prompts an agent runs on a schedule. Needs an agent connection; refused without one.")]
+    public bool? RitualsEnabled { get; init; }
+
     [JsonPropertyName("bug_severity_weights"), Description("The weight of each bug severity, 1 (critical) to 4 (low), such as {\"1\": 8}. A severity left out keeps its weight.")]
     public IReadOnlyDictionary<int, int>? BugSeverityWeights { get; init; }
 

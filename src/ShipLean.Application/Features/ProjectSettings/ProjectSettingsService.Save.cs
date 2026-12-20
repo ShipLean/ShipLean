@@ -62,7 +62,7 @@ public sealed partial class ProjectSettingsService
 
     private async Task<ReadyChange> PrepareAsync(Guid projectId, ProjectRow current, ProjectSettingsChange change, IReadOnlyList<MemberPut>? members, CancellationToken cancellationToken)
     {
-        var general = await CheckHolidayCountryAsync(await CheckAgentAsync(CheckDesignReview(KeepUnprovided(CheckGeneral(change.General), current), current), current.AgentConnectionId, cancellationToken), current.HolidayCountry, cancellationToken);
+        var general = await CheckHolidayCountryAsync(await CheckRitualsAsync(await CheckAgentAsync(CheckDesignReview(KeepUnprovided(CheckGeneral(change.General), current), current), current.AgentConnectionId, cancellationToken), current, cancellationToken), current.HolidayCountry, cancellationToken);
         CheckForecast(change.Sprints);
         var sprints = change.Sprints with { SprintNaming = change.Sprints.SprintNaming ?? current.Forecast.SprintNaming };
         var resolved = members is null ? null : await ResolveMembersAsync(members, cancellationToken);
@@ -224,7 +224,7 @@ public sealed partial class ProjectSettingsService
         }
 
         return new ProjectGeneralPut(
-            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled);
+            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled);
     }
 
     // Design review needs Design on: turning it on while Design is off is refused. A review switch left on when Design is turned off stays saved but inert.
@@ -232,6 +232,20 @@ public sealed partial class ProjectSettingsService
         => general is { DesignReviewEnabled: true, DesignEnabled: false } && !current.DesignReviewEnabled
             ? throw ApiException.Validation("Turn Design on before turning design review on.", "designReviewEnabled")
             : general;
+
+    // Rituals need a live agent connection to turn on: the project's, as saved with this body (not archived). A switch already on stays on when the connection is gone.
+    private async Task<ProjectGeneralPut> CheckRitualsAsync(ProjectGeneralPut general, ProjectRow current, CancellationToken cancellationToken)
+    {
+        if (general.RitualsEnabled != true || current.RitualsEnabled)
+        {
+            return general;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var live = general.AgentConnectionId is { } id && await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM agent_connection WHERE id = @id AND archived_at IS NULL)", new { id }, cancellationToken: cancellationToken));
+        return live ? general : throw ApiException.Validation("Rituals need an agent connection. Pick one first.", "ritualsEnabled");
+    }
 
     // Exactly the severities 1 (critical) to 4 (low), each a positive whole number: Inspection's weighted count reads all four.
     private static void CheckWeights(IReadOnlyDictionary<int, int>? weights)
@@ -265,6 +279,7 @@ public sealed partial class ProjectSettingsService
             MeetingsEnabled = general.MeetingsEnabled ?? current.MeetingsEnabled,
             DesignEnabled = general.DesignEnabled ?? current.DesignEnabled,
             DesignReviewEnabled = general.DesignReviewEnabled ?? current.DesignReviewEnabled,
+            RitualsEnabled = general.RitualsEnabled ?? current.RitualsEnabled,
         };
 
     // A connection can be picked only while it is not archived; keeping the one already chosen is always allowed.
@@ -403,12 +418,12 @@ public sealed partial class ProjectSettingsService
             UPDATE project SET name = @name, description = @description, working_days = @days::smallint[],
                                velocity_window = @window, velocity_override = @override, sprint_naming = @naming, updated_at = @now,
                                agent_connection_id = @agentConnectionId, repo_url = @repoUrl, repo_base_branch = @repoBaseBranch, holiday_country = @holidayCountry::char(2),
-                               bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled, design_review_enabled = @designReviewEnabled
+                               bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled, design_review_enabled = @designReviewEnabled, rituals_enabled = @ritualsEnabled
             WHERE id = @projectId
             """,
             new { projectId, name = general.Name, description = general.Description, days = general.WorkingDays.ToArray(), window = forecast.VelocityWindow, @override = forecast.VelocityOverride,
                 naming = forecast.SprintNaming == SprintNaming.YearQuarterNumber ? "yearQuarterNumber" : "number",
-                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, now = clock.GetUtcNow(),
+                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, now = clock.GetUtcNow(),
                 weights = JsonSerializer.Serialize(general.BugSeverityWeights!.ToDictionary(w => w.Key.ToString(CultureInfo.InvariantCulture), w => w.Value)) },
             transaction, cancellationToken: cancellationToken));
         if (updated == 0)
