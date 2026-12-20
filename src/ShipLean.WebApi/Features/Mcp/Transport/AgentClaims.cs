@@ -11,6 +11,9 @@ public static class AgentClaims
     public const string ScopeClaim = "shiplean:scope";
     public const string AuthorizationClaim = "shiplean:agent-authorization";
 
+    // The request item that holds the AgentSessionTokenIdentity of a request made with a session token.
+    public const string SessionItemKey = "shiplean.mcp.agent-session";
+
     public static ClaimsPrincipal For(AgentPrincipal agent)
     {
         List<Claim> claims =
@@ -32,6 +35,15 @@ public static class AgentClaims
             new(ScopeClaim, McpScopes.Write),
             new(ScopeClaim, McpScopes.Plan),
         ];
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, AgentPolicy.Scheme));
+    }
+
+    // A session token's caller: the person who started the session, with the scopes it was granted and no agent authorization (a session
+    // token is not an OAuth grant). The tools it may call and the items it may touch are limited by AgentSessionToolFilter, not by scope.
+    public static ClaimsPrincipal ForSession(Guid userId, IEnumerable<string> scopes)
+    {
+        List<Claim> claims = [new(ClaimTypes.NameIdentifier, userId.ToString())];
+        claims.AddRange(scopes.Order(StringComparer.Ordinal).Select(scope => new Claim(ScopeClaim, scope)));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, AgentPolicy.Scheme));
     }
 

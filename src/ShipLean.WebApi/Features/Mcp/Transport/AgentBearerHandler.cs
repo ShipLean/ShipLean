@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
+using ShipLean.Application.Features.AgentDispatch;
 using ShipLean.Application.Identity;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
@@ -35,7 +36,9 @@ public sealed class AgentBearerHandler(
     AgentBaseUrl baseUrl,
     AgentFailureLimiter limiter,
     McpGatewaySettings gateway,
-    IUserDirectory directory)
+    IUserDirectory directory,
+    IAgentSessionTokens sessionTokens,
+    AgentSessionActivity sessionActivity)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private const string RefusalItem = "shiplean.mcp.refusal";
@@ -92,6 +95,11 @@ public sealed class AgentBearerHandler(
 
     private async Task<AuthenticateResult> AuthenticateBearerAsync(AgentAddresses addresses, string bearer)
     {
+        if (bearer.StartsWith(AgentSessionTools.TokenPrefix, StringComparison.Ordinal))
+        {
+            return await AuthenticateSessionAsync(bearer);
+        }
+
         var agent = await tokens.ValidateAsync(bearer, addresses.Resource, Context.RequestAborted);
         if (agent is null)
         {
@@ -102,6 +110,27 @@ public sealed class AgentBearerHandler(
         Context.Items[RequestCurrentAgent.ItemKey] = new AgentIdentity(agent.ClientName, agent.ClientHost, agent.Verified);
         Context.Items[RequestConnectedAgent.SignalsItemKey] = SignalsFor(agent.McpClientName, agent.ClientName);
         return AuthenticateResult.Success(new AuthenticationTicket(AgentClaims.For(agent), Scheme.Name));
+    }
+
+    // A session token (shl_as_...) is the person who started the session while that session is live: read and write, no plan, no agent
+    // authorization, stamped with the connection's name. Which tools it may call and which items it may touch is AgentSessionToolFilter's.
+    // Every request with one counts as the agent speaking: it sets agent_contacted_at once and moves the session's last activity, so an
+    // agent that is reporting is never swept stale. An unknown token and one of an ended or stale session are refused alike (401).
+    private async Task<AuthenticateResult> AuthenticateSessionAsync(string bearer)
+    {
+        var session = await sessionTokens.FindLiveAsync(bearer, Context.RequestAborted);
+        if (session is null)
+        {
+            Context.Items[RefusalItem] = limiter.TryRecordFailure(Context.Connection.RemoteIpAddress) ? Refusal.BadToken : Refusal.TooManyFailures;
+            return AuthenticateResult.Fail("Invalid token.");
+        }
+
+        await sessionTokens.MarkContactedAsync(session.SessionId, Context.RequestAborted);
+        await sessionActivity.TouchAsync(session.SessionId, Context.RequestAborted);
+        Context.Items[AgentClaims.SessionItemKey] = session;
+        Context.Items[RequestCurrentAgent.ItemKey] = new AgentIdentity(session.ConnectionName, AgentConnectionTypes.CursorCloud, true);
+        Context.Items[RequestConnectedAgent.SignalsItemKey] = SignalsFor(null, session.ConnectionName);
+        return AuthenticateResult.Success(new AuthenticationTicket(AgentClaims.ForSession(session.CreatorId, [McpScopes.Read, McpScopes.Write]), Scheme.Name));
     }
 
     // The gateway header is the person: the setting names it and the request carries a single usable value.
