@@ -9,7 +9,8 @@ import {
 } from './agentsApi';
 import { ConnectionForm } from './ConnectionForm';
 import { ConnectionHealth } from './ConnectionHealth';
-import { shownOf, type AgentConnectionDto, type ShownOnce } from './model';
+import { endpointText, isCursor } from './cursorForm';
+import { connectionTypes, shownOf, type AgentConnectionDto, type ShownOnce } from './model';
 
 type Confirming = 'secret' | 'token' | 'archive' | null;
 
@@ -34,6 +35,7 @@ export function ConnectionRow({
   const token = useRegenerateToken();
   const archive = useArchiveConnection();
   const archived = connection.archivedAt !== null;
+  const cursor = isCursor(connection.type) ? (connection.cursor ?? null) : null;
   const busy = update.isPending || secret.isPending || token.isPending || archive.isPending;
   const failure = secret.error ?? token.error ?? archive.error;
 
@@ -71,7 +73,20 @@ export function ConnectionRow({
     >
       {editing ? (
         <ConnectionForm
-          initial={{ name: connection.name, receiverUrl: connection.receiverUrl }}
+          initial={
+            cursor
+              ? {
+                  name: connection.name,
+                  receiverUrl: connection.receiverUrl,
+                  type: connectionTypes.cursorCloud,
+                  cursor,
+                  apiKey: null,
+                }
+              : { name: connection.name, receiverUrl: connection.receiverUrl }
+          }
+          saved={
+            cursor ? { id: connection.id, apiKeyLast4: connection.apiKeyLast4 ?? null } : undefined
+          }
           submitLabel="Save"
           pending={update.isPending}
           error={update.error}
@@ -85,7 +100,7 @@ export function ConnectionRow({
         />
       ) : (
         <>
-          <div className="flex min-w-0 items-baseline gap-2 text-[length:var(--text-sm)]">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-[length:var(--text-sm)]">
             <b data-testid={ids.agentsName} className="text-ink">
               {connection.name}
             </b>
@@ -94,23 +109,72 @@ export function ConnectionRow({
                 Archived
               </span>
             ) : null}
-            <span data-testid={ids.agentsUrl} className="min-w-0 truncate font-mono text-ink-muted">
-              {connection.receiverUrl}
-            </span>
+            {cursor ? (
+              <>
+                <span
+                  data-testid={ids.agentsTypeBadge}
+                  className="rounded-full bg-signal-soft px-2 text-[length:var(--text-xs)] text-ink"
+                >
+                  Cursor
+                </span>
+                <span
+                  data-testid={ids.agentsEndpoint}
+                  className="min-w-0 font-mono text-ink-muted [overflow-wrap:anywhere]"
+                >
+                  {endpointText(cursor)}
+                </span>
+              </>
+            ) : (
+              <span
+                data-testid={ids.agentsUrl}
+                className="min-w-0 truncate font-mono text-ink-muted"
+              >
+                {connection.receiverUrl}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[length:var(--text-sm)] text-ink-muted">
-            <span>
-              Signing secret{' '}
-              <span data-testid={ids.agentsSecretLast4} className="font-mono text-ink">
-                {`•••• ${connection.signingSecretLast4}`}
-              </span>
-            </span>
-            <span>
-              Callback token{' '}
-              <span data-testid={ids.agentsTokenLast4} className="font-mono text-ink">
-                {`•••• ${connection.callbackTokenLast4}`}
-              </span>
-            </span>
+            {cursor ? (
+              <>
+                <span>
+                  API key{' '}
+                  <span data-testid={ids.agentsApiKeyLast4} className="font-mono text-ink">
+                    {`•••• ${connection.apiKeyLast4 ?? ''}`}
+                  </span>
+                </span>
+                <span data-testid={ids.agentsRunsAs}>
+                  {cursor.auth === 'serviceAccount'
+                    ? 'Runs as the person who starts it'
+                    : "Runs as the key's own account"}
+                </span>
+                <span data-testid={ids.agentsLimit}>
+                  {`Up to ${cursor.maxLiveSessionsPerProject} live per project`}
+                </span>
+                {cursor.defaultModel === null ? null : (
+                  <span>
+                    Model{' '}
+                    <span data-testid={ids.agentsModel} className="text-ink">
+                      {cursor.defaultModel}
+                    </span>
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <span>
+                  Signing secret{' '}
+                  <span data-testid={ids.agentsSecretLast4} className="font-mono text-ink">
+                    {`•••• ${connection.signingSecretLast4}`}
+                  </span>
+                </span>
+                <span>
+                  Callback token{' '}
+                  <span data-testid={ids.agentsTokenLast4} className="font-mono text-ink">
+                    {`•••• ${connection.callbackTokenLast4}`}
+                  </span>
+                </span>
+              </>
+            )}
           </div>
           <ConnectionHealth connection={connection} />
           {archived ? null : confirming === null ? (
@@ -124,8 +188,8 @@ export function ConnectionRow({
               >
                 Edit
               </button>
-              {action('Regenerate secret', ids.agentsRegenerateSecret, 'secret')}
-              {action('Regenerate token', ids.agentsRegenerateToken, 'token')}
+              {cursor ? null : action('Regenerate secret', ids.agentsRegenerateSecret, 'secret')}
+              {cursor ? null : action('Regenerate token', ids.agentsRegenerateToken, 'token')}
               {action('Archive', ids.agentsArchive, 'archive')}
             </div>
           ) : (

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import type { AgentPanelDto } from './agentSessions';
+import type { AgentPanelDto, AgentSessionDto } from './agentSessions';
+import sessions from '../../../ShipLean.TestSupport/DtoFixtures/agents/agent-session.json';
 
 // Typecheck fails if a fixture lacks a field, has one of the wrong type, or has one the type doesn't declare.
 type DeepWiden<T> = T extends string
@@ -41,6 +42,7 @@ const panel = {
     {
       id: 's-1',
       connectionName: 'Relay',
+      connectionId: '00000010-0000-4000-8001-000000000001',
       state: 'failed',
       live: false,
       stopRequested: false,
@@ -85,6 +87,7 @@ const panel = {
           nextAttemptLabel: null,
         },
       ],
+      usage: null,
     },
   ],
 };
@@ -100,4 +103,12 @@ test('AgentPanelDto_WhenItCarriesTheEndFields_ShouldParse', () => {
   expect(session.deliveries.map((attempt) => attempt.attempt)).toEqual([1, 2]);
   expect(session.deliveries[1].nextAttemptAt).toBeNull();
   expect(parsed.availability.warning).toContain('failed');
+});
+
+test('AgentSessionDto_WhenARunUsedTokens_ShouldParseUsage', () => {
+  const parsed = typed<AgentSessionDto>()(
+    JSON.parse(JSON.stringify(sessions.completedWithUsage)) as typeof sessions.completedWithUsage,
+  );
+
+  expect(parsed.usage).toEqual({ inputTokens: 1200, outputTokens: 340, costUsd: 0.42 });
 });

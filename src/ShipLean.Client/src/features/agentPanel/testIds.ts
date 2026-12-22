@@ -1,6 +1,7 @@
 export const agentPanelTestIds = {
   panel: 'agent-panel',
   connection: 'agent-panel-connection',
+  current: 'agent-panel-current',
   state: 'agent-panel-state',
   started: 'agent-panel-started',
   lastActivity: 'agent-panel-last-activity',
@@ -28,4 +29,6 @@ export const agentPanelTestIds = {
   sessionDeliveryOutcome: 'agent-panel-session-delivery-outcome',
   sessionDeliveriesToggle: 'agent-panel-session-deliveries-toggle',
   startWarning: 'agent-panel-start-warning',
+  retry: 'agent-panel-retry',
+  retryNote: 'agent-panel-retry-note',
 } as const;

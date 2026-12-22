@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using ShipLean.Application.Features.AgentDispatch.Transports;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Blobs;
@@ -22,7 +25,9 @@ public sealed class AgentDispatchServices : IServiceModule
         services.AddHttpClient(AgentDeliverer.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddSingleton<AgentSessionNotifier>();
-        services.AddSingleton<AgentDeliverer>();
+        services.AddSingleton(sp => new AgentDeliverer(
+            sp.GetRequiredService<NpgsqlDataSource>(), sp.GetRequiredService<IAgentConnections>(), sp.GetRequiredService<AgentTransports>(), sp.GetRequiredService<AgentSessionNotifier>(),
+            sp.GetRequiredService<IAgentDeliveryAttempts>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<AgentDeliverer>>()));
         services.AddHostedService<AgentDeliveryService>();
         services.AddSingleton<AgentPrompter>();
         services.AddSingleton<IAgentPrompts>(sp => sp.GetRequiredService<AgentPrompter>());

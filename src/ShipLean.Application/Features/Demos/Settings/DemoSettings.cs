@@ -40,7 +40,8 @@ public sealed class DemoSettings(
             throw ApiException.Validation($"The environment text can be at most {MaxEnvironmentLength} characters.", "environment");
         }
 
-        if (settings.Automatic && await sessions.PlanProjectAsync(projectId, null, cancellationToken) is { } block)
+        // A connection that is momentarily full (AtCapacity) does not refuse the save: its limit only blocks a start, and a demo run that meets it ends like any refused start.
+        if (settings.Automatic && await sessions.PlanProjectAsync(projectId, null, cancellationToken) is { } block and not AgentStartBlock.AtCapacity)
         {
             throw ApiException.Validation(AgentStartMessages.For(block), "automatic");
         }

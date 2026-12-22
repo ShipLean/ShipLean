@@ -4,6 +4,7 @@ import type {
   AgentSessionDto,
 } from '@shiplean/core/api/agentSessions';
 import { SessionDeliveries } from './SessionDeliveries';
+import type { SessionRetry } from './RetryButton';
 import { SessionEnd } from './SessionEnd';
 import { agentPanelTestIds as ids } from './testIds';
 
@@ -108,11 +109,13 @@ function Activity({
 //   showEmpty  "No activity yet." for a session with no activities
 export function SessionBody({
   session,
+  retry,
   replyHint = true,
   showEnd = true,
   showEmpty = true,
 }: {
   session: AgentSessionDto;
+  retry?: SessionRetry;
   replyHint?: boolean;
   showEnd?: boolean;
   showEmpty?: boolean;
@@ -182,7 +185,7 @@ export function SessionBody({
       ) : null}
       {session.live ? null : (
         <>
-          {showEnd ? <SessionEnd session={session} /> : null}
+          {showEnd ? <SessionEnd session={session} retry={retry} /> : null}
           <SessionDeliveries session={session} />
         </>
       )}

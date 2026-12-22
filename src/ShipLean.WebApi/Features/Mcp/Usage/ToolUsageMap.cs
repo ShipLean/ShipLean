@@ -14,6 +14,7 @@ public static class ToolUsageMap
         ["break_down"] = UsageEventNames.WorkItemBrokenDown,
         ["get_work_item"] = UsageEventNames.WorkItemViewed,
         ["get_agent_session"] = UsageEventNames.AgentSessionViewed,
+        ["attach_run_log"] = UsageEventNames.AgentSessionRunLogUploaded,
         ["refine_work_item"] = UsageEventNames.WorkItemUpdated,
         ["set_status"] = UsageEventNames.WorkItemStatusSet,
         ["update_progress"] = UsageEventNames.WorkItemProgressUpdated,

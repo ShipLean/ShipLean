@@ -4,6 +4,7 @@ import { settingsTestIds as ids } from '../../testIds';
 import { AccessState } from '../AccessState';
 import { useAgentConnections, useCreateConnection } from './agentsApi';
 import { ConnectionForm } from './ConnectionForm';
+import { defaultCursor } from './cursorForm';
 import { ConnectionRow } from './ConnectionRow';
 import { shownOf, type AgentConnectionDto, type ShownOnce } from './model';
 import { ShownOnceDialog } from './ShownOnceDialog';
@@ -29,9 +30,10 @@ function AgentsPanel({ connections }: { connections: AgentConnectionDto[] }) {
     <div data-testid={ids.agentsPanel} className="p-4">
       <Panel title="Agent connections">
         <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">
-          A Linear-compatible agent receives a signed webhook when an item enters a state that
-          starts an agent, and reports back with the callback token. A project picks one connection
-          in its settings.
+          A connection runs the agent sessions a project starts. A Linear-compatible agent receives
+          a signed webhook and reports back with the callback token. A Cursor connection starts the
+          agent on Cursor's Cloud Agents API, on Cursor's cloud or your own pool. A project picks
+          one connection in its settings.
         </p>
         {live.length === 0 && !adding ? (
           <p
@@ -46,7 +48,8 @@ function AgentsPanel({ connections }: { connections: AgentConnectionDto[] }) {
         ))}
         {adding ? (
           <ConnectionForm
-            initial={{ name: '', receiverUrl: '' }}
+            chooseType
+            initial={{ name: '', receiverUrl: '', cursor: defaultCursor, apiKey: '' }}
             submitLabel="Add connection"
             pending={create.isPending}
             error={create.error}
@@ -58,7 +61,8 @@ function AgentsPanel({ connections }: { connections: AgentConnectionDto[] }) {
               create.mutate(body, {
                 onSuccess: (issued) => {
                   setAdding(false);
-                  setShown(shownOf(issued));
+                  if (issued.signingSecret !== null || issued.callbackToken !== null)
+                    setShown(shownOf(issued));
                 },
               })
             }

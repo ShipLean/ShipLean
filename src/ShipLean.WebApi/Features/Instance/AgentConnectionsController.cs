@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using ShipLean.Application.Features.Instance.AgentConnections;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Usage;
 using ShipLean.WebApi.Features.Auth;
 using ShipLean.WebApi.Infrastructure;
 
@@ -19,7 +20,7 @@ namespace ShipLean.WebApi.Features.Instance;
 // POST api/instance/agent-connections/{id}/test                -> AgentConnectionTestDto (a signed ping with no item data)
 [InstanceAdmin]
 [Route("api/instance/agent-connections")]
-public sealed class AgentConnectionsController(IAgentConnections connections, AgentConnectionAdmin admin, IAgentConnectionHealth health, IAgentConnectionTester tester) : ApiControllerBase
+public sealed class AgentConnectionsController(IAgentConnections connections, AgentConnectionAdmin admin, IAgentConnectionHealth health, IAgentConnectionTester tester, IUsageScope scope) : ApiControllerBase
 {
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<AgentConnectionDto>>(StatusCodes.Status200OK)]
@@ -31,7 +32,13 @@ public sealed class AgentConnectionsController(IAgentConnections connections, Ag
     [ProducesResponseType<AgentConnectionIssuedDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status403Forbidden)]
-    public Task<AgentConnectionIssuedDto> Create(AgentConnectionPut body, CancellationToken cancellationToken) => admin.CreateAsync(body, cancellationToken);
+    public async Task<AgentConnectionIssuedDto> Create(AgentConnectionPut body, CancellationToken cancellationToken)
+    {
+        // The type on the event comes from the connection the admin created, never from the request.
+        var issued = await admin.CreateAsync(body, cancellationToken);
+        scope.AddProperty(UsageProps.ConnectionType, issued.Connection.Type);
+        return issued;
+    }
 
     [HttpPut("{id:guid}")]
     [ProducesResponseType<AgentConnectionDto>(StatusCodes.Status200OK)]

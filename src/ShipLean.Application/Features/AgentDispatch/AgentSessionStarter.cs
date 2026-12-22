@@ -19,7 +19,7 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // One live session per item (ux_agent_session_live), plus one per design (ux_agent_session_live_design).
 // Every implement session gets its one-use agent-log upload link (C10) on the winning transaction, and the `created` guidance names it.
 public sealed class AgentSessionStarter(
-    NpgsqlDataSource dataSource, IProjectAgentSettings projectSettings, IAgentConnections connections, AgentSessionNotifier notifier, TimeProvider time, Lazy<IBlobStore> blobs,
+    NpgsqlDataSource dataSource, IProjectAgentSettings projectSettings, IAgentConnections connections, IAgentStartLimits limits, AgentSessionNotifier notifier, TimeProvider time, Lazy<IBlobStore> blobs,
     AgentRunLogLinks runLogLinks, ILogger<AgentSessionStarter> logger) : IAgentSessionStarter
 {
     // agent-relay refuses a body over 1 MiB (413, then retries until the session fails), so the body is kept under this.
@@ -29,7 +29,11 @@ public sealed class AgentSessionStarter(
 
     // The agent check at project level: null when an agent can start for the project, else why not. connectionId, when given,
     // wins over the project's connection, so an override works on a project with none.
-    public async Task<AgentStartBlock?> PlanProjectAsync(Guid projectId, Guid? connectionId, CancellationToken cancellationToken)
+    public Task<AgentStartBlock?> PlanProjectAsync(Guid projectId, Guid? connectionId, CancellationToken cancellationToken)
+        => PlanProjectAsync(projectId, connectionId, countsTowardLimits: true, cancellationToken);
+
+    // A design session does not count towards a connection's limit on live sessions (IAgentStartLimits), so StartDesignAsync asks without it.
+    private async Task<AgentStartBlock?> PlanProjectAsync(Guid projectId, Guid? connectionId, bool countsTowardLimits, CancellationToken cancellationToken)
     {
         var settings = await projectSettings.GetAsync(projectId, cancellationToken);
         var agent = (connectionId ?? settings.ConnectionId) is { } id ? await connections.GetAsync(id, cancellationToken) : null;
@@ -38,7 +42,12 @@ public sealed class AgentSessionStarter(
             return AgentStartBlock.NoConnection;
         }
 
-        return string.IsNullOrWhiteSpace(settings.RepoUrl) ? AgentStartBlock.NoRepository : null;
+        if (string.IsNullOrWhiteSpace(settings.RepoUrl))
+        {
+            return AgentStartBlock.NoRepository;
+        }
+
+        return countsTowardLimits ? await limits.CheckAsync(projectId, agent, cancellationToken) : null;
     }
 
     public async Task<AgentStartPlan> PlanAsync(Guid workItemId, Guid? connectionId, string? prompt, CancellationToken cancellationToken)
@@ -49,7 +58,7 @@ public sealed class AgentSessionStarter(
             ?? throw ApiException.NotFound("That work item was not found.");
         // connectionId overrides the project's connection for every check below; a blank prompt is no prompt.
         prompt = string.IsNullOrWhiteSpace(prompt) ? null : prompt;
-        var block = await PlanProjectAsync(projectId, connectionId, cancellationToken);
+        var block = await PlanProjectAsync(projectId, connectionId, countsTowardLimits: true, cancellationToken);
         var settings = await projectSettings.GetAsync(projectId, cancellationToken);
         if (block is AgentStartBlock.NoConnection)
         {
@@ -62,13 +71,12 @@ public sealed class AgentSessionStarter(
             return new AgentStartPlan(AgentStartBlock.NoRepository, agentId, string.Empty, string.Empty);
         }
 
-        var repoUrl = settings.RepoUrl!; // PlanProjectAsync found no block, so the repository is set
+        var repoUrl = settings.RepoUrl!; // PlanProjectAsync found neither NoConnection nor NoRepository, so the repository is set
         var live = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
             $"SELECT EXISTS (SELECT 1 FROM agent_session WHERE work_item_id = @workItemId AND mode <> 'design' AND state IN {AgentSessionStates.LiveSql})",
             new { workItemId }, cancellationToken: cancellationToken));
-        return live
-            ? new AgentStartPlan(AgentStartBlock.LiveSession, agentId, repoUrl, settings.BaseBranch, prompt)
-            : new AgentStartPlan(null, agentId, repoUrl, settings.BaseBranch, prompt);
+        // A live session on the item is the more useful answer than the connection's limit.
+        return new AgentStartPlan(live ? AgentStartBlock.LiveSession : block, agentId, repoUrl, settings.BaseBranch, prompt);
     }
 
     // connectionId and prompt: see PlanAsync;
@@ -115,7 +123,7 @@ public sealed class AgentSessionStarter(
         var projectId = await read.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(
             "SELECT project_id FROM work_item WHERE id = @workItemId", new { workItemId }, cancellationToken: cancellationToken))
             ?? throw ApiException.NotFound("That work item was not found.");
-        var block = await PlanProjectAsync(projectId, null, cancellationToken);
+        var block = await PlanProjectAsync(projectId, null, countsTowardLimits: false, cancellationToken);
         var settings = await projectSettings.GetAsync(projectId, cancellationToken);
         if (block is { } refused)
         {

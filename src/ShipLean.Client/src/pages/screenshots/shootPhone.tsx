@@ -62,6 +62,7 @@ export function phonePageShots(shots: PageShot[]) {
 
         await expect(page).toHaveScreenshot(`${shot.name}.${theme}.png`, {
           animations: 'disabled',
+          fullPage: shot.fullPage ?? false,
           mask: shot.shell ? await liveDotMask(page) : [],
         });
       });

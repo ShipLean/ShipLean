@@ -10,6 +10,9 @@ public static class UsageProps
     public const string Provider = "provider";
     public const string Count = "count";
 
+    // The type of the agent connection made, on instance.agent_connection_created: "linear-compatible" or "cursor-cloud".
+    public const string ConnectionType = "connection_type";
+
     // The kind of the attachment an attachment.viewed is for (markdown, image, video or file).
     public const string AttachmentKind = "attachment_kind";
 

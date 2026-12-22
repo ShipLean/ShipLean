@@ -16,6 +16,7 @@ public class AgentEndTextTests
     [TestCase(AgentEndReasons.Completed, null, "The agent finished.")]
     [TestCase(AgentEndReasons.ProposalWithoutIssue, "The item has no GitHub issue to propose on.", "The agent session ended: The item has no GitHub issue to propose on.")]
     [TestCase(AgentEndReasons.ProposalWithoutIssue, null, "The agent session ended.")]
+    [TestCase(AgentEndReasons.Capacity, "No worker is free in pool build-farm.", "The agent platform had no room: No worker is free in pool build-farm.")]
     [TestCase(AgentEndReasons.Unknown, null, "The agent session ended before ShipLean recorded why.")]
     public void For_WhenAReason_ShouldGiveItsSentence(string reason, string? detail, string expected)
     {

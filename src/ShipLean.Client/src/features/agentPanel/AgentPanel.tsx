@@ -77,9 +77,16 @@ export function AgentPanel({ project, itemKey }: { project: ProjectDto; itemKey:
         </p>
       ) : null}
       {current ? (
-        <div className="grid gap-3">
+        <div data-testid={ids.current} className="grid gap-3">
           <SessionHeader session={current} />
-          <SessionBody session={current} />
+          <SessionBody
+            session={current}
+            retry={
+              panel.availability.canStart
+                ? { pending: start.isPending, onRetry: () => start.mutate() }
+                : undefined
+            }
+          />
         </div>
       ) : null}
       {earlier.length > 0 ? (

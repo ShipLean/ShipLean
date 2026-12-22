@@ -36,6 +36,7 @@ const activity = (
 const session = (id: string, extra: Partial<AgentSessionDto> = {}): AgentSessionDto => ({
   id,
   connectionName: 'Relay',
+  connectionId: '00000010-0000-4000-8001-000000000001',
   state: 'working',
   live: true,
   stopRequested: false,
@@ -52,6 +53,7 @@ const session = (id: string, extra: Partial<AgentSessionDto> = {}): AgentSession
   endDetail: null,
   runLog: null,
   deliveries: [],
+  usage: null,
   ...extra,
 });
 

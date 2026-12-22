@@ -23,6 +23,8 @@ public static class McpSweep
         "create_payload_upload",
         // Names no project: it works on commit links across the install, and only an instance admin may call it (anyone else gets not_found).
         "backfill_commit_times",
+        // Names no item or project: it works on the run log of the caller's own session, and anyone without a session token is refused (forbidden).
+        "attach_run_log",
     };
 
     // Every IMcpSweepRows in this test assembly, one file per tool area.

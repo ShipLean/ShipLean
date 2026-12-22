@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SHIP-2552 · Cursor connection screens</title><style>/*
+ * ShipLean design tokens: "Nord Frost" palette (deepened), compact density.
+ * Inter for all text; light and dark themes.
+ * Source of truth for colour, type, spacing and density. Mirrored in tokens.json.
+ * See design/README.md for usage rules.
+ *
+ * Theming:
+ *   - Light is the default.
+ *   - Follows the OS (prefers-color-scheme) unless overridden.
+ *   - Force a theme with <html data-theme="light"> or <html data-theme="dark">.
+ * Density:
+ *   - Compact is the default. <html data-density="comfortable"> loosens it.
+ */
+
+
+
+:root {
+  color-scheme: light;
+
+  /* Colour: light */
+  --color-bg: #e8eef7;          /* page background */
+  --color-surface: #f7f9fd;     /* bars, cards, tables, inputs */
+  --color-surface-2: #dfe7f3;   /* table headers, section rows, progress track */
+  --color-border: #cdd9ea;
+  --color-text: #1c2638;
+  --color-muted: #52627c;       /* secondary text, meta, icons */
+  --color-accent: #2563c9;      /* primary actions, focus, selection, progress */
+  --color-accent-fg: #ffffff;   /* text on accent */
+  --color-accent-soft: #dae6fb; /* selected/pressed backgrounds, row hover */
+  --color-ok: #3f8a3a;
+  --color-warn: #b7701b;
+  --color-info: #1d7fb8;
+  --color-danger: #c2353b;
+  --color-purple: #6f45bf;
+  --shadow-raised: 0 1px 2px rgb(16 24 40 / .08), 0 4px 12px -6px rgb(16 24 40 / .12);
+  --shadow-dialog: 0 24px 56px -16px rgb(16 24 40 / .35), 0 2px 6px rgb(16 24 40 / .08);
+  --scrim: rgb(28 38 56 / .28);
+
+  /* Paper cards: the same in both themes (see design/README.md). Only the edge, shadow and ring follow the theme. */
+  --paper-index: #ffffff;          /* story, feature, epic */
+  --paper-bug: #ffe0e5;
+  --paper-postit: #fff9d3;         /* task */
+  --paper-postit-muted: #6e5d22;   /* meta text on a post-it */
+  --paper-edge-mix: #1c2638;       /* edge = paper mixed with this ... */
+  --paper-edge-amount: 15%;        /* ... by this much */
+  --paper-postit-edge-mix: #a8860f;
+  --paper-postit-edge-amount: 38%;
+  --paper-shadow: 0 1px 2px rgb(16 24 40 / .1), 0 3px 8px -4px rgb(16 24 40 / .16);
+  /* The page accent, captured before a .paper scope overrides --color-accent. */
+  --theme-accent: var(--color-accent);
+
+  /* Typography: Inter everywhere */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+  --text-2xs: 10.5px;  /* overlines, status labels */
+  --text-xs: 11px;     /* meta, table headers */
+  --text-sm: 12px;     /* controls, table cells */
+  --text-base: 13px;   /* body */
+  --text-md: 14px;     /* section headings */
+  --text-lg: 18px;     /* page / screen titles */
+  --text-body15: 15px;  /* phone body text (native sizes) */
+  --leading: 1.45;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Shape & space (4px grid) */
+  --radius-xs: 3px;    /* type icons */
+  --radius-sm: 6px;    /* buttons, inputs */
+  --radius-md: 8px;    /* tables, panels */
+  --radius-lg: 10px;   /* app frame, modals */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+
+  /* Density: compact (default) */
+  --bar-height: 38px;      /* top app bar */
+  --control-height: 28px;  /* buttons, inputs, selects */
+  --row-height: 32px;      /* table / list rows */
+  --rail-width: 280px;     /* right-hand summary rail */
+  --sidebar-width: 216px;  /* left side menu: project picker + navigation */
+  --dialog-width: 680px;   /* wide dialogs (sprint end) */
+
+  /* Touch shell (SHIP-713; rules in SHIP-805): the frame at 900px and below. Same values in light and dark. */
+  --touch-target: 32px;       /* controls, icon buttons, list and sheet rows (SHIP-805 rule 13) */
+  --mobile-bar-height: 48px;  /* top bar at 900px and below */
+  --drawer-width: 304px;      /* navigation drawer at 900px and below (never more than 86vw) */
+  --text-input-touch: 16px;   /* text inputs at 900px and below: below 16px, iOS Safari zooms the page on focus */
+  --text-body-touch: 15px;    /* Markdown and long text at 900px and below */
+  /* Behind the drawer and every sheet (SHIP-805 rule 9). --scrim stays the desktop one. */
+  --scrim-touch: rgb(10 16 28 / .45);
+
+  /* Work item types: a separate palette from the UI colours above. Use only on type icons. */
+  --type-epic: #d0731c;
+  --type-feature: #7b4fc9;
+  --type-story: #2f7fd8;
+  --type-bug: #cc3d3d;
+  --type-task: #c9951a;
+  --type-action: #1f8f6a;   /* Action item (retro action, SHIP-82) */
+  --type-bau: #5f6f82;   /* BAU (made by ShipLean, SHIP-303) */
+  --type-meeting: #0f8a9d;
+
+  /* Charts (validated for CVD separation against --color-surface) */
+  --chart-committed: #16a089;
+  --chart-completed: #2563c9;
+  --progress-current-sprint: #1d4ea6; /* progress bar: open work in the current sprint (dark blue) */
+  --progress-other-sprint: #8fb5ee; /* progress bar: open work in another sprint (light blue) */
+}
+
+:root[data-density="comfortable"] {
+  --bar-height: 44px;
+  --control-height: 32px;
+  --row-height: 38px;
+  --rail-width: 320px;
+  --sidebar-width: 248px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-bg: #171e2d;
+    --color-surface: #1f2839;
+    --color-surface-2: #29344a;
+    --color-border: #334058;
+    --color-text: #eef2f8;
+    --color-muted: #a0aec6;
+    --color-accent: #5cc8f0;
+    --color-accent-fg: #06192a;
+    --color-accent-soft: #163a57;
+    --color-ok: #9fdc8a;
+    --color-warn: #f4cf72;
+    --color-info: #7aa7f5;
+    --color-danger: #f08a8f;
+    --color-purple: #b79cf5;
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / .4), 0 6px 16px -8px rgb(0 0 0 / .6);
+    --shadow-dialog: 0 28px 64px -16px rgb(0 0 0 / .75), 0 2px 6px rgb(0 0 0 / .4);
+    --scrim: rgb(5 9 16 / .55);
+  --paper-edge-mix: #000000;
+  --paper-edge-amount: 28%;
+  --paper-postit-edge-mix: #000000;
+  --paper-postit-edge-amount: 28%;
+  --paper-shadow: 0 1px 1px rgb(0 0 0 / .45), 0 8px 18px -8px rgb(0 0 0 / .85);
+    --paper-edge-mix: #000000;
+    --paper-edge-amount: 28%;
+    --paper-postit-edge-mix: #000000;
+    --paper-postit-edge-amount: 28%;
+    --paper-shadow: 0 1px 1px rgb(0 0 0 / .45), 0 8px 18px -8px rgb(0 0 0 / .85);
+    --type-epic: #f0a35a;
+    --type-feature: #a989f0;
+    --type-story: #5aa5f5;
+    --type-bug: #f07070;
+    --type-task: #e6b84a;
+    --type-action: #4cc79a;
+    --type-bau: #a3b1c2;
+    --type-meeting: #4cc3d6;
+    --chart-committed: #1fa88c;
+    --chart-completed: #3b82e0;
+    --progress-current-sprint: #4a8fef;
+    --progress-other-sprint: #2e5f96;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #171e2d;
+  --color-surface: #1f2839;
+  --color-surface-2: #29344a;
+  --color-border: #334058;
+  --color-text: #eef2f8;
+  --color-muted: #a0aec6;
+  --color-accent: #5cc8f0;
+  --color-accent-fg: #06192a;
+  --color-accent-soft: #163a57;
+  --color-ok: #9fdc8a;
+  --color-warn: #f4cf72;
+  --color-info: #7aa7f5;
+  --color-danger: #f08a8f;
+  --color-purple: #b79cf5;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / .4), 0 6px 16px -8px rgb(0 0 0 / .6);
+  --shadow-dialog: 0 28px 64px -16px rgb(0 0 0 / .75), 0 2px 6px rgb(0 0 0 / .4);
+  --scrim: rgb(5 9 16 / .55);
+  --paper-edge-mix: #000000;
+  --paper-edge-amount: 28%;
+  --paper-postit-edge-mix: #000000;
+  --paper-postit-edge-amount: 28%;
+  --paper-shadow: 0 1px 1px rgb(0 0 0 / .45), 0 8px 18px -8px rgb(0 0 0 / .85);
+  --type-epic: #f0a35a;
+  --type-feature: #a989f0;
+  --type-story: #5aa5f5;
+  --type-bug: #f07070;
+  --type-task: #e6b84a;
+  --type-action: #4cc79a;
+  --type-bau: #a3b1c2;
+  --type-meeting: #4cc3d6;
+  --chart-committed: #1fa88c;
+  --chart-completed: #3b82e0;
+  --progress-current-sprint: #4a8fef;
+  --progress-other-sprint: #2e5f96;
+}
+
+/* State category → colour. States are custom per project, so colour follows the category, never the name. */
+:root {
+  --state-proposed: var(--color-muted);
+  --state-in-progress: var(--color-info);
+  --state-resolved: var(--color-warn);
+  --state-completed: var(--color-ok);
+  --state-removed: var(--color-danger);
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--color-bg);color:var(--color-text);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.5}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:28px}
+h1{font-size:22px;line-height:1.3;margin:4px 0 10px}
+h2{font-size:17px;margin:0 0 8px}
+h3{font-size:14px;margin:0 0 8px}
+.kicker{margin:0;color:var(--color-muted);font-size:12px;font-weight:600;letter-spacing:.02em}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.lead p{margin:0 0 10px;max-width:760px}
+.tp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;padding:10px 12px}
+.card p{margin:0;color:var(--color-muted)}
+.card.prop{border-left:3px solid var(--color-accent)}
+.decide{background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;padding:12px 14px;position:sticky;top:12px}
+.decide ol{margin:0 0 8px;padding-left:18px}.decide a{color:var(--color-accent)}
+.settled,.note{margin:6px 0 0;font-size:12px;color:var(--color-muted)}
+#fit svg{width:100%;height:auto;color:var(--color-muted)}
+.box{fill:var(--color-surface);stroke:var(--color-border)}.box.new{stroke:var(--color-accent);stroke-width:1.5}
+.t{font-size:14px;font-weight:600;fill:var(--color-text);text-anchor:middle}.s{font-size:12px;fill:var(--color-muted);text-anchor:middle}
+.ln{stroke:currentColor;stroke-width:1.5}.ln.new{stroke:var(--color-accent);color:var(--color-accent)}.dash{stroke-dasharray:5 4}
+.key,.intro{margin:4px 0 12px;color:var(--color-muted);font-size:13px}
+.states{display:grid;gap:16px}.states.two{grid-template-columns:minmax(0,1fr)}figure{max-width:980px}
+figure{margin:0;min-width:0;background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;padding:8px;align-self:start}
+figure.phone{max-width:300px}
+figcaption{font-size:12px;font-weight:600;margin:0 0 6px}
+figure img{width:100%;height:auto;display:block;border-radius:4px}
+form{margin-top:18px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;padding:12px 14px}
+.options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.options.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.option{min-width:0;border:1px solid var(--color-border);border-radius:6px;padding:10px;background:var(--color-bg)}
+.option label{font-weight:600}.chip{margin-left:8px;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--color-accent-soft)}
+dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:4px 8px;margin:8px 0 0;font-size:13px}dt{color:var(--color-muted)}dd{margin:0}
+button{margin-top:10px;height:30px;padding:0 12px;border-radius:6px;border:0;background:var(--color-accent);color:var(--color-accent-fg);font:inherit;font-weight:600;cursor:pointer}
+[role=status]{margin:6px 0 0;font-size:12px;color:var(--color-muted)}
+#unknown ul{margin:0;padding-left:18px;color:var(--color-muted)}
+@media (max-width:900px){.top,.tp,.states.two,.options,.options.three{grid-template-columns:minmax(0,1fr)}.decide{position:static}}
+</style></head><body><main><header class="top" id="summary">
+  <div class="lead">
+    <p class="kicker">SHIP-2552 · Cursor cloud agent connection</p>
+    <h1>Two screens change: adding a Cursor connection, and what a full pool looks like on an item</h1>
+    <p>Today an instance admin can only add a Linear-compatible webhook receiver, and a run that can't start just fails. This adds a <b>Cursor cloud agent</b> type to Instance settings › Agents, and a clear end with <b>Retry</b> when Cursor or a self-hosted pool has no room. Nothing is built yet; these are the mock-ups the plan's two UI tasks build against.</p>
+    <div class="tp">
+      <div class="card" id="today"><h3>Today</h3><p>One connection type: a webhook to agent-relay, which someone hosts. A refusal from the receiver is retried, then fails as "didn't take the job".</p></div>
+      <div class="card prop" id="proposed"><h3>Proposed</h3><p>Pick <i>Cursor cloud agent</i>, paste a team key, optionally name a pool. A capacity refusal ends at once with its reason and a Retry button; a per-project limit stops runaway automations.</p></div>
+    </div>
+  </div>
+  <nav class="decide" id="decide" aria-label="Decide here">
+    <h2>Decide here</h2>
+    <ol>
+      <li><a href="#d6">D6 · Where the Cursor key lives</a></li>
+      <li><a href="#d7">D7 · What a full pool does to the session</a></li>
+      <li><a href="#d8">D8 · Where the live-session limit is set</a></li>
+    </ol>
+    <p class="settled">Settled: D1–D4. Also open on the Feature, not on screen: D5 (back channel through /mcp), D9 (cost in Inspection later).</p>
+    <p class="note">Sample data; the screens don't save.</p>
+  </nav>
+</header>
+
+<section id="fit">
+  <h2>How it fits</h2>
+  <svg viewBox="0 40 900 135" role="img" aria-labelledby="fit-t" id="fit-diagram">
+    <title id="fit-t">ShipLean starts the agent through Cursor's API; the agent reports back to ShipLean</title>
+    <g id="n-shiplean"><title>ShipLean</title><rect x="10" y="50" width="170" height="64" rx="8" class="box"/><text x="95" y="80" class="t">ShipLean</text><text x="95" y="99" class="s">Start agent / automation</text></g>
+    <g id="n-api"><title>Cursor Cloud Agents API</title><rect x="330" y="50" width="200" height="64" rx="8" class="box new"/><text x="430" y="80" class="t">Cursor Cloud Agents API</text><text x="430" y="99" class="s">api.cursor.com</text></g>
+    <g id="n-pool"><title>Agent worker</title><rect x="690" y="50" width="200" height="64" rx="8" class="box new"/><text x="790" y="80" class="t">Agent on a worker</text><text x="790" y="99" class="s">Cursor's cloud or your pool</text></g>
+    <g id="a-create"><title>Create the agent as the starter</title><line x1="180" y1="70" x2="326" y2="70" class="ln new" marker-end="url(#ar)"/><text x="253" y="62" class="s">create, prompt, stop</text></g>
+    <g id="a-run"><title>Runs the agent</title><line x1="530" y1="70" x2="686" y2="70" class="ln new" marker-end="url(#ar)"/><text x="608" y="62" class="s">runs it</text></g>
+    <g id="a-back"><title>Reports back over MCP</title><path d="M790 114 V150 H95 V118" class="ln new dash" fill="none" marker-end="url(#ar)"/><text x="440" y="164" class="s">comments, commits, state: /mcp with a session token (through a relay on a pool)</text></g>
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  </svg>
+  <p class="key">Accent = new with this Feature. Dashed = the agent calling back.</p>
+</section>
+
+<section id="screen-a">
+  <h2>A · Instance settings › Agents</h2>
+  <p class="intro">The tab keeps its one list. A Cursor row shows its key ending, who agents run as, its limit and model; it has no secret or token to regenerate. The add form picks the type first and shows only that type's fields.</p>
+  <div class="states two">
+    <figure id="a1"><figcaption>A1 · A Cursor connection next to a relay</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="cursor-agents-list.dark.png"><img src="cursor-agents-list.light.png" alt="Agent connections with a relay and a Cursor connection"></picture></figure>
+    <figure id="a2"><figcaption>A2 · Adding a Cursor connection on a pool</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="instance-agents-cursor.dark.png"><img src="instance-agents-cursor.light.png" alt="The add form with Cursor cloud agent picked"></picture></figure>
+    <figure id="a3"><figcaption>A3 · Cursor refuses the key</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="cursor-agents-key-error.dark.png"><img src="cursor-agents-key-error.light.png" alt="The add form with an error under API key"></picture></figure>
+    <figure id="a4"><figcaption>A4 · Editing: the key stays unless replaced; the model list is live</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="cursor-agents-edit.dark.png"><img src="cursor-agents-edit.light.png" alt="Editing the Cursor connection"></picture></figure>
+    <figure id="a5"><figcaption>A5 · Test connection: Cursor won't issue a token for the admin</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="cursor-agents-test-refused.dark.png"><img src="cursor-agents-test-refused.light.png" alt="Test connection with a refused token"></picture></figure>
+    <figure id="a6" class="phone"><figcaption>A6 · The form on a phone</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="cursor-agents-add-phone.dark.png"><img src="cursor-agents-add-phone.light.png" alt="The add form at 390 wide"></picture></figure>
+  </div>
+
+  <form data-lavish-question="D6" id="d6">
+    <h3>D6 · Where does the Cursor key live?</h3>
+    <div class="options">
+      <div class="option" id="d6-db">
+        <label><input type="radio" name="D6" value="recommended"> A. Saved in the form, encrypted</label><span class="chip">Recommended</span>
+        <dl><dt>Admin does</dt><dd>Pastes the key in A2; Replace key in A4 to rotate.</dd><dt>Server</dt><dd>Encrypted at rest like signing secrets; only the last four show.</dd><dt>Cost</dt><dd>The key is in the database backup (encrypted).</dd></dl>
+      </div>
+      <div class="option" id="d6-file">
+        <label><input type="radio" name="D6" value="alternative:1"> B. A mounted file the server reads</label>
+        <dl><dt>Admin does</dt><dd>Mounts a file and types its path; rotates by replacing the file.</dd><dt>Server</dt><dd>Reads it again on every use.</dd><dt>Cost</dt><dd>Needs host access; the form can't check the key.</dd></dl>
+      </div>
+    </div>
+    <button type="submit">Queue answer D6</button><p role="status"></p>
+  </form>
+
+  <form data-lavish-question="D8" id="d8">
+    <h3>D8 · Where is the live-session limit set?</h3>
+    <div class="options three">
+      <div class="option" id="d8-conn">
+        <label><input type="radio" name="D8" value="recommended"> A. On the connection, per project</label><span class="chip">Recommended</span>
+        <dl><dt>Who sets it</dt><dd>The instance admin, in A2 (default 5).</dd><dt>Why</dt><dd>The pool's size is known where the pool is named.</dd><dt>Cost</dt><dd>One number for every project on that pool.</dd></dl>
+      </div>
+      <div class="option" id="d8-project">
+        <label><input type="radio" name="D8" value="alternative:1"> B. In each project's agent settings</label>
+        <dl><dt>Who sets it</dt><dd>Each project admin.</dd><dt>Why</dt><dd>Busy projects can get more.</dd><dt>Cost</dt><dd>Another setting on another screen; projects can over-book a shared pool.</dd></dl>
+      </div>
+      <div class="option" id="d8-instance">
+        <label><input type="radio" name="D8" value="alternative:2"> C. One instance-wide cap</label>
+        <dl><dt>Who sets it</dt><dd>The instance admin.</dd><dt>Why</dt><dd>Simplest.</dd><dt>Cost</dt><dd>One project's automation can use up every slot.</dd></dl>
+      </div>
+    </div>
+    <button type="submit">Queue answer D8</button><p role="status"></p>
+  </form>
+</section>
+
+<section id="screen-b">
+  <h2>B · The Agent panel on an item</h2>
+  <p class="intro">A capacity refusal is not retried by ShipLean: the session ends straight away, and the person decides when to try again.</p>
+  <div class="states two">
+    <figure id="b1"><figcaption>B1 · The pool was full: reason and Retry</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="agent-panel-capacity.dark.png"><img src="agent-panel-capacity.light.png" alt="An ended session with the capacity reason and Retry"></picture></figure>
+    <figure id="b2"><figcaption>B2 · Retry, and the pool is still full</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="cursor-panel-retry-failed.dark.png"><img src="cursor-panel-retry-failed.light.png" alt="The panel with a retry error"></picture></figure>
+    <figure id="b3"><figcaption>B3 · The project reached its limit: no Start agent</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="cursor-panel-at-limit.dark.png"><img src="cursor-panel-at-limit.light.png" alt="The panel with the limit message"></picture></figure>
+    <figure id="b4" class="phone"><figcaption>B4 · B1 on a phone</figcaption><picture><source media="(prefers-color-scheme: dark)" srcset="cursor-panel-capacity-phone.dark.png"><img src="cursor-panel-capacity-phone.light.png" alt="The capacity end at 390 wide"></picture></figure>
+  </div>
+
+  <form data-lavish-question="D7" id="d7">
+    <h3>D7 · What does a full pool do to the session?</h3>
+    <div class="options">
+      <div class="option" id="d7-end">
+        <label><input type="radio" name="D7" value="recommended"> A. It ends, with the reason and Retry</label><span class="chip">Recommended</span>
+        <dl><dt>Person sees</dt><dd>B1: Failed, "the agent platform had no room", Retry.</dd><dt>The item</dt><dd>Free again; Start agent works at once.</dd><dt>Cost</dt><dd>A Retry is a new session in the history.</dd></dl>
+      </div>
+      <div class="option" id="d7-blocked">
+        <label><input type="radio" name="D7" value="alternative:1"> B. It waits as Blocked until Retry</label>
+        <dl><dt>Person sees</dt><dd>A live Blocked session with Retry and Stop.</dd><dt>The item</dt><dd>Held by the blocked session until someone acts.</dd><dt>Cost</dt><dd>A new live state every reader, the board and the stale sweep must learn.</dd></dl>
+      </div>
+    </div>
+    <button type="submit">Queue answer D7</button><p role="status"></p>
+  </form>
+</section>
+
+<section id="unknown">
+  <h2>Still unknown</h2>
+  <ul>
+    <li id="u-models">The model names are samples: the real list comes from the key's <code>GET /v1/models</code>.</li>
+    <li id="u-capacity-words">Cursor's exact wording for a full pool is unconfirmed; the reason shown is whatever it says, after "The agent platform had no room:".</li>
+    <li id="u-left-out">Left out: the project settings picker (unchanged, it already lists every connection) and run cost in Inspection (D9).</li>
+  </ul>
+</section>
+</main><script>
+for (const form of document.querySelectorAll('form[data-lavish-question]')) {
+  const status = form.querySelector('[role=status]');
+  form.addEventListener('change', () => { status.textContent = ''; });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const picked = form.querySelector('input:checked');
+    if (!picked) { status.textContent = 'Pick one first.'; return; }
+    if (!window.lavish) { status.textContent = 'Open this design in ShipLean to answer.'; return; }
+    const question = form.dataset.lavishQuestion;
+    const label = picked.closest('label').textContent.trim();
+    window.lavish.queuePrompt(`${question}: ${label}`, { text: label, element: form, data: { question, answer: picked.value } });
+    status.textContent = 'Picked. Confirm it in the Review panel.';
+  });
+}
+</script></body></html>

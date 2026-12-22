@@ -1,0 +1,37 @@
+{
+  "cursorCloud": {
+    "id": "0198a000-0000-7000-8000-000000002552",
+    "type": "cursor-cloud",
+    "name": "Cursor pool",
+    "receiverUrl": "https://api.cursor.com",
+    "signingSecretLast4": "Ab3d",
+    "callbackTokenLast4": "Zy9x",
+    "createdAt": "2026-12-20T04:30:00+00:00",
+    "updatedAt": "2026-12-20T04:30:00+00:00",
+    "archivedAt": null,
+    "cursor": {
+      "apiOrigin": "https://api.cursor.com",
+      "auth": "serviceAccount",
+      "pool": "build-pool",
+      "defaultModel": "composer-2",
+      "agentOrigin": "https://shiplean.example.com",
+      "autoCreatePr": true,
+      "demoCapable": false,
+      "maxLiveSessionsPerProject": 5
+    },
+    "apiKeyLast4": "cdef"
+  },
+  "linearCompatible": {
+    "id": "0198a000-0000-7000-8000-000000001010",
+    "type": "linear-compatible",
+    "name": "Home relay",
+    "receiverUrl": "https://relay.example.com/hook",
+    "signingSecretLast4": "Ab3d",
+    "callbackTokenLast4": "Zy9x",
+    "createdAt": "2026-12-20T04:30:00+00:00",
+    "updatedAt": "2026-12-20T04:30:00+00:00",
+    "archivedAt": null,
+    "cursor": null,
+    "apiKeyLast4": null
+  }
+}

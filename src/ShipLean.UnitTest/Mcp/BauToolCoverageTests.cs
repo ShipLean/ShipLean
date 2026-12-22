@@ -31,6 +31,7 @@ public class BauToolCoverageTests
         ["inspection_metrics"] = Kind.ListsItems,
         ["get_work_item"] = Kind.ByKeyOnly,
         ["get_agent_session"] = Kind.ByKeyOnly,
+        ["attach_run_log"] = Kind.NoItems,
         ["feature_timeline"] = Kind.ByKeyOnly,
         ["log_review"] = Kind.ByKeyOnly,
         ["read_attachment"] = Kind.ByKeyOnly,

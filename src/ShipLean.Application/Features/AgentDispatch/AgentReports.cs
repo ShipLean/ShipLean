@@ -217,7 +217,7 @@ public sealed class AgentReports(
         {
             moved = await connection.ExecuteAsync(new CommandDefinition(
                 $"""
-                UPDATE agent_session SET state = @next, last_activity_at = @now, ended_at = @ended, end_reason = @reason, end_detail = @detail
+                UPDATE agent_session SET state = @next, last_activity_at = @now, ended_at = @ended, end_reason = @reason, end_detail = @detail, end_hook_at = NULL
                 WHERE id = @id
                   AND (state <> 'stale' OR @next NOT IN ('working', 'inputRequired')
                        OR NOT EXISTS (SELECT 1 FROM agent_session o WHERE o.work_item_id IS NOT DISTINCT FROM (SELECT work_item_id FROM agent_session WHERE id = @id) AND o.ritual_id IS NOT DISTINCT FROM (SELECT ritual_id FROM agent_session WHERE id = @id) AND o.id <> @id AND o.design_name IS NOT DISTINCT FROM (SELECT design_name FROM agent_session WHERE id = @id) AND o.state IN {AgentSessionStates.LiveSql}))

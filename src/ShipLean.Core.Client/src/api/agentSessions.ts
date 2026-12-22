@@ -2,7 +2,12 @@
 // values are null; timestamps are ISO strings and labels are formatted by the server. Text from an agent is untrusted: render
 // it as text only.
 
-export const AGENT_START_BLOCKS = ['noConnection', 'noRepository', 'liveSession'] as const;
+export const AGENT_START_BLOCKS = [
+  'noConnection',
+  'noRepository',
+  'liveSession',
+  'atCapacity',
+] as const;
 export type AgentStartBlock = (typeof AGENT_START_BLOCKS)[number];
 
 export interface AgentStartAvailabilityDto {
@@ -71,6 +76,7 @@ export const AGENT_END_REASONS = [
   'agentError',
   'stale',
   'proposalWithoutIssue',
+  'capacity',
   'unknown',
 ] as const;
 export type AgentEndReason = (typeof AGENT_END_REASONS)[number];
@@ -99,9 +105,17 @@ export interface AgentRunLog {
   url: string;
 }
 
+/** What a Cursor run used, stored when the run ended. costUsd is null when Cursor reports no cost. */
+export interface AgentUsageDto {
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+}
+
 export interface AgentSessionDto {
   id: string;
   connectionName: string;
+  connectionId: string;
   state: AgentSessionState;
   /** Submitted, working or waiting for input. */
   live: boolean;
@@ -127,6 +141,8 @@ export interface AgentSessionDto {
   runLog: AgentRunLog | null;
   /** Oldest first. Empty for a member. */
   deliveries: AgentDeliveryAttempt[];
+  /** What a Cursor run used; null for a session that has none (a relay session, or a run still going). */
+  usage: AgentUsageDto | null;
 }
 
 export interface AgentPanelDto {

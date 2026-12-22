@@ -37,7 +37,7 @@ public class RitualRunAnswerTests : RitualViewsFixture
     private static string RunUrl(Waiting w, string tail = "") => Url(w.Project.ProjectId, $"/{w.Ritual}/runs/{w.Run}{tail}");
 
     private static AgentSessionDto SessionDto(Guid id) => new(
-        id, "agent-relay", "inputRequired", true, false, At, "4h ago", At, "4h ago", null, [], [], [], null, null, null, null, []);
+        id, "agent-relay", Guid.Empty, "inputRequired", true, false, At, "4h ago", At, "4h ago", null, [], [], [], null, null, null, null, []);
 
     [Test]
     public async Task Run_WhenWaitingForAnAnswer_ShouldCarryTheQuestionTheSessionAndWhoItActsAs()

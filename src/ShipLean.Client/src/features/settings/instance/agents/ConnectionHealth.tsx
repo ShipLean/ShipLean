@@ -1,5 +1,6 @@
 import { settingsTestIds as ids } from '../../testIds';
 import { errorText } from '../model';
+import { isCursor } from './cursorForm';
 import { useConnectionHealth, useTestConnection } from './agentsApi';
 import type { AgentConnectionDto, AgentConnectionHealth, AgentConnectionTest } from './model';
 
@@ -13,7 +14,9 @@ export function ConnectionHealth({ connection }: { connection: AgentConnectionDt
       data-testid={ids.agentsConnectionHealth}
       className="grid min-w-0 gap-1 text-[length:var(--text-sm)]"
     >
-      {health.data ? <HealthLines health={health.data} /> : null}
+      {health.data ? (
+        <HealthLines health={health.data} startedAgents={isCursor(connection.type)} />
+      ) : null}
       {health.error ? (
         <p role="alert" className="m-0 min-w-0 [overflow-wrap:anywhere] text-alert">
           {errorText(health.error)}
@@ -56,6 +59,7 @@ export function ConnectionHealth({ connection }: { connection: AgentConnectionDt
 
 // Success colour only for a 2xx. Any other answer reached the receiver, which is neither good nor a failure (D6), so it is muted.
 function answerClass(result: AgentConnectionTest): string {
+  // A refusal's reason moves to its own line under the button when it does not fit beside it (D24): the row wraps, so no extra class is needed.
   if (!result.reached) return 'min-w-0 [overflow-wrap:anywhere] text-alert';
   const ok = result.httpStatus !== null && result.httpStatus >= 200 && result.httpStatus < 300;
   return ok
@@ -63,13 +67,21 @@ function answerClass(result: AgentConnectionTest): string {
     : 'min-w-0 [overflow-wrap:anywhere] text-ink-muted';
 }
 
-function HealthLines({ health }: { health: AgentConnectionHealth }) {
+function HealthLines({
+  health,
+  startedAgents,
+}: {
+  health: AgentConnectionHealth;
+  startedAgents: boolean;
+}) {
   return (
     <>
       <p className="m-0 text-ink-muted">
         {health.lastDeliveredAt === null
-          ? 'No delivery yet'
-          : `Last delivered ${health.lastDeliveredLabel ?? ''}`.trim()}
+          ? startedAgents
+            ? 'No agent started yet'
+            : 'No delivery yet'
+          : `${startedAgents ? 'Last agent started' : 'Last delivered'} ${health.lastDeliveredLabel ?? ''}`.trim()}
       </p>
       {health.failedLast24h > 0 ? (
         <p className="m-0 min-w-0 [overflow-wrap:anywhere] text-alert">

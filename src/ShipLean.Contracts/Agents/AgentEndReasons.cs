@@ -10,7 +10,8 @@ public static class AgentEndReasons
     public const string AgentError = "agentError";
     public const string Stale = "stale";
     public const string ProposalWithoutIssue = "proposalWithoutIssue";
+    public const string Capacity = "capacity";
     public const string Unknown = "unknown";
 
-    public static readonly IReadOnlyList<string> All = [Completed, Canceled, DeliveryFailed, AgentError, Stale, ProposalWithoutIssue, Unknown];
+    public static readonly IReadOnlyList<string> All = [Completed, Canceled, DeliveryFailed, AgentError, Stale, ProposalWithoutIssue, Capacity, Unknown];
 }
