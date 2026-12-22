@@ -5,6 +5,9 @@ import { SideRailHarness } from '../ct/SideRailHarness';
 import { stubApi } from '../ct/stubApi';
 import { attachment, change, revision, stubSide, videoAttachment } from '../ct/stubSide';
 import { WorkItemFormHarness } from '../ct/WorkItemFormHarness';
+import { featureTestIds } from '../../feature/testIds';
+import { attachmentTestIds } from '../../attachment/testIds';
+import { touchTestIds } from '../../../touch/testIds';
 import { workItemTestIds as ids } from '../testIds';
 
 // The Links and Attachments sections on the CT phone project (390×844, SHIP-714 D6/D7, SHIP-805 rules 4, 5, 13).
@@ -68,7 +71,7 @@ test('AttachmentsSection_WhenTouch_ShouldUseFilePickerWithoutDropOverlay', async
   await stubSide(page, mei, [attachment('a1', 'saved-card-picker.png', mei)], []);
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
   const section = screen.getByTestId(ids.attachments);
-  await expect(section.getByTestId(ids.attachment)).toHaveCount(1);
+  await expect(section.getByTestId(featureTestIds.railItem)).toHaveCount(1);
 
   // + Attach opens the device's own picker; it is not narrowed to a type or forced to the camera.
   const input = section.getByTestId(ids.attachmentFile);
@@ -81,7 +84,7 @@ test('AttachmentsSection_WhenTouch_ShouldUseFilePickerWithoutDropOverlay', async
   expect((await chooser).isMultiple()).toBe(true);
 
   // Remove is always there and 32px; a drag over the section paints no overlay.
-  const remove = section.getByTestId(ids.attachmentArchive);
+  const remove = section.getByTestId(featureTestIds.railItemRemove);
   expect((await remove.boundingBox())!.width).toBeGreaterThanOrEqual(32);
   const before = await section.evaluate((el) => el.querySelectorAll('*').length);
   await section.evaluate((el) => {
@@ -91,7 +94,35 @@ test('AttachmentsSection_WhenTouch_ShouldUseFilePickerWithoutDropOverlay', async
     el.dispatchEvent(new DragEvent('dragover', { dataTransfer: data, bubbles: true }));
   });
   expect(await section.evaluate((el) => el.querySelectorAll('*').length)).toBe(before);
-  await expect(page.getByText(/drop/i)).toHaveCount(0);
+  await expect(page.getByTestId(featureTestIds.dropOverlay)).toHaveCount(0);
+});
+
+test('AttachmentsSection_WhenImagesAreTapped_ShouldOpenTheViewerOnEveryImage', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(
+    page,
+    mei,
+    [
+      {
+        ...attachment('a1', 'saved-card-picker.png', mei),
+        kind: 'image',
+        contentType: 'image/png',
+      },
+      { ...attachment('a2', 'room.png', mei), kind: 'image', contentType: 'image/png' },
+    ],
+    [],
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  await screen.getByTestId(featureTestIds.railItem).filter({ hasText: 'room.png' }).tap();
+
+  await expect(page.getByTestId(touchTestIds.imageViewer)).toBeVisible();
+  await expect(page.getByTestId(attachmentTestIds.viewerCounter)).toHaveText('2 of 2 · SHIP-141');
+  await page.getByTestId(attachmentTestIds.viewerPrev).tap();
+  await expect(page.getByTestId(attachmentTestIds.viewerCounter)).toHaveText('1 of 2 · SHIP-141');
 });
 
 test('AttachmentsSection_WhenAVideoRowOnTouch_ShouldMeetTheTouchTarget', async ({
@@ -102,7 +133,7 @@ test('AttachmentsSection_WhenAVideoRowOnTouch_ShouldMeetTheTouchTarget', async (
   await stubSide(page, mei, [videoAttachment('v1', 'repro.mp4', mei)], []);
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
 
-  const play = screen.getByTestId(ids.attachmentPlay);
+  const play = screen.getByTestId(featureTestIds.railItemPlay);
   expect((await play.boundingBox())!.height).toBeGreaterThanOrEqual(32);
 });
 

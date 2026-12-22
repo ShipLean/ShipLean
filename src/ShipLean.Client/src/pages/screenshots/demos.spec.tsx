@@ -1,6 +1,7 @@
 import { expect } from '@playwright/experimental-ct-react';
 import { componentTestIds } from '../../components/testIds';
 import { demosTestIds as ids } from '../../features/demos/testIds';
+import { featureTestIds } from '../../features/feature/testIds';
 import { workItemTestIds } from '../../features/workItem/testIds';
 import { stubApi } from '../../features/workItem/ct/stubApi';
 import { stubSide } from '../../features/workItem/ct/stubSide';
@@ -250,7 +251,7 @@ pageShots([
     },
     ready: async (page) => {
       await expect(page.getByTestId(workItemTestIds.title)).toHaveValue(bauItem.title);
-      await expect(page.getByTestId(workItemTestIds.attachment)).toHaveCount(bauAttachments.length);
+      await expect(page.getByTestId(featureTestIds.railItem)).toHaveCount(bauAttachments.length);
     },
   },
 ]);

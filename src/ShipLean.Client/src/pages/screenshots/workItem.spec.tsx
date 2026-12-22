@@ -2,6 +2,7 @@ import { expect } from '@playwright/experimental-ct-react';
 import { stubApi } from '../../features/workItem/ct/stubApi';
 import { SECTION } from '../../features/taskChanges/ct/fixtures';
 import { stubSide } from '../../features/workItem/ct/stubSide';
+import { featureTestIds } from '../../features/feature/testIds';
 import { workItemTestIds } from '../../features/workItem/testIds';
 import { projectSettings, storiesBoardSettings } from './fixtures/workItemSettings';
 import { stubShell, PEOPLE, SHELL_MEMBERS, SHELL_SPRINTS } from './shellStub';
@@ -51,7 +52,7 @@ const itemReady = async (page: Page) => {
   await expect(page.getByTestId(workItemTestIds.links)).toBeVisible();
   await expect(page.getByTestId(workItemTestIds.tasks)).toBeVisible();
   await expect(page.getByTestId(workItemTestIds.commentsCount)).toHaveText('3');
-  await expect(page.getByTestId(workItemTestIds.attachment)).toHaveCount(2);
+  await expect(page.getByTestId(featureTestIds.railItem)).toHaveCount(2);
   await expect(page.getByTestId(workItemTestIds.history)).toBeVisible();
 };
 

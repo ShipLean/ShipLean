@@ -197,6 +197,8 @@ export const attachments = [
   {
     ...attachment('a1', 'saved-card-picker.png', PEOPLE.mei, 412 * 1024),
     createdLabel: 'Fri 16 Oct',
+    kind: 'image' as const,
+    contentType: 'image/png',
   },
   {
     ...attachment('a2', 'vault-api-contract.pdf', PEOPLE.tom, 1.2 * 1024 * 1024),

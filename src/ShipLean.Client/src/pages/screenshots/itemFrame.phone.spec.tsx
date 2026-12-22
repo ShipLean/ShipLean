@@ -5,6 +5,7 @@ import { mei, story } from '../../features/workItem/ct/fixtures';
 import { stubApi } from '../../features/workItem/ct/stubApi';
 import { stubSide } from '../../features/workItem/ct/stubSide';
 import { WorkItemFormHarness } from '../../features/workItem/ct/WorkItemFormHarness';
+import { featureTestIds } from '../../features/feature/testIds';
 import { workItemTestIds as ids } from '../../features/workItem/testIds';
 import { touchTestIds } from '../../touch/testIds';
 import {
@@ -70,7 +71,7 @@ for (const theme of THEMES) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await stubItemPage(page);
     await mount(<AppRoutes />, route('SHIP-141'));
-    await expect(page.getByTestId(ids.attachment)).toHaveCount(attachments.length);
+    await expect(page.getByTestId(featureTestIds.railItem)).toHaveCount(attachments.length);
     await expect(page.getByTestId(ids.sectionChip).last()).toHaveText(`History${revisions.length}`);
     const header = (await page.getByTestId(ids.header).boundingBox())!;
     const chips = (await page.getByTestId(ids.sectionChips).boundingBox())!;

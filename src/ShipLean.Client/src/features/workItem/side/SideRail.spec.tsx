@@ -4,13 +4,18 @@ import { SideRailHarness } from '../ct/SideRailHarness';
 import { stubApi } from '../ct/stubApi';
 import { attachment, change, revision, stubSide, videoAttachment } from '../ct/stubSide';
 import { componentTestIds } from '../../../components/testIds';
+import { featureTestIds } from '../../feature/testIds';
+import { designReviewTestIds } from '../../designReview/testIds';
+import { stubDesignOn } from '../../feature/ct/stubDesign';
 import { workItemTestIds as ids } from '../testIds';
 
 const route = { hooksConfig: { route: '/p/SHIP/items/SHIP-141' } };
-const files = [
-  attachment('a1', 'saved-card-picker.png', mei, 421888),
-  attachment('a2', 'contract.pdf', null, 1258291),
-];
+const cardImage = {
+  ...attachment('a1', 'saved-card-picker.png', mei, 421888),
+  kind: 'image' as const,
+  contentType: 'image/png',
+};
+const files = [cardImage, attachment('a2', 'contract.pdf', null, 1258291)];
 const revisions = [
   revision(3, mei, [change('points', 3, 5)], { agentName: 'Claude Code (claude.ai)' }),
   revision(2, null, [change('title', 'Old', 'New')], { origin: 'jira' }),
@@ -20,7 +25,7 @@ const revisions = [
   ]),
 ];
 
-test('SideRail_WhenItemHasAttachments_ShouldListThemWithSizeUploaderAndDownloadLink', async ({
+test('SideRail_WhenItemHasAttachments_ShouldPreviewAnImageAndDownloadAFile', async ({
   mount,
   page,
 }) => {
@@ -28,18 +33,91 @@ test('SideRail_WhenItemHasAttachments_ShouldListThemWithSizeUploaderAndDownloadL
   await stubSide(page, mei, files, revisions);
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
 
-  const rows = screen.getByTestId(ids.attachment);
+  const rows = screen.getByTestId(featureTestIds.railItem);
   await expect(rows).toHaveCount(2);
   await expect(screen.getByTestId(ids.attachmentsCount)).toHaveText('2');
-  await expect(rows.nth(0).getByTestId(ids.attachmentDownload)).toHaveText('saved-card-picker.png');
-  await expect(rows.nth(0).getByTestId(ids.attachmentDownload)).toHaveAttribute(
-    'href',
+  await expect(rows.nth(0)).toContainText('saved-card-picker.png');
+  await expect(rows.nth(0).getByTestId(ids.attachmentDownload)).toHaveCount(0);
+  await expect(rows.nth(0).getByTestId(featureTestIds.railItemSize)).toHaveText('412 KB');
+  await expect(rows.nth(1).getByTestId(featureTestIds.railItemSize)).toHaveText('1.2 MB');
+  await expect(rows.nth(1).getByTestId(ids.attachmentDownload)).toHaveAttribute(
+    'download',
+    'contract.pdf',
+  );
+
+  await rows.nth(0).click();
+  await expect(page.getByTestId(featureTestIds.imagePreviewImage)).toHaveAttribute(
+    'src',
     '/api/attachments/a1/content',
   );
-  await expect(rows.nth(0).getByTestId(ids.attachmentSize)).toHaveText('412 KB');
-  await expect(rows.nth(0).getByTestId(ids.attachmentBy)).toHaveText('Mei Lin, 2 days ago');
-  await expect(rows.nth(1).getByTestId(ids.attachmentSize)).toHaveText('1.2 MB');
-  await expect(rows.nth(1).getByTestId(ids.attachmentBy)).toHaveText('Jira import, 2 days ago');
+  await expect(page.getByTestId(featureTestIds.imagePreviewPrev)).toHaveCount(0);
+});
+
+test('SideRail_WhenSeveralImagesAreAttached_ShouldStepThroughEveryImage', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(
+    page,
+    mei,
+    [
+      cardImage,
+      attachment('a2', 'contract.pdf', null, 1258291),
+      {
+        ...attachment('a3', 'room.png', mei, 80000),
+        kind: 'image' as const,
+        contentType: 'image/png',
+      },
+    ],
+    revisions,
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  await screen
+    .getByTestId(featureTestIds.railItem)
+    .filter({ hasText: 'saved-card-picker.png' })
+    .click();
+  await expect(page.getByTestId(featureTestIds.imagePreviewCounter)).toHaveText('1 of 2');
+  await page.getByTestId(featureTestIds.imagePreviewNext).click();
+  await expect(page.getByTestId(featureTestIds.imagePreviewImage)).toHaveAttribute(
+    'src',
+    '/api/attachments/a3/content',
+  );
+  await page.getByTestId(featureTestIds.imagePreviewPrev).click();
+  await expect(page.getByTestId(featureTestIds.imagePreviewImage)).toHaveAttribute(
+    'src',
+    '/api/attachments/a1/content',
+  );
+});
+
+test('SideRail_WhenDesignIsOn_ShouldNotOfferDesignMarks', async ({ mount, page }) => {
+  await stubApi(page, story);
+  await stubDesignOn(page, true, true);
+  const projects = page.waitForResponse('**/api/projects');
+  await stubSide(
+    page,
+    mei,
+    [
+      { ...cardImage, screenMockup: true },
+      {
+        ...attachment('h1', 'how-it-could-work.html', mei),
+        contentType: 'text/html',
+        design: true,
+        screenMockup: true,
+      },
+    ],
+    revisions,
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+  expect((await projects).ok()).toBeTruthy();
+
+  await expect(screen.getByTestId(featureTestIds.railItemMockupToggle)).toHaveCount(0);
+  await expect(screen.getByTestId(designReviewTestIds.railDesignToggle)).toHaveCount(0);
+  await expect(screen.getByTestId(featureTestIds.railGroupMockup)).toHaveCount(0);
+  await expect(screen.getByTestId(featureTestIds.railGroupImage)).toContainText(
+    'saved-card-picker.png',
+  );
 });
 
 test('SideRail_WhenAVideoIsAttached_ShouldLinkToItsPageWithoutDownload', async ({
@@ -55,10 +133,10 @@ test('SideRail_WhenAVideoIsAttached_ShouldLinkToItsPageWithoutDownload', async (
   );
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
 
-  const rows = screen.getByTestId(ids.attachment);
+  const rows = screen.getByTestId(featureTestIds.railItem);
   await expect(rows).toHaveCount(3);
-  const videoRow = rows.filter({ has: page.getByTestId(ids.attachmentPlay) });
-  const play = videoRow.getByTestId(ids.attachmentPlay);
+  const videoRow = rows.filter({ has: page.getByTestId(featureTestIds.railItemPlay) });
+  const play = videoRow.getByTestId(featureTestIds.railItemPlay);
   await expect(play).toHaveAttribute('href', '/p/SHIP/items/SHIP-141/attachments/v1');
   await expect(play).toHaveAttribute('title', 'Play repro.mp4');
   await expect(play).not.toHaveAttribute('download');
@@ -75,14 +153,14 @@ test('SideRail_WhenAnHtmlPageIsAttached_ShouldLinkToItsPageWithoutDownload', asy
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
 
   const htmlRow = screen
-    .getByTestId(ids.attachment)
-    .filter({ has: page.getByTestId(ids.attachmentOpen) });
-  const open = htmlRow.getByTestId(ids.attachmentOpen);
-  await expect(open).toHaveText('how-it-could-work.html');
+    .getByTestId(featureTestIds.railItem)
+    .filter({ has: page.getByTestId(featureTestIds.railItemOpen) });
+  const open = htmlRow.getByTestId(featureTestIds.railItemOpen);
+  await expect(open).toContainText('how-it-could-work.html');
   await expect(open).toHaveAttribute('href', '/p/SHIP/items/SHIP-141/attachments/h1');
   await expect(open).not.toHaveAttribute('download');
   await expect(htmlRow.getByTestId(ids.attachmentDownload)).toHaveCount(0);
-  await expect(screen.getByTestId(ids.attachmentDownload)).toHaveCount(2);
+  await expect(screen.getByTestId(ids.attachmentDownload)).toHaveCount(1);
 });
 
 test('SideRail_WhenOtherFilesAreAttached_ShouldStillDownloadThem', async ({ mount, page }) => {
@@ -90,12 +168,12 @@ test('SideRail_WhenOtherFilesAreAttached_ShouldStillDownloadThem', async ({ moun
   await stubSide(page, mei, files, revisions);
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
 
-  const rows = screen.getByTestId(ids.attachment);
+  const rows = screen.getByTestId(featureTestIds.railItem);
   await expect(rows.nth(1).getByTestId(ids.attachmentDownload)).toHaveAttribute(
     'download',
     'contract.pdf',
   );
-  await expect(screen.getByTestId(ids.attachmentPlay)).toHaveCount(0);
+  await expect(screen.getByTestId(featureTestIds.railItemPlay)).toHaveCount(0);
 });
 
 test('SideRail_WhenNoAttachments_ShouldSayNoAttachments', async ({ mount, page }) => {
@@ -115,11 +193,8 @@ test('SideRail_WhenFileChosen_ShouldUploadItAndListIt', async ({ mount, page }) 
     .getByTestId(ids.attachmentFile)
     .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
 
-  await expect(screen.getByTestId(ids.attachment)).toHaveCount(3);
-  await expect(screen.getByTestId(ids.attachment).nth(2)).toContainText('notes.txt');
-  await expect(screen.getByTestId(ids.attachment).nth(2).getByTestId(ids.attachmentBy)).toHaveText(
-    'Mei Lin, Just now',
-  );
+  await expect(screen.getByTestId(featureTestIds.railItem)).toHaveCount(3);
+  await expect(screen.getByTestId(featureTestIds.railItem).nth(2)).toContainText('notes.txt');
   expect(side.uploaded).toEqual(['notes.txt']);
   await expect(screen.getByTestId(componentTestIds.toast)).toContainText(
     'Uploaded notes.txt (5 B)',
@@ -136,7 +211,7 @@ test('SideRail_WhenSeveralFilesChosen_ShouldUploadEachAndSayHowMany', async ({ m
     { name: 'two.txt', mimeType: 'text/plain', buffer: Buffer.from('22') },
   ]);
 
-  await expect(screen.getByTestId(ids.attachment)).toHaveCount(4);
+  await expect(screen.getByTestId(featureTestIds.railItem)).toHaveCount(4);
   expect(side.uploaded).toEqual(['one.txt', 'two.txt']);
   await expect(screen.getByTestId(componentTestIds.toast)).toContainText('Uploaded 2 files');
 });
@@ -159,7 +234,7 @@ test('SideRail_WhenUploadRefused_ShouldShowTheServersMessageAndKeepTheList', asy
   await expect(screen.getByTestId(ids.attachmentError)).toHaveText(
     'An attachment can be at most 25 MB.',
   );
-  await expect(screen.getByTestId(ids.attachment)).toHaveCount(2);
+  await expect(screen.getByTestId(featureTestIds.railItem)).toHaveCount(2);
   await expect(screen.getByTestId(componentTestIds.toast)).toHaveCount(0);
 });
 
@@ -168,10 +243,14 @@ test('SideRail_WhenAttachmentRemoved_ShouldDropItFromTheList', async ({ mount, p
   const side = await stubSide(page, mei, files, revisions);
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
 
-  await screen.getByTestId(ids.attachment).nth(0).getByTestId(ids.attachmentArchive).click();
+  await screen
+    .getByTestId(featureTestIds.railItem)
+    .nth(0)
+    .getByTestId(featureTestIds.railItemRemove)
+    .click();
 
-  await expect(screen.getByTestId(ids.attachment)).toHaveCount(1);
-  await expect(screen.getByTestId(ids.attachmentDownload)).toHaveText('contract.pdf');
+  await expect(screen.getByTestId(featureTestIds.railItem)).toHaveCount(1);
+  await expect(screen.getByTestId(ids.attachmentDownload)).toContainText('contract.pdf');
   expect(side.archived).toEqual(['a1']);
   await expect(screen.getByTestId(componentTestIds.toast)).toContainText(
     'Removed saved-card-picker.png',

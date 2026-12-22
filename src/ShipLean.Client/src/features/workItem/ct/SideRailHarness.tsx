@@ -1,5 +1,6 @@
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { ToastHost } from '../../../components/ToastHost';
+import { ImageViewerHost } from '../../../touch/imageViewer';
 import { SideSlot } from '../../../slots/SideSlot';
 import { project } from './WorkItemFormHarness';
 
@@ -15,6 +16,7 @@ export function SideRailHarness({
     <>
       <SideSlot project={{ ...project, role }} itemKey={itemKey} />
       <ToastHost />
+      <ImageViewerHost />
     </>
   );
 }
