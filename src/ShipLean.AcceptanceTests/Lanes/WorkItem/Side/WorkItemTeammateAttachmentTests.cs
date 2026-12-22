@@ -18,9 +18,10 @@ public class WorkItemTeammateAttachmentTests : SeededAcceptanceTest
         await new LiveStatus(Page).WaitUntilLiveAsync();
         await Expect(side.AttachmentCount).ToHaveTextAsync("0");
 
-        await WorkItemAttachments.UploadAsTomAsync(BaseUrl, SeedIds.WorkItems.Ship151, "from-tom.txt", [7, 7]);
+        var bytes = new byte[] { 7, 7 };
+        await WorkItemAttachments.UploadAsTomAsync(BaseUrl, SeedIds.WorkItems.Ship151, "from-tom.txt", bytes);
 
         await Expect(side.Attachments).ToHaveCountAsync(1);
-        await Expect(side.Downloads).ToHaveTextAsync("from-tom.txt");
+        await Expect(side.Downloads).ToHaveTextAsync($"from-tom.txt{bytes.Length} B");
     }
 }

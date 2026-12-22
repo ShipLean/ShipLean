@@ -4,6 +4,7 @@ import { SideRailHarness } from '../ct/SideRailHarness';
 import { stubApi } from '../ct/stubApi';
 import { attachment, change, revision, stubSide, videoAttachment } from '../ct/stubSide';
 import { componentTestIds } from '../../../components/testIds';
+import { codePreviewLimitBytes } from '../../feature/attachments/codeFiles';
 import { featureTestIds } from '../../feature/testIds';
 import { designReviewTestIds } from '../../designReview/testIds';
 import { stubDesignOn } from '../../feature/ct/stubDesign';
@@ -51,6 +52,82 @@ test('SideRail_WhenItemHasAttachments_ShouldPreviewAnImageAndDownloadAFile', asy
     '/api/attachments/a1/content',
   );
   await expect(page.getByTestId(featureTestIds.imagePreviewPrev)).toHaveCount(0);
+});
+
+test('SideRail_WhenAScriptIsAttached_ShouldOpenItColouredAndStepToTheNext', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await page.route('**/api/attachments/py1/content', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/x-python',
+      body: 'def greet():\n    return "hello"\n',
+    }),
+  );
+  await page.route('**/api/attachments/sh1/content', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/x-shellscript',
+      body: 'echo hi\n',
+    }),
+  );
+  await stubSide(
+    page,
+    mei,
+    [...files, attachment('py1', 'greet.py', mei, 42), attachment('sh1', 'build.sh', mei, 16)],
+    revisions,
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const python = screen.getByTestId(featureTestIds.railItem).filter({ hasText: 'greet.py' });
+  await expect(python.getByTestId(ids.attachmentDownload)).toHaveCount(0);
+  await python.locator('button').filter({ hasText: 'greet.py' }).click();
+
+  await expect(page.getByTestId(featureTestIds.codePreview)).toBeVisible();
+  await expect(page.getByTestId(componentTestIds.dialog)).toContainText('greet.py');
+  await expect(page.getByText('def greet')).toBeVisible();
+  await expect(page.getByTestId(featureTestIds.codePreviewCounter)).toHaveText('1 of 2');
+  await expect(page.getByTestId(featureTestIds.codePreviewDownload)).toHaveAttribute(
+    'download',
+    'greet.py',
+  );
+
+  await page.getByTestId(featureTestIds.codePreviewNext).click();
+  await expect(page.getByTestId(featureTestIds.codePreviewCounter)).toHaveText('2 of 2');
+  await expect(page.getByText('echo hi')).toBeVisible();
+  await page.getByTestId(featureTestIds.codePreviewClose).click();
+  await expect(page.getByTestId(featureTestIds.codePreview)).toHaveCount(0);
+});
+
+test('SideRail_WhenAScriptIsTooBig_ShouldSaySoAndStillOfferTheDownload', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(
+    page,
+    mei,
+    [attachment('big', 'train.py', mei, codePreviewLimitBytes + 1)],
+    revisions,
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  await screen
+    .getByTestId(featureTestIds.railItem)
+    .filter({ hasText: 'train.py' })
+    .locator('button')
+    .filter({ hasText: 'train.py' })
+    .click();
+
+  await expect(page.getByTestId(featureTestIds.codePreviewNotice)).toHaveText(
+    'This file is too big to show here.',
+  );
+  await expect(page.getByTestId(featureTestIds.codePreviewDownload)).toHaveAttribute(
+    'download',
+    'train.py',
+  );
 });
 
 test('SideRail_WhenSeveralImagesAreAttached_ShouldStepThroughEveryImage', async ({

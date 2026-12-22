@@ -79,6 +79,13 @@ public static class FeatureTestIds
     public const string ImagePreviewNext = "feature-image-preview-next";
     public const string ImagePreviewCounter = "feature-image-preview-counter";
     public const string ImagePreviewClose = "feature-image-preview-close";
+    public const string CodePreview = "feature-code-preview";
+    public const string CodePreviewNotice = "feature-code-preview-notice";
+    public const string CodePreviewPrev = "feature-code-preview-prev";
+    public const string CodePreviewNext = "feature-code-preview-next";
+    public const string CodePreviewCounter = "feature-code-preview-counter";
+    public const string CodePreviewClose = "feature-code-preview-close";
+    public const string CodePreviewDownload = "feature-code-preview-download";
     public const string DropInput = "feature-drop-input";
     public const string DropOverlay = "feature-drop-overlay";
     public const string DropOutcome = "feature-drop-outcome";
