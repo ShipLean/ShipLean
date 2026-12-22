@@ -30,3 +30,53 @@ export const ofKind = (list: AttachmentDto[], kind: AttachmentKind) =>
 /** With Design on, a kind group holds only the files that are not marked. */
 export const ofKindUnmarked = (list: AttachmentDto[], kind: AttachmentKind) =>
   ofKind(list, kind).filter((attachment) => !attachment.screenMockup);
+
+export type ListedGroup = {
+  kind: AttachmentKind | 'mockup' | 'design';
+  title: string;
+  hint: string;
+  attachments: AttachmentDto[];
+};
+
+// Marked files lead in their own groups. A page marked both as a screen mock-up and as a design is listed once,
+// under Designs to review. With both switches off, the groups are exactly the kinds.
+export function listedGroups(
+  list: AttachmentDto[],
+  designOn: boolean,
+  reviewOn: boolean,
+): ListedGroup[] {
+  const marked = designOn
+    ? ofMockups(list).filter((attachment) => !(reviewOn && attachment.design))
+    : [];
+  const designs = reviewOn ? ofDesigns(list) : [];
+  return [
+    ...(marked.length === 0
+      ? []
+      : [
+          {
+            kind: 'mockup' as const,
+            title: mockupGroup.title,
+            hint: mockupGroup.hint(marked.length),
+            attachments: marked,
+          },
+        ]),
+    ...(designs.length === 0
+      ? []
+      : [
+          {
+            kind: 'design' as const,
+            title: designGroup.title,
+            hint: designGroup.hint(designs.length),
+            attachments: designs,
+          },
+        ]),
+    ...attachmentGroups.map(({ kind, title, hint }) => ({
+      kind,
+      title,
+      hint,
+      attachments: (designOn ? ofKindUnmarked(list, kind) : ofKind(list, kind)).filter(
+        (attachment) => !(reviewOn && attachment.design),
+      ),
+    })),
+  ].filter((group) => group.attachments.length > 0);
+}

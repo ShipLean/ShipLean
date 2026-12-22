@@ -22,7 +22,7 @@ public class VideoAttachmentRowTests : SeededAcceptanceTest
         var id = await UploadVideoAsTomAsync(SeedIds.WorkItems.Ship151, "walkthrough.mp4");
         await screen.OpenAsync("SHIP", "SHIP-151");
 
-        await Page.GetByTestId(WorkItemTestIds.AttachmentPlay).ClickAsync();
+        await Page.GetByTestId(FeatureTestIds.RailItemPlay).ClickAsync();
 
         await Expect(Page).ToHaveURLAsync(new Regex($"/attachments/{id}$"));
         await Expect(Page.GetByTestId(AttachmentTestIds.VideoScreen)).ToBeVisibleAsync();

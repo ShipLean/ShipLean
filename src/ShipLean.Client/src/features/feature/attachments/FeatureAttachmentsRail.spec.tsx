@@ -5,6 +5,7 @@ import { stubComments } from '../../workItem/ct/stubDetails';
 import { attachment, stubSide, videoAttachment } from '../../workItem/ct/stubSide';
 import { WorkItemFormHarness } from '../../workItem/ct/WorkItemFormHarness';
 import { componentTestIds } from '../../../components/testIds';
+import { workItemTestIds } from '../../workItem/testIds';
 import { stubDesignOn } from '../ct/stubDesign';
 import { feature, stubFeature } from '../ct/stubFeature';
 import { featureTestIds as ids } from '../testIds';
@@ -48,7 +49,7 @@ test('AttachmentsRail_ShouldGroupByKind', async ({ mount, page }) => {
   await expect(rail.getByTestId(ids.railGroupImage)).toContainText('checkout-funnel.png');
   const files = rail.getByTestId(ids.railGroupFile);
   await expect(files.getByRole('link')).toHaveAttribute('href', '/api/attachments/f1/content');
-  await expect(screen.getByTestId(ids.railCount)).toHaveText('3');
+  await expect(screen.getByTestId(workItemTestIds.attachmentsCount)).toHaveText('3');
 });
 
 test('AttachmentsRail_WhenAVideoIsAttached_ShouldShowItUnderVideos', async ({ mount, page }) => {
@@ -130,8 +131,47 @@ test('ImagePreview_WhenImageClicked_ShouldOpenDialog', async ({ mount, page }) =
     'src',
     '/api/attachments/i1/content',
   );
+  await expect(page.getByTestId(ids.imagePreviewPrev)).toHaveCount(0);
+  await expect(page.getByTestId(ids.imagePreviewNext)).toHaveCount(0);
   await page.getByTestId(ids.imagePreviewClose).click();
   await expect(page.getByTestId(ids.imagePreview)).toHaveCount(0);
+});
+
+test('ImagePreview_WhenSeveralImages_ShouldStepThroughEveryImageOnTheItem', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, feature);
+  await stubSide(
+    page,
+    priya,
+    [
+      { ...attachment('i1', 'checkout-funnel.png', priya, 90112), kind: 'image' as const },
+      { ...attachment('f1', 'funnel-oct.csv', priya, 31744), kind: 'file' as const },
+      { ...attachment('i2', 'card-picker.png', priya, 80112), kind: 'image' as const },
+    ],
+    [],
+  );
+  await stubComments(page, priya, []);
+  await stubFeature(page);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  await screen.getByTestId(ids.railItem).filter({ hasText: 'checkout-funnel.png' }).click();
+
+  await expect(page.getByTestId(ids.imagePreviewCounter)).toHaveText('1 of 2');
+  await expect(page.getByTestId(ids.imagePreviewPrev)).toBeDisabled();
+  await page.getByTestId(ids.imagePreviewNext).click();
+  await expect(page.getByTestId(ids.imagePreviewImage)).toHaveAttribute(
+    'src',
+    '/api/attachments/i2/content',
+  );
+  await expect(page.getByTestId(ids.imagePreviewCounter)).toHaveText('2 of 2');
+  await expect(page.getByTestId(ids.imagePreviewNext)).toBeDisabled();
+  await page.getByTestId(ids.imagePreviewPrev).click();
+  await expect(page.getByTestId(ids.imagePreviewImage)).toHaveAttribute(
+    'src',
+    '/api/attachments/i1/content',
+  );
 });
 
 test('DropOverlay_WhenNameExists_ShouldFlagReplace', async ({ mount, page }) => {
@@ -271,7 +311,7 @@ test('AttachmentsRail_WhenDesignOnAndFilesMarked_ShouldListThemFirstInScreenMock
     'data-testid',
     ids.railGroupMockup,
   );
-  await expect(screen.getByTestId(ids.railCount)).toHaveText('5');
+  await expect(screen.getByTestId(workItemTestIds.attachmentsCount)).toHaveText('5');
 });
 
 test('AttachmentsRail_WhenDesignOff_ShouldGroupAsBefore', async ({ mount, page }) => {

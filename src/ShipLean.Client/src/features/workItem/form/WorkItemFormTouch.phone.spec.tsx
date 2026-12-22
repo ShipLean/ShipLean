@@ -19,6 +19,7 @@ import { story } from '../ct/fixtures';
 import { stubApi } from '../ct/stubApi';
 import { stubSide } from '../ct/stubSide';
 import { WorkItemFormHarness } from '../ct/WorkItemFormHarness';
+import { featureTestIds } from '../../feature/testIds';
 import { workItemTestIds as ids } from '../testIds';
 
 // The work item page's frame on the CT phone project (390×844, SHIP-714): the section chips and the Save bar.
@@ -35,7 +36,7 @@ test('SectionChips_WhenTapped_ShouldScrollToSection', async ({ mount, page }) =>
   const chips = page.getByTestId(ids.sectionChip);
   const history = page.getByTestId(ids.history);
   await expect(chips.first()).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByTestId(ids.attachment)).toHaveCount(attachments.length);
+  await expect(page.getByTestId(featureTestIds.railItem)).toHaveCount(attachments.length);
   await expect(history).not.toBeInViewport();
 
   const historyChip = chips.filter({ hasText: 'History' });

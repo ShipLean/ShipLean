@@ -11,8 +11,13 @@ export interface ChooseOptions {
 export const DropZoneContext = createContext<((options?: ChooseOptions) => void) | null>(null);
 
 export function useChooseFiles(): (options?: ChooseOptions) => void {
-  const choose = useContext(DropZoneContext);
+  const choose = useChooseFilesIfPresent();
   if (choose === null)
     throw new Error('useChooseFiles must be called inside the Feature drop zone.');
   return choose;
+}
+
+/** The drop zone's chooser when this list sits on a Feature page, or null on every other work item. */
+export function useChooseFilesIfPresent(): ((options?: ChooseOptions) => void) | null {
+  return useContext(DropZoneContext);
 }

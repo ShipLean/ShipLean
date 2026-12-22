@@ -36,9 +36,13 @@ export function FeatureDropZone({
   const [designChecked, setDesignChecked] = useState(false);
   const wantsDesign = useRef(false);
   const isPage = (file: File) => isHtmlPage(file.name, file.type);
-  const designOffered = reviewOn && (entries?.some((entry) => isPage(entry.file)) ?? false);
+  // Screen mock-ups and designs to review exist only on a Feature. The same drop zone must not offer them elsewhere.
+  const featureLevel = item.type.id === 'feature';
+  const designOffered =
+    featureLevel && reviewOn && (entries?.some((entry) => isPage(entry.file)) ?? false);
   const markable = (file: File) => canMarkAsMockup(file.name, file.type);
-  const offered = designOn && (entries?.some((entry) => markable(entry.file)) ?? false);
+  const offered =
+    featureLevel && designOn && (entries?.some((entry) => markable(entry.file)) ?? false);
 
   const offer = async (files: File[]) => {
     if (files.length === 0) return;

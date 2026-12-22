@@ -1,23 +1,83 @@
+import { useEffect, useState } from 'react';
 import type { AttachmentDto } from '@shiplean/core/api/attachments';
 import { Dialog } from '../../../components/Dialog';
 import { featureTestIds as ids } from '../testIds';
 
+const arrow =
+  'grid size-9 shrink-0 place-items-center rounded-full border border-edge bg-panel text-lg text-ink hover:bg-signal-soft disabled:opacity-30';
+
+// Every image on the work item, with left and right arrows when there is more than one.
 export function ImagePreview({
-  attachment,
+  images,
+  start,
   onClose,
 }: {
-  attachment: AttachmentDto;
+  images: AttachmentDto[];
+  start: number;
   onClose: () => void;
 }) {
+  const [index, setIndex] = useState(() =>
+    Math.min(Math.max(start, 0), Math.max(images.length - 1, 0)),
+  );
+  const count = images.length;
+  const at = Math.min(index, Math.max(count - 1, 0));
+  const image = images[at];
+  const many = count > 1;
+
+  useEffect(() => {
+    if (!many) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft') setIndex((current) => Math.max(current - 1, 0));
+      if (event.key === 'ArrowRight') setIndex((current) => Math.min(current + 1, count - 1));
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [count, many]);
+
+  if (!image) return null;
   return (
-    <Dialog title={attachment.name} onClose={onClose} width="720px">
+    <Dialog title={image.name} onClose={onClose} width="720px">
       <div data-testid={ids.imagePreview} className="grid place-items-center">
-        <img
-          data-testid={ids.imagePreviewImage}
-          src={attachment.downloadUrl}
-          alt={attachment.name}
-          className="max-h-[70dvh] max-w-full object-contain"
-        />
+        <div className="flex w-full items-center gap-2">
+          {many ? (
+            <button
+              type="button"
+              aria-label="Previous image"
+              data-testid={ids.imagePreviewPrev}
+              disabled={at === 0}
+              className={arrow}
+              onClick={() => setIndex((current) => Math.max(current - 1, 0))}
+            >
+              ‹
+            </button>
+          ) : null}
+          <img
+            data-testid={ids.imagePreviewImage}
+            src={image.downloadUrl}
+            alt={image.name}
+            className="max-h-[70dvh] min-w-0 flex-1 object-contain"
+          />
+          {many ? (
+            <button
+              type="button"
+              aria-label="Next image"
+              data-testid={ids.imagePreviewNext}
+              disabled={at >= count - 1}
+              className={arrow}
+              onClick={() => setIndex((current) => Math.min(current + 1, count - 1))}
+            >
+              ›
+            </button>
+          ) : null}
+        </div>
+        {many ? (
+          <p
+            data-testid={ids.imagePreviewCounter}
+            className="m-0 mt-2 text-[length:var(--text-sm)] text-ink-muted"
+          >
+            {at + 1} of {count}
+          </p>
+        ) : null}
         <button
           type="button"
           data-testid={ids.imagePreviewClose}

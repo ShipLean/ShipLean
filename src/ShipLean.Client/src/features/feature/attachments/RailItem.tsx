@@ -6,6 +6,7 @@ import { PlayMarker } from '../../workItem/side/PlayMarker';
 import { AttachmentYouTube } from '../../workItem/side/AttachmentYouTube';
 import { canMarkAsMockup } from '@shiplean/core/api/mockupFiles';
 import { formatSize } from '../../workItem/side/fileSize';
+import { workItemTestIds } from '../../workItem/testIds';
 import { designReviewTestIds } from '../../designReview/testIds';
 import { featureTestIds as ids } from '../testIds';
 
@@ -89,7 +90,12 @@ export function RailItem({
           {content}
         </button>
       ) : (
-        <a className={rowClass} href={attachment.downloadUrl} download={attachment.name}>
+        <a
+          data-testid={workItemTestIds.attachmentDownload}
+          className={rowClass}
+          href={attachment.downloadUrl}
+          download={attachment.name}
+        >
           {content}
         </a>
       )}

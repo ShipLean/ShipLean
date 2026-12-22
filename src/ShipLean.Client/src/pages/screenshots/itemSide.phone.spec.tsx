@@ -7,6 +7,7 @@ import { SideRailHarness } from '../../features/workItem/ct/SideRailHarness';
 import { stubApi } from '../../features/workItem/ct/stubApi';
 import { attachment, change, revision, stubSide } from '../../features/workItem/ct/stubSide';
 import { WorkItemFormHarness } from '../../features/workItem/ct/WorkItemFormHarness';
+import { featureTestIds } from '../../features/feature/testIds';
 import { workItemTestIds as ids } from '../../features/workItem/testIds';
 import { touchTestIds } from '../../touch/testIds';
 import { stubProjectApi } from '../pagesFixtures';
@@ -54,7 +55,11 @@ const links: LinkDto[] = [
   },
 ];
 const files = [
-  attachment('a1', 'saved-card-picker-mockup-final-v3.png', mei, 421888),
+  {
+    ...attachment('a1', 'saved-card-picker-mockup-final-v3.png', mei, 421888),
+    kind: 'image' as const,
+    contentType: 'image/png',
+  },
   attachment('a2', 'contract.pdf', null, 1258291),
 ];
 const revisions = [5, 4, 3, 2, 1].map((rev) =>
@@ -121,7 +126,7 @@ for (const theme of THEMES) {
       <SideRailHarness itemKey="SHIP-141" />,
       route('/p/SHIP/items/SHIP-141'),
     );
-    await expect(screen.getByTestId(ids.attachment)).toHaveCount(2);
+    await expect(screen.getByTestId(featureTestIds.railItem)).toHaveCount(2);
 
     await expect(screen.getByTestId(ids.attachments)).toHaveScreenshot(
       `item-attachments.${theme}.png`,

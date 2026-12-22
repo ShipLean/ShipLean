@@ -6,15 +6,15 @@ namespace ShipLean.AcceptanceTests.Pages.WorkItem;
 // The side rail of the work item page: attachments, history and Imported from.
 public sealed class SideRailPanel(IPage page)
 {
-    public ILocator Attachments => page.GetByTestId(WorkItemTestIds.Attachment);
+    public ILocator Attachments => page.GetByTestId(FeatureTestIds.RailItem);
 
     public ILocator AttachmentCount => page.GetByTestId(WorkItemTestIds.AttachmentsCount);
 
     public ILocator Downloads => page.GetByTestId(WorkItemTestIds.AttachmentDownload);
 
-    public ILocator Opens => page.GetByTestId(WorkItemTestIds.AttachmentOpen);
+    public ILocator Opens => page.GetByTestId(FeatureTestIds.RailItemOpen);
 
-    public ILocator ArchiveButtons => page.GetByTestId(WorkItemTestIds.AttachmentArchive);
+    public ILocator ArchiveButtons => page.GetByTestId(FeatureTestIds.RailItemRemove);
 
     public ILocator FileInput => page.GetByTestId(WorkItemTestIds.AttachmentFile);
 

@@ -4,6 +4,7 @@ import { mei, story } from '../ct/fixtures';
 import { SideRailHarness } from '../ct/SideRailHarness';
 import { stubApi } from '../ct/stubApi';
 import { attachment, stubSide } from '../ct/stubSide';
+import { featureTestIds } from '../../feature/testIds';
 import { workItemTestIds as ids } from '../testIds';
 
 const route = { hooksConfig: { route: '/p/SHIP/items/SHIP-141' } };
@@ -121,6 +122,6 @@ test('AttachmentYouTube_WhenTheFileWasNotSentWithPublishVideo_ShouldShowNoLine',
   await stubSide(page, mei, [attachment('a1', 'contract.pdf', mei)], []);
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
 
-  await expect(screen.getByTestId(ids.attachment)).toHaveCount(1);
+  await expect(screen.getByTestId(featureTestIds.railItem)).toHaveCount(1);
   await expect(screen.getByTestId(ids.attachmentYoutube)).toHaveCount(0);
 });
