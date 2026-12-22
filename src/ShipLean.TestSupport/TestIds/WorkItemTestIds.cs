@@ -117,13 +117,7 @@ public static class WorkItemTestIds
     public const string AttachmentsCount = "work-item-attachments-count";
     public const string AttachmentsEmpty = "work-item-attachments-empty";
     public const string AttachmentsLoadFailed = "work-item-attachments-load-failed";
-    public const string Attachment = "work-item-attachment";
     public const string AttachmentDownload = "work-item-attachment-download";
-    public const string AttachmentPlay = "work-item-attachment-play";
-    public const string AttachmentOpen = "work-item-attachment-open";
-    public const string AttachmentSize = "work-item-attachment-size";
-    public const string AttachmentBy = "work-item-attachment-by";
-    public const string AttachmentArchive = "work-item-attachment-archive";
     public const string AttachmentYoutube = "work-item-attachment-youtube";
     public const string AttachmentYoutubeLink = "work-item-attachment-youtube-link";
     public const string AttachmentYoutubeRetry = "work-item-attachment-youtube-retry";

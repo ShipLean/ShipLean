@@ -53,13 +53,13 @@ public class MeetingLinksAndFilesTests : SeededAcceptanceTest
 
         response.Ok.ShouldBeTrue(await response.TextAsync());
         await Expect(page.AttachmentRows).ToHaveCountAsync(1);
-        await Expect(page.AttachmentNames).ToHaveTextAsync("call-notes.md");
-        var href = await page.AttachmentNames.GetAttributeAsync("href");
-        var download = await Page.Context.APIRequest.GetAsync(href!);
+        await Expect(page.AttachmentRows).ToContainTextAsync("call-notes.md");
+        var id = await page.AttachmentRows.GetAttributeAsync("data-attachment-id");
+        var download = await Page.Context.APIRequest.GetAsync($"/api/attachments/{id}/content");
         download.Ok.ShouldBeTrue();
         (await download.BodyAsync()).ShouldBe(bytes);
 
-        await page.Attachments.GetByTestId(WorkItemTestIds.AttachmentArchive).ClickAsync();
+        await page.Attachments.GetByTestId(FeatureTestIds.RailItemRemove).ClickAsync();
 
         await Expect(page.AttachmentRows).ToHaveCountAsync(0);
     }

@@ -4,8 +4,8 @@ using ShipLean.TestSupport.TestIds.Meetings;
 
 namespace ShipLean.AcceptanceTests.Pages.Meetings;
 
-// One meeting: links and attachments. The editor and the attachments section are the work item ones, so their rows and
-// buttons carry the work item test ids; the slot, banner and error carry the meeting ones.
+// One meeting: links and attachments. The editor is the work item one. Attachment rows are the shared list, so they
+// carry the feature rail ids. The slot, banner and error carry the meeting ones.
 public sealed class MeetingLinksPage(IPage page)
 {
     public ILocator Links => page.GetByTestId(MeetingsTestIds.SlotMeetingLinksPanel);
@@ -16,9 +16,7 @@ public sealed class MeetingLinksPage(IPage page)
 
     public ILocator LinksCount => Links.GetByTestId(WorkItemTestIds.LinksCount);
 
-    public ILocator AttachmentRows => Attachments.GetByTestId(WorkItemTestIds.Attachment);
-
-    public ILocator AttachmentNames => Attachments.GetByTestId(WorkItemTestIds.AttachmentDownload);
+    public ILocator AttachmentRows => Attachments.GetByTestId(FeatureTestIds.RailItem);
 
     public ILocator UnlinkedBanner => page.GetByTestId(MeetingsLinksTestIds.UnlinkedBanner);
 

@@ -75,6 +75,9 @@ public static class FeatureTestIds
     public const string LinkCardClose = "feature-link-card-close";
     public const string ImagePreview = "feature-image-preview";
     public const string ImagePreviewImage = "feature-image-preview-image";
+    public const string ImagePreviewPrev = "feature-image-preview-prev";
+    public const string ImagePreviewNext = "feature-image-preview-next";
+    public const string ImagePreviewCounter = "feature-image-preview-counter";
     public const string ImagePreviewClose = "feature-image-preview-close";
     public const string DropInput = "feature-drop-input";
     public const string DropOverlay = "feature-drop-overlay";
