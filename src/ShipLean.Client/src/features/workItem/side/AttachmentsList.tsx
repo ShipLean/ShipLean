@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { AttachmentDto } from '@shiplean/core/api/attachments';
+import { isHtmlPage, type AttachmentDto } from '@shiplean/core/api/attachments';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { itemViewerImages } from '../../attachment/viewer/itemViewerImages';
 import { limitsNote, listedGroups } from '../../feature/attachments/attachmentGroups';
+import { CodePreview } from '../../feature/attachments/CodePreview';
+import { isCodeFile } from '../../feature/attachments/codeFiles';
 import { ImagePreview } from '../../feature/attachments/ImagePreview';
 import { useMarkDesign } from '../../feature/attachments/useMarkDesign';
 import { useMarkScreenMockup } from '../../feature/attachments/useMarkScreenMockup';
@@ -39,10 +41,21 @@ export function AttachmentsList({ item, projectKey }: { item: WorkItemDto; proje
   const designOn = featureLevel && designSetting;
   const reviewOn = featureLevel && reviewSetting;
   const [previewing, setPreviewing] = useState<AttachmentDto | null>(null);
+  const [coding, setCoding] = useState<AttachmentDto | null>(null);
   const list = attachments.data ?? [];
   const images = list.filter((attachment) => attachment.kind === 'image');
+  const codeFiles = list.filter(
+    (attachment) =>
+      attachment.kind === 'file' &&
+      !isHtmlPage(attachment.name, attachment.contentType) &&
+      isCodeFile(attachment.name),
+  );
   const { touch } = useTouchShell();
   const preview = (attachment: AttachmentDto) => {
+    if (codeFiles.some((file) => file.id === attachment.id)) {
+      setCoding(attachment);
+      return;
+    }
     if (!touch) return setPreviewing(attachment);
     const viewerImages = itemViewerImages(list);
     const start = viewerImages.findIndex((image) => image.src === attachment.downloadUrl);
@@ -52,6 +65,7 @@ export function AttachmentsList({ item, projectKey }: { item: WorkItemDto; proje
     ? (writes.archive.error ?? mark.error ?? markDesign.error)
     : (writes.upload.error ?? writes.archive.error);
   const start = previewing ? images.findIndex((image) => image.id === previewing.id) : 0;
+  const codeStart = coding ? codeFiles.findIndex((file) => file.id === coding.id) : 0;
   return (
     <div data-testid={ids.attachmentsRail}>
       <section
@@ -118,6 +132,14 @@ export function AttachmentsList({ item, projectKey }: { item: WorkItemDto; proje
             images={images}
             start={Math.max(start, 0)}
             onClose={() => setPreviewing(null)}
+          />
+        ) : null}
+        {coding ? (
+          <CodePreview
+            key={coding.id}
+            files={codeFiles}
+            start={Math.max(codeStart, 0)}
+            onClose={() => setCoding(null)}
           />
         ) : null}
       </section>

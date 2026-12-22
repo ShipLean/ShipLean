@@ -1,6 +1,7 @@
 import { DesignMarkIcon } from '../../designReview/DesignMarkIcon';
 import { Link } from 'react-router-dom';
 import { isHtmlPage, type AttachmentDto } from '@shiplean/core/api/attachments';
+import { isCodeFile } from './codeFiles';
 import { routePath } from '../../../routes';
 import { PlayMarker } from '../../workItem/side/PlayMarker';
 import { AttachmentYouTube } from '../../workItem/side/AttachmentYouTube';
@@ -13,8 +14,8 @@ import { featureTestIds as ids } from '../testIds';
 const rowClass =
   'flex min-h-7.5 touch:min-h-10 min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-[length:var(--text-sm)] text-ink first:border-t-0 hover:text-signal';
 
-// One attachment, by what opening it does: Markdown, video and an HTML page go to their page, an image to the preview, a file downloads. A video
-// sent with publish_video adds a line for its YouTube upload.
+// One attachment, by what opening it does: Markdown, video and an HTML page go to their page, an image or a source file
+// to the preview, anything else downloads. A video sent with publish_video adds a line for its YouTube upload.
 export function RailItem({
   attachment,
   projectKey,
@@ -48,6 +49,7 @@ export function RailItem({
   onRetryYouTube: () => void;
 }) {
   const html = attachment.kind === 'file' && isHtmlPage(attachment.name, attachment.contentType);
+  const code = attachment.kind === 'file' && !html && isCodeFile(attachment.name);
   const content = (
     <>
       {attachment.kind === 'video' && <PlayMarker />}
@@ -85,7 +87,7 @@ export function RailItem({
         >
           {content}
         </Link>
-      ) : attachment.kind === 'image' ? (
+      ) : attachment.kind === 'image' || code ? (
         <button type="button" className={rowClass} onClick={() => onPreview(attachment)}>
           {content}
         </button>

@@ -125,6 +125,26 @@ test('AttachmentsSection_WhenImagesAreTapped_ShouldOpenTheViewerOnEveryImage', a
   await expect(page.getByTestId(attachmentTestIds.viewerCounter)).toHaveText('1 of 2 · SHIP-141');
 });
 
+test('AttachmentsSection_WhenAScriptIsTapped_ShouldOpenTheCodePreview', async ({ mount, page }) => {
+  await stubApi(page, story);
+  await page.route('**/api/attachments/py1/content', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/x-python', body: 'def greet():\n    pass\n' }),
+  );
+  await stubSide(page, mei, [attachment('py1', 'greet.py', mei, 24)], []);
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  await screen
+    .getByTestId(featureTestIds.railItem)
+    .filter({ hasText: 'greet.py' })
+    .locator('button')
+    .filter({ hasText: 'greet.py' })
+    .tap();
+
+  await expect(page.getByTestId(featureTestIds.codePreview)).toBeVisible();
+  await expect(page.getByText('def greet')).toBeVisible();
+  await expect(page.getByTestId(touchTestIds.imageViewer)).toHaveCount(0);
+});
+
 test('AttachmentsSection_WhenAVideoRowOnTouch_ShouldMeetTheTouchTarget', async ({
   mount,
   page,
