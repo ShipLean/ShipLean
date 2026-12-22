@@ -21,7 +21,7 @@ public class WorkItemAttachmentUploadTests : SeededAcceptanceTest
 
         response.Ok.ShouldBeTrue();
         await Expect(side.Attachments).ToHaveCountAsync(1);
-        await Expect(side.Downloads).ToHaveTextAsync("contract.txt");
+        await Expect(side.Downloads).ToHaveTextAsync($"contract.txt{bytes.Length} B");
         var href = await side.Downloads.GetAttributeAsync("href");
         var download = await Page.Context.APIRequest.GetAsync(href!);
         download.Ok.ShouldBeTrue();

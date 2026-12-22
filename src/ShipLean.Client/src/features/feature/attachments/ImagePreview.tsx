@@ -6,7 +6,8 @@ import { featureTestIds as ids } from '../testIds';
 const arrow =
   'grid size-9 shrink-0 place-items-center rounded-full border border-edge bg-panel text-lg text-ink hover:bg-signal-soft disabled:opacity-30';
 
-// Every image on the work item, with left and right arrows when there is more than one.
+// Every image on the work item, with left and right arrows when there is more than one. The picture stays at its own
+// pixel size: the dialog grows with it, and the dialog body scrolls once the picture is taller or wider than the page.
 export function ImagePreview({
   images,
   start,
@@ -36,9 +37,9 @@ export function ImagePreview({
 
   if (!image) return null;
   return (
-    <Dialog title={image.name} onClose={onClose} width="720px">
-      <div data-testid={ids.imagePreview} className="grid place-items-center">
-        <div className="flex w-full items-center gap-2">
+    <Dialog title={image.name} onClose={onClose} width="max-content">
+      <div data-testid={ids.imagePreview} className="flex w-max flex-col items-center">
+        <div className="flex w-max items-center gap-2">
           {many ? (
             <button
               type="button"
@@ -55,7 +56,7 @@ export function ImagePreview({
             data-testid={ids.imagePreviewImage}
             src={image.downloadUrl}
             alt={image.name}
-            className="max-h-[70dvh] min-w-0 flex-1 object-contain"
+            className="block h-auto w-auto max-w-none shrink-0"
           />
           {many ? (
             <button
