@@ -4,7 +4,10 @@ import type { Level } from '../../../routes';
 import { ChildList } from '../children/ChildList';
 import { ChildListContext, type ChildListHost } from '../children/ChildListContext';
 import { useChildList } from '../children/useChildList';
-import { useBoard, type BoardFilterQuery } from '../boardApi';
+import { useBoard } from '../boardApi';
+import { NoMatch } from '../filter/NoMatch';
+import { useBoardFilter } from '../filter/useBoardFilter';
+import { filterCount, hiddenCards } from '../filter/filterQuery';
 import { useTagClick } from '../tags/useTagClick';
 import { useCardDensity, useTagDisplay } from '../lanes/boardPreferences';
 import { boardTestIds as ids } from '../testIds';
@@ -27,7 +30,7 @@ export function LoadedBoard({
 }) {
   const { compact, setCompact } = useCardDensity(boardId);
   const tagDisplay = useTagDisplay(boardId);
-  const [filter, setFilter] = useState<BoardFilterQuery>({});
+  const [filter, setFilter] = useBoardFilter(level);
   const [filterOpen, setFilterOpen] = useState(false);
   const onTagClick = useTagClick({
     projectId: project.id,
@@ -46,6 +49,16 @@ export function LoadedBoard({
     return view.isError ? (
       <div data-testid={ids.loadFailed} role="alert" className="p-4 text-alert">
         The board could not be loaded.
+        {filterCount(filter) > 0 ? (
+          <button
+            type="button"
+            data-testid={ids.loadFailedClear}
+            className="btn-ghost ml-3"
+            onClick={() => setFilter({})}
+          >
+            Clear filter
+          </button>
+        ) : null}
       </div>
     ) : (
       <div data-testid={ids.loading} className="p-4 text-ink-muted">
@@ -54,6 +67,8 @@ export function LoadedBoard({
     );
   }
   const board = view.data;
+  const visible =
+    board.columns.reduce((total, column) => total + column.count, 0) - hiddenCards(board.columns);
   const context: BoardContext = {
     projectId: project.id,
     projectKey: project.key,
@@ -98,6 +113,9 @@ export function LoadedBoard({
       {/* At touch the document scrolls, and the column pager bleeds to the screen edges (K5), so nothing here clips. */}
       <div className="min-h-0 flex-1 overflow-auto bg-canvas touch:overflow-visible">
         <BoardGrid view={board} context={context} headerFlashes={settingsChanges} />
+        {filterCount(filter) > 0 && visible === 0 ? (
+          <NoMatch level={level} onClear={() => setFilter({})} />
+        ) : null}
       </div>
       {childList.open && !touch ? (
         <ChildList
