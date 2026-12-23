@@ -57,7 +57,7 @@ function Row({
       <span className="[overflow-wrap:anywhere]">{label}</span>
       <span
         data-testid={ids.tagsOptionCount}
-        className="text-[length:var(--text-2xs)] text-ink-muted tabular-nums"
+        className="text-[length:var(--text-xs)] text-ink-muted tabular-nums"
       >
         {count}
       </span>
@@ -119,7 +119,7 @@ export function TagsPanel({
       data-testid={ids.tagsMenu}
       role="group"
       aria-label="Tags"
-      className="grid min-w-0 gap-1.5 text-[length:var(--text-xs)] touch:text-[length:var(--text-sm)]"
+      className="grid min-w-0 gap-1.5 text-[length:var(--text-sm)] touch:text-[length:var(--text-md)]"
     >
       <input
         type="search"
@@ -140,7 +140,7 @@ export function TagsPanel({
               data-testid={ids.tagsMatch}
               data-match={mode}
               aria-pressed={all === (mode === 'all')}
-              className={`h-6 touch:h-[var(--touch-target)] px-3 font-medium ${
+              className={`h-6 touch:h-[var(--touch-target)] px-3 text-[length:var(--text-sm)] font-medium ${
                 all === (mode === 'all')
                   ? 'bg-signal-soft text-ink'
                   : 'text-ink-muted hover:text-ink'
@@ -179,7 +179,7 @@ export function TagsPanel({
                     data-testid={ids.tagsGroup}
                     data-group={group.prefix}
                     aria-expanded={open}
-                    className="flex min-h-7 touch:min-h-[var(--touch-target)] w-full cursor-pointer items-center justify-between border-0 border-t border-edge bg-transparent px-1.5 py-1.5 text-left font-medium text-ink-muted"
+                    className="flex min-h-7 touch:min-h-[var(--touch-target)] w-full cursor-pointer items-center justify-between border-0 border-t border-edge bg-transparent px-1.5 py-[7px] text-left text-[length:var(--text-sm)] font-medium text-ink-muted"
                     onClick={() =>
                       setOpened((now) =>
                         now.includes(group.prefix)
@@ -191,7 +191,7 @@ export function TagsPanel({
                     <span>
                       {open ? '▾' : '▸'} {group.prefix}: tags
                     </span>
-                    <span className="text-[length:var(--text-2xs)] tabular-nums">
+                    <span className="text-[length:var(--text-xs)] tabular-nums">
                       {group.rows.length}
                     </span>
                   </button>

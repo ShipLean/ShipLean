@@ -59,3 +59,16 @@ test('TagsFilter_WhenInTheSheet_ShouldShowThePanelAndCountCards', async ({ mount
   await page.getByTestId(ids.filterShow).click();
   await expect(page.getByTestId(ids.filterSheet)).toHaveCount(0);
 });
+
+test('TagsFilter_WhenEscapePressedInTheSheet_ShouldCloseTheSheet', async ({ mount, page }) => {
+  await stubBoard(page, (search) => filteredByTags(taggedFeatures(), search), {
+    level: 'features',
+  });
+  await mount(<BoardHarness level="features" />, features);
+  await page.getByTestId(ids.filterToggle).click();
+  await expect(page.getByTestId(ids.filterSheet)).toBeVisible();
+
+  await page.getByTestId(ids.tagsFind).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId(ids.filterSheet)).toHaveCount(0);
+});

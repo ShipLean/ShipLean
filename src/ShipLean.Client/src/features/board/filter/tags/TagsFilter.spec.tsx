@@ -251,3 +251,28 @@ test('TagsFilter_ButtonCaret_ShouldBeHiddenFromScreenReaders', async ({ mount, p
   await page.getByTestId(ids.filterToggle).click();
   await expect(page.getByTestId(ids.tagsOpen).locator('[aria-hidden="true"]')).toHaveText('▾');
 });
+
+test('TagsFilter_WhenThePageScrollsOrTheWindowIsSmall_ShouldStayUnderItsButtonInsideTheWindow', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 901, height: 600 });
+  await serve(page);
+  await mount(<BoardHarness level="features" />, features);
+  await openMenu(page);
+  const gap = () =>
+    page.evaluate(() => {
+      const button = document.querySelector('[data-testid="board-tags-open"]')!;
+      const panel = document.querySelector('[data-testid="board-tags-menu"]')!.parentElement!;
+      const box = panel.getBoundingClientRect();
+      return {
+        below: Math.round(box.top - button.getBoundingClientRect().bottom),
+        inside: box.left >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight,
+      };
+    });
+  await expect.poll(gap).toEqual({ below: 4, inside: true });
+
+  await page.evaluate(() => window.scrollTo(0, 40));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(40);
+  await expect.poll(gap).toEqual({ below: 4, inside: true });
+});

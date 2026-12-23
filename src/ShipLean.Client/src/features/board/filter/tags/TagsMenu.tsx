@@ -20,6 +20,28 @@ export function TagsMenu(props: Omit<TagsFilterProps, 'inSheet'>) {
   const panel = useRef<HTMLDivElement>(null);
   const picked = (props.filter.tag?.length ?? 0) > 0 || props.filter.untagged === true;
 
+  // Under the button, inside the window.
+  function place() {
+    const rect = button.current!.getBoundingClientRect();
+    return {
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - WIDTH - 8)),
+      top: rect.bottom + 4,
+    };
+  }
+
+  const isOpen = anchor !== null;
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    // The panel is fixed, so it follows the button when the page, the board or the window moves.
+    const follow = () => setAnchor(place());
+    window.addEventListener('scroll', follow, true);
+    window.addEventListener('resize', follow);
+    return () => {
+      window.removeEventListener('scroll', follow, true);
+      window.removeEventListener('resize', follow);
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (anchor === null) return undefined;
     const outside = (event: MouseEvent) => {
@@ -41,11 +63,7 @@ export function TagsMenu(props: Omit<TagsFilterProps, 'inSheet'>) {
 
   function toggle() {
     if (anchor !== null) return setAnchor(null);
-    const rect = button.current!.getBoundingClientRect();
-    setAnchor({
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - WIDTH - 8)),
-      top: rect.bottom + 4,
-    });
+    setAnchor(place());
   }
 
   return (
@@ -60,12 +78,12 @@ export function TagsMenu(props: Omit<TagsFilterProps, 'inSheet'>) {
         onClick={toggle}
       >
         {buttonLabel(props.filter)}
-        <span aria-hidden="true"> ▾</span>
+        <span aria-hidden="true">{'\u00a0'}▾</span>
       </button>
       {anchor === null ? null : (
         <div
           ref={panel}
-          className="fixed z-45 w-[290px] rounded-panel border border-edge bg-panel p-2 shadow-[0_12px_32px_rgb(0_0_0/0.18)]"
+          className="fixed z-45 w-[290px] rounded-panel border border-edge bg-panel p-2 shadow-[var(--shadow-dialog)]"
           style={{ left: anchor.left, top: anchor.top }}
         >
           <TagsPanel {...props} scrolls />
