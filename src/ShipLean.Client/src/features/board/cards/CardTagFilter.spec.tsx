@@ -94,7 +94,10 @@ test('CardTag_WhenClicked_ShouldNotOpenTheItem', async ({ mount, page }) => {
   await tagOn(page, 'SHIP-200', 'design').click();
 
   await expect(page.getByTestId(ids.filterBar)).toBeVisible();
-  await expect(page.getByTestId(ids.locationProbe)).toHaveText('/p/SHIP/boards/features');
+  // The filter is in the address and no item is.
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(
+    '/p/SHIP/boards/features?tag=design',
+  );
 });
 
 test('CardTag_WhenDragged_ShouldMoveTheCardAndNotFilter', async ({ mount, page }) => {
@@ -149,7 +152,10 @@ test('CardTag_WhenSpacePressedOnIt_ShouldFilterOnceAndNotPickUpOrOpenTheCard', a
 
   await expect.poll(() => server.reads.at(-1)).toBe('?tag=design');
   await expect(page.getByTestId(ids.filterBar)).toBeVisible();
-  await expect(page.getByTestId(ids.locationProbe)).toHaveText('/p/SHIP/boards/features');
+  // The filter is in the address and no item is.
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(
+    '/p/SHIP/boards/features?tag=design',
+  );
   // One change to the filter: one read with the tag, one usage event, and the card was not lifted to move.
   expect(server.reads.filter((read) => read.includes('tag='))).toHaveLength(1);
   expect(posted).toHaveLength(1);
