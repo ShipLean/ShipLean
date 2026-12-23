@@ -11,13 +11,15 @@ import { mappedStates } from './layout';
 // settings changes teammates made: each one flashes the header again.
 export function ColumnHeader({ column, flashes }: { column: BoardColumnDto; flashes: number }) {
   const mapped = mappedStates(column);
+  // The state line goes when it only says the column's name again.
+  const repeatsName = mapped.trim().toLowerCase() === column.name.trim().toLowerCase();
   return (
     <div
       data-testid={ids.columnHeader}
       data-column={column.id}
       data-over={column.overLimit}
       data-flashes={flashes}
-      className="relative grid min-w-0 content-start gap-0.5 rounded-control border border-edge border-t-2 py-[5px] pr-1.5 pl-2 touch:gap-1 touch:px-2.5 touch:py-2"
+      className="relative grid h-full min-w-0 content-start gap-0.5 rounded-control border border-edge border-t-2 py-[5px] pr-1.5 pl-2 touch:gap-1 touch:px-2.5 touch:py-2"
       style={
         column.overLimit
           ? {
@@ -67,12 +69,14 @@ export function ColumnHeader({ column, flashes }: { column: BoardColumnDto; flas
         ) : null}
         <DodButton column={column} />
       </div>
-      <div
-        data-testid={ids.columnMap}
-        className="h-4 truncate text-[length:var(--text-2xs)] leading-4 text-ink-muted touch:h-auto touch:text-[length:var(--text-xs)] touch:leading-snug touch:whitespace-normal"
-      >
-        {mapped}
-      </div>
+      {repeatsName ? null : (
+        <div
+          data-testid={ids.columnMap}
+          className="h-4 truncate text-[length:var(--text-2xs)] leading-4 text-ink-muted touch:h-auto touch:text-[length:var(--text-xs)] touch:leading-snug touch:whitespace-normal"
+        >
+          {mapped}
+        </div>
+      )}
       {column.split ? (
         <div className="grid h-4 grid-cols-2 gap-x-2 text-[length:var(--text-2xs)] leading-4 text-ink-muted touch:h-auto touch:text-[length:var(--text-xs)] touch:leading-snug">
           <span data-testid={ids.subDoing}>

@@ -15,6 +15,7 @@ import { BoardMoreSheet } from '../toolbar/BoardMoreSheet';
 import { CardsSwitch } from '../toolbar/CardsSwitch';
 import { LevelSwitch } from '../toolbar/LevelSwitch';
 import { SettingsOpener } from '../toolbar/SettingsOpener';
+import { TagsSwitch } from '../toolbar/TagsSwitch';
 
 // The lanes the meta line names: Swimlanes (Stories, and Features' stored lanes) or By Epic; none for one lane.
 function lanesLabel(level: Level, value: string | null, laneCount: number): string | null {
@@ -93,6 +94,9 @@ export function BoardToolbar({
               onChooseLanes={lanes.choose}
               compact={compact}
               onCompact={onCompact}
+              projectId={projectId}
+              boardId={boardId}
+              cardFields={view.cardFields}
             />
           </div>
           <div
@@ -132,6 +136,13 @@ export function BoardToolbar({
           <FilterNote columns={view.columns} filter={filter} />
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <TagsSwitch
+            projectId={projectId}
+            boardId={boardId}
+            level={level}
+            cardFields={view.cardFields}
+            compact={compact}
+          />
           <LanesSwitch
             level={level}
             laneCount={view.lanes.length}
