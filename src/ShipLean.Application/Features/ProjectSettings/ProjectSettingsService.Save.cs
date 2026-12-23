@@ -161,7 +161,7 @@ public sealed partial class ProjectSettingsService
                 if (recomputeCapacity)
                 {
                     // After the project row is written: the recompute reads working days and country inside this transaction.
-                    recomputed = await capacity.RecomputeAsync(projectId, transaction, token);
+                    recomputed = await capacity.RecomputeAsync(projectId, transaction, cancellationToken: token);
                 }
 
                 removedUsers = members is null ? [] : await WriteMembersAsync(transaction, projectId, members, token);

@@ -59,15 +59,11 @@ public sealed partial class SprintStore(NpgsqlDataSource dataSource, TimeProvide
         var name = (update.Name ?? sprint.Name).Trim();
         var start = update.StartDate ?? sprint.Start;
         var end = update.EndDate ?? sprint.End;
-        if ((start != sprint.Start || end != sprint.End) && sprint.End < SprintLabels.Today(clock))
+        var datesChange = start != sprint.Start || end != sprint.End;
+        // Ending does not lock the dates, closing does: a sprint nobody closed on time can still be corrected.
+        if (datesChange && sprint.IsClosed && sprint.End < SprintLabels.Today(clock))
         {
-            throw ApiException.Validation("An ended sprint's dates can't change.");
-        }
-
-        if (end != sprint.End && end < SprintLabels.Today(clock))
-        {
-            // The recompute skips ended sprints, so a sprint moved into the past would keep its old capacity, locked.
-            throw ApiException.Validation("A sprint can't be moved to end in the past.");
+            throw ApiException.Validation("A closed sprint's dates can't change.");
         }
 
         await CheckAsync(connection, transaction, sprint.ProjectId, id, name, start, end, cancellationToken);
@@ -76,7 +72,7 @@ public sealed partial class SprintStore(NpgsqlDataSource dataSource, TimeProvide
             new { id, name, start, end, goal = update.Goal ?? sprint.Goal, now = clock.GetUtcNow() }, transaction, cancellationToken: cancellationToken));
         var saved = await LoadAsync(connection, transaction, id, forUpdate: false, cancellationToken);
         // New dates change the default days (and the holidays inside them), so the stored capacity follows.
-        var recomputed = start != sprint.Start || end != sprint.End ? await recompute.RecomputeAsync(saved.ProjectId, transaction, cancellationToken) : [];
+        var recomputed = datesChange ? await recompute.RecomputeAsync(saved.ProjectId, transaction, id, cancellationToken) : [];
         await transaction.CommitAsync(cancellationToken);
         await events.PublishAsync(new SprintChanged(saved.ProjectId, id));
         foreach (var other in recomputed.Where(r => r != id))

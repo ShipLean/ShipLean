@@ -10,34 +10,34 @@ using ShipLean.Core.Sprints;
 namespace ShipLean.Application.Features.Sprints;
 
 // ISprintCapacityRecompute over Postgres: recomputes capacity_points of the project's sprints that have not ended and have a
-// capacity_velocity, and clamps a typed days value to the new working-day count. Joins the caller's transaction when given one.
+// capacity_velocity (and of the sprint whose dates were just edited, ended or not), and clamps a typed days value to the new working-day count. Joins the caller's transaction when given one.
 public sealed class SprintCapacityRecompute(NpgsqlDataSource dataSource, TimeProvider clock, IPublicHolidays holidays) : ISprintCapacityRecompute
 {
-    public async Task<IReadOnlyList<Guid>> RecomputeAsync(Guid projectId, DbTransaction? transaction, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Guid>> RecomputeAsync(Guid projectId, DbTransaction? transaction, Guid? editedSprintId = null, CancellationToken cancellationToken = default)
     {
         if (transaction is not null)
         {
-            return await RunAsync(transaction.Connection!, transaction, projectId, cancellationToken);
+            return await RunAsync(transaction.Connection!, transaction, projectId, editedSprintId, cancellationToken);
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var own = await connection.BeginTransactionAsync(cancellationToken);
-        var changed = await RunAsync(connection, own, projectId, cancellationToken);
+        var changed = await RunAsync(connection, own, projectId, editedSprintId, cancellationToken);
         await own.CommitAsync(cancellationToken);
         return changed;
     }
 
-    private async Task<IReadOnlyList<Guid>> RunAsync(DbConnection connection, DbTransaction transaction, Guid projectId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Guid>> RunAsync(DbConnection connection, DbTransaction transaction, Guid projectId, Guid? editedSprintId, CancellationToken cancellationToken)
     {
         var project = await CapacityProject.LoadAsync(connection, transaction, projectId, cancellationToken);
         var sprints = (await connection.QueryAsync<SprintDates>(new CommandDefinition(
             """
             SELECT id, to_char(start_date, 'YYYY-MM-DD') AS startDate, to_char(end_date, 'YYYY-MM-DD') AS endDate, capacity_velocity AS velocity
             FROM sprint
-            WHERE project_id = @projectId AND archived_at IS NULL AND capacity_velocity IS NOT NULL AND end_date >= @today
+            WHERE project_id = @projectId AND archived_at IS NULL AND capacity_velocity IS NOT NULL AND (end_date >= @today OR id = @editedSprintId)
             ORDER BY start_date FOR UPDATE
             """,
-            new { projectId, today = SprintLabels.Today(clock) }, transaction, cancellationToken: cancellationToken))).ToList();
+            new { projectId, editedSprintId, today = SprintLabels.Today(clock) }, transaction, cancellationToken: cancellationToken))).ToList();
         var now = clock.GetUtcNow();
         var changed = new List<Guid>();
         foreach (var sprint in sprints)

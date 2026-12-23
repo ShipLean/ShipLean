@@ -16,6 +16,7 @@ const future: SprintDto = {
   timeLabel: '',
 };
 const ended: SprintDto = { ...future, id: 's20', name: 'Sprint 20', status: 'past' };
+const closed: SprintDto = { ...ended, rolloverStatus: 'decided' };
 
 async function stub(
   page: Page,
@@ -45,15 +46,31 @@ test('EditSprintRail_WhenOpened_ShouldPrefillTheSprint', async ({ mount, page })
   await expect(page.getByTestId(ids.editSprintDatesHint)).toHaveCount(0);
 });
 
-test('EditSprintRail_WhenSprintEnded_ShouldDisableTheDatesWithAHint', async ({ mount, page }) => {
+test('EditSprintRail_WhenSprintEndedButIsNotClosed_ShouldSaveANewEnd', async ({ mount, page }) => {
+  const patched = await stub(page, 's20');
   await mount(
     <EditSprintRail projectId="p1" sprint={ended} onDone={() => {}} onDeleted={() => {}} />,
+  );
+
+  await expect(page.getByTestId(ids.editSprintStart)).toBeEnabled();
+  await expect(page.getByTestId(ids.editSprintDatesHint)).toHaveCount(0);
+  await page.getByTestId(ids.editSprintEnd).fill('2026-12-24');
+  await page.getByTestId(ids.editSprintSubmit).click();
+
+  await expect
+    .poll(() => patched)
+    .toEqual([{ name: null, startDate: null, endDate: '2026-12-24', goal: null }]);
+});
+
+test('EditSprintRail_WhenSprintClosed_ShouldDisableTheDatesWithAHint', async ({ mount, page }) => {
+  await mount(
+    <EditSprintRail projectId="p1" sprint={closed} onDone={() => {}} onDeleted={() => {}} />,
   );
 
   await expect(page.getByTestId(ids.editSprintStart)).toBeDisabled();
   await expect(page.getByTestId(ids.editSprintEnd)).toBeDisabled();
   await expect(page.getByTestId(ids.editSprintName)).toBeEnabled();
-  await expect(page.getByTestId(ids.editSprintDatesHint)).toContainText('has ended');
+  await expect(page.getByTestId(ids.editSprintDatesHint)).toContainText('is closed');
 });
 
 test('EditSprintRail_WhenOnlyTheEndChanged_ShouldSendOnlyTheEndAndFinish', async ({

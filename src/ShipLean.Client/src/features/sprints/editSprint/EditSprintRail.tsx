@@ -31,8 +31,8 @@ interface EditSprintRailProps {
 }
 
 /**
- * The Edit sprint form: the sprint's name, dates and goal, prefilled. An ended sprint's dates are shown but locked (the
- * server refuses them). It sends only what changed, so a name edit never touches the dates. A refusal from the server
+ * The Edit sprint form: the sprint's name, dates and goal, prefilled. The dates stay editable after the sprint ends;
+ * once it is closed too they are shown but locked (the server refuses them). It sends only what changed, so a name edit never touches the dates. A refusal from the server
  * (overlap, name taken) shows beside Save. Delete sprint sits under the form. Mount it with `key={sprint.id}` so a
  * different sprint starts clean. At 900px and below it opens in the full-screen Dialog titled "Edit {sprint}" (SHIP-724
  * D9), whose ✕ cancels; the form has no buttons and the K5 Save bar says what changed, with Discard (closes) and Save.
@@ -52,7 +52,7 @@ export function EditSprintRail({ projectId, sprint, onDone, onDeleted }: EditSpr
   const nameRef = useRef<HTMLInputElement>(null);
   useEffect(() => nameRef.current?.focus(), []);
   const [rangeError, setRangeError] = useState(false);
-  const ended = sprint.status === 'past';
+  const datesLocked = sprint.status === 'past' && sprint.rolloverStatus === 'decided';
   const form: SprintFormValues = {
     name: sprint.name,
     startDate: sprint.startDate,
@@ -116,12 +116,12 @@ export function EditSprintRail({ projectId, sprint, onDone, onDeleted }: EditSpr
         submitLabel="Save"
         pending={update.isPending}
         error={error}
-        datesLocked={ended}
-        datesHint="This sprint has ended, so its dates can't change. Its name and goal can."
+        datesLocked={datesLocked}
+        datesHint="This sprint is closed, so its dates can't change. Its name and goal can."
         onCancel={onDone}
         hideSubmit={touch}
         datesError={datesError}
-        datesNote="Dates can't overlap another sprint. An ended sprint's dates are locked."
+        datesNote="Dates can't overlap another sprint. A closed sprint's dates are locked."
       />
       <DeleteSprint projectId={projectId} sprint={sprint} onDeleted={onDeleted} />
     </>

@@ -16,6 +16,9 @@ public sealed record SprintRow(Guid Id, Guid ProjectId, string Name, string Star
 
     public DateOnly End => DateOnly.ParseExact(EndDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    // Somebody closed it: its unfinished items were dealt with (RolloverStatus.Decided).
+    public bool IsClosed => string.Equals(RolloverStatus, nameof(Contracts.Sprints.RolloverStatus.Decided), StringComparison.OrdinalIgnoreCase);
+
     public SprintDto ToDto(DateOnly today) => new(
         Id, Name, Start, End, Goal, SprintLabels.Phase(Start, End, today).ToStatus(),
         RolloverStatus is null ? null : Enum.Parse<RolloverStatus>(RolloverStatus, true),

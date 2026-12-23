@@ -199,7 +199,7 @@ public sealed partial class SprintStore
         await transaction.Connection!.ExecuteAsync(new CommandDefinition(
             "UPDATE sprint SET end_date = @today WHERE id = @id AND end_date > @today",
             new { id = sprint.Id, today }, transaction, cancellationToken: cancellationToken));
-        return await recompute.RecomputeAsync(sprint.ProjectId, transaction, cancellationToken);
+        return await recompute.RecomputeAsync(sprint.ProjectId, transaction, cancellationToken: cancellationToken);
     }
 
     private static WorkItemPatch MoveTo(int revision, Guid? target) => new(revision, new WorkItemChanges { Sprint = new FieldSet<Guid?>(target) });

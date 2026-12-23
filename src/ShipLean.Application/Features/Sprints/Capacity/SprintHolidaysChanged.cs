@@ -21,7 +21,7 @@ public sealed class SprintHolidaysChanged(NpgsqlDataSource dataSource, ISprintCa
         {
             try
             {
-                foreach (var sprintId in await recompute.RecomputeAsync(projectId, null, cancellationToken))
+                foreach (var sprintId in await recompute.RecomputeAsync(projectId, null, cancellationToken: cancellationToken))
                 {
                     await events.PublishAsync(new SprintChanged(projectId, sprintId));
                 }
