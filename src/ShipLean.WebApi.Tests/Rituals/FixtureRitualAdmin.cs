@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ShipLean.Application.Features.Rituals.Admin;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Rituals;
 using ShipLean.TestSupport.Rituals;
@@ -26,6 +25,9 @@ public sealed class FixtureRitualAdmin(IProjectAccess access, IRitualsGate gate)
         await RequireAsync(projectId, cancellationToken);
         return RitualFixtures.Read("ritual-schedule-preview.json").Deserialize<RitualSchedulePreviewDto>(Options)!;
     }
+
+    public Task<RitualSchedulePreviewDto> CheckNewAsync(Guid projectId, RitualPutDto body, CancellationToken cancellationToken)
+        => PreviewAsync(projectId, body.Schedule, cancellationToken);
 
     public async Task<RitualCreatedDto> CreateAsync(Guid projectId, RitualPutDto body, CancellationToken cancellationToken)
     {

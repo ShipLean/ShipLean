@@ -16,9 +16,10 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
 
     public async Task<DecideOutcome> PreviewAsync(Guid projectId, DecidePlan request, CancellationToken cancellationToken)
     {
+        var actionsProjectId = request.ActionsProjectId ?? projectId;
         var points = await reader.PointsAsync(projectId, request.Scope, cancellationToken);
         Validate(request, points);
-        var open = await reader.OpenActionsAsync(projectId, cancellationToken);
+        var open = await reader.OpenActionsAsync(actionsProjectId, cancellationToken);
         var skipped = new Skips();
         var themeOf = request.Themes.ToDictionary(theme => theme.PointId, theme => theme.Theme);
 
@@ -38,17 +39,20 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
             kept.ForEach(id => handled.Add(id));
             if (action.Existing is { } existingId)
             {
-                var existing = await reader.LiveActionAsync(projectId, existingId, cancellationToken)
+                var existing = await reader.LiveActionAsync(actionsProjectId, existingId, cancellationToken)
                     ?? throw ApiException.Validation("That is not a live action item raised from a retro.", $"actions[{index}].existing");
                 planActions.Add(action with { PointIds = kept });
-                add.Add(new DecideAddLine(existing.Key, kept.Count));
+                add.Add(new DecideAddLine(existing.Key, kept.Count) { Body = action.Body });
                 continue;
             }
 
             // The plan seals the theme the preview shows, so apply does not work it out again from points that may have changed.
-            var theme = action.Theme ?? Commonest(kept.Select(id => themeOf.TryGetValue(id, out var given) && !points[id].ThemeByPerson ? given : points[id].ThemeName));
+            // A theme belongs to the points' project, so an action item in another one has none.
+            var theme = actionsProjectId == projectId
+                ? action.Theme ?? Commonest(kept.Select(id => themeOf.TryGetValue(id, out var given) && !points[id].ThemeByPerson ? given : points[id].ThemeName))
+                : null;
             planActions.Add(action with { PointIds = kept, Theme = theme });
-            create.Add(new DecideCreateLine(action.Title.Trim(), action.FixType, theme, kept.Count, RetroDuplicates.Find(action.Title, open)));
+            create.Add(new DecideCreateLine(action.Title.Trim(), action.FixType, theme, kept.Count, RetroDuplicates.Find(action.Title, open)) { Body = action.Body });
         }
 
         var notNeeded = new List<DecideNotNeededLine>();
@@ -84,7 +88,7 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
         }
 
         var merges = await NewMergesAsync(projectId, request.Merges, cancellationToken);
-        var plan = new DecidePlan(request.Scope, planActions, planNotNeeded, planThemes, merges);
+        var plan = new DecidePlan(request.Scope, planActions, planNotNeeded, planThemes, merges) { ActionsProjectId = request.ActionsProjectId };
         var left = points.Values.Count(point => point.Undecided && !handled.Contains(point.Id));
         return new DecideOutcome(create, add, notNeeded, planThemes.Count, merges.Count, skipped.Lines, left, [], plan);
     }
@@ -151,7 +155,7 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
             {
                 try
                 {
-                    await ApplyActionAsync(projectId, action, kept, actor, skipped, create, add, created, cancellationToken);
+                    await ApplyActionAsync(projectId, plan.ActionsProjectId ?? projectId, action, kept, actor, skipped, create, add, created, cancellationToken);
                     results.Add(Result(before, create, add, created));
                     break;
                 }
@@ -250,26 +254,27 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
 
     // The points still undecided, in the order given; the others go to skipped.
     private async Task ApplyActionAsync(
-        Guid projectId, DecidePlanAction action, List<Guid> kept, RetroActor actor, Skips skipped,
+        Guid projectId, Guid actionsProjectId, DecidePlanAction action, List<Guid> kept, RetroActor actor, Skips skipped,
         List<DecideCreateLine> create, List<DecideAddLine> add, List<string> created, CancellationToken cancellationToken)
     {
         if (action.Existing is { } existingId)
         {
-            var existing = await reader.LiveActionAsync(projectId, existingId, cancellationToken);
+            var existing = await reader.LiveActionAsync(actionsProjectId, existingId, cancellationToken);
             if (existing is null)
             {
                 kept.ForEach(id => skipped.Add(id, ActionNotLive));
                 return;
             }
 
-            await writes.AddPointsAsync(existingId, new RetroActionAddPoints(kept), actor, cancellationToken);
-            add.Add(new DecideAddLine(existing.Key, kept.Count));
+            await writes.AddPointsAsync(new RetroActionAddDraft(existingId, projectId, kept, action.FixType), actor, cancellationToken);
+            add.Add(new DecideAddLine(existing.Key, kept.Count) { Body = action.Body });
             return;
         }
 
-        var detail = await writes.CreateActionAsync(projectId, new RetroActionNew(action.Title, action.FixType, kept, null, action.Theme), actor, cancellationToken);
+        var draft = new RetroActionDraft(actionsProjectId, projectId, new RetroActionNew(action.Title, action.FixType, kept, null, action.Theme), action.Body);
+        var detail = await writes.CreateActionAsync(draft, actor, cancellationToken);
         created.Add(detail.Action.Key);
-        create.Add(new DecideCreateLine(detail.Action.Title, action.FixType, detail.Theme?.Name, kept.Count, []));
+        create.Add(new DecideCreateLine(detail.Action.Title, action.FixType, detail.Theme?.Name, kept.Count, []) { Body = action.Body });
     }
 
     private static List<Guid> Undecided(IReadOnlyList<Guid> ids, IReadOnlyDictionary<Guid, DecideScopePoint> points, Skips skipped)

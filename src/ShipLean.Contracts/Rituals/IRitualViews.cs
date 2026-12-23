@@ -1,6 +1,4 @@
-using ShipLean.Contracts.Rituals;
-
-namespace ShipLean.Application.Features.Rituals.Views;
+namespace ShipLean.Contracts.Rituals;
 
 // What people read and answer: the list, the menu mark, one ritual, its runs and one run, and an admin's seen, reply and stop on a run.
 // Every call checks project access, then the role (admin for seen, reply and stop), then the gate (rituals_disabled), then the body.

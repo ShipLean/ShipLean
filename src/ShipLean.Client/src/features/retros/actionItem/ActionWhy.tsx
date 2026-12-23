@@ -33,7 +33,7 @@ export function ActionWhy({
   if (query.error instanceof ApiRequestError && query.error.status === 404) return null;
   return (
     <RetroQueryState query={query}>
-      {({ action, theme, points }) => (
+      {({ action, theme, points, pointProjects, hiddenPoints }) => (
         <section
           data-testid={ids.retroActionWhy}
           aria-label="Why this exists"
@@ -42,7 +42,8 @@ export function ActionWhy({
           <header className="flex flex-wrap items-center gap-2">
             <h2 className="m-0 text-[length:var(--text-md)] font-semibold">Why this exists</h2>
             <span className="inline-flex h-4 items-center rounded-full bg-signal-soft px-[7px] text-[length:var(--text-xs)] font-medium whitespace-nowrap text-ink">
-              {points.length} {points.length === 1 ? 'point' : 'points'}
+              {points.length + hiddenPoints}{' '}
+              {points.length + hiddenPoints === 1 ? 'point' : 'points'}
             </span>
             <span className="flex-1" />
             <WhyThemeSelect
@@ -73,9 +74,22 @@ export function ActionWhy({
           </header>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2">
             {points.map((point) => (
-              <QuotedPoint key={point.id} projectKey={projectKey} point={point} />
+              <QuotedPoint
+                key={point.id}
+                projectKey={pointProjects[point.id] ?? projectKey}
+                point={point}
+              />
             ))}
           </div>
+          {hiddenPoints === 0 ? null : (
+            <p
+              data-testid={ids.retroActionWhyHidden}
+              className="m-0 text-[length:var(--text-xs)] text-ink-muted"
+            >
+              {hiddenPoints === 1 ? '1 more point is' : `${hiddenPoints} more points are`} in a
+              project you&apos;re not in.
+            </p>
+          )}
         </section>
       )}
     </RetroQueryState>

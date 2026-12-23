@@ -11,7 +11,7 @@ namespace ShipLean.WebApi.Tests.Retros.Api;
 // The status codes and body shapes of the action item write routes (K6). The behaviour behind them is RetroActionWritesTests.
 public sealed class RetroActionEndpointTests : RetroPeopleFixture
 {
-    private static readonly string[] DetailProperties = ["action", "points", "raisedIn", "theme"];
+    private static readonly string[] DetailProperties = ["action", "hiddenPoints", "pointProjects", "points", "raisedIn", "theme"];
     private static readonly string[] ActionProperties = ["fixType", "key", "pointCount", "points", "sprint", "state", "title", "workItemId"];
 
     [Test]

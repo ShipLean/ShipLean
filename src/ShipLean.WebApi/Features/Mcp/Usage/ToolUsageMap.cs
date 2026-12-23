@@ -80,6 +80,7 @@ public static class ToolUsageMap
         ["project_settings"] = UsageEventNames.ProjectSettingsMcpRead,
         ["update_project_settings"] = UsageEventNames.ProjectSettingsMcpUpdateCalled,
         ["check_youtube_channel"] = UsageEventNames.ProjectYouTubeMcpCheckCalled,
+        ["create_ritual"] = UsageEventNames.RitualMcpCreateCalled,
         ["publish_video"] = UsageEventNames.ItemVideoPublishCalled,
         ["list_meetings"] = UsageEventNames.MeetingsListed,
         ["update_meeting"] = UsageEventNames.MeetingUpdated,

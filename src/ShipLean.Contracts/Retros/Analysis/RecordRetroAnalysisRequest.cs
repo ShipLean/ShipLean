@@ -11,4 +11,8 @@ public sealed record RecordRetroAnalysisRequest(
     IReadOnlyList<RetroAnalysisPoint> Points,
     IReadOnlyList<RetroAnalysisPattern> Patterns,
     IReadOnlyList<RetroAnalysisFix> Fixes,
-    string ReportMarkdown);
+    string ReportMarkdown)
+{
+    // The project the action items go to; null is the scope's own.
+    public Guid? ActionsProjectId { get; init; }
+}

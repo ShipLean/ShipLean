@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { retroItem } from '../ct/retroFixtures';
+import { itemPeekTestIds } from '../../itemPeek/testIds';
 import { retrosTestIds as ids } from '../testIds';
 import { ItemRail } from './ItemRail';
 
@@ -39,4 +40,18 @@ test('ItemRail_WhenThereAreNoActionsOrCompiledFrom_ShouldSayNoneAndOmitCompiledF
   await mount(<ItemRail projectKey="SHIP" item={bare} />, mountOptions);
   await expect(page.getByTestId(ids.retroItemRailActions)).toContainText('None yet.');
   await expect(page.getByTestId(ids.retroItemRailCompiled)).toHaveCount(0);
+});
+
+test('ItemRail_WhenAnActionItemIsInAnotherProject_ShouldLinkToThatProject', async ({
+  mount,
+  page,
+}) => {
+  const other = { ...retroItem.actions[0], key: 'SHOP-9' };
+  await mount(
+    <ItemRail projectKey="SHIP" item={{ ...retroItem, actions: [other] }} />,
+    mountOptions,
+  );
+  await expect(
+    page.getByTestId(ids.retroItemRailActions).getByTestId(itemPeekTestIds.link),
+  ).toHaveAttribute('href', '/p/SHOP/items/SHOP-9');
 });

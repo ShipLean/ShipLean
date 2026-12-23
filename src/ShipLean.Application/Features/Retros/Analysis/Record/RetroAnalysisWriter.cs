@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using ShipLean.Application.Features.Retros.Decide;
+using ShipLean.Contracts.Asks;
+using ShipLean.Contracts.Comments;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Retros;
 using ShipLean.Contracts.Retros.Analysis;
@@ -10,9 +12,11 @@ namespace ShipLean.Application.Features.Retros.Analysis.Record;
 
 // record_retro_analysis (C2). Preview validates, derives the funnel and evidence from the database, ranks, and asks the decide planner what the actions would do; it writes nothing.
 // Apply does the same, runs the actions through the planner (each creates its own work item, so this is not one transaction with the analysis), then stores the analysis in one
-// transaction. A point decided since the preview is skipped by the planner and the analysis is still stored.
+// transaction. A point decided since the preview is skipped by the planner and the analysis is still stored. Between the two, each new action item gets its pick-one question and
+// each extended one its comment. Those and the store ignore cancellation: a retry finds the points decided, so an item left without its question would never get one.
 internal sealed class RetroAnalysisWriter(
-    DecideScopeReader scopeReader, RetroAnalysisReads reads, RetroAnalysisStore store, IRetroDecidePlanner planner, ILogger<RetroAnalysisWriter> logger) : IRetroAnalysisWriter
+    DecideScopeReader scopeReader, RetroAnalysisReads reads, RetroAnalysisStore store, IRetroDecidePlanner planner,
+    IQuestionWrites questions, ICommentStore comments, ILogger<RetroAnalysisWriter> logger) : IRetroAnalysisWriter
 {
     private const int MaxListedPoints = 20;
 
@@ -31,7 +35,8 @@ internal sealed class RetroAnalysisWriter(
         var run = await PrepareAsync(projectId, request, strict: false, cancellationToken);
         var applied = run.Plan.Actions.Count == 0 ? null : await planner.ApplyWithResultsAsync(projectId, run.Plan, actor, cancellationToken);
         var created = applied?.Outcome.Created ?? [];
-        var actionByPattern = await ActionIdsAsync(projectId, run, applied?.Actions ?? [], cancellationToken);
+        var actionByPattern = await ActionIdsAsync(request.ActionsProjectId ?? projectId, run, applied?.Actions ?? [], CancellationToken.None);
+        await AskAndCommentAsync(run, applied?.Actions ?? [], actionByPattern);
 
         var newActions = applied?.Actions.Count(action => action.Created) ?? 0;
         var addedTo = applied?.Actions.Count(action => action.Key is not null && !action.Created) ?? 0;
@@ -40,7 +45,7 @@ internal sealed class RetroAnalysisWriter(
         Guid analysisId;
         try
         {
-            analysisId = await store.StoreAsync(projectId, request, actor, run.Ranked, actionByPattern, funnel, cancellationToken);
+            analysisId = await store.StoreAsync(projectId, request, actor, run.Ranked, actionByPattern, funnel, CancellationToken.None);
         }
         catch (NpgsqlException exception) when (created.Count > 0)
         {
@@ -89,11 +94,56 @@ internal sealed class RetroAnalysisWriter(
             }
 
             var top = entry.Action!.Fix;
-            actions.Add(new DecidePlanAction(top.Title, top.FixType, points, null, top.Existing));
+            actions.Add(new DecidePlanAction(top.Title, top.FixType, points, null, top.Existing) { Body = await BodyAsync(request, top, entry, points, cancellationToken) });
             refs.Add(entry.Pattern.Ref);
         }
 
-        return new Run(request, inScope.Count, ranked, warnings, new DecidePlan(request.Scope, actions, [], [], []), refs);
+        var plan = new DecidePlan(request.Scope, actions, [], [], []) { ActionsProjectId = request.ActionsProjectId };
+        return new Run(request, inScope.Count, ranked, warnings, plan, refs);
+    }
+
+    // The text of the fix's action item (C3). The evidence is of the points the item gets, which leaves out any the pattern holds that need no decision.
+    private async Task<RetroActionBody> BodyAsync(
+        RecordRetroAnalysisRequest request, RetroAnalysisFix fix, RetroAnalysisRanking.RankedPattern entry, List<Guid> points, CancellationToken cancellationToken)
+    {
+        var brief = fix.Brief ?? throw ApiException.Validation(
+            "The fix that makes or extends an action item needs problem, examples, options and acceptance_criteria.",
+            $"fixes[{request.Fixes.Index().First(sent => ReferenceEquals(sent.Item, fix)).Index}].problem");
+        var evidence = points.Count == entry.Pattern.PointIds.Count ? entry.Evidence : await reads.EvidenceAsync(points, cancellationToken);
+        var sources = await reads.PointLabelsAsync([.. brief.Examples.Select(example => example.Point)], cancellationToken);
+        return RetroActionBodyComposer.Compose(brief, fix, evidence, sources);
+    }
+
+    // The action items exist by now, so a question or comment that can't be written is a warning, not a failure. An action the planner skipped has no key and gets neither.
+    private async Task AskAndCommentAsync(Run run, IReadOnlyList<DecideActionResult> results, IReadOnlyDictionary<string, Guid> actionByPattern)
+    {
+        for (var index = 0; index < results.Count; index++)
+        {
+            if (results[index].Key is not { } key)
+            {
+                continue;
+            }
+
+            var id = actionByPattern[run.ActionPatterns[index]];
+            var body = run.Plan.Actions[index].Body!;
+            var created = results[index].Created;
+            try
+            {
+                if (created)
+                {
+                    await questions.AskAsync(id, body.Question, body.Options, CancellationToken.None);
+                }
+                else
+                {
+                    await comments.AddAsync(id, new CommentCreate(body.Comment), CancellationToken.None);
+                }
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "The {Text} of {Key} from a retro analysis could not be added.", created ? "question" : "comment", key);
+                run.Warnings.Add(created ? $"{key} was created, but its question could not be added." : $"Evidence was added to {key}, but its comment could not be added.");
+            }
+        }
     }
 
     // The checks that need the database. A preview wants every point in scope and undecided (or went-well); an apply only wants them to exist in the scope, because a point

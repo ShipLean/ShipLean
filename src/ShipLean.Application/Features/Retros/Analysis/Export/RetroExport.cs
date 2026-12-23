@@ -1,6 +1,7 @@
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Retros.Decide;
+using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Retros.Analysis;
 using ShipLean.Contracts.Retros.Decide;
@@ -8,7 +9,7 @@ using ShipLean.Contracts.Retros.Decide;
 namespace ShipLean.Application.Features.Retros.Analysis.Export;
 
 // export_retro_points (C1): one page of a scope's points with the context an agent needs. One query per concern per page, never one per point.
-internal sealed class RetroExport(NpgsqlDataSource dataSource) : IRetroExport
+internal sealed class RetroExport(NpgsqlDataSource dataSource, ICurrentUser currentUser) : IRetroExport
 {
     private const int BriefLength = 2000;
 
@@ -49,7 +50,7 @@ internal sealed class RetroExport(NpgsqlDataSource dataSource) : IRetroExport
             more && last is not null ? new RetroExportCursor(new DateTimeOffset(DateTime.SpecifyKind(last.LoggedAt, DateTimeKind.Utc)), last.Id) : null,
             points,
             retros,
-            first ? await OpenActionsAsync(connection, projectId, cancellationToken) : [],
+            first ? await OpenActionsAsync(connection, projectId, currentUser.Id, cancellationToken) : [],
             first && (options.PatternsFromLatest || options.PatternsFromAnalysis is not null) ? await PatternsAsync(connection, projectId, options.PatternsFromAnalysis, cancellationToken) : []);
     }
 
@@ -89,9 +90,9 @@ internal sealed class RetroExport(NpgsqlDataSource dataSource) : IRetroExport
         return rows.GroupBy(row => row.ItemId).ToDictionary(group => group.Key, group => group.Select(row => new RetroExportCommit(row.Repository, row.Sha, row.Subject, (string[])row.Paths)).ToList());
     }
 
-    private static async Task<IReadOnlyList<RetroExportOpenAction>> OpenActionsAsync(NpgsqlConnection connection, Guid projectId, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<RetroExportOpenAction>> OpenActionsAsync(NpgsqlConnection connection, Guid projectId, Guid userId, CancellationToken cancellationToken)
     {
-        var rows = await connection.QueryAsync<OpenActionRow>(new CommandDefinition(RetroExportSql.OpenActions, new { projectId }, cancellationToken: cancellationToken));
+        var rows = await connection.QueryAsync<OpenActionRow>(new CommandDefinition(RetroExportSql.OpenActions, new { projectId, userId }, cancellationToken: cancellationToken));
         return [.. rows.Select(row => new RetroExportOpenAction(row.Key, row.Title, row.State, row.FixType, row.Theme, row.PointCount))];
     }
 

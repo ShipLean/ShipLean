@@ -38,6 +38,25 @@ An action item is a work item of type `action` ("Action item"), at the same leve
 - An action item with no tasks shows no Tasks section on its page; one with tasks lists them, with no way to add more from that page. The Taskboard can still add a task under an action item.
 - Removing an action item moves it to Removed and returns all its points to undecided. Removed action items drop out of every retro view and count.
 - A Feature's rail lists its children's action items.
+
+### The standard format
+
+An action item made by an aggregate analysis has a description with these sections: **Problem** (with what partly covers it today, if anything), **What it looks like** (examples, each labelled with its item or sprint), **Options** (two to six, one recommended), **Questions to settle** (left out when there are none) and **Retro evidence** (how many points, from how many items, over which days). Its acceptance criteria describe the outcome, and a pick-one question asks the owner which option to take.
+
+An action item made by `decide_retro_actions` or `capture_work` is not written this way. The guides tell the agent to fill it in afterwards.
+
+An analysis can also add points to any action item that is not Removed, including one made by hand. That item gets the new text as a comment and no question; its description, criteria, priority and tags do not change. It now shows Why this exists. `decide_retro_actions` and **+ Add points** accept a hand-made action item too, and add only the points.
+
+### Another project's backlog
+
+An aggregate analysis can put its action items on another project's backlog. The person has to be a member of both projects.
+
+- The action item belongs to the project whose backlog it is on. It has no theme, no raised sprint and no Insights row in the points' project.
+- Its points count as actioned in their own project.
+- It can hold points of several projects. Only an aggregate analysis can add points of another project; the HTTP routes and `decide_retro_actions` refuse them.
+- A person who opens it sees only the points of projects they are in, and how many are hidden.
+- A person who reads a point whose action item is in a project they are not in sees its key and state. Its title reads "Action item in another project" and its sprint is empty.
+- A later export of the points' project lists that action item in `open_actions` while it is open, for a caller who is in its project.
 - On Insights, **+ Action item** in the Action items header opens the dialog with no points ticked, offering the project's undecided ones; Create stays off until a title and a point are set.
 
 ## Proposals
@@ -58,9 +77,9 @@ Reading one retro at a time does not show which problems keep coming back. An ag
 
 **What ShipLean stores and works out.** It stores the funnel from points in to action items, the patterns with their evidence (points, items, Features, sprints, agents, first and last logged), the fixes with how far each is already enforced, the fixes that were thrown out, and the report. The counts come from ShipLean's own data, so the report cannot misstate them. Reading an analysis back is an agent tool; there is no page for it yet.
 
-**What it creates.** One action item per problem pattern. The pattern's top-ranked fix that is not fully enforced becomes the action item, and it carries all the pattern's points. The pattern's other fixes are stored against the same action item and shown in the report. A fix that is fully enforced, or was discarded, makes no action item. New ones start in New with no sprint, as always.
+**What it creates.** One action item per problem pattern. The pattern's top-ranked fix that is not fully enforced becomes the action item, and it carries all the pattern's points. The pattern's other fixes are stored against the same action item and shown in the report. The agent writes the text for that fix (see The standard format) and chooses whose backlog gets the items. A fix that is fully enforced, or was discarded, makes no action item. New ones start in New with no sprint, as always.
 
-**Tiers and priority.** A fix goes in the most deterministic tier that can stop the problem, and the tier sets the priority and a tag. This applies to every new action item, from an analysis or from `decide_retro_actions`.
+**Tiers and priority.** A fix goes in the most deterministic tier that can stop the problem. The order is the poteto pyramid, from Lauren Tan's talk "All Code Is Slop": the codebase, then static analysis, then verification, then prose, with fixing a broken thing ahead of all of them. A short rule that nearly every task in a repository needs goes in `AGENTS.md`, with `CLAUDE.md` as a symlink to it or a one-line `@AGENTS.md` import; the guide says this without naming a client. The tier sets the priority and a tag. This applies to every new action item, from an analysis or from `decide_retro_actions`.
 
 | Tier | Type of fix | Priority |
 |---|---|---|

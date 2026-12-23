@@ -88,5 +88,7 @@
       "supportedByMe": false
     }
   ],
-  "raisedIn": {"id": "00000004-0000-4000-8001-000000000024", "name": "Sprint 24", "status": "current"}
+  "raisedIn": {"id": "00000004-0000-4000-8001-000000000024", "name": "Sprint 24", "status": "current"},
+  "pointProjects": {},
+  "hiddenPoints": 0
 }

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ShipLean.Application.Features.Rituals.Views;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Rituals;
 using ShipLean.TestSupport.Rituals;

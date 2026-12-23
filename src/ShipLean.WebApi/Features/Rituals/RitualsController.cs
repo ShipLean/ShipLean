@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using ShipLean.Application.Features.Rituals.Admin;
 using ShipLean.Application.Features.Rituals.Runs;
-using ShipLean.Application.Features.Rituals.Views;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Rituals;
 using ShipLean.WebApi.Infrastructure;

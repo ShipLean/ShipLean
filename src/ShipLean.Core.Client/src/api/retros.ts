@@ -343,6 +343,10 @@ export interface RetroActionDetailDto {
   theme: RetroThemeRefDto | null;
   points: RetroPointDto[];
   raisedIn: SprintRef | null;
+  /** Point id to project key, only for points of another project than the action item's. */
+  pointProjects: Record<string, string>;
+  /** Points in projects the viewer is not in; they are not in `points`. */
+  hiddenPoints: number;
 }
 
 /** Exactly one of retroId, workItemId and sprintId. */

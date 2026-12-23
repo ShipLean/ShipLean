@@ -35,6 +35,25 @@ internal sealed class RetroAnalysisReads(NpgsqlDataSource dataSource)
         return new RetroEvidence(row.Points, Strings(row.Items), Strings(row.Features), Strings(row.Sprints), Strings(row.Agents), Utc(row.FirstLogged), Utc(row.LastLogged));
     }
 
+    // How an action item names the source of each point: the key of its retro's item, or its retro's sprint.
+    public async Task<IReadOnlyDictionary<Guid, string>> PointLabelsAsync(IReadOnlyCollection<Guid> pointIds, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<LabelRow>(
+            new CommandDefinition(
+                """
+                SELECT p.id, coalesce(w.key, s.name || ' retro') AS label
+                FROM retro_point p
+                JOIN retrospective r ON r.id = p.retrospective_id
+                LEFT JOIN work_item w ON w.id = r.work_item_id
+                LEFT JOIN sprint s ON s.id = r.sprint_id
+                WHERE p.id = ANY(@pointIds)
+                """,
+                new { pointIds = pointIds.ToArray() },
+                cancellationToken: cancellationToken));
+        return rows.ToDictionary(row => row.Id, row => row.Label);
+    }
+
     // The ids among those given that are patterns of a live analysis of this project made with this embedding model.
     public async Task<HashSet<Guid>> ContinuablePatternsAsync(Guid projectId, string embeddingModel, IReadOnlyCollection<Guid> patternIds, CancellationToken cancellationToken)
     {
@@ -65,4 +84,6 @@ internal sealed class RetroAnalysisReads(NpgsqlDataSource dataSource)
     private sealed record EvidenceRow(int Points, Array Items, Array Features, Array Sprints, Array Agents, DateTime? FirstLogged, DateTime? LastLogged);
 
     private sealed record KeyRow(string Key, Guid Id);
+
+    private sealed record LabelRow(Guid Id, string Label);
 }
