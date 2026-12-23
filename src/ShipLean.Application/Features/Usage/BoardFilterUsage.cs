@@ -5,9 +5,9 @@ using ShipLean.Contracts.Usage;
 
 namespace ShipLean.Application.Features.Usage;
 
-// The SPA's reports from a board's filter: the Filter control opened (the sheet on a phone, the bar elsewhere) the Health
-// filter changed, a tag filter started and the Display tags checkbox changed. The caller must be a member of the project (which also stamps the usage scope); then the event is tracked.
-// Nothing here waits on delivery.
+// The SPA's reports from a board's filter: the Filter control opened (the sheet on a phone, the bar elsewhere), the Health
+// filter changed, a tag filter started and the Display tags checkbox changed. The caller must be a member of the project
+// (which also stamps the usage scope); then the event is tracked. Nothing here waits on delivery.
 [RegisterPerRequest]
 public sealed class BoardFilterUsage(IProjectAccess access, ICurrentUser currentUser, IUsageEvents events, TimeProvider time)
 {
