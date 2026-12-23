@@ -75,7 +75,7 @@ public class RetroReadEndpointShapeTests : ApiFixture
     {
         var body = await GetAsync($"/api/retros/actions/{RetroSweepData.Action}", HttpStatusCode.OK);
 
-        Names(body).ShouldBe(["action", "points", "raisedIn", "theme"]);
+        Names(body).ShouldBe(["action", "hiddenPoints", "pointProjects", "points", "raisedIn", "theme"]);
         Names(body.GetProperty("action")).ShouldBe(["fixType", "key", "pointCount", "points", "sprint", "state", "title", "workItemId"]);
     }
 

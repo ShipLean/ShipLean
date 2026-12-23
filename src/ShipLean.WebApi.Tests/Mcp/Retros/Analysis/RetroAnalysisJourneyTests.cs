@@ -5,6 +5,7 @@ using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Retros;
+using ShipLean.WebApi.Tests.Retros.Analysis;
 using ShipLean.WebApi.Tests.Mcp.Transport;
 
 namespace ShipLean.WebApi.Tests.Mcp.Retros.Analysis;
@@ -166,7 +167,7 @@ public class RetroAnalysisJourneyTests : McpFixture
 
     private async Task<JsonElement> RecordAsync(World world, object[] points, object[] patterns, object[] fixes, string? plan)
     {
-        var arguments = JsonSerializer.Serialize(new
+        var arguments = RetroAnalysisRecordTests.WithBriefs(new
         {
             project = "SHIP", feature = world.FeatureKey, embedding_model = "e5-journey", rewrite_model = "scripted", report_markdown = "# Journey report", points, patterns, fixes, plan,
         });

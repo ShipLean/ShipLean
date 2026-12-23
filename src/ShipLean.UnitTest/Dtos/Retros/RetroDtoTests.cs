@@ -18,6 +18,7 @@ public class RetroDtoTests
     [TestCase("retro-item.json", typeof(RetroItemDto))]
     [TestCase("retro-action-dialog.json", typeof(RetroActionDialogDto))]
     [TestCase("retro-action-detail.json", typeof(RetroActionDetailDto))]
+    [TestCase("retro-action-detail-cross-project.json", typeof(RetroActionDetailDto))]
     [TestCase("retro-action-new.json", typeof(RetroActionNew))]
     [TestCase("retro-action-add-points.json", typeof(RetroActionAddPoints))]
     [TestCase("retro-action-put.json", typeof(RetroActionPut))]

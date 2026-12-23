@@ -14,6 +14,7 @@ import type {
   WorkItemRetrosDto,
 } from '@shiplean/core/api/retros';
 import actionDetailFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/retros/retro-action-detail.json' with { type: 'json' };
+import crossProjectFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/retros/retro-action-detail-cross-project.json' with { type: 'json' };
 import actionDialogFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/retros/retro-action-dialog.json' with { type: 'json' };
 import featuresFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/retros/retro-features.json' with { type: 'json' };
 import itemFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/retros/retro-item.json' with { type: 'json' };
@@ -39,6 +40,8 @@ export const retroFeatures = featuresFixture as unknown as RetroFeaturesDto;
 export const retroItem = itemFixture as unknown as RetroItemDto;
 export const actionDialog = actionDialogFixture as unknown as RetroActionDialogDto;
 export const retroActionDetail = actionDetailFixture as unknown as RetroActionDetailDto;
+/** An action item with points of another project (SHOP) and two the viewer can't see. */
+export const crossProjectActionDetail = crossProjectFixture as unknown as RetroActionDetailDto;
 
 const itemPoints = retroItem.categories.flatMap((column) => column.groups.flatMap((g) => g.points));
 const pointWhere = (test: (point: RetroPointDto) => boolean, what: string) => {

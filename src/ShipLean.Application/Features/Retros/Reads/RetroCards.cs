@@ -12,8 +12,11 @@ namespace ShipLean.Application.Features.Retros.Reads;
 
 // Retros as cards. A person's point (a point of a retro whose role is person) can be archived; an agent's never can.
 // Recurring is false here, because the views that know the sprint history set it.
-public sealed class RetroCards(NpgsqlDataSource dataSource, TimeProvider clock, ICurrentUser currentUser, IViewerZone viewerZone) : IRetroCards
+public sealed class RetroCards(NpgsqlDataSource dataSource, TimeProvider clock, ICurrentUser currentUser, ICurrentRequest request, IViewerZone viewerZone) : IRetroCards
 {
+    // What a viewer who is not in an action item's project reads instead of its title (C7).
+    private const string HiddenActionTitle = "Action item in another project";
+
     public async Task<IReadOnlyList<RetroCardDto>> LoadAsync(IReadOnlyList<Guid> retroIds, CancellationToken cancellationToken)
     {
         if (retroIds.Count == 0)
@@ -32,20 +35,50 @@ public sealed class RetroCards(NpgsqlDataSource dataSource, TimeProvider clock, 
         var supporters = supporterRows.ToLookup(row => row.PointId);
         // Read the caller only when somebody supports a point: with no supporter nothing is "mine", and a reader with no request user can still load cards.
         var callerId = supporterRows.Count == 0 ? Guid.Empty : currentUser.Id;
+        var hidden = await HiddenProjectsAsync(connection, points.SelectMany(group => group), cancellationToken);
         var sources = (await connection.QueryAsync<SourceRow>(new CommandDefinition(SourceSql, new { ids }, cancellationToken: cancellationToken))).ToLookup(row => row.RetroId);
         var failures = (await connection.QueryAsync<FailureRow>(new CommandDefinition(FailureSql, new { ids }, cancellationToken: cancellationToken))).ToLookup(row => row.RetroId);
 
-        return [.. retroIds.Where(retros.ContainsKey).Select(id => ToCard(retros[id], points[id], supporters, sources[id], failures[id], today, clock, zone, callerId))];
+        return [.. retroIds.Where(retros.ContainsKey).Select(id => ToCard(retros[id], points[id], supporters, sources[id], failures[id], today, clock, zone, callerId, hidden))];
     }
 
-    private static RetroCardDto ToCard(RetroRow retro, IEnumerable<PointRow> points, ILookup<Guid, SupporterRow> supporters, IEnumerable<SourceRow> sources, IEnumerable<FailureRow> failures, DateOnly today, TimeProvider clock, TimeZoneInfo zone, Guid callerId)
+    // The projects among those named that the signed-in user is a live member of; none when there is no signed-in user.
+    public static async Task<IReadOnlySet<Guid>> ViewerProjectsAsync(NpgsqlConnection connection, ICurrentRequest request, ICurrentUser currentUser, Guid[] projectIds, CancellationToken cancellationToken)
+    {
+        if (request.User?.Identity?.IsAuthenticated != true)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var member = await connection.QueryAsync<Guid>(new CommandDefinition(ViewerProjectSql, new { userId = currentUser.Id, projectIds }, cancellationToken: cancellationToken));
+        return member.ToHashSet();
+    }
+
+    // The projects of action items the viewer may not read: those that hold a point of another project's retro and that the viewer is not in.
+    // The viewer is read only when there is such an action item.
+    private async Task<IReadOnlySet<Guid>> HiddenProjectsAsync(NpgsqlConnection connection, IEnumerable<PointRow> points, CancellationToken cancellationToken)
+    {
+        var others = points.Where(point => point.ActionProjectId is { } project && project != point.ProjectId)
+            .Select(point => point.ActionProjectId!.Value)
+            .Distinct()
+            .ToArray();
+        if (others.Length == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var member = await ViewerProjectsAsync(connection, request, currentUser, others, cancellationToken);
+        return others.Where(project => !member.Contains(project)).ToHashSet();
+    }
+
+    private static RetroCardDto ToCard(RetroRow retro, IEnumerable<PointRow> points, ILookup<Guid, SupporterRow> supporters, IEnumerable<SourceRow> sources, IEnumerable<FailureRow> failures, DateOnly today, TimeProvider clock, TimeZoneInfo zone, Guid callerId, IReadOnlySet<Guid> hidden)
     {
         var role = ParseEnum<RetroRole>(retro.Role);
         var workItem = retro.ItemId is { } itemId ? new RetroItemRefDto(itemId, retro.ItemKey!, ToTypeRef(retro.ItemType!), retro.ItemTitle!) : null;
         var sprint = ToSprint(retro.SprintId, retro.SprintName, retro.SprintStart, retro.SprintEnd, today);
         var author = new RetroAuthorDto(new UserRef(retro.UserId, retro.UserName, retro.UserInitials, retro.UserColour, retro.UserPhotoUrl), retro.AgentName, role);
         var isFeature = retro.ItemType == "feature";
-        var dtos = points.Select(point => ToPoint(point, supporters[point.Id], role, workItem, sprint, isFeature, today, clock, zone, callerId)).ToList();
+        var dtos = points.Select(point => ToPoint(point, supporters[point.Id], role, workItem, sprint, isFeature, today, clock, zone, callerId, hidden)).ToList();
         var log = failures.ToList();
         var createdAt = new DateTimeOffset(DateTime.SpecifyKind(retro.CreatedAt, DateTimeKind.Utc));
         return new RetroCardDto(
@@ -64,15 +97,18 @@ public sealed class RetroCards(NpgsqlDataSource dataSource, TimeProvider clock, 
                 [.. log.Where(row => row.Kind == "friction").Select(row => row.Text)]));
     }
 
-    private static RetroPointDto ToPoint(PointRow point, IEnumerable<SupporterRow> supporters, RetroRole role, RetroItemRefDto? workItem, SprintRef? sprint, bool isFeature, DateOnly today, TimeProvider clock, TimeZoneInfo zone, Guid callerId)
+    private static RetroPointDto ToPoint(PointRow point, IEnumerable<SupporterRow> supporters, RetroRole role, RetroItemRefDto? workItem, SprintRef? sprint, bool isFeature, DateOnly today, TimeProvider clock, TimeZoneInfo zone, Guid callerId, IReadOnlySet<Guid> hidden)
     {
         var theme = point.ThemeId is { } themeId ? new RetroThemeRefDto(themeId, point.ThemeName!, ParseEnum<RetroTone>(point.ThemeTone!)) : null;
         RetroActionRefDto? action = null;
         if (point.ActionId is { } actionId && point.ActionStateCategory != "removed")
         {
             var state = new StateRef(point.ActionStateId!.Value, point.ActionStateName!, ParseEnum<StateCategory>(point.ActionStateCategory!));
-            var actionSprint = ToSprint(point.ActionSprintId, point.ActionSprintName, point.ActionSprintStart, point.ActionSprintEnd, today);
-            action = new RetroActionRefDto(actionId, point.ActionKey!, point.ActionTitle!, state, actionSprint, point.ActionPoints, point.ActionFixType is { } fixType ? ParseEnum<RetroFixType>(fixType) : null, point.ActionPointCount ?? 0);
+            // Another item's title and sprint stay in its own project; the key, the state and the point's decision do not depend on who reads.
+            var isHidden = point.ActionProjectId != point.ProjectId && hidden.Contains(point.ActionProjectId!.Value);
+            var actionSprint = isHidden ? null : ToSprint(point.ActionSprintId, point.ActionSprintName, point.ActionSprintStart, point.ActionSprintEnd, today);
+            var title = isHidden ? HiddenActionTitle : point.ActionTitle!;
+            action = new RetroActionRefDto(actionId, point.ActionKey!, title, state, actionSprint, point.ActionPoints, point.ActionFixType is { } fixType ? ParseEnum<RetroFixType>(fixType) : null, point.ActionPointCount ?? 0);
         }
 
         // The decision rule of contract K2; RetroDecisionSql is the same rule for readers that filter in the database.
@@ -165,10 +201,11 @@ public sealed class RetroCards(NpgsqlDataSource dataSource, TimeProvider clock, 
                aw.id AS actionId, aw.key AS actionKey, aw.title AS actionTitle, st.id AS actionStateId, st.name AS actionStateName, st.category AS actionStateCategory,
                asp.id AS actionSprintId, asp.name AS actionSprintName, to_char(asp.start_date, 'YYYY-MM-DD') AS actionSprintStart, to_char(asp.end_date, 'YYYY-MM-DD') AS actionSprintEnd,
                aw.story_points::numeric AS actionPoints, ra.fix_type AS actionFixType,
-               {RetroActionSql.PointCount("ra")} AS actionPointCount,
+               {RetroActionSql.PointCount("ra")} AS actionPointCount, r.project_id AS projectId, ra.project_id AS actionProjectId,
                p.not_needed_reason AS notNeededReason, p.decided_agent_name AS decidedAgentName, p.decided_at AS decidedAt,
                du.id AS deciderId, du.name AS deciderName, du.initials AS deciderInitials, du.avatar_colour AS deciderColour, {DeciderPhoto} AS deciderPhotoUrl
         FROM retro_point p
+        JOIN retrospective r ON r.id = p.retrospective_id
         JOIN app_user u ON u.id = p.created_by_user_id
         LEFT JOIN app_user du ON du.id = p.decided_by_user_id
         LEFT JOIN retro_theme t ON t.id = p.theme_id
@@ -189,6 +226,8 @@ public sealed class RetroCards(NpgsqlDataSource dataSource, TimeProvider clock, 
         WHERE s.point_id = ANY(@pointIds) AND s.withdrawn_at IS NULL
         ORDER BY s.created_at, s.id
         """;
+
+    private const string ViewerProjectSql = "SELECT project_id FROM project_member WHERE user_id = @userId AND archived_at IS NULL AND project_id = ANY(@projectIds)";
 
     private const string SourceSql = """
         SELECT s.retrospective_id AS retroId, w.id AS itemId, w.key AS itemKey, w.type AS itemType, w.title AS itemTitle
@@ -213,7 +252,7 @@ public sealed class RetroCards(NpgsqlDataSource dataSource, TimeProvider clock, 
         Guid? ThemeId, string? ThemeName, string? ThemeTone,
         Guid? ActionId, string? ActionKey, string? ActionTitle, Guid? ActionStateId, string? ActionStateName, string? ActionStateCategory,
         Guid? ActionSprintId, string? ActionSprintName, string? ActionSprintStart, string? ActionSprintEnd, decimal? ActionPoints,
-        string? ActionFixType, int? ActionPointCount,
+        string? ActionFixType, int? ActionPointCount, Guid ProjectId, Guid? ActionProjectId,
         string? NotNeededReason, string? DecidedAgentName, DateTime? DecidedAt,
         Guid? DeciderId, string? DeciderName, string? DeciderInitials, string? DeciderColour, string? DeciderPhotoUrl);
 

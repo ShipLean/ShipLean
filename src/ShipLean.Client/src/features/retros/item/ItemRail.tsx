@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { RetroItemDto } from '@shiplean/core/api/retros';
+import { projectKeyOfItem } from '@shiplean/core/projectKeyOfItem';
 import { Chip } from '../../../components/Chip';
 import { StateDot } from '../../../components/StateDot';
 import { TypeIcon } from '../../../components/TypeIcon';
@@ -63,6 +64,7 @@ export function RailActions({ item, sheet }: { item: RetroItemDto; sheet?: boole
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[length:var(--text-xs)] text-ink-muted">
                 <ItemLink
+                  projectKey={projectKeyOfItem(action.key)}
                   itemKey={action.key}
                   title={action.title}
                   className="font-mono text-ink-muted no-underline touch:inline-flex touch:min-h-[var(--touch-target)] touch:items-center"

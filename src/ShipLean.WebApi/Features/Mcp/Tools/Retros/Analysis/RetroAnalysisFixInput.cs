@@ -23,6 +23,21 @@ public sealed record RetroAnalysisFixInput
     [JsonPropertyName("reason"), Description("Why the fix, or why it was discarded.")]
     public required string Reason { get; init; }
 
-    [JsonPropertyName("existing"), Description("The key of an open action item to add the pattern's points to instead of creating one.")]
+    [JsonPropertyName("existing"), Description("The key of an action item of the actions project, not Removed, to add the pattern's points to instead of creating one.")]
     public string? Existing { get; init; }
+
+    [JsonPropertyName("problem"), Description("The problem, in Markdown.")]
+    public string? Problem { get; init; }
+
+    [JsonPropertyName("examples"), Description("At least two examples of it, each from one of the pattern's points.")]
+    public IReadOnlyList<RetroAnalysisExampleInput>? Examples { get; init; }
+
+    [JsonPropertyName("options"), Description("Two to six ways to fix it, exactly one recommended.")]
+    public IReadOnlyList<RetroAnalysisOptionInput>? Options { get; init; }
+
+    [JsonPropertyName("questions"), Description("Optional: questions to settle before starting.")]
+    public IReadOnlyList<string>? Questions { get; init; }
+
+    [JsonPropertyName("acceptance_criteria"), Description("At least one outcome that shows it is fixed.")]
+    public IReadOnlyList<string>? AcceptanceCriteria { get; init; }
 }

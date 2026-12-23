@@ -6,7 +6,13 @@ public interface IRetroDecisionWrites
 {
     Task<RetroActionDetailDto> CreateActionAsync(Guid projectId, RetroActionNew request, RetroActor actor, CancellationToken cancellationToken = default);
 
+    // Takes the action item's project and the points' project apart.
+    Task<RetroActionDetailDto> CreateActionAsync(RetroActionDraft draft, RetroActor actor, CancellationToken cancellationToken = default);
+
     Task<RetroActionDetailDto> AddPointsAsync(Guid workItemId, RetroActionAddPoints request, RetroActor actor, CancellationToken cancellationToken = default);
+
+    // Takes the points' project apart from the action item's.
+    Task<RetroActionDetailDto> AddPointsAsync(RetroActionAddDraft draft, RetroActor actor, CancellationToken cancellationToken = default);
 
     Task<RetroActionDetailDto> UpdateActionAsync(Guid workItemId, RetroActionPut request, RetroActor actor, CancellationToken cancellationToken = default);
 

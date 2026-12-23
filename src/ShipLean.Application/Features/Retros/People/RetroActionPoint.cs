@@ -17,16 +17,18 @@ internal sealed record RetroActionPoint(Guid Id, Guid ProjectId, string Category
         LEFT JOIN retro_action_point rap ON rap.point_id = p.id AND rap.archived_at IS NULL
         LEFT JOIN work_item aw ON aw.id = rap.work_item_id
         LEFT JOIN state st ON st.id = aw.state_id
-        WHERE p.id = ANY(@ids) AND p.archived_at IS NULL
-        ORDER BY p.id
+        WHERE p.archived_at IS NULL
         """;
+
+    private const string Named = Select + "\n  AND p.id = ANY(@ids)\nORDER BY p.id";
+    private const string Linked = Select + "\n  AND rap.work_item_id = @workItemId\nORDER BY rap.position, p.id";
 
     // The named points in the order given. A point that is missing or belongs to another project is not_found. With lockRows the
     // points are locked in id order, so a Not needed or another action item's link waits for this write.
     public static async Task<IReadOnlyList<RetroActionPoint>> LoadAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, Guid projectId, IReadOnlyList<Guid> pointIds, bool lockRows, CancellationToken cancellationToken)
     {
-        var sql = lockRows ? Select + "\nFOR UPDATE OF p" : Select;
+        var sql = lockRows ? Named + "\nFOR UPDATE OF p" : Named;
         var found = (await connection.QueryAsync<RetroActionPoint>(new CommandDefinition(sql, new { ids = pointIds.ToArray() }, transaction, cancellationToken: cancellationToken)))
             .Where(point => point.ProjectId == projectId)
             .ToDictionary(point => point.Id);
@@ -37,6 +39,10 @@ internal sealed record RetroActionPoint(Guid Id, Guid ProjectId, string Category
 
         return [.. pointIds.Select(id => found[id])];
     }
+
+    // The points an action item holds now, of whichever project.
+    public static async Task<IReadOnlyList<RetroActionPoint>> LinkedAsync(NpgsqlConnection connection, Guid workItemId, CancellationToken cancellationToken)
+        => [.. await connection.QueryAsync<RetroActionPoint>(new CommandDefinition(Linked, new { workItemId }, cancellationToken: cancellationToken))];
 
     // Went well is refused; a point that is Not needed or has a live action item is a conflict. Returns the Removed action item
     // each taken-over point had, by point id; the write archives that join row.
