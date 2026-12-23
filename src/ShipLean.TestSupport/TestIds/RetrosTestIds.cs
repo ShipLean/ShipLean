@@ -205,6 +205,7 @@ public static class RetrosTestIds
     public const string RetroActionWhyLink = "retro-action-why-link";
     public const string RetroActionWhyTheme = "retro-action-why-theme";
     public const string RetroActionWhyFix = "retro-action-why-fix";
+    public const string RetroActionWhyHidden = "retro-action-why-hidden";
     public const string RetroInsightsNosprint = "retro-insights-nosprint";
     public const string RetroInsightsUnthemed = "retro-insights-unthemed";
     public const string RetroInsightsThemeAction = "retro-insights-theme-action";
