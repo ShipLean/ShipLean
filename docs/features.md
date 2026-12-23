@@ -1,7 +1,7 @@
 # What ShipLean does
 
 - **Backlogs** at three levels: Stories, Features and Epics. A ranked list with add-at-top, a tree mode that shows parents, a filter builder, column options, and points and progress rolled up from the stories and bugs below.
-- **Boards** over each backlog level: columns mapped to each type's states, WIP limits, split columns, a definition of done per column, swimlanes, card fields, style rules, tag colours and annotations. The Features and Epics boards roll children up onto the cards and can lane by Epic.
+- **Boards** over each backlog level: columns mapped to each type's states, WIP limits, split columns, a definition of done per column, swimlanes, card fields, style rules, tag colours and annotations. Each person can show or hide the tags on Full cards (Display tags), and filter by tag from a Tags menu, by clicking a tag on a card on a desktop, or from a link; the filter is kept in the page address. The Features and Epics boards roll children up onto the cards and can lane by Epic.
 - **Sprints**: a planning mode with sprint sections stacked above the backlog, a forecast that fills each future sprint's remaining room, capacity entered per person and compared as a team total, a sprint backlog with burndown, a velocity chart, and a roll-over prompt for unfinished work at sprint end.
 - **Taskboard**: the sprint's stories and bugs against the Task states, grouped by stories or by people, with its own styles and tag colours.
 - **Feature board**: the Taskboard scoped to one Feature, with its stories and bugs from every sprint and the Backlog as rows and their tasks as cards, in sections for a parent Feature. Moves never change a sprint.

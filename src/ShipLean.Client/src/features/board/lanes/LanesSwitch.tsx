@@ -49,11 +49,12 @@ export function LanesSwitch({
         className={
           onPicked
             ? `${actionSheetRowClass} flex-row-reverse gap-3 text-ink`
-            : 'inline-flex items-center gap-1.5 text-ink-muted'
+            : 'inline-flex items-center gap-1.5 text-ink'
         }
       >
         <input
           type="checkbox"
+          className={`accent-[var(--color-signal)]${onPicked ? ' size-5' : ''}`}
           data-testid={ids.lanesToggle}
           checked={value !== 'off'}
           onChange={(event) => onChoose(event.target.checked ? 'on' : 'off')}

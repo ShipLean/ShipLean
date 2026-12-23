@@ -72,3 +72,25 @@ test('TagsFilter_WhenEscapePressedInTheSheet_ShouldCloseTheSheet', async ({ moun
   await page.keyboard.press('Escape');
   await expect(page.getByTestId(ids.filterSheet)).toHaveCount(0);
 });
+
+test('TagsFilter_WhenClearTagsIsTappedInTheSheet_ShouldNotMoveTheFocusToFindATag', async ({
+  mount,
+  page,
+}) => {
+  await stubBoard(page, (search) => filteredByTags(taggedFeatures(), search), {
+    level: 'features',
+  });
+  await mount(<BoardHarness level="features" />, features);
+  await page.getByTestId(ids.filterToggle).click();
+  const sheet = page.getByTestId(ids.filterSheet);
+  await sheet
+    .getByTestId(ids.tagsOption)
+    .filter({ hasText: /^design\d+$/ })
+    .click();
+  await expect(sheet.getByTestId(ids.tagsClear)).toBeEnabled();
+
+  await sheet.getByTestId(ids.tagsClear).click();
+
+  await expect(sheet.getByTestId(ids.tagsClear)).toBeDisabled();
+  await expect(sheet.getByTestId(ids.tagsFind)).not.toBeFocused();
+});
