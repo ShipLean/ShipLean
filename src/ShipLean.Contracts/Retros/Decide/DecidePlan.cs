@@ -6,4 +6,8 @@ public sealed record DecidePlan(
     IReadOnlyList<DecidePlanAction> Actions,
     IReadOnlyList<DecidePlanNotNeeded> NotNeeded,
     IReadOnlyList<DecidePlanTheme> Themes,
-    IReadOnlyList<DecidePlanMerge> Merges);
+    IReadOnlyList<DecidePlanMerge> Merges)
+{
+    // The project the action items go to; null is the scope's own.
+    public Guid? ActionsProjectId { get; init; }
+}

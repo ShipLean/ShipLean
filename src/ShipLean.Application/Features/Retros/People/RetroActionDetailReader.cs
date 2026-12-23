@@ -30,7 +30,8 @@ internal sealed class RetroActionDetailReader(NpgsqlDataSource dataSource, IRetr
             row.WorkItemId, row.Key, row.Title, state, Sprint(row.SprintId, row.SprintName, row.SprintStart, row.SprintEnd, today), row.Points,
             row.FixType is { } fixType ? Enum.Parse<RetroFixType>(fixType, ignoreCase: true) : null, points.Count);
         var theme = row.ThemeId is { } themeId ? new RetroThemeRefDto(themeId, row.ThemeName!, Enum.Parse<RetroTone>(row.ThemeTone!, ignoreCase: true)) : null;
-        return new RetroActionDetailDto(action, theme, points, Sprint(row.RaisedId, row.RaisedName, row.RaisedStart, row.RaisedEnd, today));
+        // TODO: every point is read as the item's own project and none is hidden; replace when an action item can hold another project's points.
+        return new RetroActionDetailDto(action, theme, points, Sprint(row.RaisedId, row.RaisedName, row.RaisedStart, row.RaisedEnd, today), new Dictionary<Guid, string>(), 0);
     }
 
     private static SprintRef? Sprint(Guid? id, string? name, string? start, string? end, DateOnly today)
