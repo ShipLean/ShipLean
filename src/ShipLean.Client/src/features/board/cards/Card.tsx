@@ -48,9 +48,9 @@ export interface CardProps {
   onRollupClick?: (type: WorkItemTypeId) => void;
   /** True or false wins over the board's own Tags setting; null or absent = the setting of the card's type. */
   tagsShown?: boolean | null;
-  /** The tags the filter has on, in lower case. TODO: the tags highlight these; the card ignores the prop for now. */
+  /** The tags the filter has on, in lower case. */
   pickedTags?: ReadonlySet<string>;
-  /** A tag was clicked; absent = the tags are plain text. TODO: the tags become buttons with it; the card ignores the prop for now. */
+  /** A tag was clicked; absent = the tags are plain text. */
   onTagClick?: (name: string) => void;
 }
 
@@ -69,6 +69,8 @@ export function Card({
   onMoveToDone,
   onRollupClick,
   tagsShown,
+  pickedTags,
+  onTagClick,
 }: CardProps) {
   const fields = settings.cardFields.find((setting) => setting.type === card.type.id);
   const { touch } = useTouchShell();
@@ -165,8 +167,8 @@ export function Card({
           </div>
           <CardExtraFields fields={card.extraFields} />
           {showTags && card.tags.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1">
-              <CardTags tags={card.tags} />
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
+              <CardTags tags={card.tags} picked={pickedTags} onTagClick={onTagClick} />
             </div>
           ) : null}
         </>
