@@ -15,7 +15,7 @@
     },
     "points": 2,
     "fixType": null,
-    "pointCount": 3
+    "pointCount": 5
   },
   "theme": {
     "id": "00000010-0000-4000-8001-000000000007",
@@ -78,7 +78,7 @@
         },
         "points": 2,
         "fixType": null,
-        "pointCount": 3
+        "pointCount": 5
       },
       "canArchive": false,
       "decision": "actioned",
@@ -137,7 +137,7 @@
         },
         "points": 2,
         "fixType": null,
-        "pointCount": 3
+        "pointCount": 5
       },
       "canArchive": false,
       "decision": "actioned",
@@ -188,7 +188,7 @@
         },
         "points": 2,
         "fixType": null,
-        "pointCount": 3
+        "pointCount": 5
       },
       "canArchive": false,
       "decision": "actioned",
