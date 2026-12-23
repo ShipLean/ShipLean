@@ -61,6 +61,54 @@ public class BoardViewTagRulesApiTests : ApiFixture
         board.Tags.ShouldContain(new BoardTagDto("R&D/branch:feat/1-x y", 1));
     }
 
+    [Test]
+    public async Task StoriesBoard_WhenATagHasOuterSpaces_ShouldCountAndMatchItTrimmed()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var key = await OtherCardAsync(connection, 0);
+        await Tag(connection, key, " rules-pad ");
+
+        var board = await Api.BoardAsync(Stories, "?tag=rules-pad");
+
+        board.Tags.ShouldContain(new BoardTagDto("rules-pad", 1));
+        board.Cards().Select(c => c.Key).ShouldBe([key]);
+    }
+
+    [Test]
+    public async Task StoriesBoard_WhenACardHasOnlyBlankTags_ShouldBeUntaggedInTheCountAndTheFilter()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var key = await connection.QuerySingleAsync<string>(
+            "SELECT key FROM work_item WHERE board_column_id = 'col-new' AND project_id = @p AND type IN ('story', 'bug') AND cardinality(tags) = 0 ORDER BY key DESC LIMIT 1",
+            new { p = SeedIds.Projects.Ship });
+        var before = await Api.BoardAsync(Stories);
+        await Tag(connection, key, " ", "");
+
+        var after = await Api.BoardAsync(Stories);
+        var untagged = await Api.BoardAsync(Stories, "?untagged=true");
+
+        after.UntaggedCount.ShouldBe(before.UntaggedCount);
+        after.Tags.ShouldBe(before.Tags);
+        untagged.Cards().Select(c => c.Key).ShouldContain(key);
+    }
+
+    [Test]
+    public async Task StoriesBoard_WhenSpellingsTie_ShouldUseTheFirstInOrdinalOrder()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await Tag(connection, await OtherCardAsync(connection, 1), "rules-tie");
+        await Tag(connection, await OtherCardAsync(connection, 2), "Rules-tie");
+
+        var board = await Api.BoardAsync(Stories);
+
+        board.Tags.Where(t => t.Name.Equals("rules-tie", StringComparison.OrdinalIgnoreCase)).ShouldBe([new BoardTagDto("Rules-tie", 2)]);
+    }
+
+    private static Task<string> OtherCardAsync(System.Data.Common.DbConnection connection, int offset)
+        => connection.QuerySingleAsync<string>(
+            "SELECT key FROM work_item WHERE board_column_id <> 'col-done' AND board_column_id IS NOT NULL AND project_id = @p AND type IN ('story', 'bug') ORDER BY key DESC OFFSET @offset LIMIT 1",
+            new { p = SeedIds.Projects.Ship, offset });
+
     private static Task Tag(System.Data.Common.DbConnection connection, string key, params string[] tags)
         => connection.ExecuteAsync("UPDATE work_item SET tags = @tags WHERE key = @key AND project_id = @p", new { tags, key, p = SeedIds.Projects.Ship });
 }

@@ -35,7 +35,7 @@ public sealed class BoardFilter
         && (_sprint?.Matches(card.SprintId) ?? true)
         && (_epic?.Matches(epicId) ?? true)
         && (_health?.Matches(WorkItemFieldView.ParseHealth(card.Health)) ?? true)
-        && (_tags?.Matches(card.TagNames) ?? true);
+        && (_tags?.Matches(BoardTags.Of(card)) ?? true);
 
     private static string[] Single(string? value) => value is null ? [] : [value];
 

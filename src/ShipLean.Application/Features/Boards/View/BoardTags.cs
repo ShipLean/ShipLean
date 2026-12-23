@@ -6,9 +6,13 @@ namespace ShipLean.Application.Features.Boards.View;
 // ordinal order. Ordered by count, high to low, then by name.
 public static class BoardTags
 {
+    // A card's tags as the count and the filter read them: trimmed, without blanks, each spelling once. Not what the card shows or what is stored.
+    public static IReadOnlyList<string> Of(BoardCardRow card)
+        => [.. card.TagNames.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()).Distinct(StringComparer.Ordinal)];
+
     public static (IReadOnlyList<BoardTagDto> Tags, int UntaggedCount) Count(IReadOnlyList<BoardCardRow> cards)
     {
-        var perCard = cards.Select(c => c.TagNames.Where(t => !string.IsNullOrWhiteSpace(t)).Distinct(StringComparer.Ordinal).ToList()).ToList();
+        var perCard = cards.Select(Of).ToList();
         var tags = perCard
             .Select((names, card) => (names, card))
             .SelectMany(x => x.names.Select(name => (Name: name, x.card)))
