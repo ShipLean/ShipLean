@@ -18,4 +18,6 @@ public sealed record BoardViewDto(
     IReadOnlyList<BoardLaneDto> Lanes,
     IReadOnlyList<StyleRuleJson> StyleRules,
     IReadOnlyList<CardFieldSettingJson> CardFields,
-    CardAnnotationsJson Annotations);
+    CardAnnotationsJson Annotations,
+    IReadOnlyList<BoardTagDto> Tags,
+    int UntaggedCount);
