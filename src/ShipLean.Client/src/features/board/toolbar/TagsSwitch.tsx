@@ -42,6 +42,7 @@ export function TagsSwitch({
     >
       <input
         type="checkbox"
+        className={`accent-[var(--color-signal)]${inSheet ? ' size-5' : ''}`}
         data-testid={ids.displayTags}
         checked={checked}
         disabled={compact}

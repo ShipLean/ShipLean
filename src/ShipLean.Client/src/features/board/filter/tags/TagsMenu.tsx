@@ -19,6 +19,9 @@ export function TagsMenu(props: Omit<TagsFilterProps, 'inSheet'>) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const nameSpan = useRef<HTMLSpanElement>(null);
+  // The button's own text names the tags, so a title would be read twice; it is set only when the name is cut.
+  const [cut, setCut] = useState(false);
   const picked = (props.filter.tag?.length ?? 0) > 0 || props.filter.untagged === true;
 
   // Under the button, inside the window, with the room left under it. Written on the panel itself, not in state: the
@@ -34,6 +37,11 @@ export function TagsMenu(props: Omit<TagsFilterProps, 'inSheet'>) {
   }
 
   useLayoutEffect(place);
+
+  useLayoutEffect(() => {
+    const name = nameSpan.current;
+    setCut(name !== null && name.scrollWidth > name.clientWidth);
+  }, [props.filter.tag, props.filter.untagged]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -75,7 +83,7 @@ export function TagsMenu(props: Omit<TagsFilterProps, 'inSheet'>) {
     <>
       <button
         ref={button}
-        title={full}
+        title={cut ? full : undefined}
         type="button"
         data-testid={ids.tagsOpen}
         aria-expanded={open}
@@ -87,7 +95,9 @@ export function TagsMenu(props: Omit<TagsFilterProps, 'inSheet'>) {
           {label.name === null ? null : (
             <>
               :{' '}
-              <span className="inline-block max-w-[180px] truncate align-bottom">{label.name}</span>
+              <span ref={nameSpan} className="inline-block max-w-[180px] truncate align-bottom">
+                {label.name}
+              </span>
               {label.more}
             </>
           )}

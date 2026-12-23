@@ -65,3 +65,28 @@ test('TagsSwitch_WhenCompactInTheMoreSheet_ShouldBeMutedAndSayWhy', async ({ mou
       .evaluate((el) => getComputedStyle(el).color);
   expect(await colourOf('Display tags')).not.toBe(await colourOf('Swimlanes'));
 });
+
+test('TagsSwitch_WhenInTheMoreSheet_ShouldDrawBothBoxesTwentyPixelsInTheAccent', async ({
+  mount,
+  page,
+}) => {
+  await stubBoard(page, storiesBoard());
+  await mount(<BoardHarness />, { hooksConfig: { route: '/p/SHIP/boards/stories' } });
+  await expect(page.getByTestId(ids.card).first()).toBeVisible();
+
+  await page.getByTestId(ids.toolbar).getByTestId(touchTestIds.moreButton).click();
+  const sheet = page.getByTestId(ids.moreSheet);
+  const accent = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-signal)';
+    document.body.appendChild(probe);
+    return getComputedStyle(probe).color;
+  });
+  for (const id of [ids.displayTags, ids.lanesToggle]) {
+    const box = sheet.getByTestId(id);
+    await expect(box).toBeVisible();
+    const size = (await box.boundingBox())!;
+    expect([size.width, size.height]).toEqual([20, 20]);
+    expect(await box.evaluate((el) => getComputedStyle(el).accentColor)).toBe(accent);
+  }
+});

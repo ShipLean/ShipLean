@@ -291,11 +291,19 @@ test('TagsFilter_WhenThePageScrollsOrTheWindowIsSmall_ShouldStayUnderItsButtonIn
 test('TagsFilter_WhenThePickedTagAddsANote_ShouldFollowTheButtonDown', async ({ mount, page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await serve(page);
-  await mount(<BoardHarness level="features" />, features);
+  await mount(
+    <div style={{ width: 860 }}>
+      <BoardHarness level="features" />
+    </div>,
+    features,
+  );
   await openMenu(page);
+  const button = page.getByTestId(ids.tagsOpen);
+  const top = (await button.boundingBox())!.y;
   await row(page, 'design').click();
-  // The note wraps the toolbar below about 1200 px and moves the button down.
-  await expect(page.getByTestId(ids.tagsOpen)).toHaveText('Tags: design ▾');
+  // The note wraps a toolbar this narrow and moves the button down.
+  await expect(button).toHaveText('Tags: design ▾');
+  await expect.poll(async () => (await button.boundingBox())!.y).toBeGreaterThan(top);
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -369,4 +377,67 @@ test('TagsFilter_WhenTheBoardHasNoTags_ShouldUseTheControlTextSize', async ({ mo
   await mount(<BoardHarness level="features" />, features);
   await openMenu(page);
   await expect(page.getByTestId(ids.tagsEmpty)).toHaveCSS('font-size', '12px');
+});
+
+test('TagsFilter_WhenTheNameFitsTheButton_ShouldSetNoTitleThatRepeatsIt', async ({
+  mount,
+  page,
+}) => {
+  await stubBoard(page, (search) => filteredByTags(taggedFeatures(), search), {
+    level: 'features',
+  });
+  await mount(<BoardHarness level="features" />, features);
+  await openMenu(page);
+  await row(page, 'design').click();
+  const button = page.getByTestId(ids.tagsOpen);
+  await expect(button).toContainText('Tags: design');
+  await expect(button).not.toHaveAttribute('title', /.*/);
+});
+
+test('TagsFilter_WhenTwoTagsAreClickedBeforeTheBoardAnswers_ShouldKeepBothAndReportOnce', async ({
+  mount,
+  page,
+}) => {
+  const server = await serve(page);
+  const sent = await recordUsage(page);
+  await mount(<BoardHarness level="features" />, features);
+  await openMenu(page);
+  const answer = server.pauseReads();
+
+  await row(page, 'design').click();
+  await row(page, 'mobile').click();
+  answer();
+
+  await expect.poll(() => server.reads.at(-1)).toBe('?tag=design&tag=mobile');
+  await expect(page.getByTestId(ids.tagsOpen)).toContainText('Tags: design +1');
+  expect(sent.filter((one) => one.report === 'board-tag-filtered')).toHaveLength(1);
+});
+
+test('TagsFilter_WhenTheNoteWrapsTheToolbarWithTheMenuOpen_ShouldFollowTheButton', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await serve(page);
+  // A board narrower than the window (the side navigation takes room), so the note wraps the toolbar.
+  await mount(
+    <div style={{ width: 860 }}>
+      <BoardHarness level="features" />
+    </div>,
+    features,
+  );
+  await openMenu(page);
+  const button = page.getByTestId(ids.tagsOpen);
+  const gap = async () =>
+    (await page.getByTestId(ids.tagsMenu).boundingBox())!.y - (await button.boundingBox())!.y;
+  const before = await gap();
+  const top = (await button.boundingBox())!.y;
+
+  await row(page, 'design').click();
+  await expect(page.getByTestId(ids.filterNote)).toBeVisible();
+  await row(page, 'mobile').click();
+
+  // The note wrapped the toolbar, so the button moved down; the menu moved with it.
+  expect((await button.boundingBox())!.y).toBeGreaterThan(top);
+  expect(await gap()).toBe(before);
 });

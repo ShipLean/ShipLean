@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { BoardViewDto } from '@shiplean/core/api/views';
 import { BoardHarness } from '../ct/BoardHarness';
 import { stubBoard } from '../ct/stubApi';
+import { storiesBoard } from '../ct/fixtures';
 import { taggedFeatures } from '../ct/taggedBoard';
 import { boardTestIds as ids } from '../testIds';
 
@@ -179,4 +180,32 @@ test('TagsSwitch_WhenTypesDisagree_ShouldBeTickedAndEachCardFollowItsTypeUntilUs
   await expect(page.getByTestId(ids.displayTags)).toBeChecked();
   await expect(tagsOf(bug.key)).toHaveCount(1);
   await expect(tagsOf(story.key)).toHaveCount(1);
+});
+
+test('TagsSwitch_WhenBesideSwimlanes_ShouldTickInTheAccentAndReadInFullInk', async ({
+  mount,
+  page,
+}) => {
+  await stubBoard(page, storiesBoard());
+  await mount(<BoardHarness />, at('stories'));
+  const tags = page.getByTestId(ids.displayTags);
+  const lanes = page.getByTestId(ids.lanesToggle);
+  await expect(tags).toBeVisible();
+  await expect(lanes).toBeVisible();
+
+  const accent = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-signal)';
+    document.body.appendChild(probe);
+    return getComputedStyle(probe).color;
+  });
+  const read = (id: typeof tags) =>
+    id.evaluate((el) => ({
+      accent: getComputedStyle(el).accentColor,
+      ink: getComputedStyle(el.closest('label')!).color,
+    }));
+  const [tagsLook, lanesLook] = [await read(tags), await read(lanes)];
+  expect(tagsLook.accent).toBe(accent);
+  expect(lanesLook.accent).toBe(accent);
+  expect(lanesLook.ink).toBe(tagsLook.ink);
 });
