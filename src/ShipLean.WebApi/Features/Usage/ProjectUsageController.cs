@@ -60,6 +60,26 @@ public sealed class ProjectUsageController(BacklogSorts sorts, TimelineUsage tim
         return NoContent();
     }
 
+    [HttpPost("board-tag-filtered")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    public async Task<NoContentResult> BoardTagFiltered(Guid id, BoardTagFilteredDto request, CancellationToken cancellationToken)
+    {
+        await boardFilter.TagFilteredAsync(id, request, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("board-tags-displayed")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    public async Task<NoContentResult> BoardTagsDisplayed(Guid id, BoardTagsDisplayedDto request, CancellationToken cancellationToken)
+    {
+        await boardFilter.TagsDisplayedAsync(id, request, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("inspection-metrics-viewed")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]

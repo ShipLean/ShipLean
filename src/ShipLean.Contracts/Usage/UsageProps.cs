@@ -23,7 +23,7 @@ public static class UsageProps
     // The Health a board was filtered to, on board.health_filtered: onTrack, atRisk, blocked, none (Not set) or any (the filter cleared).
     public const string Health = "health";
 
-    // The board a Filter control was opened on, on board.filter_opened: features, stories or epics.
+    // The board a Filter control was opened on, on board.filter_opened, a tag filter started on, on board.tag_filtered, or the Display tags checkbox changed on, on board.tags_displayed: features, stories or epics.
     public const string Level = "level";
 
     // The backlog mode (list, planning or tree) on screen.viewed for a backlog screen, so a mode's views compare with the page's.
@@ -52,7 +52,7 @@ public static class UsageProps
     // ritual.run_started when the run was skipped or blocked: the reason in camelCase (stillRunning, noConnection and so on).
     public const string Reason = "reason";
 
-    // Where a Feature timeline was opened from, on timeline.opened: "feature" (Open timeline on the Feature page) or "link".
+    // Where a Feature timeline was opened from, on timeline.opened: "feature" (Open timeline on the Feature page) or "link". On board.tag_filtered, where a tag filter started: "menu" (the Tags menu) or "card" (a click on a card's tag).
     public const string From = "from";
 
     // Where a time zone came from, on profile.time_zone_set: "browser" (the first-load capture) or "profile". Not "source":
@@ -81,7 +81,7 @@ public static class UsageProps
     // Why an agent session ended, on agent_session.finished: one of AgentEndReasons.
     public const string EndReason = "end_reason";
 
-    // Whether the switch was turned on, on meetings.setting_changed: true (Meetings turned on) or false (turned off).
+    // Whether the switch was turned on, on meetings.setting_changed: true (Meetings turned on) or false (turned off). On board.tags_displayed, what the Display tags checkbox became.
     public const string Enabled = "enabled";
 
     // Whether a file was uploaded as a screen mock-up, on attachment.added from the web: true or false.
