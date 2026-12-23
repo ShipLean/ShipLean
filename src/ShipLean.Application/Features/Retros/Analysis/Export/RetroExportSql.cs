@@ -64,6 +64,7 @@ internal static class RetroExportSql
         ORDER BY itemId, rn
         """;
 
+    // The project's open action items, and those of another project the caller is in that hold a live point of this one (C9). One row per item.
     public const string OpenActions = """
         SELECT w.key, w.title, st.name AS state, ra.fix_type AS fixType, t.name AS theme,
                (SELECT count(*)::int FROM retro_action_point rap WHERE rap.work_item_id = ra.work_item_id AND rap.archived_at IS NULL) AS pointCount
@@ -71,7 +72,14 @@ internal static class RetroExportSql
         JOIN work_item w ON w.id = ra.work_item_id
         JOIN state st ON st.id = w.state_id
         LEFT JOIN retro_theme t ON t.id = ra.theme_id
-        WHERE ra.project_id = @projectId AND st.category NOT IN ('completed', 'removed')
+        WHERE st.category NOT IN ('completed', 'removed')
+          AND (ra.project_id = @projectId
+               OR (EXISTS (SELECT 1 FROM project_member m WHERE m.project_id = ra.project_id AND m.user_id = @userId AND m.archived_at IS NULL)
+                   AND EXISTS (SELECT 1 FROM retro_action_point rap
+                               JOIN retro_point p ON p.id = rap.point_id
+                               JOIN retrospective r ON r.id = p.retrospective_id
+                               WHERE rap.work_item_id = ra.work_item_id AND rap.archived_at IS NULL AND p.archived_at IS NULL
+                                 AND r.project_id = @projectId AND r.archived_at IS NULL)))
         ORDER BY w.created_at
         """;
 
