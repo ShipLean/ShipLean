@@ -2,12 +2,14 @@ import type { ReactNode } from 'react';
 import { postBoardHealthFiltered } from '@shiplean/core/api/usageApi';
 import type { Level } from '../../../routes';
 import { useProjectMembers, useProjectSprints } from '../../workItem/workItemApi';
+import type { BoardViewDto } from '@shiplean/core/api/views';
 import type { BoardFilterQuery } from '../boardApi';
 import { EpicFilter } from './EpicFilter';
 import { HealthFilter } from './HealthFilter';
 import { KeywordInput } from './KeywordInput';
 import { PeopleFilter } from './PeopleFilter';
 import { SprintFilter } from './SprintFilter';
+import { TagsFilter } from './tags/TagsFilter';
 import { toggled } from './filterQuery';
 import { useEpicOptions } from './useEpicOptions';
 
@@ -28,6 +30,7 @@ function Labelled({ label, children }: { label: string | null; children: ReactNo
 export function BoardFilterFields({
   projectId,
   level,
+  board,
   filter,
   onChange,
   keywordKey,
@@ -37,6 +40,7 @@ export function BoardFilterFields({
 }: {
   projectId: string;
   level: Level;
+  board: Pick<BoardViewDto, 'tags' | 'untaggedCount' | 'columns'>;
   filter: BoardFilterQuery;
   onChange: (filter: BoardFilterQuery) => void;
   /** Remounts the keyword box (a cleared filter empties it). */
@@ -61,6 +65,14 @@ export function BoardFilterFields({
           onChange={(q) => onChange({ ...filter, q: q === '' ? undefined : q })}
         />
       </Labelled>
+      <TagsFilter
+        projectId={projectId}
+        level={level}
+        board={board}
+        filter={filter}
+        onChange={onChange}
+        inSheet={labelled}
+      />
       {level === 'stories' ? (
         <>
           <Labelled label={label('People')}>

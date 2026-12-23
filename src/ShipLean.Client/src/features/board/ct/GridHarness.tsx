@@ -12,6 +12,7 @@ export function GridHarness({
   flashes = 0,
   level = 'stories',
   flashing = [],
+  tags,
 }: {
   view: BoardViewDto;
   compact?: boolean;
@@ -19,6 +20,8 @@ export function GridHarness({
   level?: Level;
   /** Ids of the cards flashing. */
   flashing?: string[];
+  /** Display tags, the picked tags (a list: a Set does not survive `mount`) and the click on a tag; by default never chosen, none picked, plain text. */
+  tags?: { shown?: boolean | null; picked?: string[]; onClick?: (name: string) => void };
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const context: BoardContext = {
@@ -29,6 +32,11 @@ export function GridHarness({
     compact,
     settings: view,
     flashing: new Set(flashing),
+    tags: {
+      shown: tags?.shown ?? null,
+      picked: new Set((tags?.picked ?? []).map((name) => name.toLowerCase())),
+      onClick: tags?.onClick,
+    },
     onExpand: (cursor) => setExpanded((all) => [...all, cursor]),
   };
   return (

@@ -5,7 +5,8 @@ import { ChildList } from '../children/ChildList';
 import { ChildListContext, type ChildListHost } from '../children/ChildListContext';
 import { useChildList } from '../children/useChildList';
 import { useBoard, type BoardFilterQuery } from '../boardApi';
-import { useCardDensity } from '../lanes/boardPreferences';
+import { useTagClick } from '../tags/useTagClick';
+import { useCardDensity, useTagDisplay } from '../lanes/boardPreferences';
 import { boardTestIds as ids } from '../testIds';
 import { BoardGrid } from './BoardGrid';
 import type { BoardContext } from './boardContext';
@@ -25,7 +26,16 @@ export function LoadedBoard({
   boardId: string;
 }) {
   const { compact, setCompact } = useCardDensity(boardId);
+  const tagDisplay = useTagDisplay(boardId);
   const [filter, setFilter] = useState<BoardFilterQuery>({});
+  const [filterOpen, setFilterOpen] = useState(false);
+  const onTagClick = useTagClick({
+    projectId: project.id,
+    level,
+    filter,
+    onFilter: setFilter,
+    onOpenFilter: () => setFilterOpen(true),
+  });
   const [older, setOlder] = useState<string[]>([]);
   const { view, settingsChanges } = useBoard(project.id, boardId, { ...filter, older });
   const flashing = useTeammateMoves(project.id, view.data);
@@ -52,6 +62,11 @@ export function LoadedBoard({
     compact,
     settings: board,
     flashing,
+    tags: {
+      shown: tagDisplay.shown,
+      picked: new Set((filter.tag ?? []).map((name) => name.toLowerCase())),
+      onClick: onTagClick,
+    },
     onRollupClick: childList.openFor,
     onExpand: (cursor) =>
       setOlder((cursors) => (cursors.includes(cursor) ? cursors : [...cursors, cursor])),
@@ -77,6 +92,8 @@ export function LoadedBoard({
         onCompact={setCompact}
         filter={filter}
         onFilter={setFilter}
+        filterOpen={filterOpen}
+        onFilterOpen={setFilterOpen}
       />
       {/* At touch the document scrolls, and the column pager bleeds to the screen edges (K5), so nothing here clips. */}
       <div className="min-h-0 flex-1 overflow-auto bg-canvas touch:overflow-visible">
