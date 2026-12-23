@@ -122,10 +122,18 @@ export function taggedFeatures(): BoardViewDto {
 export function filteredByTags(base: BoardViewDto, search: URLSearchParams): BoardViewDto {
   const wanted = search.getAll('tag').filter((name) => name.trim() !== '');
   const untagged = search.get('untagged') === 'true';
-  if (wanted.length === 0 && !untagged) return base;
+  const text = (search.get('q') ?? '').trim().toLowerCase();
+  if (wanted.length === 0 && !untagged && text === '') return base;
   const all = search.get('match')?.toLowerCase() === 'all';
   const lower = wanted.map((name) => name.toLowerCase());
   const shows = (one: CardDto) => {
+    // The keyword is on the key or the title, and the tags narrow it further, as the server does.
+    const named =
+      text === '' || one.key.toLowerCase().includes(text) || one.title.toLowerCase().includes(text);
+    return named && showsTags(one);
+  };
+  const showsTags = (one: CardDto) => {
+    if (wanted.length === 0 && !untagged) return true;
     const have = new Set(one.tags.map((tag) => tag.name.toLowerCase()));
     if (wanted.length === 0) return have.size === 0;
     if (all) return lower.every((name) => have.has(name));

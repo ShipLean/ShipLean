@@ -49,7 +49,7 @@ export function LanesSwitch({
         className={
           onPicked
             ? `${actionSheetRowClass} flex-row-reverse gap-3 text-ink`
-            : 'inline-flex items-center gap-1.5 text-ink'
+            : 'ml-2 inline-flex items-center gap-1.5 text-ink'
         }
       >
         <input

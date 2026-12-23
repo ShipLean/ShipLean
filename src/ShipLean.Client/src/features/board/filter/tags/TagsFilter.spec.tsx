@@ -411,7 +411,13 @@ test('TagsFilter_WhenTheNoteWrapsTheToolbarWithTheMenuOpen_ShouldFollowTheButton
 }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await serve(page);
-  await mount(<BoardHarness level="features" />, features);
+  // A board narrower than the window (the side navigation takes room), so the note wraps the toolbar.
+  await mount(
+    <div style={{ width: 860 }}>
+      <BoardHarness level="features" />
+    </div>,
+    features,
+  );
   await openMenu(page);
   const button = page.getByTestId(ids.tagsOpen);
   const gap = async () =>

@@ -39,6 +39,8 @@ public class BoardTagsJourneyTests : SeededAcceptanceTest
         await Expect(board.Card("SHIP-129")).ToBeVisibleAsync();
         await Expect(board.Card("SHIP-118")).ToHaveCountAsync(0);
         await Expect(board.Card("SHIP-151")).ToHaveCountAsync(0);
+        await Expect(board.Card("SHIP-153")).ToHaveCountAsync(0);
+        await Expect(Page.GetByTestId(BoardTestIds.Card)).ToHaveCountAsync(1);
 
         await address.ReloadAsync();
 
