@@ -129,6 +129,7 @@ public static class BoardTestIds
     public const string TagsEmpty = "board-tags-empty";
     public const string TagsCount = "board-tags-count";
     public const string TagsClear = "board-tags-clear";
+    public const string TagsLabel = "board-tags-label";
     public const string NoMatch = "board-no-match";
     public const string NoMatchClear = "board-no-match-clear";
     public const string LoadFailedClear = "board-load-failed-clear";
