@@ -1,11 +1,9 @@
-import { expect, test } from '@playwright/experimental-ct-react';
-import { AppRoutes } from '../../AppRoutes';
+import { expect } from '@playwright/experimental-ct-react';
 import { stubBoard } from '../../features/board/ct/stubApi';
 import { filteredByTags, taggedFeatures } from '../../features/board/ct/taggedBoard';
 import { boardTestIds as ids } from '../../features/board/testIds';
-import { realtimeTestIds } from '../../features/realtime/testIds';
 import { stubShell } from './shellStub';
-import { pageShots, type Page, type PageShot } from './shoot';
+import { pageShots, type Page } from './shoot';
 
 // The nine states of the board tags design (SHIP-2838) as whole pages at 1440px: tags on, tags off, Compact, the Tags menu
 // on Any and on All, a tag clicked on a card, and no match. Every state is asserted before its picture is taken, so none
@@ -35,8 +33,18 @@ const openMenu = async (page: Page) => {
   await expect(page.getByTestId(ids.tagsMenu)).toBeVisible();
 };
 
-// Tags off and Compact are shown in light only: they add no colour of their own, so light is enough.
-const LIGHT_ONLY: PageShot[] = [
+pageShots([
+  {
+    name: 'board-tags-on',
+    route,
+    shell: true,
+    arrange: arrangeWith(),
+    ready,
+    act: async (page) => {
+      await expect(page.getByTestId(ids.displayTags)).toBeChecked();
+      await expect(page.getByTestId(ids.cardTag).first()).toBeVisible();
+    },
+  },
   {
     name: 'board-tags-off',
     route,
@@ -58,37 +66,6 @@ const LIGHT_ONLY: PageShot[] = [
       await expect(cards(page).first()).toHaveAttribute('data-compact', 'true');
       await expect(page.getByTestId(ids.displayTags)).toBeDisabled();
       await expect(page.getByTestId(ids.cardTag)).toHaveCount(0);
-    },
-  },
-];
-
-for (const shot of LIGHT_ONLY) {
-  test(`Page_WhenOpened_ShouldMatchItsScreenshot_${shot.name}_light`, async ({ mount, page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-    await shot.arrange(page);
-    await mount(<AppRoutes />, { hooksConfig: { route: shot.route } });
-    await shot.ready(page);
-    await shot.act?.(page);
-    const liveDot = page.getByTestId(realtimeTestIds.liveDot);
-    await expect(liveDot).toHaveAttribute('data-state', 'offline');
-    await expect(page).toHaveScreenshot(`${shot.name}.light.png`, {
-      animations: 'disabled',
-      mask: [liveDot],
-    });
-  });
-}
-
-pageShots([
-  {
-    name: 'board-tags-on',
-    route,
-    shell: true,
-    arrange: arrangeWith(),
-    ready,
-    act: async (page) => {
-      await expect(page.getByTestId(ids.displayTags)).toBeChecked();
-      await expect(page.getByTestId(ids.cardTag).first()).toBeVisible();
     },
   },
   {
