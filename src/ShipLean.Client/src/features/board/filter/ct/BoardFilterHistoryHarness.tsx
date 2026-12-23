@@ -7,7 +7,7 @@ import { filterHistoryIds } from './filterHistoryIds';
 // to another page, the browser's Back, and the state on the current entry.
 export function BoardFilterHistoryHarness() {
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const { state, pathname } = useLocation();
   return (
     <>
       <button
@@ -33,7 +33,8 @@ export function BoardFilterHistoryHarness() {
       </button>
       <output data-testid={filterHistoryIds.state}>{JSON.stringify(state)}</output>
       <LocationProbe />
-      <BoardHarness />
+      {/* The board is drawn only under /p/, so another page unmounts it and Back mounts a fresh one. */}
+      {pathname.startsWith('/p/') ? <BoardHarness /> : null}
     </>
   );
 }

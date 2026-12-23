@@ -96,6 +96,14 @@ describe('filterAddress', () => {
     expect(read('health=none', 'features')).toEqual({ health: 'none' });
   });
 
+  it('keeps the first spelling of a tag listed twice in different case', () => {
+    expect(read('tag=old&tag=OLD&tag=Other&tag=old', 'stories').tag).toEqual(['old', 'Other']);
+  });
+
+  it('trims each tag, and treats tags that differ only in spaces and case as one', () => {
+    expect(read('tag=+Mobile+&tag=mobile', 'stories').tag).toEqual(['Mobile']);
+  });
+
   it('drops blank values', () => {
     expect(read('q=+&assignee=&assignee=u1&sprint=%20&tag=&tag=+&tag=A', 'stories')).toEqual({
       assignee: ['u1'],

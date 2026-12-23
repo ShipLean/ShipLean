@@ -32,6 +32,15 @@ export function readFilter(params: URLSearchParams, level: Level): BoardFilterQu
     const values = filled(params.getAll(name));
     return values.length === 0 ? undefined : values;
   };
+  // Upper and lower case are one tag and the server matches trimmed names: the first spelling of each stays.
+  const tags = () => {
+    const seen = new Set<string>();
+    const names = filled(params.getAll('tag').map((name) => name.trim())).filter((name) => {
+      const key = name.toLowerCase();
+      return !seen.has(key) && seen.add(key);
+    });
+    return names.length === 0 ? undefined : names;
+  };
   const q = one('q')?.trim();
   if (q) filter.q = q;
   const assignee = level === 'stories' ? many('assignee') : undefined;
@@ -44,7 +53,7 @@ export function readFilter(params: URLSearchParams, level: Level): BoardFilterQu
   if (epic) filter.epic = epic;
   const health = level === 'features' ? one('health') : undefined;
   if (health !== undefined && isHealth(health)) filter.health = health;
-  const tag = many('tag');
+  const tag = tags();
   if (tag) filter.tag = tag;
   const all = params.get('match')?.toLowerCase() === 'all';
   if (all) filter.tagMatch = 'all';

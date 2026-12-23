@@ -192,7 +192,10 @@ test('Board_WhenTwoFiltersChangeInOneTick_ShouldKeepBoth', async ({ mount, page 
   await expect.poll(() => server.reads.at(-1)).toBe('?assignee=u-tom&assignee=u-mei');
 });
 
-test('Board_WhenAPersonIsPickedAsTheTypingPauseEnds_ShouldKeepBoth', async ({ mount, page }) => {
+test('Board_WhenAPersonIsPickedBeforeTheTypingPauseEnds_ShouldKeepBoth', async ({
+  mount,
+  page,
+}) => {
   await page.clock.install();
   const server = await stubBoard(page, storiesBoard(), { members: [TOM, MEI] });
   await mount(
@@ -261,10 +264,14 @@ test('Board_WhenComingBackFromAnotherPage_ShouldShowTheSameCards', async ({ moun
 
   await page.getByTestId(hids.elsewhere).click();
   await expect(page.getByTestId(ids.locationProbe)).toHaveText('/elsewhere');
+  await expect(page.getByTestId(ids.view)).toHaveCount(0);
+  const reads = server.reads.length;
   await page.getByTestId(hids.back).click();
 
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=abc&tag=Mobile`);
-  await expect.poll(() => server.reads.at(-1)).toBe('?q=abc&tag=Mobile');
+  // A board mounted anew read the address.
+  await expect.poll(() => server.reads.length).toBeGreaterThan(reads);
+  expect(server.reads.at(-1)).toBe('?q=abc&tag=Mobile');
   await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter (2)');
 });
 
