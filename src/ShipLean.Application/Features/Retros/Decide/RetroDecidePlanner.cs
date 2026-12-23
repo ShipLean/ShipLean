@@ -16,10 +16,10 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
 
     public async Task<DecideOutcome> PreviewAsync(Guid projectId, DecidePlan request, CancellationToken cancellationToken)
     {
-        RequireOwnProject(projectId, request.ActionsProjectId);
+        var actionsProjectId = request.ActionsProjectId ?? projectId;
         var points = await reader.PointsAsync(projectId, request.Scope, cancellationToken);
         Validate(request, points);
-        var open = await reader.OpenActionsAsync(projectId, cancellationToken);
+        var open = await reader.OpenActionsAsync(actionsProjectId, cancellationToken);
         var skipped = new Skips();
         var themeOf = request.Themes.ToDictionary(theme => theme.PointId, theme => theme.Theme);
 
@@ -39,7 +39,7 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
             kept.ForEach(id => handled.Add(id));
             if (action.Existing is { } existingId)
             {
-                var existing = await reader.LiveActionAsync(projectId, existingId, cancellationToken)
+                var existing = await reader.LiveActionAsync(actionsProjectId, existingId, cancellationToken)
                     ?? throw ApiException.Validation("That is not a live action item raised from a retro.", $"actions[{index}].existing");
                 planActions.Add(action with { PointIds = kept });
                 add.Add(new DecideAddLine(existing.Key, kept.Count) { Body = action.Body });
@@ -47,7 +47,10 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
             }
 
             // The plan seals the theme the preview shows, so apply does not work it out again from points that may have changed.
-            var theme = action.Theme ?? Commonest(kept.Select(id => themeOf.TryGetValue(id, out var given) && !points[id].ThemeByPerson ? given : points[id].ThemeName));
+            // A theme belongs to the points' project, so an action item in another one has none.
+            var theme = actionsProjectId == projectId
+                ? action.Theme ?? Commonest(kept.Select(id => themeOf.TryGetValue(id, out var given) && !points[id].ThemeByPerson ? given : points[id].ThemeName))
+                : null;
             planActions.Add(action with { PointIds = kept, Theme = theme });
             create.Add(new DecideCreateLine(action.Title.Trim(), action.FixType, theme, kept.Count, RetroDuplicates.Find(action.Title, open)) { Body = action.Body });
         }
@@ -95,7 +98,6 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
 
     public async Task<DecideApplyResult> ApplyWithResultsAsync(Guid projectId, DecidePlan plan, RetroActor actor, CancellationToken cancellationToken)
     {
-        RequireOwnProject(projectId, plan.ActionsProjectId);
         var points = await reader.PointsAsync(projectId, plan.Scope, cancellationToken);
         var skipped = new Skips();
         var themed = 0;
@@ -250,15 +252,6 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
         }
     }
 
-    // TODO: action items can only go to the scope's own project; replace with the cross-project writes.
-    private static void RequireOwnProject(Guid projectId, Guid? actionsProjectId)
-    {
-        if (actionsProjectId is { } other && other != projectId)
-        {
-            throw ApiException.Validation("Action items can't go to another project yet.", "actions_project");
-        }
-    }
-
     // The points still undecided, in the order given; the others go to skipped.
     private async Task ApplyActionAsync(
         Guid projectId, Guid actionsProjectId, DecidePlanAction action, List<Guid> kept, RetroActor actor, Skips skipped,
@@ -266,7 +259,7 @@ internal sealed class RetroDecidePlanner(DecideScopeReader reader, IRetroDecisio
     {
         if (action.Existing is { } existingId)
         {
-            var existing = await reader.LiveActionAsync(projectId, existingId, cancellationToken);
+            var existing = await reader.LiveActionAsync(actionsProjectId, existingId, cancellationToken);
             if (existing is null)
             {
                 kept.ForEach(id => skipped.Add(id, ActionNotLive));

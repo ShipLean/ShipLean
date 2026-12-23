@@ -46,7 +46,7 @@ internal sealed class DecideScopeReader(NpgsqlDataSource dataSource)
                 cancellationToken: cancellationToken))];
     }
 
-    // Live, as AddPointsAsync means it: a retro action of the project whose state is not Removed.
+    // Live, as AddPointsAsync means it: an action item of the project, or one with a retro_action row, whose state is not Removed.
     public async Task<DecideOpenAction?> LiveActionAsync(Guid projectId, Guid workItemId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -54,8 +54,8 @@ internal sealed class DecideScopeReader(NpgsqlDataSource dataSource)
             new CommandDefinition(
                 """
                 SELECT w.id, w.key, w.title, st.name AS state
-                FROM retro_action ra JOIN work_item w ON w.id = ra.work_item_id JOIN state st ON st.id = w.state_id
-                WHERE ra.project_id = @projectId AND ra.work_item_id = @workItemId AND st.category <> 'removed'
+                FROM work_item w JOIN state st ON st.id = w.state_id LEFT JOIN retro_action ra ON ra.work_item_id = w.id
+                WHERE w.project_id = @projectId AND w.id = @workItemId AND (w.type = 'action' OR ra.work_item_id IS NOT NULL) AND st.category <> 'removed'
                 """,
                 new { projectId, workItemId },
                 cancellationToken: cancellationToken));

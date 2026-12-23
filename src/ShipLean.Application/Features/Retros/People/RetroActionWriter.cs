@@ -15,6 +15,7 @@ namespace ShipLean.Application.Features.Retros.People;
 // Action items over retro points (K5). The item is made by the work item store (its first Proposed state, no sprint, no parent) and
 // linked to its points by join rows; a point whose earlier action item was Removed is taken over by archiving that join row.
 // The unique index on live join rows is the guard against two writes racing for one point.
+// The points may be of another project than the item: the item then has no theme and no raised sprint, which are the points' project's.
 internal sealed class RetroActionWriter(NpgsqlDataSource dataSource, IWorkItemStore store, PickRetroThemer pick, RetroActionDetailReader details, IProjectEvents events)
 {
     private const string UniqueViolation = "23505";
@@ -49,8 +50,7 @@ internal sealed class RetroActionWriter(NpgsqlDataSource dataSource, IWorkItemSt
         {
             try
             {
-                var action = await LiveActionAsync(connection, transaction, workItemId, cancellationToken);
-                projectId = action.ProjectId;
+                projectId = await RowForPointsAsync(connection, transaction, workItemId, draft.FixType, cancellationToken);
                 var points = await RetroActionPoint.LoadAsync(connection, transaction, draft.PointsProjectId, draft.PointIds, true, cancellationToken);
                 var previous = RetroActionPoint.RequireOpen(points);
                 var position = await connection.QuerySingleAsync<int>(
@@ -64,7 +64,7 @@ internal sealed class RetroActionWriter(NpgsqlDataSource dataSource, IWorkItemSt
             }
         }
 
-        return await PublishedAsync(projectId, workItemId, cancellationToken);
+        return await PublishedAsync(projectId, draft.PointsProjectId, workItemId, cancellationToken);
     }
 
     // One transaction too. The theme name is resolved first, on the pick themer's own connection, as MoveThemeAsync does;
@@ -92,7 +92,7 @@ internal sealed class RetroActionWriter(NpgsqlDataSource dataSource, IWorkItemSt
             await transaction.CommitAsync(cancellationToken);
         }
 
-        return await PublishedAsync(projectId, workItemId, cancellationToken);
+        return await PublishedAsync(projectId, projectId, workItemId, cancellationToken);
     }
 
     // What a new action item is created with, all in its first revision: the tier's priority and tag, and the body's description and criteria.
@@ -117,8 +117,9 @@ internal sealed class RetroActionWriter(NpgsqlDataSource dataSource, IWorkItemSt
         var (projectId, pointsProjectId, request, body) = draft;
         var fixType = request.FixType;
         var pointIds = request.PointIds;
-        var themeId = request.ThemeId;
-        var themeName = request.ThemeName;
+        var sameProject = projectId == pointsProjectId;
+        var themeId = sameProject ? request.ThemeId : null;
+        var themeName = sameProject ? request.ThemeName : null;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         IReadOnlyList<RetroActionPoint> points;
         IReadOnlyDictionary<Guid, Guid> previous;
@@ -135,27 +136,30 @@ internal sealed class RetroActionWriter(NpgsqlDataSource dataSource, IWorkItemSt
         }
 
         var chosen = await ResolveThemeAsync(projectId, themeId, themeName, cancellationToken);
-        var theme = chosen ?? Commonest(points);
+        var theme = chosen ?? (sameProject ? Commonest(points) : null);
         var outcome = await store.CreateAsync(new WorkItemCreate(projectId, WorkItemTypeId.Action, request.Title.Trim(), null, null, Changes(fixType, body)), WriteOptions.User, cancellationToken);
         var created = outcome.Written ?? throw ApiException.Internal();
 
+        var linked = false;
         try
         {
             await LinkAsync(connection, projectId, pointsProjectId, created.Id, theme, chosen, fixType, points, pointIds, previous, cancellationToken);
-        }
-        catch (ApiException)
-        {
-            // The item made here has no link, so it is removed rather than left loose.
-            await store.RemoveAsync(created.Id, created.Revision, cancellationToken);
-            throw;
+            linked = true;
         }
         catch (PostgresException exception) when (exception.SqlState == UniqueViolation)
         {
-            await store.RemoveAsync(created.Id, created.Revision, cancellationToken);
             throw ApiException.Conflict(AlreadyDecided);
         }
+        finally
+        {
+            // However linking failed, a cancellation too, the item made here has no link, so it is removed rather than left loose.
+            if (!linked)
+            {
+                await store.RemoveAsync(created.Id, created.Revision, CancellationToken.None);
+            }
+        }
 
-        return await PublishedAsync(projectId, created.Id, cancellationToken);
+        return await PublishedAsync(projectId, pointsProjectId, created.Id, cancellationToken);
     }
 
     // One transaction: the action row (point_id stays null, K1), then each point's link, archiving the Removed item's join row first.
@@ -171,7 +175,8 @@ internal sealed class RetroActionWriter(NpgsqlDataSource dataSource, IWorkItemSt
 
         // Locks the points, so a Not needed made since the check is seen here as a conflict.
         RetroActionPoint.RequireOpen(await RetroActionPoint.LoadAsync(connection, transaction, pointsProjectId, pointIds, true, cancellationToken));
-        var raisedSprint = points.Select(point => point.SprintId).FirstOrDefault(sprint => sprint is not null);
+        // A sprint belongs to the points' project, so an item in another one was raised in none.
+        var raisedSprint = projectId == pointsProjectId ? points.Select(point => point.SprintId).FirstOrDefault(sprint => sprint is not null) : null;
         await connection.ExecuteAsync(new CommandDefinition(
             "INSERT INTO retro_action (work_item_id, project_id, theme_id, raised_sprint_id, fix_type) VALUES (@workItemId, @projectId, @themeId, @raisedSprint, @fixType)",
             new { workItemId, projectId, themeId, raisedSprint, fixType = FixTypeText(fixType) },
@@ -212,12 +217,25 @@ internal sealed class RetroActionWriter(NpgsqlDataSource dataSource, IWorkItemSt
         }
     }
 
-    private async Task<RetroActionDetailDto> PublishedAsync(Guid projectId, Guid workItemId, CancellationToken cancellationToken)
+    // One event for the item's project and, when the points written are of another, one for that. Each lists only the sprints and
+    // work items of its own project's points. Read from the links, not the detail, which leaves out what the viewer can't see.
+    private async Task<RetroActionDetailDto> PublishedAsync(Guid itemProjectId, Guid pointsProjectId, Guid workItemId, CancellationToken cancellationToken)
     {
         var detail = await details.LoadAsync(workItemId, cancellationToken);
-        var sprints = detail.Points.Select(point => point.Sprint?.Id).OfType<Guid>().Distinct().ToList();
-        var items = detail.Points.Select(point => point.WorkItem?.Id).OfType<Guid>().Distinct().ToList();
-        await events.PublishAsync(new RetroChanged(projectId, sprints, items));
+        IReadOnlyList<RetroActionPoint> linked;
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
+        {
+            linked = await RetroActionPoint.LinkedAsync(connection, workItemId, cancellationToken);
+        }
+
+        foreach (var projectId in new[] { itemProjectId, pointsProjectId }.Distinct())
+        {
+            var own = linked.Where(point => point.ProjectId == projectId).ToList();
+            var sprints = own.Select(point => point.SprintId).OfType<Guid>().Distinct().ToList();
+            var items = own.Select(point => point.WorkItemId).OfType<Guid>().Distinct().ToList();
+            await events.PublishAsync(new RetroChanged(projectId, sprints, items));
+        }
+
         return detail;
     }
 
@@ -247,30 +265,62 @@ internal sealed class RetroActionWriter(NpgsqlDataSource dataSource, IWorkItemSt
 
     private static string? FixTypeText(RetroFixType? fixType) => fixType?.ToString().ToLowerInvariant();
 
-    // The action item must exist (not_found) and be a retro action that is not Removed (validation, field workItemId).
+    // For an update: a retro action that is not Removed, with its retro_action row locked.
     private static async Task<ActionRow> LiveActionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid workItemId, CancellationToken cancellationToken)
     {
+        var item = await ItemAsync(connection, transaction, workItemId, cancellationToken);
+        if (!item.HasRow || item.StateCategory == "removed")
+        {
+            throw NotAnAction();
+        }
+
+        return new ActionRow(item.ProjectId, await LockRowAsync(connection, transaction, workItemId, cancellationToken));
+    }
+
+    // For adding points: an action item made by hand is taken too, and gets its retro_action row here. Returns the item's project.
+    private static async Task<Guid> RowForPointsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid workItemId, RetroFixType? fixType, CancellationToken cancellationToken)
+    {
+        var item = await ItemAsync(connection, transaction, workItemId, cancellationToken);
+        if (item.StateCategory == "removed" || (!item.HasRow && item.Type != "action"))
+        {
+            throw NotAnAction();
+        }
+
+        if (!item.HasRow)
+        {
+            // Two first additions can both get here; the second waits for the first's row and leaves it as it is.
+            await connection.ExecuteAsync(new CommandDefinition(
+                "INSERT INTO retro_action (work_item_id, project_id, fix_type) VALUES (@workItemId, @projectId, @fixType) ON CONFLICT (work_item_id) DO NOTHING",
+                new { workItemId, projectId = item.ProjectId, fixType = FixTypeText(fixType) },
+                transaction,
+                cancellationToken: cancellationToken));
+        }
+
+        await LockRowAsync(connection, transaction, workItemId, cancellationToken);
+        return item.ProjectId;
+    }
+
+    // The work item must exist (not_found). It is locked against a change of state until the write commits.
+    private static async Task<ItemRow> ItemAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid workItemId, CancellationToken cancellationToken)
+    {
         const string sql = """
-            SELECT w.project_id AS projectId, ra.fix_type AS fixType, st.category AS stateCategory, (ra.work_item_id IS NOT NULL) AS isAction
+            SELECT w.project_id AS projectId, w.type, st.category AS stateCategory, (ra.work_item_id IS NOT NULL) AS hasRow
             FROM work_item w JOIN state st ON st.id = w.state_id LEFT JOIN retro_action ra ON ra.work_item_id = w.id
             WHERE w.id = @workItemId
             FOR SHARE OF w
             """;
-        var row = await connection.QuerySingleOrDefaultAsync<ActionRow>(new CommandDefinition(sql, new { workItemId }, transaction, cancellationToken: cancellationToken))
+        return await connection.QuerySingleOrDefaultAsync<ItemRow>(new CommandDefinition(sql, new { workItemId }, transaction, cancellationToken: cancellationToken))
             ?? throw ApiException.NotFound("No action item with that id was found.");
-        if (!row.IsAction || row.StateCategory == "removed")
-        {
-            throw ApiException.Validation("That is not an action item raised from a retro.", "workItemId");
-        }
-
-        // The retro_action row is locked too, so two updates of one item queue and the second reads what the first wrote.
-        return await connection.QuerySingleAsync<ActionRow>(
-            new CommandDefinition(
-                "SELECT @projectId AS projectId, fix_type AS fixType, @stateCategory AS stateCategory, true AS isAction FROM retro_action WHERE work_item_id = @workItemId FOR UPDATE",
-                new { workItemId, projectId = row.ProjectId, stateCategory = row.StateCategory },
-                transaction,
-                cancellationToken: cancellationToken));
     }
 
-    private sealed record ActionRow(Guid ProjectId, string? FixType, string StateCategory, bool IsAction);
+    // The retro_action row is locked too, so two writes of one item queue and the second reads what the first wrote. Returns its fix type.
+    private static async Task<string?> LockRowAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid workItemId, CancellationToken cancellationToken)
+        => await connection.QuerySingleAsync<string?>(
+            new CommandDefinition("SELECT fix_type FROM retro_action WHERE work_item_id = @workItemId FOR UPDATE", new { workItemId }, transaction, cancellationToken: cancellationToken));
+
+    private static ApiException NotAnAction() => ApiException.Validation("That is not an action item raised from a retro.", "workItemId");
+
+    private sealed record ActionRow(Guid ProjectId, string? FixType);
+
+    private sealed record ItemRow(Guid ProjectId, string Type, string StateCategory, bool HasRow);
 }
