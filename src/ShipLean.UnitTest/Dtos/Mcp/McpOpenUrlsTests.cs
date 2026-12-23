@@ -10,6 +10,7 @@ public class McpOpenUrlsTests
 {
     private const string Base = "https://planner.example.com/";
     private static readonly Guid Sprint = Guid.Parse("00000004-0000-4000-8001-000000000019");
+    private static readonly Guid Ritual = Guid.Parse("0000000f-0000-4000-8001-000000000001");
 
     [Test]
     public void McpOpenUrls_ShouldMatchRoutesTs()
@@ -32,6 +33,8 @@ public class McpOpenUrlsTests
             ["featureBoard"] = McpOpenUrls.FeatureBoard(Base, "SHIP", "SHIP-141"),
             ["inspectionMetrics"] = McpOpenUrls.InspectionMetrics(Base, "SHIP"),
             ["waysOfWorking"] = McpOpenUrls.Prompts(Base, "SHIP"),
+            ["rituals"] = McpOpenUrls.Rituals(Base, "SHIP"),
+            ["ritual"] = McpOpenUrls.Ritual(Base, "SHIP", Ritual),
             ["workItemAttachment"] = McpOpenUrls.WorkItemAttachment(Base, "SHIP", "SHIP-141", Guid.Parse("00000004-0000-4000-8001-000000000020")),
         };
         var values = new Dictionary<string, string>
@@ -39,6 +42,7 @@ public class McpOpenUrlsTests
             [":key"] = "SHIP",
             [":itemKey"] = "SHIP-141",
             [":sprintId"] = Sprint.ToString(),
+            [":ritualId"] = Ritual.ToString(),
             [":attachmentId"] = "00000004-0000-4000-8001-000000000020",
         };
 

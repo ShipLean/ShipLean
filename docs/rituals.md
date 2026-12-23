@@ -46,6 +46,10 @@ New ritual takes:
 
 An empty Rituals page offers starters (Dependency check, Stale pull request sweep, Backlog tidy). A starter fills the form in for you to change.
 
+### From an agent
+
+A project admin can also ask an agent to create a ritual with the MCP tool `create_ritual` ([mcp.md](mcp.md)). The same people and the same limits apply as on the New ritual page: a member is `forbidden`, a project with Rituals off is `rituals_disabled`, and the name, prompt, schedule and connection go through the same checks. The agent sees a preview with the next runs first, and nothing is saved until it applies that preview. Scheduled runs act as the admin the agent works for. Editing, switching, Run now and replying to a run stay on the web.
+
 ### Picking a time
 
 You pick a time in your own time zone. ShipLean converts it to UTC with the offset your zone has at the moment you save, and stores one UTC cron. Daylight saving is ignored on purpose: the stored UTC time doesn't move when your clocks change.

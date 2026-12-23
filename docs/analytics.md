@@ -398,6 +398,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `meeting.duplicate_refused` |  | from SHIP-2418: Meetings.Add or `add_meeting` refused because another meeting of the project already has the external ID (an import that would have added a meeting twice); read next to `meeting.added` in the same weeks |
 | `meetings.setting_changed` |  | from SHIP-2339: the Meetings switch on the General settings tab (property `enabled`: `true` when turned on, `false` when turned off; read the on/off counts next to `meeting.added` in the same weeks) |
 | `ritual.saved` |  | `ActionUsageMap`, for create and edit; from SHIP-2676: a ritual saved; read it next to the weekly runs below |
+| `ritual.mcp_create_called` | `create_ritual` | (preview and apply; an applied create also self-emits `ritual.saved` with surface `mcp`) read creates by surface, `mcp` against `web`, week by week |
 | `ritual.switched` |  | `ActionUsageMap`; from SHIP-2676: a ritual switched on or off |
 | `ritual.run_opened` |  | `ActionUsageMap`, for `seen`; from SHIP-2676: an admin opened a run, which clears its mark; read it against the failed, stale and blocked runs of the same weeks |
 | `ritual.run_answered` |  | `ActionUsageMap`, for reply; from SHIP-2676: an admin answered a run's question; read it next to the runs that reached Needs input |
