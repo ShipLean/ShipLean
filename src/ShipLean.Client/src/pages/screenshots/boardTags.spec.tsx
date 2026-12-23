@@ -35,7 +35,7 @@ const openMenu = async (page: Page) => {
   await expect(page.getByTestId(ids.tagsMenu)).toBeVisible();
 };
 
-// Tags off and Compact are shown in light only: the design has no dark picture of them.
+// Tags off and Compact are shown in light only: they add no colour of their own, so light is enough.
 const LIGHT_ONLY: PageShot[] = [
   {
     name: 'board-tags-off',
@@ -152,12 +152,18 @@ pageShots([
     arrange: arrangeWith(),
     ready,
     act: async (page) => {
-      await page.getByTestId(ids.filterToggle).click();
-      await page.getByTestId(ids.filterKeyword).fill('zzzz');
+      await openMenu(page);
+      await row(page, 'design').click();
+      await expect(page.getByTestId(ids.tagsOpen)).toHaveText('Tags: design ▾');
+      await expect(cards(page)).toHaveCount(5);
+      await page.getByTestId(ids.filterKeyword).fill('phone');
+      await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter (2)');
+      await page.getByTestId(ids.tagsOpen).click();
+      await expect(page.getByTestId(ids.tagsMenu)).toHaveCount(0);
+      await expect(page.getByTestId(ids.tagsOpen)).toHaveText('Tags: design ▾');
+      await expect(cards(page)).toHaveCount(0);
       await expect(page.getByTestId(ids.noMatch)).toBeVisible();
       await expect(page.getByTestId(ids.noMatchClear)).toBeVisible();
-      await expect(cards(page)).toHaveCount(0);
-      await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter (1)');
     },
   },
 ]);
