@@ -206,9 +206,12 @@ test('Board_WhenAPersonIsPickedBeforeTheTypingPauseEnds_ShouldKeepBoth', async (
     at(''),
   );
   await page.getByTestId(ids.filterToggle).click();
+  // The people arrive after the board, and a paused clock would hold them back.
+  const tom = page.getByTestId(ids.filterPerson).filter({ hasText: 'Tom Okafor' });
+  await expect(tom).toBeVisible();
   await pauseClock(page);
   await page.getByTestId(ids.filterKeyword).pressSequentially('abc');
-  await page.getByTestId(ids.filterPerson).filter({ hasText: 'Tom Okafor' }).click({ force: true });
+  await tom.click({ force: true });
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?assignee=u-tom`);
   await page.clock.fastForward(250);
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=abc&assignee=u-tom`);
