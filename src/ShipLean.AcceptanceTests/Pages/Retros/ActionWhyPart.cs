@@ -13,5 +13,8 @@ public sealed class ActionWhyPart(IPage page)
 
     public ILocator LinkOf(string text) => PointOf(text).GetByTestId(RetrosTestIds.RetroActionWhyLink);
 
+    // How many points are in projects the viewer is not in; left out when there are none.
+    public ILocator Hidden => page.GetByTestId(RetrosTestIds.RetroActionWhyHidden);
+
     public ILocator Add => page.GetByTestId(RetrosTestIds.RetroActionWhyAdd);
 }
