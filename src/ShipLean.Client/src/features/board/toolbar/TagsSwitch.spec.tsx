@@ -109,6 +109,7 @@ for (const level of LEVELS) {
     const box = page.getByTestId(ids.displayTags);
     await expect(box).toBeDisabled();
     await expect(box).toBeChecked();
+    await expect(page.locator('label', { has: box })).toHaveCSS('opacity', '0.6');
     await expect(page.locator('label', { has: box })).toHaveAttribute(
       'title',
       'Compact cards don’t show tags. Switch to Full cards.',
@@ -126,24 +127,56 @@ for (const level of LEVELS) {
   });
 }
 
-test('TagsSwitch_WhenTypesDisagree_ShouldBeTickedAndEachCardFollowItsType', async ({
+// A Stories board where Stories hide tags and Bugs show them: each card follows its type until the box is used (D12).
+test('TagsSwitch_WhenTypesDisagree_ShouldBeTickedAndEachCardFollowItsTypeUntilUsed', async ({
   mount,
   page,
 }) => {
-  const base = boardAt('features', true);
+  const base = boardAt('stories', true);
   const field = base.cardFields[0];
-  await stubBoard(
-    page,
-    { ...base, cardFields: [{ ...field, type: 'story', showTags: false }, field] },
-    { level: 'features' },
-  );
-  await mount(<BoardHarness level="features" />, at('features'));
-  await expect(page.getByTestId(ids.displayTags)).toBeChecked();
-  await expect(page.getByTestId(ids.cardTag).first()).toBeVisible();
-});
-
-test('TagsSwitch_WhenNoTypeShowsTags_ShouldBeUnticked', async ({ mount, page }) => {
-  await stubBoard(page, boardAt('stories', false));
+  const tagged = (name: string) => [{ name, colour: null }];
+  let index = 0;
+  const view: BoardViewDto = {
+    ...base,
+    lanes: base.lanes.map((lane) => ({
+      ...lane,
+      cells: lane.cells.map((cell) => ({
+        ...cell,
+        cards: cell.cards.map((one) => {
+          index += 1;
+          if (index > 2) return one;
+          return index === 1
+            ? { ...one, type: { id: 'story', name: 'User Story' }, tags: tagged('alpha') }
+            : { ...one, type: { id: 'bug', name: 'Bug' }, tags: tagged('beta') };
+        }),
+      })),
+    })),
+    cardFields: [
+      { ...field, type: 'story', showTags: false },
+      { ...field, type: 'bug', showTags: true },
+    ],
+  };
+  const story = view.lanes[0].cells.flatMap((cell) => cell.cards)[0];
+  const bug = view.lanes[0].cells.flatMap((cell) => cell.cards)[1];
+  await stubBoard(page, view);
   await mount(<BoardHarness />, at('stories'));
+  const tagsOf = (key: string) =>
+    page
+      .getByTestId(ids.card)
+      .filter({ has: page.getByTestId(ids.cardKey).filter({ hasText: key }) })
+      .getByTestId(ids.cardTag);
+
+  await expect(page.getByTestId(ids.displayTags)).toBeChecked();
+  await expect(tagsOf(bug.key)).toHaveCount(1);
+  await expect(tagsOf(story.key)).toHaveCount(0);
+
+  await page.getByTestId(ids.displayTags).click();
   await expect(page.getByTestId(ids.displayTags)).not.toBeChecked();
+  await expect(tagsOf(bug.key)).toHaveCount(0);
+  await expect(tagsOf(story.key)).toHaveCount(0);
+
+  await page.getByTestId(ids.displayTags).click();
+  await expect(page.getByTestId(ids.displayTags)).toBeChecked();
+  await expect(tagsOf(bug.key)).toHaveCount(1);
+  await expect(tagsOf(story.key)).toHaveCount(1);
 });

@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/experimental-ct-react';
-import { ColumnPartsHarness } from '../ct/ColumnPartsHarness';
 import { GridHarness } from '../ct/GridHarness';
 import { column, storiesBoard } from '../ct/fixtures';
 import { boardTestIds as ids } from '../testIds';
@@ -84,10 +83,4 @@ test('ColumnHeaders_WhenOnlySomeHaveAStateLine_ShouldBeTheSameHeight', async ({ 
   const first = await headers.nth(0).boundingBox();
   const second = await headers.nth(1).boundingBox();
   expect(first!.height).toBeCloseTo(second!.height, 0);
-});
-
-// Keeps the harness import honest for the phone column page the touch specs draw.
-test('ColumnHeader_WhenDrawnOnItsOwn_ShouldShowTheName', async ({ mount, page }) => {
-  await mount(<ColumnPartsHarness part="header" />);
-  await expect(page.getByTestId(ids.columnName)).toBeVisible();
 });

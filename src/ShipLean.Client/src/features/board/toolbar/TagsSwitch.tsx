@@ -36,8 +36,8 @@ export function TagsSwitch({
       title={compact ? COMPACT_REASON : undefined}
       className={
         inSheet
-          ? `${actionSheetRowClass} flex-row-reverse gap-3 text-ink`
-          : `inline-flex items-center gap-1.5 ${compact ? 'text-ink-muted' : 'text-ink'}`
+          ? `${actionSheetRowClass} flex-row-reverse gap-3 ${compact ? 'text-ink-muted' : 'text-ink'}`
+          : `inline-flex items-center gap-1.5 text-ink ${compact ? 'opacity-60' : ''}`
       }
     >
       <input

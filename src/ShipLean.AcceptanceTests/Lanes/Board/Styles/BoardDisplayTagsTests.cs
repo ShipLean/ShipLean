@@ -33,20 +33,26 @@ public class BoardDisplayTagsTests : SeededAcceptanceTest
     {
         var board = new BoardScreen(Page);
         var tags = new BoardTagDisplay(Page);
-        await board.OpenAsync("SHIP", "stories");
-        await Expect(board.Headers.First).ToBeVisibleAsync();
+        await OpenWithChoiceAsync(board, "stories");
         var storiesTicked = await tags.Checkbox.IsCheckedAsync();
         var storiesTagCount = await tags.CardTags.CountAsync();
 
-        await board.OpenAsync("SHIP", "features");
-        await Expect(board.Headers.First).ToBeVisibleAsync();
+        await OpenWithChoiceAsync(board, "features");
         var featuresTicked = await tags.Checkbox.IsCheckedAsync();
         await tags.ToggleAsync();
         await Expect(tags.Checkbox).ToBeCheckedAsync(new LocatorAssertionsToBeCheckedOptions { Checked = !featuresTicked });
 
-        await board.OpenAsync("SHIP", "stories");
-        await Expect(board.Headers.First).ToBeVisibleAsync();
+        await OpenWithChoiceAsync(board, "stories");
         await Expect(tags.Checkbox).ToBeCheckedAsync(new LocatorAssertionsToBeCheckedOptions { Checked = storiesTicked });
         await Expect(tags.CardTags).ToHaveCountAsync(storiesTagCount);
+    }
+
+    // Opens a board and waits for the saved Display tags choice to be read, so the box shows it.
+    private async Task OpenWithChoiceAsync(BoardScreen board, string level)
+    {
+        await Page.RunAndWaitForResponseAsync(
+            () => board.OpenAsync("SHIP", level),
+            r => r.Request.Method == "GET" && r.Url.Contains("/api/me/preferences/view%3Aboard-tags"));
+        await Expect(board.Headers.First).ToBeVisibleAsync();
     }
 }

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import { touchTestIds } from '../../../touch/testIds';
 import { BoardHarness } from '../ct/BoardHarness';
 import { stubBoard } from '../ct/stubApi';
+import { storiesBoard } from '../ct/fixtures';
 import { taggedFeatures } from '../ct/taggedBoard';
 import { boardTestIds as ids } from '../testIds';
 
@@ -39,4 +40,28 @@ test('TagsSwitch_WhenTickedInTheMoreSheet_ShouldShowTagsAndKeepTheSheetOpen', as
   await expect(box).toBeChecked();
   await expect(page.getByTestId(ids.moreSheet)).toBeVisible();
   await expect(page.getByTestId(ids.cardTag).first()).toBeVisible();
+});
+
+test('TagsSwitch_WhenCompactInTheMoreSheet_ShouldBeMutedAndSayWhy', async ({ mount, page }) => {
+  await stubBoard(page, storiesBoard(), {
+    preferences: { 'view:board-cards:b-stories': 'compact' },
+  });
+  await mount(<BoardHarness />, { hooksConfig: { route: '/p/SHIP/boards/stories' } });
+  await expect(page.getByTestId(ids.card).first()).toBeVisible();
+
+  await page.getByTestId(ids.toolbar).getByTestId(touchTestIds.moreButton).click();
+  const sheet = page.getByTestId(ids.moreSheet);
+  const row = sheet.locator('label').filter({ hasText: 'Display tags' });
+  const box = row.getByTestId(ids.displayTags);
+  await expect(box).toBeDisabled();
+  await expect(box).toBeChecked();
+  await expect(row.getByTestId(touchTestIds.actionSheetHint)).toHaveText(
+    'Compact cards don’t show tags. Switch to Full cards.',
+  );
+  const colourOf = (label: string) =>
+    sheet
+      .locator('label')
+      .filter({ hasText: label })
+      .evaluate((el) => getComputedStyle(el).color);
+  expect(await colourOf('Display tags')).not.toBe(await colourOf('Swimlanes'));
 });
