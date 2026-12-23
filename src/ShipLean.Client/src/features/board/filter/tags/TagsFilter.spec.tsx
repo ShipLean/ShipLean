@@ -291,11 +291,19 @@ test('TagsFilter_WhenThePageScrollsOrTheWindowIsSmall_ShouldStayUnderItsButtonIn
 test('TagsFilter_WhenThePickedTagAddsANote_ShouldFollowTheButtonDown', async ({ mount, page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await serve(page);
-  await mount(<BoardHarness level="features" />, features);
+  await mount(
+    <div style={{ width: 860 }}>
+      <BoardHarness level="features" />
+    </div>,
+    features,
+  );
   await openMenu(page);
+  const button = page.getByTestId(ids.tagsOpen);
+  const top = (await button.boundingBox())!.y;
   await row(page, 'design').click();
-  // The note wraps the toolbar below about 1200 px and moves the button down.
-  await expect(page.getByTestId(ids.tagsOpen)).toHaveText('Tags: design ▾');
+  // The note wraps a toolbar this narrow and moves the button down.
+  await expect(button).toHaveText('Tags: design ▾');
+  await expect.poll(async () => (await button.boundingBox())!.y).toBeGreaterThan(top);
   await expect
     .poll(() =>
       page.evaluate(() => {

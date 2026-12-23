@@ -17,9 +17,9 @@ for (const width of [1280, 1366]) {
     await stubBoard(page, (search) => filteredByTags(taggedFeatures(), search), {
       level: 'features',
     });
-    // The app's side navigation takes 220 px, so the board has that much less than the window.
+    // The app's side navigation and page padding take 248 px, so the board has that much less than the window.
     await mount(
-      <div style={{ width: width - 220 }}>
+      <div style={{ width: width - 248 }}>
         <BoardHarness level="features" />
       </div>,
       features,
