@@ -79,7 +79,7 @@ Reading one retro at a time does not show which problems keep coming back. An ag
 
 **What it creates.** One action item per problem pattern. The pattern's top-ranked fix that is not fully enforced becomes the action item, and it carries all the pattern's points. The pattern's other fixes are stored against the same action item and shown in the report. The agent writes the text for that fix (see The standard format) and chooses whose backlog gets the items. A fix that is fully enforced, or was discarded, makes no action item. New ones start in New with no sprint, as always.
 
-**Tiers and priority.** A fix goes in the most deterministic tier that can stop the problem. The order is the poteto pyramid, from Lauren Tan's talk "All Code Is Slop": the codebase, then static analysis, then verification, then prose, with fixing a broken thing ahead of all of them. The tier sets the priority and a tag. This applies to every new action item, from an analysis or from `decide_retro_actions`.
+**Tiers and priority.** A fix goes in the most deterministic tier that can stop the problem. The order is the poteto pyramid, from Lauren Tan's talk "All Code Is Slop": the codebase, then static analysis, then verification, then prose, with fixing a broken thing ahead of all of them. A short rule that nearly every task in a repository needs goes in `AGENTS.md`, with `CLAUDE.md` as a symlink to it or a one-line `@AGENTS.md` import; the guide says this without naming a client. The tier sets the priority and a tag. This applies to every new action item, from an analysis or from `decide_retro_actions`.
 
 | Tier | Type of fix | Priority |
 |---|---|---|
