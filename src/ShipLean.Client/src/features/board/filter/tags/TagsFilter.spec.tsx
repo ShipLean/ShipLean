@@ -196,16 +196,27 @@ test('TagsFilter_WhenTagsCleared_ShouldKeepTheOtherFilters', async ({ mount, pag
   const server = await serve(page);
   await mount(<BoardHarness level="features" />, features);
   await openMenu(page);
-  await page.getByTestId(ids.filterKeyword).fill('billing');
-  await expect.poll(() => server.reads.at(-1)).toBe('?q=billing');
+  await page.getByTestId(ids.filterHealth).selectOption('atRisk');
+  await expect.poll(() => server.reads.at(-1)).toBe('?health=atRisk');
   await row(page, 'design').click();
-  await expect.poll(() => server.reads.at(-1)).toBe('?q=billing&tag=design');
+  await row(page, 'mobile').click();
+  await page.getByTestId(ids.tagsMatch).filter({ hasText: 'All' }).click();
+  await expect
+    .poll(() => server.reads.at(-1))
+    .toBe('?health=atRisk&tag=design&tag=mobile&match=all');
 
   await page.getByTestId(ids.tagsClear).click();
 
-  await expect.poll(() => server.reads.at(-1)).toBe('?q=billing');
+  await expect.poll(() => server.reads.at(-1)).toBe('?health=atRisk');
+  await expect(page.getByTestId(ids.filterHealth)).toHaveValue('atRisk');
+  await expect(page.getByTestId(ids.tagsMatch).filter({ hasText: 'All' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByTestId(ids.tagsOpen)).toHaveText('Tags ▾');
   await expect(page.getByTestId(ids.tagsClear)).toBeDisabled();
+  // The button that disabled itself hands the focus to Find a tag.
+  await expect(page.getByTestId(ids.tagsFind)).toBeFocused();
 });
 
 test('TagsFilter_WhenTwoTagsAreTurnedOnAndOneOff_ShouldReportOnce', async ({ mount, page }) => {
@@ -275,4 +286,87 @@ test('TagsFilter_WhenThePageScrollsOrTheWindowIsSmall_ShouldStayUnderItsButtonIn
   await page.evaluate(() => window.scrollTo(0, 40));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(40);
   await expect.poll(gap).toEqual({ below: 4, inside: true });
+});
+
+test('TagsFilter_WhenThePickedTagAddsANote_ShouldFollowTheButtonDown', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await serve(page);
+  await mount(<BoardHarness level="features" />, features);
+  await openMenu(page);
+  await row(page, 'design').click();
+  // The note wraps the toolbar below about 1200 px and moves the button down.
+  await expect(page.getByTestId(ids.tagsOpen)).toHaveText('Tags: design ▾');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const button = document.querySelector('[data-testid="board-tags-open"]')!;
+        const panel = document.querySelector('[data-testid="board-tags-menu"]')!.parentElement!;
+        return Math.round(
+          panel.getBoundingClientRect().top - button.getBoundingClientRect().bottom,
+        );
+      }),
+    )
+    .toBe(4);
+});
+
+test('TagsFilter_WhenTheWindowIsLow_ShouldKeepFindAndTheFootInView', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await serve(page);
+  await mount(<BoardHarness level="features" />, features);
+  await openMenu(page);
+  for (const id of [ids.tagsFind, ids.tagsCount, ids.tagsClear]) {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(400);
+  }
+  const list = await page.getByTestId(ids.tagsUntagged).evaluate((one) => {
+    const el = one.parentElement!;
+    return el.scrollHeight > el.clientHeight;
+  });
+  expect(list).toBe(true);
+});
+
+test('TagsFilter_WhenTheFirstTagIsVeryLong_ShouldCutItAndKeepTheRestOfTheButton', async ({
+  mount,
+  page,
+}) => {
+  const long = `long-${'x'.repeat(95)}`;
+  const base = taggedFeatures();
+  await stubBoard(
+    page,
+    { ...base, tags: [{ name: long, count: 1 }, ...base.tags] },
+    { level: 'features' },
+  );
+  await mount(<BoardHarness level="features" />, features);
+  await openMenu(page);
+  await row(page, long).click();
+  await row(page, 'design').click();
+  const button = page.getByTestId(ids.tagsOpen);
+  await expect(button).toHaveAttribute('title', `Tags: ${long} +1`);
+  await expect(button).toContainText('+1');
+  await expect(button.locator('[aria-hidden="true"]')).toBeVisible();
+  const width = (await button.boundingBox())!.width;
+  expect(width).toBeLessThan(300);
+});
+
+test('TagsFilter_Panel_ShouldNotClaimADialogAndShouldHideTheGroupArrow', async ({
+  mount,
+  page,
+}) => {
+  await serve(page);
+  await mount(<BoardHarness level="features" />, features);
+  await openMenu(page);
+  await expect(page.getByTestId(ids.tagsOpen)).not.toHaveAttribute('aria-haspopup', /.*/);
+  await expect(page.getByTestId(ids.tagsGroup).locator('[aria-hidden="true"]')).toHaveText('▸');
+});
+
+test('TagsFilter_WhenTheBoardHasNoTags_ShouldUseTheControlTextSize', async ({ mount, page }) => {
+  await stubBoard(
+    page,
+    { ...taggedFeatures(), tags: [], untaggedCount: 16 },
+    { level: 'features' },
+  );
+  await mount(<BoardHarness level="features" />, features);
+  await openMenu(page);
+  await expect(page.getByTestId(ids.tagsEmpty)).toHaveCSS('font-size', '12px');
 });

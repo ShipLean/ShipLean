@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { postBoardTagFiltered } from '@shiplean/core/api/usageApi';
 import type { Level } from '../../../../routes';
 import type { BoardFilterQuery } from '../../boardApi';
@@ -73,15 +73,24 @@ export function TagsPanel({
   board,
   filter,
   onChange,
-  scrolls,
-}: Omit<TagsFilterProps, 'inSheet'> & { scrolls: boolean }) {
+  focusAfterClear,
+}: Omit<TagsFilterProps, 'inSheet'> & {
+  /** Clear tags disables itself, so on a desktop the focus goes to Find a tag; on touch that would open the keyboard. */
+  focusAfterClear: boolean;
+}) {
+  const findField = useRef<HTMLInputElement>(null);
   const [find, setFind] = useState('');
   const [opened, setOpened] = useState<string[]>([]);
   const picked = pickedTags(filter);
   const all = filter.tagMatch === 'all';
   if (board.tags.length === 0 && picked === 0) {
     return (
-      <div data-testid={ids.tagsMenu} role="group" aria-label="Tags">
+      <div
+        data-testid={ids.tagsMenu}
+        role="group"
+        aria-label="Tags"
+        className="text-[length:var(--text-sm)] touch:text-[length:var(--text-md)]"
+      >
         <p data-testid={ids.tagsEmpty} className="m-0 p-2 text-ink-muted">
           {EMPTY[level]}
         </p>
@@ -119,18 +128,19 @@ export function TagsPanel({
       data-testid={ids.tagsMenu}
       role="group"
       aria-label="Tags"
-      className="grid min-w-0 gap-1.5 text-[length:var(--text-sm)] touch:text-[length:var(--text-md)]"
+      className="flex min-h-0 min-w-0 max-h-full flex-col gap-1.5 text-[length:var(--text-sm)] touch:text-[length:var(--text-md)]"
     >
       <input
+        ref={findField}
         type="search"
         data-testid={ids.tagsFind}
-        className="field w-full touch:min-h-[var(--touch-target)]"
+        className="field w-full shrink-0 touch:min-h-[var(--touch-target)]"
         placeholder="Find a tag"
         aria-label="Find a tag"
         value={find}
         onChange={(event) => setFind(event.target.value)}
       />
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <span className="text-ink-muted">Cards with</span>
         <span className="inline-flex overflow-hidden rounded-control border border-edge">
           {(['any', 'all'] as const).map((mode) => (
@@ -152,7 +162,7 @@ export function TagsPanel({
           ))}
         </span>
       </div>
-      <div className={`grid ${scrolls ? 'max-h-[236px] overflow-auto' : ''}`}>
+      <div className="grid min-h-0 max-h-[236px] overflow-auto">
         {!rows.found ? (
           <p data-testid={ids.tagsEmpty} className="m-0 p-2 text-ink-muted">
             No tag on this board matches “{find.trim()}”.
@@ -189,7 +199,7 @@ export function TagsPanel({
                     }
                   >
                     <span>
-                      {open ? '▾' : '▸'} {group.prefix}: tags
+                      <span aria-hidden="true">{open ? '▾' : '▸'}</span> {group.prefix}: tags
                     </span>
                     <span className="text-[length:var(--text-xs)] tabular-nums">
                       {group.rows.length}
@@ -202,7 +212,7 @@ export function TagsPanel({
           </>
         )}
       </div>
-      <div className="flex items-center justify-between gap-2 border-t border-edge pt-2 text-ink-muted">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-edge pt-2 text-ink-muted">
         <span data-testid={ids.tagsCount}>
           {picked > 0
             ? `${total - hidden} of ${total} ${total === 1 ? 'card' : 'cards'}`
@@ -213,7 +223,10 @@ export function TagsPanel({
           data-testid={ids.tagsClear}
           className="btn-ghost touch:min-h-[var(--touch-target)]"
           disabled={picked === 0}
-          onClick={() => onChange(clearTags(filter))}
+          onClick={() => {
+            onChange(clearTags(filter));
+            if (focusAfterClear) findField.current?.focus();
+          }}
         >
           Clear tags
         </button>

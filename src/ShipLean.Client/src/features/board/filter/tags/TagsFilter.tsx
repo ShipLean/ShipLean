@@ -29,7 +29,7 @@ export function TagsFilter({ inSheet, ...props }: TagsFilterProps): ReactNode {
         Tags
       </span>
       <div className="rounded-panel border border-edge bg-panel p-2">
-        <TagsPanel {...props} scrolls />
+        <TagsPanel {...props} focusAfterClear={false} />
       </div>
     </div>
   );
