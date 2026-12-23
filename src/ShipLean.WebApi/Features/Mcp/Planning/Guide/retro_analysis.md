@@ -18,7 +18,7 @@ Give the same scope to every call below. Points that are already actioned or mar
 
 ## Steps
 
-Work through the steps in order. Keep a table of your own, one row per point, with its id and what you decided; you send it back in step 9.
+Work through the steps in order. Keep a table of your own, one row per point, with its id and what you decided; you send it back in step 10.
 
 ### Step 0: Export the points
 
@@ -54,6 +54,8 @@ Read what each kept point came with: its text, `root_cause`, the retro's failure
 ### Step 4: Keep what is about how work gets done
 
 Keep points about code, tests, tooling, environment, briefs and process. A point that only concerns a product decision on its item is a one-off.
+
+Wasted agent effort is a delivery problem, so keep it: repeated back and forth, questions the brief or the code already answers, the same files or output read again.
 
 ### Step 5: Rewrite and classify
 
@@ -135,15 +137,61 @@ Mark each fix:
 
 If an open action item from `open_actions` already covers the fix, send its key as `existing`, and the points are added to it.
 
-### Step 9: Write the report, then record
+### Step 9: Write the action item
+
+For each problem pattern, write five fields on its top-ranked fix that is `notCaught` or `partly`, the one that makes or extends the action item. Other fixes can leave all five out; one that sends some is checked like the first.
+
+- `problem` (Markdown, required): what goes wrong, what it costs and how often.
+- `examples` (at least two): `{ "point", "text" }`. `point` is one of the pattern's `point_ids`, and two examples may name the same one. Write something a reader who wasn't there would recognise. ShipLean labels each with its item or sprint, so don't name those.
+- `options` (two to six): `{ "name", "description", "recommended" }`. Names differ ignoring case and are at most 120 characters; exactly one is recommended. Each description says what the option costs or misses, and what it adds to or saves from agent context, in words: give no figure unless it was measured. "Do nothing" is not an option.
+- `questions` (optional): what has to be settled before starting, other than which option to take.
+- `acceptance_criteria` (at least one): outcomes, so they hold whichever option is picked. An option that can't meet one says so.
+
+A missing or wrong field is refused at the preview with a `validation` error that names it, such as `fixes[2].options`.
+
+ShipLean writes the description under these headings: Problem, What it looks like, Options, Questions to settle (only if you sent any) and Retro evidence, which it fills in itself. It also asks the item's owner which option to take. The item has to stand on its own, without the report.
+
+#### Another backlog
+
+The action items go on the backlog of the scope's project. When they belong to another project's, such as the one that owns a shared tool, send its key as `actions_project`. It applies to every action item of the run, and `existing` is looked up there. `open_actions` can list another project's action item that already holds points of this one; to add to it, send that project as `actions_project`. The person has to be a member of both projects. People outside the retros' project see the item's text but not the quoted points, so `problem` and `examples` must be fit for them to read.
+
+#### Worked example
+
+An invented pattern and the fix that makes its action item. The `point` ids are placeholders: send ids from the pattern's `point_ids`.
+
+```json
+{
+  "pattern_ref": "render-function-in-mount",
+  "title": "Fail a spec that passes a function to mount()",
+  "fix_type": "analyzer",
+  "enforcement": "notCaught",
+  "reason": "Neither the lint rules nor the type check looks at what a spec passes to mount().",
+  "problem": "Component specs pass a render function to `mount()`. Lint and type check pass, and the spec fails only in the browser run, so the agent finds out late and has to trace a browser error back to the cause. It happened on three separate items.",
+  "examples": [
+    { "point": "00000000-0000-0000-0000-000000000001", "text": "A new spec for a list component passed `() => <List />` to `mount()`. The browser run failed with an error that did not name the cause." },
+    { "point": "00000000-0000-0000-0000-000000000002", "text": "A dialog spec copied from another one did the same, and took two browser runs to fix." }
+  ],
+  "options": [
+    { "name": "A lint rule", "description": "Fails a function passed to `mount()`. Someone has to write and test the rule, and it misses a function passed through a variable. Adds nothing to agent context.", "recommended": true },
+    { "name": "A typed wrapper round mount()", "description": "Its parameter type only takes an element, so the type check fails. Every spec has to move to it, and a new spec can still call `mount()` directly. Adds nothing to agent context.", "recommended": false },
+    { "name": "A line in the instruction file", "description": "`AGENTS.md` says to pass `mount()` an element. The least work, but nothing fails, so it can't meet the criterion, and every session reads it.", "recommended": false }
+  ],
+  "questions": ["Do the specs that already pass a function change in the same item?"],
+  "acceptance_criteria": ["A spec that passes a function to `mount()` fails before the commit"]
+}
+```
+
+### Step 10: Write the report, then record
 
 Write the report using the template under Report. Then call `record_retro_analysis`. The report is part of the arguments, and the apply must repeat them exactly, so send a draft report first, preview, write the final report with ShipLean's numbers, and preview again before you apply:
 
-1. Send the scope, `exclude_covered` as you exported, `embedding_model`, `rewrite_model` if you want it kept, `points` (every point you looked at, with `outcome`, `folded_into` for folded points, and `generic` for clustered, unclustered and oneOff ones), `patterns` (with `ref`, `kind`, `title`, `lesson`, `asks`, `point_ids`, an optional `centroid` and an optional `continues`), `fixes` (with `pattern_ref`, `title`, `fix_type`, `enforcement`, `enforced_by`, `reason`, `existing`) and `report_markdown`. Leave `plan` out. That is a preview.
-2. Read the preview. ShipLean has worked out the funnel and each pattern's evidence from its own data, ranked the patterns, and listed the action items it would create or add to. Check the numbers against yours. Points in scope that you did not send are listed in `warnings`: go back and look at them, or say in the report why you left them. Use ShipLean's numbers in your report, not your own, and preview again with the final report.
+1. Send the scope, `exclude_covered` as you exported, `embedding_model`, `rewrite_model` if you want it kept, `points` (every point you looked at, with `outcome`, `folded_into` for folded points, and `generic` for clustered, unclustered and oneOff ones), `patterns` (with `ref`, `kind`, `title`, `lesson`, `asks`, `point_ids`, an optional `centroid` and an optional `continues`), `fixes` (with `pattern_ref`, `title`, `fix_type`, `enforcement`, `enforced_by`, `reason`, `existing`, and the five fields from step 9), `actions_project` if you use it, and `report_markdown`. Leave `plan` out. That is a preview.
+2. Read the preview. ShipLean has worked out the funnel and each pattern's evidence from its own data, ranked the patterns, and listed the action items it would create (`would_create`, each with its `description`, `acceptance_criteria` and `question`) or add to (`would_add`, each with the `comment` it will post). Read that text. Check the numbers against yours. Points in scope that you did not send are listed in `warnings`: go back and look at them, or say in the report why you left them. Use ShipLean's numbers in your report, not your own, and preview again with the final report.
 3. Apply by calling it again with exactly the same arguments plus the `plan` the preview returned. Changed arguments are refused.
 
 When the arguments are large, write them to a JSON file, call `create_payload_upload` with tool `record_retro_analysis`, and send the file with the `curl -T` it returns. Preview with `payload` in place of the arguments, then apply with the same `payload` plus `plan`.
+
+`existing` takes any action item of the actions project that is not Removed, also one made by hand. It gets the pattern's points and your text as a comment, with no question; its description, criteria, priority and tags stay as they are.
 
 The apply creates the action items first, then stores the analysis. A point someone decided since the preview is skipped and listed in `skipped`; the analysis is still stored. Read `created` for the new action items' keys and `analysis_id` for the stored analysis. Read an analysis back with `get_retro_analysis`, with its `id`, or without one for the project's newest ten.
 
@@ -153,13 +201,20 @@ One action item per problem pattern. Within a pattern, ShipLean takes the top-ra
 
 Each fix goes in the most deterministic tier that can really prevent the problem, at the earliest feedback point. A compile error beats a failing test, and a failing test beats a prompt line. Drop to a lower tier only when a higher one cannot prevent the problem. Ask of each fix: could a higher tier stop this? If yes, propose that instead.
 
+This order is the poteto pyramid, from Lauren Tan's talk "All Code Is Slop". Put each correction in the strongest layer that can hold it: the codebase, then static analysis, then verification, then prose. A weaker layer gets only what the ones above it can't hold. ShipLean puts fixing a broken thing before all of them.
+
 In order, with the `fix_type` each one uses:
 
 1. Fix the broken thing: flaky tests, tests that cannot run, environment and host problems, broken tooling. `fix`. Priority 1.
-2. Type system, and code and project structure: change types, module boundaries and layout so the mistake cannot be written. `structure`. Priority 2.
+2. Type system, and code and project structure: change types, module boundaries and layout so the mistake cannot be written, or add a shared helper that makes the right way the easy way. Using a helper is only a habit until something stops the old way, so pair it with a lint rule or remove the old way. `structure`. Priority 2.
 3. Static code analysis: add or change an analyzer or lint rule. `analyzer`. Priority 3.
 4. Test automation: add a test or check that flags the problem to agents before they repeat it. `test`. Priority 4.
-5. Agent prompt and instructions: change a skill, a guide part or a prompt. `skill` or `guide`. Priority 4.
+5. Agent prompt and instructions: change a skill, a guide part or a prompt. `skill` or `guide`. Priority 4. Where the prose goes:
+   - `AGENTS.md`, with `CLAUDE.md` as a symlink to it or a one-line `@AGENTS.md` import: a short rule that nearly every task in the repository needs. Every session reads it, so each line has a running cost. A fix to an instruction file is `guide`.
+   - A skill: how to do one kind of task, read only then.
+   - A guide part or prompt: how work moves through ShipLean.
+
+   When a rule moves up to a lint rule, take its prose out.
 
 A fix that changes the product itself, or that fits none of these, is `product` or `other`. They sit outside the tiers and rank after them.
 

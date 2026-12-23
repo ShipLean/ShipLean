@@ -1,5 +1,11 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using ShipLean.Contracts.Prompts;
+using ShipLean.Contracts.Retros;
+using ShipLean.Contracts.Retros.Analysis;
 using ShipLean.WebApi.Features.Mcp.Planning;
+using ShipLean.WebApi.Features.Mcp.Tools.Retros.Analysis;
 using ShipLean.WebApi.Features.Prompts;
 
 namespace ShipLean.UnitTest.Mcp.Planning;
@@ -9,6 +15,7 @@ public class GuideContentTests
 {
     private static string Guide => PlanGuide.Read(PlanGuidePart.Guide);
     private static string Work => PlanGuide.Read(PlanGuidePart.Work);
+    private static string RetroAnalysis => PlanGuide.Read(PlanGuidePart.RetroAnalysis).ReplaceLineEndings("\n");
 
     [Test]
     public void WorkContent_ShouldNameIdeaToDoneTools()
@@ -326,5 +333,90 @@ public class GuideContentTests
         Guide.ShouldContain("`record_decisions`");
         Guide.ShouldNotContain("the agent is waiting");
         Guide.ShouldNotContain("reply to the agent");
+    }
+
+    [Test]
+    public void RetroAnalysis_ShouldNameEveryFieldOfTheStandardActionItem()
+    {
+        var step = Section(RetroAnalysis, "### Step 9: Write the action item", "### Step 10:");
+        var fields = new[]
+            {
+                nameof(RetroAnalysisFixInput.Problem), nameof(RetroAnalysisFixInput.Examples), nameof(RetroAnalysisFixInput.Options),
+                nameof(RetroAnalysisFixInput.Questions), nameof(RetroAnalysisFixInput.AcceptanceCriteria),
+            }
+            .Select(property => typeof(RetroAnalysisFixInput).GetProperty(property)!.GetCustomAttribute<JsonPropertyNameAttribute>()!.Name)
+            .ToList();
+
+        fields.ShouldAllBe(field => step.Contains($"`{field}`"));
+    }
+
+    [Test]
+    public void RetroAnalysis_WorkedExample_ShouldParseAndMeetTheFormat()
+    {
+        var example = Section(RetroAnalysis, "#### Worked example", "### Step 10:");
+        var json = Section(example, "```json\n", "\n```")["```json\n".Length..];
+
+        var fix = JsonSerializer.Deserialize<RetroAnalysisFixInput>(json, new JsonSerializerOptions { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow })!;
+
+        Enum.GetNames<RetroFixType>().Select(name => name.ToLowerInvariant()).ShouldContain(fix.FixType);
+        Enum.GetNames<RetroEnforcement>().ShouldContain(name => string.Equals(name, fix.Enforcement, StringComparison.OrdinalIgnoreCase));
+        fix.Problem.ShouldNotBeNullOrWhiteSpace();
+        fix.Examples!.Count.ShouldBeGreaterThanOrEqualTo(2);
+        fix.Examples.ShouldAllBe(item => item.Point != Guid.Empty && !string.IsNullOrWhiteSpace(item.Text));
+        fix.Options!.Count.ShouldBeInRange(2, 6);
+        fix.Options.ShouldAllBe(option => !string.IsNullOrWhiteSpace(option.Name) && option.Name.Length <= 120 && !string.IsNullOrWhiteSpace(option.Description));
+        fix.Options.Select(option => option.Name!.ToUpperInvariant()).ShouldBeUnique();
+        fix.Options.Count(option => option.Recommended).ShouldBe(1);
+        fix.AcceptanceCriteria!.ShouldContain("A spec that passes a function to `mount()` fails before the commit");
+    }
+
+    [Test]
+    public void RetroAnalysis_Tiers_ShouldNameThePyramidAndTheInstructionFiles()
+    {
+        var tiers = RetroAnalysis[RetroAnalysis.IndexOf("\n## Tiers\n", StringComparison.Ordinal)..];
+
+        tiers.ShouldContain("poteto pyramid");
+        tiers.ShouldContain("Lauren Tan's talk \"All Code Is Slop\"");
+        tiers.ShouldContain("the codebase, then static analysis, then verification, then prose");
+        tiers.ShouldContain("shared helper");
+        tiers.ShouldContain("`AGENTS.md`");
+        tiers.ShouldContain("`CLAUDE.md`");
+        tiers.ShouldContain("`@AGENTS.md`");
+    }
+
+    [Test]
+    public void RetroAnalysis_ShouldKeepWastedAgentEffort()
+    {
+        var step = Section(RetroAnalysis, "### Step 4:", "### Step 5:");
+
+        step.ShouldContain("Wasted agent effort is a delivery problem");
+        step.ShouldContain("repeated back and forth");
+        step.ShouldContain("read again");
+    }
+
+    [Test]
+    public void GuideAndWork_ShouldPointToTheActionItemFormat()
+    {
+        var decide = Section(Guide.ReplaceLineEndings("\n"), "**Decide what to do.**", "\n6. ");
+        var retrospectives = Section(Work.ReplaceLineEndings("\n"), "## Retrospectives", "## The Feature body");
+
+        foreach (var text in new[] { decide, retrospectives })
+        {
+            text.ShouldContain("title only");
+            text.ShouldContain("`refine_work_item`");
+            text.ShouldContain("`ask`");
+            text.ShouldContain("`retro_analysis`");
+        }
+
+        decide.ShouldContain("poteto pyramid");
+    }
+
+    private static string Section(string text, string from, string to)
+    {
+        var start = text.IndexOf(from, StringComparison.Ordinal);
+        start.ShouldBeGreaterThan(-1, from);
+        var end = text.IndexOf(to, start + from.Length, StringComparison.Ordinal);
+        end.ShouldBeGreaterThan(-1, to);
+        return text[start..end];
     }
 }

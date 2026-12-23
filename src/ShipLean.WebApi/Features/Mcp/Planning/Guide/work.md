@@ -28,6 +28,8 @@ States are named by category (Proposed, In Progress, Completed, Removed), so thi
 
 When you stop work on an item (done or not), call `log_retrospective` on it (on its story, bug, action item or Feature, not a task) with what went well, what went badly (each with a `root_cause`), what can be improved, what the plan did not foresee, and your raw `failure_log`. Read `list_retrospectives` first, and set `theme` on each point: pick a name from the list, or give a new one. When a Feature's last story closes, the conductor compiles the Feature's retrospective with `compiled_from`, as a blameless site reliability engineer.
 
+An action item from `decide_retro_actions` starts with a title only, as one from `capture_work` does when you give it no more. Fill in the five sections of the standard format with `refine_work_item` and raise the choice of option with `ask`; `planning_guide` part `retro_analysis`, step 9, has the format.
+
 ## The Feature body
 
 Keep four blocks in the description (plain Markdown):
