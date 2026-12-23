@@ -22,7 +22,9 @@ export function CardTags({
   return (
     <>
       {tags.map((tag) => {
-        const isPicked = picked?.has(tag.name.toLowerCase()) ?? false;
+        // The server matches and counts trimmed names: so does the card, though it shows the name as stored.
+        const name = tag.name.trim();
+        const isPicked = picked?.has(name.toLowerCase()) ?? false;
         const common = {
           'data-testid': ids.cardTag,
           'data-colour': tag.colour ?? 'none',
@@ -34,9 +36,9 @@ export function CardTags({
             key={tag.name}
             type="button"
             {...common}
-            title={`Filter by ${tag.name}`}
+            title={`Filter by ${name}`}
             aria-pressed={isPicked}
-            onClick={() => onTagClick(tag.name)}
+            onClick={() => onTagClick(name)}
             className={`${PILL} cursor-pointer hover:shadow-[0_0_0_1px_var(--color-accent)] ${isPicked ? PICKED : ''}`}
           >
             {tag.name}

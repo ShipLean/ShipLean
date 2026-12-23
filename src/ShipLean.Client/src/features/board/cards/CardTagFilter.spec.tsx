@@ -116,6 +116,79 @@ test('CardTag_WhenDragged_ShouldMoveTheCardAndNotFilter', async ({ mount, page }
   expect(posted).toHaveLength(0);
 });
 
+test('CardTag_WhenDraggedAndDroppedOnTheSameCard_ShouldNotFilterOrOpenTheItem', async ({
+  mount,
+  page,
+}) => {
+  const { server, posted } = await mountBoard(mount, page);
+  const tag = tagOn(page, 'SHIP-200', 'design');
+  const from = (await tag.boundingBox())!;
+  const startX = from.x + from.width / 2;
+  const startY = from.y + from.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + 12, startY + 30, { steps: 6 });
+  await page.mouse.move(startX, startY, { steps: 6 });
+  await page.mouse.up();
+
+  await expect(page.getByTestId(ids.filterBar)).toBeHidden();
+  await expect(tag).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText('/p/SHIP/boards/features');
+  expect(server.reads.every((read) => !read.includes('tag='))).toBe(true);
+  expect(posted).toHaveLength(0);
+});
+
+test('CardTag_WhenSpacePressedOnIt_ShouldFilterOnceAndNotPickUpOrOpenTheCard', async ({
+  mount,
+  page,
+}) => {
+  const { server, posted } = await mountBoard(mount, page);
+
+  await tagOn(page, 'SHIP-200', 'design').focus();
+  await page.keyboard.press('Space');
+
+  await expect.poll(() => server.reads.at(-1)).toBe('?tag=design');
+  await expect(page.getByTestId(ids.filterBar)).toBeVisible();
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText('/p/SHIP/boards/features');
+  // One change to the filter: one read with the tag, one usage event, and the card was not lifted to move.
+  expect(server.reads.filter((read) => read.includes('tag='))).toHaveLength(1);
+  expect(posted).toHaveLength(1);
+  expect(server.moves).toHaveLength(0);
+  await expect(tagOn(page, 'SHIP-200', 'design')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('CardTag_WhenStoredWithOuterSpaces_ShouldBeMarkedAndToggledByItsTrimmedName', async ({
+  mount,
+  page,
+}) => {
+  const view = taggedFeatures();
+  const cards = view.lanes[0].cells[0].cards;
+  cards[1].tags = cards[1].tags.map((tag) =>
+    tag.name === 'mobile' ? { ...tag, name: 'mobile ' } : tag,
+  );
+  const posted = await stubUsage(page);
+  const server = await stubBoard(page, view, { level: 'features' });
+  await mount(<BoardHarness level="features" />, route);
+  const spaced = cardKeyed(page, 'SHIP-201')
+    .getByTestId(ids.cardTag)
+    .filter({ hasText: /^mobile\s*$/ });
+  const plain = tagOn(page, 'SHIP-200', 'mobile');
+  await expect(spaced).toHaveAttribute('title', 'Filter by mobile');
+
+  await spaced.click();
+
+  await expect.poll(() => server.reads.at(-1)).toBe('?tag=mobile');
+  await expect(spaced).toHaveAttribute('aria-pressed', 'true');
+  await expect(plain).toHaveAttribute('aria-pressed', 'true');
+
+  await plain.click();
+
+  await expect.poll(() => server.reads.at(-1)).toBe('');
+  await expect(spaced).toHaveAttribute('aria-pressed', 'false');
+  await expect(plain).toHaveAttribute('aria-pressed', 'false');
+  expect(posted).toHaveLength(1);
+});
+
 test('CardTag_WhenEnterPressedOnIt_ShouldFilter', async ({ mount, page }) => {
   const { server } = await mountBoard(mount, page);
 
