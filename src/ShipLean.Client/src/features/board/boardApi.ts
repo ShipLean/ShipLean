@@ -27,6 +27,12 @@ export interface BoardFilterQuery {
   epic?: string;
   /** One Feature health, or `none` for a Feature with none set (Features board only). */
   health?: FeatureHealth | 'none';
+  /** Tag names; a card with any of them (or all, with tagMatch). */
+  tag?: string[];
+  /** Also cards with no tags. Never set together with tagMatch 'all'. */
+  untagged?: true;
+  /** Set to 'all' while the switch is on All, however many tags are picked. Absent = any. */
+  tagMatch?: 'all';
 }
 
 export interface BoardQuery extends BoardFilterQuery {
@@ -54,6 +60,10 @@ export function boardSearch(query: BoardQuery): string {
   if (query.sprint) params.set('sprint', query.sprint);
   if (query.epic) params.set('epic', query.epic);
   if (query.health) params.set('health', query.health);
+  const tags = query.tag ?? [];
+  for (const name of tags) params.append('tag', name);
+  if (query.untagged) params.set('untagged', 'true');
+  if (query.tagMatch === 'all' && tags.length >= 2) params.set('match', 'all');
   for (const cursor of [...(query.older ?? [])].sort()) params.append('older', cursor);
   return params.toString();
 }

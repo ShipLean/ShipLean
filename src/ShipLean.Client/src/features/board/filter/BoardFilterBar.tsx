@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { postBoardHealthFiltered } from '@shiplean/core/api/usageApi';
+import type { BoardViewDto } from '@shiplean/core/api/views';
 import type { Level } from '../../../routes';
 import type { BoardFilterQuery } from '../boardApi';
 import { boardTestIds as ids } from '../testIds';
@@ -11,11 +12,13 @@ import { filterCount } from './filterQuery';
 export function BoardFilterBar({
   projectId,
   level,
+  board,
   filter,
   onChange,
 }: {
   projectId: string;
   level: Level;
+  board: Pick<BoardViewDto, 'tags' | 'untaggedCount' | 'columns'>;
   filter: BoardFilterQuery;
   onChange: (filter: BoardFilterQuery) => void;
 }) {
@@ -28,6 +31,7 @@ export function BoardFilterBar({
       <BoardFilterFields
         projectId={projectId}
         level={level}
+        board={board}
         filter={filter}
         onChange={onChange}
         keywordKey={clears}

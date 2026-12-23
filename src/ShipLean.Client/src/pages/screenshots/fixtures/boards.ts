@@ -214,6 +214,8 @@ export function featuresBoardNoLanes(confirm = false): BoardViewDto {
   const releasing = confirm ? [f.s111, f.s102] : [f.s111];
   const inProgress = confirm ? [f.s101, f.s103] : [f.s101, f.s102, f.s103];
   return {
+    tags: [],
+    untaggedCount: 0,
     boardId: BOARD_ID,
     projectId: 'p1',
     level: 'features',
@@ -393,6 +395,8 @@ export function epicsBoard(): BoardViewDto {
     ],
   };
   return {
+    tags: [],
+    untaggedCount: 0,
     boardId: BOARD_ID,
     projectId: 'p1',
     level: 'epics',
@@ -509,6 +513,8 @@ export function storiesBoardForSettings(): BoardViewDto {
   const ids = ['c-new', 'c-ready', 'c-prog', 'c-review', 'c-done'];
   const names = ['New', 'Ready', 'In progress', 'In review', 'Done'];
   return {
+    tags: [],
+    untaggedCount: 0,
     boardId: BOARD_ID,
     projectId: 'p1',
     level: 'stories',

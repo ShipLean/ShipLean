@@ -115,4 +115,21 @@ public static class BoardTestIds
     // SHIP-1827
     public const string FilterHealth = "board-filter-health";
     public const string FilterCount = "board-filter-count";
+
+    // SHIP-2838
+    public const string DisplayTags = "board-display-tags";
+    public const string TagsOpen = "board-tags-open";
+    public const string TagsMenu = "board-tags-menu";
+    public const string TagsFind = "board-tags-find";
+    public const string TagsMatch = "board-tags-match";
+    public const string TagsUntagged = "board-tags-untagged";
+    public const string TagsOption = "board-tags-option";
+    public const string TagsOptionCount = "board-tags-option-count";
+    public const string TagsGroup = "board-tags-group";
+    public const string TagsEmpty = "board-tags-empty";
+    public const string TagsCount = "board-tags-count";
+    public const string TagsClear = "board-tags-clear";
+    public const string NoMatch = "board-no-match";
+    public const string NoMatchClear = "board-no-match-clear";
+    public const string LoadFailedClear = "board-load-failed-clear";
 }

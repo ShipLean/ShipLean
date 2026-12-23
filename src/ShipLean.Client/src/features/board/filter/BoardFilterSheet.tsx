@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { postBoardHealthFiltered } from '@shiplean/core/api/usageApi';
-import type { BoardColumnDto } from '@shiplean/core/api/views';
+import type { BoardViewDto } from '@shiplean/core/api/views';
 import type { Level } from '../../../routes';
 import { Sheet } from '../../../touch/Sheet';
 import type { BoardFilterQuery } from '../boardApi';
@@ -16,7 +16,7 @@ export function BoardFilterSheet({
   open,
   projectId,
   level,
-  columns,
+  board,
   filter,
   onChange,
   onClose,
@@ -24,15 +24,15 @@ export function BoardFilterSheet({
   open: boolean;
   projectId: string;
   level: Level;
-  columns: BoardColumnDto[];
+  board: Pick<BoardViewDto, 'tags' | 'untaggedCount' | 'columns'>;
   filter: BoardFilterQuery;
   onChange: (filter: BoardFilterQuery) => void;
   onClose: () => void;
 }) {
   const [clears, setClears] = useState(0);
   const draft = useRef<string | null>(null);
-  const total = columns.reduce((sum, column) => sum + column.count, 0);
-  const shown = total - hiddenCards(columns);
+  const total = board.columns.reduce((sum, column) => sum + column.count, 0);
+  const shown = total - hiddenCards(board.columns);
 
   function close() {
     const text = draft.current?.trim();
@@ -79,6 +79,7 @@ export function BoardFilterSheet({
         <BoardFilterFields
           projectId={projectId}
           level={level}
+          board={board}
           filter={filter}
           onChange={onChange}
           keywordKey={clears}

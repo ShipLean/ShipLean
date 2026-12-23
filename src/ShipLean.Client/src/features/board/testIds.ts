@@ -114,4 +114,21 @@ export const boardTestIds = {
   // SHIP-1827
   filterHealth: 'board-filter-health',
   filterCount: 'board-filter-count',
+
+  // SHIP-2838
+  displayTags: 'board-display-tags',
+  tagsOpen: 'board-tags-open',
+  tagsMenu: 'board-tags-menu',
+  tagsFind: 'board-tags-find',
+  tagsMatch: 'board-tags-match',
+  tagsUntagged: 'board-tags-untagged',
+  tagsOption: 'board-tags-option',
+  tagsOptionCount: 'board-tags-option-count',
+  tagsGroup: 'board-tags-group',
+  tagsEmpty: 'board-tags-empty',
+  tagsCount: 'board-tags-count',
+  tagsClear: 'board-tags-clear',
+  noMatch: 'board-no-match',
+  noMatchClear: 'board-no-match-clear',
+  loadFailedClear: 'board-load-failed-clear',
 } as const;

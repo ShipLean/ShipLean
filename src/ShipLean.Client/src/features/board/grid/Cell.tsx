@@ -34,6 +34,7 @@ export function Cell({
     onExpand,
     flashing,
     onRollupClick,
+    tags,
   } = context;
   // Only a phone shows it: a column with nothing to show in a lane would otherwise be a blank box.
   const empty = !offersNew && (cell?.cards ?? []).length === 0 && !(cell && cell.olderCount > 0);
@@ -79,6 +80,9 @@ export function Cell({
           settings={settings}
           inDone={track.last}
           flashing={flashing.has(card.id)}
+          tagsShown={tags.shown}
+          pickedTags={tags.picked}
+          onTagClick={tags.onClick}
           onRollupClick={onRollupClick && ((type) => onRollupClick(card.id, card.key, type))}
         />
       ))}

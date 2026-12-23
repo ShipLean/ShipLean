@@ -203,6 +203,8 @@ export function storiesBoard(overrides: Partial<BoardViewDto> = {}): BoardViewDt
         ],
       }),
     ],
+    tags: [],
+    untaggedCount: 0,
     ...SETTINGS,
     ...overrides,
   };

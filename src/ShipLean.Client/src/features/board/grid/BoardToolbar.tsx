@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { postBoardFilterOpened } from '@shiplean/core/api/usageApi';
 import type { BoardViewDto } from '@shiplean/core/api/views';
 import type { Level } from '../../../routes';
@@ -41,6 +40,8 @@ export function BoardToolbar({
   onCompact,
   filter,
   onFilter,
+  filterOpen,
+  onFilterOpen,
 }: {
   view: BoardViewDto;
   projectId: string;
@@ -51,11 +52,12 @@ export function BoardToolbar({
   onCompact: (compact: boolean) => void;
   filter: BoardFilterQuery;
   onFilter: (filter: BoardFilterQuery) => void;
+  filterOpen: boolean;
+  onFilterOpen: (open: boolean) => void;
 }) {
-  const [filterOpen, setFilterOpen] = useState(false);
   const toggleFilter = () => {
     if (!filterOpen) postBoardFilterOpened(projectId, level).catch(() => undefined);
-    setFilterOpen(!filterOpen);
+    onFilterOpen(!filterOpen);
   };
   const lanes = useBoardLanes(projectId, boardId);
   const { touch } = useTouchShell();
@@ -109,10 +111,10 @@ export function BoardToolbar({
           open={filterOpen}
           projectId={projectId}
           level={level}
-          columns={view.columns}
+          board={view}
           filter={filter}
           onChange={onFilter}
-          onClose={() => setFilterOpen(false)}
+          onClose={() => onFilterOpen(false)}
         />
       </>
     );
@@ -142,7 +144,13 @@ export function BoardToolbar({
         </div>
       </div>
       {filterOpen ? (
-        <BoardFilterBar projectId={projectId} level={level} filter={filter} onChange={onFilter} />
+        <BoardFilterBar
+          projectId={projectId}
+          level={level}
+          board={view}
+          filter={filter}
+          onChange={onFilter}
+        />
       ) : null}
     </>
   );
