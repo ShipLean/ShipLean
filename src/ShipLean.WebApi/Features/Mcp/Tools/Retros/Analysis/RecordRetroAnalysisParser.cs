@@ -1,5 +1,6 @@
 using System.Text;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Inbox;
 using ShipLean.Contracts.Retros;
 using ShipLean.Contracts.Retros.Analysis;
 using ShipLean.Contracts.Retros.Decide;
@@ -11,6 +12,8 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Retros.Analysis;
 internal static class RecordRetroAnalysisParser
 {
     public const int MaxReportBytes = 200 * 1024;
+
+    private const int MaxOptionName = 120;
 
     public static RecordRetroAnalysisRequest Parse(RecordRetroAnalysisInput input, DecideScope scope, IReadOnlyList<Guid?> existing)
     {
@@ -110,7 +113,8 @@ internal static class RecordRetroAnalysisParser
         {
             var input = inputs[i] ?? throw ApiException.Validation($"fixes[{i}] is required.", $"fixes[{i}]");
             var reference = Required(input.PatternRef, $"fixes[{i}].pattern_ref");
-            if (patterns.SingleOrDefault(pattern => pattern.Ref == reference)?.Kind != RetroPatternKind.Problem)
+            var pattern = patterns.SingleOrDefault(candidate => candidate.Ref == reference);
+            if (pattern?.Kind != RetroPatternKind.Problem)
             {
                 throw ApiException.Validation($"\"{reference}\" is not a problem pattern of this run.", $"fixes[{i}].pattern_ref");
             }
@@ -125,23 +129,98 @@ internal static class RecordRetroAnalysisParser
             fixes.Add(new RetroAnalysisFix(
                 reference, Required(input.Title, $"fixes[{i}].title"), fixType, enforcement, string.IsNullOrWhiteSpace(input.EnforcedBy) ? null : input.EnforcedBy, Required(input.Reason, $"fixes[{i}].reason"), existing[i])
             {
-                Brief = Brief(input),
+                Brief = Brief(input, pattern, $"fixes[{i}]"),
             });
         }
 
         return fixes;
     }
 
-    // The five fields of the action item's text as sent, a missing one empty; null when the fix sends none of them.
-    private static RetroActionBrief? Brief(RetroAnalysisFixInput input)
-        => input is { Problem: null, Examples: null, Options: null, Questions: null, AcceptanceCriteria: null }
-            ? null
-            : new RetroActionBrief(
-                input.Problem ?? string.Empty,
-                [.. (input.Examples ?? []).Select(example => new RetroActionExample(example.Point, example.Text ?? string.Empty))],
-                [.. (input.Options ?? []).Select(option => new RetroActionOption(option.Name ?? string.Empty, option.Description ?? string.Empty, option.Recommended))],
-                input.Questions ?? [],
-                input.AcceptanceCriteria ?? []);
+    // The five fields of the action item's text; null when the fix sends none of them. A fix that sends any of them is checked for all, whether or not it makes the action item.
+    // Which fix that is depends on the ranking, so refusing a fix that sends none is the writer's.
+    private static RetroActionBrief? Brief(RetroAnalysisFixInput input, RetroAnalysisPattern pattern, string fix)
+    {
+        if (input is { Problem: null, Examples: null, Options: null, Questions: null, AcceptanceCriteria: null })
+        {
+            return null;
+        }
+
+        return new RetroActionBrief(
+            Required(input.Problem, $"{fix}.problem"),
+            Examples(input.Examples ?? [], pattern, $"{fix}.examples"),
+            Options(input.Options ?? [], $"{fix}.options"),
+            Entries(input.Questions ?? [], $"{fix}.questions"),
+            input.AcceptanceCriteria is { Count: > 0 } criteria
+                ? Entries(criteria, $"{fix}.acceptance_criteria")
+                : throw ApiException.Validation("Give at least one acceptance criterion.", $"{fix}.acceptance_criteria"));
+    }
+
+    private static List<RetroActionExample> Examples(IReadOnlyList<RetroAnalysisExampleInput> inputs, RetroAnalysisPattern pattern, string field)
+    {
+        if (inputs.Count < 2)
+        {
+            throw ApiException.Validation("Give at least two examples.", field);
+        }
+
+        var examples = new List<RetroActionExample>();
+        foreach (var input in inputs)
+        {
+            if (string.IsNullOrWhiteSpace(input?.Text))
+            {
+                throw ApiException.Validation("Each example has a point and a text.", field);
+            }
+
+            if (!pattern.PointIds.Contains(input.Point))
+            {
+                throw ApiException.Validation($"{input.Point} is not a point of the pattern \"{pattern.Ref}\".", field);
+            }
+
+            examples.Add(new RetroActionExample(input.Point, input.Text));
+        }
+
+        return examples;
+    }
+
+    // The names become the answers of a pick-one question, one line each, so they are compared and measured that way.
+    private static List<RetroActionOption> Options(IReadOnlyList<RetroAnalysisOptionInput> inputs, string field)
+    {
+        if (inputs.Count is < 2 or > InboxRules.MaxQuestionOptions)
+        {
+            throw ApiException.Validation($"Give two to {InboxRules.MaxQuestionOptions} options.", field);
+        }
+
+        var options = new List<RetroActionOption>();
+        foreach (var input in inputs)
+        {
+            if (string.IsNullOrWhiteSpace(input?.Name) || string.IsNullOrWhiteSpace(input.Description))
+            {
+                throw ApiException.Validation("Each option has a name and a description.", field);
+            }
+
+            var name = string.Join(' ', input.Name.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            if (name.Length > MaxOptionName)
+            {
+                throw ApiException.Validation($"An option name is at most {MaxOptionName} characters.", field);
+            }
+
+            options.Add(new RetroActionOption(name, input.Description, input.Recommended));
+        }
+
+        if (options.Select(option => option.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Count)
+        {
+            throw ApiException.Validation("Each option has a different name.", field);
+        }
+
+        if (options.Count(option => option.Recommended) != 1)
+        {
+            throw ApiException.Validation("Exactly one option is recommended.", field);
+        }
+
+        return options;
+    }
+
+    private static List<string> Entries(IReadOnlyList<string> entries, string field)
+        => entries.Any(string.IsNullOrWhiteSpace) ? throw ApiException.Validation("An entry can't be blank.", field) : [.. entries];
 
     private static string Required(string? value, string field)
         => string.IsNullOrWhiteSpace(value) ? throw ApiException.Validation($"{field} is required.", field) : value.Trim();

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Dapper;
 using Npgsql;
 using ShipLean.Contracts.Retros;
@@ -322,6 +323,23 @@ public class RetroAnalysisRecordTests : McpFixture
         applied.GetProperty("funnel").GetProperty("actions_new").GetInt32().ShouldBe(5);
     }
 
+    // Gives every fix a whole brief, with two examples from its own pattern's points, so a scenario states only what it is about.
+    public static string WithBriefs(object arguments)
+    {
+        var sent = JsonSerializer.SerializeToNode(arguments)!;
+        var patterns = sent["patterns"]!.AsArray().ToDictionary(pattern => pattern!["ref"]!.GetValue<string>(), pattern => pattern!["point_ids"]!.AsArray());
+        foreach (var fix in sent["fixes"]!.AsArray())
+        {
+            var points = patterns[fix!["pattern_ref"]!.GetValue<string>()];
+            fix["problem"] = "It goes wrong.";
+            fix["examples"] = JsonSerializer.SerializeToNode(new[] { new { point = points[0]!.GetValue<Guid>(), text = "Once." }, new { point = points[^1]!.GetValue<Guid>(), text = "Again." } });
+            fix["options"] = JsonSerializer.SerializeToNode(new[] { new { name = "Check it", description = "In CI.", recommended = true }, new { name = "Write it down", description = "In the guide.", recommended = false } });
+            fix["acceptance_criteria"] = new JsonArray("It can't go wrong");
+        }
+
+        return sent.ToJsonString();
+    }
+
     private static async Task StoredFunnelShouldMatchAsync(NpgsqlConnection connection, JsonElement applied)
     {
         var funnel = applied.GetProperty("funnel");
@@ -437,7 +455,7 @@ public class RetroAnalysisRecordTests : McpFixture
         }
 
         private string Arguments(object[] points, object[] patterns, object[] fixes, string? plan, string model)
-            => JsonSerializer.Serialize(new
+            => WithBriefs(new
             {
                 project = "SHIP", sprint = SprintName, embedding_model = model, rewrite_model = "writer-test", report_markdown = "# Report", points, patterns, fixes, plan,
             });
