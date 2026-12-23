@@ -82,7 +82,7 @@ for line in sys.stdin:
 """;
 
     public const string Node = """
-const https = require("https"), http = require("http"), tls = require("tls"), net = require("net"), fs = require("fs"), readline = require("readline");
+const https = require("https"), http = require("http"), tls = require("tls"), net = require("net"), fs = require("fs"), stream = require("stream"), readline = require("readline");
 const URL_TEXT = process.env.SHIPLEAN_MCP_URL || "";
 const TOKEN = process.env.SHIPLEAN_TOKEN || "";
 const REFUSED = "ShipLean relay refused the URL: only an https ShipLean agent endpoint is allowed.";
@@ -113,7 +113,12 @@ function send(url, body) {
     const proxy = proxyOf(url.hostname);
     const run = (socket) => {
       const options = { method: "POST", hostname: url.hostname, port: port, path: url.pathname + url.search, headers: headers, ca: CA, timeout: 120000 };
-      if (socket) options.createConnection = () => tls.connect(net.isIP(url.hostname.replace(/^\[|\]$/g, "")) ? { socket: socket, ca: CA } : { socket: socket, servername: url.hostname, ca: CA });
+      if (socket) {
+        // Node drops a new request whose socket already has unread bytes, and the TLS answer can arrive that early. TLS over a plain stream is not checked.
+        const tunnel = stream.Duplex.from({ readable: socket, writable: socket });
+        tunnel.on("error", () => {});
+        options.createConnection = () => tls.connect(net.isIP(url.hostname.replace(/^\[|\]$/g, "")) ? { socket: tunnel, ca: CA } : { socket: tunnel, servername: url.hostname, ca: CA });
+      }
       const req = https.request(options, (res) => {
         const chunks = [];
         res.on("data", (c) => chunks.push(c));
