@@ -47,6 +47,7 @@ public sealed class BoardViewBuilder(
         CardDto BuildCard(PlacedCard p) => Card(board, p.Row, p.EpicId, rollups[p.Row.Id].ToList(), p.Row.ColumnId == lastColumn);
 
         var older = query.Older ?? [];
+        var tags = BoardTags.Count(rows);
         return new BoardViewDto(
             board.Id,
             board.ProjectId,
@@ -57,7 +58,9 @@ public sealed class BoardViewBuilder(
             [.. layout.Lanes.Select(l => Lane(l, settings.Columns, placed, lastColumn, older, BuildCard))],
             settings.StyleRules,
             settings.CardFields,
-            settings.Annotations);
+            settings.Annotations,
+            tags.Tags,
+            tags.UntaggedCount);
     }
 
     private BoardColumnDto Column(BoardColumnJson column, List<PlacedCard> placed, Dictionary<Guid, BoardStateRow> states)
