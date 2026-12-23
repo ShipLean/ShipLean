@@ -8,6 +8,7 @@ import retroFeatures from '../../../ShipLean.TestSupport/DtoFixtures/retros/retr
 import retroItem from '../../../ShipLean.TestSupport/DtoFixtures/retros/retro-item.json';
 import actionDialog from '../../../ShipLean.TestSupport/DtoFixtures/retros/retro-action-dialog.json';
 import actionDetail from '../../../ShipLean.TestSupport/DtoFixtures/retros/retro-action-detail.json';
+import actionDetailCrossProject from '../../../ShipLean.TestSupport/DtoFixtures/retros/retro-action-detail-cross-project.json';
 import retroPoint from '../../../ShipLean.TestSupport/DtoFixtures/retros/retro-point.json';
 import {
   RETRO_CATEGORIES,
@@ -73,6 +74,7 @@ test('retroFixtures_ShouldTypeEveryFixture', () => {
   typed<RetroItemDto>()(retroItem);
   typed<RetroActionDialogDto>()(actionDialog);
   typed<RetroActionDetailDto>()(actionDetail);
+  typed<RetroActionDetailDto>()(actionDetailCrossProject);
   expect(view.categories.map((column) => column.category)).toEqual([
     'wentWell',
     'notInPlan',

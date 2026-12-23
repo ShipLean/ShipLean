@@ -5,9 +5,11 @@ using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelContextProtocol.Server;
+using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
+using ShipLean.WebApi.Tests.ProjectSettings.Api;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Tests.Mcp.Payloads;
@@ -77,7 +79,7 @@ public class RecordRetroAnalysisContractTests : McpFixture
         result.GetProperty("plan").GetString().ShouldNotBeNullOrEmpty();
         result.GetProperty("expires_in_minutes").GetInt32().ShouldBe(15);
         Names(result).ShouldBe(
-            ["project", "open_url", "applied", "funnel", "patterns", "would_create", "would_add", "skipped", "warnings", "analysis_id", "created", "plan", "expires_in_minutes"], ignoreOrder: true);
+            ["project", "open_url", "applied", "funnel", "patterns", "would_create", "would_add", "skipped", "warnings", "analysis_id", "created", "plan", "expires_in_minutes", "actions_project"], ignoreOrder: true);
         Names(result.GetProperty("funnel")).ShouldBe(
             ["points_in", "noise", "folded", "one_off", "generic", "clustered", "clustered_percent", "unclustered", "patterns_problem", "patterns_went_well", "fixes_proposed", "already_enforced_fully", "already_enforced_partly", "discarded", "actions_new", "actions_added"],
             ignoreOrder: true);
@@ -85,7 +87,7 @@ public class RecordRetroAnalysisContractTests : McpFixture
         Names(pattern).ShouldBe(["ref", "kind", "title", "rank", "continues", "evidence"], ignoreOrder: true);
         pattern.GetProperty("ref").GetString().ShouldBe("p1");
         Names(pattern.GetProperty("evidence")).ShouldBe(["points", "items", "features", "sprints", "agents", "first_logged", "last_logged"], ignoreOrder: true);
-        Names(result.GetProperty("would_create")[0]).ShouldBe(["title", "fix_type", "theme", "covers", "possible_duplicates"], ignoreOrder: true);
+        Names(result.GetProperty("would_create")[0]).ShouldBe(["title", "fix_type", "theme", "covers", "possible_duplicates", "description", "acceptance_criteria", "question"], ignoreOrder: true);
     }
 
     [Test]
@@ -174,6 +176,68 @@ public class RecordRetroAnalysisContractTests : McpFixture
         var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "record_retro_analysis", """{"project":"SHIP","embedding_model":"e5-small","report_markdown":"# Report","points":[]}""");
 
         ErrorField(reply).ShouldBe(("validation", "scope"));
+    }
+
+    [Test]
+    public async Task Preview_WhenFixCarriesTheNewFields_ShouldAcceptThem()
+    {
+        var point = await PointAsync();
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "record_retro_analysis", ArgumentsWithBrief(point, "Move the check"));
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("would_create").GetArrayLength().ShouldBe(1);
+        reply.Structured().GetProperty("actions_project").GetString().ShouldBe("SHIP");
+    }
+
+    [Test]
+    public async Task Preview_ShouldReturnTheC4Shape()
+    {
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "record_retro_analysis", ArgumentsWithBrief(await PointAsync(), "Move the check"));
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        var result = reply.Structured();
+        Names(result).ShouldBe(
+            ["project", "open_url", "applied", "funnel", "patterns", "would_create", "would_add", "skipped", "warnings", "analysis_id", "created", "plan", "expires_in_minutes", "actions_project"],
+            ignoreOrder: true);
+        Names(result.GetProperty("would_create")[0]).ShouldBe(
+            ["title", "fix_type", "theme", "covers", "possible_duplicates", "description", "acceptance_criteria", "question"], ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task Apply_WhenAnOptionChangedSincePreview_ShouldBeRefused()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadWritePlan);
+        var point = await PointAsync();
+        var preview = await CallToolAsync(token, "record_retro_analysis", ArgumentsWithBrief(point, "Move the check"));
+
+        var refused = await CallToolAsync(token, "record_retro_analysis", ArgumentsWithBrief(point, "Delete the check", Plan(preview)));
+
+        ErrorField(refused).ShouldBe(("validation", "plan"));
+    }
+
+    // The arguments are also wrong in fix_type, which would be the answer if the project were not checked first.
+    [Test]
+    public async Task Preview_WhenActionsProjectIsNotMine_ShouldBeNotFound()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var theirs = await ArrangedProject.CreateAsync(connection, (SeedIds.Users.Priya, ProjectRole.Member));
+        var arguments = Arguments(await PointAsync(), "Fix one", fixType: "wish").Replace("\"project\":\"SHIP\"", $"\"project\":\"SHIP\",\"actions_project\":\"{theirs.Key}\"", StringComparison.Ordinal);
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "record_retro_analysis", arguments);
+
+        ErrorField(reply).ShouldBe(("not_found", null));
+    }
+
+    private string ArgumentsWithBrief(Guid point, string secondOption, string? plan = null)
+    {
+        var brief = $$"""
+            "reason":"Nothing checks it.","problem":"The check runs late.",
+            "examples":[{"point":"{{point}}","text":"It failed after the merge."},{"point":"{{point}}","text":"It failed in review."}],
+            "options":[{"name":"Run it first","description":"Before the step.","recommended":true},{"name":"{{secondOption}}","description":"Another way.","recommended":false}],
+            "questions":["Who owns it?"],"acceptance_criteria":["A late check is not possible"]
+            """;
+        return Arguments(point, "Fix one", plan).Replace("\"reason\":\"Nothing checks it.\"", brief, StringComparison.Ordinal);
     }
 
     private string Arguments(Guid point, string fixTitle, string? plan = null, string fixType = "analyzer")

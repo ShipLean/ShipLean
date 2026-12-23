@@ -123,11 +123,25 @@ internal static class RecordRetroAnalysisParser
             }
 
             fixes.Add(new RetroAnalysisFix(
-                reference, Required(input.Title, $"fixes[{i}].title"), fixType, enforcement, string.IsNullOrWhiteSpace(input.EnforcedBy) ? null : input.EnforcedBy, Required(input.Reason, $"fixes[{i}].reason"), existing[i]));
+                reference, Required(input.Title, $"fixes[{i}].title"), fixType, enforcement, string.IsNullOrWhiteSpace(input.EnforcedBy) ? null : input.EnforcedBy, Required(input.Reason, $"fixes[{i}].reason"), existing[i])
+            {
+                Brief = Brief(input),
+            });
         }
 
         return fixes;
     }
+
+    // The five fields of the action item's text as sent, a missing one empty; null when the fix sends none of them.
+    private static RetroActionBrief? Brief(RetroAnalysisFixInput input)
+        => input is { Problem: null, Examples: null, Options: null, Questions: null, AcceptanceCriteria: null }
+            ? null
+            : new RetroActionBrief(
+                input.Problem ?? string.Empty,
+                [.. (input.Examples ?? []).Select(example => new RetroActionExample(example.Point, example.Text ?? string.Empty))],
+                [.. (input.Options ?? []).Select(option => new RetroActionOption(option.Name ?? string.Empty, option.Description ?? string.Empty, option.Recommended))],
+                input.Questions ?? [],
+                input.AcceptanceCriteria ?? []);
 
     private static string Required(string? value, string field)
         => string.IsNullOrWhiteSpace(value) ? throw ApiException.Validation($"{field} is required.", field) : value.Trim();

@@ -31,7 +31,7 @@ internal sealed class RetroAnalysisWriter(
         var run = await PrepareAsync(projectId, request, strict: false, cancellationToken);
         var applied = run.Plan.Actions.Count == 0 ? null : await planner.ApplyWithResultsAsync(projectId, run.Plan, actor, cancellationToken);
         var created = applied?.Outcome.Created ?? [];
-        var actionByPattern = await ActionIdsAsync(projectId, run, applied?.Actions ?? [], cancellationToken);
+        var actionByPattern = await ActionIdsAsync(request.ActionsProjectId ?? projectId, run, applied?.Actions ?? [], cancellationToken);
 
         var newActions = applied?.Actions.Count(action => action.Created) ?? 0;
         var addedTo = applied?.Actions.Count(action => action.Key is not null && !action.Created) ?? 0;
@@ -93,7 +93,8 @@ internal sealed class RetroAnalysisWriter(
             refs.Add(entry.Pattern.Ref);
         }
 
-        return new Run(request, inScope.Count, ranked, warnings, new DecidePlan(request.Scope, actions, [], [], []), refs);
+        var plan = new DecidePlan(request.Scope, actions, [], [], []) { ActionsProjectId = request.ActionsProjectId };
+        return new Run(request, inScope.Count, ranked, warnings, plan, refs);
     }
 
     // The checks that need the database. A preview wants every point in scope and undecided (or went-well); an apply only wants them to exist in the scope, because a point

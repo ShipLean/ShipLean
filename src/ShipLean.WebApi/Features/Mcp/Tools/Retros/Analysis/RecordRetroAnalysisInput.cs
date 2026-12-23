@@ -37,4 +37,7 @@ internal sealed record RecordRetroAnalysisInput
 
     [JsonPropertyName("report_markdown")]
     public string? ReportMarkdown { get; init; }
+
+    [JsonPropertyName("actions_project")]
+    public string? ActionsProject { get; init; }
 }
