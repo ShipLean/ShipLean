@@ -23,7 +23,7 @@ public sealed record RetroAnalysisFixInput
     [JsonPropertyName("reason"), Description("Why the fix, or why it was discarded.")]
     public required string Reason { get; init; }
 
-    [JsonPropertyName("existing"), Description("The key of an open action item to add the pattern's points to instead of creating one.")]
+    [JsonPropertyName("existing"), Description("The key of an action item of the actions project, not Removed, to add the pattern's points to instead of creating one.")]
     public string? Existing { get; init; }
 
     [JsonPropertyName("problem"), Description("The problem, in Markdown.")]
