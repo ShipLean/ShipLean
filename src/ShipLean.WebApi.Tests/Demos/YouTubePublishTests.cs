@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.Channels;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -291,16 +292,8 @@ public class YouTubePublishTests : ApiFixture
     public async Task Retry_WhenFailed_ShouldSetPending()
     {
         var demo = await ArrangeAsync(state: "failed", failure: "YouTube's daily upload quota for this project is used up. Try again tomorrow.");
-        var events = new List<ProjectEvent>();
-        using var subscription = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(demo.ProjectId, e =>
-        {
-            lock (events)
-            {
-                events.Add(e);
-            }
-
-            return Task.CompletedTask;
-        });
+        var changes = Channel.CreateUnbounded<Guid>();
+        using var subscription = SubscribeToDemoChanges(demo.ProjectId, changes.Writer);
 
         using var response = await Api.ActingAs(TestUser.Joel).PostJsonAsync($"api/sprints/{demo.SprintId}/demo/youtube/retry");
 
@@ -314,10 +307,7 @@ public class YouTubePublishTests : ApiFixture
         row.Failure.ShouldBeNull();
         row.AttemptedAt.ShouldBeNull();
         (await LiveAsync(demo.VideoId)).ShouldBeTrue();
-        lock (events)
-        {
-            events.OfType<SprintDemoChanged>().ShouldContain(e => e.SprintId == demo.SprintId);
-        }
+        await ShouldArriveAsync(changes.Reader, demo.SprintId);
 
         await Publisher().PublishDueAsync();
         (await StoredAsync(demo.SprintId)).State.ShouldBe("published");
@@ -352,16 +342,8 @@ public class YouTubePublishTests : ApiFixture
     [Test]
     public async Task Publish_ShouldPublishSprintDemoChanged()
     {
-        var seen = new List<Guid>();
-        using var subscription = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(null, e =>
-        {
-            if (e is SprintDemoChanged changed)
-            {
-                lock (seen) { seen.Add(changed.SprintId); }
-            }
-
-            return Task.CompletedTask;
-        });
+        var changes = Channel.CreateUnbounded<Guid>();
+        using var subscription = SubscribeToDemoChanges(null, changes.Writer);
 
         // One pass per outcome, so each event is the one its own outcome sent.
         var published = await ArrangeAsync();
@@ -378,11 +360,30 @@ public class YouTubePublishTests : ApiFixture
         await Publisher().PublishDueAsync();
         (await StoredAsync(none.SprintId)).State.ShouldBe("none");
 
-        lock (seen)
+        await ShouldArriveAsync(changes.Reader, published.SprintId);
+        await ShouldArriveAsync(changes.Reader, failed.SprintId);
+        await ShouldArriveAsync(changes.Reader, none.SprintId);
+    }
+
+    private IDisposable SubscribeToDemoChanges(Guid? projectId, ChannelWriter<Guid> changes)
+        => Host.Services.GetRequiredService<IProjectEvents>().Subscribe(projectId, e =>
         {
-            seen.ShouldContain(published.SprintId);
-            seen.ShouldContain(failed.SprintId);
-            seen.ShouldContain(none.SprintId);
+            if (e is SprintDemoChanged changed)
+            {
+                changes.TryWrite(changed.SprintId);
+            }
+
+            return Task.CompletedTask;
+        });
+
+    // The bus hands events to a subscriber on a task of its own, so one can arrive after the call that published it returned.
+    // Events keep their order: this reads up to the sprint's own and drops those before it.
+    private static async Task ShouldArriveAsync(ChannelReader<Guid> changes, Guid sprintId)
+    {
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (await changes.ReadAsync(bound.Token) != sprintId)
+        {
+            // Another sprint's event.
         }
     }
 
