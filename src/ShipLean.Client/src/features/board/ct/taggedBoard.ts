@@ -112,8 +112,6 @@ export function taggedFeatures(): BoardViewDto {
     columns,
     lanes: [lane({ id: 'lane-default', name: 'Default lane', cardCount: cards.length, cells })],
     cardFields: [...SETTINGS.cardFields, FEATURE_FIELDS],
-    tags: countTags(cards),
-    untaggedCount: cards.filter((one) => one.tags.length === 0).length,
   });
 }
 

@@ -1,4 +1,4 @@
-import { withTags } from './countTags';
+import { withTags, type BoardWithoutTags } from './countTags';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import type {
   BoardCellDto,
@@ -159,7 +159,7 @@ export const SETTINGS = {
 } as const satisfies Pick<BoardViewDto, 'styleRules' | 'cardFields' | 'annotations'>;
 
 /** The Storefront-like stories board: Expedite above the default lane, Ready split, In progress over its limit. */
-export function storiesBoard(overrides: Partial<BoardViewDto> = {}): BoardViewDto {
+export function storiesBoard(overrides: Partial<BoardWithoutTags> = {}): BoardViewDto {
   return withTags({
     boardId: BOARD_ID,
     projectId: PROJECT.id,
@@ -215,7 +215,7 @@ export function featuresBoard(): BoardViewDto {
   const stories = (open: number, closed: number) => [
     { type: 'story' as const, open, closed, inCurrentSprint: 0, inOtherSprint: 0 },
   ];
-  return {
+  return withTags({
     ...base,
     lanes: [
       lane({
@@ -251,11 +251,11 @@ export function featuresBoard(): BoardViewDto {
         ],
       }),
     ],
-  };
+  });
 }
 
 /** A Features board for the roll-up list: one default lane with a Feature that rolls up two stories (1 closed) and a bug. */
-export function rollupBoard(overrides: Partial<BoardViewDto> = {}): BoardViewDto {
+export function rollupBoard(overrides: Partial<BoardWithoutTags> = {}): BoardViewDto {
   const feature = card({
     key: 'SHIP-101',
     title: 'Payout reports',

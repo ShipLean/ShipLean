@@ -1,4 +1,5 @@
 import type { BoardViewDto } from '@shiplean/core/api/views';
+import { withTags } from '../../ct/countTags';
 import { featuresBoard } from '../../ct/fixtures';
 
 const HEALTH_OF: Record<string, 'onTrack' | 'atRisk' | 'blocked' | null> = {
@@ -10,7 +11,7 @@ const HEALTH_OF: Record<string, 'onTrack' | 'atRisk' | 'blocked' | null> = {
 /** The Features board with a health on each Feature: SHIP-104 at risk, SHIP-102 on track, SHIP-90 none set. */
 export function featuresWithHealth(): BoardViewDto {
   const base = featuresBoard();
-  return {
+  return withTags({
     ...base,
     lanes: base.lanes.map((lane) => ({
       ...lane,
@@ -19,7 +20,7 @@ export function featuresWithHealth(): BoardViewDto {
         cards: cell.cards.map((card) => ({ ...card, health: HEALTH_OF[card.key] ?? null })),
       })),
     })),
-  };
+  });
 }
 
 /** What the server answers for ?health=…: the Features of other health leave the cells, the counts stay and the hidden
