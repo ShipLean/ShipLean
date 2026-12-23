@@ -18,8 +18,13 @@ const searchRoute = (url: URL) => /^\/api\/projects\/[^/]+\/retros$/.test(url.pa
 
 // A tap leaves Chromium's pointer on the tapped note, and .paper-sheet:hover rings it until the browser next works out
 // what is under the pointer, which races the shot once a sheet's scrim covers the note. Moving the pointer to the
-// corner settles it: the note is not hovered in any shot.
-const settleHover = (page: Page) => page.mouse.move(0, 0);
+// corner settles it, but not always at once, so it is moved until no note is hovered: none is in any shot.
+const settleHover = (page: Page) =>
+  expect(async () => {
+    await page.mouse.move(1, 1);
+    await page.mouse.move(0, 0);
+    await expect(page.locator('.paper-sheet:hover')).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 5000 });
 
 for (const theme of THEMES) {
   test(`OpenRetroPhone_WhenOpenedAtAPoint_ShouldMatchItsScreenshot_retro-search-retro-phone_${theme}`, async ({
