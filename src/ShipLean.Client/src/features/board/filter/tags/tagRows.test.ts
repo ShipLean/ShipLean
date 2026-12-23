@@ -49,4 +49,16 @@ describe('tagRows', () => {
     expect(tagRows(tags, [], 'payments').found).toBe(false);
     expect(tagRows(tags, [], 'des').found).toBe(true);
   });
+
+  it('puts Branch:a and branch:b in one group, named by the spelling the server lists first', () => {
+    const mixed = [
+      { name: 'Branch:a', count: 3 },
+      { name: 'branch:b', count: 2 },
+      { name: 'BRANCH:c', count: 1 },
+    ];
+    const rows = tagRows(mixed, [], '');
+    expect(rows.groups.map((group) => [group.prefix, group.rows.length])).toEqual([['Branch', 3]]);
+    const later = tagRows([...mixed].reverse(), [], '');
+    expect(later.groups.map((group) => group.prefix)).toEqual(['BRANCH']);
+  });
 });

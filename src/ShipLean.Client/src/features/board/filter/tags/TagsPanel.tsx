@@ -205,8 +205,8 @@ export function TagsPanel({
       <div className="flex items-center justify-between gap-2 border-t border-edge pt-2 text-ink-muted">
         <span data-testid={ids.tagsCount}>
           {picked > 0
-            ? `${total - hidden} of ${total} cards`
-            : `${board.tags.length} tags on this board`}
+            ? `${total - hidden} of ${total} ${total === 1 ? 'card' : 'cards'}`
+            : `${board.tags.length} ${board.tags.length === 1 ? 'tag' : 'tags'} on this board`}
         </span>
         <button
           type="button"

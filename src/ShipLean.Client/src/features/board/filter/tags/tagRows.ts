@@ -46,16 +46,22 @@ export function tagRows(tags: BoardTagDto[], picked: string[], find: string): Ta
   ];
   const text = find.trim().toLowerCase();
   const kept = all.filter((row) => row.name.toLowerCase().includes(text));
-  const groups = new Map<string, TagRow[]>();
+  // Upper and lower case are one group, named by the spelling that comes first.
+  const groups = new Map<string, { prefix: string; rows: TagRow[] }>();
   const loose: TagRow[] = [];
   for (const row of kept) {
     const prefix = prefixOf(row.name);
     if (prefix === null) loose.push(row);
-    else groups.set(prefix, [...(groups.get(prefix) ?? []), row]);
+    else {
+      const key = prefix.toLowerCase();
+      const group = groups.get(key) ?? { prefix, rows: [] };
+      group.rows.push(row);
+      groups.set(key, group);
+    }
   }
   return {
     loose,
-    groups: [...groups.entries()].map(([prefix, rows]) => ({
+    groups: [...groups.values()].map(({ prefix, rows }) => ({
       prefix,
       rows,
       open: text !== '' || rows.some((row) => row.picked),

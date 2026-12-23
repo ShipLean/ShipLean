@@ -16,7 +16,7 @@ test('TagsFilter_WhenInTheSheet_ShouldShowThePanelAndCountCards', async ({ mount
 
   // The panel stands open under its own label, with no button to open it.
   await expect(sheet.getByTestId(ids.tagsMenu)).toBeVisible();
-  await expect(sheet.getByText('Tags', { exact: true })).toBeVisible();
+  await expect(sheet.getByTestId(ids.tagsLabel)).toHaveText('Tags');
   await expect(sheet.getByTestId(ids.tagsOpen)).toHaveCount(0);
   await expect(sheet.getByTestId(ids.tagsCount)).toHaveText('25 tags on this board');
 

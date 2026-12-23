@@ -59,7 +59,8 @@ export function TagsMenu(props: Omit<TagsFilterProps, 'inSheet'>) {
         className={`btn-ghost${picked ? ' border border-signal bg-signal-soft text-ink' : ''}`}
         onClick={toggle}
       >
-        {buttonLabel(props.filter)} ▾
+        {buttonLabel(props.filter)}
+        <span aria-hidden="true"> ▾</span>
       </button>
       {anchor === null ? null : (
         <div

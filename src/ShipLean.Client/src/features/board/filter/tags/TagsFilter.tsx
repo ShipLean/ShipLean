@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { BoardViewDto } from '@shiplean/core/api/views';
 import type { Level } from '../../../../routes';
 import type { BoardFilterQuery } from '../../boardApi';
+import { boardTestIds as ids } from '../../testIds';
 import { TagsMenu } from './TagsMenu';
 import { TagsPanel } from './TagsPanel';
 
@@ -21,7 +22,12 @@ export function TagsFilter({ inSheet, ...props }: TagsFilterProps): ReactNode {
   if (!inSheet) return <TagsMenu {...props} />;
   return (
     <div className="grid gap-1">
-      <span className="text-[length:var(--text-xs)] font-medium text-ink-muted">Tags</span>
+      <span
+        data-testid={ids.tagsLabel}
+        className="text-[length:var(--text-xs)] font-medium text-ink-muted"
+      >
+        Tags
+      </span>
       <TagsPanel {...props} scrolls={false} />
     </div>
   );

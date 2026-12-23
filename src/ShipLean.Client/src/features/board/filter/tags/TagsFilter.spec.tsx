@@ -68,8 +68,8 @@ test('TagsFilter_WhenAllChosen_ShouldSendMatchAllAndDropNoTags', async ({ mount,
 
   await expect.poll(() => server.reads.at(-1)).toBe('?tag=design&tag=mobile&match=all');
   await expect(page.getByTestId(ids.tagsOpen)).toHaveText('Tags: design +1 ▾');
-  await expect(page.getByTestId(ids.tagsUntagged).getByRole('checkbox')).toBeDisabled();
-  await expect(page.getByTestId(ids.tagsUntagged).getByRole('checkbox')).not.toBeChecked();
+  await expect(page.getByTestId(ids.tagsUntagged).locator('input')).toBeDisabled();
+  await expect(page.getByTestId(ids.tagsUntagged).locator('input')).not.toBeChecked();
 });
 
 test('TagsFilter_WhenAllChosenBeforeAnyTag_ShouldStayOnAll', async ({ mount, page }) => {
@@ -162,7 +162,7 @@ test('TagsFilter_WhenAPickedTagIsGone_ShouldStillOfferToRemoveIt', async ({ moun
 
   const gone = page.getByTestId(ids.tagsOption).filter({ hasText: /^voice0$/ });
   await expect(gone).toBeVisible();
-  await expect(gone.getByRole('checkbox')).toBeChecked();
+  await expect(gone.locator('input')).toBeChecked();
   await gone.click();
   await expect.poll(() => server.reads.at(-1)).toBe('');
   await expect(gone).toHaveCount(0);
@@ -222,4 +222,32 @@ test('TagsFilter_WhenTwoTagsAreTurnedOnAndOneOff_ShouldReportOnce', async ({ mou
   await expect
     .poll(() => sent.filter((one) => one.report === 'board-tag-filtered'))
     .toEqual([{ report: 'board-tag-filtered', body: { level: 'features', from: 'menu' } }]);
+});
+
+test('TagsFilter_WhenOneTagAndOneCard_ShouldSaySingular', async ({ mount, page }) => {
+  const base = taggedFeatures();
+  const view = {
+    ...base,
+    tags: [{ name: 'solo', count: 1 }],
+    untaggedCount: 0,
+    columns: base.columns.map((column, at) => ({
+      ...column,
+      count: at === 0 ? 1 : 0,
+      hiddenCount: at === 0 ? 1 : 0,
+    })),
+  };
+  await stubBoard(page, view, { level: 'features' });
+  await mount(<BoardHarness level="features" />, features);
+  await openMenu(page);
+  await expect(page.getByTestId(ids.tagsCount)).toHaveText('1 tag on this board');
+
+  await row(page, 'solo').click();
+  await expect(page.getByTestId(ids.tagsCount)).toHaveText('0 of 1 card');
+});
+
+test('TagsFilter_ButtonCaret_ShouldBeHiddenFromScreenReaders', async ({ mount, page }) => {
+  await serve(page);
+  await mount(<BoardHarness level="features" />, features);
+  await page.getByTestId(ids.filterToggle).click();
+  await expect(page.getByTestId(ids.tagsOpen).locator('[aria-hidden="true"]')).toHaveText('▾');
 });

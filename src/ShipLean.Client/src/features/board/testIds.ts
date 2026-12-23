@@ -128,6 +128,7 @@ export const boardTestIds = {
   tagsEmpty: 'board-tags-empty',
   tagsCount: 'board-tags-count',
   tagsClear: 'board-tags-clear',
+  tagsLabel: 'board-tags-label',
   noMatch: 'board-no-match',
   noMatchClear: 'board-no-match-clear',
   loadFailedClear: 'board-load-failed-clear',
