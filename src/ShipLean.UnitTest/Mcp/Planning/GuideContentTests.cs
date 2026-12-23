@@ -380,7 +380,7 @@ public class GuideContentTests
         tiers.ShouldContain("the codebase, then static analysis, then verification, then prose");
         tiers.ShouldContain("shared helper");
         tiers.ShouldContain("`AGENTS.md`");
-        tiers.ShouldContain("`CLAUDE.md`");
+        tiers.ShouldContain("symlink to it");
         tiers.ShouldContain("`@AGENTS.md`");
     }
 

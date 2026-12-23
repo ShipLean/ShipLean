@@ -210,7 +210,7 @@ In order, with the `fix_type` each one uses:
 3. Static code analysis: add or change an analyzer or lint rule. `analyzer`. Priority 3.
 4. Test automation: add a test or check that flags the problem to agents before they repeat it. `test`. Priority 4.
 5. Agent prompt and instructions: change a skill, a guide part or a prompt. `skill` or `guide`. Priority 4. Where the prose goes:
-   - `AGENTS.md`, with `CLAUDE.md` as a symlink to it or a one-line `@AGENTS.md` import: a short rule that nearly every task in the repository needs. Every session reads it, so each line has a running cost. A fix to an instruction file is `guide`.
+   - `AGENTS.md`, with the instruction file of a client that reads another name as a symlink to it or a one-line `@AGENTS.md` import: a short rule that nearly every task in the repository needs. Every session reads it, so each line has a running cost. A fix to an instruction file is `guide`.
    - A skill: how to do one kind of task, read only then.
    - A guide part or prompt: how work moves through ShipLean.
 
