@@ -229,25 +229,19 @@ public class RecordRetroAnalysisContractTests : McpFixture
         ErrorField(reply).ShouldBe(("not_found", null));
     }
 
-    private string ArgumentsWithBrief(Guid point, string secondOption, string? plan = null)
-    {
-        var brief = $$"""
-            "reason":"Nothing checks it.","problem":"The check runs late.",
-            "examples":[{"point":"{{point}}","text":"It failed after the merge."},{"point":"{{point}}","text":"It failed in review."}],
-            "options":[{"name":"Run it first","description":"Before the step.","recommended":true},{"name":"{{secondOption}}","description":"Another way.","recommended":false}],
-            "questions":["Who owns it?"],"acceptance_criteria":["A late check is not possible"]
-            """;
-        return Arguments(point, "Fix one", plan).Replace("\"reason\":\"Nothing checks it.\"", brief, StringComparison.Ordinal);
-    }
+    private string ArgumentsWithBrief(Guid point, string secondOption, string? plan = null) => Arguments(point, "Fix one", plan, secondOption: secondOption);
 
-    private string Arguments(Guid point, string fixTitle, string? plan = null, string fixType = "analyzer")
+    private string Arguments(Guid point, string fixTitle, string? plan = null, string fixType = "analyzer", string secondOption = "Run it later")
     {
         var planArgument = plan is null ? string.Empty : $",\"plan\":\"{plan}\"";
         return $$"""
             {"project":"SHIP","feature":"{{_featureKey}}","embedding_model":"e5-small","rewrite_model":"claude-sonnet","report_markdown":"# Report",
              "points":[{"id":"{{point}}","outcome":"clustered","generic":"Run the check before the step it guards."}],
              "patterns":[{"ref":"p1","kind":"problem","title":"Checks run too late","lesson":"Run the check first.","asks":["Move the check"],"point_ids":["{{point}}"]}],
-             "fixes":[{"pattern_ref":"p1","title":"{{fixTitle}}","fix_type":"{{fixType}}","enforcement":"notCaught","reason":"Nothing checks it."}]{{planArgument}}}
+             "fixes":[{"pattern_ref":"p1","title":"{{fixTitle}}","fix_type":"{{fixType}}","enforcement":"notCaught","reason":"Nothing checks it.","problem":"The check runs late.",
+               "examples":[{"point":"{{point}}","text":"It failed after the merge."},{"point":"{{point}}","text":"It failed in review."}],
+               "options":[{"name":"Run it first","description":"Before the step.","recommended":true},{"name":"{{secondOption}}","description":"Another way.","recommended":false}],
+               "questions":["Who owns it?"],"acceptance_criteria":["A late check is not possible"]}]{{planArgument}}}
             """;
     }
 
