@@ -132,33 +132,50 @@ public abstract class SprintStoreContract
     }
 
     [Test]
-    public async Task Update_WhenSprintEnded_ShouldRefuseADateChange()
+    public async Task Update_WhenSprintClosed_ShouldRefuseADateChange()
     {
         var store = CreateStore();
         var project = await ArrangeProjectAsync();
         var ended = await store.CreateAsync(project, Sprint("Old", -40), null);
+        await store.RolloverAsync(ended.Id, new RolloverRequest([]));
 
         var start = await Should.ThrowAsync<ApiException>(() => store.UpdateAsync(ended.Id, new SprintUpdate(null, ended.StartDate.AddDays(1), null, null)));
         var end = await Should.ThrowAsync<ApiException>(() => store.UpdateAsync(ended.Id, new SprintUpdate(null, null, ended.EndDate.AddDays(1), null)));
 
         start.Code.ShouldBe(ApiErrorCodes.Validation);
-        start.Message.ShouldBe("An ended sprint's dates can't change.");
+        start.Message.ShouldBe("A closed sprint's dates can't change.");
         end.Code.ShouldBe(ApiErrorCodes.Validation);
     }
 
+    // The sprint nobody closed on time: its last day moves back, and the next sprint takes the day it gave up.
     [Test]
-    public async Task Update_WhenNewEndIsBeforeToday_ShouldRefuseButAllowEndingToday()
+    public async Task Update_WhenSprintEndedButIsNotClosed_ShouldMoveItsDatesAndFreeTheDays()
+    {
+        var store = CreateStore();
+        var project = await ArrangeProjectAsync();
+        var ended = await store.CreateAsync(project, Sprint("Old", -15), null);
+        var next = new SprintCreate("Next", ended.EndDate, ended.EndDate.AddDays(6), "");
+        (await Should.ThrowAsync<ApiException>(() => store.CreateAsync(project, next, null))).Message.ShouldBe("Sprints cannot overlap.");
+
+        var moved = await store.UpdateAsync(ended.Id, new SprintUpdate(null, ended.StartDate.AddDays(-1), ended.EndDate.AddDays(-1), null));
+
+        (moved.StartDate, moved.EndDate).ShouldBe((ended.StartDate.AddDays(-1), ended.EndDate.AddDays(-1)));
+        (await store.CreateAsync(project, next, null)).StartDate.ShouldBe(ended.EndDate);
+    }
+
+    [Test]
+    public async Task Update_WhenNewEndIsTodayOrEarlier_ShouldMoveIt()
     {
         var store = CreateStore();
         var project = await ArrangeProjectAsync();
         var running = await store.CreateAsync(project, Sprint("Running", -5), null);
 
-        var past = await Should.ThrowAsync<ApiException>(() => store.UpdateAsync(running.Id, new SprintUpdate(null, null, Today.AddDays(-1), null)));
         var today = await store.UpdateAsync(running.Id, new SprintUpdate(null, null, Today, null));
+        var past = await store.UpdateAsync(running.Id, new SprintUpdate(null, null, Today.AddDays(-1), null));
 
-        past.Code.ShouldBe(ApiErrorCodes.Validation);
-        past.Message.ShouldBe("A sprint can't be moved to end in the past.");
         today.EndDate.ShouldBe(Today);
+        past.EndDate.ShouldBe(Today.AddDays(-1));
+        past.Status.ShouldBe(SprintStatus.Past);
     }
 
     [Test]
@@ -399,6 +416,7 @@ public abstract class SprintStoreContract
         (await store.GetCapacityAsync(oldStyle.Id)).Members.Single().Points.ShouldBe(7m);
         (await store.GetCapacityAsync(ended.Id)).Members.Single().Points.ShouldBe(20m);
         (await recompute.RecomputeAsync(project, null)).ShouldBeEmpty();
+        (await recompute.RecomputeAsync(project, null, ended.Id)).ShouldBe([ended.Id]);
     }
 
     [Test]

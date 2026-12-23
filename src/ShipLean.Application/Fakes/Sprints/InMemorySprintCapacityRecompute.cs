@@ -13,13 +13,13 @@ public sealed class InMemorySprintCapacityRecompute(InMemoryPlanning world, IPub
 {
     private readonly IPublicHolidays holidays = holidays ?? new InMemoryPublicHolidays();
 
-    public async Task<IReadOnlyList<Guid>> RecomputeAsync(Guid projectId, DbTransaction? transaction, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Guid>> RecomputeAsync(Guid projectId, DbTransaction? transaction, Guid? editedSprintId = null, CancellationToken cancellationToken = default)
     {
         List<Guid> open;
         lock (world.Gate)
         {
             world.Project(projectId);
-            open = [.. world.Sprints.Where(s => s.ProjectId == projectId && s.Velocity is not null && s.End >= world.Today).OrderBy(s => s.Start).Select(s => s.Id)];
+            open = [.. world.Sprints.Where(s => s.ProjectId == projectId && s.Velocity is not null && (s.End >= world.Today || s.Id == editedSprintId)).OrderBy(s => s.Start).Select(s => s.Id)];
         }
 
         var changed = new List<Guid>();

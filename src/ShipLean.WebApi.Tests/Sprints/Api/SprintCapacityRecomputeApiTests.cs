@@ -58,6 +58,22 @@ public class SprintCapacityRecomputeApiTests : HolidayFeedFixture
     }
 
     [Test]
+    public async Task EditDates_WhenSprintHasEnded_ShouldRecomputeItButNoOtherEndedSprint()
+    {
+        var project = await ArrangeAsync(null);
+        var monday = Start.AddDays(-70);
+        var edited = await ArrangeSprintAsync(project, "Ended", monday, monday.AddDays(13), 20, (SeedIds.Users.Priya, 10m, 20m));
+        var other = await ArrangeSprintAsync(project, "Earlier", monday.AddDays(-14), monday.AddDays(-1), 20, (SeedIds.Users.Priya, 10m, 1m));
+
+        using var response = await Api.PatchJsonAsync($"api/sprints/{edited}", new SprintUpdate(null, null, monday.AddDays(6), null));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        // W = 5: the typed 10 days clamp to 5, still the whole sprint, so the points stay 20.
+        (await StoredAsync(edited)).ShouldBe([(SeedIds.Users.Priya, 5m, 20m)]);
+        (await StoredAsync(other)).ShouldBe([(SeedIds.Users.Priya, 10m, 1m)]);
+    }
+
+    [Test]
     public async Task EditDates_WhenOnlyTheNameChanges_ShouldLeaveStoredCapacityAlone()
     {
         var project = await ArrangeAsync(null);

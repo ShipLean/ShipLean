@@ -72,29 +72,31 @@ public class SprintApiTests : ApiFixture
     }
 
     [Test]
-    public async Task Sprint_WhenEndedAndItsDatesChange_ShouldBeRefusedButRenameWorks()
+    public async Task Sprint_WhenClosedAndItsDatesChange_ShouldBeRefusedButRenameWorks()
     {
         var ended = await CreateAsync("Long ended sprint", -3000);
+        using var closed = await Api.PostJsonAsync($"api/sprints/{ended.Id}/rollover", new RolloverRequest([]));
+        closed.StatusCode.ShouldBe(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync());
 
         using var moved = await Api.PatchJsonAsync($"api/sprints/{ended.Id}", new SprintUpdate(null, null, ended.EndDate.AddDays(1), null));
         using var renamed = await Api.PatchJsonAsync($"api/sprints/{ended.Id}", new SprintUpdate("Long ended sprint, renamed", ended.StartDate, ended.EndDate, null));
 
         var error = await ApiClient.ReadApiErrorAsync(moved, HttpStatusCode.BadRequest);
         error.Code.ShouldBe(ApiErrorCodes.Validation);
-        error.Error.ShouldBe("An ended sprint's dates can't change.");
+        error.Error.ShouldBe("A closed sprint's dates can't change.");
         renamed.StatusCode.ShouldBe(HttpStatusCode.OK, await renamed.Content.ReadAsStringAsync());
     }
 
     [Test]
-    public async Task Sprint_WhenMovedToEndInThePast_ShouldBeRefused()
+    public async Task Sprint_WhenMovedToEndInThePast_ShouldBeSaved()
     {
         var upcoming = await CreateAsync("Upcoming sprint to move back", 1500);
 
         using var past = await Api.PatchJsonAsync($"api/sprints/{upcoming.Id}", new SprintUpdate(null, Today.AddDays(-4000), Today.AddDays(-3990), null));
 
-        var error = await ApiClient.ReadApiErrorAsync(past, HttpStatusCode.BadRequest);
-        error.Code.ShouldBe(ApiErrorCodes.Validation);
-        error.Error.ShouldBe("A sprint can't be moved to end in the past.");
+        past.StatusCode.ShouldBe(HttpStatusCode.OK, await past.Content.ReadAsStringAsync());
+        var moved = await past.ReadAsync<SprintDto>();
+        (moved.StartDate, moved.EndDate, moved.Status).ShouldBe((Today.AddDays(-4000), Today.AddDays(-3990), SprintStatus.Past));
     }
 
     [Test]

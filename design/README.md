@@ -838,7 +838,7 @@ These come from [#2](https://github.com/joeldickson/ShipLean/issues/2) and the r
   - Closing a running sprint moves its end date to today, and the dialog says so. Status comes from the dates, so the sprint keeps its `Current` chip until midnight, without the button.
   - It lists each unfinished item with its state, points, open tasks and assignee, and a destination menu: **Move to Sprint 25** (default), **Back to top of backlog** or **Leave in Sprint 24**. **Set all to** buttons change every row at once.
   - A live callout shows the next sprint's total against its team capacity, as a warning when it goes over. A second callout explains that the ended sprint's history doesn't change.
-  - **Close sprint** is done once for everyone, in real time, and can't be undone. **Cancel** leaves the sprint open and changes nothing. Sprints that had already ended when this shipped stay open with the button.
+  - **Close sprint** is done once for everyone, in real time, and can't be undone. **Cancel** leaves the sprint open and changes nothing. A sprint's dates can be edited until it has ended and been closed; after that they are locked. Sprints that had already ended when this shipped stay open with the button.
 
 ## Taskboard decisions
 

@@ -8,7 +8,7 @@ public interface ISprintStore
     // Joins the caller's transaction when given. Throws ApiException.NotFound (unknown project), ApiException.Validation (blank name, end before start, overlaps another sprint), ApiException.Conflict (name taken).
     Task<SprintDto> CreateAsync(Guid projectId, SprintCreate create, DbTransaction? transaction, CancellationToken cancellationToken = default);
 
-    // Throws ApiException.NotFound (unknown sprint), ApiException.Validation (blank name, end before start, overlaps another sprint), ApiException.Conflict (name taken).
+    // The dates can change, to past days too, until the sprint has ended and been closed (rollover decided). Throws ApiException.NotFound (unknown sprint), ApiException.Validation (blank name, end before start, overlaps another sprint, new dates for a closed sprint), ApiException.Conflict (name taken).
     Task<SprintDto> UpdateAsync(Guid id, SprintUpdate update, CancellationToken cancellationToken = default);
 
     // Archives a sprint nothing is planned into: no work item (in any state) and no retrospective names it. Throws

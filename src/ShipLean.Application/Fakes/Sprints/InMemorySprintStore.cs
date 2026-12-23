@@ -56,14 +56,9 @@ public sealed class InMemorySprintStore(InMemoryPlanning world, IPublicHolidays?
             var name = update.Name ?? sprint.Name;
             var start = update.StartDate ?? sprint.Start;
             var end = update.EndDate ?? sprint.End;
-            if ((start != sprint.Start || end != sprint.End) && sprint.End < world.Today)
+            if ((start != sprint.Start || end != sprint.End) && sprint.Rollover == RolloverStatus.Decided && sprint.End < world.Today)
             {
-                throw ApiException.Validation("An ended sprint's dates can't change.");
-            }
-
-            if (end != sprint.End && end < world.Today)
-            {
-                throw ApiException.Validation("A sprint can't be moved to end in the past.");
+                throw ApiException.Validation("A closed sprint's dates can't change.");
             }
 
             Check(world, sprint.ProjectId, id, name, start, end);
