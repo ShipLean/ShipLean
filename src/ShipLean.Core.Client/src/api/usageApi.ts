@@ -40,6 +40,28 @@ export function postBoardHealthFiltered(
   );
 }
 
+/** POST api/projects/{id}/usage/board-tag-filtered: a tag filter started on this board ('menu' = the Tags menu, 'card' = a click on a card's tag). Never a tag's name. The server answers 204. */
+export function postBoardTagFiltered(
+  projectId: string,
+  body: { level: 'features' | 'stories' | 'epics'; from: 'menu' | 'card' },
+): Promise<void> {
+  return api.post<void>(
+    `/api/projects/${encodeURIComponent(projectId)}/usage/board-tag-filtered`,
+    body,
+  );
+}
+
+/** POST api/projects/{id}/usage/board-tags-displayed: the Display tags checkbox of this board became shown. The server answers 204. */
+export function postBoardTagsDisplayed(
+  projectId: string,
+  body: { level: 'features' | 'stories' | 'epics'; shown: boolean },
+): Promise<void> {
+  return api.post<void>(
+    `/api/projects/${encodeURIComponent(projectId)}/usage/board-tags-displayed`,
+    body,
+  );
+}
+
 /** POST api/projects/{id}/usage/timeline-opened: a Feature timeline opened, from the Feature page ('feature') or a link. The server answers 204. */
 export function postTimelineOpened(projectId: string, from: 'feature' | 'link'): Promise<void> {
   return api.post<void>(`/api/projects/${encodeURIComponent(projectId)}/usage/timeline-opened`, {
