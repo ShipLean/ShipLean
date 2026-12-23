@@ -17,7 +17,12 @@ export function useBoardFilter(
   const setFilter = useCallback(
     (next: BoardFilterQuery) => {
       const rest = writeFilter(new URLSearchParams(search), next).toString();
-      void navigate({ pathname, search: rest === '' ? '' : `?${rest}` }, { replace: true, state });
+      // flushSync: the router applies a navigation in a transition, so a second change in the same tick would start
+      // from the address the first one left and lose it. Flushing puts each change in the address before the next.
+      void navigate(
+        { pathname, search: rest === '' ? '' : `?${rest}` },
+        { replace: true, state, flushSync: true },
+      );
     },
     [navigate, pathname, search, state],
   );

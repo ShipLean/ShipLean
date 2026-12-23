@@ -2,12 +2,21 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { BoardViewDto } from '@shiplean/core/api/views';
 import { Link } from 'react-router-dom';
 import { BoardHarness } from '../ct/BoardHarness';
+import { BoardFilterHistoryHarness } from './ct/BoardFilterHistoryHarness';
+import { filterHistoryIds as hids } from './ct/filterHistoryIds';
 import { LocationProbe } from '../ct/LocationProbe';
-import { featuresBoard, storiesBoard } from '../ct/fixtures';
+import { TOM, column, featuresBoard, storiesBoard } from '../ct/fixtures';
 import { stubBoard } from '../ct/stubApi';
 import { boardTestIds as ids } from '../testIds';
 
+type Page = Parameters<Parameters<typeof test>[2]>[0]['page'];
+
+// Stops the page's clock where it is, so a typing pause ends only when the spec fast-forwards it. Animation frames
+// stop with it, so a click after this one is forced (Playwright waits for a frame before it clicks otherwise).
+const pauseClock = (page: Page) => page.clock.pauseAt(new Date(Date.now() + 60_000));
+
 const PATH = '/p/SHIP/boards/stories';
+const MEI = { ...TOM, id: 'u-mei', name: 'Mei Tanaka', initials: 'MT' };
 const at = (search: string) => ({ hooksConfig: { route: `${PATH}${search}` } });
 
 // Every card the filter would hide: the columns still count them, and each is hidden.
@@ -119,14 +128,15 @@ test('Board_WhenTheAddressLosesItsFilterWhileTypingIsPending_ShouldNotSendTheOld
     at('?q=old'),
   );
   await page.getByTestId(ids.filterToggle).click();
+  await pauseClock(page);
   // Typed on top of the keyword in the address, not yet sent: the pause has not run out when the address changes.
   await page.getByTestId(ids.filterKeyword).press('End');
   await page.getByTestId(ids.filterKeyword).pressSequentially(' words');
   const reads = server.reads.length;
-  await page.getByTestId('go-bare').click();
+  await page.getByTestId('go-bare').click({ force: true });
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(PATH);
   await page.clock.fastForward(2000);
   await expect(page.getByTestId(ids.filterKeyword)).toHaveValue('');
-  await expect(page.getByTestId(ids.locationProbe)).toHaveText(PATH);
   expect(server.reads.slice(reads).filter((read) => read.includes('q='))).toEqual([]);
   expect(server.reads.at(-1)).toBe('');
 });
@@ -148,14 +158,135 @@ test('Board_WhenTheAddressChangesAnotherPartWhileTyping_ShouldKeepWhatIsTyped', 
     at('?q=abc'),
   );
   await page.getByTestId(ids.filterToggle).click();
+  await pauseClock(page);
   await expect(page.getByTestId(ids.filterKeyword)).toHaveValue('abc');
   await page.getByTestId(ids.filterKeyword).press('End');
   await page.getByTestId(ids.filterKeyword).pressSequentially('d');
   // The address gains a tag; the keyword in it is the one the box had sent, so the box keeps its newer text.
-  await page.getByTestId('go-tag').click();
+  await page.getByTestId('go-tag').click({ force: true });
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=abc&tag=Mobile`);
   await expect(page.getByTestId(ids.filterKeyword)).toHaveValue('abcd');
   await page.clock.fastForward(2000);
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=abcd&tag=Mobile`);
+});
+
+test('Board_WhenTwoFiltersChangeInOneTick_ShouldKeepBoth', async ({ mount, page }) => {
+  const server = await stubBoard(page, storiesBoard(), { members: [TOM, MEI] });
+  await mount(
+    <>
+      <BoardHarness />
+      <LocationProbe />
+    </>,
+    at(''),
+  );
+  await page.getByTestId(ids.filterToggle).click();
+  await expect(page.getByTestId(ids.filterPerson)).toHaveCount(3);
+  await page.evaluate((id) => {
+    for (const chip of document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)) {
+      if (chip.dataset.person !== 'none') chip.click();
+    }
+  }, ids.filterPerson);
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(
+    `${PATH}?assignee=u-tom&assignee=u-mei`,
+  );
+  await expect.poll(() => server.reads.at(-1)).toBe('?assignee=u-tom&assignee=u-mei');
+});
+
+test('Board_WhenAPersonIsPickedAsTheTypingPauseEnds_ShouldKeepBoth', async ({ mount, page }) => {
+  await page.clock.install();
+  const server = await stubBoard(page, storiesBoard(), { members: [TOM, MEI] });
+  await mount(
+    <>
+      <BoardHarness />
+      <LocationProbe />
+    </>,
+    at(''),
+  );
+  await page.getByTestId(ids.filterToggle).click();
+  await pauseClock(page);
+  await page.getByTestId(ids.filterKeyword).pressSequentially('abc');
+  await page.getByTestId(ids.filterPerson).filter({ hasText: 'Tom Okafor' }).click({ force: true });
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?assignee=u-tom`);
+  await page.clock.fastForward(250);
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=abc&assignee=u-tom`);
+  await expect.poll(() => server.reads.at(-1)).toBe('?q=abc&assignee=u-tom');
+});
+
+test('Board_WhenTypingContinuesAfterTheAddressTookTheKeyword_ShouldNotLoseTheSpace', async ({
+  mount,
+  page,
+}) => {
+  await stubBoard(page, storiesBoard());
+  await mount(
+    <>
+      <BoardHarness />
+      <LocationProbe />
+    </>,
+    at(''),
+  );
+  await page.getByTestId(ids.filterToggle).click();
+  await page.getByTestId(ids.filterKeyword).pressSequentially('login ');
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=login`);
+  // The address holds `login`, which is what the box sent: it must not cut the space off the box's text.
+  await page.getByTestId(ids.filterKeyword).pressSequentially('page');
+  await expect(page.getByTestId(ids.filterKeyword)).toHaveValue('login page');
+});
+
+test('Board_WhenFilterChanges_ShouldReplaceTheEntryAndKeepItsState', async ({ mount, page }) => {
+  const server = await stubBoard(page, storiesBoard());
+  await mount(<BoardFilterHistoryHarness />, { hooksConfig: { route: '/before' } });
+  await page.getByTestId(hids.openItem).click();
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?item=SHIP-1`);
+
+  await page.getByTestId(ids.filterToggle).click();
+  await page.getByTestId(ids.filterKeyword).fill('abc');
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?item=SHIP-1&q=abc`);
+  await page.getByTestId(ids.filterKeyword).fill('abcd');
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?item=SHIP-1&q=abcd`);
+  // The open item's depth is still on the entry: closing the modal goes back by it.
+  await expect(page.getByTestId(hids.state)).toContainText('"itemPeekDepth":1');
+
+  // Both changes replaced the entry, so one Back leaves the board.
+  await page.getByTestId(hids.back).click();
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText('/before');
+  expect(server.reads.length).toBeGreaterThan(0);
+});
+
+test('Board_WhenComingBackFromAnotherPage_ShouldShowTheSameCards', async ({ mount, page }) => {
+  const server = await stubBoard(page, storiesBoard());
+  await mount(<BoardFilterHistoryHarness />, at('?tag=Mobile'));
+  await page.getByTestId(ids.filterToggle).click();
+  await page.getByTestId(ids.filterKeyword).fill('abc');
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=abc&tag=Mobile`);
+
+  await page.getByTestId(hids.elsewhere).click();
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText('/elsewhere');
+  await page.getByTestId(hids.back).click();
+
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=abc&tag=Mobile`);
+  await expect.poll(() => server.reads.at(-1)).toBe('?q=abc&tag=Mobile');
+  await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter (2)');
+});
+
+test('Board_WhenAFilterIsOnAndOneCardIsLeft_ShouldNotSayNothingMatches', async ({
+  mount,
+  page,
+}) => {
+  const view = storiesBoard();
+  const oneLeft: BoardViewDto = {
+    ...view,
+    columns: view.columns.map((candidate, index) =>
+      column({
+        ...candidate,
+        hiddenCount: index === 0 ? candidate.count - 1 : candidate.count,
+      }),
+    ),
+  };
+  await stubBoard(page, (search) => (search.get('q') === 'one' ? oneLeft : view));
+  await mount(<BoardHarness />, at('?q=one'));
+  await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter (1)');
+  await expect(page.getByTestId(ids.columnHeader).first()).toBeVisible();
+  await expect(page.getByTestId(ids.noMatch)).toHaveCount(0);
 });
 
 test('Board_WhenTheAddressDropsAKeywordTheBoxSent_ShouldNotBringItBack', async ({
@@ -230,6 +361,8 @@ test.describe('on a phone', () => {
       at('?q=zzz'),
     );
     await expect(page.getByTestId(ids.noMatch)).toContainText('No card matches this filter.');
+    const clear = await page.getByTestId(ids.noMatchClear).boundingBox();
+    expect(clear?.height ?? 0).toBeGreaterThanOrEqual(32);
     await page.getByTestId(ids.noMatchClear).tap();
     await expect(page.getByTestId(ids.noMatch)).toHaveCount(0);
     await expect(page.getByTestId(ids.locationProbe)).toHaveText(PATH);
@@ -258,6 +391,22 @@ test('Board_WhenFilteredReadFails_ShouldOfferToClear', async ({ mount, page }) =
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(PATH);
   await expect(page.getByTestId(ids.columnHeader)).toHaveCount(4);
   expect(server.reads.at(-1)).toBe('');
+});
+
+test.describe('on a phone, a failed read', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('Board_WhenFilteredReadFails_ShouldOfferAClearThatIsBigEnoughToTap', async ({
+    mount,
+    page,
+  }) => {
+    await stubBoard(page, storiesBoard());
+    await page.route('**/api/boards/b-stories?*', (route) => route.fulfill({ status: 500 }));
+    await mount(<BoardHarness />, at('?sprint=gone'));
+    await expect(page.getByTestId(ids.loadFailedClear)).toBeVisible();
+    const clear = await page.getByTestId(ids.loadFailedClear).boundingBox();
+    expect(clear?.height ?? 0).toBeGreaterThanOrEqual(32);
+  });
 });
 
 test('Board_WhenTheBoardFailsWithNoFilter_ShouldNotOfferToClear', async ({ mount, page }) => {

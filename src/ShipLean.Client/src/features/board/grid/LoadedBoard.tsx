@@ -53,7 +53,7 @@ export function LoadedBoard({
           <button
             type="button"
             data-testid={ids.loadFailedClear}
-            className="btn-ghost ml-3"
+            className="btn-ghost ml-3 touch:min-h-(--touch-target)"
             onClick={() => setFilter({})}
           >
             Clear filter
