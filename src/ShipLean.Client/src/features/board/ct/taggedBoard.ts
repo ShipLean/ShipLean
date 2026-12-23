@@ -1,14 +1,16 @@
+import type { StateCategory } from '@shiplean/core/api/refs';
 import type { CardFieldSettingJson } from '@shiplean/core/api/persisted';
-import type { BoardColumnDto, BoardTagDto, BoardViewDto, CardDto } from '@shiplean/core/api/views';
+import type { BoardColumnDto, BoardViewDto, CardDto } from '@shiplean/core/api/views';
+import { countTags } from './countTags';
 import { card, cell, column, lane, SETTINGS, storiesBoard } from './fixtures';
 
-type Category = 'proposed' | 'inProgress' | 'completed';
+type Category = StateCategory;
 
 // One state per column, named like the column, as on a board whose columns map one state each.
 const STATES: { id: string; name: string; category: Category; count: number }[] = [
   { id: 'new', name: 'New', category: 'proposed', count: 7 },
   { id: 'active', name: 'Active', category: 'inProgress', count: 5 },
-  { id: 'resolved', name: 'Resolved', category: 'inProgress', count: 0 },
+  { id: 'resolved', name: 'Resolved', category: 'resolved', count: 0 },
   { id: 'parked', name: 'Parked', category: 'inProgress', count: 0 },
   { id: 'closed', name: 'Closed', category: 'completed', count: 4 },
 ];
@@ -63,20 +65,7 @@ const FEATURE_FIELDS: CardFieldSettingJson = {
   extraFields: [],
 };
 
-/** The tags of these cards: each with the number of cards that have it, in the order of C1. */
-function countTags(cards: CardDto[]): BoardTagDto[] {
-  const counts = new Map<string, BoardTagDto>();
-  for (const { tags } of cards) {
-    for (const { name } of tags) {
-      const found = counts.get(name.toLowerCase());
-      if (found) found.count += 1;
-      else counts.set(name.toLowerCase(), { name, count: 1 });
-    }
-  }
-  return [...counts.values()].sort(
-    (a, b) => b.count - a.count || a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
-  );
-}
+export { countTags };
 
 /**
  * A Features board with 16 Features in New 7, Active 5, Resolved 0, Parked 0 and Closed 4, one state per column.

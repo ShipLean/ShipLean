@@ -1,3 +1,4 @@
+import { withTags } from './countTags';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import type {
   BoardCellDto,
@@ -159,7 +160,7 @@ export const SETTINGS = {
 
 /** The Storefront-like stories board: Expedite above the default lane, Ready split, In progress over its limit. */
 export function storiesBoard(overrides: Partial<BoardViewDto> = {}): BoardViewDto {
-  return {
+  return withTags({
     boardId: BOARD_ID,
     projectId: PROJECT.id,
     level: 'stories',
@@ -203,11 +204,9 @@ export function storiesBoard(overrides: Partial<BoardViewDto> = {}): BoardViewDt
         ],
       }),
     ],
-    tags: [],
-    untaggedCount: 0,
     ...SETTINGS,
     ...overrides,
-  };
+  });
 }
 
 /** A features board: SHIP-102 in progress with 2 of 3 stories open, SHIP-104 with every story closed (offers Done), SHIP-90 in Done with one open. */

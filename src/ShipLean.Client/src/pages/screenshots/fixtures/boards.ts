@@ -9,6 +9,7 @@ import type {
   CardDto,
 } from '@shiplean/core/api/views';
 import type { ChildSummaryDto } from '@shiplean/core/api/workItems';
+import { withTags } from '../../../features/board/ct/countTags';
 import { card, cell, column, lane, SETTINGS, BOARD_ID } from '../../../features/board/ct/fixtures';
 import {
   emptySettings,
@@ -213,9 +214,7 @@ export function featuresBoardSwimlanes(): BoardViewDto {
 export function featuresBoardNoLanes(confirm = false): BoardViewDto {
   const releasing = confirm ? [f.s111, f.s102] : [f.s111];
   const inProgress = confirm ? [f.s101, f.s103] : [f.s101, f.s102, f.s103];
-  return {
-    tags: [],
-    untaggedCount: 0,
+  return withTags({
     boardId: BOARD_ID,
     projectId: 'p1',
     level: 'features',
@@ -241,7 +240,7 @@ export function featuresBoardNoLanes(confirm = false): BoardViewDto {
     ...SETTINGS,
     styleRules: [BLOCKED_RULE],
     annotations: { tasks: true, stories: true, bugs: true, features: true },
-  };
+  });
 }
 
 const epicLane = (
@@ -394,9 +393,7 @@ export function epicsBoard(): BoardViewDto {
       ),
     ],
   };
-  return {
-    tags: [],
-    untaggedCount: 0,
+  return withTags({
     boardId: BOARD_ID,
     projectId: 'p1',
     level: 'epics',
@@ -423,7 +420,7 @@ export function epicsBoard(): BoardViewDto {
     ],
     ...SETTINGS,
     annotations: { tasks: true, stories: true, bugs: true, features: true },
-  };
+  });
 }
 
 // ---- Stories board settings (design/screens/board-settings.html) ----
@@ -512,9 +509,7 @@ export function storiesBoardForSettings(): BoardViewDto {
   const counts = [5, 7, 4, 3, 7];
   const ids = ['c-new', 'c-ready', 'c-prog', 'c-review', 'c-done'];
   const names = ['New', 'Ready', 'In progress', 'In review', 'Done'];
-  return {
-    tags: [],
-    untaggedCount: 0,
+  return withTags({
     boardId: BOARD_ID,
     projectId: 'p1',
     level: 'stories',
@@ -546,5 +541,5 @@ export function storiesBoardForSettings(): BoardViewDto {
       }),
     ],
     ...SETTINGS,
-  };
+  });
 }
