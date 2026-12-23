@@ -752,5 +752,20 @@
     "stories": true,
     "bugs": true,
     "features": true
-  }
+  },
+  "tags": [
+    {
+      "name": "Mobile",
+      "count": 1
+    },
+    {
+      "name": "Payments",
+      "count": 1
+    },
+    {
+      "name": "Tech debt",
+      "count": 1
+    }
+  ],
+  "untaggedCount": 3
 }

@@ -1277,5 +1277,32 @@
     "stories": false,
     "bugs": false,
     "features": false
-  }
+  },
+  "tags": [
+    {
+      "name": "Mobile",
+      "count": 4
+    },
+    {
+      "name": "Payments",
+      "count": 4
+    },
+    {
+      "name": "Security",
+      "count": 2
+    },
+    {
+      "name": "Blocked",
+      "count": 1
+    },
+    {
+      "name": "Spike",
+      "count": 1
+    },
+    {
+      "name": "Tech debt",
+      "count": 1
+    }
+  ],
+  "untaggedCount": 5
 }

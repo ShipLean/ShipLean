@@ -113,6 +113,12 @@ export interface BoardLaneDto {
   cells: BoardCellDto[];
 }
 
+/** A tag on this board's cards, and how many cards have it. */
+export interface BoardTagDto {
+  name: string;
+  count: number;
+}
+
 /** Filters are query parameters, applied on the server before Done is truncated. */
 export interface BoardViewDto {
   boardId: string;
@@ -125,6 +131,8 @@ export interface BoardViewDto {
   styleRules: StyleRuleJson[];
   cardFields: CardFieldSettingJson[];
   annotations: CardAnnotationsJson;
+  tags: BoardTagDto[];
+  untaggedCount: number;
 }
 
 export interface TaskboardColumnDto {
