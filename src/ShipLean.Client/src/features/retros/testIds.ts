@@ -200,6 +200,7 @@ export const retrosTestIds = {
   retroActionWhyLink: 'retro-action-why-link',
   retroActionWhyTheme: 'retro-action-why-theme',
   retroActionWhyFix: 'retro-action-why-fix',
+  retroActionWhyHidden: 'retro-action-why-hidden',
   retroInsightsNosprint: 'retro-insights-nosprint',
   retroInsightsUnthemed: 'retro-insights-unthemed',
   retroInsightsThemeAction: 'retro-insights-theme-action',

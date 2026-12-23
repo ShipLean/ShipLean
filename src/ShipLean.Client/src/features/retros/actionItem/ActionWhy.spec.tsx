@@ -4,7 +4,7 @@ import { ToastHost } from '../../../components/ToastHost';
 import { componentTestIds } from '../../../components/testIds';
 import { RetroActionDialogProvider } from '../../retroShared/actionDialog/RetroActionDialogProvider';
 import { retroSharedTestIds as shared } from '../../retroShared/testIds';
-import { retroActionDetail, stubRetros } from '../ct/retroFixtures';
+import { crossProjectActionDetail, retroActionDetail, stubRetros } from '../ct/retroFixtures';
 import { retrosTestIds as ids } from '../testIds';
 import { ActionWhy } from './ActionWhy';
 
@@ -243,4 +243,69 @@ test('two quick changes: the second PUT carries the first change', async ({ moun
   await page.getByTestId(ids.retroActionWhyFix).selectOption('test');
   await expect.poll(() => stub.writes().length).toBe(2);
   expect(stub.writes()[1].body).toEqual({ fixType: 'test', themeId: other.id, themeName: null });
+});
+
+const [ownPoint, otherPoint, otherSprintPoint] = crossProjectActionDetail.points;
+
+test('links a point of another project to that project', async ({ mount, page }) => {
+  await stubRetros(page);
+  await answerWith(page, crossProjectActionDetail);
+  await mountWhy(mount);
+  const links = page.getByTestId(ids.retroActionWhyLink);
+  await expect(links.nth(0)).toHaveAttribute(
+    'href',
+    `/p/SHIP/retros/items/${ownPoint.workItem!.key}?point=${ownPoint.id}`,
+  );
+  await expect(links.nth(1)).toHaveAttribute(
+    'href',
+    `/p/SHOP/retros/items/${otherPoint.workItem!.key}?point=${otherPoint.id}`,
+  );
+});
+
+test('links a sprint retro of another project to that project', async ({ mount, page }) => {
+  await stubRetros(page);
+  await answerWith(page, crossProjectActionDetail);
+  await mountWhy(mount);
+  await expect(page.getByTestId(ids.retroActionWhyLink).nth(2)).toHaveAttribute(
+    'href',
+    `/p/SHOP/sprints/${otherSprintPoint.sprint!.id}/retro?point=${otherSprintPoint.id}`,
+  );
+});
+
+const hiddenCases = [
+  { hidden: 1, shown: 3, total: '4 points', line: "1 more point is in a project you're not in." },
+  { hidden: 2, shown: 3, total: '5 points', line: "2 more points are in a project you're not in." },
+  { hidden: 1, shown: 0, total: '1 point', line: "1 more point is in a project you're not in." },
+  { hidden: 2, shown: 0, total: '2 points', line: "2 more points are in a project you're not in." },
+];
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const { hidden, shown, total, line } of hiddenCases) {
+    test(`says how many points are hidden (${hidden} hidden, ${shown} shown, ${theme})`, async ({
+      mount,
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await stubRetros(page);
+      await answerWith(page, {
+        ...crossProjectActionDetail,
+        points: crossProjectActionDetail.points.slice(0, shown),
+        hiddenPoints: hidden,
+      });
+      await mountWhy(mount);
+      const panel = page.getByTestId(ids.retroActionWhy);
+      await expect(page.getByTestId(ids.retroActionWhyHidden)).toHaveText(line);
+      await expect(page.getByTestId(ids.retroActionWhyHidden)).toBeVisible();
+      await expect(page.getByTestId(ids.retroActionWhyPoint)).toHaveCount(shown);
+      await expect(panel.getByText(total, { exact: true })).toBeVisible();
+    });
+  }
+}
+
+test('shows no hidden line when nothing is hidden', async ({ mount, page }) => {
+  await stubRetros(page);
+  await answerWith(page, { ...crossProjectActionDetail, hiddenPoints: 0 });
+  await mountWhy(mount);
+  await expect(page.getByTestId(ids.retroActionWhyPoint)).toHaveCount(3);
+  await expect(page.getByTestId(ids.retroActionWhyHidden)).toHaveCount(0);
 });

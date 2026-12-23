@@ -602,4 +602,33 @@ describe('Retro tab', () => {
       expect(await screen.findByTestId(retroIds.tiles)).toBeTruthy();
     });
   });
+
+  it('opens an action item of another project from a point in that project', async () => {
+    const base = designRetro();
+    const actioned = aRetroPoint({
+      category: 'improve',
+      text: 'Cap test-running agents at three per host.',
+      decision: 'actioned',
+      action: actionRef('SHOP-7'),
+      theme: null,
+    });
+    makeApi({
+      ...base,
+      categories: base.categories.map((c) =>
+        c.category === 'improve'
+          ? { ...c, groups: [{ theme: null, recurring: false, points: [actioned] }] }
+          : c,
+      ),
+    });
+    await renderRetro();
+    await screen.findByTestId(retroIds.tiles);
+    await fireEvent.press(screen.getByTestId(retroTileId('improve')));
+
+    await fireEvent.press(screen.getByTestId(retroActionKeyId(actioned.id)));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/p/[key]/items/[itemKey]',
+      params: { key: 'SHOP', itemKey: 'SHOP-7' },
+    });
+  });
 });

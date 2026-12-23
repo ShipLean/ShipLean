@@ -51,7 +51,8 @@ function useCounts(item: WorkItemDto) {
   ).data;
   return {
     mockups: mockups ? String(mockups.pages.length + mockups.screens.length) : undefined,
-    why: countOf(why?.points),
+    // Hidden points count too, so the chip matches the panel.
+    why: why === undefined ? undefined : String(why.points.length + why.hiddenPoints),
     comments: countOf(comments),
     attachments: countOf(attachments),
     history: countOf(history?.revisions),

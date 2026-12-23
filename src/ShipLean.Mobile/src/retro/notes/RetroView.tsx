@@ -2,6 +2,7 @@ import { ApiRequestError } from '@shiplean/core/api/client';
 import { getMe, meKey } from '@shiplean/core/api/me';
 import type { RetroCategory, RetroPointDto } from '@shiplean/core/api/retros';
 import { projectsKey } from '@shiplean/core/api/projects';
+import { projectKeyOfItem } from '@shiplean/core/projectKeyOfItem';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -273,7 +274,7 @@ function RetroTab({ projectKey, projectId, projectName }: RetroTabProps) {
                     touched.touch(p.id);
                     setDeciding(p);
                   }}
-                  onOpenItem={(key) => router.push(links.item(projectKey, key))}
+                  onOpenItem={(key) => router.push(links.item(projectKeyOfItem(key), key))}
                 />
               ))}
             </View>
