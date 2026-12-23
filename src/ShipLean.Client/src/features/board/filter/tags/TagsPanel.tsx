@@ -124,7 +124,7 @@ export function TagsPanel({
       <input
         type="search"
         data-testid={ids.tagsFind}
-        className="field w-full"
+        className="field w-full touch:min-h-[var(--touch-target)]"
         placeholder="Find a tag"
         aria-label="Find a tag"
         value={find}
