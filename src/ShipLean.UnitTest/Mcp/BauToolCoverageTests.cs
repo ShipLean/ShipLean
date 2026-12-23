@@ -85,6 +85,8 @@ public class BauToolCoverageTests
         ["project_settings"] = Kind.NoItems,
         ["update_project_settings"] = Kind.NoItems,
         ["check_youtube_channel"] = Kind.NoItems,
+        // Names a ritual, never a work item.
+        ["create_ritual"] = Kind.NoItems,
         ["publish_video"] = Kind.ByKeyOnly,
         // Lists meetings, never work items.
         ["list_meetings"] = Kind.NoItems,

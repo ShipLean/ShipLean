@@ -50,6 +50,13 @@ public static class McpOpenUrls
     public static string ProjectSettings(string baseUrl, string projectKey, string tab)
         => Join(baseUrl, $"/p/{Segment(projectKey)}/settings/{Segment(tab)}");
 
+    public static string Rituals(string baseUrl, string projectKey)
+        => Join(baseUrl, $"/p/{Segment(projectKey)}/rituals");
+
+    // One ritual and its runs.
+    public static string Ritual(string baseUrl, string projectKey, Guid ritualId)
+        => Join(baseUrl, $"/p/{Segment(projectKey)}/rituals/{ritualId}");
+
     // One ritual with one of its runs open.
     public static string RitualRun(string baseUrl, string projectKey, Guid ritualId, Guid runId)
         => Join(baseUrl, $"/p/{Segment(projectKey)}/rituals/{ritualId}?run={runId}");

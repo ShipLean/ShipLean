@@ -59,12 +59,15 @@ public sealed class RitualAdmin(
         var zone = viewerZone.Zone;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var now = await ClockAsync(connection, null, cancellationToken);
-        var preview = schedules.Preview(schedule, now, zone);
-        return new RitualSchedulePreviewDto(
-            preview.Error,
-            preview.Cron,
-            preview.Text,
-            [.. preview.NextRuns.Select(at => new RitualNextRunDto(at, DisplayDate.NextClock(at, now, zone), DisplayDate.UtcDayClock(at)))]);
+        return Shown(schedules.Preview(schedule, now, zone), now, zone);
+    }
+
+    public async Task<RitualSchedulePreviewDto> CheckNewAsync(Guid projectId, RitualPutDto body, CancellationToken cancellationToken)
+    {
+        await RequireAsync(projectId, cancellationToken);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var valid = await ValidateAsync(connection, body, cancellationToken);
+        return Shown(valid.Preview, await ClockAsync(connection, null, cancellationToken), viewerZone.Zone);
     }
 
     public async Task<RitualCreatedDto> CreateAsync(Guid projectId, RitualPutDto body, CancellationToken cancellationToken)
@@ -145,6 +148,13 @@ public sealed class RitualAdmin(
 
         return FirstAfter(Previewed(valid.Schedule, row.Now, zone).NextRuns, row.Now);
     }
+
+    private static RitualSchedulePreviewDto Shown(RitualSchedulePreview preview, DateTimeOffset now, TimeZoneInfo zone)
+        => new(
+            preview.Error,
+            preview.Cron,
+            preview.Text,
+            [.. preview.NextRuns.Select(at => new RitualNextRunDto(at, DisplayDate.NextClock(at, now, zone), DisplayDate.UtcDayClock(at)))]);
 
     private RitualSchedulePreview Previewed(RitualSchedule schedule, DateTimeOffset now, TimeZoneInfo zone)
     {
