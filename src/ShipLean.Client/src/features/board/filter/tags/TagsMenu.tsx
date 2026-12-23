@@ -41,7 +41,7 @@ export function TagsMenu(props: Omit<TagsFilterProps, 'inSheet'>) {
   useLayoutEffect(() => {
     const name = nameSpan.current;
     setCut(name !== null && name.scrollWidth > name.clientWidth);
-  });
+  }, [props.filter.tag, props.filter.untagged]);
 
   useEffect(() => {
     if (!open) return undefined;
