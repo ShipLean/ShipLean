@@ -90,6 +90,8 @@ public static class UsageEventNames
     public const string BoardSettingsChanged = "board.settings_changed";
     public const string BoardFilterOpened = "board.filter_opened";
     public const string BoardHealthFiltered = "board.health_filtered";
+    public const string BoardTagFiltered = "board.tag_filtered";
+    public const string BoardTagsDisplayed = "board.tags_displayed";
     public const string RetroPointAdded = "retro.point_added";
     public const string RetroListed = "retro.listed";
     public const string RetroSearched = "retro.searched";

@@ -556,3 +556,31 @@ test('Card_WhenStory_ShouldShowNoHealthPill', async ({ mount, page }) => {
   await expect(page.getByTestId(ids.cardTitle)).toBeVisible();
   await expect(page.getByTestId(ids.cardHealth)).toHaveCount(0);
 });
+
+for (const [name, tagsShown, setting, expected] of [
+  ['TrueOverAnOffSetting', true, false, 1],
+  ['FalseOverAnOnSetting', false, true, 0],
+  ['NullFollowingAnOffSetting', null, false, 0],
+  ['NullFollowingAnOnSetting', null, true, 1],
+] as const) {
+  test(`Card_WhenTagsShownIsSet_ShouldWinOverTheBoardSetting_${name}`, async ({ mount, page }) => {
+    const settings = {
+      ...SETTINGS,
+      cardFields: SETTINGS.cardFields.map((field) => ({ ...field, showTags: setting })),
+    };
+    await mount(
+      <Card
+        card={card({ key: 'SHIP-158', tags: [{ name: 'Payments', colour: null }] })}
+        projectKey={PROJECT.key}
+        level="stories"
+        compact={false}
+        settings={settings}
+        inDone={false}
+        tagsShown={tagsShown}
+      />,
+      route,
+    );
+    await expect(page.getByTestId(ids.card)).toBeVisible();
+    await expect(page.getByTestId(ids.cardTag)).toHaveCount(expected);
+  });
+}

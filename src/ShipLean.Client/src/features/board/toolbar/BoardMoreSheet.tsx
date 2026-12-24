@@ -2,7 +2,9 @@ import type { Level } from '../../../routes';
 import { MoreButton } from '../../../touch/MoreButton';
 import { LanesSwitch } from '../lanes/LanesSwitch';
 import { boardTestIds as ids } from '../testIds';
+import type { CardFieldSettingJson } from '@shiplean/core/api/persisted';
 import { CardsSwitch } from './CardsSwitch';
+import { TagsSwitch } from './TagsSwitch';
 import { useOpenBoardSettings } from './SettingsOpener';
 
 const heading =
@@ -18,6 +20,9 @@ export function BoardMoreSheet({
   onChooseLanes,
   compact,
   onCompact,
+  projectId,
+  boardId,
+  cardFields,
 }: {
   level: Level;
   laneCount: number;
@@ -26,13 +31,16 @@ export function BoardMoreSheet({
   onChooseLanes: (value: string) => void;
   compact: boolean;
   onCompact: (compact: boolean) => void;
+  projectId: string;
+  boardId: string;
+  cardFields: Pick<CardFieldSettingJson, 'showTags'>[];
 }) {
   const openSettings = useOpenBoardSettings();
   return (
     <MoreButton
       label="Board"
       variant="bordered"
-      footer="Lanes and card size are yours alone; Board settings change the board for everyone."
+      footer="Lanes, card size and tags are yours alone; Board settings change the board for everyone."
       actions={[
         {
           id: 'settings',
@@ -61,6 +69,14 @@ export function BoardMoreSheet({
             </>
           )}
           <CardsSwitch compact={compact} onCompact={onCompact} onPicked={close} />
+          <TagsSwitch
+            projectId={projectId}
+            boardId={boardId}
+            level={level}
+            cardFields={cardFields}
+            compact={compact}
+            inSheet
+          />
         </div>
       )}
     </MoreButton>

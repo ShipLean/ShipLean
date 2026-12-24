@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { postBoardFilterOpened } from '@shiplean/core/api/usageApi';
 import type { BoardViewDto } from '@shiplean/core/api/views';
 import type { Level } from '../../../routes';
@@ -16,6 +15,7 @@ import { BoardMoreSheet } from '../toolbar/BoardMoreSheet';
 import { CardsSwitch } from '../toolbar/CardsSwitch';
 import { LevelSwitch } from '../toolbar/LevelSwitch';
 import { SettingsOpener } from '../toolbar/SettingsOpener';
+import { TagsSwitch } from '../toolbar/TagsSwitch';
 
 // The lanes the meta line names: Swimlanes (Stories, and Features' stored lanes) or By Epic; none for one lane.
 function lanesLabel(level: Level, value: string | null, laneCount: number): string | null {
@@ -41,6 +41,8 @@ export function BoardToolbar({
   onCompact,
   filter,
   onFilter,
+  filterOpen,
+  onFilterOpen,
 }: {
   view: BoardViewDto;
   projectId: string;
@@ -51,11 +53,12 @@ export function BoardToolbar({
   onCompact: (compact: boolean) => void;
   filter: BoardFilterQuery;
   onFilter: (filter: BoardFilterQuery) => void;
+  filterOpen: boolean;
+  onFilterOpen: (open: boolean) => void;
 }) {
-  const [filterOpen, setFilterOpen] = useState(false);
   const toggleFilter = () => {
     if (!filterOpen) postBoardFilterOpened(projectId, level).catch(() => undefined);
-    setFilterOpen(!filterOpen);
+    onFilterOpen(!filterOpen);
   };
   const lanes = useBoardLanes(projectId, boardId);
   const { touch } = useTouchShell();
@@ -91,6 +94,9 @@ export function BoardToolbar({
               onChooseLanes={lanes.choose}
               compact={compact}
               onCompact={onCompact}
+              projectId={projectId}
+              boardId={boardId}
+              cardFields={view.cardFields}
             />
           </div>
           <div
@@ -109,10 +115,10 @@ export function BoardToolbar({
           open={filterOpen}
           projectId={projectId}
           level={level}
-          columns={view.columns}
+          board={view}
           filter={filter}
           onChange={onFilter}
-          onClose={() => setFilterOpen(false)}
+          onClose={() => onFilterOpen(false)}
         />
       </>
     );
@@ -130,6 +136,13 @@ export function BoardToolbar({
           <FilterNote columns={view.columns} filter={filter} />
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <TagsSwitch
+            projectId={projectId}
+            boardId={boardId}
+            level={level}
+            cardFields={view.cardFields}
+            compact={compact}
+          />
           <LanesSwitch
             level={level}
             laneCount={view.lanes.length}
@@ -142,7 +155,13 @@ export function BoardToolbar({
         </div>
       </div>
       {filterOpen ? (
-        <BoardFilterBar projectId={projectId} level={level} filter={filter} onChange={onFilter} />
+        <BoardFilterBar
+          projectId={projectId}
+          level={level}
+          board={view}
+          filter={filter}
+          onChange={onFilter}
+        />
       ) : null}
     </>
   );

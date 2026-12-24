@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   postBoardFilterOpened,
   postBoardHealthFiltered,
+  postBoardTagFiltered,
+  postBoardTagsDisplayed,
   postRetroThemeSheetOpened,
   postTimelineBarSelected,
   postTimelineOpened,
@@ -52,6 +54,26 @@ describe('board filter usage', () => {
       url: '/api/projects/p%2F1/usage/board-health-filtered',
       method: 'POST',
       body: { health: 'atRisk' },
+    });
+  });
+
+  it('postBoardTagFiltered POSTs the level and where the filter started', async () => {
+    const fetchStub = stubFetch(noContent());
+    await postBoardTagFiltered('p/1', { level: 'stories', from: 'card' });
+    expect(sent(fetchStub)).toEqual({
+      url: '/api/projects/p%2F1/usage/board-tag-filtered',
+      method: 'POST',
+      body: { level: 'stories', from: 'card' },
+    });
+  });
+
+  it('postBoardTagsDisplayed POSTs the level and what the checkbox became', async () => {
+    const fetchStub = stubFetch(noContent());
+    await postBoardTagsDisplayed('p/1', { level: 'epics', shown: false });
+    expect(sent(fetchStub)).toEqual({
+      url: '/api/projects/p%2F1/usage/board-tags-displayed',
+      method: 'POST',
+      body: { level: 'epics', shown: false },
     });
   });
 });

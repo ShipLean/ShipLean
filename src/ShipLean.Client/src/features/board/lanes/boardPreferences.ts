@@ -7,8 +7,10 @@ import { useQueryClient } from '@tanstack/react-query';
 //                               "none" | "off" (one lane) or "epic" (one lane per Epic). The server reads it when it
 //                               builds the board, so a change refetches the board.
 //   view:board-cards:{boardId}  "full" | "compact". Only the client reads it.
+//   view:board-tags:{boardId}   "on" | "off", the Display tags checkbox. Absent = never chosen: the board's own setting.
 export const lanesPreferenceName = (boardId: string) => `view:board-lanes:${boardId}`;
 export const cardsPreferenceName = (boardId: string) => `view:board-cards:${boardId}`;
+export const tagsPreferenceName = (boardId: string) => `view:board-tags:${boardId}`;
 
 /** The lane choice of a board; saving it refetches the board once it is stored. */
 export function useBoardLanes(projectId: string, boardId: string) {
@@ -29,5 +31,17 @@ export function useCardDensity(boardId: string) {
   return {
     compact: preference.value === 'compact',
     setCompact: (compact: boolean) => preference.save(compact ? 'compact' : 'full'),
+  };
+}
+
+/** Whether this user shows tags on this board's cards; `shown` is null until they choose. */
+export function useTagDisplay(boardId: string) {
+  const preference = useStringPreference(tagsPreferenceName(boardId));
+  let shown: boolean | null = null;
+  if (preference.value === 'on') shown = true;
+  if (preference.value === 'off') shown = false;
+  return {
+    shown,
+    setShown: (next: boolean) => preference.save(next ? 'on' : 'off'),
   };
 }

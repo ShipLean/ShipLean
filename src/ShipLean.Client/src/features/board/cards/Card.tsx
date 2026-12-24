@@ -46,6 +46,12 @@ export interface CardProps {
   onMoveToDone?: () => void;
   /** A roll-up was pressed: it becomes a button. */
   onRollupClick?: (type: WorkItemTypeId) => void;
+  /** True or false wins over the board's own Tags setting; null or absent = the setting of the card's type. */
+  tagsShown?: boolean | null;
+  /** The tags the filter has on, in lower case. */
+  pickedTags?: ReadonlySet<string>;
+  /** A tag was clicked; absent = the tags are plain text. */
+  onTagClick?: (name: string) => void;
 }
 
 // One card, full or compact. It draws only: dragging, keyboard moves and menus belong to whatever wraps it.
@@ -62,6 +68,9 @@ export function Card({
   dropBefore = false,
   onMoveToDone,
   onRollupClick,
+  tagsShown,
+  pickedTags,
+  onTagClick,
 }: CardProps) {
   const fields = settings.cardFields.find((setting) => setting.type === card.type.id);
   const { touch } = useTouchShell();
@@ -73,7 +82,7 @@ export function Card({
   const rule = settings.styleRules.find((candidate) => candidate.id === card.styleRuleId) ?? null;
   const showKey = fields?.showKey ?? true;
   const showAssignee = fields?.showAssignee ?? true;
-  const showTags = fields?.showTags ?? true;
+  const showTags = tagsShown ?? fields?.showTags ?? true;
   const showPoints = fields?.showPoints ?? true;
   const titleClass = `leading-[1.35] font-medium touch:min-h-[var(--touch-target)] ${compact ? 'line-clamp-1' : 'line-clamp-2'} ${
     inDone ? 'text-ink-muted' : 'text-ink'
@@ -158,8 +167,8 @@ export function Card({
           </div>
           <CardExtraFields fields={card.extraFields} />
           {showTags && card.tags.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1">
-              <CardTags tags={card.tags} />
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
+              <CardTags tags={card.tags} picked={pickedTags} onTagClick={onTagClick} />
             </div>
           ) : null}
         </>

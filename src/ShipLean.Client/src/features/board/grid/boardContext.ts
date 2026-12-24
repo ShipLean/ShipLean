@@ -12,6 +12,12 @@ export interface BoardContext {
   settings: CardSettings;
   /** The ids of the cards a teammate just moved (they flash). */
   flashing: ReadonlySet<string>;
+  /** Display tags (null = never chosen), the picked tags in lower case, and the click on a tag (absent = plain text). */
+  tags: {
+    shown: boolean | null;
+    picked: ReadonlySet<string>;
+    onClick: ((name: string) => void) | undefined;
+  };
   /** Expands the Done cell that holds this cursor. */
   onExpand: (cursor: string) => void;
   /** A card's roll-up of this child type was clicked: its child list opens. */

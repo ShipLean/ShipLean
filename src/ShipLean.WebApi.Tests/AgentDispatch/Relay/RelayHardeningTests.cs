@@ -115,6 +115,24 @@ public class RelayHardeningTests
         _harness.ProxyAuthorizations.Skip(before).ShouldContain("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("user:p@ss")));
     }
 
+    // Holds Node still after it starts TLS, so the server's answer is always waiting when Node hands the socket to the request.
+    [Test]
+    public async Task Node_WhenTheTlsAnswerArrivesBeforeTheRequestHasItsSocket_ShouldStillSendIt()
+    {
+        RequireRuntime("node");
+        var slowTls = Path.Combine(NewDir(), "slow-tls.js");
+        await File.WriteAllTextAsync(
+            slowTls,
+            """
+            const tls = require("tls"), connect = tls.connect;
+            tls.connect = (...args) => { const socket = connect(...args); const until = Date.now() + 200; while (Date.now() < until); return socket; };
+            """);
+
+        var lines = await RunAsync("node", "/echo", [Initialize], Trusted(new() { ["HTTPS_PROXY"] = _harness.ProxyUrl, ["NODE_OPTIONS"] = $"--require={slowTls}" }));
+
+        JsonNode.Parse(lines.Single())!["result"]!["authorized"]!.GetValue<bool>().ShouldBeTrue();
+    }
+
     [Test]
     public async Task Node_WhenTheProxyNeverAnswersConnect_ShouldTimeOutEachCallAndKeepGoing()
     {

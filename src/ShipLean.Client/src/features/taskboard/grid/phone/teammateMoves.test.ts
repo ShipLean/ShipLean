@@ -81,6 +81,12 @@ describe('useTeammatePulses', () => {
     expect(seen.pulses.has('new')).toBe(false);
   });
 
+  // React Query tells its observers on a timer of its own, set just after this one's first: the second always follows it.
+  const told = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
   const ownMove = async (client: QueryClient, mutationFn: () => Promise<void>) => {
     const observer = new MutationObserver<void, Error, { request: { taskId: string } }>(client, {
       mutationKey: taskboardMoveKey('p1', scope),
@@ -88,7 +94,7 @@ describe('useTeammatePulses', () => {
     });
     await act(async () => {
       observer.mutate({ request: { taskId: 'a' } }).catch(() => undefined);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await told();
     });
   };
 
@@ -118,7 +124,7 @@ describe('useTeammatePulses', () => {
 
     await act(async () => {
       refuse();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await told();
     });
     show(START);
     await act(async () => {
@@ -136,7 +142,7 @@ describe('useTeammatePulses', () => {
     show(MOVED);
     await act(async () => {
       finish();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await told();
     });
     show(viewOf({ new: [], active: [], closed: ['a'] }));
     show(MOVED);
@@ -151,7 +157,7 @@ describe('useTeammatePulses', () => {
     show(MOVED);
     await act(async () => {
       finish();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await told();
     });
     // The refetch answered what the cache held: the same view, so no view change follows.
     show(viewOf({ new: [], active: [], closed: ['a'] }));

@@ -52,7 +52,9 @@ test('Grid_WhenOverWip_ShouldMarkTheHeaderDangerWithoutHidingCards', async ({ mo
 
 test('Grid_WhenColumnMapsStates_ShouldListThemOnceUnderTheName', async ({ mount, page }) => {
   await mount(<GridHarness view={storiesBoard()} />);
-  await expect(page.getByTestId(ids.columnMap).nth(1)).toHaveText('New · Triaged');
+  await expect(page.getByTestId(ids.columnHeader).nth(1).getByTestId(ids.columnMap)).toHaveText(
+    'New · Triaged',
+  );
 });
 
 test('Grid_WhenLaneCollapsed_ShouldHideItsCellsKeepHeaderAndExpandAgain', async ({

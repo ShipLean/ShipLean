@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Threading.Channels;
 using Microsoft.Extensions.Time.Testing;
 using ShipLean.Application.Features.AgentDispatch.Cursor;
 using ShipLean.Contracts.Agents.Cursor;
@@ -20,7 +21,7 @@ public class CursorSseTests
     private const string Thought = "id: 7\nevent: thought\ndata: {\"text\":\"one\"}\n\n";
     private const string Finished = "event: status\ndata: {\"status\":\"FINISHED\"}\n\n";
 
-    private readonly FakeTimeProvider _time = new();
+    private readonly ReconnectClock _time = new();
 
     [Test]
     public async Task ReadAsync_WhenDataSpansLines_ShouldJoinThemWithANewline()
@@ -177,13 +178,13 @@ public class CursorSseTests
     [Test]
     public async Task StreamRunAsync_WhenNoBytesArriveForTheIdleTimeout_ShouldReconnectFromTheLastEventId()
     {
-        var blocked = new TaskCompletionSource();
+        var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var handler = new ScriptedHandler(_ => Stream200(new SilentStream(Thought, blocked)), _ => Stream200(Text(Finished)));
         var task = CollectNowAsync(handler, CancellationToken.None);
         await blocked.Task;
 
         _time.Advance(TimeSpan.FromSeconds(90));
-        await DriveAsync(task, CursorAgentsHttpApi.ReconnectDelay);
+        await DriveAsync(task);
         var events = await task;
 
         events.ShouldBe([new CursorRunEvent("thought", "one", null, "7"), new CursorRunEvent("status", null, "FINISHED")]);
@@ -193,7 +194,7 @@ public class CursorSseTests
     [Test]
     public async Task StreamRunAsync_WhenTheCallerCancelsWhileReading_ShouldThrowCancellationAndNotARefusal()
     {
-        var blocked = new TaskCompletionSource();
+        var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var cancel = new CancellationTokenSource();
         var handler = new ScriptedHandler(_ => Stream200(new SilentStream(string.Empty, blocked)));
         var task = CollectNowAsync(handler, cancel.Token);
@@ -280,7 +281,7 @@ public class CursorSseTests
     private async Task<IReadOnlyList<CursorRunEvent>> CollectAsync(ScriptedHandler handler, CancellationToken ct = default)
     {
         var task = CollectNowAsync(handler, ct);
-        await DriveAsync(task, CursorAgentsHttpApi.ReconnectDelay);
+        await DriveAsync(task);
         return await task;
     }
 
@@ -295,13 +296,13 @@ public class CursorSseTests
         return events;
     }
 
-    // Moves the fake clock on in steps until the task ends, so a reconnect wait passes.
-    private async Task DriveAsync(Task task, TimeSpan step)
+    // Moves the fake clock on once for each reconnect wait, and only after that wait has started, until the task ends.
+    private async Task DriveAsync(Task task)
     {
-        for (var turn = 0; turn < 2000 && !task.IsCompleted; turn++)
+        while (await Task.WhenAny(task, _time.Waits.WaitToReadAsync().AsTask()) != task)
         {
-            _time.Advance(step);
-            await Task.Yield();
+            _time.Waits.TryRead(out _);
+            _time.Advance(CursorAgentsHttpApi.ReconnectDelay);
         }
     }
 
@@ -417,6 +418,25 @@ public class CursorSseTests
         public override void SetLength(long value) => throw new NotSupportedException();
 
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    // A fake clock that says when a reconnect wait has started.
+    private sealed class ReconnectClock : FakeTimeProvider
+    {
+        private readonly Channel<bool> _waits = Channel.CreateUnbounded<bool>();
+
+        public ChannelReader<bool> Waits => _waits.Reader;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            if (dueTime == CursorAgentsHttpApi.ReconnectDelay)
+            {
+                _waits.Writer.TryWrite(true);
+            }
+
+            return timer;
+        }
     }
 
     private sealed record SeenRequest(string Path, string? LastEventId);
