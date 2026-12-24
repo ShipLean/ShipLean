@@ -19,7 +19,7 @@ public static class CursorJson
         };
         if (create.Model is not null)
         {
-            body["model"] = create.Model;
+            body["model"] = new JsonObject { ["id"] = create.Model };
         }
 
         if (create.Env is not null)
@@ -47,31 +47,39 @@ public static class CursorJson
     public static CursorSubToken ReadSubToken(string json)
     {
         var node = Parse(json);
-        return new CursorSubToken(Required(node, "token"), Value<DateTimeOffset>(node, "expiresAt"));
+        return new CursorSubToken(Required(node, "accessToken"), Value<DateTimeOffset>(node, "expiresAt"));
     }
 
     public static CursorAgentCreated ReadAgentCreated(string json)
     {
         var node = Parse(json);
-        return new CursorAgentCreated(Required(node, "agentId"), Required(node, "runId"), node["url"]?.GetValue<string>());
+        var agent = Object(node, "agent");
+        var run = Object(node, "run");
+        return new CursorAgentCreated(Required(agent, "id"), Required(run, "id"), agent["url"]?.GetValue<string>());
     }
 
-    public static CursorRunCreated ReadRunCreated(string json) => new(Required(Parse(json), "runId"));
+    // A follow-up returns the new run under run.id. A steer that joined the running turn returns that run's id as runId.
+    public static CursorRunCreated ReadRunCreated(string json)
+    {
+        var node = Parse(json);
+        var id = node["run"]?["id"]?.GetValue<string>() ?? node["runId"]?.GetValue<string>();
+        return new CursorRunCreated(id ?? throw new JsonException("The answer has no run id."));
+    }
 
     public static CursorRun ReadRun(string json)
     {
         var node = Parse(json);
-        return new CursorRun(Required(node, "status"), node["summary"]?.GetValue<string>());
+        return new CursorRun(Required(node, "status"), node["result"]?.GetValue<string>());
     }
 
     public static CursorUsage ReadUsage(string json)
     {
-        var node = Parse(json);
-        return new CursorUsage(Value<long>(node, "inputTokens"), Value<long>(node, "outputTokens"), node["costUsd"]?.GetValue<decimal>());
+        var usage = Object(Parse(json), "totalUsage");
+        return new CursorUsage(Value<long>(usage, "inputTokens"), Value<long>(usage, "outputTokens"), usage["costUsd"]?.GetValue<decimal>());
     }
 
     public static IReadOnlyList<CursorModel> ReadModels(string json)
-        => [.. (Parse(json)["models"] as JsonArray ?? throw new JsonException("The models answer has no models list.")).Select(model => ReadModel(model))];
+        => [.. (Parse(json)["items"] as JsonArray ?? throw new JsonException("The models answer has no items list.")).Select(model => ReadModel(model))];
 
     // An SSE event's data is a JSON object with a text and, on a status event, a status.
     public static CursorRunEvent ReadRunEvent(SseMessage message)
@@ -81,7 +89,10 @@ public static class CursorJson
     }
 
     private static CursorModel ReadModel(JsonNode? model)
-        => model is null ? throw new JsonException("The models list has an empty entry.") : new CursorModel(Required(model, "id"), Required(model, "name"));
+        => model is null ? throw new JsonException("The models list has an empty entry.") : new CursorModel(Required(model, "id"), Required(model, "displayName"));
+
+    private static JsonNode Object(JsonNode node, string key)
+        => node[key] ?? throw new JsonException($"The answer has no {key}.");
 
     private static JsonObject RepoNode(CursorRepo repo)
     {

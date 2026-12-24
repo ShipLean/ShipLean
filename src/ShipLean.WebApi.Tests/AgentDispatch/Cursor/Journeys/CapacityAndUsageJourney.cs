@@ -44,6 +44,6 @@ internal class CapacityAndUsageJourney : CursorJourneyFixture
         var finished = await SessionReadAsync(itemId, running);
         finished["usage"]!["inputTokens"]!.GetValue<long>().ShouldBe(1200);
         finished["usage"]!["outputTokens"]!.GetValue<long>().ShouldBe(340);
-        finished["usage"]!["costUsd"]!.GetValue<decimal>().ShouldBe(0.42m);
+        finished["usage"]!["costUsd"].ShouldBeNull();
     }
 }

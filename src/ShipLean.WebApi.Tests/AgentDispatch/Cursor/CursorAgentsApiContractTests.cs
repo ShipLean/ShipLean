@@ -63,7 +63,7 @@ public class CursorAgentsApiContractTests : ApiFixture
         var body = JsonNode.Parse(seen.Body)!;
         body["agentId"]!.GetValue<string>().ShouldBe(CursorWire.AgentId);
         body["prompt"]!["text"]!.GetValue<string>().ShouldBe("Fix it");
-        body["model"]!.GetValue<string>().ShouldBe("composer-2");
+        body["model"]!["id"]!.GetValue<string>().ShouldBe("composer-2");
         body["env"]!["type"]!.GetValue<string>().ShouldBe("pool");
         body["env"]!["name"]!.GetValue<string>().ShouldBe("team-pool");
         body["repos"]![0]!["url"]!.GetValue<string>().ShouldBe("https://git/r");
@@ -96,6 +96,7 @@ public class CursorAgentsApiContractTests : ApiFixture
     [Test]
     public async Task CreateRunAsync_WhenSteering_ShouldPostTheTextWithSteerDelivery()
     {
+        _server.Answer(CursorWire.CreateRun, 202, CursorWire.SteeredRunBody);
         var created = await _api.CreateRunAsync(_call, CursorWire.AgentId, new CursorRunCreate("Also do X", true));
 
         created.ShouldBe(new CursorRunCreated("run-2"));
@@ -194,7 +195,7 @@ public class CursorAgentsApiContractTests : ApiFixture
     {
         var usage = await _api.GetUsageAsync(_call, CursorWire.AgentId, CursorWire.RunId);
 
-        usage.ShouldBe(new CursorUsage(1200, 340, 0.42m));
+        usage.ShouldBe(new CursorUsage(1200, 340, null));
         var seen = Single(CursorWire.GetUsage);
         seen.Path.ShouldBe($"/v1/agents/{CursorWire.AgentId}/usage");
         seen.Query.ShouldBe($"runId={CursorWire.RunId}");
