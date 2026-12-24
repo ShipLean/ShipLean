@@ -248,7 +248,7 @@ public class CursorSseTests
     [Test]
     public async Task ListModelsAsync_WhenAModelEntryIsNull_ShouldSayTheAnswerCouldNotBeReadAndNotThrowNullReference()
     {
-        var handler = new ScriptedHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"models\":[null]}") });
+        var handler = new ScriptedHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"items\":[null]}") });
 
         var refused = await Should.ThrowAsync<CursorApiException>(() => NewApi(handler).ListModelsAsync(Call));
 

@@ -25,19 +25,21 @@ public static class CursorWire
     public const string GetUsage = "GET /v1/agents/{id}/usage";
     public const string ListModels = "GET /v1/models";
 
-    public const string SubTokenBody = $$"""{"token":"{{SubToken}}","expiresAt":"{{SubTokenExpiresAt}}"}""";
+    public const string SubTokenBody = $$"""{"accessToken":"{{SubToken}}","expiresAt":"{{SubTokenExpiresAt}}"}""";
 
-    public const string AgentCreatedBody = $$"""{"agentId":"{{AgentId}}","runId":"{{RunId}}","url":"{{AgentUrl}}"}""";
+    public const string AgentCreatedBody = $$$"""{"agent":{"id":"{{{AgentId}}}","url":"{{{AgentUrl}}}","latestRunId":"{{{RunId}}}"},"run":{"id":"{{{RunId}}}","agentId":"{{{AgentId}}}","status":"CREATING"}}""";
 
-    public const string RunCreatedBody = """{"runId":"run-2"}""";
+    public const string RunCreatedBody = """{"run":{"id":"run-2","status":"CREATING"}}""";
+
+    public const string SteeredRunBody = """{"delivery":"steered","runId":"run-2"}""";
 
     public const string EmptyBody = "{}";
 
-    public const string RunBody = """{"status":"FINISHED","summary":"Opened a pull request."}""";
+    public const string RunBody = """{"id":"run-1","status":"FINISHED","result":"Opened a pull request."}""";
 
-    public const string UsageBody = """{"inputTokens":1200,"outputTokens":340,"costUsd":0.42}""";
+    public const string UsageBody = """{"totalUsage":{"inputTokens":1200,"outputTokens":340,"cacheWriteTokens":0,"cacheReadTokens":0,"totalTokens":1540},"runs":[{"id":"run-1","usage":{"inputTokens":1200,"outputTokens":340,"cacheWriteTokens":0,"cacheReadTokens":0,"totalTokens":1540}}]}""";
 
-    public const string ModelsBody = """{"models":[{"id":"composer-2","name":"Composer 2"},{"id":"claude-sonnet","name":"Sonnet"}]}""";
+    public const string ModelsBody = """{"items":[{"id":"composer-2","displayName":"Composer 2"},{"id":"claude-sonnet","displayName":"Sonnet"}]}""";
 
     // One SSE event per block: `event:` is the kind, `data:` a JSON object with the text and, on a status event, the status. A line that
     // starts with a colon is a keep-alive comment and no event.

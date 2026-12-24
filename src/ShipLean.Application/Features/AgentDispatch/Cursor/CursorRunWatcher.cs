@@ -323,7 +323,7 @@ public sealed class CursorRunWatcher(
 
         switch (clean.Kind)
         {
-            case "response":
+            case "response" or "assistant":
                 run.Response = CursorRunMap.Limit(clean.Text) ?? run.Response;
                 return false;
             case "error":
