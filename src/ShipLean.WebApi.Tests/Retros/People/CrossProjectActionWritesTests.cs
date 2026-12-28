@@ -23,8 +23,6 @@ public sealed class CrossProjectActionWritesTests : RetroPeopleFixture
         CREATE TRIGGER retro_link_failure BEFORE INSERT ON retro_action FOR EACH ROW EXECUTE FUNCTION retro_link_failure();
         """;
 
-    private static int _keys;
-
     private IServiceScope? _scope;
 
     private IServiceProvider Services => (_scope ??= Host.Services.CreateScope()).ServiceProvider;
@@ -231,15 +229,7 @@ public sealed class CrossProjectActionWritesTests : RetroPeopleFixture
         (await ItemsAsync(backlog)).ShouldBe([("Cancelled", "removed")]);
     }
 
-    // Keys are renamed to ones counted up here, so the projects of a test can't draw the same one.
-    private async Task<World> ProjectAsync()
-    {
-        var world = await World.CreateAsync(await OpenDatabaseAsync());
-        var next = Interlocked.Increment(ref _keys);
-        var key = $"{(char)('A' + (next / 26 / 26))}{(char)('A' + (next / 26 % 26))}{(char)('A' + (next % 26))}";
-        await world.Connection.ExecuteAsync("UPDATE project SET key = @key WHERE id = @id", new { key, id = world.Project.Id });
-        return world;
-    }
+    private async Task<World> ProjectAsync() => await World.CreateAsync(await OpenDatabaseAsync());
 
     private static async Task<Guid> PointAsync(World world, Guid? theme = null)
         => await world.Seed.PointAsync(await world.AgentRetroAsync(), new RetroSeedPoint(RetroCategory.Improve, "A point.", ThemeId: theme));
