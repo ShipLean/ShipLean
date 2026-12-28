@@ -30,21 +30,26 @@ public sealed class BoardMoves(IPage page)
     // The assignee avatar of a card.
     public static ILocator Assignee(ILocator card) => card.GetByTestId(BoardTestIds.CardAssignee).GetByTestId(ComponentTestIds.Avatar);
 
-    // Picks the card up with the pointer and puts it down in the middle of the cell; returns the moves response.
+    // Picks the card up with the pointer and puts it down in the middle of what shows of the cell; returns the moves response.
+    // Hovering first scrolls the card out from under the column headers, which stay in view over the cards.
     public async Task<IResponse> DragToCellAsync(ILocator card, ILocator cell)
     {
         await cell.ScrollIntoViewIfNeededAsync();
+        await card.HoverAsync();
+        var headers = (await page.GetByTestId(BoardTestIds.ColumnHeader).First.BoundingBoxAsync())!;
         var from = (await card.BoundingBoxAsync())!;
         var to = (await cell.BoundingBoxAsync())!;
         var startX = from.X + (from.Width / 2);
         var startY = from.Y + (from.Height / 2);
+        var shownTop = Math.Max(to.Y, headers.Y + headers.Height);
+        var shownBottom = Math.Min(to.Y + to.Height, page.ViewportSize!.Height);
         return await page.RunAndWaitForResponseAsync(
             async () =>
             {
                 await page.Mouse.MoveAsync(startX, startY);
                 await page.Mouse.DownAsync();
                 await page.Mouse.MoveAsync(startX + 6, startY + 6, new() { Steps = 4 });
-                await page.Mouse.MoveAsync(to.X + (to.Width / 2), to.Y + (to.Height / 2), new() { Steps = 12 });
+                await page.Mouse.MoveAsync(to.X + (to.Width / 2), (shownTop + shownBottom) / 2, new() { Steps = 12 });
                 await page.Mouse.UpAsync();
             },
             IsMovePost);
