@@ -189,7 +189,7 @@ test('FeatureBoard_WhenAJumpChipIsClicked_ShouldScrollToItsSection', async ({ mo
   await expect(target).toBeInViewport();
 });
 
-test('FeatureBoard_WhenTheBoardScrolls_ShouldKeepASectionsColumnHeadersAtTheTop', async ({
+test('FeatureBoard_WhenTheBoardScrolls_ShouldKeepASectionsColumnHeadersUnderTheToolbar', async ({
   mount,
   page,
 }) => {
@@ -203,7 +203,11 @@ test('FeatureBoard_WhenTheBoardScrolls_ShouldKeepASectionsColumnHeadersAtTheTop'
   const natural = (await header.boundingBox())!.y;
   await page.evaluate((by) => window.scrollBy(0, by), natural + 20);
   await expect(section.getByTestId(boardIds.sectionHeader)).not.toBeInViewport();
-  await expect.poll(async () => (await header.boundingBox())!.y).toBeCloseTo(0, 0);
+  const bar = (await page.getByTestId(ids.stickyBar).boundingBox())!;
+  expect(bar.y).toBeCloseTo(0, 0);
+  await expect
+    .poll(async () => Math.abs((await header.boundingBox())!.y - bar.height))
+    .toBeLessThanOrEqual(1);
 });
 
 test('FeatureBoard_WhenAParentFeature_ShouldNameEachGridAndPointEachToggleAtItsBody', async ({

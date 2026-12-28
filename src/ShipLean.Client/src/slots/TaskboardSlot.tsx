@@ -12,6 +12,7 @@ import { AddStoryBox } from '../features/taskboard/grid/AddStoryBox';
 import { TaskboardGrid } from '../features/taskboard/grid/TaskboardGrid';
 import { TaskboardDnd } from '../features/taskboard/moves/TaskboardDnd';
 import type { TaskboardScope } from '../features/taskboard/taskboardScope';
+import { StickyBarFrame } from '../features/taskboard/grid/StickyBarFrame';
 import { TaskboardToolbar } from '../features/taskboard/grid/TaskboardToolbar';
 import { pagesTestIds } from '../features/pages/testIds';
 import {
@@ -90,62 +91,69 @@ export function TaskboardSlot({ project, sprint }: TaskboardSlotProps) {
 
   return (
     <div data-testid={pagesTestIds.slotTaskboard}>
-      <TaskboardToolbar
-        grouping={grouping}
-        onGroupingChange={setGrouping}
-        people={people}
-        faces={faces}
-        faceCounts={view ? faceCounts(view, grouping) : new Map()}
-        onFaceToggle={toggleFace}
-        onFacesClear={() => setFaces(new Set())}
-        more={more}
-        moreLabel="Taskboard"
-        onAddStory={() => setAdding(true)}
-      />
-      {adding ? (
-        <AddStoryBox
-          projectId={project.id}
-          scope={scope}
-          destination={sprint.name}
-          onClose={() => setAdding(false)}
-        />
-      ) : null}
-      {board.isPending || !loaded ? (
-        <p data-testid={ids.loading} className="p-4 text-ink-muted">
-          Loading the Taskboard…
-        </p>
-      ) : board.isError ? (
-        <p data-testid={ids.loadFailed} role="alert" className="p-4 text-alert">
-          The Taskboard could not be loaded.
-        </p>
-      ) : (
-        <TaskboardDnd
-          projectId={project.id}
-          scope={scope}
-          view={board.data}
-          grouping={grouping}
-          me={me}
-          onLanded={onLanded}
-        >
-          <TaskboardGrid
-            projectKey={project.key}
+      <StickyBarFrame
+        bar={
+          <>
+            <TaskboardToolbar
+              grouping={grouping}
+              onGroupingChange={setGrouping}
+              people={people}
+              faces={faces}
+              faceCounts={view ? faceCounts(view, grouping) : new Map()}
+              onFaceToggle={toggleFace}
+              onFacesClear={() => setFaces(new Set())}
+              more={more}
+              moreLabel="Taskboard"
+              onAddStory={() => setAdding(true)}
+            />
+            {adding ? (
+              <AddStoryBox
+                projectId={project.id}
+                scope={scope}
+                destination={sprint.name}
+                onClose={() => setAdding(false)}
+              />
+            ) : null}
+          </>
+        }
+      >
+        {board.isPending || !loaded ? (
+          <p data-testid={ids.loading} className="p-4 text-ink-muted">
+            Loading the Taskboard…
+          </p>
+        ) : board.isError ? (
+          <p data-testid={ids.loadFailed} role="alert" className="p-4 text-alert">
+            The Taskboard could not be loaded.
+          </p>
+        ) : (
+          <TaskboardDnd
             projectId={project.id}
             scope={scope}
             view={board.data}
-            rows={board.data.rows}
             grouping={grouping}
-            faces={faces}
             me={me}
-            isCollapsed={isCollapsed}
-            onToggle={(rowId, completed) =>
-              setToggled((current) => new Map(current).set(rowId, !isCollapsed(rowId, completed)))
-            }
-            onSetState={(id, key, revision, stateId) =>
-              setState.mutate({ id, key, revision, stateId })
-            }
-          />
-        </TaskboardDnd>
-      )}
+            onLanded={onLanded}
+          >
+            <TaskboardGrid
+              projectKey={project.key}
+              projectId={project.id}
+              scope={scope}
+              view={board.data}
+              rows={board.data.rows}
+              grouping={grouping}
+              faces={faces}
+              me={me}
+              isCollapsed={isCollapsed}
+              onToggle={(rowId, completed) =>
+                setToggled((current) => new Map(current).set(rowId, !isCollapsed(rowId, completed)))
+              }
+              onSetState={(id, key, revision, stateId) =>
+                setState.mutate({ id, key, revision, stateId })
+              }
+            />
+          </TaskboardDnd>
+        )}
+      </StickyBarFrame>
     </div>
   );
 }
