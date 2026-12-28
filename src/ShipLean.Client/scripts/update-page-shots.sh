@@ -7,8 +7,12 @@
 #   --sheet                after the run, write one contact sheet per spec to test-results/page-shot-sheets/<spec>.png:
 #                          every shot's light, dark and phone (the .phone.spec.tsx twin, which joins the run) baselines
 #                          side by side, with missing twins listed (scripts/page-shot-sheet.mjs). Read that one PNG.
-#   --mockup <png>         with --sheet: add a mock-up (design/screens/<shot>.light.png, from the repo root) to the row
-#                          of the shot it is named after. Repeatable.
+#                          A regenerate also writes <spec>.retakes.png there for each spec whose baselines now differ
+#                          from HEAD: only the changed shots, each as old baseline, new shot and pixel diff. Look at
+#                          every one before you report a retake done.
+#   --mockup <png>         with --sheet: add a mock-up to the contact sheet, on the row of the shot it is named after
+#                          (<shot>.light.png). A path from the repo root (design/screens/…) or any other file, such as
+#                          a download. Repeatable.
 #   --changed <base>       the specs, and the specs of the -snapshots/ baselines, changed in `git diff <base>...HEAD`
 #                          (e.g. --sheet --changed origin/feat/123-thing), on top of any specs given.
 #
@@ -31,7 +35,7 @@ mode=update
 sheet=false
 changed=
 specs=()
-sheet_args=()
+mockups=()
 while [ $# -gt 0 ]; do
   arg=$1
   shift
@@ -42,9 +46,13 @@ while [ $# -gt 0 ]; do
       [ $# -gt 0 ] || { echo "$arg needs a value" >&2; exit 2; }
       if [ "$arg" = --changed ]; then
         changed=$1
+      elif [ -f "$repo_root/$1" ]; then
+        mockups+=("$repo_root/$1")
+      elif [ -f "$1" ]; then
+        mockups+=("$1")
       else
-        [ -f "$repo_root/$1" ] || { echo "no such mock-up: $1 (a path from the repo root)" >&2; exit 2; }
-        sheet_args+=(--mockup "../../$1")
+        echo "no such mock-up: $1 (a path from the repo root, or any other file)" >&2
+        exit 2
       fi
       shift
       ;;
@@ -53,7 +61,7 @@ while [ $# -gt 0 ]; do
     *) name=${arg%.tsx}; name=${name%.spec}; specs+=("src/pages/screenshots/$name.spec.tsx") ;;
   esac
 done
-[ ${#sheet_args[@]} -eq 0 ] || $sheet || { echo "--mockup needs --sheet" >&2; exit 2; }
+[ ${#mockups[@]} -eq 0 ] || $sheet || { echo "--mockup needs --sheet" >&2; exit 2; }
 
 if [ -n "$changed" ]; then
   rel_client=${client_dir#"$repo_root"/}
@@ -101,8 +109,35 @@ else
   pw_args="--update-snapshots=all"
 fi
 
-docker volume create "$STORE_VOLUME" >/dev/null
 rel_client=${client_dir#"$repo_root"/}
+
+# What the sheet needs from outside the mounted checkout, mounted read-only at /sheet-input: copies of the mock-ups, and
+# the baselines as they are at HEAD. Those are read here because a worktree's git folder is not in the container, and
+# kept out of test-results/ because Playwright empties it when a run starts.
+sheet_input=$(mktemp -d)
+trap 'rm -rf "$sheet_input"' EXIT
+sheet_args=()
+for i in "${!mockups[@]}"; do
+  # A folder each, so two mock-ups may share a name.
+  mkdir -p "$sheet_input/mockups/$i"
+  cp -- "${mockups[$i]}" "$sheet_input/mockups/$i/"
+  sheet_args+=(--mockup "/sheet-input/mockups/$i/$(basename -- "${mockups[$i]}")")
+done
+if $sheet && [ "$mode" = update ]; then
+  mkdir "$sheet_input/before"
+  old=()
+  for spec in "${specs[@]}"; do
+    [ -d "$client_dir/$spec" ] || spec=$spec-snapshots
+    # A new spec has no baselines at HEAD.
+    if git -C "$repo_root" cat-file -e "HEAD:$rel_client/$spec" 2>/dev/null; then old+=("$spec"); fi
+  done
+  if [ ${#old[@]} -gt 0 ]; then
+    git -C "$repo_root" archive "HEAD:$rel_client" -- "${old[@]}" | tar -x -C "$sheet_input/before"
+  fi
+  sheet_args+=(--before /sheet-input/before)
+fi
+
+docker volume create "$STORE_VOLUME" >/dev/null
 
 docker run --rm \
   -e CI=true \
@@ -116,6 +151,7 @@ docker run --rm \
   -v /w/"$rel_client"/node_modules \
   -v /w/src/ShipLean.Core.Client/node_modules \
   -v "$STORE_VOLUME":/pnpm-store \
+  -v "$sheet_input":/sheet-input:ro \
   -w /w/"$rel_client" \
   "$IMAGE" bash -c '
     status=0

@@ -1,7 +1,33 @@
 // Pairing tests for page-shot-sheet.mjs (SHIP-2452). Run with: node --test scripts/page-shot-sheet.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupSpecs, matchMockups, pairShots, parseShot } from './page-shot-sheet.mjs';
+import {
+  diffPixels,
+  findRetakes,
+  groupSpecs,
+  matchMockups,
+  pairShots,
+  parseShot,
+  renderRetakesHtml,
+} from './page-shot-sheet.mjs';
+
+/** An image of one row per string, one pixel per character: '#' black, '.' white. */
+function image(...lines) {
+  const data = lines.flatMap((line) =>
+    [...line].flatMap((c) => (c === '#' ? [0, 0, 0, 255] : [255, 255, 255, 255])),
+  );
+  return { width: lines[0].length, height: lines.length, data };
+}
+
+/** Where the diff is red, as the same kind of rows: 'x' differs, ' ' is the same. */
+function redPixels({ width, height, data }) {
+  return Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (_, x) => {
+      const i = (y * width + x) * 4;
+      return data[i] === 255 && data[i + 1] === 0 ? 'x' : ' ';
+    }).join(''),
+  );
+}
 
 test('parseShot_WhenThemedBaseline_ShouldSplitShotAndTheme', () => {
   assert.deepEqual(parseShot('settings-demos-yt-off-dark-linux.png'), {
@@ -109,4 +135,79 @@ test('matchMockups_WhenNamedAfterAShot_ShouldGoOnThatRow', () => {
     light: '../../design/screens/sprint-demo.light.png',
   });
   assert.deepEqual(unmatched, ['../../design/screens/elsewhere.light.png']);
+});
+
+test('findRetakes_WhenBaselinesDiffer_ShouldLeaveOutTheUnchangedOne', () => {
+  const before = { 'a.png': 'old', 'gone.png': 'old', 'same.png': 'same' };
+  const after = { 'a.png': 'new', 'added.png': 'new', 'same.png': 'same' };
+  assert.deepEqual(
+    findRetakes(Object.keys(before), Object.keys(after), (f) => before[f] === after[f]),
+    [
+      { file: 'a.png', kind: 'retaken' },
+      { file: 'added.png', kind: 'new' },
+      { file: 'gone.png', kind: 'deleted' },
+    ],
+  );
+});
+
+test('findRetakes_WhenNothingChanged_ShouldBeEmpty', () => {
+  assert.deepEqual(
+    findRetakes(['same.png'], ['same.png'], () => true),
+    [],
+  );
+});
+
+test('diffPixels_WhenOnePixelChanged_ShouldMarkOnlyThatPixel', () => {
+  const diff = diffPixels(image('...', '...'), image('...', '.#.'));
+  assert.deepEqual(redPixels(diff), ['   ', ' x ']);
+  assert.equal(diff.changed, 1);
+  assert.deepEqual(diff.box, { left: 1, top: 1, right: 1, bottom: 1 });
+});
+
+test('diffPixels_WhenPixelsAreTheSame_ShouldMarkNone', () => {
+  const diff = diffPixels(image('.#'), image('.#'));
+  assert.deepEqual(redPixels(diff), ['  ']);
+  assert.equal(diff.changed, 0);
+  assert.equal(diff.box, null);
+});
+
+test('diffPixels_WhenSizesDiffer_ShouldCoverBothAndMarkWhatOnlyOneHas', () => {
+  const diff = diffPixels(image('...'), image('..', '..'));
+  assert.equal(diff.width, 3);
+  assert.equal(diff.height, 2);
+  // The bottom right corner is in neither image, so it does not differ.
+  assert.deepEqual(redPixels(diff), ['  x', 'xx ']);
+  assert.equal(diff.changed, 3);
+});
+
+test('renderRetakesHtml_WhenShotIsRetaken_ShouldShowThreeImagesInItsRow', () => {
+  const html = renderRetakesHtml('demos.spec.tsx', [
+    {
+      label: 'demos-light-linux.png',
+      note: '1 px differ',
+      width: 480,
+      before: { src: 'b.png', width: 480 },
+      after: { src: 'a.png', width: 480 },
+      diff: { src: 'd.png', width: 480 },
+    },
+  ]);
+  const [row] = html.match(/<section>.*?<\/section>/gs);
+  assert.match(row, /demos-light-linux\.png/);
+  assert.deepEqual(
+    [...row.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]),
+    ['b.png', 'a.png', 'd.png'],
+  );
+});
+
+test('renderRetakesHtml_WhenShotIsNewOrDeleted_ShouldSayWhichSideIsMissing', () => {
+  const shot = { src: 'x.png', width: 480 };
+  const html = renderRetakesHtml('demos.spec.tsx', [
+    { label: 'new.png', note: 'new', width: 480, before: null, after: shot, diff: null },
+    { label: 'old.png', note: 'gone', width: 480, before: shot, after: null, diff: null },
+  ]);
+  const [added, deleted] = html.match(/<section>.*?<\/section>/gs);
+  assert.equal(added.match(/<img /g).length, 1);
+  assert.match(added, /no old baseline/);
+  assert.equal(deleted.match(/<img /g).length, 1);
+  assert.match(deleted, /deleted/);
 });

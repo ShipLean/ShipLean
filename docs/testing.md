@@ -82,7 +82,11 @@ missing.
   (`ignoreSnapshots` in `playwright-ct.config.ts`), because baselines come from the CI image. Never commit baselines made
   on the host: regenerate with `src/ShipLean.Client/scripts/update-page-shots.sh [spec…]` (a spec path or a bare slice name
   such as `backlogs`), which runs `mcr.microsoft.com/playwright:v1.62.0-resolute` with `CI=true`, `--update-snapshots=all`
-  and fixes file ownership; `--verify` compares only, three repeats each, to prove a shot is stable. A spec is a list of
+  and fixes file ownership; `--verify` compares only, three repeats each, to prove a shot is stable. Regenerate with
+  `--sheet` and look at `test-results/page-shot-sheets/<spec>.retakes.png` before you call a retake done: it shows each
+  shot that differs from HEAD as old baseline, new shot and pixel diff, and there is none when nothing changed.
+  `<spec>.png` next to it shows every shot of the spec, and `--mockup <png>` (any file, in the repo or not) puts the
+  mock-up `<shot>.light.png` beside its shot there. A spec is a list of
   `PageShot`s passed to `pageShots` (`screenshots/shoot.tsx`): `{ name, route, arrange, ready, act?, shell }`, where `name`
   is the mockup's name, `arrange` registers stubs, `ready` waits on a `data-testid`, `act` opens a dialog or tab, and `shell`
   makes the helper wait for and mask the Live dot. `stubShell(page, overrides?)` (`screenshots/shellStub.ts`) answers the
