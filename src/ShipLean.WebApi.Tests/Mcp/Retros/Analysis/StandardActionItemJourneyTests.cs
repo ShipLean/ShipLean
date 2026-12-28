@@ -8,7 +8,7 @@ using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Retros;
 using ShipLean.WebApi.Tests.Mcp.Transport;
-using ShipLean.WebApi.Tests.Retros;
+using ShipLean.WebApi.Tests.ProjectSettings.Api;
 
 namespace ShipLean.WebApi.Tests.Mcp.Retros.Analysis;
 
@@ -121,8 +121,8 @@ public partial class StandardActionItemJourneyTests : McpFixture
     private async Task<World> ArrangeAsync()
     {
         await using var connection = await OpenDatabaseAsync();
-        var (source, sourceKey) = await CrossProjectArrangement.ProjectAsync(connection, (SeedIds.Users.Joel, ProjectRole.Member));
-        var (_, backlogKey) = await CrossProjectArrangement.ProjectAsync(connection, (SeedIds.Users.Joel, ProjectRole.Member));
+        var source = await ArrangedProject.CreateAsync(connection, (SeedIds.Users.Joel, ProjectRole.Member));
+        var backlog = await ArrangedProject.CreateAsync(connection, (SeedIds.Users.Joel, ProjectRole.Member));
         var feature = await new WorkItemBuilder(source.Id).WithType("feature").WithTitle("Journey feature").InsertAsync(connection);
         var story = await new WorkItemBuilder(source.Id).WithType("story").WithParent(feature).InsertAsync(connection);
         var featureKey = await connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @feature", new { feature });
@@ -133,7 +133,7 @@ public partial class StandardActionItemJourneyTests : McpFixture
             await seed.PointAsync(retro, new RetroSeedPoint(RetroCategory.WentBadly, "The check ran after the merge")),
             await seed.PointAsync(retro, new RetroSeedPoint(RetroCategory.NotInPlan, "The check ran after the review")),
         ];
-        return new World(sourceKey, backlogKey, featureKey, points);
+        return new World(source.Key, backlog.Key, featureKey, points);
     }
 
     private static object Fix(World world, string? existing) => new

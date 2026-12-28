@@ -76,9 +76,9 @@ public class CrossProjectExportTests : McpFixture
 
     private static async Task<Side> SideAsync(NpgsqlConnection connection, Guid member)
     {
-        var (project, key) = await CrossProjectArrangement.ProjectAsync(connection, (member, ProjectRole.Member));
+        var project = await ArrangedProject.CreateAsync(connection, (member, ProjectRole.Member));
         var sprint = await RetroArrangement.SprintAsync(connection, project.Id, "S1", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 18));
-        return new Side(connection, project, key, sprint);
+        return new Side(connection, project, sprint);
     }
 
     private static Task<string> KeyAsync(NpgsqlConnection connection, Guid item) => connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @item", new { item });
@@ -86,12 +86,12 @@ public class CrossProjectExportTests : McpFixture
     private async Task<JsonElement> ExportAsync(Side side)
     {
         var token = await TokenAsync(TestUser.Joel, ReadOnly);
-        var reply = await CallToolAsync(token, "export_retro_points", $$"""{"project":"{{side.Key}}","sprint":"S1"}""");
+        var reply = await CallToolAsync(token, "export_retro_points", $$"""{"project":"{{side.Project.Key}}","sprint":"S1"}""");
         reply.IsToolError().ShouldBeFalse(reply.Body);
         return reply.Structured();
     }
 
-    private sealed record Side(NpgsqlConnection Connection, ArrangedProject Project, string Key, Guid Sprint)
+    private sealed record Side(NpgsqlConnection Connection, ArrangedProject Project, Guid Sprint)
     {
         private RetroSeed Seed { get; } = new(Connection, Project.Id);
 

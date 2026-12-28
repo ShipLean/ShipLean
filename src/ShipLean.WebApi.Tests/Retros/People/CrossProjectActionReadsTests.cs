@@ -32,7 +32,7 @@ public sealed class CrossProjectActionReadsTests : RetroPeopleFixture
         var detail = await DetailAsync(itemId);
 
         Ids(detail).ShouldBe([own, theirs]);
-        detail.GetProperty("pointProjects").EnumerateObject().Select(entry => (entry.Name, entry.Value.GetString())).ShouldBe([(theirs.ToString(), scene.OtherKey)]);
+        detail.GetProperty("pointProjects").EnumerateObject().Select(entry => (entry.Name, entry.Value.GetString())).ShouldBe([(theirs.ToString(), scene.Other.Key)]);
         detail.GetProperty("hiddenPoints").GetInt32().ShouldBe(0);
         detail.GetProperty("action").GetProperty("pointCount").GetInt32().ShouldBe(2);
     }
@@ -124,7 +124,7 @@ public sealed class CrossProjectActionReadsTests : RetroPeopleFixture
         body.ShouldNotContain(SprintName);
         point.GetProperty("decision").GetString().ShouldBe("actioned");
         action.GetProperty("workItemId").GetGuid().ShouldBe(actionId);
-        action.GetProperty("key").GetString()!.ShouldStartWith(scene.OtherKey + "-");
+        action.GetProperty("key").GetString()!.ShouldStartWith(scene.Other.Key + "-");
         action.GetProperty("state").GetProperty("name").GetString().ShouldBe("New");
         action.GetProperty("title").GetString().ShouldBe(HiddenTitle);
         action.GetProperty("sprint").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -180,9 +180,7 @@ public sealed class CrossProjectActionReadsTests : RetroPeopleFixture
     private async Task<Scene> SceneAsync(Guid otherMember)
     {
         var world = await World.CreateAsync(await OpenDatabaseAsync());
-        await CrossProjectArrangement.RekeyAsync(world.Connection, world.Project.Id);
-        var (other, key) = await CrossProjectArrangement.ProjectAsync(world.Connection, (otherMember, ProjectRole.Member));
-        return new Scene(world, other, key);
+        return new Scene(world, await ArrangedProject.CreateAsync(world.Connection, (otherMember, ProjectRole.Member)));
     }
 
     private async Task<JsonElement> DetailAsync(Guid itemId)
@@ -199,7 +197,7 @@ public sealed class CrossProjectActionReadsTests : RetroPeopleFixture
         return (json.GetRawText(), point.GetProperty("action"), point);
     }
 
-    private sealed record Scene(World World, ArrangedProject Other, string OtherKey) : IAsyncDisposable
+    private sealed record Scene(World World, ArrangedProject Other) : IAsyncDisposable
     {
         public async Task<Guid> PointAsync(string text)
         {
