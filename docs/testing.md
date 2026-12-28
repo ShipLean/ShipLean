@@ -90,6 +90,25 @@ missing.
   `ShellOverrides` (`me`, `project`, `projects`, `sprints`, `members`, `preferences`, `instanceName`) replaces any of it.
   Register feature stubs after it: the last registered route wins.
 
+## Component mounts
+
+Component specs (`*.spec.tsx`) mount through `src/ShipLean.Client/playwright/index.tsx`. Above 900px a mount is as wide as
+a board in the app at that window size: the window minus the side menu and the page's gutter (1032px of a 1280px window),
+so a layout test sees the width users see. A page that runs over the gutter (`-m-4`, as Rituals and Meetings do) is 32px
+wider in the app than its mount. At 900px and below a mount is the whole window, as in the app. Mount options, in
+`hooksConfig`:
+
+- `route`: the address to open.
+- `theme`: `'light'` or `'dark'`, the app's own theme, set before the first render. `emulateMedia({ colorScheme })` is the
+  browser's preference, which the page follows only when no theme is set.
+- `fullWindow: true`: for what fills the window in the app. Pass it whenever you mount `AppRoutes`, `Shell` or a page with
+  no side menu, or the whole app is drawn in a board's width.
+
+```tsx
+await mount(<BoardHarness />, { hooksConfig: { route: '/p/SHIP/boards/stories', theme: 'dark' } });
+await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/sprints', fullWindow: true } });
+```
+
 ## Phone tests
 
 Screens that support phones (below 900px, see `docs/mobile.md`) are checked at 390×844 with touch.

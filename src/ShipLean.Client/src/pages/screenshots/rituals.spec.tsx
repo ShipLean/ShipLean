@@ -188,7 +188,7 @@ for (const shot of shots) {
       });
       await stubRituals(page, shot.reads);
       await shot.arrange?.(page);
-      await mount(<AppRoutes />, { hooksConfig: { route: shot.route } });
+      await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: shot.route } });
       await shot.ready(page);
       await shot.act?.(page);
       const liveDot = page.getByTestId(realtimeTestIds.liveDot);

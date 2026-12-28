@@ -246,7 +246,7 @@ for (const width of [1280, 1440]) {
   test(`ActionItemsTable_At${width}_ShouldNotScrollInsideItsColumn`, async ({ mount, page }) => {
     await stubRetros(page);
     await stubWorkItems(page);
-    await page.setViewportSize({ width: width - 240, height: 800 });
+    await page.setViewportSize({ width, height: 800 });
     await mount(table(retroInsights), open);
     const wrap = page.getByTestId(ids.retroActionsTable).locator('..');
     await expect(page.getByTestId(ids.retroActionRow).first()).toBeVisible();

@@ -49,7 +49,7 @@ async function stub(
   );
 }
 
-const at = (route: string) => ({ hooksConfig: { route } });
+const at = (route: string) => ({ hooksConfig: { fullWindow: true, route } });
 
 test('ItemLink_WhenOnBoard_ShouldOpenModalAndKeepPage', async ({ mount, page }) => {
   await stub(page);

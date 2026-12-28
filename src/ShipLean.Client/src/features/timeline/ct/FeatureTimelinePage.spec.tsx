@@ -10,7 +10,7 @@ const path = '/p/SHIP/items/SHIP-99/timeline';
 test('FeatureTimelinePage_WhenLoaded_ShouldRenderEveryRegion', async ({ mount, page }) => {
   await stubProjectApi(page);
   await stubFeatureTimeline(page, { fixture: 'finished' });
-  await mount(<AppRoutes />, { hooksConfig: { route: path } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: path } });
 
   await expect(page.getByTestId(pagesTestIds.slotFeatureTimeline)).toBeVisible();
   await expect(page.getByTestId(ids.header)).toBeVisible();
@@ -28,7 +28,9 @@ test('FeatureTimelinePage_WhenSelectInQuery_ShouldGiveRailAndChartTheSelectedKey
 }) => {
   await stubProjectApi(page);
   await stubFeatureTimeline(page, { fixture: 'finished' });
-  await mount(<AppRoutes />, { hooksConfig: { route: `${path}?select=SHIP-192` } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `${path}?select=SHIP-192` },
+  });
 
   await expect(page.getByTestId(ids.chart)).toHaveAttribute('data-selected', 'SHIP-192');
   await expect(page.getByTestId(ids.rail)).toHaveAttribute('data-selected', 'SHIP-192');
@@ -37,7 +39,7 @@ test('FeatureTimelinePage_WhenSelectInQuery_ShouldGiveRailAndChartTheSelectedKey
 test('FeatureTimelinePage_WhenBarClicked_ShouldSelectItInChartAndRail', async ({ mount, page }) => {
   await stubProjectApi(page);
   await stubFeatureTimeline(page, { fixture: 'finished' });
-  await mount(<AppRoutes />, { hooksConfig: { route: path } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: path } });
 
   await page.getByTestId(ids.chartBar).first().click();
   const key = await page.getByTestId(ids.chartBar).first().getAttribute('data-key');
@@ -47,7 +49,9 @@ test('FeatureTimelinePage_WhenBarClicked_ShouldSelectItInChartAndRail', async ({
 test('FeatureTimelinePage_WhenViewJson_ShouldRenderJsonNotChart', async ({ mount, page }) => {
   await stubProjectApi(page);
   await stubFeatureTimeline(page, { fixture: 'finished' });
-  await mount(<AppRoutes />, { hooksConfig: { route: `${path}?view=json&zoom=days` } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `${path}?view=json&zoom=days` },
+  });
 
   await expect(page.getByTestId(ids.json)).toBeVisible();
   await expect(page.getByTestId(ids.chart)).toHaveCount(0);
@@ -58,7 +62,7 @@ test('FeatureTimelinePage_WhenViewJson_ShouldRenderJsonNotChart', async ({ mount
 test('FeatureTimelinePage_WhenNotFound_ShouldShowTheNotFoundState', async ({ mount, page }) => {
   await stubProjectApi(page);
   await stubFeatureTimeline(page, { fixture: 'notFound' });
-  await mount(<AppRoutes />, { hooksConfig: { route: path } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: path } });
 
   await expect(page.getByTestId(ids.loadFailed)).toBeVisible();
   await expect(page.getByTestId(ids.chart)).toHaveCount(0);

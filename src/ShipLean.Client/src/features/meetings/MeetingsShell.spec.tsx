@@ -48,7 +48,7 @@ test('SideMenu_WhenProjectHasMeetingsOn_ShouldShowMeetingsAndLightItOnTheList', 
   page,
 }) => {
   await stubShell(page, { projects: [summary(true)] });
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/meetings' } });
+  await mount(<ShellHarness />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/meetings' } });
 
   const item = page.getByTestId(ids.menuItem);
   await expect(item).toHaveText('Meetings');
@@ -63,7 +63,9 @@ test('SideMenu_WhenProjectHasMeetingsOn_ShouldPlaceMeetingsAfterRetrospectivesAn
   page,
 }) => {
   await stubShell(page, { projects: [summary(true)] });
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
+  });
 
   const y = async (testId: string) => (await page.getByTestId(testId).boundingBox())!.y;
   const retros = await y(shellTestIds.navRetrospectives);
@@ -75,7 +77,9 @@ test('SideMenu_WhenProjectHasMeetingsOn_ShouldPlaceMeetingsAfterRetrospectivesAn
 
 test('SideMenu_WhenProjectHasMeetingsOff_ShouldNotShowMeetings', async ({ mount, page }) => {
   await stubShell(page, { projects: [summary(false)] });
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
+  });
 
   await expect(page.getByTestId('shell-nav-backlogs')).toBeVisible();
   await expect(page.getByTestId(ids.menuItem)).toHaveCount(0);
@@ -93,7 +97,7 @@ test('MeetingsPage_WhenTheApiRefusesWithMeetingsDisabled_ShouldShowTheMessageAnd
       body: JSON.stringify(disabledFixture),
     }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/meetings' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/meetings' } });
 
   await expect(page.getByTestId(ids.meetingsPage)).toBeVisible();
   await expect(page.getByTestId(ids.disabled)).toContainText(MEETINGS_DISABLED_MESSAGE);
@@ -112,7 +116,9 @@ test('MeetingPage_WhenTheApiRefusesWithMeetingsDisabled_ShouldShowTheMessageAndE
       body: JSON.stringify(disabledFixture),
     }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/meetings/SHIP-2400' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/meetings/SHIP-2400' },
+  });
 
   await expect(page.getByTestId(ids.disabled)).toContainText(MEETINGS_DISABLED_MESSAGE);
   for (const slot of meetingSlots) await expect(page.getByTestId(slot)).toBeAttached();
@@ -127,7 +133,9 @@ test('MeetingPage_WhenTheKeyIsUnknown_ShouldShowNotFoundAndEverySlot', async ({ 
       body: JSON.stringify({ error: 'Meeting not found.', code: 'not_found' }),
     }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/meetings/SHIP-9999' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/meetings/SHIP-9999' },
+  });
 
   await expect(page.getByTestId(pagesTestIds.notFound)).toBeVisible();
   await expect(page.getByTestId(ids.disabled)).toHaveCount(0);
@@ -150,7 +158,9 @@ test('WorkItemPage_WhenTheKeyIsAMeeting_ShouldRedirectToTheMeetingPageWithoutAFo
       body: JSON.stringify({ error: 'Meeting not found.', code: 'not_found' }),
     }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/items/SHIP-2400' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/items/SHIP-2400' },
+  });
 
   await expect(page.getByTestId(ids.meetingPage)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.workItemPage)).toHaveCount(0);
@@ -185,7 +195,7 @@ test('LinksAndAttachments_WhenMountedForAMeetingKey_ShouldListLinksAndAttachment
         },
       ]}
     />,
-    { hooksConfig: { route: '/p/SHIP/meetings/SHIP-2400' } },
+    { hooksConfig: { fullWindow: true, route: '/p/SHIP/meetings/SHIP-2400' } },
   );
 
   await expect(page.getByTestId(itemIds.linksCount)).toHaveText('1');

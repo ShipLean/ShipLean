@@ -10,7 +10,7 @@ import { backupsConfigured, backupsNotConfigured, stubBackupsApi } from './backu
 test('shows the backups tab and three sections', async ({ mount, page }) => {
   await stubProjectApi(page);
   await stubBackupsApi(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/instance/backups' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/instance/backups' } });
   const tab = page.getByTestId(pagesTestIds.instanceSettingsTab).filter({ hasText: 'Backups' });
   await expect(tab).toHaveAttribute('href', '/instance/backups');
   await expect(tab).toHaveAttribute('aria-current', 'page');

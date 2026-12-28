@@ -4,7 +4,7 @@ import { stubShell } from '../../../pages/screenshots/shellStub';
 import { retrosTestIds as ids } from '../testIds';
 import { stubRetros } from '../ct/retroFixtures';
 
-const open = (route: string) => ({ hooksConfig: { route } });
+const open = (route: string) => ({ hooksConfig: { fullWindow: true, route } });
 
 test('SearchFilters_WhenEachControlChanges_ShouldWriteItsQueryParameter', async ({
   mount,

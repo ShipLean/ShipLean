@@ -9,7 +9,9 @@ import { stubApi } from '../../workItem/ct/stubApi';
 import { comment, stubComments } from '../../workItem/ct/stubDetails';
 import { attachment, change, revision, stubSide } from '../../workItem/ct/stubSide';
 
-export const MEETING_ROUTE = { hooksConfig: { route: '/p/SHIP/meetings/SHIP-2400' } };
+export const MEETING_ROUTE = {
+  hooksConfig: { fullWindow: true, route: '/p/SHIP/meetings/SHIP-2400' },
+};
 
 export const meetingItem: WorkItemDto = {
   ...story,

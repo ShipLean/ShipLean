@@ -15,7 +15,10 @@ import type { DesignReviewDto } from '@shiplean/core/api/designReview';
 import { designTestIds } from '../../design/testIds';
 import { gatePage } from './gatePage';
 
-type Mount = (c: React.JSX.Element, o: { hooksConfig: { route: string } }) => Promise<unknown>;
+type Mount = (
+  c: React.JSX.Element,
+  o: { hooksConfig: { fullWindow: true; route: string } },
+) => Promise<unknown>;
 
 // The frame must reload only when the page opens, a new version is accepted or the file changes, never because the review
 // read was refetched (a write, or a designReviewChanged event). Each test marks the frame's document, so a reload shows as a
@@ -32,7 +35,9 @@ async function open(
     framePage: gatePage('{ x: 10, y: 10, w: 50, h: 20 }'),
   });
   const hub = await stubHub(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, search) } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: reviewRoute(undefined, search) },
+  });
   await expect(page.getByTestId(realtimeTestIds.liveDot)).toHaveAttribute('data-state', 'live');
   const frame = page.getByTestId(ids.frame).contentFrame();
   await expect(frame.locator('#send-picked')).toBeVisible();
@@ -184,7 +189,7 @@ test('FrameStability_WhenTheFileIsSwitchedAfterASwap_ShouldCountTheNextFileAsAnO
     }),
   );
   const hub = await stubHub(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await expect(page.getByTestId(realtimeTestIds.liveDot)).toHaveAttribute('data-state', 'live');
   await expect.poll(() => calls.frames).toHaveLength(1);
   await newVersionArrives(hub);

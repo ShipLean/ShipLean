@@ -51,7 +51,7 @@ const json = (body: unknown, status = 200) => ({
 
 type Mount = (
   component: React.JSX.Element,
-  options: { hooksConfig: { route: string } },
+  options: { hooksConfig: { fullWindow: true; route: string } },
 ) => Promise<unknown>;
 
 async function open(
@@ -72,7 +72,9 @@ async function open(
       ? route.fulfill(json(frame))
       : route.fulfill(json({ error: 'boom', code: 'internal' }, frameStatus));
   });
-  await mount(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/design/mockups/SHIP-104${route}` } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/p/SHIP/design/mockups/SHIP-104${route}` },
+  });
   return calls;
 }
 

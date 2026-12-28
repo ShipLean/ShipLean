@@ -210,7 +210,8 @@ test('RitualPageBody_WhenNameIsLong_ShouldWrapTheTitleBesideTheButtons', async (
   const title = (await page.getByTestId(ids.pageTitle).boundingBox())!;
   const edit = (await page.getByTestId(ids.edit).boundingBox())!;
   expect(title.height).toBeGreaterThan(30);
-  expect(edit.x + edit.width).toBe(1280 - 16);
+  // At the bar's right end: a mount is 248px narrower than the 1280px window, and the bar pads 16px.
+  expect(edit.x + edit.width).toBe(1280 - 248 - 16);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
@@ -305,7 +306,9 @@ test('RitualPage_WhenTheRitualDoesNotExist_ShouldShowNotFoundInsteadOfTheBody', 
   await page.route(/\/rituals\/[^/?]+$/, (route) =>
     route.fulfill({ status: 404, json: { error: 'Ritual not found.', code: 'not_found' } }),
   );
-  await mountComponent(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
+  await mountComponent(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/p/SHIP/rituals/${ritual.id}` },
+  });
 
   await expect(page.getByTestId(pagesTestIds.notFound)).toBeVisible();
   await expect(page.getByTestId(ids.pageBody)).toHaveCount(0);
@@ -316,7 +319,9 @@ test('RitualPage_AtDesktopWidth_ShouldRunTheRailToTheBottomOfTheWindow', async (
   page,
 }) => {
   await mount(page);
-  await mountComponent(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
+  await mountComponent(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/p/SHIP/rituals/${ritual.id}` },
+  });
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
   const rail = (await page.getByTestId(ids.rail).boundingBox())!;
@@ -328,7 +333,9 @@ test('RitualPage_AtDesktopWidth_ShouldDrawTheRailLikeTheFormsWithNoBackgroundOfI
   page,
 }) => {
   await mount(page);
-  await mountComponent(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
+  await mountComponent(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/p/SHIP/rituals/${ritual.id}` },
+  });
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
   const rail = page.getByTestId(ids.rail);

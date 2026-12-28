@@ -342,6 +342,8 @@ for (const theme of ['light', 'dark'] as const) {
           own,
         ]}
       />,
+      // The sheet of states is a fixed 1124px, wider than the board is at this window.
+      { hooksConfig: { fullWindow: true } },
     );
     await page.locator('[data-point-id="asking"]').getByTestId(ids.retroNoteNotNeeded).click();
     await expect(page.getByTestId('note-states')).toHaveScreenshot(

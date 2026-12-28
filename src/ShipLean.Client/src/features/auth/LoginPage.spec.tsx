@@ -17,7 +17,7 @@ import { authTestIds as ids } from './testIds';
 
 test('LoginPage_WhenOpened_ShouldShowTheInstanceNameAndTheFooter', async ({ mount, page }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await expect(page.getByTestId(ids.instanceName)).toHaveText(/Larkspur/);
   await expect(page.getByTestId(ids.signInForm)).toContainText('Ask your ShipLean admin');
 });
@@ -28,7 +28,10 @@ test('LoginPage_WhenReturnUrlIsExternal_ShouldIgnoreIt', async ({ mount, page })
   await stubJson(page, '/api/me', meDto());
   await stubJson(page, '/api/projects', [projectSummary('SHIP'), projectSummary('PAY')]);
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/login?returnUrl=https%3A%2F%2Fevil.example%2Fp%2FPAY' },
+    hooksConfig: {
+      fullWindow: true,
+      route: '/login?returnUrl=https%3A%2F%2Fevil.example%2Fp%2FPAY',
+    },
   });
   await signInWithPassword(page);
   await expect(page.getByTestId(appTestIds.shellTopBar)).toContainText('SHIP');
@@ -38,7 +41,7 @@ test('LoginPage_WhenReturnUrlIsLocal_ShouldOpenIt', async ({ mount, page }) => {
   await stubInstance(page);
   await stubJson(page, '/api/auth/login', meDto());
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/login?returnUrl=%2Fp%2FPAY%2Fbacklogs%2Fstories' },
+    hooksConfig: { fullWindow: true, route: '/login?returnUrl=%2Fp%2FPAY%2Fbacklogs%2Fstories' },
   });
   await signInWithPassword(page);
   await expect(page.getByTestId(appTestIds.shellTopBar)).toContainText('PAY');
@@ -56,7 +59,7 @@ test('LoginPage_WhenSignInFails_ShouldShowTheServersSentence', async ({ mount, p
     },
     429,
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await signInWithPassword(page);
   await expect(page.getByTestId(ids.failure)).toHaveText(
     'Incorrect email or password, or the account is locked for now.',
@@ -67,14 +70,16 @@ test('LoginPage_WhenSignInFails_ShouldShowTheServersSentence', async ({ mount, p
 
 test('LoginPage_WhenStateIsEnded_ShouldShowTheNoteAboveTheForm', async ({ mount, page }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=ended' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login?state=ended' } });
   await expect(page.getByTestId(ids.note)).toContainText('password was changed or reset');
   await expect(page.getByTestId(ids.signInForm)).toBeVisible();
 });
 
 test('LoginPage_WhenStateIsSignedOut_ShouldShowTheNote', async ({ mount, page }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=signed-out' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/login?state=signed-out' },
+  });
   await expect(page.getByTestId(ids.note)).toContainText("You're signed out");
 });
 
@@ -95,7 +100,7 @@ test('LoginPage_WhenOneTimePassword_ShouldAskForANewPasswordBeforeAnythingElse',
   });
   await stubJson(page, '/api/me', meDto());
   await stubJson(page, '/api/projects', [projectSummary('PAY')]);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await signInWithPassword(page);
 
   await expect(page.getByRole('heading', { name: 'Choose your own password' })).toBeVisible();
@@ -115,7 +120,7 @@ test('LoginPage_WhenNewPasswordIsTheOneTimePassword_ShouldNotAllowSaving', async
 }) => {
   await stubInstance(page);
   await stubJson(page, '/api/auth/login', meDto({ status: 'oneTimePassword' }));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await signInWithPassword(page);
 
   await page.getByTestId(ids.newPassword).fill('a-password');
@@ -128,7 +133,7 @@ test('LoginPage_WhenChangeStateArrivesWithoutPassword_ShouldSignInFirst', async 
   page,
 }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=change' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login?state=change' } });
   await expect(page.getByTestId(ids.signInForm)).toBeVisible();
   await expect(page.getByTestId(ids.note)).toContainText('one-time password');
   await expect(page.getByTestId(ids.changeForm)).toHaveCount(0);
@@ -137,7 +142,9 @@ test('LoginPage_WhenChangeStateArrivesWithoutPassword_ShouldSignInFirst', async 
 test('LoginPage_WhenNoProjects_ShouldOfferNewProjectAndImport', async ({ mount, page }) => {
   await stubInstance(page);
   await stubJson(page, '/api/me', meDto({ hasProjects: false }));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=no-projects' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/login?state=no-projects' },
+  });
   await expect(page.getByTestId(ids.noProjects)).toContainText("You're not in any projects yet");
   await expect(page.getByTestId(ids.newProject)).toBeVisible();
   await expect(page.getByTestId(ids.importFromJira)).toHaveAttribute('href', '/import');
@@ -147,7 +154,9 @@ test('LoginPage_WhenNoProjects_ShouldOfferNewProjectAndImport', async ({ mount, 
 test('LoginPage_WhenCannotCreate_ShouldHideNewProjectAndImport', async ({ mount, page }) => {
   await stubInstance(page);
   await stubJson(page, '/api/me', meDto({ hasProjects: false, canCreateProjects: false }));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=no-projects' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/login?state=no-projects' },
+  });
   await expect(page.getByTestId(ids.noProjects)).toBeVisible();
   await expect(page.getByTestId(ids.newProject)).toHaveCount(0);
   await expect(page.getByTestId(ids.importFromJira)).toHaveCount(0);
@@ -155,7 +164,7 @@ test('LoginPage_WhenCannotCreate_ShouldHideNewProjectAndImport', async ({ mount,
 
 test('LoginPage_WhenOpened_ShouldTitleThePageWithTheInstanceName', async ({ mount, page }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await expect(page).toHaveTitle('Sign in · Larkspur');
 });
 
@@ -164,7 +173,7 @@ test('LoginPage_WhenSubmittedWithAnEmptyField_ShouldFocusTheFirstEmptyOne', asyn
   page,
 }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await page.getByTestId(ids.signInSubmit).click();
   await expect(page.getByTestId(ids.email)).toBeFocused();
   await page.getByTestId(ids.email).fill('priya@shiplean.local');
@@ -176,7 +185,7 @@ test('LoginPage_WhenSignedIn_ShouldToastWhereItIsOpening', async ({ mount, page 
   await stubInstance(page);
   await stubJson(page, '/api/auth/login', meDto());
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/login?returnUrl=%2Fp%2FPAY%2Fbacklogs%2Fstories' },
+    hooksConfig: { fullWindow: true, route: '/login?returnUrl=%2Fp%2FPAY%2Fbacklogs%2Fstories' },
   });
   await signInWithPassword(page);
   await expect(page.getByTestId(componentTestIds.toast)).toContainText('Signed in. Opening');
@@ -188,7 +197,7 @@ test('LoginPage_WhenPasswordSaved_ShouldToastIt', async ({ mount, page }) => {
   await stubJson(page, '/api/auth/password', meDto());
   await stubJson(page, '/api/me', meDto());
   await stubJson(page, '/api/projects', [projectSummary('PAY')]);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await signInWithPassword(page);
   await page.getByTestId(ids.newPassword).fill('a-new-password');
   await page.getByTestId(ids.confirmPassword).fill('a-new-password');
@@ -199,7 +208,7 @@ test('LoginPage_WhenPasswordSaved_ShouldToastIt', async ({ mount, page }) => {
 test('LoginPage_WhenSignOutInsteadOnTheChangeStep_ShouldPostLogout', async ({ mount, page }) => {
   await stubInstance(page);
   await stubJson(page, '/api/auth/login', meDto({ status: 'oneTimePassword' }));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await signInWithPassword(page);
   const logout = page.waitForRequest(
     (request) => request.url().endsWith('/api/auth/logout') && request.method() === 'POST',
@@ -216,7 +225,9 @@ test('LoginPage_WhenSignOutInsteadOnTheChangeStep_ShouldPostLogout', async ({ mo
 test('LoginPage_WhenSignOutOnTheNoProjectsCard_ShouldPostLogout', async ({ mount, page }) => {
   await stubInstance(page);
   await stubJson(page, '/api/me', meDto({ hasProjects: false }));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=no-projects' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/login?state=no-projects' },
+  });
   const logout = page.waitForRequest(
     (request) => request.url().endsWith('/api/auth/logout') && request.method() === 'POST',
   );
@@ -248,7 +259,7 @@ test('LoginPage_WhenProxyModeWithoutAnIdentity_ShouldShowTheProxyMessageAndNoFor
   await atLoginAddress(page);
   await stubProxyInstance(page);
   await stubJson(page, '/api/me', { error: 'Sign in.', code: 'unauthorized' }, 401);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await expect(page.getByTestId(ids.proxyMessage)).toContainText(
     'no sign-in reached ShipLean. Open ShipLean through its usual address.',
   );
@@ -268,7 +279,7 @@ test('LoginPage_WhenProxyModeAndStateIsDisabled_ShouldSayTheAccountIsDisabled', 
     if (request.url().endsWith('/api/me')) meRequests.push(request.url());
   });
   await stubProxyInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=disabled' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login?state=disabled' } });
   await expect(page.getByTestId(ids.proxyMessage)).toHaveText(
     'Your ShipLean account is disabled. Ask an instance admin to turn it back on.',
   );
@@ -280,7 +291,7 @@ test('LoginPage_WhenProxyModeAndStateIsEnded_ShouldSayTheSessionEnded', async ({
   await atLoginAddress(page);
   await stubProxyInstance(page);
   await stubJson(page, '/api/me', { error: 'Sign in.', code: 'unauthorized' }, 401);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=ended' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login?state=ended' } });
   await expect(page.getByTestId(ids.proxyMessage)).toContainText('Your session ended. Reload');
   await expect(page.getByTestId(ids.password)).toHaveCount(0);
 });
@@ -290,7 +301,7 @@ test('LoginPage_WhenProxyModeAndSignedIn_ShouldGoToTheReturnUrl', async ({ mount
   await stubJson(page, '/api/me', meDto());
   await stubJson(page, '/api/projects', [projectSummary('PAY')]);
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/login?returnUrl=%2Fp%2FPAY%2Fbacklogs%2Fstories' },
+    hooksConfig: { fullWindow: true, route: '/login?returnUrl=%2Fp%2FPAY%2Fbacklogs%2Fstories' },
   });
   await expect(page.getByTestId(appTestIds.shellTopBar)).toContainText('PAY');
   await expect(page.getByTestId(ids.proxyMessage)).toHaveCount(0);
@@ -303,7 +314,9 @@ test('LoginPage_WhenProxyModeAndStateIsSignedOutButSignedIn_ShouldGoOn', async (
   await stubProxyInstance(page);
   await stubJson(page, '/api/me', meDto());
   await stubJson(page, '/api/projects', [projectSummary('SHIP')]);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=signed-out' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/login?state=signed-out' },
+  });
   await expect(page.getByTestId(appTestIds.shellTopBar)).toContainText('SHIP');
 });
 
@@ -312,7 +325,10 @@ test('LoginPage_WhenProxyModeAndReturnUrlIsExternal_ShouldGoToTheRoot', async ({
   await stubJson(page, '/api/me', meDto());
   await stubJson(page, '/api/projects', [projectSummary('SHIP'), projectSummary('PAY')]);
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/login?returnUrl=https%3A%2F%2Fevil.example%2Fp%2FPAY' },
+    hooksConfig: {
+      fullWindow: true,
+      route: '/login?returnUrl=https%3A%2F%2Fevil.example%2Fp%2FPAY',
+    },
   });
   await expect(page.getByTestId(appTestIds.shellTopBar)).toContainText('SHIP');
 });
@@ -325,7 +341,10 @@ test('LoginPage_WhenProxyModeAndReturnUrlIsAServerPath_ShouldDoAFullLoad', async
   await stubJson(page, '/api/me', meDto());
   await signedOutPage(page, '**/oauth/authorize**');
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/login?returnUrl=%2Foauth%2Fauthorize%3Fclient_id%3Dabc' },
+    hooksConfig: {
+      fullWindow: true,
+      route: '/login?returnUrl=%2Foauth%2Fauthorize%3Fclient_id%3Dabc',
+    },
   });
   await page.waitForURL('**/oauth/authorize?client_id=abc');
 });
@@ -339,7 +358,7 @@ test('LoginPage_WhenProxyModeAndTryAgainClicked_ShouldLoadTheReturnUrlFresh', as
   await stubJson(page, '/api/me', { error: 'Sign in.', code: 'unauthorized' }, 401);
   await signedOutPage(page, '**/p/PAY/backlogs/stories');
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/login?returnUrl=%2Fp%2FPAY%2Fbacklogs%2Fstories' },
+    hooksConfig: { fullWindow: true, route: '/login?returnUrl=%2Fp%2FPAY%2Fbacklogs%2Fstories' },
   });
   await page.getByTestId(ids.proxyRetry).click();
   await page.waitForURL('**/p/PAY/backlogs/stories');
@@ -351,7 +370,9 @@ test('LoginPage_WhenProxyModeAndNoProjects_ShouldShowTheCardAndSignOutToTheProxy
 }) => {
   await stubProxyInstance(page, '/oauth2/sign_out');
   await stubJson(page, '/api/me', meDto({ hasProjects: false }));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=no-projects' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/login?state=no-projects' },
+  });
   await expect(page.getByTestId(ids.noProjects)).toContainText("You're not in any projects yet");
   await expect(page.getByTestId(ids.proxyMessage)).toHaveCount(0);
   const logout = page.waitForRequest(
@@ -370,27 +391,31 @@ test('LoginPage_WhenProxyModeNoProjectsAndNoSignOutUrl_ShouldHideSignOut', async
 }) => {
   await stubProxyInstance(page);
   await stubJson(page, '/api/me', meDto({ hasProjects: false }));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=no-projects' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/login?state=no-projects' },
+  });
   await expect(page.getByTestId(ids.noProjects)).toBeVisible();
   await expect(page.getByTestId(ids.signOut)).toHaveCount(0);
 });
 
 test('LoginPage_WhenInstanceReadFails_ShouldShowThePasswordForm', async ({ mount, page }) => {
   await stubJson(page, '/api/auth/instance', { error: 'Nope.', code: 'internal' }, 500);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await expect(page.getByTestId(ids.signInForm)).toBeVisible();
 });
 
 test('LoginPage_WhenGoogleIsOff_ShouldNotShowTheButton', async ({ mount, page }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await expect(page.getByTestId(ids.signInForm)).toBeVisible();
   await expect(page.getByTestId(ids.googleSignIn)).toHaveCount(0);
 });
 
 test('LoginPage_WhenGoogleIsOn_ShouldLinkToGoogleWithTheReturnUrl', async ({ mount, page }) => {
   await stubGoogleInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?returnUrl=%2Fp%2FPAY' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/login?returnUrl=%2Fp%2FPAY' },
+  });
   await expect(page.getByTestId(ids.googleSignIn)).toHaveText('Sign in with Google');
   await expect(page.getByTestId(ids.googleSignIn)).toHaveAttribute(
     'href',
@@ -400,7 +425,9 @@ test('LoginPage_WhenGoogleIsOn_ShouldLinkToGoogleWithTheReturnUrl', async ({ mou
 
 test('LoginPage_WhenGoogleRefused_ShouldSayWhoToAsk', async ({ mount, page }) => {
   await stubGoogleInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login?state=google-refused' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/login?state=google-refused' },
+  });
   await expect(page.getByTestId(ids.note)).toContainText('Ask your ShipLean admin');
 });
 
@@ -412,7 +439,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await stubInstance(page);
-    await mount(<AppRoutes />, { hooksConfig: { route: appRoute } });
+    await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: appRoute } });
     await expect(page.getByTestId(ids.appInfo)).toBeVisible();
     await expect(page).toHaveScreenshot(`for-the-app-390x844.${theme}.png`, {
       animations: 'disabled',
@@ -422,7 +449,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 test('info line names the device from returnUrl', async ({ mount, page }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: appRoute } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: appRoute } });
   await expect(page.getByTestId(ids.appInfo)).toHaveText(
     'Sign in here to sign in the ShipLean app on Priya’s Pixel 9. You confirm it on the next page.',
   );
@@ -436,7 +463,7 @@ test('a returnUrl that only starts like the confirm page shows no app subtitle o
   await stubInstance(page);
   const look = `/mobile/sign-inX?${appReturn.slice(appReturn.indexOf('?') + 1)}`;
   await mount(<AppRoutes />, {
-    hooksConfig: { route: `/login?returnUrl=${encodeURIComponent(look)}` },
+    hooksConfig: { fullWindow: true, route: `/login?returnUrl=${encodeURIComponent(look)}` },
   });
   await expect(page.getByTestId(ids.subtitle)).toHaveText('to Larkspur');
   await expect(page.getByTestId(ids.appInfo)).toHaveCount(0);
@@ -450,7 +477,7 @@ test('the app line stays after a failed sign-in', async ({ mount, page }) => {
     { error: 'Incorrect email or password.', code: 'rate_limited' },
     429,
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: appRoute } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: appRoute } });
   await signInWithPassword(page);
   await expect(page.getByTestId(ids.failure)).toBeVisible();
   await expect(page.getByTestId(ids.appInfo)).toBeVisible();
@@ -461,7 +488,7 @@ test('LoginPage_WhenOpenedOnADesktop_ShouldGiveEmailThePhoneKeyboardAttributes',
   page,
 }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   const email = page.getByTestId(ids.email);
   await expect(email).toHaveAttribute('inputmode', 'email');
   await expect(email).toHaveAttribute('autocapitalize', 'off');
@@ -476,7 +503,7 @@ test('LoginPage_WhenOpenedOnADesktop_ShouldKeepGoogleAfterTheFieldsAndAutofocus'
   page,
 }) => {
   await stubGoogleInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await expect(page.getByTestId(ids.email)).toBeFocused();
   await expect(page.getByTestId(ids.orWithEmail)).toHaveCount(0);
   const password = (await page.getByTestId(ids.password).boundingBox())!;

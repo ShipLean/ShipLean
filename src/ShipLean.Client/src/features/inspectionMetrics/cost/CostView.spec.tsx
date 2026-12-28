@@ -24,7 +24,7 @@ async function open(mount: Mount, page: Page, view: InspectionMetricsViewDto = V
   await page.setViewportSize({ width: 1440, height: 900 });
   await stubProjectApi(page);
   const server = await routeInspectionMetrics(page, view);
-  await mount(<AppRoutes />, { hooksConfig: { route: ROUTE } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: ROUTE } });
   return server;
 }
 

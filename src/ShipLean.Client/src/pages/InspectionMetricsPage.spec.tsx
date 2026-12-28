@@ -25,7 +25,9 @@ for (const [view, root] of Object.entries(roots)) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await stubProjectApi(page);
     await routeInspectionMetrics(page, stubView());
-    await mount(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/inspection?view=${view}` } });
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: `/p/SHIP/inspection?view=${view}` },
+    });
 
     await expect(page.getByTestId(root)).toBeAttached();
     for (const other of Object.values(roots).filter((id) => id !== root)) {
@@ -42,7 +44,10 @@ test('InspectionMetricsPage_WhenPeriodView_ShouldReadThatSprintAndTask', async (
   await stubProjectApi(page);
   const server = await routeInspectionMetrics(page, stubView());
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/p/SHIP/inspection?view=period&range=all&p=s-23&select=SHIP-194' },
+    hooksConfig: {
+      fullWindow: true,
+      route: '/p/SHIP/inspection?view=period&range=all&p=s-23&select=SHIP-194',
+    },
   });
 
   await expect(page.getByTestId(ids.period)).toBeAttached();
@@ -58,7 +63,7 @@ for (const status of [404, 500] as const) {
   }) => {
     await stubProjectApi(page);
     await routeInspectionMetrics(page, { status });
-    await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/inspection' } });
+    await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection' } });
 
     await expect(page.getByTestId(ids.error)).toBeVisible();
     await expect(page.getByTestId(ids.errorRetry)).toBeVisible();
@@ -71,7 +76,7 @@ for (const status of [404, 500] as const) {
 test('InspectionMetricsPage_WhenTheReadIsPending_ShouldShowLoading', async ({ mount, page }) => {
   await stubProjectApi(page);
   await page.route('**/api/projects/*/inspection-metrics*', () => undefined);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/inspection' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection' } });
 
   await expect(page.getByTestId(ids.loading)).toBeVisible();
   await expect(page.getByTestId(ids.overview)).toHaveCount(0);
@@ -83,7 +88,7 @@ test('InspectionMetricsPage_WhenViewChanges_ShouldPostViewedOncePerView', async 
 }) => {
   await stubProjectApi(page);
   const server = await routeInspectionMetrics(page, stubView());
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/inspection' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection' } });
   await expect(page.getByTestId(ids.overview)).toBeAttached();
   await expect.poll(() => server.usage.length).toBe(1);
 
@@ -117,7 +122,10 @@ test('InspectionMetricsPage_WhenSelectChangesOnAPeriod_ShouldKeepThePeriodViewMo
     return reads.length === 1 ? route.fulfill({ json: stubView() }) : undefined;
   });
   await mount(<AppRoutesWithGo to="/p/SHIP/inspection?view=period&p=s-23&select=SHIP-200" />, {
-    hooksConfig: { route: '/p/SHIP/inspection?view=period&p=s-23&select=SHIP-194' },
+    hooksConfig: {
+      fullWindow: true,
+      route: '/p/SHIP/inspection?view=period&p=s-23&select=SHIP-194',
+    },
   });
   await expect(page.getByTestId(ids.period)).toBeAttached();
 
@@ -134,7 +142,9 @@ test('InspectionMetricsPage_WhenTheSprintIsNotTheProjects_ShouldOfferLeadTimeAnd
 }) => {
   await stubProjectApi(page);
   await routeInspectionMetrics(page, { status: 400 });
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/inspection?view=period&p=gone' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection?view=period&p=gone' },
+  });
 
   await expect(page.getByTestId(ids.error)).toBeVisible();
   await expect(page.getByTestId(ids.errorRetry)).toHaveCount(0);

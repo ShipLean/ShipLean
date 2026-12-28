@@ -7,7 +7,7 @@ import { shellTestIds as shell } from '../testIds';
 test('RetrosSubmenu_WhenOpened_ShouldOrderSearchFeaturesInsights', async ({ mount, page }) => {
   await stubShell(page);
   await stubRetros(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/retros' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/retros' } });
 
   const items = page
     .getByTestId(shell.sideMenu)
@@ -24,7 +24,9 @@ test('RetrosSubmenu_WhenOpened_ShouldOrderSearchFeaturesInsights', async ({ moun
 test('RetrosSubmenu_WhenOnAnItemScreen_ShouldLightFeatures', async ({ mount, page }) => {
   await stubShell(page);
   await stubRetros(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/retros/items/SHIP-141' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/retros/items/SHIP-141' },
+  });
 
   await expect(page.getByTestId(shell.navRetrosFeatures)).toHaveAttribute('aria-current', 'page');
 });

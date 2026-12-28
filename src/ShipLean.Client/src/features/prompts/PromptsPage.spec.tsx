@@ -57,7 +57,7 @@ test('PromptsPage_WhenRedirectedWithoutPrompt_ShouldOpenTheFirstPrompt', async (
   await page.route(PROMPTS_URL, (route) => route.fulfill({ json: adminPage }));
   await page.route(PROMPTS_OPENED_URL, (route) => route.fulfill({ status: 204 }));
   await mount(<RouteHistoryHarness to="/" />, {
-    hooksConfig: { route: '/p/SHIP/settings/prompts' },
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/settings/prompts' },
   });
 
   await expect(page.getByTestId(ids.detailName)).toHaveText('Issue proposal');

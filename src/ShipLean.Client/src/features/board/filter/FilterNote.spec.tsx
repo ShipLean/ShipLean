@@ -17,13 +17,7 @@ for (const width of [1280, 1366]) {
     await stubBoard(page, (search) => filteredByTags(taggedFeatures(), search), {
       level: 'features',
     });
-    // The app's side navigation and page padding take 248 px, so the board has that much less than the window.
-    await mount(
-      <div style={{ width: width - 248 }}>
-        <BoardHarness level="features" />
-      </div>,
-      features,
-    );
+    await mount(<BoardHarness level="features" />, features);
     const toolbar = page.getByTestId(ids.toolbar);
     await expect(page.getByTestId(ids.card).first()).toBeVisible();
     const before = (await toolbar.boundingBox())!.height;

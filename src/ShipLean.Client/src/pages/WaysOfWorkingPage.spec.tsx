@@ -11,7 +11,7 @@ import { stubProjectApi } from './pagesFixtures';
 test('AppRoutes_WhenOldPromptsSettingsUrl_ShouldRedirectKeepingPrompt', async ({ mount, page }) => {
   await stubProjectApi(page);
   await mount(<RouteHistoryHarness to="/p/SHIP/settings/prompts?prompt=issueProposal" />, {
-    hooksConfig: { route: '/p/SHIP/backlogs/stories' },
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
   });
   const location = page.getByTestId(routeHistoryIds.location);
   await expect(location).toHaveText('/p/SHIP/backlogs/stories');
@@ -37,7 +37,7 @@ test('AppRoutes_WhenOldUrlWithoutPrompt_ShouldRedirectToTheFirstPrompt', async (
 }) => {
   await stubProjectApi(page);
   await mount(<RouteHistoryHarness to="/" />, {
-    hooksConfig: { route: '/p/SHIP/settings/prompts' },
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/settings/prompts' },
   });
   const location = page.getByTestId(routeHistoryIds.location);
   await expect(location).toHaveText('/p/SHIP/ways-of-working');

@@ -41,7 +41,9 @@ async function open(
       body: JSON.stringify({ features, counts: counts(features) }),
     }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/design/mockups${query}` } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/p/SHIP/design/mockups${query}` },
+  });
 }
 
 test('List_ShouldShowOneRowPerFeatureWithLabelKeyTitleAndCounts', async ({ mount, page }) => {
