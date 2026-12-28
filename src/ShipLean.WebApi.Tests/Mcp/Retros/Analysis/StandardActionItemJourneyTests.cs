@@ -49,8 +49,7 @@ public partial class StandardActionItemJourneyTests : McpFixture
         question.GetProperty("text").GetString().ShouldBe("Which option should this action item take? Recommended: A lint rule.");
         line.GetProperty("question").GetProperty("text").GetString().ShouldBe(question.GetProperty("text").GetString());
         Strings(line.GetProperty("question").GetProperty("options")).ShouldBe(["A lint rule", "A line in the guide"]);
-        // get_work_item leaves a question's options out, so they are read from the row.
-        (await QuestionOptionsAsync(key)).ShouldBe(["A lint rule", "A line in the guide"]);
+        Strings(question.GetProperty("options")).ShouldBe(["A lint rule", "A line in the guide"]);
 
         var again = await ExportAsync(world);
         Ids(again).ShouldBeEmpty();
@@ -179,14 +178,6 @@ public partial class StandardActionItemJourneyTests : McpFixture
         var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, scopes), tool, JsonSerializer.Serialize(arguments));
         reply.IsToolError().ShouldBeFalse(reply.Body);
         return reply.Structured();
-    }
-
-    private async Task<string[]> QuestionOptionsAsync(string key)
-    {
-        await using var connection = await OpenDatabaseAsync();
-        var options = await connection.QuerySingleAsync<string>(
-            "SELECT q.options::text FROM question q JOIN work_item w ON w.id = q.work_item_id WHERE w.key = @key", new { key });
-        return JsonSerializer.Deserialize<string[]>(options)!;
     }
 
     private static Guid[] Ids(JsonElement export) => [.. export.GetProperty("points").EnumerateArray().Select(point => point.GetProperty("id").GetGuid())];

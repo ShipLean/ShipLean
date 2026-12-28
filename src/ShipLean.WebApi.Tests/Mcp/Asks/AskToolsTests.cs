@@ -210,15 +210,16 @@ public class AskToolsTests : McpFixture
     [Test]
     public async Task Ask_WhenOptionsPassed_ShouldRecordThem()
     {
-        var (id, key) = await NewItemAsync();
+        var (_, key) = await NewItemAsync();
         var token = await TokenAsync(TestUser.Joel, ReadWrite);
 
         var reply = await CallToolAsync(token, "ask", $$"""{"item":"{{key}}","text":"Which colour?","options":[" Red ","Blue"]}""");
 
         reply.IsToolError().ShouldBeFalse(reply.Body);
-        await using var connection = await OpenDatabaseAsync();
-        (await connection.QuerySingleAsync<string>(
-            "SELECT options::text FROM question WHERE work_item_id = @id AND number = 1", new { id })).ShouldBe("""["Red", "Blue"]""");
+        var item = await CallToolAsync(token, "get_work_item", $$"""{"key":"{{key}}"}""");
+        var question = item.Structured().GetProperty("questions").EnumerateArray().ShouldHaveSingleItem();
+        question.GetProperty("number").GetInt32().ShouldBe(1);
+        question.GetProperty("options").EnumerateArray().Select(o => o.GetString()).ShouldBe(["Red", "Blue"]);
     }
 
     [Test]
