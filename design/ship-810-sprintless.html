@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHIP-810 · Sprintless mode</title>
+<style>
+/* Values from design/tokens.css, copied because a design runs in a closed frame. */
+:root{color-scheme:light;--bg:#e8eef7;--surface:#f7f9fd;--surface-2:#dfe7f3;--border:#cdd9ea;--text:#1c2638;--muted:#52627c;--accent:#2563c9;--accent-fg:#fff;--accent-soft:#dae6fb;--ok:#3f8a3a;--warn:#b7701b;--info:#1d7fb8;--danger:#c2353b;--story:#2f7fd8;--bug:#cc3d3d;--task:#c9951a;--feature:#7b4fc9;--index:#fff;--bugpaper:#ffe0e5;--postit:#fff9d3;--ink:#1c2638;--ink-muted:#52627c}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#171e2d;--surface:#1f2839;--surface-2:#29344a;--border:#334058;--text:#eef2f8;--muted:#a0aec6;--accent:#5cc8f0;--accent-fg:#06192a;--accent-soft:#163a57;--ok:#9fdc8a;--warn:#f4cf72;--info:#7aa7f5;--danger:#f08a8f;--story:#5aa5f5;--bug:#f07070;--task:#e6b84a;--feature:#a989f0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:32px 0 8px}h3{font-size:14px;margin:0 0 8px}
+p{margin:0 0 8px}a{color:var(--accent)}
+.muted{color:var(--muted)}.sm{font-size:12px}.xs{font-size:11px}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.head{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.grid>*{min-width:0}
+@media (max-width:760px){.two,.three,.head{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px}
+.chip{display:inline-block;border:1px solid var(--border);border-radius:99px;padding:0 8px;font-size:11px;white-space:nowrap}
+.chip.accent{background:var(--accent-soft);border-color:transparent}
+ul.plain{list-style:none;margin:0;padding:0}
+ol.index{margin:0;padding:0;list-style:none}ol.index li{padding:3px 0}
+/* app shell */
+.app{display:grid;grid-template-columns:184px minmax(0,1fr);border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg)}
+.side{background:var(--surface);border-right:1px solid var(--border);padding:8px}
+.side b.logo{display:block;margin:0 6px 8px}
+.proj{border:1px solid var(--border);border-radius:6px;padding:4px 8px;margin-bottom:8px}
+.nav div{padding:4px 8px;border-radius:6px}.nav .sub{padding-left:24px}
+.nav .on{background:var(--accent-soft)}.nav .gone{text-decoration:line-through;color:var(--muted)}.nav .new{outline:1px dashed var(--accent)}
+.bar{height:38px;display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--surface);border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden}
+.body{padding:12px;min-width:0}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}
+.btn.primary,button[type=submit]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+button[type=submit]{min-height:28px;padding:0 12px;border-radius:6px;border:0;font:inherit;cursor:pointer;margin-top:8px}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);font-size:12px}
+th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+th{background:var(--surface-2);font-size:11px}
+.ti{display:inline-block;width:16px;height:16px;border-radius:3px;color:#fff;font-size:10px;font-weight:600;text-align:center;line-height:16px;margin-right:6px;flex:none}
+.ti.S{background:#2f7fd8}.ti.B{background:#cc3d3d}.ti.F{background:#7b4fc9}.ti.T{background:#c9951a}
+.st::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:var(--muted)}
+.st.act::before{background:var(--info)}.st.rev::before{background:var(--warn)}.st.done::before{background:var(--ok)}
+.prog{display:flex;height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;min-width:90px;margin-top:4px}
+.prog i{background:var(--ok)}.prog u{background:var(--info)}
+/* board */
+.scroll{overflow-x:auto}
+.board{display:grid;grid-template-columns:minmax(150px,1.2fr) repeat(4,minmax(104px,1fr));gap:6px;min-width:600px}
+.colh{background:var(--surface-2);border-radius:6px;padding:4px 8px;font-size:11px;font-weight:600}
+.card{background:var(--index);color:var(--ink);border:1px solid #c9d0dc;border-radius:4px;padding:6px 8px;font-size:12px;box-shadow:0 1px 2px rgb(16 24 40/.15);margin-bottom:6px}
+.card.bug{background:var(--bugpaper)}.card.task{background:var(--postit);border-color:#dccf98}
+.card .meta{color:var(--ink-muted);font-size:11px;margin-top:4px}
+.line{grid-column:1/-1;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px}
+.dlg{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:16px;box-shadow:0 12px 32px -12px rgb(16 24 40/.4)}
+.phone{width:100%;max-width:300px;border:6px solid var(--border);border-radius:24px;overflow:hidden;background:var(--bg)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;overflow-wrap:anywhere}
+/* choices */
+form{background:var(--surface);border:2px solid var(--accent);border-radius:10px;padding:12px;margin:16px 0}
+.options{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.option{border:1px solid var(--border);border-radius:8px;padding:10px;min-width:0}
+.option label{font-weight:600}
+dl{margin:8px 0 0}dt{font-size:11px;color:var(--muted)}dd{margin:0 0 6px}
+svg{width:100%;height:auto;display:block}
+svg text{fill:currentColor;font-size:13px}
+svg{min-width:640px}
+@media (max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}}
+.n rect{fill:var(--surface);stroke:var(--border)}.n.new rect{stroke:var(--accent);stroke-width:2}.n.off rect{stroke-dasharray:4 3}
+.e{stroke:currentColor;stroke-width:1.4;fill:none}.e.off{stroke-dasharray:4 3;opacity:.6}
+</style>
+</head>
+<body>
+<main>
+
+<div class="grid head" id="top">
+  <section id="what">
+    <h1>Sprintless mode: a project setting that turns sprints off</h1>
+    <p>Today every ShipLean project plans in sprints. Some teams don't work that way. This proposes a per-project setting that removes sprints: work is progressed on the task boards of Features. <b>Nothing is built yet.</b> Names and numbers are samples, and the screens don't save.</p>
+    <div class="grid two">
+      <div class="box" id="today"><h3>Today</h3>Backlog → plan into a sprint → move tasks on the sprint Taskboard → close the sprint.</div>
+      <div class="box" id="proposed"><h3>Proposed, sprints off</h3>Backlog → group under a Feature → move tasks on that Feature's task board → done when it's done. No dates to plan into.</div>
+    </div>
+  </section>
+  <section class="box" id="decide">
+    <h3>Decide here</h3>
+    <ol class="index">
+      <li><a href="#d1">D1 · Which boards stay?</a></li>
+      <li><a href="#d2">D2 · Where does work with no Feature go?</a></li>
+      <li><a href="#d3">D3 · How do you reach a task board?</a></li>
+      <li><a href="#d4">D4 · What happens to sprint demos?</a></li>
+      <li><a href="#d5">D5 · Is there still a forecast?</a></li>
+      <li><a href="#d6">D6 · What if a sprint is running?</a></li>
+    </ol>
+    <p class="sm muted" id="settled">Settled already: Inspection switches to weeks, Monday to Sunday, and a task falls in the week its lead time ended (Joel, 15 Nov).</p>
+  </section>
+</div>
+
+<h2 id="flow-h">How work moves</h2>
+<div class="box scroll" id="flow">
+<svg viewBox="0 0 900 170" role="img" aria-label="With sprints off, work goes from the backlog to a Feature to its task board to done. The sprint step is removed.">
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs>
+  <g class="n" id="n-backlog"><title>Backlog, unchanged</title><rect x="10" y="30" width="160" height="50" rx="8"/><text x="90" y="60" text-anchor="middle">Backlog</text></g>
+  <g class="n" id="n-feature"><title>Feature</title><rect x="250" y="30" width="160" height="50" rx="8"/><text x="330" y="60" text-anchor="middle">Feature</text></g>
+  <g class="n new" id="n-board"><title>Feature task board, now the only place tasks move</title><rect x="490" y="30" width="180" height="50" rx="8"/><text x="580" y="60" text-anchor="middle">Feature task board</text></g>
+  <g class="n" id="n-done"><title>Done</title><rect x="750" y="30" width="140" height="50" rx="8"/><text x="820" y="60" text-anchor="middle">Done</text></g>
+  <path class="e" id="e1" marker-end="url(#a)" d="M170 55H248"><title>grouped under</title></path><path class="e" id="e2" marker-end="url(#a)" d="M410 55H488"><title>opens</title></path><path class="e" id="e3" marker-end="url(#a)" d="M670 55H748"><title>tasks closed</title></path>
+  <g class="n off" id="n-sprint"><title>Sprint and sprint Taskboard, removed when sprints are off</title><rect x="250" y="112" width="420" height="44" rx="8"/><text x="460" y="139" text-anchor="middle">Sprint → sprint Taskboard (hidden when off)</text></g>
+  <path class="e off" id="e4" marker-end="url(#a)" d="M90 80V134H248"/><path class="e off" id="e5" marker-end="url(#a)" d="M670 134H820V82"/>
+</svg>
+<p class="sm muted">Solid = sprints off. Dashed = the route that goes away.</p>
+</div>
+
+<h2 id="s1-h">1 · Turning it off</h2>
+<p>A project admin unticks one box in Settings › General. It is <b>ticked for every existing and new project</b>, so nothing changes unless someone chooses it. With it off, the <b>Sprints &amp; forecast</b> tab is hidden.</p>
+<div class="grid two">
+  <div id="s1-on"><p class="sm muted">1a · Default</p><div class="box"><h3>Sprints <span class="chip">Admins only</span></h3><label><input type="checkbox" checked> Plan SHIP in sprints</label><p class="muted sm">Sprint planning, the sprint Taskboard, capacity, velocity and the forecast.</p></div></div>
+  <div id="s1-off"><p class="sm muted">1b · Unticked, before Save</p><div class="box"><h3>Sprints <span class="chip">Admins only</span></h3><label><input type="checkbox"> Plan SHIP in sprints</label><p class="muted sm">SHIP will work without sprints. Tasks move on each Feature's task board, and Inspection counts by week. Sprints and their tabs are hidden, not deleted. Tick this again to bring them back.</p><p class="sm"><b>Unsaved change:</b> Sprints on → off</p><span class="btn">Discard</span> <span class="btn primary">Save</span></div></div>
+</div>
+
+<h2 id="s2-h">2 · Navigation</h2>
+<div class="grid two">
+  <div class="box" id="s2-before"><h3>Sprints on</h3><div class="nav"><div>☰ Backlogs</div><div>▦ Boards</div><div class="gone">◷ Sprints</div><div class="gone sub">Sprint 24 · All sprints</div><div>↺ Retrospectives</div><div>◔ Inspection</div><div>⚙ Settings</div></div><p class="sm muted">Struck through = removed.</p></div>
+  <div class="box" id="s2-after"><h3>Sprints off</h3><div class="nav"><div>☰ Backlogs</div><div>▦ Boards <span class="muted sm">(see D1)</span></div><div class="new on">▤ Task boards <span class="muted sm">(see D3)</span></div><div>↺ Retrospectives</div><div>◔ Inspection</div><div>⚙ Settings</div></div><p class="sm muted">Outlined = new.</p></div>
+</div>
+
+<h2 id="s3-h">3 · Task boards</h2>
+<p>One row per unfinished Feature, Active first. The bar shows points: done, in progress, not started.</p>
+<div class="app" id="s3">
+  <aside class="side"><b class="logo">ShipLean</b><div class="proj">SHIP Storefront</div><div class="nav"><div>☰ Backlogs</div><div>▦ Boards</div><div class="on">▤ Task boards</div><div>↺ Retrospectives</div><div>◔ Inspection</div><div>⚙ Settings</div></div></aside>
+  <div style="min-width:0"><div class="bar">SHIP › <b>Task boards</b></div><div class="body"><div class="scroll"><table>
+    <tr><th>Feature</th><th>State</th><th>Stories and bugs</th><th style="width:28%">Points</th></tr>
+    <tr id="s3-101"><td><span class="ti F">F</span><a href="#s4">Checkout v2</a> <span class="muted">SHIP-101</span></td><td><span class="st act">Active</span></td><td>4 of 8 closed</td><td>13 of 26<div class="prog"><i style="width:50%"></i><u style="width:31%"></u></div></td></tr>
+    <tr id="s3-102"><td><span class="ti F">F</span>Mobile sign-in <span class="muted">SHIP-102</span></td><td><span class="st act">Active</span></td><td>1 of 4 closed</td><td>3 of 19<div class="prog"><i style="width:16%"></i><u style="width:42%"></u></div></td></tr>
+    <tr id="s3-103"><td><span class="ti F">F</span>Reporting <span class="muted">SHIP-103 · 1 Feature under it</span></td><td><span class="st act">Active</span></td><td>1 of 5 closed</td><td>2 of 28<div class="prog"><i style="width:7%"></i></div></td></tr>
+    <tr id="s3-104"><td><span class="ti F">F</span>Ops hygiene <span class="muted">SHIP-104</span></td><td><span class="st">New</span></td><td>1 of 3 closed</td><td>3 of 11<div class="prog"><i style="width:27%"></i></div></td></tr>
+    <tr id="s3-none"><td><a href="#d2">No Feature</a> <span class="muted">(see D2)</span></td><td></td><td>0 of 1 closed · 2 loose tasks</td><td>0 of 2</td></tr>
+  </table></div>
+  <p class="sm muted">With no Features yet: “No Features to work on. Create a Feature and add stories to it.” with <span class="btn">+ New Feature</span></p></div></div>
+</div>
+
+<h2 id="s4-h">4 · A Feature's task board</h2>
+<p>This is the board that exists today, with less on it: no sprint pill on a story, and no “sprints it spans” in the header.</p>
+<div class="app" id="s4">
+  <aside class="side"><b class="logo">ShipLean</b><div class="proj">SHIP Storefront</div><div class="nav"><div>☰ Backlogs</div><div>▦ Boards</div><div class="on">▤ Task boards</div><div>↺ Retrospectives</div><div>◔ Inspection</div><div>⚙ Settings</div></div></aside>
+  <div style="min-width:0"><div class="bar">SHIP › Task boards › <b>SHIP-101</b></div><div class="body">
+    <div class="tools"><span class="ti F">F</span><b>Checkout v2</b><span class="st act">Active</span><span class="muted sm">4/8 stories and bugs · 13/26 points</span><span class="btn">Stories | People</span><span class="btn">⚙ Settings</span><span class="btn primary">+ Add story or bug</span></div>
+    <div class="scroll"><div class="board">
+      <div class="colh">Story or bug</div><div class="colh">New</div><div class="colh">Active</div><div class="colh">In review</div><div class="colh">Closed</div>
+      <div><div class="card" id="c141"><span class="ti S">S</span>Pay with saved card<div class="meta">SHIP-141 · Active · 5 pts · PS</div></div></div><div><div class="card task">E2E test<div class="meta">SHIP-173</div></div></div><div><div class="card task">UI: saved card picker<div class="meta">SHIP-172 · ML</div></div></div><div><div class="card task">API: tokenised card lookup<div class="meta">SHIP-171 · PS</div></div></div><div></div>
+      <div><div class="card" id="c144"><span class="ti S">S</span>Address autocomplete<div class="meta">SHIP-144 · Active · 3 pts · ML</div></div></div><div><div class="card task">Wire into the address form<div class="meta">SHIP-176</div></div></div><div></div><div></div><div><div class="card task">Provider spike<div class="meta">SHIP-175 · ML</div></div></div>
+      <div><div class="card bug" id="c160"><span class="ti B">B</span>Session expires during checkout<div class="meta">SHIP-160 · New · 2 pts</div></div></div><div class="muted sm">No tasks yet <span class="btn">+ Task</span></div><div></div><div></div><div></div>
+      <div><div class="card" id="c158"><span class="ti S">S</span>Gift card balance check<div class="meta">SHIP-158 · New · 3 pts</div></div></div><div class="muted sm">No tasks yet <span class="btn">+ Task</span></div><div></div><div></div><div></div>
+      <div class="line">▸ <span class="ti B">B</span>SHIP-138 Totals wrong when coupon removed · <span class="st done">Closed</span></div>
+      <div class="line">▸ <span class="ti S">S</span>SHIP-150 Order confirmation email · <span class="st done">Closed</span></div>
+      <div class="line muted">and 2 more closed</div>
+    </div></div>
+  </div></div>
+</div>
+
+<form id="d1" data-lavish-question="D1">
+  <h3>D1 · With sprints off, which boards stay?</h3>
+  <p>The memo says the <b>only</b> way to progress things is task boards on Features. The Stories board also moves stories between states.</p>
+  <div class="options">
+    <div class="option" id="d1-a"><label><input type="radio" name="D1" value="recommended"> A. Hide the Stories board</label> <span class="chip accent">Recommended</span><dl><dt>Team sees</dt><dd>Boards has Epics and Features only. Stories and tasks move on Feature task boards.</dd><dt>Cost</dt><dd>No cross-Feature view of stories in flight, and no story WIP limits.</dd></dl></div>
+    <div class="option" id="d1-b"><label><input type="radio" name="D1" value="alternative:1"> B. Keep the Stories board</label><dl><dt>Team sees</dt><dd>All three boards, as today, without the Sprint filter.</dd><dt>Cost</dt><dd>Two places to progress a story, which the memo rules out.</dd></dl></div>
+  </div>
+  <button type="submit">Queue answer D1</button> <p role="status"></p>
+</form>
+
+<form id="d2" data-lavish-question="D2">
+  <h3>D2 · Where does work with no Feature go?</h3>
+  <p>A Feature board holds only the stories and bugs under that Feature. Today a loose bug or task shows on the sprint Taskboard. Without sprints it has no board at all.</p>
+  <div class="options">
+    <div class="option" id="d2-a"><label><input type="radio" name="D2" value="recommended"> A. A “No Feature” task board</label> <span class="chip accent">Recommended</span>
+      <div class="card bug" style="margin-top:8px"><span class="ti B">B</span>Favicon missing on receipts<div class="meta">SHIP-190 · 2 pts · no tasks yet</div></div><div class="card task">Rotate staging TLS certificates<div class="meta">SHIP-182 · no story</div></div>
+      <dl><dt>Team sees</dt><dd>One more row on Task boards for loose stories, bugs and tasks.</dd><dt>Cost</dt><dd>It can become a dumping ground.</dd></dl></div>
+    <div class="option" id="d2-b"><label><input type="radio" name="D2" value="alternative:1"> B. Everything needs a Feature</label><dl><dt>Team sees</dt><dd>A loose item can't be started until it has a Feature.</dd><dt>Cost</dt><dd>Extra filing for every small bug. Teams make a “Misc” Feature anyway.</dd></dl></div>
+  </div>
+  <button type="submit">Queue answer D2</button> <p role="status"></p>
+</form>
+
+<form id="d3" data-lavish-question="D3">
+  <h3>D3 · How do you reach a task board?</h3>
+  <p>Today you open a Feature and press <b>Task board</b>.</p>
+  <div class="options">
+    <div class="option" id="d3-a"><label><input type="radio" name="D3" value="recommended"> A. A Task boards menu item</label> <span class="chip accent">Recommended</span><dl><dt>Team sees</dt><dd>The list in section 3, where Sprints was. The Feature's button stays.</dd><dt>Cost</dt><dd>One new screen to build.</dd></dl></div>
+    <div class="option" id="d3-b"><label><input type="radio" name="D3" value="alternative:1"> B. Only from the Feature</label><dl><dt>Team sees</dt><dd>Backlogs or the Features board, then the Feature, then Task board.</dd><dt>Cost</dt><dd>Three clicks to reach daily work.</dd></dl></div>
+  </div>
+  <button type="submit">Queue answer D3</button> <p role="status"></p>
+</form>
+
+<h2 id="s5-h">5 · What else changes</h2>
+<div class="scroll"><table id="changes">
+  <tr><th style="width:24%">Where</th><th>With sprints off</th></tr>
+  <tr id="ch-backlog"><td>Backlogs</td><td>No Planning mode, pull line, sprint chip or “Move to sprint”. One ranked list.</td></tr>
+  <tr id="ch-item"><td>Work item and boards</td><td>No Sprint field, pill or Sprint filter.</td></tr>
+  <tr id="ch-progress"><td>Feature and Epic progress bars</td><td>Done, in progress, not started, in place of current and other sprint.</td></tr>
+  <tr id="ch-retro"><td>Retrospectives</td><td>No sprint Retro tab or “No sprint” column. Features and Search stay. Insights counts by week, which it already can.</td></tr>
+  <tr id="ch-new"><td>New project</td><td>A “Plan in sprints” box, ticked. Unticked, no Sprint 1 is made.</td></tr>
+  <tr id="ch-agents"><td>Agents (MCP)</td><td><code>create_sprint</code>, <code>plan_sprint</code>, <code>end_sprint</code>, <code>move_to_sprint</code>, <code>sprint_status</code>, <code>sprint_review</code> and <code>create_sprint_demo</code> refuse with <code>sprints_disabled</code>: “SHIP doesn't use sprints.” The planning guide tells agents to work from the Feature.</td></tr>
+  <tr id="ch-members"><td>Members who aren't admins</td><td>See the setting, read-only, as with other settings.</td></tr>
+</table></div>
+
+<h2 id="s6-h">6 · Inspection by week</h2>
+<p>Already settled. The reference screen is <code>design/screens/inspection.html?view=leadtime&amp;cadence=weeks</code>.</p>
+<div class="box scroll" id="s6">
+  <h3>Mean lead time per task, by week</h3>
+  <svg viewBox="0 0 900 170" role="img" aria-label="Sample chart: mean lead time in hours for six weeks, the last one unfinished">
+    <path class="e" d="M40 140H890"/>
+    <g fill="var(--accent)"><rect x="70" y="56" width="70" height="84"/><rect x="210" y="70" width="70" height="70"/><rect x="350" y="42" width="70" height="98"/><rect x="490" y="84" width="70" height="56"/><rect x="630" y="76" width="70" height="64"/></g>
+    <rect x="770" y="92" width="70" height="48" fill="none" stroke="var(--accent)" stroke-dasharray="4 3"/>
+    <g text-anchor="middle"><text x="105" y="50">21 h</text><text x="245" y="64">18 h</text><text x="385" y="36">25 h</text><text x="525" y="78">14 h</text><text x="665" y="70">16 h</text><text x="805" y="86">12 h so far</text><text x="105" y="160">14 Sep</text><text x="245" y="160">21 Sep</text><text x="385" y="160">28 Sep</text><text x="525" y="160">5 Oct</text><text x="665" y="160">12 Oct</text><text x="805" y="160">19 Oct</text></g>
+  </svg>
+  <p class="sm muted">Quality and Cost count by week too. A bug with no Caused by link counts in the week it was filed.</p>
+</div>
+
+<form id="d4" data-lavish-question="D4">
+  <h3>D4 · What happens to sprint demos?</h3>
+  <p>A demo is made from what a sprint finished, and Automatic demos starts when a sprint closes. With no sprint, neither has a trigger.</p>
+  <div class="options">
+    <div class="option" id="d4-a"><label><input type="radio" name="D4" value="recommended"> A. No demos for now</label> <span class="chip accent">Recommended</span><dl><dt>Team sees</dt><dd>No Demo tab and no Demos settings. Old videos come back if sprints do.</dd><dt>Cost</dt><dd>These teams get no demo video.</dd></dl></div>
+    <div class="option" id="d4-b"><label><input type="radio" name="D4" value="alternative:1"> B. A demo per finished Feature</label><dl><dt>Team sees</dt><dd>Create demo on a Feature that is Done.</dd><dt>Cost</dt><dd>A new kind of demo, so a separate and larger piece of work.</dd></dl></div>
+  </div>
+  <button type="submit">Queue answer D4</button> <p role="status"></p>
+</form>
+
+<form id="d5" data-lavish-question="D5">
+  <h3>D5 · Is there still a forecast?</h3>
+  <p>Capacity, velocity and the forecast are all counted per sprint.</p>
+  <div class="options">
+    <div class="option" id="d5-a"><label><input type="radio" name="D5" value="recommended"> A. No forecast</label> <span class="chip accent">Recommended</span><dl><dt>Team sees</dt><dd>Points and progress per Feature, no dates.</dd><dt>Cost</dt><dd>Nothing says when a Feature will finish.</dd></dl></div>
+    <div class="option" id="d5-b"><label><input type="radio" name="D5" value="alternative:1"> B. Forecast from points per week</label><dl><dt>Team sees</dt><dd>“About 3 weeks left” on a Feature.</dd><dt>Cost</dt><dd>New forecasting rules to design. Better as its own item.</dd></dl></div>
+  </div>
+  <button type="submit">Queue answer D5</button> <p role="status"></p>
+</form>
+
+<form id="d6" data-lavish-question="D6">
+  <h3>D6 · What if a sprint is running when someone turns sprints off?</h3>
+  <div class="options">
+    <div class="option" id="d6-a"><label><input type="radio" name="D6" value="recommended"> A. Allow it, change no data</label> <span class="chip accent">Recommended</span><dl><dt>Admin sees</dt><dd>The note in 1b. Items keep their sprint, hidden.</dd><dt>If turned on later</dt><dd>That sprint is past and not closed. Close sprint moves its unfinished work, as today.</dd><dt>Cost</dt><dd>Retrospectives and demos that wait for Close sprint never run for it.</dd></dl></div>
+    <div class="option" id="d6-b"><label><input type="radio" name="D6" value="alternative:1"> B. Close the sprint first</label>
+      <div class="dlg" style="margin-top:8px"><b>Sprint 24 is still running</b><p class="sm">Close it, then turn sprints off.</p><span class="btn">Cancel</span> <span class="btn primary">Close Sprint 24…</span></div>
+      <dl><dt>Cost</dt><dd>An extra step, and a choice about where unfinished work goes when nobody will see sprints.</dd></dl></div>
+  </div>
+  <button type="submit">Queue answer D6</button> <p role="status"></p>
+</form>
+
+<h2 id="s7-h">7 · On a phone</h2>
+<p>Task boards becomes a list. A Feature's board keeps today's phone layout: one task state per page.</p>
+<div class="grid two">
+  <div class="phone" id="s7-list"><div class="bar">☰ SHIP › <b>Task boards</b></div><div class="body"><div class="box">Checkout v2 <span class="muted">· 13/26 pts</span><div class="prog"><i style="width:50%"></i><u style="width:31%"></u></div></div><div class="box">Mobile sign-in <span class="muted">· 3/19 pts</span><div class="prog"><i style="width:16%"></i><u style="width:42%"></u></div></div></div></div>
+  <div class="phone" id="s7-board"><div class="bar">‹ … › <b>SHIP-101</b> board</div><div class="body"><div class="tools"><span class="chip">New 2</span><span class="chip accent">Active 1</span><span class="chip">In review 1</span><span class="chip">Closed 3</span></div><div class="card"><span class="ti S">S</span>Pay with saved card</div><div class="card task">UI: saved card picker<div class="meta">SHIP-172 · ML</div></div></div></div>
+</div>
+
+<h2 id="open-h">Not known yet, and left out</h2>
+<ul>
+  <li id="u-criteria">Saved filters, swimlanes and card styles that use Sprint: proposed to keep them and ignore the sprint clause. Not checked against how each one evaluates.</li>
+  <li id="u-phone-app">The native phone app also shows sprints. It isn't drawn here.</li>
+  <li id="u-import">Jira import: proposed to import sprints as usual, hidden.</li>
+  <li id="u-wip">A limit on work in progress across Feature boards. Not asked for.</li>
+</ul>
+</main>
+<script>
+  for (const form of document.querySelectorAll('form[data-lavish-question]')) {
+    const status = form.querySelector('[role=status]');
+    form.addEventListener('change', () => { status.textContent = ''; });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const picked = form.querySelector('input:checked');
+      if (!picked) { status.textContent = 'Pick one first.'; return; }
+      if (!window.lavish) { status.textContent = 'Open this design in ShipLean to answer.'; return; }
+      const question = form.dataset.lavishQuestion;
+      const label = picked.closest('label').textContent.trim();
+      window.lavish.queuePrompt(`${question}: ${label}`, { text: label, element: form, data: { question, answer: picked.value } });
+      status.textContent = 'Picked. Confirm it in the Review panel.';
+    });
+  }
+</script>
+</body>
+</html>
