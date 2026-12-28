@@ -213,6 +213,9 @@ declare -A variants=(
   [design-review-attach]="design.html?view=item&review&attach"
   [design-review-settings]="design.html?view=settings&review"
   [design-review-guide]="prompts.html?prompt=design.md&design"
+  # SHIP-2228: Today across all projects
+  [today-single]="today.html?layout=single"
+  [today-empty]="today.html?state=empty"
 )
 
 names=("$@")

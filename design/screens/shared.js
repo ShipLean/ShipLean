@@ -169,6 +169,7 @@
   // or with ?meetings; ?off is a project with it turned off.
   const showMeetings = (['meetings', 'meeting'].includes(page) || new URLSearchParams(location.search).has('meetings')) && !new URLSearchParams(location.search).has('off');
   const crumbsFor = {
+    today: ['Today'], // SHIP-2228: across projects, so the breadcrumb starts at ShipLean
     backlog: ['Backlogs', 'Stories'], planning: ['Backlogs', 'Stories', 'Planning'], features: ['Backlogs', new URLSearchParams(location.search).get('level') === 'epics' ? 'Epics' : 'Features'],
     'sprint-backlog': ['Sprints', 'Sprint 24', 'Backlog'], capacity: ['Sprints', 'Sprint 24', 'Capacity'], sprints: ['Sprints', 'All sprints'], 'sprint-end': ['Sprints', 'Sprint 24'],
     taskboard: ['Sprints', 'Sprint 24', 'Taskboard'], board: ['Boards', 'Stories'], 'features-board': ['Boards', new URLSearchParams(location.search).get('level') === 'epics' ? 'Epics' : 'Features'], 'board-settings': ['Boards', 'Stories', 'Settings'],
@@ -221,6 +222,7 @@
     return `<aside class="side" id="side" aria-label="Project navigation">
       <div class="dhead m-only"><span class="logo"><i></i>ShipLean</span><button class="tbtn dclose" type="button" aria-label="Close navigation">${icon.close}</button></div>
       <span class="logo d-only"><i></i>ShipLean</span>
+      ${page === 'today' ? link('today', '◉', 'Today', 'today.html') : ''}
       ${params.has('pnote') || params.has('swel') ? `<div class="proj-wrap"><button class="proj-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Switch project">
         <span class="pkey">${proj.key}</span><span class="nm"><b>${esc(proj.name)}</b><span>${proj.members} members</span></span><span class="muted">▾</span></button><button class="pinfo${params.get('pnote') === 'info' ? ' hot' : ''}" type="button" aria-label="About ${esc(proj.name)}" title="About ${esc(proj.name)}">i</button>${params.get('pnote') === 'info' ? `<span class="pinfo-tip">About ${esc(proj.name)}</span>` : ''}</div>` : `<button class="proj-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Switch project">
         <span class="pkey">${proj.key}</span><span class="nm"><b>${esc(proj.name)}</b><span>${proj.members} members</span></span><span class="muted">▾</span></button>`}
@@ -425,7 +427,7 @@
       const fit = () => { crumbsEl.classList.remove('cut'); crumbsEl.classList.toggle('cut', isTouchShell() && crumbsEl.scrollWidth > crumbsEl.clientWidth + 1); };
       fit(); addEventListener('resize', fit);
     });
-    const root0 = instanceLevel.has(page) ? 'ShipLean' : PROJECT;
+    const root0 = instanceLevel.has(page) || page === 'today' ? 'ShipLean' : PROJECT;
     const back = backFor[page];
     const menu = `<button class="tbtn mnav m-only" type="button" aria-label="Open navigation" aria-controls="side" aria-expanded="false">${icon.menu}</button>`;
     return `<header class="appbar">

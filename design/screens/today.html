@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShipLean · Today (reference)</title>
+<!--
+  SHIP-2228 Today: /today, across every project you can access. Mock-up, not built. See ../ship-2228-today.md.
+  Uses ../tokens.css, shiplean.css and shared.js; no build step.
+  States: (default, two columns) ?layout=single (the alternative), ?state=quiet (nothing done or running),
+  ?state=empty (nothing at all), ?offline (Reconnecting). The Preview panel plays one live update.
+-->
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shiplean.css">
+<script src="shared.js"></script>
+<style>
+  .td { flex: 1; min-height: 0; overflow: auto; padding: var(--space-4); }
+  .td-head { max-width: 1120px; margin: 0 auto var(--space-3); }
+  .td-head h1 { margin: 0; font-size: var(--text-lg); }
+  .td-grid { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+  .td-side { display: grid; gap: var(--space-4); }
+  .td-grid.single { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
+  .td.single .td-head { max-width: 640px; }
+  .box { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+  .box h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); font-size: var(--text-md); }
+  .box ul { list-style: none; margin: 0; padding: 0; }
+  .box li + li { border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+  .e { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--space-2); align-items: start; padding: var(--space-2) var(--space-3); color: var(--color-text); text-decoration: none; }
+  .e:hover { background: color-mix(in srgb, var(--color-accent-soft) 55%, transparent); }
+  .e:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+  .e > .g { display: grid; place-items: center; height: 20px; color: var(--color-muted); }
+  .e .t { display: block; overflow-wrap: anywhere; }
+  .e .m { display: flex; flex-wrap: wrap; gap: 2px var(--space-2); align-items: center; font-size: var(--text-xs); color: var(--color-muted); }
+  .e .w { font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
+  .e.new { background: var(--color-accent-soft); }
+  .none { padding: var(--space-4) var(--space-3); color: var(--color-muted); font-size: var(--text-sm); }
+  @media (max-width: 900px) {
+    .td { overflow: visible; padding: var(--space-3); }
+    .td-grid { grid-template-columns: minmax(0, 1fr); }
+    .td-side { order: -1; }
+    .e { min-height: var(--touch-target); }
+  }
+</style>
+</head>
+<body>
+<div id="appbar"></div>
+<main class="td" id="page"></main>
+<script>
+(() => {
+  const { esc, tIcon, av } = SL;
+  const params = new URLSearchParams(location.search);
+  document.getElementById('appbar').outerHTML = SL.appBar('today');
+  const state = params.get('state');
+  const single = params.get('layout') === 'single';
+
+  // Fictional. An entry is an item, a PR or a session; each shows its project key.
+  // [kind, type, title, key, meta, who, when]
+  const done = [
+    ['item', 'story', 'Order confirmation email', 'SHIP-150', 'Closed', 'ana', '1 h ago'],
+    ['pr', '', 'Retry failed card captures', 'PAY-88', 'PR #412 merged', 'tom', '3 h ago'],
+    ['session', '', 'Agent session finished: Offline queue', 'MOB-31', 'Opened PR #97', 'mei', '6 h ago'],
+    ['item', 'bug', 'Totals wrong when coupon removed', 'SHIP-138', 'Closed', 'tom', '20 h ago'],
+  ];
+  const now = [
+    ['session', '', 'Agent working: UI: saved card picker', 'SHIP-172', 'Running 14 min', 'mei', 'now'],
+    ['item', 'story', 'Sign in with passkey', 'SHIP-129', 'Active', 'sam', '25 min ago'],
+    ['pr', '', 'API: tokenised card lookup', 'SHIP-171', 'PR #188 in review', 'priya', '2 h ago'],
+  ];
+  const waiting = [
+    ['item', 'feature', '2 decisions to confirm: Checkout v2', 'SHIP-101', 'D4, D5', 'priya', '2 h ago'],
+    ['item', 'story', '“Should refunds over 500 need approval?”', 'PAY-91', 'Question from Tom', 'tom', '5 h ago'],
+    ['item', 'story', 'Mei mentioned you: Push notifications', 'MOB-28', 'Mention', 'mei', '1 d ago'],
+  ];
+  const glyph = (kind, type) => kind === 'item' ? tIcon(type) : kind === 'pr' ? '<span title="Pull request" aria-label="Pull request">⇄</span>' : '<span title="Agent session" aria-label="Agent session">▷</span>';
+  const href = (kind, type, key) => kind === 'pr' ? '#pr' : type === 'feature' ? 'feature.html' : `work-item.html?key=${key}`;
+  const row = ([kind, type, title, key, meta, who, when], fresh) => `<li><a class="e${fresh ? ' new' : ''}" href="${href(kind, type, key)}" data-kind="${kind}">
+      <span class="g">${glyph(kind, type)}</span>
+      <span><span class="t">${esc(title)}</span><span class="m"><span class="pkey alt">${key.split('-')[0]}</span><span class="key">${key}</span><span>${esc(meta)}</span>${av(who)}</span></span>
+      <span class="w">${when}</span></a></li>`;
+  const box = (id, title, rows, empty) => `<section class="box" aria-labelledby="h-${id}"><h2 id="h-${id}">${title}<span class="chip">${rows.length}</span></h2>
+      ${rows.length ? `<ul>${rows.map(r => row(r, r.fresh)).join('')}</ul>` : `<div class="none">${empty}</div>`}</section>`;
+
+  if (state === 'quiet' || state === 'empty') { done.length = 0; now.length = 0; }
+  if (state === 'empty') waiting.length = 0;
+
+  function render() {
+    const doneBox = box('done', 'Done in the last 24 hours', done, 'Nothing was finished in the last 24 hours.');
+    const nowBox = box('now', 'Now', now, 'Nothing is running right now.');
+    const waitBox = box('wait', 'Waiting on you', waiting, 'Nothing is waiting on you.');
+    const page = document.getElementById('page');
+    page.classList.toggle('single', single);
+    page.innerHTML = `<div class="td-head"><h1>Today</h1><span class="muted sm">All your projects · rolling 24 hours</span></div>
+      <div class="td-grid${single ? ' single' : ''}">${single ? waitBox + nowBox + doneBox : `${doneBox}<div class="td-side">${waitBox}${nowBox}</div>`}</div>`;
+    page.querySelectorAll('[data-kind="pr"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); SL.toast('Opens the pull request'); }));
+  }
+  render();
+
+  // What a websocket event does: the finished item leaves Now and lands at the top of Done, without a reload.
+  SL.preview([{ label: 'Live update', run: () => {
+    const i = now.findIndex(r => r[3] === 'SHIP-129'); if (i < 0) return;
+    const [r] = now.splice(i, 1); r[4] = 'Closed'; r[6] = 'now'; r.fresh = true; done.unshift(r); render();
+  } }]);
+})();
+</script>
+</body>
+</html>
