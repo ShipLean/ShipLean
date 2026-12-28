@@ -8,6 +8,9 @@ import { RitualsHeader } from './RitualsHeader';
 // RitualsHeader.phone.spec.tsx.
 const veryLongTitle = `${LONG_RITUAL_NAME}. ${LONG_RITUAL_NAME}`;
 
+// A mount is 248px narrower than the window (docs/testing.md, "Component mounts").
+const BAR_WIDTH = 1280 - 248;
+
 const buttons = (
   <>
     <button type="button" data-testid="run-now" className="btn">
@@ -45,10 +48,10 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(title.height).toBeGreaterThan(30);
     expect(runNow.y).toBeLessThan(title.y + 26);
     expect(edit.y).toBeLessThan(title.y + 26);
-    expect(edit.x + edit.width).toBe(1280 - 16);
+    expect(edit.x + edit.width).toBe(BAR_WIDTH - 16);
     const bar = (await page.locator('header').boundingBox())!;
     expect(bar.x).toBe(0);
-    expect(bar.width).toBe(1280);
+    expect(bar.width).toBe(BAR_WIDTH);
     const sizes = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
@@ -78,7 +81,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const subtitle = (await page.getByTestId(ids.pageSubtitle).boundingBox())!;
     const add = (await page.getByTestId('new').boundingBox())!;
     expect(subtitle.x).toBeGreaterThan(title.x + title.width);
-    expect(add.x + add.width).toBe(1280 - 16);
+    expect(add.x + add.width).toBe(BAR_WIDTH - 16);
     expect(Math.abs(add.y + add.height / 2 - (title.y + title.height / 2))).toBeLessThan(4);
   });
 }

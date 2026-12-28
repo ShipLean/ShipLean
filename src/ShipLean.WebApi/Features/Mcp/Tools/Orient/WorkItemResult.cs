@@ -136,6 +136,7 @@ public sealed record WorkItemResult(
         [property: JsonPropertyName("number")] int Number,
         [property: JsonPropertyName("label")] string Label,
         [property: JsonPropertyName("text")] string Text,
+        [property: JsonPropertyName("options")] IReadOnlyList<string> Options,
         [property: JsonPropertyName("state")] string State,
         [property: JsonPropertyName("asked_by")] string? AskedBy,
         [property: JsonPropertyName("agent_name")] string? AgentName,

@@ -191,6 +191,8 @@ test('WaysOfWorkingHeader_WhenUnsaved_ShouldShowTheAmberPillBeforeSearch', async
   mount,
   page,
 }) => {
+  // The mock-up's window. At 1280px the search wraps onto a second row.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await mount(
     <WaysOfWorkingHeader
       project={adminProject}

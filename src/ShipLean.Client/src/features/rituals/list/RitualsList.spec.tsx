@@ -365,6 +365,8 @@ test('RitualsList_WhenTheLastRunIsShort_ShouldPutTheTimeOnTheTextsLine', async (
   page,
 }) => {
   await show(mount, page);
+  // The page runs over the 16px gutter on each side, which a mount leaves out, so this is its width in a 1280px window.
+  await page.setViewportSize({ width: 1280 + 32, height: 800 });
 
   const cell = rowOf(page, running.id).getByTestId(ids.rowLastRun);
   const cut = (await cell.getByTestId(ids.rowLastRunText).boundingBox())!;

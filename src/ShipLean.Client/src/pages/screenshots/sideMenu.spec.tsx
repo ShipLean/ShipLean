@@ -31,7 +31,7 @@ for (const shot of SHOTS) {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await stubShell(page);
-      await mount(<AppRoutes />, { hooksConfig: { route: shot.route } });
+      await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: shot.route } });
 
       const menu = page.getByTestId(ids.sideMenu);
       await expect(menu.getByTestId(ids.projectButton)).toContainText('Storefront');

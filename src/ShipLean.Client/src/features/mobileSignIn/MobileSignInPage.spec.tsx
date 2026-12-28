@@ -10,13 +10,15 @@ const longDevice =
 
 type Mount = (
   node: React.JSX.Element,
-  options: { hooksConfig: { route: string } },
+  options: { hooksConfig: { fullWindow: true; route: string } },
 ) => Promise<unknown>;
 
 async function open(mount: Mount, page: Page, query = validQuery) {
   await stubInstance(page);
   await stubJson(page, '/api/me', meDto());
-  await mount(<AppRoutes />, { hooksConfig: { route: `/mobile/sign-in?${query}` } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/mobile/sign-in?${query}` },
+  });
 }
 
 // Counts POSTs to the codes route; the handler answers 201 so a stray post would also finish the flow.
@@ -97,7 +99,9 @@ for (const theme of ['light', 'dark'] as const) {
     await look(page, theme, phone);
     await stubProxyInstance(page);
     await stubJson(page, '/api/me', meDto());
-    await mount(<AppRoutes />, { hooksConfig: { route: `/mobile/sign-in?${validQuery}` } });
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: `/mobile/sign-in?${validQuery}` },
+    });
     await expect(page.getByTestId(ids.proxyMessage)).toContainText("can't sign in to");
     await expect(page.getByTestId(ids.signIn)).toHaveCount(0);
     await expect(page.getByTestId(ids.backToApp)).toHaveText('Back to the app');
@@ -216,7 +220,9 @@ test('on an identity-proxy instance nothing is posted and Back to the app says u
   const codes = await countCodePosts(page);
   await stubProxyInstance(page);
   await stubJson(page, '/api/me', meDto());
-  await mount(<AppRoutes />, { hooksConfig: { route: `/mobile/sign-in?${validQuery}` } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/mobile/sign-in?${validQuery}` },
+  });
   await expect(page.getByTestId(ids.proxyMessage)).toBeVisible();
   await expect(page.getByTestId(ids.signIn)).toHaveCount(0);
   const navigation = page.waitForRequest(
@@ -239,7 +245,9 @@ test('when /api/me fails with a 500 the card shows the banner and nothing is pos
   const codes = await countCodePosts(page);
   await stubInstance(page);
   await stubJson(page, '/api/me', { code: 'internal_error', error: 'Boom' }, 500);
-  await mount(<AppRoutes />, { hooksConfig: { route: `/mobile/sign-in?${validQuery}` } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/mobile/sign-in?${validQuery}` },
+  });
   await expect(page.getByTestId(ids.failure)).toHaveText(
     "Couldn't reach ShipLean. Check your connection and try again.",
   );

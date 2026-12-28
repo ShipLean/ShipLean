@@ -50,7 +50,7 @@ async function boxes(page: Page) {
 
 test('Card_WhenThePageIsPicked_ShouldOpenBesideThePart', async ({ mount, page }) => {
   await stubReview(page, 'rest', { framePage: SILENT });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await pick(page);
   await expect(page.getByTestId(ids.card)).toBeVisible();
   await expect(page.getByTestId(ids.cardQuote)).toHaveText(anchor.quote);
@@ -66,7 +66,7 @@ test('Card_WhenPosted_ShouldSendTheAnchorAndBody', async ({ mount, page }) => {
     bodies.push(route.request().postDataJSON());
     return route.fulfill({ json: stubComment({ id: 'c1' }) });
   });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await pick(page);
   await expect(page.getByTestId(ids.cardPost)).toBeDisabled();
   await page.getByTestId(ids.cardInput).fill('  Does it come back?  ');
@@ -84,7 +84,7 @@ test('Card_WhenPosted_ShouldSendTheAnchorAndBody', async ({ mount, page }) => {
 
 test('Card_WhenThePartScrolls_ShouldFollowIt', async ({ mount, page }) => {
   await stubReview(page, 'rest', { framePage: SILENT });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await pick(page);
   await expect(page.getByTestId(ids.card)).toBeVisible();
   const before = await boxes(page);
@@ -97,7 +97,7 @@ test('Card_WhenThePartScrolls_ShouldFollowIt', async ({ mount, page }) => {
 
 test('Card_WhenTheRectIsOffTheFrame_ShouldStayInside', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await pick(page, { x: 90000, y: -5000, w: 50, h: 20 });
   await expect(page.getByTestId(ids.card)).toBeVisible();
   const { host, card } = await boxes(page);
@@ -109,7 +109,7 @@ test('Card_WhenTheRectIsOffTheFrame_ShouldStayInside', async ({ mount, page }) =
 
 test('Card_WhenThePartIsGone_ShouldHideAndKeepTheText', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await pick(page);
   await page.getByTestId(ids.cardInput).fill('half written');
   await rectOf(page, null);
@@ -128,7 +128,7 @@ test('Card_WhenThePartIsGone_ShouldHideAndKeepTheText', async ({ mount, page }) 
 
 test('Card_WhenThePartIsGone_ShouldCancel', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await pick(page);
   await page.getByTestId(ids.cardInput).fill('half written');
   await rectOf(page, null);
@@ -144,7 +144,7 @@ test('Card_WhenPostFails_ShouldShowTheServersWordsInline', async ({ mount, page 
       json: { error: 'The comment is empty.', code: 'validation', field: 'body' },
     }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await pick(page);
   await page.getByTestId(ids.cardInput).fill('x');
   await page.getByTestId(ids.cardPost).click();
@@ -154,7 +154,7 @@ test('Card_WhenPostFails_ShouldShowTheServersWordsInline', async ({ mount, page 
 
 test('Card_WhenCancelled_ShouldDropTheTextAndClose', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await pick(page);
   await page.getByTestId(ids.cardInput).fill('gone');
   await page.getByTestId(ids.cardCancel).click();
@@ -165,7 +165,9 @@ test('Card_WhenCancelled_ShouldDropTheTextAndClose', async ({ mount, page }) => 
 
 test('Card_WhenACommentIsSelected_ShouldShowItsThread', async ({ mount, page }) => {
   await stubReview(page, 'threads');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: reviewRoute(undefined, '&comment=c1') },
+  });
   await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
   await expect(page.getByTestId(ids.card)).toBeVisible();
   await expect(page.getByTestId(ids.threadPin)).toHaveText('1');
@@ -187,7 +189,9 @@ test('Card_ShouldReplyResolveAndReopen', async ({ mount, page }) => {
     });
     return route.fulfill({ json: stubComment({ id: 'c1' }) });
   });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: reviewRoute(undefined, '&comment=c1') },
+  });
   await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
   await expect(page.getByTestId(ids.threadReplySend)).toBeDisabled();
   await page.getByTestId(ids.threadReplyInput).fill('Thanks');
@@ -213,7 +217,9 @@ test('Card_WhenResolved_ShouldOpenAgain', async ({ mount, page }) => {
     paths.push(new URL(route.request().url()).pathname.split('/').slice(-2).join('/'));
     return route.fulfill({ json: stubComment({ id: 'c1' }) });
   });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: reviewRoute(undefined, '&comment=c1') },
+  });
   await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
   await page.getByTestId(ids.threadReopen).click();
   await expect.poll(() => paths).toEqual(['c1/reopen']);
@@ -222,7 +228,9 @@ test('Card_WhenResolved_ShouldOpenAgain', async ({ mount, page }) => {
 
 test('Card_WhenAnotherCommentIsSelected_ShouldNotCarryTheReply', async ({ mount, page }) => {
   await stubReview(page, 'threads');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: reviewRoute(undefined, '&comment=c1') },
+  });
   await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
   await page.getByTestId(ids.threadReplyInput).fill('meant for c1');
   await fromFrame(page, { type: 'pin', id: 'c2' });
@@ -237,20 +245,24 @@ test('Card_WhenAnEarlierCommentIsResolved_ShouldKeepTheOpenOnesNumber', async ({
     resolved: { by: 'Claude', byAgent: true, inVersion: 3, label: '10m ago' },
   };
   await stubReview(page, 'threads', { review: read });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c2') } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: reviewRoute(undefined, '&comment=c2') },
+  });
   await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
   await expect(page.getByTestId(ids.threadPin)).toHaveText('2');
 });
 
 test('Card_WhenOpenedFromALink_ShouldSwitchToTheCommentsTab', async ({ mount, page }) => {
   await stubReview(page, 'threads');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: reviewRoute(undefined, '&comment=c1') },
+  });
   await expect(page.getByTestId(ids.tabComments)).toHaveAttribute('aria-selected', 'true');
 });
 
 test('Card_WhenTheQuoteHasMarkup_ShouldShowItAsText', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await fromFrame(page, {
     type: 'picked',
     anchor: { ...anchor, quote: '<img src=x onerror=alert(1)><b>bold</b>' },
@@ -272,7 +284,9 @@ test('Card_WhenReopenedAndAlreadyOpen_ShouldRefetchWithoutAnError', async ({ mou
   await page.route('**/api/work-items/*/design/comments/c1/reopen', (route) =>
     route.fulfill({ status: 409, json: { error: 'open', code: 'conflict' } }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute(undefined, '&comment=c1') } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: reviewRoute(undefined, '&comment=c1') },
+  });
   await rectOf(page, { x: 100, y: 200, w: 50, h: 20 });
   await expect(page.getByTestId(ids.threadResolvedMark)).toHaveText(
     'Resolved by Claude Agent in v3 · 10m ago',

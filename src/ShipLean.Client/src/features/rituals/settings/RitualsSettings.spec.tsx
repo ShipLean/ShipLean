@@ -95,7 +95,7 @@ test('RitualsSettings_WhenTheProjectHasNoAgentConnection_ShouldDisableTheBoxAndL
   page,
 }) => {
   const { requests } = await arrange(page, { saved: withGeneral({}) });
-  await mount(<AppRoutes />, { hooksConfig: { route: open } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: open } });
 
   const panel = page.getByTestId(ids.settingsPanel);
   await expect(panel).toContainText('Rituals');
@@ -126,7 +126,7 @@ test('RitualsSettings_WhenTheProjectHasAConnectionAndRitualsIsOff_ShouldNameItAn
   page,
 }) => {
   const { requests } = await arrange(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: open } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: open } });
 
   const box = page.getByTestId(ids.settingsEnabled);
   await expect(page.getByTestId(ids.settingsPanel)).toContainText('Agent: agent-relay, connected.');
@@ -152,7 +152,7 @@ test('RitualsSettings_WhenRitualsIsOn_ShouldShowHowManyAreOnAndWhenTheNextRuns',
       ritualsEnabled: true,
     }),
   });
-  await mount(<AppRoutes />, { hooksConfig: { route: open } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: open } });
 
   await expect(page.getByTestId(ids.settingsEnabled)).toBeChecked();
   await expect(page.getByTestId(ids.settingsPanel)).toContainText(
@@ -166,7 +166,7 @@ test('RitualsSettings_WhenRitualsIsOnAndTheConnectionHasGone_ShouldStillLetItBeU
   page,
 }) => {
   const { requests } = await arrange(page, { saved: withGeneral({ ritualsEnabled: true }) });
-  await mount(<AppRoutes />, { hooksConfig: { route: open } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: open } });
 
   const box = page.getByTestId(ids.settingsEnabled);
   await expect(box).toBeChecked();
@@ -183,7 +183,9 @@ test('RitualsSettings_WhenTheConnectionIsChosenButNotSaved_ShouldSayToSaveItFirs
   page,
 }) => {
   await arrange(page, { saved: withGeneral({ agentConnections: [relay] }) });
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/settings/general' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/settings/general' },
+  });
   await page.getByTestId(settings.generalAgentConnection).selectOption(relay.id);
   await page.getByTestId(settings.tabRituals).click();
 
@@ -208,7 +210,7 @@ test('RitualsSettings_WhenTheServerRefusesTheSwitch_ShouldShowItsErrorByTheBox',
       },
     },
   });
-  await mount(<AppRoutes />, { hooksConfig: { route: open } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: open } });
   await page.getByTestId(ids.settingsEnabled).check();
   await page.getByTestId(settings.save).click();
 
@@ -223,7 +225,7 @@ test('RitualsSettings_WhenAMemberOpensIt_ShouldShowTheBoxReadOnlyWithTheBanner',
   page,
 }) => {
   await arrange(page, { role: 'member' });
-  await mount(<AppRoutes />, { hooksConfig: { route: open } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: open } });
 
   await expect(page.getByTestId(settings.readOnlyBanner)).toBeVisible();
   await expect(page.getByTestId(ids.settingsEnabled)).toBeDisabled();
@@ -233,7 +235,7 @@ test('RitualsSettings_WhenAMemberOpensIt_ShouldShowTheBoxReadOnlyWithTheBanner',
 test('RitualsSettings_At390Px_ShouldNotScrollSideways', async ({ mount, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await arrange(page, { saved: withGeneral({}) });
-  await mount(<AppRoutes />, { hooksConfig: { route: open } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: open } });
 
   await expect(page.getByTestId(ids.settingsNoConnection)).toBeVisible();
   const overflow = await page.evaluate(
@@ -249,7 +251,7 @@ test('RitualsSettings_AfterSavingTheSwitch_ShouldShowRitualsInTheMenuWithoutARel
   page,
 }) => {
   await arrange(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: open } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: open } });
 
   await expect(page.getByTestId(ids.menuItem)).toHaveCount(0);
   await page.getByTestId(ids.settingsEnabled).check();

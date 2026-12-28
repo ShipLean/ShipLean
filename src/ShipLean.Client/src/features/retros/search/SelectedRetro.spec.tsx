@@ -7,7 +7,7 @@ import { retroSharedTestIds as shared } from '../../retroShared/testIds';
 import { retrosTestIds as ids } from '../testIds';
 import { retroSearch, stubRetros } from '../ct/retroFixtures';
 
-const open = (route: string) => ({ hooksConfig: { route } });
+const open = (route: string) => ({ hooksConfig: { fullWindow: true, route } });
 
 test('SelectedRetro_WhenARetroIsSelected_ShouldShowItsCardWithTheOpenedPointHighlighted', async ({
   mount,

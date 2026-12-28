@@ -37,7 +37,7 @@ async function stubSystem(page: Page, get: DesignSystemDto, read?: DesignSystemD
 
 test('Frame_WhenOk_ShouldDrawTheBarWithTierPillAndTheBody', async ({ mount, page }) => {
   await stubSystem(page, designSystemOk);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   const bar = page.getByTestId(ids.sourceBar);
   await expect(page.getByTestId(ids.sourceName)).toHaveText('Aurora');
@@ -52,7 +52,7 @@ test('Frame_WhenOk_ShouldDrawTheBarWithTierPillAndTheBody', async ({ mount, page
 
 test('Frame_WhenTokensPage_ShouldDrawTheBodyWithoutReadAgain', async ({ mount, page }) => {
   await stubSystem(page, designSystemOk);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design/tokens' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design/tokens' } });
 
   await expect(page.getByTestId(ids.sourceName)).toHaveText('Aurora');
   await expect(page.getByTestId(ids.tokensBody)).toContainText('Colour roles');
@@ -61,7 +61,7 @@ test('Frame_WhenTokensPage_ShouldDrawTheBodyWithoutReadAgain', async ({ mount, p
 
 test('Frame_WhenBelowDs1_ShouldShowANeutralPill', async ({ mount, page }) => {
   await stubSystem(page, designSystemBelowDs1);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.tierPill)).toHaveText('Below DS1');
   await expect(page.getByTestId(ids.tierPill)).toHaveClass(/bg-sunken/);
@@ -69,7 +69,7 @@ test('Frame_WhenBelowDs1_ShouldShowANeutralPill', async ({ mount, page }) => {
 
 test('Frame_WhenStale_ShouldKeepThePageAndShowTheNote', async ({ mount, page }) => {
   await stubSystem(page, designSystemStale);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   const note = page.getByTestId(ids.staleNote);
   await expect(note).toContainText('The newest manifest can’t be read.');
@@ -86,7 +86,7 @@ test('Frame_WhenStale_ShouldKeepThePageAndShowTheNote', async ({ mount, page }) 
 test('Frame_WhenNoManifest_ShouldShowThePromptAndCopyIt', async ({ mount, page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await stubSystem(page, designSystemNoManifest);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.tierPill)).toHaveText('No manifest');
   await expect(page.getByTestId(ids.stateTitle)).toHaveText('No design system found yet');
@@ -107,7 +107,7 @@ test('Frame_WhenNoManifest_ShouldShowThePromptAndCopyIt', async ({ mount, page, 
 
 test('Frame_WhenBroken_ShouldNameTheProblemAndOfferThePrompt', async ({ mount, page }) => {
   await stubSystem(page, designSystemBroken);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design/tokens' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design/tokens' } });
 
   await expect(page.getByTestId(ids.tierPill)).toHaveText('Can’t read it');
   await expect(page.getByTestId(ids.stateProblem)).toHaveText(
@@ -119,7 +119,7 @@ test('Frame_WhenBroken_ShouldNameTheProblemAndOfferThePrompt', async ({ mount, p
 
 test('Frame_WhenNoRepository_ShouldSendTheAdminToSettings', async ({ mount, page }) => {
   await stubSystem(page, designSystemNoRepository);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.stateTitle)).toHaveText('No repository set');
   await expect(page.getByTestId(ids.stateCard)).toContainText(
@@ -134,7 +134,7 @@ test('Frame_WhenNoRepository_ShouldSendTheAdminToSettings', async ({ mount, page
 
 test('Frame_WhenNotRead_ShouldReadNowAndShowTheAnswer', async ({ mount, page }) => {
   await stubSystem(page, designSystemNotRead, designSystemOk);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.tierPill)).toHaveText('Not read yet');
   await expect(page.getByTestId(ids.stateCard)).toContainText(
@@ -150,7 +150,7 @@ test('Frame_WhenNotRead_ShouldReadNowAndShowTheAnswer', async ({ mount, page }) 
 
 test('Frame_WhenUnreadable_ShouldNameTheRepositoryAndReadAgain', async ({ mount, page }) => {
   await stubSystem(page, designSystemUnreadable, designSystemNoManifest);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.tierPill)).toHaveText('Can’t reach the repository');
   await expect(page.getByTestId(ids.stateCard)).toContainText(
@@ -165,7 +165,7 @@ test('Frame_WhenReadAgain_ShouldDisableItWhileReadingAndReplaceTheData', async (
   page,
 }) => {
   await stubSystem(page, designSystemOk, designSystemStale);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   const button = page.getByTestId(ids.readAgain);
   await button.click();
@@ -185,7 +185,7 @@ test('Frame_WhenLoadFails_ShouldShowTheErrorLineAndRetry', async ({ mount, page 
       calls === 1 ? json({ error: 'Boom', code: 'internal_error' }, 500) : json(designSystemOk),
     );
   });
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.frameError)).toBeVisible();
   await page.getByTestId(ids.frameRetry).click();
@@ -197,7 +197,7 @@ test('Frame_WhenDesignDisabled_ShouldShowDesignOff', async ({ mount, page }) => 
   await page.route('**/api/projects/p1/design/system', (route) =>
     route.fulfill(json({ error: 'Design is turned off.', code: 'design_disabled' }, 403)),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.designOff)).toBeVisible();
 });
@@ -208,7 +208,7 @@ test('Frame_WhenLoading_ShouldDrawNothing', async ({ mount, page }) => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     await route.fulfill(json(designSystemOk));
   });
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.overviewPage)).toBeVisible();
   await expect(page.getByTestId(ids.sourceBar)).toHaveCount(0);
@@ -221,7 +221,7 @@ test('Frame_WhenUnreadableWithASystem_ShouldKeepThePageAndNoteTheLastGoodCopy', 
   page,
 }) => {
   await stubSystem(page, designSystemUnreadableWithSystem);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.staleNote)).toHaveText(
     'ShipLean can’t reach the repository. Showing the last good copy, 98eaabd5 from 12 Dec.',

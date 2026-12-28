@@ -8,7 +8,7 @@ using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Retros;
 using ShipLean.WebApi.Tests.Mcp.Transport;
-using ShipLean.WebApi.Tests.Retros;
+using ShipLean.WebApi.Tests.ProjectSettings.Api;
 
 namespace ShipLean.WebApi.Tests.Mcp.Retros.Analysis;
 
@@ -49,8 +49,7 @@ public partial class StandardActionItemJourneyTests : McpFixture
         question.GetProperty("text").GetString().ShouldBe("Which option should this action item take? Recommended: A lint rule.");
         line.GetProperty("question").GetProperty("text").GetString().ShouldBe(question.GetProperty("text").GetString());
         Strings(line.GetProperty("question").GetProperty("options")).ShouldBe(["A lint rule", "A line in the guide"]);
-        // get_work_item leaves a question's options out, so they are read from the row.
-        (await QuestionOptionsAsync(key)).ShouldBe(["A lint rule", "A line in the guide"]);
+        Strings(question.GetProperty("options")).ShouldBe(["A lint rule", "A line in the guide"]);
 
         var again = await ExportAsync(world);
         Ids(again).ShouldBeEmpty();
@@ -121,8 +120,8 @@ public partial class StandardActionItemJourneyTests : McpFixture
     private async Task<World> ArrangeAsync()
     {
         await using var connection = await OpenDatabaseAsync();
-        var (source, sourceKey) = await CrossProjectArrangement.ProjectAsync(connection, (SeedIds.Users.Joel, ProjectRole.Member));
-        var (_, backlogKey) = await CrossProjectArrangement.ProjectAsync(connection, (SeedIds.Users.Joel, ProjectRole.Member));
+        var source = await ArrangedProject.CreateAsync(connection, (SeedIds.Users.Joel, ProjectRole.Member));
+        var backlog = await ArrangedProject.CreateAsync(connection, (SeedIds.Users.Joel, ProjectRole.Member));
         var feature = await new WorkItemBuilder(source.Id).WithType("feature").WithTitle("Journey feature").InsertAsync(connection);
         var story = await new WorkItemBuilder(source.Id).WithType("story").WithParent(feature).InsertAsync(connection);
         var featureKey = await connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @feature", new { feature });
@@ -133,7 +132,7 @@ public partial class StandardActionItemJourneyTests : McpFixture
             await seed.PointAsync(retro, new RetroSeedPoint(RetroCategory.WentBadly, "The check ran after the merge")),
             await seed.PointAsync(retro, new RetroSeedPoint(RetroCategory.NotInPlan, "The check ran after the review")),
         ];
-        return new World(sourceKey, backlogKey, featureKey, points);
+        return new World(source.Key, backlog.Key, featureKey, points);
     }
 
     private static object Fix(World world, string? existing) => new
@@ -179,14 +178,6 @@ public partial class StandardActionItemJourneyTests : McpFixture
         var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, scopes), tool, JsonSerializer.Serialize(arguments));
         reply.IsToolError().ShouldBeFalse(reply.Body);
         return reply.Structured();
-    }
-
-    private async Task<string[]> QuestionOptionsAsync(string key)
-    {
-        await using var connection = await OpenDatabaseAsync();
-        var options = await connection.QuerySingleAsync<string>(
-            "SELECT q.options::text FROM question q JOIN work_item w ON w.id = q.work_item_id WHERE w.key = @key", new { key });
-        return JsonSerializer.Deserialize<string[]>(options)!;
     }
 
     private static Guid[] Ids(JsonElement export) => [.. export.GetProperty("points").EnumerateArray().Select(point => point.GetProperty("id").GetGuid())];

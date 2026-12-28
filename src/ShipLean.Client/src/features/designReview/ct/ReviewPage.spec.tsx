@@ -11,14 +11,17 @@ import type { ReviewStateName } from './stubReview';
 
 async function open(
   page: Parameters<typeof stubReview>[0],
-  mount: (c: React.JSX.Element, o: { hooksConfig: { route: string } }) => Promise<unknown>,
+  mount: (
+    c: React.JSX.Element,
+    o: { hooksConfig: { fullWindow: true; route: string } },
+  ) => Promise<unknown>,
   state: ReviewStateName,
   route = reviewRoute(),
   arrange?: () => Promise<void>,
 ) {
   const calls = await stubReview(page, state);
   await arrange?.();
-  await mount(<AppRoutes />, { hooksConfig: { route } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route } });
   return calls;
 }
 
@@ -128,7 +131,7 @@ test('ReviewPage_WhenReviewIsTurnedOffUnderIt_ShouldFallBackToThePlainViewer', a
       });
     },
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await expect(page.getByTestId(designTestIds.mockupFrame)).toBeVisible();
   await expect(page.getByTestId(designTestIds.designOff)).toHaveCount(0);
   await expect(page.getByTestId(ids.page)).toHaveCount(0);
