@@ -43,6 +43,33 @@ public sealed class PlanRepoFiles(ICodeHost host, RepoRef repo, string sharedBra
         return file;
     }
 
+    // Every file on the shared branch, or on main before the shared branch exists: two or three requests on GitHub (GitLab pages
+    // the listing) however many paths a check looks up. Null when the code host can't read the repository. A listing that fails
+    // once the branch was found (too large, too slow) comes back empty and not Complete, and the other reads go on.
+    public async Task<PlanRepoTree?> ListAsync(CancellationToken cancellationToken)
+    {
+        if (Unreadable)
+        {
+            return null;
+        }
+
+        var head = await host.ReadHeadAsync(repo, sharedBranch, cancellationToken);
+        var gitRef = sharedBranch;
+        if (head.Status == CommitReadStatus.Missing && sharedBranch != MainBranch)
+        {
+            head = await host.ReadHeadAsync(repo, MainBranch, cancellationToken);
+            gitRef = MainBranch;
+        }
+        if (head.Status == CommitReadStatus.Unreadable)
+        {
+            Unreadable = true;
+            return null;
+        }
+
+        var tree = head.Sha is null ? new TreeRead(CommitReadStatus.Missing, [], false) : await host.ReadTreeAsync(repo, head.Sha, cancellationToken);
+        return new PlanRepoTree(tree.Paths.ToHashSet(StringComparer.Ordinal), tree.Status == CommitReadStatus.Found && !tree.Truncated, gitRef);
+    }
+
     // "feat/x or main", the refs a missing file was looked for on.
     public string Refs => sharedBranch == MainBranch ? MainBranch : $"{sharedBranch} or {MainBranch}";
 }
