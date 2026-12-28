@@ -83,7 +83,7 @@ Every tool, one line each. The scope is the one the call needs ([Scopes](#scopes
 |---|---|---|
 | `search` | read | Finds work items, sprints and projects by words, type, state, assignee, sprint, tag or parent. |
 | `list_projects` | read | Lists the projects you are in, with your role and the running sprint. |
-| `get_work_item` | read | One item by key: fields, parents, children, links, attachments, recent comments, commits and open code comments. |
+| `get_work_item` | read | One item by key: fields, parents, children, links, attachments, recent comments, decisions, questions (each with its `options`), commits and open code comments. |
 | `whats_changed_since` | read | Edits and comments since you last looked, grouped by item, with a cursor for next time. |
 | `create_feature` | write | Creates a Feature when an idea first comes up. |
 | `set_status` | write | Writes a Feature's one-line status. |

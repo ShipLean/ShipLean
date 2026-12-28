@@ -160,10 +160,10 @@ public class RetroActionBriefRecordTests : McpFixture
             "SELECT id, description, acceptance_criteria::text FROM work_item WHERE key = @key", new { key });
         item.Description.ShouldBe(world.ExpectedSections());
         item.Criteria.ShouldContain("A late check is not possible");
-        var question = await connection.QuerySingleAsync<(string Text, string[] Options)>(
-            "SELECT text, ARRAY(SELECT jsonb_array_elements_text(options)) FROM question WHERE work_item_id = @Id", new { item.Id });
-        question.Text.ShouldBe("Which option should this action item take? Recommended: Run it first.");
-        question.Options.ShouldBe(["Run it first", "Delete it"]);
+        var read = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "get_work_item", $$"""{"key":"{{key}}"}""");
+        var question = read.Structured().GetProperty("questions").EnumerateArray().ShouldHaveSingleItem();
+        question.GetProperty("text").GetString().ShouldBe("Which option should this action item take? Recommended: Run it first.");
+        question.GetProperty("options").EnumerateArray().Select(o => o.GetString()).ShouldBe(["Run it first", "Delete it"]);
         (await CommentsAsync(connection, item.Id)).ShouldBeEmpty();
     }
 

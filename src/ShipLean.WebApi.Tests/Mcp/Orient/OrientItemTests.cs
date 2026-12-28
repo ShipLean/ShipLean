@@ -115,7 +115,28 @@ public class OrientItemTests : McpFixture
         questions[0].GetProperty("asked_by").GetString().ShouldBe("Tom Okafor");
         questions[0].GetProperty("agent_name").GetString().ShouldBe("Claude Code");
         questions[0].GetProperty("state").GetString().ShouldBe("open");
+        questions.Select(q => q.GetProperty("options").GetArrayLength()).ShouldBe([0, 0]);
         reply.Texts()[0].ShouldEndWith(" · 2 open questions · 4 decisions going with recommended.");
+    }
+
+    [Test]
+    public async Task GetWorkItem_WhenQuestionHasOptions_ShouldReturnThemInOrder()
+    {
+        string key;
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            var item = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("story").WithTitle("Options arrangement").InsertAsync(connection);
+            key = await KeyAsync(connection, item);
+            await new QuestionBuilder(item).Number(1).Text("How large may an upload be?").WithOptions("50 MB", "20 MB", "100 MB").BuildAsync(connection);
+            await new QuestionBuilder(item).Number(2).Text("Anything else?").BuildAsync(connection);
+        }
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "get_work_item", $$"""{"key":"{{key}}"}""");
+
+        var questions = reply.Structured().GetProperty("questions").EnumerateArray().ToList();
+        questions.Count.ShouldBe(2);
+        questions[0].GetProperty("options").EnumerateArray().Select(o => o.GetString()).ShouldBe(["50 MB", "20 MB", "100 MB"]);
+        questions[1].GetProperty("options").GetArrayLength().ShouldBe(0);
     }
 
     [Test]
