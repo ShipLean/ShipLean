@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.AcceptanceTests.Harness;
@@ -60,13 +61,17 @@ public class ImportThenPlanJourneyTests : SeededAcceptanceTest
         applied.Ok.ShouldBeTrue(await applied.TextAsync());
         await Expect(wrapUp.Dialog).ToBeHiddenAsync();
         await planning.OpenAsync(ProjectKey);
-        var created = await Page.RunAndWaitForResponseAsync(
-            () => Page.GetByTestId(BacklogTestIds.PlanningCreateSprint).ClickAsync(),
-            r => r.Request.Method == "POST" && new Uri(r.Url).AbsolutePath.EndsWith("/sprints", StringComparison.Ordinal));
-        created.Ok.ShouldBeTrue(await created.TextAsync());
-        var sprintName = (await created.JsonAsync())!.Value.GetProperty("name").GetString()!;
-        var sprintId = (await created.JsonAsync())!.Value.GetProperty("id").GetGuid().ToString();
-        sprintName.ShouldBe("Sprint 14");
+        var sprint = await CreateSprintAsync();
+        sprint.GetProperty("name").GetString().ShouldBe("Sprint 14");
+        // The imported sprints have fixed dates and a new one follows the last, so as time passes the first new sprints have
+        // already ended and planning does not list them: create on to one that has not.
+        while (sprint.GetProperty("status").GetString() == "past")
+        {
+            sprint = await CreateSprintAsync();
+        }
+
+        var sprintName = sprint.GetProperty("name").GetString()!;
+        var sprintId = sprint.GetProperty("id").GetGuid().ToString();
         await Expect(planning.Section(sprintName)).ToBeVisibleAsync();
         // A sprint that has already started opens closed (you plan what is next), and a closed section shows no rows to check.
         await planning.OpenSectionAsync(sprintName);
@@ -90,5 +95,14 @@ public class ImportThenPlanJourneyTests : SeededAcceptanceTest
         }
 
         await Expect(board.Card("PLAT-405")).ToHaveCountAsync(0);
+    }
+
+    private async Task<JsonElement> CreateSprintAsync()
+    {
+        var created = await Page.RunAndWaitForResponseAsync(
+            () => Page.GetByTestId(BacklogTestIds.PlanningCreateSprint).ClickAsync(),
+            r => r.Request.Method == "POST" && new Uri(r.Url).AbsolutePath.EndsWith("/sprints", StringComparison.Ordinal));
+        created.Ok.ShouldBeTrue(await created.TextAsync());
+        return (await created.JsonAsync())!.Value;
     }
 }
