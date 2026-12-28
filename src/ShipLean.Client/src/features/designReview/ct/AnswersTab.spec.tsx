@@ -26,12 +26,15 @@ const D4: Choice = { q: 'D4', value: 'recommended', label: 'A card on Recordings
 
 async function open(
   page: Page,
-  mount: (c: React.JSX.Element, o: { hooksConfig: { route: string } }) => Promise<unknown>,
+  mount: (
+    c: React.JSX.Element,
+    o: { hooksConfig: { fullWindow: true; route: string } },
+  ) => Promise<unknown>,
   choice: Choice = D4,
   state: ReviewStateName = 'choice',
 ) {
   const calls = await stubReview(page, state, { framePage: choicePage(choice) });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   return { calls, frame: page.getByTestId(ids.frame).contentFrame() };
 }
 
@@ -224,7 +227,7 @@ test('AnswersTab_WhenAnswersChange_ShouldTellTheFrame', async ({ mount, page }) 
     },
   ];
   await stubReview(page, 'rest', { review: settled, framePage: choicePage(D4) });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await expect(page.getByTestId(ids.frame).contentFrame().locator('#log')).toContainText(
     '"D4":{"value":"recommended","label":"A card on Recordings","done":true}',
   );
@@ -238,7 +241,7 @@ test('AnswersTab_WhenTheAskIsSettled_ShouldOfferNoConfirm', async ({ mount, page
     ask.ref === 'D4' ? { ...ask, settledLabel: 'Only in Settings' } : ask,
   );
   await stubReview(page, 'rest', { review: settled, framePage: choicePage(D4) });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await page.getByTestId(ids.frame).contentFrame().locator('#choose').click();
   await expect(page.getByTestId(ids.answerConfirm)).toHaveCount(0);
   await expect(page.getByTestId(ids.answerLabel).first()).toHaveText('Only in Settings');
@@ -296,6 +299,6 @@ test('AnswersTab_WhenConfirmFails_ShouldShowRetry', async ({ mount, page }) => {
 test('AnswersTab_WhenThereAreNoAsks_ShouldSayTheDesignNamesNone', async ({ mount, page }) => {
   const review = { ...reviewStates.rest(), asks: [] };
   await stubReview(page, 'rest', { review });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await expect(page.getByTestId(ids.answersEmpty)).toBeVisible();
 });

@@ -22,7 +22,7 @@ const picked = {
 
 test('ReviewFrame_WhenAMessageComesFromAnotherWindow_ShouldIgnoreIt', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   const frame = page.getByTestId(ids.frame).contentFrame();
   await expect(frame.locator('#log')).toContainText('"type":"mode"');
   // A valid message, but sent by the app's own window, not the frame's.
@@ -43,7 +43,7 @@ test('ReviewFrame_WhenThePageIsPicked_ShouldPlaceTheCardInsideTheFrame', async (
   page,
 }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   // The fixture's rect is at 99999, 99999: far outside the frame.
   await page.getByTestId(ids.frame).contentFrame().locator('#send-picked').click();
   await expect(page.getByTestId(ids.card)).toBeVisible();
@@ -62,7 +62,7 @@ test('ReviewFrame_WhenThePageIsPicked_ShouldPlaceTheCardInsideTheFrame', async (
 
 test('ReviewFrame_WhenAPinIsClicked_ShouldSelectThatComment', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   const log = page.getByTestId(ids.frame).contentFrame().locator('#log');
   await expect(log).toContainText('"type":"pins"');
   await expect(log).not.toContainText(PIN_ON);
@@ -73,7 +73,7 @@ test('ReviewFrame_WhenAPinIsClicked_ShouldSelectThatComment', async ({ mount, pa
 
 test('ReviewFrame_WhenAnotherPartIsPicked_ShouldNotClearTheHighlight', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   const frame = page.getByTestId(ids.frame).contentFrame();
   const log = frame.locator('#log');
   await frame.locator('#send-picked').click();
@@ -88,7 +88,7 @@ test('ReviewFrame_WhenAnotherPartIsPicked_ShouldNotClearTheHighlight', async ({ 
 
 test('ReviewFrame_WhenAPartIsPicked_ShouldSwitchToTheCommentsTab', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await expect(page.getByTestId(ids.tabAnswers)).toHaveAttribute('aria-selected', 'true');
   await page.getByTestId(ids.frame).contentFrame().locator('#send-picked').click();
   await expect(page.getByTestId(ids.tabComments)).toHaveAttribute('aria-selected', 'true');
@@ -97,7 +97,7 @@ test('ReviewFrame_WhenAPartIsPicked_ShouldSwitchToTheCommentsTab', async ({ moun
 
 test('ReviewFrame_WhenAPinIsClicked_ShouldSwitchToTheCommentsTab', async ({ mount, page }) => {
   await stubReview(page, 'rest');
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await page.getByTestId(ids.frame).contentFrame().locator('#send-pin').click();
   await expect(page.getByTestId(ids.tabComments)).toHaveAttribute('aria-selected', 'true');
 });
@@ -121,7 +121,7 @@ test('ReviewFrame_WhenTheFrameSaysReadyAgain_ShouldHideTheCardUntilTheFirstRect'
     "document.getElementById('reready').onclick = () => post({ type: 'ready' });\ndocument.getElementById('answer').onclick = () => post({ type: 'rect', key: window.lastKey, rect: { x: 20, y: 20, w: 50, h: 20 }, vh: 600 });\npost({ type: 'ready' });",
   );
   await stubReview(page, 'rest', { framePage: held });
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   const frame = page.getByTestId(ids.frame).contentFrame();
   await frame.locator('#send-picked').click();
   await expect(page.getByTestId(ids.card)).toBeVisible();

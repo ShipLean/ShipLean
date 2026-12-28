@@ -50,7 +50,7 @@ export function phonePageShots(shots: PageShot[]) {
         );
         await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
         await shot.arrange(page);
-        await mount(<AppRoutes />, { hooksConfig: { route: shot.route } });
+        await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: shot.route } });
         await shot.ready(page);
         if (shot.act) await shot.act(page);
         if (shot.shell) {

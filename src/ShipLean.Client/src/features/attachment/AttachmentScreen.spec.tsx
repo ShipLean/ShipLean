@@ -57,7 +57,8 @@ test('AttachmentPage_WhenTheScreenIsWide_ShouldFillTheSpaceBesideTheSidePanel', 
   mount,
   page,
 }) => {
-  await page.setViewportSize({ width: 2200, height: 1000 });
+  // A 2200px page: the side menu and the gutter take 248px of the window.
+  await page.setViewportSize({ width: 2200 + 248, height: 1000 });
   const words = 'a cell with enough words in it to need more than one line '.repeat(8);
   await stubFeature(page, {
     view: {

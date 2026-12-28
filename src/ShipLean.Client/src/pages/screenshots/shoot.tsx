@@ -38,7 +38,7 @@ export function pageShots(shots: PageShot[]) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
         await shot.arrange(page);
-        await mount(<AppRoutes />, { hooksConfig: { route: shot.route } });
+        await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: shot.route } });
         await shot.ready(page);
         if (shot.act) await shot.act(page);
         const liveDot = page.getByTestId(realtimeTestIds.liveDot);

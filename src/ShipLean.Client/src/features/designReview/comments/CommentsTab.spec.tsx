@@ -21,7 +21,7 @@ const fromFrame = (page: Page, message: Record<string, unknown>) =>
     .evaluate((_, m) => parent.postMessage({ sl: 1, ...m }, '*'), message);
 
 const open = async (page: Page, mount: (c: React.JSX.Element, o: object) => Promise<unknown>) => {
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await page.getByTestId(ids.tabComments).click();
   await expect(page.getByTestId(ids.pinsList)).toBeVisible();
 };

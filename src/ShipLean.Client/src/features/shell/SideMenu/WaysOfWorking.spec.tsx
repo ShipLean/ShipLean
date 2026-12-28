@@ -10,7 +10,9 @@ test('SideMenu_WhenProject_ShouldShowWaysOfWorkingBetweenInspectionAndJiraImport
   page,
 }) => {
   await stubShell(page);
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/ways-of-working' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/ways-of-working' },
+  });
 
   const menu = page.getByTestId(ids.sideMenu);
   const item = menu.getByTestId(ids.navWaysOfWorking);
@@ -40,7 +42,7 @@ test('SideMenu_WhenProject_ShouldShowWaysOfWorkingBetweenInspectionAndJiraImport
 
 test('SideMenu_WhenOnAnotherSection_ShouldNotLightWaysOfWorking', async ({ mount, page }) => {
   await stubShell(page);
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/import' } });
+  await mount(<ShellHarness />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/import' } });
 
   await expect(page.getByTestId(ids.navJiraImport)).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId(ids.navWaysOfWorking)).toBeVisible();

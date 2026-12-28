@@ -27,7 +27,7 @@ async function open(
   await page.setViewportSize({ width: 1440, height: 900 });
   await stubProjectApi(page);
   const server = await routeInspectionMetrics(page, view);
-  await mount(<AppRoutes />, { hooksConfig: { route } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route } });
   await expect(page.getByTestId(ids.period)).toBeVisible();
   return server;
 }

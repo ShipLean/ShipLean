@@ -15,7 +15,7 @@ for (const width of [1280, 1440]) {
     await stubShell(page);
     await stubRetros(page);
     await mount(<AppRoutes />, {
-      hooksConfig: { route: '/p/SHIP/sprints/sprint-24/retro?view=item' },
+      hooksConfig: { fullWindow: true, route: '/p/SHIP/sprints/sprint-24/retro?view=item' },
     });
     const cards = page.getByTestId(shared.retroCard);
     await expect(page.getByTestId(ids.retroCardOpen).first()).toBeVisible();
@@ -51,7 +51,9 @@ test('SprintRetro_WhenAnotherSprintIsPicked_ShouldKeepFocusOnTheSprintPicker', a
   await page.setViewportSize({ width: 1280, height: 800 });
   await stubShell(page);
   await stubRetros(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/sprints/sprint-24/retro' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/sprints/sprint-24/retro' },
+  });
   const picker = page.getByTestId(headerIds.picker);
   await expect(picker).toContainText('Sprint 24');
   await picker.click();

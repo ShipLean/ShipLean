@@ -26,7 +26,7 @@ test('FeatureTimelineSlot_WhenOpenedFromFeature_ShouldPostOpenedWithFromFeature'
 }) => {
   await stubProjectApi(page);
   const server = await stubFeatureTimeline(page, { fixture: 'finished' });
-  await mount(<AppRoutes />, { hooksConfig: { route: `${path}?from=feature` } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: `${path}?from=feature` } });
   await expect(page.getByTestId(ids.chart)).toBeVisible();
 
   await expect.poll(() => server.usageSent().length).toBe(1);
@@ -38,7 +38,7 @@ test('FeatureTimelineSlot_WhenOpenedFromFeature_ShouldPostOpenedWithFromFeature'
 test('FeatureTimelineSlot_WhenOpenedFromLink_ShouldPostFromLink', async ({ mount, page }) => {
   await stubProjectApi(page);
   const server = await stubFeatureTimeline(page, { fixture: 'finished' });
-  await mount(<AppRoutes />, { hooksConfig: { route: path } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: path } });
   await expect(page.getByTestId(ids.chart)).toBeVisible();
 
   await expect.poll(() => server.usageSent().length).toBe(1);
@@ -51,7 +51,7 @@ test('FeatureTimelineSlot_WhenBarClicked_ShouldWriteSelectAndPostBarSelected', a
 }) => {
   await stubProjectApi(page);
   const server = await stubFeatureTimeline(page, { fixture: 'finished' });
-  await mount(<AppRoutes />, { hooksConfig: { route: path } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: path } });
   await expect.poll(() => server.usageSent().length).toBe(1);
 
   await page.locator(`[data-testid="${ids.chartBar}"][data-key="SHIP-192"]`).click();
@@ -64,7 +64,7 @@ test('FeatureTimelineSlot_WhenBarClicked_ShouldWriteSelectAndPostBarSelected', a
 test('FeatureTimelineSlot_WhenNotFound_ShouldShowNotFound', async ({ mount, page }) => {
   await stubProjectApi(page);
   const server = await stubFeatureTimeline(page, { fixture: 'notFound' });
-  await mount(<AppRoutes />, { hooksConfig: { route: path } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: path } });
   await expect(page.getByTestId(ids.loadFailed)).toBeVisible();
   await expect(page.getByTestId(ids.loadFailed)).toContainText(/not found/i);
   expect(server.usageSent()).toEqual([]);
@@ -73,7 +73,7 @@ test('FeatureTimelineSlot_WhenNotFound_ShouldShowNotFound', async ({ mount, page
 test('FeatureTimelineSlot_WhenError_ShouldShowError', async ({ mount, page }) => {
   await stubProjectApi(page);
   await stubFeatureTimeline(page, { fixture: 'error' });
-  await mount(<AppRoutes />, { hooksConfig: { route: path } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: path } });
   await expect(page.getByTestId(ids.loadFailed)).toBeVisible();
   await expect(page.getByTestId(ids.loadFailed)).not.toContainText(/not found/i);
 });
@@ -81,7 +81,7 @@ test('FeatureTimelineSlot_WhenError_ShouldShowError', async ({ mount, page }) =>
 test('FeatureTimelineSlot_WhenLoading_ShouldShowSkeleton', async ({ mount, page }) => {
   await stubProjectApi(page);
   await page.route('**/api/projects/*/work-items/by-key/*/timeline', () => new Promise(() => {}));
-  await mount(<AppRoutes />, { hooksConfig: { route: path } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: path } });
   await expect(page.getByTestId(ids.loading)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.slotFeatureTimeline)).toHaveCount(0);
 });
@@ -94,7 +94,7 @@ test('FeatureTimelineSlot_WhenInspectionIsOn_ShouldListTheSelectedTasksAgentRuns
   await stubProjectApi(page);
   await stubFeatureTimeline(page, { fixture: 'finished' });
   const inspection = await stubFeatureItem(page, true);
-  await mount(<AppRoutes />, { hooksConfig: { route: path } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: path } });
   await expect(page.getByTestId(ids.chart)).toBeVisible();
   // Nothing selected: the rail asks the trace store nothing.
   expect(inspection.urls).toEqual([]);
@@ -116,7 +116,9 @@ test('FeatureTimelineSlot_WhenInspectionIsOff_ShouldShowNoAgentRunsAndRequestNon
   await stubProjectApi(page);
   await stubFeatureTimeline(page, { fixture: 'finished' });
   const inspection = await stubFeatureItem(page, false);
-  await mount(<AppRoutes />, { hooksConfig: { route: `${path}?select=SHIP-192` } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `${path}?select=SHIP-192` },
+  });
 
   await expect(page.getByTestId(ids.railSelected)).toBeVisible();
   await expect(page.getByTestId(inspectionTestIds.railAgentRuns)).toHaveCount(0);

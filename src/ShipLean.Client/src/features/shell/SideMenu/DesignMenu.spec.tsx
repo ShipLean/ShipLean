@@ -7,7 +7,9 @@ import { ShellHarness } from '../ct/ShellHarness';
 
 test('DesignMenu_WhenProjectHasDesignOn_ShouldShowDesignAfterBoards', async ({ mount, page }) => {
   await stubShell(page, designOnShell);
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
+  });
 
   const item = page.getByTestId(ids.menuItem);
   await expect(item).toContainText('Design');
@@ -22,7 +24,9 @@ test('DesignMenu_WhenProjectHasDesignOn_ShouldShowDesignAfterBoards', async ({ m
 
 test('DesignMenu_WhenOff_ShouldHideIt', async ({ mount, page }) => {
   await stubShell(page);
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
+  });
 
   await expect(page.getByTestId(shellTestIds.navBacklogs)).toBeVisible();
   await expect(page.getByTestId(ids.menuItem)).toHaveCount(0);
@@ -30,7 +34,9 @@ test('DesignMenu_WhenOff_ShouldHideIt', async ({ mount, page }) => {
 
 test('DesignMenu_OnAMockupsRoute_ShouldShowTheMockupsSubitemActive', async ({ mount, page }) => {
   await stubShell(page, designOnShell);
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/design/mockups' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/design/mockups' },
+  });
 
   await expect(page.getByTestId(ids.menuItem)).toHaveAttribute('aria-current', 'page');
   const sub = page.getByTestId(ids.navMockups);
@@ -40,7 +46,7 @@ test('DesignMenu_OnAMockupsRoute_ShouldShowTheMockupsSubitemActive', async ({ mo
 
 test('DesignMenu_OnOverview_ShouldShowThreeItemsAndTheActiveOne', async ({ mount, page }) => {
   await stubShell(page, designOnShell);
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/design' } });
+  await mount(<ShellHarness />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/design' } });
 
   await expect(page.getByTestId(ids.navOverview)).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId(ids.navTokens)).not.toHaveAttribute('aria-current', 'page');
@@ -53,7 +59,9 @@ test('DesignMenu_OnOverview_ShouldShowThreeItemsAndTheActiveOne', async ({ mount
 
 test('DesignMenu_OnTokens_ShouldMarkTokensActive', async ({ mount, page }) => {
   await stubShell(page, designOnShell);
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/design/tokens' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/design/tokens' },
+  });
 
   await expect(page.getByTestId(ids.navTokens)).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId(ids.navOverview)).not.toHaveAttribute('aria-current', 'page');

@@ -1,0 +1,7 @@
+/* The width a board has in the app: the window minus the side menu and the page's 16px gutter on each side
+   (ProjectScreen). At 900px and below the app has no side menu, so a mount keeps the whole window. */
+@media not all and (max-width: 900px) {
+  #root.board-width {
+    width: calc(100vw - var(--sidebar-width) - 2 * var(--space-4));
+  }
+}

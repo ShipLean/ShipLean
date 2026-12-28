@@ -11,12 +11,15 @@ const PAGE = gatePage('{ x: 10, y: 10, w: 50, h: 20 }');
 
 async function open(
   page: Page,
-  mount: (c: React.JSX.Element, o: { hooksConfig: { route: string } }) => Promise<unknown>,
+  mount: (
+    c: React.JSX.Element,
+    o: { hooksConfig: { fullWindow: true; route: string } },
+  ) => Promise<unknown>,
   framePage = PAGE,
 ) {
   const calls = await stubReview(page, 'ready', { framePage });
   const hub = await stubHub(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await expect(page.getByTestId(realtimeTestIds.liveDot)).toHaveAttribute('data-state', 'live');
   await expect(page.getByTestId(ids.version)).toContainText('v3');
   return { calls, hub };

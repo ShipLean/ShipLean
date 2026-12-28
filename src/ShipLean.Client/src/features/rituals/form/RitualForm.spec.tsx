@@ -517,13 +517,15 @@ for (const scheme of ['light', 'dark'] as const) {
     });
     await expect(page.getByTestId(ids.previewNextRun)).toHaveCount(5);
 
+    // A mount is 248px narrower than the window (docs/testing.md, "Component mounts").
+    const width = 1280 - 248;
     const header = (await page.locator('header').boundingBox())!;
     expect(header.x).toBe(0);
-    expect(header.width).toBe(1280);
+    expect(header.width).toBe(width);
     const rail = (await page.getByTestId(ids.railSchedule).boundingBox())!;
     const name = (await page.getByTestId(ids.formName).boundingBox())!;
     expect(rail.x).toBeGreaterThan(name.x + name.width);
-    expect(rail.x + rail.width).toBeLessThanOrEqual(1280);
+    expect(rail.x + rail.width).toBeLessThanOrEqual(width);
     const sent = await sizes(page);
     expect(sent.scroll).toBeLessThanOrEqual(sent.client);
     await page.screenshot({

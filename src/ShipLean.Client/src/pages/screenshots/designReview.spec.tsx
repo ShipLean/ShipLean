@@ -296,7 +296,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await stubReviewShot(page, 'ready', designPage(4));
     const hub = await stubHub(page);
-    await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+    await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
     await frameReady(page);
     await expect(page.getByTestId(realtimeTestIds.liveDot)).toHaveAttribute('data-state', 'live');
     await tab(ids.tabComments, ids.bodyComments)(page);

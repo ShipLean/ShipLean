@@ -44,7 +44,9 @@ test('MockupViewer_WhenFeatureHasAPage_ShouldFrameItSandboxed', async ({ mount, 
     frames += 1;
     return route.fulfill(json(frame));
   });
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design/mockups/SHIP-104' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/design/mockups/SHIP-104' },
+  });
 
   await expect(page.getByTestId(ids.mockupHeader)).toContainText('SHIP-104');
   const iframe = page.getByTestId(ids.mockupFrame);
@@ -60,7 +62,9 @@ test('DesignPages_WhenDesignDisabled_ShouldShowDesignOff', async ({ mount, page 
     403,
   );
   await page.route('**/api/projects/p1/design/mockups**', (route) => route.fulfill(off));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design/mockups' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/design/mockups' },
+  });
   await expect(page.getByTestId(ids.designOff)).toBeVisible();
 });
 
@@ -71,6 +75,8 @@ test('DesignPages_WhenDesignDisabledOnAMockup_ShouldShowDesignOff', async ({ mou
     403,
   );
   await page.route('**/api/projects/p1/design/mockups**', (route) => route.fulfill(off));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design/mockups/SHIP-104' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/design/mockups/SHIP-104' },
+  });
   await expect(page.getByTestId(ids.designOff)).toBeVisible();
 });

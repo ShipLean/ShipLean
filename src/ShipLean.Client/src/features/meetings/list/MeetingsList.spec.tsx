@@ -9,7 +9,9 @@ import { meetingsTestIds } from '../testIds';
 import disabledFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/meetings/meetings-disabled-error.json' with { type: 'json' };
 import { meetingsListTestIds as ids } from '../listTestIds';
 
-const open = (query = '') => ({ hooksConfig: { route: `/p/SHIP/meetings${query}` } });
+const open = (query = '') => ({
+  hooksConfig: { fullWindow: true, route: `/p/SHIP/meetings${query}` },
+});
 
 type Page = Parameters<Parameters<typeof test>[2]>[0]['page'];
 

@@ -34,7 +34,9 @@ async function open(
       }),
     }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/design/mockups' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/design/mockups' },
+  });
 }
 
 test('MockupRow_WhenFeatureHasDesigns_ShouldShowTheBadgeAndCount', async ({ mount, page }) => {

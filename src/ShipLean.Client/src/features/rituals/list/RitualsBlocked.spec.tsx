@@ -21,10 +21,10 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await expect(page.getByTestId(ids.blocked)).toContainText(`Rituals can’t start. ${sentence}`);
     await expect(page.getByTestId(ids.blockedAction)).toHaveText('Choose a connection');
-    // No margin of its own: the note fills the width it is given.
+    // No margin of its own: the note fills the width it is given (a mount is 248px narrower than the window).
     const note = (await page.getByTestId(ids.blocked).boundingBox())!;
     expect(note.x).toBe(0);
-    expect(note.width).toBe(1000);
+    expect(note.width).toBe(1000 - 248);
   });
 }
 

@@ -25,7 +25,7 @@ import { appTestIds } from './testIds';
 
 test('AppRoutes_WhenLoginOpened_ShouldRenderTheLoginPage', async ({ mount, page }) => {
   await stubInstance(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/login' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/login' } });
   await expect(page.getByTestId(appTestIds.loginPage)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
@@ -33,21 +33,25 @@ test('AppRoutes_WhenLoginOpened_ShouldRenderTheLoginPage', async ({ mount, page 
 // Updated for the pages: the project route now renders the backlog page where the placeholder was.
 test('AppRoutes_WhenProjectRouteOpened_ShouldRenderTheShell', async ({ mount, page }) => {
   await stubProjectApi(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
+  });
   await expect(page.getByTestId(appTestIds.shellTopBar)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.backlogPage)).toBeVisible();
 });
 
 test('Routes_WhenAuthorizeOpened_ShouldExist', async ({ mount, page }) => {
   await stubProjectApi(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/authorize?request=r-1' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/authorize?request=r-1' },
+  });
   await expect(page.getByTestId(agentsTestIds.authorizePage)).toBeVisible();
 });
 
 test('AppRoutes_WhenRootOpened_ShouldRedirectToLogin', async ({ mount, page }) => {
   await stubInstance(page);
   await stubJson(page, '/api/me', meDto({ hasProjects: false }));
-  await mount(<AppRoutes />, { hooksConfig: { route: '/' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/' } });
   await expect(page.getByTestId(appTestIds.loginPage)).toBeVisible();
 });
 
@@ -119,7 +123,7 @@ const scaffolds: Record<RouteId, { path: string; testId: string }> = {
 for (const [id, scaffold] of Object.entries(scaffolds)) {
   test(`Routes_WhenEachOpened_ShouldRenderScaffoldRoot_${id}`, async ({ mount, page }) => {
     await stubProjectApi(page);
-    await mount(<AppRoutes />, { hooksConfig: { route: scaffold.path } });
+    await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: scaffold.path } });
     await expect(page.getByTestId(scaffold.testId)).toBeVisible();
   });
 }
@@ -147,7 +151,7 @@ for (const { route, heading, body } of ritualHeadings) {
   }) => {
     await stubProjectApi(page);
     await stubRituals(page);
-    await mount(<AppRoutes />, { hooksConfig: { route } });
+    await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route } });
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     // The bodies are placeholders with no size yet, so they are attached, not visible.
     if (body !== null) await expect(page.getByTestId(body)).toBeAttached();
@@ -158,7 +162,7 @@ for (const { route, heading, body } of ritualHeadings) {
 test('RitualNew_WhenOpened_ShouldNotReadTheList', async ({ mount, page }) => {
   await stubProjectApi(page);
   const { requests } = await stubRituals(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/rituals/new' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/rituals/new' } });
   await expect(page.getByTestId(ritualsTestIds.form)).toBeAttached();
   await expect
     .poll(() => requests.map((r) => `${r.method} ${r.url}`))
@@ -182,7 +186,9 @@ test('RitualEdit_WhenOpened_ShouldAskTheFormNotTheRitual', async ({ mount, page 
     await route.fallback();
   });
   const asked = page.waitForRequest('**/rituals/form?*');
-  await mount(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritualId}/edit` } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/p/SHIP/rituals/${ritualId}/edit` },
+  });
   await asked;
   await expect(page.getByTestId(ritualsTestIds.form)).toBeAttached();
   answerTheForm();
@@ -201,7 +207,7 @@ test('Rituals_WhenListOpened_ShouldMountTheListSlotAndNoDisabledMessage', async 
 }) => {
   await stubProjectApi(page);
   await stubRituals(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/rituals' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/rituals' } });
   await expect(page.getByTestId(ritualsTestIds.list)).toBeAttached();
   await expect(page.getByTestId(ritualsTestIds.disabled)).toHaveCount(0);
 });
@@ -218,7 +224,7 @@ for (const route of ['/p/SHIP/rituals', '/p/SHIP/rituals/new', `/p/SHIP/rituals/
         json: { error: 'Rituals are turned off.', code: 'rituals_disabled' },
       }),
     );
-    await mount(<AppRoutes />, { hooksConfig: { route } });
+    await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route } });
     await expect(page.getByTestId(ritualsTestIds.disabled)).toBeVisible();
     await expect(page.getByTestId(ritualsTestIds.list)).toHaveCount(0);
     await expect(page.getByTestId(ritualsTestIds.pageBody)).toHaveCount(0);
@@ -230,27 +236,33 @@ test('Ritual_WhenItDoesNotExist_ShouldShowNotFound', async ({ mount, page }) => 
   await page.route(/\/api\/projects\/[^/]+\/rituals\/.*$/, (r) =>
     r.fulfill({ status: 404, json: { error: 'Not found.', code: 'not_found' } }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/rituals/missing' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/rituals/missing' },
+  });
   await expect(page.getByTestId(pagesTestIds.notFound)).toBeVisible();
   await expect(page.getByTestId(ritualsTestIds.pageBody)).toHaveCount(0);
 });
 
 test('Backlog_WhenUnknownKey_ShouldShowNotFound', async ({ mount, page }) => {
   await stubProjectApi(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/PART/backlogs/stories' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/PART/backlogs/stories' },
+  });
   await expect(page.getByTestId(pagesTestIds.notFound)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.backlogPage)).toHaveCount(0);
 });
 
 test('Routes_WhenUnknownProjectRoute_ShouldShowNotFound', async ({ mount, page }) => {
   await stubProjectApi(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/nowhere' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/nowhere' } });
   await expect(page.getByTestId(pagesTestIds.notFound)).toBeVisible();
 });
 
 test('Sprint_WhenUnknownId_ShouldShowNotFound', async ({ mount, page }) => {
   await stubProjectApi(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/sprints/nope/backlog' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/sprints/nope/backlog' },
+  });
   await expect(page.getByTestId(pagesTestIds.notFound)).toBeVisible();
 });
 
@@ -258,7 +270,7 @@ test('Sprint_WhenUnknownId_ShouldShowNotFound', async ({ mount, page }) => {
 test('Taskboard_WhenSettingsInQuery_ShouldPassSectionToSlot', async ({ mount, page }) => {
   await stubProjectApi(page);
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/p/SHIP/sprints/sprint-24/taskboard?settings=fields' },
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/sprints/sprint-24/taskboard?settings=fields' },
   });
   await expect(page.getByTestId(pagesTestIds.slotTaskboard)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.slotTaskboardSettings)).toBeVisible();
@@ -271,7 +283,7 @@ test('FeatureBoard_WhenSettingsInQuery_ShouldMountTheFeatureBoardSlots', async (
   await stubProjectApi(page);
   await stubFeatureBoard(page, FEATURE_VIEW);
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/p/SHIP/items/SHIP-101/board?settings=fields' },
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/items/SHIP-101/board?settings=fields' },
   });
   await expect(page.getByTestId(pagesTestIds.slotFeatureBoard)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.slotTaskboardSettings)).toBeVisible();
@@ -281,7 +293,7 @@ test('FeatureBoard_WhenSettingsInQuery_ShouldMountTheFeatureBoardSlots', async (
 test('Backlog_WhenModeInQuery_ShouldMountThatModesSlot', async ({ mount, page }) => {
   await stubProjectApi(page);
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/p/SHIP/backlogs/stories?mode=planning' },
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories?mode=planning' },
   });
   await expect(page.getByTestId(pagesTestIds.slotPlanningMode)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.slotListMode)).toHaveCount(0);
@@ -289,7 +301,7 @@ test('Backlog_WhenModeInQuery_ShouldMountThatModesSlot', async ({ mount, page })
 
 test('Routes_WhenUnknownInstallPath_ShouldShowNotFound', async ({ mount, page }) => {
   await stubProjectApi(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/nowhere' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/nowhere' } });
   await expect(page.getByTestId(pagesTestIds.notFound)).toBeVisible();
 });
 
@@ -302,7 +314,9 @@ test('Backlog_WhenSprintsFailToLoad_ShouldStillRenderItsSlots', async ({ mount, 
       body: '{"error":"x","code":"internal_error"}',
     }),
   );
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
+  });
   await expect(page.getByTestId(pagesTestIds.slotListMode)).toBeVisible();
   await expect(page.getByTestId(pagesTestIds.notFound)).toHaveCount(0);
   await expect(page.getByTestId(pagesTestIds.loadFailed)).toHaveCount(0);
@@ -315,7 +329,9 @@ for (const failing of ['by-key', 'sprints'] as const) {
     page,
   }) => {
     await stubProjectApi(page);
-    await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/sprints/sprint-24/capacity' } });
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: '/p/SHIP/sprints/sprint-24/capacity' },
+    });
     await expect(page.getByTestId(pagesTestIds.slotCapacity)).toBeVisible();
 
     await page.route(
@@ -341,7 +357,7 @@ test('InstanceSettings_WhenOpened_ShouldLinkEveryTabAndMarkTheCurrentOne', async
   page,
 }) => {
   await stubProjectApi(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/instance/users' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/instance/users' } });
   const tabs = page.getByTestId(pagesTestIds.instanceSettingsTab);
   await expect(tabs).toHaveText([
     'General',
@@ -366,7 +382,7 @@ test('InstanceSettings_WhenAnalyticsTabOpened_ShouldRenderTheAnalyticsSlot', asy
 }) => {
   await stubProjectApi(page);
   await stubAnalyticsApi(page);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/instance/analytics' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/instance/analytics' } });
   await expect(page.getByTestId(pagesTestIds.slotInstanceAnalytics)).toBeVisible();
   await expect(page.getByTestId(settingsTestIds.analyticsContainer)).toBeVisible();
 });
@@ -384,7 +400,7 @@ test('ProjectSettings_WhenTabLessAddressOpenedOnDesktop_ShouldReplaceItWithGener
   );
   await page.route('**/api/holidays/countries', (route) => route.fulfill({ json: [] }));
   await mount(<RouteHistoryHarness to="/p/SHIP/settings?item=SHIP-7" />, {
-    hooksConfig: { route: '/p/SHIP/backlogs/stories' },
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
   });
   const location = page.getByTestId(routeHistoryIds.location);
   await expect(location).toHaveText('/p/SHIP/backlogs/stories');

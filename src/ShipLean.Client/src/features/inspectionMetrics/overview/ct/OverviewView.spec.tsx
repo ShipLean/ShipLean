@@ -163,7 +163,7 @@ test('OverviewView_WhenLongestRowClicked_ShouldNavigateToItsPeriodWithSelect', a
   await page.setViewportSize({ width: 1440, height: 900 });
   await stubProjectApi(page);
   const server = await routeInspectionMetrics(page, VIEW);
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/inspection' } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection' } });
 
   await page
     .getByTestId(ids.overviewLongestRow)

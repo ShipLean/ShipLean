@@ -7,12 +7,15 @@ import type { ReviewStateName } from './stubReview';
 
 async function openAgent(
   page: Parameters<typeof stubAgent>[0],
-  mount: (c: React.JSX.Element, o: { hooksConfig: { route: string } }) => Promise<unknown>,
+  mount: (
+    c: React.JSX.Element,
+    o: { hooksConfig: { fullWindow: true; route: string } },
+  ) => Promise<unknown>,
   state: ReviewStateName,
   options: Parameters<typeof stubAgent>[2] = {},
 ) {
   const stubs = await stubAgent(page, state, options);
-  await mount(<AppRoutes />, { hooksConfig: { route: reviewRoute() } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: reviewRoute() } });
   await page.getByTestId(ids.tabAgent).click();
   return stubs;
 }

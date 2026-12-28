@@ -8,7 +8,7 @@ import { sprintHeaderTestIds as header } from '../../sprintHeader/testIds';
 import { retrosTestIds as ids } from '../testIds';
 import { stubHub, stubRetros } from './retroFixtures';
 
-const open = (route: string) => ({ hooksConfig: { route } });
+const open = (route: string) => ({ hooksConfig: { fullWindow: true, route } });
 
 test('RetrosMenu_WhenOpened_ShouldSitBelowSprintsWithSearchAndInsightsCount', async ({
   mount,

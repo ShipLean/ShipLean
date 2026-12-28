@@ -32,7 +32,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await mount(page);
     await mountComponent(<AppRoutes />, {
-      hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}?run=${open.id}` },
+      hooksConfig: { fullWindow: true, route: `/p/SHIP/rituals/${ritual.id}?run=${open.id}` },
     });
 
     await expect(page.getByTestId(ids.runPanel)).toBeVisible();
@@ -56,7 +56,9 @@ test('RitualPage_AtDesktopWidth_ShouldGiveTheCardsOfRunsAndPromptA36PxHead', asy
   page,
 }) => {
   await mount(page);
-  await mountComponent(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/rituals/${ritual.id}` } });
+  await mountComponent(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/p/SHIP/rituals/${ritual.id}` },
+  });
 
   await expect(page.getByTestId(ids.runRow)).toHaveCount(4);
   const head = async (testId: string) => (await page.getByTestId(testId).boundingBox())!.height;

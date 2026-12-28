@@ -27,7 +27,9 @@ test('SideMenu_WhenRitualsOn_ShouldShowRitualsAfterWaysOfWorkingWithTheCount', a
 }) => {
   await stubShell(page, { projects: [summary(true)] });
   const { requests } = await stubRituals(page, { mark: { count: 2 } });
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
+  });
 
   const item = page.getByTestId(ids.menuItem);
   await expect(item).toContainText('Rituals');
@@ -46,7 +48,9 @@ test('SideMenu_WhenRitualsOn_ShouldShowRitualsAfterWaysOfWorkingWithTheCount', a
 test('SideMenu_WhenRitualsOff_ShouldNotShowRitualsOrReadTheMark', async ({ mount, page }) => {
   await stubShell(page, { projects: [summary(false)] });
   const { requests } = await stubRituals(page);
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
+  });
 
   await expect(page.getByTestId(shellTestIds.navBacklogs)).toBeVisible();
   await expect(page.getByTestId(ids.menuItem)).toHaveCount(0);
@@ -56,7 +60,9 @@ test('SideMenu_WhenRitualsOff_ShouldNotShowRitualsOrReadTheMark', async ({ mount
 test('SideMenu_WhenNothingNeedsAttention_ShouldHideTheCount', async ({ mount, page }) => {
   await stubShell(page, { projects: [summary(true)] });
   const { requests } = await stubRituals(page, { mark: { count: 0 } });
-  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await mount(<ShellHarness />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/backlogs/stories' },
+  });
 
   await expect(page.getByTestId(ids.menuItem)).toBeVisible();
   await expect.poll(() => requests.length).toBe(1);
@@ -67,7 +73,10 @@ test('SideMenu_WhenOnARitualPage_ShouldLightRituals', async ({ mount, page }) =>
   await stubShell(page, { projects: [summary(true)] });
   await stubRituals(page);
   await mount(<ShellHarness />, {
-    hooksConfig: { route: '/p/SHIP/rituals/0000000f-0000-4000-8001-000000000001/edit' },
+    hooksConfig: {
+      fullWindow: true,
+      route: '/p/SHIP/rituals/0000000f-0000-4000-8001-000000000001/edit',
+    },
   });
 
   await expect(page.getByTestId(ids.menuItem)).toHaveAttribute('aria-current', 'page');
@@ -96,7 +105,7 @@ test('SideMenu_WhenAnAdminOpensAFailedRun_ShouldReadTheMarkAgainAndShowTheLowerN
   await page.route(/\/rituals\/mark$/, (route) => route.fulfill({ json: { count } }));
   const failed = ritualFixtures.runs.runs.findIndex((run) => run.state === 'failed');
   await mount(<RitualRunsShellHarness />, {
-    hooksConfig: { route: `/p/SHIP/rituals/${ritualFixtures.ritual.id}` },
+    hooksConfig: { fullWindow: true, route: `/p/SHIP/rituals/${ritualFixtures.ritual.id}` },
   });
   await expect(page.getByTestId(ids.menuMark)).toHaveText('2');
 

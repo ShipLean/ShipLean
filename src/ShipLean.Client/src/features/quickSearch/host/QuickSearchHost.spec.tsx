@@ -8,7 +8,7 @@ import { quickSearchTestIds as ids } from '../testIds';
 import { openItemHarnessIds as openItem } from './ct/harnessIds';
 import { OpenItemHarness } from './ct/OpenItemHarness';
 
-const at = (route: string) => ({ hooksConfig: { route } });
+const at = (route: string) => ({ hooksConfig: { fullWindow: true, route } });
 const board = '/p/SHIP/boards/stories';
 
 async function stubSearch(page: Parameters<typeof stubShell>[0]) {

@@ -37,7 +37,7 @@ async function open(mount: Mount, page: Page, view = VIEW, route = ROUTE) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await stubProjectApi(page);
   await routeInspectionMetrics(page, view);
-  await mount(<AppRoutes />, { hooksConfig: { route } });
+  await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route } });
 }
 
 const bar = (page: Page, periodId: string) =>

@@ -112,7 +112,10 @@ for (const width of [1280, 1440]) {
           (route) => route.fulfill({ json: { ...answer, range: mode === 'week' ? 'w12' : '6' } }),
         );
         await mount(<AppRoutes />, {
-          hooksConfig: { route: `/p/SHIP/retros/insights?range=${mode === 'week' ? 'w12' : '6'}` },
+          hooksConfig: {
+            fullWindow: true,
+            route: `/p/SHIP/retros/insights?range=${mode === 'week' ? 'w12' : '6'}`,
+          },
         });
         await expect(page.getByTestId(ids.retroRecurringRow)).toHaveCount(30);
         const last = page.getByTestId(ids.retroRecurringRow).last();
@@ -142,7 +145,9 @@ for (const width of [1280, 1440]) {
     page,
   }) => {
     await arrangeProposal(page, width);
-    await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/retros/insights?view=themes' } });
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: '/p/SHIP/retros/insights?view=themes' },
+    });
     const card = page.getByTestId(ids.retroMergeProposal).first();
     await expect(card).toBeVisible();
     const found = await page.evaluate(() => {
@@ -175,7 +180,9 @@ for (const width of [1280, 1440]) {
 for (const view of ['actions', 'impact']) {
   test(`RetroInsights_WhenAMergeIsProposedOn${view}_ShouldShowNoCard`, async ({ mount, page }) => {
     await arrangeProposal(page, 1280);
-    await mount(<AppRoutes />, { hooksConfig: { route: `/p/SHIP/retros/insights?view=${view}` } });
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: `/p/SHIP/retros/insights?view=${view}` },
+    });
     await expect(page.getByTestId(ids.retroInsightsPanel)).toBeVisible();
     await expect(page.getByTestId(ids.retroMergeThemes)).toBeVisible();
     await expect(page.getByTestId(ids.retroMergeProposal)).toHaveCount(0);
