@@ -20,4 +20,7 @@ public sealed record CapturePlanTask
 
     [JsonPropertyName("points"), Description("Story points, when the team estimates tasks.")]
     public decimal? Points { get; init; }
+
+    [JsonPropertyName("owned_files"), Description("The files the task changes, each by its path from the repository root. The preview refuses a task that owns a source file but not a spec that exists beside it. The list is only for that check: name the owned files in the brief too.")]
+    public IReadOnlyList<string>? OwnedFiles { get; init; }
 }
