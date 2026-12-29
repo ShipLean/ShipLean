@@ -15,9 +15,9 @@ internal sealed record SprintStatusResult(
     [property: JsonPropertyName("end_date")] string EndDate,
     [property: JsonPropertyName("days_left")] int? DaysLeft,
     [property: JsonPropertyName("time_label")] string TimeLabel,
-    [property: JsonPropertyName("committed")] decimal Committed,
-    [property: JsonPropertyName("completed")] decimal Completed,
-    [property: JsonPropertyName("remaining")] decimal Remaining,
+    [property: JsonPropertyName("committed")] decimal? Committed,
+    [property: JsonPropertyName("completed")] decimal? Completed,
+    [property: JsonPropertyName("remaining")] decimal? Remaining,
     [property: JsonPropertyName("capacity")] decimal? Capacity,
     [property: JsonPropertyName("velocity")] decimal? Velocity,
     [property: JsonPropertyName("working_days")] int WorkingDays,
@@ -27,7 +27,9 @@ internal sealed record SprintStatusResult(
     [property: JsonPropertyName("states")] IReadOnlyList<SprintStatusResult.StateGroup> States,
     [property: JsonPropertyName("blocked")] IReadOnlyList<SprintStatusResult.StatusItem> Blocked,
     [property: JsonPropertyName("unparented_tasks")] IReadOnlyList<SprintStatusResult.StatusItem> UnparentedTasks,
-    [property: JsonPropertyName("demo_status")] string DemoStatus) : McpResult(Project, OpenUrl)
+    [property: JsonPropertyName("demo_status")] string DemoStatus,
+    [property: JsonPropertyName("tokens"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] McpTokenTotal? Tokens = null,
+    [property: JsonPropertyName("note"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null) : McpResult(Project, OpenUrl)
 {
     // Days is what the member has (their typed days, else the sprint's default), null on an old points-only sprint (no stored velocity); Points is their share of the capacity.
     internal sealed record CapacityMember(
@@ -52,5 +54,6 @@ internal sealed record SprintStatusResult(
         [property: JsonPropertyName("state")] string State,
         [property: JsonPropertyName("assignee")] string? Assignee,
         [property: JsonPropertyName("points")] decimal? Points,
-        [property: JsonPropertyName("blocked_by")] IReadOnlyList<string> BlockedBy);
+        [property: JsonPropertyName("blocked_by")] IReadOnlyList<string> BlockedBy,
+        [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null);
 }
