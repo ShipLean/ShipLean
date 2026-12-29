@@ -1,4 +1,9 @@
+using System.Collections.Concurrent;
+using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Events;
+using ShipLean.TestSupport;
 using ShipLean.WebApi.Tests.Mcp.Transport;
 
 namespace ShipLean.WebApi.Tests.Mcp.Planning.Reports;
@@ -46,6 +51,30 @@ public class ReportContextTests : ReportTestBase
         (await CommentsOfAsync(task)).Single().Body.ShouldEndWith("## Context used\n" + line);
     }
 
+    [Test]
+    public async Task Report_WhenPartialMovesNoState_ShouldPublishCommentsChangedOnce()
+    {
+        var task = NextTask();
+        await PickUpAsync(task);
+        var seen = new ConcurrentQueue<CommentsChanged>();
+        using var subscription = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(SeedIds.Projects.Ship, e =>
+        {
+            if (e is CommentsChanged changed)
+            {
+                seen.Enqueue(changed);
+            }
+            return Task.CompletedTask;
+        });
+
+        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"partial"}""");
+
+        reply.IsToolError().ShouldBeFalse(reply.ResultText());
+        await using var connection = await OpenDatabaseAsync();
+        var id = await connection.QuerySingleAsync<Guid>("SELECT id FROM work_item WHERE key = @task", new { task });
+        seen.ShouldBe([new CommentsChanged(SeedIds.Projects.Ship, id)]);
+    }
+
+    [TestCase("\"context_measured\":true", "context_measured")]
     [TestCase("\"context_used_k\":-1", "context_used_k")]
     [TestCase("\"context_used_k\":10001", "context_used_k")]
     [TestCase("\"context_used_k\":50,\"context_start_k\":-1", "context_start_k")]
@@ -63,6 +92,16 @@ public class ReportContextTests : ReportTestBase
         reply.ResultText().ShouldContain(field);
         (await ContextRowsOfAsync(RefusedTask)).ShouldBeEmpty();
         (await CommentsOfAsync(RefusedTask)).ShouldBeEmpty();
+    }
+
+    [TestCase("context_used_k", "\"context_used_k\":140000")]
+    [TestCase("context_start_k", "\"context_used_k\":140,\"context_start_k\":43000")]
+    public async Task Report_WhenSentInTokens_ShouldSayTheUnit(string field, string arguments)
+    {
+        var reply = await ReportAsync($$"""{"item":"{{RefusedTask}}","status":"partial",{{arguments}}}""");
+
+        ErrorOf(reply).ShouldBe((ApiErrorCodes.Validation, field));
+        reply.ResultText().ShouldContain($"{field} is in thousands of tokens (so 140000 tokens is 140), from 0 to 10000");
     }
 
     [Test]

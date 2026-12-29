@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Data.Common;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using Npgsql;
 using ShipLean.Application.Features.Mcp.Planning.Reads;
 using ShipLean.Application.Features.Mcp.Planning.Tree;
 using ShipLean.Application.Markdown;
@@ -47,7 +46,7 @@ internal sealed class ReportTools(
     ICurrentUser currentUser,
     IProjectEvents events,
     IContextActuals actuals,
-    NpgsqlDataSource dataSource,
+    ReportOnlyWrite reportOnly,
     TimeProvider clock)
 {
     [McpServerTool(Name = "report_task"), McpScope(McpScopes.Write)]
@@ -64,7 +63,7 @@ internal sealed class ReportTools(
         [Description("Red tests, each with the task that owns it.")] string? red_tests = null,
         [Description("The largest your context got, in thousands of tokens.")] int? context_used_k = null,
         [Description("Your context at your first model call, in thousands of tokens. Needs context_used_k. Left out means you don't know.")] int? context_start_k = null,
-        [Description("True when context_used_k was read from a transcript's token usage; false means it is a guess.")] bool context_measured = false,
+        [Description("True when context_used_k was read from a transcript's token usage; false means it is a guess. True needs context_used_k.")] bool context_measured = false,
         [Description("How many times your context was compacted, 0 if none. Needs context_used_k. Left out means you don't know.")] int? compactions = null,
         [Description("The types, tools and signatures you added that others build on.")] string? public_surface = null,
         [Description("Decisions a later task would otherwise have to rediscover.")] string? decisions = null,
@@ -134,10 +133,7 @@ internal sealed class ReportTools(
 
         if (changes is null)
         {
-            await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-            await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await WriteReportAsync(transaction, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            await reportOnly.WriteAsync(WriteReportAsync, cancellationToken);
         }
         else
         {

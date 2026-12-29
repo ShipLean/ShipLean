@@ -2,6 +2,7 @@ using Dapper;
 using Npgsql;
 using ShipLean.Application.Database;
 using ShipLean.Application.Features.Estimates;
+using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.LocalEnvironment.Database;
 using ShipLean.TestSupport;
@@ -142,21 +143,50 @@ public class ContextActualsTests
         medians["mid"].ShouldBe(new RoleMedian(55, 10));
     }
 
+    // A later move into Closed than the one the builder records when it makes the task, which is at the time of the insert.
+    private async Task CloseLaterAsync(Guid taskId)
+    {
+        await using var connection = await _database.OpenAsync();
+        await new RevisionBuilder(taskId)
+            .WithChangedAt(TimeProvider.System.GetUtcNow().AddHours(1))
+            .WithChanges($$"""[{"field":"{{FieldIds.State}}","from":"{{SeedIds.States.Ship.TaskActive}}","to":"{{SeedIds.States.Ship.TaskClosed}}"}]""")
+            .InsertAsync(connection);
+    }
+
     [Test]
     public async Task Medians_WhenOverThirtyTasks_ShouldUseTheLastThirtyFinished()
     {
-        // The five created first are the oldest, so they drop out.
-        for (var i = 0; i < 5; i++)
+        // Sixteen made first and closed last, then five that are the oldest finished and so drop out, then fourteen.
+        var closedLast = new List<Guid>();
+        for (var i = 0; i < 16; i++)
         {
-            await MeasuredTaskAsync(1000);
+            closedLast.Add(await MeasuredTaskAsync(80));
         }
-        for (var i = 0; i < 30; i++)
+        for (var i = 0; i < 19; i++)
         {
-            await MeasuredTaskAsync(i < 14 ? 10 : 80);
+            await MeasuredTaskAsync(10);
+        }
+        foreach (var task in closedLast)
+        {
+            await CloseLaterAsync(task);
         }
 
         var medians = await _actuals.MediansAsync(SeedIds.Projects.Ship);
 
         medians["mid"].ShouldBe(new RoleMedian(80, 30));
+    }
+
+    [Test]
+    public async Task Medians_WhenTaskRemoved_ShouldNotCountIt()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            await MeasuredTaskAsync(20);
+        }
+        await MeasuredTaskAsync(500, state: SeedIds.States.Ship.TaskRemoved);
+
+        var medians = await _actuals.MediansAsync(SeedIds.Projects.Ship);
+
+        medians["mid"].ShouldBe(new RoleMedian(20, 10));
     }
 }

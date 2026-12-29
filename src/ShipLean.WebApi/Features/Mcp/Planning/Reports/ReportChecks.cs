@@ -81,12 +81,10 @@ internal static partial class ReportChecks
         CheckContextNumber(compactions, "compactions");
         if (usedK is not { } used)
         {
-            if (startK is null && compactions is null)
-            {
-                return null;
-            }
-            var orphaned = startK is null ? "compactions" : "context_start_k";
-            throw ApiException.Validation($"{orphaned} needs context_used_k.", orphaned);
+            CheckNeedsUsed(startK is not null, "context_start_k");
+            CheckNeedsUsed(compactions is not null, "compactions");
+            CheckNeedsUsed(measured, "context_measured");
+            return null;
         }
         if (startK > used)
         {
@@ -95,11 +93,22 @@ internal static partial class ReportChecks
         return new ContextReport(used, startK, measured, compactions);
     }
 
+    private static void CheckNeedsUsed(bool sent, string field)
+    {
+        if (sent)
+        {
+            throw ApiException.Validation($"{field} needs context_used_k.", field);
+        }
+    }
+
     private static void CheckContextNumber(int? number, string field)
     {
         if (number is < 0 or > MaxContextNumber)
         {
-            throw ApiException.Validation($"{field} must be from 0 to {MaxContextNumber}; you passed {number}.", field);
+            var rule = field == "compactions"
+                ? $"{field} must be from 0 to {MaxContextNumber}"
+                : $"{field} is in thousands of tokens (so 140000 tokens is 140), from 0 to {MaxContextNumber}";
+            throw ApiException.Validation($"{rule}; you passed {number}.", field);
         }
     }
 
