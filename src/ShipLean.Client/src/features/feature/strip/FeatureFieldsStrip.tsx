@@ -1,3 +1,5 @@
+import type { TokenEstimateDto } from '@shiplean/core/api/estimates';
+import { formatTokens } from '@shiplean/core/tokens';
 import { EstimateField } from '../../../components/estimate/EstimateField';
 import { routePath } from '../../../routes';
 import { useTouchShell } from '../../../touch/useTouchShell';
@@ -17,8 +19,12 @@ const stripClass = 'flex flex-wrap items-stretch border-b border-edge bg-panel p
 const touchStripClass =
   'flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:grid touch:grid-cols-2 touch:items-stretch touch:gap-px touch:bg-edge touch:p-0 touch:*:min-h-[60px] touch:*:max-w-none touch:*:min-w-0 touch:*:bg-panel touch:*:px-3 touch:*:py-2';
 
-// State, Epic, the Estimate (token projects only, a whole row on a phone), Slug, Started, the stories-and-bugs count with a
-// link to the Feature's task board, and Tags across the full width.
+// What is still open of the Feature, as the server worked it out; a dash when nothing is estimated.
+const leftText = ({ own, childSum, left }: TokenEstimateDto) =>
+  own === null && childSum === null ? '—' : `${formatTokens(left)} tokens`;
+
+// State, Epic, the Estimate and what is Left of it (token projects only, each a whole row on a phone), Slug, Started, the
+// stories-and-bugs count with a link to the Feature's task board, and Tags across the full width.
 export function FeatureFieldsStrip({
   item,
   draft,
@@ -51,14 +57,24 @@ export function FeatureFieldsStrip({
         onChange={(parent) => setField({ parent })}
       />
       {item.tokens ? (
-        <EstimateField
-          tokens={item.tokens}
-          childNoun="stories"
-          childCount={item.children.length}
-          value={draft.estimateTokens}
-          changed={changed.includes('estimateTokens')}
-          onChange={(estimateTokens) => setField({ estimateTokens })}
-        />
+        <>
+          <EstimateField
+            tokens={item.tokens}
+            childNoun="stories"
+            childCount={item.children.length}
+            value={draft.estimateTokens}
+            changed={changed.includes('estimateTokens')}
+            onChange={(estimateTokens) => setField({ estimateTokens })}
+          />
+          <ReadOnlyCell
+            label="Left"
+            field="left"
+            testId={`${ids.strip}-left`}
+            className="touch:col-span-2"
+          >
+            {leftText(item.tokens)}
+          </ReadOnlyCell>
+        </>
       ) : null}
       <SlugField slug={item.slug} />
       <ReadOnlyCell label="Started" field="started" testId={ids.stripStarted}>

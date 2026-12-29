@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
+import { invalidateOtherItems } from '../invalidateOtherItems';
 import { useInvalidateBacklog } from '../useInvalidateBacklog';
 import { createWorkItem, workItemKey } from '../workItemApi';
 
@@ -18,10 +19,12 @@ export function useAddTask(projectId: string, itemKey: string, parent: WorkItemD
         sprintId: null,
         changes: null,
       }),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: () => {
+      if (parent.tokens) void invalidateOtherItems(queryClient, projectId, itemKey);
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: workItemKey(projectId, itemKey) }),
         invalidateBacklog(projectId),
-      ]),
+      ]);
+    },
   });
 }

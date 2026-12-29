@@ -24,6 +24,7 @@ import { workItemTestIds as ids } from '../testIds';
 import { changedFieldNames } from '../touch/changedFieldNames';
 import { SectionChips } from '../touch/SectionChips';
 import { fetchWorkItem, patchWorkItem, workItemHistoryKey, workItemKey } from '../workItemApi';
+import { invalidateOtherItems } from '../invalidateOtherItems';
 import { useInvalidateBacklog } from '../useInvalidateBacklog';
 import { BeforeSaveContext } from './beforeSave';
 import { useBeforeSaveGate } from './beforeSave';
@@ -120,14 +121,7 @@ export function WorkItemForm({
       const itemKey = sent.base.key;
       const projectId = sent.base.projectId;
       void invalidateBacklog(projectId);
-      // Token sums include this item all the way up, so the other item pages (the one under a modal too) are read again.
-      if (sent.base.tokens) {
-        void queryClient.invalidateQueries({
-          queryKey: ['projects', projectId, 'work-items'],
-          // Only the items themselves (workItemKey): what hangs off one (asks, comments, history) has a longer key.
-          predicate: (query) => query.queryKey.length === 4 && query.queryKey[3] !== itemKey,
-        });
-      }
+      if (sent.base.tokens) void invalidateOtherItems(queryClient, projectId, itemKey);
       let fresh: WorkItemDto;
       try {
         fresh = await queryClient.fetchQuery({

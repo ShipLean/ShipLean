@@ -1,5 +1,6 @@
 import type { ChildSummaryDto } from '@shiplean/core/api/workItems';
 import { Avatar } from '../../../components/Avatar';
+import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { selectClass } from '../form/inputClasses';
@@ -8,7 +9,7 @@ import { useProjectStates } from '../workItemApi';
 import { useTaskState } from './useTaskState';
 
 // One child task: its title opens it, its state is a select that saves at once (the task is its own work item), and the
-// assignee is an avatar.
+// assignee is an avatar. In a token project the estimate comes before the state; on a phone it sits above the avatar.
 export function TaskRow({
   task,
   project,
@@ -35,7 +36,9 @@ export function TaskRow({
         projectKey={project.key}
         itemKey={task.key}
         title={task.title}
-        className="min-w-0 flex-1 truncate hover:text-signal hover:underline touch:col-span-3 touch:col-start-2 touch:flex touch:min-h-[var(--touch-target)] touch:items-center touch:break-words touch:whitespace-normal"
+        className={`min-w-0 flex-1 truncate hover:text-signal hover:underline touch:col-start-2 touch:flex touch:min-h-[var(--touch-target)] touch:items-center touch:break-words touch:whitespace-normal ${
+          task.tokens ? 'touch:col-span-2' : 'touch:col-span-3'
+        }`}
       >
         {task.title}
       </ItemLink>
@@ -45,6 +48,11 @@ export function TaskRow({
       >
         {task.key}
       </span>
+      {task.tokens ? (
+        <span className="w-28 shrink-0 text-right touch:col-start-4 touch:row-start-1 touch:flex touch:min-h-[var(--touch-target)] touch:w-auto touch:items-center touch:justify-self-end">
+          <EstimateMark tokens={task.tokens} type={task.type.id} />
+        </span>
+      ) : null}
       <select
         data-testid={ids.taskState}
         aria-label={`State of ${task.key}`}
