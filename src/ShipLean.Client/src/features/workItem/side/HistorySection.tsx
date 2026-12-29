@@ -19,6 +19,10 @@ const TOUCH_HINT = `Every save is one revision, newest first. Velocity and burnd
         from this trail. Decisions and questions aren't fields, so they don't add a revision. Each
         one raised, answered, changed or withdrawn is still a line here, with its D or Q badge.`;
 
+// A token project has no velocity and no story points to speak of.
+const TOKEN_TOUCH_HINT = `Every save is one revision, newest first. Decisions and questions aren't fields, so they don't
+        add a revision. Each one raised, answered, changed or withdrawn is still a line here, with its D or Q badge.`;
+
 const DESKTOP_HINT =
   "Decisions and questions aren't fields, so they don't add a revision. Each one raised, answered, changed or withdrawn is still a line here, with its D or Q badge.";
 
@@ -69,7 +73,7 @@ export function HistorySection({
   // the touch layout keeps the longer hint above the list.
   const hintLine = touch ? (
     <p data-testid={ids.historyHint} className="m-0 text-[length:var(--text-xs)] text-ink-muted">
-      {hint ?? TOUCH_HINT}
+      {hint ?? (item.tokens ? TOKEN_TOUCH_HINT : TOUCH_HINT)}
     </p>
   ) : (
     <p

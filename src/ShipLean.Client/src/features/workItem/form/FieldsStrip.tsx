@@ -1,4 +1,5 @@
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
+import { EstimateField } from '../../../components/estimate/EstimateField';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { workItemTestIds as ids } from '../testIds';
 import { AssigneeField } from './AssigneeField';
@@ -16,7 +17,11 @@ const stripClass = 'flex flex-wrap items-stretch border-b border-edge bg-panel p
 const touchStripClass =
   'flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:grid touch:grid-cols-2 touch:gap-px touch:bg-edge touch:p-0 touch:*:min-h-[60px] touch:*:max-w-none touch:*:min-w-0 touch:*:bg-panel touch:*:px-3 touch:*:py-2';
 
-// State, Assignee, Sprint, Story points, Priority, Parent and Tags across the full width. At 900px and below they are
+// In a token project the Estimate and the Sprint each take a whole row, so no half row is left empty.
+const touchTokenClass =
+  'touch:[&>[data-field=estimateTokens]]:col-span-2 touch:[&>[data-field=sprint]]:col-span-2';
+
+// State, Assignee, Sprint, Story points (the Estimate in a token project), Priority, Parent and Tags across the full width. At 900px and below they are
 // always open as a two-column grid of tiles (SHIP-714 D5); Priority, Parent and Tags take a whole row.
 export function FieldsStrip({
   item,
@@ -31,11 +36,12 @@ export function FieldsStrip({
 }) {
   const { touch } = useTouchShell();
   const isChanged = (field: DraftField) => changed.includes(field);
+  const tokens = item.tokens;
   return (
     <div
       data-testid={ids.fields}
       aria-label="Fields"
-      className={touch ? touchStripClass : stripClass}
+      className={touch ? `${touchStripClass} ${tokens ? touchTokenClass : ''}` : stripClass}
     >
       <StateField
         projectId={item.projectId}
@@ -60,11 +66,22 @@ export function FieldsStrip({
       ) : null}
       {item.type.id === 'bau' ? null : (
         <>
-          <PointsField
-            value={draft.points}
-            changed={isChanged('points')}
-            onChange={(points) => onChange({ points })}
-          />
+          {tokens ? (
+            <EstimateField
+              tokens={tokens}
+              childNoun={item.type.id === 'epic' ? 'items' : 'tasks'}
+              childCount={item.children.length}
+              value={draft.estimateTokens}
+              changed={isChanged('estimateTokens')}
+              onChange={(estimateTokens) => onChange({ estimateTokens })}
+            />
+          ) : (
+            <PointsField
+              value={draft.points}
+              changed={isChanged('points')}
+              onChange={(points) => onChange({ points })}
+            />
+          )}
           <PriorityField
             value={draft.priority}
             changed={isChanged('priority')}

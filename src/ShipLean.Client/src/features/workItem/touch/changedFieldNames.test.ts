@@ -12,3 +12,9 @@ test('changedFieldNames_WhenPriorityAndPointsChanged_ShouldNameBoth', () => {
 test('changedFieldNames_WhenNothingChanged_ShouldBeEmpty', () => {
   expect(changedFieldNames([])).toBe('');
 });
+
+test('changedFieldNames_WhenEstimateChanged_ShouldCallItEstimate', () => {
+  const draft = { ...draftOf(story), estimateTokens: 60_000, priority: story.priority + 1 };
+
+  expect(changedFieldNames(changedFields(draftOf(story), draft))).toBe('Estimate, Priority');
+});
