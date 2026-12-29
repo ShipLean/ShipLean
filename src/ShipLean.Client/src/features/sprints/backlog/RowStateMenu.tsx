@@ -88,7 +88,7 @@ export function RowStateMenu({ item, changer }: { item: WorkItemDto; changer: St
         ref={button}
         type="button"
         data-testid={ids.stateButton}
-        aria-label={`State of ${item.key}${lock ? `, ${stateLockChipText(lock)}` : ''}`}
+        aria-label={`State of ${item.key}${lock ? `: ${item.state.name}, ${stateLockChipText(lock)}` : ''}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={changer.busy}

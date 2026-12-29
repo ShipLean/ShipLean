@@ -797,7 +797,7 @@ test('SprintBacklog_WhenAStoryIsLocked_ShouldLockItsStateMenu', async ({ mount, 
 
   await expect(row.getByTestId(backlogTestIds.rowLock)).toHaveAccessibleName('Claude is working');
   await expect(row.getByTestId(componentTestIds.stateLockIcon)).toBeVisible();
-  await expect(button).toHaveAccessibleName('State of SHIP-141, Claude is working');
+  await expect(button).toHaveAccessibleName('State of SHIP-141: Active, Claude is working');
   // The lock stands where the caret was.
   await expect(button).not.toContainText('▾');
   await expect(
