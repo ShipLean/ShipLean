@@ -63,7 +63,8 @@ internal class CursorLeaderTests : CursorWatchFixture
         });
         await using var database = await OpenDatabaseAsync();
 
-        // A pass while the query cannot run: its failure is logged and nothing is dropped.
+        // A pass while the query cannot run: its failure is logged and nothing is dropped. before is null when another query has
+        // used the last pass's pooled connection since; then the first pass seen is a new one.
         var before = await LastPassAsync();
         await Dapper.SqlMapper.ExecuteAsync(database, "ALTER TABLE agent_connection RENAME COLUMN type TO type_blip");
         try
@@ -71,7 +72,7 @@ internal class CursorLeaderTests : CursorWatchFixture
             await UntilAsync(async () =>
             {
                 Doubles.Clock.Advance(CursorRunWatcher.PassEvery);
-                return await LastPassAsync() > before;
+                return await LastPassAsync() is { } pass && (before is null || pass > before);
             });
         }
         finally

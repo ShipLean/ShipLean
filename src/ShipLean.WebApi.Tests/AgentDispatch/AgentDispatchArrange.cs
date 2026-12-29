@@ -108,7 +108,7 @@ internal sealed class AgentDispatchArrange
         => [.. await database.QueryAsync<DeliveryRow>(
             """
             SELECT d.id, d.session_id AS sessionId, d.seq, d.action, d.body::text AS body, d.status, d.attempts
-            FROM agent_delivery d JOIN agent_session s ON s.id = d.session_id WHERE s.work_item_id = @workItemId ORDER BY d.created_at, d.seq
+            FROM agent_delivery d JOIN agent_session s ON s.id = d.session_id WHERE s.work_item_id = @workItemId ORDER BY s.created_at, d.seq
             """,
             new { workItemId })];
 
