@@ -26,6 +26,7 @@ public static class ShellTestIds
     public const string UserMenuEmail = "shell-user-menu-email";
     public const string UserMenuProfile = "shell-user-menu-profile";
     public const string UserMenuInstance = "shell-user-menu-instance";
+    public const string UserMenuReplayTour = "shell-user-menu-replay-tour";
     public const string UserMenuSignOut = "shell-user-menu-sign-out";
     public const string Picker = "shell-picker";
     public const string PickerSearch = "shell-picker-search";

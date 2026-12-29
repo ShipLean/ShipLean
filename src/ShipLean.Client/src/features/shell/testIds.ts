@@ -23,6 +23,7 @@ export const shellTestIds = {
   userMenuEmail: 'shell-user-menu-email',
   userMenuProfile: 'shell-user-menu-profile',
   userMenuInstance: 'shell-user-menu-instance',
+  userMenuReplayTour: 'shell-user-menu-replay-tour',
   userMenuSignOut: 'shell-user-menu-sign-out',
   picker: 'shell-picker',
   pickerSearch: 'shell-picker-search',
