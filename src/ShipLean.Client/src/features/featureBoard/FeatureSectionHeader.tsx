@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { FeatureBoardSectionDto } from '@shiplean/core/api/views';
+import { EstimateTotal } from '../../components/estimate/EstimateTotal';
 import { StateDot } from '../../components/StateDot';
 import { TypeIcon } from '../../components/TypeIcon';
 import { routePath } from '../../routes';
@@ -158,7 +159,13 @@ export function FeatureSectionHeader({
         </span>
       </span>
       <span data-testid={ids.sectionPoints} className="text-[length:var(--text-xs)] text-ink-muted">
-        {section.pointsClosed ?? 0}/{section.pointsTotal ?? 0} pts
+        {section.tokens != null ? (
+          <>
+            <EstimateTotal tokens={section.tokens} show="total" /> tokens
+          </>
+        ) : (
+          `${section.pointsClosed ?? 0}/${section.pointsTotal ?? 0} pts`
+        )}
       </span>
       <span className="flex-1" />
       {direct ? null : (

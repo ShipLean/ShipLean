@@ -8,4 +8,5 @@ internal sealed record ReadyItem(
     [property: JsonPropertyName("type")] string Type,
     [property: JsonPropertyName("state")] string State,
     [property: JsonPropertyName("points")] decimal? Points,
-    [property: JsonPropertyName("open_url")] string OpenUrl);
+    [property: JsonPropertyName("open_url")] string OpenUrl,
+    [property: JsonPropertyName("estimate")] McpEstimate? Estimate);

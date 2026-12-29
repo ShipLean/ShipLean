@@ -11,4 +11,5 @@ public sealed record RefineResult(
     [property: JsonPropertyName("changed")] IReadOnlyList<string> Changed,
     [property: JsonPropertyName("notices")] IReadOnlyList<string> Notices,
     [property: JsonPropertyName("note_added")] bool? NoteAdded,
-    [property: JsonPropertyName("note_error")] string? NoteError) : McpResult(Project, OpenUrl);
+    [property: JsonPropertyName("note_error")] string? NoteError,
+    [property: JsonPropertyName("estimate")] McpEstimate? Estimate) : McpResult(Project, OpenUrl);
