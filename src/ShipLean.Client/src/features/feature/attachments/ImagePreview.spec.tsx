@@ -20,7 +20,7 @@ const picture = (name: string, width: number, height: number): AttachmentDto => 
   replacedCount: 0,
   agentName: null,
   via: null,
-  youtube: null,
+  youTube: null,
   screenMockup: false,
   design: false,
 });

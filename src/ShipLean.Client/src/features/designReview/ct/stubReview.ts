@@ -432,7 +432,7 @@ export async function stubReview(
         replacedCount: 0,
         agentName: null,
         via: null,
-        youtube: null,
+        youTube: null,
         screenMockup: false,
         design,
       }),

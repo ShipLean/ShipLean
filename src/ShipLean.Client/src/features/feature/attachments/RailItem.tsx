@@ -138,10 +138,10 @@ export function RailItem({
       >
         ✕
       </button>
-      {attachment.youtube && (
+      {attachment.youTube && (
         <div className="basis-full px-2">
           <AttachmentYouTube
-            youtube={attachment.youtube}
+            youtube={attachment.youTube}
             retrying={retryingYouTube}
             onRetry={onRetryYouTube}
           />

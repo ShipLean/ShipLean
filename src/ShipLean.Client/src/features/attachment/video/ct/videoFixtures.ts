@@ -15,7 +15,7 @@ const attachment: AttachmentDto = {
   replacedCount: 0,
   agentName: null,
   via: null,
-  youtube: null,
+  youTube: null,
   screenMockup: false,
   design: false,
 };
