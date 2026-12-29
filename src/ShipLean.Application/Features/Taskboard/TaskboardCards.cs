@@ -6,6 +6,7 @@ using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Views;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 using ShipLean.Core;
 
@@ -13,13 +14,13 @@ namespace ShipLean.Application.Features.Taskboard;
 
 // Turns tree rows into the cards of the Taskboard: tag colours, the first matching style rule and the extra fields, all from the Taskboard's own settings.
 [RegisterPerRequest]
-public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluator criteria, TimeProvider time, IViewerZone viewerZone)
+public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluator criteria, TimeProvider time, IViewerZone viewerZone, ITokenEstimates estimates)
 {
     // Fields a card shows on its own lines; an extra field naming one of these is left out.
     private static readonly HashSet<string> OnTheCard = [FieldIds.State, FieldIds.Parent, FieldIds.Assignee, FieldIds.Points, FieldIds.Tags];
 
     public async Task<IReadOnlyDictionary<Guid, CardDto>> BuildAsync(
-        IReadOnlyList<StackRowDto> rows, IReadOnlyList<WorkTreeRollupDto> rollups, BoardSettingsJson settings, CancellationToken cancellationToken)
+        Guid projectId, IReadOnlyList<StackRowDto> rows, IReadOnlyList<WorkTreeRollupDto> rollups, BoardSettingsJson settings, CancellationToken cancellationToken)
     {
         if (rows.Count == 0)
         {
@@ -27,16 +28,18 @@ public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluat
         }
 
         var ids = rows.Select(row => row.Id).ToArray();
+        // Read first, so that no connection is held while it opens its own.
+        var tokens = await estimates.ForAsync(projectId, ids, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var styles = await StylesAsync(connection, ids, settings.StyleRules, cancellationToken);
         var wantsExtras = settings.CardFields.Any(field => field.ExtraFields.Count > 0);
         var extras = wantsExtras ? await ExtrasAsync(connection, ids, cancellationToken) : new Dictionary<Guid, TaskboardCardExtras>();
-        return rows.ToDictionary(row => row.Id, row => Card(row, rollups, settings, styles, extras));
+        return rows.ToDictionary(row => row.Id, row => Card(row, rollups, settings, styles, extras, tokens?[row.Id]));
     }
 
     private CardDto Card(
         StackRowDto row, IReadOnlyList<WorkTreeRollupDto> rollups, BoardSettingsJson settings,
-        Dictionary<Guid, string> styles, Dictionary<Guid, TaskboardCardExtras> extras)
+        Dictionary<Guid, string> styles, Dictionary<Guid, TaskboardCardExtras> extras, TokenEstimateDto? tokens)
     {
         var tags = row.Tags.Select(tag => new CardTagDto(tag, settings.TagColours.FirstOrDefault(c => string.Equals(c.Tag, tag, StringComparison.OrdinalIgnoreCase))?.Colour)).ToList();
         var counts = rollups.Where(r => r.ParentId == row.Id).Select(RollupCountDto.From).ToList();
@@ -46,7 +49,7 @@ public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluat
             .OfType<CardFieldDto>()
             .Where(field => field.Text is not null || setting!.ShowEmptyFields)
             .ToList();
-        return new CardDto(row.Id, row.Key, row.Type, row.Title, row.State, row.Assignee, row.Points, null, false, row.Parent, tags, counts, false, styles.GetValueOrDefault(row.Id), extra, row.Revision, null);
+        return new CardDto(row.Id, row.Key, row.Type, row.Title, row.State, row.Assignee, tokens is null ? row.Points : null, null, false, row.Parent, tags, counts, false, styles.GetValueOrDefault(row.Id), extra, row.Revision, null, tokens);
     }
 
     // Null for a field the card's type doesn't have (or one that isn't a card field).
