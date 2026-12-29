@@ -234,6 +234,17 @@ A video that isn't a sprint demo, such as research findings or a walkthrough, go
 
 Like the demo's forward, this has run against the fake and the stub only, not Google.
 
+### Taking a video down
+
+YouTube can't swap a video's file. To replace one, publish the new video, then delete the old one with the MCP tool `delete_video` ([mcp.md](mcp.md)).
+
+- A project admin asks their agent. It passes the item's `key` and, when the item has more than one published video, `video`: the YouTube link or id, or the file name.
+- It reaches only videos ShipLean published from that item: `publish_video` videos, sprint demos (by the demo's own item) and the older video of a remade demo.
+- It previews first and deletes nothing. A delete can't be undone: the video's views, comments and link are lost. The MP4 on the item is not touched.
+- Applied with the preview's `plan`, it deletes the video on YouTube and records when, who and which agent. A video already deleted in YouTube Studio is recorded the same way.
+- If YouTube refuses or can't be reached, the video stays recorded as published and the call can be run again.
+- A video published to a channel that isn't connected now is refused. Connect that channel again, or use YouTube Studio.
+
 ### Disconnecting
 
 **Disconnect** revokes the token at Google first, then always archives the channel and clears the token. If Google doesn't confirm the revocation, the channel is still disconnected, because ShipLean would have no token to try again with, and the panel tells the person to remove ShipLean's access in their Google account. Already published videos stay on YouTube.
@@ -252,6 +263,7 @@ Joel runs this once. Nothing on the host that built this feature has proved the 
 
 ## Not proven yet
 
+- `delete_video` has run against the fake and the stub, not Google. A demo remade before this release left no record, so its old video has to be deleted in YouTube Studio.
 - The YouTube check, the forward (of demos and of `publish_video` videos, with their tags, category, language, thumbnail and playlist) and the disconnect have been run against a fake and a stub of Google's API, never Google. A stub that behaves as the code expects proves nothing about how Google behaves.
 - Whether Google ever shows a forced account setting in `privacyStatus` is unknown. Until the spike, the refusal is exercised by the fake only.
 - Whether revoking the earlier token on a second connection from the same Google account ends the new one (step 5).
