@@ -54,6 +54,26 @@ test('AutomationsPane_WhenOpenedOnAPhone_ShouldChooseInASheet', async ({ mount, 
   expect(puts[0].settings.transitions[0].froms).toEqual([toRef(story.new), toRef(story.idea)]);
 });
 
+test('FromStatesPicker_WhenShownOnAPhone_ShouldLookLikeTheFieldsBesideIt', async ({
+  mount,
+  page,
+}) => {
+  await stubBoard(
+    page,
+    automationsBoard('stories', [severalFroms('t1', [story.new], story.active)]),
+  );
+  await mount(dialog);
+
+  const fontSize = (id: string) =>
+    page.getByTestId(id).evaluate((element) => getComputedStyle(element).fontSize);
+  const size = await fontSize(ids.transitionAddType);
+  expect(await fontSize(ids.transitionAddTo)).toBe(size);
+  await expect.poll(() => fontSize(ids.transitionAddFrom)).toBe(size);
+  // A drawn chevron, as a select has, not a text triangle.
+  const caret = page.getByTestId(ids.transitionAddFromCaret);
+  await expect.poll(() => caret.evaluate((element) => element.tagName)).toBe('svg');
+});
+
 const manyStates = storyStates(Array.from({ length: 13 }, (_, index) => `State ${index}`));
 
 test('FromStatesPicker_WhenATickIsRefusedInALongSheet_ShouldShowWhyInView', async ({

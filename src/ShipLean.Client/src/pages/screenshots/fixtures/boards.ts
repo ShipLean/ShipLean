@@ -580,13 +580,13 @@ export function lockedStoriesBoard(): BoardViewDto {
     ],
     'col-prog': [
       lockedStory(141, 'Pay with saved card', 5, { assignee: ref(PEOPLE.priya) }),
+      lockedStory(158, 'Gift card balance check', 3, { assignee: ref(PEOPLE.mei) }),
+      lockedStory(144, 'Address autocomplete', 3),
       lockedStory(153, 'Voucher total is off by a cent', 2, {
         type: BUG,
         assignee: ref(PEOPLE.mei),
         styleRuleId: 'rule-blocked',
       }),
-      lockedStory(144, 'Address autocomplete', 3),
-      lockedStory(158, 'Gift card balance check', 3, { assignee: ref(PEOPLE.mei) }),
     ],
     'col-done': [lockedStory(140, 'Guest checkout', 3, { assignee: ref(PEOPLE.mei) })],
   };

@@ -88,6 +88,29 @@ test('ItemPage_WhenLockedAndTheStripIsFull_ShouldShowTheWholeStateName', async (
   }
 });
 
+test('ItemPage_WhenLocked_ShouldLeaveTheSameRoomEachSideInTheStateButton', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, locked);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
+  const button = screen.getByTestId(ids.stateButton);
+  const icon = button.getByTestId(componentTestIds.stateLockIcon);
+  await expect(icon).toBeVisible();
+
+  const box = (await button.boundingBox())!;
+  const dot = (await button.getByTestId(componentTestIds.stateDot).boundingBox())!;
+  const lockIcon = (await icon.boundingBox())!;
+  const left = dot.x - box.x;
+  const right = box.x + box.width - (lockIcon.x + lockIcon.width);
+  expect(Math.abs(left - right), `${left}px left, ${right}px right`).toBeLessThanOrEqual(0.5);
+  const spare = await button.evaluate(
+    (b) =>
+      b.closest('[data-field]')!.getBoundingClientRect().right - b.getBoundingClientRect().right,
+  );
+  expect(spare, 'runs into the next cell').toBeGreaterThanOrEqual(0);
+});
+
 test('ItemPage_WhenLocked_ShouldStillSaveTheTitle', async ({ mount, page }) => {
   const api = await stubApi(page, locked);
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);

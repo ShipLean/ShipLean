@@ -278,7 +278,7 @@ export function FromStatesPicker({
           aria-haspopup="dialog"
           aria-expanded={open}
           disabled={disabled}
-          className={`flex min-h-7 w-full items-center gap-1.5 rounded-control border border-edge bg-panel px-2 py-0.5 text-left text-[length:var(--text-sm)] text-ink focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-signal disabled:opacity-50 touch:min-h-[var(--touch-target)] ${open ? 'outline-2 -outline-offset-1 outline-signal' : ''}`}
+          className={`flex min-h-7 w-full items-center gap-1.5 rounded-control border border-edge bg-panel px-2 py-0.5 text-left text-[length:var(--text-sm)] text-ink focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-signal disabled:opacity-50 touch:min-h-[var(--touch-target)] touch:text-[length:var(--text-input-touch)] ${open ? 'outline-2 -outline-offset-1 outline-signal' : ''}`}
           onClick={toggle}
         >
           {chosen.length === 0 ? (
@@ -286,7 +286,24 @@ export function FromStatesPicker({
           ) : (
             <FittingChips chosen={chosen} />
           )}
-          <span aria-hidden="true">▾</span>
+          {touch ? (
+            // The Type and To fields beside it are native selects on a phone, which draw a chevron.
+            <svg
+              aria-hidden="true"
+              data-testid={ids.transitionAddFromCaret}
+              className="flex-none"
+              width="10"
+              height="6"
+              viewBox="0 0 10 6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <path d="M1 1l4 4 4-4" />
+            </svg>
+          ) : (
+            <span aria-hidden="true">▾</span>
+          )}
         </button>
       )}
       {menuOpen ? (

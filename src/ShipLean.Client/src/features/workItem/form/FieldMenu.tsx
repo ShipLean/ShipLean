@@ -8,12 +8,13 @@ export const fieldButtonClass =
 
 // How the button looks above 900px: `control` is the bordered box (the default), `cell` a field strip value with no
 // border until hover or open (work-item.html .fbtn), `icon` a 22px borderless icon with no caret (shiplean.css .ib).
+// A `cell` starts 6px left of its cell's text, so its width may be 6px more than the cell's: the room each side is equal.
 // At 900px and below every look is the bordered control, so the phone layout does not change.
 export type FieldMenuLook = 'control' | 'cell' | 'icon';
 
 const lookClass: Record<FieldMenuLook, string> = {
   control: fieldButtonClass,
-  cell: '-ml-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-control border border-transparent bg-transparent px-1.5 text-[length:var(--text-sm)] whitespace-nowrap text-ink hover:border-edge hover:bg-panel focus-visible:outline-2 focus-visible:outline-signal aria-expanded:border-edge aria-expanded:bg-panel',
+  cell: '-ml-1.5 inline-flex h-7 max-w-[calc(100%+6px)] items-center gap-1.5 rounded-control border border-transparent bg-transparent px-1.5 text-[length:var(--text-sm)] whitespace-nowrap text-ink hover:border-edge hover:bg-panel focus-visible:outline-2 focus-visible:outline-signal aria-expanded:border-edge aria-expanded:bg-panel',
   icon: 'inline-grid size-[22px] place-items-center rounded-control border-0 bg-transparent p-0 text-[length:var(--text-xs)] text-ink-muted hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-signal',
 };
 

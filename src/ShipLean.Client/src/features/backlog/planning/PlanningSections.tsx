@@ -107,7 +107,8 @@ export function PlanningSections({
             {COLUMNS.map((column) => (
               <th
                 key={column}
-                className={`px-2 font-semibold ${numeric.includes(column) ? 'text-right' : ''}`}
+                // The list's width, so a locked row's state does not push the other columns about.
+                className={`px-2 font-semibold ${numeric.includes(column) ? 'text-right' : ''} ${column === 'state' ? 'w-[137px]' : ''}`}
               >
                 {BACKLOG_COLUMNS.find((c) => c.id === column)?.label}
               </th>
