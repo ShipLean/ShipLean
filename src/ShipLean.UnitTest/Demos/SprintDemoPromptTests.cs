@@ -308,6 +308,32 @@ public class SprintDemoPromptTests
             "If the analytics outcome is `unreachable`, the comment starts with `The analytics could not be read: ` and the last error, with no link, id or token in it.");
     }
 
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenALaterReadForOneMeasureFails_ShouldSayNotReadAndKeepTheOutcome(string channel)
+    {
+        Section(ChannelSource(channel), "## 3. Be honest", "## 4. ").ShouldContain(
+            "If the first read worked and a later read for one measure fails, that measure's slide shows the stated measure and \"not read\", "
+            + "the outcome stays `read`, and your closing comment names the measure.");
+        Block($"sprint-demo-return-{channel}.md").ShouldContain("If the outcome is `read` but a later read for one measure failed, name that measure and say it was not read.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAReadMayNotBeRun_ShouldCountItAsUnreachable(string channel)
+    {
+        Section(ChannelSource(channel), "**Check the analytics first**", "{{environment_block}}").ShouldContain(
+            "A read you may not run (a command you are not allowed, or one with a variable) counts as `unreachable`, with the command's name as the reason.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAnalyticsAreNotSetUp_ShouldCheckTheIntroAndTheMeasureSlides(string channel)
+    {
+        Section(ChannelSource(channel), "## 12. ", "## 13. ").ShouldContain(
+            "When it is `notSetUp`, the intro says so once and no measure slide has a result line.");
+    }
+
     // The text from one marker up to the next one after it.
     private static string Section(string source, string from, string to)
     {
@@ -1179,8 +1205,8 @@ public class SprintDemoPromptTests
     // C4: the handover channel (the create_sprint_demo MCP tool) renders exactly the text it rendered before the channels existed. The goldens
     // were rendered from the template before the tools and return blocks moved out of it.
     // The handover goldens were regenerated for the demo image (SHIP-2277 C3, D4): the tools, start and level parts now offer the image first when Docker
-    // is there, and keep the install text as the Without Docker branch. The session goldens were untouched.
-    // All six goldens were regenerated for the analytics check and its three outcomes (SHIP-2990).
+    // is there, and keep the install text as the Without Docker branch.
+    // Later, the handover and session goldens were all regenerated for the analytics check and its three outcomes (SHIP-2990).
     [TestCase("environment")]
     [TestCase("no-environment")]
     [TestCase("project-logo")]

@@ -74,7 +74,7 @@ Narrate the why and the stated measure. A Feature with no `why` gets the sentenc
 
 **Measure results only from the analytics.** If step 5 gives a way to read the project's analytics, read the events the measure names and show what they say: always over time (per day or week since the work shipped) and against something to compare with (the same events before it shipped, or the page or feature next to it), never a bare count. Show the numbers on a small chart slide and give the date range. The check in step 5 gives one of three outcomes, and this rule wins over any other wording in the environment steps:
 
-- **`read`:** the analytics answered. Show the numbers. If they hold no matching events, say "no results yet" in one sentence and never guess.
+- **`read`:** the analytics answered. Show the numbers. If they hold no matching events, say "no results yet" in one sentence and never guess. If the first read worked and a later read for one measure fails, that measure's slide shows the stated measure and "not read", the outcome stays `read`, and your closing comment names the measure.
 - **`unreachable`:** every try failed. The intro says once, "We could not read the analytics for this demo." Each Feature's measure slide shows the stated measure and the words "not read". Never say "no results yet".
 - **`notSetUp`:** the environment steps give no way to read them. The intro says once, "This project has no analytics set up for demos." Each measure slide shows the stated measure only, with no result line.
 
@@ -94,7 +94,7 @@ The retro is summarised once, for the whole sprint, in Also this sprint, never F
 
 ## 5. Environment
 
-**Check the analytics first**, before you start a copy or write any narration. If the steps below give a way to read the analytics, make the first read now. Add `--fail-with-body --retry 4 --retry-delay 15 --retry-all-errors --retry-connrefused -m 10` to the `curl` they give, in place of any `-f`, `--fail` or `-m` it has. If the first read takes more than one call, use these flags on each, one call per command. Any answer that isn't 2xx is a failed try. Decide the outcome once, `read`, `unreachable` or `notSetUp` (step 3), and don't try again later. When it is `unreachable`, keep the last error for your closing comment, carry on and make the video.
+**Check the analytics first**, before you start a copy or write any narration. If the steps below give a way to read the analytics, make the first read now. Add `--fail-with-body --retry 4 --retry-delay 15 --retry-all-errors --retry-connrefused -m 10` to the `curl` they give, in place of any `-f`, `--fail` or `-m` it has. If the first read takes more than one call, use these flags on each, one call per command. Any answer that isn't 2xx is a failed try. A read you may not run (a command you are not allowed, or one with a variable) counts as `unreachable`, with the command's name as the reason. Decide the outcome once, `read`, `unreachable` or `notSetUp` (step 3), and don't try again later. When it is `unreachable`, keep the last error for your closing comment, carry on and make the video.
 
 No way to start a local instance is recorded for this project. Build the demo from slides alone, and say so in the intro and in your closing comment.
 
@@ -322,7 +322,7 @@ Write `chapters.json` with the same chapters:
 ## 12. Check before you upload
 
 - The duration of `demo.mp4` matches `durationSeconds`.
-- `analytics` in `chapters.json` matches what the video says. When it is `unreachable`, the intro says so once, every measure slide says "not read", and "no results yet" appears nowhere.
+- `analytics` in `chapters.json` matches what the video says. When it is `unreachable`, the intro says so once, every measure slide says "not read", and "no results yet" appears nowhere. When it is `notSetUp`, the intro says so once and no measure slide has a result line.
 - Extract a frame per chapter and look at it: `ffmpeg -hide_banner -v error -y -ss SECONDS -i demo.mp4 -frames:v 1 frame-N.png`. The logo is on each, bottom right.
 - No segment overran: no narration is cut, and no screen moves during a handover.
 - Every mobile clip and screenshot is at phone size inside the phone frame, never a desktop or tablet window.
@@ -350,7 +350,7 @@ The link is valid until 2026-11-05 09:30 UTC and works once. On a 400 answer, fi
 
 The upload link is used only inside that `curl` command. **Never write the upload link, or any part of its query or token, in the messages you write as you work or in your final response**, not even when the upload fails: call it "the upload link". The same goes for the logo link.
 
-Finish with your closing comment as your final response: agent-relay posts your final response as a comment on `BAU-7`. If the analytics outcome is `unreachable`, the comment starts with `The analytics could not be read: ` and the last error, with no link, id or token in it. Give the duration, the size, anything you left out, and any logo fallback reason from step 10. If you had no way to start a local instance, say so there as well. You need no other tool for it, and you don't commit, push or open a pull request.
+Finish with your closing comment as your final response: agent-relay posts your final response as a comment on `BAU-7`. If the analytics outcome is `unreachable`, the comment starts with `The analytics could not be read: ` and the last error, with no link, id or token in it. If the outcome is `read` but a later read for one measure failed, name that measure and say it was not read. Give the duration, the size, anything you left out, and any logo fallback reason from step 10. If you had no way to start a local instance, say so there as well. You need no other tool for it, and you don't commit, push or open a pull request.
 
 **Then end your run.** The Demo tab shows the demo as Ready only once your session has ended; while it is open the tab reads Working. Do nothing after the closing comment: no second upload, no other work, no waiting for an answer.
 
