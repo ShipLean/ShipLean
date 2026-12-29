@@ -29,6 +29,12 @@ internal static class ExecutionSplit
             }
 
             var end = span.End < stop ? span.End : stop;
+            if (end == at)
+            {
+                // A first task that started and ended at the same instant is still the one before the next pause.
+                before ??= span.Task;
+            }
+
             if (end > at)
             {
                 building += end - at;
@@ -53,18 +59,19 @@ internal static class ExecutionSplit
         var split = new TimelineSplitDto(Span(building), Span(merging), Span(between), Span(leftOpen));
         return (split, building, gaps);
 
-        // Counts the gap up to its last merge as waiting for merge and returns what is left of it.
+        // Counts the gap up to its last merge as waiting for merge and returns what is left of it. Each time something merged ends a
+        // gap of its own, so a long wait names the pull request it was for and not one that merged just after.
         TimeSpan AfterMerge(DateTimeOffset from, DateTimeOffset to, string? after)
         {
-            var merge = merges.Where(merge => merge.At > from && merge.At <= to).MaxBy(merge => merge.At);
-            if (merge is null)
+            var reached = from;
+            foreach (var merge in merges.Where(merge => merge.At > from && merge.At <= to).OrderBy(merge => merge.At).DistinctBy(merge => merge.At))
             {
-                return to - from;
+                gaps.Add(new ExecutionGap(FeatureDelayKind.WaitingForMerge, reached, merge.At, merge, before, after));
+                reached = merge.At;
             }
 
-            gaps.Add(new ExecutionGap(FeatureDelayKind.WaitingForMerge, from, merge.At, merge, before, after));
-            merging += merge.At - from;
-            return to - merge.At;
+            merging += reached - from;
+            return to - reached;
         }
 
         // The end of a gap that nothing merged in: the last rest of it, up to to.
