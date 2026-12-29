@@ -279,7 +279,22 @@ public class PublishedVideosTests : ApiFixture
         var refused = await Should.ThrowAsync<ApiException>(async () => await PickAsync(arranged.ItemId, null));
 
         refused.Code.ShouldBe(ApiErrorCodes.Conflict);
-        refused.Message.ShouldContain("another YouTube channel");
+        refused.Message.ShouldBe("ShipLean can't tell which YouTube channel the video was published to. Use YouTube Studio.");
+    }
+
+    [Test]
+    public async Task Pick_WhenTheChannelIsNotConnectedYet_ShouldBeConflict()
+    {
+        var arranged = await ArrangeAsync();
+        await using var database = await OpenDatabaseAsync();
+        await PublishedVideoRows.InsertItemVideoAsync(database, arranged.ItemId, youTubeVideoId: NewId(), publishedAt: Earlier);
+        // A connected channel whose visibility check later failed goes back to pending.
+        await database.ExecuteAsync("UPDATE project_youtube_channel SET status = 'pending' WHERE project_id = @ProjectId", new { arranged.ProjectId });
+
+        var refused = await Should.ThrowAsync<ApiException>(async () => await PickAsync(arranged.ItemId, null));
+
+        refused.Code.ShouldBe(ApiErrorCodes.Conflict);
+        refused.Message.ShouldContain("\"First channel\"");
     }
 
     [Test]

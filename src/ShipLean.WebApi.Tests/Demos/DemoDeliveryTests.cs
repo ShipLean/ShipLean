@@ -372,6 +372,52 @@ public class DemoDeliveryTests : ApiFixture
             new { id = demo.SprintId })).ShouldBeTrue();
     }
 
+    // A delete holds the sprint row while the delivery runs, so the copy has to wait for it and take what it committed.
+    [Test]
+    public async Task Deliver_WhenTheDemoIsBeingDeletedFromYouTube_ShouldWaitAndKeepTheDeletion()
+    {
+        var demo = await ArrangeAsync();
+        var videoId = $"racing-{demo.SprintId:N}";
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync(
+            """
+            UPDATE sprint SET demo_youtube_state = 'published', demo_youtube_video_id = @videoId, demo_youtube_privacy = 'public',
+                demo_youtube_attempted_at = @OldPublishedAt WHERE id = @id
+            """, new { id = demo.SprintId, videoId, OldPublishedAt });
+        await using var deleting = await OpenDatabaseAsync();
+        await using var deletion = await deleting.BeginTransactionAsync();
+        await deleting.ExecuteAsync(
+            """
+            UPDATE sprint SET demo_youtube_state = 'deleted', demo_youtube_deleted_at = @OldDeletedAt, demo_youtube_deleted_by = @user,
+                demo_youtube_deleted_agent = 'Claude Code' WHERE id = @id
+            """, new { id = demo.SprintId, OldDeletedAt, user = SeedIds.Users.Priya }, deletion);
+
+        var delivering = DeliverAsync(demo);
+        await WaitUntilBlockedByAsync(database, deleting.ProcessID, delivering);
+        await deletion.CommitAsync();
+        await delivering;
+
+        (await ReplacedAsync(demo.SprintId)).ShouldBe(
+            [new Replaced(demo.SprintId, demo.ItemId, videoId, "public", "deleted", OldPublishedAt, OldDeletedAt, SeedIds.Users.Priya, "Claude Code")]);
+    }
+
+    // Returns once some backend waits on a lock the holder has. Throws if the work finishes without waiting, or after the limit.
+    private static async Task WaitUntilBlockedByAsync(NpgsqlConnection observer, int holder, Task work)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var blocked = new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND @holder = ANY(pg_blocking_pids(pid)))",
+            new { holder }, cancellationToken: limit.Token);
+        while (!await observer.ExecuteScalarAsync<bool>(blocked))
+        {
+            if (work.IsCompleted)
+            {
+                await work;
+                throw new InvalidOperationException("The work finished without waiting on the holder's lock.");
+            }
+        }
+    }
+
     [TestCase("none", null)]
     [TestCase("pending", null)]
     [TestCase("failed", "half-sent")]

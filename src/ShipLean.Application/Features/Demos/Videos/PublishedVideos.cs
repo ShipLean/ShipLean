@@ -91,8 +91,9 @@ public sealed class PublishedVideos(NpgsqlDataSource dataSource) : IPublishedVid
         var picked = named[0];
         if (!picked.OnConnectedChannel)
         {
-            var channel = picked.ChannelTitle is null ? "another YouTube channel" : $"the YouTube channel \"{picked.ChannelTitle}\"";
-            throw ApiException.Conflict($"The video was published to {channel}, which isn't connected now. Connect that channel again or use YouTube Studio.");
+            throw ApiException.Conflict(picked.ChannelTitle is null
+                ? "ShipLean can't tell which YouTube channel the video was published to. Use YouTube Studio."
+                : $"The video was published to the YouTube channel \"{picked.ChannelTitle}\", which isn't connected now. Connect that channel again or use YouTube Studio.");
         }
 
         return picked;
