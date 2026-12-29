@@ -14,6 +14,9 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
     // Thrown by DeleteAsync when set; the video then stays in the fake.
     public Exception? DeleteThrows { get; set; }
 
+    // Thrown by SetPrivacyAsync when set; the video's visibility then stays as it was.
+    public Exception? SetPrivacyThrows { get; set; }
+
     public string AuthorizationUrl(YouTubeClientSettings client, string redirectUri, string state) => Inner.AuthorizationUrl(client, redirectUri, state);
 
     public Task<YouTubeTokens> ExchangeCodeAsync(YouTubeClientSettings client, string code, string redirectUri, CancellationToken cancellationToken)
@@ -33,6 +36,11 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
 
     public Task DeleteAsync(string accessToken, string videoId, CancellationToken cancellationToken)
         => DeleteThrows is { } failure ? Task.FromException(failure) : Inner.DeleteAsync(accessToken, videoId, cancellationToken);
+
+    public Task<YouTubeVisibility> SetPrivacyAsync(string accessToken, string videoId, YouTubeVisibility visibility, CancellationToken cancellationToken)
+        => SetPrivacyThrows is { } failure
+            ? Task.FromException<YouTubeVisibility>(failure)
+            : Inner.SetPrivacyAsync(accessToken, videoId, visibility, cancellationToken);
 
     public Task SetThumbnailAsync(string accessToken, string videoId, Stream image, long length, string contentType, CancellationToken cancellationToken)
         => Inner.SetThumbnailAsync(accessToken, videoId, image, length, contentType, cancellationToken);
