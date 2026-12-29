@@ -6,11 +6,12 @@ namespace ShipLean.Application.Features.Demos.Data;
 
 // K7's size rule over the whole sprint: the compact JSON of the data stays within MaxBytes (the instructions carry it twice and stay under 300 KB).
 // Every Feature stays, because the video has one chapter per Feature. Over the budget, each Feature is trimmed in levels, least useful
-// first: its stories' tasks, their criteria, their summaries, its plan's wave timing (waves, waits, Blocked periods), its retro,
+// first: its stories' tasks, their criteria, their summaries, its plan's wave timing, its retro,
 // attachments and pull requests, then its stories (StoriesOmitted says how many), and last Why and Measure. All start fully trimmed (the
 // header: key, title, state, url, goal and plan facts with only the execution of their timing); then level by level, in key order, each
 // Feature is given back one level while the total fits. A Feature that doesn't fit stays where it is and the rest carry on (SHIP-2330:
-// one big Feature no longer leaves every later one without its stories). Then OtherWork and the sprint retro, each whole or empty, only
+// one big Feature no longer leaves every later one without its stories). A Feature's delays are never cut: they are few and short,
+// and the sprint's delay summary counts them. Then OtherWork and the sprint retro, each whole or empty, only
 // when every Feature is whole. Truncated is set whenever the budget cuts anything.
 public static class SprintDemoDataBudget
 {
@@ -86,7 +87,7 @@ public static class SprintDemoDataBudget
                 Summary = level >= 3 ? null : story.Summary,
             }).ToList();
         var plan = level >= 4 && feature.Plan is { Timing: { } timing } facts
-            ? facts with { Timing = timing with { Waves = [], LongestWaits = [], LongestBlocked = [] } }
+            ? facts with { Timing = timing with { Waves = [] } }
             : feature.Plan;
         return feature with
         {

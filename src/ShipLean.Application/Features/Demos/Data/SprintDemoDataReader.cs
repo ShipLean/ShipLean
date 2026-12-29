@@ -4,6 +4,7 @@ using Dapper;
 using Npgsql;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts.Backlog;
+using ShipLean.Contracts.Delays;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Views.Timeline;
@@ -12,7 +13,7 @@ namespace ShipLean.Application.Features.Demos.Data;
 
 // K7: what a sprint demo needs to know, per Feature, so the agent needn't call get_work_item. The SQL is SprintDemoDataSql's and reads no
 // failure log, root cause, comment body or author. Anything cut to a limit sets Truncated.
-public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFeatureReads backlog, IFeatureTimelineReads timelines) : ISprintDemoData
+public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFeatureReads backlog, IFeatureTimelineReads timelines, IFeatureDelays featureDelays) : ISprintDemoData
 {
     internal const int MaxWhyLength = 4096;
     internal const int MaxStoriesPerFeature = 50;
@@ -21,6 +22,9 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
     internal const int MaxTasksPerStory = 30;
     internal const int MaxRetroPointsPerFeature = 40;
     internal const int MaxPointTextLength = 400;
+    internal const int MaxEvidenceLines = 3;
+    internal const int MaxEvidenceSubjectLength = 200;
+    internal const int MaxDelayTextLength = 600;
 
     private static readonly string[] StoryTypes = ["story", "bug"];
     private static readonly string[] Categories = ["wentWell", "wentBadly", "improve", "notInPlan"];
@@ -54,12 +58,24 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
             timings[featureId] = await timelines.ReadUtcAsync(head.ProjectId, featureId, cancellationToken);
         }
 
+        var delays = await featureDelays.ForFeaturesAsync(head.ProjectId, [.. featureRows.Select(row => row.Id)], cancellationToken);
+        var delayLines = await DelaysAsync(connection, head.ProjectId, sprintId, delays, truncation, cancellationToken);
+
         var shown = featureRows.Select(row => row.Id).ToHashSet();
         var features = featureRows.Select(row => Feature(
             row, head.ProjectKey, stories.Where(story => story.FeatureId == row.Id).ToList(), tasks, plan.Where(member => member.FeatureId == row.Id).ToList(),
             reviews.GetValueOrDefault(row.Id), timings.GetValueOrDefault(row.Id), [.. pullRequests[row.Id].Distinct()], [.. attachments[row.Id]],
-            points.Where(point => point.FeatureId == row.Id).ToList(), truncation)).ToList();
+            points.Where(point => point.FeatureId == row.Id).ToList(), truncation) with
+        { Delays = [.. delayLines[row.Id]] }).ToList();
         var otherWork = stories.Where(story => story.FeatureId is null).Select(story => Story(story, tasks, truncation)).ToList();
+
+        var allDelays = features.SelectMany(feature => feature.Delays).ToList();
+        var summary = new SprintDemoDelaySummary(
+            allDelays.Count,
+            allDelays.Count(delay => delay is { Cause: not null, ProposedChange: not null }),
+            Hours(delays.Sum(feature => feature.WaitingHours)),
+            Hours(delays.Sum(feature => feature.BuildHours)),
+            await EarlierSprintAsync(connection, head.ProjectId, sprintId, cancellationToken));
 
         return SprintDemoDataBudget.Apply(new SprintDemoData(
             new SprintDemoSprint(head.SprintName, head.SprintGoal, DateOnly.ParseExact(head.StartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture), DateOnly.ParseExact(head.EndDate, "yyyy-MM-dd", CultureInfo.InvariantCulture), head.Closed),
@@ -68,7 +84,63 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
             otherWork,
             Retro(points.Where(point => point.FeatureId is null || !shown.Contains(point.FeatureId.Value)).ToList(), truncation, int.MaxValue),
             [.. actions.Select(action => new SprintDemoActionLine(action.Key, action.Title, action.State))],
-            truncation.Happened));
+            truncation.Happened)
+        { DelaySummary = summary });
+    }
+
+    // Each Feature's big delays, with the cause the sprint's analysis gave the same Feature and kind.
+    private static async Task<ILookup<Guid, SprintDemoDelay>> DelaysAsync(
+        NpgsqlConnection connection, Guid projectId, Guid sprintId, IReadOnlyList<FeatureDelays> delays, Truncation truncation, CancellationToken cancellationToken)
+    {
+        var all = delays.SelectMany(feature => feature.Delays).ToList();
+        var causes = (await connection.QueryAsync<CauseRow>(new CommandDefinition(SprintDemoDataSql.DelayCauses, new { sprintId }, cancellationToken: cancellationToken)))
+            .ToDictionary(row => (row.FeatureId, Enum.Parse<FeatureDelayKind>(row.Kind, ignoreCase: true)));
+        var keys = all.SelectMany(delay => delay.Waits.Take(MaxEvidenceLines)).Where(wait => wait.PullRequestUrl is null).SelectMany(wait => wait.ItemKeys).Distinct().ToArray();
+        var titles = (await connection.QueryAsync<TitleRow>(new CommandDefinition(SprintDemoDataSql.ItemTitles, new { projectId, keys }, cancellationToken: cancellationToken)))
+            .ToDictionary(row => row.Key, row => row.Title, StringComparer.Ordinal);
+
+        return all.ToLookup(delay => delay.FeatureId, delay =>
+        {
+            var cause = causes.GetValueOrDefault((delay.FeatureId, delay.Kind));
+            return new SprintDemoDelay(
+                delay.Kind, delay.Hours, delay.Label, delay.ShareOfBuild,
+                [.. delay.Waits.Take(MaxEvidenceLines).Select(wait => Evidence(wait, titles, truncation))],
+                Cut(cause?.Cause, MaxDelayTextLength, truncation),
+                Cut(cause?.ProposedChange, MaxDelayTextLength, truncation),
+                cause?.ActionKey);
+        });
+    }
+
+    // One line: the pull request's address, or else the titles of the items that waited, and how long.
+    private static string Evidence(FeatureDelayWait wait, Dictionary<string, string> titles, Truncation truncation)
+    {
+        var subject = wait.PullRequestUrl ?? string.Join(", ", wait.ItemKeys.Select(key => titles[key]));
+        return $"{Cut(subject, MaxEvidenceSubjectLength, truncation)} waited {wait.Label}";
+    }
+
+    private async Task<SprintDemoDelaySummary.EarlierSprint?> EarlierSprintAsync(NpgsqlConnection connection, Guid projectId, Guid sprintId, CancellationToken cancellationToken)
+    {
+        var earlier = await connection.QuerySingleOrDefaultAsync<EarlierRow>(new CommandDefinition(SprintDemoDataSql.EarlierSprintDelays, new { sprintId }, cancellationToken: cancellationToken));
+        if (earlier is null)
+        {
+            return null;
+        }
+        var delays = await featureDelays.ForSprintAsync(projectId, earlier.SprintId, cancellationToken);
+        return new SprintDemoDelaySummary.EarlierSprint(
+            earlier.Name, earlier.Total, earlier.Explained, Hours(delays.Sum(feature => feature.WaitingHours)), Hours(delays.Sum(feature => feature.BuildHours)));
+    }
+
+    private static double Hours(double sum) => Math.Round(sum, 1, MidpointRounding.AwayFromZero);
+
+    private static string? Cut(string? text, int length, Truncation truncation)
+    {
+        var trimmed = text?.Trim();
+        if (trimmed is null || trimmed.Length <= length)
+        {
+            return trimmed;
+        }
+        truncation.Mark(true);
+        return trimmed[..length];
     }
 
     private static SprintDemoFeatureData Feature(
@@ -177,4 +249,10 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
     private sealed record PointRow(Guid? FeatureId, string Category, string Text, string? Theme);
 
     private sealed record ActionRow(string Key, string Title, string State);
+
+    private sealed record CauseRow(Guid FeatureId, string Kind, string? Cause, string? ProposedChange, string? ActionKey);
+
+    private sealed record TitleRow(string Key, string Title);
+
+    private sealed record EarlierRow(Guid SprintId, string Name, int Total, int Explained);
 }
