@@ -87,6 +87,30 @@ test('CloseSprint_WhenProjectEstimatesInTokens_ShouldMarkEachItemAndSayNothingOf
   await expect(dialog).not.toContainText(/pts|points|committed|velocity|capacity/i);
 });
 
+test('CloseSprint_WhenProjectEstimatesInTokens_ShouldHeadNoHistoryNote', async ({
+  mount,
+  page,
+}) => {
+  await open(mount, page);
+
+  await expect(page.getByTestId(ids.endHistory)).toHaveText(
+    'Open tasks move with their story; closed tasks stay in Sprint 24.',
+  );
+});
+
+test('CloseSprint_WhenProjectEstimatesInTokens_ShouldNotAskForTheSprintsMetrics', async ({
+  mount,
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  await open(mount, page);
+
+  await expect(page.getByTestId(ids.endRow)).toHaveCount(2);
+  await page.waitForLoadState('networkidle');
+  expect(asked.filter((path) => path.endsWith('/metrics'))).toEqual([]);
+});
+
 test('CloseSprint_WhenProjectEstimatesInTokens_ShouldShowTheServersTotalForTheNextSprint', async ({
   mount,
   page,

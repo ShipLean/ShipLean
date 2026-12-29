@@ -22,3 +22,15 @@ test('SprintDemoPanel_WhenProjectEstimatesInTokens_ShouldShowNoPointNumbers', as
   await expect(page.getByTestId(ids.demoNumberCompleted)).toHaveCount(0);
   await expect(page.getByTestId(ids.demoNumbers)).not.toContainText('Points');
 });
+
+test('SprintDemoPanel_WhenNoDemoInATokenProject_ShouldSayNothingOfVelocity', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/sprints/*/demo', (route) => route.fulfill({ json: none }));
+  await mount(<DemoPanelHarness project={project} sprint={sprint} />);
+
+  const band = page.getByTestId(ids.demoStatusBand);
+  await expect(band).toContainText('background work that is never on a sprint).');
+  await expect(band).not.toContainText('velocity');
+});

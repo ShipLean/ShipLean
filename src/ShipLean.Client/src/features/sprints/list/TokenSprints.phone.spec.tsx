@@ -70,3 +70,29 @@ test('SprintsList_WhenProjectEstimatesInTokensOnAPhone_ShouldShowNoPointsOrCapac
   await page.waitForLoadState('networkidle');
   expect(asked.filter((path) => /velocity|forecast|capacity|metrics/.test(path))).toEqual([]);
 });
+
+test('SprintsList_WhenATokenProjectHasNoSprintsOnAPhone_ShouldSayNothingOfPointsOrVelocity', async ({
+  mount,
+  page,
+}) => {
+  await stub(page);
+  await mount(<SprintsList project={project} sprints={[]} />);
+
+  const empty = page.getByTestId(ids.listEmpty);
+  await expect(empty).toContainText('A sprint is a timebox the team commits work to.');
+  await expect(empty).not.toContainText(/points|velocity/i);
+});
+
+test('SprintsList_WhenAPastSprintInATokenProjectOnAPhone_ShouldHaveNoFootnoteAboutPoints', async ({
+  mount,
+  page,
+}) => {
+  await stub(page);
+  await mount(<SprintsList project={project} sprints={[{ ...sprint, status: 'past' }]} />);
+
+  await page.getByTestId(ids.listRow).getByTestId(touchTestIds.moreButton).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toContainText('Taskboard');
+  await expect(sheet).not.toContainText('Ended.');
+  await expect(sheet).not.toContainText('points');
+});

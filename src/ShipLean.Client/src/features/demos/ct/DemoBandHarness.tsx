@@ -9,7 +9,7 @@ export function DemoBandHarness({ demo }: { demo: SprintDemoDto }) {
   const player = useMemo(() => newPlayerHandle(), []);
   return (
     <div className="max-w-[1280px] p-4">
-      <DemoStatusBand demo={demo} player={player} />
+      <DemoStatusBand demo={demo} player={player} tokens={false} />
       <ToastHost />
     </div>
   );

@@ -190,7 +190,7 @@ export function SprintEndDialog({
           data-testid={ids.endHistory}
           className="rounded-panel border border-edge border-l-[3px] border-l-edge bg-sunken px-3 py-2 text-[length:var(--text-sm)]"
         >
-          <b className="block">History stays as it was</b>
+          {inTokens ? null : <b className="block">History stays as it was</b>}
           {inTokens
             ? openTasks
             : `${sprint.name} keeps ${metrics ? `${metrics.committed} committed / ${metrics.completed} completed` : 'its committed and completed points'} for velocity. Committed is what was in it at 00:00 UTC on its start date; completed is what finished in it and was still finished when it ended. ${openTasks}`}

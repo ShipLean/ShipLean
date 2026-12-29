@@ -78,7 +78,7 @@ export function SprintDemoPanel({ project, sprint }: { project: ProjectDto; spri
               />
             </div>
           )}
-          <DemoStatusBand demo={demo} player={player} />
+          <DemoStatusBand demo={demo} player={player} tokens={!points} />
           {demo.video !== null && (
             <>
               <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-4 touch:grid-cols-[minmax(0,1fr)]">
