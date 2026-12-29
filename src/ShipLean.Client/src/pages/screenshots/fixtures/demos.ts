@@ -1,6 +1,7 @@
 import none from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-none.json' with { type: 'json' };
 import ready from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-ready.json' with { type: 'json' };
 import unlisted from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-unlisted.json' with { type: 'json' };
+import analyticsUnreachable from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-ready-analytics-unreachable.json' with { type: 'json' };
 import privateDemo from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-private.json' with { type: 'json' };
 import youtubeFailed from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-failed.json' with { type: 'json' };
 import working from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-working.json' with { type: 'json' };
@@ -115,6 +116,7 @@ export const demoStates = {
     },
   },
   ready: readyDemo,
+  readyAnalyticsUnreachable: ended(asDemo(analyticsUnreachable)),
   youtubeUnlisted: ended(asDemo(unlisted)),
   youtubePrivate: ended(asDemo(privateDemo)),
   youtubeFailed: ended(asDemo(youtubeFailed)),

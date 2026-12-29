@@ -89,6 +89,8 @@ const buttonClass =
  * On a phone it stacks (SHIP-1810 P2): the chip with the Working pulse at its right, the message, the line under it, what the
  * agent said when its session ended (P5), the BAU item as its own row with its type icon and title, then the action across
  * the width; a disabled action keeps its place, the line above says why.
+ * A demo that could not read the analytics gets the server's warning on a line of its own: under the row on the desktop,
+ * under the message on a phone.
  */
 export function DemoStatusBand({ demo }: DemoProps) {
   const { touch } = useTouchShell();
@@ -198,6 +200,14 @@ export function DemoStatusBand({ demo }: DemoProps) {
         )
       )}
       <DemoCreateWarning actions={actions} />
+      {demo.analyticsWarning !== null && (
+        <p
+          data-testid={ids.demoAnalyticsWarning}
+          className="m-0 basis-full text-[length:var(--text-sm)] text-caution [overflow-wrap:anywhere] touch:order-1 touch:col-span-2"
+        >
+          {demo.analyticsWarning}
+        </p>
+      )}
     </div>
   );
 }

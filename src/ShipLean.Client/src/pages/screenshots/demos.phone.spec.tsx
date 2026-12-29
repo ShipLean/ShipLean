@@ -113,6 +113,11 @@ phonePageShots([
   demoShot('sprint-demo-failed', demoStates.failed),
   demoShot('sprint-demo-failed-said', failedSaid),
   demoShot('sprint-demo', demoStates.ready, withPlayer(demoStates.ready, 'video')),
+  demoShot(
+    'sprint-demo-ready-analytics-unreachable',
+    demoStates.readyAnalyticsUnreachable,
+    withPlayer(demoStates.readyAnalyticsUnreachable, 'video'),
+  ),
   {
     ...demoShot(
       'sprint-demo-ready-chapters',
