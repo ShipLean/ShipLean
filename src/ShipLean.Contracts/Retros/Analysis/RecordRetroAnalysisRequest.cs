@@ -15,4 +15,7 @@ public sealed record RecordRetroAnalysisRequest(
 {
     // The project the action items go to; null is the scope's own.
     public Guid? ActionsProjectId { get; init; }
+
+    // What the agent says about each big delay of the scope.
+    public IReadOnlyList<RetroAnalysisDelay> Delays { get; init; } = [];
 }
