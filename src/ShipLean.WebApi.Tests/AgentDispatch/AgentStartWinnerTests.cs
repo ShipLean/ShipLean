@@ -35,7 +35,7 @@ public class AgentStartWinnerTests : ApiFixture
     {
         await using var database = await OpenDatabaseAsync();
         var item = await (await AgentDispatchArrange.CreateAsync(database, Api)).CreateItemAsync(Api);
-        await Starter.StartAsync(item.Id, SeedIds.Users.Joel, null, null, null, CancellationToken.None);
+        await Starter.StartAsync(item.Id, SeedIds.Users.Joel, null, null, CancellationToken.None);
         var calls = 0;
 
         var outcome = await Starter.StartWinnerAsync(item.Id, SeedIds.Users.Joel, null, (_, _) => Task.FromResult($"call {++calls}"), CancellationToken.None);

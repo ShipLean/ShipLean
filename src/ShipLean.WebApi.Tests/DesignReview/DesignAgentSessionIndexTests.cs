@@ -30,7 +30,7 @@ public class DesignAgentSessionIndexTests : ApiFixture
         var item = await arrange.CreateItemAsync(Api);
         await InsertDesignSessionAsync(database, item.Id, arrange.ConnectionId!.Value, "review.html");
 
-        var outcome = await Starter.StartAsync(item.Id, SeedIds.Users.Joel, null, null, null, CancellationToken.None);
+        var outcome = await Starter.StartAsync(item.Id, SeedIds.Users.Joel, null, null, CancellationToken.None);
 
         outcome.SessionId.ShouldNotBeNull();
         (await database.QuerySingleAsync<int>("SELECT count(*)::int FROM agent_session WHERE work_item_id = @id AND mode = 'design' AND state = 'working'", new { id = item.Id })).ShouldBe(1);
