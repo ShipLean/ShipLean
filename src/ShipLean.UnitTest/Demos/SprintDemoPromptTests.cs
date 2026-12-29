@@ -187,6 +187,7 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("**\"Choices to question\"** slide");
         ChannelSource(channel).ShouldContain("Never round a number into a vague word.");
         ChannelSource(channel).ShouldContain("Every limit, timeout, retry or default you mention has its value");
+        ChannelSource(channel).ShouldContain("then ask whether those values are right.");
     }
 
     // SHIP-2330: Feature slides put the points left and a framed screenshot right.
@@ -658,8 +659,44 @@ public class SprintDemoPromptTests
     {
         ChannelSource(channel).ShouldContain("### How the agents built it");
         ChannelSource(channel).ShouldContain("how long each wave took");
-        ChannelSource(channel).ShouldContain("**Point out the biggest delays**: from `plan.timing.longestWaits` and `plan.timing.longestBlocked`");
-        ChannelSource(channel).ShouldContain("**What came out of them**");
+        ChannelSource(channel).ShouldContain("**Why each big delay happened**, with or without `plan.timing`.");
+        ChannelSource(channel).ShouldContain("For each of `delays`, say what waited, `label`, `shareOfBuild` as a % of build time, then `cause` and `proposedChange`.");
+        ChannelSource(channel).ShouldContain("No `delays`: say nothing big held it up.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenADelayHasNoCause_ShouldSayWeDontKnowWhy(string channel)
+    {
+        ChannelSource(channel).ShouldContain("No `cause` (or \"I don't know\"): say \"We don't know why\", no more.");
+        ChannelSource(channel).ShouldContain("No `proposedChange`: say none is proposed yet.");
+        ChannelSource(channel).ShouldContain("Never invent a cause, add up `evidence` or say a person's name from these.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenThereAreChoices_ShouldNameEachValueBeforeAsking(string channel)
+    {
+        ChannelSource(channel).ShouldContain("Say each value and unit aloud, then ask whether those values are right.");
+        ChannelSource(channel).ShouldContain("\n- Choices' values are said before the question.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenRendered_ShouldNotNameTheRemovedFields(string channel)
+    {
+        var text = new SprintDemoPrompt().Render(Data("Run the app with make dev."), Upload, DefaultBrand, Enum.Parse<DemoPromptChannel>(channel, ignoreCase: true), Template);
+
+        text.ShouldNotContain("longestWaits");
+        text.ShouldNotContain("longestBlocked");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenThereIsAPreviousSprint_ShouldAskToCompareWithIt(string channel)
+    {
+        ChannelSource(channel).ShouldContain("then `delaySummary`: `explained` of `total` delays have a cause and a change (don't call the rest unknown)");
+        ChannelSource(channel).ShouldContain("and `waitingHours` as a % of `buildHours`, next to `previous`'s unless null.");
     }
 
     [TestCase("handover")]

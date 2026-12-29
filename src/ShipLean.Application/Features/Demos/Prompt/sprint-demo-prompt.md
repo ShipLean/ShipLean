@@ -13,7 +13,7 @@ One video: an intro, then one chapter per Feature in the data, then an **Other w
 - **Showing what happened takes most of the time.** In each Feature's chapter, the before and after and the walkthrough clip take more than half of its running time; aim for about two thirds. Keep the why, the implementation and how the agents built it to a slide or two each. A Feature with nothing to show gets a short chapter, not a padded one.
 - **A Feature with more than one item in its `stories` opens with its own title slide**: the Feature's title and key, alone on the slide, before its why.
 - **Other work:** for `otherWork`, after the Features and before Also this sprint. Group it by theme: a theme that changed something a user can see gets one before and after, and everything else is covered in one or two spoken lines in all, never one line per item.
-- **Also this sprint:** the retro themes of the whole sprint (step 4), then the `actionItems`.
+- **Also this sprint:** the retro themes of the whole sprint (step 4), then the `actionItems`, then `delaySummary`: `explained` of `total` delays have a cause and a change (don't call the rest unknown), and `waitingHours` as a % of `buildHours`, next to `previous`'s unless null.
 - **Say Features by name, not by key.** When you speak about Features, say a short name a listener knows ("mobile web support", "the phone app", "backups"), never "SHIP 707". The key can be on the slide. In a list of Features, speak only the big ones and let the slide carry the rest. Speaking a key is fine for one specific task or story.
 
 **The data is enough: work from it.** You don't need to open any item. If you open one anyway, its comments, reports and any failure log are raw working material and never go in the script, a chapter, a slide or the narration. Numbers come from the data, an item you read, or the project's code (step 1, Be specific).
@@ -36,8 +36,7 @@ Time first, then volume. People watching care most about how long it took and wh
 
 - From `plan.timing.execution` and `plan.timing.waves`: how long the Feature took end to end, and how long each wave took, as a simple timeline slide (one bar per wave, drawn in HTML from those numbers, labelled with its duration). A wave whose `durationLabel` is "still open" has no length: write "still open" beside its name, with no bar. Then the counts (stories, tasks, review rounds, pull requests) in one line.
 - From `plan.timing.execution.split`, when it is there: say where the time went, as building, waiting for merge, between tasks and left open after the work was done, each with its `label`. Leave out a part of 0 hours. Left open is time after the work, so never call it building time.
-- **Point out the biggest delays**: from `plan.timing.longestWaits` and `plan.timing.longestBlocked`, the one to three longest waits or blocks, what waited on what, and for how long. Highlight them on the timeline.
-- **What came out of them**: retro points or `actionItems` about those delays, and what we'd change. If none was recorded, say so.
+- **Why each big delay happened**, with or without `plan.timing`. For each of `delays`, say what waited, `label`, `shareOfBuild` as a % of build time, then `cause` and `proposedChange`. No `cause` (or "I don't know"): say "We don't know why", no more. No `proposedChange`: say none is proposed yet. Never invent a cause, add up `evidence` or say a person's name from these. No `delays`: say nothing big held it up.
 - Without `plan.timing`, say the plan recorded no times and give the counts.
 - **Bugs:** a bug a user would have hit gets its own before and after, the broken behaviour then the fix, inside its Feature's chapter or under Other work when it has no Feature. Small or internal fixes are named together in one line.
 
@@ -54,7 +53,7 @@ Some work has no UI: MCP tools, an API, webhooks, a background job. Show its int
 A demo is for feedback, and people can only push back on what they can see. Never say "we have limits", "it retries" or "it's configurable". Say what: **the number, the default, the unit, and why**.
 
 - For each Feature, find the choices someone might question: limits and caps, timeouts, retry counts and backoff, page sizes, defaults, thresholds, what is refused, what was left out. Take each value from the data or the code (a constant, a setting and its default) and name where it lives: a setting a project can change, or fixed in code.
-- Put them on a **"Choices to question"** slide near the end of the Feature's chapter, at most 6 lines, as `name: value, why`. End it with one spoken line that asks the viewer whether these are right.
+- Put them on a **"Choices to question"** slide near the end of the Feature's chapter, at most 6 lines, as `name: value, why`. Say each value and unit aloud, then ask whether those values are right.
 - If you can't find a value, say it isn't known. Never round a number into a vague word.
 
 ## 2. Presenters
@@ -307,10 +306,11 @@ The first chapter starts at 0, starts ascend strictly, each is below `durationSe
 - In each Feature's chapter with something to show, the before and after and the clip take more than half its time.
 - The retro appears once, as sprint-wide themes in Also this sprint, one theme a slide, and not inside any Feature's chapter.
 - Every limit, timeout, retry or default you mention has its value; nothing says "we have limits" without them.
+- Choices' values are said before the question.
 - Every screen in a clip stays up long enough to read (about 10 seconds); code is coloured; no before is skipped as "no before" when a user had a before experience.
 - No slide shows an empty or blank frame, and every capability with a before and an after screen has them side by side on one slide.
 - Every narrated line and slide line passes the Write plainly rules (step 7): no dashes as punctuation, none of the listed words, one idea a sentence.
-- Each Feature's how-the-agents-built-it gives its times and biggest delays, and Features are spoken by name, not key. There is no closing round of measures.
+- Each Feature's how-the-agents-built-it gives its times and delay causes, and Features are spoken by name, not key. There is no closing round of measures.
 - No chapter walks through its stories one by one, and no scaffolding story (skeleton, contracts, tests, docs) has its own before and after or its own narration.
 - No leftover placeholder (a pair of opening curly braces) appears in the script, the slides or the chapters.
 - No raw failure log or stack trace appears anywhere, and no person or agent named in the sprint and retro data appears by name. Only the presenters (Ann, Keith and Becky) are named.
