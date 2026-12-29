@@ -2,6 +2,7 @@ using System.Text.Json;
 using ShipLean.Application.Criteria;
 using ShipLean.Application.Features.Boards.View;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport.Contracts.Users;
 using Shouldly;
@@ -18,7 +19,7 @@ public sealed class EstimateLaneWritesTests
     {
         var lane = Lane(CriteriaOp.Equal, 60_000L);
 
-        LaneWrites.CanDropInto(lane).ShouldBeTrue();
+        LaneWrites.CanDropInto(lane, EstimateUnit.Tokens).ShouldBeTrue();
         LaneWrites.Entering(lane, _me).ShouldBe(new WorkItemChanges { EstimateTokens = new FieldSet<long?>(60_000) });
     }
 
@@ -27,7 +28,7 @@ public sealed class EstimateLaneWritesTests
     {
         var lane = Lane(CriteriaOp.IsEmpty, null);
 
-        LaneWrites.CanDropInto(lane).ShouldBeTrue();
+        LaneWrites.CanDropInto(lane, EstimateUnit.Tokens).ShouldBeTrue();
         LaneWrites.Entering(lane, _me).ShouldBe(new WorkItemChanges { EstimateTokens = new FieldSet<long?>(null) });
     }
 
@@ -47,7 +48,7 @@ public sealed class EstimateLaneWritesTests
     [Test]
     public void Drop_WhenLaneIsNoPoints_ShouldStillRefuse()
     {
-        LaneWrites.CanDropInto(One(FieldIds.Points, CriteriaOp.IsEmpty, null)).ShouldBeFalse();
+        LaneWrites.CanDropInto(One(FieldIds.Points, CriteriaOp.IsEmpty, null), EstimateUnit.Tokens).ShouldBeFalse();
     }
 
     [TestCase(999_000_000_000_000, true)]

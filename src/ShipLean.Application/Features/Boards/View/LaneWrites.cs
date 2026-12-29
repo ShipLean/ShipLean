@@ -1,21 +1,27 @@
 using System.Text.Json;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.WorkItems;
 
 namespace ShipLean.Application.Features.Boards.View;
 
 // The field writes behind a drop into or out of a criteria lane (decision: "=" clauses are written; dropping out writes the
 // default). Only fields a card drop can set are writable; a lane with any other clause or operator refuses drops, except that an
-// "estimate is empty" lane clears the card's own estimate.
+// "estimate is empty" lane clears the card's own estimate. A clause on the other unit's estimate refuses them too.
 public static class LaneWrites
 {
     private const int DefaultPriority = 2;
 
     private static readonly string[] Writable = [FieldIds.Priority, FieldIds.Severity, FieldIds.Points, FieldIds.EstimateTokens, FieldIds.Assignee, FieldIds.Sprint];
 
-    public static bool CanDropInto(CriteriaJson criteria)
-        => criteria.Clauses.Count > 0 && criteria.Clauses.All(c => (c.Op == CriteriaOp.Equal && Writable.Contains(c.Field)) || IsNoEstimate(c));
+    public static bool CanDropInto(CriteriaJson criteria, EstimateUnit unit)
+        => AllDroppable(criteria) && criteria.Clauses.All(c => c.Field != HiddenEstimate(unit));
+
+    // A lane refused only because it sets a value in the other unit. A drop sent to it anyway goes to the store, whose refusal
+    // says which unit the project estimates in.
+    public static bool SetsHiddenEstimate(CriteriaJson criteria, EstimateUnit unit)
+        => AllDroppable(criteria) && criteria.Clauses.Any(c => c.Field == HiddenEstimate(unit) && !IsNoEstimate(c));
 
     // Every clause's value, written to its field on top of the changes so far (so the lane entered wins over a default written
     // for the lane left). "@me" is the person moving the card.
@@ -44,6 +50,11 @@ public static class LaneWrites
             FieldIds.Sprint => changes with { Sprint = new FieldSet<Guid?>(null) },
             _ => throw ApiException.Validation($"A card can't be dragged out of a lane that is set by {field}."),
         });
+
+    private static bool AllDroppable(CriteriaJson criteria)
+        => criteria.Clauses.Count > 0 && criteria.Clauses.All(c => (c.Op == CriteriaOp.Equal && Writable.Contains(c.Field)) || IsNoEstimate(c));
+
+    private static string HiddenEstimate(EstimateUnit unit) => unit == EstimateUnit.Tokens ? FieldIds.Points : FieldIds.EstimateTokens;
 
     private static bool IsNoEstimate(CriteriaClause clause)
         => clause.Field == FieldIds.EstimateTokens && clause.Op == CriteriaOp.IsEmpty;
