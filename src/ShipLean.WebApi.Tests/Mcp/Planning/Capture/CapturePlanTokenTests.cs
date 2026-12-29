@@ -213,6 +213,23 @@ public class CapturePlanTokenTests : McpFixture
         reply.Structured().GetProperty("error").GetProperty("field").GetString().ShouldBe("stories[0].tasks[0].points");
     }
 
+    [TestCase("points", false, "stories[0]")]
+    [TestCase("tokens", false, "stories[0]")]
+    [TestCase("points", true, "stories[0].tasks[0]")]
+    [TestCase("tokens", true, "stories[0].tasks[0]")]
+    public async Task Preview_WhenAStoryOrTaskIsNull_ShouldNameIt(string unit, bool task, string field)
+    {
+        await UseAsync(unit);
+        var plan = Plan("Has a null", Story("Only", "1", Sized("Real", "mid", t => t["context_k"] = 60)));
+        var stories = plan["stories"]!.AsArray();
+        (task ? stories[0]!["tasks"]!.AsArray() : stories)[0] = null;
+
+        var reply = await PreviewAsync(plan);
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        reply.Structured().GetProperty("error").GetProperty("field").GetString().ShouldBe(field);
+    }
+
     [TestCase("tokens")]
     [TestCase("points")]
     public async Task PlanStatus_WhenPlanWasCapturedInTokens_ShouldReadTheEstimate(string unitWhenRead)

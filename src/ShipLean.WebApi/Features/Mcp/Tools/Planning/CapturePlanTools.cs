@@ -96,12 +96,20 @@ internal sealed class CapturePlanTools(
 
         var target = await targets.ResolveAsync(feature, resolved.Id, cancellationToken);
         var findings = rules.Check(input);
-        if (await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens)
+        var inTokens = await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens;
+        if (inTokens)
         {
             // Points are left out in a token project, so nothing about their value matters, not even an error.
-            findings = [.. findings.Where(f => !f.Field.EndsWith(".points", StringComparison.Ordinal)), .. PointsLeftOut(input)];
+            findings = [.. findings.Where(f => !f.Field.EndsWith(".points", StringComparison.Ordinal))];
         }
+
         ThrowOnErrors(findings);
+        if (inTokens)
+        {
+            // After the errors: a plan that passes them has no null story or task.
+            findings = [.. findings, .. PointsLeftOut(input)];
+        }
+
         findings = [.. findings, .. await codeChecks.CheckAsync(input, target, cancellationToken)];
         ThrowOnErrors(findings);
 
