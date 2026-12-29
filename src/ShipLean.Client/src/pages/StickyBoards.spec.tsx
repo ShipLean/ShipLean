@@ -67,7 +67,9 @@ test('LevelBoard_WhenTheCardsScroll_ShouldKeepTheToolbarFiltersAndColumnHeadersI
 }) => {
   await stubShell(page);
   await stubBoard(page, longBoard());
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/boards/stories' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/boards/stories' },
+  });
   await page.getByTestId(boardTestIds.filterToggle).click();
   const pinned = [
     page.getByTestId(boardTestIds.toolbar),
