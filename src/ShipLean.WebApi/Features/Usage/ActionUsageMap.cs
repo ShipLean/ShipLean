@@ -130,6 +130,7 @@ public static class ActionUsageMap
             "AgentConnections.RegenerateSecret",
             "AgentConnections.RegenerateToken");
         Add(ActionUsage.Track(UsageEventNames.InstanceAgentConnectionTested), "AgentConnections.Test");
+        Add(ActionUsage.Track(UsageEventNames.InstanceAgentRunOpened), "AgentRuns.Get");
         // Anonymous caller: UsageActionFilter records nothing without an actor, so the upload fires the event itself after it succeeds (E1, SHIP-1652).
         Add(ActionUsage.SelfEmitted, "AgentLogUpload.Upload");
         Add(ActionUsage.Untracked("A settings read."), "AgentConnections.Health", "CursorModels.List");
@@ -186,7 +187,7 @@ public static class ActionUsageMap
             "ProjectUsage.BacklogSort", "ProjectUsage.TimelineOpened", "ProjectUsage.TimelineBarSelected", "ProjectUsage.BoardFilterOpened", "ProjectUsage.BoardHealthFiltered", "ProjectUsage.BoardTagFiltered", "ProjectUsage.BoardTagsDisplayed",
             "ProjectUsage.InspectionMetricsViewed", "ProjectUsage.InspectionMetricsPeriodOpened", "ProjectUsage.InspectionMetricsTaskOpened", "ProjectUsage.RetroThemeSheetOpened",
             "ProjectUsage.PromptsOpened", "ProjectUsage.PromptCustomizeOpened", "ProjectUsage.PromptsSearchPicked",
-            "ProjectUsage.DescriptionTicketOpened");
+            "ProjectUsage.DescriptionTicketOpened", "ProjectUsage.BoardOpenedFromItem");
 
         // Inspection (SHIP-1463): reads are counted by the section's own events (sent through the usage POST), which is self-emitted.
         Add(ActionUsage.Untracked(ScreenCounts), "InspectionRuns.Section", "InspectionRuns.Run", "InspectionRuns.Row", "InspectionSettings.Get");
@@ -250,6 +251,7 @@ public static class ActionUsageMap
         Add(
             ActionUsage.Untracked(ScreenCounts),
             "AgentConnections.List",
+            "AgentRuns.List",
             "AgentSession.Availability",
             "AgentSession.Sessions",
             "Analytics.Get",

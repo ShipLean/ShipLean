@@ -7,12 +7,13 @@ import type { TypeRef, UserRef } from './refs';
 
 export type AttachmentKind = 'markdown' | 'image' | 'video' | 'file';
 
-export type AttachmentYouTubeState = 'pending' | 'published' | 'failed';
+export type AttachmentYouTubeState = 'pending' | 'published' | 'failed' | 'deleted';
 
 /**
  * A video's trip to YouTube (publish_video). `url` and `privacy` are set once it is published (`privacy` is what YouTube reported back);
  * `failure` says why a send failed, and POST /api/attachments/{id}/youtube/retry sends it again. `warning`, on a published video, says what
- * YouTube didn't take (its thumbnail or the playlist); the video itself is up.
+ * YouTube didn't take (its thumbnail or the playlist); the video itself is up. `deletedLabel` says when the video was deleted
+ * from YouTube and by whom; a deleted video has only its state and this label.
  */
 export interface AttachmentYouTubeDto {
   state: AttachmentYouTubeState;
@@ -20,6 +21,7 @@ export interface AttachmentYouTubeDto {
   privacy: YouTubeVisibility | null;
   failure: string | null;
   warning: string | null;
+  deletedLabel: string | null;
 }
 
 export interface AttachmentDto {
@@ -42,7 +44,7 @@ export interface AttachmentDto {
   agentName: string | null;
   via: string | null;
   /** Set only for a video sent with publish_video. */
-  youtube: AttachmentYouTubeDto | null;
+  youTube: AttachmentYouTubeDto | null;
   /** A picture or HTML page on a Feature that is marked as a screen mock-up (Design › Mock-ups). */
   screenMockup: boolean;
   /** An HTML page on a Feature that is marked as a design to review; a page can be both a screen mock-up and a design. */

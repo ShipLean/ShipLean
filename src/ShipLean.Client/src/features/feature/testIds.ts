@@ -11,6 +11,7 @@ export const featureTestIds = {
   addLink: 'feature-add-link',
   storiesAndBugs: 'feature-stories-and-bugs',
   taskBoardLink: 'feature-task-board-link',
+  stripBoardLink: 'feature-strip-board-link',
   log: 'feature-log',
   attachmentsRail: 'feature-attachments-rail',
   dropZone: 'feature-drop-zone',

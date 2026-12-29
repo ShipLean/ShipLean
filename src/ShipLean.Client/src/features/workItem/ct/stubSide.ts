@@ -38,7 +38,7 @@ export const attachment = (
   replacedCount: 0,
   agentName: null,
   via: null,
-  youtube: null,
+  youTube: null,
   screenMockup: false,
   design: false,
 });
@@ -127,7 +127,14 @@ export async function stubSide(
       a.id === id
         ? {
             ...a,
-            youtube: { state: 'pending', url: null, privacy: null, failure: null, warning: null },
+            youTube: {
+              state: 'pending',
+              url: null,
+              privacy: null,
+              failure: null,
+              warning: null,
+              deletedLabel: null,
+            },
           }
         : a,
     );
