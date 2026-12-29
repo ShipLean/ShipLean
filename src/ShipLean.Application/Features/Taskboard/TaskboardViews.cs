@@ -24,7 +24,7 @@ public sealed class TaskboardViews(IProjectAccess access, IBoardSettingsStore bo
         var parentIds = parents.Select(row => row.Id).ToList();
         var taskRows = await tasks.ForSprintAsync(projectId, sprintId, parentIds, cancellationToken);
         var rollups = await tree.RollupsAsync(projectId, parentIds, null, cancellationToken);
-        var byId = await cards.BuildAsync([.. parents, .. taskRows], rollups, board.Settings, cancellationToken);
+        var byId = await cards.BuildAsync(projectId, [.. parents, .. taskRows], rollups, board.Settings, cancellationToken);
 
         var states = TaskboardGrid.TaskStates(board);
         var taskCards = taskRows.Select(row => byId[row.Id]).ToList();

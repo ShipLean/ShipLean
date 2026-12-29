@@ -7,6 +7,9 @@ public sealed class EpicLookup(IReadOnlyList<BoardHierarchyRow> hierarchy)
 
     public IReadOnlyList<BoardHierarchyRow> Rows => hierarchy;
 
+    // The parent of an Epic or Feature; null at the top, and for anything else.
+    public Guid? ParentOf(Guid id) => _byId.GetValueOrDefault(id)?.ParentId;
+
     // Null when the chain ends at a Feature with no parent (or the card has none).
     public Guid? EpicOf(Guid? parentId)
     {

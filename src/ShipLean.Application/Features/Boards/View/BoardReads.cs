@@ -3,13 +3,14 @@ using Dapper;
 using Npgsql;
 using ShipLean.Application.Identity;
 using ShipLean.Contracts;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Application.Features.Boards.View;
 
 // The board's own reads: the cards with their board position, the Epic and Feature links, state and display names, and the
 // user's lane preference. Descendants and roll-ups are not here: they come from IWorkTreeReads.
 [RegisterPerRequest]
-public sealed class BoardReads(NpgsqlDataSource dataSource, ICurrentUser currentUser)
+public sealed class BoardReads(NpgsqlDataSource dataSource, ICurrentUser currentUser, ITokenEstimates estimates)
 {
     // The key of the per-user, per-board lane preference (a JSON string): "on" or "off" on the Stories board, "epic" or "none" on the Features board.
     public static string LanePreferenceKey(Guid boardId) => $"view:board-lanes:{boardId}";
@@ -43,9 +44,21 @@ public sealed class BoardReads(NpgsqlDataSource dataSource, ICurrentUser current
 
     // The live cards of the given types that sit on the board, or just the one card (placed or not).
     public async Task<IReadOnlyList<BoardCardRow>> CardsAsync(Guid projectId, IReadOnlyList<string> types, Guid? only, CancellationToken cancellationToken)
+        => (await EstimatedCardsAsync(projectId, types, only, cancellationToken)).Cards;
+
+    // The same cards, and whether the project estimates in tokens (an empty board has no row to say so). In tokens every card
+    // carries its estimate: lanes and styles read it.
+    public async Task<(IReadOnlyList<BoardCardRow> Cards, bool InTokens)> EstimatedCardsAsync(
+        Guid projectId, IReadOnlyList<string> types, Guid? only, CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        return [.. await connection.QueryAsync<BoardCardRow>(new CommandDefinition(CardSql, new { projectId, types = types.ToArray(), only }, cancellationToken: cancellationToken))];
+        List<BoardCardRow> rows;
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
+        {
+            rows = [.. await connection.QueryAsync<BoardCardRow>(new CommandDefinition(CardSql, new { projectId, types = types.ToArray(), only }, cancellationToken: cancellationToken))];
+        }
+
+        var tokens = await estimates.ForAsync(projectId, [.. rows.Select(r => r.Id)], cancellationToken);
+        return tokens is null ? (rows, false) : ([.. rows.Select(r => r with { Tokens = tokens[r.Id] })], true);
     }
 
     // Every Epic and Feature of the project, Removed ones too: a Removed Feature still links the Features below it to their Epic.
