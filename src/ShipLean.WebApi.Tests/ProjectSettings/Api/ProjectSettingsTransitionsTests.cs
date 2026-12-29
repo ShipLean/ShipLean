@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Projects;
@@ -226,6 +227,57 @@ public class ProjectSettingsTransitionsTests : ApiFixture
         await SaveAsync(project, Rename(active, "Doing"));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         (await published.Reader.ReadAsync(timeout.Token)).Sections.ShouldBe(["transitions"]);
+    }
+
+    // Removing states and renaming another to a removed name can leave two transitions with one removed From and the same To.
+    [Test]
+    public async Task Settings_WhenTwoTransitionsEndUpSharingARemovedFrom_ShouldStillSaveTheBoard()
+    {
+        var (project, active) = await ArrangeAsync();
+        var (spare, spare2) = (Guid.NewGuid(), Guid.NewGuid());
+        await SaveAsync(project, new StateChanges(
+            [new StateAdd(spare, WorkItemTypeId.Story, "Spare", StateCategory.Proposed), new StateAdd(spare2, WorkItemTypeId.Story, "Spare2", StateCategory.InProgress)], [], [], []));
+        var (first, closed) = (project.State(WorkItemTypeId.Story, "New"), project.State(WorkItemTypeId.Story, "Closed"));
+        Guid boardId;
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            boardId = await connection.ExecuteScalarAsync<Guid>("SELECT id FROM board WHERE project_id = @id AND level = 'stories'", new { id = project.Id });
+        }
+        var board = await GetBoardAsync(boardId);
+        TransitionJson Make(string id, Guid to, string toName, params StateRefJson[] froms)
+            => new(id, WorkItemTypeId.Story, froms[0], new StateRefJson(to, toName), [new ActionJson(id + "-a", "agent", "Do it", null)], froms);
+        var both = new[]
+        {
+            Make("t1", spare2, "Spare2", new StateRefJson(first, "New"), new StateRefJson(spare, "Spare")),
+            Make("t2", active, "Active", new StateRefJson(closed, "Closed"), new StateRefJson(spare, "Spare")),
+        };
+        await PutBoardAsync(boardId, board, board with { Transitions = both });
+        await SaveAsync(project, new StateChanges([], [], [], [new StateRemove(spare, first)]));
+        await SaveAsync(project, new StateChanges([], [], [], [new StateRemove(spare2, closed)]));
+        await SaveAsync(project, Rename(active, "Spare2"));
+        var repaired = await GetBoardAsync(boardId);
+        repaired.Transitions.Select(t => t.To.StateId).ShouldBe([active, active]);
+        repaired.Transitions.ShouldAllBe(t => t.Froms!.Any(f => f.StateId == spare));
+
+        var saved = await PutBoardAsync(boardId, repaired, repaired with { TagColours = [new TagColourJson("Urgent", Swatch.Danger)] });
+
+        saved.TagColours.Select(t => t.Tag).ShouldBe(["Urgent"]);
+    }
+
+    private async Task<BoardSettingsJson> GetBoardAsync(Guid boardId)
+    {
+        using var response = await Api.GetAsync($"api/boards/{boardId}/settings");
+        var text = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
+        return JsonSerializer.Deserialize<BoardSettingsDto>(text, PersistedJson.Options)!.Settings;
+    }
+
+    private async Task<BoardSettingsJson> PutBoardAsync(Guid boardId, BoardSettingsJson basedOn, BoardSettingsJson edited)
+    {
+        using var response = await Api.PutJsonAsync($"api/boards/{boardId}/settings", JsonSerializer.SerializeToNode(new BoardSettingsPut(basedOn, edited), PersistedJson.Options));
+        var text = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
+        return JsonSerializer.Deserialize<BoardSettingsPutResult>(text, PersistedJson.Options)!.Board.Settings;
     }
 
     [Test]

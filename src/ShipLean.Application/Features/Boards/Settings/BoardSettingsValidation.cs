@@ -113,11 +113,11 @@ internal static class BoardSettingsValidation
             {
                 throw ApiException.Validation($"A {transition.Type} transition does not belong on a {level} board.");
             }
-            CheckStates(transition, keys);
+            var live = statesByType.GetValueOrDefault(transition.Type) ?? [];
+            CheckStates(transition, live, keys);
             CheckActions(transition, actionIds);
             // Only a ref that differs from the stored transition's must be live: editing a prompt of an Invalid transition saves.
             var before = stored.FirstOrDefault(t => t.Id == transition.Id);
-            var live = statesByType.GetValueOrDefault(transition.Type) ?? [];
             var changedRefs = TransitionStates.FromsOf(transition)
                 .Where(from => before is null || !TransitionStates.FromsOf(before).Contains(from))
                 .Concat(before is null || transition.To != before.To ? [transition.To] : []);
@@ -129,15 +129,16 @@ internal static class BoardSettingsValidation
         }
     }
 
-    // No From is the To, and no two transitions share a type, From and To: each From counts on its own, any state only as itself.
-    private static void CheckStates(TransitionJson transition, HashSet<(WorkItemTypeId, Guid?, Guid)> keys)
+    // No From is the To, and no two transitions share a type, From and To: each live From counts on its own, any state only as
+    // itself. A removed From never fires and may be shared: a project-states save can leave two transitions holding one.
+    private static void CheckStates(TransitionJson transition, List<StateRef> live, HashSet<(WorkItemTypeId, Guid?, Guid)> keys)
     {
         var froms = TransitionStates.FromsOf(transition).DistinctBy(f => f.StateId).ToList();
         if (froms.Find(f => f.StateId == transition.To.StateId) is { } same)
         {
             throw ApiException.Validation($"A transition cannot go from {same.Name} to the same state.");
         }
-        List<StateRefJson?> claimed = froms.Count == 0 ? [null] : [.. froms];
+        List<StateRefJson?> claimed = froms.Count == 0 ? [null] : [.. froms.Where(f => live.Exists(s => s.Id == f.StateId))];
         var twice = claimed.FindIndex(from => !keys.Add((transition.Type, from?.StateId, transition.To.StateId)));
         if (twice >= 0)
         {

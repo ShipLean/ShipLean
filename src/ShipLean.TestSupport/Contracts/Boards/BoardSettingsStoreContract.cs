@@ -757,6 +757,44 @@ public abstract class BoardSettingsStoreContract
         refusal.Message.ShouldContain("Spare");
     }
 
+    [Test]
+    public async Task Put_WhenSomeoneElseSavesAfterTheFromsFellOutOfOrder_ShouldNotReportTransitions()
+    {
+        var (board, projectId) = await ArrangeStoriesAsync();
+        var first = new StateRef(Guid.NewGuid(), "Spare 1", StateCategory.Proposed);
+        var second = new StateRef(Guid.NewGuid(), "Spare 2", StateCategory.Proposed);
+        await ArrangeStateAsync(projectId, WorkItemTypeId.Story, first);
+        await ArrangeStateAsync(projectId, WorkItemTypeId.Story, second);
+        var story = Live(board, WorkItemTypeId.Story);
+        var opened = await SaveTransitionsAsync(board, ToState("t1", story[1], first, second));
+        // A removed state sorts after the live ones, so the stored list is no longer in that order.
+        await ArrangeArchivedStateAsync(projectId, WorkItemTypeId.Story, first.Id);
+        await Store.PutAsync(board.Id, new BoardSettingsPut(opened.Settings, opened.Settings with { TagColours = [new TagColourJson("Urgent", Swatch.Danger)] }));
+
+        var result = await Store.PutAsync(board.Id, new BoardSettingsPut(opened.Settings, opened.Settings with { Annotations = new CardAnnotationsJson(false, true, true, false) }));
+
+        result.MergedSections.ShouldBe(["tagColours"]);
+        result.Board.Settings.Transitions.Single().Froms.ShouldBe([Ref(first), Ref(second)]);
+    }
+
+    [Test]
+    public async Task Put_WhenAnOlderClientWithAStaleCopyEditsAPrompt_ShouldKeepTheNewerFroms()
+    {
+        var (board, _) = await ArrangeStoriesAsync();
+        var story = Live(board, WorkItemTypeId.Story);
+        var saved = await SaveTransitionsAsync(board, ToState("t1", story[1], story[0], story[2]));
+        var old = WithoutFroms(saved.Settings);
+        await SaveTransitionsAsync(saved, ToState("t1", story[1], story[2], story[3]));
+        var edited = old with { Transitions = [old.Transitions[0] with { Actions = [old.Transitions[0].Actions[0] with { Prompt = "Again." }] }] };
+
+        var result = await Store.PutAsync(board.Id, new BoardSettingsPut(old, edited));
+
+        var transition = result.Board.Settings.Transitions.Single();
+        transition.Actions.Single().Prompt.ShouldBe("Again.");
+        transition.Froms.ShouldBe([Ref(story[2]), Ref(story[3])]);
+        transition.From.ShouldBe(Ref(story[2]));
+    }
+
     private static List<BoardColumnJson> Replace(IReadOnlyList<BoardColumnJson> columns, int index, BoardColumnJson column)
         => columns.Select((c, i) => i == index ? column : c).ToList();
 

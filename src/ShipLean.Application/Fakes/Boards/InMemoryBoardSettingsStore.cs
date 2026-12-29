@@ -82,7 +82,8 @@ public sealed class InMemoryBoardSettingsStore(TimeProvider time, ICriteriaEvalu
             var states = _states.GetValueOrDefault(board.ProjectId) ?? [];
             BoardSettingsValidation.Check(board.Level, merged, states, criteria, board.Settings.Transitions);
             CheckConnections(merged, board.Settings);
-            merged = merged with { Transitions = BoardSections.WriteForm(TransitionStates.Normalize(merged.Transitions, AllStates(board.ProjectId)), states) };
+            var normalised = TransitionStates.Normalize(merged.Transitions, AllStates(board.ProjectId));
+            merged = merged with { Transitions = BoardSections.WriteForm(normalised, board.Settings.Transitions, states) };
             var kept = merged.Columns.Select(c => c.Id).ToHashSet();
             var lost = board.Settings.Columns.Where(c => !kept.Contains(c.Id) && _columnsWithCards.Contains((boardId, c.Id))).ToList();
             if (lost.Count > 0)
