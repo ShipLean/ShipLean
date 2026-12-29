@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import type { BoardLaneDto } from '@shiplean/core/api/views';
+import { EstimateTotal } from '../../../components/estimate/EstimateTotal';
 import { swatchVar } from '../cards/cardStyle';
 import { boardTestIds as ids } from '../testIds';
 import type { BoardContext } from './boardContext';
 import { Cell } from './Cell';
 import { cellOf, gridColumns, type Track } from './layout';
 
-// One swimlane: a header (collapse, name, criteria, card count, open points) over a row of cells. A board showing
+// One swimlane: a header (collapse, name, criteria, card count, open points or tokens left) over a row of cells. A board showing
 // one default lane has no header, so nothing to collapse.
 export function Lane({
   lane,
@@ -64,7 +65,13 @@ export function Lane({
             {lane.cardCount} {lane.cardCount === 1 ? 'card' : 'cards'}
           </span>
           <span data-testid={ids.lanePoints} className="text-ink-muted tabular-nums">
-            {lane.openPoints} pts open
+            {lane.tokens != null ? (
+              <>
+                <EstimateTotal tokens={lane.tokens} show="left" /> tokens left
+              </>
+            ) : (
+              `${lane.openPoints} pts open`
+            )}
           </span>
         </div>
       ) : null}

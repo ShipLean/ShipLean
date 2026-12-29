@@ -1,5 +1,6 @@
 import { postBoardFilterOpened } from '@shiplean/core/api/usageApi';
 import type { BoardViewDto } from '@shiplean/core/api/views';
+import { EstimateTotal } from '../../../components/estimate/EstimateTotal';
 import type { Level } from '../../../routes';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import type { BoardFilterQuery } from '../boardApi';
@@ -69,7 +70,14 @@ export function BoardToolbar({
     const parts = [
       <span key="summary" data-testid={ids.summary} className="tabular-nums">
         <b className="font-semibold text-ink">{view.openCount}</b> open ·{' '}
-        <b className="font-semibold text-ink">{view.openPoints}</b> pts
+        <b className="font-semibold text-ink">
+          {view.tokens != null ? (
+            <EstimateTotal tokens={view.tokens} show="left" />
+          ) : (
+            view.openPoints
+          )}
+        </b>{' '}
+        {view.tokens != null ? 'tokens left' : 'pts'}
       </span>,
       laneText === null ? null : <span key="lanes">{laneText}</span>,
       compact ? <span key="cards">Compact cards</span> : null,
@@ -130,7 +138,14 @@ export function BoardToolbar({
         className="flex flex-none flex-wrap items-center gap-2 border-b border-edge py-2 text-[length:var(--text-sm)]"
       >
         <span data-testid={ids.summary} className="text-ink-muted tabular-nums">
-          {view.openCount} open · {view.openPoints} pts
+          {view.openCount} open ·{' '}
+          {view.tokens != null ? (
+            <>
+              <EstimateTotal tokens={view.tokens} show="left" /> tokens left
+            </>
+          ) : (
+            `${view.openPoints} pts`
+          )}
         </span>
         <div data-testid={ids.filterSlot} className="flex items-center gap-2">
           <FilterNote columns={view.columns} filter={filter} />

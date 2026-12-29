@@ -114,7 +114,10 @@ export function Card({
       }}
     >
       {dropBefore ? <DropLine above /> : null}
-      <div className="flex min-w-0 items-center gap-1.5">
+      {/* A token mark is wider than a points pill: on a narrow card what follows the key wraps rather than leave it. */}
+      <div
+        className={`flex min-w-0 items-center gap-1.5 ${card.tokens != null ? 'flex-wrap' : ''}`}
+      >
         <TypeIcon type={card.type.id} />
         {showKey ? (
           <span data-testid={ids.cardKey} className="text-[length:var(--text-2xs)] text-ink-muted">
