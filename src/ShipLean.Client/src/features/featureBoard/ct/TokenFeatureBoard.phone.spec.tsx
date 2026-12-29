@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { FeatureBoardSlot } from '../../../slots/FeatureBoardSlot';
 import { PROJECT } from '../../taskboard/ct/fixtures';
-import { stubTokenProject, tokenTotal } from '../../taskboard/ct/tokenFixtures';
+import { expectInside } from '../../taskboard/ct/expectInside';
+import { stubTokenProject, tokenTotal, withLongTitles } from '../../taskboard/ct/tokenFixtures';
+import { taskboardTestIds } from '../../taskboard/testIds';
 import { featureBoardTestIds as ids } from '../testIds';
 import { PARENT_KEY } from './fixtures';
 import { stubFeatureBoard } from './stubFeatureBoard';
@@ -33,6 +35,26 @@ for (const width of [390, 320]) {
       const box = (await part.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(width);
     }
-    expect((await page.getByTestId(ids.pointsBar).boundingBox())!.width).toBeGreaterThan(40);
+    const bar = page.getByTestId(ids.tasks).getByTestId(ids.pointsBar);
+    expect((await bar.boundingBox())!.width).toBeGreaterThan(40);
+  });
+}
+
+for (const width of [390, 320]) {
+  test(`TokenFeatureBoard_WhenStoryTitleIsLongAt${width}_ShouldNotCutOffItsEstimate`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await stubFeatureBoard(page, withLongTitles(TOKEN_PARENT_VIEW));
+    await stubTokenProject(page);
+    await mount(<FeatureBoardSlot project={PROJECT} itemKey={PARENT_KEY} />, route);
+
+    const header = page
+      .locator(`[data-testid="${taskboardTestIds.lane}"][data-collapsed="false"]`)
+      .getByTestId(taskboardTestIds.rowHeader)
+      .filter({ has: page.getByTestId(taskboardTestIds.rowPoints) })
+      .first();
+    await expectInside(header, header.getByTestId(taskboardTestIds.rowPoints));
   });
 }

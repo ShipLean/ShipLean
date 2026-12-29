@@ -15,6 +15,17 @@ export const TOKEN_ESTIMATES: Record<string, TokenEstimateDto> = {
 export const tokenCard = (card: CardDto): CardDto =>
   withTokens(card, TOKEN_ESTIMATES[card.key] ?? TOKEN_SAMPLES.own);
 
+// 75 characters: longer than a phone's lane, so it must be cut short and leave the estimate room.
+const LONG_TITLE = 'Let a planner move every unfinished story to the next sprint in a single go';
+
+export const withLongTitles = <T extends { rows: TaskboardRowDto[] }>(view: T): T => ({
+  ...view,
+  rows: view.rows.map((row) => ({
+    ...row,
+    parent: row.parent && { ...row.parent, title: LONG_TITLE },
+  })),
+});
+
 const tokenCells = (cells: TaskboardRowDto['cells']) =>
   cells.map((cell) => ({ ...cell, tasks: cell.tasks.map(tokenCard) }));
 

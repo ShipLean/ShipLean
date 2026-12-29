@@ -65,6 +65,8 @@ test('TokenTaskboard_WhenSprintIsEmpty_ShouldNotSpeakOfPoints', async ({ mount, 
   await mount(slot, route);
 
   const header = page.getByTestId(ids.rowHeader);
-  await expect(header).toContainText('Tasks with no story or bug. They carry no sprint tokens.');
+  await expect(header).toContainText(
+    "Tasks with no story or bug. They are not in the sprint's total.",
+  );
   await expect(header).not.toContainText('points');
 });

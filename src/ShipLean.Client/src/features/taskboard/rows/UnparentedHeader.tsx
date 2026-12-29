@@ -15,7 +15,7 @@ export function UnparentedHeader({
   count: number;
   collapsed: boolean;
   onToggle: () => void;
-  /** The phone lane's dashed header: ▼, title and "n tasks · no points" (or "no sprint tokens") on one line. */
+  /** The phone lane's dashed header: ▼, title and "n tasks · no points" (or "not in total") on one line. */
   compact?: boolean;
 }) {
   const tasks = `${count} ${count === 1 ? 'task' : 'tasks'}`;
@@ -34,7 +34,7 @@ export function UnparentedHeader({
           data-testid={ids.rowCount}
           className="whitespace-nowrap pr-1.5 text-[length:var(--text-xs)] text-ink-muted"
         >
-          {tasks} · {inTokens ? 'no sprint tokens' : 'no points'}
+          {tasks} · {inTokens ? 'not in total' : 'no points'}
         </span>
       </div>
     );
@@ -52,7 +52,8 @@ export function UnparentedHeader({
       </span>
       {collapsed ? null : (
         <span className="text-[length:var(--text-xs)] text-ink-muted">
-          Tasks with no story or bug. They carry no sprint {inTokens ? 'tokens' : 'points'}.
+          Tasks with no story or bug.{' '}
+          {inTokens ? "They are not in the sprint's total." : 'They carry no sprint points.'}
         </span>
       )}
     </div>

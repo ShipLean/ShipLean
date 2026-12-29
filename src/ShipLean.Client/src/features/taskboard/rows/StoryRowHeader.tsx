@@ -132,7 +132,10 @@ export function StoryRowHeader({
   }
   if (compact) {
     return (
-      <div data-testid={ids.rowHeader} className={`${paper} grid pb-1 pl-0.5 pr-2.5 pt-0.5`}>
+      <div
+        data-testid={ids.rowHeader}
+        className={`${paper} grid grid-cols-[minmax(0,1fr)] pb-1 pl-0.5 pr-2.5 pt-0.5`}
+      >
         <CardLayer collapsed={false} />
         <div className="flex min-h-[var(--touch-target)] items-center gap-1.5">
           <RowToggle collapsed={false} onToggle={onToggle} label={parent.key} />

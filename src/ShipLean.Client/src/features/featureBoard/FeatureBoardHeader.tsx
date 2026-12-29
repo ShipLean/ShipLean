@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
 import { Chip } from '../../components/Chip';
 import { EstimateTotal } from '../../components/estimate/EstimateTotal';
+import { estimateTestIds } from '../../components/estimate/testIds';
 import { StateDot } from '../../components/StateDot';
 import { TypeIcon } from '../../components/TypeIcon';
 import type { FeatureBoardHeaderDto } from '@shiplean/core/api/views';
+import { formatTokens } from '@shiplean/core/tokens';
 import { routePath } from '../../routes';
 import { SprintPill } from '../taskboard/rows/SprintPill';
 import { sectionDomId, type FeatureBoardSectionLayout } from './featureBoardLayout';
@@ -21,12 +23,22 @@ export function FeatureBoardHeader({
   sections: FeatureBoardSectionLayout[];
 }) {
   const { tokens } = header;
-  // Tokens left is not a share of work done, so a token project's bar counts closed tasks.
+  // Tokens left is not a share of work done, so a token project's bar counts closed tasks and sits
+  // beside their count.
   const [done, total] =
     tokens != null
       ? [header.tasksClosed, header.tasksTotal]
       : [header.pointsClosed ?? 0, header.pointsTotal ?? 0];
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+  const bar = (
+    <span
+      data-testid={ids.pointsBar}
+      data-percent={percent}
+      className={`relative inline-block h-1.5 w-40 overflow-hidden rounded-[3px] bg-sunken touch:flex-1 ${tokens != null ? 'touch:min-w-16' : 'touch:min-w-0'}`}
+    >
+      <i className="absolute inset-y-0 left-0 bg-good" style={{ width: `${percent}%` }} />
+    </span>
+  );
   return (
     <section
       data-testid={ids.header}
@@ -72,18 +84,11 @@ export function FeatureBoardHeader({
           <b className="text-ink">{header.storiesTotal}</b> stories and bugs closed
         </span>
         <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1.5 touch:w-full">
-          {/* Tokens' words are longer than "pts": on a narrow phone they wrap under the bar, each number with its word. */}
           <span
             data-testid={ids.points}
-            className={`inline-flex items-center gap-1.5 touch:flex-1 ${tokens != null ? 'touch:flex-wrap' : ''}`}
+            className={`inline-flex items-center gap-1.5 ${tokens != null ? 'touch:w-full' : 'touch:flex-1'}`}
           >
-            <span
-              data-testid={ids.pointsBar}
-              data-percent={percent}
-              className={`relative inline-block h-1.5 w-40 overflow-hidden rounded-[3px] bg-sunken touch:flex-1 ${tokens != null ? 'touch:min-w-16' : 'touch:min-w-0'}`}
-            >
-              <i className="absolute inset-y-0 left-0 bg-good" style={{ width: `${percent}%` }} />
-            </span>
+            {tokens != null ? null : bar}
             {tokens != null ? (
               <span>
                 <span className="whitespace-nowrap">
@@ -93,9 +98,13 @@ export function FeatureBoardHeader({
                   tokens,
                 </span>{' '}
                 <span className="whitespace-nowrap">
-                  <b className="text-ink">
-                    {/* The +n? is said once, beside the estimate. */}
-                    <EstimateTotal tokens={{ ...tokens, unestimated: 0 }} show="left" />
+                  {/* The +n? is shown once, beside the estimate; the tooltip still says it. */}
+                  <b
+                    data-testid={estimateTestIds.total}
+                    title={`${tokens.left.toLocaleString('en-US')} tokens${tokens.unestimated > 0 ? `, plus ${tokens.unestimated} unestimated` : ''}`}
+                    className="tabular-nums text-ink"
+                  >
+                    {formatTokens(tokens.left)}
                   </b>{' '}
                   left
                 </span>
@@ -107,9 +116,15 @@ export function FeatureBoardHeader({
               </span>
             )}
           </span>
-          <span data-testid={ids.tasks} className="whitespace-nowrap">
-            Tasks <b className="text-ink">{header.tasksClosed}</b>/
-            <b className="text-ink">{header.tasksTotal}</b>
+          <span
+            data-testid={ids.tasks}
+            className={`whitespace-nowrap ${tokens != null ? 'inline-flex items-center gap-1.5 touch:w-full' : ''}`}
+          >
+            {tokens != null ? bar : null}
+            <span>
+              Tasks <b className="text-ink">{header.tasksClosed}</b>/
+              <b className="text-ink">{header.tasksTotal}</b>
+            </span>
           </span>
         </span>
         <span

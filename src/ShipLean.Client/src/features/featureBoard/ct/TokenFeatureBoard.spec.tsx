@@ -19,12 +19,23 @@ test('TokenFeatureBoard_Header_ShouldShowTheEstimateAndWhatIsLeft', async ({ mou
   await expect(page.getByTestId(ids.header)).not.toContainText('pts');
 });
 
+test('TokenFeatureBoard_Header_ShouldSayWhatIsUnestimatedOnWhatIsLeft', async ({ mount, page }) => {
+  await stubFeatureBoard(page, TOKEN_PARENT_VIEW);
+  await stubTokenProject(page);
+  await mount(<FeatureBoardSlot project={PROJECT} itemKey={PARENT_KEY} />, route);
+
+  const left = page.getByTestId(ids.points).getByTestId(estimateTestIds.total).last();
+  await expect(left).toHaveText('270k');
+  await expect(left).toHaveAttribute('title', '270,000 tokens, plus 1 unestimated');
+});
+
 test('TokenFeatureBoard_Header_ShouldFillTheBarByClosedTasks', async ({ mount, page }) => {
   await stubFeatureBoard(page, TOKEN_PARENT_VIEW);
   await stubTokenProject(page);
   await mount(<FeatureBoardSlot project={PROJECT} itemKey={PARENT_KEY} />, route);
 
-  await expect(page.getByTestId(ids.pointsBar)).toHaveAttribute('data-percent', '40');
+  const bar = page.getByTestId(ids.tasks).getByTestId(ids.pointsBar);
+  await expect(bar).toHaveAttribute('data-percent', '40');
 });
 
 test('TokenFeatureBoard_Sections_ShouldShowTheirTotals', async ({ mount, page }) => {
