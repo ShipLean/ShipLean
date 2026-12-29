@@ -21,3 +21,20 @@ test('Features_ShouldLinkEachWithItsState', async ({ mount }) => {
     await expect(rows.nth(index)).toContainText(feature.title);
   }
 });
+
+test('Features_WhenATitleIsLongerThanTheCard_ShouldTruncateItInsideTheCard', async ({ mount }) => {
+  const long =
+    "Cursor cloud agent connection type: run agent sessions on Cursor's Cloud Agents API, including self-hosted pools";
+  const component = await mount(
+    <DemoPlayerHarness
+      demo={{ ...demo, features: demo.features.map((feature) => ({ ...feature, title: long })) }}
+    />,
+  );
+
+  const list = (await component.getByTestId(ids.demoFeatures).boundingBox())!;
+  const row = component.getByTestId(ids.demoFeature).first();
+  const state = (await row.getByTestId(componentTestIds.stateDot).boundingBox())!;
+  const box = (await row.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(list.x + list.width);
+  expect(state.x + state.width).toBeLessThanOrEqual(list.x + list.width);
+});

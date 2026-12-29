@@ -34,7 +34,8 @@ Demo outcomes, not tickets. Stories are how the work was split, not what the vie
 
 Time first, then volume. People watching care most about how long it took and what held it up.
 
-- From `plan.timing.execution` and `plan.timing.waves`: how long the Feature took end to end, and how long each wave took, as a simple timeline slide (one bar per wave, drawn in HTML from those numbers, labelled with its duration). Then the counts (stories, tasks, review rounds, pull requests) in one line.
+- From `plan.timing.execution` and `plan.timing.waves`: how long the Feature took end to end, and how long each wave took, as a simple timeline slide (one bar per wave, drawn in HTML from those numbers, labelled with its duration). A wave whose `durationLabel` is "still open" has no length: write "still open" beside its name, with no bar. Then the counts (stories, tasks, review rounds, pull requests) in one line.
+- From `plan.timing.execution.split`, when it is there: say where the time went, as building, waiting for merge, between tasks and left open after the work was done, each with its `label`. Leave out a part of 0 hours. Left open is time after the work, so never call it building time.
 - **Point out the biggest delays**: from `plan.timing.longestWaits` and `plan.timing.longestBlocked`, the one to three longest waits or blocks, what waited on what, and for how long. Highlight them on the timeline.
 - **What came out of them**: retro points or `actionItems` about those delays, and what we'd change. If none was recorded, say so.
 - Without `plan.timing`, say the plan recorded no times and give the counts.
@@ -111,6 +112,15 @@ A tidy, nearly empty seed flatters every screen. Before you record or screenshot
 - **Push it at times, not all the time.** Make one or two screens properly busy and keep the rest ordinary, without crowding out what the clip is about.
 - **Only on the local copy, and only as sample data.** Add it through the local copy's UI, or through its API with Playwright's `page.request` once signed in. Never touch production. Use made-up people names, never names from the data above, and never read any of it out as the sprint's work.
 - If the local copy refuses the writes, use its seed and say so in your closing comment.
+
+### Give every screen the data it shows
+
+Busy boards are not enough. A Feature's own screen often needs data that nothing else does. Before you record, or write a line of narration, make a list with one row for each screen you will show: the Feature, the page's address, the project you will open it in, and the data it needs to show the change. Finished tasks for a chart, a video file for a player, a marked page for a list of designs, a repository address for a page that reads one.
+
+- **Look in the seed first.** It may already hold the data, in one project and not in another. Search the seed files and open the page in each project before you decide that something is missing.
+- **Then add what is missing.** A setting counts as data: turn the Feature on, and fill in the settings its page reads. When it needs a public repository, use the one checked out here.
+- **Look at each page once its data is in,** in the project you will record. After a change of project or data, look again: what you saw in another project says nothing about this one.
+- **An empty screen shows nothing.** A page that says "nothing here yet", "not set" or "no results" is not a demo of the Feature, unless the empty page is what changed. If the data can't be added, leave that screen out, and say in your closing comment what you tried.
 
 
 ## 6. Tools
@@ -232,7 +242,7 @@ For each Feature, and for Other work, record one walkthrough with Playwright (`r
 - An init script draws a visible cursor. Slow every action down. Zoom only at key moments.
 - Each segment acts, then waits out its narration (from `durations.json`), and writes its start time to `marks.json`, in seconds since the recording page was created. That number is the `-ss` of its clip segment in step 11.
 - **Wait until the app answers before you act** (a known search returns results). Never act on a blank page.
-- **The clip shows the local copy, not the data above.** The copy holds the standard seed, so a clip can lack what the data lists (a `why`, tasks) or hold more (other stories). Narrate only what the clip shows, and say in the intro that the clips come from a separate seeded copy. Names of people shown in the app are sample seed data: never read them out.
+- **The clip shows the local copy, not the data above.** The copy holds the standard seed, so a clip can lack what the data lists (a `why`, tasks) or hold more (other stories). Narrate only what the clip shows. Never say that the local copy has none of something unless you looked at that page in the project you recorded. Say in the intro that the clips come from a separate seeded copy. Names of people shown in the app are sample seed data: never read them out.
 - Use `data-testid` locators. Opening an item can lay its page over the one underneath, so scope each locator to the part you mean.
 - **Let people see each screen.** Hold every screen still for about 10 seconds while it is talked about, longer than the narration if need be. If a page scrolls, scroll slowly down and back up. Never flick through screens.
 - Before and after: record the before on the before copy (step 5), at the same size and on the same device as the after. Only if no copy can show it, say so in one sentence and skip it. Record a capability's or bug's before and after as consecutive segments, so they play back to back.
@@ -360,6 +370,8 @@ The first chapter starts at 0, starts ascend strictly, each is below `durationSe
 
 - The duration of `demo.mp4` matches `durationSeconds`.
 - Extract a frame per chapter and look at it: `ffmpeg -hide_banner -v error -y -ss SECONDS -i demo.mp4 -frames:v 1 frame-N.png`. The logo is on each, bottom right.
+- Extract a frame from the middle of every clip segment and read it next to that segment's narration. What the voice says is there is on the screen, and what it says is missing is not.
+- No clip, frame or slide shows an empty page ("nothing here yet", "not set", "no results"), unless the empty page is what the Feature changed.
 - No segment overran: no narration is cut, and no screen moves during a handover.
 - Every mobile clip and screenshot is at phone size inside the phone frame, never a desktop or tablet window.
 - The screens you show hold the added sample data, some of them busy, with a mix of title lengths, not only the bare seed.

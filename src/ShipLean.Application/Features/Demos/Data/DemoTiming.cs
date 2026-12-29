@@ -14,6 +14,7 @@ internal static class DemoTiming
     internal const int MaxWaves = SprintDemoDataReader.MaxStoriesPerFeature;
     internal const int MaxStoryKeysPerWave = SprintDemoDataReader.MaxStoriesPerFeature;
     internal const int MaxLongest = 3;
+    internal const string StillOpen = "still open";
 
     public static (SprintDemoTiming Timing, bool Cut) Build(FeatureTimelineViewDto timeline, IReadOnlyList<(string Key, WaveLabel? Wave)> planStories)
     {
@@ -25,7 +26,7 @@ internal static class DemoTiming
             .Concat(planStories.Where(story => story.Wave is null).Select(story => (Label: (string?)null, Keys: new List<string> { story.Key })))
             .ToList();
         var cut = groups.Count > MaxWaves || groups.Any(group => group.Keys.Count > MaxStoryKeysPerWave);
-        var waves = groups.Take(MaxWaves).Select(group => Wave(group.Label, group.Keys, stories, timeline.AsOf)).ToList();
+        var waves = groups.Take(MaxWaves).Select(group => Wave(group.Label, group.Keys, stories)).ToList();
 
         var titles = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, title) in timeline.Stories.Select(story => (story.Key, story.Title)).Concat(timeline.Bars.Select(bar => (bar.Key, bar.Title))))
@@ -47,17 +48,20 @@ internal static class DemoTiming
             .Take(MaxLongest)
             .ToList();
 
-        var execution = new SprintDemoExecution(timeline.Execution.Start, timeline.Execution.End, timeline.Execution.CalendarDays);
+        var execution = new SprintDemoExecution(timeline.Execution.Start, timeline.Execution.End, timeline.Execution.CalendarDays, timeline.Execution.Split);
         return (new SprintDemoTiming(execution, waves, waits, blocked, timeline.Links.Ui), cut);
     }
 
-    private static SprintDemoWave Wave(string? label, List<string> keys, Dictionary<string, TimelineStoryDto> stories, DateTimeOffset asOf)
+    private static SprintDemoWave Wave(string? label, List<string> keys, Dictionary<string, TimelineStoryDto> stories)
     {
         var brackets = keys.Select(key => stories.GetValueOrDefault(key)).ToList();
         var starts = brackets.Select(story => story?.Start).OfType<DateTimeOffset>().ToList();
         DateTimeOffset? start = starts.Count == 0 ? null : starts.Min();
         DateTimeOffset? end = brackets.All(story => story?.End is not null) ? brackets.Max(story => story!.End) : null;
-        double? hours = start is { } from ? Math.Round(((end ?? asOf) - from).TotalHours, 1, MidpointRounding.AwayFromZero) : null;
-        return new SprintDemoWave(label, [.. keys.Take(MaxStoryKeysPerWave)], start, end, hours, hours is { } h ? DisplayDate.Duration(h) : null);
+        // A length up to now would read as a delay, so a started wave with no end only says that it is open.
+        double? hours = start is { } from && end is { } to ? Math.Round((to - from).TotalHours, 1, MidpointRounding.AwayFromZero) : null;
+        var open = start is null ? null : StillOpen;
+        var duration = hours is { } h ? DisplayDate.Duration(h) : open;
+        return new SprintDemoWave(label, [.. keys.Take(MaxStoryKeysPerWave)], start, end, hours, duration);
     }
 }

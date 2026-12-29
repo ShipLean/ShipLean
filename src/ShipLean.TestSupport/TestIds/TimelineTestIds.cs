@@ -50,6 +50,7 @@ public static class TimelineTestIds
     public const string JsonFieldGuide = "timeline-json-field-guide";
     public const string Kpis = "timeline-kpis";
     public const string Kpi = "timeline-kpi";
+    public const string KpiSplit = "timeline-kpi-split";
     public const string HeaderCaption = "timeline-header-caption";
     public const string ChartLeftHead = "timeline-chart-left-head";
     public const string ChartRowTook = "timeline-chart-row-took";

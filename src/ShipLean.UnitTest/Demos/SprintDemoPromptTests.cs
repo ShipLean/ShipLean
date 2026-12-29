@@ -153,6 +153,19 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("The one exception is the sample data you add to the local copy (step 5)");
     }
 
+    // The Sprint 6 demo showed "No repository set" and said there was no design: nobody added the data, or looked again after changing project.
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_ShouldGiveEveryScreenItsDataAndCheckItBeforeDescribingIt(string channel)
+    {
+        ChannelSource(channel).ShouldContain("### Give every screen the data it shows");
+        ChannelSource(channel).ShouldContain("make a list with one row for each screen you will show");
+        ChannelSource(channel).ShouldContain("After a change of project or data, look again");
+        ChannelSource(channel).ShouldContain("Never say that the local copy has none of something unless you looked at that page in the project you recorded.");
+        ChannelSource(channel).ShouldContain("Extract a frame from the middle of every clip segment and read it next to that segment's narration.");
+        ChannelSource(channel).ShouldContain("No clip, frame or slide shows an empty page");
+    }
+
     // SHIP-2330: work with no UI shows its interface as code, read from the repository.
     [TestCase("handover")]
     [TestCase("session")]

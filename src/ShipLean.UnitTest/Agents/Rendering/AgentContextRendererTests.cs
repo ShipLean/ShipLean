@@ -48,6 +48,18 @@ public sealed class AgentContextRendererTests
         GoldenFor("agent-session-created-guidance-hostile", body).ShouldBe(Actual(body));
     }
 
+    // A Feature often has a goal and no description: without the goal the agent gets a title and nothing else.
+    [Test]
+    public void RenderCreated_WhenAFeatureHasAGoal_ShouldSendItWithTheItem()
+    {
+        var sample = AgentContextSamples.Minimal();
+        var body = AgentContextRenderer.RenderCreated(sample with { Item = sample.Item! with { Type = "feature", Goal = "Show every run & its cost" } });
+
+        var issue = XDocument.Parse("<root>" + body["promptContext"]!.GetValue<string>() + "</root>").Descendants("issue").Single();
+
+        issue.Element("goal")!.Value.ShouldBe("Show every run & its cost");
+    }
+
     [Test]
     public void RenderCreated_WhenThePromptIsXmlHostile_ShouldKeepItInsideOneGuidanceElement()
     {
