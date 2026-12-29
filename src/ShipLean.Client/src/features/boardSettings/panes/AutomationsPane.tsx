@@ -6,7 +6,15 @@ import { ActionEditor } from './automations/ActionEditor';
 import { useAgentConnections } from './automations/useAgentConnections';
 import { AddTransitionForm } from './automations/AddTransitionForm';
 import { TransitionRow } from './automations/TransitionRow';
-import { invalidReason, transitionTypesFor } from './automations/transitionEdits';
+import {
+  invalidReason,
+  liveStatesOf,
+  refusalFor,
+  removedFromNote,
+  transitionTypesFor,
+  withFroms,
+  written,
+} from './automations/transitionEdits';
 
 /** Stories and Features boards: the state transitions that send an item to an agent. Invalid ones are kept, flagged and never fire. */
 export function AutomationsPane({
@@ -17,11 +25,21 @@ export function AutomationsPane({
 }: PaneProps<BoardSettingsJson, BoardSettingsContext>) {
   const types = transitionTypesFor(context.level);
   const connections = useAgentConnections(context.projectId);
+  // Every change writes froms, so an older document's transitions get theirs with the first one.
+  const setTransitions = (next: TransitionJson[]) =>
+    onChange({ ...draft, transitions: next.map(written) });
   const setTransition = (next: TransitionJson) =>
-    onChange({
-      ...draft,
-      transitions: draft.transitions.map((t) => (t.id === next.id ? next : t)),
-    });
+    setTransitions(draft.transitions.map((t) => (t.id === next.id ? next : t)));
+  // Takes the live states chosen for a row's From; a removed one goes away with the change.
+  const changeFrom = (transition: TransitionJson, fromIds: string[]) => {
+    const froms = liveStatesOf(context.states, transition.type)
+      .filter((s) => fromIds.includes(s.id))
+      .map((s) => ({ stateId: s.id, name: s.name }));
+    const { type, to, id } = transition;
+    const refused = refusalFor(draft.transitions, type, froms, to, id);
+    if (refused === null) setTransition(withFroms(transition, froms));
+    return refused;
+  };
   if (types.length === 0) {
     return (
       <div data-testid={ids.automationsPane}>
@@ -32,18 +50,21 @@ export function AutomationsPane({
     );
   }
   return (
-    <div data-testid={ids.automationsPane} className="grid content-start gap-3">
+    <div
+      data-testid={ids.automationsPane}
+      className="grid grid-cols-[minmax(0,1fr)] content-start gap-3"
+    >
       <p className="m-0 text-[length:var(--text-xs)] text-ink-muted">
-        A transition fires when a person moves an item from one state to another. Its actions run
-        then. A transition that names a state that was removed is kept, marked Invalid, and never
-        fires.
+        A transition fires when a person moves an item from one of its From states to its To state.
+        While its agent runs, the item's state is locked. The agent can name the next state when it
+        finishes.
       </p>
       <AddTransitionForm
         types={types}
         states={context.states}
         transitions={draft.transitions}
         readOnly={readOnly}
-        onAdd={(next) => onChange({ ...draft, transitions: [...draft.transitions, next] })}
+        onAdd={(next) => setTransitions([...draft.transitions, next])}
       />
       {draft.transitions.length === 0 ? (
         <p data-testid={ids.automationsEmpty} className="m-0 text-ink-muted">
@@ -55,7 +76,9 @@ export function AutomationsPane({
         <TransitionRow
           key={transition.id}
           transition={transition}
+          states={liveStatesOf(context.states, transition.type)}
           invalid={invalidReason(transition, context.states)}
+          removedNote={removedFromNote(transition, context.states)}
           readOnly={readOnly}
           actions={
             <ActionEditor
@@ -65,12 +88,8 @@ export function AutomationsPane({
               onChange={setTransition}
             />
           }
-          onDelete={() =>
-            onChange({
-              ...draft,
-              transitions: draft.transitions.filter((t) => t.id !== transition.id),
-            })
-          }
+          onChangeFrom={(fromIds) => changeFrom(transition, fromIds)}
+          onDelete={() => setTransitions(draft.transitions.filter((t) => t.id !== transition.id))}
         />
       ))}
     </div>

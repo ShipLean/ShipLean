@@ -3,11 +3,13 @@ import type { BoardTypeStatesDto } from '@shiplean/core/api/boards';
 import type { TransitionJson } from '@shiplean/core/api/persisted';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import { boardSettingsTestIds as ids } from '../../testIds';
+import { FromStatesPicker } from './FromStatesPicker';
 import { liveStatesOf, newTransition, refusalFor, TRANSITION_TYPE_LABELS } from './transitionEdits';
 
-const ANY = '';
+// A select is as wide as its longest option unless it may shrink.
+const selectClass = 'field h-7 w-full min-w-0 touch:h-[var(--touch-target)]';
 
-/** Type (when the board has more than one), From (Any state or a live state) and To; refuses a duplicate inline. */
+/** Type (when the board has more than one), From (Any state or live states) and To; refuses a duplicate inline. */
 export function AddTransitionForm({
   types,
   states,
@@ -22,7 +24,7 @@ export function AddTransitionForm({
   onAdd(next: TransitionJson): void;
 }) {
   const [type, setType] = useState<WorkItemTypeId>(types[0] ?? 'story');
-  const [fromId, setFromId] = useState(ANY);
+  const [fromIds, setFromIds] = useState<string[]>([]);
   const [toId, setToId] = useState('');
   const [refusal, setRefusal] = useState<string | null>(null);
   const live = liveStatesOf(states, type);
@@ -30,19 +32,20 @@ export function AddTransitionForm({
   const add = () => {
     const to = live.find((s) => s.id === toId);
     if (to === undefined) return;
-    const fromState = live.find((s) => s.id === fromId);
-    const from = fromState === undefined ? null : { stateId: fromState.id, name: fromState.name };
+    const froms = live
+      .filter((s) => fromIds.includes(s.id))
+      .map((s) => ({ stateId: s.id, name: s.name }));
     const toRef = { stateId: to.id, name: to.name };
-    const refused = refusalFor(transitions, type, from, toRef);
+    const refused = refusalFor(transitions, type, froms, toRef);
     setRefusal(refused);
     if (refused !== null) return;
-    onAdd(newTransition(type, from, toRef));
-    setFromId(ANY);
+    onAdd(newTransition(type, froms, toRef));
+    setFromIds([]);
     setToId('');
   };
   const pickType = (next: WorkItemTypeId) => {
     setType(next);
-    setFromId(ANY);
+    setFromIds([]);
     setToId('');
     setRefusal(null);
   };
@@ -51,11 +54,11 @@ export function AddTransitionForm({
     <div className="grid gap-1.5">
       <div className="flex flex-wrap items-end gap-2">
         {types.length > 1 ? (
-          <label className="grid gap-0.5 text-[length:var(--text-xs)] text-ink-muted">
+          <label className="grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 text-[length:var(--text-xs)] text-ink-muted">
             Type
             <select
               data-testid={ids.transitionAddType}
-              className="field h-[26px]"
+              className={selectClass}
               value={type}
               disabled={readOnly}
               onChange={(event) => pickType(event.target.value as WorkItemTypeId)}
@@ -68,35 +71,32 @@ export function AddTransitionForm({
             </select>
           </label>
         ) : null}
-        <label className="grid gap-0.5 text-[length:var(--text-xs)] text-ink-muted">
-          From
-          <select
-            data-testid={ids.transitionAddFrom}
-            className="field h-[26px]"
-            value={fromId}
+        <div className="grid w-[230px] gap-0.5 text-[length:var(--text-xs)] text-ink-muted phone:w-auto phone:flex-1 phone:basis-[200px]">
+          <span aria-hidden="true">From</span>
+          <FromStatesPicker
+            states={live}
+            selected={fromIds}
+            anyState={fromIds.length === 0}
+            toId={toId}
             disabled={readOnly}
-            onChange={(event) => {
-              setFromId(event.target.value);
+            onChange={(next) => {
+              setFromIds(next);
               setRefusal(null);
+              return null;
             }}
-          >
-            <option value={ANY}>Any state</option>
-            {live.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-0.5 text-[length:var(--text-xs)] text-ink-muted">
+          />
+        </div>
+        <label className="grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 text-[length:var(--text-xs)] text-ink-muted">
           To
           <select
             data-testid={ids.transitionAddTo}
-            className="field h-[26px]"
+            className={selectClass}
             value={toId}
             disabled={readOnly}
             onChange={(event) => {
-              setToId(event.target.value);
+              const next = event.target.value;
+              setToId(next);
+              setFromIds((ids) => ids.filter((id) => id !== next));
               setRefusal(null);
             }}
           >
@@ -112,7 +112,7 @@ export function AddTransitionForm({
           type="button"
           data-testid={ids.transitionAdd}
           disabled={readOnly || toId === ''}
-          className="h-7 rounded-control border border-edge bg-panel px-3 text-[length:var(--text-sm)] text-ink disabled:opacity-50"
+          className="btn"
           onClick={add}
         >
           + Add transition
