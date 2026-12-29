@@ -83,7 +83,7 @@ Every tool, one line each. The scope is the one the call needs ([Scopes](#scopes
 |---|---|---|
 | `search` | read | Finds work items, sprints and projects by words, type, state, assignee, sprint, tag or parent. |
 | `list_projects` | read | Lists the projects you are in, with your role and the running sprint. |
-| `get_work_item` | read | One item by key: fields, parents, children, links, attachments, recent comments, decisions, questions (each with its `options`), commits and open code comments. |
+| `get_work_item` | read | One item by key: fields, parents, children, links, attachments, recent comments, decisions, questions (each with its `options`), commits and open code comments. An attachment sent with `publish_video` has `youtube`, unless it had no channel to go to: `state` (`pending`, `published`, `failed` or `deleted`), `url`, `privacy`, `failure`, `warning` and `deleted` (when it was deleted from YouTube and by whom; a deleted video has only this and `state`). |
 | `whats_changed_since` | read | Edits and comments since you last looked, grouped by item, with a cursor for next time. |
 | `create_feature` | write | Creates a Feature when an idea first comes up. |
 | `set_status` | write | Writes a Feature's one-line status. |
