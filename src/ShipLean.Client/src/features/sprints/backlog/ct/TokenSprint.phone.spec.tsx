@@ -61,7 +61,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await expect(page.getByTestId(ids.kpiCommitted)).toHaveText('470k +1?');
     await expect(page.getByTestId(ids.kpiRemaining)).toHaveText('150k');
-    await expect(page.getByTestId(ids.kpiCompleted)).toHaveText(/^\d+ \/ \d+$/);
+    await expect(page.getByTestId(ids.kpiCompleted)).toHaveText(/^\d+\/ \d+$/);
     const row = page.getByTestId(ids.kpiRow);
     await expect(row).toContainText('Closed tasks');
     await expect(row.getByText('+1?')).toBeVisible();
@@ -112,3 +112,46 @@ for (const width of [390, 320]) {
     expect(await figures(row)).toEqual({ cut: [], heights: [expect.any(Number)] });
   });
 }
+
+// Three digits each: the number of all tasks is written small, as a points project writes its capacity.
+test('SprintBacklog_WhenOverAHundredTasksAreClosed_ShouldShowTheCountWhole', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page, { sprints: sprintsWithGoals, project: { estimateUnit: 'tokens' } });
+  await stubSprintBacklog(page);
+  await page.route(`**/api/sprints/${SPRINT_24}/metrics`, (r) =>
+    r.fulfill({
+      json: {
+        sprintId: SPRINT_24,
+        committed: 0,
+        completed: 0,
+        remaining: 0,
+        burndown: [],
+        workingDays: ['2026-10-19'],
+        tokens: { total: 470_000, left: 150_000, unestimated: 0 },
+      },
+    }),
+  );
+  const task = sprintItems.find((item) => item.type.id === 'task')!;
+  await page.route('**/api/projects/p1/work-items', (r) =>
+    r.fulfill({
+      json: Array.from({ length: 134 }, (_, index) => ({
+        ...task,
+        id: `loose-${index}`,
+        key: `SHIP-${9000 + index}`,
+        parent: null,
+        points: null,
+        state: { ...task.state, category: index < 112 ? 'completed' : 'proposed' },
+        tokens: TOKEN_SAMPLES.own,
+      })),
+    }),
+  );
+  await mount(<AppRoutes />, { hooksConfig: { route } });
+
+  await expect(page.getByTestId(ids.kpiCompleted)).toHaveText('112/ 134');
+  expect(await figures(page.getByTestId(ids.kpiRow))).toEqual({
+    cut: [],
+    heights: [expect.any(Number)],
+  });
+});

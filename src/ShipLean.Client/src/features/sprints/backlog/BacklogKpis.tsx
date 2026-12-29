@@ -110,8 +110,8 @@ export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProp
       />
       <KpiTile
         testId={ids.kpiCompleted}
-        value={`${closed} / ${all}`}
-        unit={touch ? undefined : 'tasks'}
+        value={touch ? `${closed}` : `${closed} / ${all}`}
+        unit={touch ? `/ ${all}` : 'tasks'}
         label={touch ? 'Closed tasks' : 'Closed'}
         wrapLabel
       />
