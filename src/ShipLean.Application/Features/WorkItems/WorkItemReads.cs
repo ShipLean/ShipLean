@@ -25,7 +25,7 @@ namespace ShipLean.Application.Features.WorkItems;
 public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer renderer, TimeProvider time, IWorkItemExtras extras, IViewerZone viewerZone)
 {
     // Built here, not injected, because the store builds its own WorkItemReads from the data source alone.
-    private readonly ITokenEstimates _estimates = new TokenEstimates(dataSource);
+    private readonly TokenEstimates _estimates = new(dataSource);
 
     public Task<WorkItemDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
         => OneAsync($"{WorkItemRow.Select} WHERE w.id = @id", new { id }, cancellationToken);
@@ -55,15 +55,15 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
             items = await BuildAsync(connection, null, rows, cancellationToken, withMeetingLinks: false);
         }
 
-        return await WithEstimatesAsync(items, cancellationToken);
+        return await WithEstimatesAsync(items, null, null, cancellationToken);
     }
 
     // The 409 body for a stale expectedRevision, read inside the writer's transaction.
     public async Task<ConflictDto> ConflictAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, int expectedRevision, CancellationToken cancellationToken)
         => (await ConflictsAsync(connection, transaction, [(id, expectedRevision)], cancellationToken)).Single();
 
-    // The bodies for several stale writes at once, in the order asked for, with one read of their estimates. The estimates are
-    // read on a connection of their own, which sees what is committed: the writer has written nothing yet.
+    // The bodies for several stale writes at once, in the order asked for, with one read of their estimates. Everything is read
+    // on the writer's connection: a second one could leave the pool with none while this one is held.
     public async Task<IReadOnlyList<ConflictDto>> ConflictsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<(Guid Id, int ExpectedRevision)> stale, CancellationToken cancellationToken)
     {
@@ -74,7 +74,7 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
 
         var rows = await WorkItemQueries.RowsAsync(
             connection, transaction, $"{WorkItemRow.Select} WHERE w.id = ANY(@ids)", new { ids = stale.Select(s => s.Id).ToArray() }, cancellationToken);
-        var items = (await WithEstimatesAsync(await BuildAsync(connection, transaction, rows, cancellationToken), cancellationToken)).ToDictionary(i => i.Id);
+        var items = (await WithEstimatesAsync(await BuildAsync(connection, transaction, rows, cancellationToken), connection, transaction, cancellationToken)).ToDictionary(i => i.Id);
         var conflicts = new List<ConflictDto>(stale.Count);
         foreach (var (id, expectedRevision) in stale)
         {
@@ -86,7 +86,7 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
                 r.ChangedAt,
                 DisplayDate.Relative(r.ChangedAt, time.GetUtcNow(), viewerZone.Zone),
                 r.Origin,
-                r.Changes,
+                [.. r.Changes.Select(EstimateHistoryLabels.Labelled)],
                 r.AgentName,
                 r.Webhook)).ToList();
             conflicts.Add(new ConflictDto("This work item was changed by someone else.", ApiErrorCodes.Conflict, items[id], dtos));
@@ -112,17 +112,22 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
             item = (await BuildAsync(connection, null, rows, cancellationToken)).SingleOrDefault() ?? throw ApiException.NotFound("Work item not found.");
         }
 
-        return await extras.ApplyAsync((await WithEstimatesAsync([item], cancellationToken))[0], cancellationToken);
+        return await extras.ApplyAsync((await WithEstimatesAsync([item], null, null, cancellationToken))[0], cancellationToken);
     }
 
-    // One ITokenEstimates call per project, for the items and their children together.
-    private async Task<IReadOnlyList<WorkItemDto>> WithEstimatesAsync(IReadOnlyList<WorkItemDto> items, CancellationToken cancellationToken)
+    // One estimates read per project, for the items and their children together. connection is the one the caller holds, or
+    // null when it holds none.
+    private async Task<IReadOnlyList<WorkItemDto>> WithEstimatesAsync(
+        IReadOnlyList<WorkItemDto> items, NpgsqlConnection? connection, NpgsqlTransaction? transaction, CancellationToken cancellationToken)
     {
         var result = items.ToDictionary(i => i.Id);
         foreach (var project in items.GroupBy(i => i.ProjectId))
         {
             var ids = project.SelectMany(i => i.Children.Select(c => c.Id).Prepend(i.Id)).ToList();
-            if (await _estimates.ForAsync(project.Key, ids, cancellationToken) is { } estimates)
+            var read = connection is null
+                ? _estimates.ForAsync(project.Key, ids, cancellationToken)
+                : _estimates.ForAsync(connection, transaction, project.Key, ids, cancellationToken);
+            if (await read is { } estimates)
             {
                 foreach (var item in project)
                 {

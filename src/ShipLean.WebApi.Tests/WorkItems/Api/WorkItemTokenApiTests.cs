@@ -127,6 +127,33 @@ public class WorkItemTokenApiTests : ApiFixture
         child.Points.ShouldBe(3m);
     }
 
+    [Test]
+    public async Task History_WhenEstimateIsZero_ShouldReadZero()
+    {
+        var project = await ProjectAsync();
+        var story = await ItemAsync(project, "story");
+        var revision = (await GetAsync(story)).Revision;
+        await PatchAsync(story, revision, 0);
+
+        var line = (await EstimateLinesAsync(story, "estimateTokens")).ShouldHaveSingleItem();
+
+        (line.FromLabel, line.ToLabel).ShouldBe((null, "0"));
+    }
+
+    [Test]
+    public async Task Get_WhenPointsWereLeftBeforeTheSwitch_ShouldSendNoPoints()
+    {
+        var project = await ProjectAsync(tokens: false);
+        var story = await ItemAsync(project, "story", points: 8);
+        await ItemAsync(project, "task", story, points: 3);
+        await UseTokensAsync(project);
+
+        var item = await GetAsync(story);
+
+        item.Points.ShouldBeNull();
+        item.Children.ShouldHaveSingleItem().Points.ShouldBeNull();
+    }
+
     private static JsonObject Patch(int expectedRevision, string field, long? value)
         => new() { ["expectedRevision"] = expectedRevision, ["changes"] = new JsonObject { [field] = new JsonObject { ["value"] = value } } };
 

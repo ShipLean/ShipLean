@@ -35,8 +35,9 @@ public sealed class PostgresWorkItemStoreArrangement : IAsyncDisposable
 
     public static async Task<PostgresWorkItemStoreArrangement> CreateAsync() => new(await ShipLeanDatabase.CloneSeedAsync());
 
-    public WorkItemStore CreateStore(IWorkItemRules rules, Guid actorId)
-        => new(_dataSource, new FixedCurrentUser(actorId), rules, Events, new MarkdownRenderer(), TimeProvider.System, AgentIdentity.None, new FixedViewerZone());
+    // dataSource: a test's own pool, say a small one; otherwise the arrangement's.
+    public WorkItemStore CreateStore(IWorkItemRules rules, Guid actorId, NpgsqlDataSource? dataSource = null)
+        => new(dataSource ?? _dataSource, new FixedCurrentUser(actorId), rules, Events, new MarkdownRenderer(), TimeProvider.System, AgentIdentity.None, new FixedViewerZone());
 
     public WorkItemReads CreateReads() => new(_dataSource, new MarkdownRenderer(), TimeProvider.System, IWorkItemExtras.None, new FixedViewerZone());
 

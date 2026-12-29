@@ -1,6 +1,7 @@
 using ShipLean.Application.Fakes.Estimates;
 using ShipLean.Application.Features.WorkItems;
 using ShipLean.Application.Markdown;
+using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
@@ -70,7 +71,7 @@ internal sealed class InMemoryDtoBuilder(
         revision.ChangedAt,
         DisplayDate.Relative(revision.ChangedAt, time.GetUtcNow(), viewerZone.Zone),
         revision.Origin,
-        revision.Changes,
+        [.. revision.Changes.Select(EstimateHistoryLabels.Labelled)],
         revision.AgentName,
         revision.Webhook);
 
