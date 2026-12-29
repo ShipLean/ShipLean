@@ -29,7 +29,7 @@ public sealed partial class BacklogWriteCommands(IProjectAccess access, IWorkIte
         var options = items.Count > 1 ? WriteOptions.User with { Bulk = true } : WriteOptions.User;
         var writes = items.Select(i => new BatchWrite(i.Id, i.ExpectedRevision, i.Changes, i.Placement is { } p ? new BatchPlacement(p.Slot, p.BeforeItemId) : null)).ToList();
         var outcome = await batch.WriteBatchAsync(writes, options, projectId, cancellationToken);
-        return new BulkWriteResult(outcome.Written, outcome.Stale);
+        return new BulkWriteResult(outcome.Written, outcome.Stale, outcome.Locked);
     }
 
     // Consecutive items with an equal placement form a block. A "before" that names a row of its own block can't land.

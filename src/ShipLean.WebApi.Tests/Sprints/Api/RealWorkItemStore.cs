@@ -16,5 +16,5 @@ public static class RealWorkItemStore
 {
     public static IWorkItemStore Build(IServiceProvider services) => new WorkItemStore(
         services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<ICurrentUser>(), new PassThroughWorkItemRules(),
-        services.GetRequiredService<IProjectEvents>(), new MarkdownRenderer(), TimeProvider.System, AgentIdentity.None, new FixedViewerZone(), new NoStateLocks());
+        services.GetRequiredService<IProjectEvents>(), new MarkdownRenderer(), TimeProvider.System, AgentIdentity.None, new FixedViewerZone(), new NoStateLocks(), new NoStateLockReads());
 }

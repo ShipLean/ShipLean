@@ -29,7 +29,7 @@ public class ActionItemRolloverTests : ApiFixture
         services.RemoveAll<IWorkItemStore>();
         services.AddSingleton<IWorkItemStore>(sp => new WorkItemStore(
             sp.GetRequiredService<NpgsqlDataSource>(), sp.GetRequiredService<ICurrentUser>(), new PassThroughWorkItemRules(),
-            sp.GetRequiredService<IProjectEvents>(), new MarkdownRenderer(), TimeProvider.System, AgentIdentity.None, new FixedViewerZone(), new NoStateLocks()));
+            sp.GetRequiredService<IProjectEvents>(), new MarkdownRenderer(), TimeProvider.System, AgentIdentity.None, new FixedViewerZone(), new NoStateLocks(), new NoStateLockReads()));
     };
 
     [Test]
