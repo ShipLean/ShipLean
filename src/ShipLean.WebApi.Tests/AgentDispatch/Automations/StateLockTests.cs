@@ -205,8 +205,8 @@ public class StateLockTests : ApiFixture
         await database.ExecuteAsync("UPDATE agent_session SET stop_requested_at = now() WHERE work_item_id = @Id", new { _item.Id });
 
         using var response = await PatchAsync(revision, State(arranged.Resolved));
-        await Starter.StartForItemAsync(_item.Id);
 
+        // Before any start: the move itself says why, and holds nothing.
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         var runs = await RunsAsync(database);
         runs.Select(r => (r.Status, r.EndReason, r.Block)).ShouldBe([("ended", "overtaken", null), ("ended", "notStarted", "liveSession")]);
