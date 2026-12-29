@@ -100,7 +100,7 @@ test('Taskboard_WhenAStoryIsLocked_ShouldLockItsStateAndStillMoveItsTasks', asyn
   await expect(header.getByTestId(componentTestIds.stateLockIcon)).toBeVisible();
   await expect(header.locator('select')).toHaveCount(0);
   const state = header.getByTestId(ids.rowState);
-  await expect(state).toHaveAccessibleName('State of SHIP-141, Claude is working');
+  await expect(state).toHaveAccessibleName('State of SHIP-141: Active, Claude is working');
   await state.click();
   await expect(page.getByTestId(componentTestIds.stateMenuLockedNote)).toHaveText(NOTE);
   const closed = page.getByTestId(componentTestIds.stateMenuOption).filter({ hasText: 'Closed' });

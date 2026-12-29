@@ -49,6 +49,8 @@ export function FieldMenu({
   const { touch } = useTouchShell();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
+  // Kept as state, not a ref: `close` is handed to the panel while rendering.
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   useEffect(() => {
     // The sheet is portalled out of root and closes itself (scrim, Close, Esc, swipe).
     if (!open || touch) return undefined;
@@ -58,7 +60,11 @@ export function FieldMenu({
     document.addEventListener('pointerdown', onPointer);
     return () => document.removeEventListener('pointerdown', onPointer);
   }, [open, touch]);
-  const close = () => setOpen(false);
+  // Above 900px the focus goes back to the button, as it would from a select; the sheet looks after its own.
+  const close = () => {
+    setOpen(false);
+    if (!touch) trigger?.focus();
+  };
   return (
     <span
       ref={root}
@@ -66,11 +72,12 @@ export function FieldMenu({
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           event.stopPropagation();
-          setOpen(false);
+          close();
         }
       }}
     >
       <button
+        ref={setTrigger}
         type="button"
         data-testid={buttonTestId}
         aria-label={buttonLabel}

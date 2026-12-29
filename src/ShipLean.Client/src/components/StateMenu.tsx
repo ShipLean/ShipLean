@@ -199,15 +199,15 @@ export function StateMenu({
       ref={list}
       {...listProps}
       aria-describedby={locked ? noteId : undefined}
-      // A locked list takes a set width, so the note wraps instead of stretching the menu.
-      className={`grid min-w-44 gap-px rounded-panel border border-edge bg-panel p-1 shadow-panel focus-visible:outline-2 focus-visible:outline-signal ${locked ? 'w-[268px] max-w-full' : ''}`}
+      // A locked list is as wide as its longest row and at least the note's width; the note wraps and sets no width.
+      className={`grid min-w-44 gap-px rounded-panel border border-edge bg-panel p-1 shadow-panel focus-visible:outline-2 focus-visible:outline-signal ${locked ? 'w-max min-w-[268px]' : ''}`}
     >
       {locked ? (
         <li
           id={noteId}
           role="presentation"
           data-testid={componentTestIds.stateMenuLockedNote}
-          className="mb-[3px] border-b border-edge p-2 text-[length:var(--text-xs)] text-ink-muted"
+          className="mb-[3px] w-0 min-w-full border-b border-edge p-2 text-[length:var(--text-xs)] text-ink-muted"
         >
           {lockedNote}
         </li>
@@ -230,7 +230,7 @@ export function StateMenu({
           onClick={() => pick(state.id)}
         >
           <StateDot category={state.category} name={state.name} />
-          <span className="text-[length:var(--text-xs)] text-ink-muted">
+          <span className="text-[length:var(--text-xs)] whitespace-nowrap text-ink-muted">
             {categoryLabels[state.category]}
           </span>
         </li>

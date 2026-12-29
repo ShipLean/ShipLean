@@ -280,7 +280,7 @@ export function StoryRowHeader({
           rowLock
         ) : lock ? (
           // A select cannot say why it is off, so a locked state takes the menu that does.
-          lockedPicker(`State of ${parent.key}, ${stateLockChipText(lock)}`)
+          lockedPicker(`State of ${parent.key}: ${parent.state.name}, ${stateLockChipText(lock)}`)
         ) : (
           <select
             data-testid={ids.rowState}

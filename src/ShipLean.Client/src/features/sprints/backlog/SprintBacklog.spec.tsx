@@ -843,3 +843,26 @@ test('RowState_WhenTheServerAnswersStateLocked_ShouldPutTheStateBackAndSayWhy', 
   // The toast says it: no second line above the table.
   await expect(page.getByTestId(ids.stateNotice)).toBeHidden();
 });
+
+test('SprintBacklog_WhenARowLocks_ShouldKeepTheStateColumnsWidth', async ({ mount, page }) => {
+  await stub(page);
+  const sent: Sent[] = [];
+  const { live } = await stubPatch(page, sent);
+  const held = live.find((i) => i.key === 'SHIP-141')!;
+  held.state = { ...held.state, name: 'Waiting for customer feedback' };
+  await mount(<SprintBacklog project={project} sprint={sprint} />);
+  const row = page.getByTestId(ids.storyRow).filter({ hasText: 'SHIP-141' });
+  const column = row.getByRole('cell').filter({ has: page.getByTestId(ids.stateButton) });
+  await expect(row.getByTestId(ids.stateButton)).toBeVisible();
+  const unlocked = (await column.boundingBox())!.width;
+
+  // The next read finds the story held: a pick on a task makes the list read again.
+  held.stateLock = stateLock();
+  const task = page.getByTestId(ids.taskRow).filter({ hasText: 'SHIP-172' });
+  await task.getByTestId(ids.stateButton).click();
+  await page.getByTestId(componentTestIds.stateMenuOption).filter({ hasText: 'Closed' }).click();
+  await expect(row.getByTestId(backlogTestIds.rowLock)).toBeVisible();
+
+  // The caret's width is the font's: the two sides may differ by its rounding, not by the 20px of the lock.
+  expect(Math.abs((await column.boundingBox())!.width - unlocked)).toBeLessThanOrEqual(1);
+});

@@ -81,8 +81,9 @@ export function RowStateMenu({ item, changer }: { item: WorkItemDto; changer: St
   const options = changer.states
     .filter((state) => state.type === item.type.id && state.category !== 'removed')
     .sort((a, b) => a.order - b.order);
+  // Unlocked rows keep the room the lock takes, so the column does not jump when a row locks.
   return (
-    <span ref={root} className="relative inline-flex items-center gap-1">
+    <span ref={root} className={`relative inline-flex items-center gap-1 ${lock ? '' : 'pr-5'}`}>
       <button
         ref={button}
         type="button"

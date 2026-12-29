@@ -97,3 +97,35 @@ test('StateMenu_WhenLocked_ShouldShowTheNoteAndIgnoreAPick', async ({ mount, pag
   expect(picked).toEqual([]);
   expect(closed).toBe(1);
 });
+
+test('StateMenu_WhenLockedWithALongName_ShouldKeepEveryRowOnOneLine', async ({ mount, page }) => {
+  const long = [
+    ...states,
+    { id: 'wait', name: 'Waiting for customer feedback', category: 'inProgress' as const },
+  ];
+  await mount(
+    // As FieldMenu's panel holds it.
+    <div data-testid="panel" style={{ position: 'absolute' }} className="grid min-w-56 p-1">
+      <StateMenu
+        states={long}
+        lockedNote="Locked while Release notes and changelog agent works. Stop the agent to move it yourself."
+        onSelect={() => undefined}
+        onClose={() => undefined}
+      />
+    </div>,
+  );
+  const list = page.getByTestId(ids.stateMenu);
+  const rows = page.getByTestId(ids.stateMenuOption);
+
+  // The long note wraps and does not set the width: the longest row does.
+  expect((await list.boundingBox())!.width).toBeLessThan(340);
+  expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const panel = (await page.getByTestId('panel').boundingBox())!;
+  const box = (await list.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+  // One line each: the name and the category are no taller than a line of their text.
+  const tallest = await rows.evaluateAll((els) =>
+    Math.max(...els.flatMap((el) => [...el.children].map((c) => c.getBoundingClientRect().height))),
+  );
+  expect(tallest).toBeLessThan(24);
+});
