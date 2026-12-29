@@ -1,9 +1,15 @@
+import type { TokenTotalDto } from '@shiplean/core/api/estimates';
 import type { SprintCapacityDto, SprintDto, SprintMetricsDto } from '@shiplean/core/api/sprints';
+import { formatTokens } from '@shiplean/core/tokens';
+import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { Link } from 'react-router-dom';
 import { routePath } from '../../../routes';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { sprintsTestIds as ids } from '../testIds';
 import { KpiTile } from './KpiTile';
+import { doneTaskCount, type SprintStory } from './sprintStories';
+
+const ROW = 'flex flex-wrap items-stretch gap-3 touch:grid touch:grid-cols-4 touch:gap-1.5';
 
 interface BacklogKpisProps {
   projectKey: string;
@@ -46,10 +52,7 @@ export function BacklogKpis({ projectKey, sprint, metrics, capacity, velocity }:
     />
   );
   return (
-    <div
-      data-testid={ids.kpiRow}
-      className="flex flex-wrap items-stretch gap-3 touch:grid touch:grid-cols-4 touch:gap-1.5"
-    >
+    <div data-testid={ids.kpiRow} className={ROW}>
       {committed}
       <KpiTile
         testId={ids.kpiCompleted}
@@ -63,6 +66,51 @@ export function BacklogKpis({ projectKey, sprint, metrics, capacity, velocity }:
         unit="pts"
         label="Remaining"
       />
+      <KpiTile testId={ids.kpiDaysLeft} value={sprint.timeLabel} label="Time left" wrap />
+    </div>
+  );
+}
+
+interface TokenKpisProps {
+  sprint: SprintDto;
+  /** The server's totals for the sprint. */
+  tokens: TokenTotalDto;
+  stories: SprintStory[];
+  unparented: WorkItemDto[];
+}
+
+/** The same row in a project that estimates in tokens: estimated, left, tasks closed and the days left. No capacity. */
+export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProps) {
+  const loose = unparented.filter((task) => task.state.category === 'completed').length;
+  const closed = stories.reduce((count, entry) => count + doneTaskCount(entry), loose);
+  const all = stories.reduce((count, entry) => count + entry.tasks.length, unparented.length);
+  return (
+    <div data-testid={ids.kpiRow} className={ROW}>
+      <KpiTile
+        testId={ids.kpiCommitted}
+        value={formatTokens(tokens.total)}
+        unit="tokens"
+        label={
+          <>
+            Estimated
+            {tokens.unestimated > 0 ? (
+              <span
+                className="font-semibold text-caution"
+                title={`${tokens.unestimated} unestimated`}
+              >
+                {` +${tokens.unestimated}?`}
+              </span>
+            ) : null}
+          </>
+        }
+      />
+      <KpiTile
+        testId={ids.kpiRemaining}
+        value={formatTokens(tokens.left)}
+        unit="tokens"
+        label="Left"
+      />
+      <KpiTile testId={ids.kpiCompleted} value={`${closed} / ${all}`} unit="tasks" label="Closed" />
       <KpiTile testId={ids.kpiDaysLeft} value={sprint.timeLabel} label="Time left" wrap />
     </div>
   );

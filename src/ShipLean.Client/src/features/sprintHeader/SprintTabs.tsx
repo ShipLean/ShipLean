@@ -59,6 +59,8 @@ export function SprintTabs({
       to: routePath('sprintDemo', params),
     },
   ] as const;
+  // A project that estimates in tokens has no capacity (SHIP-177), so no tab for it.
+  const shown = tabs.filter((t) => t.id !== 'capacity' || project.estimateUnit !== 'tokens');
   return (
     <nav
       ref={nav}
@@ -66,7 +68,7 @@ export function SprintTabs({
       aria-label="Sprint"
       className="relative flex gap-[var(--space-4)] border-b border-edge touch:gap-0.5 touch:overflow-x-auto touch:border-b-0 touch:shadow-[inset_0_-1px_0_var(--color-border)] touch:[scrollbar-width:none]"
     >
-      {tabs.map((t) => (
+      {shown.map((t) => (
         <Link
           key={t.id}
           data-testid={t.testId}
