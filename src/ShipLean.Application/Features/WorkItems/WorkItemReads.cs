@@ -55,7 +55,7 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
             new { projectId, type = type is { } t ? WorkItemTypes.Db(t) : null },
             cancellationToken);
         // A list names no meeting (they are hidden from lists, so are the links to them); the item's own read has them.
-        return await BuildAsync(connection, null, rows, cancellationToken, withMeetingLinks: false);
+        return await extras.ApplyListAsync(await BuildAsync(connection, null, rows, cancellationToken, withMeetingLinks: false), cancellationToken);
     }
 
     // The 409 body for a stale expectedRevision, read inside the writer's transaction.
