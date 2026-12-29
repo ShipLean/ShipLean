@@ -5,15 +5,18 @@
       "title": "Pay with a saved card",
       "description": null,
       "points": 5,
+      "estimateTokens": null,
       "parentId": null,
       "tasks": [
         {
           "title": "Show saved cards",
-          "points": 2
+          "points": 2,
+          "estimateTokens": 60000
         },
         {
           "title": "Pick the card used last",
-          "points": null
+          "points": null,
+          "estimateTokens": null
         }
       ]
     },
@@ -22,6 +25,7 @@
       "title": "Expired card can be picked",
       "description": "Greyed out but still clickable.",
       "points": null,
+      "estimateTokens": null,
       "parentId": "00000005-0000-4000-8001-000000000100",
       "tasks": []
     }

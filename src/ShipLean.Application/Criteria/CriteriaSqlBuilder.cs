@@ -81,6 +81,7 @@ internal sealed class CriteriaSqlBuilder(string alias, string prefix, Guid? me)
     {
         FieldKind.Number => value.GetInt32(),
         FieldKind.Points => value.GetDecimal(),
+        FieldKind.Tokens => value.GetInt64(),
         FieldKind.User or FieldKind.State or FieldKind.Sprint or FieldKind.WorkItem => value.GetString() == CriteriaClauseCheck.Me
             ? me ?? throw new InvalidOperationException("@me needs the current user.")
             : Guid.Parse(value.GetString()!),
@@ -92,6 +93,7 @@ internal sealed class CriteriaSqlBuilder(string alias, string prefix, Guid? me)
     {
         FieldKind.Number => values.Cast<int>().ToArray(),
         FieldKind.Points => values.Cast<decimal>().ToArray(),
+        FieldKind.Tokens => values.Cast<long>().ToArray(),
         FieldKind.User or FieldKind.State or FieldKind.Sprint or FieldKind.WorkItem => values.Cast<Guid>().ToArray(),
         _ => values.Cast<string>().ToArray(),
     };
@@ -114,6 +116,8 @@ internal sealed class CriteriaSqlBuilder(string alias, string prefix, Guid? me)
         FieldIds.Assignee => $"{alias}.assigned_to",
         FieldIds.Priority => $"{alias}.priority",
         FieldIds.Points => $"{alias}.story_points",
+        // TODO: the own estimate only; the sum of what is under the item, from work_item_estimates, replaces this column.
+        FieldIds.EstimateTokens => $"{alias}.estimate_tokens",
         FieldIds.Tags => $"{alias}.tags",
         FieldIds.Sprint => $"{alias}.sprint_id",
         FieldIds.Parent => $"{alias}.parent_id",

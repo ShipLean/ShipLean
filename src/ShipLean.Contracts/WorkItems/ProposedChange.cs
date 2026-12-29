@@ -36,4 +36,5 @@ public sealed record ProposedChange(
     bool Bulk = false,
     FeatureHealth? Health = null,
     DateTimeOffset? HealthSetAt = null,
-    bool FoundBeforeRelease = false);
+    bool FoundBeforeRelease = false,
+    long? EstimateTokens = null);
