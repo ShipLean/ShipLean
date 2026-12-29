@@ -44,7 +44,7 @@ public sealed class InMemoryBoardSettingsStore(TimeProvider time, ICriteriaEvalu
             var byType = _states.GetValueOrDefault(projectId) ?? throw new InvalidOperationException("Unknown project.");
             var state = byType[type].Single(s => s.Id == stateId);
             byType[type] = [.. byType[type].Where(s => s.Id != stateId)];
-            _archived.Add((projectId, new TransitionState(state.Id, type, state.Name, true)));
+            _archived.Add((projectId, new TransitionState(state.Id, type, state.Name, true, state.Category)));
         }
     }
 
@@ -125,7 +125,7 @@ public sealed class InMemoryBoardSettingsStore(TimeProvider time, ICriteriaEvalu
     }
 
     private List<TransitionState> AllStates(Guid projectId)
-        => [.. (_states.GetValueOrDefault(projectId) ?? []).SelectMany(p => p.Value.Select(s => new TransitionState(s.Id, p.Key, s.Name, false))),
+        => [.. (_states.GetValueOrDefault(projectId) ?? []).SelectMany(p => p.Value.Select(s => new TransitionState(s.Id, p.Key, s.Name, false, s.Category))),
             .. _archived.Where(a => a.ProjectId == projectId).Select(a => a.State)];
 
     private void CheckConnections(BoardSettingsJson merged, BoardSettingsJson current)

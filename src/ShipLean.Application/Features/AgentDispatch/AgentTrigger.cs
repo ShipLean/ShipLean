@@ -108,9 +108,9 @@ public sealed class AgentTrigger(NpgsqlDataSource dataSource, AgentSessionStarte
         }
 
         var states = (await connection.QueryAsync<StateRow>(new CommandDefinition(
-            "SELECT id, type, name, archived_at IS NOT NULL AS archived FROM state WHERE project_id = @projectId",
+            "SELECT id, type, name, archived_at IS NOT NULL AS archived, category FROM state WHERE project_id = @projectId",
             new { projectId = updated.ProjectId }, cancellationToken: cancellationToken)))
-            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, ignoreCase: true), s.Name, s.Archived)).ToList();
+            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, ignoreCase: true), s.Name, s.Archived, Enum.Parse<StateCategory>(s.Category, ignoreCase: true))).ToList();
         var live = states.Where(s => !s.Archived).ToList();
         var matching = TransitionStates.Normalize(board.Transitions, states)
             .Where(t => t.Type == type && t.To.StateId == to && (t.From is null || t.From.StateId == from) && TransitionStates.IsValid(t, live))
@@ -138,5 +138,5 @@ public sealed class AgentTrigger(NpgsqlDataSource dataSource, AgentSessionStarte
     private sealed record TriggerRow(
         string Type, Guid? ChangedBy, DateTimeOffset? ChangedAt, string? RevisionOriginalSystem, string? Webhook, string? AgentName, bool Bulk, string Changes);
 
-    private sealed record StateRow(Guid Id, string Type, string Name, bool Archived);
+    private sealed record StateRow(Guid Id, string Type, string Name, bool Archived, string Category);
 }

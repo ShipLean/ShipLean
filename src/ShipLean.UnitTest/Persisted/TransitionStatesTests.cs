@@ -6,14 +6,14 @@ namespace ShipLean.UnitTest.Persisted;
 [TestFixture]
 public class TransitionStatesTests
 {
-    private static readonly TransitionState New = new(Guid.NewGuid(), WorkItemTypeId.Story, "New", false);
-    private static readonly TransitionState Active = new(Guid.NewGuid(), WorkItemTypeId.Story, "Active", false);
+    private static readonly TransitionState New = new(Guid.NewGuid(), WorkItemTypeId.Story, "New", false, StateCategory.InProgress);
+    private static readonly TransitionState Active = new(Guid.NewGuid(), WorkItemTypeId.Story, "Active", false, StateCategory.InProgress);
 
     private static TransitionJson Transition(TransitionState? from, TransitionState to, string? toName = null, WorkItemTypeId type = WorkItemTypeId.Story)
         => new("t1", type, from is null ? null : new StateRefJson(from.Id, from.Name), new StateRefJson(to.Id, toName ?? to.Name), [new ActionJson("a1", "agent", "Go.", null)]);
 
-    private static readonly TransitionState Waiting = new(Guid.NewGuid(), WorkItemTypeId.Story, "Waiting", false);
-    private static readonly TransitionState Done = new(Guid.NewGuid(), WorkItemTypeId.Story, "Done", false);
+    private static readonly TransitionState Waiting = new(Guid.NewGuid(), WorkItemTypeId.Story, "Waiting", false, StateCategory.InProgress);
+    private static readonly TransitionState Done = new(Guid.NewGuid(), WorkItemTypeId.Story, "Done", false, StateCategory.InProgress);
 
     private static StateRefJson Ref(TransitionState state) => new(state.Id, state.Name);
 
@@ -88,7 +88,7 @@ public class TransitionStatesTests
     public void Normalize_WhenAFromIsAddedBackByName_ShouldBindIt()
     {
         var removed = Waiting with { Archived = true };
-        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "waiting", false);
+        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "waiting", false, StateCategory.InProgress);
 
         var result = TransitionStates.Normalize([Several("t1", Done, Waiting, New)], [New, removed, readded, Done]).Single();
 
@@ -127,7 +127,7 @@ public class TransitionStatesTests
     public void Normalize_WhenARebindWouldShareAFromWithAnotherTransition_ShouldLeaveThatFromAlone()
     {
         var removed = Waiting with { Archived = true };
-        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Waiting", false);
+        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Waiting", false, StateCategory.InProgress);
 
         var result = TransitionStates.Normalize([Several("valid", Done, readded), Several("stale", Done, New, Waiting)], [New, removed, readded, Done]);
 
@@ -138,8 +138,8 @@ public class TransitionStatesTests
     public void Normalize_WhenTwoRemovedFromsBindToOneState_ShouldBindOnlyTheFirst()
     {
         var first = Waiting with { Archived = true };
-        var second = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Waiting", true);
-        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Waiting", false);
+        var second = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Waiting", true, StateCategory.InProgress);
+        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Waiting", false, StateCategory.InProgress);
 
         var result = TransitionStates.Normalize([Several("t1", Done, first, second)], [first, second, readded, Done]).Single();
 
@@ -188,7 +188,7 @@ public class TransitionStatesTests
     public void Normalize_WhenIdIsArchivedAndALiveStateHasTheName_ShouldRebindWithTheNewId()
     {
         var archived = Active with { Archived = true };
-        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Active", false);
+        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Active", false, StateCategory.InProgress);
 
         var result = TransitionStates.Normalize([Transition(New, Active)], [New, archived, readded]);
 
@@ -201,7 +201,7 @@ public class TransitionStatesTests
     public void Normalize_WhenAnotherTypeHasTheSameName_ShouldLeaveItInvalid()
     {
         var archived = Active with { Archived = true };
-        var bugActive = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Bug, "Active", false);
+        var bugActive = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Bug, "Active", false, StateCategory.InProgress);
 
         var result = TransitionStates.Normalize([Transition(New, Active)], [New, archived, bugActive]);
 
@@ -212,7 +212,7 @@ public class TransitionStatesTests
     public void Normalize_WhenTheNameIsCasedDifferently_ShouldRebindAndTakeTheLiveName()
     {
         var archived = Active with { Archived = true };
-        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "ACTIVE", false);
+        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "ACTIVE", false, StateCategory.InProgress);
 
         var result = TransitionStates.Normalize([Transition(New, Active)], [New, archived, readded]);
 
@@ -223,7 +223,7 @@ public class TransitionStatesTests
     public void Normalize_WhenFromIsArchivedAndReadded_ShouldRebindFromAndKeepAnyStateAsNull()
     {
         var archivedNew = New with { Archived = true };
-        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "new", false);
+        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "new", false, StateCategory.InProgress);
 
         var result = TransitionStates.Normalize([Transition(New, Active), Transition(null, Active) with { Id = "t2" }], [archivedNew, readded, Active]);
 
@@ -235,7 +235,7 @@ public class TransitionStatesTests
     public void Normalize_WhenRebindingWouldDuplicateAValidTransition_ShouldLeaveItInvalid()
     {
         var archived = Active with { Archived = true };
-        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Active", false);
+        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Active", false, StateCategory.InProgress);
         var valid = Transition(New, readded) with { Id = "valid" };
         var stale = Transition(New, Active) with { Id = "stale" };
 
@@ -249,7 +249,7 @@ public class TransitionStatesTests
     {
         var archived = Active with { Archived = true };
         var archivedOld = New with { Archived = true, Name = "Active" };
-        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Active", false);
+        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "Active", false, StateCategory.InProgress);
 
         var result = TransitionStates.Normalize([Transition(archivedOld, archived)], [archivedOld, archived, readded]);
 
@@ -260,7 +260,7 @@ public class TransitionStatesTests
     public void Normalize_WhenRunTwice_ShouldChangeNothingMore()
     {
         var archived = Active with { Archived = true };
-        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "active", false);
+        var readded = new TransitionState(Guid.NewGuid(), WorkItemTypeId.Story, "active", false, StateCategory.InProgress);
         var once = TransitionStates.Normalize([Transition(New, Active, toName: "x")], [New, archived, readded]);
 
         TransitionStates.Normalize(once, [New, archived, readded]).ShouldBe(once);

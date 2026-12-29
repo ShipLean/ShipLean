@@ -63,10 +63,13 @@ public sealed record ClosingState(ClosingStateKind Kind, string? Name, string Bo
             : new ClosingState(ClosingStateKind.Named, name, rest);
     }
 
-    // The live state of the type with this name, ignoring case and outer spaces.
-    // TODO: states of the Removed category are still found; TransitionState has to carry the category to leave them out.
+    // The states an agent may name: the live ones of the type outside the Removed category, in the order given.
+    public static IReadOnlyList<TransitionState> Allowed(IReadOnlyCollection<TransitionState> states, WorkItemTypeId type)
+        => [.. states.Where(s => !s.Archived && s.Type == type && s.Category != StateCategory.Removed)];
+
+    // The allowed state with this name, ignoring case and outer spaces.
     public static TransitionState? Match(string name, IReadOnlyCollection<TransitionState> states, WorkItemTypeId type)
-        => states.FirstOrDefault(s => !s.Archived && s.Type == type && string.Equals(s.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+        => Allowed(states, type).FirstOrDefault(s => string.Equals(s.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
 
     // What the agent is told after the automation's prompt. The names go in as JSON, so none can break out of the list.
     public static string Guidance(string typeName, IReadOnlyList<string> stateNames) =>

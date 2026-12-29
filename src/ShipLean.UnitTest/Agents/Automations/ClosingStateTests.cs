@@ -8,7 +8,7 @@ namespace ShipLean.UnitTest.Agents.Automations;
 [TestFixture]
 public class ClosingStateTests
 {
-    private static readonly TransitionState Review = new(Guid.NewGuid(), WorkItemTypeId.Story, "Review", false);
+    private static readonly TransitionState Review = new(Guid.NewGuid(), WorkItemTypeId.Story, "Review", false, StateCategory.InProgress);
 
     [TestCase("Done.\n\n```shiplean-state\nReview\n```")]
     [TestCase("Done.\r\n\r\n```shiplean-state\r\nReview\r\n```\r\n\r\n  \r\n")]
@@ -101,6 +101,23 @@ public class ClosingStateTests
     {
         ClosingState.Match("Review", [Review with { Archived = true }], WorkItemTypeId.Story).ShouldBeNull();
         ClosingState.Match("Review", [Review], WorkItemTypeId.Bug).ShouldBeNull();
+    }
+
+    [Test]
+    public void Match_WhenTheStateIsInTheRemovedCategory_ShouldNotMatch()
+    {
+        ClosingState.Match("Review", [Review with { Category = StateCategory.Removed }], WorkItemTypeId.Story).ShouldBeNull();
+    }
+
+    [Test]
+    public void Allowed_WhenStatesAreArchivedRemovedOrOfAnotherType_ShouldKeepTheRestInOrder()
+    {
+        var closed = Review with { Id = Guid.NewGuid(), Name = "Closed", Category = StateCategory.Completed };
+        var archived = Review with { Id = Guid.NewGuid(), Archived = true };
+        var removed = Review with { Id = Guid.NewGuid(), Name = "Removed", Category = StateCategory.Removed };
+        var bug = Review with { Id = Guid.NewGuid(), Type = WorkItemTypeId.Bug };
+
+        ClosingState.Allowed([closed, archived, removed, bug, Review], WorkItemTypeId.Story).ShouldBe([closed, Review]);
     }
 
     [Test]
