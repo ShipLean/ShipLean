@@ -6,8 +6,8 @@ import { demosTestIds as ids } from './testIds';
 
 /**
  * What YouTube is doing with the file, when it isn't playing there: sending, a failure with its reason and Retry, or
- * that it was deleted there, when and by whom. The file plays above each way. Nothing when YouTube isn't in play or is published. On a phone the player places it
- * between itself and the facts (SHIP-1810 P3).
+ * that it was deleted there, when and by whom. The file plays above each way. Nothing when YouTube isn't in play or is
+ * published. On a phone the player places it between itself and the facts (SHIP-1810 P3).
  */
 export function DemoYouTubeNotice({ demo }: DemoProps) {
   const retry = useRetryYouTube(demo.sprintId);
