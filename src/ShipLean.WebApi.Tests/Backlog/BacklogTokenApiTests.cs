@@ -84,7 +84,9 @@ public class BacklogTokenApiTests : ApiFixture
         var feature = await AddAsync(connection, "feature", epic, 100_000);
         await AddAsync(connection, "story", feature, 100_000);
         await AddAsync(connection, "story", feature, 50_000);
+        // Points that would warn: 5 under each parent's 1.
         await connection.ExecuteAsync("UPDATE work_item SET story_points = 1 WHERE id = ANY(@ids)", new { ids = new[] { epic, feature } });
+        await connection.ExecuteAsync("UPDATE work_item SET story_points = 5 WHERE parent_id = @feature", new { feature });
         var over = new TokenEstimateDto(100_000, 150_000, 100_000, 0, true);
 
         var features = await Api.GetBacklogAsync($"{Levels}/features");
@@ -116,6 +118,40 @@ public class BacklogTokenApiTests : ApiFixture
         var row = NoParent((await Api.GetBacklogAsync($"{Levels}/features?mode=tree")).Rows);
 
         row.Tokens.ShouldBe(new TokenEstimateDto(null, (before.ChildSum ?? 0) + 500_000, before.Left + 500_000, before.Unestimated, false));
+    }
+
+    [Test]
+    public async Task Levels_WhenARemovedFeatureSitsBetweenTwoWithoutAParent_ShouldCountThePairOnce()
+    {
+        await using var connection = await ProjectAsync("tokens");
+        var (after, once) = await NestedUnderAsync(connection, "Removed");
+
+        after.ShouldBe(once);
+    }
+
+    [Test]
+    public async Task Levels_WhenATriageFeatureSitsBetweenTwoWithoutAParent_ShouldCountThePairOnce()
+    {
+        await using var connection = await ProjectAsync("tokens");
+        await TriageStateAsync(connection);
+        var (after, once) = await NestedUnderAsync(connection, "Triage");
+
+        after.ShouldBe(once);
+    }
+
+    [Test]
+    public async Task Levels_WhenFeaturesWithoutAParentAreCompletedOrInTriage_ShouldCountOnlyTheCompletedOnes()
+    {
+        await using var connection = await ProjectAsync("tokens");
+        await TriageStateAsync(connection);
+        await AddAsync(connection, "feature");
+        var before = await NoParentFeatureTokensAsync();
+
+        await AddAsync(connection, "feature", estimate: 30_000, state: "Closed");
+        await AddAsync(connection, "feature", estimate: 70_000, state: "Triage");
+        var after = await NoParentFeatureTokensAsync();
+
+        after.ShouldBe(new TokenEstimateDto(null, (before.ChildSum ?? 0) + 30_000, before.Left, before.Unestimated, false));
     }
 
     [Test]
@@ -160,6 +196,32 @@ public class BacklogTokenApiTests : ApiFixture
         planning.Sections.Single(s => s.Id == SeedIds.Sprints.Sprint25.ToString()).Capacity.ShouldBe(22m);
         planning.Forecast.ShouldNotBeNull();
     }
+
+    // A Feature of 500k, one in the given state under it, and one of 200k under that: the top one's sum already holds the lowest.
+    private async Task<(TokenEstimateDto After, TokenEstimateDto Once)> NestedUnderAsync(NpgsqlConnection connection, string middleState)
+    {
+        await AddAsync(connection, "feature");
+        var before = await NoParentFeatureTokensAsync();
+
+        var top = await AddAsync(connection, "feature", estimate: 500_000);
+        var middle = await AddAsync(connection, "feature", top, state: middleState);
+        await AddAsync(connection, "feature", middle, 200_000);
+        var after = await NoParentFeatureTokensAsync();
+
+        return (after, new TokenEstimateDto(null, (before.ChildSum ?? 0) + 500_000, before.Left + 500_000, before.Unestimated, false));
+    }
+
+    private async Task<TokenEstimateDto> NoParentFeatureTokensAsync() =>
+        NoParent((await Api.GetBacklogAsync($"{Levels}/features?mode=tree")).Rows).Tokens!;
+
+    // An intake state for Features, which the seed does not have. The tests share the database, so it is added once.
+    private static Task TriageStateAsync(NpgsqlConnection connection) => connection.ExecuteAsync(
+        """
+        INSERT INTO state (id, project_id, type, name, category, sort_order, is_intake)
+        SELECT gen_random_uuid(), @id, 'feature', 'Triage', 'proposed', 1000, true
+        WHERE NOT EXISTS (SELECT 1 FROM state WHERE project_id = @id AND type = 'feature' AND name = 'Triage')
+        """,
+        new { id = SeedIds.Projects.Ship });
 
     private static BacklogRowDto Row(IEnumerable<BacklogRowDto> rows, Guid id) => rows.Single(row => row.Id == id);
 

@@ -1,9 +1,12 @@
+using Dapper;
+using Npgsql;
 using ShipLean.Application.Features.Backlog.Shared;
 using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts.Backlog.Levels;
 using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Views;
 using ShipLean.Contracts.WorkItems.Estimates;
@@ -14,7 +17,7 @@ namespace ShipLean.Application.Features.Backlog.Levels;
 // The Features or Epics backlog over the tree reads: one stack read of the level carries the filter and includeCompleted, and one
 // roll-up read gives every row's counts (story-level items and nested Features at any depth, closed ones included). Tag colours are
 // the level's own board's. Tree mode (Features only) lays the same Features out under their Epics and parent Features (LevelBacklogTree).
-public sealed class LevelBacklogReads(IWorkTreeReads reads, IBoardSettingsStore boards, BacklogTriage triage, BacklogRowExtras extras, ITokenEstimates estimates) : ILevelBacklogReads
+public sealed class LevelBacklogReads(IWorkTreeReads reads, IBoardSettingsStore boards, BacklogTriage triage, BacklogRowExtras extras, ITokenEstimates estimates, NpgsqlDataSource dataSource) : ILevelBacklogReads
 {
     public async Task<BacklogViewDto> GetAsync(Guid projectId, BoardLevel level, BacklogMode mode, string? filter, bool includeCompleted, CancellationToken cancellationToken = default)
     {
@@ -56,7 +59,9 @@ public sealed class LevelBacklogReads(IWorkTreeReads reads, IBoardSettingsStore 
                     : factory.Group(x.Row, x.Depth, Shown(own), ChildPoints(own));
             }).ToList();
             // The Features under No parent: all of them, whatever the view's filter and includeCompleted leave out.
-            var noParent = treeRows.Any(r => r.Kind == BacklogRowKind.NoParentGroup) ? await NoParentFeaturesAsync(projectId, epics, features, cancellationToken) : [];
+            var noParent = treeRows.Any(r => r.Kind == BacklogRowKind.NoParentGroup) && await estimates.UnitAsync(projectId, cancellationToken) == EstimateUnit.Tokens
+                ? await NoParentFeaturesAsync(projectId, epics, features, cancellationToken)
+                : [];
             var shownRows = await InTokensAsync(projectId, treeRows, noParent, cancellationToken);
             return await extras.ApplyAsync(new BacklogViewDto(projectId, level, BacklogMode.Tree, items.Count, shownRows, [], factory.TagColours, null, null, waiting.Count, waiting.StateIds), cancellationToken);
         }
@@ -77,7 +82,7 @@ public sealed class LevelBacklogReads(IWorkTreeReads reads, IBoardSettingsStore 
         {
             return rows;
         }
-        var parentOf = noParent.Where(f => f.Parent is not null).ToDictionary(f => f.Id, f => f.Parent!.Id);
+        var parentOf = noParent.Count == 0 ? [] : await FeatureParentsAsync(projectId, cancellationToken);
         var group = noParent.Select(f => (f.Id, Tokens: tokens[f.Id])).ToList();
         // Features nest: one under another of the group is already in that one's numbers (D21).
         var total = TokenTotals.Total(group, id => parentOf.TryGetValue(id, out var parent) ? parent : null);
@@ -111,6 +116,16 @@ public sealed class LevelBacklogReads(IWorkTreeReads reads, IBoardSettingsStore 
 
         var visible = await triage.ReadAsync(projectId, [DbType(StackLevel.Feature)], null, cancellationToken);
         return [.. visible.Visible(features).Where(f => !UnderEpic(f))];
+    }
+
+    // Every Feature's parent, Removed and Triage ones included: they are in no group, but the Features under them still sit under the one above.
+    private async Task<Dictionary<Guid, Guid>> FeatureParentsAsync(Guid projectId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<(Guid Id, Guid ParentId)>(new CommandDefinition(
+            "SELECT id, parent_id FROM work_item WHERE project_id = @projectId AND type = 'feature' AND parent_id IS NOT NULL",
+            new { projectId }, cancellationToken: cancellationToken));
+        return rows.ToDictionary(r => r.Id, r => r.ParentId);
     }
 
     private static string DbType(StackLevel level) => level == StackLevel.Feature ? "feature" : "epic";
