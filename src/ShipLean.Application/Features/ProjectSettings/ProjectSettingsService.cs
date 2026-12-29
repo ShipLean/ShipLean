@@ -64,6 +64,16 @@ public sealed partial class ProjectSettingsService(
         await events.PublishAsync(new ProjectChanged(projectId));
     }
 
+    // What switching to tokens would act on: the items whose ctx: tag becomes their estimate, and those whose points are hidden.
+    public async Task<EstimateSwitchDto> EstimateSwitchAsync(Guid projectId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var tagged = await ContextTaggedAsync(connection, null, projectId, cancellationToken);
+        var pointed = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT count(*)::int FROM work_item WHERE project_id = @projectId AND story_points IS NOT NULL", new { projectId }, cancellationToken: cancellationToken));
+        return new EstimateSwitchDto(tagged.Count, pointed);
+    }
+
     // The connections a project admin can pick, by name; the project's own choice too when it has since been archived.
     private static async Task<IReadOnlyList<AgentConnectionOption>> ReadAgentOptionsAsync(NpgsqlConnection connection, Guid? chosen, CancellationToken cancellationToken)
         => [.. await connection.QueryAsync<AgentConnectionOption>(new CommandDefinition(
