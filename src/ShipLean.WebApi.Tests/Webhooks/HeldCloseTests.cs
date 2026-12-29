@@ -187,6 +187,33 @@ public class HeldCloseTests : WebhookApiTest
         (await RunAsync(work.ItemId)).Webhook.ShouldBe("GitHub acme/api#2");
     }
 
+    // The hold has to wait for the run's row and look again: a give-up that has not committed still reads as a claim.
+    [Test]
+    public async Task Hold_WhenItWaitsBehindAGiveUp_ShouldBeFalse()
+    {
+        var work = await ArrangeAsync();
+        await ClaimAsync(work);
+        await using var database = await OpenDatabaseAsync();
+        var runId = await database.ExecuteScalarAsync<Guid>("SELECT id FROM automation_run WHERE work_item_id = @ItemId", new { work.ItemId });
+        await using var other = await OpenDatabaseAsync();
+        await using var giveUp = await other.BeginTransactionAsync();
+        (await AutomationRunWrites.EndClaimedAsync(giveUp, runId, null, TimeProvider.System.GetUtcNow())).ShouldBeTrue();
+
+        var hold = HeldCloses.HoldAsync(work.ItemId, "GitHub acme/api#1");
+        using var patience = new CancellationTokenSource(Patience);
+        while (!await database.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @blocker = ANY(pg_blocking_pids(pid)))",
+            new { blocker = other.ProcessID }, cancellationToken: patience.Token)))
+        {
+            hold.IsCompleted.ShouldBeFalse("the hold did not wait for the give-up");
+        }
+
+        await giveUp.CommitAsync();
+
+        (await hold).ShouldBeFalse();
+        (await RunAsync(work.ItemId)).Webhook.ShouldBeNull();
+    }
+
     [Test]
     public async Task Hold_WhenTheItemHasNoRun_ShouldBeFalse()
     {
@@ -351,6 +378,79 @@ public class HeldCloseTests : WebhookApiTest
         kept.ShouldBe(Reference(second));
         (await GetAsync(work.ItemId)).State.Name.ShouldBe("Closed");
         (await RunAsync(work.ItemId)).EndReason.ShouldBe("closed");
+    }
+
+    [Test]
+    public async Task Settle_WhenTheDoneStateIsReplacedBeforeTheWrite_ShouldCloseToTheNewOne()
+    {
+        var work = await ArrangeAsync();
+        var session = await ClaimAndStartAsync(work);
+        await MergeAsync(work.PullRequest);
+        var done = Guid.NewGuid();
+        var replace = Once(async () =>
+        {
+            await using var database = await OpenDatabaseAsync();
+            await database.ExecuteAsync(
+                """
+                UPDATE state SET archived_at = now() WHERE id = @closed;
+                INSERT INTO state (id, project_id, type, name, category, sort_order) VALUES (@done, @projectId, 'story', 'Done', 'completed', 9);
+                """,
+                new { closed = work.Arranged.Project.State(WorkItemTypeId.Story, "Closed"), done, projectId = work.Arranged.Project.Id });
+        });
+        _gaps.BeforePatch = _ => replace();
+
+        await RespondAsync(work, session, "Done.");
+
+        (await GetAsync(work.ItemId)).State.Name.ShouldBe("Done");
+        (await RunAsync(work.ItemId)).EndReason.ShouldBe("closed");
+        Finished().ShouldBe(["closed"]);
+    }
+
+    [Test]
+    public async Task Settle_WhenAPullRequestIsReopenedBeforeTheWrite_ShouldNotClose()
+    {
+        var work = await ArrangeAsync();
+        var second = Interlocked.Increment(ref _pullRequests);
+        await LinkAsync(work.ItemId, WebhookDelivery.GithubUrl(second));
+        var session = await ClaimAndStartAsync(work);
+        await DeliverAsync(WebhookDelivery.Github(GithubSecret, "closed", second, "Second half", Next(), state: "closed"));
+        await MergeAsync(work.PullRequest);
+        var reopen = Once(() => DeliverAsync(WebhookDelivery.Github(GithubSecret, "reopened", second, "Second half", Next())));
+        _gaps.BeforePatch = _ => reopen();
+
+        await RespondAsync(work, session, "Done.");
+
+        (await GetAsync(work.ItemId)).State.Name.ShouldBe("Active");
+        (await ClosesAsync(work.ItemId)).ShouldBe(0);
+        (await RunAsync(work.ItemId)).EndReason.ShouldBe("stayed");
+        Finished().ShouldBe(["stayed"]);
+    }
+
+    [Test]
+    public async Task Merged_WhenTheLockBeginsOnTheLastTry_ShouldKeepTheClose()
+    {
+        var work = await ArrangeAsync();
+        var patches = 0;
+        _gaps.BeforePatch = async id =>
+        {
+            await using var other = await OpenDatabaseAsync();
+            // Two saves by someone else make the first two tries stale; the lock begins under the third.
+            if (++patches < 3)
+            {
+                await other.ExecuteAsync("UPDATE work_item SET revision = revision + 1 WHERE id = @id", new { id });
+            }
+            else
+            {
+                await new AutomationRunRows(id).InsertAsync(other);
+            }
+        };
+
+        var delivered = await MergeAsync(work.PullRequest);
+
+        delivered.Closed.ShouldBeEmpty();
+        patches.ShouldBe(3);
+        (await RunAsync(work.ItemId)).Webhook.ShouldBe(Reference(work.PullRequest));
+        (await ClosesAsync(work.ItemId)).ShouldBe(0);
     }
 
     [Test]

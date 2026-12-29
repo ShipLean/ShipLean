@@ -81,11 +81,10 @@ public sealed class AgentSessionStarter(
 
     // connectionId and prompt: see PlanAsync;
     // the prompt goes to the agent as guidance and the session stores the connection it ran with.
-    // transition is the move that fired an automation, carried in the context; null for a person's Start agent.
     // mode is stored on the session (implement unless said otherwise); a propose session needs the item's github_issue (Validation
     // otherwise, before anything is written) and gets the allowlisted context (IAgentSessionStarter.StartWinnerAsync).
     public async Task<AgentStartOutcome> StartAsync(
-        Guid workItemId, Guid creatorId, Guid? connectionId, string? prompt, AgentTransitionInput? transition, CancellationToken cancellationToken,
+        Guid workItemId, Guid creatorId, Guid? connectionId, string? prompt, CancellationToken cancellationToken,
         AgentSessionMode mode = AgentSessionMode.Implement)
     {
         var plan = await PlanAsync(workItemId, connectionId, prompt, cancellationToken);
@@ -96,7 +95,7 @@ public sealed class AgentSessionStarter(
 
         var sessionId = Guid.CreateVersion7();
         var now = time.GetUtcNow();
-        var input = await LoadAsync(workItemId, sessionId, now, plan, creatorId, plan.Prompt, mode, null, cancellationToken) with { Transition = transition };
+        var input = await LoadAsync(workItemId, sessionId, now, plan, creatorId, plan.Prompt, mode, null, cancellationToken);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);

@@ -415,6 +415,9 @@ public class AgentTriggerTests : ApiFixture
 
         // A person's move, written by a store whose clock is an hour behind: the claim is too old to start.
         await StoreMoveAsync(item.Id, item.Revision, arranged.Active, WriteOptions.User, time: new HourAgo());
+        var claimed = await database.ExecuteScalarAsync<int>(
+            "SELECT count(*)::int FROM automation_run WHERE work_item_id = @Id AND status = 'claimed'", new { item.Id });
+        claimed.ShouldBe(1);
         await HandledAsync<WorkItemUpdated>(item.Id);
 
         (await AgentDispatchArrange.SessionsAsync(database, item.Id)).ShouldBeEmpty();

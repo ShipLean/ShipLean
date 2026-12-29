@@ -10,10 +10,12 @@ using ShipLean.Application.Features.AgentDispatch;
 using ShipLean.Application.Features.WorkItems;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Automations;
+using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Contracts.Mcp;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.WebApi.Tests.WorkItems.Store;
@@ -115,15 +117,21 @@ public class StateLockTests : ApiFixture
     {
         await using var database = await OpenDatabaseAsync();
         var arranged = await ArrangeAsync(database);
+        await AgentDispatchArrange.AddTransitionAsync(database, arranged.Project.Id, WorkItemTypeId.Story, null, arranged.Resolved);
 
         var responses = await Task.WhenAll(PatchAsync(_item.Revision, State(arranged.Active)), PatchAsync(_item.Revision, State(arranged.Resolved)));
+        responses.Select(r => r.StatusCode).Order().ShouldBe([HttpStatusCode.OK, HttpStatusCode.Conflict]);
+        // The loser was refused for its old revision. Trying again with the new one, before any start, meets the lock.
+        var won = await StateOfAsync(database);
+        var revision = await database.ExecuteScalarAsync<int>("SELECT revision FROM work_item WHERE id = @Id", new { _item.Id });
+        using var again = await PatchAsync(revision, State(won == arranged.Active ? arranged.Resolved : arranged.Active));
         await Starter.StartForItemAsync(_item.Id);
 
-        responses.Select(r => r.StatusCode).Order().ShouldBe([HttpStatusCode.OK, HttpStatusCode.Conflict]);
-        // Whichever won: only a move into Active claims, and nothing claims twice.
-        var claimed = await StateOfAsync(database) == arranged.Active ? 1 : 0;
-        (await RunsAsync(database)).Count.ShouldBe(claimed);
-        (await AgentDispatchArrange.SessionsAsync(database, _item.Id)).Count.ShouldBe(claimed);
+        var body = JsonNode.Parse(await again.Content.ReadAsStringAsync())!;
+        (again.StatusCode, body["code"]?.GetValue<string>()).ShouldBe((HttpStatusCode.Conflict, "state_locked"));
+        (await StateOfAsync(database)).ShouldBe(won);
+        (await RunsAsync(database)).Count.ShouldBe(1);
+        (await AgentDispatchArrange.SessionsAsync(database, _item.Id)).ShouldHaveSingleItem();
     }
 
     [Test]
@@ -211,6 +219,45 @@ public class StateLockTests : ApiFixture
         var runs = await RunsAsync(database);
         runs.Select(r => (r.Status, r.EndReason, r.Block)).ShouldBe([("ended", "overtaken", null), ("ended", "notStarted", "liveSession")]);
         (await AgentDispatchArrange.SessionsAsync(database, _item.Id)).ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task Move_WhenADesignSessionIsLive_ShouldStillClaim()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var arranged = await ArrangeAsync(database);
+        var design = await new AgentSessionSeeds(_item.Id, arranged.ConnectionId!.Value).WithState("working").InsertAsync(database);
+        await database.ExecuteAsync("UPDATE agent_session SET mode = 'design', design_name = 'board' WHERE id = @design", new { design });
+
+        await AgentDispatchArrange.MoveAsync(Api, _item.Id, _item.Revision, arranged.Active);
+
+        var run = (await RunsAsync(database)).ShouldHaveSingleItem();
+        (run.Status, run.Block).ShouldBe(("claimed", null));
+    }
+
+    [Test]
+    public async Task Move_WhenTheAutomationNamesNoConnection_ShouldKeepTheProjectsOnTheRun()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var arranged = await ArrangeAsync(database);
+
+        await AgentDispatchArrange.MoveAsync(Api, _item.Id, _item.Revision, arranged.Active);
+
+        var stored = await database.ExecuteScalarAsync<Guid?>("SELECT connection_id FROM automation_run WHERE work_item_id = @Id", new { _item.Id });
+        stored.ShouldBe(arranged.ConnectionId);
+    }
+
+    [Test]
+    public async Task Move_WhenItClaimsARun_ShouldSayTheStateIsLocked()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var arranged = await ArrangeAsync(database);
+        using var events = new AutomationReleaseTests.EventTap(Host.Services.GetRequiredService<IProjectEvents>());
+
+        await AgentDispatchArrange.MoveAsync(Api, _item.Id, _item.Revision, arranged.Active);
+
+        var changed = (await events.DrainAsync()).OfType<StateLockChanged>().Where(e => e.WorkItemId == _item.Id).ShouldHaveSingleItem();
+        changed.Locked.ShouldBeTrue();
     }
 
     [Test]

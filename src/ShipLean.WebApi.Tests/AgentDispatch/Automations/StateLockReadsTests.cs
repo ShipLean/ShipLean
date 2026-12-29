@@ -193,6 +193,20 @@ public class StateLockReadsTests : ApiFixture
     }
 
     [Test]
+    public async Task NoticeAsync_WhenTheItemHasMovedOnSinceTheMoveThatStartedNoAgent_ShouldBeNull()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var item = await ItemAsync(connection);
+        await Run(item).Ended("notStarted").WithBlock("noRepository").InsertAsync(connection);
+        // A move that no automation matches writes no run, so only the item's state shows it.
+        await connection.ExecuteAsync("UPDATE work_item SET state_id = @state WHERE id = @item", new { state = SeedIds.States.Ship.StoryResolved, item });
+
+        var notice = await Reads().NoticeAsync(item);
+
+        notice.ShouldBeNull();
+    }
+
+    [Test]
     public async Task NoticeAsync_WhenANewerSessionExists_ShouldBeNull()
     {
         await using var connection = await OpenDatabaseAsync();

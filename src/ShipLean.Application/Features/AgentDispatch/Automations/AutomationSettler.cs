@@ -99,7 +99,7 @@ public sealed class AutomationSettler(
         }
 
         var close = run.Webhook is null ? null : await StillDueAsync(run.WorkItemId, cancellationToken);
-        run = run with { CloseNotDue = run.Webhook is not null && close is null };
+        run = run with { CloseTo = close };
         var outcome = close is { } closeTo ? new Outcome(AutomationEndReason.Closed, closeTo) : await OutcomeOfAsync(run, now, cancellationToken);
         return outcome.MoveTo is { } target
             ? await MoveAsync(run, outcome.Reason, target, cancellationToken)
@@ -249,9 +249,9 @@ public sealed class AutomationSettler(
             return false;
         }
 
-        // A kept close that was not due is asked about again, with the item locked: the merge that makes it due can carry the
-        // same name as the one already kept, and then nothing on the run changes.
-        return !run.CloseNotDue || await heldCloses.StillDueAsync(run.WorkItemId, transaction, cancellationToken) is null;
+        // A kept close is asked about again, with the item locked: a merge, a reopened pull request or a replaced Completed state
+        // can change the answer and leave the run as it was.
+        return run.Webhook is null || await heldCloses.StillDueAsync(run.WorkItemId, transaction, cancellationToken) == run.CloseTo;
     }
 
     // Null when the run has ended. One statement, so the run, its session and the item's revision belong together.
@@ -304,7 +304,8 @@ public sealed class AutomationSettler(
         string? ClosingKind, string? NextStateText, string? Webhook, string? SessionState, DateTimeOffset? StopRequestedAt,
         int Revision, Guid StateId, string Type, string? AgentName)
     {
-        public bool CloseNotDue { get; init; }
+        // Where the kept close takes the item, as decided on; null when there is none or it is not due.
+        public Guid? CloseTo { get; init; }
 
         public bool IsClaimWithClose => Status == StatusClaimed && Webhook is not null;
 
