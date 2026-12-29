@@ -1,10 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ShipLean.Application.Features.WorkItems.Reads.Estimates;
 using ShipLean.Contracts;
 using ShipLean.Contracts.WorkItems.Estimates;
 
-namespace ShipLean.Application.Features.Estimates;
+namespace ShipLean.Application.Features.WorkItems.Reads.Estimates;
 
 public sealed class TokenEstimatesServices : IServiceModule
 {
