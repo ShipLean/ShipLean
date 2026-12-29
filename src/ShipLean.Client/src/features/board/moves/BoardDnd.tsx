@@ -9,6 +9,9 @@ import {
 } from '@dnd-kit/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BoardViewDto } from '@shiplean/core/api/views';
+import { lockedToast } from '../../../components/stateLock/stateLockText';
+import { showToast } from '../../../components/toastStore';
+import { useLockedToast } from '../../agentPanel/useLockedToast';
 import type { BoardContext } from '../grid/boardContext';
 import type { MoveMethod } from '../../taskboard/taskboardApi';
 import type { DropTarget } from './applyMove';
@@ -19,7 +22,7 @@ import { bodyOf, keyboardTarget, staysPut } from './moveRequests';
 import { applyMove, locate } from './applyMove';
 import { tracksOf } from '../grid/layout';
 import { TouchOverContext } from './touch/TouchOverContext';
-import { useBoardMove, type Sent } from './useBoardMove';
+import { lockedOut, useBoardMove, type Sent } from './useBoardMove';
 import { CardActionsHost } from '../cards/touch/CardActionsHost';
 
 // A card under the pointer wins over the cell around it: dropping on a card puts the dragged one above it.
@@ -28,6 +31,20 @@ const cardFirst: CollisionDetection = (args) => {
   const onCard = hits.find((hit) => String(hit.id).startsWith('card:'));
   return onCard ? [onCard] : hits;
 };
+
+// Where a locked card may not go, the hit takes an id that no drop target has: nothing draws a drop line, and the end of
+// the drag still knows where the card was put down.
+function lockAware(view: BoardViewDto): CollisionDetection {
+  return (args) => {
+    const hits = cardFirst(args);
+    const itemId = (args.active.data.current as DragData | undefined)?.itemId;
+    const id = hits[0]?.id;
+    const to = args.droppableContainers.find((target) => target.id === id)?.data.current as
+      DropData | undefined;
+    if (!itemId || !to || !lockedOut(view, itemId, to.columnId)) return hits;
+    return [{ id: `locked:${id}`, data: { refused: to } }];
+  };
+}
 
 // Cards move with the pointer or with Alt + arrows; dnd-kit's own text talks of picking one up with the space bar.
 const INSTRUCTIONS =
@@ -60,6 +77,8 @@ export function BoardDnd({
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const send = useBoardMove(context.projectId, context.boardId, context.level);
+  const sessionToast = useLockedToast();
+  const collisions = useMemo(() => lockAware(view), [view]);
   const focusKey = useRef<string | null>(null);
   // The card or cell a lifted card (touch drag) is over: it shows the drop line.
   const [over, setOver] = useState<string | null>(null);
@@ -110,9 +129,21 @@ export function BoardDnd({
       key: string,
       focus: boolean,
       method?: MoveMethod,
+      repeat = false,
     ) {
       const view = shown.current;
       if (staysPut(view, itemId, to)) return;
+      const held = lockedOut(view, itemId, to.columnId);
+      if (held) {
+        // A held key has said it already.
+        if (repeat) return;
+        const { card, lock } = held;
+        const message = lockedToast(card.key, card.state.name, lock);
+        // Without a session yet there is nothing to open.
+        if (lock.sessionId) sessionToast(card.key, message);
+        else showToast(message, { tone: 'warn' });
+        return;
+      }
       const columnName = view.columns.find((column) => column.id === to.columnId)?.name ?? '';
       const below = openBelow(view, level, itemId, to);
       const request = {
@@ -129,10 +160,10 @@ export function BoardDnd({
     return {
       drop: (itemId, to, method = 'drag') => drop(itemId, to, keyOf(itemId), false, method),
       moveTo: (itemId, to) => drop(itemId, to, keyOf(itemId), false, 'sheet'),
-      keyMove: (itemId, cardKey, key) => {
+      keyMove: (itemId, cardKey, key, repeat) => {
         const to = keyboardTarget(shown.current, itemId, key);
         if (!to) return key.startsWith('Arrow');
-        drop(itemId, to, cardKey, true, 'keyboard');
+        drop(itemId, to, cardKey, true, 'keyboard', repeat);
         return true;
       },
       finish: (itemId) => {
@@ -158,11 +189,11 @@ export function BoardDnd({
         return true;
       },
     };
-  }, [go, level]);
+  }, [go, level, sessionToast]);
 
-  function onDragEnd({ active, over }: DragEndEvent) {
+  function onDragEnd({ active, over, collisions }: DragEndEvent) {
     const from = active.data.current as DragData | undefined;
-    const to = over?.data.current as DropData | undefined;
+    const to = (over?.data.current ?? collisions?.[0]?.data?.refused) as DropData | undefined;
     if (!from || !to) return;
     moves.drop(from.itemId, {
       laneId: to.laneId,
@@ -177,7 +208,7 @@ export function BoardDnd({
       <TouchOverContext.Provider value={touchOver}>
         <DndContext
           sensors={sensors}
-          collisionDetection={cardFirst}
+          collisionDetection={collisions}
           accessibility={{ screenReaderInstructions: { draggable: INSTRUCTIONS } }}
           onDragStart={() => {
             dragged.current = true;

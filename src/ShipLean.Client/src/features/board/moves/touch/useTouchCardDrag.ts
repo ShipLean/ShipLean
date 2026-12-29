@@ -6,6 +6,7 @@ import { useTouchShell } from '../../../../touch/useTouchShell';
 import { useLongPressDrag } from '../../../../touch/useLongPressDrag';
 import { useTouchOver } from './TouchOverContext';
 import { touchTarget } from './touchTarget';
+import { lockedOut } from '../useBoardMove';
 
 /**
  * A card that lifts after a long press on the phone board (K6): the drop goes through `BoardMoves` like a mouse drop.
@@ -20,7 +21,12 @@ export function useTouchCardDrag(cardId: string) {
   const enabled = touch && pager !== null;
   const drag = useLongPressDrag({
     onLift: () => setOver(null),
-    onMove: (target) => setOver(touchTarget(target, cardId)?.lineAt ?? null),
+    onMove: (target) => {
+      const hit = touchTarget(target, cardId);
+      // No drop line where a locked card may not go; the drop still says why.
+      const refused = hit && actions && lockedOut(actions.view, cardId, hit.to.columnId);
+      setOver(hit && !refused ? hit.lineAt : null);
+    },
     onDrop: (target) => {
       setOver(null);
       const hit = touchTarget(target, cardId);

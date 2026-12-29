@@ -1,7 +1,9 @@
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { SessionBody } from './SessionBody';
 import { SessionHeader } from './SessionHeader';
 import { useAgentPanel } from './agentPanelApi';
+import { clearReveal, pendingReveal, subscribeReveal } from './revealAgentPanel';
 import { StartWarning } from './StartWarning';
 import { agentPanelTestIds as ids } from './testIds';
 
@@ -14,11 +16,21 @@ const button =
 export function AgentPanel({ project, itemKey }: { project: ProjectDto; itemKey: string }) {
   const { query, start, stop } = useAgentPanel(project.id, itemKey);
   const panel = query.data;
+  const section = useRef<HTMLElement>(null);
+  const wanted = useSyncExternalStore(subscribeReveal, pendingReveal) === itemKey;
+  const drawn = panel?.visible === true;
+  // A screen asked for this item's panel: it comes into view once it is drawn.
+  useEffect(() => {
+    if (!wanted || !drawn || !section.current) return;
+    section.current.scrollIntoView({ block: 'start' });
+    clearReveal();
+  }, [wanted, drawn]);
   if (!panel?.visible) return null;
   const [current, ...earlier] = panel.sessions;
   const failure = start.error ?? stop.error;
   return (
     <section
+      ref={section}
       data-testid={ids.panel}
       aria-label="Agent"
       className="grid max-w-[780px] gap-3 rounded-control border border-edge bg-panel p-3"

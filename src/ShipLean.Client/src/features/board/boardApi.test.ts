@@ -1,5 +1,37 @@
-import { describe, expect, it } from 'vitest';
-import { boardSearch } from './boardApi';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { describe, expect, it, vi } from 'vitest';
+import { boardRootKey, boardSearch, useBoard } from './boardApi';
+
+const handlers = vi.hoisted(() => new Map<string, () => void>());
+vi.mock('../../realtime', () => ({
+  registerInvalidation: (type: string, handler: () => void) => {
+    handlers.set(type, handler);
+    return () => handlers.delete(type);
+  },
+}));
+
+describe('useBoard', () => {
+  it('Board_WhenStateLockChangedArrives_ShouldRefetch', () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    function Probe() {
+      useBoard('p1', 'b1', {});
+      return null;
+    }
+    const root = createRoot(document.createElement('div'));
+    act(() => root.render(createElement(QueryClientProvider, { client }, createElement(Probe))));
+
+    handlers.get('stateLockChanged')?.();
+
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: boardRootKey('p1', 'b1') });
+    // An agent writes a line at a time: its session event must not reload the board.
+    expect(handlers.has('agentSessionChanged')).toBe(false);
+    act(() => root.unmount());
+  });
+});
 
 describe('boardSearch', () => {
   it('puts the tags, untagged and match after health and before older, in that order', () => {
