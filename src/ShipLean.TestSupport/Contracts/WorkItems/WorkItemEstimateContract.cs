@@ -167,6 +167,56 @@ public abstract class WorkItemEstimateContract
         written.SelectMany(r => r.Changes).Select(c => c.Field).ShouldNotContain(FieldIds.EstimateTokens);
     }
 
+    [Test]
+    public async Task PatchMany_WhenStaleInTokenProject_ShouldGiveEachTheirEstimateInTheConflict()
+    {
+        var (store, project) = await ArrangeAsync(tokens: true);
+        var story = await CreateAsync(store, project, WorkItemTypeId.Story, "Story");
+        var other = await CreateAsync(store, project, WorkItemTypeId.Story, "Other");
+        await PatchAsync(store, story.Id, 1, new() { EstimateTokens = new(60_000) });
+        await PatchAsync(store, other.Id, 1, new() { EstimateTokens = new(5_000) });
+
+        var outcome = await store.PatchManyAsync(
+            [(other.Id, new(1, new() { EstimateTokens = new(2) })), (story.Id, new(1, new() { EstimateTokens = new(1) }))], WriteOptions.User);
+
+        outcome.Conflicts.ShouldNotBeNull().Select(c => (c.Current.Id, c.Current.Tokens?.Own, c.Current.Points))
+            .ShouldBe([(other.Id, 5_000L, null), (story.Id, 60_000L, null)]);
+    }
+
+    [Test]
+    public async Task WriteBatch_WhenSeveralRowsStaleInTokenProject_ShouldGiveEachItsOwnTokensInRequestOrder()
+    {
+        var (store, project) = await ArrangeAsync(tokens: true);
+        var first = await CreateAsync(store, project, WorkItemTypeId.Story, "First");
+        var live = await CreateAsync(store, project, WorkItemTypeId.Story, "Live");
+        var second = await CreateAsync(store, project, WorkItemTypeId.Story, "Second");
+        var third = await CreateAsync(store, project, WorkItemTypeId.Story, "Third");
+        await PatchAsync(store, first.Id, 1, new() { EstimateTokens = new(60_000) });
+        await PatchAsync(store, second.Id, 1, new() { EstimateTokens = new(5_000) });
+        await PatchAsync(store, third.Id, 1, new() { EstimateTokens = new(700) });
+
+        var outcome = await ((IWorkItemBatchWriter)store).WriteBatchAsync(
+            [.. new[] { third, live, first, second }.Select(i => new BatchWrite(i.Id, 1, new() { EstimateTokens = new(1) }, null))],
+            WriteOptions.User with { Bulk = true });
+
+        outcome.Written.ShouldHaveSingleItem().Id.ShouldBe(live.Id);
+        outcome.Stale.Select(c => (c.Current.Id, c.Current.Tokens?.Own)).ShouldBe([(third.Id, 700L), (first.Id, 60_000L), (second.Id, 5_000L)]);
+    }
+
+    [Test]
+    public async Task Patch_WhenStale_ShouldLabelTheirEstimateChanges()
+    {
+        var (store, project) = await ArrangeAsync(tokens: true);
+        var story = await CreateAsync(store, project, WorkItemTypeId.Story, "Story");
+        await PatchAsync(store, story.Id, 1, new() { EstimateTokens = new(60_000) });
+        await PatchAsync(store, story.Id, 2, new() { EstimateTokens = new(null) });
+
+        var outcome = await store.PatchAsync(story.Id, new(1, new() { EstimateTokens = new(1) }), WriteOptions.User);
+
+        outcome.Conflict.ShouldNotBeNull().TheirChanges.SelectMany(r => r.Changes).Select(c => (c.FromLabel, c.ToLabel))
+            .ShouldBe([("60k", null), (null, "60k")]);
+    }
+
     private async Task<(IWorkItemStore Store, ArrangedProject Project)> ArrangeAsync(bool tokens)
     {
         var store = CreateStore(new PassThroughWorkItemRules(), Actor);

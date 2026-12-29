@@ -98,6 +98,14 @@ public class DigestLinesTests
     }
 
     [Test]
+    public void Lines_WhenAgentChangedTheEstimate_ShouldNameItEstimate()
+    {
+        var lines = DigestLines.Of(Revision("Claude Code", Change(FieldIds.EstimateTokens, null, 60_000, null, "60k")), Tom, Clock, TimeZoneInfo.Utc);
+
+        lines.ShouldHaveSingleItem().Text.ShouldBe("Claude Code changed Estimate");
+    }
+
+    [Test]
     public void Lines_WhenOnlyTitleChangedByAPerson_ShouldGiveNoLine()
     {
         var lines = DigestLines.Of(Revision(null, Change(FieldIds.Title, "Old", "New"), Change(FieldIds.Points, null, 5)), Tom, Clock, TimeZoneInfo.Utc);
