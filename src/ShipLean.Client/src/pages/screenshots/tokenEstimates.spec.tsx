@@ -73,6 +73,9 @@ pageShots([
     shell: true,
     arrange: async (page) => {
       await stubFeaturePage(page, tokenFeature);
+      await page.route('**/api/work-items/*/retros', (route) =>
+        route.fulfill({ json: { cards: [], rows: [] } }),
+      );
       await inTokens(page);
     },
     ready: async (page) => {
@@ -88,8 +91,8 @@ pageShots([
       await expect(page.getByTestId(estimateTestIds.fieldInput)).toHaveValue('600k');
       await expectMarks(page, ['Σ590k+1?', '850', '160k', '?']);
     },
-    // The stories are below the fold.
-    act: (page) => page.getByTestId(featureTestIds.childRow).last().scrollIntoViewIfNeeded(),
+    // Taller than the other pages, so the stories are in the picture with the Feature's own estimate.
+    act: (page) => page.setViewportSize({ width: 1440, height: 1600 }),
   },
   {
     name: 'token-story',
