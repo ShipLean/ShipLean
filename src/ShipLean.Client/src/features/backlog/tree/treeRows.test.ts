@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TOKEN_SAMPLES, withTokens } from '../../../components/estimate/ct/tokenSamples';
 import { treeRows } from '../ct/fixtures';
 import { rollupText, visibleRows } from './treeRows';
 
@@ -42,5 +43,11 @@ describe('rollupText', () => {
 
   it('leaves the points out when nothing is estimated, and says item for one', () => {
     expect(rollupText(mobile, false)).toBe('1 item');
+  });
+});
+
+describe('rollupText in a token project', () => {
+  it('is the item count alone, as the estimate is drawn beside it', () => {
+    expect(rollupText(withTokens(checkout, TOKEN_SAMPLES.ownAndSum), false)).toBe('3 items');
   });
 });

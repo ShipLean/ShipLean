@@ -6,7 +6,8 @@ import { TouchHandle } from '../../touch/TouchHandle';
 import { TouchRow } from '../../touch/TouchRow';
 import { TouchRowGhost } from '../../touch/TouchRowGhost';
 import { backlogTestIds as ids } from '../../testIds';
-import { rollupText, visibleRows } from '../treeRows';
+import { visibleRows } from '../treeRows';
+import { GroupRollup } from '../TreeGroupRow';
 import { treeParents } from './treePath';
 import { useTouchReparent } from './useTouchReparent';
 
@@ -24,8 +25,8 @@ export function TouchTreeGroup({
   // The ancestors above it, "Epic › Feature ›", or '' for an Epic and the No parent group.
   parents: string;
   open: boolean;
-  // The roll-up text on the right.
-  rollup: string;
+  // The roll-up on the right.
+  rollup: ReactNode;
   over?: boolean;
   onToggle: () => void;
 }) {
@@ -179,7 +180,7 @@ export function TouchTree({
               parents={treeParents(rows, row)}
               open={!collapsed.has(row.id)}
               over={reparent.overId === row.id}
-              rollup={rollupText(row, includeCompleted)}
+              rollup={<GroupRollup row={row} includeCompleted={includeCompleted} />}
               onToggle={() => toggle(row.id)}
             />
           ),

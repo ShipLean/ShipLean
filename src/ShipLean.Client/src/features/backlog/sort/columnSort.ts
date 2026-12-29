@@ -32,7 +32,8 @@ const valueOf: Record<string, (row: BacklogRowDto) => SortValue> = {
   // States sort by where they sit in the workflow (proposed first), then by name within a category.
   state: (row) =>
     row.state === null ? null : `${STATE_CATEGORIES.indexOf(row.state.category)} ${row.state.name}`,
-  points: (row) => row.points,
+  // In a token project, the number that shows: the own estimate, else the sum of what is under the item.
+  points: (row) => (row.tokens != null ? (row.tokens.own ?? row.tokens.childSum) : row.points),
   // Sprints sort past, current, future, then by name ("Sprint 9" before "Sprint 10").
   sprint: (row) =>
     row.sprint === null ? null : `${SPRINT_STATUSES.indexOf(row.sprint.status)} ${row.sprint.name}`,

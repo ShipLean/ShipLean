@@ -35,6 +35,9 @@ const MAX_POINTS = 9999.99;
 type Answered = (saved: boolean) => void;
 const ignore: Answered = () => undefined;
 
+// A row with `tokens` is in a token project: its own estimate is what is edited. Else its points.
+const ownEstimate = (row: BacklogRowDto) => (row.tokens != null ? row.tokens.own : row.points);
+
 /** The points a field's text means: empty clears, a number from 0 to 9999.99 with up to two decimals sets; anything else is invalid. */
 export function parsePoints(text: string): { ok: true; value: number | null } | { ok: false } {
   const trimmed = text.trim();
@@ -57,7 +60,10 @@ export interface Estimate {
   isEditing: boolean;
   /** The digit that opened the field, if one did. */
   seed: string | null;
-  /** The points to show: a value being saved or in conflict shows until the backlog is read again. */
+  /**
+   * The row's own number (points, or tokens in a token project): a value being saved or in conflict shows until the
+   * backlog is read again.
+   */
   shown: number | null;
   conflict: EstimateConflict | null;
   open: () => void;
@@ -121,7 +127,7 @@ export function useEstimate(row: BacklogRowDto): Estimate {
     const base = cached?.row ?? row;
     // What the row holds now: our own last write, until a backlog read at or after its revision shows it.
     const own = written.current;
-    const stored = own !== null && own.revision > base.revision ? own.value : base.points;
+    const stored = own !== null && own.revision > base.revision ? own.value : ownEstimate(base);
     if (explicitRevision === undefined && value === stored) {
       if (!inFlight.current) setPending(null);
       answered(true);
@@ -135,7 +141,9 @@ export function useEstimate(row: BacklogRowDto): Estimate {
     try {
       const result = await patchWorkItem(row.id, {
         expectedRevision: revision,
-        changes: changesOf({ points: { value } }),
+        changes: changesOf(
+          base.tokens != null ? { estimateTokens: { value } } : { points: { value } },
+        ),
       });
       written.current = { value, revision: result.revision };
       setConflict(null);
@@ -202,7 +210,7 @@ export function useEstimate(row: BacklogRowDto): Estimate {
     editable,
     isEditing,
     seed: isEditing ? current.seed : null,
-    shown: conflict ? conflict.value : pending ? pending.value : row.points,
+    shown: conflict ? conflict.value : pending ? pending.value : ownEstimate(row),
     conflict,
     open: () => {
       selection.setFocused(row.id);

@@ -10,6 +10,8 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { useState } from 'react';
+import { columnLabel } from '../../../components/estimate/columnLabel';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
 import { BACKLOG_COLUMNS, type BacklogColumnId } from '../backlogApi';
 import { NewItemRow } from '../list/NewItemRow';
@@ -60,6 +62,7 @@ export function TreeTable({
   onDrop: (active: BacklogRowDto, over: BacklogRowDto) => void;
 }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const unit = useEstimateUnit(projectId);
   const shownColumns = columns.filter((c) => !HIDDEN_IN_TREE.includes(c));
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -91,7 +94,11 @@ export function TreeTable({
                   className={`px-2 font-semibold ${column === 'points' ? 'text-right' : ''}`}
                   style={{ width: widths[column] }}
                 >
-                  {BACKLOG_COLUMNS.find((c) => c.id === column)?.label}
+                  {columnLabel(
+                    column,
+                    BACKLOG_COLUMNS.find((c) => c.id === column)?.label ?? '',
+                    unit,
+                  )}
                 </th>
               ))}
             </tr>
