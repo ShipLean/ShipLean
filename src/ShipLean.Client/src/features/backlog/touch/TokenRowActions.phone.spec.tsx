@@ -2,9 +2,10 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import { TOKEN_SAMPLES, withTokens } from '../../../components/estimate/ct/tokenSamples';
 import { touchTestIds } from '../../../touch/testIds';
-import { backlogView, itemRow, PROJECT } from '../ct/fixtures';
+import { backlogView, itemRow, PROJECT, review } from '../ct/fixtures';
 import { RowActionsHarness } from '../ct/RowActionsHarness';
 import { stubBacklog } from '../ct/stubApi';
+import { ListMode } from '../list/ListMode';
 import { backlogTestIds as ids } from '../testIds';
 
 // The row ⋯ and the estimate sheet on a phone, in a project that estimates in tokens.
@@ -56,11 +57,21 @@ test('EstimateSheet_WhenCleared_ShouldSendNull', async ({ mount, page }) => {
   await openMore(page, 'SHIP-1');
   // The saved number is offered whole, so saving it unchanged can't round it.
   await expect(page.getByTestId(ids.pointsSheetInput)).toHaveValue('123456');
+  await expect(page.getByTestId(ids.pointsSheetClear)).toBeInViewport({ ratio: 1 });
 
   await page.getByTestId(ids.pointsSheetClear).tap();
 
   await expect.poll(() => server.patches.length).toBe(1);
   expect(server.patches[0].body).toMatchObject({ changes: { estimateTokens: { value: null } } });
+});
+
+test('EstimateQueue_WhenOpened_ShouldFitThePhone', async ({ mount, page }) => {
+  await stubBacklog(page, { ...backlogView(ROWS), review: review({ unestimated: ['id-SHIP-2'] }) });
+  await mount(<ListMode project={PROJECT} />, route);
+
+  await page.getByTestId(ids.notEstimatedEstimate).tap();
+
+  await expect(page.getByTestId(ids.pointsSheetClear)).toBeInViewport({ ratio: 1 });
 });
 
 test('EstimateSheet_WhenInvalid_ShouldStayOpenAndSendNothing', async ({ mount, page }) => {

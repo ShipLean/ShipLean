@@ -18,8 +18,8 @@ export interface PasteRow {
 const COLUMNS = /\t| {2,}/;
 const POINTS = /^\d+(\.\d+)?$/;
 const INLINE_POINTS = /\(\s*(\d+(?:\.\d+)?)\s*pts?\s*\)\s*$/i;
-// In tokens only a suffixed number is read off a title: a plain one is part of it.
-const INLINE_TOKENS = /\s+(\d[\d.,]*[kmbt])$/i;
+// In tokens only a k or m number is read off a title: a plain one is part of it, and so is "2b" in "phase 2b".
+const INLINE_TOKENS = /\s+(\d[\d.,]*[km])$/i;
 
 /** Null when `points` is empty or a value of the unit; otherwise the reason. */
 export function pointsError(points: string, unit: EstimateUnit = 'points'): string | null {

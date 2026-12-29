@@ -108,3 +108,28 @@ test('PasteReview_WhenEstimateInvalid_ShouldHoldCreate', async ({ mount, page })
   await expect(page.getByTestId(ids.pasteRowPoints).nth(0)).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByTestId(ids.pasteCreate)).toBeDisabled();
 });
+
+test('PasteReview_WhenTheNumberIsLong_ShouldShowAllOfIt', async ({ mount, page }) => {
+  await open(mount, page);
+
+  await paste(page, 'One\t123456789\nTwo');
+
+  const estimate = page.getByTestId(ids.pasteRowPoints).nth(0);
+  await expect(estimate).toHaveValue('123456789');
+  expect(await estimate.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test('AddRow_WhenPointsProjectTextIsEdited_ShouldStayMarkedInvalid', async ({ mount, page }) => {
+  await stubBacklog(page, backlogView([itemRow({ key: 'SHIP-1' })]));
+  await mount(<AddHereHarness project={PROJECT} />, route);
+  await page.getByTestId(ids.row).click();
+  await page.getByTestId('run-command-addBelow').click();
+  await page.getByTestId(ids.addTitle).fill('Checkout');
+  await page.getByTestId(ids.addPoints).fill('soon');
+  await page.getByTestId(ids.addPoints).press('Enter');
+  await expect(page.getByTestId(ids.addPoints)).toHaveAttribute('aria-invalid', 'true');
+
+  await page.getByTestId(ids.addPoints).fill('3');
+
+  await expect(page.getByTestId(ids.addPoints)).toHaveAttribute('aria-invalid', 'true');
+});

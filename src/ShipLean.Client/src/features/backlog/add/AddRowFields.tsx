@@ -155,7 +155,7 @@ export function AddRowFields({
         className={`field text-right ${tokens ? 'w-20 aria-invalid:border-alert' : 'w-16'}`}
         value={points}
         onChange={(event) => {
-          setPointsError(false);
+          if (tokens) setPointsError(false);
           onDraft((now) => ({ ...now, points: event.target.value }));
         }}
         onKeyDown={onKeyDown}

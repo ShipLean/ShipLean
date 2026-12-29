@@ -72,7 +72,8 @@ export function PasteRow({
           </span>
         ) : null}
       </td>
-      <td className="w-20 py-1 pr-2">
+      {/* A plain token number can be nine digits long. */}
+      <td className={`py-1 pr-2 ${unit === 'tokens' ? 'w-28' : 'w-20'}`}>
         <input
           data-testid={ids.pasteRowPoints}
           aria-label={unit === 'tokens' ? 'Estimate' : 'Points'}

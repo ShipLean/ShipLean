@@ -187,9 +187,9 @@ function MoreActions({
 
 /**
  * The right edge of a touch row (SHIP-716 D9, Row ⋯): the points (a ? chip opening the Points sheet while there is no
- * estimate; in a token project the mark, which opens it too), then `children` (the assignee), then the ⋯ with Open, Points, Sprint ›, Parent ›, Move to top, Move to
- * bottom and Select. The ⋯ needs a BulkRunProvider (List, Planning, Tree) and is off while selecting; Points and
- * Select need the SelectionProvider, so Tree rows keep a display-only ?.
+ * estimate; in a token project the mark, which opens it too), then `children` (the assignee), then the ⋯ with Open,
+ * Points, Sprint ›, Parent ›, Move to top, Move to bottom and Select. The ⋯ needs a BulkRunProvider (List, Planning,
+ * Tree) and is off while selecting; Points and Select need the SelectionProvider, so Tree rows keep a display-only ?.
  */
 export function RowActions({ row, children }: { row: BacklogRowDto; children?: ReactNode }) {
   const queryClient = useQueryClient();

@@ -160,7 +160,7 @@ export function PointsBody({
               inputMode={tokens ? 'text' : 'decimal'}
               value={text}
               placeholder={tokens ? 'Tokens, such as 60k' : 'Other value'}
-              className="h-[var(--touch-target)] min-w-0 flex-1 rounded-control border border-edge bg-panel px-3 text-[length:var(--text-base)] tabular-nums aria-invalid:border-alert"
+              className="h-[var(--touch-target)] w-full min-w-0 flex-1 rounded-control border border-edge bg-panel px-3 text-[length:var(--text-base)] tabular-nums aria-invalid:border-alert"
               onChange={(event) => {
                 setText(event.target.value);
                 setInvalid(false);

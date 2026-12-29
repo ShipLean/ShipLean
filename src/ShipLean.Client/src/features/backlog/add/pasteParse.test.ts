@@ -102,3 +102,23 @@ test('checks_an_estimate_as_tokens_in_tokens', () => {
   expect(pointsError('1,5k', 'tokens')).toBe('Write tokens, such as 60k');
   expect(pointsError('60k')).toBe('Points must be a number');
 });
+
+test('reads_only_k_and_m_off_the_end_of_a_title', () => {
+  const rows = parsePaste('Ship phase 2b\nMigrate 1t\nDocs 2K\nDocs 1M', 'story', 'tokens');
+  expect(rows.map((row) => [row.title, row.points])).toEqual([
+    ['Ship phase 2b', ''],
+    ['Migrate 1t', ''],
+    ['Docs', '2K'],
+    ['Docs', '1M'],
+  ]);
+});
+
+test('keeps_every_suffix_in_a_number_column_in_tokens', () => {
+  const rows = parsePaste('A\t60k\nB\t1.5M\nC\t2b\nD\t1T', 'story', 'tokens');
+  expect(rows.map((row) => [row.points, pointsError(row.points, 'tokens')])).toEqual([
+    ['60k', null],
+    ['1.5M', null],
+    ['2b', null],
+    ['1T', null],
+  ]);
+});

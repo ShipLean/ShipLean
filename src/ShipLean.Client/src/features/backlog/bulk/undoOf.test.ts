@@ -185,3 +185,35 @@ test('restores_the_estimate_of_a_row_and_null_where_it_had_none', () => {
   ]);
   expect(undo.items[0].changes?.points).toBeNull();
 });
+
+const tokensOf = (own: number | null) => ({
+  own,
+  childSum: null,
+  left: 0,
+  unestimated: 0,
+  sumOver: false,
+});
+
+/** A bulk estimate on B, then the row as a teammate held it when Include it anyway sent it. */
+function includedEstimate(held: Partial<typeof story>) {
+  const before = backlogView([{ ...rows[1], tokens: tokensOf(60_000) }]);
+  const plan = setEstimatePlan(before.rows, 90_000).plan;
+  const teammate = { ...story, id: 'id-B', revision: 3, ...held };
+  return undoOf(
+    before,
+    { ...outcome(plan, 'B'), viewBefore: before },
+    new Map([['id-B', teammate]]),
+  );
+}
+
+test('restores_an_included_rows_estimate_from_what_the_teammate_left', () => {
+  const undo = includedEstimate({ tokens: tokensOf(20_000) });
+
+  expect(undo.items.map((i) => i.changes?.estimateTokens)).toEqual([{ value: 20_000 }]);
+});
+
+test('leaves_an_included_rows_estimate_alone_when_the_teammates_is_unknown', () => {
+  const undo = includedEstimate({ tokens: undefined });
+
+  expect(undo.items).toEqual([]);
+});
