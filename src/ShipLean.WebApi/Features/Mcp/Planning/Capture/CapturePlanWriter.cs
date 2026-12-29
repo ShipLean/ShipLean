@@ -4,6 +4,7 @@ using ShipLean.Application.Features.Mcp.Planning.Tree;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.WebApi.Features.Mcp.Tools.Planning;
 using ShipLean.WebApi.Features.Mcp.Writes;
 
@@ -18,22 +19,24 @@ namespace ShipLean.WebApi.Features.Mcp.Planning.Capture;
 // finishes what is missing (the patch when the Feature lacks the plan's branch: tag, the files the Feature lacks), so it never
 // overwrites what a person changed since, and returns the plan the first apply wrote.
 [RegisterPerRequest]
-public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore store, StaleWrites stale, CapturePlanAttacher attacher, CapturePlanClaims claims, IPlanReads plans)
+public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore store, StaleWrites stale, CapturePlanAttacher attacher, CapturePlanClaims claims, IPlanReads plans, ITokenEstimates estimates)
 {
     public async Task<CapturePlanApplied> ApplyAsync(Guid planId, Guid projectId, CapturePlanInput input, CapturePlanTarget? existing, CancellationToken cancellationToken)
     {
         var stories = CapturePlanMapper.Sort(input);
+        // Read before the tree writer opens its transaction, so one call never holds two connections.
+        var unit = await estimates.UnitAsync(projectId, cancellationToken);
         var options = WriteOptions.User with { InTransaction = claims.InTransaction(planId, projectId, existing?.Key, existing?.Id, stories.Count) };
         try
         {
             if (existing is null)
             {
-                var created = (await trees.CreateTreeAsync(new WorkItemTreeCreate(projectId, null, [CapturePlanMapper.NewFeature(input, stories)]), options, cancellationToken)).Items.Single();
+                var created = (await trees.CreateTreeAsync(new WorkItemTreeCreate(projectId, null, [CapturePlanMapper.NewFeature(input, stories, unit)]), options, cancellationToken)).Items.Single();
                 var files = await attacher.AttachAsync(created.Id, input, cancellationToken);
                 return new CapturePlanApplied(created.Key, Captured(stories, created.Children), files);
             }
 
-            var outcome = await trees.CreateTreeAsync(new WorkItemTreeCreate(projectId, existing.Id, CapturePlanMapper.Stories(stories)), options, cancellationToken);
+            var outcome = await trees.CreateTreeAsync(new WorkItemTreeCreate(projectId, existing.Id, CapturePlanMapper.Stories(stories, unit)), options, cancellationToken);
             await PatchFeatureAsync(existing.Id, input, cancellationToken);
             var attached = await attacher.AttachAsync(existing.Id, input, cancellationToken);
             return new CapturePlanApplied(existing.Key, Captured(stories, outcome.Items), attached);
