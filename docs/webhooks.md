@@ -52,6 +52,12 @@ The GitHub endpoint acts on `pull_request` actions `opened`, `edited`, `reopened
    - with several, it waits for all of them; one still open, or one ShipLean has had no event for, keeps it open;
    - a reopen never reopens it.
 
+### A merge while the item is locked
+
+A board automation [locks the item's state](agents.md#the-state-lock) while its agent works. A merge in that time is recorded as usual and the card shows it, but the item is not closed yet, and the answer does not list it under `closed`.
+
+ShipLean keeps the close and applies it when the automation ends, however it ends, if the close rule still says so: every linked pull or merge request is merged or closed, and at least one merged. It wins over a state that the agent named. If a person moves the item after the lock has ended and before the close is applied, their move stays.
+
 Links are matched by URL, ignoring the scheme, the host's case, a trailing slash, a query or `#fragment`, GitLab's `/-/`, and anything after the number (`/files`, `/diffs`). The comparison is the SQL function `link_url_key`.
 
 Writes go through the work item store as webhook writes: the revision has no person (`changed_by` is null) and names the pull or merge request, "GitHub acme/api#12" or "GitLab acme/api!7", which History shows with a "webhook" mark. The board updates live like any other change. GitHub issues and issue comments are handled separately: see [GitHub issue conversations](github-issues.md).
