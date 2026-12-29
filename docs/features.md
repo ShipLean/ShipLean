@@ -1,8 +1,8 @@
 # What ShipLean does
 
-- **Backlogs** at three levels: Stories, Features and Epics. A ranked list with add-at-top, a tree mode that shows parents, a filter builder, column options, and points and progress rolled up from the stories and bugs below.
+- **Backlogs** at three levels: Stories, Features and Epics. A ranked list with add-at-top, a tree mode that shows parents, a filter builder, column options, and points and progress rolled up from the stories and bugs below (in a token project, [token estimates](estimates.md) instead of points).
 - **Boards** over each backlog level: columns mapped to each type's states, WIP limits, split columns, a definition of done per column, swimlanes, card fields, style rules, tag colours and annotations. Each person can show or hide the tags on Full cards (Display tags), and filter by tag from a Tags menu, by clicking a tag on a card on a desktop, or from a link; the filter is kept in the page address. The Features and Epics boards roll children up onto the cards and can lane by Epic.
-- **Sprints**: a planning mode with sprint sections stacked above the backlog, a forecast that fills each future sprint's remaining room, capacity entered per person and compared as a team total, a sprint backlog with burndown, a velocity chart, and a roll-over prompt for unfinished work at sprint end.
+- **Sprints**: a planning mode with sprint sections stacked above the backlog, a forecast that fills each future sprint's remaining room, capacity entered per person and compared as a team total, a sprint backlog with burndown, a velocity chart, and a roll-over prompt for unfinished work at sprint end. A token project has no capacity, velocity, burndown or forecast: a sprint shows one total and what is left.
 - **Taskboard**: the sprint's stories and bugs against the Task states, grouped by stories or by people, with its own styles and tag colours.
 - **Feature board**: the Taskboard scoped to one Feature, with its stories and bugs from every sprint and the Backlog as rows and their tasks as cards, in sections for a parent Feature. Moves never change a sprint.
 - **Work items** with fields, tasks, a Markdown discussion, links, attachments and a revision history. Saving over a teammate's change is a conflict with the changes since your revision, never a silent overwrite.
@@ -24,7 +24,7 @@
 
 ## The work item model
 
-A **project** owns a team, a backlog, boards and sprints; access is checked per project, and instance admins get no implicit access. A **work item** is an Epic, Feature, Story, Bug or Task. Epics hold Features; Features hold Features, Stories and Bugs; Stories and Bugs hold Tasks. Every type has its own **states**, each in one **category** (Proposed, In Progress, Resolved, Completed or Removed), so boards map columns to states and the rest of the app reasons about categories. Estimates are story points only. Sprints are flat time boxes with capacity per person. Nothing is hard-deleted: Removed is a state, everything else is archived. The full model, and the decisions behind it, are in [issue #1](https://github.com/joeldickson/ShipLean/issues/1).
+A **project** owns a team, a backlog, boards and sprints; access is checked per project, and instance admins get no implicit access. A **work item** is an Epic, Feature, Story, Bug or Task. Epics hold Features; Features hold Features, Stories and Bugs; Stories and Bugs hold Tasks. Every type has its own **states**, each in one **category** (Proposed, In Progress, Resolved, Completed or Removed), so boards map columns to states and the rest of the app reasons about categories. A project estimates in story points or in tokens ([Estimates](estimates.md)). Sprints are flat time boxes, with capacity per person in a points project. Nothing is hard-deleted: Removed is a state, everything else is archived. The full model, and the decisions behind it, are in [issue #1](https://github.com/joeldickson/ShipLean/issues/1).
 
 ## Screens
 

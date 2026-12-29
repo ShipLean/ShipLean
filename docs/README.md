@@ -5,6 +5,7 @@ Working documentation for ShipLean that is too long for `AGENTS.md`. One file pe
 | Doc | What |
 |---|---|
 | `features.md` | What ShipLean does, feature by feature, and the work item model. |
+| `estimates.md` | Estimates in story points or tokens: sums, what is left, how numbers are written, switching, and estimates against actuals. |
 | `configuration.md` | Every `SHIPLEAN_*` setting. The docs site checks its own list against the table here. |
 | `architecture.md` | How the app is built: the choice made for each layer, and what each folder holds. |
 | `testing.md` | The testing model: fixtures, the shared test database, test tiers and what each tier is for. |
