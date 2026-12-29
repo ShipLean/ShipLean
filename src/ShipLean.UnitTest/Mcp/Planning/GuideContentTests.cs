@@ -384,6 +384,17 @@ public class GuideContentTests
     }
 
     [Test]
+    public void RetroAnalysis_WhenItHasDelays_ShouldSayWhichAnalysisStartsTheDemoAndWhatElseItNeeds()
+    {
+        var step = Section(RetroAnalysis, "### Step 8a: Explain the delays", "### Step 9:");
+
+        step.ShouldContain("Only an analysis with the sprint as its scope, saved after the sprint was closed, starts the demo that waits for it.");
+        step.ShouldContain("with type `action`");
+        step.ShouldContain("use the closer's answers as evidence");
+        step.ShouldContain("Send `embedding_model` all the same, and `points` as an empty list.");
+    }
+
+    [Test]
     public void RetroAnalysis_Tiers_ShouldNameThePyramidAndTheInstructionFiles()
     {
         var tiers = RetroAnalysis[RetroAnalysis.IndexOf("\n## Tiers\n", StringComparison.Ordinal)..];
