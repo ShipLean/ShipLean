@@ -10,12 +10,8 @@ namespace ShipLean.Application.Features.WorkItems.Reads.Estimates;
 public sealed class TokenEstimates(NpgsqlDataSource dataSource) : ITokenEstimates
 {
     // One command, however many items: no row at all means the project doesn't estimate in tokens.
-    // JIT off: the planner prices the function's recursive walk so high that PostgreSQL would compile it on every read, which
-    // costs hundreds of milliseconds more than running it. It is set here, not on the function, so that the function can still
-    // be inlined where it is called once per row; a query that does that wants the same setting. The pool resets it.
     private const string Sql =
         """
-        SET jit = off;
         SELECT a.id, CASE WHEN w.type NOT IN ('bau', 'meeting') THEN w.estimate_tokens END AS own,
                coalesce(s.category IN ('completed', 'removed'), false) AS done, e.child_sum AS childSum,
                coalesce(e.open_left, 0) AS openLeft, coalesce(e.unestimated, 0) AS unestimated

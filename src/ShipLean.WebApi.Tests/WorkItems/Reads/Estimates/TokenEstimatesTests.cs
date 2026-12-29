@@ -85,6 +85,14 @@ public class TokenEstimatesTests : TokenEstimatesContract
         return id;
     }
 
+    protected override async Task MoveUnderAsync(Guid itemId, Guid parentId)
+    {
+        await using var connection = await _arrangement.Database.OpenAsync();
+        await connection.ExecuteAsync(
+            "UPDATE work_item SET parent_id = @parentId, parent_type = (SELECT type FROM work_item WHERE id = @parentId) WHERE id = @itemId",
+            new { itemId, parentId });
+    }
+
     [Test]
     public async Task For_WhenProjectHas3000Items_ShouldAskOnce()
     {

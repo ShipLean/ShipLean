@@ -104,6 +104,12 @@ internal sealed class CriteriaSqlBuilder(string alias, string prefix, Guid? me)
         => $"(WITH RECURSIVE epic_walk AS (SELECT ew.id, ew.type, ew.parent_id FROM work_item ew WHERE ew.id = {alias}.parent_id "
         + "UNION SELECT ew.id, ew.type, ew.parent_id FROM work_item ew JOIN epic_walk ON ew.id = epic_walk.parent_id) SELECT epic_walk.id FROM epic_walk WHERE epic_walk.type = 'epic' LIMIT 1)";
 
+    // The number that shows: the item's own estimate, else what is under it adds up to. coalesce asks the function only for an
+    // item with no own estimate, and it gives no row, so null, when nothing is under the item.
+    private string ShownEstimate()
+        => $"coalesce(CASE WHEN {alias}.type NOT IN ('bau', 'meeting') THEN {alias}.estimate_tokens END, "
+        + $"(SELECT wie.child_sum FROM work_item_estimates({alias}.project_id, ARRAY[{alias}.id]) wie))";
+
     // The only place a field id becomes SQL text.
     private string Column(string field) => field switch
     {
@@ -116,8 +122,7 @@ internal sealed class CriteriaSqlBuilder(string alias, string prefix, Guid? me)
         FieldIds.Assignee => $"{alias}.assigned_to",
         FieldIds.Priority => $"{alias}.priority",
         FieldIds.Points => $"{alias}.story_points",
-        // TODO: the own estimate only; the sum of what is under the item, from work_item_estimates, replaces this column.
-        FieldIds.EstimateTokens => $"{alias}.estimate_tokens",
+        FieldIds.EstimateTokens => ShownEstimate(),
         FieldIds.Tags => $"{alias}.tags",
         FieldIds.Sprint => $"{alias}.sprint_id",
         FieldIds.Parent => $"{alias}.parent_id",

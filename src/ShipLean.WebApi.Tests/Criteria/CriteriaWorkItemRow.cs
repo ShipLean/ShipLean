@@ -41,9 +41,9 @@ internal static class CriteriaWorkItemRow
 
         await connection.ExecuteAsync(
             """
-            INSERT INTO work_item (id, project_id, number, key, type, title, state_id, assigned_to, sprint_id, priority, story_points, backlog_order,
+            INSERT INTO work_item (id, project_id, number, key, type, title, state_id, assigned_to, sprint_id, priority, story_points, estimate_tokens, backlog_order,
                                    parent_id, parent_type, tags, severity, original_system, original_system_id, created_by, created_at, changed_by, changed_at)
-            VALUES (@id, @project, @number, @key, @type, @title, @stateId, @assignee, @sprint, @priority, @points, @order,
+            VALUES (@id, @project, @number, @key, @type, @title, @stateId, @assignee, @sprint, @priority, @points, @estimate, @order,
                     @parentId, @parentType, @tags, @severity, @originalSystem, @originalId, @createdBy, @createdAt, @changedBy, @changedAt)
             ON CONFLICT (id) DO NOTHING
             """,
@@ -51,7 +51,7 @@ internal static class CriteriaWorkItemRow
             {
                 id, project = SeedIds.Projects.Ship, number, key, type, title = Text(item, "title") ?? "Arranged work item", stateId,
                 assignee = GuidOf(item, "assignee"), sprint = GuidOf(item, "sprint"), priority = (short)(Number(item, "priority") ?? 2),
-                points = Number(item, "points"), order = $"zz{number}", parentId, parentType,
+                points = Number(item, "points"), estimate = (long?)Number(item, "estimateTokens"), order = $"zz{number}", parentId, parentType,
                 tags = Tags(item), severity = (short?)Number(item, "severity"),
                 originalSystem = originalId is null ? null : originalSystem ?? "jira", originalId,
                 createdBy = GuidOf(item, "createdBy"), createdAt = Instant(item, "createdAt") ?? TimeProvider.System.GetUtcNow(),

@@ -36,11 +36,11 @@ public sealed class CriteriaTokensTests
     }
 
     [Test]
-    public void Sql_WhenEstimateListed_ShouldBindLongsForTheTokenColumn()
+    public void Sql_WhenEstimateListed_ShouldBindLongsForTheShownEstimate()
     {
         var sql = _evaluator.ToSql(One(CriteriaOp.In, new[] { 1, ThreeBillion }), "w");
 
-        sql.Where.ShouldContain("w.estimate_tokens = ANY(");
+        sql.Where.ShouldContain("work_item_estimates(w.project_id, ARRAY[w.id]) wie)) = ANY(");
         sql.Parameters.Values.Single().ShouldBeOfType<long[]>().ShouldBe([1L, ThreeBillion]);
     }
 

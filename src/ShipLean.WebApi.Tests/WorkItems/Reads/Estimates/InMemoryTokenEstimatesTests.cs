@@ -8,6 +8,7 @@ namespace ShipLean.WebApi.Tests.WorkItems.Reads.Estimates;
 public class InMemoryTokenEstimatesTests : TokenEstimatesContract
 {
     private readonly InMemoryTokenEstimates _estimates = new();
+    private readonly Dictionary<Guid, InMemoryEstimateItem> _added = [];
 
     protected override ITokenEstimates Estimates => _estimates;
 
@@ -26,7 +27,14 @@ public class InMemoryTokenEstimatesTests : TokenEstimatesContract
         Guid projectId, WorkItemTypeId type, Guid? parentId = null, long? estimate = null, StateCategory state = StateCategory.Proposed)
     {
         var id = Guid.NewGuid();
-        _estimates.Put(new InMemoryEstimateItem(projectId, id, parentId, type, state, estimate));
+        _added[id] = new InMemoryEstimateItem(projectId, id, parentId, type, state, estimate);
+        _estimates.Put(_added[id]);
         return Task.FromResult(id);
+    }
+
+    protected override Task MoveUnderAsync(Guid itemId, Guid parentId)
+    {
+        _estimates.Put(_added[itemId] with { ParentId = parentId });
+        return Task.CompletedTask;
     }
 }
