@@ -9,7 +9,7 @@ public static class PreferenceKeys
 
     public static void Require(string key)
     {
-        var known = key is "theme" or "density" or "recentProjects"
+        var known = key is "theme" or "density" or "recentProjects" or "tours"
             || (key.StartsWith(ViewPrefix, StringComparison.Ordinal) && key.Length > ViewPrefix.Length && key.Length <= 100 && !key.Any(char.IsWhiteSpace));
         if (!known)
         {
