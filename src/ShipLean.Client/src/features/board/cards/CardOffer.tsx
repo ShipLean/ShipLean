@@ -14,7 +14,8 @@ export function CardOffer({ card, onMoveToDone }: { card: CardDto; onMoveToDone?
       <button
         type="button"
         data-testid={ids.cardMoveToDone}
-        className="ml-auto rounded-control border border-edge bg-panel px-2 py-0.5 text-[length:var(--text-xs)] text-ink"
+        className="ml-auto rounded-control border border-edge bg-panel px-2 py-0.5 text-[length:var(--text-xs)] text-ink disabled:cursor-default disabled:text-ink-muted"
+        disabled={Boolean(card.stateLock)}
         onClick={onMoveToDone}
       >
         Move to Done

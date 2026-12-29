@@ -1,9 +1,12 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { api, ApiRequestError } from '@shiplean/core/api/client';
+import { useCallback, useEffect, useRef } from 'react';
+import { api, ApiRequestError, isStateLocked } from '@shiplean/core/api/client';
 import type { BoardViewDto } from '@shiplean/core/api/views';
 import { conflictOf, type WriteResult } from '@shiplean/core/api/workItems';
 import { showToast } from '../../../components/toastStore';
 import type { Level } from '../../../routes';
+import { agentPanelTestIds } from '../../agentPanel/testIds';
+import { useItemPeek } from '../../itemPeek/useItemPeek';
 import { boardRootKey, type BoardMoveRequest } from '../boardApi';
 import { applyMove, locate, withRevision, type DropTarget } from './applyMove';
 import { moveSettled, moveStarted } from './pendingMoves';
@@ -20,6 +23,57 @@ export interface Sent {
 }
 
 const PULLED = 'pulled';
+
+/** The card and its lock, when the lock keeps it out of that column. Within its own column it still moves. */
+export function lockedOut(view: BoardViewDto, itemId: string, columnId: string) {
+  const at = locate(view, itemId);
+  const lock = at?.card.stateLock;
+  return at && lock && at.columnId !== columnId ? { card: at.card, lock } : null;
+}
+
+/**
+ * Brings the Agent panel of the item being opened into view. The item's page fills in as its reads answer, so the panel is
+ * waited for; a person who scrolls, clicks or types first keeps their place.
+ */
+export function showAgentPanel() {
+  const taken = ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const;
+  const observer = new MutationObserver(show);
+  function stop() {
+    observer.disconnect();
+    for (const type of taken) window.removeEventListener(type, stop, true);
+  }
+  function show() {
+    const panel = document.querySelector(`[data-testid="${agentPanelTestIds.panel}"]`);
+    if (!panel) return;
+    stop();
+    panel.scrollIntoView({ block: 'start' });
+  }
+  observer.observe(document.body, { childList: true, subtree: true });
+  for (const type of taken) window.addEventListener(type, stop, true);
+  show();
+}
+
+/** A toast that says why a locked card stayed, with a way to the agent's session. */
+export function useLockedCardToast() {
+  const peek = useItemPeek();
+  // A toast outlives the render that raised it: it opens the item over the address as it is when pressed.
+  const open = useRef(peek.open);
+  useEffect(() => {
+    open.current = peek.open;
+  }, [peek.open]);
+  return useCallback((key: string, message: string) => {
+    showToast(message, {
+      tone: 'warn',
+      action: {
+        label: 'Open the session',
+        onClick: () => {
+          open.current(key);
+          showAgentPanel();
+        },
+      },
+    });
+  }, []);
+}
 
 // The revision the cards of the board hold now: a move waiting behind another reads it after that one landed.
 function revisionOf(queryClient: QueryClient, root: readonly unknown[], itemId: string) {
@@ -64,6 +118,7 @@ function startingPlaces(queryClient: QueryClient, root: readonly unknown[], item
  */
 export function useBoardMove(projectId: string, boardId: string, level: Level) {
   const queryClient = useQueryClient();
+  const lockedCardToast = useLockedCardToast();
   const root = boardRootKey(projectId, boardId);
   const mutation = useMutation({
     mutationKey: ['board-move', boardId],
@@ -105,6 +160,11 @@ export function useBoardMove(projectId: string, boardId: string, level: Level) {
         queryClient.setQueryData<BoardViewDto>(queryKey, (view) =>
           view ? applyMove(view, body.itemId, place) : view,
         );
+      // The page had not heard of the lock yet: the server's words say who holds the state.
+      if (isStateLocked(error) && error instanceof Error) {
+        lockedCardToast(key, error.message);
+        return;
+      }
       showToast(
         conflictOf(error)
           ? `${key} was changed by someone else, so it went back.`

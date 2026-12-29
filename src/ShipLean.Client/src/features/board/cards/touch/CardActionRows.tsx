@@ -1,8 +1,10 @@
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import type { CardDto } from '@shiplean/core/api/views';
+import { lockedNote, stateLockChipText } from '../../../../components/stateLock/stateLockText';
 import type { SheetAction } from '../../../../touch/ActionSheet';
 import { locate } from '../../moves/applyMove';
 import { useBoardMoves } from '../../moves/BoardMovesContext';
+import { showAgentPanel } from '../../moves/useBoardMove';
 import { boardTestIds as ids } from '../../testIds';
 import type { CardActions } from './CardActionsContext';
 import {
@@ -46,6 +48,16 @@ export function useCardActionRows(card: CardDto, actions: CardActions): SheetAct
       onSelect: () => actions.pick(card.id, 'assign'),
     },
   ];
+  const lock = card.stateLock;
+  if (lock?.sessionId)
+    rows.push({
+      id: 'session',
+      label: 'Open the session',
+      onSelect: () => {
+        actions.openItem(card.key);
+        showAgentPanel();
+      },
+    });
   const belowType = BELOW[card.type.id];
   if (actions.showBelow && belowType)
     rows.push({
@@ -60,7 +72,7 @@ export function useCardActionRows(card: CardDto, actions: CardActions): SheetAct
       label: target.label,
       group: 'Move to',
       checked: target.current,
-      disabled: target.current,
+      disabled: target.current || Boolean(lock),
       detail: (
         <span
           data-testid={ids.cardMoveWip}
@@ -73,6 +85,16 @@ export function useCardActionRows(card: CardDto, actions: CardActions): SheetAct
         const to = dropAtEnd(view, card.id, target);
         if (to) moves.moveTo(card.id, to);
       },
+    });
+  // The sheet's only room under the Move rows is a row: who is working, and why they are off.
+  if (lock)
+    rows.push({
+      id: 'locked',
+      label: stateLockChipText(lock),
+      hint: lockedNote(lock),
+      group: 'Move to',
+      disabled: true,
+      onSelect: () => {},
     });
   if (otherLanes(view, card.id).length > 0)
     for (const lane of view.lanes.filter((l) => l.id === at?.laneId || l.acceptsDrops)) {

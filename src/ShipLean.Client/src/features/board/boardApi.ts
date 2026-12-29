@@ -86,6 +86,8 @@ const BOARD_EVENTS = [
   'workItemMoved',
   'workItemRemoved',
   'statesChanged',
+  // A lock starts, changes its phase or ends. agentSessionChanged fires on every line an agent writes, so it stays out.
+  'stateLockChanged',
 ] as const;
 
 /**
