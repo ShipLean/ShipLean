@@ -139,3 +139,20 @@ test('SprintBacklog_WhenProjectEstimatesInTokens_ShouldHaveNoBurndownPointsOrCap
   expect(asked).toContain('/api/sprints/s24/metrics');
   expect(asked.filter((path) => /capacity|velocity|forecast/.test(path))).toEqual([]);
 });
+
+test('SprintBacklog_WhenNothingIsEstimated_ShouldMarkLeftLikeEstimated', async ({
+  mount,
+  page,
+}) => {
+  await stub(page);
+  await page.route('**/api/sprints/s24/metrics', (route) =>
+    route.fulfill({ json: { ...metrics, tokens: { total: 0, left: 0, unestimated: 4 } } }),
+  );
+  await mount(<SprintBacklog project={project} sprint={sprint} />);
+
+  const left = page.getByTestId(ids.kpiRemaining).getByTestId(estimateTestIds.total);
+  await expect(left).toHaveText('?');
+  await expect(left).toHaveAttribute('title', 'Not estimated: 4 items');
+  await expect(left).toHaveClass(/text-caution/);
+  await expect(page.getByTestId(ids.kpiRemaining)).toHaveText('?tokens');
+});

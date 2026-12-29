@@ -1,6 +1,7 @@
 import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
 import { formatTokens } from '@shiplean/core/tokens';
+import { nothingEstimated } from '../../../components/estimate/EstimateTotal';
 
 /** The touch list's summary line: what the list holds on the left, what it leaves out (or how much a filter hides) on the right. */
 export interface BacklogSummary {
@@ -24,6 +25,10 @@ function openPoints(items: readonly BacklogRowDto[]): string {
 // What the server says each row has left. A row here is never the parent of another.
 function tokensLeft(items: readonly BacklogRowDto[]): string {
   const left = items.reduce((sum, row) => sum + (row.tokens?.left ?? 0), 0);
+  const estimates = items.map((row) => row.tokens?.own ?? row.tokens?.childSum ?? null);
+  const total = estimates.reduce<number>((sum, estimate) => sum + (estimate ?? 0), 0);
+  const unestimated = estimates.filter((estimate) => estimate === null).length;
+  if (nothingEstimated({ total, left, unestimated })) return '? tokens left';
   return `${formatTokens(left)} tokens left`;
 }
 

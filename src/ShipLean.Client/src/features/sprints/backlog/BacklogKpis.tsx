@@ -104,7 +104,13 @@ export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProp
       />
       <KpiTile
         testId={ids.kpiRemaining}
-        value={nothingEstimated(tokens) ? '?' : formatTokens(tokens.left)}
+        value={
+          nothingEstimated(tokens) ? (
+            <EstimateTotal tokens={tokens} show="left" />
+          ) : (
+            formatTokens(tokens.left)
+          )
+        }
         unit={unit}
         label="Left"
       />

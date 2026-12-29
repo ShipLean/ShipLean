@@ -60,6 +60,19 @@ describe('summarise in tokens', () => {
   it('Summarise_WhenRowsHaveTokens_ShouldSayWhatIsLeft', () => {
     expect(summarise(tokenRows, base).detail).toBe('335k tokens left');
   });
+  it('Summarise_WhenNothingIsEstimated_ShouldSayAQuestionMark', () => {
+    const none = ['SHIP-4', 'SHIP-5'].map((key) =>
+      withTokens(itemRow({ key }), TOKEN_SAMPLES.none),
+    );
+    expect(summarise(none, base).detail).toBe('? tokens left');
+  });
+  it('Summarise_WhenEverythingEstimatedIsDone_ShouldSayNoneIsLeft', () => {
+    const done = [
+      withTokens(itemRow({ key: 'SHIP-1' }), { ...TOKEN_SAMPLES.own, left: 0 }),
+      tokenRows[3],
+    ];
+    expect(summarise(done, base).detail).toBe('0 tokens left');
+  });
   it('Summarise_WhenATokenListIsEmpty_ShouldNotSayPoints', () => {
     expect(summarise([], { ...base, unit: 'tokens' }).detail).toBe('0 tokens left');
   });
