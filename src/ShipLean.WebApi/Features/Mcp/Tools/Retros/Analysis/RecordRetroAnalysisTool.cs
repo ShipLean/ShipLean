@@ -44,8 +44,8 @@ internal sealed class RecordRetroAnalysisTool(
         [Description("The summary report, in Markdown, at most 200 KB.")] string? report_markdown = null,
         [Description("The key of the project whose backlog gets the action items. Default: the scope's project.")] string? actions_project = null,
         [Description("The plan a preview returned. Send it with the same arguments as the preview to apply exactly what was previewed; changed arguments are refused.")] string? plan = null,
-        [Description(McpPayloadTargets.ArgumentDescription)] string? payload = null,
         [Description("What you found about each big delay of a sprint or Feature scope.")] IReadOnlyList<RetroAnalysisDelayInput>? delays = null,
+        [Description(McpPayloadTargets.ArgumentDescription)] string? payload = null,
         CancellationToken cancellationToken = default)
     {
         var resolved = await projects.ResolveAsync(project, forWrite: true, cancellationToken);
