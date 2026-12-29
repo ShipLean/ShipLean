@@ -28,7 +28,7 @@ export function EstimateMark({ tokens, type }: { tokens: TokenEstimateDto; type:
     <span
       data-testid={ids.mark}
       title={tooltip(tokens, type)}
-      className="inline-flex items-baseline gap-1 whitespace-nowrap tabular-nums"
+      className="estimate-mark inline-flex items-baseline gap-1 whitespace-nowrap tabular-nums"
     >
       {own !== null ? (
         <span

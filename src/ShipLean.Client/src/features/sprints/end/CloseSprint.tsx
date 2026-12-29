@@ -110,6 +110,7 @@ function CloseSprintDialog({
       <CloseSprintConfirm
         sprintName={rollover.sprint.name}
         endsEarly={rollover.endsEarly}
+        inTokens={project.estimateUnit === 'tokens'}
         onCancel={onDone}
         onClose={() => void onClose()}
         closing={apply.isPending}

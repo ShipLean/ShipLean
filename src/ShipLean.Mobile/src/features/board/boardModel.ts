@@ -50,7 +50,7 @@ export function boardFigures(view: FeatureBoardViewDto): BoardFigures {
 
 export interface EstimateFigure {
   value: string;
-  // "+1?", drawn in the warning colour. Null when every part has an estimate.
+  // "+1?", drawn in the warning colour, or "?" alone when nothing is estimated. Null when every part has an estimate.
   missing: string | null;
   // The accessible label: every digit, and the words for "+n?".
   spoken: string;
@@ -63,6 +63,13 @@ const inFull = (tokens: number) => tokens.toLocaleString('en-US');
 export function estimateFigure({ tokens }: FeatureBoardHeaderDto): EstimateFigure | null {
   if (tokens == null) return null;
   const { left, total, unestimated } = tokens;
+  if (total === 0 && unestimated > 0) {
+    return {
+      value: '',
+      missing: '?',
+      spoken: `Not estimated: ${unestimated} ${unestimated === 1 ? 'item' : 'items'}`,
+    };
+  }
   const missing = unestimated > 0;
   return {
     value: `${formatTokens(left)} left of ${formatTokens(total)}`,

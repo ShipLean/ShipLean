@@ -62,13 +62,19 @@ const rollover: RolloverDto = {
   nextSprintTokens: { total: 310_000, left: 310_000, unestimated: 0 },
 };
 
-async function open(mount: (c: React.JSX.Element) => Promise<unknown>, page: Page) {
+async function open(
+  mount: (c: React.JSX.Element) => Promise<unknown>,
+  page: Page,
+  over: Partial<RolloverDto> = {},
+) {
   await page.route('**/api/sprints/s24/metrics', (route) =>
     route.fulfill({
       json: { sprintId: 's24', committed: 0, completed: 0, remaining: 0, burndown: [] },
     }),
   );
-  await page.route('**/api/sprints/s24/rollover', (route) => route.fulfill({ json: rollover }));
+  await page.route('**/api/sprints/s24/rollover', (route) =>
+    route.fulfill({ json: { ...rollover, ...over } }),
+  );
   await mount(<CloseSprint project={project} sprint={ended} />);
   await page.getByTestId(ids.closeSprint).click();
 }
@@ -123,4 +129,29 @@ test('CloseSprint_WhenProjectEstimatesInTokens_ShouldShowTheServersTotalForTheNe
   // Adding up is the server's job: a different choice leaves what is already planned as it was.
   await page.getByTestId(ids.endDestination).first().selectOption('stay');
   await expect(after).toHaveText('Sprint 25: 310k tokens planned');
+});
+
+for (const [name, items] of [
+  ['SomethingUnfinished', rollover.items],
+  ['NothingUnfinished', []],
+] as const) {
+  test(`CloseSprint_WhenTokenSprintStillRunsWith${name}_ShouldNameNoBurndown`, async ({
+    mount,
+    page,
+  }) => {
+    await open(mount, page, { endsEarly: true, items: [...items] });
+
+    const note = page.getByTestId(ids.endEarly);
+    await expect(note).toContainText('Closing it now moves its end date to today.');
+    await expect(note).not.toContainText('burndown');
+  });
+}
+
+test('CloseSprint_WhenNothingInTheNextSprintIsEstimated_ShouldNotSayZero', async ({
+  mount,
+  page,
+}) => {
+  await open(mount, page, { nextSprintTokens: { total: 0, left: 0, unestimated: 3 } });
+
+  await expect(page.getByTestId(ids.endAfter)).toHaveText('Sprint 25: ? tokens planned');
 });
