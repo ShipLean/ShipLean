@@ -387,6 +387,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `instance.agent_connection_created` |  | `AgentConnections.Create` (property `connection_type`: `linear-compatible` or `cursor-cloud`; read the two counts per week to compare Cursor adds with relay adds) |
 | `instance.agent_connection_changed` |  | `AgentConnections.Update`, `AgentConnections.Archive`, `AgentConnections.RegenerateSecret`, `AgentConnections.RegenerateToken` |
 | `instance.agent_connection_tested` |  | Test connection (`POST api/instance/agent-connections/{id}/test`) |
+| `instance.agent_run_opened` |  | `AgentRuns.Get`: an instance admin opened a run on the Agents tab, or refreshed the open one; read it per week against `agent_session.viewed` (agents reading a session over MCP) and against the sessions that ended `failed` or `stale` in the same weeks |
 | `instance.user_added` |  | `UsersAdmin.Add` |
 | `instance.user_changed` |  | `UsersAdmin.ChangeEmail`, `UsersAdmin.IssueOneTimePassword`, `UsersAdmin.SetDisabled`, `UsersAdmin.SetInstanceAdmin`, `UsersAdmin.Unlock` |
 | `instance.search_reindexed` |  | `SearchAdmin.Reindex` |

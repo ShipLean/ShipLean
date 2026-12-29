@@ -21,15 +21,21 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
 
     // An item's sessions, newest first; design sessions are the design band's, not the panel's.
     public Task<IReadOnlyList<AgentSessionDto>> SessionsAsync(Guid workItemId, ProjectRole viewerRole, CancellationToken cancellationToken)
-        => ReadAsync(ritual: false, new { workItemId }, viewerRole, cancellationToken);
+        => ReadAsync(ItemSessionsQuery, ItemActivitiesQuery, new { workItemId }, viewerRole, cancellationToken);
 
     // One ritual's session by its id, drawn as the panel draws an item's; empty when the id is not a ritual's session. Who may read it is the caller's check.
     public async Task<AgentSessionDto?> RitualSessionAsync(Guid sessionId, ProjectRole viewerRole, CancellationToken cancellationToken)
-        => (await ReadAsync(ritual: true, new { sessionId }, viewerRole, cancellationToken)).SingleOrDefault();
+        => (await ReadAsync(RitualSessionsQuery, RitualActivitiesQuery, new { sessionId }, viewerRole, cancellationToken)).SingleOrDefault();
+
+    // Any session by its id, whatever its mode; null when there is none. Who may read it is the caller's check.
+    public async Task<AgentSessionDto?> SessionAsync(Guid sessionId, ProjectRole viewerRole, CancellationToken cancellationToken)
+        => (await ReadAsync(AnySessionsQuery, AnyActivitiesQuery, new { sessionId }, viewerRole, cancellationToken)).SingleOrDefault();
 
     private const string ItemSessions = "s.work_item_id = @workItemId AND s.mode <> 'design'";
 
     private const string RitualSession = "s.id = @sessionId AND s.mode = 'ritual'";
+
+    private const string AnySession = "s.id = @sessionId";
 
     private const string SessionsOrder = "ORDER BY s.created_at DESC, s.id DESC";
 
@@ -62,15 +68,20 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
 
     private const string RitualActivitiesQuery = $"{ActivitiesSql} {RitualSession}{ActivitiesOrder}";
 
-    private async Task<IReadOnlyList<AgentSessionDto>> ReadAsync(bool ritual, object arguments, ProjectRole viewerRole, CancellationToken cancellationToken)
+    private const string AnySessionsQuery = $"{SessionsSql} {AnySession} {SessionsOrder}";
+
+    private const string AnyActivitiesQuery = $"{ActivitiesSql} {AnySession}{ActivitiesOrder}";
+
+    private async Task<IReadOnlyList<AgentSessionDto>> ReadAsync(
+        string sessionsQuery, string activitiesQuery, object arguments, ProjectRole viewerRole, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var parameters = new DynamicParameters(arguments);
         parameters.Add("cap", MaxActivities);
         var sessions = (await connection.QueryAsync<SessionRow>(new CommandDefinition(
-            ritual ? RitualSessionsQuery : ItemSessionsQuery, parameters, cancellationToken: cancellationToken))).ToList();
+            sessionsQuery, parameters, cancellationToken: cancellationToken))).ToList();
         var activities = (await connection.QueryAsync<ActivityRow>(new CommandDefinition(
-            ritual ? RitualActivitiesQuery : ItemActivitiesQuery, parameters, cancellationToken: cancellationToken))).ToLookup(a => a.SessionId);
+            activitiesQuery, parameters, cancellationToken: cancellationToken))).ToLookup(a => a.SessionId);
 
         Guid[] ended = [.. sessions.Where(s => !IsLive(s.State)).Select(s => s.Id)];
         var deliveries = await attempts.ForSessionsAsync(ended, cancellationToken);
