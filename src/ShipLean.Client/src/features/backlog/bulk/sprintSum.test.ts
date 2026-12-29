@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { VelocityDto } from '@shiplean/core/api/sprints';
-import type { BacklogSectionDto } from '@shiplean/core/api/views';
+import type { BacklogRowDto, BacklogSectionDto } from '@shiplean/core/api/views';
+import { TOKEN_SAMPLES, withTokens } from '../../../components/estimate/ct/tokenSamples';
 import { itemRow } from '../ct/fixtures';
 import { sprintSum } from './sprintSum';
 
@@ -63,4 +64,35 @@ test('the Backlog section counts rows with no sprint as already there', () => {
   const backlog = section({ id: 'backlog', sprint: null, points: 16, capacity: null });
 
   expect(sprintSum(backlog, [itemRow({ key: 'SHIP-6', points: 5 })], null).adding).toBe(0);
+});
+
+const tokenRow = (key: string, own: number, over: Partial<BacklogRowDto> = {}) =>
+  withTokens(itemRow({ key, ...over }), { ...TOKEN_SAMPLES.own, own, left: own });
+const story = tokenRow('SHIP-1', 120_000);
+
+test('in tokens it says what moves, with no limit', () => {
+  const sum = sprintSum(section(), [story, tokenRow('SHIP-3', 60_000)], velocity(20));
+
+  expect(sum.text).toBe('2 items · 180k');
+  expect([sum.of, sum.over]).toEqual([null, false]);
+});
+
+test('in tokens a sum counts where there is no estimate of its own', () => {
+  const sum = withTokens(itemRow({ key: 'SHIP-4' }), TOKEN_SAMPLES.sumOnly);
+
+  expect(sprintSum(section(), [sum], null).text).toBe('1 item · 590k +1?');
+});
+
+test('in tokens rows already in the sprint are not moved', () => {
+  const there = tokenRow('SHIP-5', 9_000, { sprint });
+
+  expect(sprintSum(section(), [there, story], null).text).toBe('1 item · 120k');
+  expect(sprintSum(section(), [there], null).text).toBe('');
+});
+
+test('in tokens rows with no estimate at all are unknown, not 0', () => {
+  const none = withTokens(itemRow({ key: 'SHIP-6' }), TOKEN_SAMPLES.none);
+
+  expect(sprintSum(section(), [none], null).text).toBe('1 item · ?');
+  expect(sprintSum(section(), [none, story], null).text).toBe('2 items · 120k +1?');
 });

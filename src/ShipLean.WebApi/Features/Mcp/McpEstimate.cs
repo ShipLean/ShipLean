@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Estimates;
-using ShipLean.Core;
 
 namespace ShipLean.WebApi.Features.Mcp;
 
@@ -11,11 +11,7 @@ public sealed record McpEstimate(
     [property: JsonPropertyName("own")] bool Own,
     [property: JsonPropertyName("unestimated")] int Unestimated)
 {
-    public static McpEstimate? From(TokenEstimateDto? estimate) => estimate switch
-    {
-        null => null,
-        { Own: { } own } => new McpEstimate(own, TokenFormat.Format(own), true, estimate.Unestimated),
-        { ChildSum: { } sum } => new McpEstimate(sum, $"Σ{TokenFormat.Format(sum)}", false, estimate.Unestimated),
-        _ => new McpEstimate(null, "?", false, estimate.Unestimated),
-    };
+    public static McpEstimate? From(TokenEstimateDto? estimate) => estimate is null
+        ? null
+        : new McpEstimate(estimate.Own ?? estimate.ChildSum, TokenLabel.Of(estimate) ?? "?", estimate.Own is not null, estimate.Unestimated);
 }

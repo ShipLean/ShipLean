@@ -25,6 +25,7 @@
     "theme": "os",
     "density": "compact",
     "timeZone": null,
-    "timeZoneLabel": "Not set: times show in UTC"
+    "timeZoneLabel": "Not set: times show in UTC",
+    "tours": { "enabled": true, "seen": {} }
   }
 }

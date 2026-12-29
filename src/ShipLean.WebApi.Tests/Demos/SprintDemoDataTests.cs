@@ -1,9 +1,12 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using ShipLean.Application.Features.Demos.Data;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Delays;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Retros;
@@ -23,6 +26,15 @@ public class SprintDemoDataTests : ApiFixture
     private static readonly Guid Joel = SeedIds.Users.Joel;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly DateTimeOffset T0 = new(2026, 2, 17, 9, 0, 0, TimeSpan.Zero);
+    private const string PullRequest = "https://github.com/example/shop/pull/12";
+
+    private readonly ArrangedDelays _delays = new();
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.RemoveAll<IFeatureDelays>();
+        services.AddSingleton<IFeatureDelays>(_delays);
+    };
 
     [Test]
     public async Task Features_ShouldBeTheSprintsFeatureParents()
@@ -459,18 +471,197 @@ public class SprintDemoDataTests : ApiFixture
         (wave.Start, wave.End, wave.Hours, wave.DurationLabel).ShouldBe((T0, null, null, "still open"));
     }
 
-    // SHIP-2330: the longest waits are the timeline's labelled edges (12 h or more) with both ends named, and the longest Blocked
-    // periods come from the task bars. Mutation: keep edges under 12 h, or leave out the titles.
+    // Waits that have no pull request are shown by the titles of their tasks, three at most. Mutation: show the keys, or every wait.
     [Test]
-    public async Task PlanTiming_WhenWaitsAndBlocks_ShouldListTheLongest()
+    public async Task PlanTiming_WhenWaitsAndBlocks_ShouldCarryThemAsDelays()
     {
         await using var world = await WorldAsync();
         var plan = await world.TimedPlanAsync();
+        _delays.Arrange(await world.FeatureIdAsync("Timed"), 20, 12, Delay(
+            FeatureDelayKind.BetweenTasks, 12, "12 h", 0.6,
+            Wait(5, "5 h", null, plan.TaskB, plan.TaskC), Wait(4, "4 h", null, plan.TaskC), Wait(2, "2 h", null, plan.TaskB), Wait(1, "1 h", null, plan.TaskC)));
 
-        var timing = (await world.ReadAsync()).Features.Single().Plan.ShouldNotBeNull().Timing.ShouldNotBeNull();
+        var delay = (await world.ReadAsync()).Features.Single().Delays.ShouldHaveSingleItem();
 
-        timing.LongestWaits.ShouldBe([new SprintDemoWait(plan.TaskB, "Task B", plan.TaskC, "Task C", "depends", 30, "1.3 days", false)]);
-        timing.LongestBlocked.ShouldBe([new SprintDemoBlocked(plan.TaskB, "Task B", 1.5, "1.5 h")]);
+        (delay.Kind, delay.Hours, delay.Label, delay.ShareOfBuild).ShouldBe((FeatureDelayKind.BetweenTasks, 12, "12 h", 0.6));
+        delay.Evidence.ShouldBe(["Task B, Task C waited 5 h", "Task C waited 4 h", "Task B waited 2 h"]);
+    }
+
+    [Test]
+    public async Task Data_WhenADelayHasACause_ShouldCarryItWithTheChange()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        var action = await world.ItemAsync("action");
+        _delays.Arrange(feature, 100.04, 30, MergeDelay());
+        var analysis = await world.AnalysisAsync(world.Sprint, T0);
+        await world.DelayRowAsync(analysis, feature, "waitingForMerge", "Nobody was asked to merge.", "Ask when it is ready.", action);
+
+        var data = await world.ReadAsync();
+
+        var delay = data.Features.Single().Delays.ShouldHaveSingleItem();
+        delay.Evidence.ShouldBe([$"{PullRequest} waited 1.3 days"]);
+        (delay.Cause, delay.ProposedChange, delay.ActionKey).ShouldBe(("Nobody was asked to merge.", "Ask when it is ready.", await world.KeyAsync(action)));
+        data.DelaySummary.ShouldBe(new SprintDemoDelaySummary(1, 1, 30, 100, null));
+    }
+
+    [Test]
+    public async Task Data_WhenADelayIsUnexplained_ShouldHaveNoCause()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        _delays.Arrange(feature, 100, 30, MergeDelay());
+        var analysis = await world.AnalysisAsync(world.Sprint, T0);
+        await world.DelayRowAsync(analysis, feature, "waitingForMerge", null, null);
+
+        var data = await world.ReadAsync();
+
+        var delay = data.Features.Single().Delays.ShouldHaveSingleItem();
+        (delay.Cause, delay.ProposedChange, delay.ActionKey).ShouldBe((null, null, null));
+        (data.DelaySummary.Total, data.DelaySummary.Explained).ShouldBe((1, 0));
+    }
+
+    [Test]
+    public async Task Data_WhenTheCloserAnswered_ShouldUseTheAnswer()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        _delays.Arrange(feature, 100, 30, MergeDelay());
+        var question = await world.AnsweredQuestionAsync(feature, "The reviewer was away.");
+        var analysis = await world.AnalysisAsync(world.Sprint, T0);
+        await world.DelayRowAsync(analysis, feature, "waitingForMerge", null, null, question: question);
+
+        var data = await world.ReadAsync();
+
+        var delay = data.Features.Single().Delays.ShouldHaveSingleItem();
+        (delay.Cause, delay.ProposedChange).ShouldBe(("The reviewer was away.", null));
+        data.DelaySummary.Explained.ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Data_WhenThereAreTwoAnalyses_ShouldUseTheNewest()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        _delays.Arrange(feature, 100, 30, MergeDelay());
+        foreach (var (cause, at, archived) in new[] { ("Newest.", T0.AddHours(2), false), ("Older.", T0, false), ("Archived.", T0.AddHours(3), true) })
+        {
+            var analysis = await world.AnalysisAsync(world.Sprint, at, archived);
+            await world.DelayRowAsync(analysis, feature, "waitingForMerge", cause, "Change it.");
+        }
+
+        var data = await world.ReadAsync();
+
+        data.Features.Single().Delays.ShouldHaveSingleItem().Cause.ShouldBe("Newest.");
+    }
+
+    [Test]
+    public async Task Data_WhenTheFeatureHasNoPlan_ShouldStillCarryItsDelays()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureAsync("Only a bug");
+        await world.ItemAsync("bug", parent: feature, sprint: world.Sprint);
+        _delays.Arrange(feature, 100, 30, MergeDelay());
+
+        var data = await world.ReadAsync();
+
+        var only = data.Features.Single();
+        only.Plan.ShouldBeNull();
+        only.Delays.ShouldHaveSingleItem().Kind.ShouldBe(FeatureDelayKind.WaitingForMerge);
+    }
+
+    [Test]
+    public async Task Budget_WhenTheDataIsTooBig_ShouldKeepTheDelays()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        _delays.Arrange(feature, 100, 30, MergeDelay());
+        var data = await world.ReadAsync();
+
+        var cut = SprintDemoDataBudget.Apply(data, maxBytes: 1);
+
+        cut.Features.Single().Stories.ShouldBeEmpty();
+        cut.Features.Single().Delays.ShouldHaveSingleItem().Evidence.ShouldBe([$"{PullRequest} waited 1.3 days"]);
+        cut.DelaySummary.Total.ShouldBe(1);
+    }
+
+    // The nearest closed sprint without an analysis and an open one with an analysis are passed over.
+    [Test]
+    public async Task Data_WhenAnEarlierSprintHasAnAnalysis_ShouldCompareWithIt()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        var older = await world.SprintAsync("Older", new DateOnly(2025, 12, 1), closed: true, analysed: false);
+        var earlier = await world.SprintAsync("Earlier", new DateOnly(2025, 12, 15), closed: true, analysed: false);
+        var open = await world.SprintAsync("Not closed", new DateOnly(2026, 1, 5), closed: false, analysed: false);
+        await world.SprintAsync("Not analysed", new DateOnly(2026, 1, 19), closed: true, analysed: false);
+        var analysis = await world.AnalysisAsync(earlier, T0);
+        await world.DelayRowAsync(analysis, feature, "waitingForMerge", "A cause.", "A change.");
+        await world.DelayRowAsync(analysis, feature, "blocked", null, null);
+        foreach (var passedOver in new[] { older, open })
+        {
+            await world.DelayRowAsync(await world.AnalysisAsync(passedOver, T0), feature, "blocked", null, null);
+        }
+        _delays.ArrangeSprint(earlier, new FeatureDelays(Guid.NewGuid(), 60, 20, []), new FeatureDelays(Guid.NewGuid(), 30, 11, []));
+
+        var data = await world.ReadAsync();
+
+        data.DelaySummary.Previous.ShouldBe(new SprintDemoDelaySummary.EarlierSprint("Earlier", 2, 1, 31, 90));
+    }
+
+    // Neither newer sprint's analysis looked for delays: one closed before the close time was stored, the other was saved before the close.
+    [Test]
+    public async Task Data_WhenAnEarlierAnalysisDidNotLookForDelays_ShouldPassItOver()
+    {
+        await using var world = await WorldAsync();
+        await world.SprintAsync("Looked", new DateOnly(2025, 12, 1), closed: true, analysed: true, closedAt: T0.AddDays(-1));
+        await world.SprintAsync("Before its close", new DateOnly(2025, 12, 15), closed: true, analysed: true, closedAt: T0.AddDays(1));
+        await world.SprintAsync("No close time", new DateOnly(2026, 1, 5), closed: true, analysed: true);
+
+        var data = await world.ReadAsync();
+
+        data.DelaySummary.Previous.ShouldNotBeNull().Sprint.ShouldBe("Looked");
+    }
+
+    [Test]
+    public async Task Data_WhenAnEarlierAnalysisFoundNoDelays_ShouldCompareWithNone()
+    {
+        await using var world = await WorldAsync();
+        await world.SprintAsync("Quiet", new DateOnly(2025, 12, 1), closed: true, analysed: true, closedAt: T0.AddDays(-1));
+
+        var data = await world.ReadAsync();
+
+        data.DelaySummary.Previous.ShouldBe(new SprintDemoDelaySummary.EarlierSprint("Quiet", 0, 0, 0, 0));
+    }
+
+    [Test]
+    public async Task Data_WhenTheActionItemWasRemoved_ShouldHaveNoActionKey()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        var action = await world.ItemAsync("action", state: "Removed");
+        _delays.Arrange(feature, 100, 30, MergeDelay());
+        var analysis = await world.AnalysisAsync(world.Sprint, T0);
+        await world.DelayRowAsync(analysis, feature, "waitingForMerge", "A cause.", "A change.", action);
+
+        var data = await world.ReadAsync();
+
+        var delay = data.Features.Single().Delays.ShouldHaveSingleItem();
+        (delay.Cause, delay.ActionKey).ShouldBe(("A cause.", null));
+    }
+
+    [Test]
+    public async Task Data_WhenItIsTheFirst_ShouldHaveNoPrevious()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        var later = await world.SprintAsync("Later", new DateOnly(2026, 3, 2), closed: true, analysed: false);
+        await world.DelayRowAsync(await world.AnalysisAsync(later, T0), feature, "blocked", null, null);
+        await world.AnalysisAsync(world.Sprint, T0);
+
+        var data = await world.ReadAsync();
+
+        data.DelaySummary.Previous.ShouldBeNull();
     }
 
     [Test]
@@ -709,8 +900,6 @@ public class SprintDemoDataTests : ApiFixture
             var timing = plan.Timing.ShouldNotBeNull();
             timing.TimelinePath.ShouldBe($"/p/{world.Project.Key}/items/{header.Key}/timeline");
             timing.Waves.ShouldBeEmpty();
-            timing.LongestWaits.ShouldBeEmpty();
-            timing.LongestBlocked.ShouldBeEmpty();
             plan.PullRequests.ShouldBe([$"https://github.com/example/shop/pull/{int.Parse(number)}"]);
         }
     }
@@ -733,6 +922,66 @@ public class SprintDemoDataTests : ApiFixture
     }
 
     private static string Serialize(SprintDemoData data) => JsonSerializer.Serialize(data, Json);
+
+    [Test]
+    public async Task DemoData_WhenProjectInTokens_ShouldNameNoPoints()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureAsync("F");
+        var own = await world.ItemAsync("story", parent: feature, sprint: world.Sprint, title: "Own", points: 3);
+        var summed = await world.ItemAsync("story", parent: feature, sprint: world.Sprint, title: "Summed");
+        var task = await world.ItemAsync("task", parent: summed);
+        await world.ItemAsync("bug", sprint: world.Sprint, title: "Loose", points: 2);
+        await ProjectEstimates.UseTokensAsync(world.Connection, world.Project.Id);
+        await world.Connection.ExecuteAsync(
+            "UPDATE work_item SET estimate_tokens = CASE WHEN id = @own THEN 60000 ELSE 590000 END WHERE id IN (@own, @task)", new { own, task });
+
+        var data = await world.ReadAsync();
+
+        data.Features.Single().Stories.Select(s => (s.Title, s.Points, s.Estimate)).ShouldBe([("Own", null, "60k"), ("Summed", null, "Σ590k")]);
+        data.OtherWork.Select(s => (s.Title, s.Points, s.Estimate)).ShouldBe([("Loose", null, null)]);
+        // The serializer escapes the sum mark. The agent reads it as Σ all the same, so the encoder stays as it is.
+        Serialize(data).ShouldContain("\"\\u03A3590k\"", Case.Sensitive);
+    }
+
+    [Test]
+    public async Task DemoData_WhenProjectInPoints_ShouldNotChange()
+    {
+        await using var world = await WorldAsync();
+        var story = await world.ItemAsync("story", sprint: world.Sprint, title: "Pay", points: 3);
+        await world.Connection.ExecuteAsync("UPDATE work_item SET estimate_tokens = 60000 WHERE id = @story", new { story });
+
+        var data = await world.ReadAsync();
+
+        data.OtherWork.Single().Points.ShouldBe(3m);
+        JsonSerializer.Serialize(data, Json).ShouldNotContain("\"estimate\"");
+    }
+
+    private static FeatureDelayWait Wait(double hours, string label, string? pullRequest, params string[] itemKeys)
+        => new(T0, T0.AddHours(hours), hours, label, pullRequest, itemKeys);
+
+    private static FeatureDelay Delay(FeatureDelayKind kind, double hours, string label, double share, params FeatureDelayWait[] waits)
+        => new(Guid.Empty, string.Empty, string.Empty, kind, hours, label, share, waits);
+
+    private static FeatureDelay MergeDelay() => Delay(FeatureDelayKind.WaitingForMerge, 30, "1.3 days", 0.3, Wait(30, "1.3 days", PullRequest));
+
+    // What IFeatureDelays answers: nothing big for a Feature or sprint that no test arranged.
+    private sealed class ArrangedDelays : IFeatureDelays
+    {
+        private readonly ConcurrentDictionary<Guid, FeatureDelays> _features = new();
+        private readonly ConcurrentDictionary<Guid, IReadOnlyList<FeatureDelays>> _sprints = new();
+
+        public void Arrange(Guid featureId, double buildHours, double waitingHours, params FeatureDelay[] delays)
+            => _features[featureId] = new FeatureDelays(featureId, buildHours, waitingHours, [.. delays.Select(delay => delay with { FeatureId = featureId })]);
+
+        public void ArrangeSprint(Guid sprintId, params FeatureDelays[] delays) => _sprints[sprintId] = delays;
+
+        public Task<IReadOnlyList<FeatureDelays>> ForFeaturesAsync(Guid projectId, IReadOnlyList<Guid> featureIds, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<FeatureDelays>>([.. featureIds.Select(id => _features.GetValueOrDefault(id) ?? new FeatureDelays(id, 0, 0, []))]);
+
+        public Task<IReadOnlyList<FeatureDelays>> ForSprintAsync(Guid projectId, Guid sprintId, CancellationToken cancellationToken)
+            => Task.FromResult(_sprints.GetValueOrDefault(sprintId) ?? []);
+    }
 
     private async Task<World> WorldAsync()
     {
@@ -771,6 +1020,63 @@ public class SprintDemoDataTests : ApiFixture
             {
                 await Connection.ExecuteAsync("UPDATE work_item SET goal = @goal WHERE id = @id", new { id, goal });
             }
+            return id;
+        }
+
+        public async Task<Guid> FeatureWithStoryAsync(string title)
+        {
+            var feature = await FeatureAsync(title);
+            await ItemAsync("story", parent: feature, sprint: Sprint);
+            return feature;
+        }
+
+        public async Task<Guid> FeatureIdAsync(string title)
+            => await Connection.ExecuteScalarAsync<Guid>("SELECT id FROM work_item WHERE project_id = @project AND title = @title", new { project = Project.Id, title });
+
+        public async Task<Guid> SprintAsync(string name, DateOnly start, bool closed, bool analysed, DateTimeOffset? closedAt = null)
+        {
+            var id = await RetroArrangement.SprintAsync(Connection, Project.Id, name, start, start.AddDays(13));
+            if (closed)
+            {
+                await Connection.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided', closed_at = @closedAt WHERE id = @id", new { id, closedAt });
+            }
+            if (analysed)
+            {
+                await AnalysisAsync(id, T0);
+            }
+            return id;
+        }
+
+        public async Task<Guid> AnalysisAsync(Guid sprintId, DateTimeOffset createdAt, bool archived = false)
+        {
+            var id = Guid.NewGuid();
+            await Connection.ExecuteAsync(
+                """
+                INSERT INTO retro_analysis (id, project_id, scope_kind, sprint_id, created_by_user_id, agent_name, embedding_model, report_markdown, created_at, archived_at)
+                VALUES (@id, @project, 'sprint', @sprintId, @Joel, 'Test agent', 'test-model', 'Test analysis.', @createdAt, CASE WHEN @archived THEN @createdAt END)
+                """,
+                new { id, project = Project.Id, sprintId, Joel, createdAt, archived });
+            return id;
+        }
+
+        public async Task DelayRowAsync(Guid analysisId, Guid featureId, string kind, string? cause, string? change, Guid? action = null, Guid? question = null)
+            => await Connection.ExecuteAsync(
+                """
+                INSERT INTO retro_analysis_delay (id, analysis_id, feature_id, kind, hours, share_of_build, label, cause, proposed_change, action_work_item_id, question_id)
+                VALUES (@id, @analysisId, @featureId, @kind, 30, 0.3, '1.3 days', @cause, @change, @action, @question)
+                """,
+                new { id = Guid.NewGuid(), analysisId, featureId, kind, cause, change, action, question });
+
+        public async Task<Guid> AnsweredQuestionAsync(Guid itemId, string answer)
+        {
+            var comment = await new CommentBuilder(itemId).WithBody(answer).InsertAsync(Connection);
+            var id = Guid.NewGuid();
+            await Connection.ExecuteAsync(
+                """
+                INSERT INTO question (id, work_item_id, number, text, state, created_by_user_id, answer_comment_id, answered_by_user_id, answered_at)
+                VALUES (@id, @itemId, 1, 'Why did it wait?', 'answered', @Joel, @comment, @Joel, now())
+                """,
+                new { id, itemId, Joel, comment });
             return id;
         }
 
@@ -858,7 +1164,7 @@ public class SprintDemoDataTests : ApiFixture
             => await new RevisionBuilder(id).WithRev(rev).WithChangedAt(at).WithChangedBy(Joel)
                 .WithChanges($$"""[{"field":"tags","from":{{from}},"to":{{to}}}]""").InsertAsync(Connection);
 
-        private async Task<string> KeyAsync(Guid id)
+        public async Task<string> KeyAsync(Guid id)
             => await Connection.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE id = @id", new { id }) ?? throw new InvalidOperationException();
 
         public async Task LinkAsync(Guid itemId, string url, string title, bool archived = false)

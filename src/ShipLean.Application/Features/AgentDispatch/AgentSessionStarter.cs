@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using ShipLean.Application.Features.AgentDispatch.Rendering;
@@ -20,12 +21,12 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // Every implement session gets its one-use agent-log upload link (C10) on the winning transaction, and the `created` guidance names it.
 public sealed class AgentSessionStarter(
     NpgsqlDataSource dataSource, IProjectAgentSettings projectSettings, IAgentConnections connections, IAgentStartLimits limits, AgentSessionNotifier notifier, TimeProvider time, Lazy<IBlobStore> blobs,
-    AgentRunLogLinks runLogLinks, ILogger<AgentSessionStarter> logger) : IAgentSessionStarter
+    AgentRunLogLinks runLogLinks, ILogger<AgentSessionStarter> logger, IServiceScopeFactory scopes) : IAgentSessionStarter
 {
     // agent-relay refuses a body over 1 MiB (413, then retries until the session fails), so the body is kept under this.
     private const int MaxBodyBytes = 900_000;
 
-    private readonly AgentContextLoader _loader = new(dataSource, blobs, logger);
+    private readonly AgentContextLoader _loader = new(dataSource, blobs, logger, scopes);
 
     // The agent check at project level: null when an agent can start for the project, else why not. connectionId, when given,
     // wins over the project's connection, so an override works on a project with none.
