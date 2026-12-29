@@ -99,8 +99,7 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
         var now = time.GetUtcNow();
         var zone = viewerZone.Zone;
         AgentSessionDto[] read = [.. sessions.Select(session => ToDto(session, activities[session.Id].ToList(), deliveries[session.Id].ToList(), viewerRole, now, zone))];
-        // No automation starts a ritual's session.
-        return ritual ? read : await WithAutomationsAsync(read, cancellationToken);
+        return await WithAutomationsAsync(read, cancellationToken);
     }
 
     private async Task<IReadOnlyList<AgentSessionDto>> WithAutomationsAsync(AgentSessionDto[] sessions, CancellationToken cancellationToken)

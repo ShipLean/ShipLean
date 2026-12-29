@@ -36,9 +36,9 @@
   background: color-mix(in srgb, var(--state-lock) 13%, transparent);
 }
 
-/* Amber is lighter than the accent and takes more. */
+/* Amber is lighter than the accent and takes more, enough for a card a style rule has tinted red. */
 .state-lock-chip[data-phase='waiting'] {
-  color: color-mix(in srgb, var(--state-lock) 60%, var(--color-text));
+  color: color-mix(in srgb, var(--state-lock) 50%, var(--color-text));
 }
 
 .state-lock-chip:focus-visible {
