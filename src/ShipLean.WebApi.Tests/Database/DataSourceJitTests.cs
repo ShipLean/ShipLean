@@ -41,10 +41,21 @@ public sealed class DataSourceJitTests
         (await ShowAsync(dataSource, "jit")).ShouldBe("on");
     }
 
-    private static IHost Host(string connectionString)
+    [Test]
+    public async Task DataSource_WhenOperatorSetsPgOptions_ShouldLetThemWin()
+    {
+        using var host = Host(_database.ConnectionString, "-c jit=on");
+        var dataSource = host.Services.GetRequiredService<NpgsqlDataSource>();
+
+        (await ShowAsync(dataSource, "jit")).ShouldBe("on");
+    }
+
+    // PGOPTIONS is always set here, so that one in the machine's environment can't reach a test.
+    private static IHost Host(string connectionString, string pgOptions = "")
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
         builder.Configuration[DatabaseServices.ConnectionKey] = connectionString;
+        builder.Configuration["PGOPTIONS"] = pgOptions;
         new DatabaseServices().AddServices(builder.Services, builder.Configuration);
         return builder.Build();
     }
