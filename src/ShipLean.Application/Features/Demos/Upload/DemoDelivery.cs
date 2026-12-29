@@ -9,12 +9,14 @@ using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Usage;
 
 namespace ShipLean.Application.Features.Demos.Upload;
 
 // K8. The three files are staged (bytes first, no row, no connection held), then committed with the sprint's pointers in one transaction under the
 // item lock, so the old files and pointers stay live unless all of it lands. A retry that revoked the token before the commit wins: the hook refuses.
-public sealed class DemoDelivery(IAttachmentStore attachments, ITransferTokens tokens, IProjectEvents events, AttachmentLimits limits) : IDemoDelivery
+public sealed class DemoDelivery(
+    IAttachmentStore attachments, ITransferTokens tokens, IProjectEvents events, AttachmentLimits limits, IUsageEvents usage, TimeProvider time) : IDemoDelivery
 {
     public const string VideoName = "sprint-demo.mp4";
     public const string ScriptName = "sprint-demo-script.md";
@@ -38,7 +40,11 @@ public sealed class DemoDelivery(IAttachmentStore attachments, ITransferTokens t
             async (transaction, token) => sprint = await PointAsync(transaction, parts, chapters.Id, script.Id, video.Id, token),
             cancellationToken);
 
-        await events.PublishAsync(new SprintDemoChanged(sprint!.ProjectId, sprint.Id));
+        usage.Track(new UsageEvent(
+            UsageEventNames.SprintDemoDelivered, UsageSurface.System, UsageActor.System, sprint!.ProjectId, 1, UsageOutcome.Ok,
+            null, null, $"system:{nameof(DemoDelivery)}", time.GetUtcNow(),
+            new Dictionary<string, object> { [UsageProps.Analytics] = parts.Chapters.Analytics ?? DemoAnalytics.NotReported }));
+        await events.PublishAsync(new SprintDemoChanged(sprint.ProjectId, sprint.Id));
         return new DemoUploadedDto(
             sprint.Name, video.Id, video.SizeBytes, parts.Chapters.Chapters.Count, McpOpenUrls.SprintDemo(sprint.BaseUrl, sprint.ProjectKey, sprint.Id));
     }

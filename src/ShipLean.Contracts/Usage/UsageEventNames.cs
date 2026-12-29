@@ -206,6 +206,9 @@ public static class UsageEventNames
     public const string InspectionRunViewed = "inspection.run_viewed";
     public const string SprintDemoCreated = "sprint_demo.created";
     public const string SprintDemoHeldForAnalysis = "sprint_demo.held_for_analysis";
+
+    // The system event of a delivered demo, one per committed delivery, so deliveries compare with sprint_demo.created over the same weeks.
+    public const string SprintDemoDelivered = "sprint_demo.delivered";
     public const string SprintDemoYouTubeRetried = "sprint_demo.youtube_retried";
 
     // Videos published from a work item (publish_video). publish_called counts every call, preview and apply; youtube_sent is the publisher's system

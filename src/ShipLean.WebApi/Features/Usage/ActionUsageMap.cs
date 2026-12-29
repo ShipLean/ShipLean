@@ -237,7 +237,7 @@ public static class ActionUsageMap
             "DesignFrameFiles.Serve",
             "LinkCardImages.Favicon",
             "LinkCardImages.Image");
-        Add(ActionUsage.Untracked("Anonymous, one-time upload token: the delivery that follows publishes SprintDemoChanged, and the demo's creation is counted by SprintDemo.Create."), "DemoUpload.Upload");
+        Add(ActionUsage.Untracked("Anonymous, one-time upload token: the delivery that follows publishes SprintDemoChanged and is counted by sprint_demo.delivered, and the demo's creation is counted by SprintDemo.Create."), "DemoUpload.Upload");
         Add(ActionUsage.Untracked("Anonymous, one-time upload token: the link's issue is counted by publish_video, and the send that follows by the publisher's item_video.youtube_sent."), "ItemVideoUpload.Upload");
         Add(ActionUsage.Untracked("Anonymous, one-time upload token: the thumbnail link's issue is counted by publish_video, and whether YouTube took it by the thumbnail property of item_video.youtube_sent."), "ItemVideoUpload.UploadThumbnail");
         Add(ActionUsage.Untracked("Anonymous, one-time upload token: the upload URL's issue is counted by create_payload_upload, and the call that uses the payload by its own tool."), "PayloadUploads.Upload");

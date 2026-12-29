@@ -228,6 +228,77 @@ public class SprintDemoReaderTests : ApiFixture
         dto.ScriptHtml.ShouldNotBeNull().ShouldContain("Hello");
     }
 
+    private const string UnreadableWarning =
+        "This demo could not read the project's analytics, so it shows no measure results. Remake it once the analytics can be reached.";
+
+    private const string UnreachableChapters = """{"durationSeconds":3723.4,"chapters":[{"title":"Intro","startSeconds":0}],"analytics":"unreachable"}""";
+
+    private async Task<Delivered> DeliverRequestedAsync(NpgsqlConnection database, Arranged demo, string chaptersJson)
+    {
+        await RequestAsync(database, demo.SprintId, TimeProvider.System.GetUtcNow().AddHours(-2));
+        return await DeliverAsync(database, demo, chaptersJson, "Hello", TimeProvider.System.GetUtcNow().AddHours(-1));
+    }
+
+    [Test]
+    public async Task Get_WhenChaptersSayAnalyticsUnreachable_ShouldCarryTheWarning()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ArrangeAsync(database);
+        await DeliverRequestedAsync(database, demo, UnreachableChapters);
+
+        var dto = await GetAsync(demo.SprintId);
+
+        dto.Status.ShouldBe(SprintDemoStatus.Ready);
+        dto.AnalyticsWarning.ShouldBe(UnreadableWarning);
+        dto.Chapters.Select(c => c.Title).ToList().ShouldBe(["Intro"]);
+    }
+
+    [TestCase("read")]
+    [TestCase("notSetUp")]
+    [TestCase(null)]
+    public async Task Get_WhenChaptersSayAnalyticsRead_ShouldCarryNoWarning(string? analytics)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ArrangeAsync(database);
+        var member = analytics is null ? string.Empty : $""","analytics":"{analytics}" """;
+        await DeliverRequestedAsync(database, demo, $$"""{"durationSeconds":3723.4,"chapters":[]{{member}}}""");
+
+        var dto = await GetAsync(demo.SprintId);
+
+        dto.Status.ShouldBe(SprintDemoStatus.Ready);
+        dto.AnalyticsWarning.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Get_WhenChaptersFileIsArchived_ShouldCarryNoWarning()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ArrangeAsync(database);
+        var (_, chaptersId, _) = await DeliverRequestedAsync(database, demo, UnreachableChapters);
+        await database.ExecuteAsync("UPDATE attachment SET archived_at = now() WHERE id = @chaptersId", new { chaptersId });
+
+        var dto = await GetAsync(demo.SprintId);
+
+        dto.Status.ShouldBe(SprintDemoStatus.Ready);
+        dto.AnalyticsWarning.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Get_WhenARemakeIsWorkingOverAnUnreadableDemo_ShouldCarryNoWarning()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ArrangeAsync(database);
+        var (videoId, _, _) = await DeliverRequestedAsync(database, demo, UnreachableChapters);
+        await RequestAsync(database, demo.SprintId, TimeProvider.System.GetUtcNow().AddMinutes(-1));
+        await LiveSessionAsync(database, demo, "submitted");
+
+        var dto = await GetAsync(demo.SprintId);
+
+        dto.Status.ShouldBe(SprintDemoStatus.Working);
+        dto.Video.ShouldNotBeNull().AttachmentId.ShouldBe(videoId);
+        dto.AnalyticsWarning.ShouldBeNull();
+    }
+
     [Test]
     public async Task Get_WhenRetryFailed_ShouldBeFailedAndKeepTheOldVideo()
     {

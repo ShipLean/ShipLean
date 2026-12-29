@@ -54,6 +54,7 @@ export const demosTestIds = {
   // SHIP-889 touch
   demoCreateReason: 'demo-create-reason',
   demoCreateWarning: 'demo-create-warning',
+  demoAnalyticsWarning: 'demo-analytics-warning',
   // SHIP-1936 touch
   demoNumbers: 'demo-numbers',
   demoNumberCommitted: 'demo-number-committed',

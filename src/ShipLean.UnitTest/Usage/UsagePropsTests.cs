@@ -11,7 +11,7 @@ public class UsagePropsTests
     {
         UsageProps.All.Order(StringComparer.Ordinal).ShouldBe(
             [
-                "agent_mode", "agent_name", "answer_kind", "asset_kind", "attachment_kind", "automation_outcome", "board", "by_uploader", "chain_depth", "column", "connection_type", "count", "direction", "enabled", "end_reason", "from", "health", "input", "item_type",
+                "agent_mode", "agent_name", "analytics", "answer_kind", "asset_kind", "attachment_kind", "automation_outcome", "board", "by_uploader", "chain_depth", "column", "connection_type", "count", "direction", "enabled", "end_reason", "from", "health", "input", "item_type",
                 "level", "method", "mode", "period", "playlist", "prompt", "provider", "reason", "recorded", "resolved_by_agent", "screen", "screen_mockup", "sheet", "thumbnail", "trigger", "video_kind", "view", "viewport", "wait_seconds", "zone_source"
             ]);
     }
