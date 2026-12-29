@@ -400,6 +400,33 @@ public class HeldCloseTests : WebhookApiTest
     }
 
     [Test]
+    public async Task Merged_WhenTheLockBeginsOnTheLastTry_ShouldKeepTheClose()
+    {
+        var work = await ArrangeAsync();
+        var patches = 0;
+        _gaps.BeforePatch = async id =>
+        {
+            await using var other = await OpenDatabaseAsync();
+            // Two saves by someone else make the first two tries stale; the lock begins under the third.
+            if (++patches < 3)
+            {
+                await other.ExecuteAsync("UPDATE work_item SET revision = revision + 1 WHERE id = @id", new { id });
+            }
+            else
+            {
+                await new AutomationRunRows(id).InsertAsync(other);
+            }
+        };
+
+        var delivered = await MergeAsync(work.PullRequest);
+
+        delivered.Closed.ShouldBeEmpty();
+        patches.ShouldBe(3);
+        (await RunAsync(work.ItemId)).Webhook.ShouldBe(Reference(work.PullRequest));
+        (await ClosesAsync(work.ItemId)).ShouldBe(0);
+    }
+
+    [Test]
     public async Task Session_WhenItWritesAfterItsRunEnded_ShouldNotSettleAgain()
     {
         var work = await ArrangeAsync();

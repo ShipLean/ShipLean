@@ -150,23 +150,34 @@ public sealed class PullRequestSync(NpgsqlDataSource dataSource, IWorkItemStore 
         var closed = new List<string>();
         foreach (var id in ids)
         {
-            for (var attempt = 0; attempt < Attempts; attempt++)
+            if (await CloseItemAsync(id, pullRequest.Reference, cancellationToken) is { } key)
             {
-                var candidate = await CloseCandidateAsync(id, cancellationToken);
-                // Held: the close is kept for later, so the item is not in the closed list.
-                if (candidate is null || await heldCloses.HoldAsync(id, pullRequest.Reference, cancellationToken))
-                {
-                    break;
-                }
-
-                if (await TryCloseAsync(id, candidate, pullRequest.Reference, cancellationToken))
-                {
-                    closed.Add(candidate.Key);
-                    break;
-                }
+                closed.Add(key);
             }
         }
         return closed;
+    }
+
+    // The item's key when this call closed it. Null when it is not to be closed, or the close is kept for later.
+    private async Task<string?> CloseItemAsync(Guid id, string webhook, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var candidate = await CloseCandidateAsync(id, cancellationToken);
+            if (candidate is null || await heldCloses.HoldAsync(id, webhook, cancellationToken))
+            {
+                return null;
+            }
+
+            if (await TryCloseAsync(id, candidate, webhook, cancellationToken))
+            {
+                return candidate.Key;
+            }
+        }
+
+        // An agent may have taken the state on the last try: the close is kept then, or the merge would be lost.
+        await heldCloses.HoldAsync(id, webhook, cancellationToken);
+        return null;
     }
 
     // False when the item has to be looked at again: someone saved it meanwhile, or an agent has just taken its state.
