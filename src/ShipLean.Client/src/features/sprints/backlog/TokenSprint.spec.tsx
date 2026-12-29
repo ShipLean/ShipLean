@@ -97,11 +97,13 @@ test('SprintBacklog_WhenProjectEstimatesInTokens_ShouldShowTheServersTotalsAndTh
   await stub(page);
   await mount(<SprintBacklog project={project} sprint={sprint} />);
 
-  await expect(page.getByTestId(ids.kpiCommitted)).toHaveText('470ktokens');
+  await expect(page.getByTestId(ids.kpiCommitted)).toHaveText('470k +1?tokens');
   await expect(page.getByTestId(ids.kpiRemaining)).toHaveText('150ktokens');
   await expect(page.getByTestId(ids.kpiCompleted)).toHaveText('1 / 3tasks');
   await expect(page.getByTestId(ids.kpiDaysLeft)).toHaveText('5 days left');
-  await expect(page.getByTestId(ids.kpiRow)).toContainText('Estimated +1?');
+  const estimated = page.getByTestId(ids.kpiCommitted).getByTestId(estimateTestIds.total);
+  await expect(estimated).toHaveAttribute('title', '470,000 tokens, plus 1 unestimated');
+  await expect(page.getByTestId(ids.kpiRow)).toContainText('Estimated');
 });
 
 test('SprintBacklog_WhenProjectEstimatesInTokens_ShouldMarkStoriesAndTasks', async ({

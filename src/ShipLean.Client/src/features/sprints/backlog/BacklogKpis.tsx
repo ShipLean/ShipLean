@@ -3,6 +3,7 @@ import type { SprintCapacityDto, SprintDto, SprintMetricsDto } from '@shiplean/c
 import { formatTokens } from '@shiplean/core/tokens';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { Link } from 'react-router-dom';
+import { EstimateTotal } from '../../../components/estimate/EstimateTotal';
 import { routePath } from '../../../routes';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { sprintsTestIds as ids } from '../testIds';
@@ -82,7 +83,7 @@ interface TokenKpisProps {
 /** The same row in a project that estimates in tokens: estimated, left, tasks closed and the days left. No capacity. */
 export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProps) {
   const { touch } = useTouchShell();
-  // A phone's four tiles have no room for a unit beside the value: the k and m say tokens, and the label says tasks.
+  // A phone's four tiles have no room for a unit beside the value: the k and m say tokens, and the label says closed tasks.
   const unit = touch ? undefined : 'tokens';
   const loose = unparented.filter((task) => task.state.category === 'completed').length;
   const closed = stories.reduce((count, entry) => count + doneTaskCount(entry), loose);
@@ -91,21 +92,15 @@ export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProp
     <div data-testid={ids.kpiRow} className={ROW}>
       <KpiTile
         testId={ids.kpiCommitted}
-        value={formatTokens(tokens.total)}
-        unit={unit}
-        label={
-          <>
-            Estimated
-            {tokens.unestimated > 0 ? (
-              <span
-                className="font-semibold text-caution"
-                title={`${tokens.unestimated} unestimated`}
-              >
-                {` +${tokens.unestimated}?`}
-              </span>
-            ) : null}
-          </>
+        value={
+          // A phone's tile is too narrow for both on one line, so the +n? takes the line under the number.
+          <span className="touch:[&>span]:whitespace-normal touch:[&>span>span]:block touch:[&>span>span]:text-xs">
+            <EstimateTotal tokens={tokens} show="total" />
+          </span>
         }
+        unit={unit}
+        // Tightened so that the whole word fits its tile at 320 px.
+        label={<span className="touch:tracking-[-0.035em]">Estimated</span>}
       />
       <KpiTile
         testId={ids.kpiRemaining}
@@ -117,7 +112,8 @@ export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProp
         testId={ids.kpiCompleted}
         value={`${closed} / ${all}`}
         unit={touch ? undefined : 'tasks'}
-        label={touch ? 'Tasks' : 'Closed'}
+        label={touch ? 'Closed tasks' : 'Closed'}
+        wrapLabel
       />
       <KpiTile testId={ids.kpiDaysLeft} value={sprint.timeLabel} label="Time left" wrap />
     </div>

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import type { Locator } from 'playwright';
 import { AppRoutes } from '../../../../AppRoutes';
 import { estimateTestIds } from '../../../../components/estimate/testIds';
 import { TOKEN_SAMPLES } from '../../../../components/estimate/ct/tokenSamples';
@@ -15,6 +16,15 @@ import { sprintsTestIds as ids } from '../../testIds';
 // The sprint's Backlog on a phone in a project that estimates in tokens (SHIP-177). Runs in the CT phone project.
 
 const route = `/p/SHIP/sprints/${SPRINT_24}/backlog`;
+
+/** Whatever in the figures' row is wider than its box, and the tiles' heights (one when they are even). */
+const figures = (row: Locator) =>
+  row.evaluate((root) => ({
+    cut: [...root.querySelectorAll('*')]
+      .filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth)
+      .map((e) => e.textContent),
+    heights: [...new Set([...root.children].map((tile) => tile.getBoundingClientRect().height))],
+  }));
 
 for (const theme of ['light', 'dark'] as const) {
   test(`SprintBacklog_WhenTokenProjectOnPhone_ShouldShowTotalsAndMarks (${theme})`, async ({
@@ -49,9 +59,13 @@ for (const theme of ['light', 'dark'] as const) {
     );
     await mount(<AppRoutes />, { hooksConfig: { route } });
 
-    await expect(page.getByTestId(ids.kpiCommitted)).toHaveText('470k');
+    await expect(page.getByTestId(ids.kpiCommitted)).toHaveText('470k +1?');
     await expect(page.getByTestId(ids.kpiRemaining)).toHaveText('150k');
     await expect(page.getByTestId(ids.kpiCompleted)).toHaveText(/^\d+ \/ \d+$/);
+    const row = page.getByTestId(ids.kpiRow);
+    await expect(row).toContainText('Closed tasks');
+    await expect(row.getByText('+1?')).toBeVisible();
+    expect(await figures(row)).toEqual({ cut: [], heights: [expect.any(Number)] });
     await expect(
       page.getByTestId(ids.storyRow).first().getByTestId(estimateTestIds.mark),
     ).toBeVisible();
@@ -67,5 +81,34 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390,
     );
+  });
+}
+
+for (const width of [390, 320]) {
+  test(`SprintBacklog_WhenManyAreUnestimatedAt${width}_ShouldShowTheCountWhole`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await stubShell(page, { sprints: sprintsWithGoals, project: { estimateUnit: 'tokens' } });
+    await stubSprintBacklog(page);
+    await page.route(`**/api/sprints/${SPRINT_24}/metrics`, (r) =>
+      r.fulfill({
+        json: {
+          sprintId: SPRINT_24,
+          committed: 0,
+          completed: 0,
+          remaining: 0,
+          burndown: [],
+          workingDays: ['2026-10-19'],
+          tokens: { total: 0, left: 0, unestimated: 12 },
+        },
+      }),
+    );
+    await mount(<AppRoutes />, { hooksConfig: { route } });
+
+    const row = page.getByTestId(ids.kpiRow);
+    await expect(row.getByText('+12?')).toBeVisible();
+    expect(await figures(row)).toEqual({ cut: [], heights: [expect.any(Number)] });
   });
 }
