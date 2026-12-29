@@ -12,6 +12,7 @@ using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Contracts.Sprints;
 using ShipLean.WebApi.Tests.Boards.Settings;
 using ShipLean.WebApi.Tests.WorkItems.Store;
+using ShipLean.Application.Features.WorkItems.Reads.Estimates;
 
 namespace ShipLean.WebApi.Tests.Sprints.Store;
 
@@ -53,7 +54,7 @@ public sealed class PostgresSprintStoreContractTests : SprintStoreContract
     protected override ISprintStore CreateStore()
         => new SprintStore(
             _dataSource, TimeProvider.System, Events, _arrangement.CreateStore(new PassThroughWorkItemRules(), ShipLean.TestSupport.SeedIds.Users.Joel),
-            _holidays, new SprintMetrics(_dataSource, TimeProvider.System), CreateRecompute(), Closer);
+            _holidays, new SprintMetrics(_dataSource, TimeProvider.System, new TokenEstimates(_dataSource)), CreateRecompute(), Closer, new TokenEstimates(_dataSource));
 
     protected override ISprintCapacityRecompute CreateRecompute() => new SprintCapacityRecompute(_dataSource, TimeProvider.System, _holidays);
 

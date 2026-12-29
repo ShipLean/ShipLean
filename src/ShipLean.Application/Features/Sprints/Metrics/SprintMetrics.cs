@@ -6,6 +6,7 @@ using Npgsql;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Sprints;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Core;
 using ShipLean.Core.Sprints;
 
@@ -13,7 +14,7 @@ namespace ShipLean.Application.Features.Sprints.Metrics;
 
 // ISprintMetrics over Postgres. Committed, completed and remaining are aggregated in SQL from the sprint and state changes
 // in revision.changes (an item's points are its points now); only the forecast fill and the day list are done here.
-public sealed partial class SprintMetrics(NpgsqlDataSource dataSource, TimeProvider clock) : ISprintMetrics
+public sealed partial class SprintMetrics(NpgsqlDataSource dataSource, TimeProvider clock, ITokenEstimates estimates) : ISprintMetrics
 {
     public async Task<SprintMetricsDto> GetSprintAsync(Guid sprintId, CancellationToken cancellationToken = default)
     {
@@ -21,11 +22,15 @@ public sealed partial class SprintMetrics(NpgsqlDataSource dataSource, TimeProvi
         var sprint = await connection.QuerySingleOrDefaultAsync<SprintInfo>(new CommandDefinition(MetricsSql.SelectSprint, new { sprintId }, cancellationToken: cancellationToken))
             ?? throw ApiException.NotFound("There is no such sprint.");
         var project = await LoadProjectAsync(connection, sprint.ProjectId, cancellationToken);
-        var figures = await FiguresAsync(connection, sprint, cancellationToken);
-
         var today = SprintLabels.Today(clock);
         var days = Enumerable.Range(0, sprint.End.DayNumber - sprint.Start.DayNumber + 1).Select(sprint.Start.AddDays).ToList();
         var working = days.Where(project.IsWorkingDay).ToList();
+        if (project.InTokens)
+        {
+            return new SprintMetricsDto(sprintId, 0, 0, 0, [], working, await TokensAsync(connection, sprint, cancellationToken));
+        }
+
+        var figures = await FiguresAsync(connection, sprint, cancellationToken);
         var latest = DateOnly.FromDayNumber(Math.Min(today.DayNumber, sprint.End.DayNumber));
         if (latest < sprint.Start)
         {
@@ -49,6 +54,12 @@ public sealed partial class SprintMetrics(NpgsqlDataSource dataSource, TimeProvi
     public async Task<ForecastDto> GetForecastAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var project = await LoadProjectAsync(connection, projectId, cancellationToken);
+        if (project.InTokens)
+        {
+            return new ForecastDto([]);
+        }
+
         var velocity = await VelocityAsync(connection, projectId, cancellationToken);
         var used = velocity.Override ?? velocity.Average;
         var today = SprintLabels.Today(clock);
@@ -60,7 +71,6 @@ public sealed partial class SprintMetrics(NpgsqlDataSource dataSource, TimeProvi
             var full = s.Capacity ?? used;
             return new Bucket(s.Id, s.Name, full, s.Capacity is not null, full - s.Planned);
         }).ToList();
-        var project = await LoadProjectAsync(connection, projectId, cancellationToken);
         var last = sprints.Count == 0 ? null : sprints[^1];
         var names = new SprintNameSequence(
             SprintNaming.FromColumn(project.Naming), sprints.Select(sprint => sprint.Name),
@@ -97,6 +107,11 @@ public sealed partial class SprintMetrics(NpgsqlDataSource dataSource, TimeProvi
     private async Task<VelocityDto> VelocityAsync(NpgsqlConnection connection, Guid projectId, CancellationToken cancellationToken)
     {
         var project = await LoadProjectAsync(connection, projectId, cancellationToken);
+        if (project.InTokens)
+        {
+            return new VelocityDto(project.VelocityWindow, [], 0, null);
+        }
+
         var ended = await connection.QueryAsync<SprintInfo>(new CommandDefinition(
             MetricsSql.EndedSprints, new { projectId, today = SprintLabels.Today(clock), window = project.VelocityWindow }, cancellationToken: cancellationToken));
         var entries = new List<VelocityEntryDto>();
@@ -136,7 +151,7 @@ public sealed partial class SprintMetrics(NpgsqlDataSource dataSource, TimeProvi
         public DateOnly End => DateOnly.ParseExact(EndDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
     }
 
-    private sealed record ProjectInfo(int VelocityWindow, decimal? VelocityOverride, string WorkingDays, string Naming)
+    private sealed record ProjectInfo(int VelocityWindow, decimal? VelocityOverride, string WorkingDays, string Naming, bool InTokens)
     {
         public bool IsWorkingDay(DateOnly day) => WorkingDays.Split(',').Contains((day.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)day.DayOfWeek).ToString(CultureInfo.InvariantCulture));
     }

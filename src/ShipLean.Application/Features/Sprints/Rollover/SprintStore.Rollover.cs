@@ -1,12 +1,15 @@
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Sprints.Metrics;
 using ShipLean.Application.Identity;
 using ShipLean.Application.Sprints;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Sprints;
@@ -37,7 +40,16 @@ public sealed partial class SprintStore
         var items = (await connection.QueryAsync<RolloverItemRow>(new CommandDefinition(UnfinishedItems, new { sprintId, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken))).ToList();
         decimal? nextCapacity = null;
         var nextPoints = 0m;
-        if (next is not null)
+        IReadOnlyDictionary<Guid, TokenEstimateDto>? tokens = null;
+        TokenTotalDto? nextTokens = null;
+        if (await estimates.UnitAsync(sprint.ProjectId, cancellationToken) == EstimateUnit.Tokens)
+        {
+            var nextIds = next is null ? [] : (await connection.QueryAsync<Guid>(new CommandDefinition(
+                MetricsSql.SprintItemIds, new { sprintId = next.Id, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken))).ToList();
+            tokens = await estimates.ForAsync(sprint.ProjectId, [.. items.Select(i => i.Id), .. nextIds], cancellationToken);
+            nextTokens = SprintMetrics.Total(nextIds.Select(id => tokens![id]));
+        }
+        else if (next is not null)
         {
             nextCapacity = await connection.ExecuteScalarAsync<decimal?>(new CommandDefinition(
                 "SELECT sum(capacity_points) FROM sprint_capacity WHERE sprint_id = @id AND archived_at IS NULL", new { next.Id }, cancellationToken: cancellationToken));
@@ -54,7 +66,7 @@ public sealed partial class SprintStore
 
         return new RolloverDto(
             Ref(sprint, today), status,
-            [.. items.Select(i => i.ToDto(next?.Id))], next is null ? null : Ref(next, today), nextCapacity, nextPoints, sprint.End > today);
+            [.. items.Select(i => i.ToDto(next?.Id, tokens?[i.Id]))], next is null ? null : Ref(next, today), nextCapacity, nextPoints, sprint.End > today, nextTokens);
     }
 
     private const int MAX_ATTEMPTS = 3;
