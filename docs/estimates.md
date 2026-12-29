@@ -11,7 +11,7 @@ A points project has velocity, capacity and burndown. The rest of this page is a
 - Closed items count in an item's sum. A removed item doesn't count, but the items under it still count for the item above.
 - A closed item with its own estimate has nothing left. An item without one has left whatever the items under it have left.
 - BAU and Meeting items have no estimate. They add nothing to a sum and never count as unestimated.
-- An item with no estimate and none under it shows `?`, which is not 0. A sum that is missing some says how many, such as `+2?`.
+- An item with no estimate and none under it shows `?`, which is not 0. A sum that is missing some says how many, such as `+2?`. A total where nothing is estimated shows `?` as well.
 - In a total of a group of items, such as a sprint or a board, a nested item is counted once. On a board where an item and one under it are in different lanes, each lane counts its own. A sprint's total adds up its stories, bugs and action items. A task with no story isn't in it.
 - An own estimate turns amber on a Task when it is over 100k. The sum beside an own estimate turns amber when it is more than 25% over it.
 

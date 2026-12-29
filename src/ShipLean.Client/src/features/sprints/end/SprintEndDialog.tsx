@@ -101,7 +101,7 @@ export function SprintEndDialog({
           {`${pointMetrics ? `${pointMetrics.completed} of ${pointMetrics.committed} committed points completed · ` : ''}${unfinished}`}
         </p>
       )}
-      {rollover.endsEarly ? <EndsEarlyNote sprintName={sprint.name} /> : null}
+      {rollover.endsEarly ? <EndsEarlyNote sprintName={sprint.name} inTokens={inTokens} /> : null}
       {touch ? (
         <div className="grid gap-1">
           <label

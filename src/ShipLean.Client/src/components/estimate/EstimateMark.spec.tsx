@@ -109,3 +109,35 @@ test('Total_shows_what_is_left_with_nothing_missing', async ({ mount, page }) =>
   await expect(page.getByTestId(ids.total)).toHaveText('180k');
   await expect(page.getByTestId(ids.totalMissing)).toHaveCount(0);
 });
+
+for (const show of ['total', 'left'] as const) {
+  test(`Total_of_nothing_estimated_is_a_question_mark_not_0_for_${show}`, async ({
+    mount,
+    page,
+  }) => {
+    await mount(<EstimateTotal tokens={{ total: 0, left: 0, unestimated: 3 }} show={show} />);
+
+    await expect(page.getByTestId(ids.total)).toHaveText('?');
+    await expect(page.getByTestId(ids.total)).toHaveCSS('color', AMBER.light);
+    await expect(page.getByTestId(ids.total)).toHaveAttribute('title', 'Not estimated: 3 items');
+  });
+}
+
+test('Total_of_an_empty_group_is_0', async ({ mount, page }) => {
+  await mount(<EstimateTotal tokens={{ total: 0, left: 0, unestimated: 0 }} show="total" />);
+
+  await expect(page.getByTestId(ids.total)).toHaveText('0');
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`Amber_on_a_task_card_is_dark_enough_to_read_in_${theme}`, async ({ mount, page }) => {
+    await mount(
+      <div className="paper paper-postit">
+        <EstimateMark tokens={TOKEN_SAMPLES.none} type="task" />
+      </div>,
+      { hooksConfig: { theme } },
+    );
+
+    await expect(page.getByTestId(ids.none)).toHaveCSS('color', 'rgb(154, 84, 16)');
+  });
+}

@@ -173,7 +173,10 @@ export function BoardHeader({
               <>
                 {estimate.value}
                 {estimate.missing === null ? null : (
-                  <Text style={{ color: colors.warn }}> {estimate.missing}</Text>
+                  <Text style={{ color: colors.warn }}>
+                    {estimate.value === '' ? '' : ' '}
+                    {estimate.missing}
+                  </Text>
                 )}
               </>,
               'Estimate',

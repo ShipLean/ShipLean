@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Chip } from '../../components/Chip';
-import { EstimateTotal } from '../../components/estimate/EstimateTotal';
+import { EstimateTotal, nothingEstimated } from '../../components/estimate/EstimateTotal';
 import { estimateTestIds } from '../../components/estimate/testIds';
 import { StateDot } from '../../components/StateDot';
 import { TypeIcon } from '../../components/TypeIcon';
@@ -95,19 +95,21 @@ export function FeatureBoardHeader({
                   <b className="text-ink">
                     <EstimateTotal tokens={tokens} show="total" />
                   </b>{' '}
-                  tokens,
+                  {nothingEstimated(tokens) ? 'tokens' : 'tokens,'}
                 </span>{' '}
-                <span className="whitespace-nowrap">
-                  {/* The +n? is shown once, beside the estimate; the tooltip still says it. */}
-                  <b
-                    data-testid={estimateTestIds.total}
-                    title={`${tokens.left.toLocaleString('en-US')} tokens${tokens.unestimated > 0 ? `, plus ${tokens.unestimated} unestimated` : ''}`}
-                    className="tabular-nums text-ink"
-                  >
-                    {formatTokens(tokens.left)}
-                  </b>{' '}
-                  left
-                </span>
+                {nothingEstimated(tokens) ? null : (
+                  <span className="whitespace-nowrap">
+                    {/* The +n? is shown once, beside the estimate; the tooltip still says it. */}
+                    <b
+                      data-testid={estimateTestIds.total}
+                      title={`${tokens.left.toLocaleString('en-US')} tokens${tokens.unestimated > 0 ? `, plus ${tokens.unestimated} unestimated` : ''}`}
+                      className="tabular-nums text-ink"
+                    >
+                      {formatTokens(tokens.left)}
+                    </b>{' '}
+                    left
+                  </span>
+                )}
               </span>
             ) : (
               <span className="whitespace-nowrap">

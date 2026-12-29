@@ -29,6 +29,21 @@ test('TokenFeatureBoard_Header_ShouldSayWhatIsUnestimatedOnWhatIsLeft', async ({
   await expect(left).toHaveAttribute('title', '270,000 tokens, plus 1 unestimated');
 });
 
+test('TokenFeatureBoard_Header_WhenNothingIsEstimated_ShouldNotSayZero', async ({
+  mount,
+  page,
+}) => {
+  const header = {
+    ...TOKEN_PARENT_VIEW.header,
+    tokens: { total: 0, left: 0, unestimated: 3 },
+  };
+  await stubFeatureBoard(page, { ...TOKEN_PARENT_VIEW, header });
+  await stubTokenProject(page);
+  await mount(<FeatureBoardSlot project={PROJECT} itemKey={PARENT_KEY} />, route);
+
+  await expect(page.getByTestId(ids.points)).toHaveText('? tokens');
+});
+
 test('TokenFeatureBoard_Header_ShouldFillTheBarByClosedTasks', async ({ mount, page }) => {
   await stubFeatureBoard(page, TOKEN_PARENT_VIEW);
   await stubTokenProject(page);

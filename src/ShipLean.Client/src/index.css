@@ -227,6 +227,11 @@
   --color-muted: var(--paper-postit-muted);
 }
 
+/* The usual amber is too light to read on a yellow task card (3.7:1); this one is 5.4:1. */
+.paper-postit .estimate-mark {
+  --color-warn: #9a5410;
+}
+
 /* A style rule sets --sheet-tint, --sheet-edge and --sheet-bar (see ruleCardStyle); hover and focus still win. */
 .paper-sheet {
   background: var(--sheet-tint, var(--paper));

@@ -3,7 +3,7 @@ import type { SprintCapacityDto, SprintDto, SprintMetricsDto } from '@shiplean/c
 import { formatTokens } from '@shiplean/core/tokens';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { Link } from 'react-router-dom';
-import { EstimateTotal } from '../../../components/estimate/EstimateTotal';
+import { EstimateTotal, nothingEstimated } from '../../../components/estimate/EstimateTotal';
 import { routePath } from '../../../routes';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { sprintsTestIds as ids } from '../testIds';
@@ -104,7 +104,13 @@ export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProp
       />
       <KpiTile
         testId={ids.kpiRemaining}
-        value={formatTokens(tokens.left)}
+        value={
+          nothingEstimated(tokens) ? (
+            <EstimateTotal tokens={tokens} show="left" />
+          ) : (
+            formatTokens(tokens.left)
+          )
+        }
         unit={unit}
         label="Left"
       />

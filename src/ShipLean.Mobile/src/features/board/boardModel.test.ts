@@ -121,10 +121,14 @@ describe('feature board model', () => {
     });
   });
 
-  it('says zero of zero when nothing is estimated', () => {
+  it('says ? and not zero when nothing is estimated', () => {
     const view = board();
     view.header.tokens = { total: 0, left: 0, unestimated: 3 };
-    expect(estimateFigure(view.header)).toMatchObject({ value: '0 left of 0', missing: '+3?' });
+    expect(estimateFigure(view.header)).toEqual({
+      value: '',
+      missing: '?',
+      spoken: 'Not estimated: 3 items',
+    });
   });
 
   it('keeps the points figure and percent without tokens, sent as null or not at all', () => {

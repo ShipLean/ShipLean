@@ -101,7 +101,7 @@ for (const width of [390, 320]) {
           remaining: 0,
           burndown: [],
           workingDays: ['2026-10-19'],
-          tokens: { total: 0, left: 0, unestimated: 12 },
+          tokens: { total: 45_000, left: 45_000, unestimated: 12 },
         },
       }),
     );
@@ -112,6 +112,29 @@ for (const width of [390, 320]) {
     expect(await figures(row)).toEqual({ cut: [], heights: [expect.any(Number)] });
   });
 }
+
+test('SprintBacklog_WhenNothingIsEstimated_ShouldNotSayZero', async ({ mount, page }) => {
+  await stubShell(page, { sprints: sprintsWithGoals, project: { estimateUnit: 'tokens' } });
+  await stubSprintBacklog(page);
+  await page.route(`**/api/sprints/${SPRINT_24}/metrics`, (r) =>
+    r.fulfill({
+      json: {
+        sprintId: SPRINT_24,
+        committed: 0,
+        completed: 0,
+        remaining: 0,
+        burndown: [],
+        workingDays: ['2026-10-19'],
+        tokens: { total: 0, left: 0, unestimated: 12 },
+      },
+    }),
+  );
+  await mount(<AppRoutes />, { hooksConfig: { route } });
+
+  await expect(page.getByTestId(ids.kpiCommitted)).toContainText('?');
+  await expect(page.getByTestId(ids.kpiCommitted)).not.toContainText('0');
+  await expect(page.getByTestId(ids.kpiRemaining)).toHaveText('?');
+});
 
 // Three digits each: the number of all tasks is written small, as a points project writes its capacity.
 test('SprintBacklog_WhenOverAHundredTasksAreClosed_ShouldShowTheCountWhole', async ({

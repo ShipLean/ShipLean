@@ -70,3 +70,18 @@ test('TokenTaskboard_WhenSprintIsEmpty_ShouldNotSpeakOfPoints', async ({ mount, 
   );
   await expect(header).not.toContainText('points');
 });
+
+test('TokenTaskboard_WhenTaskHasItsOwnEstimate_ShouldDrawItInTheCardsInk', async ({
+  mount,
+  page,
+}) => {
+  await stubTaskboard(page, TOKEN_VIEW, { holdLaterReads: true });
+  await stubTokenProject(page);
+  await mount(slot, route);
+
+  const own = page.locator(card('SHIP-171'));
+  const ink = await own
+    .getByTestId(ids.cardTitle)
+    .evaluate((title) => getComputedStyle(title).color);
+  await expect(own.getByTestId(estimateTestIds.own)).toHaveCSS('color', ink);
+});
