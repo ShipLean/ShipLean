@@ -185,7 +185,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -260,7 +261,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 12,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -377,7 +379,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -469,7 +472,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -532,7 +536,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -635,7 +640,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,

@@ -223,5 +223,14 @@
   "healthSet": null,
   "rollups": [],
   "needsYou": null,
-  "inspectionEnabled": false
+  "inspectionEnabled": false,
+  "stateLock": {
+    "agentName": "Claude",
+    "phase": "working",
+    "since": "2026-10-24T14:02:00+00:00",
+    "sinceLabel": "14:02",
+    "moveLabel": "New → Active",
+    "startedLabel": "today 14:02",
+    "sessionId": "0000000e-0000-4000-8001-000000000001"
+  }
 }

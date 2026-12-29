@@ -53,7 +53,8 @@ const stateMenuFootnote =
  * any; Esc and Tab out call `onClose`. At 900px and below (inside the caller's sheet) it is drawn with the action sheet's
  * anatomy (K1b): states under their category headings, ✓ and a tint on the current one, `subtitle` above and `footer`
  * (the settings footnote by default) after. `title` names the list (default "State"). Above 900px the menu is the
- * compact dropdown list; `subtitle` and `footer` are touch only.
+ * compact dropdown list; `subtitle` and `footer` are touch only. With a `lockedNote` the states can be read but not
+ * picked, and the note above them says why.
  */
 export function StateMenu({
   states,
@@ -63,6 +64,7 @@ export function StateMenu({
   title = 'State',
   subtitle,
   footer,
+  lockedNote,
 }: {
   states: StateOption[];
   currentId?: string;
@@ -71,6 +73,7 @@ export function StateMenu({
   title?: string;
   subtitle?: string;
   footer?: ReactNode;
+  lockedNote?: string;
 }) {
   const { touch } = useTouchShell();
   // At touch the states sit under their category headings, so the list (and the arrow keys) go category by category.
@@ -79,6 +82,8 @@ export function StateMenu({
   const sheetList = useRef<HTMLDivElement>(null);
   const prefix = useId();
   const subtitleId = useId();
+  const noteId = useId();
+  const locked = lockedNote !== undefined;
   useEffect(() => (list.current ?? sheetList.current)?.focus(), []);
   const [active, setActive] = useState(() =>
     Math.max(
@@ -87,6 +92,9 @@ export function StateMenu({
     ),
   );
   const last = shown.length - 1;
+  const pick = (stateId: string) => {
+    if (!locked) onSelect(stateId);
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -110,7 +118,7 @@ export function StateMenu({
       const state = shown[active];
       if (state) {
         event.preventDefault();
-        onSelect(state.id);
+        pick(state.id);
       }
     }
   };
@@ -131,12 +139,24 @@ export function StateMenu({
       <div
         ref={sheetList}
         {...listProps}
-        aria-describedby={subtitle ? subtitleId : undefined}
+        aria-describedby={
+          [subtitle ? subtitleId : null, locked ? noteId : null].filter(Boolean).join(' ') ||
+          undefined
+        }
         className="group/list grid gap-1 rounded-control focus-visible:outline-2 focus-visible:outline-signal"
       >
         {subtitle ? (
           <p id={subtitleId} className="m-0 px-2 text-[length:var(--text-sm)] text-ink-muted">
             {subtitle}
+          </p>
+        ) : null}
+        {locked ? (
+          <p
+            id={noteId}
+            data-testid={componentTestIds.stateMenuLockedNote}
+            className="m-0 px-2 py-1 text-[length:var(--text-sm)] text-ink-muted"
+          >
+            {lockedNote}
           </p>
         ) : null}
         {shown.map((state, index) => {
@@ -154,8 +174,9 @@ export function StateMenu({
                 role="option"
                 aria-selected={current}
                 aria-current={current ? 'true' : undefined}
-                className={`${actionSheetRowClass} cursor-pointer gap-3 text-ink group-focus-visible/list:data-[active=true]:outline-2 group-focus-visible/list:data-[active=true]:-outline-offset-2 group-focus-visible/list:data-[active=true]:outline-signal ${current ? actionSheetCheckedClass : ''}`}
-                onClick={() => onSelect(state.id)}
+                aria-disabled={locked || undefined}
+                className={`${actionSheetRowClass} ${locked ? 'cursor-default opacity-50 active:bg-transparent' : 'cursor-pointer'} gap-3 text-ink group-focus-visible/list:data-[active=true]:outline-2 group-focus-visible/list:data-[active=true]:-outline-offset-2 group-focus-visible/list:data-[active=true]:outline-signal ${current ? actionSheetCheckedClass : ''}`}
+                onClick={() => pick(state.id)}
               >
                 <ActionSheetRowFace
                   face={{
@@ -177,8 +198,20 @@ export function StateMenu({
     <ul
       ref={list}
       {...listProps}
-      className="grid min-w-44 gap-px rounded-panel border border-edge bg-panel p-1 shadow-panel focus-visible:outline-2 focus-visible:outline-signal"
+      aria-describedby={locked ? noteId : undefined}
+      // A locked list is as wide as its longest row and at least the note's width; the note wraps and sets no width.
+      className={`grid min-w-44 gap-px rounded-panel border border-edge bg-panel p-1 shadow-panel focus-visible:outline-2 focus-visible:outline-signal ${locked ? 'w-max min-w-[268px]' : ''}`}
     >
+      {locked ? (
+        <li
+          id={noteId}
+          role="presentation"
+          data-testid={componentTestIds.stateMenuLockedNote}
+          className="mb-[3px] w-0 min-w-full border-b border-edge p-2 text-[length:var(--text-xs)] text-ink-muted"
+        >
+          {lockedNote}
+        </li>
+      ) : null}
       {states.map((state, index) => (
         <li
           key={state.id}
@@ -188,13 +221,16 @@ export function StateMenu({
           data-active={index === active}
           role="option"
           aria-selected={state.id === currentId}
-          className={`flex h-[30px] cursor-pointer items-center justify-between gap-3 rounded-control px-2 text-[length:var(--text-sm)] text-ink hover:bg-signal-soft ${
-            index === active ? 'bg-signal-soft' : ''
-          } ${state.id === currentId ? 'font-semibold' : ''}`}
-          onClick={() => onSelect(state.id)}
+          aria-disabled={locked || undefined}
+          className={`flex h-[30px] items-center justify-between gap-3 rounded-control px-2 text-[length:var(--text-sm)] text-ink ${
+            locked ? 'cursor-default opacity-55' : 'cursor-pointer hover:bg-signal-soft'
+          } ${index === active ? 'bg-signal-soft' : ''} ${
+            state.id === currentId ? 'font-semibold' : ''
+          }`}
+          onClick={() => pick(state.id)}
         >
           <StateDot category={state.category} name={state.name} />
-          <span className="text-[length:var(--text-xs)] text-ink-muted">
+          <span className="text-[length:var(--text-xs)] whitespace-nowrap text-ink-muted">
             {categoryLabels[state.category]}
           </span>
         </li>

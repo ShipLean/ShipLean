@@ -2,7 +2,10 @@ using ShipLean.Contracts.Refs;
 using System.Data.Common;
 using Agoda.IoC.Core;
 using Dapper;
+using Microsoft.Extensions.Logging;
 using Npgsql;
+using ShipLean.Contracts.Automations;
+using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Webhooks;
@@ -18,9 +21,11 @@ namespace ShipLean.Application.Features.Webhooks;
 //   3. on a merge or a close, moves each linked item that isn't Completed or Removed to its type's first Completed state,
 //      once every pull or merge request the item links to is merged or closed and at least one of them merged.
 // Writes go through IWorkItemStore as webhook writes, so history names the pull or merge request and the board's live
-// updates show them. A stale revision (someone saved the item meanwhile) is read again and retried.
+// updates show them. A stale revision (someone saved the item meanwhile) is read again and retried. An item whose state an
+// automation's agent holds is not closed yet: the close is kept on its run and applied when the agent is done.
 [RegisterPerRequest]
-public sealed class PullRequestSync(NpgsqlDataSource dataSource, IWorkItemStore store, IProjectEvents events, TimeProvider time)
+public sealed class PullRequestSync(NpgsqlDataSource dataSource, IWorkItemStore store, IHeldCloses heldCloses, IProjectEvents events, TimeProvider time,
+    ILogger<PullRequestSync> logger)
 {
     private const int Attempts = 3;
 
@@ -147,50 +152,65 @@ public sealed class PullRequestSync(NpgsqlDataSource dataSource, IWorkItemStore 
         var closed = new List<string>();
         foreach (var id in ids)
         {
-            for (var attempt = 0; attempt < Attempts; attempt++)
+            if (await CloseItemAsync(id, pullRequest.Reference, cancellationToken) is { } key)
             {
-                var candidate = await CloseCandidateAsync(id, cancellationToken);
-                if (candidate is null)
-                {
-                    break;
-                }
-
-                var changes = new WorkItemChanges { State = new FieldSet<Guid>(candidate.DoneStateId) };
-                var outcome = await store.PatchAsync(id, new WorkItemPatch(candidate.Revision, changes), WriteOptions.FromWebhook(pullRequest.Reference), cancellationToken);
-                if (outcome.Written is not null)
-                {
-                    closed.Add(candidate.Key);
-                    break;
-                }
+                closed.Add(key);
             }
         }
         return closed;
     }
 
+    // The item's key when this call closed it. Null when it is not to be closed, or the close is kept for later.
+    private async Task<string?> CloseItemAsync(Guid id, string webhook, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var candidate = await CloseCandidateAsync(id, cancellationToken);
+            if (candidate is null || await heldCloses.HoldAsync(id, webhook, cancellationToken))
+            {
+                return null;
+            }
+
+            if (await TryCloseAsync(id, candidate, webhook, cancellationToken))
+            {
+                return candidate.Key;
+            }
+        }
+
+        // An agent may have taken the state on the last try: the close is kept then, or the merge would be lost.
+        if (!await heldCloses.HoldAsync(id, webhook, cancellationToken))
+        {
+            logger.LogWarning("Work item {WorkItemId} was not closed by its merged pull request: it changed on each of {Attempts} tries", id, Attempts);
+        }
+
+        return null;
+    }
+
+    // False when the item has to be looked at again: someone saved it meanwhile, or an agent has just taken its state.
+    private async Task<bool> TryCloseAsync(Guid id, CloseRow candidate, string webhook, CancellationToken cancellationToken)
+    {
+        var changes = new WorkItemChanges { State = new FieldSet<Guid>(candidate.DoneStateId) };
+        try
+        {
+            var outcome = await store.PatchAsync(id, new WorkItemPatch(candidate.Revision, changes), WriteOptions.FromWebhook(webhook), cancellationToken);
+            return outcome.Written is not null;
+        }
+        catch (ApiException refused) when (refused.Code == ApiErrorCodes.StateLocked)
+        {
+            return false;
+        }
+    }
+
     // The item's key, revision and its type's first Completed state when the close rule says to close it now; null when
     // it is already Completed or Removed, a linked pull or merge request is still open or unknown, none merged, or the
-    // type has no Completed state.
+    // type has no Completed state. The revision is read first, so a change after it makes the close stale.
     private async Task<CloseRow?> CloseCandidateAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        return await connection.QuerySingleOrDefaultAsync<CloseRow>(new CommandDefinition(
-            """
-            SELECT w.key, w.revision, done.id AS doneStateId
-            FROM work_item w
-            JOIN state s ON s.id = w.state_id
-            CROSS JOIN LATERAL (
-                SELECT d.id FROM state d
-                WHERE d.project_id = w.project_id AND d.type = w.type AND d.category = 'completed' AND d.archived_at IS NULL
-                ORDER BY d.sort_order, d.id LIMIT 1) done
-            CROSS JOIN LATERAL (
-                SELECT count(*) FILTER (WHERE ls.state IS NULL OR ls.state = 'open')::int AS pending,
-                       count(*) FILTER (WHERE ls.state = 'merged')::int AS merged
-                FROM work_item_link l LEFT JOIN link_state ls ON ls.url_key = link_url_key(l.url)
-                WHERE l.source_id = w.id AND l.link_type = 'url' AND l.archived_at IS NULL
-                  AND link_url_key(l.url) ~ '/(pull|merge_requests)/[0-9]+$') pulls
-            WHERE w.id = @id AND s.category NOT IN ('completed', 'removed') AND pulls.pending = 0 AND pulls.merged > 0
-            """,
-            new { id }, cancellationToken: cancellationToken));
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var item = await connection.QuerySingleAsync<ItemRow>(new CommandDefinition(
+            "SELECT key, revision FROM work_item WHERE id = @id", new { id }, transaction, cancellationToken: cancellationToken));
+        return await heldCloses.StillDueAsync(id, transaction, cancellationToken) is { } done ? new CloseRow(item.Key, item.Revision, done) : null;
     }
 
     private Task<bool> PatchAsync(Guid id, int revision, WorkItemChanges changes, WriteOptions options, CancellationToken cancellationToken)
@@ -201,6 +221,8 @@ public sealed class PullRequestSync(NpgsqlDataSource dataSource, IWorkItemStore 
     private sealed record ChangedItem(Guid WorkItemId, Guid ProjectId);
 
     private sealed record TicketRow(Guid Id, string Key, int Revision);
+
+    private sealed record ItemRow(string Key, int Revision);
 
     private sealed record CloseRow(string Key, int Revision, Guid DoneStateId);
 }

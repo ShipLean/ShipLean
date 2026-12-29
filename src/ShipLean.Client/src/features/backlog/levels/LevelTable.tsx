@@ -14,7 +14,7 @@ const widths: Partial<Record<LevelColumnId, string>> = {
   rank: '48px',
   key: '90px',
   parent: '190px',
-  state: '120px',
+  state: '137px',
   features: '80px',
   points: '110px',
   progress: '240px',

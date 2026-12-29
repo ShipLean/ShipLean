@@ -125,6 +125,27 @@ public class BoardSettingsApiTests : ApiFixture
     }
 
     [Test]
+    public async Task SettingsApi_WhenAnOlderClientEditsAPrompt_ShouldKeepTheFroms()
+    {
+        var board = await GetAsync(SeedIds.Boards.ShipFeatures);
+        var states = board.States.Single(s => s.Type == ShipLean.Contracts.Refs.WorkItemTypeId.Feature).States.Where(s => s.Category != ShipLean.Contracts.Refs.StateCategory.Removed).ToList();
+        StateRefJson Ref(int i) => new(states[i].Id, states[i].Name);
+        var transition = new TransitionJson("t1", ShipLean.Contracts.Refs.WorkItemTypeId.Feature, Ref(0), Ref(1), [new ActionJson("a1", "agent", "Go.", null)], [Ref(0), Ref(2)]);
+        using var first = await PutAsync(board.Id, board.Settings, board.Settings with { Transitions = [transition] });
+        var saved = (await ReadResultAsync(first)).Board.Settings;
+        var edited = saved with { Transitions = [transition with { Actions = [transition.Actions[0] with { Prompt = "Again." }] }] };
+        var body = JsonSerializer.SerializeToNode(new BoardSettingsPut(saved, edited), PersistedJson.Options)!.AsObject();
+        body["basedOn"]!["transitions"]![0]!.AsObject().Remove("froms");
+        body["settings"]!["transitions"]![0]!.AsObject().Remove("froms");
+
+        using var response = await Api.PutJsonAsync($"api/boards/{board.Id}/settings", body);
+
+        var result = (await ReadResultAsync(response)).Board.Settings.Transitions.Single();
+        result.Actions.Single().Prompt.ShouldBe("Again.");
+        result.Froms.ShouldBe([Ref(0), Ref(2)]);
+    }
+
+    [Test]
     public async Task SettingsApi_WhenOnlyThePromptOfAnInvalidTransitionIsEdited_ShouldSave()
     {
         var board = await GetAsync(SeedIds.Boards.ShipStories);

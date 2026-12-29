@@ -239,7 +239,7 @@ public class AgentContextDetailsTests : ApiFixture
 
     private async Task<XDocument> StartAndParseAsync(Npgsql.NpgsqlConnection database, Guid itemId)
     {
-        var outcome = await Starter.StartAsync(itemId, SeedIds.Users.Joel, null, null, null, CancellationToken.None);
+        var outcome = await Starter.StartAsync(itemId, SeedIds.Users.Joel, null, null, CancellationToken.None);
         outcome.SessionId.ShouldNotBeNull();
         var body = AgentDispatchArrange.BodyOf((await AgentDispatchArrange.DeliveriesAsync(database, itemId)).ShouldHaveSingleItem());
         return XDocument.Parse("<root>" + body["promptContext"]!.GetValue<string>() + "</root>");

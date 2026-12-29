@@ -19,10 +19,10 @@ internal static class BoardMappingRepair
         var boards = (await connection.QueryAsync<(Guid Id, string Level, string Settings)>(new CommandDefinition(
             "SELECT id, level, settings::text AS settings FROM board WHERE project_id = @projectId ORDER BY id FOR UPDATE",
             new { projectId }, transaction, cancellationToken: cancellationToken))).ToList();
-        var states = (await connection.QueryAsync<(Guid Id, string Type, string Name, bool Archived)>(new CommandDefinition(
-            "SELECT id, type, name, archived_at IS NOT NULL AS archived FROM state WHERE project_id = @projectId",
+        var states = (await connection.QueryAsync<(Guid Id, string Type, string Name, bool Archived, string Category)>(new CommandDefinition(
+            "SELECT id, type, name, archived_at IS NOT NULL AS archived, category FROM state WHERE project_id = @projectId",
             new { projectId }, transaction, cancellationToken: cancellationToken)))
-            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, ignoreCase: true), s.Name, s.Archived)).ToList();
+            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, ignoreCase: true), s.Name, s.Archived, Enum.Parse<StateCategory>(s.Category, ignoreCase: true))).ToList();
         var touched = new List<(Guid BoardId, IReadOnlyList<string> Sections)>();
         foreach (var (id, level, text) in boards)
         {

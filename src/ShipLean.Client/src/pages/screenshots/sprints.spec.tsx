@@ -5,6 +5,7 @@ import { pageShots } from './shoot';
 import { stubShell } from './shellStub';
 import {
   SPRINT_24,
+  lockedSprintItems,
   sprintsAtEnd,
   sprintsWithGoals,
   stubCapacity,
@@ -38,6 +39,20 @@ pageShots([
     },
     ready: async (page) => {
       await expect(page.getByTestId(ids.storyRow).first()).toBeVisible();
+      await expect(page.getByTestId(ids.burndownPoint).first()).toBeVisible();
+      await expect(page.getByTestId(ids.railPerson).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'sprint-backlog-locked',
+    route: `/p/SHIP/sprints/${SPRINT_24}/backlog`,
+    shell: true,
+    arrange: async (page) => {
+      await stubShell(page, { sprints: sprintsWithGoals });
+      await stubSprintBacklog(page, lockedSprintItems);
+    },
+    ready: async (page) => {
+      await expect(page.getByTestId(componentTestIds.stateLockIcon)).toHaveCount(2);
       await expect(page.getByTestId(ids.burndownPoint).first()).toBeVisible();
       await expect(page.getByTestId(ids.railPerson).first()).toBeVisible();
     },

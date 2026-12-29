@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { api, ApiRequestError } from '@shiplean/core/api/client';
+import { api, ApiRequestError, isStateLocked } from '@shiplean/core/api/client';
 import type { BoardViewDto } from '@shiplean/core/api/views';
 import { conflictOf, type WriteResult } from '@shiplean/core/api/workItems';
 import { showToast } from '../../../components/toastStore';
 import type { Level } from '../../../routes';
+import { useLockedToast } from '../../agentPanel/useLockedToast';
 import { boardRootKey, type BoardMoveRequest } from '../boardApi';
 import { applyMove, locate, withRevision, type DropTarget } from './applyMove';
 import { moveSettled, moveStarted } from './pendingMoves';
@@ -20,6 +21,13 @@ export interface Sent {
 }
 
 const PULLED = 'pulled';
+
+/** The card and its lock, when the lock keeps it out of that column. Within its own column it still moves. */
+export function lockedOut(view: BoardViewDto, itemId: string, columnId: string) {
+  const at = locate(view, itemId);
+  const lock = at?.card.stateLock;
+  return at && lock && at.columnId !== columnId ? { card: at.card, lock } : null;
+}
 
 // The revision the cards of the board hold now: a move waiting behind another reads it after that one landed.
 function revisionOf(queryClient: QueryClient, root: readonly unknown[], itemId: string) {
@@ -64,6 +72,7 @@ function startingPlaces(queryClient: QueryClient, root: readonly unknown[], item
  */
 export function useBoardMove(projectId: string, boardId: string, level: Level) {
   const queryClient = useQueryClient();
+  const lockedToast = useLockedToast();
   const root = boardRootKey(projectId, boardId);
   const mutation = useMutation({
     mutationKey: ['board-move', boardId],
@@ -105,6 +114,11 @@ export function useBoardMove(projectId: string, boardId: string, level: Level) {
         queryClient.setQueryData<BoardViewDto>(queryKey, (view) =>
           view ? applyMove(view, body.itemId, place) : view,
         );
+      // The page had not heard of the lock yet: the server's words say who holds the state.
+      if (isStateLocked(error) && error instanceof Error) {
+        lockedToast(key, error.message);
+        return;
+      }
       showToast(
         conflictOf(error)
           ? `${key} was changed by someone else, so it went back.`

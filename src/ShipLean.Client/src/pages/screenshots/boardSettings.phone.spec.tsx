@@ -2,6 +2,10 @@ import { expect } from '@playwright/experimental-ct-react';
 import type { Locator } from 'playwright';
 import type { SwimlaneJson } from '@shiplean/core/api/persisted';
 import { stubBoard } from '../../features/board/ct/stubApi';
+import {
+  projectSettings,
+  severalFroms,
+} from '../../features/boardSettings/ct/boardSettingsFixtures';
 import { boardSettingsTestIds as ids } from '../../features/boardSettings/testIds';
 import { settingsDialogTestIds } from '../../features/settingsDialog/testIds';
 import { touchTestIds } from '../../touch/testIds';
@@ -12,6 +16,37 @@ import type { Page } from './shoot';
 
 // Stories board settings full screen on a phone (SHIP-732; phone design settings-board-styles*, SHIP-1809 P9). Regenerate
 // with scripts/update-page-shots.sh src/pages/screenshots/boardSettings.phone.spec.tsx.
+
+// A Stories board whose one automation starts from New and from a bug state that has since been removed.
+function severalFromsSettings() {
+  const story = [
+    { id: 'st-new', name: 'New', category: 'proposed' },
+    { id: 'st-active', name: 'Active', category: 'inProgress' },
+    { id: 'st-review', name: 'Review', category: 'resolved' },
+    { id: 'st-closed', name: 'Closed', category: 'completed' },
+  ] as const;
+  const bug = [
+    { id: 'bg-new', name: 'New', category: 'proposed' },
+    { id: 'bg-active', name: 'Active', category: 'inProgress' },
+  ] as const;
+  const bugTransition = severalFroms(
+    't1',
+    [bug[0], { id: 'bg-triaged', name: 'Triaged' }],
+    bug[1],
+    'Reproduce the bug.',
+  );
+  return {
+    ...storiesSettings(),
+    states: [
+      { type: 'story' as const, states: [...story] },
+      { type: 'bug' as const, states: [...bug] },
+    ],
+    settings: {
+      ...storiesSettings().settings,
+      transitions: [{ ...bugTransition, type: 'bug' as const }],
+    },
+  };
+}
 
 async function arrange(page: Page) {
   await stubShell(page);
@@ -147,4 +182,29 @@ phonePageShots([
   pane('board-settings-automations', 'automations', (page) =>
     expect(page.getByTestId(ids.automationsPane)).toBeVisible(),
   ),
+  // Several From states: the sheet that chooses them, over a transition one of whose states was removed.
+  {
+    ...pane('lock-phonefroms', 'automations', (page) =>
+      expect(page.getByTestId(ids.transitionRow)).toHaveCount(1),
+    ),
+    arrange: async (page: Page) => {
+      await arrange(page);
+      await page.route(`**/api/projects/p1/settings`, (route) =>
+        route.fulfill({ json: projectSettings }),
+      );
+      await page.route(`**/api/boards/${BOARD_ID}/settings`, (route) =>
+        route.fulfill({ json: severalFromsSettings() }),
+      );
+    },
+    act: async (page: Page) => {
+      await page.getByTestId(ids.transitionAddTo).selectOption({ label: 'Active' });
+      await page.getByTestId(ids.transitionAddFrom).tap();
+      const sheet = page.getByTestId(touchTestIds.sheet);
+      for (const name of [/^New/, /^Review/]) {
+        const option = sheet.getByTestId(ids.transitionFromOption).filter({ hasText: name });
+        await option.tap();
+        await expect(option.getByRole('checkbox')).toBeChecked();
+      }
+    },
+  },
 ]);

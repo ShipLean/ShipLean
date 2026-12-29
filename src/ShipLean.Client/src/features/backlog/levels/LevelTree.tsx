@@ -15,7 +15,7 @@ import { TouchLevelRow } from './TouchLevelRow';
 const HIDDEN_IN_TREE: readonly LevelColumnId[] = ['rank', 'parent'];
 const widths: Partial<Record<LevelColumnId, string>> = {
   key: '90px',
-  state: '120px',
+  state: '137px',
   points: '110px',
   progress: '240px',
 };
