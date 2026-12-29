@@ -69,21 +69,18 @@ test('the Backlog section counts rows with no sprint as already there', () => {
 const tokenRow = (key: string, own: number, over: Partial<BacklogRowDto> = {}) =>
   withTokens(itemRow({ key, ...over }), { ...TOKEN_SAMPLES.own, own, left: own });
 const story = tokenRow('SHIP-1', 120_000);
-const bug = tokenRow('SHIP-2', 30_000, {
-  parent: { id: story.id, key: story.key, type: story.type!, title: story.title },
-});
 
 test('in tokens it says what moves, with no limit', () => {
-  const sum = sprintSum(section(), [story, bug, tokenRow('SHIP-3', 60_000)], velocity(20));
+  const sum = sprintSum(section(), [story, tokenRow('SHIP-3', 60_000)], velocity(20));
 
-  expect(sum.text).toBe('3 items · 180k');
+  expect(sum.text).toBe('2 items · 180k');
   expect([sum.of, sum.over]).toEqual([null, false]);
 });
 
 test('in tokens a sum counts where there is no estimate of its own', () => {
   const sum = withTokens(itemRow({ key: 'SHIP-4' }), TOKEN_SAMPLES.sumOnly);
 
-  expect(sprintSum(section(), [sum], null).text).toBe('1 item · 590k');
+  expect(sprintSum(section(), [sum], null).text).toBe('1 item · 590k +1?');
 });
 
 test('in tokens rows already in the sprint are not moved', () => {
@@ -97,4 +94,5 @@ test('in tokens rows with no estimate at all are unknown, not 0', () => {
   const none = withTokens(itemRow({ key: 'SHIP-6' }), TOKEN_SAMPLES.none);
 
   expect(sprintSum(section(), [none], null).text).toBe('1 item · ?');
+  expect(sprintSum(section(), [none, story], null).text).toBe('2 items · 120k +1?');
 });

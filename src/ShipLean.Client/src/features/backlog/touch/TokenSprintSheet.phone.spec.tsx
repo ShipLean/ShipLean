@@ -24,7 +24,7 @@ const ROWS = [
 async function stub(page: Page) {
   const capacity: string[] = [];
   page.on('request', (request) => {
-    if (/capacity|velocity=/i.test(request.url())) capacity.push(request.url());
+    if (/capacity|velocity/i.test(request.url())) capacity.push(request.url());
   });
   await stubBacklog(page, backlogView(ROWS), { sprints: planningSprints() });
   const project = { ...PROJECT, estimateUnit: 'tokens' };
@@ -88,7 +88,7 @@ test('TokenBulkSprintSheet_ShouldShowWhatMoves', async ({ mount, page }) => {
 
   await expect(page.getByTestId(ids.bulkMoveSprint).first()).toBeVisible();
   await expect(page.getByTestId(ids.bulkSum)).toHaveCount(0);
-  await expect(sheet(page)).toContainText('3 items · 180k');
+  await expect(sheet(page)).toContainText('3 items · 180k +1?');
   await expect(sheet(page)).toContainText('SHIP-3 has no estimate, so it adds 0.');
   await expectNoCapacity(page);
   expect(capacity).toEqual([]);

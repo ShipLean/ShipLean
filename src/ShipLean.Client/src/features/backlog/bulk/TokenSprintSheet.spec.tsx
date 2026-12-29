@@ -20,7 +20,7 @@ async function selectAll(
 ) {
   const capacity: string[] = [];
   page.on('request', (request) => {
-    if (/capacity|velocity=/i.test(request.url())) capacity.push(request.url());
+    if (/capacity|velocity/i.test(request.url())) capacity.push(request.url());
   });
   await stubBacklog(page, backlogView(ROWS), { sprints: planningSprints() });
   const project = { ...PROJECT, estimateUnit: 'tokens' };

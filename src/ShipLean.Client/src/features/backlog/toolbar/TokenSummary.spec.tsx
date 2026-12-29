@@ -12,11 +12,7 @@ const route = { hooksConfig: { route: '/p/SHIP/backlogs/stories' } };
 const left = (key: string, tokens: number) =>
   withTokens(itemRow({ key }), { ...TOKEN_SAMPLES.own, own: tokens, left: tokens });
 const STORY = left('SHIP-1', 200_000);
-const BUG = {
-  ...left('SHIP-2', 30_000),
-  parent: { id: STORY.id, key: STORY.key, type: STORY.type!, title: STORY.title },
-};
-const ROWS = [STORY, BUG, left('SHIP-3', 105_000)];
+const ROWS = [STORY, left('SHIP-2', 30_000), left('SHIP-3', 105_000)];
 
 async function open(
   mount: (node: React.JSX.Element, options?: object) => Promise<unknown>,
@@ -36,7 +32,7 @@ for (const width of [390, 320]) {
 
     const summary = page.getByTestId(ids.summary);
     await expect(summary).toContainText('3 items');
-    await expect(summary).toContainText('305k tokens left');
+    await expect(summary).toContainText('335k tokens left');
     await expect(summary).not.toContainText('pts');
   });
 }

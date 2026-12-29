@@ -18,30 +18,29 @@ export interface SprintSum {
   text: string;
 }
 
-/**
- * The rows that are not under another of these rows: that row's tokens already hold theirs, so a bug listed with its
- * story is not added twice.
- */
-export function outermost(rows: readonly BacklogRowDto[]): BacklogRowDto[] {
-  const ids = new Set(rows.map((row) => row.id));
-  return rows.filter((row) => row.parent === null || !ids.has(row.parent.id));
-}
-
 const estimateOf = (row: BacklogRowDto) => row.tokens?.own ?? row.tokens?.childSum ?? null;
 
-// The estimate of the rows together, null when none of them has one.
+// The estimate of the rows together, null when none of them has one. A row here is a story, a bug or an action item, and
+// never the parent of another.
 function tokensOf(rows: readonly BacklogRowDto[]): number | null {
-  const estimates = outermost(rows)
-    .map(estimateOf)
-    .filter((estimate) => estimate !== null);
+  const estimates = rows.map(estimateOf).filter((estimate) => estimate !== null);
   return estimates.length === 0 ? null : estimates.reduce((sum, estimate) => sum + estimate, 0);
 }
 
-/** What is being moved in a token project: "3 items · 180k", "1 item · ?" when nothing of it is estimated. */
+// What the total leaves out, counted as the server counts it: what is missing under a row with no estimate of its own, or
+// the row itself when there is nothing under it.
+function missingIn({ tokens }: BacklogRowDto): number {
+  if (tokens == null || tokens.own !== null) return 0;
+  return tokens.childSum === null && tokens.unestimated === 0 ? 1 : tokens.unestimated;
+}
+
+/** What is being moved in a token project: "3 items · 180k", with "+1?" for what is missing, or "1 item · ?". */
 export function movedText(rows: readonly BacklogRowDto[]): string {
-  const total = tokensOf(rows);
   const items = `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`;
-  return `${items} · ${total === null ? '?' : formatTokens(total)}`;
+  const total = tokensOf(rows);
+  if (total === null) return `${items} · ?`;
+  const missing = rows.reduce((sum, row) => sum + missingIn(row), 0);
+  return `${items} · ${formatTokens(total)}${missing > 0 ? ` +${missing}?` : ''}`;
 }
 
 /** What a sprint section would hold after `rows` join it. */

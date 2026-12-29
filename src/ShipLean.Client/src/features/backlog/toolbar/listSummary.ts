@@ -1,7 +1,6 @@
 import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
 import { formatTokens } from '@shiplean/core/tokens';
-import { outermost } from '../bulk/sprintSum';
 
 /** The touch list's summary line: what the list holds on the left, what it leaves out (or how much a filter hides) on the right. */
 export interface BacklogSummary {
@@ -22,9 +21,9 @@ function openPoints(items: readonly BacklogRowDto[]): string {
   return `${open} pts open`;
 }
 
-// The server says what each row has left; a row listed under another of them is already in that one's.
+// What the server says each row has left. A row here is never the parent of another.
 function tokensLeft(items: readonly BacklogRowDto[]): string {
-  const left = outermost(items).reduce((sum, row) => sum + (row.tokens?.left ?? 0), 0);
+  const left = items.reduce((sum, row) => sum + (row.tokens?.left ?? 0), 0);
   return `${formatTokens(left)} tokens left`;
 }
 
@@ -46,7 +45,8 @@ export function summarise(
   },
 ): BacklogSummary {
   const items = rows.filter((row) => row.kind === 'item');
-  const inTokens = options.unit === 'tokens' || items.some((row) => row.tokens != null);
+  const inTokens =
+    items.length === 0 ? options.unit === 'tokens' : items.some((row) => row.tokens != null);
   const detail = inTokens ? tokensLeft(items) : openPoints(items);
   let note = options.includeCompleted ? '' : 'Completed hidden';
   if (options.narrowed && options.whole !== undefined && items.length !== options.whole)
