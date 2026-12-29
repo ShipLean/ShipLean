@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.AgentDispatch.Automations;
@@ -84,6 +83,15 @@ public class AutomationRunTablesTests
     }
 
     [Test]
+    public async Task Held_WhenRunningWithoutASession_ShouldNotHold()
+    {
+        await using var connection = await _database.OpenAsync();
+        var run = await new AutomationRunRows(await ItemAsync(connection)).WithStatus("running").WithClaimedAt(Now).InsertAsync(connection);
+
+        (await HeldAsync(connection, run)).ShouldBeFalse();
+    }
+
+    [Test]
     public async Task Held_WhenStopWasRequested_ShouldNotHold()
     {
         await using var connection = await _database.OpenAsync();
@@ -133,8 +141,8 @@ public class AutomationRunTablesTests
         await using var connection = await _database.OpenAsync();
         var run = await new AutomationRunRows(await ItemAsync(connection)).WithClosing("named", "Review").InsertAsync(connection);
 
-        var first = await InTransactionAsync(connection, t => Writes.EndAsync(t, run, AutomationEndReason.UnknownState, Now, null, null, AgentStartBlock.AtCapacity));
-        var second = await InTransactionAsync(connection, t => Writes.EndAsync(t, run, AutomationEndReason.Failed, Now.AddMinutes(1), null, null, null));
+        var first = await InTransactionAsync(connection, t => AutomationRunWrites.EndAsync(t, run, AutomationEndReason.UnknownState, Now, null, null, AgentStartBlock.AtCapacity));
+        var second = await InTransactionAsync(connection, t => AutomationRunWrites.EndAsync(t, run, AutomationEndReason.Failed, Now.AddMinutes(1), null, null, null));
 
         (first, second).ShouldBe((true, false));
         (await RowAsync(connection, run)).ShouldBe(new RunRow("ended", "starting", "unknownState", "atCapacity", "named", "Review", null, Now.UtcDateTime));
@@ -147,8 +155,8 @@ public class AutomationRunTablesTests
         var (running, _, _) = await RunningAsync(connection, "working");
         var claimed = await new AutomationRunRows(await ItemAsync(connection)).InsertAsync(connection);
 
-        var left = await InTransactionAsync(connection, t => Writes.EndClaimedAsync(t, running, AgentStartBlock.LiveSession, Now));
-        var ended = await InTransactionAsync(connection, t => Writes.EndClaimedAsync(t, claimed, AgentStartBlock.LiveSession, Now));
+        var left = await InTransactionAsync(connection, t => AutomationRunWrites.EndClaimedAsync(t, running, AgentStartBlock.LiveSession, Now));
+        var ended = await InTransactionAsync(connection, t => AutomationRunWrites.EndClaimedAsync(t, claimed, AgentStartBlock.LiveSession, Now));
 
         (left, ended).ShouldBe((false, true));
         (await RowAsync(connection, running)).Status.ShouldBe("running");
@@ -164,8 +172,8 @@ public class AutomationRunTablesTests
         var claimed = await new AutomationRunRows(item).InsertAsync(connection);
         var ended = await new AutomationRunRows(await ItemAsync(connection)).Ended().InsertAsync(connection);
 
-        var started = await InTransactionAsync(connection, t => Writes.MarkRunningAsync(t, claimed, session));
-        var late = await InTransactionAsync(connection, t => Writes.MarkRunningAsync(t, ended, session));
+        var started = await InTransactionAsync(connection, t => AutomationRunWrites.MarkRunningAsync(t, claimed, session));
+        var late = await InTransactionAsync(connection, t => AutomationRunWrites.MarkRunningAsync(t, ended, session));
 
         (started, late).ShouldBe((true, false));
         (await connection.ExecuteScalarAsync<Guid?>("SELECT session_id FROM automation_run WHERE id = @claimed", new { claimed })).ShouldBe(session);
@@ -183,8 +191,8 @@ public class AutomationRunTablesTests
 
         await InTransactionAsync(connection, async t =>
         {
-            await Writes.MarkSettlingAsync(t, session, closing, Now);
-            await Writes.MarkSettlingAsync(t, session, closing, Now.AddMinutes(1));
+            await AutomationRunWrites.MarkSettlingAsync(t, session, closing, Now);
+            await AutomationRunWrites.MarkSettlingAsync(t, session, closing, Now.AddMinutes(1));
             return true;
         });
 
@@ -201,7 +209,7 @@ public class AutomationRunTablesTests
 
         await InTransactionAsync(connection, async t =>
         {
-            await Writes.MarkSettlingAsync(t, session, new ClosingState(ClosingStateKind.Named, "Review", "Done."), Now.AddMinutes(1));
+            await AutomationRunWrites.MarkSettlingAsync(t, session, new ClosingState(ClosingStateKind.Named, "Review", "Done."), Now.AddMinutes(1));
             return true;
         });
 
@@ -215,8 +223,8 @@ public class AutomationRunTablesTests
         await using var connection = await _database.OpenAsync();
         var (run, session, item) = await RunningAsync(connection, state);
 
-        var first = await Writes.MovePhaseAsync(connection, session);
-        var second = await Writes.MovePhaseAsync(connection, session);
+        var first = await AutomationRunWrites.MovePhaseAsync(connection, session);
+        var second = await AutomationRunWrites.MovePhaseAsync(connection, session);
 
         (first, second).ShouldBe((item, null));
         (await RowAsync(connection, run)).Phase.ShouldBe(phase);
@@ -230,10 +238,39 @@ public class AutomationRunTablesTests
         var session = await SessionAsync(connection, item, "working");
         var run = await new AutomationRunRows(item).WithSession(session).WithStatus("settling").WithPhase("finishing").WithSettlingAt(Now).InsertAsync(connection);
 
-        var moved = await Writes.MovePhaseAsync(connection, session);
+        var moved = await AutomationRunWrites.MovePhaseAsync(connection, session);
 
         moved.ShouldBeNull();
         (await RowAsync(connection, run)).Phase.ShouldBe("finishing");
+    }
+
+    [Test]
+    public async Task MovePhase_WhenTheSessionStateIsNotYetCommitted_ShouldWaitAndUseTheCommittedState()
+    {
+        await using var connection = await _database.OpenAsync();
+        var (run, session, item) = await RunningAsync(connection, "working");
+        await using var writer = await _database.OpenAsync();
+        await using var change = await writer.BeginTransactionAsync();
+        await writer.ExecuteAsync("UPDATE agent_session SET state = 'inputRequired' WHERE id = @session", new { session }, change);
+
+        var moving = AutomationRunWrites.MovePhaseAsync(connection, session);
+        await WaitUntilBlockedByAsync(writer.ProcessID, moving);
+        await change.CommitAsync();
+
+        (await moving).ShouldBe(item);
+        (await RowAsync(connection, run)).Phase.ShouldBe("waiting");
+    }
+
+    // Polls pg_stat_activity (a round trip each, no sleep) until a backend waits on a lock that blocker holds.
+    private async Task WaitUntilBlockedByAsync(int blocker, Task paused)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var probe = await _database.OpenAsync();
+        while (!await probe.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @blocker = ANY(pg_blocking_pids(pid)))", new { blocker }, cancellationToken: timeout.Token)))
+        {
+            paused.IsCompleted.ShouldBeFalse("the phase moved without waiting for the session's state change");
+        }
     }
 
     private static Task<Guid> ItemAsync(NpgsqlConnection connection) => new WorkItemBuilder(SeedIds.Projects.Ship).InsertAsync(connection);
@@ -272,28 +309,4 @@ public class AutomationRunTablesTests
             new { run });
 
     private sealed record RunRow(string Status, string Phase, string? EndReason, string? Block, string? ClosingKind, string? NextStateText, DateTime? SettlingAt, DateTime? EndedAt);
-
-    // AutomationRunWrites is internal to the application, so the tests bind to its methods by name. A changed signature fails here.
-    private static class Writes
-    {
-        public static readonly Func<DbTransaction, Guid, AutomationEndReason, DateTimeOffset, string?, Guid?, AgentStartBlock?, Task<bool>> EndAsync =
-            Bind<Func<DbTransaction, Guid, AutomationEndReason, DateTimeOffset, string?, Guid?, AgentStartBlock?, Task<bool>>>(nameof(EndAsync));
-
-        public static readonly Func<DbTransaction, Guid, AgentStartBlock?, DateTimeOffset, Task<bool>> EndClaimedAsync =
-            Bind<Func<DbTransaction, Guid, AgentStartBlock?, DateTimeOffset, Task<bool>>>(nameof(EndClaimedAsync));
-
-        public static readonly Func<DbTransaction, Guid, Guid, Task<bool>> MarkRunningAsync = Bind<Func<DbTransaction, Guid, Guid, Task<bool>>>(nameof(MarkRunningAsync));
-
-        public static readonly Func<DbTransaction, Guid, ClosingState, DateTimeOffset, Task> MarkSettlingAsync =
-            Bind<Func<DbTransaction, Guid, ClosingState, DateTimeOffset, Task>>(nameof(MarkSettlingAsync));
-
-        public static readonly Func<DbConnection, Guid, Task<Guid?>> MovePhaseAsync = Bind<Func<DbConnection, Guid, Task<Guid?>>>(nameof(MovePhaseAsync));
-
-        private static TMethod Bind<TMethod>(string method)
-            where TMethod : Delegate
-            => typeof(AutomationRunSql).Assembly
-                .GetType("ShipLean.Application.Features.AgentDispatch.Automations.AutomationRunWrites", throwOnError: true)!
-                .GetMethod(method)!
-                .CreateDelegate<TMethod>();
-    }
 }
