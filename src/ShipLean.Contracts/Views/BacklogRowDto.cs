@@ -12,6 +12,7 @@ namespace ShipLean.Contracts.Views;
 // The sprint counts on Rollups (InCurrentSprint, InOtherSprint) come from the tree roll-up; the NoParentGroup rows, counted in C#
 // from the rows they head, send 0 and 0. Health is a Feature row's (null elsewhere); NeedsYou is null when nothing waits on the caller;
 // BlockedBy holds the keys of open blocked-by links, [] when none. StateLock is set while a board automation holds the row's state.
+// It is null on a Group or NoParentGroup row, which only shows the state.
 public sealed record BacklogRowDto(
     BacklogRowKind Kind,
     Guid Id,
