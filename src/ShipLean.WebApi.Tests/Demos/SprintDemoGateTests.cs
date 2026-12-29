@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using ShipLean.Application.Features.Demos.Runs;
 using ShipLean.Contracts.Demos;
+using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Hosting;
@@ -110,11 +111,102 @@ public class SprintDemoGateTests : McpFixture
         (await IsReadyAsync(sprintId)).ShouldBeFalse();
     }
 
+    private static Task AddMemberAsync(NpgsqlConnection database, Guid projectId, Guid userId)
+        => database.ExecuteAsync(
+            """
+            INSERT INTO project_member (id, project_id, user_id, role, created_at, updated_at)
+            SELECT @id, project_id, @userId, role, now(), now() FROM project_member WHERE project_id = @projectId AND user_id = @admin
+            """,
+            new { id = Guid.NewGuid(), projectId, userId, admin = SeedIds.Users.Joel });
+
+    [Test]
+    public async Task Release_WhenTheRequesterLeftTheProject_ShouldStartNothingAndSaySo()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId) = await WaitingDemoAsync(database);
+        await AddMemberAsync(database, projectId, SeedIds.Users.Kai);
+        await database.ExecuteAsync("UPDATE project_member SET archived_at = now() WHERE project_id = @projectId AND user_id = @by", new { projectId, by = SeedIds.Users.Kai });
+        await database.ExecuteAsync("UPDATE sprint SET demo_requested_by = @by WHERE id = @sprintId", new { by = SeedIds.Users.Kai, sprintId });
+        await SaveAnalysisAsync(database, projectId, sprintId);
+
+        await ReleaseAsync(projectId, sprintId);
+
+        (await StateAsync(database, sprintId)).ShouldBe((false, SprintDemoGate.RequesterLeftMessage));
+        (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldBeNull();
+        (await SessionsInProjectAsync(database, projectId)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Release_WhenTheAnalysisIsFromBeforeTheClose_ShouldKeepWaiting()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId) = await WaitingDemoAsync(database);
+        var closedAt = TimeProvider.System.GetUtcNow().AddDays(-1);
+        await database.ExecuteAsync("UPDATE sprint SET closed_at = @closedAt WHERE id = @sprintId", new { closedAt, sprintId });
+        await SavedAnalysis.InsertAsync(database, projectId, sprintId, SeedIds.Users.Joel, closedAt.AddHours(-1));
+
+        await ReleaseAsync(projectId, sprintId);
+
+        (await StateAsync(database, sprintId)).ShouldBe((true, SprintDemoGate.WaitingMessage));
+        (await SessionsInProjectAsync(database, projectId)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Release_WhenTheAgentIsDisconnected_ShouldStartNothingAndSaySo()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId) = await WaitingDemoAsync(database);
+        await database.ExecuteAsync("UPDATE project SET agent_connection_id = NULL WHERE id = @projectId", new { projectId });
+        await SaveAnalysisAsync(database, projectId, sprintId);
+
+        await ReleaseAsync(projectId, sprintId);
+
+        var state = await StateAsync(database, sprintId);
+        state.Waits.ShouldBeFalse();
+        state.Message.ShouldNotBeNull().ShouldContain("agent connection");
+        (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldBeNull();
+    }
+
+    // The other start is one that won while this release was on its way: its session is live and the release is refused.
+    [Test]
+    public async Task Release_WhenRefusedWhileTheDemoHasALiveSession_ShouldStoreNoMessage()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId) = await WaitingDemoAsync(database);
+        await SaveAnalysisAsync(database, projectId, sprintId);
+        await ReleaseAsync(projectId, sprintId);
+        await database.ExecuteAsync("UPDATE sprint SET demo_waits_for_analysis = true WHERE id = @sprintId", new { sprintId });
+        await database.ExecuteAsync("UPDATE project SET agent_connection_id = NULL WHERE id = @projectId", new { projectId });
+
+        await ReleaseAsync(projectId, sprintId);
+
+        (await StateAsync(database, sprintId)).ShouldBe((false, null));
+        (await SessionsInProjectAsync(database, projectId)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Hold_WhenTheRequestIsAbortedAfterTheFlag_ShouldStillRelease()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, sprintId, _) = await DemoRunCalls.ArrangeAsync(database, Api);
+        using var request = new CancellationTokenSource();
+        using var scope = Host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+
+        await SprintDemoGate.HoldAsync(
+            services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<ISprintDemoGate>(), services.GetRequiredService<IProjectEvents>(),
+            new AbortsTheRequest(request), TimeProvider.System, new SprintDemoGate.Held(project.Id, sprintId, SeedIds.Users.Joel), request.Token);
+
+        request.IsCancellationRequested.ShouldBeTrue();
+        (await SessionsInProjectAsync(database, project.Id)).ShouldBe(1);
+    }
+
     [Test]
     public async Task Release_WhenADemoWaits_ShouldStartItAsTheRequester()
     {
         await using var database = await OpenDatabaseAsync();
         var (projectId, sprintId) = await WaitingDemoAsync(database);
+        await AddMemberAsync(database, projectId, SeedIds.Users.Kai);
         await database.ExecuteAsync("UPDATE sprint SET demo_requested_by = @by WHERE id = @sprintId", new { by = SeedIds.Users.Kai, sprintId });
         await SaveAnalysisAsync(database, projectId, sprintId);
 
@@ -202,6 +294,12 @@ public class SprintDemoGateTests : McpFixture
 
         again.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, await again.Content.ReadAsStringAsync());
         HeldEventsOf(projectId).ShouldHaveSingleItem();
+    }
+
+    // The hold counts itself right after the flag is set, so this aborts the request at that point.
+    private sealed class AbortsTheRequest(CancellationTokenSource request) : IUsageEvents
+    {
+        public void Track(UsageEvent usageEvent) => request.Cancel();
     }
 
     // What the analysis writer does, run just around the Nth readiness check of a hold.

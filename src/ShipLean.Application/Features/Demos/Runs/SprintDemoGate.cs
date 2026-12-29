@@ -17,14 +17,18 @@ public sealed class SprintDemoGate(
     IProjectEvents events,
     ILogger<SprintDemoGate> logger) : ISprintDemoGate
 {
-    public const string WaitingMessage = "Waiting for this sprint's retro analysis. The demo starts when the analysis is saved.";
+    public const string WaitingMessage = "Waiting for this sprint's retro analysis. Ask an agent to run it; the demo starts by itself when the analysis is saved.";
+    public const string RequesterLeftMessage = "The person who asked for this demo is no longer in the project. Press Create demo to ask again.";
 
-    private const string Ready =
+    // An analysis of the sprint s, saved since it was closed.
+    private const string HasAnalysis =
         """
-        SELECT EXISTS (
-            SELECT 1 FROM sprint s JOIN retro_analysis a ON a.sprint_id = s.id
-            WHERE s.id = @sprintId AND a.scope_kind = 'sprint' AND a.archived_at IS NULL AND (s.closed_at IS NULL OR a.created_at >= s.closed_at))
+        EXISTS (
+            SELECT 1 FROM retro_analysis a
+            WHERE a.sprint_id = s.id AND a.scope_kind = 'sprint' AND a.archived_at IS NULL AND (s.closed_at IS NULL OR a.created_at >= s.closed_at))
         """;
+
+    private const string Ready = "SELECT EXISTS (SELECT 1 FROM sprint s WHERE s.id = @sprintId AND " + HasAnalysis + ")";
 
     // A button's hold records its request in the same write; the automatic run has recorded its own already. Returns whether the demo waited before.
     private const string Hold =
@@ -38,12 +42,22 @@ public sealed class SprintDemoGate(
         RETURNING before.waited
         """;
 
+    // Ready is part of the claim: a release for an analysis from before the close leaves the demo waiting.
     private const string Claim =
         """
-        UPDATE sprint SET demo_waits_for_analysis = false, demo_blocked_message = NULL
-        WHERE id = @sprintId AND project_id = @projectId AND archived_at IS NULL AND demo_waits_for_analysis
-        RETURNING name, demo_requested_by AS userId, demo_requested_via AS via
-        """;
+        UPDATE sprint s SET demo_waits_for_analysis = false, demo_blocked_message = NULL
+        WHERE s.id = @sprintId AND s.project_id = @projectId AND s.archived_at IS NULL AND s.demo_waits_for_analysis AND
+        """ + " " + HasAnalysis + " RETURNING s.name, s.demo_requested_by AS userId, s.demo_requested_via AS via";
+
+    private const string Member = "SELECT EXISTS (SELECT 1 FROM project_member WHERE project_id = @projectId AND user_id = @userId AND archived_at IS NULL)";
+
+    // A refusal is not stored over a demo that another start is already making.
+    private const string Refuse =
+        """
+        UPDATE sprint s SET demo_blocked_message = @message
+        WHERE s.id = @sprintId AND NOT EXISTS (
+            SELECT 1 FROM agent_session a WHERE a.work_item_id = s.demo_work_item_id AND a.mode <> 'design' AND a.state IN
+        """ + " " + AgentSessionLiveStates.Sql + ")";
 
     public async Task<bool> IsReadyAsync(Guid sprintId, CancellationToken cancellationToken)
     {
@@ -92,9 +106,10 @@ public sealed class SprintDemoGate(
         }
 
         await events.PublishAsync(new SprintDemoChanged(held.ProjectId, held.SprintId));
-        if (await gate.IsReadyAsync(held.SprintId, cancellationToken))
+        // The flag is committed: an aborted request must not leave a demo that nothing releases.
+        if (await gate.IsReadyAsync(held.SprintId, CancellationToken.None))
         {
-            await gate.ReleaseAsync(held.ProjectId, held.SprintId, cancellationToken);
+            await gate.ReleaseAsync(held.ProjectId, held.SprintId, CancellationToken.None);
         }
     }
 
@@ -104,11 +119,10 @@ public sealed class SprintDemoGate(
         try
         {
             await events.PublishAsync(new SprintDemoChanged(projectId, sprintId));
-            var (message, baseUrl) = await SprintDemoAutomaticRun.CheckAsync(dataSource, sessions, projectId, cancellationToken);
-            message ??= await SprintDemoAutomaticRun.StartSessionAsync(starter, projectId, sprintId, (claimed.Name, claimed.UserId, claimed.Via), baseUrl, cancellationToken);
+            var message = await TryStartAsync(projectId, sprintId, claimed, cancellationToken);
             if (message is not null)
             {
-                await SprintDemoAutomaticRun.StoreMessageAsync(dataSource, events, projectId, sprintId, message, cancellationToken);
+                await RefuseAsync(projectId, sprintId, message, cancellationToken);
             }
         }
         catch (Exception failed)
@@ -116,6 +130,32 @@ public sealed class SprintDemoGate(
             logger.LogError(failed, "The waiting demo of sprint {SprintId} could not be started", sprintId);
             await SprintDemoAutomaticRun.StoreMessageAsync(dataSource, events, projectId, sprintId, SprintDemoAutomaticRun.FailedMessage, CancellationToken.None);
         }
+    }
+
+    // The message that says why nothing started, or null. The wait has no limit, so the requester may have left the project.
+    private async Task<string?> TryStartAsync(Guid projectId, Guid sprintId, Claimed claimed, CancellationToken cancellationToken)
+    {
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
+        {
+            if (!await connection.ExecuteScalarAsync<bool>(new CommandDefinition(Member, new { projectId, userId = claimed.UserId }, cancellationToken: cancellationToken)))
+            {
+                return RequesterLeftMessage;
+            }
+        }
+
+        var (message, baseUrl) = await SprintDemoAutomaticRun.CheckAsync(dataSource, sessions, projectId, cancellationToken);
+        return message
+            ?? await SprintDemoAutomaticRun.StartSessionAsync(starter, projectId, sprintId, (claimed.Name, claimed.UserId, claimed.Via), baseUrl, cancellationToken);
+    }
+
+    private async Task RefuseAsync(Guid projectId, Guid sprintId, string message, CancellationToken cancellationToken)
+    {
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
+        {
+            await connection.ExecuteAsync(new CommandDefinition(Refuse, new { message, sprintId }, cancellationToken: cancellationToken));
+        }
+
+        await events.PublishAsync(new SprintDemoChanged(projectId, sprintId));
     }
 
     // ButtonUserId is set when the button asked: its request is recorded with the hold.
