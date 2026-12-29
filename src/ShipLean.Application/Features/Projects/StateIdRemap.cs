@@ -9,7 +9,7 @@ namespace ShipLean.Application.Features.Projects;
 // are dropped (criteria validation checks only value types, so a rule can name a deleted state); Sprint and WorkItem clauses
 // point at the source's own sprints and items, so they are dropped. A clause left with nothing to match is dropped, and a
 // lane or style rule whose clauses all went is dropped too, since an empty "all" would match every card. A transition's
-// state refs are remapped the same way, and one naming a state the copy lacks is dropped.
+// state refs are remapped the same way; it is dropped when the copy lacks its To or all of its From states.
 internal static class StateIdRemap
 {
     private static readonly Dictionary<string, FieldKind> Kinds = FieldIds.All.ToDictionary(f => f.Id, f => f.Kind);
@@ -23,20 +23,26 @@ internal static class StateIdRemap
             Transitions = [.. settings.Transitions.Select(t => Transition(t, map)).OfType<TransitionJson>()],
         };
 
-    // A transition naming a state the copy has no state for (an archived one, which a copy leaves behind) is dropped.
+    // A state the copy has no state for (an archived one, which a copy leaves behind) goes. The transition goes with it when
+    // that was its To or its last From: it must never start from any state instead.
     private static TransitionJson? Transition(TransitionJson transition, IReadOnlyDictionary<Guid, Guid> map)
     {
         if (!map.TryGetValue(transition.To.StateId, out var to))
         {
             return null;
         }
-        if (transition.From is null)
+        var copied = transition with { To = transition.To with { StateId = to } };
+        var froms = TransitionStates.FromsOf(transition);
+        if (froms.Count == 0)
         {
-            return transition with { To = transition.To with { StateId = to } };
+            return copied;
         }
-        return map.TryGetValue(transition.From.StateId, out var from)
-            ? transition with { To = transition.To with { StateId = to }, From = transition.From with { StateId = from } }
-            : null;
+        var kept = froms.Where(f => map.ContainsKey(f.StateId)).Select(f => f with { StateId = map[f.StateId] }).ToList();
+        if (kept.Count == 0)
+        {
+            return null;
+        }
+        return copied with { From = kept[0], Froms = transition.Froms is null ? null : kept };
     }
 
     private static SwimlaneJson? Lane(SwimlaneJson lane, IReadOnlyDictionary<Guid, Guid> map)

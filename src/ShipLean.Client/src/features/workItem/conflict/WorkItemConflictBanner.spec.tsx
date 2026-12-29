@@ -32,14 +32,17 @@ const conflict: ConflictDto = {
 };
 
 async function staleSave(page: Parameters<typeof stubApi>[0]) {
-  const api = await stubApi(page, story, (patch) =>
-    patch.expectedRevision === 7
-      ? { status: 409, body: conflict }
-      : {
-          status: 200,
-          body: { id: story.id, key: story.key, revision: 9, changes: [], notices: [] },
-        },
-  );
+  const api = await stubApi(page, story, (patch) => {
+    if (patch.expectedRevision === 7) {
+      // Their save came first, so the server also answers a read with it from now on.
+      api.setCurrent(conflict.current);
+      return { status: 409, body: conflict };
+    }
+    return {
+      status: 200,
+      body: { id: story.id, key: story.key, revision: 9, changes: [], notices: [] },
+    };
+  });
   return api;
 }
 

@@ -132,3 +132,33 @@ for (const theme of THEMES) {
     });
   });
 }
+
+test('StateMenu_WhenLockedAtTouch_ShouldShowTheNoteInTheSheet', async ({ mount, page }) => {
+  const picked: string[] = [];
+  const note = 'Locked while Claude works. Stop the agent to move it yourself.';
+  await mount(
+    <Sheet open title="State" onClose={() => undefined}>
+      <StateMenu
+        states={states}
+        currentId="active"
+        lockedNote={note}
+        onSelect={(id) => picked.push(id)}
+        onClose={() => undefined}
+      />
+    </Sheet>,
+  );
+  const menu = page.getByTestId(touchTestIds.sheet).getByTestId(ids.stateMenu);
+  const shown = menu.getByTestId(ids.stateMenuLockedNote);
+  await expect(shown).toHaveText(note);
+  await expect(menu).toHaveAccessibleDescription(note);
+  const options = menu.getByTestId(ids.stateMenuOption);
+  await expect(options).toHaveCount(6);
+  for (const option of await options.all()) {
+    await expect(option).toHaveAttribute('aria-disabled', 'true');
+  }
+  expect((await shown.boundingBox())!.y).toBeLessThan((await options.nth(0).boundingBox())!.y);
+  await options.nth(4).tap({ force: true });
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  expect(picked).toEqual([]);
+});

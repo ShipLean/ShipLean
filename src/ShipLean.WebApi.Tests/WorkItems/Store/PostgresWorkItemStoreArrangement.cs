@@ -2,12 +2,15 @@ using System.Text.Json;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Database;
+using ShipLean.Application.Features.AgentDispatch.Automations;
 using ShipLean.Application.Features.WorkItems;
 using ShipLean.Application.Markdown;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.TestSupport.Automations;
 using ShipLean.TestSupport.Contracts.WorkItems;
 using ShipLean.TestSupport.Identity;
 using ShipLean.LocalEnvironment.Database;
@@ -37,7 +40,13 @@ public sealed class PostgresWorkItemStoreArrangement : IAsyncDisposable
 
     // dataSource: a test's own pool, say a small one; otherwise the arrangement's.
     public WorkItemStore CreateStore(IWorkItemRules rules, Guid actorId, NpgsqlDataSource? dataSource = null)
-        => new(dataSource ?? _dataSource, new FixedCurrentUser(actorId), rules, Events, new MarkdownRenderer(), TimeProvider.System, AgentIdentity.None, new FixedViewerZone());
+        => CreateStore(rules, new FixedCurrentUser(actorId), new NoStateLocks(), dataSource: dataSource);
+
+    public WorkItemStore CreateStore(IWorkItemRules rules, ICurrentUser user, IStateLocks locks, ICurrentAgent? agent = null, IStateLockReads? reads = null, NpgsqlDataSource? dataSource = null)
+        => new(dataSource ?? _dataSource, user, rules, Events, new MarkdownRenderer(), TimeProvider.System, agent ?? AgentIdentity.None, new FixedViewerZone(), locks, reads ?? new NoStateLockReads());
+
+    // The real reads of the state locks over this database.
+    public IStateLockReads LockReads() => new StateLockReads(_dataSource, TimeProvider.System, new FixedViewerZone());
 
     public WorkItemReads CreateReads() => new(_dataSource, new MarkdownRenderer(), TimeProvider.System, IWorkItemExtras.None, new FixedViewerZone());
 

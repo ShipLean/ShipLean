@@ -42,7 +42,8 @@ interface PendingUndo {
 }
 
 /**
- * What the last bulk run left to decide: the rows a teammate changed, with Include it anyway and Leave it, and Undo.
+ * What the last bulk run left to decide: the rows a teammate changed, with Include it anyway and Leave it, the rows an
+ * agent holds, which can only be left, and Undo.
  * Undo is offered for the latest undoable run only, once, and is itself reported when a row changed since. Rows
  * written by Include it anyway join the pending Undo and start its nine seconds again. An Undo whose request failed is offered again.
  */
@@ -80,7 +81,8 @@ export function BulkOutcomeHost({ projectId }: { projectId: string }) {
   const expire = useCallback(() => setUndo(null), []);
 
   if (outcome === null && undo === null) return null;
-  const changed = outcome !== null && outcome.stale.length > 0 ? outcome : null;
+  const left = outcome !== null && outcome.stale.length + (outcome.locked?.length ?? 0) > 0;
+  const changed = left ? outcome : null;
   const undoing = changed !== null && isUndoPlan(changed.plan);
 
   const doUndo = async () => {
@@ -119,7 +121,8 @@ export function BulkOutcomeHost({ projectId }: { projectId: string }) {
         <ChangedRows
           summary={changed.plan.label(changed.written.length)}
           conflicts={changed.stale}
-          canInclude={!undoing}
+          locked={changed.locked}
+          canInclude={!undoing && changed.stale.length > 0}
           onInclude={() => void include(changed)}
           onLeave={runner.dismiss}
         />

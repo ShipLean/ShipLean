@@ -89,7 +89,8 @@
         "extraFields": [],
         "revision": 7,
         "health": null,
-        "tokens": null
+        "tokens": null,
+        "stateLock": null
       },
       "offerResolve": false,
       "cells": [
@@ -129,7 +130,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -175,7 +177,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -221,7 +224,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -284,7 +288,8 @@
         "extraFields": [],
         "revision": 1,
         "health": null,
-        "tokens": null
+        "tokens": null,
+        "stateLock": null
       },
       "offerResolve": false,
       "cells": [
@@ -342,7 +347,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         }
@@ -396,7 +402,8 @@
         "extraFields": [],
         "revision": 3,
         "health": null,
-        "tokens": null
+        "tokens": null,
+        "stateLock": null
       },
       "offerResolve": true,
       "cells": [
@@ -459,7 +466,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000176",
@@ -500,7 +508,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         }
@@ -563,7 +572,8 @@
         "extraFields": [],
         "revision": 4,
         "health": null,
-        "tokens": null
+        "tokens": null,
+        "stateLock": null
       },
       "offerResolve": false,
       "cells": [
@@ -608,7 +618,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -654,7 +665,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -704,7 +716,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000180",
@@ -745,7 +758,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         }
@@ -799,7 +813,8 @@
         "extraFields": [],
         "revision": 1,
         "health": null,
-        "tokens": null
+        "tokens": null,
+        "stateLock": null
       },
       "offerResolve": false,
       "cells": [
@@ -857,7 +872,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         }
@@ -900,7 +916,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -938,7 +955,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -994,7 +1012,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000179",
@@ -1034,7 +1053,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000182",
@@ -1066,7 +1086,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -1144,7 +1165,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -1202,7 +1224,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -1252,7 +1275,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000176",
@@ -1293,7 +1317,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         }
@@ -1355,7 +1380,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -1410,7 +1436,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         }
@@ -1472,7 +1499,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         },
@@ -1522,7 +1550,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         }
@@ -1592,7 +1621,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000181",
@@ -1633,7 +1663,8 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
-              "tokens": null
+              "tokens": null,
+              "stateLock": null
             }
           ]
         }

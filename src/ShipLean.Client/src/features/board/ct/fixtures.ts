@@ -7,6 +7,7 @@ import type {
   BoardViewDto,
   CardDto,
 } from '@shiplean/core/api/views';
+import type { StateLockDto } from '@shiplean/core/api/workItems';
 
 export const PROJECT: ProjectDto = {
   id: 'p1',
@@ -284,4 +285,32 @@ export function rollupBoard(overrides: Partial<BoardWithoutTags> = {}): BoardVie
     annotations: { tasks: false, stories: true, bugs: true, features: true },
     ...overrides,
   });
+}
+
+/** The lock of an item an automation's agent is working on. */
+export const stateLock = (overrides: Partial<StateLockDto> = {}): StateLockDto => ({
+  agentName: 'Claude',
+  phase: 'working',
+  since: '2026-01-05T14:02:00Z',
+  sinceLabel: '14:02',
+  moveLabel: 'New → Active',
+  startedLabel: 'today 14:02',
+  sessionId: 'session-1',
+  ...overrides,
+});
+
+/** The board with those cards locked. */
+export function withLocks(view: BoardViewDto, locks: Record<string, StateLockDto>): BoardViewDto {
+  return {
+    ...view,
+    lanes: view.lanes.map((candidate) => ({
+      ...candidate,
+      cells: candidate.cells.map((held) => ({
+        ...held,
+        cards: held.cards.map((item) =>
+          locks[item.key] ? { ...item, stateLock: locks[item.key] } : item,
+        ),
+      })),
+    })),
+  };
 }

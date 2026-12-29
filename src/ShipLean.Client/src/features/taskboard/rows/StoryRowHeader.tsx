@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { BoardTypeStatesDto } from '@shiplean/core/api/boards';
 import type { SprintRef } from '@shiplean/core/api/refs';
 import type { CardFieldSettingJson } from '@shiplean/core/api/persisted';
@@ -5,9 +6,13 @@ import type { CardDto } from '@shiplean/core/api/views';
 import { Avatar } from '../../../components/Avatar';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { CardExtraFields } from '../../board/cards/CardExtraFields';
+import { lockedNote, stateLockChipText } from '../../../components/stateLock/stateLockText';
 import { StateDot } from '../../../components/StateDot';
 import { StateMenu } from '../../../components/StateMenu';
+import { RowLock } from '../../backlog/list/ListCell';
+import { CutStateName } from '../../sprints/backlog/RowStateMenu';
 import { FieldMenu } from '../../workItem/form/FieldMenu';
+import { lockedCaretClass } from '../../workItem/form/StateField';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { taskboardTestIds as ids } from '../testIds';
 import { RowToggle } from './RowToggle';
@@ -68,6 +73,9 @@ export function StoryRowHeader({
   laneCount?: number;
 }) {
   const [dismissed, dismiss] = useOfferDismissal(parent.id, offerResolve, compact);
+  const lock = parent.stateLock;
+  const lockNoteId = useId();
+  const rowLock = lock ? <RowLock lock={lock} /> : null;
   const states = parentStates.find((s) => s.type === parent.type.id)?.states ?? [];
   const tasks = parent.rollups.find((r) => r.type === 'task');
   const total = tasks ? tasks.open + tasks.closed : 0;
@@ -83,6 +91,8 @@ export function StoryRowHeader({
         <button
           type="button"
           data-testid={ids.rowOfferResolve}
+          disabled={Boolean(lock)}
+          aria-describedby={lock ? lockNoteId : undefined}
           className="btn-signal ml-auto h-[22px] whitespace-nowrap px-[7px] text-[length:var(--text-xs)] touch:h-[var(--touch-target)]"
           onClick={onMoveToResolved}
         >
@@ -97,8 +107,52 @@ export function StoryRowHeader({
         >
           ✕
         </button>
+        {lock ? (
+          // In words, not a tooltip: a phone has no hover.
+          <span id={lockNoteId} className="basis-full text-ink-muted">
+            {lockedNote(lock)}
+          </span>
+        ) : null}
       </div>
     ) : null;
+  // At touch the label is also the sheet's title; there the sheet's note says who holds the state.
+  const stateMenu = (label: string) => (
+    <FieldMenu
+      buttonTestId={ids.rowState}
+      buttonLabel={label}
+      button={
+        lock ? (
+          <CutStateName state={parent.state} />
+        ) : (
+          <StateDot category={parent.state.category} name={parent.state.name} />
+        )
+      }
+    >
+      {(close) => (
+        <StateMenu
+          states={states}
+          currentId={parent.state.id}
+          lockedNote={lock ? lockedNote(lock) : undefined}
+          onClose={close}
+          onSelect={(stateId) => {
+            close();
+            if (stateId !== parent.state.id) onSetState(stateId);
+          }}
+        />
+      )}
+    </FieldMenu>
+  );
+  // A locked picker may shrink, so the lock beside it stays in sight, and it shows the lock where its caret is.
+  const lockedPicker = (label: string) => (
+    <span className="inline-flex max-w-full min-w-0 items-center gap-2">
+      <span
+        className={`inline-flex min-w-0 [&>span]:min-w-0 [&_button]:max-w-full [&_button]:min-w-0 ${lockedCaretClass}`}
+      >
+        {stateMenu(label)}
+      </span>
+      {rowLock}
+    </span>
+  );
   const title = (
     <ItemLink
       testId={ids.rowTitle}
@@ -126,6 +180,7 @@ export function StoryRowHeader({
           {laneCount ?? 0}
         </span>
         <StateDot category={parent.state.category} name={parent.state.name} />
+        {rowLock}
       </div>
     );
   }
@@ -150,30 +205,16 @@ export function StoryRowHeader({
           {fields.showKey ? (
             <span className="text-[length:var(--text-2xs)] text-ink-muted">{parent.key}</span>
           ) : null}
-          {fields.extraFields.includes('state') ? (
-            <FieldMenu
-              buttonTestId={ids.rowState}
-              buttonLabel={`State of ${parent.key}`}
-              button={<StateDot category={parent.state.category} name={parent.state.name} />}
-            >
-              {(close) => (
-                <StateMenu
-                  states={states}
-                  currentId={parent.state.id}
-                  onClose={close}
-                  onSelect={(stateId) => {
-                    close();
-                    if (stateId !== parent.state.id) onSetState(stateId);
-                  }}
-                />
-              )}
-            </FieldMenu>
-          ) : null}
+          {!fields.extraFields.includes('state')
+            ? rowLock
+            : lock
+              ? lockedPicker(`State of ${parent.key}`)
+              : stateMenu(`State of ${parent.key}`)}
           {fields.showAssignee && (parent.assignee !== null || fields.showEmptyFields) ? (
             <Avatar {...(parent.assignee ?? {})} />
           ) : null}
           {total > 0 && showProgress ? (
-            <span data-testid={ids.rowProgress} className="text-ink-muted">
+            <span data-testid={ids.rowProgress} className="whitespace-nowrap text-ink-muted">
               ☑ {tasks?.closed}/{total}
             </span>
           ) : null}
@@ -204,12 +245,17 @@ export function StoryRowHeader({
           </ItemLink>
         </span>
         <StateDot category={parent.state.category} name={parent.state.name} />
+        {rowLock}
       </div>
     );
   }
   // self-start: the card is only as tall as its content; a tall row shows the theme surface below it.
   return (
-    <div data-testid={ids.rowHeader} className={`${paper} grid gap-1 self-start py-3 pl-3 pr-4`}>
+    // An open state menu has to lie over the rows below, and this card keeps its layers to itself.
+    <div
+      data-testid={ids.rowHeader}
+      className={`${paper} grid gap-1 self-start py-3 pl-3 pr-4 has-[[aria-haspopup=menu][aria-expanded=true]]:z-20`}
+    >
       <CardLayer collapsed={false} />
       <div className="flex items-center gap-2 text-[length:var(--text-xs)] text-ink-muted">
         <RowToggle collapsed={false} onToggle={onToggle} label={parent.key} />
@@ -229,8 +275,13 @@ export function StoryRowHeader({
       >
         {parent.title}
       </ItemLink>
-      <div className="flex items-center gap-2 text-[length:var(--text-xs)]">
-        {fields.extraFields.includes('state') ? (
+      <div className="flex min-w-0 items-center gap-2 text-[length:var(--text-xs)]">
+        {!fields.extraFields.includes('state') ? (
+          rowLock
+        ) : lock ? (
+          // A select cannot say why it is off, so a locked state takes the menu that does.
+          lockedPicker(`State of ${parent.key}: ${parent.state.name}, ${stateLockChipText(lock)}`)
+        ) : (
           <select
             data-testid={ids.rowState}
             aria-label={`State of ${parent.key}`}
@@ -244,7 +295,7 @@ export function StoryRowHeader({
               </option>
             ))}
           </select>
-        ) : null}
+        )}
         {fields.showAssignee && (parent.assignee !== null || fields.showEmptyFields) ? (
           <Avatar {...(parent.assignee ?? {})} />
         ) : null}
@@ -253,7 +304,7 @@ export function StoryRowHeader({
             No tasks yet
           </span>
         ) : showProgress ? (
-          <span data-testid={ids.rowProgress} className="text-ink-muted">
+          <span data-testid={ids.rowProgress} className="whitespace-nowrap text-ink-muted">
             ☑ {tasks?.closed}/{total}
           </span>
         ) : null}

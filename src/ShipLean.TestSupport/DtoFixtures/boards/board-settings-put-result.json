@@ -229,6 +229,10 @@
           "to": { "stateId": "00000003-0000-4000-8001-000000000302", "name": "In progress" },
           "actions": [
             { "id": "act-agent", "kind": "agent", "prompt": "Implement the story.", "connectionId": null }
+          ],
+          "froms": [
+            { "stateId": "00000003-0000-4000-8001-000000000301", "name": "New" },
+            { "stateId": "00000003-0000-4000-8001-000000000306", "name": "Waiting" }
           ]
         },
         {
@@ -238,7 +242,18 @@
           "to": { "stateId": "00000003-0000-4000-8001-000000000403", "name": "In progress" },
           "actions": [
             { "id": "act-agent-2", "kind": "agent", "prompt": "", "connectionId": "00000009-0000-4000-8001-000000000001" }
-          ]
+          ],
+          "froms": []
+        },
+        {
+          "id": "tr-resolved-closed",
+          "type": "story",
+          "from": { "stateId": "00000003-0000-4000-8001-000000000303", "name": "Resolved" },
+          "to": { "stateId": "00000003-0000-4000-8001-000000000304", "name": "Closed" },
+          "actions": [
+            { "id": "act-agent-3", "kind": "agent", "prompt": "Write the release note.", "connectionId": null }
+          ],
+          "froms": null
         }
       ]
     },

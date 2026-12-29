@@ -1,4 +1,5 @@
 import { useCallback, type DragEvent, type KeyboardEvent } from 'react';
+import { stateLockChipText } from '../../../components/stateLock/stateLockText';
 import { TouchDragGhost } from '../../../touch/TouchDragGhost';
 import { useTouchCardDrag } from '../moves/touch/useTouchCardDrag';
 import { useTouchOver } from '../moves/touch/TouchOverContext';
@@ -39,8 +40,11 @@ export function DraggableCard({ place, ...props }: CardProps & { place: Place })
   );
   // A spread, not a key: the frame's type has no data-* attributes.
   const dropTarget = { 'data-drop-target': card.id };
+  const name = [card.title, card.state.name];
+  if (card.stateLock) name.push(stateLockChipText(card.stateLock));
   function onKeyDown(event: KeyboardEvent) {
-    if (event.altKey && moves.keyMove(card.id, card.key, event.key)) event.preventDefault();
+    if (event.altKey && moves.keyMove(card.id, card.key, event.key, event.repeat))
+      event.preventDefault();
   }
   return (
     <>
@@ -53,7 +57,7 @@ export function DraggableCard({ place, ...props }: CardProps & { place: Place })
           ...drag.attributes,
           ...drag.listeners,
           role: 'group',
-          'aria-label': `${card.title}, ${card.state.name}`,
+          'aria-label': name.join(', '),
           onKeyDown,
           // A long press on the title link would start the browser's link drag and cancel the touch: the lift is ours.
           onDragStart: enabled ? (event: DragEvent) => event.preventDefault() : undefined,

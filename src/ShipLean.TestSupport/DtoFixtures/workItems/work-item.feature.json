@@ -130,5 +130,6 @@
   "rollups": [],
   "needsYou": null,
   "inspectionEnabled": false,
-  "tokens": null
+  "tokens": null,
+  "stateLock": null
 }

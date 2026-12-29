@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Projects;
@@ -49,9 +50,9 @@ public class ProjectSettingsTransitionsTests : ApiFixture
     private async Task<bool> IsValidAsync(ArrangedProject project)
     {
         await using var connection = await OpenDatabaseAsync();
-        var live = (await connection.QueryAsync<(Guid Id, string Type, string Name)>(
-            "SELECT id, type, name FROM state WHERE project_id = @id AND archived_at IS NULL", new { id = project.Id }))
-            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, true), s.Name, false)).ToList();
+        var live = (await connection.QueryAsync<(Guid Id, string Type, string Name, string Category)>(
+            "SELECT id, type, name, category FROM state WHERE project_id = @id AND archived_at IS NULL", new { id = project.Id }))
+            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, true), s.Name, false, Enum.Parse<StateCategory>(s.Category, true))).ToList();
         return TransitionStates.IsValid(await TransitionAsync(project), live);
     }
 
@@ -165,6 +166,118 @@ public class ProjectSettingsTransitionsTests : ApiFixture
 
         (await connection.ExecuteScalarAsync<Guid>("SELECT state_id FROM work_item WHERE id = @item", new { item })).ShouldBe(inProgress);
         (await connection.ExecuteScalarAsync<Guid?>("SELECT sprint_id FROM work_item WHERE id = @item", new { item })).ShouldBeNull();
+    }
+
+    private async Task GiveFromsAsync(ArrangedProject project, params string[] names)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var settings = await ReadBoardAsync(connection, project.Id);
+        var froms = names.Select(n => new StateRefJson(project.State(WorkItemTypeId.Story, n), n)).ToList();
+        var transition = settings.Transitions.Single() with { From = froms[0], Froms = froms };
+        await connection.ExecuteAsync(
+            "UPDATE board SET settings = @settings::jsonb WHERE project_id = @id",
+            new { id = project.Id, settings = JsonSerializer.Serialize(settings with { Transitions = [transition] }, PersistedJson.Options) });
+    }
+
+    [Test]
+    public async Task Settings_WhenOneOfSeveralFromsIsRemoved_ShouldKeepFiringFromTheOthers()
+    {
+        var (project, active) = await ArrangeAsync();
+        await GiveFromsAsync(project, "New", "Resolved");
+        var (first, resolved) = (project.State(WorkItemTypeId.Story, "New"), project.State(WorkItemTypeId.Story, "Resolved"));
+
+        await SaveAsync(project, new StateChanges([], [], [], [new StateRemove(resolved, project.State(WorkItemTypeId.Story, "Closed"))]));
+
+        var transition = await TransitionAsync(project);
+        transition.Froms.ShouldBe([new StateRefJson(first, "New"), new StateRefJson(resolved, "Resolved")]);
+        (await IsValidAsync(project)).ShouldBeTrue();
+        await using var connection = await OpenDatabaseAsync();
+        var states = (await connection.QueryAsync<(Guid Id, string Type, string Name, bool Archived, string Category)>(
+            "SELECT id, type, name, archived_at IS NOT NULL AS archived, category FROM state WHERE project_id = @id", new { id = project.Id }))
+            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, true), s.Name, s.Archived, Enum.Parse<StateCategory>(s.Category, true))).ToList();
+        TransitionStates.Match([transition], states, WorkItemTypeId.Story, first, active).ShouldNotBeNull();
+        TransitionStates.Match([transition], states, WorkItemTypeId.Story, resolved, active).ShouldBeNull();
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Settings_WhenNothingAboutTransitionsChanged_ShouldNotAnnounceTheBoard(bool severalFroms)
+    {
+        var (project, active) = await ArrangeAsync();
+        if (severalFroms)
+        {
+            await GiveFromsAsync(project, "New", "Resolved");
+        }
+        var before = JsonSerializer.Serialize(await TransitionAsync(project), PersistedJson.Options);
+        var published = Channel.CreateUnbounded<BoardSettingsChanged>();
+        using var subscription = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(project.Id, e =>
+        {
+            if (e is BoardSettingsChanged changed)
+            {
+                published.Writer.TryWrite(changed);
+            }
+            return Task.CompletedTask;
+        });
+
+        await SaveAsync(project, new StateChanges([], [new StateUpdate(project.State(WorkItemTypeId.Story, "Closed"), "Done", StateCategory.Completed)], [], []));
+
+        published.Reader.TryRead(out _).ShouldBeFalse();
+        JsonSerializer.Serialize(await TransitionAsync(project), PersistedJson.Options).ShouldBe(before);
+        // The listener does hear a save that changes a transition.
+        await SaveAsync(project, Rename(active, "Doing"));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        (await published.Reader.ReadAsync(timeout.Token)).Sections.ShouldBe(["transitions"]);
+    }
+
+    // Removing states and renaming another to a removed name can leave two transitions with one removed From and the same To.
+    [Test]
+    public async Task Settings_WhenTwoTransitionsEndUpSharingARemovedFrom_ShouldStillSaveTheBoard()
+    {
+        var (project, active) = await ArrangeAsync();
+        var (spare, spare2) = (Guid.NewGuid(), Guid.NewGuid());
+        await SaveAsync(project, new StateChanges(
+            [new StateAdd(spare, WorkItemTypeId.Story, "Spare", StateCategory.Proposed), new StateAdd(spare2, WorkItemTypeId.Story, "Spare2", StateCategory.InProgress)], [], [], []));
+        var (first, closed) = (project.State(WorkItemTypeId.Story, "New"), project.State(WorkItemTypeId.Story, "Closed"));
+        Guid boardId;
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            boardId = await connection.ExecuteScalarAsync<Guid>("SELECT id FROM board WHERE project_id = @id AND level = 'stories'", new { id = project.Id });
+        }
+        var board = await GetBoardAsync(boardId);
+        TransitionJson Make(string id, Guid to, string toName, params StateRefJson[] froms)
+            => new(id, WorkItemTypeId.Story, froms[0], new StateRefJson(to, toName), [new ActionJson(id + "-a", "agent", "Do it", null)], froms);
+        var both = new[]
+        {
+            Make("t1", spare2, "Spare2", new StateRefJson(first, "New"), new StateRefJson(spare, "Spare")),
+            Make("t2", active, "Active", new StateRefJson(closed, "Closed"), new StateRefJson(spare, "Spare")),
+        };
+        await PutBoardAsync(boardId, board, board with { Transitions = both });
+        await SaveAsync(project, new StateChanges([], [], [], [new StateRemove(spare, first)]));
+        await SaveAsync(project, new StateChanges([], [], [], [new StateRemove(spare2, closed)]));
+        await SaveAsync(project, Rename(active, "Spare2"));
+        var repaired = await GetBoardAsync(boardId);
+        repaired.Transitions.Select(t => t.To.StateId).ShouldBe([active, active]);
+        repaired.Transitions.ShouldAllBe(t => t.Froms!.Any(f => f.StateId == spare));
+
+        var saved = await PutBoardAsync(boardId, repaired, repaired with { TagColours = [new TagColourJson("Urgent", Swatch.Danger)] });
+
+        saved.TagColours.Select(t => t.Tag).ShouldBe(["Urgent"]);
+    }
+
+    private async Task<BoardSettingsJson> GetBoardAsync(Guid boardId)
+    {
+        using var response = await Api.GetAsync($"api/boards/{boardId}/settings");
+        var text = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
+        return JsonSerializer.Deserialize<BoardSettingsDto>(text, PersistedJson.Options)!.Settings;
+    }
+
+    private async Task<BoardSettingsJson> PutBoardAsync(Guid boardId, BoardSettingsJson basedOn, BoardSettingsJson edited)
+    {
+        using var response = await Api.PutJsonAsync($"api/boards/{boardId}/settings", JsonSerializer.SerializeToNode(new BoardSettingsPut(basedOn, edited), PersistedJson.Options));
+        var text = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
+        return JsonSerializer.Deserialize<BoardSettingsPutResult>(text, PersistedJson.Options)!.Board.Settings;
     }
 
     [Test]

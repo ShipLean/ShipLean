@@ -28,3 +28,16 @@ test('FieldMenu_WhenIconLookAlignedEnd_ShouldBe22pxAndOpenFromTheRight', async (
     Math.round((box?.x ?? 0) + (box?.width ?? 0)),
   );
 });
+
+test('FieldMenu_WhenEscPressedInTheMenu_ShouldReturnFocusToItsButton', async ({ mount, page }) => {
+  await mount(<FieldMenuHarness look="control" />);
+  const button = page.getByTestId(harness);
+  await button.click();
+  const item = page.getByTestId(ids.menu).locator('button');
+  await item.focus();
+
+  await item.press('Escape');
+
+  await expect(page.getByTestId(ids.menu)).toHaveCount(0);
+  await expect(button).toBeFocused();
+});

@@ -4,6 +4,7 @@ using Npgsql;
 using ShipLean.Application.Markdown;
 using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
@@ -26,7 +27,9 @@ public sealed partial class WorkItemStore(
     MarkdownRenderer renderer,
     TimeProvider time,
     ICurrentAgent currentAgent,
-    IViewerZone viewerZone) : IWorkItemStore, IRevisionNotes
+    IViewerZone viewerZone,
+    IStateLocks stateLocks,
+    IStateLockReads stateLockReads) : IWorkItemStore, IRevisionNotes
 {
     // The store reads only conflict bodies (inside its transaction), which never apply the extras.
     private readonly WorkItemReads _reads = new(dataSource, renderer, time, IWorkItemExtras.None, viewerZone);
@@ -39,7 +42,7 @@ public sealed partial class WorkItemStore(
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         await using (var transaction = await connection.BeginTransactionAsync(cancellationToken))
         {
-            var scope = new WriteScope(connection, transaction, time.GetUtcNow(), options.Origin, options.Webhook, options.Via, options.Bulk);
+            var scope = new WriteScope(connection, transaction, time.GetUtcNow(), options);
             (result, var commit) = await body(scope);
             if (!commit)
             {
@@ -82,7 +85,7 @@ public sealed partial class WorkItemStore(
         WriteScope scope, WorkItemSnapshot? before, NewItem? created, ProposedChange proposed, WorkItemChanges? linkChanges, bool runRules, Guid? beforeItemId, CancellationToken cancellationToken)
     {
         linkChanges = WorkItemProposals.Clean(linkChanges);
-        var outcome = runRules ? await rules.ApplyAsync(before, proposed with { Bulk = scope.Bulk }, ActorOf(scope), scope.Transaction, cancellationToken) : new RuleOutcome(proposed, []);
+        var outcome = runRules ? await rules.ApplyAsync(before, proposed with { Bulk = scope.Bulk }, RuleActorOf(scope), scope.Transaction, cancellationToken) : new RuleOutcome(proposed, []);
         var amended = outcome.AmendedChange;
         await CheckUnitAsync(scope, before, amended, linkChanges, cancellationToken);
         var finalScope = OrderScope.Of(amended);
@@ -95,6 +98,11 @@ public sealed partial class WorkItemStore(
         }
 
         var parentType = await WorkItemChecks.ValidateAsync(scope, amended, cancellationToken);
+        if (before is not null && amended.StateId != before.StateId)
+        {
+            await MoveStateAsync(scope, before, amended, cancellationToken);
+        }
+
         if (created is not null)
         {
             await InsertAsync(scope, created, amended, parentType, cancellationToken);
@@ -144,6 +152,25 @@ public sealed partial class WorkItemStore(
 
         WorkItemChecks.CheckUnit(unit, points, tokens);
     }
+
+    // A state change on this write path goes through the lock, which may refuse it (nothing is written then).
+    // Importing an existing item also goes through it, but keeps a held state. Removing a state writes state_id without it.
+    private async Task MoveStateAsync(WriteScope scope, WorkItemSnapshot before, ProposedChange after, CancellationToken cancellationToken)
+    {
+        var move = new StateMove(
+            after.WorkItemId, before.Key, after.ProjectId, after.Type, before.StateId, after.StateId, ActorOf(scope), SourceOf(scope), scope.AutomationRunId, scope.At);
+        scope.Publish(await stateLocks.MoveAsync(move, scope.Transaction, cancellationToken));
+    }
+
+    private StateMoveSource SourceOf(WriteScope scope) => scope.Origin switch
+    {
+        RevisionOrigin.Automation => StateMoveSource.Automation,
+        RevisionOrigin.Webhook => StateMoveSource.Webhook,
+        RevisionOrigin.Jira => StateMoveSource.Import,
+        _ when scope.Bulk => StateMoveSource.Bulk,
+        _ when AgentStamp.Of(currentAgent) is not null => StateMoveSource.Agent,
+        _ => StateMoveSource.Person,
+    };
 
     // The order is recomputed when the card ends up in another ordering scope than the one it was proposed in (the rules moved it)
     // or than the one it is stored in (a patch of a task's state or parent moved it), and nobody gave it a key in the new scope.
@@ -336,7 +363,7 @@ public sealed partial class WorkItemStore(
                 actor = ActorOf(scope),
                 at = scope.At,
                 originalSystem = scope.Origin == RevisionOrigin.Jira ? "jira" : null,
-                agentName = AgentStamp.Of(currentAgent),
+                agentName = AgentNameOf(scope),
                 webhook = scope.Webhook,
                 bulk = scope.Bulk,
                 changes = JsonSerializer.Serialize(changes, PersistedJson.Options),
@@ -344,19 +371,31 @@ public sealed partial class WorkItemStore(
             scope.Transaction,
             cancellationToken: cancellationToken));
 
-    // Who the write acts as: the request's user, or nobody for a webhook write (a webhook request has no user).
-    private Guid? ActorOf(WriteScope scope) => scope.Origin == RevisionOrigin.Webhook ? null : currentUser.Id;
+    // Who the write acts as: the request's user; nobody for a webhook write (a webhook request has no user); for an automation
+    // write, which has no request, the person who started the run.
+    private Guid? ActorOf(WriteScope scope) => scope.Origin switch
+    {
+        RevisionOrigin.Webhook => null,
+        RevisionOrigin.Automation => scope.Automation!.StartedBy,
+        _ => currentUser.Id,
+    };
+
+    // The actor the rules see. An automation's move assigns nobody, so its rules run with none.
+    private Guid? RuleActorOf(WriteScope scope) => scope.Origin == RevisionOrigin.Automation ? null : ActorOf(scope);
+
+    // The agent named on what the write stamps: the automation's, else the one acting on this request.
+    private string? AgentNameOf(WriteScope scope) => scope.Automation is { } automation ? automation.AgentName : AgentStamp.Of(currentAgent);
 
     // Who verified the status, set when the write stamps it: the acting user, the agent acting for them and the MCP tool, if any.
     private StatusStampValues? StatusStamp(WriteScope scope, ProposedChange c)
-        => c.StatusVerifiedAt is null ? null : new StatusStampValues(ActorOf(scope), AgentStamp.Of(currentAgent), scope.Via);
+        => c.StatusVerifiedAt is null ? null : new StatusStampValues(ActorOf(scope), AgentNameOf(scope), scope.Via);
 
     private sealed record StatusStampValues(Guid? By, string? Agent, string? Via);
 
     // Who set the health, stamped when the write sets it (even unchanged): the acting user and the agent acting for them.
     // A cleared health has no stamp.
     private HealthStampValues? HealthStamp(WriteScope scope, ProposedChange c)
-        => c.HealthSetAt is null ? null : new HealthStampValues(ActorOf(scope), AgentStamp.Of(currentAgent));
+        => c.HealthSetAt is null ? null : new HealthStampValues(ActorOf(scope), AgentNameOf(scope));
 
     private sealed record HealthStampValues(Guid? By, string? Agent);
 

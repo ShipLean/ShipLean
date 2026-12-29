@@ -35,7 +35,8 @@ public sealed class BoardSettingsStore(NpgsqlDataSource dataSource, TimeProvider
         var level = ParseLevel(board.Level);
         BoardSettingsValidation.Check(level, merged, states, criteria, current.Transitions);
         await CheckConnectionsAsync(connection, transaction, merged, current, cancellationToken);
-        merged = merged with { Transitions = TransitionStates.Normalize(merged.Transitions, await AllStatesAsync(connection, transaction, board.ProjectId, cancellationToken)) };
+        var normalised = TransitionStates.Normalize(merged.Transitions, await AllStatesAsync(connection, transaction, board.ProjectId, cancellationToken));
+        merged = merged with { Transitions = BoardSections.WriteForm(normalised, current.Transitions, states) };
         await CheckRemovedColumnsAsync(connection, transaction, board, level, current, merged, cancellationToken);
         var now = clock.GetUtcNow();
         await connection.ExecuteAsync(new CommandDefinition(
@@ -107,10 +108,10 @@ public sealed class BoardSettingsStore(NpgsqlDataSource dataSource, TimeProvider
     // Every state of the project, archived ones too: what TransitionStates.Normalize reads.
     private static async Task<List<TransitionState>> AllStatesAsync(DbConnection connection, DbTransaction transaction, Guid projectId, CancellationToken cancellationToken)
     {
-        var rows = await connection.QueryAsync<(Guid Id, string Type, string Name, bool Archived)>(new CommandDefinition(
-            "SELECT id, type, name, archived_at IS NOT NULL AS archived FROM state WHERE project_id = @projectId",
+        var rows = await connection.QueryAsync<(Guid Id, string Type, string Name, bool Archived, string Category)>(new CommandDefinition(
+            "SELECT id, type, name, archived_at IS NOT NULL AS archived, category FROM state WHERE project_id = @projectId",
             new { projectId }, transaction, cancellationToken: cancellationToken));
-        return [.. rows.Select(r => new TransitionState(r.Id, Enum.Parse<WorkItemTypeId>(r.Type, true), r.Name, r.Archived))];
+        return [.. rows.Select(r => new TransitionState(r.Id, Enum.Parse<WorkItemTypeId>(r.Type, true), r.Name, r.Archived, Enum.Parse<StateCategory>(r.Category, true)))];
     }
 
     // A connection named by an action must exist and not be archived, unless the action already saved it.

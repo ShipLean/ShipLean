@@ -55,7 +55,7 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
             items = await BuildAsync(connection, null, rows, cancellationToken, withMeetingLinks: false);
         }
 
-        return await WithEstimatesAsync(items, null, null, cancellationToken);
+        return await extras.ApplyListAsync(await WithEstimatesAsync(items, null, null, cancellationToken), cancellationToken);
     }
 
     // The 409 body for a stale expectedRevision, read inside the writer's transaction.

@@ -19,6 +19,7 @@ public static class WorkItemTestIds
     public const string SectionChip = "work-item-section-chip";
     public const string CopyKey = "work-item-copy-key";
     public const string SaveError = "work-item-save-error";
+    public const string StateNote = "work-item-state-note";
     public const string Fields = "work-item-fields";
     public const string StateButton = "work-item-state-button";
     public const string AssigneeButton = "work-item-assignee-button";

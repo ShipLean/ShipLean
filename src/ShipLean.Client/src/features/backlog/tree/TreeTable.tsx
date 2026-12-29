@@ -24,7 +24,7 @@ import { visibleRows } from './treeRows';
 const HIDDEN_IN_TREE: readonly BacklogColumnId[] = ['rank', 'parent'];
 const widths: Partial<Record<BacklogColumnId, string>> = {
   key: '90px',
-  state: '120px',
+  state: '137px',
   points: '64px',
   sprint: '110px',
   assignee: '72px',

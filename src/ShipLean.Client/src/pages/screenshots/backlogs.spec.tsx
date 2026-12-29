@@ -1,6 +1,9 @@
 import { expect } from '@playwright/experimental-ct-react';
+import type { BacklogRowDto } from '@shiplean/core/api/views';
 import {
   backlogView,
+  itemRow,
+  LOCK,
   planningSprints,
   planningView,
   ROWS,
@@ -22,6 +25,34 @@ import { stubShell } from './shellStub';
 
 const { rows: TREE_ROWS } = treeRows();
 
+// The lock-list mock-up: one agent working, one starting, one waiting for a person, and two rows that are free.
+const ACTIVE = { id: 's-active', name: 'Active', category: 'inProgress' } as const;
+const CHECKOUT = {
+  id: 'id-SHIP-101',
+  key: 'SHIP-101',
+  type: { id: 'feature', name: 'Feature' },
+  title: 'Checkout v2',
+} as const;
+const lockRow = (n: number, title: string, extra: Partial<BacklogRowDto> = {}) =>
+  itemRow({
+    key: `SHIP-${n}`,
+    rank: n,
+    title,
+    state: ACTIVE,
+    parent: CHECKOUT,
+    ...extra,
+  });
+const LOCKED_ROWS: BacklogRowDto[] = [
+  lockRow(141, 'Pay with saved card', { stateLock: LOCK }),
+  lockRow(144, 'Address autocomplete', { stateLock: { ...LOCK, phase: 'starting' } }),
+  lockRow(153, 'Voucher total is off by a cent', {
+    type: { id: 'bug', name: 'Bug' },
+    stateLock: { ...LOCK, phase: 'waiting' },
+  }),
+  lockRow(158, 'Gift card balance check'),
+  lockRow(160, 'Biometric sign-in', { state: { id: 's-new', name: 'New', category: 'proposed' } }),
+];
+
 pageShots([
   {
     name: 'backlog',
@@ -32,6 +63,16 @@ pageShots([
       await stubBacklog(page, backlogView(ROWS));
     },
     ready: (page) => expect(page.getByTestId(backlogTestIds.row)).toHaveCount(ROWS.length),
+  },
+  {
+    name: 'lock-list',
+    route: '/p/SHIP/backlogs/stories',
+    shell: true,
+    arrange: async (page) => {
+      await stubShell(page);
+      await stubBacklog(page, backlogView(LOCKED_ROWS));
+    },
+    ready: (page) => expect(page.getByTestId(backlogTestIds.rowLock)).toHaveCount(3),
   },
   {
     name: 'backlog-tree',

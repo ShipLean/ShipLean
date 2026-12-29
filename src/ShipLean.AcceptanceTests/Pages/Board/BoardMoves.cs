@@ -31,8 +31,21 @@ public sealed class BoardMoves(IPage page)
     public static ILocator Assignee(ILocator card) => card.GetByTestId(BoardTestIds.CardAssignee).GetByTestId(ComponentTestIds.Avatar);
 
     // Picks the card up with the pointer and puts it down in the middle of what shows of the cell; returns the moves response.
-    // Hovering first scrolls the card out from under the column headers, which stay in view over the cards.
     public async Task<IResponse> DragToCellAsync(ILocator card, ILocator cell)
+    {
+        var drag = await AimAsync(card, cell);
+        return await page.RunAndWaitForResponseAsync(drag, IsMovePost);
+    }
+
+    // The same drag, for a card that may not go there: it sends nothing, so there is no response to wait for.
+    public async Task DropOnCellAsync(ILocator card, ILocator cell)
+    {
+        var drag = await AimAsync(card, cell);
+        await drag();
+    }
+
+    // Hovering first scrolls the card out from under the column headers, which stay in view over the cards.
+    private async Task<Func<Task>> AimAsync(ILocator card, ILocator cell)
     {
         await cell.ScrollIntoViewIfNeededAsync();
         await card.HoverAsync();
@@ -43,15 +56,13 @@ public sealed class BoardMoves(IPage page)
         var startY = from.Y + (from.Height / 2);
         var shownTop = Math.Max(to.Y, headers.Y + headers.Height);
         var shownBottom = Math.Min(to.Y + to.Height, page.ViewportSize!.Height);
-        return await page.RunAndWaitForResponseAsync(
-            async () =>
-            {
-                await page.Mouse.MoveAsync(startX, startY);
-                await page.Mouse.DownAsync();
-                await page.Mouse.MoveAsync(startX + 6, startY + 6, new() { Steps = 4 });
-                await page.Mouse.MoveAsync(to.X + (to.Width / 2), (shownTop + shownBottom) / 2, new() { Steps = 12 });
-                await page.Mouse.UpAsync();
-            },
-            IsMovePost);
+        return async () =>
+        {
+            await page.Mouse.MoveAsync(startX, startY);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(startX + 6, startY + 6, new() { Steps = 4 });
+            await page.Mouse.MoveAsync(to.X + (to.Width / 2), (shownTop + shownBottom) / 2, new() { Steps = 12 });
+            await page.Mouse.UpAsync();
+        };
     }
 }

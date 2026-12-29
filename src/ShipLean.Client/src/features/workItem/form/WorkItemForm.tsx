@@ -5,9 +5,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { ApiRequestError } from '@shiplean/core/api/client';
 import { isApiError } from '@shiplean/core/api/client';
+import { isStateLocked } from '@shiplean/core/api/client';
 import { isStoryLevel } from '@shiplean/core/api/workItemTypes';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import { conflictOf, type ConflictDto, type WorkItemDto } from '@shiplean/core/api/workItems';
+import { StateLockBar } from '../../../components/stateLock/StateLockBar';
 import { showToast } from '../../../components/toastStore';
 import { routePath } from '../../../routes';
 import { SaveBar } from '../../../touch/SaveBar';
@@ -16,6 +18,7 @@ import { useTouchShell } from '../../../touch/useTouchShell';
 import { useInItemPeek } from '../../itemPeek/ItemPeekContext';
 import { useRememberItem } from '../../quickSearch/start/recent/useRememberItem';
 import { AgentPanel } from '../../agentPanel/AgentPanel';
+import { revealAgentPanel } from '../../agentPanel/revealAgentPanel';
 import { DecisionsSection } from '../../asks/DecisionsSection';
 import { FeatureForm } from '../../feature/FeatureForm';
 import type { FeatureRegionProps } from '../../feature/FeatureRegionProps';
@@ -36,6 +39,7 @@ import { changedFields, changesOf, draftOf, rebase, type Draft } from './draft';
 import { FieldsStrip } from './FieldsStrip';
 import { FormHeader } from './FormHeader';
 import { ReproSection } from './ReproSection';
+import { StateLockContext } from './StateField';
 import { useUnsavedGuard } from './useUnsavedGuard';
 
 export const STALE_MESSAGE =
@@ -100,6 +104,19 @@ export function WorkItemForm({
     setDraft(draftOf(item));
   }
   useUnsavedGuard(dirty);
+  // The live item's lock, not the base's: a lock comes and goes without a new revision.
+  const lock = item.stateLock ?? null;
+  const [refused, setRefused] = useState<string | null>(null);
+  const [undone, setUndone] = useState<string | null>(null);
+  const clearLockNotes = () => {
+    setRefused(null);
+    setUndone(null);
+  };
+  const [wasLocked, setWasLocked] = useState(lock !== null);
+  if (wasLocked !== (lock !== null)) {
+    setWasLocked(lock !== null);
+    if (lock === null) clearLockNotes();
+  }
   const { touch } = useTouchShell();
   // The item modal has its own bar and scrolls inside itself; the page's bar and chips are the page's.
   const inModal = useInItemPeek();
@@ -123,9 +140,14 @@ export function WorkItemForm({
       void invalidateBacklog(projectId);
       if (sent.base.tokens) void invalidateOtherItems(queryClient, projectId, itemKey);
       let fresh: WorkItemDto;
+      const queryKey = workItemKey(projectId, itemKey);
       try {
+        // The read has to start now. fetchQuery would join a read that began before the save, or answer from the cache
+        // when the clock has stepped back and the cached item looks fresh.
+        await queryClient.cancelQueries({ queryKey, exact: true });
+        await queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' });
         fresh = await queryClient.fetchQuery({
-          queryKey: workItemKey(projectId, itemKey),
+          queryKey,
           queryFn: () => fetchWorkItem(projectId, itemKey),
           staleTime: 0,
         });
@@ -146,7 +168,15 @@ export function WorkItemForm({
       setDraft((was) => rebase(sent.draft, was, draftOf(fresh)));
       setError(null);
     },
-    onError: (failure) => {
+    onError: (failure, sent) => {
+      if (isStateLocked(failure)) {
+        setRefused(failure.message);
+        setError(null);
+        void queryClient.invalidateQueries({
+          queryKey: workItemKey(sent.base.projectId, sent.base.key),
+        });
+        return;
+      }
       const stale = conflictOf(failure);
       if (stale) {
         setConflict(stale);
@@ -162,9 +192,28 @@ export function WorkItemForm({
     },
   });
 
+  // A state picked before the lock arrived can't be saved: it goes back to the stored one, and the other changes stay.
+  // Not while a save is in flight: the lock may be the one that save's own move started.
+  if (
+    lock &&
+    !save.isPending &&
+    draft.state.id !== base.state.id &&
+    draft.state.id !== item.state.id
+  ) {
+    setBase((was) => ({ ...was, state: item.state }));
+    edit({ state: item.state });
+    setUndone(`Your change of the state was undone: ${lock.agentName} is working on this.`);
+  }
+
+  // A stale write's `current` never says who holds the state: it keeps the lock the page has, and the item is read again.
+  const showCurrent = (current: WorkItemDto) => {
+    cacheIfNewer(queryClient, { ...current, stateLock: item.stateLock });
+    void queryClient.invalidateQueries({ queryKey: workItemKey(current.projectId, current.key) });
+  };
+
   const reloadTheirs = () => {
     if (!conflict) return;
-    cacheIfNewer(queryClient, conflict.current);
+    showCurrent(conflict.current);
     setBase(conflict.current);
     setDraft(draftOf(conflict.current));
     setConflict(null);
@@ -173,7 +222,7 @@ export function WorkItemForm({
 
   const reapplyMine = () => {
     if (!conflict) return;
-    cacheIfNewer(queryClient, conflict.current);
+    showCurrent(conflict.current);
     setDraft((was) => rebase(baseDraft, was, draftOf(conflict.current)));
     setBase(conflict.current);
     setConflict(null);
@@ -188,6 +237,7 @@ export function WorkItemForm({
       fail(TITLE_REQUIRED_MESSAGE);
       return;
     }
+    clearLockNotes();
     gate.request(() => save.mutate({ base, baseDraft, draft }));
   };
 
@@ -206,6 +256,7 @@ export function WorkItemForm({
     setDraft(baseDraft);
     setError(null);
     setConflict(null);
+    clearLockNotes();
     gate.cancel();
   };
 
@@ -224,6 +275,10 @@ export function WorkItemForm({
     />
   );
   const chips = touch && !inModal ? <SectionChips item={base} draft={draft} /> : null;
+  const lockBar = lock ? (
+    <StateLockBar lock={lock} onOpenSession={() => void revealAgentPanel(item.key)} />
+  ) : null;
+  const lockNote = [refused, undone].filter(Boolean).join(' ') || null;
   const banners = (
     <>
       {conflict ? (
@@ -292,96 +347,104 @@ export function WorkItemForm({
           setLinks: (nextLinks) => edit({ links: nextLinks }),
         }}
       >
-        <div data-testid={ids.screen}>
-          {type === 'feature' ? (
-            <FeatureForm
-              region={{
-                item,
-                draft,
-                dirty,
-                changed,
-                setField: edit,
-                saveError: error,
-                projectKey,
-              }}
-              header={
-                <>
-                  {header}
-                  {chips}
-                </>
-              }
-              banners={banners}
-              description={description}
-              agent={<AgentPanel project={project} itemKey={item.key} />}
-              retro={retro}
-            />
-          ) : (
-            <>
-              {header}
-              {chips}
-              <FieldsStrip
-                // The sums change without a new revision of this item (a task added below), so they are the live ones.
-                item={{ ...base, tokens: item.tokens, children: item.children }}
-                projectKey={projectKey}
-                draft={draft}
-                changed={changed}
-                onChange={edit}
+        <StateLockContext.Provider value={{ lock, note: lockNote }}>
+          <div data-testid={ids.screen}>
+            {type === 'feature' ? (
+              <FeatureForm
+                region={{
+                  item,
+                  draft,
+                  dirty,
+                  changed,
+                  setField: edit,
+                  saveError: error,
+                  projectKey,
+                }}
+                header={
+                  <>
+                    {header}
+                    {chips}
+                  </>
+                }
+                banners={
+                  <>
+                    {lockBar}
+                    {banners}
+                  </>
+                }
+                description={description}
+                agent={<AgentPanel project={project} itemKey={item.key} />}
+                retro={retro}
               />
-              {banners}
-              <div className="grid grid-cols-[minmax(0,1fr)_20rem] gap-4 p-4 touch:grid-cols-[minmax(0,1fr)] touch:p-3">
-                <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
-                  <DecisionsSection item={{ ...item, projectKey }} />
-                  {description}
-                  {type === 'story' ? (
-                    <CriteriaSection
-                      value={draft.acceptanceCriteria}
-                      changed={isChanged('acceptanceCriteria')}
-                      onChange={(acceptanceCriteria) => edit({ acceptanceCriteria })}
-                    />
-                  ) : null}
-                  {type === 'bug' ? (
-                    <ReproSection
-                      item={base}
-                      repro={draft.reproSteps}
-                      severity={draft.severity}
-                      reproChanged={isChanged('reproSteps')}
-                      severityChanged={isChanged('severity')}
-                      foundBeforeRelease={draft.foundBeforeRelease}
-                      foundBeforeReleaseChanged={isChanged('foundBeforeRelease')}
-                      onReproChange={(reproSteps) => edit({ reproSteps })}
-                      onSeverityChange={(severity) => edit({ severity })}
-                      onFoundBeforeReleaseChange={(foundBeforeRelease) =>
-                        edit({ foundBeforeRelease })
-                      }
-                    />
-                  ) : null}
-                  {isStoryLevel(type) ? retro : null}
-                  {type === 'task' || type === 'bug' ? changes : null}
-                  {agentRuns}
-                  {tasks}
-                  {discussion}
+            ) : (
+              <>
+                {header}
+                {chips}
+                {lockBar}
+                <FieldsStrip
+                  // The sums change without a new revision of this item (a task added below), so they are the live ones.
+                  item={{ ...base, tokens: item.tokens, children: item.children }}
+                  projectKey={projectKey}
+                  draft={draft}
+                  changed={changed}
+                  onChange={edit}
+                />
+                {banners}
+                <div className="grid grid-cols-[minmax(0,1fr)_20rem] gap-4 p-4 touch:grid-cols-[minmax(0,1fr)] touch:p-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
+                    <DecisionsSection item={{ ...item, projectKey }} />
+                    {description}
+                    {type === 'story' ? (
+                      <CriteriaSection
+                        value={draft.acceptanceCriteria}
+                        changed={isChanged('acceptanceCriteria')}
+                        onChange={(acceptanceCriteria) => edit({ acceptanceCriteria })}
+                      />
+                    ) : null}
+                    {type === 'bug' ? (
+                      <ReproSection
+                        item={base}
+                        repro={draft.reproSteps}
+                        severity={draft.severity}
+                        reproChanged={isChanged('reproSteps')}
+                        severityChanged={isChanged('severity')}
+                        foundBeforeRelease={draft.foundBeforeRelease}
+                        foundBeforeReleaseChanged={isChanged('foundBeforeRelease')}
+                        onReproChange={(reproSteps) => edit({ reproSteps })}
+                        onSeverityChange={(severity) => edit({ severity })}
+                        onFoundBeforeReleaseChange={(foundBeforeRelease) =>
+                          edit({ foundBeforeRelease })
+                        }
+                      />
+                    ) : null}
+                    {isStoryLevel(type) ? retro : null}
+                    {type === 'task' || type === 'bug' ? changes : null}
+                    {agentRuns}
+                    {tasks}
+                    {discussion}
+                  </div>
+                  <aside className="grid grid-cols-[minmax(0,1fr)] content-start gap-4">
+                    {links}
+                    {side}
+                  </aside>
                 </div>
-                <aside className="grid grid-cols-[minmax(0,1fr)] content-start gap-4">
-                  {links}
-                  {side}
-                </aside>
-              </div>
-            </>
-          )}
-          <SaveBar
-            dirty={dirty}
-            message={
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-caution" />
-                <span className="truncate">{changedFieldNames(changed)}</span>
-              </span>
-            }
-            onDiscard={discard}
-            onSave={submit}
-            saveDisabled={conflict !== null || unreadable}
-            saving={save.isPending}
-          />
-        </div>
+              </>
+            )}
+            <SaveBar
+              dirty={dirty}
+              message={
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-caution" />
+                  <span className="truncate">{changedFieldNames(changed)}</span>
+                </span>
+              }
+              onDiscard={discard}
+              onSave={submit}
+              saveDisabled={conflict !== null || unreadable}
+              saving={save.isPending}
+            />
+          </div>
+        </StateLockContext.Provider>
       </DraftContext.Provider>
     </BeforeSaveContext.Provider>
   );

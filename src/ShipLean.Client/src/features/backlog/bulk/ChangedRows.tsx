@@ -1,19 +1,22 @@
+import type { LockedRowDto } from '@shiplean/core/api/backlogWrites';
 import type { ConflictDto } from '@shiplean/core/api/workItems';
 import { backlogTestIds as ids } from '../testIds';
 
 /**
- * Rows a teammate changed while the run was going: what the run did to the others, and the two ways out. An Undo
- * leaves out a changed row the same way, but never offers to overwrite it.
+ * Rows the run left out, a teammate having changed them or an agent holding their state: what the run did to the others,
+ * and the ways out. An Undo leaves out a row the same way, but never offers to overwrite it.
  */
 export function ChangedRows({
   summary,
   conflicts,
+  locked = [],
   canInclude,
   onInclude,
   onLeave,
 }: {
   summary: string;
   conflicts: readonly ConflictDto[];
+  locked?: readonly LockedRowDto[];
   canInclude: boolean;
   onInclude: () => void;
   onLeave: () => void;
@@ -39,6 +42,11 @@ export function ChangedRows({
         >
           {conflict.current.key} wasn&apos;t included:{' '}
           {conflict.current.changedBy?.name ?? 'A teammate'} changed it while you were working.
+        </span>
+      ))}
+      {locked.map((row) => (
+        <span key={row.id} data-testid={ids.bulkLockedRow} data-key={row.key} title={row.message}>
+          {row.key} wasn&apos;t changed: {row.agentName ?? 'an agent'} is working on it.
         </span>
       ))}
       <span className="ml-auto flex gap-2">

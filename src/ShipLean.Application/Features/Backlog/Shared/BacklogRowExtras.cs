@@ -2,6 +2,8 @@ using Dapper;
 using Npgsql;
 using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Automations;
+using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Screens;
 using ShipLean.Contracts.Views;
@@ -10,9 +12,9 @@ using ShipLean.Contracts.WorkItems.Reads.Tree;
 namespace ShipLean.Application.Features.Backlog.Shared;
 
 // What a backlog view's item rows carry that the tree reads don't: a Feature's health, the open blocked-by keys, what waits on the
-// caller, and a story's task counts. One health-and-blockers query, one NeedsYou call and one roll-up read per view, over the rows of
-// the view and of every planning section. Group and NoParentGroup rows are left as they are.
-public sealed class BacklogRowExtras(NpgsqlDataSource dataSource, INeedsYouCounts counts, ICurrentUser currentUser, IWorkTreeReads reads)
+// caller, a story's task counts, and the state lock. One health-and-blockers query, one NeedsYou call, one roll-up read and one lock read
+// per view, over the rows of the view and of every planning section. Group and NoParentGroup rows are left as they are.
+public sealed class BacklogRowExtras(NpgsqlDataSource dataSource, INeedsYouCounts counts, ICurrentUser currentUser, IWorkTreeReads reads, IStateLockReads stateLocks)
 {
     public async Task<BacklogViewDto> ApplyAsync(BacklogViewDto view, CancellationToken cancellationToken)
     {
@@ -24,6 +26,8 @@ public sealed class BacklogRowExtras(NpgsqlDataSource dataSource, INeedsYouCount
         var ids = items.Select(r => r.Id).Distinct().ToList();
         var stored = await ReadAsync(ids, cancellationToken);
         var waiting = await counts.ForItemsAsync(currentUser.Id, ids, cancellationToken);
+        var locks = await stateLocks.ForItemsAsync(
+            [.. items.Where(r => r.Type is { } t && TransitionStates.BoardLevel(t.Id) is not null).Select(r => r.Id).Distinct()], cancellationToken);
         var storyIds = items.Where(r => r.Type is { } t && WorkItemTypeRules.IsStoryLevel(t.Id)).Select(r => r.Id).Distinct().ToList();
         var tasks = storyIds.Count == 0
             ? Array.Empty<WorkTreeRollupDto>().ToLookup(r => r.ParentId)
@@ -41,6 +45,7 @@ public sealed class BacklogRowExtras(NpgsqlDataSource dataSource, INeedsYouCount
                 Health = row.Type?.Id == WorkItemTypeId.Feature ? WorkItemFieldView.ParseHealth(own.Health) : null,
                 NeedsYou = waiting.GetValueOrDefault(row.Id),
                 BlockedBy = own.BlockedBy,
+                StateLock = locks.GetValueOrDefault(row.Id),
                 Rollups = tasks.Contains(row.Id) ? [.. tasks[row.Id].Select(RollupCountDto.From)] : row.Rollups,
             };
         }

@@ -113,6 +113,11 @@ public static class UsageProps
     // Whether the comment had been resolved by the agent before it was reopened, on design_review.comment_reopened.
     public const string ResolvedByAgent = "resolved_by_agent";
 
+    // How an automation run ended (an AutomationEndReason in camelCase) and its place in a chain (1 for a person's move), on
+    // automation.finished.
+    public const string AutomationOutcome = "automation_outcome";
+    public const string ChainDepth = "chain_depth";
+
     public static readonly IReadOnlySet<string> All = typeof(UsageProps)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.IsLiteral)

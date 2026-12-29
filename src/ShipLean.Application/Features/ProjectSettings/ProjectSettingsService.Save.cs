@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using ShipLean.Application.Integrations;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Holidays;
@@ -20,12 +21,13 @@ namespace ShipLean.Application.Features.ProjectSettings;
 public sealed partial class ProjectSettingsService
 {
     private const decimal LargestOverride = 999999.99m;
+    private const int LockedKeysNamed = 10;
 
     // Saves every section or none. attemptedKey is the key the body carried, if any: it must equal the current key, because
     // a key is chosen at creation and never changes. Throws ApiException.Validation (blank name, no working day, a key
     // change, a bad forecast, a member listed twice, no admin left, or what IStateCatalog.ApplyAsync refuses),
-    // ApiException.NotFound (a member email nobody has exactly, an unknown state) and ApiException.Conflict (an item
-    // changed while its state was being removed).
+    // ApiException.NotFound (a member email nobody has exactly, an unknown state), ApiException.Conflict (an item
+    // changed while its state was being removed) and ApiException.StateLocked (an agent works on an item in a removed state).
     public async Task<SettingsSaveResult> SaveAsync(Guid projectId, ProjectSettingsPut put, string? attemptedKey, CancellationToken cancellationToken = default)
     {
         var current = await ReadProjectAsync(projectId, cancellationToken);
@@ -171,8 +173,9 @@ public sealed partial class ProjectSettingsService
 
     // One transaction, the work item store's. Items can only move into a state that exists, and the store runs its patches
     // before the InTransaction hook: so the states added in this save are inserted first, in BeforePatch, under temporary
-    // names (their ids), and the hook gives them their real names with the other state changes. A failure anywhere rolls
-    // everything back, so the same body can be sent again.
+    // names (their ids), and the hook gives them their real names with the other state changes. BeforePatch, which runs with
+    // the items locked, first refuses the save when an agent holds one of them. A failure anywhere rolls everything back, so
+    // the same body can be sent again.
     private async Task<SettingsSaveResult> SaveAllAsync(Guid projectId, ReadyChange ready, bool recomputeCapacity, CancellationToken cancellationToken)
     {
         var ((general, sprints, changes), members, moves, toTokens) = ready;
@@ -202,7 +205,14 @@ public sealed partial class ProjectSettingsService
                 touchedBoards = await BoardMappingRepair.RunAsync(transaction, projectId, moves.Targets, token);
             },
             RevisionOrigin.User,
-            inserts.Add.Count == 0 ? null : (transaction, token) => states.ApplyAsync(projectId, inserts, transaction, token))
+            async (transaction, token) =>
+            {
+                await RefuseLockedItemsAsync(transaction, moves, token);
+                if (inserts.Add.Count > 0)
+                {
+                    await states.ApplyAsync(projectId, inserts, transaction, token);
+                }
+            })
         { Bulk = true };
         var outcome = await workItems.PatchManyAsync(moves.Patches, options, cancellationToken);
         if (outcome.Conflicts is { Count: > 0 } stale)
@@ -483,6 +493,27 @@ public sealed partial class ProjectSettingsService
     }
 
     private static int? ContextK(string tag) => PlanTags.Parse([tag]).ContextK;
+
+    // An item whose state an agent holds can't be moved out of a removed state: the whole save is refused, naming the items.
+    private async Task RefuseLockedItemsAsync(DbTransaction transaction, StateMoves moves, CancellationToken cancellationToken)
+    {
+        var held = await stateLocks.HeldAsync([.. moves.Patches.Select(p => p.Id)], transaction, cancellationToken);
+        if (held.Count == 0)
+        {
+            return;
+        }
+
+        // Shorter first, so SHIP-9 comes before SHIP-10.
+        var keys = held.Values.Select(h => h.Key).OrderBy(k => k.Length).ThenBy(k => k, StringComparer.Ordinal).ToList();
+        var named = string.Join(", ", keys.Take(LockedKeysNamed));
+        if (keys.Count > LockedKeysNamed)
+        {
+            named = $"{named} and {keys.Count - LockedKeysNamed} more";
+        }
+
+        var locked = keys.Count == 1 ? "is locked while an agent works on it" : "are locked while an agent works on them";
+        throw ApiException.StateLocked($"{named} {locked}. Nothing was saved.");
+    }
 
     // An item that entered a removed state after the plan was read is in no patch, so it would reach the catalog's plain-SQL
     // fallback with no revision or event. Lock whatever is left in the removed states and refuse the whole save.

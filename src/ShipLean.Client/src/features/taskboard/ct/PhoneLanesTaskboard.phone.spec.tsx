@@ -3,8 +3,9 @@ import type { TaskboardViewDto } from '@shiplean/core/api/views';
 import { touchTestIds } from '../../../touch/testIds';
 import { TaskboardSlot } from '../../../slots/TaskboardSlot';
 import { componentTestIds } from '../../../components/testIds';
+import { backlogTestIds } from '../../backlog/testIds';
 import { taskboardTestIds as ids } from '../testIds';
-import { PROJECT, SPRINT, SPRINTS, VIEW } from './fixtures';
+import { PROJECT, SPRINT, SPRINTS, VIEW, withLockedStory } from './fixtures';
 import { stubTaskboard } from './stubApi';
 
 // The sprint Taskboard's Unparented lane and "All tasks done" offer on a phone (SHIP-725 D12, D14). Runs in the CT phone project.
@@ -147,5 +148,53 @@ for (const theme of THEMES) {
     // The smooth scroll has settled once the offer is wholly on screen.
     await expect(offer).toBeInViewport({ ratio: 1 });
     await expect(page).toHaveScreenshot(`taskboard-alldone-phone.${theme}.png`);
+  });
+}
+
+for (const width of [390, 768]) {
+  test(`PhoneLanes_WhenTheStoryIsLocked_ShouldKeepTheLockAndSayWhy at ${width}px`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const view = withLockedStory(VIEW, {
+      allDone: true,
+      agentName: 'Release notes and changelog agent',
+    });
+    // The longest state name a row is likely to carry.
+    const long = 'Waiting for customer feedback';
+    await stubTaskboard(
+      page,
+      {
+        ...view,
+        rows: view.rows.map((row) =>
+          row.parent?.key === 'SHIP-141'
+            ? { ...row, parent: { ...row.parent, state: { ...row.parent.state, name: long } } }
+            : row,
+        ),
+      },
+      { holdLaterReads: true },
+    );
+    await mount(slot, route);
+    const lane = page.locator(`[data-testid="${ids.lane}"][data-row="id-SHIP-141"]`).first();
+    const header = lane.getByTestId(ids.rowHeader);
+    const note =
+      'Locked while Release notes and changelog agent works. Stop the agent to move it yourself.';
+
+    const lock = header.getByTestId(backlogTestIds.rowLock);
+    await expect(lock).toHaveAccessibleName('Release notes and changelog agent is working');
+    await expect(lock).toBeInViewport({ ratio: 1 });
+    const box = (await header.boundingBox())!;
+    const marks = (await lock.boundingBox())!;
+    expect(marks.x + marks.width).toBeLessThanOrEqual(box.x + box.width);
+    await expect(header.getByTestId(ids.rowOfferResolve)).toBeDisabled();
+    await expect(header.getByTestId(ids.rowOffer)).toContainText(note);
+    await header.getByTestId(ids.rowState).tap();
+    const sheet = page.getByTestId(touchTestIds.sheet);
+    await expect(sheet.getByTestId(componentTestIds.stateMenuLockedNote)).toHaveText(note);
+    await expect(sheet.getByTestId(componentTestIds.stateMenuOption).first()).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 }

@@ -34,4 +34,7 @@ public static class AgentPanelTestIds
     public const string StartWarning = "agent-panel-start-warning";
     public const string Retry = "agent-panel-retry";
     public const string RetryNote = "agent-panel-retry-note";
+    public const string StateLocked = "agent-panel-state-locked";
+    public const string Result = "agent-panel-result";
+    public const string Notice = "agent-panel-notice";
 }

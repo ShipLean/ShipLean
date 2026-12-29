@@ -61,7 +61,8 @@ export function StatusBand({ item, draft, dirty, setField, saveError }: FeatureR
     },
     onError: (failure) => {
       const stale = conflictOf(failure);
-      if (stale) cacheIfNewer(queryClient, stale.current);
+      // A stale write's `current` never says who holds the state: it keeps the lock the page has until the read below.
+      if (stale) cacheIfNewer(queryClient, { ...stale.current, stateLock: item.stateLock });
       setConfirmError(
         stale || (failure instanceof ApiRequestError && failure.status === 409)
           ? 'Someone changed this first. It is reloaded; confirm again if the status still holds.'

@@ -92,6 +92,24 @@ export interface ChildSummaryDto {
   tokens?: TokenEstimateDto | null;
 }
 
+export const STATE_LOCK_PHASES = ['starting', 'working', 'waiting', 'finishing'] as const;
+export type StateLockPhase = (typeof STATE_LOCK_PHASES)[number];
+
+/** The lock on an item whose state a board automation holds (C#: ShipLean.Contracts.Automations.StateLockDto). */
+export interface StateLockDto {
+  agentName: string;
+  phase: StateLockPhase;
+  since: string;
+  /** The time, as "14:02". */
+  sinceLabel: string;
+  /** The move that started the agent, as "New → Active". */
+  moveLabel: string;
+  /** Says the day too, as "today 14:02". */
+  startedLabel: string;
+  /** Null until the agent's session exists. */
+  sessionId: string | null;
+}
+
 export interface WorkItemDto {
   id: string;
   projectId: string;
@@ -147,6 +165,9 @@ export interface WorkItemDto {
   /** True when the item page shows its Agent runs section: Inspection is on for the instance and the project. */
   inspectionEnabled: boolean;
   tokens?: TokenEstimateDto | null;
+  // Always sent by the server (null when the state is free). The state lock's members, here and on the other shapes, are optional
+  // so the many hand-written fixtures of the web and phone apps keep compiling.
+  stateLock?: StateLockDto | null;
 }
 
 /** When a Feature's status line was last written or confirmed. `stale` is the server's call: older than 14 days. `agent` and `via` are null for a change made in the app. */

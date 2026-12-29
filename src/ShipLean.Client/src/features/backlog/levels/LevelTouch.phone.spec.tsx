@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import { touchTestIds } from '../../../touch/testIds';
 import { EPIC_ROWS, FEATURE_ROWS, levelView } from '../ct/levelFixtures';
-import { backlogView, ROWS } from '../ct/fixtures';
+import { backlogView, LOCK, ROWS } from '../ct/fixtures';
 import { FEATURE_STATES } from '../newFeature/ct/stubNewFeature';
 import { stubBacklog } from '../ct/stubApi';
 import { ListMode } from '../list/ListMode';
@@ -243,4 +243,18 @@ test('LevelRowMore_MoveToTop_ShouldReorder', async ({ mount, page }) => {
   await expect.poll(() => server.bulks.length).toBe(1);
   expect(server.bulks[0].items).toHaveLength(1);
   expect(server.bulks[0].items[0].placement).toEqual({ slot: 'first', beforeItemId: null });
+});
+
+test('BacklogRow_WhenLockedOnAPhone_ShouldShowTheLock', async ({ mount, page }) => {
+  const rows = FEATURE_ROWS.map((row) =>
+    row.key === 'SHIP-101' ? { ...row, stateLock: LOCK } : row,
+  );
+  await stubLevel(page, levelView('features', rows));
+  await mount(<LevelHarness project={PROJECT} level="features" />, features);
+
+  const row = page.locator(`[data-testid="${ids.row}"][data-key="SHIP-101"]`);
+  await expect(row).toHaveAccessibleName(`SHIP-101 ${rows[0].title}, Claude is working`);
+  await expect(page.getByTestId(ids.rowLock)).toHaveCount(1);
+  await expect(row.getByTestId(ids.rowLock)).toHaveAccessibleName('Claude is working');
+  await expect(row.getByTestId(ids.rowLock).locator('.state-lock-icon')).toBeVisible();
 });

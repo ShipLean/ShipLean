@@ -54,7 +54,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     },
     {
       "kind": "group",
@@ -118,7 +119,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     },
     {
       "kind": "item",
@@ -171,7 +173,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     },
     {
       "kind": "item",
@@ -219,7 +222,16 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": {
+        "agentName": "Release notes and changelog agent",
+        "phase": "starting",
+        "since": "2026-10-24T13:58:00+00:00",
+        "sinceLabel": "13:58",
+        "moveLabel": "New → Active",
+        "startedLabel": "today 13:58",
+        "sessionId": null
+      }
     },
     {
       "kind": "group",
@@ -264,7 +276,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     },
     {
       "kind": "group",
@@ -323,7 +336,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     },
     {
       "kind": "item",
@@ -365,7 +379,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     },
     {
       "kind": "group",
@@ -411,7 +426,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     },
     {
       "kind": "item",
@@ -449,7 +465,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     },
     {
       "kind": "noParentGroup",
@@ -480,7 +497,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     },
     {
       "kind": "item",
@@ -510,7 +528,8 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
-      "tokens": null
+      "tokens": null,
+      "stateLock": null
     }
   ],
   "sections": [],

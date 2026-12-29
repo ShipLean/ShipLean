@@ -17,7 +17,7 @@ const widths: Partial<Record<BacklogColumnId, string>> = {
   rank: '48px',
   key: '90px',
   parent: '170px',
-  state: '120px',
+  state: '137px',
   points: '64px',
   sprint: '110px',
   assignee: '72px',

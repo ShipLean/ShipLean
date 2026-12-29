@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Mcp;
 using ShipLean.WebApi.Features.Mcp.Tools.Code;
 using ShipLean.WebApi.Features.Mcp.Tools.Feature;
@@ -50,7 +51,8 @@ public sealed record WorkItemResult(
     [property: JsonPropertyName("started")] string? Started = null,
     [property: JsonPropertyName("found_before_release")] bool? FoundBeforeRelease = null,
     [property: JsonPropertyName("meetings")] IReadOnlyList<MeetingLine>? Meetings = null,
-    [property: JsonPropertyName("queued_commits")] IReadOnlyList<QueuedCommitLine>? QueuedCommits = null) : McpResult(Project, OpenUrl)
+    [property: JsonPropertyName("queued_commits")] IReadOnlyList<QueuedCommitLine>? QueuedCommits = null,
+    [property: JsonPropertyName("state_lock"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] WorkItemResult.StateLockView? StateLock = null) : McpResult(Project, OpenUrl)
 {
     public sealed record Criterion(
         [property: JsonPropertyName("text")] string Text,
@@ -154,7 +156,24 @@ public sealed record WorkItemResult(
         [property: JsonPropertyName("started")] string Started,
         [property: JsonPropertyName("ended")] string? Ended,
         [property: JsonPropertyName("end_reason")] string? EndReason,
-        [property: JsonPropertyName("end_text")] string? EndText);
+        [property: JsonPropertyName("end_text")] string? EndText,
+        [property: JsonPropertyName("state_locked")] bool StateLocked,
+        [property: JsonPropertyName("automation_result")] AutomationResultLine? AutomationResult);
+
+    // Who holds the item's state now: since is when the agent's run began, in UTC, and session is null until its session exists.
+    public sealed record StateLockView(
+        [property: JsonPropertyName("agent")] string Agent,
+        [property: JsonPropertyName("phase")] string Phase,
+        [property: JsonPropertyName("since")] string Since,
+        [property: JsonPropertyName("session"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] Guid? Session);
+
+    // What a finished automation did with the item. ok is false when something needs a person's look.
+    public sealed record AutomationResultLine(
+        [property: JsonPropertyName("ok")] bool Ok,
+        [property: JsonPropertyName("text")] string Text)
+    {
+        public static AutomationResultLine? From(AutomationResultDto? result) => result is null ? null : new(result.Ok, result.Text);
+    }
 
     public sealed record QuestionAnswer(
         [property: JsonPropertyName("body")] string Body,

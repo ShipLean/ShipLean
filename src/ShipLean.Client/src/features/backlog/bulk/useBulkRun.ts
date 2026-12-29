@@ -6,6 +6,7 @@ import {
   type BulkPlacement,
   type BulkWriteRequest,
   type BulkWriteResult,
+  type LockedRowDto,
 } from '@shiplean/core/api/backlogWrites';
 import type { ConflictDto, WorkItemChanges, WriteResult } from '@shiplean/core/api/workItems';
 import type { BacklogRowDto, BacklogViewDto } from '@shiplean/core/api/views';
@@ -26,6 +27,8 @@ export interface BulkOutcome {
   plan: BulkPlan;
   written: WriteResult[];
   stale: ConflictDto[];
+  /** Left out when there are none. */
+  locked?: LockedRowDto[];
   viewBefore: BacklogViewDto | undefined;
   /** True on a refused or failed run, absent on a normal one: nothing was written, keep the selection. */
   failed?: true;
@@ -53,8 +56,8 @@ function rowsOf(view: BacklogViewDto | undefined): BacklogRowDto[] {
 
 /**
  * Sends a plan as one POST (K1), whatever the plan holds up to BULK_MAX_ROWS. Each row goes with the revision the
- * backlog holds when it is sent, not the one the plan was made from. A stale row comes back in `stale`; the backlog
- * is read again whatever the answer.
+ * backlog holds when it is sent, not the one the plan was made from. A stale row comes back in `stale`, one whose
+ * state is held in `locked`; the backlog is read again whatever the answer.
  */
 export function useBulkRun(projectId: string, queryKey: QueryKey): BulkRunner {
   const queryClient = useQueryClient();
@@ -90,6 +93,7 @@ export function useBulkRun(projectId: string, queryKey: QueryKey): BulkRunner {
       return { plan, written: [], stale: [], viewBefore, failed: true };
     }
     const done: BulkOutcome = { plan, written: result.written, stale: result.stale, viewBefore };
+    if (result.locked?.length) done.locked = result.locked;
     setOutcome(done);
     // An undoable run is announced by the Undo toast, which carries the label.
     if (done.written.length > 0 && !plan.undoable) showToast(plan.label(done.written.length));

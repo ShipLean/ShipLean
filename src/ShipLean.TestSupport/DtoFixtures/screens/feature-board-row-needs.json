@@ -51,7 +51,8 @@
     "extraFields": [],
     "revision": 7,
     "health": null,
-    "tokens": null
+    "tokens": null,
+    "stateLock": null
   },
   "offerResolve": false,
   "cells": [
@@ -91,7 +92,8 @@
           "extraFields": [],
           "revision": 1,
           "health": null,
-          "tokens": null
+          "tokens": null,
+          "stateLock": null
         }
       ]
     },
@@ -137,7 +139,8 @@
           "extraFields": [],
           "revision": 1,
           "health": null,
-          "tokens": null
+          "tokens": null,
+          "stateLock": null
         }
       ]
     },
@@ -183,7 +186,8 @@
           "extraFields": [],
           "revision": 1,
           "health": null,
-          "tokens": null
+          "tokens": null,
+          "stateLock": null
         }
       ]
     },

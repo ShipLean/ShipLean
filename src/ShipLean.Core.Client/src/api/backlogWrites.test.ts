@@ -58,6 +58,7 @@ test('backlogWrites_ShouldTypeEveryFixture', () => {
   for (const item of bulk.items)
     if (item.placement) expect(BULK_SLOTS).toContain(item.placement.slot);
   expect(bulked.stale[0]?.code).toBe('conflict');
+  expect(bulked.locked?.map((row) => row.key)).toEqual(['SHIP-133']);
   expect(add.placement?.slot).toBe('last');
   expect(added.created).toHaveLength(4);
   expect(duplicates.titles).toHaveLength(3);

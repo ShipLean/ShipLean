@@ -10,6 +10,7 @@
 - **Jira import**: one Jira project into one ShipLean project in five steps, with mapping, progress, an error log and re-runs. Jira Epics become Features; issue numbers are kept.
 - **Instance admin**: users, one-time passwords, lockouts, instance admins, who may create projects, and a first admin bootstrapped from the environment.
 - **Agents over MCP**: an AI agent (Claude Code, Cursor, Claude Desktop) connects to `/mcp`, the person approves it in the browser, and the agent reads and writes work items under its own name. See [Connecting an agent](agents.md).
+- **State lock**: while a board automation's agent works, the item's state is locked, and the agent can name the next state when it finishes ([the state lock](agents.md#the-state-lock)).
 - **Task changes**: a Task or Bug lists the commits it was done in, from GitHub or GitLab. People review the diff in ShipLean and comment on lines; Request changes sends the open comments back with the item to the next agent. See [Task changes](task-changes.md).
 - **Meetings**: a project can keep meeting transcripts, summaries and attendees, linked to the work they touched. Agents add them over MCP. See [Meetings](meetings.md).
 - **Pull request and issue links**: GitHub and GitLab webhooks link pull requests by key, show their state on the item and close it on merge. GitHub issues can open a conversation that ends in backlog work ([webhooks](webhooks.md), [GitHub issues](github-issues.md)).

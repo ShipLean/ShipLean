@@ -187,6 +187,8 @@ export interface TransitionJson {
   from: StateRefJson | null;
   to: StateRefJson;
   actions: ActionJson[];
+  /** Every From state. Null or absent (an older document): read it as [from], or as any state when from is null. [] = any state. from is the first of froms. */
+  froms?: StateRefJson[] | null;
 }
 
 export interface ChecklistItem {

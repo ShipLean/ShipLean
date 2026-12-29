@@ -2,6 +2,7 @@ using ShipLean.Contracts;
 using Agoda.IoC.Core;
 using Dapper;
 using Npgsql;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
@@ -14,7 +15,7 @@ namespace ShipLean.Application.Features.Taskboard;
 
 // Turns tree rows into the cards of the Taskboard: tag colours, the first matching style rule and the extra fields, all from the Taskboard's own settings.
 [RegisterPerRequest]
-public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluator criteria, TimeProvider time, IViewerZone viewerZone, ITokenEstimates estimates)
+public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluator criteria, TimeProvider time, IViewerZone viewerZone, ITokenEstimates estimates, IStateLockReads stateLocks)
 {
     // Fields a card shows on its own lines; an extra field naming one of these is left out.
     private static readonly HashSet<string> OnTheCard = [FieldIds.State, FieldIds.Parent, FieldIds.Assignee, FieldIds.Points, FieldIds.Tags];
@@ -28,13 +29,14 @@ public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluat
         }
 
         var ids = rows.Select(row => row.Id).ToArray();
-        // Read first, so that no connection is held while it opens its own.
+        // Read first, so that no connection is held while they open their own.
         var tokens = await estimates.ForAsync(projectId, ids, cancellationToken);
+        var locks = await stateLocks.ForItemsAsync([.. rows.Where(row => TransitionStates.BoardLevel(row.Type.Id) is not null).Select(row => row.Id)], cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var styles = await StylesAsync(connection, ids, settings.StyleRules, cancellationToken);
         var wantsExtras = settings.CardFields.Any(field => field.ExtraFields.Count > 0);
         var extras = wantsExtras ? await ExtrasAsync(connection, ids, cancellationToken) : new Dictionary<Guid, TaskboardCardExtras>();
-        return rows.ToDictionary(row => row.Id, row => Card(row, rollups, settings, styles, extras, tokens?[row.Id]));
+        return rows.ToDictionary(row => row.Id, row => Card(row, rollups, settings, styles, extras, tokens?[row.Id]) with { StateLock = locks.GetValueOrDefault(row.Id) });
     }
 
     private CardDto Card(
