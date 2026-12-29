@@ -5,6 +5,7 @@ import { estimateTestIds as ids } from './testIds';
 /**
  * The open estimate field of a row or sheet, with PointsInput's keys: Enter saves and walks down, Tab leaves as usual (and
  * saves), Esc cancels. Empty clears the estimate; an invalid value stays in the field and nothing is sent.
+ * On a saved number, pass start={tokensText(value)}, so that leaving the field never rounds what is stored.
  */
 export function EstimateInput({
   start,

@@ -17,7 +17,7 @@ export function EstimateTotal({ tokens, show }: { tokens: TokenTotalDto; show: '
       {unestimated > 0 ? (
         <>
           {' '}
-          <span data-testid={ids.totalMissing} className="text-caution">
+          <span data-testid={ids.totalMissing} className="font-semibold text-caution">
             +{unestimated}?
           </span>
         </>

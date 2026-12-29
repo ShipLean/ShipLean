@@ -41,7 +41,9 @@ export function EstimateMark({ tokens, type }: { tokens: TokenEstimateDto; type:
       {childSum !== null ? (
         <span
           data-testid={ids.sum}
-          className={`font-normal ${own !== null && sumOver ? 'text-caution' : 'text-ink-muted'}`}
+          className={
+            own !== null && sumOver ? 'font-semibold text-caution' : 'font-normal text-ink-muted'
+          }
         >
           Σ{formatTokens(childSum)}
         </span>

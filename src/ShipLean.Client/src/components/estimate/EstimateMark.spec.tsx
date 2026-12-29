@@ -55,6 +55,20 @@ for (const theme of ['light', 'dark'] as const) {
     );
 
     await expect(page.getByTestId(ids.sum)).toHaveCSS('color', AMBER[theme]);
+    await expect(page.getByTestId(ids.sum)).toHaveCSS('font-weight', '600');
+  });
+
+  test(`Own_estimate_and_a_sum_with_some_unestimated_shows_only_both_in_${theme}`, async ({
+    mount,
+    page,
+  }) => {
+    await mount(
+      <EstimateMark tokens={{ ...TOKEN_SAMPLES.ownAndSum, unestimated: 2 }} type="story" />,
+      hooks,
+    );
+
+    await expect(page.getByTestId(ids.mark)).toHaveText('600kΣ750k');
+    await expect(page.getByTestId(ids.missing)).toHaveCount(0);
   });
 
   test(`Sum_only_is_marked_and_counts_the_unestimated_in_${theme}`, async ({ mount, page }) => {
@@ -86,6 +100,7 @@ test('Total_shows_the_total_and_how_many_are_missing', async ({ mount, page }) =
 
   await expect(page.getByTestId(ids.total)).toHaveText('470k +2?');
   await expect(page.getByTestId(ids.totalMissing)).toHaveCSS('color', AMBER.light);
+  await expect(page.getByTestId(ids.totalMissing)).toHaveCSS('font-weight', '600');
 });
 
 test('Total_shows_what_is_left_with_nothing_missing', async ({ mount, page }) => {

@@ -1,32 +1,31 @@
 import { useState } from 'react';
 import type { TokenEstimateDto } from '@shiplean/core/api/estimates';
-import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import { EstimateField } from '../EstimateField';
 import { fieldHarnessIds } from './harnessIds';
 
 /** Holds the draft as an item's page does, and shows what onChange last gave. */
 export function EstimateFieldHarness({
   tokens,
-  type = 'story',
   childNoun = 'tasks',
+  childCount = 3,
 }: {
   tokens: TokenEstimateDto;
-  type?: WorkItemTypeId;
   childNoun?: 'stories' | 'tasks' | 'items';
+  childCount?: number;
 }) {
-  const [value, setValue] = useState(tokens.own);
+  const [value, setValue] = useState<number | null | undefined>(tokens.own);
   const [sent, setSent] = useState('nothing');
   return (
     <div>
       <EstimateField
         tokens={tokens}
-        type={type}
         childNoun={childNoun}
+        childCount={childCount}
         value={value}
         changed={value !== tokens.own}
         onChange={(next) => {
           setSent(String(next));
-          if (next !== undefined) setValue(next);
+          setValue(next);
         }}
       />
       <output data-testid={fieldHarnessIds.sent}>{sent}</output>

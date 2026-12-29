@@ -1,59 +1,64 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { TokenEstimateDto } from '@shiplean/core/api/estimates';
-import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import { formatTokens, parseTokens } from '@shiplean/core/tokens';
 import { FieldCell } from '../../features/workItem/form/FieldCell';
 import { inputClass } from '../../features/workItem/form/inputClasses';
 import { estimateTestIds as ids } from './testIds';
+import { tokensText } from './tokensText';
 
-const textOf = (value: number | null) => (value === null ? '' : formatTokens(value));
+const linkClass =
+  'cursor-pointer font-semibold text-signal hover:underline touch:inline-flex touch:min-h-[var(--touch-target)] touch:items-center';
 
-const linkClass = 'cursor-pointer font-semibold text-signal hover:underline';
+const ONE = { stories: 'story', tasks: 'task', items: 'item' } as const;
 
 /**
  * The Estimate cell of an item's page. It never saves by itself: onChange gives the number typed, null for an empty field,
- * or undefined while the text is not a number, so a form can hold its Save.
+ * or undefined while the text is not a number, so a form can hold its Save. It is controlled: the form passes that
+ * undefined back as value and the text is kept; any other value that differs from the text replaces it.
  */
 export function EstimateField({
   tokens,
   childNoun,
+  childCount,
   value,
   changed,
   onChange,
 }: {
   tokens: TokenEstimateDto;
-  type: WorkItemTypeId;
   childNoun: 'stories' | 'tasks' | 'items';
-  value: number | null;
+  childCount: number;
+  value: number | null | undefined;
   changed: boolean;
   onChange: (value: number | null | undefined) => void;
 }) {
   const inputId = useId();
   const noteId = useId();
-  const [draft, setDraft] = useState({ text: textOf(value), value, changed });
+  const input = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(() => tokensText(value ?? null));
+  const parsed = parseTokens(text);
 
-  // The text follows a value that changed from outside (a reload, a save, a discard), and is otherwise left as typed.
-  if (draft.value !== value || draft.changed !== changed) {
-    const typed = parseTokens(draft.text);
-    const outside = draft.value !== value || (draft.changed && !changed);
-    const stale = outside && !(typed.ok && typed.value === value);
-    setDraft({ text: stale ? textOf(value) : draft.text, value, changed });
-  }
+  // A value that changed from outside (a reload, a save, a discard) replaces the text; the user's own typing already agrees.
+  if (value !== undefined && !(parsed.ok && parsed.value === value)) setText(tokensText(value));
 
   const { childSum, unestimated } = tokens;
-  const parsed = parseTokens(draft.text);
 
-  function type(text: string) {
-    const next = parseTokens(text);
-    setDraft({ ...draft, text });
-    onChange(next.ok ? next.value : undefined);
+  function type(next: string) {
+    const typed = parseTokens(next);
+    setText(next);
+    onChange(typed.ok ? typed.value : undefined);
+  }
+
+  /** The button goes away once pressed, so the focus moves to the field it filled. */
+  function fill(next: string) {
+    type(next);
+    input.current?.focus();
   }
 
   function note() {
     if (!parsed.ok) return 'Type a number, such as 60k or 1.5m';
 
     const small = parsed.value;
-    if (/^\s*\d+\s*$/.test(draft.text) && small !== null && small >= 1 && small <= 999) {
+    if (/^\s*\d+\s*$/.test(text) && small !== null && small >= 1 && small <= 999) {
       return (
         <>
           {small} tokens.{' '}
@@ -61,7 +66,7 @@ export function EstimateField({
             type="button"
             data-testid={ids.useThousands}
             className={linkClass}
-            onClick={() => type(`${small}k`)}
+            onClick={() => fill(`${small}k`)}
           >
             Use {small}k
           </button>
@@ -77,13 +82,13 @@ export function EstimateField({
       return (
         <>
           Own estimate. Children:{' '}
-          <span data-testid={ids.sum} className={over ? 'text-caution' : ''}>
+          <span data-testid={ids.sum} className={over ? 'font-semibold text-caution' : ''}>
             Σ{formatTokens(childSum)}
           </span>
           {unestimated > 0 ? (
             <>
               {' '}
-              <span data-testid={ids.missing} className="text-caution">
+              <span data-testid={ids.missing} className="font-semibold text-caution">
                 +{unestimated}?
               </span>
             </>
@@ -93,7 +98,7 @@ export function EstimateField({
             type="button"
             data-testid={ids.useSum}
             className={linkClass}
-            onClick={() => type('')}
+            onClick={() => fill('')}
           >
             Use the sum
           </button>
@@ -103,9 +108,9 @@ export function EstimateField({
 
     return (
       <>
-        Sum of its {childNoun}
+        Sum of {childCount} {childCount === 1 ? ONE[childNoun] : childNoun}
         {unestimated > 0 ? (
-          <span data-testid={ids.missing} className="text-caution">
+          <span data-testid={ids.missing} className="font-semibold text-caution">
             , plus {unestimated} unestimated
           </span>
         ) : null}
@@ -117,19 +122,21 @@ export function EstimateField({
     <FieldCell label="Estimate" field="estimateTokens" changed={changed} htmlFor={inputId}>
       <div data-testid={ids.field} className="grid justify-items-start gap-0.5">
         <input
+          ref={input}
           id={inputId}
           data-testid={ids.fieldInput}
           aria-describedby={noteId}
           aria-invalid={!parsed.ok}
           autoComplete="off"
           placeholder={childSum === null ? '?' : `Σ${formatTokens(childSum)}`}
-          className={`${inputClass} w-24 tabular-nums aria-invalid:border-alert touch:h-9 touch:w-full`}
-          value={draft.text}
+          className={`${inputClass} w-24 tabular-nums aria-invalid:border-alert placeholder:text-ink-muted touch:h-9 touch:w-full`}
+          value={text}
           onChange={(event) => type(event.target.value)}
         />
         <p
           id={noteId}
           data-testid={ids.fieldNote}
+          aria-live="polite"
           className={`text-[length:var(--text-2xs)] ${parsed.ok ? 'text-ink-muted' : 'text-alert'}`}
         >
           {note()}
