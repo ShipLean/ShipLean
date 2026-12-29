@@ -13,8 +13,8 @@ const toursFolder = '/src/features/tours/';
 const isDriver = (specifier: string) => /^driver\.js($|\/)/.test(specifier);
 const browserStores = ['localStorage', 'sessionStorage'];
 
-// What a node loads from driver.js, and whether that is part of the module graph at load time. `import type` is erased,
-// and a stylesheet is no part of the library's code.
+// What a node loads from driver.js, and whether that is part of the module graph at load time. `import type` is erased;
+// anything else, its stylesheet too, is loaded with import().
 function driverImport(node: ts.Node): { isStatic: boolean } | undefined {
   let specifier: ts.Node | undefined;
   let isStatic = false;
@@ -34,7 +34,7 @@ function driverImport(node: ts.Node): { isStatic: boolean } | undefined {
     specifier = node.argument.literal;
   }
   if (!specifier || !ts.isStringLiteralLike(specifier) || !isDriver(specifier.text)) return;
-  return { isStatic: isStatic && !specifier.text.endsWith('.css') };
+  return { isStatic };
 }
 
 function sourceProblems(path: string, text: string): string[] {
@@ -69,7 +69,7 @@ const outside = '/src/features/board/Board.tsx';
 
 test.each([
   "const d = await import('driver.js');",
-  "import 'driver.js/dist/driver.css';",
+  "await import('driver.js/dist/driver.css');",
   "import type { Driver } from 'driver.js';",
   "type Lib = typeof import('driver.js');",
   "const d = require('driver.js');",
@@ -85,17 +85,25 @@ test.each([
   "import * as lib from 'driver.js';",
   "import 'driver.js';",
   "export { driver } from 'driver.js';",
+  "import 'driver.js/dist/driver.css';",
 ])('sourceProblems_WhenDriverIsImportedStatically_ShouldReportIt %s', (code) => {
   expect(sourceProblems(inside, code)).toEqual([`${inside}: imports driver.js statically`]);
 });
 
 test.each([
   "const d = await import('driver.js');",
-  "import 'driver.js/dist/driver.css';",
+  "await import('driver.js/dist/driver.css');",
   "import type { Driver } from 'driver.js';",
   "// import { driver } from 'driver.js'; localStorage",
 ])('sourceProblems_WhenTheUseInsideToursIsAllowed_ShouldFindNone %s', (code) => {
   expect(sourceProblems(inside, code)).toEqual([]);
+});
+
+test('sourceProblems_WhenTheStylesheetIsImportedStaticallyOutsideTours_ShouldReportBoth', () => {
+  expect(sourceProblems(outside, "import 'driver.js/dist/driver.css';")).toEqual([
+    `${outside}: imports driver.js outside features/tours`,
+    `${outside}: imports driver.js statically`,
+  ]);
 });
 
 test.each([

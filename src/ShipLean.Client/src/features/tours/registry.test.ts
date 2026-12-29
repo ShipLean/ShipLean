@@ -24,6 +24,8 @@ function registryProblems(
     if (seen.has(id)) problems.push(`${id}: duplicate id`);
     seen.add(id);
     if (!kebab.test(id)) problems.push(`${id}: id is not kebab case`);
+    // The server refuses a longer one (TourSeenRules), so its save would always fail.
+    if (id.length > 64) problems.push(`${id}: id is over 64 characters`);
     if (!Number.isInteger(version) || version < 1)
       problems.push(`${id}: version ${version} is not a whole number from 1`);
     if (steps.length === 0) problems.push(`${id}: no steps`);
@@ -66,6 +68,16 @@ test.each(['Board', 'board_tour', 'board--tour', '-board', 'board-', ''])(
     expect(problemsOf({ ...good, id })).toEqual([`${id}: id is not kebab case`]);
   },
 );
+
+test('registryProblems_WhenIdIs64Characters_ShouldFindNone', () => {
+  expect(problemsOf({ ...good, id: 'a'.repeat(64) })).toEqual([]);
+});
+
+test('registryProblems_WhenIdIsOver64Characters_ShouldReportIt', () => {
+  const id = 'a'.repeat(65);
+
+  expect(problemsOf({ ...good, id })).toEqual([`${id}: id is over 64 characters`]);
+});
 
 test.each([0, -1, 1.5, Number.NaN])(
   'registryProblems_WhenVersionIsNotAWholeNumberFromOne_ShouldReportIt %d',
