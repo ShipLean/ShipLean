@@ -16,9 +16,9 @@ namespace ShipLean.WebApi.Tests.AgentDispatch;
 [TestFixture]
 public class AgentContextOneConnectionTests
 {
-    [TestCase("points")]
-    [TestCase("tokens")]
-    public async Task Load_WhenPoolHasOneConnection_ShouldAnswer(string unit)
+    [TestCase("points", null)]
+    [TestCase("tokens", "60k")]
+    public async Task Load_WhenPoolHasOneConnection_ShouldAnswer(string unit, string? estimate)
     {
         DapperTypeHandlers.Register();
         await using var database = await ShipLeanDatabase.CloneSeedAsync();
@@ -26,6 +26,7 @@ public class AgentContextOneConnectionTests
         await using var source = NpgsqlDataSource.Create(single.ConnectionString);
         await using var connection = await database.OpenAsync();
         var item = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("story").InsertAsync(connection);
+        await connection.ExecuteAsync("UPDATE work_item SET estimate_tokens = 60000 WHERE id = @item", new { item });
         await connection.ExecuteAsync("UPDATE project SET estimate_unit = @unit WHERE id = @id", new { unit, id = SeedIds.Projects.Ship });
         var loader = new AgentContextLoader(source, scopes: new Scopes(new TokenEstimates(source)));
 
@@ -33,7 +34,7 @@ public class AgentContextOneConnectionTests
             item, Guid.CreateVersion7(), DateTimeOffset.UnixEpoch, Guid.CreateVersion7(), SeedIds.Users.Joel,
             new AgentRepositoryInput("https://example.com/repo", "main"), null, CancellationToken.None);
 
-        input.RequiredItem.Estimate.ShouldBeNull();
+        input.RequiredItem.Estimate.ShouldBe(estimate);
     }
 
     // One scope that is its own provider: all the loader asks a scope for is the estimates.

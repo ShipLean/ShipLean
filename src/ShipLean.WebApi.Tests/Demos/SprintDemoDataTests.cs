@@ -751,6 +751,8 @@ public class SprintDemoDataTests : ApiFixture
 
         data.Features.Single().Stories.Select(s => (s.Title, s.Points, s.Estimate)).ShouldBe([("Own", null, "60k"), ("Summed", null, "Σ590k")]);
         data.OtherWork.Select(s => (s.Title, s.Points, s.Estimate)).ShouldBe([("Loose", null, null)]);
+        // The serializer escapes the sum mark. The agent reads it as Σ all the same, so the encoder stays as it is.
+        Serialize(data).ShouldContain("\"\\u03A3590k\"", Case.Sensitive);
     }
 
     [Test]
