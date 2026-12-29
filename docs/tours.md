@@ -9,10 +9,10 @@ Paths below that start with `features/` or `pages/`, and `AppRoutes.spec.tsx`, a
 A tour belongs to one screen: a `RouteId` from `src/ShipLean.Client/src/routes.ts`. It runs on the user's first visit to
 that screen, and again for everyone after its `version` goes up.
 
-It does not run:
+It does not start:
 
 - while the screen is loading or has failed to load
-- while a work item modal is open (`?item=`)
+- while a work item modal is open (`?item=`); a modal opened later does not stop a running tour
 - while another tour is running
 
 At most one tour starts by itself each time the screen mounts. If a screen has two unseen tours, the second waits for the
@@ -22,7 +22,9 @@ Closing a tour in any way (finishing, skipping, the close button, Esc, a click o
 the screen in the middle of a tour does not. If saving fails, the app shows a toast and does not retry.
 
 "Replay tour" in the user menu shows only on a screen that has a tour. It runs all of that screen's tours, one after
-another, even the seen ones and even when tours are off. If the screen is still loading, the replay waits.
+another, even the seen ones and even when tours are off. If the component that calls `useTours` is mounted but not ready, the
+replay waits. A replay chosen before that component has mounted is lost; on the boards, that is while the list of boards
+is loading.
 
 ## Add a tour
 
@@ -37,22 +39,37 @@ another, even the seen ones and even when tours are off. If the screen is still 
 
 ### Example
 
-This made-up tour of the stories board is not in the registry.
+This made-up tour of the stories board is not in the registry. To try it, this goes in `features/tours/registry.ts`:
 
 ```ts
 import { boardTestIds } from '../board/testIds';
-import type { TourDefinition } from './types';
 
 const boardIntro: TourDefinition = {
   id: 'board-intro',
   version: 1,
   screen: 'storiesBoard',
   steps: [
-    { target: null, title: 'Your board', body: 'Each card is a story. It moves right as the work moves on.' },
-    { target: boardTestIds.columnHeader, title: 'Columns', body: 'A column is one stage of the work.', side: 'bottom' },
-    { target: boardTestIds.filterToggle, title: 'Filter', body: 'Show only the cards you care about.', side: 'bottom' },
+    {
+      target: null,
+      title: 'Your board',
+      body: 'Each card is a story. It moves right as the work moves on.',
+    },
+    {
+      target: boardTestIds.columnHeader,
+      title: 'Columns',
+      body: 'A column is one stage of the work.',
+      side: 'bottom',
+    },
+    {
+      target: boardTestIds.filterToggle,
+      title: 'Filter',
+      body: 'Show only the cards you care about.',
+      side: 'bottom',
+    },
   ],
 };
+
+export const tours: readonly TourDefinition[] = [boardIntro];
 ```
 
 Then call the hook. The page components in `pages/` read little data of their own (see
@@ -75,8 +92,10 @@ level. The example tour then runs on the stories board only.
 ## Steps
 
 - `target` is a test id value, or `null` for a centred step with nothing lit. Never a CSS selector.
-- A step whose target is missing or hidden when the tour starts is skipped. A tour with no steps left does not run and is
-  not marked seen.
+- A step whose target is missing or hidden when the tour starts is skipped. Only the first element with that test id is
+  looked at.
+- A tour with no steps left does not run and is not marked seen. While it is the screen's first unseen tour, the later
+  ones do not start either.
 - `side` is optional: `top`, `right`, `bottom` or `left`.
 - Write one idea per step, in about 25 words or fewer, in plain words.
 
@@ -107,11 +126,19 @@ overlay.
 
 ### Component spec
 
-Turn tours on with `meDto` and stub the save with `stubTours`:
+Mount the component that calls `useTours`, in the feature's harness if it has one (`BoardHarness` for the boards). If you
+mount `AppRoutes`, also stub `/api/projects/by-key/SHIP`: the `stubShell` below answers it with 404.
 
-```ts
+Turn tours on with `meDto`, and register `stubTours` after every other stub. This spec walks the example tour:
+
+```tsx
+import { expect, test } from '@playwright/experimental-ct-react';
 import { stubInstance } from '../auth/authFixtures';
+import { BoardHarness } from '../board/ct/BoardHarness';
+import { storiesBoard } from '../board/ct/fixtures';
+import { stubBoard } from '../board/ct/stubApi';
 import { meDto, stubShell } from '../shell/shellFixtures';
+import { toursTestIds } from './testIds';
 import { stubTours } from './tourFixtures';
 
 const me = meDto({
@@ -120,22 +147,36 @@ const me = meDto({
   tours: { enabled: true, seen: {} },
 });
 
-await stubShell(page, { me });
-await stubInstance(page);
-await stubTours(page, { me });
-// The screen's own stubs go here. The last registered route wins.
+test('boardIntro_WhenWalkedThrough_ShouldBeSavedAsSeen', async ({ mount, page }) => {
+  const saved: unknown[] = [];
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await stubShell(page, { me });
+  await stubInstance(page);
+  await stubBoard(page, storiesBoard());
+  // Last, because the last registered route wins and stubBoard also answers preference writes.
+  await stubTours(page, { me, onSaved: (seen) => saved.push(seen) });
+  await mount(<BoardHarness />, { hooksConfig: { route: '/p/SHIP/boards/stories' } });
+
+  const next = page.getByTestId(toursTestIds.tourNext);
+  await expect(page.getByTestId(toursTestIds.tourPopover)).toBeVisible();
+  while (await next.isVisible()) await next.click();
+  await page.getByTestId(toursTestIds.tourDone).click();
+
+  await expect.poll(() => saved).toEqual([{ 'board-intro': 1 }]);
+});
 ```
 
 - That `stubShell` does not answer `GET /api/auth/instance`, so call `stubInstance` too.
 - Give `me` a time zone. With `timeZone: null` the shell sends `PUT /api/me/time-zone`.
 - Pass `me` to `stubTours` so that a refetch of `/api/me` returns what was saved.
-- Walk the tour by clicking `tour-next` until `tour-done` shows, then click that. Don't count steps. The ids are in
-  `toursTestIds`.
+- Ask for reduced motion: driver.js ignores Next and the arrow keys while a step animates.
+- Click `tour-next` until `tour-done` shows, then click that. Don't count steps.
 - The popover has `data-tour` (the tour id) and `data-step` (from 0, counting only the steps shown).
-- During a tour the page takes no pointer events. To click something on the page mid-tour, use `dispatchEvent('click')`.
+- During a tour only the popover and the lit element take pointer events. To click anything else mid-tour, use
+  `dispatchEvent('click')`.
 
-Use `features/tours/TourHarness.spec.tsx` and `features/tours/ct/TourHarness.tsx` as the reference. The harness brings its
-own tours through `TourRegistryContext`.
+For more cases see `features/tours/useTours.spec.tsx`, `features/tours/TourHarness.spec.tsx` and
+`features/tours/ct/TourHarness.tsx`. The harness brings its own tours through `TourRegistryContext`.
 
 When you add a screen's first tour, check its `/api/me` stubs. An untyped one (as in `pages/pagesFixtures.ts`,
 `features/workItem/ct/stubDetails.ts` or `AppRoutes.spec.tsx`) needs `tours: { enabled: false, seen: {} }` added. Typed
