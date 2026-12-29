@@ -1,3 +1,4 @@
+using ShipLean.Application.Features.WorkItems;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
@@ -23,8 +24,8 @@ public static class BacklogReviewer
         return [.. stack.Take(top).Select(row => Finding(row, compared, now, staleDays, estimates))];
     }
 
-    public static BacklogFinding Oversized(WorkTreeItemDto task)
-        => new(task.Id, task.Key, task.Title, task.Type.Name, task.State.Name, null, null, ["over_100k"], []);
+    public static BacklogFinding Oversized(OversizedTask task)
+        => new(task.Id, task.Key, task.Title, WorkItemTypes.Ref(WorkItemTypeId.Task).Name, task.State, null, null, ["over_100k"], []);
 
     private static BacklogFinding Finding(StackRowDto row, List<(StackRowDto Row, WordSet Words)> compared, DateTimeOffset now, int staleDays, IReadOnlyDictionary<Guid, TokenEstimateDto>? estimates)
     {

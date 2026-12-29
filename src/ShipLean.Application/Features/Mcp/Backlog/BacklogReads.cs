@@ -1,3 +1,4 @@
+using ShipLean.Application.Features.WorkItems.Reads.Tree;
 using ShipLean.Contracts.Backlog;
 using ShipLean.Contracts.Refs;
 using Dapper;
@@ -24,6 +25,32 @@ public sealed class BacklogReads(NpgsqlDataSource dataSource) : ISprintFeatureRe
             """,
             new { projectId, itemId, movingId }, cancellationToken: cancellationToken));
     }
+
+    // The open Tasks under any of the items whose own estimate is over the limit, biggest first: the first `limit` of them,
+    // and how many there are in all. A Task under two of the items (nested Features) is one Task.
+    public async Task<OversizedTasks> OversizedTasksAsync(
+        Guid projectId, IReadOnlyCollection<Guid> itemIds, long over, int limit, CancellationToken cancellationToken = default)
+    {
+        if (itemIds.Count == 0)
+        {
+            return new OversizedTasks(0, []);
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var rows = (await connection.QueryAsync<OversizedRow>(new CommandDefinition(
+            $"""
+            {TreeSql.DescendantsCte}
+            SELECT w.id, w.key, w.title, s.name AS state, count(*) OVER()::int AS total
+            FROM work_item w JOIN state s ON s.id = w.state_id
+            WHERE w.id IN (SELECT id FROM tree) AND w.type = 'task' AND {TreeSql.Open} AND w.estimate_tokens > @over
+            ORDER BY w.estimate_tokens DESC, {TreeSql.StackOrder}
+            LIMIT @limit
+            """,
+            new { projectId, roots = itemIds.ToArray(), over, limit }, cancellationToken: cancellationToken))).ToList();
+        return new OversizedTasks(rows.Count == 0 ? 0 : rows[0].Total, [.. rows.Select(r => new OversizedTask(r.Id, r.Key, r.Title, r.State))]);
+    }
+
+    private sealed record OversizedRow(Guid Id, string Key, string Title, string State, int Total);
 
     // The features that hold the sprint's story-level items (their direct parents), by key.
     public async Task<IReadOnlyList<SprintFeature>> FeaturesAsync(Guid sprintId, CancellationToken cancellationToken = default)

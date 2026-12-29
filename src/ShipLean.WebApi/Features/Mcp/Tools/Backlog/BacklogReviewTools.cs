@@ -32,10 +32,11 @@ internal sealed class BacklogReviewTools(
     TimeProvider clock)
 {
     private const int MaxTop = 100;
+    private const int MaxOversized = 100;
     private const string OversizedNote = "Over 100k; consider splitting it.";
 
     [McpServerTool(Name = "review_backlog"), McpScope(McpScopes.Read)]
-    [Description("Is the backlog in shape? Looks at the top of the stack of one level (stories, features or epics) and flags what is unestimated (stories and bugs), has no acceptance criteria (stories), has no parent (below epics), has not changed in a while, or looks like another item's duplicate (titles that share most of their words). Use it before planning a sprint. In a token project unestimated means no estimate of its own and none under it, and each open Task under the items looked at whose own estimate is over 100,000 tokens is listed too, flagged over_100k.")]
+    [Description("Is the backlog in shape? Looks at the top of the stack of one level (stories, features or epics) and flags what is unestimated (stories and bugs), has no acceptance criteria (stories), has no parent (below epics), has not changed in a while, or looks like another item's duplicate (titles that share most of their words). Use it before planning a sprint. In a token project unestimated means no estimate of its own and none under it, and each open Task under the items looked at whose own estimate is over 100,000 tokens is listed too, flagged over_100k: the 100 biggest, with counts.over_100k the number of them all.")]
     public async Task<CallToolResult> ReviewBacklog(
         [Description("The project key, such as SHIP. Leave out for the person's most recent project.")] string? project = null,
         [Description("stories (stories and bugs), features or epics. Defaults to stories.")] string level = "stories",
@@ -63,22 +64,26 @@ internal sealed class BacklogReviewTools(
         var stack = await tree.StackAsync(resolved.Id, stackLevel, null, includeCompleted: false, cancellationToken);
         var shown = await estimates.ForAsync(resolved.Id, [.. stack.Take(top).Select(row => row.Id)], cancellationToken);
         var findings = BacklogReviewer.Review(stack, clock.GetUtcNow(), stale_days, top, shown);
-        var oversized = shown is null ? [] : await OversizedTasksAsync(resolved.Id, findings, cancellationToken);
+        OversizedTasks? over = shown is null
+            ? null
+            : await reads.OversizedTasksAsync(resolved.Id, [.. findings.Select(f => f.Id)], BacklogReviewer.OversizedTokens, MaxOversized, cancellationToken);
+        var oversized = over?.Listed ?? [];
+        var oversizedShown = oversized.Count == 0 ? null : await estimates.ForAsync(resolved.Id, [.. oversized.Select(t => t.Id)], cancellationToken);
 
-        var counts = new FlagCounts(Count(findings, "unestimated"), Count(findings, "no_acceptance_criteria"), Count(findings, "no_parent"), Count(findings, "stale"), Count(findings, "likely_duplicate"));
+        var counts = new FlagCounts(Count(findings, "unestimated"), Count(findings, "no_acceptance_criteria"), Count(findings, "no_parent"), Count(findings, "stale"), Count(findings, "likely_duplicate"), over?.Total);
         var levelName = stackLevel switch { StackLevel.Feature => "features", StackLevel.Epic => "epics", _ => "stories" };
         var result = new ReviewBacklogResult(
             resolved.Key, McpOpenUrls.Backlog((await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer, resolved.Key, levelName),
             levelName, stale_days, findings.Count, counts,
             [
                 .. findings.Select(f => Item(f, McpEstimate.From(shown?[f.Id]))),
-                .. oversized.Select(o => Item(o.Finding, o.Estimate, OversizedNote)),
+                .. oversized.Select(t => Item(BacklogReviewer.Oversized(t), McpEstimate.From(oversizedShown?[t.Id]), OversizedNote)),
             ]);
-        return StatusReply.Of(result, $"Top {findings.Count} {levelName} of {resolved.Key}: {counts.Unestimated} unestimated, {counts.NoAcceptanceCriteria} without acceptance criteria, {counts.NoParent} without a parent, {counts.Stale} stale, {counts.LikelyDuplicate} likely duplicates.{(oversized.Count > 0 ? $" {oversized.Count} tasks under them are over 100k." : string.Empty)}");
+        return StatusReply.Of(result, $"Top {findings.Count} {levelName} of {resolved.Key}: {counts.Unestimated} unestimated, {counts.NoAcceptanceCriteria} without acceptance criteria, {counts.NoParent} without a parent, {counts.Stale} stale, {counts.LikelyDuplicate} likely duplicates.{OversizedLine(over)}");
     }
 
     [McpServerTool(Name = "sprint_review"), McpScope(McpScopes.Read)]
-    [Description("What the sprint review and the retro need: points completed against committed (the sprint metrics' numbers), the stories carried over unfinished, the ones added after the sprint began, the velocity of the last few ended sprints, and how the features the sprint worked on are doing. Comes as data and as plain text sections to paste into a doc.")]
+    [Description("What the sprint review and the retro need: points completed against committed (the sprint metrics' numbers), the stories carried over unfinished, the ones added after the sprint began, the velocity of the last few ended sprints, and how the features the sprint worked on are doing. A token project gets token totals and what is left, with no committed points or velocity. Comes as data and as plain text sections to paste into a doc.")]
     public async Task<CallToolResult> SprintReview(
         [Description("The project key, such as SHIP. Leave out for the most recent project.")] string? project = null,
         [Description("current, next, or a sprint name. Defaults to current; name the sprint that just ended to review it.")] string sprint = "current",
@@ -128,28 +133,6 @@ internal sealed class BacklogReviewTools(
         return StatusReply.Of(result, $"{resolvedSprint.Name} ({resolved.Key}): {headline}, {carried.Count} carried over, {added.Count} added mid-sprint.");
     }
 
-    // The open Tasks under the rows looked at whose own estimate is over the limit.
-    private async Task<List<(BacklogFinding Finding, McpEstimate? Estimate)>> OversizedTasksAsync(
-        Guid projectId, IReadOnlyList<BacklogFinding> rows, CancellationToken cancellationToken)
-    {
-        var tasks = new Dictionary<Guid, WorkTreeItemDto>();
-        foreach (var row in rows)
-        {
-            foreach (var task in await tree.DescendantsAsync(projectId, row.Id, WorkItemTypeId.Task, cancellationToken))
-            {
-                if (task.State.Category != StateCategory.Completed)
-                {
-                    tasks.TryAdd(task.Id, task);
-                }
-            }
-        }
-
-        var shown = await estimates.ForAsync(projectId, tasks.Keys, cancellationToken);
-        return [.. tasks.Values
-            .Where(task => shown?[task.Id].Own > BacklogReviewer.OversizedTokens)
-            .Select(task => (BacklogReviewer.Oversized(task), McpEstimate.From(shown![task.Id])))];
-    }
-
     private async Task<List<FeatureLine>> FeatureLinesAsync(Guid projectId, Guid sprintId, CancellationToken cancellationToken)
     {
         var features = await reads.FeaturesAsync(sprintId, cancellationToken);
@@ -171,6 +154,13 @@ internal sealed class BacklogReviewTools(
                 McpEstimate.From(tokens), tokens is null ? null : McpTokenTotal.From(TokenTotals.Total([tokens])));
         })];
     }
+
+    private static string OversizedLine(OversizedTasks? over) => over switch
+    {
+        null or { Total: 0 } => string.Empty,
+        _ when over.Total > over.Listed.Count => $" {over.Total} tasks under them are over 100k; the {over.Listed.Count} biggest are listed.",
+        _ => $" {over.Total} tasks under them are over 100k.",
+    };
 
     private static ReviewedItem Item(BacklogFinding f, McpEstimate? estimate, string? note = null)
         => new(f.Key, f.Title, f.Type, f.State, f.Points, f.DaysSinceChange, f.Flags, f.Duplicates, estimate, note);

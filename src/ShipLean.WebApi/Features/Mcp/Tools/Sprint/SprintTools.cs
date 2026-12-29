@@ -53,7 +53,7 @@ internal sealed class SprintTools(
         [Description("next, current or a sprint name. Defaults to next.")] string? sprint = null,
         [Description("Fill up to this many points instead of the capacity or velocity.")] decimal? points_limit = null,
         [Description("The plan a preview returned. Moves exactly what it holds into the sprint.")] string? plan = null,
-        [Description("Token projects only: the keys of the unplanned stories and bugs to move in.")] string[]? keys = null,
+        [Description("Token projects only: the keys of the unplanned stories, bugs and action items to move in.")] string[]? keys = null,
         CancellationToken cancellationToken = default)
     {
         var resolved = await projects.ResolveAsync(project, forWrite: true, cancellationToken);
@@ -68,11 +68,15 @@ internal sealed class SprintTools(
         {
             throw ApiException.Validation("`keys` is for a project that estimates in tokens. This one is filled from the top of the backlog.", "keys");
         }
+        if (keys?.Any(string.IsNullOrWhiteSpace) == true)
+        {
+            throw ApiException.Validation("`keys` holds an empty entry. Give each item's key, such as SHIP-12.", "keys");
+        }
 
         if (plan is not null)
         {
             var sealedPlan = envelope.Open<PlanSprintPlan>(PlanKind, plan, resolved.Id);
-            return await ApplyPlanAsync(resolved, sealedPlan, inTokens, cancellationToken);
+            return await ApplyPlanAsync(resolved, sealedPlan, inTokens, keys ?? [], cancellationToken);
         }
 
         if (points_limit is < 0)
@@ -132,7 +136,7 @@ internal sealed class SprintTools(
     }
 
     [McpServerTool(Name = "end_sprint"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
-    [Description("Close a sprint: the Close sprint button as a tool. Without `plan` it previews which unfinished stories and bugs move to the next sprint (or the backlog) and returns a plan; call again with that plan to move them. The roll-over then shows as decided for everyone. A sprint can be closed from its end day on; while it is still running (its end date is after today) pass end_today: true, which moves its end date to today first. An earlier sprint that has already ended is named by `sprint`.")]
+    [Description("Close a sprint: the Close sprint button as a tool. Without `plan` it previews which unfinished stories and bugs move to the next sprint (or the backlog) and returns a plan; call again with that plan to move them. The roll-over then shows as decided for everyone. A sprint can be closed from its end day on; while it is still running (its end date is after today) pass end_today: true, which moves its end date to today first. An earlier sprint that has already ended is named by `sprint`. A token project gets token totals instead of points.")]
     public async Task<CallToolResult> EndSprint(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("current (the sprint running today) or a sprint name. Defaults to current.")] string? sprint = null,
@@ -263,7 +267,7 @@ internal sealed class SprintTools(
         return SprintReply.Of(result, $"Created {created.Name}: {result.StartDate} to {result.EndDate} ({result.LengthDays} days).");
     }
 
-    private async Task<CallToolResult> ApplyPlanAsync(ResolvedProject project, PlanSprintPlan plan, bool inTokens, CancellationToken cancellationToken)
+    private async Task<CallToolResult> ApplyPlanAsync(ResolvedProject project, PlanSprintPlan plan, bool inTokens, string[] keys, CancellationToken cancellationToken)
     {
         var head = await heads.HeadAsync(plan.SprintId, cancellationToken);
         if (head.EndDate < SprintLabels.Today(clock))
@@ -279,6 +283,10 @@ internal sealed class SprintTools(
                 throw ApiException.Conflict($"{snapshot.Key} changed since the preview, so nothing was moved. Preview again, then apply the new plan.");
             }
             snapshots.Add(snapshot);
+        }
+        if (keys.Length > 0 && !Wanted(keys).SetEquals(snapshots.Select(s => s.Key)))
+        {
+            throw ApiException.Validation("`keys` differ from what the plan holds, so nothing was moved. Leave `keys` out to apply the plan, or preview again without `plan`.", "keys");
         }
 
         var changes = new WorkItemChanges { Sprint = new FieldSet<Guid?>(plan.SprintId) };
@@ -301,11 +309,13 @@ internal sealed class SprintTools(
         return SprintReply.Of(result, $"Moved {lines.Count} items ({moved}) into {head.Name}.");
     }
 
+    private static HashSet<string> Wanted(string[] keys) => keys.Select(k => k.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     // A token project's sprint has no room to fill: the caller names what goes in.
     private async Task<CallToolResult> PlanInTokensAsync(
         ResolvedProject project, Guid sprintId, string sprintName, string url, IReadOnlyList<StackRowDto> candidates, string[] keys, CancellationToken cancellationToken)
     {
-        var wanted = keys.Select(k => k.Trim()).Where(k => k.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var wanted = Wanted(keys);
         if (wanted.Count > SprintFill.MaxItems)
         {
             throw ApiException.Validation($"Give at most {SprintFill.MaxItems} keys at a time.", "keys");
@@ -314,7 +324,7 @@ internal sealed class SprintTools(
         var unknown = wanted.Except(selected.Select(r => r.Key), StringComparer.OrdinalIgnoreCase).ToList();
         if (unknown.Count > 0)
         {
-            throw ApiException.Validation($"Not an unplanned, open story or bug of {project.Key}: {string.Join(", ", unknown)}.", "keys");
+            throw ApiException.Validation($"Not an unplanned, open story, bug or action item of {project.Key}: {string.Join(", ", unknown)}.", "keys");
         }
 
         var next = candidates.Where(r => !wanted.Contains(r.Key)).Take(wanted.Count == 0 ? NextShown * 2 : NextShown).ToList();

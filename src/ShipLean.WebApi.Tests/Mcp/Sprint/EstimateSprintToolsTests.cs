@@ -272,11 +272,123 @@ public class EstimateSprintToolsTests : SprintFixture
         open.Select(c => c.GetProperty("estimate").GetProperty("label").GetString()).ShouldBe(["100k", "?"], ignoreOrder: true);
     }
 
+    [TestCase("[null]")]
+    [TestCase("[\"  \"]")]
+    [TestCase("[\"\"]")]
+    public async Task PlanSprint_WhenKeyIsBlank_ShouldRefuseNamingKeys(string keys)
+    {
+        await StartAsync("tokens");
+        await AddSprintAsync("T blank " + keys, 1, 14);
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWritePlan), "plan_sprint", $$"""{"project":"EMPT","sprint":{{JsonSerializer.Serialize("T blank " + keys)}},"keys":{{keys}}}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        var error = reply.Structured().GetProperty("error");
+        error.GetProperty("code").GetString().ShouldBe("validation");
+        error.GetProperty("field").GetString().ShouldBe("keys");
+    }
+
+    [Test]
+    public async Task PlanSprint_WhenKeysDifferFromThePlan_ShouldRefuseAndMoveNothing()
+    {
+        await StartAsync("tokens");
+        var sprint = await AddSprintAsync("T differ", 1, 14);
+        var a = await AddAsync("story", "Differ a", 1_000);
+        var b = await AddAsync("story", "Differ b", 2_000);
+        var keyA = await KeyOfAsync(a);
+        var preview = (await CallAsync("plan_sprint", $$"""{"project":"EMPT","sprint":"T differ","keys":["{{keyA}}"]}""")).Structured();
+        var plan = preview.GetProperty("plan").GetString();
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWritePlan), "plan_sprint", $$"""{"project":"EMPT","plan":"{{plan}}","keys":["{{keyA}}","{{await KeyOfAsync(b)}}"]}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        reply.Structured().GetProperty("error").GetProperty("field").GetString().ShouldBe("keys");
+        (await SprintOfAsync(a)).ShouldBeNull();
+
+        await CallAsync("plan_sprint", $$"""{"project":"EMPT","plan":"{{plan}}","keys":[" {{keyA.ToLowerInvariant()}} "]}""");
+        (await SprintOfAsync(a)).ShouldBe(sprint);
+    }
+
+    [Test]
+    public async Task PlanSprint_WhenKeyIsNotUnplannedWork_ShouldNameTheThreeTypes()
+    {
+        await StartAsync("tokens");
+        await AddSprintAsync("T unknown", 1, 14);
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWritePlan), "plan_sprint", """{"project":"EMPT","sprint":"T unknown","keys":["EMPT-999999"]}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        reply.Structured().GetProperty("error").GetProperty("message").GetString()!.ShouldContain("story, bug or action item");
+    }
+
+    [Test]
+    public async Task ReviewBacklog_WhenMoreThan100TasksAreOver100k_ShouldListTheBiggestAndCountAll()
+    {
+        await StartAsync("tokens");
+        var story = await AddAsync("story", "Very big work");
+        var smallest = await AddAsync("task", "Smallest", 100_001, story);
+        var second = await AddAsync("task", "Second smallest", 100_002, story);
+        var lastListed = await AddAsync("task", "Middle first", 150_000, story);
+        for (var i = 0; i < 98; i++)
+        {
+            await AddAsync("task", $"Middle {i}", 200_000 + i, story);
+        }
+        var biggest = await AddAsync("task", "Biggest", 900_000, story);
+
+        var reply = await CallAsync("review_backlog", """{"project":"EMPT","top":100}""");
+
+        var result = reply.Structured();
+        var flagged = result.GetProperty("items").EnumerateArray().Where(i => Flags(i).Contains("over_100k")).Select(i => i.GetProperty("key").GetString()).ToList();
+        flagged.Count.ShouldBe(100);
+        flagged[0].ShouldBe(await KeyOfAsync(biggest));
+        flagged[^1].ShouldBe(await KeyOfAsync(lastListed));
+        flagged.ShouldNotContain(await KeyOfAsync(second));
+        flagged.ShouldNotContain(await KeyOfAsync(smallest));
+        result.GetProperty("counts").GetProperty("over_100k").GetInt32().ShouldBe(102);
+        reply.ResultText().ShouldContain("102 tasks under them are over 100k; the 100 biggest are listed.");
+    }
+
+    [Test]
+    public async Task ReviewBacklog_WhenFeaturesNest_ShouldListAnOversizedTaskOnce()
+    {
+        await StartAsync("tokens");
+        var top = await AddAsync("feature", "Outer shell");
+        var low = await AddAsync("feature", "Inner core", parent: top);
+        var story = await AddAsync("story", "Deep story", parent: low);
+        var big = await AddAsync("task", "Deep big", 150_000, story);
+        await AddAsync("task", "Deep done", 150_000, story, state: "completed");
+
+        var result = (await CallAsync("review_backlog", """{"project":"EMPT","level":"features","top":100}""")).Structured();
+
+        result.GetProperty("items").EnumerateArray().Where(i => Flags(i).Contains("over_100k")).Select(i => i.GetProperty("key").GetString())
+            .ShouldBe([await KeyOfAsync(big)]);
+        result.GetProperty("counts").GetProperty("over_100k").GetInt32().ShouldBe(1);
+    }
+
+    [TestCase(null)]
+    [TestCase("removed")]
+    public async Task FeatureProgress_WhenFeaturesNest_ShouldCountEachItemOnce(string? middleState)
+    {
+        await StartAsync("tokens");
+        var epic = await AddAsync("epic", "Nest epic");
+        var top = await AddAsync("feature", "Nest top", parent: epic);
+        var above = middleState is null ? top : await AddAsync("feature", "Nest middle", parent: top, state: middleState);
+        var low = await AddAsync("feature", "Nest low", parent: above);
+        await AddAsync("story", "Nest story", 50_000, low);
+
+        var result = (await CallAsync("feature_progress", $$"""{"item":"{{await KeyOfAsync(epic)}}"}""")).Structured();
+
+        var features = result.GetProperty("by_type").EnumerateArray().Single(t => t.GetProperty("type").GetString() == "feature");
+        features.GetProperty("tokens").GetProperty("total").GetInt64().ShouldBe(50_000);
+    }
+
     private async Task StartAsync(string unit)
     {
         await ParkBacklogAsync();
         await using var connection = await OpenDatabaseAsync();
         await connection.ExecuteAsync("UPDATE project SET estimate_unit = @unit WHERE id = @id", new { unit, id = SeedIds.Projects.Empt });
+        // review_backlog looks at the whole stack, parked items too: an earlier test's big Tasks would be listed again.
+        await connection.ExecuteAsync("UPDATE work_item SET estimate_tokens = NULL WHERE project_id = @id AND type = 'task'", new { id = SeedIds.Projects.Empt });
     }
 
     private async Task<Guid> AddAsync(string type, string title, long? tokens = null, Guid? parent = null, Guid? sprint = null, string? state = null)

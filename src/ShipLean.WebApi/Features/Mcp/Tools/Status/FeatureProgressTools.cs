@@ -39,6 +39,9 @@ internal sealed class FeatureProgressTools(
 
         var shown = await estimates.ForAsync(resolved.ProjectId, [resolved.Id, .. descendants.Select(d => d.Id)], cancellationToken);
         var parents = descendants.ToDictionary(d => d.Id, d => d.ParentId);
+        // A removed Feature is not among the descendants, but the Features under it still sit under the one above.
+        var featureParents = shown is null ? [] : await reads.FeatureParentsAsync(resolved.ProjectId, cancellationToken);
+        Guid? ParentOf(Guid id) => featureParents.TryGetValue(id, out var feature) ? feature : parents.GetValueOrDefault(id);
         var byType = rollups.Select(r =>
         {
             if (shown is null)
@@ -46,7 +49,7 @@ internal sealed class FeatureProgressTools(
                 return new FeatureProgressResult.TypeProgress(Word(r.Type), r.Open, r.Closed, Done(r), r.TotalPoints, r.Unestimated);
             }
             var group = descendants.Where(d => d.Type.Id == r.Type).Select(d => (d.Id, shown[d.Id])).ToList();
-            var tokens = McpTokenTotal.From(TokenTotals.Total(group, id => parents.GetValueOrDefault(id)))!;
+            var tokens = McpTokenTotal.From(TokenTotals.Total(group, ParentOf))!;
             return new FeatureProgressResult.TypeProgress(Word(r.Type), r.Open, r.Closed, null, null, tokens.Unestimated, tokens);
         }).ToList();
         var pointed = shown is null ? rollups.Where(r => WorkItemTypeRules.IsStoryLevel(r.Type) && r.TotalPoints is not null).ToList() : [];
