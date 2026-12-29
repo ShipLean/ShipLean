@@ -14,8 +14,9 @@ const reads = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@shiplean/core/api/client', async (original) => ({
   ...(await original<typeof import('@shiplean/core/api/client')>()),
   api: {
-    get: vi.fn(async () => {
-      reads.count += 1;
+    get: vi.fn(async (path: string) => {
+      // The project's own reads (by key, after a projectChanged) are not the board's.
+      if (!path.includes('by-key')) reads.count += 1;
       return {};
     }),
     post: vi.fn(async (...args: unknown[]) => args.length && {}),
@@ -73,6 +74,7 @@ const reordered = { type: 'workItemReordered', ids: ['i'] };
 test.each([
   { type: 'workItemUpdated', id: 'i', revision: 2, fields: ['title'], pulled: false },
   reordered,
+  { type: 'projectChanged' },
 ])('useTaskboard_WhenEvent$type_ShouldRefetch', async (event) => {
   expect(reads.count).toBe(0);
   await deliver(event);

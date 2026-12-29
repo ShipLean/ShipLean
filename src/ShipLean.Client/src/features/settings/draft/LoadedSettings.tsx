@@ -66,6 +66,13 @@ export function LoadedSettings({
   const { draft, setDraft, changes, errors, unitSwitch, stale, saving, saveError, save, discard } =
     useSettingsDraft(project.id, settings);
   const [asking, setAsking] = useState(false);
+  // A teammate's same switch takes the question away; it must not come back when another unit is picked.
+  if (asking && unitSwitch === undefined) setAsking(false);
+  const main = useRef<HTMLElement>(null);
+  // Saving disables the button that was pressed and the fields: focus goes to the page, not the body.
+  useEffect(() => {
+    if (saving) main.current?.focus();
+  }, [saving]);
   const [focusRequest, setFocusRequest] = useState<FocusRequest>();
   const focused = useRef(focusRequest);
 
@@ -135,7 +142,14 @@ export function LoadedSettings({
         {touch || tab === undefined ? null : (
           <TabList projectKey={project.key} active={tab} dirty={dirty} errored={errored} />
         )}
-        <main className="min-h-0 overflow-auto p-4 touch:overflow-visible touch:p-0">
+        <main
+          ref={main}
+          tabIndex={-1}
+          className="min-h-0 overflow-auto p-4 focus:outline-none touch:overflow-visible touch:p-0"
+        >
+          <span role="status" className="sr-only">
+            {saving ? 'Saving…' : ''}
+          </span>
           {readOnly ? <ReadOnlyBanner projectName={project.name} admins={admins} /> : null}
           {saveError === undefined ? null : (
             <div
@@ -164,20 +178,27 @@ export function LoadedSettings({
               estimateUnit={settings.sprints.estimateUnit ?? 'points'}
             />
           )}
-          {tab === 'general' && (
-            <GeneralTab
-              project={project}
-              agentConnections={settings.general.agentConnections}
-              {...tabProps}
-            />
-          )}
-          {tab === 'members' && <MembersTab {...tabProps} changedMembers={changedMembers} />}
-          {tab === 'sprints' && <SprintsTab project={project} {...tabProps} />}
-          {tab === 'rituals' && (
-            <RitualsSettings project={project} saved={settings.general} {...tabProps} />
-          )}
+          {/* A save takes seconds and replaces the draft, so nothing in it can be edited meanwhile. */}
+          <fieldset disabled={saving} className="contents">
+            {tab === 'general' && (
+              <GeneralTab
+                project={project}
+                agentConnections={settings.general.agentConnections}
+                {...tabProps}
+              />
+            )}
+            {tab === 'members' && <MembersTab {...tabProps} changedMembers={changedMembers} />}
+            {tab === 'sprints' && (
+              <SprintsTab project={project} saved={settings.sprints} {...tabProps} />
+            )}
+            {tab === 'rituals' && (
+              <RitualsSettings project={project} saved={settings.general} {...tabProps} />
+            )}
+            <SettingsDraftContext.Provider value={{ settings, focus: focusRequest, ...tabProps }}>
+              {tab === 'states' && states}
+            </SettingsDraftContext.Provider>
+          </fieldset>
           <SettingsDraftContext.Provider value={{ settings, focus: focusRequest, ...tabProps }}>
-            {tab === 'states' && states}
             {tab === 'integrations' && integrations}
             {tab === 'demos' && demos}
             {tab === 'inspection' && inspection}

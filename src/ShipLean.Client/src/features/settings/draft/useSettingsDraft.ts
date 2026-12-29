@@ -49,7 +49,9 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
       const rebased = rebase(settings, base, draft, seen.states);
       setBase(rebased.base);
       setDraft(rebased.draft);
-      if (!sameSettings(settings, seen)) setStale(true);
+      // With none of my edits left over (they made the same ones) there is nothing to say was kept.
+      const kept = changesBetween(rebased.base, rebased.draft, settings.states).length > 0;
+      if (kept && !sameSettings(settings, seen)) setStale(true);
     }
   }
 
@@ -97,7 +99,14 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
       await queryClient.invalidateQueries({ queryKey: projectsKey });
       return { ok: true };
     } catch (failure) {
-      if (!(failure instanceof ApiRequestError)) throw failure;
+      if (!(failure instanceof ApiRequestError)) {
+        // No answer: the server may have saved, and this tab ignores its own event. Not awaited, offline it waits.
+        setSaveError(
+          'The connection was lost, so the settings may or may not have been saved. Check them before you save again.',
+        );
+        void queryClient.invalidateQueries({ queryKey: projectsKey });
+        return { ok: false, errors: [] };
+      }
       if (failure.code === 'validation' && isRitualsEnabledRefusal(failure.body)) {
         const refused: FieldError[] = [
           { tab: 'rituals', field: 'ritualsEnabled', message: failure.message },

@@ -100,15 +100,18 @@ export function SwitchUnitDialog({
         </>
       }
     >
-      {!tokens ? (
-        <p className={text}>
-          Points come back as they were. Token estimates are hidden, not deleted.
-        </p>
-      ) : counting ? (
-        <p className={text}>Counting what will change…</p>
-      ) : (
-        <TokenConsequences counts={counts.data} failed={counts.isError} />
-      )}
+      {/* The counts replace the line that says they are coming: the region announces them. */}
+      <div aria-live="polite" className="grid gap-3">
+        {!tokens ? (
+          <p className={text}>
+            Points come back as they were. Token estimates are hidden, not deleted.
+          </p>
+        ) : counting ? (
+          <p className={text}>Counting what will change…</p>
+        ) : (
+          <TokenConsequences counts={counts.data} failed={counts.isError} />
+        )}
+      </div>
     </Dialog>
   );
 }

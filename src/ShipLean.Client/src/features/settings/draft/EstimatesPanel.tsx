@@ -29,27 +29,29 @@ export function EstimatesPanel({
 }) {
   return (
     <Panel title="Estimates" testId={settingsTestIds.estimatesPanel}>
-      {choices.map((choice) => (
-        <label
-          key={choice.unit}
-          className="flex items-start gap-2 text-[length:var(--text-sm)] touch:min-h-[var(--touch-target)]"
-        >
-          <input
-            type="radio"
-            id={`settings-estimate-${choice.unit}`}
-            name="estimate-unit"
-            className="mt-1"
-            data-testid={choice.testId}
-            checked={unit === choice.unit}
-            disabled={readOnly}
-            onChange={() => onPick(choice.unit)}
-          />
-          <span className="grid gap-0.5">
-            <b className="font-medium text-ink">{choice.title}</b>
-            <span className="text-ink-muted">{choice.text}</span>
-          </span>
-        </label>
-      ))}
+      <div role="radiogroup" aria-label="Estimates" className="grid gap-3">
+        {choices.map((choice) => (
+          <label
+            key={choice.unit}
+            className="flex items-start gap-2 text-[length:var(--text-sm)] touch:min-h-[var(--touch-target)]"
+          >
+            <input
+              type="radio"
+              id={`settings-estimate-${choice.unit}`}
+              name="estimate-unit"
+              className="mt-1"
+              data-testid={choice.testId}
+              checked={unit === choice.unit}
+              disabled={readOnly}
+              onChange={() => onPick(choice.unit)}
+            />
+            <span className="grid gap-0.5">
+              <b className="font-medium text-ink">{choice.title}</b>
+              <span className="text-ink-muted">{choice.text}</span>
+            </span>
+          </label>
+        ))}
+      </div>
     </Panel>
   );
 }

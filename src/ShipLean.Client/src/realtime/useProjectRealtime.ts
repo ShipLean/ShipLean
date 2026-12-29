@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { projectByKeyKey, projectsKey } from '../queries/shared';
 import { realtime } from './realtime';
 import { useProjectByKey } from './useProjectByKey';
 
@@ -25,4 +26,15 @@ export function useProjectRealtime(projectKey: string | undefined): void {
     realtime.setProject(projectId);
     return () => realtime.setProject(undefined);
   }, [projectId]);
+
+  // The project's own fields, such as the estimate unit, are also read outside ['projects', id]: menus read the list,
+  // the filter builder and board settings the by-key query. What hangs under the id is left to each screen's own events,
+  // which wait for a move still on its way.
+  useEffect(() => {
+    if (projectKey === undefined) return undefined;
+    return realtime.registerInvalidation('projectChanged', () => {
+      void queryClient.invalidateQueries({ queryKey: projectsKey, exact: true });
+      void queryClient.invalidateQueries({ queryKey: projectByKeyKey(projectKey) });
+    });
+  }, [projectKey, queryClient]);
 }

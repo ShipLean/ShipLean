@@ -200,3 +200,35 @@ test('Estimates_WhenMember_ShouldShowTheChoiceDisabled', async ({ mount, page })
   await expect(view.getByTestId(ids.estimateTokens)).toBeDisabled();
   await expect(view.getByTestId(ids.estimatePoints)).toBeDisabled();
 });
+
+test('Estimates_WhileSwitching_ShouldDisableTheDraftSayItIsSavingAndKeepFocus', async ({
+  mount,
+  page,
+}) => {
+  const { release } = await stubEstimates(page, { hold: true });
+  const view = await mount(<EstimateUnitHarness />, sprints);
+  await view.getByTestId(ids.estimateTokens).check();
+  await view.getByTestId(ids.save).click();
+  await page.getByTestId(ids.unitDialogConfirm).click();
+
+  await expect(view.getByTestId(ids.estimatePoints)).toBeDisabled();
+  await expect(view.getByTestId(ids.sprintNaming)).toBeDisabled();
+  await expect(view.getByRole('status')).toHaveText('Saving…');
+  await expect(view.getByRole('main')).toBeFocused();
+  release();
+
+  await expect(view.getByTestId(ids.estimatePoints)).toBeEnabled();
+  await expect(view.getByRole('status')).toHaveText('');
+});
+
+test('Estimates_ShouldNameTheChoiceAndAnnounceTheCounts', async ({ mount, page }) => {
+  await stubEstimates(page);
+  const view = await mount(<EstimateUnitHarness />, sprints);
+  await expect(view.getByRole('radiogroup', { name: 'Estimates' }).getByRole('radio')).toHaveCount(
+    2,
+  );
+  await view.getByTestId(ids.estimateTokens).check();
+  await view.getByTestId(ids.save).click();
+
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: '412 items' })).toBeVisible();
+});

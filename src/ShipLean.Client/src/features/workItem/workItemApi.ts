@@ -78,7 +78,7 @@ export const fetchHistory = (workItemId: string) =>
 export const renderMarkdown = (markdown: string) =>
   api.post<{ markdown: string; html: string }>('/api/markdown/render', { markdown });
 
-/** The item, refetched when another tab or person changes it (its `workItemUpdated`, moved or removed event). */
+/** The item, refetched when another tab or person changes it (its `workItemUpdated`, moved or removed event) or the project. */
 export function useWorkItem(projectId: string, itemKey: string) {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -97,6 +97,10 @@ export function useWorkItem(projectId: string, itemKey: string) {
       registerInvalidation('workItemUpdated', refetch),
       registerInvalidation('workItemMoved', refetch),
       registerInvalidation('workItemRemoved', refetch),
+      // Another estimate unit changes what the item carries; the event names no item.
+      registerInvalidation('projectChanged', () => {
+        void queryClient.invalidateQueries({ queryKey: workItemKey(projectId, itemKey) });
+      }),
     ];
     return () => unregister.forEach((off) => off());
   }, [id, projectId, itemKey, queryClient]);

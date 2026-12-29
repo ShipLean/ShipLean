@@ -257,7 +257,7 @@ export function validate(draft: SettingsDraft, states: StateDto[]): FieldError[]
 export function toPut(
   draft: SettingsDraft,
   parsed: ParsedDraft,
-  savedUnit: EstimateUnit = draft.estimateUnit,
+  savedUnit: EstimateUnit,
 ): ProjectSettingsPut {
   return {
     general: {
@@ -313,29 +313,28 @@ export function rebase(
       if (!members.some((m) => m.user.id === added.user.id)) members.push(added);
     }
   }
-  return {
-    base: next,
-    draft: {
-      name: mine('name'),
-      description: mine('description'),
-      workingDays: mine('workingDays'),
-      agentConnectionId: mine('agentConnectionId'),
-      repoUrl: mine('repoUrl'),
-      repoBaseBranch: mine('repoBaseBranch'),
-      holidayCountry: mine('holidayCountry'),
-      bugSeverityWeights: mine('bugSeverityWeights'),
-      meetingsEnabled: mine('meetingsEnabled'),
-      designEnabled: mine('designEnabled'),
-      designReviewEnabled: mine('designReviewEnabled'),
-      ritualsEnabled: mine('ritualsEnabled'),
-      velocityWindow: mine('velocityWindow'),
-      velocityOverride: mine('velocityOverride'),
-      sprintNaming: mine('sprintNaming'),
-      estimateUnit: mine('estimateUnit'),
-      members,
-      states: rebaseStates(latest.states, baseStates, draft.states),
-    },
+  const replayed: SettingsDraft = {
+    name: mine('name'),
+    description: mine('description'),
+    workingDays: mine('workingDays'),
+    agentConnectionId: mine('agentConnectionId'),
+    repoUrl: mine('repoUrl'),
+    repoBaseBranch: mine('repoBaseBranch'),
+    holidayCountry: mine('holidayCountry'),
+    bugSeverityWeights: mine('bugSeverityWeights'),
+    meetingsEnabled: mine('meetingsEnabled'),
+    designEnabled: mine('designEnabled'),
+    designReviewEnabled: mine('designReviewEnabled'),
+    ritualsEnabled: mine('ritualsEnabled'),
+    velocityWindow: mine('velocityWindow'),
+    velocityOverride: mine('velocityOverride'),
+    sprintNaming: mine('sprintNaming'),
+    estimateUnit: mine('estimateUnit'),
+    members,
+    states: rebaseStates(latest.states, baseStates, draft.states),
   };
+  // A switch to tokens hides the velocity fields, so a value nobody could fix is put back, as picking tokens does.
+  return { base: next, draft: pickUnit(replayed, replayed.estimateUnit, latest.sprints) };
 }
 
 /** Every difference from the saved draft, one entry each, for the count and the tab dots. */

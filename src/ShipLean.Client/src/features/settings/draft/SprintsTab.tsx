@@ -1,5 +1,9 @@
 import { Link } from 'react-router-dom';
-import type { ProjectDto, SprintNaming } from '@shiplean/core/api/projects';
+import type {
+  ProjectDto,
+  ProjectForecastSettings,
+  SprintNaming,
+} from '@shiplean/core/api/projects';
 import { routePath } from '../../../routes';
 import { settingsTestIds } from '../testIds';
 import { EstimatesPanel } from './EstimatesPanel';
@@ -13,11 +17,12 @@ const input =
 
 export function SprintsTab({
   project,
+  saved,
   draft,
   setDraft,
   readOnly,
   errors,
-}: TabProps & { project: ProjectDto }) {
+}: TabProps & { project: ProjectDto; saved: ProjectForecastSettings }) {
   return (
     <>
       <Panel title="Sprints">
@@ -63,7 +68,7 @@ export function SprintsTab({
       <EstimatesPanel
         unit={draft.estimateUnit}
         readOnly={readOnly}
-        onPick={(unit) => setDraft((d) => pickUnit(d, unit, project))}
+        onPick={(unit) => setDraft((d) => pickUnit(d, unit, saved))}
       />
       {draft.estimateUnit === 'tokens' ? (
         <p

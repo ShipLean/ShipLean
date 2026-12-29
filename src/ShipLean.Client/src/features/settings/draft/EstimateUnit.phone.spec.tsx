@@ -47,3 +47,20 @@ test('Estimates_WhenSwitchedOnAPhone_ShouldAskFullScreenAndSave', async ({ mount
   expect(puts).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
+
+test('Estimates_WhileSwitchingOnAPhone_ShouldDisableTheChoiceAndDiscard', async ({
+  mount,
+  page,
+}) => {
+  const { release } = await stubEstimates(page, { hold: true });
+  const view = await mount(<EstimateUnitHarness />, route('/sprints'));
+  await view.getByTestId(ids.estimateTokens).check();
+  await view.getByTestId(touchTestIds.saveBarSave).click();
+  await page.getByTestId(ids.unitDialogConfirm).click();
+
+  await expect(view.getByTestId(touchTestIds.saveBarDiscard)).toBeDisabled();
+  await expect(view.getByTestId(ids.estimatePoints)).toBeDisabled();
+  release();
+
+  await expect(view.getByTestId('harness-unit')).toHaveText('tokens');
+});

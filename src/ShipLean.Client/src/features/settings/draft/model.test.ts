@@ -66,7 +66,7 @@ describe('settings draft model', () => {
     ]);
     const result = parse(draft, saved.states);
     if ('errors' in result) throw new Error('draft should parse');
-    expect(toPut(draft, result.parsed).sprints.sprintNaming).toBe('yearQuarterNumber');
+    expect(toPut(draft, result.parsed, 'points').sprints.sprintNaming).toBe('yearQuarterNumber');
     const latest = { ...saved, general: { ...saved.general, name: 'Theirs' } };
     expect(rebase(latest, base, draft, saved.states).draft.sprintNaming).toBe('yearQuarterNumber');
     const theirs = {
@@ -85,8 +85,8 @@ describe('settings draft model', () => {
     ]);
     const result = parse(draft, saved.states);
     if ('errors' in result) throw new Error('draft should parse');
-    expect(toPut(draft, result.parsed).general.holidayCountry).toBe('NZ');
-    expect(toPut(base, result.parsed).general.holidayCountry).toBeNull();
+    expect(toPut(draft, result.parsed, 'points').general.holidayCountry).toBe('NZ');
+    expect(toPut(base, result.parsed, 'points').general.holidayCountry).toBeNull();
     const latest = { ...saved, general: { ...saved.general, name: 'Theirs' } };
     expect(rebase(latest, base, draft, saved.states).draft.holidayCountry).toBe('NZ');
     const theirs = { ...saved, general: { ...saved.general, holidayCountry: 'AU' } };
@@ -138,7 +138,7 @@ describe('settings draft model', () => {
     const result = parse(draft, saved.states);
     if (!('parsed' in result)) throw new Error('expected parsed');
 
-    expect(toPut(draft, result.parsed).general.bugSeverityWeights).toEqual({
+    expect(toPut(draft, result.parsed, 'points').general.bugSeverityWeights).toEqual({
       '1': 10,
       '2': 5,
       '3': 3,
@@ -158,7 +158,7 @@ describe('settings draft model', () => {
     };
     const result = parse(draft, saved.states);
     if ('errors' in result) throw new Error('draft should parse');
-    const put = toPut(draft, result.parsed);
+    const put = toPut(draft, result.parsed, 'points');
     expect(put.members).toEqual([]);
     expect(put.sprints).toEqual({
       velocityWindow: 3,
@@ -243,7 +243,7 @@ describe('settings draft model', () => {
     if (!('parsed' in result)) throw new Error('expected parsed');
 
     expect(draft.designEnabled).toBe(true);
-    expect(toPut(draft, result.parsed).general.designEnabled).toBe(true);
+    expect(toPut(draft, result.parsed, 'points').general.designEnabled).toBe(true);
   });
 
   it('changesBetween_WhenDesignToggled_ShouldListDesignOnGeneral', () => {
@@ -346,7 +346,7 @@ describe('settings draft model', () => {
     const draft = { ...toDraft(saved), ritualsEnabled: true };
     const result = parse(draft, saved.states);
     if (!('parsed' in result)) throw new Error('expected parsed');
-    expect(toPut(draft, result.parsed).general.ritualsEnabled).toBe(true);
+    expect(toPut(draft, result.parsed, 'points').general.ritualsEnabled).toBe(true);
   });
 
   it('rebase_WhenTeammateSwitchedRitualsAndIDidNot_ShouldTakeTheirs', () => {
@@ -401,6 +401,14 @@ describe('settings draft model', () => {
     const base = toDraft(inUnit('points'));
     const draft = { ...base, estimateUnit: 'tokens' as const };
     expect(rebase(inUnit('points'), base, draft, saved.states).draft.estimateUnit).toBe('tokens');
+  });
+
+  it('rebase_WhenTeammateSwitchedToTokens_ShouldPutBackAVelocityNobodyCanFix', () => {
+    const base = toDraft(inUnit('points'));
+    const latest = inUnit('tokens');
+    const next = rebase(latest, base, { ...base, velocityWindow: '0' }, saved.states);
+    expect(next.draft.velocityWindow).toBe(String(latest.sprints.velocityWindow));
+    expect(validate(next.draft, saved.states)).toEqual([]);
   });
 
   it('pickUnit_WhenTokensPicked_ShouldKeepValidVelocityValuesAndPutBackInvalidOnes', () => {
