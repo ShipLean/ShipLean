@@ -2,7 +2,14 @@ import type { StateCategory } from '@shiplean/core/api/refs';
 import type { FeatureBoardRowDto, FeatureBoardViewDto } from '@shiplean/core/api/views';
 import { describe, expect, it } from 'vitest';
 import { designBoard } from '../../test-support/features';
-import { boardFigures, groupRows, sectionLayout, taskBar } from './boardModel';
+import {
+  boardFigures,
+  closedPercent,
+  estimateFigure,
+  groupRows,
+  sectionLayout,
+  taskBar,
+} from './boardModel';
 
 const board = (): FeatureBoardViewDto => designBoard();
 
@@ -92,5 +99,53 @@ describe('feature board model', () => {
     );
     view.sections = view.sections.slice(0, 1);
     expect(sectionLayout(view)).toEqual([]);
+  });
+
+  it('says what is left of the total in a token project', () => {
+    const view = board();
+    view.header.tokens = { total: 590_000, left: 405_000, unestimated: 0 };
+    expect(estimateFigure(view.header)).toEqual({
+      value: '405k left of 590k',
+      missing: null,
+      spoken: 'Estimate: 405,000 tokens left of 590,000',
+    });
+  });
+
+  it('marks the items with no estimate', () => {
+    const view = board();
+    view.header.tokens = { total: 590_000, left: 405_000, unestimated: 1 };
+    expect(estimateFigure(view.header)).toEqual({
+      value: '405k left of 590k',
+      missing: '+1?',
+      spoken: 'Estimate: 405,000 tokens left of 590,000, plus 1 unestimated',
+    });
+  });
+
+  it('says zero of zero when nothing is estimated', () => {
+    const view = board();
+    view.header.tokens = { total: 0, left: 0, unestimated: 3 };
+    expect(estimateFigure(view.header)).toMatchObject({ value: '0 left of 0', missing: '+3?' });
+  });
+
+  it('keeps the points figure and percent without tokens, sent as null or not at all', () => {
+    const view = board();
+    for (const tokens of [undefined, null]) {
+      view.header.tokens = tokens;
+      expect(estimateFigure(view.header)).toBeNull();
+      expect(boardFigures(view).points).toEqual({ closed: 5, total: 21 });
+      // 5 of 21 points.
+      expect(closedPercent(view.header)).toBe(24);
+    }
+  });
+
+  it('counts closed tasks of all tasks for the percent in a token project', () => {
+    const view = board();
+    view.header.tokens = { total: 590_000, left: 405_000, unestimated: 0 };
+    view.header.tasksClosed = 6;
+    view.header.tasksTotal = 11;
+    expect(closedPercent(view.header)).toBe(55);
+    view.header.tasksClosed = 0;
+    view.header.tasksTotal = 0;
+    expect(closedPercent(view.header)).toBe(0);
   });
 });
