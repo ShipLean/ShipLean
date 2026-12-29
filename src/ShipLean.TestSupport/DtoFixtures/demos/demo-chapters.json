@@ -11,5 +11,6 @@
       "startSeconds": 4,
       "featureKey": "SHIP-101"
     }
-  ]
+  ],
+  "analytics": "read"
 }

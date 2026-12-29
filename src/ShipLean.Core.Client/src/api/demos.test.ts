@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import none from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-none.json';
 import working from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-working.json';
 import ready from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-ready.json';
+import unreachable from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-ready-analytics-unreachable.json';
 import unlisted from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-unlisted.json';
 import priv from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-private.json';
 import failed from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-failed.json';
@@ -65,6 +66,7 @@ test('demoFixtures_ShouldTypeEverySprintDemo', () => {
     typed<SprintDemoDto>()(none),
     typed<SprintDemoDto>()(working),
     typed<SprintDemoDto>()(ready),
+    typed<SprintDemoDto>()(unreachable),
     typed<SprintDemoDto>()(unlisted),
     typed<SprintDemoDto>()(priv),
     typed<SprintDemoDto>()(failed),
@@ -74,6 +76,8 @@ test('demoFixtures_ShouldTypeEverySprintDemo', () => {
     expect(YOU_TUBE_DEMO_STATES).toContain(demo.youTube.state);
   }
   expect(ready.video.contentUrl).toBe(`/api/attachments/${ready.video.attachmentId}/content`);
+  expect(ready.analyticsWarning).toBeNull();
+  expect(unreachable.analyticsWarning).toContain('could not read');
   expect(priv.youTube.privacy).toBe('private');
   expect(YOU_TUBE_VISIBILITIES).toContain(unlisted.youTube.privacy);
   expect(failed.youTube.state).toBe('failed');

@@ -12,6 +12,8 @@ public class DemoChaptersFileTests
 
     private static string Doc(string chapters, string duration = "142.6") => $$"""{"durationSeconds": {{duration}}, "chapters": [{{chapters}}]}""";
 
+    private static string WithAnalytics(string value) => $$"""{"durationSeconds": 8, "chapters": [{"title":"Intro","startSeconds":0}], "analytics": {{value}}}""";
+
     private static ApiException Refused(string json)
     {
         var error = Should.Throw<ApiException>(() => DemoChaptersFile.Parse(Json(json)));
@@ -29,6 +31,31 @@ public class DemoChaptersFileTests
         file.Chapters.Select(c => c.Title).ShouldBe(["Intro", "Checkout v2"]);
         file.Chapters.Select(c => c.StartSeconds).ShouldBe([0m, 15.2m]);
         file.Chapters.Select(c => c.FeatureKey).ShouldBe([null, "SHIP-101"]);
+    }
+
+    [TestCase("read")]
+    [TestCase("unreachable")]
+    [TestCase("notSetUp")]
+    public void Parse_WhenAnalyticsIsAnAllowedValue_ShouldKeepIt(string analytics)
+    {
+        DemoChaptersFile.Parse(Json(WithAnalytics($"\"{analytics}\""))).Analytics.ShouldBe(analytics);
+    }
+
+    [Test]
+    public void Parse_WhenAnalyticsIsAbsentOrNull_ShouldLeaveItNull()
+    {
+        DemoChaptersFile.Parse(Json(Doc("""{"title":"Intro","startSeconds":0}"""))).Analytics.ShouldBeNull();
+        DemoChaptersFile.Parse(Json(WithAnalytics("null"))).Analytics.ShouldBeNull();
+    }
+
+    [TestCase("notReported")]
+    [TestCase("Read")]
+    [TestCase("")]
+    public void Parse_WhenAnalyticsIsUnknown_ShouldRefuseNamingTheAllowedValues(string analytics)
+    {
+        var error = Refused(WithAnalytics($"\"{analytics}\""));
+
+        error.Message.ShouldBe("The chapters' analytics must be \"read\", \"unreachable\" or \"notSetUp\".");
     }
 
     [Test]

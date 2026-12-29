@@ -41,6 +41,11 @@ public static class DemoChaptersFile
             throw Invalid($"The chapters part must hold 1 to {MaxChapters} chapters.");
         }
 
+        if (file.Analytics is { } analytics && !DemoAnalytics.Reported.Contains(analytics))
+        {
+            throw Invalid("The chapters' analytics must be \"read\", \"unreachable\" or \"notSetUp\".");
+        }
+
         for (var i = 0; i < file.Chapters.Count; i++)
         {
             Check(file, i);

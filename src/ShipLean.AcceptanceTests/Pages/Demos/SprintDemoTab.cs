@@ -26,6 +26,9 @@ public sealed class SprintDemoTab(IPage page)
     // The warning beside Create demo when the last delivery to the agent connection failed.
     public ILocator CreateWarning => page.GetByTestId(DemosTestIds.DemoCreateWarning);
 
+    // The warning on a Ready demo that could not read the project's analytics.
+    public ILocator AnalyticsWarning => page.GetByTestId(DemosTestIds.DemoAnalyticsWarning);
+
     public ILocator ItemLink => page.GetByTestId(DemosTestIds.DemoItemLink);
 
     public ILocator Player => page.GetByTestId(DemosTestIds.DemoPlayer);

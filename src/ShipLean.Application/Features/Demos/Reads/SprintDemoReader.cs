@@ -74,7 +74,9 @@ public sealed class SprintDemoReader(
             YouTubeOf(row),
             await ActionsAsync(row, live, cancellationToken),
             await NumbersAsync(row.Id, cancellationToken),
-            SprintDemoStatusRule.Said(facts, now));
+            SprintDemoStatusRule.Said(facts, now),
+            // TODO: read the stored chapters file's analytics and set the warning when it is unreachable.
+            null);
     }
 
     private async Task<SprintDemoNumbersDto> NumbersAsync(Guid sprintId, CancellationToken cancellationToken)
