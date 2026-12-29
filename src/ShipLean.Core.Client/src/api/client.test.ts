@@ -268,3 +268,17 @@ test('client_WhenASignInCallIsRedirected_ShouldNotTellTheHost', async () => {
   expect(error).toMatchObject({ status: 401, code: 'unauthorized' });
   expect(reasons).toEqual([]);
 });
+
+test('isStateLocked_WhenThe409IsAStaleWrite_ShouldBeFalse', () => {
+  const stale = new client.ApiRequestError('Someone else changed it.', 409, 'conflict');
+
+  expect(client.isStateLocked(stale)).toBe(false);
+});
+
+test('isStateLocked_WhenTheServerSaysStateLocked_ShouldBeTrue', async () => {
+  stubFetch(apiError(409, 'state_locked', 'SHIP-1 is locked.'));
+
+  const error = await client.api.patch('/api/things').catch((e: unknown) => e);
+
+  expect(client.isStateLocked(error)).toBe(true);
+});

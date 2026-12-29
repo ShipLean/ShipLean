@@ -112,6 +112,13 @@ export interface AgentUsageDto {
   costUsd: number | null;
 }
 
+/** What a finished automation did with the item; ok is false when something needs a person's look. */
+export interface AutomationResultDto {
+  ok: boolean;
+  /** Plain text: it can quote what the agent wrote. */
+  text: string;
+}
+
 export interface AgentSessionDto {
   id: string;
   connectionName: string;
@@ -143,6 +150,10 @@ export interface AgentSessionDto {
   deliveries: AgentDeliveryAttempt[];
   /** What a Cursor run used; null for a session that has none (a relay session, or a run still going). */
   usage: AgentUsageDto | null;
+  /** True while the automation this session runs for holds the item's state. */
+  stateLocked?: boolean;
+  /** Null until that automation has finished, and for every other session. */
+  automationResult?: AutomationResultDto | null;
 }
 
 export interface AgentPanelDto {
@@ -151,4 +162,6 @@ export interface AgentPanelDto {
   availability: AgentStartAvailabilityDto;
   /** Newest first; the first one is the current session. */
   sessions: AgentSessionDto[];
+  /** Why the last move started no agent, or that a stopping agent has not confirmed; null when neither. */
+  automationNotice?: string | null;
 }

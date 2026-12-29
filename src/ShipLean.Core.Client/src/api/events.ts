@@ -28,6 +28,7 @@ export const PROJECT_EVENT_TYPES = [
   'codeCommentsChanged',
   'designReviewChanged',
   'ritualChanged',
+  'stateLockChanged',
 ] as const;
 export type ProjectEventType = (typeof PROJECT_EVENT_TYPES)[number];
 
@@ -164,6 +165,12 @@ export interface RitualChanged extends ProjectEventBase<'ritualChanged'> {
   ritualId: string;
 }
 
+/** An item's state lock started, changed its phase or ended. */
+export interface StateLockChanged extends ProjectEventBase<'stateLockChanged'> {
+  workItemId: string;
+  locked: boolean;
+}
+
 export type ProjectEvent =
   | WorkItemCreated
   | WorkItemUpdated
@@ -187,4 +194,5 @@ export type ProjectEvent =
   | CommitsChanged
   | CodeCommentsChanged
   | DesignReviewChanged
-  | RitualChanged;
+  | RitualChanged
+  | StateLockChanged;

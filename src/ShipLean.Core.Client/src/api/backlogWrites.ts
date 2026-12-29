@@ -27,10 +27,19 @@ export interface BulkWriteRequest {
   items: BulkWriteItem[];
 }
 
-/** A stale item is not an error: it is in stale, the others are written. Both are in request order. */
+/** A row left out because its state is held; message says who holds it. */
+export interface LockedRowDto {
+  id: string;
+  key: string;
+  message: string;
+}
+
+/** A stale or locked item is not an error: it is in stale or locked, the others are written. All are in request order. */
 export interface BulkWriteResult {
   written: WriteResult[];
   stale: ConflictDto[];
+  /** [] when none. */
+  locked?: LockedRowDto[];
 }
 
 export interface BacklogAddTask {

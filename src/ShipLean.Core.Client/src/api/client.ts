@@ -39,6 +39,7 @@ export const apiErrorCodes = [
   'not_a_design',
   'design_agent_busy',
   'rituals_disabled',
+  'state_locked',
 ] as const;
 
 export type ApiErrorCode = (typeof apiErrorCodes)[number];
@@ -71,6 +72,11 @@ export class ApiRequestError extends Error {
   ) {
     super(message);
   }
+}
+
+/** A refused state change of an item a board automation holds. Its 409 body is a plain ApiError, not a stale write's. */
+export function isStateLocked(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === 'state_locked';
 }
 
 // Names this tab to the server (C#: ClientHeader.Name), which stamps it on the events a request causes so the tab can

@@ -11,7 +11,7 @@ import type {
 import type { ForecastDto, VelocityDto } from './sprints';
 import type { SprintRef, StateCategory, StateRef, TypeRef, UserRef, WorkItemTypeId } from './refs';
 import type { FeatureHealth, NeedsYouDto } from './screens';
-import type { ParentRefDto } from './workItems';
+import type { ParentRefDto, StateLockDto } from './workItems';
 
 export const BOARD_LANE_KINDS = ['criteria', 'manual', 'default', 'epic', 'noEpic'] as const;
 export type BoardLaneKind = (typeof BOARD_LANE_KINDS)[number];
@@ -67,6 +67,8 @@ export interface CardDto {
   revision: number;
   /** Set on Features board cards; null on other cards. */
   health: FeatureHealth | null;
+  /** Set while a board automation holds the item's state. */
+  stateLock?: StateLockDto | null;
 }
 
 export interface ColumnStateDto {
@@ -253,6 +255,8 @@ export interface BacklogRowDto {
   needsYou: NeedsYouDto | null;
   /** Keys of open blocked-by links; [] when none. */
   blockedBy: string[];
+  /** Set while a board automation holds the row's state. */
+  stateLock?: StateLockDto | null;
 }
 
 /** sprint is null for the Backlog section; capacity is null when none is entered. */
