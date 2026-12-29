@@ -26,19 +26,22 @@ export function formatTokens(tokens: number): string {
 
 export type ParsedTokens = { ok: true; value: number | null } | { ok: false };
 
-/** Empty is null (not estimated); anything that isn't a whole number of tokens up to the limit is refused. */
+/**
+ * Empty is null (not estimated); anything that isn't a whole number of tokens up to the limit is refused. A comma only groups
+ * thousands: 1,5k is refused, because reading it as 15k would be ten times what someone who writes decimal commas meant.
+ */
 export function parseTokens(text: string): ParsedTokens {
   if (text.trim() === '') return { ok: true, value: null };
 
-  const match = /^(\d+)(?:\.(\d+))?\s*([kmbt])?$/i.exec(text.replaceAll(',', '').trim());
+  const match = /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*([kmbt])?$/i.exec(text.trim());
   if (match === null) return { ok: false };
 
   const [, whole, fraction = '', suffix = ''] = match;
   const zeros = SUFFIXES.find(([s]) => s === suffix.toLowerCase())?.[1] ?? 0;
-  // The digits are shifted as text: multiplying 1.234 by 1000 would not give exactly 1234.
+  // The digits are shifted as text: multiplying 1.005 by 1000 would not give exactly 1005.
   const decimals = fraction.replace(/0+$/, '');
   if (decimals.length > zeros) return { ok: false };
 
-  const value = Number(whole + decimals.padEnd(zeros, '0'));
+  const value = Number(whole.replaceAll(',', '') + decimals.padEnd(zeros, '0'));
   return value > MAX_TOKENS ? { ok: false } : { ok: true, value };
 }
