@@ -3,6 +3,7 @@ import type { Page } from 'playwright';
 import { stubInstance } from '../../auth/authFixtures';
 import { tourHarnessIds as harness } from '../../tours/ct/harnessIds';
 import { TourHarness } from '../../tours/ct/TourHarness';
+import { toursTestIds as tour } from '../../tours/testIds';
 import { stubTours } from '../../tours/tourFixtures';
 import { meDto, stubShell } from '../shellFixtures';
 import { shellTestIds as ids } from '../testIds';
@@ -78,5 +79,31 @@ test('ReplayTour_WhenChosen_ShouldReturnFocusToUserButton', async ({ mount, page
   await page.getByTestId(ids.userMenuReplayTour).click();
 
   await expect(page.getByTestId(ids.userMenu)).toHaveCount(0);
+  await expect(page.getByTestId(ids.userButton)).toBeFocused();
+});
+
+test('ReplayTour_WhenEveryTourSeen_ShouldRunThisScreensToursInTurn', async ({ mount, page }) => {
+  const me = meDto({
+    timeZone: 'Asia/Bangkok',
+    timeZoneLabel: 'Asia/Bangkok (UTC+07:00)',
+    tours: { enabled: true, seen: { 'harness-one': 1, 'harness-two': 1, 'harness-missing': 1 } },
+  });
+  await stubShell(page, { me });
+  await stubInstance(page);
+  await stubTours(page, { me });
+  await mount(<TourHarness />, { hooksConfig: { fullWindow: true, route: stories } });
+  await page.getByTestId(harness.ready).click();
+  await expect(page.getByTestId(harness.decision)).toHaveText('none');
+  await page.getByTestId(ids.userButton).click();
+
+  await page.getByTestId(ids.userMenuReplayTour).click();
+
+  const popover = page.getByTestId(tour.tourPopover);
+  await expect(popover).toHaveAttribute('data-tour', 'harness-one');
+  await page.getByTestId(tour.tourNext).click();
+  await page.getByTestId(tour.tourDone).click();
+  await expect(popover).toHaveAttribute('data-tour', 'harness-two');
+  await page.getByTestId(tour.tourDone).click();
+  await expect(popover).toHaveCount(0);
   await expect(page.getByTestId(ids.userButton)).toBeFocused();
 });
