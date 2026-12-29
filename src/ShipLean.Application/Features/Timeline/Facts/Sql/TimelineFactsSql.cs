@@ -104,6 +104,19 @@ internal static class TimelineFactsSql
         ORDER BY k.committed_at, w.key
         """;
 
+    // When each pull or merge request linked (a live url link) to an item of the tree merged, once per request.
+    public const string Merges =
+        """
+        SELECT ls.merged_at
+        FROM link_state ls
+        WHERE ls.merged_at IS NOT NULL
+          AND ls.url_key IN (
+              SELECT link_url_key(l.url)
+              FROM work_item_link l
+              WHERE l.link_type = 'url' AND l.archived_at IS NULL AND l.source_id = ANY(@ids))
+        ORDER BY ls.merged_at
+        """;
+
     // Day boundaries arrive as 'YYYY-MM-DD' text and are cast here, so no session zone is involved.
     public const string Sprints =
         """

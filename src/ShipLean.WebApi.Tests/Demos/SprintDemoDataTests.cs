@@ -443,6 +443,22 @@ public class SprintDemoDataTests : ApiFixture
         timing.TimelinePath.ShouldBe($"/p/{world.Project.Key}/items/{data.Features.Single().Key}/timeline");
     }
 
+    // A length up to now would read as a delay in the demo. Mutation: give an open wave the hours up to AsOf.
+    [Test]
+    public async Task PlanTiming_WhenAWaveIsStillOpen_ShouldSaySoWithoutALength()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureAsync("Running");
+        var story = await world.ItemAsync("story", parent: feature, sprint: world.Sprint, tags: ["wave:1"]);
+        var task = await world.ItemAsync("task", parent: story);
+        await world.MoveAsync(task, 2, T0, "Active");
+
+        var timing = (await world.ReadAsync()).Features.Single().Plan.ShouldNotBeNull().Timing.ShouldNotBeNull();
+
+        var wave = timing.Waves.ShouldHaveSingleItem();
+        (wave.Start, wave.End, wave.Hours, wave.DurationLabel).ShouldBe((T0, null, null, "still open"));
+    }
+
     // SHIP-2330: the longest waits are the timeline's labelled edges (12 h or more) with both ends named, and the longest Blocked
     // periods come from the task bars. Mutation: keep edges under 12 h, or leave out the titles.
     [Test]
@@ -830,7 +846,7 @@ public class SprintDemoDataTests : ApiFixture
             return new TimedPlan(await KeyAsync(a), await KeyAsync(b), await KeyAsync(c), await KeyAsync(loose), await KeyAsync(taskB), await KeyAsync(taskC));
         }
 
-        private async Task MoveAsync(Guid id, int rev, DateTimeOffset at, string stateName)
+        public async Task MoveAsync(Guid id, int rev, DateTimeOffset at, string stateName)
         {
             var state = Project.State(WorkItemTypeId.Task, stateName);
             await new RevisionBuilder(id).WithRev(rev).WithChangedAt(at).WithChangedBy(Joel)

@@ -85,7 +85,25 @@
   "execution": {
     "start": "2026-10-05T09:10:00+00:00",
     "end": "2026-10-21T10:05:00+00:00",
-    "calendar_days": 16
+    "calendar_days": 16,
+    "split": {
+      "building": {
+        "hours": 204,
+        "label": "8.5 days"
+      },
+      "waiting_for_merge": {
+        "hours": 0,
+        "label": "0 min"
+      },
+      "between_tasks": {
+        "hours": 162.8,
+        "label": "6.8 days"
+      },
+      "left_open": {
+        "hours": 18.1,
+        "label": "18.1 h"
+      }
+    }
   },
   "scale": {
     "start": "2026-10-05T00:00:00+00:00",
@@ -301,13 +319,13 @@
         "agent": false
       },
       "start": "2026-10-06T13:00:00+00:00",
-      "end": "2026-10-16T17:30:00+00:00",
+      "end": "2026-10-08T11:00:00+00:00",
       "start_hours": 37,
-      "end_hours": 281.5,
-      "hours": 244.5,
+      "end_hours": 83,
+      "hours": 46,
       "start_label": "Tue 6 Oct, 13:00",
-      "end_label": "Fri 16 Oct, 17:30",
-      "duration_label": "10.2 days",
+      "end_label": "Thu 8 Oct, 11:00",
+      "duration_label": "1.9 days",
       "tasks": [
         "SHIP-197",
         "SHIP-198"

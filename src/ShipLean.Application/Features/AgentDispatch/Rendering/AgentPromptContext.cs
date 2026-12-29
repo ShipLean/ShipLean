@@ -14,6 +14,7 @@ internal static class AgentPromptContext
         var item = input.RequiredItem;
         xml.Append("<issue identifier=\"").Append(AgentXml.Escape(item.Key)).Append("\">\n");
         xml.Append("  <title>").Append(AgentXml.Escape(item.Title)).Append("</title>\n");
+        AppendGoal(xml, "  ", item.Goal);
         xml.Append("  <description>").Append(AgentXml.Escape(AgentDescription.WithCriteria(item.Description, item.Criteria))).Append("</description>\n");
         xml.Append("  <team name=\"").Append(AgentXml.Escape(input.Project.Name)).Append("\"/>\n");
         AppendDetails(xml, input);
@@ -32,6 +33,7 @@ internal static class AgentPromptContext
         {
             xml.Append("  <parent-issue identifier=\"").Append(AgentXml.Escape(parent.Key)).Append("\">\n");
             xml.Append("    <title>").Append(AgentXml.Escape(parent.Title)).Append("</title>\n");
+            AppendGoal(xml, "    ", parent.Goal);
             xml.Append("    <description>").Append(AgentXml.Escape(parent.Description)).Append("</description>\n");
             xml.Append("  </parent-issue>\n");
         }
@@ -67,6 +69,15 @@ internal static class AgentPromptContext
         xml.Append("<repository url=\"").Append(AgentXml.Escape(input.Repository.Url))
             .Append("\" base-ref=\"").Append(AgentXml.Escape(input.Repository.BaseRef)).Append("\"/>");
         return xml.ToString();
+    }
+
+    // A Feature's goal: its description is often empty, and the goal is then all that says what it is for.
+    private static void AppendGoal(StringBuilder xml, string indent, string? goal)
+    {
+        if (!string.IsNullOrWhiteSpace(goal))
+        {
+            xml.Append(indent).Append("<goal>").Append(AgentXml.Escape(goal)).Append("</goal>\n");
+        }
     }
 
     // Type, state (the move that fired the session when there is one, else the current state), assignee, sprint and points; each only when known.
@@ -168,6 +179,7 @@ internal static class AgentPromptContext
             }
             xml.Append(" url=\"").Append(AgentXml.Escape(ancestor.Url)).Append("\">\n");
             xml.Append("      <title>").Append(AgentXml.Escape(ancestor.Title)).Append("</title>\n");
+            AppendGoal(xml, "      ", ancestor.Goal);
             xml.Append("      <description>").Append(AgentXml.Escape(ancestor.Description)).Append("</description>\n");
             xml.Append("    </ancestor>\n");
         }
