@@ -1,4 +1,5 @@
 // Retrospective shapes (SHIP-82 contract C3). C# twin: ShipLean.Contracts.Retros. Fetchers live in retrosApi.ts.
+import type { TokenEstimateDto } from './estimates';
 import type { SprintRef, StateRef, TypeRef, UserRef } from './refs';
 
 export const RETRO_CATEGORIES = ['wentWell', 'notInPlan', 'wentBadly', 'improve'] as const;
@@ -139,6 +140,7 @@ export interface RetroActionRowDto {
   raisedIn: SprintRef | null;
   owner: UserRef | null;
   impact: RetroVerdict | null;
+  tokens?: TokenEstimateDto | null;
 }
 
 export interface RetroMentionStripDto {

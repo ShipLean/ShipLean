@@ -1,5 +1,6 @@
 // Projects, members, states and the instance. C#: ShipLean.Contracts.Projects and ShipLean.Contracts.Instance. Nothing is
 // omitted: absent values are null.
+import type { EstimateUnit } from './estimates';
 import { api } from './client';
 import type { StateCategory, UserRef, WorkItemTypeId } from './refs';
 import type { SprintCreate } from './sprints';
@@ -30,6 +31,7 @@ export interface ProjectSummaryDto {
   designReviewEnabled: boolean;
   /** Rituals is turned on for the project (C#: ProjectSummaryDto.RitualsEnabled). */
   ritualsEnabled: boolean;
+  estimateUnit?: EstimateUnit;
 }
 
 export interface ProjectDto {
@@ -47,6 +49,7 @@ export interface ProjectDto {
   nextItemNumber: number;
   /** ISO code of the country whose public holidays the project skips; null means None. Always present on a read. */
   holidayCountry?: string | null;
+  estimateUnit?: EstimateUnit;
 }
 
 export interface MemberDto {
@@ -104,6 +107,8 @@ export interface ProjectForecastSettings {
   velocityOverride: number | null;
   /** Always present on a read; a save that leaves it out keeps the saved value. */
   sprintNaming?: SprintNaming;
+  /** Always present on a read; a save that leaves it out keeps the saved value. */
+  estimateUnit?: EstimateUnit;
 }
 
 export interface ProjectSettingsDto {

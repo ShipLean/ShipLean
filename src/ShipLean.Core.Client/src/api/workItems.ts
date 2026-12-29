@@ -1,5 +1,6 @@
 // Work item shapes. C#: ShipLean.Contracts.WorkItems. Nothing is omitted on the wire: absent values are null and lists are [].
 // Timestamps are ISO 8601 strings with a UTC offset, each next to a server-formatted label.
+import type { TokenEstimateDto } from './estimates';
 import type { AskHistoryLineDto } from './asks';
 import { ApiRequestError } from './client';
 import type { ChecklistItem, FieldChange, LinkType, LinkValue } from './persisted';
@@ -88,6 +89,7 @@ export interface ChildSummaryDto {
   points: number | null;
   // Always sent by the server (null when in no sprint); optional here so the many fixtures that predate it still type-check.
   sprint?: SprintRef | null;
+  tokens?: TokenEstimateDto | null;
 }
 
 export interface WorkItemDto {
@@ -144,6 +146,7 @@ export interface WorkItemDto {
   needsYou: NeedsYouDto | null;
   /** True when the item page shows its Agent runs section: Inspection is on for the instance and the project. */
   inspectionEnabled: boolean;
+  tokens?: TokenEstimateDto | null;
 }
 
 /** When a Feature's status line was last written or confirmed. `stale` is the server's call: older than 14 days. `agent` and `via` are null for a change made in the app. */
@@ -175,6 +178,7 @@ export interface WorkItemChanges {
   sprint: FieldSet<string | null> | null;
   priority: FieldSet<number> | null;
   points: FieldSet<number | null> | null;
+  estimateTokens?: FieldSet<number | null> | null;
   parent: FieldSet<string | null> | null;
   tags: FieldSet<string[]> | null;
   /** Feature only. Writing statusLine (even unchanged) or confirmStatus stamps the status as verified now. */
