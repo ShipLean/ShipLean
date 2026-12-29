@@ -42,12 +42,13 @@ public sealed class StateLockReads(NpgsqlDataSource dataSource, TimeProvider clo
         WHERE r.session_id = ANY(@sessionIds) AND (r.ended_at IS NOT NULL OR {AutomationRunSql.Held})
         """;
 
-    // The live session that was asked to stop, and the item's newest run with whether a session came after it. Design sessions have
+    // The live session that was asked to stop, and the item's newest run with whether a session came after it and whether the item
+    // is still where that run's move put it. Design sessions have
     // their own slot and never block an automation, so neither lookup counts them.
     private const string NoticeSql =
         $"""
         SELECT stopping.id AS stoppingSessionId, stopping.name AS stoppingAgent, run.end_reason AS endReason, run.block, run.state AS toState,
-               coalesce(run.overtaken, false) AS newerSession
+               coalesce(run.overtaken, false) AS newerSession, coalesce(run.in_to_state, false) AS inToState
         FROM (SELECT 1) one
         LEFT JOIN LATERAL (
             SELECT s.id, c.name
@@ -56,9 +57,9 @@ public sealed class StateLockReads(NpgsqlDataSource dataSource, TimeProvider clo
             ORDER BY s.created_at DESC LIMIT 1
         ) stopping ON true
         LEFT JOIN LATERAL (
-            SELECT r.end_reason, r.block, t.name AS state,
+            SELECT r.end_reason, r.block, t.name AS state, w.state_id = r.to_state_id AS in_to_state,
                    EXISTS (SELECT 1 FROM agent_session n WHERE n.work_item_id = r.work_item_id AND n.mode <> 'design' AND n.created_at > r.claimed_at) AS overtaken
-            FROM automation_run r JOIN state t ON t.id = r.to_state_id
+            FROM automation_run r JOIN work_item w ON w.id = r.work_item_id JOIN state t ON t.id = r.to_state_id
             WHERE r.work_item_id = @itemId
             ORDER BY r.claimed_at DESC, r.id DESC LIMIT 1
         ) run ON true
@@ -109,7 +110,7 @@ public sealed class StateLockReads(NpgsqlDataSource dataSource, TimeProvider clo
             return AutomationTexts.Stopping(row.StoppingAgent ?? AutomationTexts.UnnamedAgent);
         }
 
-        if (row.NewerSession || row.EndReason is null || Parse<AutomationEndReason>(row.EndReason) != AutomationEndReason.NotStarted)
+        if (row.NewerSession || !row.InToState || row.EndReason is null || Parse<AutomationEndReason>(row.EndReason) != AutomationEndReason.NotStarted)
         {
             return null;
         }
@@ -178,5 +179,5 @@ public sealed class StateLockReads(NpgsqlDataSource dataSource, TimeProvider clo
     private sealed record SessionRow(
         Guid SessionId, bool Held, string? EndReason, string? ClosingKind, string? NextStateText, string? ChainStopped, string? Webhook, string Type, string State, string? NextState);
 
-    private sealed record NoticeRow(Guid? StoppingSessionId, string? StoppingAgent, string? EndReason, string? Block, string? ToState, bool NewerSession);
+    private sealed record NoticeRow(Guid? StoppingSessionId, string? StoppingAgent, string? EndReason, string? Block, string? ToState, bool NewerSession, bool InToState);
 }
