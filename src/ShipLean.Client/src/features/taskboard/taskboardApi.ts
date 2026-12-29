@@ -78,6 +78,7 @@ export const TASKBOARD_EVENTS = [
   'boardSettingsChanged',
   'sprintChanged',
   'statesChanged',
+  'projectChanged',
 ] as const;
 
 /** The Taskboard read model, refetched on the project's work item, sprint, state and board settings events. */

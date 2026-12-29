@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ApiRequestError } from '@shiplean/core/api/client';
 import type { ProjectSettingsDto } from '@shiplean/core/api/projects';
 import { projectsKey } from '../../../queries/shared';
@@ -49,7 +49,13 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
       const rebased = rebase(settings, base, draft, seen.states);
       setBase(rebased.base);
       setDraft(rebased.draft);
-      if (!sameSettings(settings, seen)) setStale(true);
+      const kept = changesBetween(rebased.base, rebased.draft, settings.states).length > 0;
+      if (!kept) {
+        // None of my edits are left over (they made the same ones, or a save whose answer was lost went through):
+        // nothing was kept, and there is nothing to save again.
+        setStale(false);
+        setSaveError(undefined);
+      } else if (!sameSettings(settings, seen)) setStale(true);
     }
   }
 
@@ -57,6 +63,13 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
   // shown at the field, with the errors Save finds itself.
   const [serverErrors, setServerErrors] = useState<FieldError[]>([]);
   const errors = [...(showErrors ? validate(draft, settings.states) : []), ...serverErrors];
+  // The unit a save would switch to, which is asked about first. A draft Save would refuse shows its errors instead.
+  const unitSwitch =
+    base.estimateUnit !== draft.estimateUnit && validate(draft, settings.states).length === 0
+      ? draft.estimateUnit
+      : undefined;
+  // A switch takes seconds, and a second Save in that time (the shortcut, a double press) must not send another.
+  const inFlight = useRef(false);
 
   const discard = () => {
     setDraft(base);
@@ -68,14 +81,17 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
 
   // Resolves with the errors to jump to, or ok. A refusal from the server is `saveError`, shown as its own message.
   const save = async (): Promise<SaveResult> => {
+    if (inFlight.current) return { ok: false, errors: [] };
     setSaveError(undefined);
     setServerErrors([]);
     const result = parse(draft, settings.states);
     setShowErrors(true);
     if ('errors' in result) return { ok: false, errors: result.errors };
     setSaving(true);
+    inFlight.current = true;
     try {
-      const saved = await saveProjectSettings(projectId, toPut(draft, result.parsed));
+      const put = toPut(draft, result.parsed, base.estimateUnit);
+      const saved = await saveProjectSettings(projectId, put);
       const next = toDraft(saved);
       setBase(next);
       setDraft(next);
@@ -87,7 +103,14 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
       await queryClient.invalidateQueries({ queryKey: projectsKey });
       return { ok: true };
     } catch (failure) {
-      if (!(failure instanceof ApiRequestError)) throw failure;
+      if (!(failure instanceof ApiRequestError)) {
+        // No answer: the server may have saved, and this tab ignores its own event. Not awaited, offline it waits.
+        setSaveError(
+          'The connection was lost, so the settings may or may not have been saved. Check them before you save again.',
+        );
+        void queryClient.invalidateQueries({ queryKey: projectsKey });
+        return { ok: false, errors: [] };
+      }
       if (failure.code === 'validation' && isRitualsEnabledRefusal(failure.body)) {
         const refused: FieldError[] = [
           { tab: 'rituals', field: 'ritualsEnabled', message: failure.message },
@@ -98,9 +121,21 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
       setSaveError(failure.message);
       return { ok: false, errors: [] };
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   };
 
-  return { draft, setDraft, changes, errors, stale, saving, saveError, save, discard };
+  return {
+    draft,
+    setDraft,
+    changes,
+    errors,
+    unitSwitch,
+    stale,
+    saving,
+    saveError,
+    save,
+    discard,
+  };
 }

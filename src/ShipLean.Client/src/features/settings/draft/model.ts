@@ -1,4 +1,6 @@
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type {
+  ProjectForecastSettings,
   ProjectRole,
   ProjectSettingsDto,
   ProjectSettingsPut,
@@ -46,6 +48,7 @@ export interface SettingsDraft {
   velocityOverride: string;
   /** How the next default sprint name is made; existing sprints keep theirs. */
   sprintNaming: SprintNaming;
+  estimateUnit: EstimateUnit;
   states: StateChanges;
 }
 
@@ -115,6 +118,7 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
     velocityOverride:
       settings.sprints.velocityOverride === null ? '' : String(settings.sprints.velocityOverride),
     sprintNaming: settings.sprints.sprintNaming ?? 'number',
+    estimateUnit: settings.sprints.estimateUnit ?? 'points',
     states: noStateChanges(),
   };
 }
@@ -137,6 +141,30 @@ export interface ParsedDraft {
   velocityWindow: number;
   velocityOverride: number | null;
   bugSeverityWeights: Record<SeverityKey, number>;
+}
+
+/**
+ * The draft with another estimate unit picked. In tokens the velocity fields are off screen and saved as they stand, so
+ * a value the server would refuse goes back to the saved one: nobody could see it to fix it.
+ */
+export function pickUnit(
+  draft: SettingsDraft,
+  estimateUnit: EstimateUnit,
+  saved: Pick<ProjectForecastSettings, 'velocityWindow' | 'velocityOverride'>,
+): SettingsDraft {
+  if (estimateUnit === 'points') return { ...draft, estimateUnit };
+  return {
+    ...draft,
+    estimateUnit,
+    velocityWindow:
+      parseWindow(draft.velocityWindow) === undefined
+        ? String(saved.velocityWindow)
+        : draft.velocityWindow,
+    velocityOverride:
+      parseOverride(draft.velocityOverride) === undefined
+        ? String(saved.velocityOverride ?? '')
+        : draft.velocityOverride,
+  };
 }
 
 /** The rules the server enforces on the tabs this draft owns, so Save can jump to the field before sending anything. */
@@ -222,8 +250,15 @@ export function validate(draft: SettingsDraft, states: StateDto[]): FieldError[]
   return 'errors' in result ? result.errors : [];
 }
 
-/** The body of the one save, from the values `parse` accepted. */
-export function toPut(draft: SettingsDraft, parsed: ParsedDraft): ProjectSettingsPut {
+/**
+ * The body of the one save, from the values `parse` accepted. The estimate unit is sent only when it differs from the
+ * saved one, so a page opened before someone else's switch doesn't undo it.
+ */
+export function toPut(
+  draft: SettingsDraft,
+  parsed: ParsedDraft,
+  savedUnit: EstimateUnit,
+): ProjectSettingsPut {
   return {
     general: {
       name: draft.name.trim(),
@@ -244,6 +279,7 @@ export function toPut(draft: SettingsDraft, parsed: ParsedDraft): ProjectSetting
       velocityWindow: parsed.velocityWindow,
       velocityOverride: parsed.velocityOverride,
       sprintNaming: draft.sprintNaming,
+      ...(draft.estimateUnit === savedUnit ? {} : { estimateUnit: draft.estimateUnit }),
     },
     states: draft.states,
   };
@@ -277,28 +313,28 @@ export function rebase(
       if (!members.some((m) => m.user.id === added.user.id)) members.push(added);
     }
   }
-  return {
-    base: next,
-    draft: {
-      name: mine('name'),
-      description: mine('description'),
-      workingDays: mine('workingDays'),
-      agentConnectionId: mine('agentConnectionId'),
-      repoUrl: mine('repoUrl'),
-      repoBaseBranch: mine('repoBaseBranch'),
-      holidayCountry: mine('holidayCountry'),
-      bugSeverityWeights: mine('bugSeverityWeights'),
-      meetingsEnabled: mine('meetingsEnabled'),
-      designEnabled: mine('designEnabled'),
-      designReviewEnabled: mine('designReviewEnabled'),
-      ritualsEnabled: mine('ritualsEnabled'),
-      velocityWindow: mine('velocityWindow'),
-      velocityOverride: mine('velocityOverride'),
-      sprintNaming: mine('sprintNaming'),
-      members,
-      states: rebaseStates(latest.states, baseStates, draft.states),
-    },
+  const replayed: SettingsDraft = {
+    name: mine('name'),
+    description: mine('description'),
+    workingDays: mine('workingDays'),
+    agentConnectionId: mine('agentConnectionId'),
+    repoUrl: mine('repoUrl'),
+    repoBaseBranch: mine('repoBaseBranch'),
+    holidayCountry: mine('holidayCountry'),
+    bugSeverityWeights: mine('bugSeverityWeights'),
+    meetingsEnabled: mine('meetingsEnabled'),
+    designEnabled: mine('designEnabled'),
+    designReviewEnabled: mine('designReviewEnabled'),
+    ritualsEnabled: mine('ritualsEnabled'),
+    velocityWindow: mine('velocityWindow'),
+    velocityOverride: mine('velocityOverride'),
+    sprintNaming: mine('sprintNaming'),
+    estimateUnit: mine('estimateUnit'),
+    members,
+    states: rebaseStates(latest.states, baseStates, draft.states),
   };
+  // A switch to tokens hides the velocity fields, so a value nobody could fix is put back, as picking tokens does.
+  return { base: next, draft: pickUnit(replayed, replayed.estimateUnit, latest.sprints) };
 }
 
 /** Every difference from the saved draft, one entry each, for the count and the tab dots. */
@@ -358,6 +394,9 @@ export function changesBetween(
   }
   if (base.sprintNaming !== draft.sprintNaming) {
     changes.push({ tab: 'sprints', label: 'Sprint naming' });
+  }
+  if (base.estimateUnit !== draft.estimateUnit) {
+    changes.push({ tab: 'sprints', label: 'Estimates' });
   }
   const { add, update, reorder, remove } = draft.states;
   for (const state of add) changes.push({ tab: 'states', label: `Add state ${state.name}` });

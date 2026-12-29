@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectSettingsDto, StateDto } from '@shiplean/core/api/projects';
 import { WORK_ITEM_TYPE_IDS } from '@shiplean/core/api/refs';
-import { changesBetween, parse, rebase, toDraft, toPut, validate } from './model';
+import { changesBetween, parse, pickUnit, rebase, toDraft, toPut, validate } from './model';
 
 const user = { id: 'u1', name: 'Joel', initials: 'J', avatarColour: '#5b6b8c', photoUrl: null };
 const statesOf = (): StateDto[] =>
@@ -66,7 +66,7 @@ describe('settings draft model', () => {
     ]);
     const result = parse(draft, saved.states);
     if ('errors' in result) throw new Error('draft should parse');
-    expect(toPut(draft, result.parsed).sprints.sprintNaming).toBe('yearQuarterNumber');
+    expect(toPut(draft, result.parsed, 'points').sprints.sprintNaming).toBe('yearQuarterNumber');
     const latest = { ...saved, general: { ...saved.general, name: 'Theirs' } };
     expect(rebase(latest, base, draft, saved.states).draft.sprintNaming).toBe('yearQuarterNumber');
     const theirs = {
@@ -85,8 +85,8 @@ describe('settings draft model', () => {
     ]);
     const result = parse(draft, saved.states);
     if ('errors' in result) throw new Error('draft should parse');
-    expect(toPut(draft, result.parsed).general.holidayCountry).toBe('NZ');
-    expect(toPut(base, result.parsed).general.holidayCountry).toBeNull();
+    expect(toPut(draft, result.parsed, 'points').general.holidayCountry).toBe('NZ');
+    expect(toPut(base, result.parsed, 'points').general.holidayCountry).toBeNull();
     const latest = { ...saved, general: { ...saved.general, name: 'Theirs' } };
     expect(rebase(latest, base, draft, saved.states).draft.holidayCountry).toBe('NZ');
     const theirs = { ...saved, general: { ...saved.general, holidayCountry: 'AU' } };
@@ -138,7 +138,7 @@ describe('settings draft model', () => {
     const result = parse(draft, saved.states);
     if (!('parsed' in result)) throw new Error('expected parsed');
 
-    expect(toPut(draft, result.parsed).general.bugSeverityWeights).toEqual({
+    expect(toPut(draft, result.parsed, 'points').general.bugSeverityWeights).toEqual({
       '1': 10,
       '2': 5,
       '3': 3,
@@ -158,7 +158,7 @@ describe('settings draft model', () => {
     };
     const result = parse(draft, saved.states);
     if ('errors' in result) throw new Error('draft should parse');
-    const put = toPut(draft, result.parsed);
+    const put = toPut(draft, result.parsed, 'points');
     expect(put.members).toEqual([]);
     expect(put.sprints).toEqual({
       velocityWindow: 3,
@@ -243,7 +243,7 @@ describe('settings draft model', () => {
     if (!('parsed' in result)) throw new Error('expected parsed');
 
     expect(draft.designEnabled).toBe(true);
-    expect(toPut(draft, result.parsed).general.designEnabled).toBe(true);
+    expect(toPut(draft, result.parsed, 'points').general.designEnabled).toBe(true);
   });
 
   it('changesBetween_WhenDesignToggled_ShouldListDesignOnGeneral', () => {
@@ -346,7 +346,7 @@ describe('settings draft model', () => {
     const draft = { ...toDraft(saved), ritualsEnabled: true };
     const result = parse(draft, saved.states);
     if (!('parsed' in result)) throw new Error('expected parsed');
-    expect(toPut(draft, result.parsed).general.ritualsEnabled).toBe(true);
+    expect(toPut(draft, result.parsed, 'points').general.ritualsEnabled).toBe(true);
   });
 
   it('rebase_WhenTeammateSwitchedRitualsAndIDidNot_ShouldTakeTheirs', () => {
@@ -359,5 +359,74 @@ describe('settings draft model', () => {
     const base = toDraft(saved);
     const draft = { ...base, ritualsEnabled: true };
     expect(rebase(saved, base, draft, saved.states).draft.ritualsEnabled).toBe(true);
+  });
+
+  const inUnit = (estimateUnit: 'points' | 'tokens'): ProjectSettingsDto => ({
+    ...saved,
+    sprints: { ...saved.sprints, estimateUnit },
+  });
+  const putOf = (base: ReturnType<typeof toDraft>, draft: ReturnType<typeof toDraft>) => {
+    const result = parse(draft, saved.states);
+    if ('errors' in result) throw new Error('draft should parse');
+    return toPut(draft, result.parsed, base.estimateUnit).sprints;
+  };
+
+  it('toDraft_WhenLoaded_ShouldTakeTheSavedUnitAndElsePoints', () => {
+    expect(toDraft(inUnit('tokens')).estimateUnit).toBe('tokens');
+    expect(toDraft(saved).estimateUnit).toBe('points');
+  });
+
+  it('estimateUnit_WhenChanged_ShouldBeAChangeAndBeSent', () => {
+    const base = toDraft(inUnit('points'));
+    const draft = { ...base, estimateUnit: 'tokens' as const };
+    expect(changesBetween(base, draft, saved.states)).toEqual([
+      { tab: 'sprints', label: 'Estimates' },
+    ]);
+    expect(putOf(base, draft).estimateUnit).toBe('tokens');
+  });
+
+  it('toPut_WhenUnitNotChanged_ShouldNotSendIt', () => {
+    const base = toDraft(inUnit('tokens'));
+    expect(putOf(base, { ...base, velocityWindow: '4' })).not.toHaveProperty('estimateUnit');
+  });
+
+  it('rebase_WhenTeammateSwitchedTheUnitAndIDidNot_ShouldTakeTheirs', () => {
+    const base = toDraft(inUnit('points'));
+    const next = rebase(inUnit('tokens'), base, { ...base, name: 'Mine' }, saved.states);
+    expect(next.draft.estimateUnit).toBe('tokens');
+    expect(putOf(next.base, next.draft)).not.toHaveProperty('estimateUnit');
+  });
+
+  it('rebase_WhenIPickedAUnit_ShouldKeepMine', () => {
+    const base = toDraft(inUnit('points'));
+    const draft = { ...base, estimateUnit: 'tokens' as const };
+    expect(rebase(inUnit('points'), base, draft, saved.states).draft.estimateUnit).toBe('tokens');
+  });
+
+  it('rebase_WhenTeammateSwitchedToTokens_ShouldPutBackAVelocityNobodyCanFix', () => {
+    const base = toDraft(inUnit('points'));
+    const latest = inUnit('tokens');
+    const next = rebase(latest, base, { ...base, velocityWindow: '0' }, saved.states);
+    expect(next.draft.velocityWindow).toBe(String(latest.sprints.velocityWindow));
+    expect(validate(next.draft, saved.states)).toEqual([]);
+  });
+
+  it('pickUnit_WhenTokensPicked_ShouldKeepValidVelocityValuesAndPutBackInvalidOnes', () => {
+    const base = toDraft(saved);
+    const stored = { velocityWindow: 3, velocityOverride: 12.5 };
+    const valid = pickUnit(
+      { ...base, velocityWindow: '6', velocityOverride: '' },
+      'tokens',
+      stored,
+    );
+    expect(valid).toMatchObject({ velocityWindow: '6', velocityOverride: '' });
+    const invalid = { ...base, velocityWindow: '0', velocityOverride: 'lots' };
+    expect(pickUnit(invalid, 'tokens', stored)).toMatchObject({
+      estimateUnit: 'tokens',
+      velocityWindow: '3',
+      velocityOverride: '12.5',
+    });
+    // In points the fields are on screen, so what was typed stays.
+    expect(pickUnit(invalid, 'points', stored)).toMatchObject({ velocityWindow: '0' });
   });
 });
