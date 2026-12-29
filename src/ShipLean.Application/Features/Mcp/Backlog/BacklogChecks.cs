@@ -1,11 +1,12 @@
 using ShipLean.Contracts.Backlog;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 
 namespace ShipLean.Application.Features.Mcp.Backlog;
 
 // IBacklogChecks over BacklogReviewer: what Features/Backlog reads of review_backlog.
-public sealed class BacklogChecks(IWorkTreeReads reads, TimeProvider time) : IBacklogChecks
+public sealed class BacklogChecks(IWorkTreeReads reads, TimeProvider time, ITokenEstimates estimates) : IBacklogChecks
 {
     private const int StaleDays = 30;
 
@@ -13,7 +14,9 @@ public sealed class BacklogChecks(IWorkTreeReads reads, TimeProvider time) : IBa
     {
         var stack = await reads.StackAsync(projectId, StackLevel.Requirement, null, false, cancellationToken);
         var ids = stack.ToDictionary(row => row.Key, row => row.Id);
-        var findings = BacklogReviewer.Review(stack, time.GetUtcNow(), StaleDays, BulkLimits.MaxRows);
+        // Asked for after the stack read has released its connection; null in a points project.
+        var shown = await estimates.ForAsync(projectId, [.. stack.Take(BulkLimits.MaxRows).Select(row => row.Id)], cancellationToken);
+        var findings = BacklogReviewer.Review(stack, time.GetUtcNow(), StaleDays, BulkLimits.MaxRows, shown);
         var checks = BacklogCheckIds.All
             .Select(id => new BacklogReviewCheckDto(id, [.. findings.Where(f => f.Flags.Contains(id)).Select(f => ids[f.Key])]))
             .ToList();

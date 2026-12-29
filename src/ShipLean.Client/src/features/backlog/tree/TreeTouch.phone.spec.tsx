@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { TOKEN_SAMPLES, withTokens } from '../../../components/estimate/ct/tokenSamples';
 import { PROJECT, treeRows, treeView } from '../ct/fixtures';
 import { stubBacklog } from '../ct/stubApi';
 import { TreeSelectHarness } from '../ct/TreeSelectHarness';
@@ -156,3 +157,52 @@ test('TreeGroupHeader_ShouldPutThePathOnAMutedFirstLine', async ({ mount, page }
   expect(pathBox!.y + pathBox!.height).toBeLessThanOrEqual(keyBox!.y);
   expect(pathBox!.y + pathBox!.height).toBeLessThanOrEqual(titleBox!.y);
 });
+
+const LONG_GROUP = 'Sticky board headers and filters';
+const tokenTree = treeView(
+  rows.map((row) =>
+    row.key === 'SHIP-101'
+      ? {
+          ...withTokens(row, { ...TOKEN_SAMPLES.ownAndSum, own: 120_000, childSum: 165_000 }),
+          key: 'SHIP-2943',
+          title: LONG_GROUP,
+          state: { id: 'f-active', name: 'Active', category: 'inProgress' as const },
+          rollups: [
+            { type: 'story' as const, open: 2, closed: 0, inCurrentSprint: 0, inOtherSprint: 0 },
+          ],
+        }
+      : row,
+  ),
+);
+
+for (const width of [390, 320]) {
+  test(`TouchTreeGroup_WhenTokens_ShouldWrapTheTitleBetweenWords_at${width}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await stubBacklog(page, tokenTree);
+    await mount(<TreeMode project={PROJECT} />, route);
+
+    const group = groupOf(page, 'SHIP-2943');
+    await expect(group.getByTestId(ids.title)).toHaveText(LONG_GROUP);
+    // A word on one line has one box.
+    const broken = await group.getByTestId(ids.title).evaluate((title) => {
+      const text = title.firstChild!;
+      return [...text.textContent!.matchAll(/\S+/g)]
+        .filter((word) => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return range.getClientRects().length > 1;
+        })
+        .map((word) => word[0]);
+    });
+    expect(broken).toEqual([]);
+    const rollup = (await group.getByTestId(ids.treeRollup).boundingBox())!;
+    expect(rollup.x + rollup.width).toBeLessThanOrEqual(width);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+}
