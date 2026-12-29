@@ -12,6 +12,7 @@ using ShipLean.Contracts;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.TestIds;
+using ShipLean.TestSupport.Retros;
 using static ShipLean.AcceptanceTests.Lanes.Sprints.End.EndedSprint;
 
 namespace ShipLean.AcceptanceTests.Lanes.Demos;
@@ -37,6 +38,7 @@ public partial class CloseSprintDemoJourneyTests : SeededAcceptanceTest
     {
         var callbackToken = await ArrangeAgentAsync(automatic: true);
         await EndSprint24Async(ConnectionString);
+        await SavedAnalysis.InsertAsync(ConnectionString, SeedIds.Projects.Ship, SeedIds.Sprints.Sprint24, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow().AddDays(1));
         var tab = new SprintDemoTab(Page);
         var prompt = new SprintEndPrompt(Page);
         await prompt.OpenAsync("SHIP", SeedIds.Sprints.Sprint24);

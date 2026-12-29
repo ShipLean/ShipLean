@@ -24,6 +24,7 @@ public sealed class DemosServices : IServiceModule
         // Singleton: stateless over singletons, and the singleton MCP SprintResolver takes it.
         services.AddSingleton<ISprintDemoStates, SprintDemoStates>();
         services.AddScoped<ISprintDemoRuns, SprintDemoRuns>();
+        services.AddScoped<ISprintDemoGate, SprintDemoGate>();
         services.AddScoped<ISprintDemoAutomaticRun, SprintDemoAutomaticRun>();
         services.AddScoped<ISprintDemoData, SprintDemoDataReader>();
         services.AddScoped<ISprintDemoPrompt, SprintDemoPrompt>();

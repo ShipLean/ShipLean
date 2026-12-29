@@ -7,4 +7,7 @@ public sealed record SprintDemoData(
     IReadOnlyList<SprintDemoStoryLine> OtherWork,
     SprintDemoRetroData SprintRetro,
     IReadOnlyList<SprintDemoActionLine> ActionItems,
-    bool Truncated);
+    bool Truncated)
+{
+    public SprintDemoDelaySummary DelaySummary { get; init; } = new(0, 0, 0, 0, null);
+}
