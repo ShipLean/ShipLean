@@ -23,7 +23,9 @@ public sealed class DataSourceJitTests
     [Test]
     public async Task DataSource_WhenConnectionUsedAgain_ShouldStillHaveJitOff()
     {
-        using var host = Host(_database.ConnectionString);
+        // With options of its own the string is never topped up from PGOPTIONS, so a jit=on there can't reach this test.
+        var withOptions = new NpgsqlConnectionStringBuilder(_database.ConnectionString) { Options = "-c statement_timeout=0" };
+        using var host = Host(withOptions.ConnectionString);
         var dataSource = host.Services.GetRequiredService<NpgsqlDataSource>();
 
         (await ShowAsync(dataSource, "jit")).ShouldBe("off");
