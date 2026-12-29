@@ -21,26 +21,21 @@ public sealed partial class SprintMetrics
             row.Id, row.Key, row.Title, Enum.Parse<WorkItemTypeId>(row.Type, ignoreCase: true), row.Points, row.Committed, row.Added, row.Completed, row.Carried))];
     }
 
-    // The total of a group of items (SHIP-177 C3): what each shows and has left, added up. An item's missing parts are the
-    // ones under it, or the item itself when nothing at all is there.
+    // The total of a group of items (SHIP-177 C3): what each shows and has left, added up. No item may be under another of
+    // the group (D21): the sprint's stories, bugs and action items can't be, as each sits under a Feature only.
     public static TokenTotalDto Total(IEnumerable<TokenEstimateDto> items)
     {
         var all = items.ToList();
-        return new TokenTotalDto(
-            all.Sum(t => t.Own ?? t.ChildSum ?? 0),
-            all.Sum(t => t.Left),
-            all.Sum(Missing));
+        return new TokenTotalDto(all.Sum(t => t.Own ?? t.ChildSum ?? 0), all.Sum(t => t.Left), all.Sum(Missing));
     }
 
-    private static int Missing(TokenEstimateDto item)
+    // 0 with an estimate of its own, 1 with no estimate and nothing under it, otherwise what is unestimated under it.
+    private static int Missing(TokenEstimateDto item) => item switch
     {
-        if (item.Own is not null)
-        {
-            return 0;
-        }
-
-        return item.ChildSum is null ? Math.Max(1, item.Unestimated) : item.Unestimated;
-    }
+        { Own: not null } => 0,
+        { ChildSum: null, Unestimated: 0 } => 1,
+        _ => item.Unestimated,
+    };
 
     private async Task<TokenTotalDto> TokensAsync(NpgsqlConnection connection, SprintInfo sprint, CancellationToken cancellationToken)
     {
