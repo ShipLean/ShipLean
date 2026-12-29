@@ -4,7 +4,8 @@ import { workItemTestIds as ids } from '../testIds';
 
 /**
  * A video's trip to YouTube (publish_video), as a line under its attachment: sending, a link once published (with what
- * didn't stick, such as the thumbnail, when YouTube refused it), or the reason it failed with Retry. The file stays on the item whichever it is. The item page and the Feature rail both use it.
+ * didn't stick, such as the thumbnail, when YouTube refused it), the reason it failed with Retry, or when and by whom it
+ * was deleted there. The file stays on the item whichever it is. The item page and the Feature rail both use it.
  */
 export function AttachmentYouTube({
   youtube,
@@ -41,10 +42,21 @@ export function AttachmentYouTube({
           {youtube.warning}
         </span>
       )}
+      {youtube.state === 'deleted' && (
+        <>
+          <Chip>Deleted from YouTube</Chip>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{youtube.deletedLabel}</span>
+        </>
+      )}
       {youtube.state === 'failed' && (
         <>
           <Chip tone="danger">YouTube upload failed</Chip>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{youtube.failure}</span>
+          <span
+            data-testid={ids.attachmentYoutubeFailure}
+            className="min-w-0 basis-full [overflow-wrap:anywhere]"
+          >
+            {youtube.failure}
+          </span>
           <button
             type="button"
             data-testid={ids.attachmentYoutubeRetry}
