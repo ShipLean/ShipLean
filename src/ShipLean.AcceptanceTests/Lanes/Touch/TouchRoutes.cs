@@ -66,7 +66,7 @@ public static class TouchRoutes
         ["ritual"] = new(_ => $"/p/{Project}/rituals/{SeedIds.Rituals.RitualNightly}", [RitualsTestIds.PageBody, RitualsTestIds.RunRow]),
         ["ritualEdit"] = new(_ => $"/p/{Project}/rituals/{SeedIds.Rituals.RitualNightly}/edit", [RitualsTestIds.FormName]),
         // Design is on for SHIP and SHIP-104 has marked files (SeedIds.Design); the rows need the Design endpoints.
-        // The seeded project has no repository, so the loaded query renders the "No repository set" card on both pages.
+        // The seeded project has a repository and the Test host reads none, so both pages render the card that says it is not read yet.
         ["designOverview"] = new(_ => DesignShell.OverviewPath(Project), [DesignTestIds.StateCard]),
         ["designTokens"] = new(_ => DesignShell.TokensPath(Project), [DesignTestIds.StateCard]),
         ["designMockups"] = new(_ => DesignShell.MockupsPath(Project), [DesignTestIds.ListRow]),

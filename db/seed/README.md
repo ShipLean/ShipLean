@@ -23,6 +23,8 @@ The seed is the world drawn in `design/screens/shared.js`. Ids are deterministic
 | `0014_phone_screens.sql` | The phone app's screens (`SeedIds.Screens`): SHIP-102 (`atRisk`) and SHIP-108 (`blocked`, status line "blocked on the sign-in decision") assigned to Tom, health set by Tom at the start of yesterday (revision 1 of each rewritten to carry the assignee); Joel's person retro on Sprint 24 with one `improve` point, which Priya supports (live); Tom's `feature_digest_seen` for SHIP at the start of `today` - 2 days |
 | `0015_ship_meeting.sql` | Turns Meetings on for SHIP only and seeds the meeting SHIP-88 "Sprint planning" (`SeedIds.WorkItems.ShipMeeting`): a hidden `meeting` work item in SHIP's Recorded state, its transcript and summary, two attendees (`SeedIds.MeetingAttendees`: Joel as a member, `Matt (Contoso)` as text) and one related link to SHIP-101 (`SeedIds.Links.ShipMeetingRelated`). Its key is a free number below the epics, so `next_item_number` stays 184 |
 | `0018_ship_rituals.sql` | Turns Rituals on for SHIP only and seeds two rituals (`SeedIds.Rituals`), both saved by Joel: `RitualNightly` (daily at 02:00 UTC, on) with two runs skipped as `missed`, `RitualRunMissed` the newer; `RitualLongName` (off, a name over 80 characters, no runs). SHIP has no agent connection and no session |
+| `0020_ship_repository.sql` | SHIP's repository (`https://github.com/ShipLean/ShipLean`, `main`). No agent connection: LocalHost adds one on fresh data |
+| `0021_ship_finished_work.sql` | Finished work for Inspection: histories for SHIP's Closed tasks, new Closed tasks SHIP-53..60, Closed bugs SHIP-61..66, commit and merged pull request links |
 
 ## Accounts and first-run projects (`0007`)
 
@@ -81,7 +83,7 @@ was carried from Sprint 23 (that move is a real revision) and now closes on Spri
 ## What is not here
 
 `board.html`'s page-local extras (SHIP-146, 148, 149, 152, 157) are not seeded. Revisions are keyed `(work_item_id, rev)`; nothing may
-assume rev 1 is the latest. SHIP's other items still have a single revision.
+assume rev 1 is the latest. SHIP's other items still have a single revision, apart from the finished work of `0021`.
 
 ## Editing the seed
 
