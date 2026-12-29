@@ -132,7 +132,8 @@ export function useTours(screen: RouteId, ready: boolean): void {
       () => {
         if (dropped) return;
         // The user asked for a replay, so says so; an automatic tour fails silently.
-        if (replaying) showToast('Could not start the tour. Reload the page and try again.', { tone: 'danger' });
+        if (replaying)
+          showToast('Could not start the tour. Reload the page and try again.', { tone: 'danger' });
         replay.current = [];
         release();
         decide(null);
