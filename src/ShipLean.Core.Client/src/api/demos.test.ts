@@ -5,6 +5,7 @@ import ready from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-r
 import unlisted from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-unlisted.json';
 import priv from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-private.json';
 import failed from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-failed.json';
+import deleted from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-deleted.json';
 import settings from '../../../ShipLean.TestSupport/DtoFixtures/demos/project-demo-settings.json';
 import branded from '../../../ShipLean.TestSupport/DtoFixtures/demos/project-demo-settings-branded.json';
 import brand from '../../../ShipLean.TestSupport/DtoFixtures/demos/demo-brand.json';
@@ -77,6 +78,20 @@ test('demoFixtures_ShouldTypeEverySprintDemo', () => {
   expect(priv.youTube.privacy).toBe('private');
   expect(YOU_TUBE_VISIBILITIES).toContain(unlisted.youTube.privacy);
   expect(failed.youTube.state).toBe('failed');
+});
+
+test('demoFixtures_ShouldTypeADeletedYouTubeVideo', () => {
+  const demo = typed<SprintDemoDto>()(deleted);
+
+  expect(YOU_TUBE_DEMO_STATES).toContain(demo.youTube.state);
+  expect(demo.youTube).toEqual({
+    state: 'deleted',
+    watchUrl: null,
+    embedUrl: null,
+    privacy: null,
+    failureMessage: null,
+    deletedLabel: '29 Dec at 13:05 by Alexandria Montgomery-Fitzgerald',
+  });
 });
 
 test('demoFixtures_ShouldTypeSettingsBrandAndTheRest', () => {

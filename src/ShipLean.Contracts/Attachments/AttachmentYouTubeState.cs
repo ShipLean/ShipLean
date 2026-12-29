@@ -6,4 +6,5 @@ public enum AttachmentYouTubeState
     Pending,
     Published,
     Failed,
+    Deleted,
 }

@@ -6,4 +6,5 @@ public enum YouTubeDemoState
     Pending,
     Published,
     Failed,
+    Deleted,
 }

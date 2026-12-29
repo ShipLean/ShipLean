@@ -13,7 +13,8 @@
     "watchUrl": null,
     "embedUrl": null,
     "privacy": null,
-    "failureMessage": null
+    "failureMessage": null,
+    "deletedLabel": null
   },
   "actions": {
     "canCreate": true,
