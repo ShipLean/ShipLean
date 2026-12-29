@@ -123,7 +123,7 @@ describe('timeline', () => {
     );
   });
 
-  it('words a cleared estimate from its labels', () => {
+  it('words a cleared field from its labels', () => {
     const cleared = {
       field: 'estimateTokens',
       from: 60000,
@@ -132,6 +132,14 @@ describe('timeline', () => {
       toLabel: null,
     };
     expect(changeLine(cleared)).toBe('Estimate 60k → —');
+    const owner = {
+      field: 'assignee',
+      from: 'an-id',
+      to: null,
+      fromLabel: 'Priya Shah',
+      toLabel: null,
+    };
+    expect(changeLine(owner)).toBe('Owner Priya Shah → —');
   });
 
   it('words an ask event from its badge', () => {

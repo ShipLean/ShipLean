@@ -35,7 +35,9 @@ function summary(change: FieldChange): { from: string; to: string } | { word: st
   if (change.from === null && change.to === null && change.toLabel === 'edited') {
     return { word: 'edited' };
   }
-  if (change.toLabel !== null) return { from: change.fromLabel ?? 'none', to: change.toLabel };
+  if (change.fromLabel !== null || change.toLabel !== null) {
+    return { from: change.fromLabel ?? 'none', to: change.toLabel ?? 'none' };
+  }
   const write = change.field === 'estimateTokens' ? estimate : plain;
   const from = write(change.from);
   const to = write(change.to);
