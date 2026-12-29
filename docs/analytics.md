@@ -334,6 +334,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `board.health_filtered` |  | self-emitted: ProjectUsage.BoardHealthFiltered (the Features board's Health filter changed; `health` is the choice, `none` = Not set, `any` = cleared, by the Health select set back to Any health or by Clear while a Health was set) |
 | `board.tag_filtered` |  | self-emitted: ProjectUsage.BoardTagFiltered (a tag filter started on a board: the first tag or No tags turned on while none was; `level` is the board, `from` is `menu` (the Tags menu) or `card` (a click on a card's tag); adding a second tag, turning one off and clearing send nothing; never a tag's name or how many were picked) |
 | `board.tags_displayed` |  | self-emitted: ProjectUsage.BoardTagsDisplayed (the Display tags checkbox of a board changed; `level` is the board, `enabled` is what the checkbox became) |
+| `board.opened_from_item` |  | self-emitted: ProjectUsage.BoardOpenedFromItem (a link from an Epic or Feature page to its board clicked; `from` is `epicFields` (an Epic's fields strip, to the Features board filtered to it), `featureFields` (a Feature's fields strip, to its task board) or `featureStories` (the Task board link on a Feature's Stories and bugs heading); never an item's key) |
 | `retro.theme_sheet_opened` |  | self-emitted: ProjectUsage.RetroThemeSheetOpened (a sheet opened on the retro insights Themes tab at touch; `sheet` is `theme` for one theme's sheet or `unthemed` for the Unthemed sheet; once per opening, not per re-render) |
 | `retro.point_added` | `log_retrospective` | `RetroPoints.Add` |
 | `retro.listed` | `list_retrospectives` |  |
@@ -431,6 +432,15 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 ### Description ticket links, weekly
 
 Why: a key such as XTZ-123 written in a story or task description opens that item. Each week, read `description.ticket_opened` against `screen.viewed` for the `workItem` screen over the same weeks. The screen view is a work item page arrival; a click that only opens the item overlay is in the numerator and not in that denominator. A click is counted before the unsaved-changes check, so a click that stays on the open item still counts. The event carries no ticket key and no description text. Targets are still to be confirmed.
+
+### Board links on item pages, weekly
+
+Why: the fields strip of an Epic and of a Feature links to its board, so people don't have to open the board and filter it by hand. Each week, compare over the same weeks:
+
+- `board.opened_from_item` with `from` `featureFields` against `from` `featureStories`, the Task board link that was already on the Feature page: which of the two people use.
+- `board.opened_from_item` with `from` `epicFields` against `screen.viewed` for `featuresBoard`: the share of Features board arrivals that start from an Epic.
+
+A click is counted before the unsaved-changes check, so a click that stays on the item still counts. Targets are still to be confirmed.
 
 ### Task changes, weekly
 

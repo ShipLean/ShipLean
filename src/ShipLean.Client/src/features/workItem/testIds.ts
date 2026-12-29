@@ -28,6 +28,7 @@ export const workItemTestIds = {
   parentOption: 'work-item-parent-option',
   tags: 'work-item-tags',
   tagInput: 'work-item-tag-input',
+  featuresBoardLink: 'work-item-features-board-link',
   menu: 'work-item-menu',
   // L714b: a Bug's repro block (repro steps and severity), for its phone shot.
   reproBlock: 'work-item-repro-block',

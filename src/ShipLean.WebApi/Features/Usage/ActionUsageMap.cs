@@ -186,7 +186,7 @@ public static class ActionUsageMap
             "ProjectUsage.BacklogSort", "ProjectUsage.TimelineOpened", "ProjectUsage.TimelineBarSelected", "ProjectUsage.BoardFilterOpened", "ProjectUsage.BoardHealthFiltered", "ProjectUsage.BoardTagFiltered", "ProjectUsage.BoardTagsDisplayed",
             "ProjectUsage.InspectionMetricsViewed", "ProjectUsage.InspectionMetricsPeriodOpened", "ProjectUsage.InspectionMetricsTaskOpened", "ProjectUsage.RetroThemeSheetOpened",
             "ProjectUsage.PromptsOpened", "ProjectUsage.PromptCustomizeOpened", "ProjectUsage.PromptsSearchPicked",
-            "ProjectUsage.DescriptionTicketOpened");
+            "ProjectUsage.DescriptionTicketOpened", "ProjectUsage.BoardOpenedFromItem");
 
         // Inspection (SHIP-1463): reads are counted by the section's own events (sent through the usage POST), which is self-emitted.
         Add(ActionUsage.Untracked(ScreenCounts), "InspectionRuns.Section", "InspectionRuns.Run", "InspectionRuns.Row", "InspectionSettings.Get");

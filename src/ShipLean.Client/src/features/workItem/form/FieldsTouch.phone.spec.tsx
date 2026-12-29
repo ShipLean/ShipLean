@@ -46,6 +46,26 @@ test('FieldsStrip_WhenTouch_ShouldLayOutTwoColumnTiles', async ({ mount, page })
   expect(button.height).toBeGreaterThanOrEqual(32);
 });
 
+test('FieldsStrip_WhenTouchAndEpic_ShouldPutTheBoardLinkBesideStoryPoints', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, { ...story, type: { id: 'epic', name: 'Epic' }, sprint: null });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
+  const tile = (field: string) => screen.getByTestId(ids.fields).locator(`[data-field="${field}"]`);
+  await expect(screen.getByTestId(ids.featuresBoardLink)).toBeVisible();
+
+  const points = await boxOf(tile('points'));
+  const features = await boxOf(tile('features'));
+  expect(features.y).toBe(points.y);
+  expect(features.height).toBe(points.height);
+  expect(features.x).toBeGreaterThan(points.x + points.width - 2);
+  expect((await boxOf(tile('priority'))).y).toBeGreaterThan(points.y);
+  expect((await boxOf(screen.getByTestId(ids.featuresBoardLink))).height).toBeGreaterThanOrEqual(
+    32,
+  );
+});
+
 test('AssigneeField_WhenTouch_ShouldOpenSheetWithCloseOnRight', async ({ mount, page }) => {
   await stubApi(page, story);
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
