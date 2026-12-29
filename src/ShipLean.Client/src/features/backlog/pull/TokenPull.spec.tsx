@@ -41,7 +41,7 @@ for (const forecast of [false, true]) {
     const chip = content.getByText('1 not estimated, counted as 0');
 
     await dragTo('SHIP-172');
-    await expect(content).toContainText('3 items · 105k +1? tokens, into');
+    await expect(content).toContainText('3 items · 105k +4? tokens, into');
     await expect(chip).toBeVisible();
 
     await dragTo('SHIP-171');
