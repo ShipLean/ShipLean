@@ -18,9 +18,9 @@ Create demo is off, with the reason shown, when the sprint isn't closed, when an
 
 ### The demo waits for the retro analysis
 
-A demo needs an analysis of this sprint that was saved after the sprint was closed, because the causes of the delays come from it. Closing a sprint doesn't start an analysis: someone has to run one. This holds however the demo is started:
+A demo needs an analysis of this sprint that was saved after the sprint was closed, because the causes of the delays come from it. A sprint that is still running, or was closed before ShipLean recorded close times, needs any saved analysis of it. Closing a sprint doesn't start an analysis: someone has to run one. This holds however the demo is started:
 
-- **On close** (Automatic demos) and **from the button**, the demo is held. The tab says "Waiting for this sprint's retro analysis. The demo starts when the analysis is saved.", and it starts by itself then.
+- **On close** (Automatic demos) and **from the button**, the demo is held. The tab says "Waiting for this sprint's retro analysis. Ask an agent to run it; the demo starts by itself when the analysis is saved." The demo is held until then.
 - **From `create_sprint_demo`** it is refused until the analysis is saved, because the caller is the agent that would make the video.
 
 ### The statuses
@@ -33,7 +33,7 @@ A demo needs an analysis of this sprint that was saved after the sprint was clos
 | `working` | Working | An agent session is live on the demo's BAU item. The band links to the item. |
 | `ready` | Ready | A video arrived after the last request and the agent's session has ended. The tab stays Working while the session is live, so the agent must finish its run once the upload succeeds; the tab turns Ready when it does. |
 | `failed` | Failed | The upload link expired before a video came back, or the demo item's agent session ended after the request, in any state, without a video. A session that completed reads "The agent session ended without uploading a video."; one that failed, was canceled or went stale reads "The agent session ended as <state> before a video came back." Either continues `It said: "…"` with the first paragraph of the session's last response or error, as plain text of at most 280 characters, when it has one. |
-| `blocked` | Blocked | The demo could not start, or it waits for the sprint's retro analysis. The message says why: waiting for the analysis, no agent connection, no repository, no base URL on the instance, or "The demo could not be started. Start it again from the sprint's demo panel." |
+| `blocked` | Blocked | The demo could not start, or it waits for the sprint's retro analysis. The message says why: waiting for the analysis, no agent connection, no repository, no base URL on the instance, the person who asked for the demo is no longer in the project (Create demo asks again), or "The demo could not be started. Start it again from the sprint's demo panel." |
 
 The first match wins, in this order: blocked, working, ready, failed (the link expired, then the session ended), requested. Failed is worked out when the tab is read, so a session that ends without uploading shows Failed at once, and Create demo works again without waiting for the link to expire. The band also shows when the demo was asked for and, while it works, when the upload link runs out. Create demo reads **Create demo again** after a failure and **Remake demo** when Ready.
 

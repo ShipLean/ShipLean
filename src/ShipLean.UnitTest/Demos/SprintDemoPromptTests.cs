@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Features.Demos.Prompt;
 using ShipLean.Contracts.Demos;
@@ -187,7 +188,7 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("**\"Choices to question\"** slide");
         ChannelSource(channel).ShouldContain("Never round a number into a vague word.");
         ChannelSource(channel).ShouldContain("Every limit, timeout, retry or default you mention has its value");
-        ChannelSource(channel).ShouldContain("then ask whether those values are right.");
+        ChannelSource(channel).ShouldContain("then asks whether those values are right.");
     }
 
     // SHIP-2330: Feature slides put the points left and a framed screenshot right.
@@ -659,26 +660,47 @@ public class SprintDemoPromptTests
     {
         ChannelSource(channel).ShouldContain("### How the agents built it");
         ChannelSource(channel).ShouldContain("how long each wave took");
-        ChannelSource(channel).ShouldContain("**Why each big delay happened**, with or without `plan.timing`.");
-        ChannelSource(channel).ShouldContain("For each of `delays`, say what waited, `label`, `shareOfBuild` as a % of build time, then `cause` and `proposedChange`.");
-        ChannelSource(channel).ShouldContain("No `delays`: say nothing big held it up.");
+        ChannelSource(channel).ShouldContain("**Why each big delay happened**, on a slide and in the narration, with or without `plan.timing`.");
+        ChannelSource(channel).ShouldContain("say what waited (`kind` and `evidence`), how long (`label`) and `shareOfBuild` as a % of the build time.");
+        ChannelSource(channel).ShouldContain("With no `delays`, say in one sentence that nothing big held it up.");
     }
 
     [TestCase("handover")]
     [TestCase("session")]
     public void Prompt_WhenADelayHasNoCause_ShouldSayWeDontKnowWhy(string channel)
     {
-        ChannelSource(channel).ShouldContain("No `cause` (or \"I don't know\"): say \"We don't know why\", no more.");
-        ChannelSource(channel).ShouldContain("No `proposedChange`: say none is proposed yet.");
-        ChannelSource(channel).ShouldContain("Never invent a cause, add up `evidence` or say a person's name from these.");
+        ChannelSource(channel).ShouldContain("- No `cause`, or one that gives no reason (\"I don't know\"): say \"We don't know why\" and go to the next delay.");
+        ChannelSource(channel).ShouldContain("- `cause` only: say it, then that no change is proposed yet.");
+        ChannelSource(channel).ShouldContain("- `cause` and `proposedChange`: say both.");
+        ChannelSource(channel).ShouldContain("Never offer a cause that isn't in the data.");
+        ChannelSource(channel).ShouldContain("never present it as adding up to `label`. Leave people's names out of all of it, on the slide too.");
+    }
+
+    [TestCase("kind", "evidence", "label", "shareOfBuild", "cause", "proposedChange")]
+    public void Prompt_WhenItNamesADelayField_ShouldMatchTheData(params string[] fields)
+    {
+        var delay = JsonSerializer.SerializeToElement(new SprintDemoDelay(default, 0, "", 0, [], null, null, null), JsonSerializerOptions.Web);
+
+        fields.Where(f => !delay.TryGetProperty(f, out _) || !Template.Contains($"`{f}`", StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Prompt_WhenItNamesADelaySummaryField_ShouldMatchTheData()
+    {
+        var summary = JsonSerializer.SerializeToElement(new SprintDemoDelaySummary(0, 0, 0, 0, new("", 0, 0, 0, 0)), JsonSerializerOptions.Web);
+        string[] fields = ["explained", "total", "waitingHours", "buildHours", "previous"];
+
+        fields.Where(f => !summary.TryGetProperty(f, out _) || !Template.Contains($"`{f}`", StringComparison.Ordinal)).ShouldBeEmpty();
+        summary.GetProperty("previous").TryGetProperty("sprint", out _).ShouldBeTrue();
+        Template.ShouldContain("name its `sprint`");
     }
 
     [TestCase("handover")]
     [TestCase("session")]
     public void Prompt_WhenThereAreChoices_ShouldNameEachValueBeforeAsking(string channel)
     {
-        ChannelSource(channel).ShouldContain("Say each value and unit aloud, then ask whether those values are right.");
-        ChannelSource(channel).ShouldContain("\n- Choices' values are said before the question.");
+        ChannelSource(channel).ShouldContain("The narration says each choice on the slide by name, with its value and unit, then asks whether those values are right.");
+        ChannelSource(channel).ShouldContain("\n- The narration says every choice's name and value before it asks whether they are right.");
     }
 
     [TestCase("handover")]
@@ -695,8 +717,10 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_WhenThereIsAPreviousSprint_ShouldAskToCompareWithIt(string channel)
     {
-        ChannelSource(channel).ShouldContain("then `delaySummary`: `explained` of `total` delays have a cause and a change (don't call the rest unknown)");
-        ChannelSource(channel).ShouldContain("and `waitingHours` as a % of `buildHours`, next to `previous`'s unless null.");
+        ChannelSource(channel).ShouldContain("then one line from `delaySummary`: \"`explained` of `total` big delays have a cause and a proposed change\", and `waitingHours` as a % of `buildHours`.");
+        ChannelSource(channel).ShouldContain("Never call the other delays unknown: some have a cause and no change yet.");
+        ChannelSource(channel).ShouldContain("When `previous` isn't null, name its `sprint` and give its waiting %. When it is null, compare with nothing.");
+        ChannelSource(channel).ShouldContain("With `total` 0, say there were no big delays. With `buildHours` 0, leave out the %.");
     }
 
     [TestCase("handover")]
@@ -1037,7 +1061,7 @@ public class SprintDemoPromptTests
     public void Prompt_ShouldSayTheClipShowsTheLocalCopyNotTheData(string channel)
     {
         ChannelSource(channel).ShouldContain("**The clip shows the local copy, not the data above.**");
-        ChannelSource(channel).ShouldContain("say in the intro that the clips come from a separate seeded copy");
+        ChannelSource(channel).ShouldContain("say in one line that they come from a separate local copy with sample data");
         ChannelSource(channel).ShouldContain("never read them out");
     }
 
