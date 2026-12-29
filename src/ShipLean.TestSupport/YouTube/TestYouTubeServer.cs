@@ -84,6 +84,9 @@ public sealed class TestYouTubeServer : IAsyncDisposable
     // The playlist the channel has; playlistItems.insert answers 404 playlistNotFound for any other id.
     public const string Playlist = "PLtest-playlist";
 
+    // videos.list leaves the status out even when asked for it.
+    public bool OmitVideoStatus { get; set; }
+
     // videos.update and videos.delete answer this status and reason instead of doing anything.
     public (int Status, string Reason)? ChangeRefusal { get; set; }
 
@@ -345,7 +348,7 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         if (_videos.TryGetValue(id, out var status))
         {
             var item = new Dictionary<string, object> { ["id"] = id };
-            if (Parts(request).Contains("status"))
+            if (Parts(request).Contains("status") && !OmitVideoStatus)
             {
                 item["status"] = status;
             }

@@ -216,6 +216,21 @@ public class GoogleYouTubeClientContractTests : YouTubeClientContract
         failure.Kind.ShouldBe(YouTubeFailureKind.Missing);
     }
 
+    [Test]
+    public async Task SetPrivacy_WhenYouTubeGivesNoStatus_ShouldRefuseAndChangeNothing()
+    {
+        var client = Create();
+        var id = await client.UploadAsync(
+            "the-access-token", new YouTubeUpload("My title", "", YouTubeVisibility.Unlisted, "video/mp4"), new MemoryStream(new byte[16]), 16, CancellationToken.None);
+        _server.OmitVideoStatus = true;
+
+        var failure = await Should.ThrowAsync<YouTubeFailureException>(
+            () => client.SetPrivacyAsync("the-access-token", id, YouTubeVisibility.Private, CancellationToken.None));
+
+        failure.Kind.ShouldBe(YouTubeFailureKind.Rejected);
+        _server.Calls.ShouldNotContain(c => c.Method == "PUT" && c.Path == "/youtube/v3/videos");
+    }
+
     [TestCase(403, "forbidden")]
     [TestCase(404, "notFound")]
     public async Task Delete_WhenForbidden_ShouldBeRejectedNotMissing(int status, string reason)
