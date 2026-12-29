@@ -29,7 +29,7 @@ public sealed class SprintStatusReads(NpgsqlDataSource dataSource)
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var rows = await connection.QueryAsync<ItemRow>(new CommandDefinition(
             """
-            SELECT w.key, w.title, w.type, s.name AS stateName, s.category AS stateCategory, w.story_points AS points,
+            SELECT w.id, w.key, w.title, w.type, s.name AS stateName, s.category AS stateCategory, w.story_points AS points,
                    u.name AS assignee, w.parent_id AS parentId, w.tags,
                    COALESCE((SELECT array_agg(t.key ORDER BY t.key)
                              FROM work_item_link l
@@ -53,14 +53,14 @@ public sealed class SprintStatusReads(NpgsqlDataSource dataSource)
     private sealed record HeadRow(string Name, string Goal, string StartDate, string EndDate);
 
     // Tags and BlockedBy are Arrays: Npgsql reports text[] as one, and it is always a string[].
-    private sealed record ItemRow(string Key, string Title, string Type, string StateName, string StateCategory, decimal? Points, string? Assignee, Guid? ParentId, Array Tags, Array BlockedBy)
+    private sealed record ItemRow(Guid Id, string Key, string Title, string Type, string StateName, string StateCategory, decimal? Points, string? Assignee, Guid? ParentId, Array Tags, Array BlockedBy)
     {
         public SprintItem ToItem()
         {
             var tags = (string[])Tags;
             var blockedBy = (string[])BlockedBy;
             var blocked = blockedBy.Length > 0 || tags.Any(tag => string.Equals(tag, "Blocked", StringComparison.OrdinalIgnoreCase));
-            return new SprintItem(Key, Title, Type, StateName, StateCategory, Points, Assignee, ParentId is null, blocked, blockedBy);
+            return new SprintItem(Id, Key, Title, Type, StateName, StateCategory, Points, Assignee, ParentId is null, blocked, blockedBy);
         }
     }
 }

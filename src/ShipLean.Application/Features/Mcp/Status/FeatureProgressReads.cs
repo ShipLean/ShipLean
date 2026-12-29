@@ -1,6 +1,7 @@
 using Agoda.IoC.Core;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts.Errors;
 
 namespace ShipLean.Application.Features.Mcp.Status;
@@ -9,6 +10,9 @@ namespace ShipLean.Application.Features.Mcp.Status;
 [RegisterSingleton]
 public sealed class FeatureProgressReads(NpgsqlDataSource dataSource)
 {
+    public Task<Dictionary<Guid, Guid>> FeatureParentsAsync(Guid projectId, CancellationToken cancellationToken = default)
+        => FeatureParents.ReadAsync(dataSource, projectId, cancellationToken);
+
     // Throws ApiException.NotFound (unknown item). Callers check project access first.
     public async Task<ProgressHead> HeadAsync(Guid itemId, CancellationToken cancellationToken = default)
     {

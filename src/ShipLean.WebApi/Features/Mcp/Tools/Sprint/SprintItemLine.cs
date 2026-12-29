@@ -8,4 +8,5 @@ public sealed record SprintItemLine(
     [property: JsonPropertyName("title")] string Title,
     [property: JsonPropertyName("type")] string Type,
     [property: JsonPropertyName("points")] decimal? Points,
-    [property: JsonPropertyName("to")] string? To = null);
+    [property: JsonPropertyName("to")] string? To = null,
+    [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null);

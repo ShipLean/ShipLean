@@ -9,4 +9,6 @@ internal sealed record FeatureLine(
     [property: JsonPropertyName("open")] int Open,
     [property: JsonPropertyName("closed")] int Closed,
     [property: JsonPropertyName("points_done")] decimal? PointsDone,
-    [property: JsonPropertyName("points_total")] decimal? PointsTotal);
+    [property: JsonPropertyName("points_total")] decimal? PointsTotal,
+    [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null,
+    [property: JsonPropertyName("tokens"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] McpTokenTotal? Tokens = null);

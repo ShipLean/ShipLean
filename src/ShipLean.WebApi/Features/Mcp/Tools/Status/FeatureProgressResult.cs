@@ -19,7 +19,8 @@ internal sealed record FeatureProgressResult(
     [property: JsonPropertyName("points_total")] decimal? PointsTotal,
     [property: JsonPropertyName("open_total")] int OpenTotal,
     [property: JsonPropertyName("open_children")] IReadOnlyList<FeatureProgressResult.OpenChild> OpenChildren,
-    [property: JsonPropertyName("board_url")] string? BoardUrl = null) : McpResult(Project, OpenUrl)
+    [property: JsonPropertyName("board_url")] string? BoardUrl = null,
+    [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null) : McpResult(Project, OpenUrl)
 {
     internal sealed record TypeProgress(
         [property: JsonPropertyName("type")] string Type,
@@ -27,7 +28,8 @@ internal sealed record FeatureProgressResult(
         [property: JsonPropertyName("closed")] int Closed,
         [property: JsonPropertyName("points_done")] decimal? PointsDone,
         [property: JsonPropertyName("points_total")] decimal? PointsTotal,
-        [property: JsonPropertyName("unestimated")] int Unestimated);
+        [property: JsonPropertyName("unestimated")] int Unestimated,
+        [property: JsonPropertyName("tokens"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] McpTokenTotal? Tokens = null);
 
     internal sealed record OpenChild(
         [property: JsonPropertyName("key")] string Key,
@@ -37,5 +39,6 @@ internal sealed record FeatureProgressResult(
         [property: JsonPropertyName("state")] string State,
         [property: JsonPropertyName("sprint")] string? Sprint,
         [property: JsonPropertyName("assignee")] string? Assignee,
-        [property: JsonPropertyName("points")] decimal? Points);
+        [property: JsonPropertyName("points")] decimal? Points,
+        [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null);
 }
