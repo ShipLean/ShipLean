@@ -44,6 +44,29 @@ public class AttachmentDtoTests
         JsonNode.DeepEquals(view, JsonSerializer.SerializeToNode(value, Options)).ShouldBeTrue();
     }
 
+    // Web defaults read names whatever their case, so the round trips above pass on a misspelt one. The web app doesn't.
+    [TestCase("attachments/attachments.json", "attachments", typeof(List<AttachmentDto>))]
+    [TestCase("attachments/attachment-markdown.json", "markdownView", typeof(AttachmentMarkdownDto))]
+    [TestCase("markdown/rendered-images.json", "attachments", typeof(List<AttachmentDto>))]
+    public void AttachmentFixture_WhenWrittenByTheApi_ShouldHaveTheSamePropertyNamesAndCase(string file, string property, Type type)
+    {
+        var path = Path.Combine(RepoPaths.Root, "src", "ShipLean.TestSupport", "DtoFixtures", file);
+        var fixture = JsonNode.Parse(File.ReadAllText(path))![property]!;
+
+        var written = JsonSerializer.SerializeToNode(fixture.Deserialize(type, Options), type, Options);
+
+        PropertyPaths(fixture, property).ShouldBe(PropertyPaths(written, property));
+    }
+
+    private static IEnumerable<string> PropertyPaths(JsonNode? node, string path)
+        => node switch
+        {
+            JsonObject item => item.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+                .SelectMany(p => PropertyPaths(p.Value, $"{path}.{p.Key}").Prepend($"{path}.{p.Key}")),
+            JsonArray array => array.SelectMany((child, index) => PropertyPaths(child, $"{path}[{index}]")),
+            _ => [],
+        };
+
     private static JsonNode Fixture(string file)
         => JsonNode.Parse(File.ReadAllText(Path.Combine(RepoPaths.Root, "src", "ShipLean.TestSupport", "DtoFixtures", "attachments", file)))!;
 }

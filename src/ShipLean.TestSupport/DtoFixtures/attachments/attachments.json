@@ -20,7 +20,7 @@
       "replacedCount": 0,
       "agentName": null,
       "via": null,
-      "youtube": null,
+      "youTube": null,
       "screenMockup": true,
       "design": true
     },
@@ -38,7 +38,7 @@
       "replacedCount": 0,
       "agentName": null,
       "via": null,
-      "youtube": null,
+      "youTube": null,
       "screenMockup": false,
       "design": false
     },
@@ -62,7 +62,7 @@
       "replacedCount": 2,
       "agentName": "Claude Code (claude.ai)",
       "via": "attach_file",
-      "youtube": null,
+      "youTube": null,
       "screenMockup": false,
       "design": false
     },
@@ -86,7 +86,7 @@
       "replacedCount": 0,
       "agentName": null,
       "via": null,
-      "youtube": null,
+      "youTube": null,
       "screenMockup": false,
       "design": false
     },
@@ -110,7 +110,7 @@
       "replacedCount": 0,
       "agentName": "Claude Code",
       "via": "publish_video",
-      "youtube": {
+      "youTube": {
         "state": "published",
         "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "privacy": "unlisted",
@@ -141,7 +141,7 @@
       "replacedCount": 0,
       "agentName": "Claude Code",
       "via": "publish_video",
-      "youtube": {
+      "youTube": {
         "state": "failed",
         "url": null,
         "privacy": null,

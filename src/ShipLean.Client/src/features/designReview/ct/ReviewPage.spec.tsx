@@ -159,7 +159,7 @@ async function stubAttachment(page: Parameters<typeof stubReview>[0], design: bo
       replacedCount: 0,
       agentName: null,
       via: null,
-      youtube: null,
+      youTube: null,
       screenMockup: false,
       design,
     },

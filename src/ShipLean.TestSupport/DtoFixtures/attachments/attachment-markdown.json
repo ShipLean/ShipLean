@@ -20,7 +20,7 @@
       "replacedCount": 2,
       "agentName": "Claude Code (claude.ai)",
       "via": "attach_file",
-      "youtube": null,
+      "youTube": null,
       "screenMockup": false,
       "design": false
     },
@@ -75,7 +75,7 @@
         "replacedCount": 0,
         "agentName": null,
         "via": null,
-        "youtube": null,
+        "youTube": null,
         "screenMockup": false,
         "design": false
       }

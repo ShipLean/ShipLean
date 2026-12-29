@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import fixture from '../../../../../ShipLean.TestSupport/DtoFixtures/attachments/attachments.json' with { type: 'json' };
 import type { AttachmentDto, AttachmentYouTubeDto } from '@shiplean/core/api/attachments';
 import { componentTestIds } from '../../../components/testIds';
 import { mei, story } from '../ct/fixtures';
@@ -15,7 +16,24 @@ const video = (id: string, youtube: AttachmentYouTubeDto | null): AttachmentDto 
   contentType: 'video/mp4',
   agentName: 'Claude Code',
   via: 'publish_video',
-  youtube,
+  youTube: youtube,
+});
+
+// The fixture has the API's own property names (AttachmentDtoTests pins them), so no hand-written stub can hide a misspelt one.
+test('RailItem_WhenTheApiSendsAPublishedVideo_ShouldShowItsYouTubeLine', async ({
+  mount,
+  page,
+}) => {
+  const published = (fixture.attachments as unknown as AttachmentDto[]).filter(
+    (item) => item.name === 'Saved card research findings.mp4',
+  );
+  await stubApi(page, story);
+  await stubSide(page, mei, published, []);
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  await expect(screen.getByTestId(ids.attachmentYoutubeLink)).toHaveText(
+    'Watch on YouTube (unlisted)',
+  );
 });
 
 test('AttachmentYouTube_WhenPublished_ShouldLinkToTheVideoInANewTab', async ({ mount, page }) => {
