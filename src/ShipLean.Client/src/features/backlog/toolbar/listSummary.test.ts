@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
+import { TOKEN_SAMPLES, withTokens } from '../../../components/estimate/ct/tokenSamples';
 import { itemRow } from '../ct/fixtures';
 import { shownOf, summarise } from './listSummary';
 
@@ -41,5 +42,33 @@ describe('summarise', () => {
     expect(summarise(rows.slice(0, 1), { ...base, one: 'Epic', many: 'Epics' }).count).toBe(
       '1 Epic',
     );
+  });
+});
+
+const left = (key: string, tokens: number, over: Partial<BacklogRowDto> = {}) =>
+  withTokens(itemRow({ key, ...over }), { ...TOKEN_SAMPLES.own, own: tokens, left: tokens });
+const under = (row: BacklogRowDto) => ({
+  parent: { id: row.id, key: row.key, type: row.type!, title: row.title },
+});
+
+describe('summarise in tokens', () => {
+  const story = left('SHIP-1', 200_000);
+  const tokenRows = [
+    story,
+    left('SHIP-2', 30_000, under(story)),
+    left('SHIP-3', 105_000),
+    withTokens(itemRow({ key: 'SHIP-4' }), TOKEN_SAMPLES.none),
+  ];
+
+  it('Summarise_WhenRowsHaveTokens_ShouldSayWhatIsLeftWithoutCountingABugTwice', () => {
+    expect(summarise(tokenRows, base).detail).toBe('305k tokens left');
+    // Without its story in the rows, the bug counts for itself.
+    expect(summarise(tokenRows.slice(1), base).detail).toBe('135k tokens left');
+  });
+  it('Summarise_WhenATokenListIsEmpty_ShouldNotSayPoints', () => {
+    expect(summarise([], { ...base, unit: 'tokens' }).detail).toBe('0 tokens left');
+  });
+  it('Summarise_WhenTheLevelShowsNoEstimate_ShouldSayNothing', () => {
+    expect(summarise(tokenRows, { ...base, withPoints: false }).detail).toBe('');
   });
 });

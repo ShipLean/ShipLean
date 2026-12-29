@@ -1,17 +1,47 @@
 import type { BacklogRowDto, BacklogSectionDto } from '@shiplean/core/api/views';
 import type { VelocityDto } from '@shiplean/core/api/sprints';
+import { formatTokens } from '@shiplean/core/tokens';
 
 export interface SprintSum {
   /** The points the section holds now. */
   now: number;
-  /** The points `rows` would add: rows already in the section add nothing, unestimated rows add 0. */
+  /** The points `rows` would add: rows already in the section add nothing, unestimated rows add 0. In tokens, theirs. */
   adding: number;
   after: number;
   /** The limit: the section's capacity, else the team's velocity (override first); null when neither exists. */
   of: number | null;
   over: boolean;
-  /** "13 + 8 = 21 / 22", without " / n" when there is no limit. The one place the estimate unit is formatted. */
+  /**
+   * "13 + 8 = 21 / 22", without " / n" when there is no limit. In tokens what moves, "3 items · 180k" (empty when
+   * nothing does): there is no capacity to hold it against. The one place a sprint's sum is formatted.
+   */
   text: string;
+}
+
+/**
+ * The rows that are not under another of these rows: that row's tokens already hold theirs, so a bug listed with its
+ * story is not added twice.
+ */
+export function outermost(rows: readonly BacklogRowDto[]): BacklogRowDto[] {
+  const ids = new Set(rows.map((row) => row.id));
+  return rows.filter((row) => row.parent === null || !ids.has(row.parent.id));
+}
+
+const estimateOf = (row: BacklogRowDto) => row.tokens?.own ?? row.tokens?.childSum ?? null;
+
+// The estimate of the rows together, null when none of them has one.
+function tokensOf(rows: readonly BacklogRowDto[]): number | null {
+  const estimates = outermost(rows)
+    .map(estimateOf)
+    .filter((estimate) => estimate !== null);
+  return estimates.length === 0 ? null : estimates.reduce((sum, estimate) => sum + estimate, 0);
+}
+
+/** What is being moved in a token project: "3 items · 180k", "1 item · ?" when nothing of it is estimated. */
+export function movedText(rows: readonly BacklogRowDto[]): string {
+  const total = tokensOf(rows);
+  const items = `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`;
+  return `${items} · ${total === null ? '?' : formatTokens(total)}`;
 }
 
 /** What a sprint section would hold after `rows` join it. */
@@ -20,9 +50,13 @@ export function sprintSum(
   rows: readonly BacklogRowDto[],
   velocity: VelocityDto | null,
 ): SprintSum {
-  const adding = rows
-    .filter((row) => (row.sprint?.id ?? null) !== (section.sprint?.id ?? null))
-    .reduce((sum, row) => sum + (row.points ?? 0), 0);
+  const moving = rows.filter((row) => (row.sprint?.id ?? null) !== (section.sprint?.id ?? null));
+  if (section.tokens != null || rows.some((row) => row.tokens != null)) {
+    const moved = tokensOf(moving) ?? 0;
+    const text = moving.length === 0 ? '' : movedText(moving);
+    return { now: 0, adding: moved, after: moved, of: null, over: false, text };
+  }
+  const adding = moving.reduce((sum, row) => sum + (row.points ?? 0), 0);
   const fromVelocity = velocity === null ? 0 : (velocity.override ?? velocity.average);
   const of = section.capacity ?? (fromVelocity > 0 ? fromVelocity : null);
   const now = section.points;

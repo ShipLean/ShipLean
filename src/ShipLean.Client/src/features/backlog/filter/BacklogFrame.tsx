@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
+import { columnLabel } from '../../../components/estimate/columnLabel';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { BACKLOG_COLUMNS, type BacklogColumnId } from '../backlogApi';
 import { ReorderConflict } from '../drag/ReorderConflict';
 import type { useReorder } from '../drag/useReorder';
@@ -62,6 +64,11 @@ export function BacklogFrame({
   const filtering = narrowed ?? state.filtering;
   const counted = shownRows ?? state.rows;
   const narrowedList = filtering || state.filtering;
+  const unit = useEstimateUnit(project.id);
+  const columnOptions = BACKLOG_COLUMNS.map((c) => ({
+    ...c,
+    label: columnLabel(c.id, c.label, unit),
+  }));
   const toolbar = (
     <BacklogToolbar
       projectKey={project.key}
@@ -80,12 +87,13 @@ export function BacklogFrame({
         includeCompleted: state.includeCompleted,
         narrowed: narrowedList,
         whole: state.unfilteredCount,
+        unit,
       })}
       triage={state.triage}
       onNewItem={() => state.setAdding(true)}
       includeCompleted={state.includeCompleted}
       onIncludeCompletedChange={state.setIncludeCompleted}
-      columns={{ options: BACKLOG_COLUMNS, hidden: view.hidden, onChange: view.setHidden }}
+      columns={{ options: columnOptions, hidden: view.hidden, onChange: view.setHidden }}
       filter={() => (
         <FilterButton
           criteria={criteria}
