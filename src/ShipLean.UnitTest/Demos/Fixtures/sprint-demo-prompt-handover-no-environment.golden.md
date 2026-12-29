@@ -114,12 +114,12 @@ Check `docker version`. **If it prints a server version, use the image** (With D
 **With Docker.** The image holds every tool this demo needs: `demo-python` (Python 3.10 or later with `pocket_tts`, `soundfile`, `pygments` and Playwright for Python with its Chromium), `ffmpeg`, `ffprobe`, `curl`, `git`, `dotnet`, `node` and `pnpm`, the Pocket TTS model and voices and the project's demo-start scripts in `/opt/demo-tools`, and a Postgres that is already running. Install nothing. Run it from the project checkout, a plain clone or a worktree, and start one container for the whole demo:
 
 ```bash
-docker pull ghcr.io/shiplean/shiplean-demo@sha256:a5c2aa9df2ba8ed0040bc79cdb3c10db4b78de369d0b148d442404637b7c3dcc
+docker pull ghcr.io/shiplean/shiplean-demo@sha256:e1b2aeac10282b3738155b3364db4d04efd616c2565b4b8abb086511d066ca52
 docker rm -f demo-BAU-7 2>/dev/null || true
 GITDIR=$(git rev-parse --path-format=absolute --git-common-dir)
 docker run -d --init --shm-size=1g --memory 8g --name demo-BAU-7 --user "$(id -u):$(id -g)" \
   -v "$PWD:$PWD" -v "$GITDIR:$GITDIR" -v sprint-demo-cache:/cache -w "$PWD" \
-  ghcr.io/shiplean/shiplean-demo@sha256:a5c2aa9df2ba8ed0040bc79cdb3c10db4b78de369d0b148d442404637b7c3dcc sleep infinity
+  ghcr.io/shiplean/shiplean-demo@sha256:e1b2aeac10282b3738155b3364db4d04efd616c2565b4b8abb086511d066ca52 sleep infinity
 for i in $(seq 60); do docker exec demo-BAU-7 pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 1; done
 docker exec demo-BAU-7 demo-image-check
 ```
