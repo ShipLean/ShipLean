@@ -55,8 +55,8 @@ export function StateField({
         look="cell"
         button={
           <>
-            {/* A long name is cut here, so the lock after it stays inside the button. */}
-            <span className="min-w-0 truncate">
+            {/* On a tile a long name is cut here, so the lock after it stays inside the button. Above 900px the cell grows. */}
+            <span className="touch:min-w-0 touch:truncate">
               <StateDot category={value.category} name={value.name} />
             </span>
             {lock ? <StateLockIcon lock={lock} /> : null}

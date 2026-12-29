@@ -69,6 +69,25 @@ test('ItemPage_WhenLocked_ShouldSayWhoIsWorkingAndTurnTheStateOff', async ({ mou
   await expect(screen.getByTestId(ids.saveState)).toHaveText('Saved · revision 7');
 });
 
+test('ItemPage_WhenLockedAndTheStripIsFull_ShouldShowTheWholeStateName', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, locked);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
+  const name = screen.getByTestId(ids.stateButton).getByTestId(componentTestIds.stateDot);
+  await expect(name).toHaveText('Active');
+
+  for (let width = 920; width <= 1440; width += 20) {
+    await page.setViewportSize({ width, height: 800 });
+    const hidden = await name.evaluate((dot) => {
+      const box = dot.parentElement!;
+      return dot.getBoundingClientRect().right - box.getBoundingClientRect().right;
+    });
+    expect(hidden, `cut at ${width}px`).toBeLessThanOrEqual(0.5);
+  }
+});
+
 test('ItemPage_WhenLocked_ShouldStillSaveTheTitle', async ({ mount, page }) => {
   const api = await stubApi(page, locked);
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
