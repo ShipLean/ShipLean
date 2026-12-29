@@ -163,6 +163,7 @@ public class DeleteVideoToolTests : McpFixture
         text.ShouldContain("It was published on ");
         text.ShouldContain("The MP4 stays on the item");
         text.ShouldContain("set_video_visibility with private");
+        text.ShouldNotContain("This is ");
         var result = reply.Structured();
         result.GetProperty("applied").GetBoolean().ShouldBeFalse();
         result.GetProperty("youtube_url").GetString().ShouldBe(Link(videoId));
@@ -243,7 +244,9 @@ public class DeleteVideoToolTests : McpFixture
         await using var database = await OpenDatabaseAsync();
         var (sprintId, _, _) = await PublishedVideoRows.InsertSprintDemoAsync(database, arranged.ProjectId, arranged.ItemId, youTubeVideoId: videoId);
 
-        await OkAsync(arranged, plan: await PlanAsync(arranged));
+        var preview = await CallAsync(arranged);
+        preview.ResultText().ShouldContain("This is the sprint's current demo.");
+        await OkAsync(arranged, plan: preview.Structured().GetProperty("plan").GetString());
 
         _client.Inner.Deletes.ShouldContain(videoId);
         var row = await SprintRowAsync(sprintId);
@@ -261,7 +264,9 @@ public class DeleteVideoToolTests : McpFixture
         var (sprintId, _, _) = await PublishedVideoRows.InsertSprintDemoAsync(database, arranged.ProjectId, arranged.ItemId, youTubeVideoId: currentId);
         var replacedRow = await PublishedVideoRows.InsertReplacedDemoAsync(database, sprintId, arranged.ItemId, oldId);
 
-        await OkAsync(arranged, Naming(oldId), await PlanAsync(arranged, Naming(oldId)));
+        var preview = await CallAsync(arranged, Naming(oldId));
+        preview.ResultText().ShouldContain("This is an older video of the demo, replaced when it was remade.");
+        await OkAsync(arranged, Naming(oldId), preview.Structured().GetProperty("plan").GetString());
 
         (await ReplacedRowAsync(replacedRow)).State.ShouldBe("deleted");
         (await SprintRowAsync(sprintId)).State.ShouldBe("published");
@@ -279,7 +284,7 @@ public class DeleteVideoToolTests : McpFixture
 
         var reply = await CallAsync(arranged, plan: plan);
 
-        reply.ResultText().ShouldContain("YouTube no longer had");
+        reply.ResultText().ShouldContain("was already deleted. ShipLean has it marked as deleted.");
         reply.Structured().GetProperty("was_already_gone").GetBoolean().ShouldBeTrue();
         (await ItemRowAsync(rowId)).State.ShouldBe("deleted");
     }
@@ -363,6 +368,56 @@ public class DeleteVideoToolTests : McpFixture
         error.Field.ShouldBe("plan");
         _client.Inner.Deletes.ShouldNotContain(second);
         (await ItemRowAsync(secondRow)).State.ShouldBe("published");
+    }
+
+    [Test]
+    public async Task Delete_WhenThePlanIsForAnotherItem_ShouldRefuse()
+    {
+        var arranged = await ArrangeAsync();
+        await ItemVideoAsync(arranged);
+        await using var database = await OpenDatabaseAsync();
+        var otherItem = await new WorkItemBuilder(arranged.ProjectId).WithType("story").InsertAsync(database);
+        var otherKey = await database.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE id = @otherItem", new { otherItem });
+        var (otherRow, otherId) = await ItemVideoAsync(arranged, itemId: otherItem);
+        var plan = await PlanAsync(arranged);
+
+        var error = Error(await CallAsync(arranged with { ItemId = otherItem, Key = otherKey! }, plan: plan));
+
+        error.Code.ShouldBe("validation");
+        error.Field.ShouldBe("plan");
+        _client.Inner.Deletes.ShouldNotContain(otherId);
+        (await ItemRowAsync(otherRow)).State.ShouldBe("published");
+    }
+
+    [Test]
+    public async Task Delete_WhenAUsedPlanMeetsANewVideo_ShouldRefuse()
+    {
+        var arranged = await ArrangeAsync();
+        await ItemVideoAsync(arranged, PublishedVideoRows.Attached.Archived);
+        var plan = await PlanAsync(arranged);
+        await OkAsync(arranged, plan: plan);
+        var (newRow, newId) = await ItemVideoAsync(arranged);
+
+        var error = Error(await CallAsync(arranged, plan: plan));
+
+        error.Code.ShouldBe("validation");
+        error.Field.ShouldBe("plan");
+        _client.Inner.Deletes.ShouldNotContain(newId);
+        (await ItemRowAsync(newRow)).State.ShouldBe("published");
+    }
+
+    [Test]
+    public async Task Delete_WhenANonMemberAppliesAPlan_ShouldNotFindTheItem()
+    {
+        var arranged = await ArrangeAsync();
+        var (rowId, videoId) = await ItemVideoAsync(arranged);
+        var adminsPlan = await PlanAsync(arranged);
+
+        var error = Error(await CallAsync(arranged, user: TestUser.Tom, plan: adminsPlan));
+
+        error.Code.ShouldBe("not_found");
+        _client.Inner.Deletes.ShouldNotContain(videoId);
+        (await ItemRowAsync(rowId)).State.ShouldBe("published");
     }
 
     [Test]

@@ -79,7 +79,7 @@ internal sealed class DeleteVideoTool(
 
         var gone = await DeleteAsync(picked, started, cancellationToken);
         var outcome = gone
-            ? $"YouTube no longer had \"{picked.Title}\". ShipLean has marked it deleted."
+            ? $"\"{picked.Title}\" was already deleted. ShipLean has it marked as deleted."
             : $"Deleted \"{picked.Title}\" from YouTube.";
         return PlanningReply.Of(preview with { Applied = true, WasAlreadyGone = gone }, outcome);
     }
@@ -123,7 +123,13 @@ internal sealed class DeleteVideoTool(
         var file = video.FileKept
             ? $"The MP4 stays on the item as {video.FileName}."
             : "The MP4 is no longer attached here, so this copy can't be published again.";
-        return $"Preview: would delete \"{video.Title}\" ({video.Url}) from YouTube. It is {watchers}. It was published on {published} (UTC). "
+        var which = video.Source switch
+        {
+            PublishedVideoSource.SprintDemo => "This is the sprint's current demo. ",
+            PublishedVideoSource.ReplacedSprintDemo => "This is an older video of the demo, replaced when it was remade. ",
+            _ => string.Empty,
+        };
+        return $"Preview: would delete \"{video.Title}\" ({video.Url}) from YouTube. {which}It is {watchers}. It was published on {published} (UTC). "
             + $"YouTube can't undo a delete: the video's views, comments and link are lost. {file} "
             + "To hide it in a way that can be undone, use set_video_visibility with private instead. "
             + "Nothing was deleted; call delete_video again with the same arguments and the `plan` value from the JSON below to delete it.";
