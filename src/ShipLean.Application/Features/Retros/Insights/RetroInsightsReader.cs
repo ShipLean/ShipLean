@@ -1,11 +1,13 @@
 using System.Globalization;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using ShipLean.Application.Features.Retros.Rules;
 using ShipLean.Application.Features.Retros.Store;
 using ShipLean.Application.Sprints;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Retros;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Retros.Insights;
@@ -17,7 +19,8 @@ namespace ShipLean.Application.Features.Retros.Insights;
 // sprints that have ended (RetroRules.Verdict), so the current sprint's column is shown but never judged. A range of N shows N
 // columns including the current sprint. ClosedAt is -1 when the action closed before the first shown sprint. An action closed
 // before every live sprint of the project has no sprint to be placed in, so it gets no impact row (and no verdict).
-public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvider clock, IRetroCards cards, IRetroMergeProposals mergeProposals) : IRetroInsightsReader
+public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvider clock, IRetroCards cards, IRetroMergeProposals mergeProposals,
+    IServiceScopeFactory scopes) : IRetroInsightsReader
 {
     private const int ShortRange = 3;
     private const int LongRange = 6;
@@ -26,22 +29,16 @@ public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvide
 
     public async Task<RetroInsightsDto> GetAsync(Guid projectId, RetroRange range, CancellationToken cancellationToken = default)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var today = SprintLabels.Today(clock);
-        var sprints = (await connection.QueryAsync<InsightSprintRow>(new CommandDefinition(RetroInsightsSql.Sprints, new { projectId }, cancellationToken: cancellationToken)))
-            .Select(row => new InsightSprint(row, today))
-            .ToList();
-        var themes = (await connection.QueryAsync<InsightThemeRow>(new CommandDefinition(RetroInsightsSql.Themes, new { projectId }, cancellationToken: cancellationToken))).ToList();
-        var points = (await connection.QueryAsync<InsightPointRow>(new CommandDefinition(RetroInsightsSql.Points, new { projectId }, cancellationToken: cancellationToken))).ToList();
-        var actions = (await connection.QueryAsync<InsightActionRow>(new CommandDefinition(RetroInsightsSql.Actions, new { projectId }, cancellationToken: cancellationToken))).ToList();
+        // Read and released first: everything below that reads the database opens a connection of its own.
+        var (sprints, themes, points, actions, completed) = await LoadAsync(projectId, today, cancellationToken);
 
         var weekMode = range is RetroRange.Weeks6 or RetroRange.Weeks12;
         var recurrence = weekMode ? RetroRecurrence.Weeks : RetroRecurrence.Sprints;
         Guid? Slot(InsightPointRow point) => weekMode ? RetroWeeks.IdOf(RetroWeeks.MondayOf(DateOnly.FromDateTime(point.CreatedAt.ToUniversalTime()))) : point.SprintId;
 
         var themeRefs = themes.ToDictionary(theme => theme.Id, theme => new RetroThemeRefDto(theme.Id, theme.Name, Enum.Parse<RetroTone>(theme.Tone, ignoreCase: true)));
-        var closed = actions.Where(action => action.StateCategory == "completed").Select(action => action.WorkItemId).ToList();
-        var completions = (await RetroSprintFacts.CompletionsAsync(connection, closed, cancellationToken)).ToDictionary(completion => completion.ItemId);
+        var completions = completed.ToDictionary(completion => completion.ItemId);
         var closedActions = actions
             .Where(action => action.ThemeId is { } themeId && themeRefs.ContainsKey(themeId) && completions.ContainsKey(action.WorkItemId))
             .Select(action => new RetroSeriesClosed(action.WorkItemId, action.ThemeId!.Value, completions[action.WorkItemId].CompletedAt))
@@ -67,7 +64,9 @@ public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvide
         // Closed before every live sprint: nothing to compare against, so no impact row (and no verdict).
         var outcomes = seriesEntries.Values.SelectMany(entry => entry.Closed).ToDictionary(verdict => verdict.ItemId);
 
-        var actionRefs = actions.ToDictionary(action => action.WorkItemId, action => ToActionRef(action, refs));
+        var tokens = await TokensAsync(projectId, [.. actions.Select(action => action.WorkItemId)], cancellationToken);
+        // A project in tokens sends no points.
+        var actionRefs = actions.ToDictionary(action => action.WorkItemId, action => tokens is null ? ToActionRef(action, refs) : ToActionRef(action, refs) with { Points = null });
         var themeRows = themes.Select(theme => BuildThemeRow(theme, themeRefs[theme.Id], pointsByTheme[theme.Id], actions, actionRefs, seriesEntries[theme.Id], Slot, seriesStart, offset, weekMode)).ToList();
         var visible = themeRows.Where(row => row.Total > 0 || row.HasActions).ToList();
         var bad = visible.Where(row => row.Theme.Tone == RetroTone.Bad).OrderBy(row => StatusOrder(row.Status)).ThenByDescending(row => row.Total).ThenBy(row => row.Theme.Name, StringComparer.Ordinal).ToList();
@@ -81,7 +80,8 @@ public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvide
                 action.ThemeId is { } themeId && themeRefs.TryGetValue(themeId, out var theme) ? theme : null,
                 action.RaisedSprintId is { } raised && refs.TryGetValue(raised, out var raisedRef) ? raisedRef : null,
                 action.OwnerId is { } ownerId ? new UserRef(ownerId, action.OwnerName!, action.OwnerInitials!, action.OwnerColour!, action.OwnerPhotoUrl) : null,
-                outcomes.TryGetValue(action.WorkItemId, out var outcome) ? outcome.Result.Verdict : null))
+                outcomes.TryGetValue(action.WorkItemId, out var outcome) ? outcome.Result.Verdict : null,
+                tokens?[action.WorkItemId]))
             .ToList();
 
         var impact = await ImpactAsync(actions, actionRefs, themeRefs, pointsByTheme, outcomes, seriesEntries, Slot, seriesStart, offset, bad, cancellationToken);
@@ -94,6 +94,26 @@ public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvide
             [.. shown.Select(column => column.Dto)],
             new RetroUnthemedDto(unthemedCounts, unthemedNoSprint, unthemedCounts.Sum() + unthemedNoSprint),
             await mergeProposals.PendingAsync(projectId, cancellationToken));
+    }
+
+    private async Task<(List<InsightSprint> Sprints, List<InsightThemeRow> Themes, List<InsightPointRow> Points, List<InsightActionRow> Actions, IReadOnlyList<RetroItemCompletion> Completed)> LoadAsync(
+        Guid projectId, DateOnly today, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var sprints = (await connection.QueryAsync<InsightSprintRow>(new CommandDefinition(RetroInsightsSql.Sprints, new { projectId }, cancellationToken: cancellationToken)))
+            .Select(row => new InsightSprint(row, today))
+            .ToList();
+        var themes = (await connection.QueryAsync<InsightThemeRow>(new CommandDefinition(RetroInsightsSql.Themes, new { projectId }, cancellationToken: cancellationToken))).ToList();
+        var points = (await connection.QueryAsync<InsightPointRow>(new CommandDefinition(RetroInsightsSql.Points, new { projectId }, cancellationToken: cancellationToken))).ToList();
+        var actions = (await connection.QueryAsync<InsightActionRow>(new CommandDefinition(RetroInsightsSql.Actions, new { projectId }, cancellationToken: cancellationToken))).ToList();
+        var closed = actions.Where(action => action.StateCategory == "completed").Select(action => action.WorkItemId).ToList();
+        return (sprints, themes, points, actions, await RetroSprintFacts.CompletionsAsync(connection, closed, cancellationToken));
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, TokenEstimateDto>?> TokensAsync(Guid projectId, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ITokenEstimates>().ForAsync(projectId, itemIds, cancellationToken);
     }
 
     private async Task<IReadOnlyList<RetroImpactDto>> ImpactAsync(

@@ -1,5 +1,7 @@
 import { Fragment } from 'react';
 import type { RetroActionRowDto } from '@shiplean/core/api/retros';
+import { columnLabel } from '../../../components/estimate/columnLabel';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { useProjectSprints } from '../../workItem/workItemApi';
@@ -25,6 +27,7 @@ const openFirst = (rows: readonly RetroActionRowDto[]) => [
 export function ActionItemsTable({ project, insights }: RetroInsightsSlotProps) {
   const { touch } = useTouchShell();
   const sprints = useProjectSprints(project.id);
+  const unit = useEstimateUnit(project.id);
   const next = sprints.data ? nextSprintOf(sprints.data) : undefined;
   const { actionItems } = insights;
   const done = actionItems.filter((r) => r.action.state.category === 'completed').length;
@@ -35,7 +38,8 @@ export function ActionItemsTable({ project, insights }: RetroInsightsSlotProps) 
     <div className="flex flex-col gap-3">
       <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">
         <TypeIcon type="action" /> <b>Action item</b> is a work item type at the same level as
-        stories and bugs. It sits in the Stories backlog, carries points and is pulled into a sprint
+        stories and bugs. It sits in the Stories backlog,{' '}
+        {unit === 'tokens' ? 'carries an estimate' : 'carries points'} and is pulled into a sprint
         like any story; it also links to the theme it addresses.
       </p>
       <section
@@ -90,7 +94,7 @@ export function ActionItemsTable({ project, insights }: RetroInsightsSlotProps) 
                   <th className={HEAD}>Raised</th>
                   <th className={HEAD}>State</th>
                   <th className={HEAD}>Sprint</th>
-                  <th className={`${HEAD} text-right`}>Pts</th>
+                  <th className={`${HEAD} text-right`}>{columnLabel('points', 'Pts', unit)}</th>
                   <th className={HEAD}>Owner</th>
                   <th className={HEAD}>Impact</th>
                 </tr>
