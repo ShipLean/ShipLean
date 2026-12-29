@@ -187,6 +187,33 @@ public class HeldCloseTests : WebhookApiTest
         (await RunAsync(work.ItemId)).Webhook.ShouldBe("GitHub acme/api#2");
     }
 
+    // The hold has to wait for the run's row and look again: a give-up that has not committed still reads as a claim.
+    [Test]
+    public async Task Hold_WhenItWaitsBehindAGiveUp_ShouldBeFalse()
+    {
+        var work = await ArrangeAsync();
+        await ClaimAsync(work);
+        await using var database = await OpenDatabaseAsync();
+        var runId = await database.ExecuteScalarAsync<Guid>("SELECT id FROM automation_run WHERE work_item_id = @ItemId", new { work.ItemId });
+        await using var other = await OpenDatabaseAsync();
+        await using var giveUp = await other.BeginTransactionAsync();
+        (await AutomationRunWrites.EndClaimedAsync(giveUp, runId, null, TimeProvider.System.GetUtcNow())).ShouldBeTrue();
+
+        var hold = HeldCloses.HoldAsync(work.ItemId, "GitHub acme/api#1");
+        using var patience = new CancellationTokenSource(Patience);
+        while (!await database.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @blocker = ANY(pg_blocking_pids(pid)))",
+            new { blocker = other.ProcessID }, cancellationToken: patience.Token)))
+        {
+            hold.IsCompleted.ShouldBeFalse("the hold did not wait for the give-up");
+        }
+
+        await giveUp.CommitAsync();
+
+        (await hold).ShouldBeFalse();
+        (await RunAsync(work.ItemId)).Webhook.ShouldBeNull();
+    }
+
     [Test]
     public async Task Hold_WhenTheItemHasNoRun_ShouldBeFalse()
     {
