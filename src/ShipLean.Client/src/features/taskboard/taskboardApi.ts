@@ -1,7 +1,7 @@
 // The Taskboard's write shapes. C#: ShipLean.Contracts.Taskboard. The read model (TaskboardViewDto) is in api/views.ts.
 import { useEffect, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@shiplean/core/api/client';
+import { api, isStateLocked } from '@shiplean/core/api/client';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import type { TaskboardViewDto } from '@shiplean/core/api/views';
 import {
@@ -11,6 +11,7 @@ import {
   type WriteResult,
 } from '@shiplean/core/api/workItems';
 import { showToast } from '../../components/toastStore';
+import { useLockedToast } from '../agentPanel/useLockedToast';
 import { registerInvalidation } from '../../realtime';
 import { fetchPreference, preferenceKey } from '../../queries/shared';
 import { scopeId, type TaskboardScope } from './taskboardScope';
@@ -78,6 +79,8 @@ export const TASKBOARD_EVENTS = [
   'boardSettingsChanged',
   'sprintChanged',
   'statesChanged',
+  // A lock starts, changes its phase or ends. agentSessionChanged fires on every line an agent writes, so it stays out.
+  'stateLockChanged',
 ] as const;
 
 /** The Taskboard read model, refetched on the project's work item, sprint, state and board settings events. */
@@ -138,19 +141,26 @@ const NO_CHANGES: WorkItemChanges = {
 /** Sets a story's or bug's state from its row header. */
 export function useSetParentState(projectId: string, scope: TaskboardScope) {
   const queryClient = useQueryClient();
+  const lockedToast = useLockedToast();
   return useMutation({
     mutationFn: (change: { id: string; key: string; revision: number; stateId: string }) =>
       api.patch<WriteResult>(`/api/work-items/${encodeURIComponent(change.id)}`, {
         expectedRevision: change.revision,
         changes: { ...NO_CHANGES, state: { value: change.stateId } },
       }),
-    onError: (error, change) =>
+    onError: (error, change) => {
+      // The page had not heard of the lock yet: the server's words say who holds the state.
+      if (isStateLocked(error)) {
+        lockedToast(change.key, error.message);
+        return;
+      }
       showToast(
         conflictOf(error)
           ? `${change.key} was changed by someone else, so its state stayed as it was.`
           : `${change.key} could not change state.`,
         { tone: 'warn' },
-      ),
+      );
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: taskboardKey(projectId, scope) }),
   });
 }

@@ -23,7 +23,13 @@ vi.mock('@shiplean/core/api/client', async (original) => ({
 }));
 
 const { useProjectRealtime } = await import('../../realtime/useProjectRealtime');
-const { useSprintFigures, useSprintsRealtime, useVelocity } = await import('./sprintsApi');
+const {
+  sprintItemsKey,
+  useSprintBacklogRealtime,
+  useSprintFigures,
+  useSprintsRealtime,
+  useVelocity,
+} = await import('./sprintsApi');
 const { useQuery } = await import('@tanstack/react-query');
 const { sprintsQuery } = await import('../../pages/projectQueries');
 
@@ -121,4 +127,29 @@ test('useSprintsRealtime_WhenAnotherSprintChanged_ShouldLeaveThisSprintsMetricsA
   expect(reads_('/velocity')).toBe(1);
   expect(reads_('/metrics')).toBe(0);
   expect(reads_('/capacity')).toBe(1);
+});
+
+test('SprintItems_WhenStateLockChanged_ShouldRefetchTheItemsAndNotTheFigures', async () => {
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  // The screen above holds the project's connection: a second root only listens.
+  function Backlog() {
+    useSprintBacklogRealtime(projectId);
+    return null;
+  }
+  const own = createRoot(document.createElement('div'));
+  act(() => {
+    own.render(
+      <QueryClientProvider client={queryClient}>
+        <Backlog />
+      </QueryClientProvider>,
+    );
+  });
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  invalidate.mockClear();
+
+  await deliver({ type: 'stateLockChanged', workItemId: 'i', locked: true });
+
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: sprintItemsKey(projectId) });
+  act(() => own.unmount());
 });
