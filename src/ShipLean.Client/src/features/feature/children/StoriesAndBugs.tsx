@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { postBoardOpenedFromItem } from '@shiplean/core/api/usageApi';
 import { Chip } from '../../../components/Chip';
 import { routePath } from '../../../routes';
 import { useTouchShell } from '../../../touch/useTouchShell';
@@ -60,6 +61,9 @@ export function StoriesAndBugs({ item, projectKey }: FeatureRegionProps) {
         <Link
           data-testid={ids.taskBoardLink}
           to={routePath('featureBoard', { key: projectKey, itemKey: item.key })}
+          onClick={() =>
+            void postBoardOpenedFromItem(item.projectId, 'featureStories').catch(() => undefined)
+          }
           className={
             touch
               ? touchButtonClass
