@@ -51,8 +51,12 @@ public sealed partial class SprintStore
             inTokens = (await CapacityProject.LoadAsync(connection, null, sprint.ProjectId, cancellationToken)).InTokens;
             if (next is not null)
             {
-                nextIds = [.. await connection.QueryAsync<Guid>(new CommandDefinition(
-                    MetricsSql.SprintItemIds, new { sprintId = next.Id, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken))];
+                if (inTokens)
+                {
+                    nextIds = [.. await connection.QueryAsync<Guid>(new CommandDefinition(
+                        MetricsSql.SprintItemIds, new { sprintId = next.Id, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken))];
+                }
+
                 nextCapacity = await connection.ExecuteScalarAsync<decimal?>(new CommandDefinition(
                     "SELECT sum(capacity_points) FROM sprint_capacity WHERE sprint_id = @id AND archived_at IS NULL", new { next.Id }, cancellationToken: cancellationToken));
                 nextPoints = await connection.ExecuteScalarAsync<decimal>(new CommandDefinition(
