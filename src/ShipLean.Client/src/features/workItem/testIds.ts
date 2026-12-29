@@ -16,6 +16,8 @@ export const workItemTestIds = {
   sectionChip: 'work-item-section-chip',
   copyKey: 'work-item-copy-key',
   saveError: 'work-item-save-error',
+  // The line under the State field: why a change of the state was refused or undone.
+  stateNote: 'work-item-state-note',
   fields: 'work-item-fields',
   stateButton: 'work-item-state-button',
   assigneeButton: 'work-item-assignee-button',

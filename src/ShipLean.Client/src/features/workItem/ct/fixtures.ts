@@ -1,7 +1,7 @@
 import type { StateDto, MemberDto } from '@shiplean/core/api/projects';
 import type { SprintDto } from '@shiplean/core/api/sprints';
 import type { UserRef } from '@shiplean/core/api/refs';
-import type { WorkItemDto } from '@shiplean/core/api/workItems';
+import type { StateLockDto, WorkItemDto } from '@shiplean/core/api/workItems';
 
 export const priya: UserRef = {
   id: 'u-priya',
@@ -81,6 +81,17 @@ export const bug: WorkItemDto = {
   severity: 2,
   foundBeforeRelease: false,
   state: { id: 's-triaged', name: 'Triaged', category: 'proposed' },
+};
+
+/** The lock an automation's agent holds on the story. */
+export const stateLock: StateLockDto = {
+  agentName: 'Claude',
+  phase: 'working',
+  since: '2026-10-20T14:02:00+00:00',
+  sinceLabel: '14:02',
+  moveLabel: 'New → Active',
+  startedLabel: 'today 14:02',
+  sessionId: 'b3a1c1de-0000-4000-8000-000000000001',
 };
 
 export const states: StateDto[] = [

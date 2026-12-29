@@ -1,9 +1,13 @@
+import { useContext } from 'react';
 import type { StateRef } from '@shiplean/core/api/refs';
+import { StateLockIcon } from '../../../components/stateLock/StateLockIcon';
+import { lockedNote, stateLockChipText } from '../../../components/stateLock/stateLockText';
 import { StateDot } from '../../../components/StateDot';
 import { StateMenu } from '../../../components/StateMenu';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { FieldMenu } from '../../workItem/form/FieldMenu';
 import { textareaClass } from '../../workItem/form/inputClasses';
+import { lockedCaretClass, StateLockContext } from '../../workItem/form/StateField';
 import { useProjectStates } from '../../workItem/workItemApi';
 import type { FeatureRegionProps } from '../FeatureRegionProps';
 import { featureTestIds as ids } from '../testIds';
@@ -22,6 +26,7 @@ export function StatusEditor({
 }) {
   const { touch } = useTouchShell();
   const states = useProjectStates(projectId);
+  const { lock } = useContext(StateLockContext);
   const ofType = (states.data ?? [])
     .filter((state) => state.type === 'feature')
     .sort((a, b) => a.order - b.order)
@@ -33,19 +38,25 @@ export function StatusEditor({
   };
   return (
     <div data-testid={ids.statusEditor} className="grid grid-cols-[minmax(0,1fr)] gap-3">
-      <div className="grid gap-1">
+      <div className={`grid gap-1 ${lock ? lockedCaretClass : ''}`}>
         <span className="text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase">
           State
         </span>
         <FieldMenu
           buttonTestId={ids.statusEditState}
-          buttonLabel="State"
-          button={<StateDot category={draft.state.category} name={draft.state.name} />}
+          buttonLabel={lock && !touch ? `State, ${stateLockChipText(lock)}` : 'State'}
+          button={
+            <>
+              <StateDot category={draft.state.category} name={draft.state.name} />
+              {lock ? <StateLockIcon lock={lock} /> : null}
+            </>
+          }
         >
           {(close) => (
             <StateMenu
               states={ofType}
               currentId={draft.state.id}
+              lockedNote={lock ? lockedNote(lock) : undefined}
               onClose={close}
               onSelect={(stateId) => pick(stateId, close)}
             />
