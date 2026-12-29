@@ -160,7 +160,7 @@ export function sampleOutcomes(
     };
     return styledOutcome(
       unit === 'tokens' ? inTokens(card, sampleTokens(sample.tokens)) : card,
-      sampleRuleValues(type, sample.priority),
+      sampleRuleValues(type, sample.priority, sample.points),
       settings,
       viewer.id,
     );

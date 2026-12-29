@@ -17,36 +17,41 @@ const clause = (field: string, op: CriteriaClause['op'], value: CriteriaClause['
 
 describe('acceptsDrops', () => {
   it('is true for a manual lane and the default lane', () => {
-    expect(acceptsDrops(lane('m', null))).toBe(true);
-    expect(acceptsDrops({ ...lane('d', null), kind: 'default' })).toBe(true);
+    expect(acceptsDrops(lane('m', null), 'tokens')).toBe(true);
+    expect(acceptsDrops({ ...lane('d', null), kind: 'default' }, 'tokens')).toBe(true);
   });
 
   it('is true when every clause is = on a droppable field', () => {
     expect(
-      acceptsDrops(lane('a', [clause('priority', '=', 1), clause('assignee', '=', '@me')])),
+      acceptsDrops(
+        lane('a', [clause('priority', '=', 1), clause('assignee', '=', '@me')]),
+        'tokens',
+      ),
     ).toBe(true);
   });
 
   it('is true for = on the estimate and for an estimate that is empty', () => {
-    expect(acceptsDrops(lane('a', [clause('estimateTokens', '=', 60_000)]))).toBe(true);
-    expect(acceptsDrops(lane('a', [clause('estimateTokens', 'isEmpty', null)]))).toBe(true);
-    expect(acceptsDrops(lane('a', [clause('estimateTokens', '>', 1)]))).toBe(false);
-    expect(acceptsDrops(lane('a', [clause('priority', 'isEmpty', null)]))).toBe(false);
+    expect(acceptsDrops(lane('a', [clause('estimateTokens', '=', 60_000)]), 'tokens')).toBe(true);
+    expect(acceptsDrops(lane('a', [clause('estimateTokens', 'isEmpty', null)]), 'tokens')).toBe(
+      true,
+    );
+    expect(acceptsDrops(lane('a', [clause('estimateTokens', '>', 1)]), 'tokens')).toBe(false);
+    expect(acceptsDrops(lane('a', [clause('priority', 'isEmpty', null)]), 'tokens')).toBe(false);
   });
 
   it('is false for a criteria lane with no clauses', () => {
-    expect(acceptsDrops(lane('a', []))).toBe(false);
-    expect(acceptsDrops({ ...lane('a', []), criteria: null })).toBe(false);
+    expect(acceptsDrops(lane('a', []), 'tokens')).toBe(false);
+    expect(acceptsDrops({ ...lane('a', []), criteria: null }, 'tokens')).toBe(false);
   });
 
   it('is false for another operator on a droppable field', () => {
-    expect(acceptsDrops(lane('a', [clause('priority', '<', 2)]))).toBe(false);
+    expect(acceptsDrops(lane('a', [clause('priority', '<', 2)]), 'tokens')).toBe(false);
   });
 
   it('is false for = on a field the board cannot write', () => {
-    expect(acceptsDrops(lane('a', [clause('priority', '=', 1), clause('tags', '=', 'x')]))).toBe(
-      false,
-    );
+    expect(
+      acceptsDrops(lane('a', [clause('priority', '=', 1), clause('tags', '=', 'x')]), 'tokens'),
+    ).toBe(false);
   });
 });
 
@@ -74,5 +79,23 @@ describe('blankLane', () => {
     const a = blankLane();
     expect(a.kind).toBe('manual');
     expect(a.id).not.toBe(blankLane().id);
+  });
+});
+
+describe('acceptsDrops on the estimate of the other unit', () => {
+  it.each([
+    ['tokens', clause('points', '=', 5)],
+    ['points', clause('estimateTokens', '=', 60_000)],
+    ['points', clause('estimateTokens', 'isEmpty', null)],
+  ] as const)('is false in %s for %o, alone or beside a droppable clause', (unit, hidden) => {
+    expect(acceptsDrops(lane('a', [hidden]), unit)).toBe(false);
+    expect(acceptsDrops(lane('a', [clause('priority', '=', 1), hidden]), unit)).toBe(false);
+  });
+
+  it.each([
+    ['tokens', clause('estimateTokens', '=', 60_000)],
+    ['points', clause('points', '=', 5)],
+  ] as const)('is true in %s for %o', (unit, shown) => {
+    expect(acceptsDrops(lane('a', [shown]), unit)).toBe(true);
   });
 });

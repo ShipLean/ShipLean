@@ -102,7 +102,10 @@ function isWorkItem(dto: WorkItemDto | CardDto): dto is WorkItemDto {
   return 'priority' in dto;
 }
 
-/** The estimate that shows, as the server filters on it: the own one, else the sum. BAU and Meeting items have none. */
+/**
+ * The estimate that shows: the own one, else the sum. BAU and Meeting items give none here, though for one with estimated
+ * children the server's filter matches on their sum.
+ */
 function shownEstimate({ type, tokens }: WorkItemDto | CardDto): number | null {
   if (type.id === 'bau' || type.id === 'meeting') return null;
   return tokens?.own ?? tokens?.childSum ?? null;

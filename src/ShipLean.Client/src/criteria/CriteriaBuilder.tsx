@@ -66,8 +66,7 @@ export function CriteriaBuilder({
   const unit = useRouteEstimateUnit();
   const hidden = hiddenEstimateField(unit);
   const offered = fields.filter((field) => field !== hidden);
-  const fieldName = (id: string) =>
-    id === hidden ? `${criteriaField(id)?.label} (hidden while estimates are in ${unit})` : id;
+  const hiddenNote = `Hidden while estimates are in ${unit}.`;
   const replaceClause = (index: number, clause: CriteriaClause) =>
     onChange({ ...value, clauses: value.clauses.map((c, i) => (i === index ? clause : c)) });
   const removeClause = (index: number) => {
@@ -116,7 +115,10 @@ export function CriteriaBuilder({
           match={value.match}
           layout={layout}
           fields={offered}
-          unlistedName={fieldName(clause.field)}
+          unlistedName={
+            clause.field === hidden ? (criteriaField(hidden)?.label ?? hidden) : clause.field
+          }
+          note={clause.field === hidden ? hiddenNote : undefined}
           lists={lists}
           errors={errorsOf(index)}
           onChange={(next) => replaceClause(index, next)}

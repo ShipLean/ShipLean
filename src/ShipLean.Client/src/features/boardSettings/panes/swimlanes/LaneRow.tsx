@@ -48,7 +48,8 @@ export function LaneRow({
   onTouchDrop(targetId: string | null): void;
 }) {
   const { touch } = useTouchShell();
-  const estimate = useRouteEstimateUnit() === 'tokens' ? 'estimate' : 'points';
+  const unit = useRouteEstimateUnit();
+  const estimate = unit === 'tokens' ? 'estimate' : 'points';
   const drag = useRowTouchDrag({ onOver: onTouchOver, onDrop: onTouchDrop, onEnd: onTouchDragEnd });
   const isDefault = lane.kind === 'default';
   const keyDown = (event: KeyboardEvent) => {
@@ -185,7 +186,7 @@ export function LaneRow({
           />
         </div>
       )}
-      {acceptsDrops(lane) ? null : (
+      {acceptsDrops(lane, unit) ? null : (
         <p data-testid={ids.laneNoDrops} className="m-0 text-[length:var(--text-xs)] text-caution">
           Cards can't be dropped into this lane: it has no criteria, or they aren't all "=" on
           priority, severity, {estimate}, assignee or sprint, so the board can't say what to set.

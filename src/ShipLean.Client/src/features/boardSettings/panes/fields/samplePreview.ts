@@ -36,10 +36,18 @@ export const SAMPLE_PEOPLE = {
 export const SAMPLE_CREATED_AT = '2026-10-01T09:00:00Z';
 export const SAMPLE_CHANGED_AT = '2026-10-14T15:30:00Z';
 
-/** What the rules read on a sample card besides what the card carries: priority, who and when it was made and changed, severity (bugs have one). */
-export function sampleRuleValues(type: WorkItemTypeId, priority: number): Record<string, unknown> {
+/**
+ * What the rules read on a sample card besides what the card carries: priority, who and when it was made and changed,
+ * severity (bugs have one), and its points: a token project's card draws none, but the board still matches the stored ones.
+ */
+export function sampleRuleValues(
+  type: WorkItemTypeId,
+  priority: number,
+  points: number | null = samples[type].points,
+): Record<string, unknown> {
   return {
     priority,
+    points,
     severity: type === 'bug' ? 2 : null,
     sprint: null,
     createdAt: SAMPLE_CREATED_AT,

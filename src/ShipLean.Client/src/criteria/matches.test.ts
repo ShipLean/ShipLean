@@ -154,3 +154,18 @@ describe('fieldValuesOf estimate', () => {
     }
   });
 });
+
+describe('checkCriteria estimate limit', () => {
+  const estimate = (value: number): CriteriaJson => ({
+    match: 'all',
+    clauses: [{ field: 'estimateTokens', op: '=', value }],
+  });
+
+  test('checkCriteria_WhenEstimateIsAtTheLimit_ShouldAcceptIt', () => {
+    expect(checkCriteria(estimate(999_000_000_000_000))).toEqual([]);
+  });
+
+  test('checkCriteria_WhenEstimateIsOverTheLimit_ShouldRefuseIt', () => {
+    expect(checkCriteria(estimate(999_000_000_000_001))).toHaveLength(1);
+  });
+});

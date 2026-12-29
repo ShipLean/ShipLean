@@ -87,9 +87,11 @@ test('CriteriaBuilder_WhenTokenProjectHasASavedPointsClause_ShouldNoteItAndRemov
   const field = page.getByTestId(ids.field);
 
   await expect(field).toHaveValue('points');
-  await expect(field.locator(fieldOption('points'))).toHaveText(
-    'Story points (hidden while estimates are in tokens)',
-  );
+  await expect(field.locator(fieldOption('points'))).toHaveText('Story points');
+  const note = page.getByTestId(ids.hiddenNote);
+  await expect(note).toBeVisible();
+  await expect(note).toHaveText('Hidden while estimates are in tokens.');
+  await expect(field).toHaveAccessibleDescription('Hidden while estimates are in tokens.');
   await page.getByTestId(ids.remove).click();
 
   await expect(page.getByTestId(ids.clause)).toHaveCount(0);
@@ -109,8 +111,10 @@ test('CriteriaBuilder_WhenPointsProjectHasASavedEstimateClause_ShouldNoteIt', as
   const field = page.getByTestId(ids.field);
 
   await expect(field).toHaveValue('estimateTokens');
-  await expect(field.locator(fieldOption('estimateTokens'))).toHaveText(
-    'Estimate (hidden while estimates are in points)',
+  await expect(field.locator(fieldOption('estimateTokens'))).toHaveText('Estimate');
+  await expect(page.getByTestId(ids.hiddenNote)).toBeVisible();
+  await expect(page.getByTestId(ids.hiddenNote)).toHaveText(
+    'Hidden while estimates are in points.',
   );
   await expect(field.locator(fieldOption('points'))).toHaveText('Story points');
 });

@@ -1,4 +1,6 @@
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type { CriteriaJson, Swatch, SwimlaneJson } from '@shiplean/core/api/persisted';
+import { hiddenEstimateField } from '../../../../criteria/estimateUnit';
 
 /** The fields a card can be dropped into a criteria lane for: the board writes the lane's `=` value onto the card. */
 const DROP_FIELDS = ['priority', 'severity', 'points', 'estimateTokens', 'assignee', 'sprint'];
@@ -7,13 +9,16 @@ export const newLaneId = () => `lane-${crypto.randomUUID().slice(0, 8)}`;
 
 /**
  * A criteria lane takes drops only when it has clauses and every one is `=` on a field the board can write, or says the
- * estimate is empty (a drop clears it); other lanes always do. The twin of the server's LaneWrites.
+ * estimate is empty (a drop clears it), and none is on the other unit's estimate, which the store won't write; other lanes
+ * always do. The twin of the server's LaneWrites.
  */
-export function acceptsDrops(lane: SwimlaneJson): boolean {
+export function acceptsDrops(lane: SwimlaneJson, unit: EstimateUnit): boolean {
   if (lane.kind !== 'criteria') return true;
   const clauses = lane.criteria?.clauses ?? [];
+  const hidden = hiddenEstimateField(unit);
   return (
     clauses.length > 0 &&
+    clauses.every((c) => c.field !== hidden) &&
     clauses.every(
       (c) =>
         (c.op === '=' && DROP_FIELDS.includes(c.field)) ||
