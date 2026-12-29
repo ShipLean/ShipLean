@@ -20,7 +20,7 @@ public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluat
     private static readonly HashSet<string> OnTheCard = [FieldIds.State, FieldIds.Parent, FieldIds.Assignee, FieldIds.Points, FieldIds.Tags];
 
     public async Task<IReadOnlyDictionary<Guid, CardDto>> BuildAsync(
-        IReadOnlyList<StackRowDto> rows, IReadOnlyList<WorkTreeRollupDto> rollups, BoardSettingsJson settings, CancellationToken cancellationToken)
+        Guid projectId, IReadOnlyList<StackRowDto> rows, IReadOnlyList<WorkTreeRollupDto> rollups, BoardSettingsJson settings, CancellationToken cancellationToken)
     {
         if (rows.Count == 0)
         {
@@ -28,14 +28,12 @@ public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluat
         }
 
         var ids = rows.Select(row => row.Id).ToArray();
+        // Read first, so that no connection is held while it opens its own.
+        var tokens = await estimates.ForAsync(projectId, ids, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var styles = await StylesAsync(connection, ids, settings.StyleRules, cancellationToken);
         var wantsExtras = settings.CardFields.Any(field => field.ExtraFields.Count > 0);
         var extras = wantsExtras ? await ExtrasAsync(connection, ids, cancellationToken) : new Dictionary<Guid, TaskboardCardExtras>();
-        // A board's rows all belong to one project, and a tree row doesn't name it.
-        var projectId = await connection.ExecuteScalarAsync<Guid>(new CommandDefinition(
-            "SELECT project_id FROM work_item WHERE id = @id", new { id = ids[0] }, cancellationToken: cancellationToken));
-        var tokens = await estimates.ForAsync(projectId, ids, cancellationToken);
         return rows.ToDictionary(row => row.Id, row => Card(row, rollups, settings, styles, extras, tokens?[row.Id]));
     }
 

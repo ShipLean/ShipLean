@@ -1,5 +1,6 @@
 using Agoda.IoC.Core;
 using ShipLean.Application.Markdown;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Criteria;
@@ -55,13 +56,13 @@ public sealed class BoardViewBuilder(
             placed.Count(p => IsOpen(p.Row)),
             inTokens ? 0m : OpenPoints(placed.Select(p => p.Row)),
             [.. settings.Columns.Select(c => Column(c, placed, states))],
-            [.. layout.Lanes.Select(l => Lane(l, settings.Columns, placed, lastColumn, older, inTokens, BuildCard))],
+            [.. layout.Lanes.Select(l => Lane(l, settings.Columns, placed, lastColumn, older, inTokens ? epics : null, BuildCard))],
             settings.StyleRules,
             settings.CardFields,
             settings.Annotations,
             tags.Tags,
             tags.UntaggedCount,
-            inTokens ? OpenTokens(placed.Select(p => p.Row)) : null);
+            inTokens ? OpenTokens(placed.Select(p => p.Row), epics) : null);
     }
 
     private BoardColumnDto Column(BoardColumnJson column, List<PlacedCard> placed, Dictionary<Guid, BoardStateRow> states)
@@ -84,7 +85,7 @@ public sealed class BoardViewBuilder(
             [.. column.StateMappings.Where(m => states.ContainsKey(m.StateId)).Select(m => new ColumnStateDto(m.Type, State(states[m.StateId])))]);
     }
 
-    private static BoardLaneDto Lane(LaneDef lane, IReadOnlyList<BoardColumnJson> columns, List<PlacedCard> placed, string lastColumn, IReadOnlyList<string> older, bool inTokens, Func<PlacedCard, CardDto> buildCard)
+    private static BoardLaneDto Lane(LaneDef lane, IReadOnlyList<BoardColumnJson> columns, List<PlacedCard> placed, string lastColumn, IReadOnlyList<string> older, EpicLookup? tokenTree, Func<PlacedCard, CardDto> buildCard)
     {
         var inLane = placed.Where(p => p.LaneId == lane.Id && p.Visible).ToList();
         var cells = new List<BoardCellDto>();
@@ -98,7 +99,8 @@ public sealed class BoardViewBuilder(
         }
 
         return new BoardLaneDto(lane.Id, lane.Name, lane.Colour, lane.Kind, lane.CriteriaText, lane.Epic, lane.AcceptsDrops, inLane.Count,
-            inTokens ? 0m : OpenPoints(inLane.Select(p => p.Row)), cells, inTokens ? OpenTokens(inLane.Select(p => p.Row)) : null);
+            tokenTree is null ? OpenPoints(inLane.Select(p => p.Row)) : 0m, cells,
+            tokenTree is null ? null : OpenTokens(inLane.Select(p => p.Row), tokenTree));
     }
 
     // The most recent cards (by when they last changed state) are built; the rest are only counted. "Show older" sends back the
@@ -161,24 +163,8 @@ public sealed class BoardViewBuilder(
 
     private static decimal OpenPoints(IEnumerable<BoardCardRow> rows) => rows.Where(IsOpen).Sum(r => r.Points ?? 0m);
 
-    // A group of items in a token project: what each shows and has left, added up.
-    public static TokenTotalDto Total(IEnumerable<TokenEstimateDto> items)
-    {
-        var all = items.ToList();
-        return new TokenTotalDto(all.Sum(Shown), all.Sum(t => t.Left), all.Sum(Missing));
-    }
-
-    public static long Shown(TokenEstimateDto tokens) => tokens.Own ?? tokens.ChildSum ?? 0;
-
-    // How much of an item in a group has no estimate: the items under it, or the item itself when nothing at all is there.
-    private static int Missing(TokenEstimateDto tokens) => tokens switch
-    {
-        { Own: not null } => 0,
-        { ChildSum: null, Unestimated: 0 } => 1,
-        _ => tokens.Unestimated,
-    };
-
-    private static TokenTotalDto OpenTokens(IEnumerable<BoardCardRow> rows) => Total(rows.Where(IsOpen).Select(r => r.Tokens!));
+    private static TokenTotalDto OpenTokens(IEnumerable<BoardCardRow> rows, EpicLookup epics)
+        => TokenTotals.Total([.. rows.Where(IsOpen).Select(r => (r.Id, r.Tokens!))], epics.ParentOf);
 
     private sealed record PlacedCard(BoardCardRow Row, Guid? EpicId, string LaneId, bool Visible);
 }

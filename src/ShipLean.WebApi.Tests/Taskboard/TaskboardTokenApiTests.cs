@@ -54,6 +54,17 @@ public class TaskboardTokenApiTests : ApiFixture
     }
 
     [Test]
+    public async Task FeatureBoard_WhenFeatureHasNothingEstimatedOrUnder_ShouldCountItAsUnestimated()
+    {
+        await using var connection = await TokenProjectAsync();
+        var feature = await AddAsync(connection, "feature");
+
+        var view = await ViewAsync(connection, feature);
+
+        view.Header.Tokens.ShouldBe(new TokenTotalDto(0, 0, 1));
+    }
+
+    [Test]
     public async Task FeatureBoard_WhenProjectInPoints_ShouldSendNoTokens()
     {
         await using var connection = await ProjectAsync("points");
