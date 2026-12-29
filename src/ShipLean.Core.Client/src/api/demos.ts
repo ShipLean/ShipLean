@@ -16,7 +16,7 @@ export const SPRINT_DEMO_STATUSES = [
 ] as const;
 export type SprintDemoStatus = (typeof SPRINT_DEMO_STATUSES)[number];
 
-export const YOU_TUBE_DEMO_STATES = ['none', 'pending', 'published', 'failed'] as const;
+export const YOU_TUBE_DEMO_STATES = ['none', 'pending', 'published', 'failed', 'deleted'] as const;
 export type YouTubeDemoState = (typeof YOU_TUBE_DEMO_STATES)[number];
 
 export const YOU_TUBE_VISIBILITIES = ['public', 'unlisted', 'private'] as const;
@@ -87,6 +87,8 @@ export interface SprintDemoYouTubeDto {
   embedUrl: string | null;
   privacy: YouTubeVisibility | null;
   failureMessage: string | null;
+  /** When the video was deleted from YouTube and by whom; set only when the state is `deleted`. */
+  deletedLabel: string | null;
 }
 
 export interface SprintDemoActionsDto {

@@ -216,6 +216,8 @@ The agent always uploads to ShipLean. When a demo arrives and the project has a 
 - **Failed** (quota, revoked access, a rejected upload, the network). The attachment is untouched and the tab plays it, with the reason and **Retry upload**. A retry sets the state back to pending. A failure sticks until someone retries; it isn't retried by itself.
 - **None**, when the channel was disconnected meanwhile or there was never one.
 
+A published video that is later deleted from YouTube through ShipLean becomes **Deleted**: the tab plays the kept file, with no YouTube embed, link or retry, and says "Deleted from YouTube", when and by whom.
+
 A local seeded instance (`ShipLean.LocalHost`) doesn't run the forwarding loop.
 
 ### Other videos (`publish_video`)
@@ -229,10 +231,36 @@ A video that isn't a sprint demo, such as research findings or a walkthrough, go
 - A thumbnail comes on a second one-use link: a PNG or JPEG of at most 2 MB, attached beside the video as `<title> thumbnail.png` (or `.jpg`). A video that asked for one isn't sent until the thumbnail lands, so it never goes out with a frame YouTube picked while the real one is on its way. If the link expires unused (24 hours), the video goes out without it.
 - The thumbnail and the playlist are applied after the video is up. If YouTube refuses either, the video stays published and the attachment shows why under its **Watch on YouTube** link (`warning` in `get_work_item`). YouTube takes custom thumbnails only from a channel whose phone number is verified, so that is the likely refusal.
 - The attachment shows how the send is going, on the item page and in a Feature's attachments rail: **Sending to YouTube**, **Watch on YouTube** with the privacy that came back, or **YouTube upload failed** with the reason and **Retry upload**. Retry sends the kept file again, so nobody uploads twice. `get_work_item` lists the same state and link on the attachment.
+- A video deleted from YouTube through ShipLean shows **Deleted from YouTube** on its attachment, with when and by whom, and no link, privacy, reason or warning. The file stays on the item. `get_work_item` gives the state `deleted`.
 - A failure sticks until someone retries. A video whose file was replaced or removed before the send fails and says so. A channel disconnected meanwhile leaves the video unsent (state `none`).
 - It needs a connected channel. With YouTube off the tool answers `not_found`, and with no connected channel it answers `conflict`.
 
 Like the demo's forward, this has run against the fake and the stub only, not Google.
+
+### Taking a video down
+
+YouTube can't swap a video's file. To replace one, publish the new video, then delete the old one with the MCP tool `delete_video` ([mcp.md](mcp.md)).
+
+- A project admin asks their agent. It passes the item's `key` and, when the item has more than one published video, `video`: the YouTube link or id, or the file name.
+- It reaches only videos ShipLean published from that item: `publish_video` videos, sprint demos (by the demo's own item) and the older video of a remade demo.
+- It previews first and deletes nothing. A delete can't be undone: the video's views, comments and link are lost. The MP4 on the item is not touched.
+- Applied with the preview's `plan`, it deletes the video on YouTube and records when, who and which agent. A video already deleted in YouTube Studio is recorded the same way.
+- If YouTube refuses or can't be reached, the video stays recorded as published and the call can be run again.
+- A video published to a channel that isn't connected now is refused. Connect that channel again, or use YouTube Studio.
+
+### Changing who can watch a video
+
+A project admin's agent can make a published video public, unlisted or private with the MCP tool `set_video_visibility` ([mcp.md](mcp.md)). It reaches only videos ShipLean published from the named work item: `publish_video` videos and sprint demos, by the demo's own item, a demo video that a remade demo replaced included.
+
+- It previews first and changes nothing. The preview gives the title, the link, the visibility on record, the new one and who could then watch.
+- Making a video private is the step that can be undone.
+- A private demo no longer plays from YouTube on the Demo tab: the file ShipLean kept plays instead.
+- If the video is scheduled in YouTube Studio, the schedule is removed.
+- ShipLean records the visibility YouTube gives back, which can differ from the one asked for. Asking for the one already on record is allowed, because someone may have changed it in YouTube Studio.
+- If YouTube fails, nothing is recorded. YouTube may have made the change anyway, so run it again to make sure.
+- The video must be on the channel that is connected now.
+
+This has run against the fake and the stub only, not Google.
 
 ### Disconnecting
 
@@ -252,6 +280,7 @@ Joel runs this once. Nothing on the host that built this feature has proved the 
 
 ## Not proven yet
 
+- `delete_video` has run against the fake and the stub, not Google. A demo remade before this release left no record, so its old video has to be deleted in YouTube Studio.
 - The YouTube check, the forward (of demos and of `publish_video` videos, with their tags, category, language, thumbnail and playlist) and the disconnect have been run against a fake and a stub of Google's API, never Google. A stub that behaves as the code expects proves nothing about how Google behaves.
 - Whether Google ever shows a forced account setting in `privacyStatus` is unknown. Until the spike, the refusal is exercised by the fake only.
 - Whether revoking the earlier token on a second connection from the same Google account ends the new one (step 5).

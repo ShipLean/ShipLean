@@ -92,6 +92,9 @@ public static class UsageProps
     public const string Thumbnail = "thumbnail";
     public const string Playlist = "playlist";
 
+    // Which kind of video an item_video.youtube_deleted or youtube_visibility_changed was about: "itemVideo" or "sprintDemo" (a replaced demo included).
+    public const string VideoKind = "video_kind";
+
     // How long a queued commit waited in the commit queue, in whole seconds, on task_commits.queue_resolved.
     public const string WaitSeconds = "wait_seconds";
 

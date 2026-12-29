@@ -45,6 +45,12 @@ public class SprintDemoDtoTests
     }
 
     [Test]
+    public void SprintDemoDto_WhenSprintDemoYoutubeDeletedFixtureRoundTripped_ShouldMatchTheFixture()
+    {
+        Check<SprintDemoDto>("sprint-demo-youtube-deleted.json").ShouldBeTrue();
+    }
+
+    [Test]
     public void ProjectDemoSettingsDto_WhenProjectDemoSettingsFixtureRoundTripped_ShouldMatchTheFixture()
     {
         Check<ProjectDemoSettingsDto>("project-demo-settings.json").ShouldBeTrue();
