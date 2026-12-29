@@ -1,11 +1,13 @@
 using System.Text.Json;
 using System.Collections.Concurrent;
+using ShipLean.Application.Features.WorkItems;
 using ShipLean.Application.Markdown;
 using ShipLean.Application.WorkItems;
 using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.Core;
@@ -20,7 +22,14 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<Guid, UserRef> _users = new();
     private readonly ConcurrentDictionary<Guid, SprintRef> _sprints = new();
+    private readonly ConcurrentDictionary<Guid, EstimateUnit> _units = new();
     private InMemoryWorld _world = new();
+
+    // The running write's WriteOptions.Bulk: every write that runs the rules takes its stamp first, holding the gate.
+    private bool _bulk;
+
+    // Switches a project to token estimates; every project estimates in story points until then.
+    public void UseTokens(Guid projectId) => _units[projectId] = EstimateUnit.Tokens;
 
     public void AddUser(UserRef user) => _users[user.Id] = user;
 
@@ -104,7 +113,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
         };
         proposed = InMemoryChanges.Apply(proposed, create.Changes, stamp.At);
         var links = InMemoryLinks.Apply(world, seed.Id, [], create.Changes);
-        var result = await StageAsync(world, null, seed, proposed, links, true, stamp, null, cancellationToken);
+        var result = await StageAsync(world, null, seed, proposed, links, create.Changes, true, stamp, null, cancellationToken);
         return new WriteOutcome(result, null);
     }
 
@@ -190,7 +199,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
             var removed = world.Projects[before.ProjectId].States.FirstOrDefault(s => s.Type == before.Type && s.Category == StateCategory.Removed)
                 ?? throw ApiException.Validation($"A {before.Type} has no Removed state.");
             var proposed = InMemoryChanges.From(before) with { StateId = removed.Id };
-            var result = await StageAsync(world, before, before, proposed, before.Links, false, Stamp(WriteOptions.User), null, cancellationToken);
+            var result = await StageAsync(world, before, before, proposed, before.Links, null, false, Stamp(WriteOptions.User), null, cancellationToken);
             return new WriteOutcome(result, null);
         }, cancellationToken);
 
@@ -274,7 +283,10 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
     }
 
     private InMemoryStamp Stamp(WriteOptions options)
-        => new(currentUser.Id, time.GetUtcNow(), options.Origin == RevisionOrigin.Jira ? "jira" : null, null, AgentStamp.Of(currentAgent), options.Via);
+    {
+        _bulk = options.Bulk;
+        return new(currentUser.Id, time.GetUtcNow(), options.Origin == RevisionOrigin.Jira ? "jira" : null, null, AgentStamp.Of(currentAgent), options.Via);
+    }
 
     private static WorkItemSnapshot Load(InMemoryWorld world, Guid id)
         => world.FindItem(id) ?? throw ApiException.NotFound("Work item not found.");
@@ -299,7 +311,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
         }
 
         var links = InMemoryLinks.Apply(world, before.Id, before.Links, changes);
-        return await StageAsync(world, before, before, proposed, links, true, stamp, null, cancellationToken);
+        return await StageAsync(world, before, before, proposed, links, changes, true, stamp, null, cancellationToken);
     }
 
     // Runs the rules, validates, diffs against the stored item, and writes the item (and a revision when a field changed).
@@ -309,6 +321,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
         WorkItemSnapshot baseline,
         ProposedChange proposed,
         IReadOnlyList<LinkSnapshot> links,
+        WorkItemChanges? requested,
         bool runRules,
         InMemoryStamp stamp,
         IReadOnlyDictionary<string, JsonElement>? appendedTo,
@@ -326,6 +339,13 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
 
             proposed = amended;
             notices = outcome.Notices;
+            if (!_bulk)
+            {
+                WorkItemChecks.CheckUnit(
+                    _units.GetValueOrDefault(proposed.ProjectId),
+                    WorkItemChecks.SetsPoints(before, proposed, requested),
+                    WorkItemChecks.SetsEstimateTokens(before, proposed, requested));
+            }
         }
 
         InMemoryChanges.Validate(proposed, world, _users, _sprints);
@@ -388,6 +408,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
         SprintId = p.SprintId,
         Priority = p.Priority,
         Points = p.Points,
+        EstimateTokens = p.EstimateTokens,
         ParentId = p.ParentId,
         ParentType = p.ParentId is { } parent ? world.Items[parent].Type : null,
         Tags = p.Tags,
@@ -409,7 +430,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
         p.Title, p.Type, p.StateId, p.AssigneeId, p.Priority, p.Points, p.Tags, p.SprintId, p.ParentId, p.Severity,
         WorkItemFieldView.NullIfEmpty(p.Description), p.AcceptanceCriteria, WorkItemFieldView.NullIfEmpty(p.ReproSteps), [.. links.Select(l => l.Value)],
         WorkItemFieldView.NullIfEmpty(p.Goal), WorkItemFieldView.NullIfEmpty(p.StatusLine), WorkItemFieldView.Instant(p.StatusVerifiedAt),
-        WorkItemFieldView.HealthValue(p.Health), p.FoundBeforeRelease);
+        WorkItemFieldView.HealthValue(p.Health), p.FoundBeforeRelease, p.EstimateTokens);
 
     private WorkItemFieldLabels LabelsFor(InMemoryWorld world) => new(
         id => world.Projects.Values.SelectMany(p => p.States).FirstOrDefault(s => s.Id == id)?.Name,
@@ -477,7 +498,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
             covered[change.Field] = change.To;
         }
         var stamp = new InMemoryStamp(item.ChangedBy, item.ChangedAt, item.OriginalSystem.System, importJobId);
-        var result = await StageAsync(world, existing, baseline, proposed, links, false, stamp, covered, cancellationToken);
+        var result = await StageAsync(world, existing, baseline, proposed, links, null, false, stamp, covered, cancellationToken);
         world.Items[existing.Id] = world.Items[existing.Id] with { StateChangedAt = item.StateChangedAt };
         return new ImportResult(result.Id, result.Key, result.Revision, false);
     }

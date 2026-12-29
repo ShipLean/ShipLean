@@ -11,7 +11,7 @@ internal static class WorkItemProposals
         item.StateId, item.AssigneeId, item.SprintId, item.Priority, item.Points, item.ParentId, item.Tags,
         item.ColumnId, item.ColumnDone, item.LaneId, item.ColumnOrder, item.BacklogOrder,
         item.Goal, item.StatusLine, item.StatusVerifiedAt, Health: item.Health, HealthSetAt: item.HealthSetAt,
-        FoundBeforeRelease: item.FoundBeforeRelease);
+        FoundBeforeRelease: item.FoundBeforeRelease, EstimateTokens: item.EstimateTokens);
 
     // A client may send null for a list (an explicit "addLinks": null): that is an empty list.
     public static WorkItemChanges? Clean(WorkItemChanges? changes)
@@ -39,6 +39,7 @@ internal static class WorkItemProposals
             SprintId = changes.Sprint is { } sprint ? sprint.Value : change.SprintId,
             Priority = changes.Priority is { } priority ? priority.Value : change.Priority,
             Points = changes.Points is { } points ? WorkItemPoints.Normalise(points.Value) : change.Points,
+            EstimateTokens = changes.EstimateTokens is { } tokens ? tokens.Value : change.EstimateTokens,
             ParentId = changes.Parent is { } parent ? parent.Value : change.ParentId,
             Tags = changes.Tags is { } tags ? tags.Value ?? [] : change.Tags,
             Goal = changes.Goal is { } goal ? goal.Value ?? "" : change.Goal,
@@ -58,5 +59,5 @@ internal static class WorkItemProposals
         p.Title, p.Type, p.StateId, p.AssigneeId, p.Priority, p.Points, p.Tags, p.SprintId, p.ParentId, p.Severity,
         WorkItemFieldView.NullIfEmpty(p.Description), p.AcceptanceCriteria, WorkItemFieldView.NullIfEmpty(p.ReproSteps), [.. links.Select(l => l.Value)],
         WorkItemFieldView.NullIfEmpty(p.Goal), WorkItemFieldView.NullIfEmpty(p.StatusLine), WorkItemFieldView.Instant(p.StatusVerifiedAt),
-        WorkItemFieldView.HealthValue(p.Health), p.FoundBeforeRelease);
+        WorkItemFieldView.HealthValue(p.Health), p.FoundBeforeRelease, p.EstimateTokens);
 }

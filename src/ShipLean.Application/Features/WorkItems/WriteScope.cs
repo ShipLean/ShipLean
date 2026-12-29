@@ -1,5 +1,6 @@
 using Npgsql;
 using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.WorkItems;
 
 namespace ShipLean.Application.Features.WorkItems;
@@ -22,6 +23,9 @@ internal sealed class WriteScope(NpgsqlConnection connection, NpgsqlTransaction 
 
     // The MCP tool name a Feature status stamp records; null from the app.
     public string? Via { get; } = via;
+
+    // The estimate unit of each project this write has had to check.
+    public IDictionary<Guid, EstimateUnit> Units { get; } = new Dictionary<Guid, EstimateUnit>();
 
     private readonly List<ProjectEvent> _events = [];
 

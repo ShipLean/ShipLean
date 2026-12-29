@@ -17,6 +17,7 @@ public static class WorkItemFieldDiff
         Add(changes, "assignee", before.Assignee, after.Assignee, labels.User);
         Add(changes, "priority", before.Priority, after.Priority);
         Add(changes, "points", before.Points, after.Points);
+        Add(changes, "estimateTokens", before.EstimateTokens, after.EstimateTokens);
         Add(changes, "tags", before.Tags, after.Tags);
         Add(changes, "sprint", before.Sprint, after.Sprint, labels.Sprint);
         Add(changes, "parent", before.Parent, after.Parent, labels.Item);

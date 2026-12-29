@@ -7,6 +7,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.TaskChanges;
 using ShipLean.Contracts.WorkItems;
@@ -83,6 +84,7 @@ public sealed partial class WorkItemStore(
         linkChanges = WorkItemProposals.Clean(linkChanges);
         var outcome = runRules ? await rules.ApplyAsync(before, proposed with { Bulk = scope.Bulk }, ActorOf(scope), scope.Transaction, cancellationToken) : new RuleOutcome(proposed, []);
         var amended = outcome.AmendedChange;
+        await CheckUnitAsync(scope, before, amended, linkChanges, cancellationToken);
         var finalScope = OrderScope.Of(amended);
         if (NeedsNewKey(before, proposed, amended, finalScope))
         {
@@ -119,6 +121,28 @@ public sealed partial class WorkItemStore(
         var key = created?.Key ?? before!.Key;
         scope.Publish(EventsFor(created is not null, amended, key, revision, changes, outcome.Notices));
         return new WriteResult(amended.WorkItemId, key, revision, changes, outcome.Notices);
+    }
+
+    // The project's unit is read at most once per write, inside its transaction, and only when the write sets an estimate.
+    private static async Task CheckUnitAsync(
+        WriteScope scope, WorkItemSnapshot? before, ProposedChange after, WorkItemChanges? changes, CancellationToken cancellationToken)
+    {
+        var points = WorkItemChecks.SetsPoints(before, after, changes);
+        var tokens = WorkItemChecks.SetsEstimateTokens(before, after, changes);
+        if (scope.Bulk || (!points && !tokens))
+        {
+            return;
+        }
+
+        if (!scope.Units.TryGetValue(after.ProjectId, out var unit))
+        {
+            var stored = await scope.Connection.QuerySingleAsync<string>(new CommandDefinition(
+                "SELECT estimate_unit FROM project WHERE id = @id", new { id = after.ProjectId }, scope.Transaction, cancellationToken: cancellationToken));
+            unit = Enum.Parse<EstimateUnit>(stored, ignoreCase: true);
+            scope.Units[after.ProjectId] = unit;
+        }
+
+        WorkItemChecks.CheckUnit(unit, points, tokens);
     }
 
     // The order is recomputed when the card ends up in another ordering scope than the one it was proposed in (the rules moved it)
@@ -197,6 +221,7 @@ public sealed partial class WorkItemStore(
         sprint = c.SprintId,
         priority = c.Priority,
         points = c.Points,
+        estimateTokens = c.EstimateTokens,
         backlogOrder = c.BacklogOrder,
         parentId = c.ParentId,
         parentType = parentType is { } type ? WorkItemTypes.Db(type) : null,
@@ -234,12 +259,12 @@ public sealed partial class WorkItemStore(
         await scope.Connection.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO work_item (id, project_id, number, key, type, title, description, acceptance_criteria, repro_steps, severity, state_id,
-                                   assigned_to, sprint_id, priority, story_points, backlog_order, parent_id, parent_type, tags, board_column_id,
+                                   assigned_to, sprint_id, priority, story_points, estimate_tokens, backlog_order, parent_id, parent_type, tags, board_column_id,
                                    board_column_done, swimlane_id, column_order, revision, created_by, created_at, changed_by, changed_at, state_changed_at,
                                    goal, status_line, status_verified_at, status_verified_by, status_verified_agent, status_verified_via, slug, started_on,
                                    health, health_set_at, health_set_by, health_set_agent, found_before_release)
             VALUES (@id, @projectId, @number, @key, @type, @title, @description, @criteria::jsonb, @repro, @severity, @stateId,
-                    @assignee, @sprint, @priority, @points, @backlogOrder, @parentId, @parentType, @tags, @columnId,
+                    @assignee, @sprint, @priority, @points, @estimateTokens, @backlogOrder, @parentId, @parentType, @tags, @columnId,
                     @columnDone, @laneId, @columnOrder, 1, @actor, @at, @actor, @at, @at,
                     @goal, @statusLine, @statusVerifiedAt, @verifiedBy, @verifiedAgent, @verifiedVia, @slug, @startedOn,
                     @health, @healthSetAt, @healthSetBy, @healthSetAgent, @foundBeforeRelease)
@@ -270,7 +295,7 @@ public sealed partial class WorkItemStore(
             """
             UPDATE work_item SET title = @title, description = @description, acceptance_criteria = @criteria::jsonb, repro_steps = @repro,
                    severity = @severity, state_id = @stateId, assigned_to = @assignee, sprint_id = @sprint, priority = @priority,
-                   story_points = @points, backlog_order = @backlogOrder, parent_id = @parentId, parent_type = @parentType, tags = @tags,
+                   story_points = @points, estimate_tokens = @estimateTokens, backlog_order = @backlogOrder, parent_id = @parentId, parent_type = @parentType, tags = @tags,
                    board_column_id = @columnId, board_column_done = @columnDone, swimlane_id = @laneId, column_order = @columnOrder,
                    revision = @revision, changed_by = @changedBy, changed_at = @changedAt, state_changed_at = @stateChangedAt,
                    goal = @goal, status_line = @statusLine, status_verified_at = @statusVerifiedAt, status_verified_by = @verifiedBy,

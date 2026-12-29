@@ -1,3 +1,4 @@
+using ShipLean.Application.Features.WorkItems;
 using ShipLean.Application.WorkItems;
 using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts.Errors;
@@ -14,7 +15,7 @@ internal static class InMemoryChanges
         item.StateId, item.AssigneeId, item.SprintId, item.Priority, item.Points, item.ParentId, item.Tags,
         item.ColumnId, item.ColumnDone, item.LaneId, item.ColumnOrder, item.BacklogOrder,
         item.Goal, item.StatusLine, item.StatusVerifiedAt, Health: item.Health, HealthSetAt: item.HealthSetAt,
-        FoundBeforeRelease: item.FoundBeforeRelease);
+        FoundBeforeRelease: item.FoundBeforeRelease, EstimateTokens: item.EstimateTokens);
 
     public static ProposedChange Apply(ProposedChange change, WorkItemChanges? changes, DateTimeOffset at)
     {
@@ -36,6 +37,7 @@ internal static class InMemoryChanges
             SprintId = changes.Sprint is { } sprint ? sprint.Value : change.SprintId,
             Priority = changes.Priority is { } priority ? priority.Value : change.Priority,
             Points = changes.Points is { } points ? WorkItemPoints.Normalise(points.Value) : change.Points,
+            EstimateTokens = changes.EstimateTokens is { } tokens ? tokens.Value : change.EstimateTokens,
             ParentId = changes.Parent is { } parent ? parent.Value : change.ParentId,
             Tags = changes.Tags is { } tags ? tags.Value ?? [] : change.Tags,
             Goal = changes.Goal is { } goal ? goal.Value ?? "" : change.Goal,
@@ -57,6 +59,7 @@ internal static class InMemoryChanges
         IReadOnlyDictionary<Guid, UserRef> users,
         IReadOnlyDictionary<Guid, SprintRef> sprints)
     {
+        WorkItemChecks.CheckEstimateRange(change.EstimateTokens);
         if (change.FoundBeforeRelease && change.Type != WorkItemTypeId.Bug)
         {
             throw ApiException.Validation("Only a Bug can be marked found before release.", "foundBeforeRelease");

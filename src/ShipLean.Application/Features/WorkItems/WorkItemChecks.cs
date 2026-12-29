@@ -1,6 +1,7 @@
 using Dapper;
 using ShipLean.Application.WorkItems;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 
@@ -10,6 +11,37 @@ namespace ShipLean.Application.Features.WorkItems;
 // ApiException the contract names; the schema's own constraints stay a second line of defence.
 internal static class WorkItemChecks
 {
+    private const long MaxEstimateTokens = 999_000_000_000_000;
+
+    // Whether the write sets points: it asks for a value, even the stored one, or the rules changed it to one. Clearing never counts.
+    public static bool SetsPoints(WorkItemSnapshot? before, ProposedChange after, WorkItemChanges? changes)
+        => after.Points is not null && (changes?.Points is not null || after.Points != before?.Points);
+
+    public static bool SetsEstimateTokens(WorkItemSnapshot? before, ProposedChange after, WorkItemChanges? changes)
+        => after.EstimateTokens is not null && (changes?.EstimateTokens is not null || after.EstimateTokens != before?.EstimateTokens);
+
+    // A project takes estimates in one unit. The two stores skip this for bulk writes, and an import never reaches it.
+    public static void CheckUnit(EstimateUnit unit, bool setsPoints, bool setsEstimateTokens)
+    {
+        if (unit == EstimateUnit.Tokens && setsPoints)
+        {
+            throw ApiException.Validation("This project estimates in tokens. Send an estimate, such as 60k.", "points");
+        }
+
+        if (unit == EstimateUnit.Points && setsEstimateTokens)
+        {
+            throw ApiException.Validation("This project estimates in story points. Send points.", "estimateTokens");
+        }
+    }
+
+    public static void CheckEstimateRange(long? estimateTokens)
+    {
+        if (estimateTokens is < 0 or > MaxEstimateTokens)
+        {
+            throw ApiException.Validation("An estimate runs from 0 to 999t.", "estimateTokens");
+        }
+    }
+
     // Returns the parent's type (null without a parent), which the row stores beside parent_id.
     public static async Task<WorkItemTypeId?> ValidateAsync(WriteScope scope, ProposedChange change, CancellationToken cancellationToken)
     {
@@ -23,6 +55,7 @@ internal static class WorkItemChecks
             throw ApiException.Validation("Priority and severity run from 1 to 4, and points from 0 to 9999.99.");
         }
 
+        CheckEstimateRange(change.EstimateTokens);
         if (change.FoundBeforeRelease && change.Type != WorkItemTypeId.Bug)
         {
             throw ApiException.Validation("Only a Bug can be marked found before release.", "foundBeforeRelease");
