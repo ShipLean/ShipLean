@@ -7,6 +7,7 @@ import { stubInstance } from '../auth/authFixtures';
 import { meDto, stubShell } from '../shell/shellFixtures';
 import { shellTestIds } from '../shell/testIds';
 import { tourHarnessIds as ids } from './ct/harnessIds';
+import { ItemModalStandIn } from './ct/ItemModalStandIn';
 import { TourHarness } from './ct/TourHarness';
 import { toursTestIds } from './testIds';
 import { stubTours } from './tourFixtures';
@@ -14,6 +15,8 @@ import { stubTours } from './tourFixtures';
 const route = '/p/SHIP/backlogs/stories';
 const seenAll = { 'harness-one': 1, 'harness-two': 1, 'harness-missing': 1 };
 const toastText = "Could not save that you've seen this tour.";
+const loadToastText = 'Could not start the tour. Try again.';
+const openItem = 'tour-spec-open-item';
 
 function meWith(seen: Record<string, number> = {}, overrides: Partial<MeDto> = {}): MeDto {
   return meDto({
@@ -32,7 +35,7 @@ async function setup(page: Page, me: MeDto = meWith(), fail = false) {
   return saved;
 }
 
-// driver.js ignores Next and the arrows while a step animates, so tests that step run without motion.
+// driver.js ignores the arrow keys while a step animates, so tests that step run without motion.
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
@@ -125,6 +128,10 @@ test('useTours_WhenOverlayClicked_ShouldSaveTheVersion', async ({ mount, page })
   await mount(<TourHarness />, mountOptions);
   await page.getByTestId(ids.ready).click();
   await expect(popoverOf(page)).toBeVisible();
+  // driver.js adds the overlay a frame after the popover: wait until it is what a click there would hit.
+  await expect
+    .poll(() => page.evaluate(() => document.elementFromPoint(1200, 700) instanceof SVGElement))
+    .toBe(true);
 
   await page.mouse.click(1200, 700);
 
@@ -430,6 +437,113 @@ test('useTours_WhenDriverFailsToLoad_ShouldNotStayRunning', async ({ mount, page
 
   await expect(page.getByTestId(ids.decision)).toHaveText('none');
   await expect(popoverOf(page)).toHaveCount(0);
+  await expect(page.getByTestId(componentTestIds.toast)).toHaveCount(0);
+});
+
+test('useTours_WhenDriverFailsToLoadForAReplay_ShouldToast', async ({ mount, page }) => {
+  await setup(page, meWith(seenAll));
+  await page.route(/\/assets\/driver[^/]*\.js$/, (request) => request.abort());
+  await mount(<TourHarness />, mountOptions);
+  await page.getByTestId(ids.ready).click();
+  await expect(page.getByTestId(ids.decision)).toHaveText('none');
+
+  await page.getByTestId(ids.replay).click();
+
+  await expect(page.getByTestId(componentTestIds.toast)).toHaveText(new RegExp(loadToastText));
+  await expect(popoverOf(page)).toHaveCount(0);
+});
+
+// Closing the item modal with Esc starts the waiting tour on keydown; the keyup is still to come.
+test('useTours_WhenEscClosedTheItemModal_ShouldKeepTheTour', async ({ mount, page }) => {
+  const saved = await setup(page);
+  await mount(
+    <div>
+      <TourHarness />
+      <ItemModalStandIn openTestId={openItem} />
+    </div>,
+    { hooksConfig: { fullWindow: true, route: `${route}?item=SHIP-1` } },
+  );
+  await expect(page.getByTestId(componentTestIds.dialog)).toBeFocused();
+  // The modal covers the page, so the click is dispatched.
+  await page.getByTestId(ids.ready).dispatchEvent('click');
+
+  await page.keyboard.down('Escape');
+  await expect(popoverOf(page)).toBeVisible();
+  // A held key repeats; a repeat is not a new press.
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
+
+  await nextFrame(page);
+  await expect(popoverOf(page)).toBeVisible();
+  expect(saved).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(popoverOf(page)).toHaveCount(0);
+  await expect.poll(() => saved).toEqual([{ 'harness-one': 1 }]);
+});
+
+test('useTours_WhenItemOpensMidTour_ShouldTearDownWithoutSaving', async ({ mount, page }) => {
+  const saved = await setup(page);
+  await mount(
+    <div>
+      <TourHarness />
+      <ItemModalStandIn openTestId={openItem} />
+    </div>,
+    mountOptions,
+  );
+  await page.getByTestId(ids.ready).click();
+  await expect(popoverOf(page)).toBeVisible();
+  // The lit element still takes clicks.
+  await page.getByTestId(ids.targetA).click({ trial: true });
+
+  await page.getByTestId(openItem).dispatchEvent('click');
+
+  await expect(page.getByTestId(componentTestIds.dialog)).toBeVisible();
+  await expect(popoverOf(page)).toHaveCount(0);
+  expect(await bodyHasClass(page, 'driver-active')).toBe(false);
+  await page.getByTestId(componentTestIds.dialogClose).click();
+  // No second automatic run on this mount; a replay finds nothing left running.
+  await expect(page.getByTestId(componentTestIds.dialog)).toHaveCount(0);
+  await expect(popoverOf(page)).toHaveCount(0);
+  expect(saved).toEqual([]);
+  await page.getByTestId(ids.replay).click();
+  await expect(popoverOf(page)).toHaveAttribute('data-tour', 'harness-one');
+});
+
+test('useTours_WhenReadyDropsMidTour_ShouldTearDownAndDropTheQueue', async ({ mount, page }) => {
+  const saved = await setup(page, meWith(seenAll));
+  await mount(<TourHarness />, mountOptions);
+  await page.getByTestId(ids.ready).click();
+  await page.getByTestId(ids.replay).click();
+  await expect(popoverOf(page)).toHaveAttribute('data-tour', 'harness-one');
+
+  await page.getByTestId(ids.ready).dispatchEvent('click');
+
+  await expect(page.getByTestId(ids.ready)).toContainText('false');
+  await expect(popoverOf(page)).toHaveCount(0);
+  await page.getByTestId(ids.ready).click();
+  await expect(page.getByTestId(ids.ready)).toContainText('true');
+  // harness-two was queued behind the torn-down tour.
+  await expect(popoverOf(page)).toHaveCount(0);
+  expect(saved).toEqual([]);
+  await page.getByTestId(ids.replay).click();
+  await expect(popoverOf(page)).toHaveAttribute('data-tour', 'harness-one');
+});
+
+test('useTours_WhenEnterPressedTwice_ShouldStepThroughToDone', async ({ mount, page }) => {
+  const saved = await setup(page);
+  await mount(<TourHarness />, mountOptions);
+  await page.getByTestId(ids.ready).click();
+  await expect(page.getByTestId(toursTestIds.tourNext)).toBeFocused();
+
+  await nextFrame(page);
+  await page.keyboard.press('Enter');
+  await expect(popoverOf(page)).toHaveAttribute('data-step', '1');
+  await expect(page.getByTestId(toursTestIds.tourDone)).toBeFocused();
+  await nextFrame(page);
+  await page.keyboard.press('Enter');
+
+  await expect(popoverOf(page)).toHaveCount(0);
+  await expect.poll(() => saved).toEqual([{ 'harness-one': 1 }]);
 });
 
 const backgroundOf = (page: Page, testId: string) =>
@@ -442,7 +556,7 @@ test('useTours_WhenDarkTheme_ShouldUseTokens', async ({ mount, page }) => {
   await page.getByTestId(ids.ready).click();
 
   await expect(popoverOf(page)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
   const panel = await backgroundOf(page, appTestIds.shellTopBar);
-  expect(panel).toBe('rgb(31, 40, 57)');
   expect(await backgroundOf(page, toursTestIds.tourPopover)).toBe(panel);
 });
