@@ -19,6 +19,8 @@ export function ClauseRow({
   clause,
   match,
   fields,
+  unlistedName,
+  note,
   lists,
   errors,
   onChange,
@@ -29,6 +31,10 @@ export function ClauseRow({
   clause: CriteriaClause;
   match: CriteriaMatch;
   fields: readonly FieldId[];
+  /** What the clause's field is called when it is not one of `fields`. */
+  unlistedName: string;
+  /** Said on a line of its own under the row, about the clause's field. */
+  note?: string;
   lists: PickLists;
   errors: readonly CriteriaValidationError[];
   onChange: (clause: CriteriaClause) => void;
@@ -39,6 +45,7 @@ export function ClauseRow({
   const field = criteriaField(clause.field);
   const errorId = useId();
   const errorIds = errors.map((_, i) => `${errorId}-${i}`);
+  const noteId = `${errorId}-note`;
   const marksFor = (...codes: string[]) => {
     const mine = errors
       .map((e, i) => ({ code: e.code, id: errorIds[i] }))
@@ -84,11 +91,16 @@ export function ClauseRow({
           className="field touch:min-h-[var(--touch-target)]"
           aria-label="Field"
           {...marksFor('unknownField')}
+          aria-describedby={
+            [note ? noteId : null, marksFor('unknownField')['aria-describedby']]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
           value={clause.field}
           onChange={(event) => changeField(event.target.value)}
         >
           {!fields.some((f) => f === clause.field) ? (
-            <option value={clause.field}>{clause.field}</option>
+            <option value={clause.field}>{unlistedName}</option>
           ) : null}
           {fields.map((id) => (
             <option key={id} value={id}>
@@ -137,6 +149,15 @@ export function ClauseRow({
           ✕
         </button>
       </div>
+      {note ? (
+        <p
+          id={noteId}
+          data-testid={criteriaTestIds.hiddenNote}
+          className="mt-1 ml-[3.375rem] touch:ml-0 text-[length:var(--text-xs)] text-caution"
+        >
+          {note}
+        </p>
+      ) : null}
       {errors.map((error, i) => (
         <p
           key={error.message}

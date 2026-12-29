@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import type { BoardLevel } from '@shiplean/core/api/boards';
 import type { BoardSettingsJson, StyleRuleJson } from '@shiplean/core/api/persisted';
-import { sampleOutcomes, unpreviewableRules, type Viewer } from './styleSamples';
+import { previewCard, sampleRuleValues } from '../fields/samplePreview';
+import { sampleOutcomes, styledOutcome, unpreviewableRules, type Viewer } from './styleSamples';
 
 const viewer: Viewer = {
   id: 'user-me',
@@ -155,4 +156,45 @@ test('unpreviewableRules_WhenRuleReadsOriginalSystem_ShouldNameIt', () => {
   expect(unpreviewableRules(s).map((u) => [u.rule.id, u.fields])).toEqual([
     ['r', ['originalSystem']],
   ]);
+});
+
+test('sampleOutcomes_WhenTokens_ShouldGiveEverySampleTokensAndNoPoints', () => {
+  const draft = settings([rule('big', 'estimateTokens', '>', 100_000)]);
+
+  const outcomes = sampleOutcomes(draft, 'stories', viewer, 'tokens');
+
+  expect(outcomes.map((o) => o.card.tokens?.own)).toEqual([120_000, 30_000, 20_000, 60_000]);
+  expect(outcomes.map((o) => o.card.points)).toEqual([null, null, null, null]);
+  expect(outcomes.map((o) => o.card.styleRuleId)).toEqual(['big', null, null, null]);
+});
+
+test('sampleOutcomes_WhenPoints_ShouldGiveNoTokens', () => {
+  const outcomes = sampleOutcomes(settings([]), 'stories', viewer);
+
+  expect(outcomes.map((o) => o.card.tokens ?? null)).toEqual([null, null, null, null]);
+});
+
+test('sampleOutcomes_WhenTokensAndARuleReadsPoints_ShouldStillMatchTheStoredPoints', () => {
+  const s = settings([rule('big', 'points', '>', 5)]);
+  const outcomes = sampleOutcomes(s, 'stories', viewer, 'tokens');
+  expect(outcomes.map((o) => o.card.styleRuleId)).toEqual(['big', null, null, null]);
+  expect(outcomes.map((o) => o.card.points)).toEqual([null, null, null, null]);
+});
+
+const plainFeature = {
+  type: 'feature' as const,
+  showKey: true,
+  showAssignee: true,
+  showTags: true,
+  showPoints: true,
+  showEmptyFields: false,
+  extraFields: [],
+};
+
+test('previewCard_WhenTokensAndARuleReadsPoints_ShouldStillMatchThePreviewSample', () => {
+  const s = settings([rule('big', 'points', '>', 5)]);
+  const card = previewCard(plainFeature, 'tokens');
+  const { card: styled } = styledOutcome(card, sampleRuleValues('feature', 2), s, viewer.id);
+  expect(styled.points).toBeNull();
+  expect(styled.styleRuleId).toBe('big');
 });

@@ -23,6 +23,7 @@ function same(kind: FieldKind, actual: unknown, wanted: unknown, me: string): bo
   switch (kind) {
     case 'number':
     case 'points':
+    case 'tokens':
       return typeof actual === 'number' && typeof wanted === 'number' && actual === wanted;
     case 'user':
     case 'state':
@@ -102,6 +103,15 @@ function isWorkItem(dto: WorkItemDto | CardDto): dto is WorkItemDto {
 }
 
 /**
+ * The estimate that shows: the own one, else the sum. BAU and Meeting items give none here, though for one with estimated
+ * children the server's filter matches on their sum.
+ */
+function shownEstimate({ type, tokens }: WorkItemDto | CardDto): number | null {
+  if (type.id === 'bau' || type.id === 'meeting') return null;
+  return tokens?.own ?? tokens?.childSum ?? null;
+}
+
+/**
  * A work item or board card as field values. A card carries fewer fields than an item, so the ones it lacks
  * (priority, sprint, severity, who and when it was created or changed, original system) are absent, which reads as empty.
  *
@@ -120,6 +130,7 @@ export function fieldValuesOf(dto: WorkItemDto | CardDto): FieldValues {
     stateCategory: dto.state.category,
     assignee: dto.assignee?.id ?? null,
     points: dto.points,
+    estimateTokens: shownEstimate(dto),
     parent: dto.parent?.id ?? null,
     ...epic,
   };

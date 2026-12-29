@@ -1,22 +1,36 @@
 import { useState } from 'react';
 import type { CriteriaValue, FieldKind } from '@shiplean/core/api/persisted';
+import { parseTokens } from '@shiplean/core/tokens';
+import { tokensText } from '../components/estimate/tokensText';
 import { criteriaTestIds } from '../features/criteria/testIds';
 
 type Element = string | number | null;
 
-function toElements(text: string, kind: FieldKind): Element[] {
+// A comma between two digits belongs to the number of tokens: it groups thousands (12,400), or C4 refuses it (1,5k).
+const TOKEN_SEPARATOR = /(?<!\d),|,(?!\d)/;
+
+/** One typed element: a number when the text is one for this kind, else the text, which the clause check refuses. */
+function toElement(part: string, kind: FieldKind): Element {
+  if (kind === 'tokens') {
+    const parsed = parseTokens(part);
+    return parsed.ok ? parsed.value : part;
+  }
   const numeric = kind === 'number' || kind === 'points';
+  return numeric && !Number.isNaN(Number(part)) ? Number(part) : part;
+}
+
+function toElements(text: string, kind: FieldKind): Element[] {
   return text
-    .split(',')
+    .split(kind === 'tokens' ? TOKEN_SEPARATOR : ',')
     .map((part) => part.trim())
     .filter((part) => part !== '')
-    .map((part) => (numeric && part !== '' && !Number.isNaN(Number(part)) ? Number(part) : part));
+    .map((part) => toElement(part, kind));
 }
 
 /**
  * The `in` list of a field with no fixed values, typed as comma-separated text. The text is a local draft, committed on blur so a
  * trailing comma survives typing; it starts over whenever the committed list changes from outside (a removed clause, a reset).
- * Number and points lists commit numbers.
+ * Number, points and token lists commit numbers.
  */
 export function FreeListInput({
   kind,
@@ -31,7 +45,9 @@ export function FreeListInput({
   invalid: boolean;
   describedBy: string | undefined;
 }) {
-  const committed = value.join(', ');
+  const committed = value
+    .map((e) => (kind === 'tokens' && typeof e === 'number' ? tokensText(e) : e))
+    .join(', ');
   const [draft, setDraft] = useState(committed);
   const [seen, setSeen] = useState(committed);
   if (seen !== committed) {

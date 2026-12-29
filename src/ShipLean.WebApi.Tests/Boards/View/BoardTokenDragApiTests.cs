@@ -24,12 +24,12 @@ public class BoardTokenDragApiTests : ApiFixture
         var story = await AddAsync(connection, "story", estimate: 60_000, column: "col-new");
         await connection.ExecuteAsync("UPDATE work_item SET priority = 1 WHERE id = @story", new { story });
 
-        await DragAsync(story, 1, "lane-none");
+        // A lane on the hidden estimate takes no drops, so nothing about the card changes.
+        await RefusedAsync(story, "lane-none", "be dropped into Unsized");
+        (await connection.ExecuteScalarAsync<int>("SELECT priority::int FROM work_item WHERE id = @story", new { story })).ShouldBe(1);
 
+        await DragAsync(story, 1, "lane-default");
         (await connection.ExecuteScalarAsync<int>("SELECT priority::int FROM work_item WHERE id = @story", new { story })).ShouldBe(2);
-        (await EstimateAsync(connection, story)).ShouldBe(60_000);
-
-        await DragAsync(story, 2, "lane-default");
         (await EstimateAsync(connection, story)).ShouldBe(60_000);
     }
 
@@ -82,6 +82,32 @@ public class BoardTokenDragApiTests : ApiFixture
 
         await DragAsync(story, 2, "lane-default");
         (await EstimateAsync(connection, story)).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Board_WhenProjectInTokens_ShouldTakeNoDropsInAPointsLane()
+    {
+        await using var connection = await TokenProjectAsync();
+        await SetLanesAsync(connection, FivePointLane, SixtyThousandLane);
+
+        var board = await Api.BoardAsync(SeedIds.Boards.ShipStories);
+
+        board.Lane("lane-5").AcceptsDrops.ShouldBeFalse();
+        board.Lane("lane-60k").AcceptsDrops.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Board_WhenProjectInPoints_ShouldTakeNoDropsInAnEstimateLane()
+    {
+        await using var connection = await ProjectAsync("points");
+        await SetLanesAsync(connection, FivePointLane, SixtyThousandLane,
+            """{"id":"lane-none","name":"Unsized","colour":null,"kind":"criteria","criteria":{"match":"all","clauses":[{"field":"estimateTokens","op":"isEmpty","value":null}]}}""");
+
+        var board = await Api.BoardAsync(SeedIds.Boards.ShipStories);
+
+        board.Lane("lane-60k").AcceptsDrops.ShouldBeFalse();
+        board.Lane("lane-none").AcceptsDrops.ShouldBeFalse();
+        board.Lane("lane-5").AcceptsDrops.ShouldBeTrue();
     }
 
     // The tests share a database, so each sets the board's lanes afresh: its own, then the default lane.
