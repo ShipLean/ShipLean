@@ -48,8 +48,11 @@ export function ListCell({
   }
 }
 
-/** The padlock and the ring of a locked row. Rows are dense: the chip's words are its name and its tooltip. */
-export function RowLock({ lock }: { lock: StateLockDto }) {
+/**
+ * The padlock and the ring of a locked row. Rows are dense: the chip's words are its name and its tooltip. A table's
+ * State column draws the two closer together.
+ */
+export function RowLock({ lock, dense = false }: { lock: StateLockDto; dense?: boolean }) {
   const words = stateLockChipText(lock);
   return (
     <span
@@ -57,7 +60,7 @@ export function RowLock({ lock }: { lock: StateLockDto }) {
       role="img"
       aria-label={words}
       title={words}
-      className="inline-flex flex-none items-center gap-2"
+      className={`inline-flex flex-none items-center ${dense ? 'gap-1' : 'gap-2'}`}
     >
       <StateLockIcon lock={lock} />
       <span className="state-lock-ring" data-phase={lock.phase} />
@@ -66,8 +69,9 @@ export function RowLock({ lock }: { lock: StateLockDto }) {
 }
 
 /**
- * The state of a table row. A locked one must not widen the column: the line with the marks takes no part in sizing it
- * (contain), an unseen copy of the name before it does, and a name with no room left beside the marks is cut.
+ * The state of a table row. The column is never narrower than "Ready for test" beside the lock and ring, locked or not.
+ * A lock must not widen it: the line with the marks takes no part in sizing it (contain), an unseen copy of the name
+ * before it does, and a longer name with no room left beside the marks is cut.
  */
 export function StateCell({
   state,
@@ -77,14 +81,22 @@ export function StateCell({
   lock: StateLockDto | null | undefined;
 }) {
   const dot = <StateDot category={state.category} name={state.name} />;
-  if (!lock) return <span data-testid={ids.state}>{dot}</span>;
+  // 121px: the dot, "Ready for test", the lock, the ring and the 4px gaps between them.
+  const column = 'block min-w-[121px]';
+  if (!lock) {
+    return (
+      <span data-testid={ids.state} className={column}>
+        {dot}
+      </span>
+    );
+  }
   return (
     <span
       data-name={state.name}
       // The 13px are the dot and its gap.
-      className="block before:invisible before:block before:h-0 before:overflow-hidden before:pl-[13px] before:whitespace-nowrap before:content-[attr(data-name)]"
+      className={`${column} before:invisible before:block before:h-0 before:overflow-hidden before:pl-[13px] before:whitespace-nowrap before:content-[attr(data-name)]`}
     >
-      <span className="flex items-center gap-2 [contain:inline-size]">
+      <span className="flex items-center gap-1 [contain:inline-size]">
         <span
           data-testid={ids.state}
           title={state.name}
@@ -92,7 +104,7 @@ export function StateCell({
         >
           {dot}
         </span>
-        <RowLock lock={lock} />
+        <RowLock lock={lock} dense />
       </span>
     </span>
   );
