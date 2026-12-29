@@ -125,6 +125,26 @@ public class SprintDemoSchemaTests
         row.ShouldBe((false, "", true, 0, ""));
     }
 
+    [Test]
+    public async Task ReplacedVideo_WhenTheYouTubeIdRepeats_ShouldBeRejected()
+    {
+        await using var connection = await _database.OpenAsync();
+        var item = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("task").InsertAsync(connection);
+        var sprint = await InsertSprintAsync(connection);
+        await InsertReplacedAsync(connection, sprint, item, "replaced-once");
+
+        var ex = await Should.ThrowAsync<PostgresException>(async () => await InsertReplacedAsync(connection, sprint, item, "replaced-once"));
+
+        ex.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+    }
+
+    private static Task InsertReplacedAsync(NpgsqlConnection connection, Guid sprint, Guid item, string videoId)
+        => connection.ExecuteAsync(
+            """
+            INSERT INTO sprint_demo_replaced_video (id, sprint_id, work_item_id, youtube_video_id, youtube_state, published_at)
+            VALUES (gen_random_uuid(), @sprint, @item, @videoId, 'published', now())
+            """, new { sprint, item, videoId });
+
     private static async Task<Guid> InsertSprintAsync(NpgsqlConnection connection)
     {
         var id = Guid.NewGuid();

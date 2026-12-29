@@ -11,6 +11,7 @@ public sealed class ItemVideoServices : IServiceModule
     {
         services.AddScoped<IItemVideos, ItemVideos>();
         services.AddScoped<IItemVideoUploads, ItemVideoUploads>();
+        services.AddScoped<IPublishedVideos, PublishedVideos>();
         services.AddHostedService<ItemVideoYouTubePublisher>();
     }
 }
