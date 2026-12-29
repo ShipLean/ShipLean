@@ -20,7 +20,8 @@ public interface IYouTubeClient
     Task DeleteAsync(string accessToken, string videoId, CancellationToken cancellationToken);
 
     // Changes who can watch the video and nothing else about it. Returns what YouTube says when the video is read again,
-    // which is not always what was asked for. Missing when YouTube has no such video.
+    // which is not always what was asked for. Missing when YouTube has no such video to change. When reading it back fails,
+    // the failure is not Missing, even if the video has just gone, and the change may already have been made.
     Task<YouTubeVisibility> SetPrivacyAsync(string accessToken, string videoId, YouTubeVisibility visibility, CancellationToken cancellationToken);
 
     // thumbnails.set: a PNG or JPEG of at most 2 MB. YouTube refuses it (Rejected) when the channel can't use custom thumbnails yet.
