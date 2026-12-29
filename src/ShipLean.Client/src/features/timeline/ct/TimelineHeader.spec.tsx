@@ -33,6 +33,13 @@ test('TimelineHeader_Finished_ShouldShowCaptionAndFourKpis', async ({ mount, pag
   await expect(kpis.nth(3)).toContainText('1 asked for changes');
 });
 
+test('TimelineHeader_ShouldSayWhereTheTimeWentWithoutEmptyParts', async ({ mount, page }) => {
+  await mount(<TimelineHeader view={FINISHED_TIMELINE} projectKey="SHIP" />);
+  await expect(page.getByTestId(ids.kpiSplit)).toHaveText(
+    'Building 8.5 days · Between tasks 6.8 days · Left open 18.1 h',
+  );
+});
+
 test('TimelineHeader_Running_ShouldShowCaptionAndFourKpis', async ({ mount, page }) => {
   await mount(<TimelineHeader view={RUNNING_TIMELINE} projectKey="SHIP" />);
   await expect(page.getByTestId(ids.headerCaption)).toHaveText(

@@ -81,7 +81,25 @@
   "execution": {
     "start": "2026-09-22T10:00:00+00:00",
     "end": null,
-    "calendarDays": 32.2
+    "calendarDays": 32.2,
+    "split": {
+      "building": {
+        "hours": 154.5,
+        "label": "6.4 days"
+      },
+      "waitingForMerge": {
+        "hours": 0,
+        "label": "0 min"
+      },
+      "betweenTasks": {
+        "hours": 617.5,
+        "label": "25.7 days"
+      },
+      "leftOpen": {
+        "hours": 0,
+        "label": "0 min"
+      }
+    }
   },
   "scale": {
     "start": "2026-09-22T00:00:00+00:00",

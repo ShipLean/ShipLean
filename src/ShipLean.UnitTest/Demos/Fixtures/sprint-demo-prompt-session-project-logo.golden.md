@@ -34,7 +34,8 @@ Demo outcomes, not tickets. Stories are how the work was split, not what the vie
 
 Time first, then volume. People watching care most about how long it took and what held it up.
 
-- From `plan.timing.execution` and `plan.timing.waves`: how long the Feature took end to end, and how long each wave took, as a simple timeline slide (one bar per wave, drawn in HTML from those numbers, labelled with its duration). Then the counts (stories, tasks, review rounds, pull requests) in one line.
+- From `plan.timing.execution` and `plan.timing.waves`: how long the Feature took end to end, and how long each wave took, as a simple timeline slide (one bar per wave, drawn in HTML from those numbers, labelled with its duration). A wave whose `durationLabel` is "still open" has no length: write "still open" beside its name, with no bar. Then the counts (stories, tasks, review rounds, pull requests) in one line.
+- From `plan.timing.execution.split`, when it is there: say where the time went, as building, waiting for merge, between tasks and left open after the work was done, each with its `label`. Leave out a part of 0 hours. Left open is time after the work, so never call it building time.
 - **Point out the biggest delays**: from `plan.timing.longestWaits` and `plan.timing.longestBlocked`, the one to three longest waits or blocks, what waited on what, and for how long. Highlight them on the timeline.
 - **What came out of them**: retro points or `actionItems` about those delays, and what we'd change. If none was recorded, say so.
 - Without `plan.timing`, say the plan recorded no times and give the counts.
