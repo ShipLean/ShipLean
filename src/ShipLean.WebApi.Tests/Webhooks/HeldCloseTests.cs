@@ -354,6 +354,52 @@ public class HeldCloseTests : WebhookApiTest
     }
 
     [Test]
+    public async Task Settle_WhenTheDoneStateIsReplacedBeforeTheWrite_ShouldCloseToTheNewOne()
+    {
+        var work = await ArrangeAsync();
+        var session = await ClaimAndStartAsync(work);
+        await MergeAsync(work.PullRequest);
+        var done = Guid.NewGuid();
+        var replace = Once(async () =>
+        {
+            await using var database = await OpenDatabaseAsync();
+            await database.ExecuteAsync(
+                """
+                UPDATE state SET archived_at = now() WHERE id = @closed;
+                INSERT INTO state (id, project_id, type, name, category, sort_order) VALUES (@done, @projectId, 'story', 'Done', 'completed', 9);
+                """,
+                new { closed = work.Arranged.Project.State(WorkItemTypeId.Story, "Closed"), done, projectId = work.Arranged.Project.Id });
+        });
+        _gaps.BeforePatch = _ => replace();
+
+        await RespondAsync(work, session, "Done.");
+
+        (await GetAsync(work.ItemId)).State.Name.ShouldBe("Done");
+        (await RunAsync(work.ItemId)).EndReason.ShouldBe("closed");
+        Finished().ShouldBe(["closed"]);
+    }
+
+    [Test]
+    public async Task Settle_WhenAPullRequestIsReopenedBeforeTheWrite_ShouldNotClose()
+    {
+        var work = await ArrangeAsync();
+        var second = Interlocked.Increment(ref _pullRequests);
+        await LinkAsync(work.ItemId, WebhookDelivery.GithubUrl(second));
+        var session = await ClaimAndStartAsync(work);
+        await DeliverAsync(WebhookDelivery.Github(GithubSecret, "closed", second, "Second half", Next(), state: "closed"));
+        await MergeAsync(work.PullRequest);
+        var reopen = Once(() => DeliverAsync(WebhookDelivery.Github(GithubSecret, "reopened", second, "Second half", Next())));
+        _gaps.BeforePatch = _ => reopen();
+
+        await RespondAsync(work, session, "Done.");
+
+        (await GetAsync(work.ItemId)).State.Name.ShouldBe("Active");
+        (await ClosesAsync(work.ItemId)).ShouldBe(0);
+        (await RunAsync(work.ItemId)).EndReason.ShouldBe("stayed");
+        Finished().ShouldBe(["stayed"]);
+    }
+
+    [Test]
     public async Task Session_WhenItWritesAfterItsRunEnded_ShouldNotSettleAgain()
     {
         var work = await ArrangeAsync();
