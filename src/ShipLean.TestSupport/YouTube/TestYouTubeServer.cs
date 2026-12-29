@@ -9,7 +9,7 @@ using ShipLean.Contracts.Demos;
 namespace ShipLean.TestSupport.YouTube;
 
 // A stand-in for Google's OAuth and YouTube Data API v3 on Kestrel at http://127.0.0.1:<free port>: token, revoke, channels,
-// the resumable upload, videos.list, videos.delete, thumbnails.set and playlistItems.insert. Point GoogleYouTubeClient at it with services.Configure<YouTubeEndpoints>
+// the resumable upload, videos.list, videos.update, videos.delete, thumbnails.set and playlistItems.insert. Point GoogleYouTubeClient at it with services.Configure<YouTubeEndpoints>
 // (Authorization, Token, Revoke, Api, Upload), and dispose it at teardown. It answers the request shapes in Google's
 // documentation as the client under test was written to read them; it does not prove Google behaves the same.
 public sealed class TestYouTubeServer : IAsyncDisposable
@@ -29,7 +29,7 @@ public sealed class TestYouTubeServer : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly ConcurrentQueue<TestYouTubeCall> _calls = new();
     private readonly ConcurrentDictionary<string, bool> _refreshTokens = new();
-    private readonly ConcurrentDictionary<string, string> _videos = new();
+    private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, JsonElement>> _videos = new();
     private readonly ConcurrentDictionary<string, string> _sessions = new();
     private int _sequence;
     private long _uploadedBytes;
@@ -51,7 +51,7 @@ public sealed class TestYouTubeServer : IAsyncDisposable
 
     public string Upload => $"{BaseUrl}/upload/youtube/v3";
 
-    // Every later upload gets this visibility, whatever the request said.
+    // Every later upload and videos.update gets this visibility, whatever the request said.
     public YouTubeVisibility? ForcedVisibility { get; set; }
 
     // Every later upload start answers 403 quotaExceeded.
@@ -84,6 +84,12 @@ public sealed class TestYouTubeServer : IAsyncDisposable
     // The playlist the channel has; playlistItems.insert answers 404 playlistNotFound for any other id.
     public const string Playlist = "PLtest-playlist";
 
+    // videos.list leaves the status out even when asked for it.
+    public bool OmitVideoStatus { get; set; }
+
+    // videos.update and videos.delete answer this status and reason instead of doing anything.
+    public (int Status, string Reason)? ChangeRefusal { get; set; }
+
     // The upload start answers a Location at this address instead of its own session address.
     public string? SessionLocationOverride { get; set; }
 
@@ -105,6 +111,13 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         return self;
     }
 
+    // The video's whole status as YouTube holds it, containsSyntheticMedia included, which videos.list never gives.
+    public IReadOnlyDictionary<string, JsonElement> StatusOf(string videoId) => _videos[videoId];
+
+    // Sets one field of a video's status, as something done outside ShipLean would.
+    public void SetStatus(string videoId, string name, object value) =>
+        _videos[videoId] = new Dictionary<string, JsonElement>(_videos[videoId]) { [name] = JsonSerializer.SerializeToElement(value) };
+
     public ValueTask DisposeAsync() => _app.DisposeAsync();
 
     private void Map(WebApplication app)
@@ -115,6 +128,7 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         app.MapPost("/upload/youtube/v3/videos", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, StartUploadAsync));
         app.MapPut("/upload/youtube/v3/videos", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, PutUploadAsync));
         app.MapGet("/youtube/v3/videos", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, ListVideoAsync));
+        app.MapPut("/youtube/v3/videos", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, UpdateVideoAsync));
         app.MapDelete("/youtube/v3/videos", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, DeleteVideoAsync));
         app.MapPost("/upload/youtube/v3/thumbnails/set", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, SetThumbnailAsync));
         app.MapPost("/youtube/v3/playlistItems", async (HttpRequest request, HttpResponse response, CancellationToken ct) => await Record(request, response, ct, InsertPlaylistItemAsync));
@@ -306,7 +320,16 @@ public sealed class TestYouTubeServer : IAsyncDisposable
 
         var videoId = $"video-{Interlocked.Increment(ref _sequence)}";
         var privacy = ForcedVisibility?.ToString().ToLowerInvariant() ?? requested;
-        _videos[videoId] = privacy;
+        _videos[videoId] = JsonSerializer.SerializeToElement(new
+        {
+            uploadStatus = "processed",
+            privacyStatus = privacy,
+            license = "creativeCommon",
+            embeddable = true,
+            publicStatsViewable = true,
+            madeForKids = false,
+            selfDeclaredMadeForKids = false,
+        }).EnumerateObject().ToDictionary(field => field.Name, field => field.Value);
         await Json(response, ct, 201, new { id = videoId, status = new { privacyStatus = privacy } });
         return (null, total, reads, largest);
     }
@@ -321,12 +344,12 @@ public sealed class TestYouTubeServer : IAsyncDisposable
 
         var id = request.Query["id"].ToString();
         var items = new List<Dictionary<string, object>>();
-        if (_videos.TryGetValue(id, out var privacy))
+        if (_videos.TryGetValue(id, out var status))
         {
             var item = new Dictionary<string, object> { ["id"] = id };
-            if (Parts(request).Contains("status"))
+            if (Parts(request).Contains("status") && !OmitVideoStatus)
             {
-                item["status"] = new { privacyStatus = privacy };
+                item["status"] = Answered(status);
             }
 
             items.Add(item);
@@ -343,7 +366,11 @@ public sealed class TestYouTubeServer : IAsyncDisposable
             return (null, 0, 0, 0);
         }
 
-        if (_videos.TryRemove(request.Query["id"].ToString(), out _))
+        if (ChangeRefusal is { } refusal)
+        {
+            await ApiError(response, ct, refusal.Status, refusal.Reason, "The video could not be deleted.");
+        }
+        else if (_videos.TryRemove(request.Query["id"].ToString(), out _))
         {
             response.StatusCode = 204;
         }
@@ -353,6 +380,71 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         }
 
         return (null, 0, 0, 0);
+    }
+
+    private static Dictionary<string, JsonElement> Answered(IReadOnlyDictionary<string, JsonElement> status) =>
+        status.Where(field => field.Key != "containsSyntheticMedia").ToDictionary(field => field.Key, field => field.Value);
+
+    // videos.update with part=status: {"id":…,"status":{…}}. embeddable, publicStatsViewable and license go back to their
+    // defaults when left out. selfDeclaredMadeForKids and containsSyntheticMedia keep their value, as the read-only fields do.
+    private async Task<(string?, long, int, long)> UpdateVideoAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
+    {
+        using var reader = new StreamReader(request.Body);
+        var body = await reader.ReadToEndAsync(ct);
+        if (await RefusedAsync(request, response, ct, "part"))
+        {
+            return (body, 0, 0, 0);
+        }
+
+        if (!Parts(request).SequenceEqual(["status"]))
+        {
+            await ApiError(response, ct, 400, "unexpectedPart", "This stub updates only part=status.");
+            return (body, 0, 0, 0);
+        }
+
+        var video = JsonDocument.Parse(body).RootElement.Clone();
+        if (!video.TryGetProperty("id", out var id) || !video.TryGetProperty("status", out var sent))
+        {
+            await ApiError(response, ct, 400, "required", "Required: id and status.");
+            return (body, 0, 0, 0);
+        }
+
+        if (ChangeRefusal is { } refusal)
+        {
+            await ApiError(response, ct, refusal.Status, refusal.Reason, "The video could not be updated.");
+        }
+        else if (!_videos.TryGetValue(id.GetString()!, out var current))
+        {
+            await ApiError(response, ct, 404, "videoNotFound", "The video could not be found.");
+        }
+        else
+        {
+            var updated = Replaced(current, sent);
+            _videos[id.GetString()!] = updated;
+            await Json(response, ct, 200, new { id = id.GetString(), status = Answered(updated) });
+        }
+
+        return (body, 0, 0, 0);
+    }
+
+    private Dictionary<string, JsonElement> Replaced(IReadOnlyDictionary<string, JsonElement> current, JsonElement sent)
+    {
+        var updated = new Dictionary<string, JsonElement>(current);
+        updated["embeddable"] = JsonSerializer.SerializeToElement(false);
+        updated["publicStatsViewable"] = JsonSerializer.SerializeToElement(false);
+        updated["license"] = JsonSerializer.SerializeToElement("youtube");
+        updated.Remove("publishAt");
+        foreach (var field in sent.EnumerateObject())
+        {
+            updated[field.Name] = field.Value;
+        }
+
+        if (ForcedVisibility is { } forced)
+        {
+            updated["privacyStatus"] = JsonSerializer.SerializeToElement(forced.ToString().ToLowerInvariant());
+        }
+
+        return updated;
     }
 
     // thumbnails.set: the image is the whole body (uploadType=media), a PNG or JPEG.
