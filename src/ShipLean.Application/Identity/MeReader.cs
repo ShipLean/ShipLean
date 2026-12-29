@@ -48,10 +48,15 @@ public sealed class MeReader(
     private async Task<MeDto> ReadAsync(Guid userId, bool useRequestZone, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var row = await connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition(
-            Sql, new { id = userId, now }, cancellationToken: cancellationToken))
-            ?? throw ApiException.Unauthorized("Sign in to continue.");
+        Row row;
+
+        // The connection is returned to the pool before ITourState opens its own.
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
+        {
+            row = await connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition(
+                Sql, new { id = userId, now }, cancellationToken: cancellationToken))
+                ?? throw ApiException.Unauthorized("Sign in to continue.");
+        }
         var (zoneId, zoneLabel) = useRequestZone && viewerZone.Id is { } requestZone
             ? (requestZone, DisplayDate.ZoneLabel(viewerZone.Zone, now))
             : ZoneFields(row.TimeZone, now);
