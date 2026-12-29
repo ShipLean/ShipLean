@@ -15,6 +15,7 @@ public static class CriteriaTestIds
     public const string Remove = "criteria-remove";
     public const string Add = "criteria-add";
     public const string Error = "criteria-error";
+    public const string HiddenNote = "criteria-hidden-note";
     public const string DocumentError = "criteria-document-error";
     public const string Chips = "criteria-chips";
 }

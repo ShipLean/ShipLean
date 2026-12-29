@@ -51,6 +51,17 @@ public sealed class EstimateLaneWritesTests
         LaneWrites.CanDropInto(One(FieldIds.Points, CriteriaOp.IsEmpty, null), EstimateUnit.Tokens).ShouldBeFalse();
     }
 
+    // One clause on the unit the project doesn't use is enough to refuse, whatever the others are.
+    [TestCase(EstimateUnit.Points, true)]
+    [TestCase(EstimateUnit.Tokens, false)]
+    public void Drop_WhenOneClauseOfTheLaneIsPoints_ShouldOnlyAcceptItInAPointsProject(EstimateUnit unit, bool accepted)
+    {
+        var lane = new CriteriaJson(CriteriaMatch.All, [.. One(FieldIds.Priority, CriteriaOp.Equal, 1).Clauses, .. One(FieldIds.Points, CriteriaOp.Equal, 3).Clauses]);
+
+        LaneWrites.CanDropInto(lane, unit).ShouldBe(accepted);
+        LaneWrites.SetsHiddenEstimate(lane, unit).ShouldBe(!accepted);
+    }
+
     [TestCase(999_000_000_000_000, true)]
     [TestCase(999_000_000_000_001, false)]
     public void Validate_WhenEstimateIsAtTheLimit_ShouldAcceptNoMore(long tokens, bool valid)
