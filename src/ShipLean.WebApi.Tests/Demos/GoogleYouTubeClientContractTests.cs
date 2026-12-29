@@ -167,6 +167,9 @@ public class GoogleYouTubeClientContractTests : YouTubeClientContract
         var client = Create();
         var id = await client.UploadAsync(
             "the-access-token", new YouTubeUpload("My title", "", YouTubeVisibility.Unlisted, "video/mp4"), new MemoryStream(new byte[16]), 16, CancellationToken.None);
+        // Neither is the value an upload starts with, so a client that sends its own value for one is caught.
+        _server.SetStatus(id, "selfDeclaredMadeForKids", true);
+        _server.SetStatus(id, "containsSyntheticMedia", true);
         var before = _server.StatusOf(id);
 
         await client.SetPrivacyAsync("the-access-token", id, YouTubeVisibility.Private, CancellationToken.None);
@@ -176,6 +179,8 @@ public class GoogleYouTubeClientContractTests : YouTubeClientContract
         after["embeddable"].GetBoolean().ShouldBeTrue();
         after["publicStatsViewable"].GetBoolean().ShouldBeTrue();
         after["license"].GetString().ShouldBe("creativeCommon");
+        after["selfDeclaredMadeForKids"].GetBoolean().ShouldBeTrue();
+        after["containsSyntheticMedia"].GetBoolean().ShouldBeTrue();
         after.Keys.ShouldBe(before.Keys, ignoreOrder: true);
         after.Where(field => field.Key != "privacyStatus").ShouldAllBe(field => field.Value.GetRawText() == before[field.Key].GetRawText());
     }
@@ -199,7 +204,7 @@ public class GoogleYouTubeClientContractTests : YouTubeClientContract
         body.EnumerateObject().Select(p => p.Name).ShouldBe(["id", "status"]);
         body.GetProperty("id").GetString().ShouldBe(id);
         body.GetProperty("status").EnumerateObject().Select(p => p.Name).ShouldBe(
-            ["privacyStatus", "license", "embeddable", "publicStatsViewable", "selfDeclaredMadeForKids", "containsSyntheticMedia"], ignoreOrder: true);
+            ["privacyStatus", "license", "embeddable", "publicStatsViewable", "selfDeclaredMadeForKids"], ignoreOrder: true);
     }
 
     [Test]
@@ -231,14 +236,26 @@ public class GoogleYouTubeClientContractTests : YouTubeClientContract
         _server.Calls.ShouldNotContain(c => c.Method == "PUT" && c.Path == "/youtube/v3/videos");
     }
 
-    [TestCase(403, "forbidden")]
-    [TestCase(404, "notFound")]
-    public async Task Delete_WhenForbidden_ShouldBeRejectedNotMissing(int status, string reason)
+    [Test]
+    public async Task Delete_WhenForbidden_ShouldBeRejectedNotMissing()
     {
         var client = Create();
         var id = await client.UploadAsync(
             "the-access-token", new YouTubeUpload("My title", "", YouTubeVisibility.Unlisted, "video/mp4"), new MemoryStream(new byte[16]), 16, CancellationToken.None);
-        _server.ChangeRefusal = (status, reason);
+        _server.ChangeRefusal = (403, "forbidden");
+
+        var failure = await Should.ThrowAsync<YouTubeFailureException>(() => client.DeleteAsync("the-access-token", id, CancellationToken.None));
+
+        failure.Kind.ShouldBe(YouTubeFailureKind.Rejected);
+    }
+
+    [Test]
+    public async Task Delete_WhenAnother404_ShouldBeRejectedNotMissing()
+    {
+        var client = Create();
+        var id = await client.UploadAsync(
+            "the-access-token", new YouTubeUpload("My title", "", YouTubeVisibility.Unlisted, "video/mp4"), new MemoryStream(new byte[16]), 16, CancellationToken.None);
+        _server.ChangeRefusal = (404, "notFound");
 
         var failure = await Should.ThrowAsync<YouTubeFailureException>(() => client.DeleteAsync("the-access-token", id, CancellationToken.None));
 

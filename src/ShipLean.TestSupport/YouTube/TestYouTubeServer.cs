@@ -111,7 +111,7 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         return self;
     }
 
-    // The video's whole status, as videos.list gives it with part=status.
+    // The video's whole status as YouTube holds it, containsSyntheticMedia included, which videos.list never gives.
     public IReadOnlyDictionary<string, JsonElement> StatusOf(string videoId) => _videos[videoId];
 
     // Sets one field of a video's status, as something done outside ShipLean would.
@@ -329,7 +329,6 @@ public sealed class TestYouTubeServer : IAsyncDisposable
             publicStatsViewable = true,
             madeForKids = false,
             selfDeclaredMadeForKids = false,
-            containsSyntheticMedia = false,
         }).EnumerateObject().ToDictionary(field => field.Name, field => field.Value);
         await Json(response, ct, 201, new { id = videoId, status = new { privacyStatus = privacy } });
         return (null, total, reads, largest);
@@ -350,7 +349,7 @@ public sealed class TestYouTubeServer : IAsyncDisposable
             var item = new Dictionary<string, object> { ["id"] = id };
             if (Parts(request).Contains("status") && !OmitVideoStatus)
             {
-                item["status"] = status;
+                item["status"] = Answered(status);
             }
 
             items.Add(item);
@@ -383,8 +382,11 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         return (null, 0, 0, 0);
     }
 
-    // videos.update with part=status: {"id":…,"status":{…}}. It replaces the part: a writable field left out goes back to
-    // its default or is dropped. The read-only fields stay as they were.
+    private static Dictionary<string, JsonElement> Answered(IReadOnlyDictionary<string, JsonElement> status) =>
+        status.Where(field => field.Key != "containsSyntheticMedia").ToDictionary(field => field.Key, field => field.Value);
+
+    // videos.update with part=status: {"id":…,"status":{…}}. embeddable, publicStatsViewable and license go back to their
+    // defaults when left out. selfDeclaredMadeForKids and containsSyntheticMedia keep their value, as the read-only fields do.
     private async Task<(string?, long, int, long)> UpdateVideoAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
     {
         using var reader = new StreamReader(request.Body);
@@ -419,7 +421,7 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         {
             var updated = Replaced(current, sent);
             _videos[id.GetString()!] = updated;
-            await Json(response, ct, 200, new { id = id.GetString(), status = updated });
+            await Json(response, ct, 200, new { id = id.GetString(), status = Answered(updated) });
         }
 
         return (body, 0, 0, 0);
@@ -431,8 +433,6 @@ public sealed class TestYouTubeServer : IAsyncDisposable
         updated["embeddable"] = JsonSerializer.SerializeToElement(false);
         updated["publicStatsViewable"] = JsonSerializer.SerializeToElement(false);
         updated["license"] = JsonSerializer.SerializeToElement("youtube");
-        updated.Remove("selfDeclaredMadeForKids");
-        updated.Remove("containsSyntheticMedia");
         updated.Remove("publishAt");
         foreach (var field in sent.EnumerateObject())
         {
