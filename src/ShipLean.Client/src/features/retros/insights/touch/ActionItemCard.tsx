@@ -2,6 +2,7 @@ import type { RetroActionRowDto, RetroInsightsMode } from '@shiplean/core/api/re
 import type { SprintDto } from '@shiplean/core/api/sprints';
 import { Avatar } from '../../../../components/Avatar';
 import { Chip } from '../../../../components/Chip';
+import { EstimateMark } from '../../../../components/estimate/EstimateMark';
 import { StateDot } from '../../../../components/StateDot';
 import { TypeIcon } from '../../../../components/TypeIcon';
 import { ItemLink } from '../../../itemPeek/ItemLink';
@@ -51,7 +52,13 @@ export function ActionItemCard({
         <StateDot category={action.state.category} name={action.state.name} />
         <span className="flex-1" />
         <span className="text-[length:var(--text-xs)] text-ink-muted tabular-nums">
-          {action.points === null ? '— pts' : `${action.points} pts`}
+          {row.tokens != null ? (
+            <EstimateMark tokens={row.tokens} type="action" />
+          ) : action.points === null ? (
+            '— pts'
+          ) : (
+            `${action.points} pts`
+          )}
         </span>
       </div>
       <ItemLink
