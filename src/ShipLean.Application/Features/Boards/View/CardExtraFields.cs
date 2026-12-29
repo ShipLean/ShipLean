@@ -8,11 +8,11 @@ using ShipLean.Core;
 namespace ShipLean.Application.Features.Boards.View;
 
 // The extra fields a board's settings ask a card to show, formatted by the server. Fields the card already draws (state, parent,
-// assignee, points, tags) are left out even when the settings list them, and so is a field that does not apply to the card's type.
+// assignee, points and its token estimate, tags) are left out even when the settings list them, and so is a field that does not apply to the card's type.
 [RegisterPerRequest]
 public sealed class CardExtraFields(TimeProvider clock, IViewerZone viewerZone)
 {
-    private static readonly string[] AlreadyDrawn = [FieldIds.State, FieldIds.Parent, FieldIds.Assignee, FieldIds.Points, FieldIds.Tags];
+    private static readonly string[] AlreadyDrawn = [FieldIds.State, FieldIds.Parent, FieldIds.Assignee, FieldIds.Points, FieldIds.EstimateTokens, FieldIds.Tags];
 
     public IReadOnlyList<CardFieldDto> For(BoardCardRow card, WorkItemTypeId type, IReadOnlyList<CardFieldSettingJson> settings)
     {

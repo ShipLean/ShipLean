@@ -7,6 +7,7 @@ using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Views;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 
 namespace ShipLean.Application.Features.Boards.View;
@@ -29,9 +30,8 @@ public sealed class BoardViewBuilder(
     {
         var settings = board.Settings;
         var columnIds = settings.Columns.Select(c => c.Id).ToHashSet();
-        var rows = (await reads.CardsAsync(board.ProjectId, BoardLevels.TypesOf(board.Level), null, cancellationToken))
-            .Where(r => columnIds.Contains(r.ColumnId!))
-            .ToList();
+        var (cards, inTokens) = await reads.EstimatedCardsAsync(board.ProjectId, BoardLevels.TypesOf(board.Level), null, cancellationToken);
+        var rows = cards.Where(r => columnIds.Contains(r.ColumnId!)).ToList();
         var epics = new EpicLookup(await reads.HierarchyAsync(board.ProjectId, cancellationToken));
         var layout = await layouts.BuildAsync(board, epics, cancellationToken);
         var rollups = (await tree.RollupsAsync(board.ProjectId, rows.Select(r => r.Id).ToList(), null, cancellationToken)).ToLookup(r => r.ParentId);
@@ -53,14 +53,15 @@ public sealed class BoardViewBuilder(
             board.ProjectId,
             board.Level,
             placed.Count(p => IsOpen(p.Row)),
-            OpenPoints(placed.Select(p => p.Row)),
+            inTokens ? 0m : OpenPoints(placed.Select(p => p.Row)),
             [.. settings.Columns.Select(c => Column(c, placed, states))],
-            [.. layout.Lanes.Select(l => Lane(l, settings.Columns, placed, lastColumn, older, BuildCard))],
+            [.. layout.Lanes.Select(l => Lane(l, settings.Columns, placed, lastColumn, older, inTokens, BuildCard))],
             settings.StyleRules,
             settings.CardFields,
             settings.Annotations,
             tags.Tags,
-            tags.UntaggedCount);
+            tags.UntaggedCount,
+            inTokens ? OpenTokens(placed.Select(p => p.Row)) : null);
     }
 
     private BoardColumnDto Column(BoardColumnJson column, List<PlacedCard> placed, Dictionary<Guid, BoardStateRow> states)
@@ -83,7 +84,7 @@ public sealed class BoardViewBuilder(
             [.. column.StateMappings.Where(m => states.ContainsKey(m.StateId)).Select(m => new ColumnStateDto(m.Type, State(states[m.StateId])))]);
     }
 
-    private static BoardLaneDto Lane(LaneDef lane, IReadOnlyList<BoardColumnJson> columns, List<PlacedCard> placed, string lastColumn, IReadOnlyList<string> older, Func<PlacedCard, CardDto> buildCard)
+    private static BoardLaneDto Lane(LaneDef lane, IReadOnlyList<BoardColumnJson> columns, List<PlacedCard> placed, string lastColumn, IReadOnlyList<string> older, bool inTokens, Func<PlacedCard, CardDto> buildCard)
     {
         var inLane = placed.Where(p => p.LaneId == lane.Id && p.Visible).ToList();
         var cells = new List<BoardCellDto>();
@@ -96,7 +97,8 @@ public sealed class BoardViewBuilder(
             }
         }
 
-        return new BoardLaneDto(lane.Id, lane.Name, lane.Colour, lane.Kind, lane.CriteriaText, lane.Epic, lane.AcceptsDrops, inLane.Count, OpenPoints(inLane.Select(p => p.Row)), cells);
+        return new BoardLaneDto(lane.Id, lane.Name, lane.Colour, lane.Kind, lane.CriteriaText, lane.Epic, lane.AcceptsDrops, inLane.Count,
+            inTokens ? 0m : OpenPoints(inLane.Select(p => p.Row)), cells, inTokens ? OpenTokens(inLane.Select(p => p.Row)) : null);
     }
 
     // The most recent cards (by when they last changed state) are built; the rest are only counted. "Show older" sends back the
@@ -120,7 +122,8 @@ public sealed class BoardViewBuilder(
         var type = Enum.Parse<WorkItemTypeId>(row.Type, ignoreCase: true);
         var aboveStories = board.Level != BoardLevel.Stories;
         var shown = below.Where(r => !aboveStories || r.Type != WorkItemTypeId.Task).OrderBy(r => r.Type).ToList();
-        var childPoints = aboveStories ? ChildPoints(below) : null;
+        var points = row.Tokens is null ? row.Points : null;
+        var childPoints = aboveStories && row.Tokens is null ? ChildPoints(below) : null;
         var values = new CardFieldValues(row, epicId);
         return new CardDto(
             row.Id,
@@ -129,9 +132,9 @@ public sealed class BoardViewBuilder(
             row.Title,
             new StateRef(row.StateId, row.StateName, Enum.Parse<StateCategory>(row.StateCategory, ignoreCase: true)),
             row.AssigneeId is { } assignee ? new UserRef(assignee, row.AssigneeName!, row.AssigneeInitials!, row.AssigneeColour!, row.AssigneePhotoUrl) : null,
-            row.Points,
+            points,
             childPoints,
-            row.Points is { } points && childPoints is { } sum && sum > points * 1.25m,
+            points is { } own && childPoints is { } sum && sum > own * 1.25m,
             row.ParentId is { } parent ? new ParentRefDto(parent, row.ParentKey!, TypeRef(Enum.Parse<WorkItemTypeId>(row.ParentType!, ignoreCase: true)), row.ParentTitle!) : null,
             [.. row.TagNames.Select(t => new CardTagDto(t, board.Settings.TagColours.FirstOrDefault(c => string.Equals(c.Tag, t, StringComparison.OrdinalIgnoreCase))?.Colour))],
             [.. shown.Select(RollupCountDto.From)],
@@ -139,7 +142,8 @@ public sealed class BoardViewBuilder(
             board.Settings.StyleRules.FirstOrDefault(r => r.Enabled && evaluator.Matches(r.Criteria, values))?.Id,
             extraFields.For(row, type, board.Settings.CardFields),
             row.Revision,
-            type == WorkItemTypeId.Feature ? WorkItemFieldView.ParseHealth(row.Health) : null);
+            type == WorkItemTypeId.Feature ? WorkItemFieldView.ParseHealth(row.Health) : null,
+            row.Tokens);
     }
 
     // The points of every story-level item below the card, nested Features included; null when none of them has points.
@@ -156,6 +160,25 @@ public sealed class BoardViewBuilder(
     private static bool IsOpen(BoardCardRow row) => !string.Equals(row.StateCategory, "completed", StringComparison.OrdinalIgnoreCase);
 
     private static decimal OpenPoints(IEnumerable<BoardCardRow> rows) => rows.Where(IsOpen).Sum(r => r.Points ?? 0m);
+
+    // A group of items in a token project: what each shows and has left, added up.
+    public static TokenTotalDto Total(IEnumerable<TokenEstimateDto> items)
+    {
+        var all = items.ToList();
+        return new TokenTotalDto(all.Sum(Shown), all.Sum(t => t.Left), all.Sum(Missing));
+    }
+
+    public static long Shown(TokenEstimateDto tokens) => tokens.Own ?? tokens.ChildSum ?? 0;
+
+    // How much of an item in a group has no estimate: the items under it, or the item itself when nothing at all is there.
+    private static int Missing(TokenEstimateDto tokens) => tokens switch
+    {
+        { Own: not null } => 0,
+        { ChildSum: null, Unestimated: 0 } => 1,
+        _ => tokens.Unestimated,
+    };
+
+    private static TokenTotalDto OpenTokens(IEnumerable<BoardCardRow> rows) => Total(rows.Where(IsOpen).Select(r => r.Tokens!));
 
     private sealed record PlacedCard(BoardCardRow Row, Guid? EpicId, string LaneId, bool Visible);
 }

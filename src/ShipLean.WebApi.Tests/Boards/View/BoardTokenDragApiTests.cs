@@ -1,0 +1,99 @@
+using System.Net;
+using Dapper;
+using Npgsql;
+using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Fixtures;
+
+namespace ShipLean.WebApi.Tests.Boards.View;
+
+// Drags between estimate lanes, in both units. They change the board's lanes, so the class has a database of its own.
+[TestFixture]
+public class BoardTokenDragApiTests : ApiFixture
+{
+    [Test]
+    public async Task Drag_WhenProjectInPoints_ShouldKeepTheHiddenEstimate()
+    {
+        await using var connection = await ProjectAsync("points");
+        await SetLanesAsync(connection, """{"id":"lane-p1","name":"P1","colour":null,"kind":"criteria","criteria":{"match":"all","clauses":[{"field":"priority","op":"=","value":1}]}}""",
+            """{"id":"lane-none","name":"Unsized","colour":null,"kind":"criteria","criteria":{"match":"all","clauses":[{"field":"estimateTokens","op":"isEmpty","value":null}]}}""");
+        var story = await AddAsync(connection, "story", estimate: 60_000, column: "col-new");
+        await connection.ExecuteAsync("UPDATE work_item SET priority = 1 WHERE id = @story", new { story });
+
+        await DragAsync(story, 1, "lane-none");
+
+        (await connection.ExecuteScalarAsync<int>("SELECT priority::int FROM work_item WHERE id = @story", new { story })).ShouldBe(2);
+        (await EstimateAsync(connection, story)).ShouldBe(60_000);
+    }
+
+    [Test]
+    public async Task Drag_WhenProjectInTokens_ShouldWriteAndClearTheEstimateOfTheLane()
+    {
+        await using var connection = await TokenProjectAsync();
+        await SetLanesAsync(connection, """{"id":"lane-60k","name":"60k","colour":null,"kind":"criteria","criteria":{"match":"all","clauses":[{"field":"estimateTokens","op":"=","value":60000}]}}""");
+        var story = await AddAsync(connection, "story", column: "col-new");
+
+        await DragAsync(story, 1, "lane-60k");
+        (await EstimateAsync(connection, story)).ShouldBe(60_000);
+
+        await DragAsync(story, 2, "lane-default");
+        (await EstimateAsync(connection, story)).ShouldBeNull();
+    }
+
+    // The tests share a database, so each sets the board's lanes afresh: its own, then the default lane.
+    private static Task<int> SetLanesAsync(NpgsqlConnection connection, params string[] lanes)
+    {
+        const string rest = """{"id":"lane-default","name":"Default lane","colour":null,"kind":"default","criteria":null}""";
+        return connection.ExecuteAsync(
+            "UPDATE board SET settings = jsonb_set(settings, '{swimlanes}', @lanes::jsonb) WHERE id = @id",
+            new { lanes = $"[{string.Join(',', lanes.Append(rest))}]", id = SeedIds.Boards.ShipStories });
+    }
+
+    private static Task<long?> EstimateAsync(NpgsqlConnection connection, Guid id)
+        => connection.ExecuteScalarAsync<long?>("SELECT estimate_tokens FROM work_item WHERE id = @id", new { id });
+
+    private async Task DragAsync(Guid itemId, int revision, string laneId)
+    {
+        using var response = await Api.PostJsonAsync(
+            $"api/boards/{SeedIds.Boards.ShipStories}/moves", new { itemId, expectedRevision = revision, columnId = "col-new", done = false, laneId });
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    private Task<NpgsqlConnection> TokenProjectAsync() => ProjectAsync("tokens");
+
+    private async Task<NpgsqlConnection> ProjectAsync(string unit)
+    {
+        var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE project SET estimate_unit = @unit WHERE id = @id", new { unit, id = SeedIds.Projects.Ship });
+        return connection;
+    }
+
+    private static async Task<Guid> AddAsync(
+        NpgsqlConnection connection, string type, Guid? parent = null, long? estimate = null, string? state = null, string? column = null, string? tag = null)
+    {
+        var builder = new WorkItemBuilder(SeedIds.Projects.Ship).WithType(type);
+        if (parent is { } parentId)
+        {
+            builder.WithParent(parentId);
+        }
+
+        if (state is not null)
+        {
+            builder.WithStateNamed(state);
+        }
+
+        if (column is not null)
+        {
+            builder.WithBoardPosition(column);
+        }
+
+        if (tag is not null)
+        {
+            builder.WithTags(tag);
+        }
+
+        var id = await builder.InsertAsync(connection);
+        await connection.ExecuteAsync("UPDATE work_item SET estimate_tokens = @estimate WHERE id = @id", new { estimate, id });
+        return id;
+    }
+}

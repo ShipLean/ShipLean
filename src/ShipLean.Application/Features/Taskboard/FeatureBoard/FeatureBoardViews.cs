@@ -1,12 +1,14 @@
 using Agoda.IoC.Core;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Boards.View;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Screens;
 using ShipLean.Contracts.Views;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 
 namespace ShipLean.Application.Features.Taskboard.FeatureBoard;
@@ -39,7 +41,7 @@ public sealed class FeatureBoardViews(
         var taskRows = await tasks.ForParentsAsync(projectId, storyIds, null, cancellationToken);
         var rollups = await tree.RollupsAsync(projectId, storyIds, null, cancellationToken);
         var waiting = await needsYou.ForItemsAsync(currentUser.Id, storyIds, cancellationToken);
-        var byId = await cards.BuildAsync([.. parents, .. taskRows], rollups, board.Settings, cancellationToken);
+        var byId = await cards.BuildAsync([root, .. parents, .. taskRows], rollups, board.Settings, cancellationToken);
 
         var states = TaskboardGrid.TaskStates(board);
         var taskCards = taskRows.Select(row => byId[row.Id]).ToList();
@@ -53,14 +55,15 @@ public sealed class FeatureBoardViews(
 
         var rowsBySection = rows.ToLookup(r => r.FeatureId);
         return new FeatureBoardViewDto(
-            root.Id, board.Id, await HeaderAsync(projectId, root, layout.Count - 1, rows, taskCards, cancellationToken),
-            TaskboardGrid.Columns(states, taskCards), [.. layout.Select(s => Section(s, rowsBySection[s.Id]))], rows,
+            root.Id, board.Id, await HeaderAsync(projectId, root, layout.Count - 1, rows, taskCards, byId[root.Id].Tokens, cancellationToken),
+            TaskboardGrid.Columns(states, taskCards), [.. layout.Select(s => Section(s, rowsBySection[s.Id], byId[root.Id].Tokens is not null))], rows,
             TaskboardGrid.PeopleRows(TaskboardGrid.InRowOrder(taskCards, storyIds), states), TaskboardGrid.ParentStates(board),
             board.Settings.StyleRules, board.Settings.CardFields, board.Settings.Annotations);
     }
 
     private async Task<FeatureBoardHeaderDto> HeaderAsync(
-        Guid projectId, StackRowDto root, int featuresUnder, List<FeatureBoardRowDto> rows, List<CardDto> taskCards, CancellationToken cancellationToken)
+        Guid projectId, StackRowDto root, int featuresUnder, List<FeatureBoardRowDto> rows, List<CardDto> taskCards, TokenEstimateDto? tokens,
+        CancellationToken cancellationToken)
     {
         var parents = rows.Select(r => r.Parent).ToList();
         var sprints = rows.Select(r => r.Sprint).OfType<SprintRef>().DistinctBy(s => s.Id).ToList();
@@ -72,14 +75,23 @@ public sealed class FeatureBoardViews(
         return new FeatureBoardHeaderDto(
             root.Id, root.Key, root.Title, root.State, featuresUnder, storiesClosed, parents.Count, pointsClosed, pointsTotal,
             taskCards.Count(t => t.State.Category == StateCategory.Completed), taskCards.Count,
-            [.. byStart.Select(id => sprints.First(s => s.Id == id))], rows.Any(r => r.Sprint is null));
+            [.. byStart.Select(id => sprints.First(s => s.Id == id))], rows.Any(r => r.Sprint is null),
+            tokens is null ? null : FeatureTotal(tokens));
     }
 
-    private static FeatureBoardSectionDto Section(FeatureBoardSection section, IEnumerable<FeatureBoardRowDto> sectionRows)
+    // The header of a token project follows the Feature's own estimate rule; it is not a sum of the rows.
+    private static TokenTotalDto FeatureTotal(TokenEstimateDto feature)
+    {
+        var missing = feature.Own is null ? feature.Unestimated : 0;
+        return new TokenTotalDto(BoardViewBuilder.Shown(feature), feature.Left, missing);
+    }
+
+    private static FeatureBoardSectionDto Section(FeatureBoardSection section, IEnumerable<FeatureBoardRowDto> sectionRows, bool inTokens)
     {
         var own = sectionRows.Select(r => r.Parent).ToList();
         var (closed, pointsClosed, pointsTotal) = Counts(own);
-        return new FeatureBoardSectionDto(section.Id, section.Key, section.Title, section.State, section.Depth, section.ParentFeature, closed, own.Count, pointsClosed, pointsTotal);
+        return new FeatureBoardSectionDto(section.Id, section.Key, section.Title, section.State, section.Depth, section.ParentFeature, closed, own.Count, pointsClosed, pointsTotal,
+            inTokens ? BoardViewBuilder.Total(own.Select(s => s.Tokens!)) : null);
     }
 
     // Closed stories and the points of the closed and of all of them; points are null when none of the stories has any.

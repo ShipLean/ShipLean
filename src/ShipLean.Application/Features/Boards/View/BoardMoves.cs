@@ -36,6 +36,12 @@ public sealed class BoardMoves(BoardReads reads, BoardLaneLayouts laneLayouts, I
         var epics = new EpicLookup(await reads.HierarchyAsync(board.ProjectId, cancellationToken));
         var layout = await laneLayouts.BuildAsync(board, epics, cancellationToken);
         var (laneId, set) = Lane(board.Level, layout, epics, card, request.LaneId);
+        // A points project shows no estimate, so every card matches "estimate is empty"; a drag must not erase the hidden one.
+        if (card.Tokens is null && set is not null)
+        {
+            set = set with { EstimateTokens = null };
+        }
+
         var target = new MoveTarget(request.ExpectedRevision, request.ColumnId, request.Done, laneId, request.BeforeItemId, set);
         return await store.MoveAsync(card.Id, target, WriteOptions.User, cancellationToken);
     }
