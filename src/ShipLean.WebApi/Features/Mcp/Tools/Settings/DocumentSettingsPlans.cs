@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using Agoda.IoC.Core;
-using ShipLean.Application.Features.ProjectSettings;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Usage;
@@ -11,7 +10,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Settings;
 
 // General and Sprints & forecast: two sections of the document IProjectSettings saves. The rest of the document is sent as it is.
 [RegisterPerRequest]
-public sealed class DocumentSettingsPlans(IProjectSettings settings, ProjectSettingsService estimates)
+public sealed class DocumentSettingsPlans(IProjectSettings settings)
 {
     private static readonly StateChanges NoStates = new([], [], [], []);
 
@@ -67,7 +66,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings, ProjectSett
         changes.Add("sprint_naming", Naming(before.SprintNaming), Naming(after.SprintNaming));
         changes.Add("estimate_unit", SettingsWire.Of(before.EstimateUnit!), SettingsWire.Of(after.EstimateUnit!));
         IReadOnlyList<string> notes = before.EstimateUnit == EstimateUnit.Points && after.EstimateUnit == EstimateUnit.Tokens
-            ? TagsNotes((await estimates.EstimateSwitchAsync(projectId, cancellationToken)).TaggedTasks)
+            ? TagsNotes((await settings.EstimateSwitchAsync(projectId, cancellationToken)).TaggedTasks)
             : [];
         return Planned(projectId, "sprints", "sprints", changes, notes, new ProjectSettingsChange(Kept(current.General), input.EstimateUnit is null ? KeptUnit(after) : after, NoStates));
     }
