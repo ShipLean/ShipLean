@@ -28,7 +28,7 @@ Demo outcomes, not tickets. Stories are how the work was split, not what the vie
 - **What the stories change sets the level, not how many there are.** Ten stories that together add one screen are one capability.
 - **Leave scaffolding out.** A story that sets up later work and changes nothing a user can see (skeleton or placeholder UI, contracts, DTOs, migrations, plumbing, refactors, tests, docs, flags) is not demoed and not narrated on its own. At most, the implementation says in one sentence that the groundwork was laid. A Feature that is only scaffolding this sprint gets a short chapter: what is in place now and what it makes possible, with no before and after and no clip.
 - **Each capability gets one before and after**, the before then the after back to back, about 15 to 30 seconds a pair. Name it by what it does for the user, not by story keys.
-- **Before and after compare what a user experienced, not the code.** There is almost always a before: what a user saw or had to do on the same screen, device or task before this sprint, even if nothing was built for it. A new phone layout's before is the old desktop layout on a phone; a new setting's before is the work people did without it. Never say "there is no before" because the code is new. Show the before from the before copy (step 5); only if that can't show it, describe it in one sentence.
+- **Before and after compare what a user experienced, not the code.** A changed screen always gets its before: what a user saw or had to do on the same screen, device or task before this sprint, even if nothing was built for it. A new phone layout's before is the old desktop layout on a phone; a new setting's before is the work people did without it. Never say "there is no before" because the code is new. A new screen gets one plain sentence that it is new: no before clip, nothing invented. Show the before from the before copy (step 5); only if that can't show it, describe it in one sentence.
 
 ### How the agents built it
 
@@ -101,7 +101,7 @@ With Docker, run the start commands inside the container: `docker exec <containe
 
 **Never record against production, or against the instance this data came from.** Only a local seeded instance, whose data is sample data. Only the clips and the slide screenshots come from it, and the intro says so in one line.
 
-**A before copy.** When the steps above say how to start a second copy from before the sprint (an older commit, on another port), start both: record every before on the before copy and every after on the current one, with the same sample data added to each, so the two look alike apart from the change.
+**A before copy.** Only a Feature that changes a screen people already had gets one, from just before its merge. When the steps above say how to start one per Feature, pass its key, story keys and pull requests from the data, and check the printed merges are its own. One runs at a time: go Feature by Feature. With only one copy, use that. Always record every before on the before copy and every after on the current one, with the same sample data in both. Never record a before screen that already shows the change.
 
 ### Make the local copy look lived in
 
@@ -130,12 +130,12 @@ Check `docker version`. **If it prints a server version, use the image** (With D
 **With Docker.** The image holds every tool this demo needs: `demo-python` (Python 3.10 or later with `pocket_tts`, `soundfile`, `pygments` and Playwright for Python with its Chromium), `ffmpeg`, `ffprobe`, `curl`, `git`, `dotnet`, `node` and `pnpm`, the Pocket TTS model and voices and the project's demo-start scripts in `/opt/demo-tools`, and a Postgres that is already running. Install nothing. Run it from the project checkout, a plain clone or a worktree, and start one container for the whole demo:
 
 ```bash
-docker pull ghcr.io/shiplean/shiplean-demo@sha256:a5c2aa9df2ba8ed0040bc79cdb3c10db4b78de369d0b148d442404637b7c3dcc
+docker pull ghcr.io/shiplean/shiplean-demo@sha256:e1b2aeac10282b3738155b3364db4d04efd616c2565b4b8abb086511d066ca52
 docker rm -f demo-BAU-7 2>/dev/null || true
 GITDIR=$(git rev-parse --path-format=absolute --git-common-dir)
 docker run -d --init --shm-size=1g --memory 8g --name demo-BAU-7 --user "$(id -u):$(id -g)" \
   -v "$PWD:$PWD" -v "$GITDIR:$GITDIR" -v sprint-demo-cache:/cache -w "$PWD" \
-  ghcr.io/shiplean/shiplean-demo@sha256:a5c2aa9df2ba8ed0040bc79cdb3c10db4b78de369d0b148d442404637b7c3dcc sleep infinity
+  ghcr.io/shiplean/shiplean-demo@sha256:e1b2aeac10282b3738155b3364db4d04efd616c2565b4b8abb086511d066ca52 sleep infinity
 for i in $(seq 60); do docker exec demo-BAU-7 pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 1; done
 docker exec demo-BAU-7 demo-image-check
 ```
@@ -245,7 +245,7 @@ For each Feature, and for Other work, record one walkthrough with Playwright (`r
 - **The clip shows the local copy, not the data above.** The copy holds the standard seed, so a clip can lack what the data lists (a `why`, tasks) or hold more (other stories). Narrate only what the clip shows. Never say that the local copy has none of something unless you looked at that page in the project you recorded. Say in the intro that the clips come from a separate seeded copy. Names of people shown in the app are sample seed data: never read them out.
 - Use `data-testid` locators. Opening an item can lay its page over the one underneath, so scope each locator to the part you mean.
 - **Let people see each screen.** Hold every screen still for about 10 seconds while it is talked about, longer than the narration if need be. If a page scrolls, scroll slowly down and back up. Never flick through screens.
-- Before and after: record the before on the before copy (step 5), at the same size and on the same device as the after. Only if no copy can show it, say so in one sentence and skip it. Record a capability's or bug's before and after as consecutive segments, so they play back to back.
+- Changed screens: record the before on the before copy (step 5), at the same size and on the same device as the after. Only if no copy can show it, say so in one sentence and skip it. Record a capability's or bug's before and after as consecutive segments, so they play back to back.
 
 ```js
 // Pass this string to context.addInitScript (any language) before any page loads. It runs itself: a bare function would only be defined.
@@ -378,7 +378,7 @@ The first chapter starts at 0, starts ascend strictly, each is below `durationSe
 - In each Feature's chapter with something to show, the before and after and the clip take more than half its time.
 - The retro appears once, as sprint-wide themes in Also this sprint, one theme a slide, and not inside any Feature's chapter.
 - Every limit, timeout, retry or default you mention has its value; nothing says "we have limits" without them.
-- Every screen in a clip stays up long enough to read (about 10 seconds); code is coloured; no before is skipped as "no before" when a user had a before experience.
+- Every screen in a clip stays up long enough to read (about 10 seconds); code is coloured; every changed screen has its before, and no new screen has one.
 - No slide shows an empty or blank frame, and every capability with a before and an after screen has them side by side on one slide.
 - Every narrated line and slide line passes the Write plainly rules (step 7): no dashes as punctuation, none of the listed words, one idea a sentence.
 - Each Feature's how-the-agents-built-it gives its times and biggest delays, and Features are spoken by name, not key. There is no closing round of measures.

@@ -3,13 +3,14 @@ using ShipLean.Contracts.Blobs;
 
 namespace ShipLean.LocalEnvironment.Blobs;
 
-// The bytes behind db/seed/0010_attachments.sql and db/seed/0011_feature_editor_links.sql (the seed writes rows only). A test
-// that downloads a seeded attachment, or reads a seeded link's preview image, pins a blob store and puts these into it; the
-// attachment lengths match the rows' size_bytes.
+// The bytes behind db/seed/0010_attachments.sql, 0011_feature_editor_links.sql, 0016_ship_design.sql, 0017_ship_design_review.sql and
+// SHIP-101's video in 0019 (the seed writes rows only). A test that downloads a seeded attachment, or reads a seeded link's preview
+// image, pins a blob store and puts these into it; the attachment lengths match the rows' size_bytes. The dashboard page, its styles,
+// its pictures and its video are the files under Blobs/Files, embedded in this assembly.
 public static class SeedAttachmentBlobs
 {
     // The bytes behind db/seed/0016_ship_design.sql: SHIP-104's page and its stylesheet are text (in Contents, as text/html and text/css), the two
-    // pictures are different small solid-colour PNGs (light and dark).
+    // pictures show that page, light and dark, without the snapshot image the page holds.
     public const string DesignPageKey = "seed/design/dashboard.html";
 
     public const string DesignStylesKey = "seed/design/dashboard.css";
@@ -22,18 +23,21 @@ public static class SeedAttachmentBlobs
     // its stand-in script and with each picture replaced by a small inline SVG of the same size. Its forms are D4, D5 and Q2.
     public const string ReviewDesignKey = "seed/design/review.html";
 
-    private static readonly byte[] DesignLight = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR4nGP4+v0XHDEQxwEAteAuYZK58wYAAAAASUVORK5CYII=");
+    // SHIP-101's video (seed file 0019): eight seconds of the same dashboard.
+    public const string DemoVideoKey = "seed/demo/dashboard-tour.mp4";
 
-    private static readonly byte[] DesignDark = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGMQkVKBIwbiOACEdAUhcliEQQAAAABJRU5ErkJggg==");
+    private static readonly byte[] DesignLight = FileBytes("design.dashboard-light.png");
+
+    private static readonly byte[] DesignDark = FileBytes("design.dashboard-dark.png");
+
+    private static readonly byte[] DemoVideo = FileBytes("demo.dashboard-tour.mp4");
 
     public static readonly IReadOnlyDictionary<string, string> Contents = new Dictionary<string, string>
     {
         ["seed/attachments/wallet-scope.txt"] = "Card wallet scope notes.",
         ["seed/attachments/old-notes.txt"] = "Old notes: superseded",
-        [DesignPageKey] = """<!doctype html><html><head><meta charset="utf-8"><title>Dashboard</title><link rel="stylesheet" href="dashboard.css"></head><body><h1 data-testid="mockup-seed-heading">Dashboard widgets</h1><img src="dashboard-light.png" alt="Dashboard"><script>document.body.dataset.scripted = 'yes';</script></body></html>""",
-        [DesignStylesKey] = "body { font-family: sans-serif; background: #f5f7fa; color: #141a24; }",
+        [DesignPageKey] = Encoding.UTF8.GetString(FileBytes("design.dashboard.html")),
+        [DesignStylesKey] = Encoding.UTF8.GetString(FileBytes("design.dashboard.css")),
         [ReviewDesignKey] = """
 <!doctype html>
 <html lang="en">
@@ -101,6 +105,7 @@ if (V4) { document.getElementById('two-min').remove(); document.getElementById('
 
         await PutAsync(store, DesignLightKey, DesignLight, "image/png", cancellationToken);
         await PutAsync(store, DesignDarkKey, DesignDark, "image/png", cancellationToken);
+        await PutAsync(store, DemoVideoKey, DemoVideo, "video/mp4", cancellationToken);
         await PutAsync(store, LinkPreviewImageKey, PreviewImage, "image/png", cancellationToken);
         await PutAsync(store, LinkFaviconKey, Favicon, "image/x-icon", cancellationToken);
     }
@@ -114,6 +119,15 @@ if (V4) { document.getElementById('two-min').remove(); document.getElementById('
         ".css" => "text/css",
         _ => "text/plain",
     };
+
+    private static byte[] FileBytes(string name)
+    {
+        using var resource = typeof(SeedAttachmentBlobs).Assembly.GetManifestResourceStream($"ShipLean.LocalEnvironment.Blobs.Files.{name}")
+            ?? throw new InvalidOperationException($"The seed file {name} is not embedded.");
+        using var bytes = new MemoryStream();
+        resource.CopyTo(bytes);
+        return bytes.ToArray();
+    }
 
     private static async Task PutAsync(IBlobStore store, string key, byte[] bytes, string contentType, CancellationToken cancellationToken)
     {
