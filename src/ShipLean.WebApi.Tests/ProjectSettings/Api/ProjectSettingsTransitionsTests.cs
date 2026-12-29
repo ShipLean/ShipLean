@@ -167,6 +167,67 @@ public class ProjectSettingsTransitionsTests : ApiFixture
         (await connection.ExecuteScalarAsync<Guid?>("SELECT sprint_id FROM work_item WHERE id = @item", new { item })).ShouldBeNull();
     }
 
+    private async Task GiveFromsAsync(ArrangedProject project, params string[] names)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var settings = await ReadBoardAsync(connection, project.Id);
+        var froms = names.Select(n => new StateRefJson(project.State(WorkItemTypeId.Story, n), n)).ToList();
+        var transition = settings.Transitions.Single() with { From = froms[0], Froms = froms };
+        await connection.ExecuteAsync(
+            "UPDATE board SET settings = @settings::jsonb WHERE project_id = @id",
+            new { id = project.Id, settings = JsonSerializer.Serialize(settings with { Transitions = [transition] }, PersistedJson.Options) });
+    }
+
+    [Test]
+    public async Task Settings_WhenOneOfSeveralFromsIsRemoved_ShouldKeepFiringFromTheOthers()
+    {
+        var (project, active) = await ArrangeAsync();
+        await GiveFromsAsync(project, "New", "Resolved");
+        var (first, resolved) = (project.State(WorkItemTypeId.Story, "New"), project.State(WorkItemTypeId.Story, "Resolved"));
+
+        await SaveAsync(project, new StateChanges([], [], [], [new StateRemove(resolved, project.State(WorkItemTypeId.Story, "Closed"))]));
+
+        var transition = await TransitionAsync(project);
+        transition.Froms.ShouldBe([new StateRefJson(first, "New"), new StateRefJson(resolved, "Resolved")]);
+        (await IsValidAsync(project)).ShouldBeTrue();
+        await using var connection = await OpenDatabaseAsync();
+        var states = (await connection.QueryAsync<(Guid Id, string Type, string Name, bool Archived, string Category)>(
+            "SELECT id, type, name, archived_at IS NOT NULL AS archived, category FROM state WHERE project_id = @id", new { id = project.Id }))
+            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, true), s.Name, s.Archived, Enum.Parse<StateCategory>(s.Category, true))).ToList();
+        TransitionStates.Match([transition], states, WorkItemTypeId.Story, first, active).ShouldNotBeNull();
+        TransitionStates.Match([transition], states, WorkItemTypeId.Story, resolved, active).ShouldBeNull();
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Settings_WhenNothingAboutTransitionsChanged_ShouldNotAnnounceTheBoard(bool severalFroms)
+    {
+        var (project, active) = await ArrangeAsync();
+        if (severalFroms)
+        {
+            await GiveFromsAsync(project, "New", "Resolved");
+        }
+        var before = JsonSerializer.Serialize(await TransitionAsync(project), PersistedJson.Options);
+        var published = Channel.CreateUnbounded<BoardSettingsChanged>();
+        using var subscription = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(project.Id, e =>
+        {
+            if (e is BoardSettingsChanged changed)
+            {
+                published.Writer.TryWrite(changed);
+            }
+            return Task.CompletedTask;
+        });
+
+        await SaveAsync(project, new StateChanges([], [new StateUpdate(project.State(WorkItemTypeId.Story, "Closed"), "Done", StateCategory.Completed)], [], []));
+
+        published.Reader.TryRead(out _).ShouldBeFalse();
+        JsonSerializer.Serialize(await TransitionAsync(project), PersistedJson.Options).ShouldBe(before);
+        // The listener does hear a save that changes a transition.
+        await SaveAsync(project, Rename(active, "Doing"));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        (await published.Reader.ReadAsync(timeout.Token)).Sections.ShouldBe(["transitions"]);
+    }
+
     [Test]
     public async Task Settings_WhenTransitionsChange_ShouldPublishBoardSettingsChangedOncePerTouchedBoard()
     {
