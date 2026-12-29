@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.TaskChanges;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.WebApi.Features.Mcp.Tools.Planning;
 
 namespace ShipLean.WebApi.Features.Mcp.Planning.Reports;
@@ -67,6 +68,38 @@ internal static partial class ReportChecks
         if (status == ReportStatus.Done && (testsRun is null || testsRun.All(string.IsNullOrWhiteSpace)))
         {
             throw ApiException.Validation("A done report needs tests_run: each test command you ran, with its pass and fail counts.", "tests_run");
+        }
+    }
+
+    private const int MaxContextNumber = 10_000;
+
+    // What the task really used; null when context_used_k was not sent. Each number is named when refused.
+    public static ContextReport? Context(int? usedK, int? startK, bool measured, int? compactions)
+    {
+        CheckContextNumber(usedK, "context_used_k");
+        CheckContextNumber(startK, "context_start_k");
+        CheckContextNumber(compactions, "compactions");
+        if (usedK is not { } used)
+        {
+            if (startK is null && compactions is null)
+            {
+                return null;
+            }
+            var orphaned = startK is null ? "compactions" : "context_start_k";
+            throw ApiException.Validation($"{orphaned} needs context_used_k.", orphaned);
+        }
+        if (startK > used)
+        {
+            throw ApiException.Validation($"context_start_k ({startK}) is above context_used_k ({used}).", "context_start_k");
+        }
+        return new ContextReport(used, startK, measured, compactions);
+    }
+
+    private static void CheckContextNumber(int? number, string field)
+    {
+        if (number is < 0 or > MaxContextNumber)
+        {
+            throw ApiException.Validation($"{field} must be from 0 to {MaxContextNumber}; you passed {number}.", field);
         }
     }
 

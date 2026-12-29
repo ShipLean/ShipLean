@@ -8,5 +8,5 @@ namespace ShipLean.Application.Features.Estimates;
 public sealed class ContextActualsServices : IServiceModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
-        => services.AddScoped<IContextActuals, NoContextActuals>();
+        => services.AddScoped<IContextActuals, ContextActuals>();
 }

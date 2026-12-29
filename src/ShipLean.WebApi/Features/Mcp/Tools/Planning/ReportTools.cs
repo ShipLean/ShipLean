@@ -1,6 +1,8 @@
 using System.ComponentModel;
+using System.Data.Common;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using Npgsql;
 using ShipLean.Application.Features.Mcp.Planning.Reads;
 using ShipLean.Application.Features.Mcp.Planning.Tree;
 using ShipLean.Application.Markdown;
@@ -17,6 +19,7 @@ using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.TaskChanges;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Planning.Reports;
 using ShipLean.WebApi.Features.Mcp.Resolve;
@@ -43,6 +46,8 @@ internal sealed class ReportTools(
     ICurrentAgent agent,
     ICurrentUser currentUser,
     IProjectEvents events,
+    IContextActuals actuals,
+    NpgsqlDataSource dataSource,
     TimeProvider clock)
 {
     [McpServerTool(Name = "report_task"), McpScope(McpScopes.Write)]
@@ -57,7 +62,10 @@ internal sealed class ReportTools(
         [Description("The open code comments on the task you answered, each with its id and a reply. Each is replied to and resolved; an id that is not on the task fails the report with nothing written.")] IReadOnlyList<AnsweredComment>? answered_comments = null,
         [Description("Config files you changed and why.")] string? config_files_changed = null,
         [Description("Red tests, each with the task that owns it.")] string? red_tests = null,
-        [Description("About how much context you used, in thousands of tokens.")] int? context_used_k = null,
+        [Description("The largest your context got, in thousands of tokens.")] int? context_used_k = null,
+        [Description("Your context at your first model call, in thousands of tokens. Needs context_used_k. Left out means you don't know.")] int? context_start_k = null,
+        [Description("True when context_used_k was read from a transcript's token usage; false means it is a guess.")] bool context_measured = false,
+        [Description("How many times your context was compacted, 0 if none. Needs context_used_k. Left out means you don't know.")] int? compactions = null,
         [Description("The types, tools and signatures you added that others build on.")] string? public_surface = null,
         [Description("Decisions a later task would otherwise have to rediscover.")] string? decisions = null,
         [Description("What cost you time.")] string? gotchas = null,
@@ -76,6 +84,7 @@ internal sealed class ReportTools(
         ReportChecks.CheckLists(tests_run, acceptance_tests);
         ReportChecks.CheckDoneHasTests(parsedStatus, tests_run);
         var answers = ReportChecks.Answers(answered_comments);
+        var context = ReportChecks.Context(context_used_k, context_start_k, context_measured, compactions);
         var blockedReason = parsedStatus == ReportStatus.Blocked ? ReportChecks.BlockedReason(constraint_not_met, undone) : null;
 
         var (tree, taskId) = await plans.TreeOfAsync(target.Id, cancellationToken);
@@ -91,7 +100,7 @@ internal sealed class ReportTools(
         }
 
         var fields = new ReportFields(
-            tests_run ?? [], acceptance_tests ?? [], config_files_changed, red_tests, context_used_k, public_surface, decisions, gotchas, undone, temporary_behaviour, constraint_not_met);
+            tests_run ?? [], acceptance_tests ?? [], config_files_changed, red_tests, context, public_surface, decisions, gotchas, undone, temporary_behaviour, constraint_not_met);
         var resolved = await ResolveCommitsAsync(commitList, commitTimes, cancellationToken);
         var report = ReportBody.Build(parsedStatus, blockedReason, [.. resolved.Select(r => new ReportCommitLine(r.Sha, r.Input.Subject, r.Url ?? r.Input.Repo!.Trim()))], pr_url, fields);
         if (report.Length > MarkdownRenderer.MaxLength)
@@ -101,7 +110,7 @@ internal sealed class ReportTools(
 
         // Answers first (atomic: a refusal writes nothing, and an empty list is skipped because it always publishes), then
         // commits, links and orphans, each safe to send again (commits the task has and orphans it has are skipped). Then the
-        // report comment and the state move in one transaction: the task never moves without its report, and a call that fails
+        // report comment, the context numbers and the state move in one transaction: the task never moves without its report, and a call that fails
         // part-way leaves the task where it was and can be sent again. Superseding the earlier reports comes last; a later
         // report supersedes any it missed.
         if (answers.Count > 0)
@@ -113,21 +122,29 @@ internal sealed class ReportTools(
         var orphans = await AddOrphansAsync(snapshot.ProjectId, story, task, undone, cancellationToken);
 
         var changes = StateMove(parsedStatus, snapshot, allStates, category);
-        CommentDto added;
+        CommentDto? written = null;
+        async Task WriteReportAsync(DbTransaction transaction, CancellationToken ct)
+        {
+            written = await comments.AddInTransactionAsync(taskId, new CommentCreate(report), AgentStamp.Of(agent), currentUser.Id, transaction, ct);
+            if (context is not null)
+            {
+                await actuals.RecordAsync(taskId, context, transaction, ct);
+            }
+        }
+
         if (changes is null)
         {
-            added = await comments.AddAsync(taskId, new CommentCreate(report), cancellationToken);
+            await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+            await WriteReportAsync(transaction, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         else
         {
-            CommentDto? inTransaction = null;
-            await writes.PatchAsync(
-                snapshot.Id, snapshot.Key, changes, snapshot.Revision, false, null,
-                async (transaction, ct) => inTransaction = await comments.AddInTransactionAsync(taskId, new CommentCreate(report), AgentStamp.Of(agent), currentUser.Id, transaction, ct),
-                cancellationToken);
-            added = inTransaction!;
-            await events.PublishAsync(new CommentsChanged(snapshot.ProjectId, taskId));
+            await writes.PatchAsync(snapshot.Id, snapshot.Key, changes, snapshot.Revision, false, null, WriteReportAsync, cancellationToken);
         }
+        var added = written!;
+        await events.PublishAsync(new CommentsChanged(snapshot.ProjectId, taskId));
         await SupersedeEarlierReportsAsync(taskId, added.Id, cancellationToken);
         var after = changes is null ? snapshot : await store.GetAsync(taskId, cancellationToken);
 

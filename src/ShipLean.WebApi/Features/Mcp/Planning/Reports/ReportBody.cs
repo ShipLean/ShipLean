@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using ShipLean.Application.Plans;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.WebApi.Features.Mcp.Planning.Reports;
 
@@ -17,7 +18,7 @@ internal static class ReportBody
         Section(body, "Acceptance tests", Bullets(fields.AcceptanceTests));
         Section(body, "Config files changed", fields.ConfigFilesChanged);
         Section(body, "Red tests", fields.RedTests);
-        Section(body, "Context used", fields.ContextUsedK is { } k ? $"about {k.ToString(CultureInfo.InvariantCulture)}k tokens" : null);
+        Section(body, "Context used", fields.Context is { } context ? ContextLine(context) : null);
         Section(body, "Public surface", fields.PublicSurface);
         Section(body, "Decisions", fields.Decisions);
         Section(body, "Gotchas", fields.Gotchas);
@@ -28,6 +29,28 @@ internal static class ReportBody
             Section(body, "Constraint not met", fields.ConstraintNotMet);
         }
         return body.ToString();
+    }
+
+    // "140k tokens, measured. 43k at the start. Compacted once." or "about 75k tokens, a guess."
+    private static string ContextLine(ContextReport context)
+    {
+        var used = context.UsedK.ToString(CultureInfo.InvariantCulture);
+        var line = new StringBuilder(context.Measured ? $"{used}k tokens, measured." : $"about {used}k tokens, a guess.");
+        if (context.StartK is { } start)
+        {
+            line.Append(CultureInfo.InvariantCulture, $" {start}k at the start.");
+        }
+        if (context.Compactions is { } compactions)
+        {
+            line.Append(compactions switch
+            {
+                0 => " Not compacted.",
+                1 => " Compacted once.",
+                2 => " Compacted twice.",
+                _ => string.Create(CultureInfo.InvariantCulture, $" Compacted {compactions} times."),
+            });
+        }
+        return line.ToString();
     }
 
     private static string CommitLine(ReportCommitLine commit)
