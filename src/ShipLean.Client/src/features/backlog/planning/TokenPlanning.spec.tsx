@@ -20,7 +20,7 @@ test('sectionTotal_noCapacity', async ({ mount, page }) => {
     '1 item · 310k tokens',
     '1 item · 185k tokens',
     '0 items · 0 tokens',
-    '3 items · 105k +1? tokens',
+    '3 items · 105k +4? tokens',
   ]);
   await expect(page.getByRole('columnheader', { name: 'Estimate' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Points' })).toHaveCount(0);

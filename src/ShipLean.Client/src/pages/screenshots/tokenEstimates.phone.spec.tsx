@@ -40,6 +40,7 @@ phonePageShots([
     route: SPRINT_BACKLOG_ROUTE,
     shell: true,
     arrange: stubTokenSprintBacklog,
+    fullPage: true,
     ready: async (page) => {
       await expect(page.getByTestId(sprintsTestIds.storyRow)).toHaveCount(5);
       await expectMarks(page, ['600kΣ750k', 'Σ590k+1?', '?']);

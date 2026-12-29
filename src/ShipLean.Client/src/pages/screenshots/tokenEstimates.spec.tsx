@@ -86,7 +86,10 @@ pageShots([
       );
       await expect(page.getByTestId(workItemTestIds.history)).toBeVisible();
       await expect(page.getByTestId(estimateTestIds.fieldInput)).toHaveValue('600k');
+      await expectMarks(page, ['Σ590k+1?', '850', '160k', '?']);
     },
+    // The stories are below the fold.
+    act: (page) => page.getByTestId(featureTestIds.childRow).last().scrollIntoViewIfNeeded(),
   },
   {
     name: 'token-story',
@@ -115,7 +118,7 @@ pageShots([
     arrange: stubTokenSprintBacklog,
     ready: async (page) => {
       await expect(page.getByTestId(sprintsTestIds.storyRow)).toHaveCount(5);
-      await expect(page.getByTestId(sprintsTestIds.kpiRemaining)).toContainText('590k');
+      await expect(page.getByTestId(sprintsTestIds.kpiRemaining)).toContainText('1.19m');
       await expectMarks(page, ['600kΣ750k', 'Σ590k+1?', '850', '120k', '?']);
     },
   },

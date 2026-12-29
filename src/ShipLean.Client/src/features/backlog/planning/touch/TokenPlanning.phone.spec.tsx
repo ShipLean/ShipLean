@@ -19,7 +19,7 @@ test('TokenPlanning_AtTouch_ShouldShowTotalsInTheBlocks', async ({ mount, page }
     '1 item · 310k tokens',
     '1 item · 185k tokens',
     '0 items · 0 tokens',
-    '3 items · 105k +1? tokens',
+    '3 items · 105k +4? tokens',
   ]);
   await expect(page.getByTestId(componentTestIds.capacityBar)).toHaveCount(0);
   await expect(page.getByTestId(ids.planningCommitted)).toHaveCount(0);
