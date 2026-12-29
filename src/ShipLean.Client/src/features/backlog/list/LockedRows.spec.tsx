@@ -7,6 +7,7 @@ import {
   LOCK,
   planningView,
   PROJECT,
+  ROWS,
   treeRows,
   treeView,
 } from '../ct/fixtures';
@@ -120,5 +121,54 @@ for (const state of [active, waiting]) {
     };
     const free = await measure(null);
     expect(await measure(LOCK)).toEqual(free);
+  });
+}
+
+const FULL = {
+  title: 'Sign in with a fingerprint or a face on every phone the team supports, old ones too',
+  parent: ROWS[0].parent,
+  sprint: ROWS[0].sprint,
+  tags: ROWS[0].tags,
+  assignee: ROWS[0].assignee,
+};
+
+// A full row, with a long title, a parent, a sprint and tags, in every column a list starts with.
+for (const width of [1032, 1192, 1500]) {
+  test(`BacklogRow_WhenLocked_ShouldShowCommonStateNamesInFull at ${width}px`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    const names = ['In progress', 'Ready for test', 'Resolved', 'In review'];
+    const rows = (stateLock: typeof LOCK | null) =>
+      names.map((name, i) =>
+        itemRow({ ...FULL, key: `SHIP-${i + 1}`, state: { ...active, name }, stateLock }),
+      );
+    const column = page.locator(`[data-testid="${ids.columnHeader}"][data-column="state"]`);
+    const measure = async (stateLock: typeof LOCK | null) => {
+      await stubBacklog(page, backlogView(rows(stateLock)));
+      const component = await mount(<ListMode project={PROJECT} />, at('stories'));
+      await expect(page.getByTestId(ids.rowLock)).toHaveCount(stateLock ? names.length : 0);
+      await page.evaluate(() => document.fonts.ready);
+      // How far each name's text runs past the box that cuts it.
+      const over = await page.getByTestId(ids.state).evaluateAll((states) =>
+        states.map((state) => {
+          const box = state.firstElementChild!;
+          const text = document.createRange();
+          text.selectNodeContents(box);
+          return Math.max(
+            0,
+            text.getBoundingClientRect().right - box.getBoundingClientRect().right,
+          );
+        }),
+      );
+      const columnWidth = (await column.boundingBox())!.width;
+      await component.unmount();
+      return { over, columnWidth };
+    };
+    const free = await measure(null);
+    const locked = await measure(LOCK);
+    expect(locked.over).toEqual(names.map(() => 0));
+    expect(locked.columnWidth).toBe(free.columnWidth);
   });
 }

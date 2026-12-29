@@ -22,16 +22,13 @@ export interface BulkPlan {
   pinRevisions?: boolean;
 }
 
-/** A row left alone because an agent holds its state. agentName is null when the backlog no longer shows the lock. */
-export type LockedRow = LockedRowDto & { agentName: string | null };
-
 /** viewBefore is the backlog as it was just before the send, for Undo. */
 export interface BulkOutcome {
   plan: BulkPlan;
   written: WriteResult[];
   stale: ConflictDto[];
   /** Left out when there are none. */
-  locked?: LockedRow[];
+  locked?: LockedRowDto[];
   viewBefore: BacklogViewDto | undefined;
   /** True on a refused or failed run, absent on a normal one: nothing was written, keep the selection. */
   failed?: true;
@@ -55,19 +52,6 @@ export function useBulkRunner(): BulkRunner {
 
 function rowsOf(view: BacklogViewDto | undefined): BacklogRowDto[] {
   return view === undefined ? [] : [...view.rows, ...view.sections.flatMap((s) => s.rows)];
-}
-
-/** The rows with the agent each one's lock names, from the first view that shows it. */
-function namedLocks(
-  locked: readonly LockedRowDto[],
-  ...views: (BacklogViewDto | undefined)[]
-): LockedRow[] {
-  const rows = views.flatMap(rowsOf);
-  return locked.map((row) => ({
-    ...row,
-    agentName:
-      rows.find((r) => r.id === row.id && r.stateLock != null)?.stateLock?.agentName ?? null,
-  }));
 }
 
 /**
@@ -108,18 +92,12 @@ export function useBulkRun(projectId: string, queryKey: QueryKey): BulkRunner {
       await queryClient.invalidateQueries({ queryKey: backlogRootKey(projectId) });
       return { plan, written: [], stale: [], viewBefore, failed: true };
     }
-    const reread = () => queryClient.invalidateQueries({ queryKey: backlogRootKey(projectId) });
     const done: BulkOutcome = { plan, written: result.written, stale: result.stale, viewBefore };
-    const locked = result.locked ?? [];
-    // The notice names each agent, which the read after the write knows even for a lock that had only just begun.
-    if (locked.length > 0) {
-      await reread();
-      done.locked = namedLocks(locked, queryClient.getQueryData(queryKey), viewBefore);
-    }
+    if (result.locked?.length) done.locked = result.locked;
     setOutcome(done);
     // An undoable run is announced by the Undo toast, which carries the label.
     if (done.written.length > 0 && !plan.undoable) showToast(plan.label(done.written.length));
-    if (locked.length === 0) await reread();
+    await queryClient.invalidateQueries({ queryKey: backlogRootKey(projectId) });
     return done;
   }
 

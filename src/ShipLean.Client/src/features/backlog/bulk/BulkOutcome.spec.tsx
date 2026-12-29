@@ -2,7 +2,7 @@ import type { Page } from 'playwright';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { componentTestIds } from '../../../components/testIds';
 import { story } from '../../workItem/ct/fixtures';
-import { backlogView, itemRow, LOCK } from '../ct/fixtures';
+import { backlogView, itemRow } from '../ct/fixtures';
 import { BulkOutcomeHarness } from '../ct/BulkOutcomeHarness';
 import { stubBacklog } from '../ct/stubApi';
 import { backlogTestIds as ids } from '../testIds';
@@ -283,27 +283,14 @@ const AGENT = 'Release notes and changelog agent';
 const message = (key: string) =>
   `${key} stays in New: ${AGENT} has been working on it since 14:02.`;
 
-// From now on a bulk write leaves the held rows out as locked and the changed ones out as stale, and the backlog read
-// shows the held rows' locks.
-async function hold(
-  page: Page,
-  server: Awaited<ReturnType<typeof start>>,
-  held: string[],
-  changed: string[] = [],
-) {
+// From now on a bulk write leaves the held rows out as locked, with the agent's name, and the changed ones out as stale.
+async function hold(page: Page, held: string[], changed: string[] = []) {
   const sent: { id: string; expectedRevision: number }[][] = [];
   await page.route('**/api/projects/p1/backlog/bulk', (route) => {
     const { items } = route.request().postDataJSON() as {
       items: { id: string; expectedRevision: number }[];
     };
     sent.push(items);
-    server.setBacklog(
-      backlogView(
-        ROWS.map((row) =>
-          held.includes(row.id) ? { ...row, stateLock: { ...LOCK, agentName: AGENT } } : row,
-        ),
-      ),
-    );
     const left = sent.length === 1 ? changed : [];
     const body = {
       written: items
@@ -325,7 +312,7 @@ async function hold(
         })),
       locked: items
         .filter((i) => held.includes(i.id))
-        .map((i) => ({ id: i.id, key: i.id, message: message(i.id) })),
+        .map((i) => ({ id: i.id, key: i.id, message: message(i.id), agentName: AGENT })),
     };
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
   });
@@ -337,7 +324,7 @@ test('Bulk_WhenSomeRowsAreLocked_ShouldNameThemAndNotOfferToIncludeThem', async 
   page,
 }) => {
   const server = await start(page);
-  const sent = await hold(page, server, ['id-SHIP-2']);
+  const sent = await hold(page, ['id-SHIP-2']);
   await mount(<BulkOutcomeHarness />, route);
   await ready(page, server);
   await page.getByTestId('select-all').click();
@@ -357,7 +344,7 @@ test('Bulk_WhenSomeRowsAreLocked_ShouldNameThemAndNotOfferToIncludeThem', async 
 
 test('Bulk_WhenStaleAndLockedRowsComeBack_ShouldIncludeOnlyTheStale', async ({ mount, page }) => {
   const server = await start(page);
-  const sent = await hold(page, server, ['id-SHIP-2'], ['id-SHIP-3']);
+  const sent = await hold(page, ['id-SHIP-2'], ['id-SHIP-3']);
   await mount(<BulkOutcomeHarness />, route);
   await ready(page, server);
   await page.getByTestId('select-all').click();
@@ -374,7 +361,7 @@ test('Bulk_WhenStaleAndLockedRowsComeBack_ShouldIncludeOnlyTheStale', async ({ m
 
 test('Bulk_WhenUndone_ShouldLeaveLockedRowsOut', async ({ mount, page }) => {
   const server = await start(page);
-  const sent = await hold(page, server, ['id-SHIP-2']);
+  const sent = await hold(page, ['id-SHIP-2']);
   await mount(<BulkOutcomeHarness />, route);
   await ready(page, server);
   await page.getByTestId('select-all').click();
@@ -395,7 +382,7 @@ test('Bulk_WhenUndoMeetsALock_ShouldNameTheRowInTheSameStrip', async ({ mount, p
   await page.getByTestId('select-all').click();
   await page.getByTestId('run-sprint').click();
   await expect(page.getByTestId(ids.undo)).toBeVisible();
-  await hold(page, server, ['id-SHIP-3']);
+  await hold(page, ['id-SHIP-3']);
 
   await page.getByTestId(ids.undo).click();
 
