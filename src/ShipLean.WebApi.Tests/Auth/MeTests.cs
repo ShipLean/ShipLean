@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Features.Tours;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Tests.Schema;
@@ -12,6 +14,8 @@ namespace ShipLean.WebApi.Tests.Auth;
 [TestFixture]
 public class MeTests : ApiFixture
 {
+    protected override Action<IServiceCollection>? ConfigureTestServices => TourServices.Register;
+
     [Test]
     public async Task Me_WhenSignedIn_ShouldMatchThePinnedShape()
     {

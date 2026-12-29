@@ -4,16 +4,19 @@ using Npgsql;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Auth;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Tours;
 using ShipLean.Contracts.Users;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Identity;
 
-// GET /api/me: the signed-in user as the shell draws itself, read by SQL in one statement. The time zone is the request's
-// IViewerZone; a request with no zone yet (a sign-in, before its cookie exists) reads the stored column instead.
+// GET /api/me: the signed-in user as the shell draws itself, in two reads: the user by SQL in one statement, then their
+// tours through ITourState. The time zone is the request's IViewerZone; a request with no zone yet (a sign-in, before its
+// cookie exists) reads the stored column instead.
 [RegisterSingleton]
 public sealed class MeReader(
-    NpgsqlDataSource dataSource, TimeProvider clock, ProxySignInSettings proxy, GoogleSignInSettings google, IViewerZone viewerZone)
+    NpgsqlDataSource dataSource, TimeProvider clock, ProxySignInSettings proxy, GoogleSignInSettings google, IViewerZone viewerZone,
+    ITourState tourState)
 {
     private sealed record Row(
         Guid Id, string Name, string Email, string Initials, string AvatarColour, string? PhotoUrl, bool IsInstanceAdmin,
@@ -57,7 +60,7 @@ public sealed class MeReader(
             UserStatusRule.Parse(row.Status), row.HasProjects, row.CanCreateProjects,
             Enum.TryParse<Theme>(row.Theme, ignoreCase: true, out var theme) ? theme : Theme.Os,
             Enum.TryParse<Density>(row.Density, ignoreCase: true, out var density) ? density : Density.Compact,
-            zoneId, zoneLabel);
+            zoneId, zoneLabel, await tourState.GetAsync(row.Id, cancellationToken));
     }
 
     public const string NotSetLabel = "Not set: times show in UTC";
