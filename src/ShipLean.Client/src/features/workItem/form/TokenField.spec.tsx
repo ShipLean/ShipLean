@@ -127,26 +127,36 @@ test('words_blockSave', async ({ mount, page }) => {
 
 test('conflict_showsTheirs', async ({ mount, page }) => {
   const theirs = { ...own(90_000), revision: 8, changedBy: mei };
-  await stubApi(page, own(600_000), () => ({
-    status: 409,
-    body: {
-      error: 'Stale revision.',
-      code: 'conflict',
-      current: theirs,
-      theirChanges: [
-        {
-          rev: 8,
-          changedBy: mei,
-          agentName: null,
-          changedAt: '2026-10-21T09:00:00+00:00',
-          changedAtLabel: '21 Oct',
-          changes: [
-            { field: 'estimateTokens', from: 600_000, to: 90_000, fromLabel: null, toLabel: null },
-          ],
-        },
-      ],
-    },
-  }));
+  const api = await stubApi(page, own(600_000), () => {
+    // Their save came first, so the server also answers a read with it from now on.
+    api.setCurrent(theirs);
+    return {
+      status: 409,
+      body: {
+        error: 'Stale revision.',
+        code: 'conflict',
+        current: theirs,
+        theirChanges: [
+          {
+            rev: 8,
+            changedBy: mei,
+            agentName: null,
+            changedAt: '2026-10-21T09:00:00+00:00',
+            changedAtLabel: '21 Oct',
+            changes: [
+              {
+                field: 'estimateTokens',
+                from: 600_000,
+                to: 90_000,
+                fromLabel: null,
+                toLabel: null,
+              },
+            ],
+          },
+        ],
+      },
+    };
+  });
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
 
   await screen.getByTestId(estimateTestIds.fieldInput).fill('70k');
