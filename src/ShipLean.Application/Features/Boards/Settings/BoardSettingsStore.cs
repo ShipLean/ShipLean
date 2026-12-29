@@ -35,7 +35,8 @@ public sealed class BoardSettingsStore(NpgsqlDataSource dataSource, TimeProvider
         var level = ParseLevel(board.Level);
         BoardSettingsValidation.Check(level, merged, states, criteria, current.Transitions);
         await CheckConnectionsAsync(connection, transaction, merged, current, cancellationToken);
-        merged = merged with { Transitions = TransitionStates.Normalize(merged.Transitions, await AllStatesAsync(connection, transaction, board.ProjectId, cancellationToken)) };
+        var normalised = TransitionStates.Normalize(merged.Transitions, await AllStatesAsync(connection, transaction, board.ProjectId, cancellationToken));
+        merged = merged with { Transitions = BoardSections.WriteForm(normalised, current.Transitions, states) };
         await CheckRemovedColumnsAsync(connection, transaction, board, level, current, merged, cancellationToken);
         var now = clock.GetUtcNow();
         await connection.ExecuteAsync(new CommandDefinition(

@@ -147,6 +147,49 @@ public class ProjectCreationApiTests : ApiFixture
     }
 
     [Test]
+    public async Task Create_WhenOneFromHasNoCounterpart_ShouldKeepTheOthers()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var gone = new StateRefJson(Guid.NewGuid(), "Gone");
+
+        var (copied, copy) = await CopyWithTransitionAsync(connection, [gone, await SourceRefAsync(connection, "New"), await SourceRefAsync(connection, "Resolved")]);
+
+        var froms = new[] { new StateRefJson(await StateIdAsync(connection, copy, "New"), "New"), new StateRefJson(await StateIdAsync(connection, copy, "Resolved"), "Resolved") };
+        copied.ShouldHaveSingleItem().Froms.ShouldBe(froms);
+        copied[0].From.ShouldBe(froms[0]);
+        copied[0].To.ShouldBe(new StateRefJson(await StateIdAsync(connection, copy, "Active"), "Active"));
+    }
+
+    [Test]
+    public async Task Create_WhenNoFromHasACounterpart_ShouldDropTheTransition()
+    {
+        await using var connection = await OpenDatabaseAsync();
+
+        var (copied, _) = await CopyWithTransitionAsync(connection, [new StateRefJson(Guid.NewGuid(), "Gone"), new StateRefJson(Guid.NewGuid(), "Lost")]);
+
+        copied.ShouldBeEmpty();
+    }
+
+    private static Task<Guid> StateIdAsync(System.Data.Common.DbConnection connection, Guid project, string name)
+        => connection.ExecuteScalarAsync<Guid>("SELECT id FROM state WHERE project_id = @project AND type = 'story' AND name = @name", new { project, name });
+
+    private static async Task<StateRefJson> SourceRefAsync(System.Data.Common.DbConnection connection, string name)
+        => new(await StateIdAsync(connection, SeedIds.Projects.Ship, name), name);
+
+    // Gives the source's Stories board one transition to Active from these states, and returns what a copy of the project holds.
+    private async Task<(IReadOnlyList<TransitionJson> Copied, Guid Copy)> CopyWithTransitionAsync(System.Data.Common.DbConnection connection, IReadOnlyList<StateRefJson> froms)
+    {
+        const string select = "SELECT settings::text FROM board WHERE project_id = @id AND level = 'stories'";
+        var settings = JsonSerializer.Deserialize<BoardSettingsJson>((await connection.ExecuteScalarAsync<string>(select, new { id = SeedIds.Projects.Ship }))!, PersistedJson.Options)!;
+        var transition = new TransitionJson("t-froms", WorkItemTypeId.Story, froms[0], await SourceRefAsync(connection, "Active"), [new ActionJson("a1", "agent", "Go.", null)], froms);
+        await connection.ExecuteAsync("UPDATE board SET settings = @json::jsonb WHERE project_id = @id AND level = 'stories'",
+            new { id = SeedIds.Projects.Ship, json = JsonSerializer.Serialize(settings with { Transitions = [transition] }, PersistedJson.Options) });
+        var created = await CreateAsync(Request(NextKey(), SeedIds.Projects.Ship));
+        var copied = JsonSerializer.Deserialize<BoardSettingsJson>((await connection.ExecuteScalarAsync<string>(select, new { id = created.Id }))!, PersistedJson.Options)!;
+        return (copied.Transitions, created.Id);
+    }
+
+    [Test]
     public async Task Create_WhenCopyFromProjectNotMember_ShouldBeNotFound()
     {
         var key = NextKey();

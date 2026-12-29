@@ -72,6 +72,7 @@ internal static class BoardSettingsValidation
 
     private static bool TransitionWellFormed(TransitionJson? t)
         => t is not null && t.Id is not null && t.To is not null && t.To.Name is not null && (t.From is null || t.From.Name is not null)
+            && (t.Froms is null || t.Froms.All(f => f is not null && f.Name is not null))
             && t.Actions is not null && t.Actions.All(a => a is not null && a.Id is not null && a.Kind is not null && a.Prompt is not null);
 
     private static bool CriteriaWellFormed(CriteriaJson criteria)
@@ -112,26 +113,36 @@ internal static class BoardSettingsValidation
             {
                 throw ApiException.Validation($"A {transition.Type} transition does not belong on a {level} board.");
             }
-            if (transition.From is not null && transition.From.StateId == transition.To.StateId)
-            {
-                throw ApiException.Validation("A transition cannot go from a state to the same state.");
-            }
-            if (!keys.Add((transition.Type, transition.From?.StateId, transition.To.StateId)))
-            {
-                throw ApiException.Validation($"A {transition.Type} transition from {transition.From?.Name ?? "Any state"} to {transition.To.Name} is listed twice.");
-            }
+            var live = statesByType.GetValueOrDefault(transition.Type) ?? [];
+            CheckStates(transition, live, keys);
             CheckActions(transition, actionIds);
             // Only a ref that differs from the stored transition's must be live: editing a prompt of an Invalid transition saves.
             var before = stored.FirstOrDefault(t => t.Id == transition.Id);
-            var live = statesByType.GetValueOrDefault(transition.Type) ?? [];
-            var changedRefs = new[] { (Now: transition.From, Was: before?.From), (Now: (StateRefJson?)transition.To, Was: before?.To) }
-                .Where(r => r.Now is not null && (before is null || r.Now != r.Was))
-                .Select(r => r.Now!);
+            var changedRefs = TransitionStates.FromsOf(transition)
+                .Where(from => before is null || !TransitionStates.FromsOf(before).Contains(from))
+                .Concat(before is null || transition.To != before.To ? [transition.To] : []);
             var missing = changedRefs.FirstOrDefault(state => live.All(s => s.Id != state.StateId));
             if (missing is not null)
             {
                 throw ApiException.Validation($"{missing.Name} is not a live {transition.Type} state.");
             }
+        }
+    }
+
+    // No From is the To, and no two transitions share a type, From and To: each live From counts on its own, any state only as
+    // itself. A removed From never fires and may be shared: a project-states save can leave two transitions holding one.
+    private static void CheckStates(TransitionJson transition, List<StateRef> live, HashSet<(WorkItemTypeId, Guid?, Guid)> keys)
+    {
+        var froms = TransitionStates.FromsOf(transition).DistinctBy(f => f.StateId).ToList();
+        if (froms.Find(f => f.StateId == transition.To.StateId) is { } same)
+        {
+            throw ApiException.Validation($"A transition cannot go from {same.Name} to the same state.");
+        }
+        List<StateRefJson?> claimed = froms.Count == 0 ? [null] : [.. froms.Where(f => live.Exists(s => s.Id == f.StateId))];
+        var twice = claimed.FindIndex(from => !keys.Add((transition.Type, from?.StateId, transition.To.StateId)));
+        if (twice >= 0)
+        {
+            throw ApiException.Validation($"A {transition.Type} transition from {claimed[twice]?.Name ?? "Any state"} to {transition.To.Name} is listed twice.");
         }
     }
 
