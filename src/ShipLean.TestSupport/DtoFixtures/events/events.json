@@ -161,5 +161,12 @@
     "projectId": "00000002-0000-4000-8000-000000000001",
     "clientId": null,
     "ritualId": "0193e000-0000-7000-8000-000000000002"
+  },
+  "stateLockChanged": {
+    "type": "stateLockChanged",
+    "projectId": "00000002-0000-4000-8000-000000000001",
+    "clientId": null,
+    "workItemId": "00000005-0000-4000-8001-000000000141",
+    "locked": true
   }
 }

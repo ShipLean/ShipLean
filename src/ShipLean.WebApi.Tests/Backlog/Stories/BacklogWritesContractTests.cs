@@ -22,7 +22,8 @@ public class BacklogWritesContractTests : ApiFixture
         using var response = await Api.PostJsonAsync($"{Url}/bulk", new { items = new[] { Row(SeedIds.WorkItems.Ship141), Row(SeedIds.WorkItems.Ship144) } });
 
         var body = await ReadAsync(response);
-        body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ShouldBe(["stale", "written"]);
+        body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ShouldBe(["locked", "stale", "written"]);
+        body.GetProperty("locked").GetArrayLength().ShouldBe(0);
         body.GetProperty("written").EnumerateArray().Select(w => w.GetProperty("id").GetGuid()).ShouldBe([SeedIds.WorkItems.Ship141, SeedIds.WorkItems.Ship144]);
         body.GetProperty("written")[0].EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ShouldBe(["changes", "id", "key", "notices", "revision"]);
         body.GetProperty("stale").ValueKind.ShouldBe(JsonValueKind.Array);

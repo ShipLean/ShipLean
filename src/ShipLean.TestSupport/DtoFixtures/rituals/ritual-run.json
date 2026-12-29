@@ -47,6 +47,8 @@
     "endDetail": null,
     "runLog": null,
     "deliveries": [],
-    "usage": null
+    "usage": null,
+    "stateLocked": false,
+    "automationResult": null
   }
 }

@@ -260,7 +260,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -353,7 +354,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000165",
@@ -398,7 +400,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000163",
@@ -448,7 +451,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -514,7 +518,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000147",
@@ -559,7 +564,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -617,7 +623,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -689,7 +696,8 @@
                 }
               ],
               "revision": 7,
-              "health": null
+              "health": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000129",
@@ -757,7 +765,16 @@
                 }
               ],
               "revision": 4,
-              "health": null
+              "health": null,
+              "stateLock": {
+                "agentName": "Claude",
+                "phase": "working",
+                "since": "2026-10-24T14:02:00+00:00",
+                "sinceLabel": "14:02",
+                "moveLabel": "New → Active",
+                "startedLabel": "today 14:02",
+                "sessionId": "0000000e-0000-4000-8001-000000000001"
+              }
             }
           ],
           "olderCount": 0,
@@ -829,7 +846,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000148",
@@ -893,7 +911,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000152",
@@ -957,7 +976,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 0,
@@ -1024,7 +1044,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000138",
@@ -1088,7 +1109,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000131",
@@ -1144,7 +1166,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000126",
@@ -1195,7 +1218,8 @@
                 }
               ],
               "revision": 1,
-              "health": null
+              "health": null,
+              "stateLock": null
             }
           ],
           "olderCount": 1,

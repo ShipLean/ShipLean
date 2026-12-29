@@ -79,6 +79,8 @@ public sealed class ApiException(string code, string message) : Exception(messag
 
     public static ApiException DesignAgentBusy(string message) => new(ApiErrorCodes.DesignAgentBusy, message);
 
+    public static ApiException StateLocked(string message) => new(ApiErrorCodes.StateLocked, message);
+
     public static ApiException Ambiguous(string message) => new(ApiErrorCodes.Ambiguous, message);
 
     public static ApiException Ambiguous(string message, string field, IReadOnlyList<string> candidates)

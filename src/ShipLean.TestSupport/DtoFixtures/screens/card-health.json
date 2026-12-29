@@ -38,5 +38,6 @@
   "styleRuleId": null,
   "extraFields": [],
   "revision": 1,
-  "health": "onTrack"
+  "health": "onTrack",
+  "stateLock": null
 }

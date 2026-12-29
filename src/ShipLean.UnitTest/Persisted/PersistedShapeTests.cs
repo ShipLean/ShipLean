@@ -25,6 +25,39 @@ public class PersistedShapeTests
     }
 
     [Test]
+    public void TransitionJson_WhenStoredWithoutFroms_ShouldLoadWithNull()
+    {
+        const string stored = """{"id":"t1","type":"story","from":null,"to":{"stateId":"00000003-0000-4000-8001-000000000302","name":"Active"},"actions":[]}""";
+
+        var transition = JsonSerializer.Deserialize<TransitionJson>(stored, PersistedJson.Options).ShouldNotBeNull();
+
+        transition.Froms.ShouldBeNull();
+        transition.To.Name.ShouldBe("Active");
+    }
+
+    [Test]
+    public void TransitionJson_WhenFromsIsSet_ShouldRoundTrip()
+    {
+        var document = JsonNode.Parse(
+            """
+            {
+              "id": "t1",
+              "type": "story",
+              "from": { "stateId": "00000003-0000-4000-8001-000000000301", "name": "New" },
+              "to": { "stateId": "00000003-0000-4000-8001-000000000302", "name": "Active" },
+              "actions": [],
+              "froms": [
+                { "stateId": "00000003-0000-4000-8001-000000000301", "name": "New" },
+                { "stateId": "00000003-0000-4000-8001-000000000306", "name": "Waiting" }
+              ]
+            }
+            """)!;
+
+        PinnedFixture.SurvivesRoundTrip<TransitionJson>(document).ShouldBeTrue();
+        document.Deserialize<TransitionJson>(PersistedJson.Options)!.Froms!.Select(f => f.Name).ShouldBe(["New", "Waiting"]);
+    }
+
+    [Test]
     public void FieldChange_WhenRoundTripped_ShouldMatchTheFixture()
     {
         var revisions = PinnedFixture.Read("field-change.json")["revisions"]!.AsArray();
