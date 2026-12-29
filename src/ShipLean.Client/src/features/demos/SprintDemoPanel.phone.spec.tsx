@@ -11,6 +11,7 @@ import type { ProjectDto } from '@shiplean/core/api/projects';
 import type { SprintDto } from '@shiplean/core/api/sprints';
 import { componentTestIds } from '../../components/testIds';
 import { DemoPanelHarness } from './ct/DemoPanelHarness';
+import { analyticsUnreadableDemo } from './ct/fixtures';
 import { demosTestIds as ids } from './testIds';
 
 // The Demo tab's body on a phone (SHIP-889, L889a) in the CT phone project: one column, the player at 16:9, the action
@@ -283,4 +284,20 @@ test('DemoStatusBand_WhenOnAPhone_ShouldPutTheActionFullWidth', async ({ mount, 
   expect(button.width).toBeGreaterThan(band.width - 12 * 2 - 4 - 1);
   expect(button.height).toBeGreaterThanOrEqual(32);
   expect(button.y).toBeGreaterThanOrEqual(message.y + message.height);
+});
+
+test('DemoStatusBand_WhenAnalyticsWarningSetOnAPhone_ShouldSitBetweenTheMessageAndTheItemRow', async ({
+  mount,
+  page,
+}) => {
+  await stubDemo(page, analyticsUnreadableDemo);
+  await mount(view);
+  const warning = page.getByTestId(ids.demoAnalyticsWarning);
+  await expect(warning).toHaveText(analyticsUnreadableDemo.analyticsWarning!);
+
+  const line = (await warning.boundingBox())!;
+  const message = (await page.getByTestId(ids.demoStatusMessage).boundingBox())!;
+  const item = (await page.getByTestId(ids.demoItemLink).boundingBox())!;
+  expect(line.y).toBeGreaterThanOrEqual(message.y + message.height);
+  expect(line.y + line.height).toBeLessThanOrEqual(item.y);
 });

@@ -5,6 +5,7 @@ import working from '../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-d
 import type { SprintDemoDto } from '@shiplean/core/api/demos';
 import { componentTestIds } from '../../components/testIds';
 import { DemoBandHarness } from './ct/DemoBandHarness';
+import { analyticsUnreadableDemo } from './ct/fixtures';
 import { demosTestIds as ids } from './testIds';
 
 const base = none as unknown as SprintDemoDto;
@@ -159,6 +160,46 @@ test('Create_WhenConflict_ShouldToastTheMessage', async ({ mount, page }) => {
     'An agent session is already making this demo.',
   );
   await expect(component.getByTestId(ids.demoCreate)).toBeEnabled();
+});
+
+test('DemoStatusBand_WhenAnalyticsWarningSet_ShouldShowItUnderTheRow', async ({ mount }) => {
+  const component = await mount(<DemoBandHarness demo={analyticsUnreadableDemo} />);
+
+  const warning = component.getByTestId(ids.demoAnalyticsWarning);
+  await expect(warning).toHaveText(analyticsUnreadableDemo.analyticsWarning!);
+  const line = (await warning.boundingBox())!;
+  const button = (await component.getByTestId(ids.demoCreate).boundingBox())!;
+  const link = (await component.getByTestId(ids.demoItemLink).boundingBox())!;
+  const band = (await component.getByTestId(ids.demoStatusBand).boundingBox())!;
+  expect(line.y).toBeGreaterThanOrEqual(button.y + button.height);
+  expect(line.y).toBeGreaterThanOrEqual(link.y + link.height);
+  // The whole band inside its padding (12px each side) and edges (3px and 1px).
+  expect(line.width).toBeGreaterThan(band.width - 12 * 2 - 4 - 1);
+});
+
+test('DemoStatusBand_WhenAnalyticsWarningNull_ShouldShowNoWarning', async ({ mount }) => {
+  const component = await mount(<DemoBandHarness demo={readyDemo} />);
+
+  await expect(component.getByTestId(ids.demoStatusMessage)).toBeVisible();
+  await expect(component.getByTestId(ids.demoAnalyticsWarning)).toHaveCount(0);
+});
+
+test('DemoStatusBand_WhenAnalyticsWarningIsLong_ShouldWrapInsideTheBand', async ({ mount }) => {
+  const long = `${'unbroken'.repeat(30)} ${'and more words '.repeat(4)}`;
+  const component = await mount(
+    <DemoBandHarness demo={{ ...analyticsUnreadableDemo, analyticsWarning: long }} />,
+  );
+
+  expect(long.length).toBeGreaterThanOrEqual(300);
+  const line = (await component.getByTestId(ids.demoAnalyticsWarning).boundingBox())!;
+  const band = (await component.getByTestId(ids.demoStatusBand).boundingBox())!;
+  expect(line.x).toBeGreaterThanOrEqual(band.x);
+  expect(line.x + line.width).toBeLessThanOrEqual(band.x + band.width);
+  expect(line.y + line.height).toBeLessThanOrEqual(band.y + band.height);
+  const overflow = await component
+    .getByTestId(ids.demoAnalyticsWarning)
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 const bands = {
