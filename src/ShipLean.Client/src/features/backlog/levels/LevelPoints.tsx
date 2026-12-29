@@ -2,8 +2,8 @@ import type { BacklogRowDto } from '@shiplean/core/api/views';
 import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { backlogTestIds as ids } from '../testIds';
 
-// In a token project (the row has tokens) the shared mark. Otherwise the item's own estimate with the sum of everything under it greyed beside it (`20 · Σ26`), in warn when the server says
-// the sum is more than a quarter over.
+// In a token project (the row has tokens) the shared mark. Otherwise the item's own estimate with the sum of everything
+// under it greyed beside it (`20 · Σ26`), in warn when the server says the sum is more than a quarter over.
 export function LevelPoints({ row }: { row: BacklogRowDto }) {
   if (row.tokens != null) {
     return (

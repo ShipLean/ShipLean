@@ -7,6 +7,7 @@ import { LevelSlotHarness } from '../ct/LevelSlotHarness';
 import { PROJECT } from '../ct/fixtures';
 import { stubLevel } from '../ct/stubLevels';
 import { backlogTestIds as ids } from '../testIds';
+import { touchTestIds } from '../../../touch/testIds';
 
 // The Features and Epics rows on a phone, in a project that estimates in tokens.
 
@@ -58,3 +59,29 @@ for (const width of [390, 320]) {
     expect(await marksInside(page)).toBe(true);
   });
 }
+
+test('MoreSheet_WhenFeaturesAreSortedByTheEstimate_ShouldSayEstimate', async ({ mount, page }) => {
+  await stubLevel(
+    page,
+    levelView(
+      'features',
+      FEATURE_ROWS.map((r) => withTokens(r, tokens)),
+    ),
+  );
+  await page.route('**/api/projects', (r) =>
+    r.fulfill({ json: [{ ...PROJECT, estimateUnit: 'tokens' }] }),
+  );
+  await page.route('**/api/projects/p1/usage/backlog-sort', (r) => r.fulfill({ status: 204 }));
+  // A phone has no column headings: the sort is made wide, then carried down.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mount(<LevelSlotHarness project={PROJECT} />, at('/p/SHIP/backlogs/features'));
+  await page
+    .locator(`[data-testid="${ids.columnHeader}"][data-column="points"]`)
+    .getByTestId(ids.columnSort)
+    .click();
+  await page.setViewportSize({ width: 390, height: 800 });
+
+  await page.getByTestId(ids.toolbarRow).getByTestId(touchTestIds.moreButton).tap();
+
+  await expect(page.getByTestId(ids.moreSort)).toContainText('Sorted by Estimate, ascending');
+});

@@ -47,6 +47,9 @@ for (const { level, base } of [
     await expect(mark(page, 'SHIP-3')).toHaveText('Σ590k+1?');
     await expect(mark(page, 'SHIP-4')).toHaveText('?');
     await expect(heading(page)).toHaveText('Estimate');
+    await page.getByTestId(ids.columnsButton).click();
+    await expect(page.getByTestId(ids.columnsMenu)).toContainText('Estimate');
+    await expect(page.getByTestId(ids.columnsMenu)).not.toContainText('Pts');
   });
 }
 
