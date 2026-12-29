@@ -52,7 +52,7 @@ public static class UsageProps
     // ritual.run_started when the run was skipped or blocked: the reason in camelCase (stillRunning, noConnection and so on).
     public const string Reason = "reason";
 
-    // Where a Feature timeline was opened from, on timeline.opened: "feature" (Open timeline on the Feature page) or "link". On board.tag_filtered, where a tag filter started: "menu" (the Tags menu) or "card" (a click on a card's tag).
+    // Where a Feature timeline was opened from, on timeline.opened: "feature" (Open timeline on the Feature page) or "link". On board.tag_filtered, where a tag filter started: "menu" (the Tags menu) or "card" (a click on a card's tag). On board.opened_from_item, where the link was: "epicFields", "featureFields" or "featureStories".
     public const string From = "from";
 
     // Where a time zone came from, on profile.time_zone_set: "browser" (the first-load capture) or "profile". Not "source":
@@ -84,6 +84,9 @@ public static class UsageProps
     // Whether the switch was turned on, on meetings.setting_changed: true (Meetings turned on) or false (turned off). On board.tags_displayed, what the Display tags checkbox became.
     public const string Enabled = "enabled";
 
+    // The estimate unit a project was switched to, on estimate_unit.setting_changed: points or tokens.
+    public const string To = "to";
+
     // Whether a file was uploaded as a screen mock-up, on attachment.added from the web: true or false.
     public const string ScreenMockup = "screen_mockup";
 
@@ -91,6 +94,9 @@ public static class UsageProps
     // (published sends only; false also when none was asked for).
     public const string Thumbnail = "thumbnail";
     public const string Playlist = "playlist";
+
+    // Which kind of video an item_video.youtube_deleted or youtube_visibility_changed was about: "itemVideo" or "sprintDemo" (a replaced demo included).
+    public const string VideoKind = "video_kind";
 
     // How long a queued commit waited in the commit queue, in whole seconds, on task_commits.queue_resolved.
     public const string WaitSeconds = "wait_seconds";

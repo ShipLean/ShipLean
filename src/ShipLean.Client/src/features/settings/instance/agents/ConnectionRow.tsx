@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { routePath } from '../../../../routes';
 import { settingsTestIds as ids } from '../../testIds';
 import { errorText } from '../model';
 import {
@@ -7,6 +9,7 @@ import {
   useRegenerateToken,
   useUpdateConnection,
 } from './agentsApi';
+import { AGENT_RUNS_ID } from './runs/runsQuery';
 import { ConnectionForm } from './ConnectionForm';
 import { ConnectionHealth } from './ConnectionHealth';
 import { endpointText, isCursor } from './cursorForm';
@@ -64,6 +67,17 @@ export function ConnectionRow({
     >
       {label}
     </button>
+  );
+
+  const viewRuns = (
+    <Link
+      data-testid={ids.agentsViewRuns}
+      className="btn-ghost"
+      to={routePath('instanceSettings', { tab: 'agents' }, { connection: connection.id })}
+      onClick={() => document.getElementById(AGENT_RUNS_ID)?.scrollIntoView()}
+    >
+      View runs
+    </Link>
   );
 
   return (
@@ -177,7 +191,9 @@ export function ConnectionRow({
             )}
           </div>
           <ConnectionHealth connection={connection} />
-          {archived ? null : confirming === null ? (
+          {archived ? (
+            <div>{viewRuns}</div>
+          ) : confirming === null ? (
             <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
@@ -191,6 +207,7 @@ export function ConnectionRow({
               {cursor ? null : action('Regenerate secret', ids.agentsRegenerateSecret, 'secret')}
               {cursor ? null : action('Regenerate token', ids.agentsRegenerateToken, 'token')}
               {action('Archive', ids.agentsArchive, 'archive')}
+              {viewRuns}
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2 text-[length:var(--text-sm)] text-ink">

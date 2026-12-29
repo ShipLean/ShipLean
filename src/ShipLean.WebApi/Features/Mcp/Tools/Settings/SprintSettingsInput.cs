@@ -15,4 +15,7 @@ public sealed record SprintSettingsInput
 
     [JsonPropertyName("sprint_naming"), Description("How new sprints are named: number (Sprint 12) or year_quarter_number (2026 Q4 Sprint 3).")]
     public string? SprintNaming { get; init; }
+
+    [JsonPropertyName("estimate_unit"), Description("What the project estimates in: points or tokens. Switching to tokens turns ctx: tags into estimates.")]
+    public string? EstimateUnit { get; init; }
 }

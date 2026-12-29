@@ -20,7 +20,7 @@
       "replacedCount": 0,
       "agentName": null,
       "via": null,
-      "youtube": null,
+      "youTube": null,
       "screenMockup": true,
       "design": true
     },
@@ -38,7 +38,7 @@
       "replacedCount": 0,
       "agentName": null,
       "via": null,
-      "youtube": null,
+      "youTube": null,
       "screenMockup": false,
       "design": false
     },
@@ -62,7 +62,7 @@
       "replacedCount": 2,
       "agentName": "Claude Code (claude.ai)",
       "via": "attach_file",
-      "youtube": null,
+      "youTube": null,
       "screenMockup": false,
       "design": false
     },
@@ -86,7 +86,7 @@
       "replacedCount": 0,
       "agentName": null,
       "via": null,
-      "youtube": null,
+      "youTube": null,
       "screenMockup": false,
       "design": false
     },
@@ -106,16 +106,17 @@
       "createdAt": "2026-10-25T10:00:00+00:00",
       "createdLabel": "25 Oct",
       "downloadUrl": "/api/attachments/00000009-0000-4000-8001-000000000005/content",
-      "kind": "file",
+      "kind": "video",
       "replacedCount": 0,
       "agentName": "Claude Code",
       "via": "publish_video",
-      "youtube": {
+      "youTube": {
         "state": "published",
         "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "privacy": "unlisted",
         "failure": null,
-        "warning": null
+        "warning": null,
+        "deletedLabel": null
       },
       "screenMockup": false,
       "design": false
@@ -136,16 +137,17 @@
       "createdAt": "2026-10-25T11:00:00+00:00",
       "createdLabel": "25 Oct",
       "downloadUrl": "/api/attachments/00000009-0000-4000-8001-000000000006/content",
-      "kind": "file",
+      "kind": "video",
       "replacedCount": 0,
       "agentName": "Claude Code",
       "via": "publish_video",
-      "youtube": {
+      "youTube": {
         "state": "failed",
         "url": null,
         "privacy": null,
         "failure": "The YouTube upload limit for today is used up. Retry tomorrow.",
-        "warning": null
+        "warning": null,
+        "deletedLabel": null
       },
       "screenMockup": false,
       "design": false

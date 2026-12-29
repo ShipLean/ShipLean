@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ChildSummaryDto, WorkItemChanges } from '@shiplean/core/api/workItems';
+import type { ChildSummaryDto, WorkItemChanges, WorkItemDto } from '@shiplean/core/api/workItems';
+import { invalidateOtherItems } from '../invalidateOtherItems';
 import { useInvalidateBacklog } from '../useInvalidateBacklog';
 import { fetchWorkItem, patchWorkItem, workItemKey } from '../workItemApi';
 
@@ -34,10 +35,13 @@ export function useTaskState(projectId: string, itemKey: string) {
         changes: { ...NO_CHANGES, state: { value: change.stateId } },
       });
     },
-    onSettled: () =>
-      Promise.all([
+    onSettled: () => {
+      const parent = queryClient.getQueryData<WorkItemDto>(workItemKey(projectId, itemKey));
+      if (parent?.tokens) void invalidateOtherItems(queryClient, projectId, itemKey);
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: workItemKey(projectId, itemKey) }),
         invalidateBacklog(projectId),
-      ]),
+      ]);
+    },
   });
 }

@@ -16,7 +16,7 @@ function sectionsOf(view: BacklogViewDto): BacklogRowDto[][] {
 
 /**
  * The old value of each field `changes` sets, read from the row as it was, or from `held` (the row as a teammate left
- * it, just before Include it anyway) when there is one; null when it set nothing.
+ * it, just before Include it anyway) when there is one; null when there is nothing to put back.
  */
 function oldValuesOf(
   row: BacklogRowDto,
@@ -32,10 +32,14 @@ function oldValuesOf(
   const old: Partial<WorkItemChanges> = {};
   if (changes.sprint) old.sprint = { value: sprint?.id ?? null };
   if (changes.points) old.points = { value: points };
+  // The row's own estimate, never a sum: null where it had none. A held row without `tokens` leaves the teammate's
+  // number unknown, so it is not put back: null would clear it.
+  const tokens = held ? held.tokens : row.tokens;
+  if (changes.estimateTokens && tokens) old.estimateTokens = { value: tokens.own };
   if (changes.state && state) old.state = { value: state.id };
   if (changes.parent) old.parent = { value: parent?.id ?? null };
   if (changes.tags) old.tags = { value: tags };
-  return changesOf(old);
+  return Object.keys(old).length === 0 ? null : changesOf(old);
 }
 
 const undoPlans = new WeakSet<BulkPlan>();
@@ -101,13 +105,9 @@ function buildUndo(
               ? { slot: 'last', beforeItemId: null }
               : { slot: 'before', beforeItemId: anchor };
         }
-        return [
-          {
-            row: { ...row, revision },
-            changes: oldValuesOf(row, item.changes, held.get(row.id)),
-            placement,
-          },
-        ];
+        const changes = oldValuesOf(row, item.changes, held.get(row.id));
+        if (changes === null && placement === null) return [];
+        return [{ row: { ...row, revision }, changes, placement }];
       });
     }),
     label,

@@ -2,6 +2,8 @@ import { useState, type KeyboardEvent } from 'react';
 import { WORK_ITEM_TYPE_IDS, type WorkItemTypeId } from '@shiplean/core/api/refs';
 import { isStoryLevel, typeName } from '@shiplean/core/api/workItemTypes';
 import type { ParentRefDto } from '@shiplean/core/api/workItems';
+import { parseTokens } from '@shiplean/core/tokens';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { SegmentedChoice } from '../../settings/profile/account/SegmentedChoice';
 import { TypeIcon } from '../../../components/TypeIcon';
@@ -15,7 +17,7 @@ import { EMPTY_DRAFT, type AddFields, type Draft } from './useAddChain';
 
 const types = WORK_ITEM_TYPE_IDS.filter(isStoryLevel);
 
-// The type, title, parent and points of an add row, with Add and Esc. The caller owns the type and parent (they stick
+// The type, title, parent and estimate of an add row, with Add and Esc. The caller owns the type and parent (they stick
 // between rows) and the typed text, and gets the fields on Enter. The text clears at once, so the next row can be
 // typed while the write is in flight; a failed create puts it back unless something new has been typed.
 export function AddRowFields({
@@ -48,20 +50,24 @@ export function AddRowFields({
   const [pointsError, setPointsError] = useState(false);
   const paste = usePasteIntake(type);
   const { touch } = useTouchShell();
+  const tokens = useEstimateUnit(projectId) === 'tokens';
 
   async function add() {
     const text = title.trim();
     if (text === '') return;
     const raw = points.trim();
-    const value = raw === '' ? null : Number(raw);
-    if (value !== null && (!Number.isFinite(value) || value < 0)) {
+    const read = tokens ? parseTokens(raw) : null;
+    const value = read ? (read.ok ? read.value : null) : raw === '' ? null : Number(raw);
+    const bad = read ? !read.ok : value !== null && (!Number.isFinite(value) || value < 0);
+    if (bad) {
       setPointsError(true);
       return;
     }
     setPointsError(false);
     const typed = { title, points };
     onDraft(() => EMPTY_DRAFT);
-    if (!(await onAdd({ type, title: text, points: value, parent })))
+    const estimate = tokens ? { points: null, estimateTokens: value } : { points: value };
+    if (!(await onAdd({ type, title: text, ...estimate, parent })))
       onDraft((now) => (now.title === '' && now.points === '' ? typed : now));
   }
 
@@ -141,13 +147,17 @@ export function AddRowFields({
       </FieldMenu>
       <input
         data-testid={ids.addPoints}
-        aria-label="Points"
+        aria-label={tokens ? 'Estimate' : 'Points'}
         aria-invalid={pointsError}
-        inputMode="decimal"
-        placeholder="Pts"
-        className="field w-16 text-right"
+        // A phone's number pad has no k or m.
+        inputMode={tokens ? 'text' : 'decimal'}
+        placeholder={tokens ? 'Tokens' : 'Pts'}
+        className={`field text-right ${tokens ? 'w-20 aria-invalid:border-alert' : 'w-16'}`}
         value={points}
-        onChange={(event) => onDraft((now) => ({ ...now, points: event.target.value }))}
+        onChange={(event) => {
+          if (tokens) setPointsError(false);
+          onDraft((now) => ({ ...now, points: event.target.value }));
+        }}
         onKeyDown={onKeyDown}
       />
       <button
