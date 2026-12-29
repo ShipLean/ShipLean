@@ -26,6 +26,7 @@
     { "value": 4, "label": "4" }
   ] },
   { "id": "points", "label": "Story points", "kind": "points", "appliesTo": ["epic", "feature", "story", "bug", "task", "action"], "nullable": true, "usedIn": ["criteria", "history"], "ops": ["=", "<>", ">", "<", "in", "isEmpty", "isNotEmpty"], "values": null },
+  { "id": "estimateTokens", "label": "Estimate", "kind": "tokens", "appliesTo": ["epic", "feature", "story", "bug", "task", "action"], "nullable": true, "usedIn": ["criteria", "history"], "ops": ["=", "<>", ">", "<", "in", "isEmpty", "isNotEmpty"], "values": null },
   { "id": "tags", "label": "Tags", "kind": "tags", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau"], "nullable": false, "usedIn": ["criteria", "history"], "ops": ["contains", "notContains", "isEmpty", "isNotEmpty"], "values": null },
   { "id": "sprint", "label": "Sprint", "kind": "sprint", "appliesTo": ["story", "bug", "task", "action"], "nullable": true, "usedIn": ["criteria", "cardField", "history"], "ops": ["=", "<>", "in", "isEmpty", "isNotEmpty"], "values": null },
   { "id": "parent", "label": "Parent", "kind": "workItem", "appliesTo": ["feature", "story", "bug", "task", "action"], "nullable": true, "usedIn": ["criteria", "cardField", "history"], "ops": ["=", "<>", "in", "isEmpty", "isNotEmpty"], "values": null },

@@ -42,6 +42,7 @@ internal static partial class CriteriaClauseCheck
     {
         FieldKind.Number => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out _),
         FieldKind.Points => PointsOk(value),
+        FieldKind.Tokens => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var tokens) && tokens >= 0,
         FieldKind.User => value.ValueKind == JsonValueKind.String && (value.GetString() == Me || IdOk(value)),
         FieldKind.State or FieldKind.Sprint or FieldKind.WorkItem => IdOk(value),
         FieldKind.StateCategory or FieldKind.Type => value.ValueKind == JsonValueKind.String

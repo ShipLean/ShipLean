@@ -15,6 +15,7 @@ public static class FieldIds
     public const string Assignee = "assignee";
     public const string Priority = "priority";
     public const string Points = "points";
+    public const string EstimateTokens = "estimateTokens";
     public const string Tags = "tags";
     public const string Sprint = "sprint";
     public const string Parent = "parent";
@@ -50,6 +51,7 @@ public static class FieldIds
         new(Assignee, "Assigned to", FieldKind.User, [WorkItemTypeId.Epic, WorkItemTypeId.Feature, WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action, WorkItemTypeId.Bau], true, [FieldUse.Criteria, FieldUse.History], [CriteriaOp.Equal, CriteriaOp.NotEqual, CriteriaOp.In, CriteriaOp.IsEmpty, CriteriaOp.IsNotEmpty], null),
         new(Priority, "Priority", FieldKind.Number, [WorkItemTypeId.Epic, WorkItemTypeId.Feature, WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action, WorkItemTypeId.Bau], false, [FieldUse.Criteria, FieldUse.CardField, FieldUse.History], [CriteriaOp.Equal, CriteriaOp.NotEqual, CriteriaOp.GreaterThan, CriteriaOp.LessThan, CriteriaOp.In], [new(Num(1), "1"), new(Num(2), "2"), new(Num(3), "3"), new(Num(4), "4")]),
         new(Points, "Story points", FieldKind.Points, [WorkItemTypeId.Epic, WorkItemTypeId.Feature, WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action], true, [FieldUse.Criteria, FieldUse.History], [CriteriaOp.Equal, CriteriaOp.NotEqual, CriteriaOp.GreaterThan, CriteriaOp.LessThan, CriteriaOp.In, CriteriaOp.IsEmpty, CriteriaOp.IsNotEmpty], null),
+        new(EstimateTokens, "Estimate", FieldKind.Tokens, [WorkItemTypeId.Epic, WorkItemTypeId.Feature, WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action], true, [FieldUse.Criteria, FieldUse.History], [CriteriaOp.Equal, CriteriaOp.NotEqual, CriteriaOp.GreaterThan, CriteriaOp.LessThan, CriteriaOp.In, CriteriaOp.IsEmpty, CriteriaOp.IsNotEmpty], null),
         new(Tags, "Tags", FieldKind.Tags, [WorkItemTypeId.Epic, WorkItemTypeId.Feature, WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action, WorkItemTypeId.Bau], false, [FieldUse.Criteria, FieldUse.History], [CriteriaOp.Contains, CriteriaOp.NotContains, CriteriaOp.IsEmpty, CriteriaOp.IsNotEmpty], null),
         new(Sprint, "Sprint", FieldKind.Sprint, [WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action], true, [FieldUse.Criteria, FieldUse.CardField, FieldUse.History], [CriteriaOp.Equal, CriteriaOp.NotEqual, CriteriaOp.In, CriteriaOp.IsEmpty, CriteriaOp.IsNotEmpty], null),
         new(Parent, "Parent", FieldKind.WorkItem, [WorkItemTypeId.Feature, WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action], true, [FieldUse.Criteria, FieldUse.CardField, FieldUse.History], [CriteriaOp.Equal, CriteriaOp.NotEqual, CriteriaOp.In, CriteriaOp.IsEmpty, CriteriaOp.IsNotEmpty], null),

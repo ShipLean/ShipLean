@@ -49,4 +49,5 @@ public sealed record WorkItemSnapshot(
     DateTimeOffset? HealthSetAt = null,
     Guid? HealthSetBy = null,
     string? HealthSetAgent = null,
-    bool FoundBeforeRelease = false);
+    bool FoundBeforeRelease = false,
+    long? EstimateTokens = null);

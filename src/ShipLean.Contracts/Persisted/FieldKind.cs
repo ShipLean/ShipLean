@@ -6,6 +6,7 @@ public enum FieldKind
     Markdown,
     Number,
     Points,
+    Tokens,
     User,
     State,
     StateCategory,
