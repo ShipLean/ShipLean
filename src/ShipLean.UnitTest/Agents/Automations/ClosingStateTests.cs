@@ -121,6 +121,39 @@ public class ClosingStateTests
     }
 
     [Test]
+    public void Parse_WhenTheNameHasInvisibleCharacters_ShouldRemoveThem()
+    {
+        ClosingState.Parse("```shiplean-state\n\u202eRe\u200bvi\u2028e\u2029w\U000E0041\u200f\n```").Name.ShouldBe("Review");
+    }
+
+    [Test]
+    public void Match_WhenTheStateNameHasAnEmojiJoiner_ShouldFindIt()
+    {
+        var state = Review with { Name = "Pairing \U0001F469\u200D\U0001F4BB" };
+        var parsed = ClosingState.Parse($"```shiplean-state\n{state.Name}\n```");
+
+        ClosingState.Match(parsed.Name!, [state], WorkItemTypeId.Story).ShouldBe(state);
+    }
+
+    [Test]
+    public void Match_WhenTheStateNameIsOver100Characters_ShouldFindIt()
+    {
+        var state = Review with { Name = new string('a', 150) };
+        var parsed = ClosingState.Parse($"```shiplean-state\n{state.Name}\n```");
+
+        ClosingState.Match(parsed.Name!, [state], WorkItemTypeId.Story).ShouldBe(state);
+    }
+
+    [Test]
+    public void Match_WhenTwoStatesShareTheFirst100Characters_ShouldNotMatch()
+    {
+        var one = Review with { Name = new string('a', 100) + "one" };
+        var two = Review with { Id = Guid.NewGuid(), Name = new string('a', 100) + "two" };
+
+        ClosingState.Match(one.Name, [one, two], WorkItemTypeId.Story).ShouldBeNull();
+    }
+
+    [Test]
     public void Guidance_WhenAStateNameHasAQuote_ShouldEscapeIt()
     {
         var result = ClosingState.Guidance("Story", ["Say \"done\"", "Line\nbreak", "Prêt"]);
