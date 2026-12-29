@@ -1,3 +1,5 @@
+using ShipLean.Contracts.WorkItems.Estimates;
+using ShipLean.Application.WorkItems.History;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -44,7 +46,8 @@ internal sealed class GetWorkItemTool(
     IViewerZone viewerZone,
     McpItemTypeSlot itemType,
     IMeetingLinks meetingLinks,
-    IMeetingsGate meetingsGate)
+    IMeetingsGate meetingsGate,
+    ITokenEstimates estimates)
 {
     private const int CommentCount = 5;
     private const int HistoryCount = 10;
@@ -66,6 +69,7 @@ internal sealed class GetWorkItemTool(
         var hiddenRunLogs = await runLogs.HiddenAsync(item.Id, item.Role, cancellationToken);
         var listed = (await attachments.ListAsync(item.Id, cancellationToken)).Where(a => !hiddenRunLogs.Contains(a.Id)).ToList();
         var children = (await tree.DescendantsAsync(item.ProjectId, item.Id, null, cancellationToken)).Where(c => c.Depth == 1).ToList();
+        var tokens = await estimates.ForAsync(item.ProjectId, [item.Id, .. children.Select(c => c.Id)], cancellationToken);
         var isFeature = snapshot.Type == WorkItemTypeId.Feature;
         itemType.Value = snapshot.Type.ToString().ToLowerInvariant();
         var names = await reads.NamesAsync(
@@ -88,7 +92,7 @@ internal sealed class GetWorkItemTool(
             names.AssigneeName,
             names.SprintName,
             snapshot.Priority,
-            snapshot.Points,
+            tokens is null ? snapshot.Points : null,
             snapshot.Severity,
             snapshot.Tags,
             snapshot.Description,
@@ -96,7 +100,7 @@ internal sealed class GetWorkItemTool(
             snapshot.ReproSteps,
             snapshot.Revision,
             [.. names.Parents.Select(p => new WorkItemResult.Ref(p.Key, p.Type, p.Title))],
-            [.. children.Select(c => new WorkItemResult.Child(c.Key, c.Type.Name, c.Title, c.State.Name, c.Assignee?.Name))],
+            [.. children.Select(c => new WorkItemResult.Child(c.Key, c.Type.Name, c.Title, c.State.Name, c.Assignee?.Name, McpEstimate.From(tokens?[c.Id])))],
             [.. snapshot.Links.Select(l => new WorkItemResult.Link(CamelCase(l.Value.Type), l.Value.Key, l.Value.Title, l.Value.Url))],
             [.. page.Select(c => new WorkItemResult.Comment(c.Author?.Name, c.AgentName, c.CreatedAt.ToString("O"), DisplayDate.Relative(c.CreatedAt, clock.GetUtcNow(), viewerZone.Zone), c.Body))],
             commentsOlder,
@@ -108,7 +112,7 @@ internal sealed class GetWorkItemTool(
                 r.ChangedBy is { } who && names.Users.TryGetValue(who, out var name) ? name : null,
                 r.AgentName,
                 r.ChangedAt.ToString("O"),
-                [.. r.Changes.Select(c => new WorkItemResult.Change(c.Field, Shown(c.FromLabel, c.From), Shown(c.ToLabel, c.To)))]))],
+                [.. r.Changes.Select(EstimateHistoryLabels.Labelled).Select(c => new WorkItemResult.Change(c.Field, Shown(c.FromLabel, c.From), Shown(c.ToLabel, c.To)))]))],
             [.. itemAsks.Decisions.Select(d => new WorkItemResult.DecisionView(
                 d.Number, d.Label, d.Question, d.Recommended, d.Alternatives, d.CurrentAnswer, d.AnswerKind.ToString().ToLowerInvariant(), d.State.ToString().ToLowerInvariant(),
                 d.RaisedBy.Name, d.RaisedAgentName, d.RaisedAt.ToString("O"), d.AnsweredBy?.Name, d.AnsweredAgentName, d.AnsweredAt?.ToString("O"), d.History.Count))],
@@ -128,7 +132,8 @@ internal sealed class GetWorkItemTool(
             StartedLabel(snapshot),
             snapshot.Type == WorkItemTypeId.Bug ? snapshot.FoundBeforeRelease : null,
             meetings,
-            await ItemCodeReads.QueuedAsync(taskCommits, snapshot.Type, item.Id, cancellationToken));
+            await ItemCodeReads.QueuedAsync(taskCommits, snapshot.Type, item.Id, cancellationToken),
+            McpEstimate.From(tokens?[item.Id]));
         return OrientReply.Of(result, $"{result.Key} {result.Title}: {result.State}, revision {result.Revision}, {result.Children.Count} children, {result.Attachments.Count} attachments, {result.Comments.Count} recent comments{AsksSuffix(itemAsks)}.");
     }
 

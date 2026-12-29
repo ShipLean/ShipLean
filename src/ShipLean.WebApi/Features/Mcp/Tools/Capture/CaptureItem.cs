@@ -30,6 +30,9 @@ public sealed record CaptureItem
     [JsonPropertyName("points"), Description("Story points.")]
     public decimal? Points { get; init; }
 
+    [JsonPropertyName("estimate"), Description(EstimateArgument.Description)]
+    public string? Estimate { get; init; }
+
     [JsonPropertyName("tags")]
     public IReadOnlyList<string>? Tags { get; init; }
 

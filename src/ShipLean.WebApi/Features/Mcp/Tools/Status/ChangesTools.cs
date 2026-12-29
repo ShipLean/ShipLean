@@ -1,3 +1,4 @@
+using ShipLean.Application.WorkItems.History;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -74,7 +75,7 @@ internal sealed class ChangesTools(
     private static ChangesResult.ChangeLine ToLine(ChangeEntryDto entry) => new(
         entry.Kind == ChangeKind.Revision ? "revision" : "comment",
         entry.ActorName, entry.At, entry.Revision,
-        entry.Fields is null ? null : [.. entry.Fields.Select(Describe)],
+        entry.Fields is null ? null : [.. entry.Fields.Select(EstimateHistoryLabels.Labelled).Select(Describe)],
         entry.Comment);
 
     private static string Describe(FieldChange change) => $"{change.Field}: {Show(change.FromLabel, change.From)} -> {Show(change.ToLabel, change.To)}";

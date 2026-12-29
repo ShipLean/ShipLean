@@ -17,4 +17,5 @@ internal sealed record UpdateProgressResult(
     [property: JsonPropertyName("note_error")] string? NoteError,
     [property: JsonPropertyName("last_task_closed")] bool LastTaskClosed,
     [property: JsonPropertyName("parent_key")] string? ParentKey,
-    [property: JsonPropertyName("move_parent_to")] string? MoveParentTo) : McpResult(Project, OpenUrl);
+    [property: JsonPropertyName("move_parent_to")] string? MoveParentTo,
+    [property: JsonPropertyName("estimate")] McpEstimate? Estimate) : McpResult(Project, OpenUrl);

@@ -8,4 +8,5 @@ public sealed record PreviewItem(
     [property: JsonPropertyName("title")] string Title,
     [property: JsonPropertyName("parent")] string? Parent,
     [property: JsonPropertyName("sprint")] string? Sprint,
-    [property: JsonPropertyName("points")] decimal? Points);
+    [property: JsonPropertyName("points")] decimal? Points,
+    [property: JsonPropertyName("estimate")] McpEstimate? Estimate);

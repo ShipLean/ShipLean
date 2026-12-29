@@ -1,3 +1,4 @@
+using ShipLean.Contracts.WorkItems.Estimates;
 using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -31,7 +32,8 @@ internal sealed class WorkTools(
     StaleWrites writes,
     NoteWriter notes,
     ICurrentUser currentUser,
-    AgentBaseUrl baseUrls)
+    AgentBaseUrl baseUrls,
+    ITokenEstimates estimates)
 {
     [McpServerTool(Name = "find_work_to_pick_up"), McpScope(McpScopes.Read)]
     [Description("List work nobody has taken yet in a sprint (the current sprint unless you name one), top of the stack first. Only unassigned items that have not been started. Optionally only one type (epic, feature, story, bug, task) or only what sits under a parent item such as a story or feature.")]
@@ -52,12 +54,13 @@ internal sealed class WorkTools(
         }
 
         var ready = await tree.ReadyAsync(resolvedProject.Id, resolvedSprint.Id, wantedType, parentId, cancellationToken);
+        var tokens = await estimates.ForAsync(resolvedProject.Id, [.. ready.Select(i => i.Id)], cancellationToken);
         var baseUrl = await BaseUrlAsync(cancellationToken);
         var result = new FindWorkResult(
             resolvedProject.Key,
             McpOpenUrls.Taskboard(baseUrl, resolvedProject.Key, resolvedSprint.Id),
             resolvedSprint.Name,
-            [.. ready.Select(i => new ReadyItem(i.Key, i.Title, i.Type.Name, i.State.Name, i.Points, McpOpenUrls.WorkItem(baseUrl, resolvedProject.Key, i.Key)))]);
+            [.. ready.Select(i => new ReadyItem(i.Key, i.Title, i.Type.Name, i.State.Name, tokens is null ? i.Points : null, McpOpenUrls.WorkItem(baseUrl, resolvedProject.Key, i.Key), McpEstimate.From(tokens?[i.Id])))]);
         return WorkReply.Of(result, $"{result.Items.Count} ready in {result.Sprint}: {string.Join(", ", result.Items.Select(i => i.Key))}.");
     }
 
@@ -104,7 +107,7 @@ internal sealed class WorkTools(
     }
 
     [McpServerTool(Name = "update_progress"), McpScope(McpScopes.Write)]
-    [Description("Report progress on any work item (a Story, Bug, action item, Task or Feature) in one call: move it to a state by name, add a note, add a link (a URL and a title) and adjust its points. Give at least one. This is the tool that closes a Story or Bug when its work is done: set state to its Completed state, such as Closed, and name the commits in the note. When this finishes the last open task of a story, the answer says so and offers the state to move the story to; it does not move the story itself, so call update_progress again on the story.")]
+    [Description("Report progress on any work item (a Story, Bug, action item, Task or Feature) in one call: move it to a state by name, add a note, add a link (a URL and a title) and adjust its points or estimate. Give at least one. This is the tool that closes a Story or Bug when its work is done: set state to its Completed state, such as Closed, and name the commits in the note. When this finishes the last open task of a story, the answer says so and offers the state to move the story to; it does not move the story itself, so call update_progress again on the story.")]
     public async Task<CallToolResult> UpdateProgress(
         [Description("The work item key, such as SHIP-123.")] string item,
         [Description("Move to this state, by name (for example In review or Closed). States differ per work item type.")] string? state = null,
@@ -112,19 +115,21 @@ internal sealed class WorkTools(
         [Description("A link to attach, for example the pull request URL (http or https).")] string? link_url = null,
         [Description("The link's title. Defaults to the URL.")] string? link_title = null,
         [Description("New story points.")] decimal? points = null,
+        [Description(EstimateArgument.Description + " Empty clears it.")] string? estimate = null,
         CancellationToken cancellationToken = default)
     {
         var resolved = await items.ResolveAsync(item, ProjectRole.Member, cancellationToken: cancellationToken);
         var wantsNote = !string.IsNullOrWhiteSpace(note);
-        if (string.IsNullOrWhiteSpace(state) && !wantsNote && link_url is null && points is null)
+        if (string.IsNullOrWhiteSpace(state) && !wantsNote && link_url is null && points is null && estimate is null)
         {
-            throw ApiException.Validation("Say what to update: a state, a note, a link or points.", "state");
+            throw ApiException.Validation("Say what to update: a state, a note, a link, points or an estimate.", "state");
         }
         if (link_url is not null && !(Uri.TryCreate(link_url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
         {
             throw ApiException.Validation("The link must be an http or https URL.", "link_url");
         }
 
+        var newEstimate = EstimateArgument.Change(estimate, "estimate");
         var snapshot = await store.GetAsync(resolved.Id, cancellationToken);
         var target = string.IsNullOrWhiteSpace(state) ? null : await states.ResolveAsync(snapshot.ProjectId, snapshot.Type, state, cancellationToken: cancellationToken);
         if (target?.Category == StateCategory.Removed)
@@ -137,9 +142,10 @@ internal sealed class WorkTools(
         {
             State = target is { } t && t.Id != snapshot.StateId ? new FieldSet<Guid>(t.Id) : null,
             Points = points is { } p && p != snapshot.Points ? new FieldSet<decimal?>(p) : null,
+            EstimateTokens = newEstimate is { } e && e.Value != snapshot.EstimateTokens ? e : null,
             AddLinks = link_url is null ? [] : [new LinkValue(LinkType.Url, null, null, link_url, linkTitle)],
         };
-        var written = changes is { State: null, Points: null, AddLinks.Count: 0 }
+        var written = changes is { State: null, Points: null, EstimateTokens: null, AddLinks.Count: 0 }
             ? null
             : await writes.PatchAsync(snapshot.Id, snapshot.Key, changes, snapshot.Revision, false, cancellationToken);
 
@@ -151,19 +157,21 @@ internal sealed class WorkTools(
 
         var after = written is null ? snapshot : await store.GetAsync(resolved.Id, cancellationToken);
         var projectKey = ProjectKey(resolved.Key);
+        var shown = await estimates.ForAsync(snapshot.ProjectId, [snapshot.Id], cancellationToken);
         var result = new UpdateProgressResult(
             projectKey,
             McpOpenUrls.WorkItem(await BaseUrlAsync(cancellationToken), projectKey, resolved.Key),
             resolved.Key,
             allStates.Single(s => s.Id == after.StateId).Name,
-            after.Points,
+            shown is null ? after.Points : null,
             after.Revision,
             changes.AddLinks.Count > 0,
             noteOutcome?.Added,
             noteOutcome?.Error,
             lastTaskClosed,
             parentKey,
-            moveParentTo);
+            moveParentTo,
+            McpEstimate.From(shown?[snapshot.Id]));
         return WorkReply.Of(result, $"{result.Key} is {result.State}." + (result.MoveParentTo is { } parentState ? $" That was the last open task: {result.ParentKey} can move to {parentState} (update_progress on {result.ParentKey})." : string.Empty));
     }
 

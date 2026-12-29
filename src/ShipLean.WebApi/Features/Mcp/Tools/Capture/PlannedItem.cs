@@ -18,4 +18,5 @@ public sealed record PlannedItem(
     string? ParentKey,
     Guid? SprintId,
     string? SprintName,
-    bool FoundBeforeRelease = false);
+    bool FoundBeforeRelease = false,
+    long? EstimateTokens = null);

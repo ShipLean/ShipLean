@@ -1,3 +1,4 @@
+using ShipLean.Contracts.WorkItems.Estimates;
 using System.Text.Json;
 using Agoda.IoC.Core;
 using ModelContextProtocol.Protocol;
@@ -16,7 +17,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Capture;
 
 // What the capture and refine tools share: the instance's base URL for open_url, resolving an agent's words into ids, and the tool result shape.
 [RegisterPerRequest]
-public sealed class CaptureSupport(ICurrentRequest request, AgentBaseUrl baseUrl, ItemResolver items, SprintResolver sprints, ProjectResolver projects)
+public sealed class CaptureSupport(ICurrentRequest request, AgentBaseUrl baseUrl, ItemResolver items, SprintResolver sprints, ProjectResolver projects, ITokenEstimates estimates)
 {
     public const int MaxItems = BulkLimits.MaxRows;
 
@@ -80,7 +81,8 @@ public sealed class CaptureSupport(ICurrentRequest request, AgentBaseUrl baseUrl
             : await sprints.ResolveAsync(project.Id, item.Sprint, $"{at}.sprint", cancellationToken);
         return new PlannedItem(
             type, item.Title.Trim(), item.Description, [.. item.AcceptanceCriteria ?? []], item.ReproSteps, item.Severity, item.Points,
-            [.. item.Tags ?? []], item.Priority, parent?.Id, parent?.Key, sprint?.Id, sprint?.Name, item.FoundBeforeRelease == true);
+            [.. item.Tags ?? []], item.Priority, parent?.Id, parent?.Key, sprint?.Id, sprint?.Name, item.FoundBeforeRelease == true,
+            EstimateArgument.Tokens(item.Estimate, $"{at}.estimate"));
     }
 
     public static WorkItemCreate ToCreate(Guid projectId, PlannedItem item) => new(projectId, item.Type, item.Title, item.ParentId, item.SprintId, new WorkItemChanges
@@ -91,6 +93,7 @@ public sealed class CaptureSupport(ICurrentRequest request, AgentBaseUrl baseUrl
         Severity = item.Severity is null ? null : new FieldSet<int?>(item.Severity),
         FoundBeforeRelease = item.FoundBeforeRelease ? new FieldSet<bool>(true) : null,
         Points = item.Points is null ? null : new FieldSet<decimal?>(item.Points),
+        EstimateTokens = item.EstimateTokens is null ? null : new FieldSet<long?>(item.EstimateTokens),
         Tags = item.Tags.Count == 0 ? null : new FieldSet<IReadOnlyList<string>>(item.Tags),
         Priority = item.Priority is null ? null : new FieldSet<int>(item.Priority.Value),
     });
@@ -98,10 +101,11 @@ public sealed class CaptureSupport(ICurrentRequest request, AgentBaseUrl baseUrl
     public async Task<CaptureResult> CreatedAsync(ResolvedProject project, IReadOnlyList<PlannedItem> planned, IReadOnlyList<WriteOutcome> outcomes, CancellationToken cancellationToken)
     {
         var url = await BaseUrlAsync(cancellationToken);
+        var written = await estimates.ForAsync(project.Id, [.. outcomes.Select(o => o.Written!.Id)], cancellationToken);
         var created = outcomes.Select((outcome, i) =>
         {
             var key = outcome.Written!.Key;
-            return new CreatedItem(key, planned[i].Title, TypeName(planned[i].Type), McpOpenUrls.WorkItem(url, project.Key, key));
+            return new CreatedItem(key, planned[i].Title, TypeName(planned[i].Type), McpOpenUrls.WorkItem(url, project.Key, key), McpEstimate.From(written?[outcome.Written.Id]));
         }).ToList();
         return new CaptureResult(project.Key, created.Count == 1 ? created[0].OpenUrl : McpOpenUrls.Backlog(url, project.Key, "stories"), created);
     }

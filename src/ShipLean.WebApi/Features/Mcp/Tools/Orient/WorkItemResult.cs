@@ -50,7 +50,8 @@ public sealed record WorkItemResult(
     [property: JsonPropertyName("started")] string? Started = null,
     [property: JsonPropertyName("found_before_release")] bool? FoundBeforeRelease = null,
     [property: JsonPropertyName("meetings")] IReadOnlyList<MeetingLine>? Meetings = null,
-    [property: JsonPropertyName("queued_commits")] IReadOnlyList<QueuedCommitLine>? QueuedCommits = null) : McpResult(Project, OpenUrl)
+    [property: JsonPropertyName("queued_commits")] IReadOnlyList<QueuedCommitLine>? QueuedCommits = null,
+    [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null) : McpResult(Project, OpenUrl)
 {
     public sealed record Criterion(
         [property: JsonPropertyName("text")] string Text,
@@ -66,7 +67,8 @@ public sealed record WorkItemResult(
         [property: JsonPropertyName("type")] string Type,
         [property: JsonPropertyName("title")] string Title,
         [property: JsonPropertyName("state")] string State,
-        [property: JsonPropertyName("assignee")] string? Assignee);
+        [property: JsonPropertyName("assignee")] string? Assignee,
+        [property: JsonPropertyName("estimate")] McpEstimate? Estimate);
 
     public sealed record Link(
         [property: JsonPropertyName("type")] string Type,
