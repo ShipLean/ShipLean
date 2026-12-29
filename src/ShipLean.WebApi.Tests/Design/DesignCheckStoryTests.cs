@@ -122,7 +122,8 @@ public class DesignCheckStoryTests : ApiFixture
         var project = await ArrangeAsync();
         var small = new NpgsqlConnectionStringBuilder(DatabaseServices.PinUtc(ConnectionString)) { MaxPoolSize = 2, Timeout = 3, Pooling = true };
         await using var dataSource = NpgsqlDataSource.Create(small.ConnectionString);
-        var store = ActivatorUtilities.CreateInstance<WorkItemStore>(Host.Services, dataSource);
+        await using var scope = Host.Services.CreateAsyncScope();
+        var store = ActivatorUtilities.CreateInstance<WorkItemStore>(scope.ServiceProvider, dataSource);
         var stories = new DesignCheckStories(dataSource, store);
         var check = new DesignCheckDto("2.3", "Both themes", DesignCheckState.Fail, "No dark picture", "Fix it.", null);
 
