@@ -5,6 +5,7 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Persisted;
 using ShipLean.WebApi.Features.Mcp.Transport;
 
 namespace ShipLean.WebApi.Features.Mcp.Errors;
@@ -46,7 +47,9 @@ public static class ToolErrorFilter
 
     public static CallToolResult Result(ApiException exception)
     {
-        var error = McpError.Create(exception.Code, exception.Message, exception.Field, exception.Candidates);
+        // The store names its own field; the tools' argument is `estimate`.
+        var field = exception.Field == FieldIds.EstimateTokens ? "estimate" : exception.Field;
+        var error = McpError.Create(exception.Code, exception.Message, field, exception.Candidates);
         return McpToolResult.Of(JsonSerializer.SerializeToElement(error), error.Error.Message, isError: true);
     }
 }

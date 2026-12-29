@@ -1,4 +1,3 @@
-using ShipLean.Contracts.WorkItems.Estimates;
 using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol.Protocol;
@@ -12,6 +11,7 @@ using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Search;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Resolve;
 using ShipLean.WebApi.Features.Mcp.Tools.Capture;

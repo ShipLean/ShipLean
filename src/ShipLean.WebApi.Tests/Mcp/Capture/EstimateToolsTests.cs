@@ -6,9 +6,9 @@ using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Search;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
-using ShipLean.WebApi.Tests.ProjectSettings.Api;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Tests.Mcp.Transport;
+using ShipLean.WebApi.Tests.ProjectSettings.Api;
 
 namespace ShipLean.WebApi.Tests.Mcp.Capture;
 
@@ -17,6 +17,7 @@ namespace ShipLean.WebApi.Tests.Mcp.Capture;
 public class EstimateToolsTests : McpFixture
 {
     private const string SendAnEstimate = "This project estimates in tokens. Send an estimate, such as 60k.";
+    private const string SendPoints = "This project estimates in story points. Send points.";
     private const string NotAnEstimate = "An estimate is a number of tokens, such as 60k or 1.5m.";
 
     protected override bool WithProbeTools => false;
@@ -231,6 +232,97 @@ public class EstimateToolsTests : McpFixture
         var item = ready.GetProperty("items").EnumerateArray().Single();
         Estimate(item).ShouldBe((60_000, "60k", true, 0));
         IsNull(item, "points").ShouldBeTrue();
+    }
+
+    [TestCase("break_down", """{"parent":"SHIP-1","children":[{"title":"One","estimate":"60k"},{"title":"Two","estimate":60000}]}""", "children[1].estimate", "`children[1].estimate` must be string, not a number.")]
+    [TestCase("break_down", """{"parent":"SHIP-1","children":[{"title":"One","Estimate":true}]}""", "children[0].Estimate", "`children[0].Estimate` must be string, not a boolean.")]
+    [TestCase("capture_work", """{"items":[{"type":"story","title":7,"estimate":false}]}""", "items[0].title", "`items[0].title` must be string, not a number. `items[0].estimate` must be string, not a boolean.")]
+    [TestCase("capture_plan", """{"feature":{"title":"F"},"stories":[{"title":"S","tasks":[{"title":"T"},{"title":5}]}]}""", "stories[0].tasks[1].title", "`stories[0].tasks[1].title` must be string, not a number.")]
+    public async Task ListElement_WhenPropertyHasTheWrongType_ShouldNameIt(string tool, string arguments, string field, string message)
+    {
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), tool, arguments);
+
+        var error = reply.Structured().GetProperty("error");
+        (error.GetProperty("code").GetString(), error.GetProperty("field").GetString(), error.GetProperty("message").GetString())
+            .ShouldBe(("validation", field, message));
+    }
+
+    [Test]
+    public async Task ListElement_WhenPayloadPropertyHasTheWrongType_ShouldNameIt()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+        var asked = (await CallToolAsync(token, "create_payload_upload", """{"tool":"capture_work"}""")).Structured();
+        using var put = await Client.PutAsync(new Uri(asked.GetProperty("upload_url").GetString()!).AbsolutePath,
+            new ByteArrayContent("""{"items":[{"type":"story","title":"One","estimate":60000}]}"""u8.ToArray()));
+        put.EnsureSuccessStatusCode();
+
+        var reply = await CallToolAsync(token, "capture_work", JsonSerializer.Serialize(new { payload = asked.GetProperty("payload").GetString() }));
+
+        var error = reply.Structured().GetProperty("error");
+        (error.GetProperty("code").GetString(), error.GetProperty("field").GetString()).ShouldBe(("validation", "items[0].estimate"));
+    }
+
+    [TestCase(true, "points", "estimate", "Send an estimate, such as 60k")]
+    [TestCase(false, "estimate", "points", "Send points")]
+    public async Task Capture_WhenPreviewCarriesTheOtherUnit_ShouldSaySoInANotice(bool tokens, string wrong, string right, string instead)
+    {
+        var project = await ProjectAsync(tokens);
+        var bad = new JsonObject { ["type"] = "story", ["title"] = "Bad", [wrong] = wrong == "points" ? 3 : "60k" };
+        var good = new JsonObject { ["type"] = "story", ["title"] = "Good", [right] = right == "points" ? 3 : "60k" };
+
+        var reply = await ToolAsync("capture_work", new { project = project.Key, items = new[] { good, bad } });
+
+        var notice = reply.Structured().GetProperty("notices").EnumerateArray().Single().GetString()!;
+        notice.ShouldContain("items[1]");
+        notice.ShouldNotContain("items[0]");
+        notice.ShouldContain(instead);
+        reply.ResultText().ShouldContain(notice);
+        reply.ResultText().ShouldNotContain("`plan` value");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task UpdateProgress_WhenOtherUnitMatchesTheStoredValue_ShouldStillRefuse(bool tokens)
+    {
+        var project = await ProjectAsync(tokens);
+        var (_, key) = await ItemAsync(project, "story", estimate: 60_000, points: 5);
+
+        var error = await ErrorAsync("update_progress", tokens ? new { item = key, points = 5 } : new { item = key, estimate = "60k" } as object);
+
+        error.Message.ShouldBe(tokens ? SendAnEstimate : SendPoints);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task UpdateProgress_WhenValueIsAlreadyStored_ShouldChangeNothing(bool tokens)
+    {
+        var project = await ProjectAsync(tokens);
+        var (_, key) = await ItemAsync(project, "story", estimate: 60_000, points: 5);
+        var before = (await OkAsync("get_work_item", new { key })).GetProperty("revision").GetInt32();
+
+        var result = await OkAsync("update_progress", tokens ? new { item = key, estimate = "60k" } : new { item = key, points = 5 } as object);
+
+        result.GetProperty("revision").GetInt32().ShouldBe(before);
+    }
+
+    [TestCase("refine_work_item")]
+    [TestCase("update_progress")]
+    [TestCase("break_down")]
+    [TestCase("capture_work")]
+    public async Task Estimate_WhenPointsProject_ShouldNameTheEstimateArgument(string tool)
+    {
+        var project = await ProjectAsync(tokens: false);
+        var (_, key) = await ItemAsync(project, "story");
+        object arguments = tool switch
+        {
+            "break_down" => new { parent = key, children = new[] { new { title = "One", estimate = "60k" } } },
+            "capture_work" => new { project = project.Key, items = new[] { new { type = "story", title = "One", estimate = "60k" } } },
+            _ => new { item = key, estimate = "60k" },
+        };
+
+        var error = await ErrorAsync(tool, arguments);
+
+        error.ShouldBe(("validation", "estimate", SendPoints));
     }
 
     private static bool IsNull(JsonElement result, string name)

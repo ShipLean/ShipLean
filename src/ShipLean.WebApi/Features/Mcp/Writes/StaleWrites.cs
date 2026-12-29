@@ -1,6 +1,6 @@
-using ShipLean.Application.WorkItems.History;
 using System.Data.Common;
 using Agoda.IoC.Core;
+using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.WorkItems;

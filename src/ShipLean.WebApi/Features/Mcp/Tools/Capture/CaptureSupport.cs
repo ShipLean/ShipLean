@@ -1,4 +1,3 @@
-using ShipLean.Contracts.WorkItems.Estimates;
 using System.Text.Json;
 using Agoda.IoC.Core;
 using ModelContextProtocol.Protocol;
@@ -9,6 +8,7 @@ using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Resolve;
 using ShipLean.WebApi.Features.Mcp.Transport;

@@ -1,5 +1,3 @@
-using ShipLean.Contracts.Projects;
-using ShipLean.Contracts.WorkItems.Estimates;
 using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -7,8 +5,10 @@ using ShipLean.Application.Markdown;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Payloads;
 using ShipLean.WebApi.Features.Mcp.Plan;
@@ -66,12 +66,34 @@ internal sealed class CaptureTools(
 
         var url = await support.BaseUrlAsync(cancellationToken);
         var tokens = await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens;
+        var notices = OtherUnitNotices(planned, tokens);
         var preview = new CapturePreview(
             resolved.Key, McpOpenUrls.Backlog(url, resolved.Key, "stories"), false,
             [.. planned.Select(p => new PreviewItem(CaptureSupport.TypeName(p.Type), p.Title, p.ParentKey, p.SprintName,
                 tokens ? null : p.Points, tokens ? McpEstimate.From(new TokenEstimateDto(p.EstimateTokens, null, p.EstimateTokens ?? 0, 0, false)) : null))],
-            envelope.Seal(PlanKind, resolved.Id, new CapturePlan(planned)), (int)PlanEnvelope.Lifetime.TotalMinutes);
-        return CaptureSupport.Reply(preview, $"Preview of {planned.Count} items for {resolved.Key}; nothing is created yet. Call capture_work again with the `plan` value from the JSON below to create them.");
+            envelope.Seal(PlanKind, resolved.Id, new CapturePlan(planned)), (int)PlanEnvelope.Lifetime.TotalMinutes, notices);
+        var next = notices.Count == 0
+            ? "Call capture_work again with the `plan` value from the JSON below to create them."
+            : $"{string.Join(" ", notices)} Call capture_work again with the items corrected to preview again.";
+        return CaptureSupport.Reply(preview, $"Preview of {planned.Count} items for {resolved.Key}; nothing is created yet. {next}");
+    }
+
+    // The store refuses these on apply; a preview shows only the project's unit, so it has to say which items carry the other one.
+    private static IReadOnlyList<string> OtherUnitNotices(IReadOnlyList<PlannedItem> planned, bool tokens)
+    {
+        var at = planned.Select((p, i) => (Item: p, Index: i))
+            .Where(x => tokens ? x.Item.Points is not null : x.Item.EstimateTokens is not null)
+            .Select(x => $"items[{x.Index}]")
+            .ToList();
+        if (at.Count == 0)
+        {
+            return [];
+        }
+
+        var (unit, wrong, instead) = tokens
+            ? ("tokens", "points", "Send an estimate, such as 60k, instead of points.")
+            : ("story points", "an estimate", "Send points instead of estimate.");
+        return [$"This project estimates in {unit}, so these items can't be created with {wrong}: {string.Join(", ", at)}. {instead}"];
     }
 
     [McpServerTool(Name = "break_down"), McpScope(McpScopes.Write), McpPayload]

@@ -1,4 +1,3 @@
-using ShipLean.Contracts.WorkItems.Estimates;
 using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -9,6 +8,7 @@ using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Notes;
@@ -141,8 +141,9 @@ internal sealed class WorkTools(
         var changes = new WorkItemChanges
         {
             State = target is { } t && t.Id != snapshot.StateId ? new FieldSet<Guid>(t.Id) : null,
-            Points = points is { } p && p != snapshot.Points ? new FieldSet<decimal?>(p) : null,
-            EstimateTokens = newEstimate is { } e && e.Value != snapshot.EstimateTokens ? e : null,
+            // Passed on even when it equals the stored value, so the store still refuses the unit the project doesn't take.
+            Points = points is null ? null : new FieldSet<decimal?>(points),
+            EstimateTokens = newEstimate,
             AddLinks = link_url is null ? [] : [new LinkValue(LinkType.Url, null, null, link_url, linkTitle)],
         };
         var written = changes is { State: null, Points: null, EstimateTokens: null, AddLinks.Count: 0 }
