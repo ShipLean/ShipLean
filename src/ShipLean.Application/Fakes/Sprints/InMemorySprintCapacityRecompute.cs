@@ -3,18 +3,25 @@ using ShipLean.Application.Fakes.Holidays;
 using ShipLean.Application.Fakes.Projects;
 using ShipLean.Application.Sprints;
 using ShipLean.Contracts.Holidays;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Sprints;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Core.Sprints;
 
 namespace ShipLean.Application.Fakes.Sprints;
 
 // ISprintCapacityRecompute over the planning world, with the same maths as the Postgres one.
-public sealed class InMemorySprintCapacityRecompute(InMemoryPlanning world, IPublicHolidays? holidays = null) : ISprintCapacityRecompute
+public sealed class InMemorySprintCapacityRecompute(InMemoryPlanning world, IPublicHolidays? holidays = null, ITokenEstimates? estimates = null) : ISprintCapacityRecompute
 {
     private readonly IPublicHolidays holidays = holidays ?? new InMemoryPublicHolidays();
 
     public async Task<IReadOnlyList<Guid>> RecomputeAsync(Guid projectId, DbTransaction? transaction, Guid? editedSprintId = null, CancellationToken cancellationToken = default)
     {
+        if (estimates is not null && await estimates.UnitAsync(projectId, cancellationToken) == EstimateUnit.Tokens)
+        {
+            return [];
+        }
+
         List<Guid> open;
         lock (world.Gate)
         {

@@ -190,6 +190,31 @@ test('history_namesAndWritesTheEstimate', async ({ mount, page }) => {
 // A project's unit switching adds no revision to an item that already has its estimate or points.
 const pointed: WorkItemDto = { ...story, points: 5 };
 
+test('history_writesAClearedFieldFromItsLabel', async ({ mount, page }) => {
+  await stubApi(page, own(90_000));
+  await stubSide(
+    page,
+    mei,
+    [],
+    [
+      {
+        rev: 8,
+        changedBy: mei,
+        agentName: null,
+        origin: 'user',
+        webhook: null,
+        changedAt: '2026-10-21T09:00:00+00:00',
+        changedAtLabel: '21 Oct',
+        changes: [
+          { field: 'assignee', from: mei.id, to: null, fromLabel: mei.name, toLabel: null },
+        ],
+      },
+    ],
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+  await expect(screen.getByTestId(ids.revisionChange)).toContainText(`${mei.name} → none`);
+});
+
 test('unitSwitchedToTokens_sameRevision_showsTheEstimate', async ({ mount, page }) => {
   const api = await stubApi(page, pointed);
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);

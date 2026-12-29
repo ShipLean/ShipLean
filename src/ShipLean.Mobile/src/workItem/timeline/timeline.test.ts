@@ -123,6 +123,25 @@ describe('timeline', () => {
     );
   });
 
+  it('words a cleared field from its labels', () => {
+    const cleared = {
+      field: 'estimateTokens',
+      from: 60000,
+      to: null,
+      fromLabel: '60k',
+      toLabel: null,
+    };
+    expect(changeLine(cleared)).toBe('Estimate 60k → —');
+    const owner = {
+      field: 'assignee',
+      from: 'an-id',
+      to: null,
+      fromLabel: 'Priya Shah',
+      toLabel: null,
+    };
+    expect(changeLine(owner)).toBe('Owner Priya Shah → —');
+  });
+
   it('words an ask event from its badge', () => {
     expect(askLine(ask('D10', 'x'))).toBe('D10 approved');
     expect(askLine(ask('Q1', 'x', { kind: 'answered', to: 'Yes' }))).toBe('Q1 answered Yes');

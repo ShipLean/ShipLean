@@ -294,7 +294,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
     private WriteOutcome StaleOutcome(InMemoryWorld world, WorkItemSnapshot current, int expectedRevision)
         => new(null, BuilderFor(world).Conflict(current, expectedRevision));
 
-    private InMemoryDtoBuilder BuilderFor(InMemoryWorld world) => new(world, _users, _sprints, renderer, time, viewerZone);
+    private InMemoryDtoBuilder BuilderFor(InMemoryWorld world) => new(world, _users, _sprints, renderer, time, viewerZone, id => _units.GetValueOrDefault(id) == EstimateUnit.Tokens);
 
     private static WorkItemSnapshot NewSnapshot(InMemoryProject project, Guid projectId, int number, WorkItemTypeId type, Guid stateId, InMemoryStamp stamp) => new(
         Guid.NewGuid(), projectId, number, $"{project.Key}-{number}", type, "", "", [], "", null, stateId, null, null, 2, null, "", null, null, [],
