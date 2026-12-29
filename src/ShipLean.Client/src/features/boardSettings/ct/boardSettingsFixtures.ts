@@ -90,6 +90,21 @@ export function automationsBoard(
   });
 }
 
+/** A Stories board with these story states, ids s0, s1 and so on. */
+export function storyStates(names: string[]) {
+  return names.map((name, index) => ({ id: `s${index}`, name, category: 'proposed' as const }));
+}
+
+export function boardWithStoryStates(
+  states: ReturnType<typeof storyStates>,
+  transitions: TransitionJson[],
+): BoardSettingsDto {
+  return boardSettingsDto({
+    states: [{ type: 'story', states }],
+    settings: { ...emptySettings(), transitions },
+  });
+}
+
 export const CONN_A = '00000000-0000-4000-8000-0000000000c1';
 export const CONN_B = '00000000-0000-4000-8000-0000000000c2';
 

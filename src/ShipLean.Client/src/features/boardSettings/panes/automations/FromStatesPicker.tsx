@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { StateCategory, StateRef } from '@shiplean/core/api/refs';
-import { StateDot } from '../../../../components/StateDot';
 import { Sheet } from '../../../../touch/Sheet';
 import { useTouchShell } from '../../../../touch/useTouchShell';
 import { boardSettingsTestIds as ids } from '../../testIds';
@@ -14,7 +13,7 @@ const dotColours: Record<StateCategory, string> = {
 };
 
 const chipClass =
-  'inline-flex h-5 items-center gap-[5px] rounded-full bg-sunken px-[7px] text-[length:var(--text-xs)] font-medium whitespace-nowrap';
+  'inline-flex h-5 min-w-0 max-w-full items-center gap-[5px] rounded-full bg-sunken px-[7px] text-[length:var(--text-xs)] font-medium whitespace-nowrap';
 
 /** A state as a chip. Without a category there is no dot colour of its own (a removed state) or no dot (Any state). */
 export function StateChip({
@@ -29,6 +28,7 @@ export function StateChip({
   return (
     <span
       data-removed={removed || undefined}
+      title={name}
       className={`${chipClass} ${removed ? 'text-caution line-through' : 'text-ink'}`}
     >
       {category || removed ? (
@@ -103,7 +103,7 @@ type Choice = {
 };
 
 const rowClass =
-  'flex h-[30px] items-center gap-2 rounded-control px-2 text-[length:var(--text-sm)] text-ink touch:h-10 touch:gap-2.5 touch:text-[length:var(--text-md)]';
+  'flex h-[30px] min-w-0 items-center gap-2 rounded-control px-2 text-[length:var(--text-sm)] text-ink touch:h-10 touch:gap-2.5 touch:text-[length:var(--text-md)]';
 const boxClass =
   'm-0 flex-none accent-signal focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal touch:size-[18px]';
 
@@ -149,9 +149,17 @@ function Options({
               disabled={isTo}
               onChange={() => toggle(state.id)}
             />
-            <StateDot category={state.category} name={state.name} />
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={`size-[7px] flex-none rounded-full ${dotColours[state.category]}`}
+              />
+              <span className="truncate" title={state.name}>
+                {state.name}
+              </span>
+            </span>
             {isTo ? (
-              <span className="ml-auto text-[length:var(--text-xs)] text-ink-muted">
+              <span className="ml-auto flex-none text-[length:var(--text-xs)] whitespace-nowrap text-ink-muted">
                 is the To state
               </span>
             ) : null}
@@ -199,6 +207,10 @@ export function FromStatesPicker({
   const menuOpen = open && !touch;
 
   useEffect(() => {
+    if (menuOpen && refusal !== null) menu.current?.scrollIntoView({ block: 'nearest' });
+  }, [menuOpen, refusal]);
+
+  useEffect(() => {
     if (!menuOpen) return;
     menu.current?.querySelector<HTMLInputElement>('input:enabled')?.focus({ preventScroll: true });
     menu.current?.scrollIntoView({ block: 'nearest' });
@@ -217,19 +229,32 @@ export function FromStatesPicker({
     setRefusal(null);
     setOpen(!open);
   };
-  const body = (
-    <>
-      <Options {...choice} onToggle={(next) => setRefusal(onChange(next))} />
-      {refusal === null ? null : (
-        <p role="alert" className="m-0 px-2 py-1 text-[length:var(--text-xs)] text-caution">
-          {refusal}
-        </p>
-      )}
-    </>
-  );
+  const options = <Options {...choice} onToggle={(next) => setRefusal(onChange(next))} />;
+  // Outside what scrolls, so a refused tick is seen however long the list is.
+  const why =
+    refusal === null ? null : (
+      <p role="alert" className="m-0 flex-none px-2 py-1 text-[length:var(--text-xs)] text-caution">
+        {refusal}
+      </p>
+    );
 
   return (
-    <span ref={root} className="relative flex min-w-0">
+    <span
+      ref={root}
+      className="relative flex min-w-0"
+      onKeyDown={(event) => {
+        // Below 900 px the sheet handles its own Esc.
+        if (menuOpen && event.key === 'Escape') {
+          // Marked handled, so the settings dialog stays open.
+          event.preventDefault();
+          close();
+        }
+      }}
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (menuOpen && next !== null && !root.current?.contains(next)) setOpen(false);
+      }}
+    >
       {trigger === 'change' ? (
         <button
           ref={button}
@@ -271,22 +296,13 @@ export function FromStatesPicker({
           aria-label="From"
           // A press on a state's name lands here, not on the dialog behind, so the list stays open.
           tabIndex={-1}
-          className="absolute top-full left-0 z-20 mt-1.5 grid max-h-[min(360px,60vh)] w-[268px] gap-px overflow-y-auto rounded-panel border border-edge bg-panel p-1 text-left shadow-[var(--shadow-dialog)]"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              // Marked handled, so the settings dialog stays open.
-              event.preventDefault();
-              close();
-            } else {
-              moveFocus(event);
-            }
-          }}
-          onBlur={(event) => {
-            const next = event.relatedTarget;
-            if (next !== null && !root.current?.contains(next)) setOpen(false);
-          }}
+          className="absolute top-full left-0 z-20 mt-1.5 flex max-h-[min(360px,60vh)] w-[268px] flex-col rounded-panel border border-edge bg-panel p-1 text-left shadow-[var(--shadow-dialog)]"
+          onKeyDown={moveFocus}
         >
-          {body}
+          <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-px overflow-y-auto">
+            {options}
+          </div>
+          {why}
         </div>
       ) : null}
       {touch ? (
@@ -295,18 +311,26 @@ export function FromStatesPicker({
           title="From"
           onClose={() => setOpen(false)}
           footer={
-            <button
-              type="button"
-              data-testid={ids.transitionFromDone}
-              className="btn-signal h-10 flex-1"
-              onClick={() => setOpen(false)}
-            >
-              Done
-            </button>
+            <div className="grid min-w-0 flex-1 gap-1">
+              {why}
+              <button
+                type="button"
+                data-testid={ids.transitionFromDone}
+                className="btn-signal h-10"
+                onClick={() => setOpen(false)}
+              >
+                Done
+              </button>
+            </div>
           }
         >
-          <div role="group" aria-label="From" className="grid gap-2" onKeyDown={moveFocus}>
-            {body}
+          <div
+            role="group"
+            aria-label="From"
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2"
+            onKeyDown={moveFocus}
+          >
+            {options}
           </div>
         </Sheet>
       ) : null}

@@ -7,11 +7,13 @@ import { BoardSettingsDialog } from '../BoardSettingsDialog';
 import {
   automationsBoard as board,
   BOARD_ID,
+  boardWithStoryStates,
   CONN_B,
   PROJECT_ID,
   projectSettings,
   severalFroms,
   story,
+  storyStates,
   toRef,
   transition,
 } from '../ct/boardSettingsFixtures';
@@ -575,4 +577,111 @@ test('FromStatesPicker_WhenUsedByKeyboard_ShouldToggleAndGiveTheFocusBack', asyn
   expect(closed).toBe(0);
   await page.keyboard.press('Escape');
   await expect.poll(() => closed).toBe(1);
+});
+
+const manyStates = storyStates(Array.from({ length: 13 }, (_, index) => `State ${index}`));
+
+test('FromStatesPicker_WhenATickIsRefusedInALongList_ShouldShowWhyInView', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await stubBoard(
+    page,
+    boardWithStoryStates(manyStates, [
+      severalFroms('t1', [manyStates[0]], manyStates[12]),
+      severalFroms('t2', [manyStates[1]], manyStates[12]),
+    ]),
+  );
+  await mountDialog(mount, 'stories');
+
+  await page.getByTestId(ids.transitionChangeFrom).nth(1).click();
+  await option(page, 'State 0').click();
+  await expect(box(page, 'State 0')).not.toBeChecked();
+  await expect(page.getByRole('alert')).toHaveText(
+    'State 0 → State 12 is already in another transition.',
+  );
+  await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
+});
+
+for (const [name, edit] of [
+  ['FromStatesPicker_WhenEscIsPressedOnItsButton_ShouldCloseOnlyTheList', false],
+  ['FromStatesPicker_WhenEscIsPressedOnItsButtonWithUnsavedEdits_ShouldCloseOnlyTheList', true],
+] as const) {
+  test(name, async ({ mount, page }) => {
+    await stubBoard(page, board('stories', [transition('t1', story.new, story.idea)]));
+    let closed = 0;
+    await mountDialog(mount, 'stories', 'automations', () => closed++);
+    if (edit) await page.getByTestId(ids.actionPrompt).fill('edited');
+
+    for (const trigger of [ids.transitionAddFrom, ids.transitionChangeFrom]) {
+      await page.getByTestId(trigger).click();
+      await expect(anyBox(page)).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(page.getByTestId(trigger)).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId(ids.transitionFromAny)).toHaveCount(0);
+      await expect(page.getByTestId(trigger)).toBeFocused();
+      await expect(page.getByTestId(dialogIds.closeGuardDiscard)).toHaveCount(0);
+      expect(closed).toBe(0);
+    }
+
+    // the next Esc reaches the settings dialog
+    await page.keyboard.press('Escape');
+    if (edit) await expect(page.getByTestId(dialogIds.closeGuardDiscard)).toBeVisible();
+    else await expect.poll(() => closed).toBe(1);
+  });
+}
+
+test('FromStatesPicker_WhenFocusTabsPastTheButton_ShouldCloseTheList', async ({ mount, page }) => {
+  await stubBoard(page, board('stories'));
+  await mountDialog(mount, 'stories');
+
+  await fromButton(page).click();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByTestId(ids.transitionFromAny)).toHaveCount(0);
+});
+
+const waiting = 'Waiting for customer feedback';
+
+test('FromStatesPicker_WhenTheToStateHasALongName_ShouldKeepTheRowsHeight', async ({
+  mount,
+  page,
+}) => {
+  const states = storyStates(['New', waiting]);
+  await stubBoard(page, boardWithStoryStates(states, []));
+  await mountDialog(mount, 'stories');
+
+  await page.getByTestId(ids.transitionAddTo).selectOption(states[1].id);
+  await fromButton(page).click();
+  const row = option(page, waiting);
+  const plain = await option(page, 'New').boundingBox();
+  expect((await row.boundingBox())?.height).toBe(plain?.height);
+  // one line, inside the row
+  expect((await row.getByText('is the To state').boundingBox())?.height).toBeLessThan(20);
+});
+
+const endless = 'Waiting for the customer to confirm the delivery address and the invoice number';
+
+test('FromStatesPicker_WhenAStateNameIsVeryLong_ShouldCutItAndNotScrollSideways', async ({
+  mount,
+  page,
+}) => {
+  const states = storyStates([endless, 'Active']);
+  await stubBoard(page, boardWithStoryStates(states, [severalFroms('t1', [states[0]], states[1])]));
+  await mountDialog(mount, 'stories');
+
+  await page.getByTestId(ids.transitionChangeFrom).click();
+  const name = option(page, endless).getByTitle(endless);
+  await expect(name).toHaveText(endless);
+  expect(await name.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+  const sideways = await page
+    .getByRole('dialog', { name: 'From', exact: true })
+    .evaluate((menu) =>
+      [menu, ...menu.querySelectorAll('*')]
+        .filter((e) => getComputedStyle(e).overflowY === 'auto')
+        .map((e) => e.scrollWidth - e.clientWidth),
+    );
+  expect(sideways).toEqual([0]);
 });

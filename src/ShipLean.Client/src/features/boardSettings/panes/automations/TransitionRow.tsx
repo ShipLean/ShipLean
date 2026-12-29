@@ -69,11 +69,14 @@ export function TransitionRow({
   return (
     <div
       data-testid={ids.transitionRow}
-      className="grid gap-1.5 rounded-panel border border-edge bg-panel p-2.5"
+      className="grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-panel border border-edge bg-panel p-2.5"
     >
       <div className="flex flex-wrap items-center gap-2">
         {/* The hidden separators make the chips read as one sentence: "Story · New, Idea → Active". */}
-        <span data-testid={ids.transitionLabel} className="flex flex-wrap items-center gap-2">
+        <span
+          data-testid={ids.transitionLabel}
+          className="flex min-w-0 flex-wrap items-center gap-2"
+        >
           <span className="text-[length:var(--text-sm)] font-semibold text-ink">
             {TRANSITION_TYPE_LABELS[transition.type] ?? transition.type}
           </span>

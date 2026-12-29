@@ -6,7 +6,8 @@ import { boardSettingsTestIds as ids } from '../../testIds';
 import { FromStatesPicker } from './FromStatesPicker';
 import { liveStatesOf, newTransition, refusalFor, TRANSITION_TYPE_LABELS } from './transitionEdits';
 
-const selectClass = 'field h-7 touch:h-[var(--touch-target)]';
+// A select is as wide as its longest option unless it may shrink.
+const selectClass = 'field h-7 w-full min-w-0 touch:h-[var(--touch-target)]';
 
 /** Type (when the board has more than one), From (Any state or live states) and To; refuses a duplicate inline. */
 export function AddTransitionForm({
@@ -53,7 +54,7 @@ export function AddTransitionForm({
     <div className="grid gap-1.5">
       <div className="flex flex-wrap items-end gap-2">
         {types.length > 1 ? (
-          <label className="grid gap-0.5 text-[length:var(--text-xs)] text-ink-muted">
+          <label className="grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 text-[length:var(--text-xs)] text-ink-muted">
             Type
             <select
               data-testid={ids.transitionAddType}
@@ -85,7 +86,7 @@ export function AddTransitionForm({
             }}
           />
         </div>
-        <label className="grid gap-0.5 text-[length:var(--text-xs)] text-ink-muted">
+        <label className="grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 text-[length:var(--text-xs)] text-ink-muted">
           To
           <select
             data-testid={ids.transitionAddTo}
