@@ -457,6 +457,7 @@ public static class SeedIds
     {
         public static readonly Guid Ship90Scope = new("00000005-0000-4000-8003-000000000901");
         public static readonly Guid Ship90ScopeToArchive = new("00000005-0000-4000-8003-000000000902");
+        public static readonly Guid Ship101Video = new("00000005-0000-4000-8003-000000000921");
     }
 
     // On Ship101 (a Feature). Rows only: the first carries preview image and favicon keys, whose bytes are in SeedAttachmentBlobs.
