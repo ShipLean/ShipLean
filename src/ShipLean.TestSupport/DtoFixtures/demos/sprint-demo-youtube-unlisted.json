@@ -64,7 +64,8 @@
     "watchUrl": "https://www.youtube.com/watch?v=abc123XYZ_-",
     "embedUrl": "https://www.youtube-nocookie.com/embed/abc123XYZ_-",
     "privacy": "unlisted",
-    "failureMessage": null
+    "failureMessage": null,
+    "deletedLabel": null
   },
   "actions": {
     "canCreate": true,

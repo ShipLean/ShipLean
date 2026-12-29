@@ -48,6 +48,26 @@ test('attachments_ShouldTypeEveryFixture', () => {
   );
 });
 
+// The pinned list has no deleted video: this one is a published video from it, as it reads once it is deleted.
+test('attachment_ShouldTypeADeletedYouTubeVideo', () => {
+  const published = fixture.attachments.find((item) => item.youtube?.state === 'published')!;
+
+  const item = typed<AttachmentDto>()({
+    ...published,
+    youtube: {
+      state: 'deleted',
+      url: null,
+      privacy: null,
+      failure: null,
+      warning: null,
+      deletedLabel: 'today at 13:05 by Priya Nair',
+    },
+  });
+
+  expect(item.youtube?.state).toBe('deleted');
+  expect(item.youtube?.deletedLabel).toBe('today at 13:05 by Priya Nair');
+});
+
 test('attachmentCheck_ShouldTypeEveryFixture', () => {
   typed<AttachmentCheckRequest>()(checkFixture.request);
   const response = typed<AttachmentCheckDto>()(checkFixture.response);

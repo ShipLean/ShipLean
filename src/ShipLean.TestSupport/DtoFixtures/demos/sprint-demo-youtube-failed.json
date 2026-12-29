@@ -64,7 +64,8 @@
     "watchUrl": null,
     "embedUrl": null,
     "privacy": null,
-    "failureMessage": "YouTube refused the upload: the daily quota is used up."
+    "failureMessage": "YouTube refused the upload: the daily quota is used up.",
+    "deletedLabel": null
   },
   "actions": {
     "canCreate": true,

@@ -127,7 +127,14 @@ export async function stubSide(
       a.id === id
         ? {
             ...a,
-            youtube: { state: 'pending', url: null, privacy: null, failure: null, warning: null },
+            youtube: {
+              state: 'pending',
+              url: null,
+              privacy: null,
+              failure: null,
+              warning: null,
+              deletedLabel: null,
+            },
           }
         : a,
     );

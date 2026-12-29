@@ -29,6 +29,7 @@ test('AttachmentYouTube_WhenPublished_ShouldLinkToTheVideoInANewTab', async ({ m
         privacy: 'unlisted',
         failure: null,
         warning: null,
+        deletedLabel: null,
       }),
     ],
     [],
@@ -56,6 +57,7 @@ test('AttachmentYouTube_WhenPublishedWithAWarning_ShouldShowWhatDidNotStick', as
         privacy: 'public',
         failure: null,
         warning: "YouTube didn't take the thumbnail, so it picked a frame.",
+        deletedLabel: null,
       }),
     ],
     [],
@@ -75,7 +77,16 @@ test('AttachmentYouTube_WhenSending_ShouldSaySo', async ({ mount, page }) => {
   await stubSide(
     page,
     mei,
-    [video('v1', { state: 'pending', url: null, privacy: null, failure: null, warning: null })],
+    [
+      video('v1', {
+        state: 'pending',
+        url: null,
+        privacy: null,
+        failure: null,
+        warning: null,
+        deletedLabel: null,
+      }),
+    ],
     [],
   );
   const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
@@ -99,6 +110,7 @@ test('AttachmentYouTube_WhenFailedAndRetried_ShouldSayWhyThenSendItAgain', async
         privacy: null,
         failure: 'The upload limit for today is used up.',
         warning: null,
+        deletedLabel: null,
       }),
     ],
     [],
