@@ -105,13 +105,14 @@ test('Taskboard_WhenAStoryIsLocked_ShouldLockItsStateAndStillMoveItsTasks', asyn
   await expect(page.getByTestId(componentTestIds.stateMenuLockedNote)).toHaveText(NOTE);
   const closed = page.getByTestId(componentTestIds.stateMenuOption).filter({ hasText: 'Closed' });
   await expect(closed).toHaveAttribute('aria-disabled', 'true');
-  // The menu lies over the rows below: the option is what a pointer meets, and clicking it picks nothing.
-  expect(
-    await closed.evaluate((el) => {
+  // The menu lies over the rows below: every option is what a pointer meets.
+  const onTop = await page.getByTestId(componentTestIds.stateMenuOption).evaluateAll((els) =>
+    els.map((el) => {
       const box = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
     }),
-  ).toBe(true);
+  );
+  expect(onTop).toEqual([true, true, true]);
   await closed.click({ force: true });
   await page.keyboard.press('Escape');
 
@@ -164,4 +165,63 @@ test('TaskboardRowState_WhenTheServerAnswersStateLocked_ShouldKeepTheStateAndSay
   await expect(page.getByTestId(componentTestIds.toast)).toContainText(message);
   await expect(select).toHaveValue('ps-active');
   await expect.poll(() => server.reads).toBe(2);
+});
+
+test('Taskboard_WhenTheLockedStateNameIsLong_ShouldCutTheNameAndKeepTheLock', async ({
+  mount,
+  page,
+}) => {
+  // Narrow enough for the row header to be at its least width.
+  await page.setViewportSize({ width: 1000, height: 700 });
+  const locked = withLockedStory(VIEW);
+  const name = 'Waiting for customer feedback';
+  await stubTaskboard(
+    page,
+    {
+      ...locked,
+      rows: locked.rows.map((row) =>
+        row.parent?.key === 'SHIP-141'
+          ? { ...row, parent: { ...row.parent, state: { ...row.parent.state, name } } }
+          : row,
+      ),
+    },
+    { holdLaterReads: true },
+  );
+  await mount(board, route);
+  const header = page
+    .locator(`[data-testid="${ids.row}"][data-row="id-SHIP-141"]`)
+    .getByTestId(ids.rowHeader);
+
+  const card = (await header.getByTestId(ids.rowCard).boundingBox())!;
+  for (const part of [backlogTestIds.rowLock, ids.rowProgress]) {
+    const box = (await header.getByTestId(part).boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+  }
+  expect((await header.getByTestId(ids.rowProgress).boundingBox())!.height).toBeLessThan(20);
+  const cut = header.getByTestId(ids.rowState).getByTitle(name).getByText(name);
+  expect(await cut.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+});
+
+test('Taskboard_WhenTheLockedMenuReachesTheNextRow_ShouldLieOverIt', async ({ mount, page }) => {
+  // A long note and an offer under the picker put the first option over the next row's header.
+  const locked = withLockedStory(VIEW, {
+    allDone: true,
+    agentName: 'Release notes and changelog agent',
+  });
+  await stubTaskboard(page, locked, { holdLaterReads: true });
+  await mount(board, route);
+
+  await page
+    .locator(`[data-testid="${ids.row}"][data-row="id-SHIP-141"]`)
+    .getByTestId(ids.rowState)
+    .click();
+  const options = page.getByTestId(componentTestIds.stateMenuOption);
+  await expect(options).toHaveCount(4);
+  const onTop = await options.evaluateAll((els) =>
+    els.map((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }),
+  );
+  expect(onTop).toEqual([true, true, true, true]);
 });

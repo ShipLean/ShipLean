@@ -214,7 +214,7 @@ export function StoryRowHeader({
             <Avatar {...(parent.assignee ?? {})} />
           ) : null}
           {total > 0 && showProgress ? (
-            <span data-testid={ids.rowProgress} className="text-ink-muted">
+            <span data-testid={ids.rowProgress} className="whitespace-nowrap text-ink-muted">
               ☑ {tasks?.closed}/{total}
             </span>
           ) : null}
@@ -275,7 +275,7 @@ export function StoryRowHeader({
       >
         {parent.title}
       </ItemLink>
-      <div className="flex items-center gap-2 text-[length:var(--text-xs)]">
+      <div className="flex min-w-0 items-center gap-2 text-[length:var(--text-xs)]">
         {!fields.extraFields.includes('state') ? (
           rowLock
         ) : lock ? (
@@ -304,7 +304,7 @@ export function StoryRowHeader({
             No tasks yet
           </span>
         ) : showProgress ? (
-          <span data-testid={ids.rowProgress} className="text-ink-muted">
+          <span data-testid={ids.rowProgress} className="whitespace-nowrap text-ink-muted">
             ☑ {tasks?.closed}/{total}
           </span>
         ) : null}
