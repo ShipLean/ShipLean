@@ -114,7 +114,7 @@ export function FeatureBoardSections({
             data-testid={ids.section}
             data-section={section.key}
             aria-label={name}
-            className="border-t border-edge first:border-t-0"
+            className="scroll-mt-[var(--sticky-bar-height,0px)] border-t border-edge first:border-t-0"
           >
             <FeatureSectionHeader
               projectKey={projectKey}

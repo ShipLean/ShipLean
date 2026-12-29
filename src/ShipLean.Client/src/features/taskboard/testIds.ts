@@ -3,6 +3,7 @@ export const taskboardTestIds = {
   loading: 'taskboard-loading',
   loadFailed: 'taskboard-load-failed',
   toolbar: 'taskboard-toolbar',
+  stickyBar: 'taskboard-sticky-bar',
   groupBy: 'taskboard-group-by',
   groupOption: 'taskboard-group-option',
   faces: 'taskboard-faces',

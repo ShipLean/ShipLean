@@ -77,7 +77,7 @@ export function TaskboardGrid({
         style={{ minWidth: gridMinWidth(view.columns.length) }}
       >
         <div
-          className="sticky top-0 z-10 grid bg-panel text-[length:var(--text-sm)]"
+          className="sticky top-[var(--sticky-bar-height,0px)] z-10 grid bg-panel text-[length:var(--text-sm)]"
           style={{ gridTemplateColumns: gridColumns(view.columns.length) }}
         >
           <div className="px-2 py-2 text-[length:var(--text-xs)] text-ink-muted">

@@ -17,6 +17,7 @@ import { collapseAllMap } from '../features/taskboard/grid/boardRowIds';
 import { useOpenCardSettings } from '../features/taskboard/grid/useOpenCardSettings';
 import { faceCounts } from '../features/taskboard/grid/faceFilter';
 import { AddStoryBox } from '../features/taskboard/grid/AddStoryBox';
+import { StickyBarFrame } from '../features/taskboard/grid/StickyBarFrame';
 import { TaskboardToolbar } from '../features/taskboard/grid/TaskboardToolbar';
 import { TaskboardDnd } from '../features/taskboard/moves/TaskboardDnd';
 import type { TaskboardScope } from '../features/taskboard/taskboardScope';
@@ -127,61 +128,70 @@ function LoadedBoard({
   return (
     <div data-testid={pagesTestIds.slotFeatureBoard}>
       <FeatureBoardHeader projectKey={project.key} header={view.header} sections={layout} />
-      <TaskboardToolbar
-        grouping={grouping}
-        onGroupingChange={setGrouping}
-        people={people}
-        faces={faces}
-        faceCounts={faceCounts(view, grouping)}
-        onFaceToggle={toggleFace}
-        onFacesClear={() => setFaces(new Set())}
-        more={more}
-        moreLabel="Feature board"
-        onAddStory={() => setAdding(true)}
-      />
-      {adding ? (
-        <AddStoryBox
-          projectId={project.id}
-          scope={scope}
-          destination={view.header.key}
-          onClose={() => setAdding(false)}
-        />
-      ) : null}
-      {!loaded ? (
-        <p data-testid={boardIds.loading} className="p-4 text-ink-muted">
-          Loading the Feature board…
-        </p>
-      ) : (
-        <CardFeatureContext.Provider value={features.size > 0 ? features : null}>
-          <TaskboardDnd
-            projectId={project.id}
-            scope={scope}
-            view={view}
-            grouping={grouping}
-            me={me}
-            onLanded={onLanded}
-          >
-            <FeatureBoardSections
-              projectKey={project.key}
+      <StickyBarFrame
+        bar={
+          <>
+            <TaskboardToolbar
+              grouping={grouping}
+              onGroupingChange={setGrouping}
+              people={people}
+              faces={faces}
+              faceCounts={faceCounts(view, grouping)}
+              onFaceToggle={toggleFace}
+              onFacesClear={() => setFaces(new Set())}
+              more={more}
+              moreLabel="Feature board"
+              onAddStory={() => setAdding(true)}
+            />
+            {adding ? (
+              <AddStoryBox
+                projectId={project.id}
+                scope={scope}
+                destination={view.header.key}
+                onClose={() => setAdding(false)}
+              />
+            ) : null}
+          </>
+        }
+      >
+        {!loaded ? (
+          <p data-testid={boardIds.loading} className="p-4 text-ink-muted">
+            Loading the Feature board…
+          </p>
+        ) : (
+          <CardFeatureContext.Provider value={features.size > 0 ? features : null}>
+            <TaskboardDnd
               projectId={project.id}
               scope={scope}
               view={view}
               grouping={grouping}
-              faces={faces}
               me={me}
-              closedSections={closedSections}
-              onToggleSection={toggleSection}
-              isCollapsed={isCollapsed}
-              onToggle={(rowId, completed) =>
-                setToggled((current) => new Map(current).set(rowId, !isCollapsed(rowId, completed)))
-              }
-              onSetState={(id, key, revision, stateId) =>
-                setState.mutate({ id, key, revision, stateId })
-              }
-            />
-          </TaskboardDnd>
-        </CardFeatureContext.Provider>
-      )}
+              onLanded={onLanded}
+            >
+              <FeatureBoardSections
+                projectKey={project.key}
+                projectId={project.id}
+                scope={scope}
+                view={view}
+                grouping={grouping}
+                faces={faces}
+                me={me}
+                closedSections={closedSections}
+                onToggleSection={toggleSection}
+                isCollapsed={isCollapsed}
+                onToggle={(rowId, completed) =>
+                  setToggled((current) =>
+                    new Map(current).set(rowId, !isCollapsed(rowId, completed)),
+                  )
+                }
+                onSetState={(id, key, revision, stateId) =>
+                  setState.mutate({ id, key, revision, stateId })
+                }
+              />
+            </TaskboardDnd>
+          </CardFeatureContext.Provider>
+        )}
+      </StickyBarFrame>
     </div>
   );
 }

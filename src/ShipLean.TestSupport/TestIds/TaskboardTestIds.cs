@@ -6,6 +6,7 @@ public static class TaskboardTestIds
     public const string Loading = "taskboard-loading";
     public const string LoadFailed = "taskboard-load-failed";
     public const string Toolbar = "taskboard-toolbar";
+    public const string StickyBar = "taskboard-sticky-bar";
     public const string GroupBy = "taskboard-group-by";
     public const string GroupOption = "taskboard-group-option";
     public const string Faces = "taskboard-faces";
