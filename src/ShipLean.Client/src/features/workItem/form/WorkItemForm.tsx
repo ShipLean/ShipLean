@@ -78,7 +78,8 @@ export function WorkItemForm({
   useRememberItem(projectKey, item);
   const queryClient = useQueryClient();
   const invalidateBacklog = useInvalidateBacklog();
-  // The revision the draft is based on. A newer one arriving (another tab saved) replaces it only while the form is clean.
+  // The item the draft is based on. A newer revision arriving (another tab saved), or another estimate at the same
+  // revision, replaces it only while the form is clean.
   const [base, setBase] = useState(item);
   const [draft, setDraft] = useState<Draft>(() => draftOf(item));
   const [error, setError] = useState<FeatureRegionProps['saveError']>(null);
@@ -88,7 +89,12 @@ export function WorkItemForm({
   const dirty = changed.length > 0;
   // The estimate's text is not a number: nothing is saved until it is, or until Discard.
   const unreadable = draft.estimateTokens === undefined;
-  if (!dirty && item.revision !== base.revision) {
+  // Switching the project's unit shows another estimate without a new revision.
+  const estimateMoved =
+    Boolean(item.tokens) !== Boolean(base.tokens) ||
+    item.tokens?.own !== base.tokens?.own ||
+    item.points !== base.points;
+  if (!dirty && (item.revision !== base.revision || estimateMoved)) {
     setBase(item);
     setDraft(draftOf(item));
   }
@@ -118,7 +124,8 @@ export function WorkItemForm({
       if (sent.base.tokens) {
         void queryClient.invalidateQueries({
           queryKey: ['projects', projectId, 'work-items'],
-          predicate: (query) => query.queryKey[3] !== itemKey,
+          // Only the items themselves (workItemKey): what hangs off one (asks, comments, history) has a longer key.
+          predicate: (query) => query.queryKey.length === 4 && query.queryKey[3] !== itemKey,
         });
       }
       let fresh: WorkItemDto;
