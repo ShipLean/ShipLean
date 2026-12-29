@@ -591,13 +591,17 @@ public class SprintDemoDataTests : ApiFixture
     {
         await using var world = await WorldAsync();
         var feature = await world.FeatureWithStoryAsync("Checkout");
-        await world.SprintAsync("Older", new DateOnly(2025, 12, 1), closed: true, analysed: true);
+        var older = await world.SprintAsync("Older", new DateOnly(2025, 12, 1), closed: true, analysed: false);
         var earlier = await world.SprintAsync("Earlier", new DateOnly(2025, 12, 15), closed: true, analysed: false);
-        await world.SprintAsync("Not closed", new DateOnly(2026, 1, 5), closed: false, analysed: true);
+        var open = await world.SprintAsync("Not closed", new DateOnly(2026, 1, 5), closed: false, analysed: false);
         await world.SprintAsync("Not analysed", new DateOnly(2026, 1, 19), closed: true, analysed: false);
         var analysis = await world.AnalysisAsync(earlier, T0);
         await world.DelayRowAsync(analysis, feature, "waitingForMerge", "A cause.", "A change.");
         await world.DelayRowAsync(analysis, feature, "blocked", null, null);
+        foreach (var passedOver in new[] { older, open })
+        {
+            await world.DelayRowAsync(await world.AnalysisAsync(passedOver, T0), feature, "blocked", null, null);
+        }
         _delays.ArrangeSprint(earlier, new FeatureDelays(Guid.NewGuid(), 60, 20, []), new FeatureDelays(Guid.NewGuid(), 30, 11, []));
 
         var data = await world.ReadAsync();
@@ -605,11 +609,54 @@ public class SprintDemoDataTests : ApiFixture
         data.DelaySummary.Previous.ShouldBe(new SprintDemoDelaySummary.EarlierSprint("Earlier", 2, 1, 31, 90));
     }
 
+    // Neither newer sprint's analysis looked for delays: one closed before the close time was stored, the other was saved before the close.
+    [Test]
+    public async Task Data_WhenAnEarlierAnalysisDidNotLookForDelays_ShouldPassItOver()
+    {
+        await using var world = await WorldAsync();
+        await world.SprintAsync("Looked", new DateOnly(2025, 12, 1), closed: true, analysed: true, closedAt: T0.AddDays(-1));
+        await world.SprintAsync("Before its close", new DateOnly(2025, 12, 15), closed: true, analysed: true, closedAt: T0.AddDays(1));
+        await world.SprintAsync("No close time", new DateOnly(2026, 1, 5), closed: true, analysed: true);
+
+        var data = await world.ReadAsync();
+
+        data.DelaySummary.Previous.ShouldNotBeNull().Sprint.ShouldBe("Looked");
+    }
+
+    [Test]
+    public async Task Data_WhenAnEarlierAnalysisFoundNoDelays_ShouldCompareWithNone()
+    {
+        await using var world = await WorldAsync();
+        await world.SprintAsync("Quiet", new DateOnly(2025, 12, 1), closed: true, analysed: true, closedAt: T0.AddDays(-1));
+
+        var data = await world.ReadAsync();
+
+        data.DelaySummary.Previous.ShouldBe(new SprintDemoDelaySummary.EarlierSprint("Quiet", 0, 0, 0, 0));
+    }
+
+    [Test]
+    public async Task Data_WhenTheActionItemWasRemoved_ShouldHaveNoActionKey()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        var action = await world.ItemAsync("action", state: "Removed");
+        _delays.Arrange(feature, 100, 30, MergeDelay());
+        var analysis = await world.AnalysisAsync(world.Sprint, T0);
+        await world.DelayRowAsync(analysis, feature, "waitingForMerge", "A cause.", "A change.", action);
+
+        var data = await world.ReadAsync();
+
+        var delay = data.Features.Single().Delays.ShouldHaveSingleItem();
+        (delay.Cause, delay.ActionKey).ShouldBe(("A cause.", null));
+    }
+
     [Test]
     public async Task Data_WhenItIsTheFirst_ShouldHaveNoPrevious()
     {
         await using var world = await WorldAsync();
-        await world.SprintAsync("Later", new DateOnly(2026, 3, 2), closed: true, analysed: true);
+        var feature = await world.FeatureWithStoryAsync("Checkout");
+        var later = await world.SprintAsync("Later", new DateOnly(2026, 3, 2), closed: true, analysed: false);
+        await world.DelayRowAsync(await world.AnalysisAsync(later, T0), feature, "blocked", null, null);
         await world.AnalysisAsync(world.Sprint, T0);
 
         var data = await world.ReadAsync();
@@ -952,12 +999,12 @@ public class SprintDemoDataTests : ApiFixture
         public async Task<Guid> FeatureIdAsync(string title)
             => await Connection.ExecuteScalarAsync<Guid>("SELECT id FROM work_item WHERE project_id = @project AND title = @title", new { project = Project.Id, title });
 
-        public async Task<Guid> SprintAsync(string name, DateOnly start, bool closed, bool analysed)
+        public async Task<Guid> SprintAsync(string name, DateOnly start, bool closed, bool analysed, DateTimeOffset? closedAt = null)
         {
             var id = await RetroArrangement.SprintAsync(Connection, Project.Id, name, start, start.AddDays(13));
             if (closed)
             {
-                await Connection.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided' WHERE id = @id", new { id });
+                await Connection.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided', closed_at = @closedAt WHERE id = @id", new { id, closedAt });
             }
             if (analysed)
             {

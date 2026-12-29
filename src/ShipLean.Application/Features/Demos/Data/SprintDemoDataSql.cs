@@ -123,9 +123,9 @@ internal static class SprintDemoDataSql
         """;
 
     // A sprint's analysis is its newest unarchived one of sprint scope.
-    private const string NewestAnalysis =
+    private const string FromNewestAnalysis =
         """
-        SELECT a.id FROM retro_analysis a
+         FROM retro_analysis a
         WHERE a.sprint_id = sp.id AND a.scope_kind = 'sprint' AND a.archived_at IS NULL
         ORDER BY a.created_at DESC, a.id DESC LIMIT 1
         """;
@@ -136,16 +136,19 @@ internal static class SprintDemoDataSql
         SELECT d.feature_id AS FeatureId, d.kind AS Kind, COALESCE(d.cause, c.body) AS Cause, d.proposed_change AS ProposedChange, w.key AS ActionKey
         FROM sprint sp
         JOIN retro_analysis_delay d ON d.analysis_id = (
-        """ + NewestAnalysis +
+        SELECT a.id
+        """ + FromNewestAnalysis +
         """
         )
         LEFT JOIN question q ON q.id = d.question_id AND q.state = 'answered'
         LEFT JOIN comment c ON c.id = q.answer_comment_id AND c.archived_at IS NULL
-        LEFT JOIN work_item w ON w.id = d.action_work_item_id
+        LEFT JOIN (work_item w JOIN state s ON s.id = w.state_id AND s.category <> 'removed') ON w.id = d.action_work_item_id
         WHERE sp.id = @sprintId
         """;
 
-    // The last closed sprint before this one that has an analysis, with the counts of that analysis's stored delays.
+    // The last closed sprint before this one whose analysis looked for delays, with the counts of the delays it stored. An analysis
+    // looked when it stored a delay, or was saved after a close that recorded its time: one from before delays were stored would
+    // otherwise read as none found.
     public const string EarlierSprintDelays =
         """
         SELECT sp.id AS SprintId, sp.name AS Name, count(d.id)::int AS Total,
@@ -154,11 +157,12 @@ internal static class SprintDemoDataSql
         JOIN sprint sp ON sp.project_id = cur.project_id AND sp.rollover_status = 'decided' AND sp.archived_at IS NULL
              AND (sp.start_date, sp.end_date, sp.id) < (cur.start_date, cur.end_date, cur.id)
         JOIN LATERAL (
-        """ + NewestAnalysis +
+        SELECT a.id, a.created_at
+        """ + FromNewestAnalysis +
         """
         ) newest ON true
         LEFT JOIN retro_analysis_delay d ON d.analysis_id = newest.id
-        WHERE cur.id = @sprintId
+        WHERE cur.id = @sprintId AND (d.id IS NOT NULL OR (sp.closed_at IS NOT NULL AND newest.created_at >= sp.closed_at))
         GROUP BY sp.id, sp.name, sp.start_date, sp.end_date
         ORDER BY sp.start_date DESC, sp.end_date DESC, sp.id DESC
         LIMIT 1
