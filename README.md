@@ -23,7 +23,7 @@ It has the backlogs, boards and sprints you'd expect, and you can plan with a Ka
 
 ShipLean can also:
 
-- forecast which sprint each item will land in, from the team's recent velocity
+- forecast which sprint each item will land in, from the team's recent velocity (in projects that estimate in points)
 - split a Feature into tasks that several agents can build at the same time
 - keep mock-ups, meeting notes and decisions on the work item they belong to
 - turn retrospective points into action items, and show whether they helped
