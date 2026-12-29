@@ -67,6 +67,14 @@ public class TokenEstimatesTests : TokenEstimatesContract
         }
 
         var id = await builder.InsertAsync(connection);
+        // The arranged project has no Resolved states.
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO state (id, project_id, type, name, category, sort_order)
+            SELECT gen_random_uuid(), @projectId, @name, 'Resolved', 'resolved', 9
+            WHERE @category = 'resolved' AND NOT EXISTS (SELECT 1 FROM state WHERE project_id = @projectId AND type = @name AND category = 'resolved')
+            """,
+            new { projectId, name, category = Category(state) });
         await connection.ExecuteAsync(
             """
             UPDATE work_item w SET estimate_tokens = @estimate,
@@ -133,7 +141,8 @@ public class TokenEstimatesTests : TokenEstimatesContract
     private static string Category(StateCategory state) => state switch
     {
         StateCategory.Proposed => "proposed",
-        StateCategory.InProgress => "inprogress",
+        StateCategory.InProgress => "inProgress",
+        StateCategory.Resolved => "resolved",
         StateCategory.Completed => "completed",
         StateCategory.Removed => "removed",
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),

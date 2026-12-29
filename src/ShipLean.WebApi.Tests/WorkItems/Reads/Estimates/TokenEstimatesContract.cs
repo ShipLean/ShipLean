@@ -89,6 +89,47 @@ public abstract class TokenEstimatesContract
     }
 
     [Test]
+    public async Task For_WhenItemRemoved_ShouldHaveNothingLeft()
+    {
+        var project = await ArrangeProjectAsync();
+        var story = await AddAsync(project, WorkItemTypeId.Story, estimate: 100_000, state: StateCategory.Removed);
+
+        var estimates = (await Estimates.ForAsync(project, [story]))!;
+
+        estimates[story].ShouldBe(new TokenEstimateDto(100_000, null, 0, 0, false));
+    }
+
+    [TestCase(StateCategory.InProgress)]
+    [TestCase(StateCategory.Resolved)]
+    public async Task For_WhenChildStarted_ShouldStillBeLeft(StateCategory state)
+    {
+        var project = await ArrangeProjectAsync();
+        var story = await AddAsync(project, WorkItemTypeId.Story);
+        var task = await AddAsync(project, WorkItemTypeId.Task, story, 10_000, state);
+
+        var estimates = (await Estimates.ForAsync(project, [story, task]))!;
+
+        estimates[story].ShouldBe(new TokenEstimateDto(null, 10_000, 10_000, 0, false));
+        estimates[task].ShouldBe(new TokenEstimateDto(10_000, null, 10_000, 0, false));
+    }
+
+    [Test]
+    public async Task For_WhenLiveItemUnderRemovedOne_ShouldNotCountTheOneAbove()
+    {
+        var project = await ArrangeProjectAsync();
+        var feature = await AddAsync(project, WorkItemTypeId.Feature);
+        var story = await AddAsync(project, WorkItemTypeId.Story, feature);
+        var removed = await AddAsync(project, WorkItemTypeId.Task, story, state: StateCategory.Removed);
+        await AddAsync(project, WorkItemTypeId.Task, removed);
+
+        var estimates = (await Estimates.ForAsync(project, [feature, story]))!;
+
+        // Only the live task: the story above it has something under it, past the removed item.
+        estimates[feature].ShouldBe(new TokenEstimateDto(null, null, 0, 1, false));
+        estimates[story].ShouldBe(new TokenEstimateDto(null, null, 0, 1, false));
+    }
+
+    [Test]
     public async Task For_WhenNothingEstimated_ShouldGiveNullNotZero()
     {
         var project = await ArrangeProjectAsync();

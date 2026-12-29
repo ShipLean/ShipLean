@@ -58,7 +58,7 @@ public sealed class InMemoryTokenEstimates : ITokenEstimates
         }
 
         var root = _items.TryGetValue(id, out var found) && found.ProjectId == projectId ? found : null;
-        return TokenEstimates.From(root is null ? null : Own(root), root?.State == StateCategory.Completed, childSum, openLeft, unestimated);
+        return TokenEstimates.From(root is null ? null : Own(root), root?.State is StateCategory.Completed or StateCategory.Removed, childSum, openLeft, unestimated);
     }
 
     private static bool Estimable(InMemoryEstimateItem item) => item.Type is not (WorkItemTypeId.Bau or WorkItemTypeId.Meeting);
