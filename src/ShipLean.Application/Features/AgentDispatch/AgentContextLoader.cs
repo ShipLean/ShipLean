@@ -49,7 +49,7 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
         var item = await connection.QuerySingleOrDefaultAsync<AgentItemRow>(new CommandDefinition(
             """
             SELECT w.id, w.key, w.title, w.description, w.acceptance_criteria::text AS criteria, to_jsonb(w.tags)::text AS tags, p.id AS projectId, p.key AS projectKey, p.name AS projectName,
-                   w.type, s.name AS state, au.name AS assignee, sp.name AS sprint, w.story_points AS points
+                   w.type, s.name AS state, au.name AS assignee, sp.name AS sprint, w.story_points AS points, w.goal
             FROM work_item w JOIN project p ON p.id = w.project_id JOIN state s ON s.id = w.state_id
             LEFT JOIN app_user au ON au.id = w.assigned_to LEFT JOIN sprint sp ON sp.id = w.sprint_id
             WHERE w.id = @workItemId
@@ -60,12 +60,12 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
         var ancestors = (await connection.QueryAsync<AgentRelatedRow>(new CommandDefinition(
             """
             WITH RECURSIVE up AS (
-                SELECT w.id, w.key, w.type, w.title, w.description, w.parent_id, 1 AS depth
+                SELECT w.id, w.key, w.type, w.title, w.description, w.goal, w.parent_id, 1 AS depth
                 FROM work_item w WHERE w.id = (SELECT parent_id FROM work_item WHERE id = @workItemId)
                 UNION ALL
-                SELECT w.id, w.key, w.type, w.title, w.description, w.parent_id, up.depth + 1
+                SELECT w.id, w.key, w.type, w.title, w.description, w.goal, w.parent_id, up.depth + 1
                 FROM work_item w JOIN up ON w.id = up.parent_id)
-            SELECT id, key, type, title, description FROM up ORDER BY depth
+            SELECT id, key, type, title, description, goal FROM up ORDER BY depth
             """,
             new { workItemId }, cancellationToken: cancellationToken))).ToList();
         var comments = (await connection.QueryAsync<AgentCommentRow>(new CommandDefinition(
@@ -106,7 +106,7 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
         baseUrl = string.IsNullOrWhiteSpace(baseUrl) ? string.Empty : baseUrl;
 
         string Url(string key) => McpOpenUrls.WorkItem(baseUrl, item.ProjectKey, key);
-        AgentRelatedItemInput Related(AgentRelatedRow row) => new(row.Id.ToString(), row.Key, row.Title, Blank(row.Description), Url(row.Key));
+        AgentRelatedItemInput Related(AgentRelatedRow row) => new(row.Id.ToString(), row.Key, row.Title, Blank(row.Description), Url(row.Key), Goal: Blank(row.Goal));
         var attachments = await AttachmentsAsync(attachmentRows, row => McpOpenUrls.WorkItemAttachment(baseUrl, item.ProjectKey, item.Key, row.Id), cancellationToken);
         var criteria = JsonSerializer.Deserialize<List<ChecklistItem>>(item.Criteria, PersistedJson.Options) ?? [];
         var parent = ancestors.FirstOrDefault();
@@ -127,7 +127,8 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
                     ? new AgentLinkInput(l.Type, null, l.Title, l.Url ?? string.Empty)
                     : new AgentLinkInput(l.Type, l.TargetKey, l.TargetTitle, McpOpenUrls.WorkItem(baseUrl, l.TargetProjectKey ?? item.ProjectKey, l.TargetKey)))],
                 [.. children.Select(c => new AgentChildInput(c.Key, c.Title, c.State, Url(c.Key)))],
-                attachments),
+                attachments,
+                Blank(item.Goal)),
             parent is null ? null : Related(parent),
             feature is null ? null : Related(feature),
             [.. comments.Select(c => new AgentCommentInput(c.Id.ToString(), new AgentUserInput(c.AuthorId?.ToString() ?? string.Empty, c.AuthorName, string.Empty), c.CreatedAt, c.Body))],
@@ -261,5 +262,5 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
         return buffer.ToArray();
     }
 
-    private static string? Blank(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

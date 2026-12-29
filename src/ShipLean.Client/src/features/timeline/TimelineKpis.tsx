@@ -1,3 +1,4 @@
+import type { TimelineSplitDto } from '@shiplean/core/api/views';
 import { timelineKpis } from './timelineKpis';
 import { timelineTestIds as ids } from './testIds';
 import type { TimelineKpisProps } from './TimelineKpisProps';
@@ -15,6 +16,32 @@ function Kpi({ value, unit, label }: { value: string; unit: string; label: strin
       </div>
       <div className="text-[length:var(--text-xs)] whitespace-nowrap text-ink-muted">{label}</div>
     </div>
+  );
+}
+
+const SPLIT_PARTS = [
+  ['building', 'Building'],
+  ['waitingForMerge', 'Waiting for merge'],
+  ['betweenTasks', 'Between tasks'],
+  ['leftOpen', 'Left open'],
+] as const;
+
+/** Where the execution's time went, without the parts that took none. */
+function Split({ split }: { split: TimelineSplitDto }) {
+  const parts = SPLIT_PARTS.filter(([part]) => split[part].hours > 0);
+  if (parts.length === 0) return null;
+  return (
+    <p
+      data-testid={ids.kpiSplit}
+      className="m-0 basis-full text-[length:var(--text-xs)] text-ink-muted"
+    >
+      {parts.map(([part, name], i) => (
+        <span key={part}>
+          {i > 0 && ' · '}
+          {name} <b className="font-medium text-ink tabular-nums">{split[part].label}</b>
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -48,6 +75,7 @@ export function TimelineKpis({ view }: TimelineKpisProps) {
       />
       <Kpi value={String(k.tasksStarted)} unit={`of ${k.tasksTotal} tasks`} label={startedLabel} />
       <Kpi value={String(k.reviews)} unit="reviews" label={reviewsLabel} />
+      {view.execution.split === null ? null : <Split split={view.execution.split} />}
     </div>
   );
 }

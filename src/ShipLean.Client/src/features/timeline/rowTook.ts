@@ -4,7 +4,7 @@ import type { TimelineRow } from './chart/timelineRows';
 /** What a row's TOOK cell says: the text, and how it is drawn. */
 export interface RowTook {
   text: string;
-  /** An open bar: drawn in the accent colour. */
+  /** An open bar or story: drawn in the accent colour. */
   open?: boolean;
   /** Not started story or bug: drawn in italics. */
   italic?: boolean;
@@ -15,6 +15,13 @@ export interface RowTook {
 export function rowTook(row: TimelineRow, view: FeatureTimelineViewDto): RowTook {
   switch (row.kind) {
     case 'bracket':
+      // A started story with no end still has work to do; its label runs to now.
+      if (row.story.start !== null && row.story.end === null)
+        return {
+          text: `${row.story.durationLabel ?? ''} ▸`,
+          open: true,
+          title: 'Still open: so far',
+        };
       return { text: row.story.durationLabel ?? '' };
     case 'bar':
       if (row.bar.inferred) return { text: 'No start' };

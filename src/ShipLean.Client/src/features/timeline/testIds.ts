@@ -52,6 +52,7 @@ export const timelineTestIds = {
   // SHIP-2246 (T1a): header KPIs, caption, key dates and the Feature page card
   kpis: 'timeline-kpis',
   kpi: 'timeline-kpi',
+  kpiSplit: 'timeline-kpi-split',
   headerCaption: 'timeline-header-caption',
   // end SHIP-2246
   // SHIP-2247 (T1b): row labels column

@@ -16,7 +16,10 @@ export function DemoFeatures({ demo }: DemoProps) {
         <h2 className="text-[length:var(--text-base)] font-semibold">Features covered</h2>
         <span className="text-[length:var(--text-xs)] text-ink-muted">{features.length}</span>
       </header>
-      <ul data-testid={ids.demoFeatures} className="m-0 grid list-none gap-px p-1">
+      <ul
+        data-testid={ids.demoFeatures}
+        className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-px p-1"
+      >
         {features.map((feature) => (
           <li
             key={feature.key}
