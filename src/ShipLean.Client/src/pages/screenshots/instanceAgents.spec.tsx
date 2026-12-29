@@ -120,4 +120,19 @@ pageShots([
       await page.mouse.move(0, 0);
     },
   },
+  {
+    name: 'agent-runs',
+    route: '/instance/agents?run=r-demo',
+    shell: false,
+    arrange: arrange(),
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.agentRunsRow)).toHaveCount(5);
+      await expect(page.getByTestId(ids.agentRunsDetail)).toBeVisible();
+    },
+    act: async (page) => {
+      await page
+        .getByTestId(ids.agentRuns)
+        .evaluate((runs) => runs.scrollIntoView({ block: 'start' }));
+    },
+  },
 ]);

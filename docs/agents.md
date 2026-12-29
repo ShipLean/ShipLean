@@ -107,6 +107,10 @@ A closed sprint's demo video is made by an agent, started the same way as Start 
 - **What comes back.** The agent uploads the video, chapters and script to the link, then comments on the BAU item with what it left out. The sprint's Demo tab refetches on `sprintDemoChanged`.
 - The prompt is stored in plain text in the delivery, like every prompt. The agent panel doesn't show it, and the agent is told never to write the link in a comment or an activity.
 
+## Finding any run
+
+**Instance settings › Agents › Runs** lists every agent session on the install, newest first and 50 at a time: work items, issue proposals, demos, designs and rituals. Instance admins search it by item key, title, project, person, connection, session id or the error a run ended with, and filter it by connection, kind and state. A row opens the run's activity, why it ended, its run log and its delivery attempts. A run of a project you aren't a member of is listed with its project, state and times only: join the project on the Projects tab to open it. A ritual's run that was skipped or blocked never reached an agent, so it is on the ritual's page and not here.
+
 ## A design's agent session
 
 Design review ([design-review.md](design-review.md)) adds a session mode, `design`, beside the others (`implement`, the ordinary start, demo and propose). A design has at most one live design session, started by **Send to agent** in the review panel and kept open between batches: it waits for input with no agent running, and agent-relay resumes it by session id. It does not block Start agent on the Feature, ordinary item comments are not sent to it, and its responses and errors stay off the Feature's comments. The batch is sent as the person who pressed Send, and agent-relay only acts for people in `RELAY_ALLOWED_USERS`: add collaborators who should use Send to agent there, or ShipLean shows the relay's refusal (a fenced `shiplean-design-refusal` block). The agent returns the next version over a one-use upload link and replies in a `shiplean-design-reply` block.

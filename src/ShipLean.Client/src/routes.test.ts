@@ -382,6 +382,14 @@ test('routes_WhenInstanceTabIsAgents_ShouldMatchIt', () => {
   expect(matchRoute('/instance/agents')?.id).toBe('instanceSettings');
 });
 
+test('routes_WhenTheAgentsTabHasARunsFilter_ShouldRoundTripIt', () => {
+  const query = { words: 'timeout', connection: 'c-1', kind: 'demo', state: 'failed', run: 'r-1' };
+  const path = routePath('instanceSettings', { tab: 'agents' }, query);
+  expect(path).toBe('/instance/agents?words=timeout&connection=c-1&kind=demo&state=failed&run=r-1');
+  const [pathname, search] = path.split('?');
+  expect(matchRoute(pathname, `?${search}`)?.query).toEqual(query);
+});
+
 test('routes_WhenInstanceTabIsBackups_ShouldMatchItAfterAgents', () => {
   expect(matchRoute('/instance/backups')?.id).toBe('instanceSettings');
   expect(routePath('instanceSettings', { tab: 'backups' })).toBe('/instance/backups');

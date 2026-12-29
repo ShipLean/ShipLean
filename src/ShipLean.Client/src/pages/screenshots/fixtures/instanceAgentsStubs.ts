@@ -3,6 +3,10 @@ import type {
   AgentConnectionIssuedDto,
   AgentConnectionPut,
 } from '../../../features/settings/instance/agents/model';
+import {
+  agentRunsPage,
+  failedDemoRun,
+} from '../../../features/settings/instance/agents/runs/ct/runsFixtures';
 import type { Page } from '../shoot';
 
 // The Instance settings › Agents tab for the Cursor connection shots (design/screens/cursor-agents-*.png): a relay and a
@@ -56,6 +60,13 @@ export interface AgentsStubOptions {
 
 export async function stubInstanceAgents(page: Page, options: AgentsStubOptions = {}) {
   const list = [relayConnection, cursorConnection];
+  await page.route('**/api/instance/agent-runs**', (route) =>
+    route.fulfill({
+      json: new URL(route.request().url()).pathname.endsWith('/agent-runs')
+        ? agentRunsPage
+        : failedDemoRun,
+    }),
+  );
   await page.route('**/api/instance/agent-connections**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace('/api/instance/agent-connections', '');
