@@ -82,7 +82,8 @@ public class GuideRulesTests
         step2.ShouldContain("|---|---|\n| Starting context ");
         step2.ShouldContain("`median_start_k`");
         step2.ShouldContain("(`context_k`) includes the starting context");
-        step2.ShouldContain("the warning doesn't block");
+        step2.ShouldContain("Write both in the brief");
+        step2.ShouldContain("split the task rather than go over 100k; the warning doesn't block");
         step2.ShouldContain("about 60k tokens of work, not counting the starting context");
     }
 

@@ -8,7 +8,7 @@ With <items>, this would need about <n>k tokens across <n> agents instead of <n>
 
 ## Token estimates
 
-The table and the Overall numbers come from `plan_status` (`estimates` has the totals).
+The table and the Overall numbers come from `plan_status` (`estimates` has the totals). Recount them if you filled in a number yourself.
 
 | Task | Estimate | Actual | Actual ÷ estimate | Starting context | Compactions | Measured? |
 |---|---|---|---|---|---|---|
@@ -16,7 +16,7 @@ The table and the Overall numbers come from `plan_status` (`estimates` has the t
 
 Actual is the largest the agent's context got. If a task has no measured number, read it from the agent's transcript now if you can. If you can't, write "guess" or "unknown".
 
-- **Overall:** <Median actual ÷ estimate, tasks over estimate, tasks over 100k, compactions, and how many tasks have a measured number.>
+- **Overall:** <Median actual ÷ estimate, tasks over estimate, tasks over 100k, compactions, and how many tasks have a measured number. Then the orchestrator's own context.>
 - **Why the estimates were off:** <For each task over 1.5 times its estimate or compacted, the cause and the evidence: starting context left out, more reads than listed, repeated test output, fix rounds, rebases, or a task that should have been split.>
 - **Starting context:** <The median, and its share of 100k. Over about 30k, list what fills it: instruction files, skills, tool servers, memory, the launch prompt. Name what this work did not need.>
 - **Change for next time:** <The number or rule the next plan should use. Repeat it under "What to change next time", which the next plan reads.>
