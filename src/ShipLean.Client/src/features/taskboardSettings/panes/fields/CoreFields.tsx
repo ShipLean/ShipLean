@@ -1,5 +1,6 @@
 import type { CardFieldSettingJson } from '@shiplean/core/api/persisted';
-import type { CoreField } from '../../../boardSettings/panes/fields/fieldEdits';
+import { useRouteEstimateUnit } from '../../../../criteria/estimateUnit';
+import { pointsFieldLabel, type CoreField } from '../../../boardSettings/panes/fields/fieldEdits';
 import { taskboardSettingsTestIds as ids } from '../../testIds';
 
 const core: { field: CoreField; label: string; testId: string }[] = [
@@ -20,6 +21,7 @@ export function CoreFields({
   readOnly: boolean;
   onChange(next: CardFieldSettingJson): void;
 }) {
+  const unit = useRouteEstimateUnit();
   return (
     <fieldset
       data-testid={ids.fieldsCore}
@@ -40,7 +42,7 @@ export function CoreFields({
               disabled={readOnly}
               onChange={(event) => onChange({ ...setting, [field]: event.target.checked })}
             />
-            {label}
+            {field === 'showPoints' ? pointsFieldLabel(unit) : label}
           </label>
         ))}
     </fieldset>

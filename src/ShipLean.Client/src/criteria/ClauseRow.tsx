@@ -19,6 +19,7 @@ export function ClauseRow({
   clause,
   match,
   fields,
+  unlistedName,
   lists,
   errors,
   onChange,
@@ -29,6 +30,8 @@ export function ClauseRow({
   clause: CriteriaClause;
   match: CriteriaMatch;
   fields: readonly FieldId[];
+  /** What the clause's field is called when it is not one of `fields`. */
+  unlistedName: string;
   lists: PickLists;
   errors: readonly CriteriaValidationError[];
   onChange: (clause: CriteriaClause) => void;
@@ -88,7 +91,7 @@ export function ClauseRow({
           onChange={(event) => changeField(event.target.value)}
         >
           {!fields.some((f) => f === clause.field) ? (
-            <option value={clause.field}>{clause.field}</option>
+            <option value={clause.field}>{unlistedName}</option>
           ) : null}
           {fields.map((id) => (
             <option key={id} value={id}>

@@ -156,3 +156,19 @@ test('unpreviewableRules_WhenRuleReadsOriginalSystem_ShouldNameIt', () => {
     ['r', ['originalSystem']],
   ]);
 });
+
+test('sampleOutcomes_WhenTokens_ShouldGiveEverySampleTokensAndNoPoints', () => {
+  const draft = settings([rule('big', 'estimateTokens', '>', 100_000)]);
+
+  const outcomes = sampleOutcomes(draft, 'stories', viewer, 'tokens');
+
+  expect(outcomes.map((o) => o.card.tokens?.own)).toEqual([120_000, 30_000, 20_000, 60_000]);
+  expect(outcomes.map((o) => o.card.points)).toEqual([null, null, null, null]);
+  expect(outcomes.map((o) => o.card.styleRuleId)).toEqual(['big', null, null, null]);
+});
+
+test('sampleOutcomes_WhenPoints_ShouldGiveNoTokens', () => {
+  const outcomes = sampleOutcomes(settings([]), 'stories', viewer);
+
+  expect(outcomes.map((o) => o.card.tokens ?? null)).toEqual([null, null, null, null]);
+});

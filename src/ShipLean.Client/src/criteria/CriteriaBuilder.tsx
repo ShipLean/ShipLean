@@ -10,7 +10,8 @@ import { criteriaTestIds } from '../features/criteria/testIds';
 import { CriteriaChips } from './CriteriaChips';
 import { ClauseRow } from './ClauseRow';
 import { newClause } from './defaultClause';
-import { CRITERIA_FIELDS } from './fieldDefinition';
+import { hiddenEstimateField, useRouteEstimateUnit } from './estimateUnit';
+import { CRITERIA_FIELDS, criteriaField } from './fieldDefinition';
 import { checkClause } from './validate';
 import type { PickLists } from './valueOptions';
 
@@ -62,6 +63,11 @@ export function CriteriaBuilder({
     setRowIds(ids);
   }
   const lists: PickLists = { users, states, sprints };
+  const unit = useRouteEstimateUnit();
+  const hidden = hiddenEstimateField(unit);
+  const offered = fields.filter((field) => field !== hidden);
+  const fieldName = (id: string) =>
+    id === hidden ? `${criteriaField(id)?.label} (hidden while estimates are in ${unit})` : id;
   const replaceClause = (index: number, clause: CriteriaClause) =>
     onChange({ ...value, clauses: value.clauses.map((c, i) => (i === index ? clause : c)) });
   const removeClause = (index: number) => {
@@ -109,7 +115,8 @@ export function CriteriaBuilder({
           clause={clause}
           match={value.match}
           layout={layout}
-          fields={fields}
+          fields={offered}
+          unlistedName={fieldName(clause.field)}
           lists={lists}
           errors={errorsOf(index)}
           onChange={(next) => replaceClause(index, next)}
@@ -135,7 +142,7 @@ export function CriteriaBuilder({
             setRowIds([...ids, newRowId()]);
             onChange({
               ...value,
-              clauses: [...value.clauses, newClause(startField(fields), lists)],
+              clauses: [...value.clauses, newClause(startField(offered), lists)],
             });
           }}
         >

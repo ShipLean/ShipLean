@@ -27,6 +27,13 @@ describe('acceptsDrops', () => {
     ).toBe(true);
   });
 
+  it('is true for = on the estimate and for an estimate that is empty', () => {
+    expect(acceptsDrops(lane('a', [clause('estimateTokens', '=', 60_000)]))).toBe(true);
+    expect(acceptsDrops(lane('a', [clause('estimateTokens', 'isEmpty', null)]))).toBe(true);
+    expect(acceptsDrops(lane('a', [clause('estimateTokens', '>', 1)]))).toBe(false);
+    expect(acceptsDrops(lane('a', [clause('priority', 'isEmpty', null)]))).toBe(false);
+  });
+
   it('is false for a criteria lane with no clauses', () => {
     expect(acceptsDrops(lane('a', []))).toBe(false);
     expect(acceptsDrops({ ...lane('a', []), criteria: null })).toBe(false);

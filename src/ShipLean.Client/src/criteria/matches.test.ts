@@ -112,3 +112,45 @@ describe('fieldValuesOf epic', () => {
     },
   );
 });
+
+describe('fieldValuesOf estimate', () => {
+  const over = (value: number): CriteriaJson => ({
+    match: 'all',
+    clauses: [{ field: 'estimateTokens', op: '>', value }],
+  });
+  const none: CriteriaJson = {
+    match: 'all',
+    clauses: [{ field: 'estimateTokens', op: 'isEmpty', value: null }],
+  };
+  const estimated = (own: number | null, childSum: number | null): CardDto => ({
+    ...card(null),
+    tokens: { own, childSum, left: 0, unestimated: 0, sumOver: false },
+  });
+
+  test('reads the own estimate, which wins over the sum', () => {
+    const values = fieldValuesOf(estimated(120_000, 750_000));
+    expect(values.estimateTokens).toBe(120_000);
+    expect(matches(over(100_000), values, caseFile.me)).toBe(true);
+    expect(matches(over(200_000), values, caseFile.me)).toBe(false);
+  });
+
+  test('reads the sum when there is no own estimate', () => {
+    const values = fieldValuesOf(estimated(null, 590_000));
+    expect(values.estimateTokens).toBe(590_000);
+    expect(matches(over(500_000), values, caseFile.me)).toBe(true);
+  });
+
+  test('is empty when nothing is estimated, and on a points card', () => {
+    for (const dto of [estimated(null, null), card(null)]) {
+      expect(matches(none, fieldValuesOf(dto), caseFile.me)).toBe(true);
+      expect(matches(over(0), fieldValuesOf(dto), caseFile.me)).toBe(false);
+    }
+  });
+
+  test('is empty on a BAU or Meeting card, as on the server', () => {
+    for (const id of ['bau', 'meeting'] as const) {
+      const dto = { ...estimated(5_000, null), type: { id, name: id } };
+      expect(matches(none, fieldValuesOf(dto), caseFile.me)).toBe(true);
+    }
+  });
+});

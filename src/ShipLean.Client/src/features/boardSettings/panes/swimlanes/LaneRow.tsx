@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { CriteriaBuilder } from '../../../../criteria/CriteriaBuilder';
 import { newClause } from '../../../../criteria/defaultClause';
+import { useRouteEstimateUnit } from '../../../../criteria/estimateUnit';
 import type { PickLists } from '../../../../criteria/valueOptions';
 import { TouchDragGhost } from '../../../../touch/TouchDragGhost';
 import { useTouchShell } from '../../../../touch/useTouchShell';
@@ -47,6 +48,7 @@ export function LaneRow({
   onTouchDrop(targetId: string | null): void;
 }) {
   const { touch } = useTouchShell();
+  const estimate = useRouteEstimateUnit() === 'tokens' ? 'estimate' : 'points';
   const drag = useRowTouchDrag({ onOver: onTouchOver, onDrop: onTouchDrop, onEnd: onTouchDragEnd });
   const isDefault = lane.kind === 'default';
   const keyDown = (event: KeyboardEvent) => {
@@ -186,9 +188,9 @@ export function LaneRow({
       {acceptsDrops(lane) ? null : (
         <p data-testid={ids.laneNoDrops} className="m-0 text-[length:var(--text-xs)] text-caution">
           Cards can't be dropped into this lane: it has no criteria, or they aren't all "=" on
-          priority, severity, points, assignee or sprint, so the board can't say what to set. Cards
-          that match still land here, and a matching card can't be dragged out of it to another
-          lane.
+          priority, severity, {estimate}, assignee or sprint, so the board can't say what to set.
+          Cards that match still land here, and a matching card can't be dragged out of it to
+          another lane.
         </p>
       )}
     </div>

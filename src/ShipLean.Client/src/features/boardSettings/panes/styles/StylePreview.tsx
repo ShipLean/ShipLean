@@ -1,5 +1,6 @@
 import type { BoardLevel } from '@shiplean/core/api/boards';
 import type { BoardSettingsJson } from '@shiplean/core/api/persisted';
+import { useRouteEstimateUnit } from '../../../../criteria/estimateUnit';
 import { boardSettingsTestIds as ids } from '../../testIds';
 import { fieldLabel } from '../fields/fieldEdits';
 import { BoardCardPreview } from '../fields/BoardCardPreview';
@@ -31,6 +32,7 @@ export function StylePreview({
   testId: string;
 }) {
   const viewer = useViewer();
+  const unit = useRouteEstimateUnit();
   if (viewer === undefined) return null;
   const unpreviewable = captions ? unpreviewableRules(draft) : [];
   return (
@@ -39,7 +41,7 @@ export function StylePreview({
         Preview{captions ? ' · first match wins' : ''}
       </span>
       <div data-testid={testId} className="grid gap-2">
-        {sampleOutcomes(draft, level, viewer).map((outcome) => (
+        {sampleOutcomes(draft, level, viewer, unit).map((outcome) => (
           <div key={outcome.card.id} className="grid gap-1">
             {captions ? (
               <p

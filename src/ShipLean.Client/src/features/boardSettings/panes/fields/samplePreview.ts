@@ -1,3 +1,4 @@
+import type { EstimateUnit, TokenEstimateDto } from '@shiplean/core/api/estimates';
 import type { CardFieldSettingJson } from '@shiplean/core/api/persisted';
 import type { ParentRefDto } from '@shiplean/core/api/workItems';
 import type { TypeRef, WorkItemTypeId } from '@shiplean/core/api/refs';
@@ -143,13 +144,47 @@ const samples: Record<WorkItemTypeId, PreviewSample> = {
   },
 };
 
+/** An estimate as the server sends it for an open card. */
+export const sampleTokens = (
+  own: number | null,
+  childSum: number | null = null,
+  unestimated = 0,
+): TokenEstimateDto => ({
+  own,
+  childSum,
+  left: own ?? childSum ?? 0,
+  unestimated,
+  sumOver: own !== null && childSum !== null && childSum > own * 1.25,
+});
+
+/** What each sample card shows in a project that estimates in tokens. */
+const tokenSamples: Record<WorkItemTypeId, TokenEstimateDto> = {
+  epic: sampleTokens(600_000, 750_000),
+  feature: sampleTokens(120_000, 165_000),
+  story: sampleTokens(null, 90_000, 1),
+  bug: sampleTokens(40_000),
+  task: sampleTokens(30_000),
+  action: sampleTokens(20_000),
+  bau: sampleTokens(null),
+  meeting: sampleTokens(null),
+};
+
+/** A card as a token project's server sends it: the estimate, and no points. */
+export const inTokens = (card: CardDto, tokens: TokenEstimateDto): CardDto => ({
+  ...card,
+  points: null,
+  childPoints: null,
+  sumWarn: false,
+  tokens,
+});
+
 /**
  * The sample card of the setting's type as the board's server would send it for these settings: the extra
  * fields the card builder draws (not parent or state), an empty one only when empty fields are on.
  */
-export function previewCard(setting: CardFieldSettingJson): CardDto {
+export function previewCard(setting: CardFieldSettingJson, unit: EstimateUnit = 'points'): CardDto {
   const sample = samples[setting.type];
-  return {
+  const card: CardDto = {
     id: `preview-${sample.key}`,
     key: sample.key,
     type: typeRef(setting.type),
@@ -174,4 +209,5 @@ export function previewCard(setting: CardFieldSettingJson): CardDto {
     revision: 1,
     health: null,
   };
+  return unit === 'tokens' ? inTokens(card, tokenSamples[setting.type]) : card;
 }
