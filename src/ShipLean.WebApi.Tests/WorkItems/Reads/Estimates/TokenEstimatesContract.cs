@@ -50,6 +50,20 @@ public abstract class TokenEstimatesContract
     }
 
     [Test]
+    public async Task For_WhenStoryHasOwnEstimate_ShouldNotCountItsUnestimatedTasksAbove()
+    {
+        var project = await ArrangeProjectAsync();
+        var feature = await AddAsync(project, WorkItemTypeId.Feature);
+        var story = await AddAsync(project, WorkItemTypeId.Story, feature, 100_000);
+        await AddAsync(project, WorkItemTypeId.Task, story);
+
+        var estimates = (await Estimates.ForAsync(project, [feature, story]))!;
+
+        estimates[feature].ShouldBe(new TokenEstimateDto(null, 100_000, 100_000, 0, false));
+        estimates[story].ShouldBe(new TokenEstimateDto(100_000, null, 100_000, 1, false));
+    }
+
+    [Test]
     public async Task For_WhenChildrenClosed_ShouldKeepTheSumAndLowerWhatIsLeft()
     {
         var project = await ArrangeProjectAsync();
