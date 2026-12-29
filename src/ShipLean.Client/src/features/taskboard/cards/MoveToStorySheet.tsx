@@ -110,7 +110,7 @@ export function MoveToStorySheet({
           <ActionSheetRowFace
             face={{
               label: 'No parent',
-              hint: 'Unparented: carries no sprint points',
+              hint: `Unparented: carries no sprint ${card.tokens != null ? 'tokens' : 'points'}`,
               checked: !card.parent,
             }}
           />

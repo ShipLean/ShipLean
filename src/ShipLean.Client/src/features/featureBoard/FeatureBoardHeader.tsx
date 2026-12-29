@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Chip } from '../../components/Chip';
+import { EstimateTotal } from '../../components/estimate/EstimateTotal';
 import { StateDot } from '../../components/StateDot';
 import { TypeIcon } from '../../components/TypeIcon';
 import type { FeatureBoardHeaderDto } from '@shiplean/core/api/views';
@@ -19,10 +20,13 @@ export function FeatureBoardHeader({
   /** The sections the board draws (none for a leaf Feature); each gets a jump chip. */
   sections: FeatureBoardSectionLayout[];
 }) {
-  const percent =
-    header.pointsTotal === null || header.pointsTotal === 0
-      ? 0
-      : Math.round(((header.pointsClosed ?? 0) / header.pointsTotal) * 100);
+  const { tokens } = header;
+  // Tokens left is not a share of work done, so a token project's bar counts closed tasks.
+  const [done, total] =
+    tokens != null
+      ? [header.tasksClosed, header.tasksTotal]
+      : [header.pointsClosed ?? 0, header.pointsTotal ?? 0];
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
     <section
       data-testid={ids.header}
@@ -68,18 +72,40 @@ export function FeatureBoardHeader({
           <b className="text-ink">{header.storiesTotal}</b> stories and bugs closed
         </span>
         <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1.5 touch:w-full">
-          <span data-testid={ids.points} className="inline-flex items-center gap-1.5 touch:flex-1">
+          {/* Tokens' words are longer than "pts": on a narrow phone they wrap under the bar, each number with its word. */}
+          <span
+            data-testid={ids.points}
+            className={`inline-flex items-center gap-1.5 touch:flex-1 ${tokens != null ? 'touch:flex-wrap' : ''}`}
+          >
             <span
               data-testid={ids.pointsBar}
               data-percent={percent}
-              className="relative inline-block h-1.5 w-40 overflow-hidden rounded-[3px] bg-sunken touch:min-w-0 touch:flex-1"
+              className={`relative inline-block h-1.5 w-40 overflow-hidden rounded-[3px] bg-sunken touch:flex-1 ${tokens != null ? 'touch:min-w-16' : 'touch:min-w-0'}`}
             >
               <i className="absolute inset-y-0 left-0 bg-good" style={{ width: `${percent}%` }} />
             </span>
-            <span className="whitespace-nowrap">
-              <b className="text-ink">{header.pointsClosed ?? 0}</b>/
-              <b className="text-ink">{header.pointsTotal ?? 0}</b> pts
-            </span>
+            {tokens != null ? (
+              <span>
+                <span className="whitespace-nowrap">
+                  <b className="text-ink">
+                    <EstimateTotal tokens={tokens} show="total" />
+                  </b>{' '}
+                  tokens,
+                </span>{' '}
+                <span className="whitespace-nowrap">
+                  <b className="text-ink">
+                    {/* The +n? is said once, beside the estimate. */}
+                    <EstimateTotal tokens={{ ...tokens, unestimated: 0 }} show="left" />
+                  </b>{' '}
+                  left
+                </span>
+              </span>
+            ) : (
+              <span className="whitespace-nowrap">
+                <b className="text-ink">{header.pointsClosed ?? 0}</b>/
+                <b className="text-ink">{header.pointsTotal ?? 0}</b> pts
+              </span>
+            )}
           </span>
           <span data-testid={ids.tasks} className="whitespace-nowrap">
             Tasks <b className="text-ink">{header.tasksClosed}</b>/

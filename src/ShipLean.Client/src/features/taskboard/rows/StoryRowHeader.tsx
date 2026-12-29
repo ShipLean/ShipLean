@@ -6,6 +6,7 @@ import { Avatar } from '../../../components/Avatar';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { CardExtraFields } from '../../board/cards/CardExtraFields';
 import { StateDot } from '../../../components/StateDot';
+import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { StateMenu } from '../../../components/StateMenu';
 import { FieldMenu } from '../../workItem/form/FieldMenu';
 import { TypeIcon } from '../../../components/TypeIcon';
@@ -137,7 +138,14 @@ export function StoryRowHeader({
           <RowToggle collapsed={false} onToggle={onToggle} label={parent.key} />
           <TypeIcon type={parent.type.id} />
           <span className="flex min-w-0 flex-1 font-semibold">{title}</span>
-          {fields.showPoints && (parent.points !== null || fields.showEmptyFields) ? (
+          {fields.showPoints && parent.tokens != null ? (
+            <span
+              data-testid={ids.rowPoints}
+              className="mr-1.5 flex-none text-[length:var(--text-xs)]"
+            >
+              <EstimateMark tokens={parent.tokens} type={parent.type.id} />
+            </span>
+          ) : fields.showPoints && (parent.points !== null || fields.showEmptyFields) ? (
             <span
               data-testid={ids.rowPoints}
               className="flex-none text-[length:var(--text-xs)] font-semibold"
@@ -211,13 +219,19 @@ export function StoryRowHeader({
   return (
     <div data-testid={ids.rowHeader} className={`${paper} grid gap-1 self-start py-3 pl-3 pr-4`}>
       <CardLayer collapsed={false} />
-      <div className="flex items-center gap-2 text-[length:var(--text-xs)] text-ink-muted">
+      <div
+        className={`flex items-center gap-2 text-[length:var(--text-xs)] text-ink-muted ${parent.tokens != null ? 'flex-wrap' : ''}`}
+      >
         <RowToggle collapsed={false} onToggle={onToggle} label={parent.key} />
         <TypeIcon type={parent.type.id} />
         {fields.showKey ? <span>{parent.key}</span> : null}
         {sprint === undefined ? null : <SprintPill sprint={sprint} />}
         <span className="flex-1" />
-        {fields.showPoints && (parent.points !== null || fields.showEmptyFields) ? (
+        {fields.showPoints && parent.tokens != null ? (
+          <span data-testid={ids.rowPoints} className="ml-auto inline-flex">
+            <EstimateMark tokens={parent.tokens} type={parent.type.id} />
+          </span>
+        ) : fields.showPoints && (parent.points !== null || fields.showEmptyFields) ? (
           <span data-testid={ids.rowPoints}>{parent.points ?? '–'} pts</span>
         ) : null}
       </div>

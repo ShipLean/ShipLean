@@ -1,21 +1,25 @@
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { taskboardTestIds as ids } from '../testIds';
 import { RowToggle } from './RowToggle';
 
 /** The header of the Unparented row: tasks with no story or bug. */
 export function UnparentedHeader({
+  projectId,
   count,
   collapsed,
   onToggle,
   compact = false,
 }: {
+  projectId: string;
   count: number;
   collapsed: boolean;
   onToggle: () => void;
-  /** The phone lane's dashed header: ▼, title and "n tasks · no points" on one line. */
+  /** The phone lane's dashed header: ▼, title and "n tasks · no points" (or "no sprint tokens") on one line. */
   compact?: boolean;
 }) {
   const tasks = `${count} ${count === 1 ? 'task' : 'tasks'}`;
+  const inTokens = useEstimateUnit(projectId) === 'tokens';
   if (compact) {
     return (
       <div
@@ -30,7 +34,7 @@ export function UnparentedHeader({
           data-testid={ids.rowCount}
           className="whitespace-nowrap pr-1.5 text-[length:var(--text-xs)] text-ink-muted"
         >
-          {tasks} · no points
+          {tasks} · {inTokens ? 'no sprint tokens' : 'no points'}
         </span>
       </div>
     );
@@ -48,7 +52,7 @@ export function UnparentedHeader({
       </span>
       {collapsed ? null : (
         <span className="text-[length:var(--text-xs)] text-ink-muted">
-          Tasks with no story or bug. They carry no sprint points.
+          Tasks with no story or bug. They carry no sprint {inTokens ? 'tokens' : 'points'}.
         </span>
       )}
     </div>

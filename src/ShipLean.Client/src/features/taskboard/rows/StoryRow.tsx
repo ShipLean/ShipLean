@@ -76,6 +76,7 @@ export function StoryRow({
         />
       ) : (
         <UnparentedHeader
+          projectId={projectId}
           count={row.cells.reduce((n, c) => n + c.tasks.length, 0)}
           collapsed={collapsed}
           onToggle={onToggle}
