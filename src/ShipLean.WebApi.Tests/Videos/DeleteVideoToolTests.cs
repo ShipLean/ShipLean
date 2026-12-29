@@ -10,6 +10,7 @@ using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.TestSupport.Identity;
 using ShipLean.TestSupport.Usage;
 using ShipLean.WebApi.Tests.Demos;
 using ShipLean.WebApi.Tests.Mcp.Transport;
@@ -87,11 +88,11 @@ public class DeleteVideoToolTests : McpFixture
     }
 
     private async Task<(Guid RowId, string VideoId)> ItemVideoAsync(
-        Arranged arranged, PublishedVideoRows.Attached attached = PublishedVideoRows.Attached.Live, Guid? itemId = null)
+        Arranged arranged, PublishedVideoRows.Attached attached = PublishedVideoRows.Attached.Live, Guid? itemId = null, DateTimeOffset? publishedAt = null)
     {
         var videoId = await OnYouTubeAsync();
         await using var database = await OpenDatabaseAsync();
-        var (rowId, _) = await PublishedVideoRows.InsertItemVideoAsync(database, itemId ?? arranged.ItemId, youTubeVideoId: videoId, attached: attached);
+        var (rowId, _) = await PublishedVideoRows.InsertItemVideoAsync(database, itemId ?? arranged.ItemId, youTubeVideoId: videoId, publishedAt: publishedAt, attached: attached);
         return (rowId, videoId);
     }
 
@@ -150,7 +151,7 @@ public class DeleteVideoToolTests : McpFixture
     public async Task Delete_WhenPreviewed_ShouldSayItCannotBeUndoneAndDeleteNothing()
     {
         var arranged = await ArrangeAsync();
-        var (rowId, videoId) = await ItemVideoAsync(arranged);
+        var (rowId, videoId) = await ItemVideoAsync(arranged, publishedAt: new DateTimeOffset(2026, 3, 2, 9, 0, 0, TimeSpan.Zero));
 
         var reply = await CallAsync(arranged);
 
@@ -160,7 +161,7 @@ public class DeleteVideoToolTests : McpFixture
         text.ShouldContain("Saved cards");
         text.ShouldContain(videoId);
         text.ShouldContain("unlisted: anyone with the link can watch it");
-        text.ShouldContain("It was published on ");
+        text.ShouldContain("It was published on Mon 2 Mar 2026.");
         text.ShouldContain("The MP4 stays on the item");
         text.ShouldContain("set_video_visibility with private");
         text.ShouldNotContain("This is ");
@@ -170,6 +171,20 @@ public class DeleteVideoToolTests : McpFixture
         result.GetProperty("file_kept").GetBoolean().ShouldBeTrue();
         _client.Inner.Deletes.ShouldNotContain(videoId);
         (await ItemRowAsync(rowId)).State.ShouldBe("published");
+    }
+
+    [Test]
+    public async Task DeleteVideo_WhenTheViewerIsInAnotherZone_ShouldGiveTheirDay()
+    {
+        var arranged = await ArrangeAsync();
+        // 01:30 on Monday in Bangkok, still Sunday in UTC.
+        await ItemVideoAsync(arranged, publishedAt: new DateTimeOffset(2026, 3, 1, 18, 30, 0, TimeSpan.Zero));
+        await ViewerZoneArrange.SetAsync(Api, TestUser.Joel, ViewerZoneTestData.BangkokId);
+
+        var reply = await CallAsync(arranged);
+
+        reply.ResultText().ShouldContain("It was published on Mon 2 Mar 2026.");
+        reply.Structured().GetProperty("published_at").GetDateTimeOffset().ShouldBe(new DateTimeOffset(2026, 3, 1, 18, 30, 0, TimeSpan.Zero));
     }
 
     [Test]
