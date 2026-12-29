@@ -25,7 +25,8 @@ public sealed record WorkItemFieldView(
     string? StatusLine = null,
     string? StatusVerifiedAt = null,
     string? Health = null,
-    bool FoundBeforeRelease = false)
+    bool FoundBeforeRelease = false,
+    long? EstimateTokens = null)
 {
     public static WorkItemFieldView Blank { get; } = new(null, null, null, null, null, null, [], null, null, null, null, [], null, []);
 
