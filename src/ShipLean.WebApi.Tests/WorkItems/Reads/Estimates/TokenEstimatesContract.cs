@@ -14,6 +14,8 @@ public abstract class TokenEstimatesContract
     protected abstract Task<Guid> AddAsync(
         Guid projectId, WorkItemTypeId type, Guid? parentId = null, long? estimate = null, StateCategory state = StateCategory.Proposed);
 
+    protected abstract Task MoveUnderAsync(Guid itemId, Guid parentId);
+
     [Test]
     public async Task For_WhenTaskEstimated_ShouldAddUpToStoryFeatureAndEpic()
     {
@@ -208,5 +210,22 @@ public abstract class TokenEstimatesContract
         estimates.ShouldHaveSingleItem().Value.ShouldBe(new TokenEstimateDto(null, null, 0, 0, false));
         (await Estimates.ForAsync(project, []))!.ShouldBeEmpty();
         (await Estimates.UnitAsync(project)).ShouldBe(EstimateUnit.Tokens);
+    }
+
+    [Test]
+    public async Task For_WhenParentsFormACycle_ShouldEndAndCountNothingTwice()
+    {
+        var project = await ArrangeProjectAsync();
+        var feature = await AddAsync(project, WorkItemTypeId.Feature);
+        var under = await AddAsync(project, WorkItemTypeId.Feature, feature);
+        await AddAsync(project, WorkItemTypeId.Story, feature, 10_000);
+        await AddAsync(project, WorkItemTypeId.Story, under, 20_000);
+        await MoveUnderAsync(feature, under);
+
+        var estimates = (await Estimates.ForAsync(project, [feature, under]))!;
+
+        var sum = new TokenEstimateDto(null, 30_000, 30_000, 0, false);
+        estimates[feature].ShouldBe(sum);
+        estimates[under].ShouldBe(sum);
     }
 }

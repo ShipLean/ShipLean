@@ -4,7 +4,7 @@ Everything is an environment variable prefixed `SHIPLEAN_`.
 
 | Variable | What it does |
 |---|---|
-| `SHIPLEAN_DB_CONNECTION` | Npgsql connection string. Required. |
+| `SHIPLEAN_DB_CONNECTION` | Npgsql connection string. Required. The app turns JIT off on its connections through the startup `Options`; yours still apply and win. Behind PgBouncer, set `ignore_startup_parameters = options` there and `jit = off` on the server or database. |
 | `SHIPLEAN_DB_MIGRATE` | Apply `db/schema` and `db/migrations` at startup. Default `true`. |
 | `SHIPLEAN_ADMIN_EMAIL`, `SHIPLEAN_ADMIN_PASSWORD` | Create (or find) this user and make them an instance admin when no admin exists. Behind an identity proxy the email alone is enough (the password is ignored with a warning): that user is made an instance admin at startup if they exist, or at their first proxy sign-in if not. |
 | `SHIPLEAN_BLOB_ROOT` | Folder for attachments and profile photos when neither blob connection below is set. Default `data/blobs` under the app folder; `/data/blobs` in the Docker image (on a named volume in compose). |

@@ -19,6 +19,7 @@ public sealed class CardFieldValues(BoardCardRow card, Guid? epicId) : IFieldVal
         FieldIds.Assignee => Guid(card.AssigneeId),
         FieldIds.Priority => Number(card.Priority),
         FieldIds.Points => card.Points is { } points ? Number(points) : Null,
+        FieldIds.EstimateTokens => (card.Tokens?.Own ?? card.Tokens?.ChildSum) is { } tokens ? Number(tokens) : Null,
         FieldIds.Tags => JsonSerializer.SerializeToElement(card.TagNames),
         FieldIds.Sprint => Guid(card.SprintId),
         FieldIds.Parent => Guid(card.ParentId),
