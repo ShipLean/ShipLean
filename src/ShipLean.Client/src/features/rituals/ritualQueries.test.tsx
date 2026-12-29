@@ -12,13 +12,18 @@ vi.mock('../../realtime/connection', async (original) => ({
   createProjectConnection: () => hub.connection,
 }));
 
-const reads = vi.hoisted(() => ({ urls: [] as string[] }));
+const reads = vi.hoisted(() => ({
+  urls: [] as string[],
+  held: undefined as Promise<void> | undefined,
+}));
 vi.mock('@shiplean/core/api/client', async (original) => ({
   ...(await original<typeof import('@shiplean/core/api/client')>()),
   api: {
     get: vi.fn(async (url: string) => {
       reads.urls.push(url);
-      return {};
+      const read = reads.urls.length;
+      await reads.held;
+      return { read };
     }),
   },
 }));
@@ -50,6 +55,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   reads.urls = [];
+  reads.held = undefined;
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -108,4 +114,27 @@ test('useRitualRun_WhenItsRitualChanged_ShouldReadTheRunAndTheRunsOnce', async (
 
   expect(countOf(`${base}/${ritualId}/runs/${runId}`)).toBe(1);
   expect(countOf(`${base}/${ritualId}/runs`)).toBe(1);
+});
+
+test('useRitualRun_WhenItsRitualChangedDuringTheFirstRead_ShouldReadTheRunAgain', async () => {
+  const runKey = ritualKeys.run(projectId, ritualId, runId);
+  let release = () => {};
+  reads.held = new Promise((resolve) => (release = resolve));
+  // Back to no data, with the first read on its way.
+  act(() => void queryClient.resetQueries({ queryKey: runKey }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(queryClient.getQueryState(runKey)).toMatchObject({
+    data: undefined,
+    fetchStatus: 'fetching',
+  });
+
+  await deliverChange(ritualId);
+  expect(countOf(`${base}/${ritualId}/runs/${runId}`)).toBe(1);
+
+  release();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(queryClient.getQueryState(runKey)).toMatchObject({
+    status: 'success',
+    fetchStatus: 'idle',
+  });
 });

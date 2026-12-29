@@ -42,7 +42,9 @@ type Scope = 'list' | 'mark' | 'one' | 'runs' | 'run';
 
 // A teammate, the scheduler or the agent changed a ritual, its runs or a run's session: read what this tab shows again. This
 // tab's own writes invalidate directly, and the event of its own request never arrives here. The list and the mark show every
-// ritual (no `ritualId`); the others only the event's own.
+// ritual (no `ritualId`); the others only the event's own. The read in flight is cancelled first: an invalidate during the first
+// read (no data yet) joins that read, which may have read before the change, and the event would be lost. The invalidate then
+// joins a refetch in flight, so the observers of one key share one read per event (see useRetroQueries.ts).
 function useRefetchOnChange(
   scope: Scope,
   projectId: string,
@@ -65,7 +67,11 @@ function useRefetchOnChange(
               : scope === 'runs'
                 ? ritualKeys.runs(projectId, ritualId ?? '')
                 : ritualKeys.run(projectId, ritualId ?? '', runId ?? '');
-      void queryClient.invalidateQueries({ queryKey, exact: true });
+      void queryClient
+        .cancelQueries({ queryKey, exact: true })
+        .then(() =>
+          queryClient.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false }),
+        );
     });
   }, [queryClient, scope, projectId, ritualId, runId, active]);
 }
