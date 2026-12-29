@@ -124,6 +124,49 @@ public abstract class WorkItemEstimateContract
         (await store.GetAsync(first.Id)).Points.ShouldBe(3m);
     }
 
+    [Test]
+    public async Task Move_WhenItemHasAnEstimate_ShouldKeepIt()
+    {
+        var (store, project) = await ArrangeAsync(tokens: true);
+        var story = await CreateAsync(store, project, WorkItemTypeId.Story, "Story");
+        await PatchAsync(store, story.Id, 1, new() { EstimateTokens = new(60_000) });
+
+        Written(await store.MoveAsync(story.Id, new MoveTarget(2, project.ColumnId(1), false, null, null, null), WriteOptions.User));
+
+        var moved = await store.GetAsync(story.Id);
+        moved.ColumnId.ShouldBe(project.ColumnId(1));
+        moved.EstimateTokens.ShouldBe(60_000);
+    }
+
+    [Test]
+    public async Task CreateTree_WhenChildHasAnEstimate_ShouldStoreIt()
+    {
+        var (store, project) = await ArrangeAsync(tokens: true);
+        var task = new WorkItemTreeCreate.Node(WorkItemTypeId.Task, "Task", new() { EstimateTokens = new(60_000) }, []);
+        var story = new WorkItemTreeCreate.Node(WorkItemTypeId.Story, "Story", null, [task]);
+
+        var tree = await ((IWorkItemTreeWriter)store).CreateTreeAsync(new(project.ProjectId, null, [story]), WriteOptions.User);
+
+        var child = tree.Items.ShouldHaveSingleItem().Children.ShouldHaveSingleItem();
+        (await store.GetAsync(child.Id)).EstimateTokens.ShouldBe(60_000);
+    }
+
+    [Test]
+    public async Task Import_WhenRerunOverAnEstimatedItem_ShouldLeaveTheEstimate()
+    {
+        var (store, project) = await ArrangeAsync(tokens: true);
+        var first = await store.ImportAsync(project.ProjectId, project.ImportJobId, Item(project, 2m), CancellationToken.None);
+        var estimated = await PatchAsync(store, first.Id, first.Revision, new() { EstimateTokens = new(60_000) });
+
+        var again = await store.ImportAsync(project.ProjectId, project.ImportJobId, Item(project, 3m), CancellationToken.None);
+
+        // Points changed, so the re-run writes history for the estimate to be absent from.
+        again.Revision.ShouldBeGreaterThan(estimated.Revision);
+        (await store.GetAsync(first.Id)).EstimateTokens.ShouldBe(60_000);
+        var written = (await store.GetRevisionsAsync(first.Id)).Where(r => r.Rev > estimated.Revision);
+        written.SelectMany(r => r.Changes).Select(c => c.Field).ShouldNotContain(FieldIds.EstimateTokens);
+    }
+
     private async Task<(IWorkItemStore Store, ArrangedProject Project)> ArrangeAsync(bool tokens)
     {
         var store = CreateStore(new PassThroughWorkItemRules(), Actor);
