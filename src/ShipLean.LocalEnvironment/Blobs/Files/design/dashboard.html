@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<header>
+  <h1 data-testid="mockup-seed-heading">Dashboard widgets</h1>
+  <span class="muted">Storefront team · last 8 weeks</span>
+</header>
+<section class="figures">
+  <div class="card figure"><span class="muted">Median cycle time</span><strong>3.2 days</strong><span class="good">1.4 days faster</span></div>
+  <div class="card figure"><span class="muted">Finished per week</span><strong>14 items</strong><span class="good">3 more than before</span></div>
+  <div class="card figure"><span class="muted">In progress now</span><strong>6 items</strong><span class="warn">2 older than a week</span></div>
+  <div class="card figure"><span class="muted">Checkout completed</span><strong>68%</strong><span class="good">Up 5 points</span></div>
+</section>
+<section class="panels">
+  <div class="card chart">
+    <h2>Cycle time in days</h2>
+    <svg viewBox="0 0 760 300" role="img" aria-label="Cycle time fell from 6.1 days to 3.2 days over 8 weeks">
+      <path class="grid" d="M40 20H740M40 80H740M40 140H740M40 200H740M40 260H740"/>
+      <text x="14" y="24">8</text><text x="14" y="84">6</text><text x="14" y="144">4</text><text x="14" y="204">2</text><text x="14" y="264">0</text>
+      <path class="area" d="M60 77L155 101L250 89L345 128L440 119L535 149L630 158L725 164V260H60Z"/>
+      <path class="line" d="M60 77L155 101L250 89L345 128L440 119L535 149L630 158L725 164"/>
+      <g class="dot"><circle cx="60" cy="77" r="5"/><circle cx="155" cy="101" r="5"/><circle cx="250" cy="89" r="5"/><circle cx="345" cy="128" r="5"/><circle cx="440" cy="119" r="5"/><circle cx="535" cy="149" r="5"/><circle cx="630" cy="158" r="5"/><circle cx="725" cy="164" r="5"/></g>
+      <text x="48" y="286">Wk 1</text><text x="143" y="286">Wk 2</text><text x="238" y="286">Wk 3</text><text x="333" y="286">Wk 4</text><text x="428" y="286">Wk 5</text><text x="523" y="286">Wk 6</text><text x="618" y="286">Wk 7</text><text x="713" y="286">Wk 8</text>
+    </svg>
+  </div>
+  <div class="card">
+    <h2>Waiting longest</h2>
+    <ul>
+      <li><span>Saved-card picker</span><span class="warn">9 days</span></li>
+      <li><span>Address autocomplete</span><span class="warn">8 days</span></li>
+      <li><span>Gift card balance</span><span class="muted">5 days</span></li>
+      <li><span>Order email receipt</span><span class="muted">3 days</span></li>
+      <li><span>Refund status page</span><span class="muted">2 days</span></li>
+    </ul>
+  </div>
+</section>
+<img class="snapshot" src="dashboard-light.png" alt="Dashboard">
+<script>document.body.dataset.scripted = 'yes';</script>
+</body>
+</html>
