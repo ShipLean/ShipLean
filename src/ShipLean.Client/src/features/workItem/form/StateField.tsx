@@ -75,11 +75,12 @@ export function StateField({
         )}
       </FieldMenu>
       {note ? (
-        // w-0 and min-w-full: the sentence wraps to the width of the cell and does not widen it.
+        // Above 900px the cell takes the sentence's width, or a value's width would cut it into a tall column. At touch it
+        // wraps to its tile.
         <p
           data-testid={ids.saveError}
           role="alert"
-          className="m-0 w-0 min-w-full text-[length:var(--text-xs)] text-alert"
+          className="m-0 w-56 text-[length:var(--text-xs)] text-alert touch:w-auto"
         >
           {note}
         </p>
