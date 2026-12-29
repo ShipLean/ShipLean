@@ -191,6 +191,7 @@ public static class UsageEventNames
     public const string InstanceAgentConnectionCreated = "instance.agent_connection_created";
     public const string InstanceAgentConnectionChanged = "instance.agent_connection_changed";
     public const string InstanceAgentConnectionTested = "instance.agent_connection_tested";
+    public const string InstanceAgentRunOpened = "instance.agent_run_opened";
     public const string InstanceUserAdded = "instance.user_added";
     public const string InstanceUserChanged = "instance.user_changed";
     public const string InstanceSearchReindexed = "instance.search_reindexed";

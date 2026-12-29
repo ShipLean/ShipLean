@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using ShipLean.Application.Features.AgentDispatch.Cursor;
 using ShipLean.Contracts.Agents.Cursor;
+using ShipLean.TestSupport.Logging;
 
 namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor.Watch;
 
@@ -8,6 +11,14 @@ namespace ShipLean.WebApi.Tests.AgentDispatch.Cursor.Watch;
 [TestFixture]
 internal class CursorLeaderTests : CursorWatchFixture
 {
+    private readonly RecordedLogs _logs = new();
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        Doubles.Services(services);
+        services.Replace(ServiceDescriptor.Singleton<ILoggerFactory>(_logs));
+    };
+
     [Test]
     public async Task Pass_WhenAnotherInstanceIsTheLeader_ShouldLeaveTheReadingToTheLeader()
     {
@@ -63,16 +74,15 @@ internal class CursorLeaderTests : CursorWatchFixture
         });
         await using var database = await OpenDatabaseAsync();
 
-        // A pass while the query cannot run: its failure is logged and nothing is dropped. before is null when another query has
-        // used the last pass's pooled connection since; then the first pass seen is a new one.
-        var before = await LastPassAsync();
+        // A pass while the query cannot run: its failure is logged and nothing is dropped.
+        var before = FailedPasses();
         await Dapper.SqlMapper.ExecuteAsync(database, "ALTER TABLE agent_connection RENAME COLUMN type TO type_blip");
         try
         {
-            await UntilAsync(async () =>
+            await UntilAsync(() =>
             {
                 Doubles.Clock.Advance(CursorRunWatcher.PassEvery);
-                return await LastPassAsync() is { } pass && (before is null || pass > before);
+                return Task.FromResult(FailedPasses() > before);
             });
         }
         finally
@@ -91,4 +101,6 @@ internal class CursorLeaderTests : CursorWatchFixture
         (await SessionAsync(open)).State.ShouldBe("working");
         (await SessionAsync(next)).State.ShouldBe("working");
     }
+
+    private int FailedPasses() => _logs.Events.Count(e => e.Contains("The Cursor run watcher pass failed", StringComparison.Ordinal));
 }
