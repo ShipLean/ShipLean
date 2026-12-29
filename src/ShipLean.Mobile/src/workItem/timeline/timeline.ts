@@ -81,7 +81,9 @@ function plain(value: FieldChange['from']): string | undefined {
 // links have nothing short to show and read "changed", as the web's revision rail words them.
 export function changeLine(change: FieldChange): string {
   const name = fieldName(change.field);
-  if (change.toLabel !== null) return `${name} ${change.fromLabel ?? NONE} → ${change.toLabel}`;
+  if (change.fromLabel !== null || change.toLabel !== null) {
+    return `${name} ${change.fromLabel ?? NONE} → ${change.toLabel ?? NONE}`;
+  }
   const from = plain(change.from);
   const to = plain(change.to);
   return from !== undefined && to !== undefined ? `${name} ${from} → ${to}` : `${name} changed`;
