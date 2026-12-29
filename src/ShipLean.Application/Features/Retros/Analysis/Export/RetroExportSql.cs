@@ -95,6 +95,19 @@ internal static class RetroExportSql
         SELECT id, kind, title, lesson, centroid FROM retro_pattern WHERE analysis_id = @analysisId ORDER BY rank, ref
         """;
 
+    // The causes the project's live analyses gave. A removed action is not named, and one of another project only to a member of it.
+    public const string PreviousCauses = """
+        SELECT d.cause_ref AS causeRef, d.cause, f.key AS feature, aw.key AS action
+        FROM retro_analysis_delay d
+        JOIN retro_analysis a ON a.id = d.analysis_id
+        JOIN work_item f ON f.id = d.feature_id
+        LEFT JOIN (work_item aw JOIN state st ON st.id = aw.state_id) ON aw.id = d.action_work_item_id AND st.category <> 'removed'
+             AND EXISTS (SELECT 1 FROM project_member m WHERE m.project_id = aw.project_id AND m.user_id = @userId AND m.archived_at IS NULL)
+        WHERE a.project_id = @projectId AND a.archived_at IS NULL AND d.cause IS NOT NULL
+        ORDER BY a.created_at DESC, f.key, d.kind
+        LIMIT @take
+        """;
+
     public const string ScopeNames = """
         SELECT (SELECT key FROM work_item WHERE id = @featureId) AS feature, (SELECT name FROM sprint WHERE id = @sprintId) AS sprint
         """;
