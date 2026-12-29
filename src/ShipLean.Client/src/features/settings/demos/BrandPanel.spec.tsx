@@ -80,6 +80,9 @@ for (const viewportWidth of [1280, 1440]) {
 }
 
 test('Logo_WhenUploadChosenByKeyboard_ShouldPost', async ({ mount, page }) => {
+  // Listened for from the start: Playwright begins to catch file choosers only a moment after it is asked to, and a key
+  // pressed before then opens one that nothing hears.
+  const chooser = page.waitForEvent('filechooser');
   let puts = 0;
   await serve(page, settings);
   await page.route('**/api/projects/*/demo-brand/logo', (route) => {
@@ -91,7 +94,6 @@ test('Logo_WhenUploadChosenByKeyboard_ShouldPost', async ({ mount, page }) => {
   const input = page.getByTestId(ids.demoLogoFile);
   await input.focus();
   await expect(input).toBeFocused();
-  const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Space');
   await (
     await chooser
