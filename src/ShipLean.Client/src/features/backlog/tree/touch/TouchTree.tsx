@@ -64,13 +64,14 @@ export function TouchTreeGroup({
               {parents}
             </div>
           ) : null}
-          <div className={wraps ? 'break-words *:mr-1.5' : 'flex min-w-0 items-center gap-1.5'}>
+          <div className={wraps ? 'break-words *:mr-1' : 'flex min-w-0 items-center gap-1.5'}>
             {row.kind === 'group' && row.type ? <TypeIcon type={row.type.id} /> : null}
             {row.kind === 'group' ? (
               <span data-testid={ids.key} className="flex-none text-ink-muted">
                 {row.key}
               </span>
             ) : null}
+            {wraps ? ' ' : null}
             <span
               data-testid={ids.title}
               className={`min-w-0 break-words ${row.kind === 'group' ? 'font-semibold' : 'text-ink-muted'}`}
