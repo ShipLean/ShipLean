@@ -1,3 +1,4 @@
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Screens;
@@ -10,7 +11,8 @@ namespace ShipLean.Contracts.WorkItems;
 // Health and HealthSet are a Feature's too (null elsewhere). Rollups and NeedsYou are set on Epics, Features and Stories (a Story's
 // tasks); [] and null on the rest. NeedsYou is null when nothing waits on the caller. InspectionEnabled is whether the item
 // page shows its Agent runs section (Inspection is on for the instance and the project). FoundBeforeRelease is a Bug's (SHIP-1398
-// item D17): a bug found before release is not an escaping bug. False on every other type.
+// item D17): a bug found before release is not an escaping bug. False on every other type. StateLock is set while a board
+// automation holds the item's state, else null.
 public sealed record WorkItemDto(
     Guid Id,
     Guid ProjectId,
@@ -55,4 +57,5 @@ public sealed record WorkItemDto(
     HealthSetDto? HealthSet,
     IReadOnlyList<RollupCountDto> Rollups,
     NeedsYouDto? NeedsYou,
-    bool InspectionEnabled);
+    bool InspectionEnabled,
+    StateLockDto? StateLock = null);

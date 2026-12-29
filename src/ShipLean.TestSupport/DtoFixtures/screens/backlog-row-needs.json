@@ -66,5 +66,6 @@
   "blockedBy": [
     "SHIP-131",
     "SHIP-140"
-  ]
+  ],
+  "stateLock": null
 }

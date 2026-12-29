@@ -228,7 +228,8 @@
       "healthSet": null,
       "rollups": [],
       "needsYou": null,
-      "inspectionEnabled": false
+      "inspectionEnabled": false,
+      "stateLock": null
     },
     "theirChanges": [
       {
