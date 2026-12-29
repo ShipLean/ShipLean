@@ -75,12 +75,13 @@ Every tool result, errors included, is built by `McpToolResult.Of`. `content` is
 
 A tool throws `ApiException` and never catches it. The call-tool filter turns it into a result with `isError: true`, `structuredContent` = `McpError` (`{ "ok": false, "error": { "code", "message", "field", "candidates" } }`, `field` and `candidates` from `ApiException.Field` and `.Candidates`), the message as the summary line and the `McpError` as the JSON block. A wrong argument name or shape answers `validation` with `field` set: when the SDK can't bind the arguments (it throws `ArgumentException` for a missing required one, `JsonException` for a wrong JSON type), `ToolArgumentCheck` compares them with the tool's input schema and names the missing or wrongly typed parameter with the type the schema expects, plus any names the schema doesn't define (``get_brief needs `item` (string). Unknown argument: `url`.``). If the arguments fit the schema, the exception was the tool's own and stays `internal_error`. Any other exception becomes `internal_error` with the fixed message and is logged; the detail never reaches the agent. A missing scope is not a tool error: it is the HTTP 403 above.
 
-`state_locked` means the agent of a board automation holds the item's state, so the call would move it. The message names the item, its state, the agent and since when. A tool that changes one item (`update_progress`, `set_status`, `report_task` and the others) adds the way out:
+`state_locked` means the agent of a board automation holds the item's state, so the call would move it. The message names the item, its state, the agent and since when. A tool that changes one item's state (`update_progress`, `set_status`, `pick_up`, `hand_back`) adds the way out, which depends on what the caller's token says:
 
-- To the agent whose automation holds the state, on its session token: "You are the agent working on it: end your final message with a shiplean-state block that names the next state."
-- To everyone else: "Send your other changes without the state, and try the state again when the agent is done."
+- On the session token of the automation that holds the state: "You are the agent working on it: end your final message with a shiplean-state block that names the next state."
+- On another session's token: "Nothing was written. Leave the state out, or try again when the agent is done."
+- On any other token, which may belong to the agent that holds the state: "Nothing was written. Leave the state out, or try again when the agent is done. If you are that agent, end your final message with a shiplean-state block that names the next state instead."
 
-The state and the fields sent with it are written together or not at all, so `update_progress` with a state and a note writes neither. `report_task` adds its commits, links, answers and left-undone tasks before it moves the task: those stay, the report comment and the move do not happen, and the same call can be sent again when the agent is done. Removing a state with `update_project_settings` is refused while a locked item is in it, naming the keys.
+The state and the fields sent with it are written together or not at all, so `update_progress` with a state and a note writes neither. Removing a state with `update_project_settings` is refused while a locked item is in it, naming the keys.
 
 ## Tool index
 

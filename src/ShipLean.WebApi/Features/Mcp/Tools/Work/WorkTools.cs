@@ -104,7 +104,7 @@ internal sealed class WorkTools(
     }
 
     [McpServerTool(Name = "update_progress"), McpScope(McpScopes.Write)]
-    [Description("Report progress on any work item (a Story, Bug, action item, Task or Feature) in one call: move it to a state by name, add a note, add a link (a URL and a title) and adjust its points. Give at least one. This is the tool that closes a Story or Bug when its work is done: set state to its Completed state, such as Closed, and name the commits in the note. When this finishes the last open task of a story, the answer says so and offers the state to move the story to; it does not move the story itself, so call update_progress again on the story. A state an automation's agent holds is refused with state_locked, and the call changes nothing.")]
+    [Description("Report progress on any work item (a Story, Bug, action item, Task or Feature) in one call: move it to a state by name, add a note, add a link (a URL and a title) and adjust its points. Give at least one. This is the tool that closes a Story or Bug when its work is done: set state to its Completed state, such as Closed, and name the commits in the note. When this finishes the last open task of a story, the answer says so and offers the state to move the story to; it does not move the story itself, so call update_progress again on the story. While an automation's agent holds the item's state, a move is refused with state_locked and nothing is written.")]
     public async Task<CallToolResult> UpdateProgress(
         [Description("The work item key, such as SHIP-123.")] string item,
         [Description("Move to this state, by name (for example In review or Closed). States differ per work item type.")] string? state = null,

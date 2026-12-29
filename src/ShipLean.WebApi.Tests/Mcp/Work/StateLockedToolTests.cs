@@ -20,7 +20,10 @@ namespace ShipLean.WebApi.Tests.Mcp.Work;
 [TestFixture]
 public class StateLockedToolTests : McpFixture
 {
-    private const string OtherChangesWayOut = " Send your other changes without the state, and try the state again when the agent is done.";
+    private const string OtherSessionWayOut = " Nothing was written. Leave the state out, or try again when the agent is done.";
+
+    // A person's token does not say which agent is calling, and it may be the one that holds the state.
+    private const string PersonTokenWayOut = OtherSessionWayOut + " If you are that agent, end your final message with a shiplean-state block that names the next state instead.";
     private const string RunningAgentWayOut = " You are the agent working on it: end your final message with a shiplean-state block that names the next state.";
 
     protected override bool WithProbeTools => false;
@@ -35,7 +38,7 @@ public class StateLockedToolTests : McpFixture
         var (code, message) = Error(reply);
         code.ShouldBe(ApiErrorCodes.StateLocked);
         message.ShouldStartWith($"{key} stays in New: ");
-        message.ShouldEndWith(OtherChangesWayOut);
+        message.ShouldEndWith(PersonTokenWayOut);
         message.ShouldNotContain(RunningAgentWayOut);
         (await StoredAsync(item)).State.ShouldBe("New");
     }
@@ -52,24 +55,24 @@ public class StateLockedToolTests : McpFixture
         var (code, message) = Error(reply);
         code.ShouldBe(ApiErrorCodes.StateLocked);
         message.ShouldEndWith(RunningAgentWayOut);
-        message.ShouldNotContain(OtherChangesWayOut);
+        message.ShouldNotContain(OtherSessionWayOut);
         (await StoredAsync(item)).State.ShouldBe("New");
     }
 
-    // The agent working on the story tries to move its task, which another run holds.
+    // The agent working on the Feature tries to move its story, which another run holds.
     [Test]
     public async Task UpdateProgress_WhenAnotherSessionsAgentMovesTheItem_ShouldTellItToLeaveTheStateOut()
     {
-        var (story, _) = await ArrangeStoryAsync();
-        var (task, key) = await ArrangeStoryAsync("task", story);
-        await ArrangeRunAsync(task, await ArrangeSessionAsync(task));
-        var other = await ArrangeSessionAsync(story);
+        var (feature, _) = await ArrangeStoryAsync("feature");
+        var (story, key) = await ArrangeStoryAsync(parent: feature);
+        await ArrangeRunAsync(story, await ArrangeSessionAsync(story));
+        var other = await ArrangeSessionAsync(feature);
 
         var reply = await CallAsync("update_progress", $$"""{"item":"{{key}}","state":"Active"}""", await SessionTokenAsync(other));
 
         var (code, message) = Error(reply);
         code.ShouldBe(ApiErrorCodes.StateLocked);
-        message.ShouldEndWith(OtherChangesWayOut);
+        message.ShouldEndWith(OtherSessionWayOut);
         message.ShouldNotContain(RunningAgentWayOut);
     }
 
@@ -98,6 +101,36 @@ public class StateLockedToolTests : McpFixture
         after.Comments.ShouldBe(1);
     }
 
+    // Taking the story would move it from New to Active and assign it, in one write.
+    [Test]
+    public async Task PickUp_WhenTheStateIsLocked_ShouldWriteNothing()
+    {
+        var (item, key) = await ArrangeLockedAsync("story");
+        var before = await StoredAsync(item);
+
+        var reply = await CallAsync("pick_up", $$"""{"item":"{{key}}"}""");
+
+        var (code, message) = Error(reply);
+        code.ShouldBe(ApiErrorCodes.StateLocked);
+        message.ShouldEndWith(PersonTokenWayOut);
+        (await StoredAsync(item)).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task HandBack_WhenTheStateIsLocked_ShouldWriteNeitherTheMoveNorTheNote()
+    {
+        var (item, key) = await ArrangeStoryAsync(state: "Active");
+        await ArrangeRunAsync(item, null);
+        var before = await StoredAsync(item);
+
+        var reply = await CallAsync("hand_back", $$"""{"item":"{{key}}","note":"Too big."}""");
+
+        var (code, message) = Error(reply);
+        code.ShouldBe(ApiErrorCodes.StateLocked);
+        message.ShouldEndWith(PersonTokenWayOut);
+        (await StoredAsync(item)).ShouldBe(before);
+    }
+
     [Test]
     public async Task SetStatus_WhenTheStateIsLocked_ShouldRefuseAndKeepTheStatus()
     {
@@ -108,7 +141,7 @@ public class StateLockedToolTests : McpFixture
 
         var (code, message) = Error(reply);
         code.ShouldBe(ApiErrorCodes.StateLocked);
-        message.ShouldEndWith(OtherChangesWayOut);
+        message.ShouldEndWith(PersonTokenWayOut);
         (await StoredAsync(feature)).ShouldBe(before);
     }
 
@@ -143,7 +176,7 @@ public class StateLockedToolTests : McpFixture
 
         var (code, message) = Error(reply);
         code.ShouldBe(ApiErrorCodes.StateLocked);
-        message.ShouldEndWith(OtherChangesWayOut);
+        message.ShouldEndWith(PersonTokenWayOut);
         (await StoredAsync(task)).ShouldBe(before);
     }
 
@@ -186,13 +219,18 @@ public class StateLockedToolTests : McpFixture
         return (error.GetProperty("code").GetString()!, error.GetProperty("message").GetString()!);
     }
 
-    private async Task<(Guid Id, string Key)> ArrangeStoryAsync(string type = "story", Guid? parent = null)
+    private async Task<(Guid Id, string Key)> ArrangeStoryAsync(string type = "story", Guid? parent = null, string? state = null)
     {
         await using var database = await OpenDatabaseAsync();
         var builder = new WorkItemBuilder(SeedIds.Projects.Ship).WithType(type).WithPoints(1);
         if (parent is { } parentId)
         {
             builder.WithParent(parentId);
+        }
+
+        if (state is not null)
+        {
+            builder.WithStateNamed(state);
         }
 
         var id = await builder.InsertAsync(database);
@@ -234,7 +272,7 @@ public class StateLockedToolTests : McpFixture
         await using NpgsqlConnection database = await OpenDatabaseAsync();
         return await database.QuerySingleAsync<Stored>(
             """
-            SELECT s.name AS State, w.story_points AS Points, w.status_line AS Status, w.revision AS Revision,
+            SELECT s.name AS State, w.story_points AS Points, w.status_line AS Status, w.revision AS Revision, w.assigned_to AS Assignee,
                    (SELECT count(*)::int FROM comment c WHERE c.work_item_id = w.id) AS Comments,
                    (SELECT count(*)::int FROM work_item_link l WHERE l.source_id = w.id) AS Links
             FROM work_item w JOIN state s ON s.id = w.state_id
@@ -243,5 +281,5 @@ public class StateLockedToolTests : McpFixture
             new { item });
     }
 
-    private sealed record Stored(string State, decimal? Points, string? Status, int Revision, int Comments, int Links);
+    private sealed record Stored(string State, decimal? Points, string? Status, int Revision, Guid? Assignee, int Comments, int Links);
 }

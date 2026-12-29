@@ -17,7 +17,10 @@ namespace ShipLean.WebApi.Features.Mcp.Writes;
 [RegisterPerRequest]
 public sealed class StaleWrites(IWorkItemStore store, IStateLockReads stateLocks, ICurrentRequest request)
 {
-    private const string OtherChangesWayOut = " Send your other changes without the state, and try the state again when the agent is done.";
+    private const string OtherSessionWayOut = " Nothing was written. Leave the state out, or try again when the agent is done.";
+
+    // Only a session token says which agent is calling. Any other caller may be the agent that holds the state.
+    private const string UnknownCallerWayOut = OtherSessionWayOut + " If you are that agent, end your final message with a shiplean-state block that names the next state instead.";
     private const string RunningAgentWayOut = " You are the agent working on it: end your final message with a shiplean-state block that names the next state.";
 
     public async Task<WriteResult> PatchAsync(Guid id, string key, WorkItemChanges changes, int revision, bool callerSuppliedRevision, CancellationToken cancellationToken)
@@ -42,16 +45,16 @@ public sealed class StaleWrites(IWorkItemStore store, IStateLockReads stateLocks
         }
     }
 
-    // The agent whose run holds the item is told to name the next state; everyone else to leave the state out.
+    // The agent whose run holds the item is told to name the next state, and another session's agent to leave the state out.
     private async Task<string> WayOutAsync(Guid id, CancellationToken cancellationToken)
     {
         if (request.Items?.TryGetValue(AgentClaims.SessionItemKey, out var item) != true || item is not AgentSessionTokenIdentity caller)
         {
-            return OtherChangesWayOut;
+            return UnknownCallerWayOut;
         }
 
         var locks = await stateLocks.ForItemsAsync([id], cancellationToken);
-        return locks.TryGetValue(id, out var held) && held.SessionId == caller.SessionId ? RunningAgentWayOut : OtherChangesWayOut;
+        return locks.TryGetValue(id, out var held) && held.SessionId == caller.SessionId ? RunningAgentWayOut : OtherSessionWayOut;
     }
 
     private async Task<WriteResult> WriteAsync(
