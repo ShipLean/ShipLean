@@ -156,6 +156,36 @@ public class AutomationsJourneyTests : SeededAcceptanceTest
         sprintId.ShouldBe(SeedIds.Sprints.Sprint24);
     }
 
+    [Test]
+    public async Task Automations_WhenSeveralFromsAreSaved_ShouldFireFromEach()
+    {
+        using var journey = new AutomationJourney(Page, BaseUrl, ConnectionString);
+        await journey.ConnectAsync("Froms relay");
+        var automations = new AutomationsPane(Page);
+        await automations.OpenAsync("SHIP", "stories");
+        await Page.GetByTestId(BoardSettingsTestIds.TransitionAddType).SelectOptionAsync("bug");
+        await automations.AddAsync(["New", "Triaged"], "Active");
+        await Expect(automations.Rows).ToHaveCountAsync(1);
+        await automations.Prompt(0).FillAsync(Prompt);
+        await automations.SaveAsync(SeedIds.Boards.ShipStories);
+
+        var fromNew = await journey.CreateBugAsync("Starts from New");
+        await journey.MoveAsync(fromNew.Id, "Active");
+        await journey.LiveSessionAsync(fromNew.Id);
+        var fromTriaged = await journey.CreateBugAsync("Starts from Triaged");
+        await journey.MoveAsync(fromTriaged.Id, "Triaged");
+        await journey.MoveAsync(fromTriaged.Id, "Active");
+        await journey.LiveSessionAsync(fromTriaged.Id);
+        var fromResolved = await journey.CreateBugAsync("Comes back from Resolved");
+        await journey.MoveAsync(fromResolved.Id, "Resolved");
+        await journey.MoveAsync(fromResolved.Id, "Active");
+
+        (await DeliveredContextAsync(fromNew.Id)).GetProperty("promptContext").GetString()!.ShouldContain("<state from=\"New\" to=\"Active\"/>");
+        (await DeliveredContextAsync(fromTriaged.Id)).GetProperty("promptContext").GetString()!.ShouldContain("<state from=\"Triaged\" to=\"Active\"/>");
+        // The claim is written with the move, so none here means none will start.
+        (await QueryAsync<long>("SELECT count(*) FROM automation_run WHERE work_item_id = @id", ("id", fromResolved.Id))).ShouldBe(0);
+    }
+
     private static async Task<int> RowOfAsync(SettingsStatesPage states, string name)
     {
         var count = await states.Rows.CountAsync();
