@@ -47,19 +47,7 @@ describe('rollupText', () => {
 });
 
 describe('rollupText in a token project', () => {
-  it('shows the sum of what is under the group and how many are missing', () => {
-    expect(rollupText(withTokens(checkout, TOKEN_SAMPLES.sumOnly), false)).toBe(
-      '3 items · Σ590k +1?',
-    );
-  });
-
-  it('shows the own estimate before the sum', () => {
-    expect(rollupText(withTokens(checkout, TOKEN_SAMPLES.ownAndSum), false)).toBe(
-      '3 items · 600k · Σ750k',
-    );
-  });
-
-  it('leaves the estimate out when there is none', () => {
-    expect(rollupText(withTokens(mobile, TOKEN_SAMPLES.none), false)).toBe('1 item');
+  it('is the item count alone, as the estimate is drawn beside it', () => {
+    expect(rollupText(withTokens(checkout, TOKEN_SAMPLES.ownAndSum), false)).toBe('3 items');
   });
 });

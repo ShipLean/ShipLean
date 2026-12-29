@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { TOKEN_SAMPLES, withTokens } from '../../../components/estimate/ct/tokenSamples';
+import { estimateTestIds } from '../../../components/estimate/testIds';
 import { touchTestIds } from '../../../touch/testIds';
-import { backlogView, itemRow, PROJECT } from '../ct/fixtures';
+import { backlogView, itemRow, PROJECT, treeRows, treeView } from '../ct/fixtures';
 import { stubBacklog } from '../ct/stubApi';
 import { ListMode } from '../list/ListMode';
 import { backlogTestIds as ids } from '../testIds';
+import { TreeMode } from '../tree/TreeMode';
 
-// The Stories list on a phone, in a project that estimates in tokens.
+// The Stories list and Tree on a phone, in a project that estimates in tokens.
 
 const route = { hooksConfig: { route: '/p/SHIP/backlogs/stories' } };
 
@@ -27,4 +29,28 @@ test('MoreSheet_WhenSortedByTheEstimate_ShouldSayEstimate', async ({ mount, page
   await page.getByTestId(ids.toolbarRow).getByTestId(touchTestIds.moreButton).tap();
 
   await expect(page.getByTestId(ids.moreSort)).toContainText('Sorted by Estimate, ascending');
+});
+
+test('TreeGroupHeader_WhenTokens_ShouldDrawTheEstimateMark', async ({ mount, page }) => {
+  const { rows, mobile } = treeRows();
+  await stubBacklog(
+    page,
+    treeView(
+      rows.map((r) =>
+        withTokens(r, r.id === mobile.id ? TOKEN_SAMPLES.none : TOKEN_SAMPLES.sumOnly),
+      ),
+    ),
+  );
+  const project = { ...PROJECT, estimateUnit: 'tokens' };
+  await page.route('**/api/projects', (r) => r.fulfill({ json: [project] }));
+  await mount(<TreeMode project={PROJECT} />, {
+    hooksConfig: { route: '/p/SHIP/backlogs/stories?mode=tree' },
+  });
+  const rollup = (key: string) =>
+    page.locator(`[data-testid="${ids.treeGroup}"][data-key="${key}"]`).getByTestId(ids.treeRollup);
+
+  await expect(rollup('SHIP-101')).toContainText('3 items · ');
+  await expect(rollup('SHIP-101').getByTestId(estimateTestIds.sum)).toHaveText('Σ590k');
+  await expect(rollup('SHIP-101').getByTestId(estimateTestIds.missing)).toHaveText('+1?');
+  await expect(rollup('SHIP-102').getByTestId(estimateTestIds.none)).toHaveText('?');
 });

@@ -9,7 +9,8 @@ import { backlogTestIds as ids } from '../testIds';
 import { PointsInput } from './PointsInput';
 import { useEstimate } from './useEstimate';
 
-// The mark with `own` as the number showing, which may still be saving. The sum stays the one last read.
+// The mark with `own` as the number showing, which may still be saving. The sum stays the one last read, and whether it
+// is well over (more than 25 %) is worked out against that number, as EstimateField does.
 function Tokens({
   row,
   tokens,
@@ -19,7 +20,8 @@ function Tokens({
   tokens: TokenEstimateDto;
   own: number | null;
 }) {
-  return <EstimateMark tokens={{ ...tokens, own }} type={row.type?.id ?? 'story'} />;
+  const sumOver = own !== null && tokens.childSum !== null && tokens.childSum > own * 1.25;
+  return <EstimateMark tokens={{ ...tokens, own, sumOver }} type={row.type?.id ?? 'story'} />;
 }
 
 function Read({ row }: { row: BacklogRowDto }) {
