@@ -64,8 +64,8 @@ export async function inTokens(page: Page) {
 // ---- Stories tree and Stories list ----
 
 const TREE_TOKENS: Record<string, TokenEstimateDto> = {
-  // SHIP-160 (its own Feature is removed), SHIP-101 and SHIP-102. SHIP-150 has no estimate.
-  'SHIP-90': sum(1_030_000, 1_030_000, 1),
+  // SHIP-160 (its own Feature is removed), SHIP-101 and SHIP-102. SHIP-101's own estimate stops the count there.
+  'SHIP-90': sum(1_030_000, 1_030_000),
   // SHIP-141 and SHIP-144; SHIP-110 has nothing under it that is estimated.
   'SHIP-101': { ...overSum, unestimated: 1 },
   'SHIP-102': sum(120_000, 120_000),
@@ -135,7 +135,7 @@ const FEATURE_STORIES = [
   { key: 'SHIP-141', title: 'Pay with saved card', tokens: TOKEN_SAMPLES.sumOnly },
   { key: 'SHIP-144', title: 'Review step before paying', tokens: short },
   { key: 'SHIP-129', title: 'Save a card at checkout', tokens: own(159_550) },
-  { key: 'SHIP-150', title: 'Email receipts', tokens: none },
+  { key: 'SHIP-153', title: 'Email receipts', tokens: none },
 ];
 
 export const tokenFeature: WorkItemDto = {
