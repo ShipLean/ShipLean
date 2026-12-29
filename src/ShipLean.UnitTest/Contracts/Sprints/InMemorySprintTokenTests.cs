@@ -90,13 +90,13 @@ public sealed class InMemorySprintTokenTests
         var member = _world.AddUser("Sam Sample", "sam@example.com");
         _world.AddMember(_project, member, ProjectRole.Member);
         var inPoints = new InMemorySprintStore(_world);
-        await inPoints.PutCapacityAsync(_next, new SprintCapacityPut([new MemberCapacityPut(member, null, null)], 20));
+        await inPoints.PutCapacityAsync(_next, new SprintCapacityPut([new MemberCapacityPut(member, 5, null)], 20));
         _world.SetWorkingDays(_project, [1]);
 
         var changed = await new InMemorySprintCapacityRecompute(_world, estimates: _estimates).RecomputeAsync(_project, null);
 
         changed.ShouldBeEmpty();
-        (await inPoints.GetCapacityAsync(_next)).TeamTotal.ShouldBe(20m);
+        (await inPoints.GetCapacityAsync(_next)).TeamTotal.ShouldBe(10m);
     }
 
     private void Add(Guid sprint, long? tokens)
