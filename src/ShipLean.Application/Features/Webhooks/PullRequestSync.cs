@@ -2,6 +2,7 @@ using ShipLean.Contracts.Refs;
 using System.Data.Common;
 using Agoda.IoC.Core;
 using Dapper;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Errors;
@@ -23,7 +24,8 @@ namespace ShipLean.Application.Features.Webhooks;
 // updates show them. A stale revision (someone saved the item meanwhile) is read again and retried. An item whose state an
 // automation's agent holds is not closed yet: the close is kept on its run and applied when the agent is done.
 [RegisterPerRequest]
-public sealed class PullRequestSync(NpgsqlDataSource dataSource, IWorkItemStore store, IHeldCloses heldCloses, IProjectEvents events, TimeProvider time)
+public sealed class PullRequestSync(NpgsqlDataSource dataSource, IWorkItemStore store, IHeldCloses heldCloses, IProjectEvents events, TimeProvider time,
+    ILogger<PullRequestSync> logger)
 {
     private const int Attempts = 3;
 
@@ -176,7 +178,11 @@ public sealed class PullRequestSync(NpgsqlDataSource dataSource, IWorkItemStore 
         }
 
         // An agent may have taken the state on the last try: the close is kept then, or the merge would be lost.
-        await heldCloses.HoldAsync(id, webhook, cancellationToken);
+        if (!await heldCloses.HoldAsync(id, webhook, cancellationToken))
+        {
+            logger.LogWarning("Work item {WorkItemId} was not closed by its merged pull request: it changed on each of {Attempts} tries", id, Attempts);
+        }
+
         return null;
     }
 
