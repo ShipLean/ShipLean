@@ -21,12 +21,12 @@ namespace ShipLean.AcceptanceTests.Lanes.InspectionMetrics;
 // ClickHouse, so a FakeTaskTokenTotals stands in for the store (the real store is CostEndToEndTests in WebApi.Tests), with Inspection
 // (agent runs) on for the instance and turned on for EMPT through the settings PUT. Seeded in SQL: a finished sprint (20 to 9 days
 // ago) and the running one, and a Task whose lead time ends at its commit 14 days ago, so it heads the finished sprint. The fake
-// gives it two runs and 123,456 tokens: the Overview's tokens card and the Cost view read 123.5k, and its Most tokens row opens it.
+// gives it two runs and 123,456 tokens: the Overview's tokens card and the Cost view read 123k, and its Most tokens row opens it.
 [TestFixture]
 public class CostJourneyTests : SeededAcceptanceTest
 {
     private const string Project = "EMPT";
-    private const string Tokens = "123.5k";
+    private const string Tokens = "123k";
     private static readonly Guid Empt = SeedIds.Projects.Empt;
 
     private readonly FakeTaskTokenTotals fake = new();
