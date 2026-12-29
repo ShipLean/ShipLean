@@ -1,11 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Avatar } from '../../../components/Avatar';
 import { Chip } from '../../../components/Chip';
 import { showToast } from '../../../components/toastStore';
 import { useSignInMode } from '../../auth/useSignInMode';
-import { routePath } from '../../../routes';
+import { useScreenTours } from '../../tours/registry';
+import { requestReplay } from '../../tours/tourStore';
+import { matchRoute, routePath, type RouteId } from '../../../routes';
 import { signOut } from '../shellApi';
 import { shellTestIds as ids } from '../testIds';
 import { useMe } from '../useShellQueries';
@@ -13,9 +15,28 @@ import { useMe } from '../useShellQueries';
 const itemClass =
   'flex h-[30px] touch:h-(--touch-target) items-center gap-2 rounded-control px-2 text-[length:var(--text-sm)] text-ink hover:bg-signal-soft focus-visible:bg-signal-soft focus-visible:outline-0';
 
+// Only for a screen that has a tour; the tour runner on that screen answers the request.
+function ReplayTourItem({ screen, onChoose }: { screen: RouteId; onChoose: () => void }) {
+  if (useScreenTours(screen).length === 0) return null;
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      data-testid={ids.userMenuReplayTour}
+      className={`${itemClass} w-full text-left`}
+      onClick={() => {
+        onChoose();
+        requestReplay(screen);
+      }}
+    >
+      Replay tour
+    </button>
+  );
+}
+
 // The signed-in user at the bottom of the side menu, and the menu it opens upwards: who you are, Your profile,
-// Instance settings (instance admins only) and Sign out. In the touch drawer it opens upwards from the drawer's bottom too,
-// with 32px rows.
+// Replay tour (screens with a tour only), Instance settings (instance admins only) and Sign out. In the touch drawer
+// it opens upwards from the drawer's bottom too, with 32px rows.
 export function UserMenu() {
   const meQuery = useMe();
   const me = meQuery.data;
@@ -24,6 +45,8 @@ export function UserMenu() {
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const { proxy, signOutUrl } = useSignInMode();
+  const { pathname, search } = useLocation();
+  const screen = matchRoute(pathname, search)?.id;
   const leave = useMutation({
     mutationFn: signOut,
     // A full load, so nothing of this session stays in the page. In proxy mode the proxy ends its own session too.
@@ -123,6 +146,16 @@ export function UserMenu() {
           >
             Your profile
           </Link>
+          {screen ? (
+            <ReplayTourItem
+              screen={screen}
+              onChoose={() => {
+                // The item unmounts with the menu, so the tour needs somewhere to hand focus back to.
+                setOpen(false);
+                button.current?.focus();
+              }}
+            />
+          ) : null}
           {me.isInstanceAdmin ? (
             <Link
               role="menuitem"
