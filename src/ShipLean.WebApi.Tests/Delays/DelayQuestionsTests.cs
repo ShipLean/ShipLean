@@ -7,6 +7,7 @@ using Npgsql;
 using ShipLean.Contracts.Asks;
 using ShipLean.Contracts.Delays;
 using ShipLean.Contracts.Inbox;
+using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
@@ -157,6 +158,115 @@ public class DelayQuestionsTests : ApiFixture
         var inbox = await Client.GetFromJsonAsync<InboxDto>($"api/projects/{SeedIds.Projects.Ship}/inbox", Wire);
         var row = inbox!.Items.Single(item => item.Key == asked!.ItemKey);
         row.Asks.ShouldHaveSingleItem().Question.ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task Ask_WhenTheSprintClosesAfterTheFirstAnalysis_ShouldMoveTheItemToTheCloser()
+    {
+        var sprint = await NewSprintAsync("Closed later sprint", null);
+        var delay = Delay("SHIP-908", FeatureDelayKind.WaitingForMerge);
+        var first = await AskWithFallbackAsync(SeedIds.Users.Priya, sprint, delay);
+        await CloseByAsync(sprint, SeedIds.Users.Joel);
+
+        var second = await AskWithFallbackAsync(SeedIds.Users.Priya, sprint, delay);
+
+        second!.Questions.ShouldBe(first!.Questions);
+        (await AssigneeAsync(second.ItemKey)).ShouldBe(SeedIds.Users.Joel);
+        var inbox = await Client.GetFromJsonAsync<InboxDto>($"api/projects/{SeedIds.Projects.Ship}/inbox", Wire);
+        inbox!.Items.Single(item => item.Key == second.ItemKey).Asks.ShouldHaveSingleItem().Question.ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task Ask_WhenTheAssigneeLeftTheProject_ShouldReassignTheItem()
+    {
+        var leaver = await NewMemberAsync("Lou Leaving");
+        var sprint = await NewSprintAsync("Assignee left sprint", null);
+        var delay = Delay("SHIP-909", FeatureDelayKind.WaitingForMerge);
+        var first = await AskAsync(sprint, delay);
+        await AssignByPersonAsync(first!.ItemKey, leaver);
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE project_member SET archived_at = now() WHERE user_id = @leaver", new { leaver });
+
+        await AskAsync(sprint, delay);
+
+        (await AssigneeAsync(first.ItemKey)).ShouldBe(SeedIds.Users.Joel);
+    }
+
+    [Test]
+    public async Task Ask_WhenAPersonReassignedTheItem_ShouldKeepTheirChoice()
+    {
+        var chosen = await NewMemberAsync("Cam Chosen");
+        var sprint = await NewSprintAsync("Chosen owner sprint", SeedIds.Users.Priya);
+        var delay = Delay("SHIP-910", FeatureDelayKind.WaitingForMerge);
+        var first = await AskAsync(sprint, delay);
+        await AssignByPersonAsync(first!.ItemKey, chosen);
+
+        await AskAsync(sprint, delay);
+
+        (await AssigneeAsync(first.ItemKey)).ShouldBe(chosen);
+    }
+
+    [Test]
+    public async Task Ask_WhenTheItemAndSprintWereRenamed_ShouldFindItThroughTheStoredQuestion()
+    {
+        var sprint = await NewSprintAsync("Renamed sprint", SeedIds.Users.Priya);
+        var delay = Delay("SHIP-911", FeatureDelayKind.WaitingForMerge);
+        var first = await AskAsync(sprint, delay);
+        await using var connection = await OpenDatabaseAsync();
+        var analysis = Guid.NewGuid();
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO retro_analysis (id, project_id, scope_kind, sprint_id, created_by_user_id, agent_name, embedding_model, report_markdown)
+            VALUES (@analysis, @project, 'sprint', @sprint, @user, 'Test agent', 'test-model', 'Test analysis.');
+            INSERT INTO retro_analysis_delay (id, analysis_id, feature_id, kind, hours, share_of_build, label, question_id)
+            VALUES (@id, @analysis, @feature, 'waitingForMerge', 10.7, 0.43, '10.7 h', @question);
+            """,
+            new
+            {
+                analysis, project = SeedIds.Projects.Ship, sprint, user = SeedIds.Users.Joel, id = Guid.NewGuid(),
+                feature = SeedIds.WorkItems.Ship104, question = first!.Questions[0].QuestionId,
+            });
+        await connection.ExecuteAsync("UPDATE work_item SET title = 'Why we waited' WHERE key = @key", new { key = first.ItemKey });
+        await connection.ExecuteAsync("UPDATE sprint SET name = 'Renamed again sprint' WHERE id = @sprint", new { sprint });
+
+        var second = await AskAsync(sprint, delay);
+
+        second!.ItemKey.ShouldBe(first.ItemKey);
+        second.Questions.ShouldBe(first.Questions);
+        (await ItemCountAsync("Renamed again sprint")).ShouldBe(0);
+    }
+
+    private async Task<Guid> NewMemberAsync(string name)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var user = await new AppUserBuilder().WithName(name).InsertAsync(connection);
+        await connection.ExecuteAsync(
+            "INSERT INTO project_member (id, project_id, user_id, role) VALUES (@id, @project, @user, 'member')",
+            new { id = Guid.NewGuid(), project = SeedIds.Projects.Ship, user });
+        return user;
+    }
+
+    private async Task CloseByAsync(Guid sprintId, Guid userId)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE sprint SET closed_by = @userId WHERE id = @sprintId", new { sprintId, userId });
+    }
+
+    private async Task<Guid?> AssigneeAsync(string itemKey)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        return await connection.ExecuteScalarAsync<Guid?>("SELECT assigned_to FROM work_item WHERE key = @itemKey", new { itemKey });
+    }
+
+    // As a signed-in person does it, so the history names them.
+    private async Task AssignByPersonAsync(string itemKey, Guid assignee)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var itemId = await connection.QuerySingleAsync<Guid>("SELECT id FROM work_item WHERE key = @itemKey", new { itemKey });
+        await using var scope = Host.Services.CreateAsyncScope();
+        var workItems = scope.ServiceProvider.GetRequiredService<IWorkItemStore>();
+        var item = await workItems.GetAsync(itemId);
+        await workItems.PatchAsync(itemId, new WorkItemPatch(item.Revision, new WorkItemChanges { Assignee = new(assignee) }), WriteOptions.User);
     }
 
     private static FeatureDelay Delay(string featureKey, FeatureDelayKind kind)
