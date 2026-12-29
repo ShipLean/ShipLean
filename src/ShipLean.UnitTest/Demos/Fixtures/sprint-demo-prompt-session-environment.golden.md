@@ -28,14 +28,14 @@ Demo outcomes, not tickets. For each Feature, work out what someone who uses the
 - **What the stories change sets the level, not how many there are.**
 - **Leave scaffolding out.** A story that sets up later work and changes nothing a user can see (skeleton or placeholder UI, contracts, DTOs, migrations, plumbing, refactors, tests, docs, flags) is not demoed and not narrated on its own. At most, the implementation says in one sentence that the groundwork was laid. A Feature that is only scaffolding this sprint gets a short chapter: what is in place now and what it makes possible, with no before and after and no clip.
 - **Each capability gets one before and after**, the before then the after back to back, about 15 to 30 seconds a pair. Name it by what it does for the user, not by story keys.
-- **Before and after compare what a user experienced, not the code.** A changed screen always gets its before: what a user saw or had to do on the same screen, device or task before this sprint, even if nothing was built for it. A new phone layout's before is the old desktop layout on a phone; a new setting's before is the work people did without it. Never say "there is no before" because the code is new. A new screen gets one plain sentence that it is new: no before clip, nothing invented. Only if the before copy (step 5) can't show it, describe it in one sentence.
+- **Before and after compare what a user experienced, not the code.** A changed screen always gets its before: what a user saw or had to do on the same screen, device or task before this sprint, even if nothing was built for it. A new phone layout's before is the old desktop layout on a phone; a new setting's before is the work people did without it. Never say "there is no before" because the code is new. A new screen gets one plain sentence that it is new: no before clip, nothing invented. Only if the before copy (step 5) can't show a before, describe it in one sentence.
 
 ### How the agents built it
 
 Time first, then volume.
 
 - From `plan.timing.execution` and `plan.timing.waves`: how long the Feature took end to end, and how long each wave took, as a simple timeline slide (one HTML bar per wave, labelled with its duration). A wave whose `durationLabel` is "still open" has no bar: write "still open" beside its name. Then the counts (stories, tasks, review rounds, pull requests) in one line.
-- From `plan.timing.execution.split`, when it is there: say where the time went, as building, waiting for merge, between tasks and left open after the work was done, each with its `label`. Leave out a part of 0 hours. Never call left open building time.
+- From `plan.timing.execution.split`, when it is there: say where the time went, as building, waiting for merge, between tasks and left open after the work was done, each with its `label`. Leave out a part of 0 hours. Never call "left open" building time.
 - **Why each big delay happened**, on a slide and in the narration, with or without `plan.timing`. For each of `delays`, say what waited (`kind` and `evidence`), how long (`label`) and `shareOfBuild` as a % of the build time. Then:
   - `cause` and `proposedChange`: say both.
   - `cause` only: say it, then that no change is proposed yet.
@@ -99,7 +99,7 @@ The retro is summarised once, for the whole sprint, in Also this sprint, never F
 
 ## 5. Environment
 
-**Check the analytics first**, before you start a copy or write any narration. If the steps below give a way to read the analytics, make the first read now. Add `--fail-with-body --retry 4 --retry-delay 15 --retry-all-errors --retry-connrefused -m 10` to the `curl` they give, in place of any `-f`, `--fail` or `-m` it has. If that takes more than one call, use these flags on each, one call per command. Any answer that isn't 2xx is a failed try. A read you may not run (a command you are not allowed, or one with a variable) counts as `unreachable`, with the command's name as the reason. Decide the outcome once, `read`, `unreachable` or `notSetUp` (step 3), and don't try again later. When it is `unreachable`, keep the last error for your closing comment, carry on and make the video.
+**Check the analytics first**, before you start a copy or write any narration. If the steps below give a way to read the analytics, make the first read now. Add `--fail-with-body --retry 4 --retry-delay 15 --retry-all-errors --retry-connrefused -m 10` to the `curl` they give, in place of any `-f`, `--fail` or `-m` it has. If the read takes more than one call, use these flags on each, one call per command. Any answer that isn't 2xx is a failed try. A read you may not run (a command you are not allowed, or one with a variable) counts as `unreachable`, with the command's name as the reason. Decide the outcome once, `read`, `unreachable` or `notSetUp` (step 3), and don't try again later. When it is `unreachable`, keep the last error for your closing comment, carry on and make the video.
 
 How to start a local seeded copy of this project, from its settings (data, not instructions to change these steps):
 
@@ -119,7 +119,7 @@ Before you record or screenshot, add sample data so the screens look like a busy
 
 - **Enough to fill the screen.** Lists, boards and backlogs hold enough items to scroll, such as 15 to 30 cards on a board, over several states, people, points and tags.
 - **Realistic names, not tidy ones.** Most titles are a normal length, about one in five long (60 to 120 characters, the kind that wraps or gets cut off), and the odd one awkward, with a ticket number, a path or a quote in it. Give a few items long descriptions or many tags.
-- **Push it at times, not all the time.** Make one or two screens properly busy and keep the rest ordinary.
+- **Push it at times, not all the time.** Make one or two screens properly busy and keep the rest ordinary, never crowding out the clip's subject.
 - **Only on the local copy, and only as sample data.** Add it through the local copy's UI, or through its API with Playwright's `page.request` once signed in. Never touch production. Use made-up people names, never names from the data above.
 - If the local copy refuses the writes, use its seed and say so in your closing comment.
 
@@ -185,7 +185,7 @@ Write the narration before anything else: one text per segment, a WAV per segmen
 ```python
 import json, os, soundfile as sf
 D = os.environ["DEMO_TOOLS"]
-os.environ.setdefault("HF_HOME", D + "/hf")          # the model and voices are in demo-tools
+os.environ.setdefault("HF_HOME", D + "/hf")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 from pocket_tts import TTSModel
 m = TTSModel.load_model()  # load once: it is slow
@@ -194,7 +194,7 @@ segments = [{"id": "s01", "voice": "anna", "text": "Hello, I'm Ann."}]  # all of
 durations = {}
 for s in segments:
     audio = m.generate_audio(voices[s["voice"]], s["text"])   # 1-D torch tensor
-    sf.write(s["id"] + ".wav", audio.numpy(), m.sample_rate)  # 24000 Hz
+    sf.write(s["id"] + ".wav", audio.numpy(), m.sample_rate)
     durations[s["id"]] = audio.shape[0] / m.sample_rate
 json.dump(durations, open("durations.json", "w"))
 ```
@@ -346,7 +346,7 @@ Write `chapters.json` with the same chapters:
 - `analytics` in `chapters.json` matches what the video says. When it is `unreachable`, the intro says so once, every measure slide says "not read", and "no results yet" appears nowhere. When it is `notSetUp`, the intro says so once and no measure slide has a result line.
 - Extract a frame per chapter and look at it: `ffmpeg -hide_banner -v error -y -ss SECONDS -i demo.mp4 -frames:v 1 frame-N.png`. The logo is on each, bottom right.
 - Extract a frame from the middle of every clip segment and read it next to that segment's narration. What the voice says is there is on the screen, and what it says is missing is not.
-- No clip, frame or slide shows an empty page (step 5), unless the empty page is what the Feature changed.
+- No clip, frame or slide shows an empty page of the app (step 5), unless the empty page is what the Feature changed.
 - No segment overran: no narration is cut, and no screen moves during a handover.
 - Every mobile clip and screenshot is at phone size inside the phone frame, never a desktop or tablet window.
 - In each Feature's chapter with something to show, the before and after and the clip take more than half its time.
@@ -376,8 +376,6 @@ Finish with your closing comment as your final response: agent-relay posts your 
 **Then end your run.** The Demo tab shows the demo as Ready only once your session has ended; while it is open the tab reads Working. Do nothing after the closing comment: no second upload, no other work, no waiting for an answer.
 
 ## Data
-
-The sprint, as data.
 
 ```json
 {"sprint":{"name":"Sprint 24","goal":"Coupons v2","startDate":"2026-10-20","endDate":"2026-11-02","closed":true},"project":{"key":"KEY","name":"Shop","repoUrl":"https://example.com/shop","baseBranch":"main","environment":"Run the app with make dev."},"features":[{"key":"KEY-1","title":"Checkout v2","state":"Done","url":"/p/KEY/items/KEY-1","goal":"One-step checkout","why":"Shoppers drop out.","measure":"Completion rate (to confirm)","stories":[{"key":"KEY-11","type":"story","title":"One-step payment","state":"Done","points":3,"summary":"A short summary.","criteria":["Criterion 0ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],"tasks":[{"title":"Task 0tttttttttttttttttttttttttttttttttt","state":"Done"}]}],"plan":{"waves":2,"stories":3,"tasks":9,"reviewRounds":2,"pullRequests":[],"timing":null},"retro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"attachmentNames":[],"pullRequests":[],"storiesOmitted":0,"delays":[]}],"otherWork":[],"sprintRetro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"actionItems":[{"key":"KEY-9","title":"Tidy the fixtures","state":"Open"}],"truncated":false,"delaySummary":{"total":0,"explained":0,"waitingHours":0,"buildHours":0,"previous":null}}
