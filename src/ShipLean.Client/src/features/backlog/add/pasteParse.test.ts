@@ -73,3 +73,52 @@ test('order_is_kept', () => {
   expect(rows.map((row) => row.id)).toEqual([0, 1, 2, 3, 4]);
   expect(lineCount('C\n\n  c1\nA\nB\n   \nZ')).toBe(5);
 });
+
+test('reads_a_trailing_suffixed_number_as_the_estimate_in_tokens', () => {
+  const rows = parsePaste('Write the guide 60k\n  Draft 1.5M\nBig one 1,5k', 'story', 'tokens');
+  expect(rows.map((row) => [row.title, row.points])).toEqual([
+    ['Write the guide', '60k'],
+    ['Draft', '1.5M'],
+    ['Big one', '1,5k'],
+  ]);
+});
+
+test('keeps_a_plain_trailing_number_and_points_in_the_title_in_tokens', () => {
+  const rows = parsePaste(
+    'Support HTTP 60\nOld habit (3 pts)\n60k\nKept 4k\t90k',
+    'story',
+    'tokens',
+  );
+  expect(rows.map((row) => [row.title, row.points])).toEqual([
+    ['Support HTTP 60', ''],
+    ['Old habit (3 pts)', ''],
+    ['60k', ''],
+    ['Kept 4k', '90k'],
+  ]);
+});
+
+test('checks_an_estimate_as_tokens_in_tokens', () => {
+  expect(pointsError('60k', 'tokens')).toBeNull();
+  expect(pointsError('1,5k', 'tokens')).toBe('Write tokens, such as 60k');
+  expect(pointsError('60k')).toBe('Points must be a number');
+});
+
+test('reads_only_k_and_m_off_the_end_of_a_title', () => {
+  const rows = parsePaste('Ship phase 2b\nMigrate 1t\nDocs 2K\nDocs 1M', 'story', 'tokens');
+  expect(rows.map((row) => [row.title, row.points])).toEqual([
+    ['Ship phase 2b', ''],
+    ['Migrate 1t', ''],
+    ['Docs', '2K'],
+    ['Docs', '1M'],
+  ]);
+});
+
+test('keeps_every_suffix_in_a_number_column_in_tokens', () => {
+  const rows = parsePaste('A\t60k\nB\t1.5M\nC\t2b\nD\t1T', 'story', 'tokens');
+  expect(rows.map((row) => [row.points, pointsError(row.points, 'tokens')])).toEqual([
+    ['60k', null],
+    ['1.5M', null],
+    ['2b', null],
+    ['1T', null],
+  ]);
+});
