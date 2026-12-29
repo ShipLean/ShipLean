@@ -9,6 +9,7 @@ import { visibleRows } from '../tree/treeRows';
 import { countUnder } from './countUnder';
 import type { LevelColumnId } from './levelColumns';
 import { LevelTreeRow } from './LevelTreeRow';
+import { NoParentRollup } from './NoParentRollup';
 import { TouchLevelRow } from './TouchLevelRow';
 
 // The # and Parent columns say nothing in a tree (the nesting is the parent), so the table leaves them out.
@@ -95,7 +96,13 @@ export function LevelTree({
                 row={row}
                 parents={treeParents(rows, row)}
                 open={!collapsed.has(row.id)}
-                rollup={`${features} ${features === 1 ? 'Feature' : 'Features'}`}
+                rollup={
+                  row.kind === 'noParentGroup' ? (
+                    <NoParentRollup row={row} features={features} />
+                  ) : (
+                    `${features} ${features === 1 ? 'Feature' : 'Features'}`
+                  )
+                }
                 onToggle={() => toggle(row.id)}
               />
             );
