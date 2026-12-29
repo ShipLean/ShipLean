@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ShipLean.Contracts;
@@ -8,6 +7,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Usage;
 using ShipLean.Contracts.Videos;
+using ShipLean.Core;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Plan;
 using ShipLean.WebApi.Features.Mcp.Resolve;
@@ -31,6 +31,7 @@ internal sealed class DeleteVideoTool(
     ICurrentUser currentUser,
     IUsageEvents events,
     IUsageScope scope,
+    IViewerZone viewerZone,
     TimeProvider time)
 {
     private const string PlanKind = "delete_video";
@@ -69,7 +70,7 @@ internal sealed class DeleteVideoTool(
         {
             return PlanningReply.Of(
                 preview with { Plan = envelope.Seal(PlanKind, item.ProjectId, sealedPlan), ExpiresInMinutes = (int)PlanEnvelope.Lifetime.TotalMinutes },
-                Preview(picked));
+                Preview(picked, viewerZone.Zone));
         }
 
         if (envelope.Open<DeleteVideoPlan>(PlanKind, plan, item.ProjectId) != sealedPlan)
@@ -111,7 +112,7 @@ internal sealed class DeleteVideoTool(
         return gone;
     }
 
-    private static string Preview(PublishedVideo video)
+    private static string Preview(PublishedVideo video, TimeZoneInfo zone)
     {
         var watchers = video.Privacy switch
         {
@@ -119,7 +120,6 @@ internal sealed class DeleteVideoTool(
             YouTubeVisibility.Unlisted => "unlisted: anyone with the link can watch it",
             _ => "private: only people given access on YouTube can watch it",
         };
-        var published = video.PublishedAt.UtcDateTime.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
         var file = video.FileKept
             ? $"The MP4 stays on the item as {video.FileName}."
             : "The MP4 is no longer attached here, so this copy can't be published again.";
@@ -129,7 +129,7 @@ internal sealed class DeleteVideoTool(
             PublishedVideoSource.ReplacedSprintDemo => "This is an older video of the demo, replaced when it was remade. ",
             _ => string.Empty,
         };
-        return $"Preview: would delete \"{video.Title}\" ({video.Url}) from YouTube. {which}It is {watchers}. It was published on {published} (UTC). "
+        return $"Preview: would delete \"{video.Title}\" ({video.Url}) from YouTube. {which}It is {watchers}. It was published on {DisplayDate.DayYear(video.PublishedAt, zone)}. "
             + $"YouTube can't undo a delete: the video's views, comments and link are lost. {file} "
             + "To hide it in a way that can be undone, use set_video_visibility with private instead. "
             + "Nothing was deleted; call delete_video again with the same arguments and the `plan` value from the JSON below to delete it.";
