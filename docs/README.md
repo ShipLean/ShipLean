@@ -20,6 +20,7 @@ Working documentation for ShipLean that is too long for `AGENTS.md`. One file pe
 | `sprint-demos.md` | Sprint demos: what a person and an agent do, BAU explained, the project's logo and tokens, the upload and its limit, playback, YouTube and the live-spike steps (the YouTube check is not proven against Google yet). |
 | `prompts.md` | Prompts: Ways of working (a side-menu page), the 13 prompts, versions, agent-specific sections and how the agent is recognised, placeholders, built-in updates, what the agent gets, runs, and the code map. |
 | `search.md` | Advanced search: the `search_doc` row contract (fields, weights, chunking, staleness, what is never indexed) and the embedder, index and ranker pieces. |
+| `tours.md` | Guided tours: when one runs, adding and changing one, steps, seen state, tests and look. |
 | `navigation.md` | Routes, the shell, pages and their slots, and how screens link to each other. |
 | `analytics.md` | Usage analytics: the three capture seams, the event catalogue, the property rules, delivery to Umami or PostHog, how a tracked action is added, and Core Web Vitals sent from signed-in browsers (the switch, what leaves the instance, first load versus in-app navigation). |
 | `observability.md` | OpenTelemetry: turning it on, the spans, metrics and log fields emitted, what is deliberately left out, and the local Aspire dashboard profile. |
