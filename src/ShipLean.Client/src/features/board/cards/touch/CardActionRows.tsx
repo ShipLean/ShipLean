@@ -4,7 +4,7 @@ import { lockedNote, stateLockChipText } from '../../../../components/stateLock/
 import type { SheetAction } from '../../../../touch/ActionSheet';
 import { locate } from '../../moves/applyMove';
 import { useBoardMoves } from '../../moves/BoardMovesContext';
-import { showAgentPanel } from '../../moves/useBoardMove';
+import { useOpenSession } from '../../../agentPanel/useOpenSession';
 import { boardTestIds as ids } from '../../testIds';
 import type { CardActions } from './CardActionsContext';
 import {
@@ -30,6 +30,7 @@ const BELOW: Partial<Record<WorkItemTypeId, WorkItemTypeId>> = {
  */
 export function useCardActionRows(card: CardDto, actions: CardActions): SheetAction[] {
   const moves = useBoardMoves();
+  const openSession = useOpenSession();
   const { view } = actions;
   const at = locate(view, card.id);
   const rows: SheetAction[] = [
@@ -53,10 +54,7 @@ export function useCardActionRows(card: CardDto, actions: CardActions): SheetAct
     rows.push({
       id: 'session',
       label: 'Open the session',
-      onSelect: () => {
-        actions.openItem(card.key);
-        showAgentPanel();
-      },
+      onSelect: () => openSession(card.key),
     });
   const belowType = BELOW[card.type.id];
   if (actions.showBelow && belowType)

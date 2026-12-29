@@ -43,7 +43,8 @@ export function DraggableCard({ place, ...props }: CardProps & { place: Place })
   const name = [card.title, card.state.name];
   if (card.stateLock) name.push(stateLockChipText(card.stateLock));
   function onKeyDown(event: KeyboardEvent) {
-    if (event.altKey && moves.keyMove(card.id, card.key, event.key)) event.preventDefault();
+    if (event.altKey && moves.keyMove(card.id, card.key, event.key, event.repeat))
+      event.preventDefault();
   }
   return (
     <>

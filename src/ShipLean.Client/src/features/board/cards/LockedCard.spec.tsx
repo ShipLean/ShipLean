@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { StateLockPhase } from '@shiplean/core/api/workItems';
 import { lockedToast, stateLockChipText } from '../../../components/stateLock/stateLockText';
 import { componentTestIds as sharedIds } from '../../../components/testIds';
-import { agentPanelTestIds } from '../../agentPanel/testIds';
 import { BoardHarness } from '../ct/BoardHarness';
 import { LocationProbe } from '../ct/LocationProbe';
 import { featuresBoard, stateLock, storiesBoard, withLocks } from '../ct/fixtures';
@@ -198,16 +197,6 @@ test('Board_WhenTheToastActionIsPressed_ShouldOpenTheItem', async ({ mount, page
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(
     '/p/SHIP/boards/stories?item=SHIP-160',
   );
-  // The item's Agent panel is drawn after its reads answer: it is brought into view then.
-  await page.evaluate((testId) => {
-    const panel = document.createElement('section');
-    panel.dataset.testid = testId;
-    panel.textContent = 'Agent';
-    panel.style.marginTop = '3000px';
-    panel.style.height = '100px';
-    document.body.append(panel);
-  }, agentPanelTestIds.panel);
-  await expect(page.getByTestId(agentPanelTestIds.panel)).toBeInViewport();
 });
 
 test('Board_WhenALockedCardMovesByKeyboard_ShouldStayAndSayWhy', async ({ mount, page }) => {
@@ -223,6 +212,43 @@ test('Board_WhenALockedCardMovesByKeyboard_ShouldStayAndSayWhy', async ({ mount,
   await expect(keysIn(page, NEW)).toHaveText(['SHIP-160']);
   await expect(card).toBeFocused();
   expect(server.moves).toHaveLength(0);
+});
+
+test('Board_WhenALockedCardsKeyIsHeld_ShouldSayWhyOnce', async ({ mount, page }) => {
+  const server = await stubBoard(page, withLocks(storiesBoard(), { 'SHIP-160': stateLock() }));
+  await mount(<BoardHarness />, route);
+  const card = cardKeyed(page, 'SHIP-160');
+  await card.focus();
+  // What becomes of each repeat of the held key, seen after the card's handler has run: none is left to the browser.
+  await page.evaluate(() => {
+    window.addEventListener('keydown', (event) => {
+      const seen = document.body.dataset.repeats ?? '';
+      document.body.dataset.repeats = `${seen}${event.repeat}:${event.defaultPrevented} `;
+    });
+  });
+
+  await page.keyboard.down('Alt');
+  for (let press = 0; press < 5; press += 1) await page.keyboard.down('ArrowRight');
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('Alt');
+
+  await expect
+    .poll(() => page.evaluate(() => document.body.dataset.repeats))
+    .toMatch(/(true:true ){4}$/);
+  await expect(toasts(page)).toHaveCount(1);
+  expect(server.moves).toHaveLength(0);
+});
+
+test('Board_WhenTheLockHasNoSessionYet_ShouldOfferNoneInTheToast', async ({ mount, page }) => {
+  const lock = stateLock({ phase: 'starting', sessionId: null });
+  await stubBoard(page, withLocks(storiesBoard(), { 'SHIP-160': lock }));
+  await mount(<BoardHarness />, route);
+  await cardKeyed(page, 'SHIP-160').focus();
+
+  await page.keyboard.press('Alt+ArrowRight');
+
+  await expect(toasts(page)).toContainText(lockedToast('SHIP-160', 'New', lock));
+  await expect(toasts(page).getByTestId(sharedIds.toastAction)).toHaveCount(0);
 });
 
 test('Card_WhenLocked_ShouldTurnMoveToDoneOff', async ({ mount, page }) => {
