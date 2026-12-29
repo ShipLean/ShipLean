@@ -23,6 +23,7 @@ const me: MeDto = {
   density: 'compact',
   timeZone: null,
   timeZoneLabel: NOT_SET,
+  tours: { enabled: false, seen: {} },
 };
 
 const choices: TimeZoneChoicesDto = {

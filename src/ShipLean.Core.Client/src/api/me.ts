@@ -8,6 +8,12 @@ export type Theme = (typeof THEMES)[number];
 export const DENSITIES = ['compact', 'comfortable'] as const;
 export type Density = (typeof DENSITIES)[number];
 
+// C#: ShipLean.Contracts.Tours.ToursDto. `seen` maps a tour id to the version the user has seen.
+export interface ToursDto {
+  enabled: boolean;
+  seen: Record<string, number>;
+}
+
 export interface MeDto extends UserDto {
   hasProjects: boolean;
   canCreateProjects: boolean;
@@ -17,6 +23,7 @@ export interface MeDto extends UserDto {
   timeZone: string | null;
   // "Asia/Bangkok (UTC+07:00)", or "Not set: times show in UTC".
   timeZoneLabel: string;
+  tours: ToursDto;
 }
 
 // Where a time zone came from: the browser's own zone on first load (applies only while none is set) or the Profile page.
