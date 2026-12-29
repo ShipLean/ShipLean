@@ -145,6 +145,48 @@ test('AttachmentYouTube_WhenFailedAndRetried_ShouldSayWhyThenSendItAgain', async
   expect(side.retried).toEqual(['v1']);
 });
 
+test('AttachmentYouTube_WhenFailedInTheSideRail_ShouldGiveTheReasonItsOwnLine', async ({
+  mount,
+  page,
+}) => {
+  const reason =
+    'YouTube refused the upload because the daily limit for this channel is used up. Try again tomorrow.';
+  await stubApi(page, story);
+  await stubSide(
+    page,
+    mei,
+    [
+      video('v1', {
+        state: 'failed',
+        url: null,
+        privacy: null,
+        failure: reason,
+        warning: null,
+        deletedLabel: null,
+      }),
+    ],
+    [],
+  );
+  // The item page's side column is 20rem wide.
+  const screen = await mount(
+    <div style={{ width: '20rem' }}>
+      <SideRailHarness itemKey="SHIP-141" />
+    </div>,
+    route,
+  );
+
+  const line = screen.getByTestId(ids.attachmentYoutube);
+  const text = line.getByTestId(ids.attachmentYoutubeFailure);
+  await expect(text).toHaveText(reason);
+  const container = (await line.boundingBox())!;
+  const box = (await text.boundingBox())!;
+  const chip = (await line.getByTestId(componentTestIds.chip).boundingBox())!;
+  const retry = (await line.getByTestId(ids.attachmentYoutubeRetry).boundingBox())!;
+  expect(box.width).toBeCloseTo(container.width, 0);
+  expect(box.y).toBeGreaterThanOrEqual(chip.y + chip.height);
+  expect(retry.y).toBeGreaterThanOrEqual(box.y + box.height);
+});
+
 test('AttachmentYouTube_WhenDeleted_ShouldSayWhenAndByWhomWithNoLinkOrRetry', async ({
   mount,
   page,

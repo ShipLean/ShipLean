@@ -51,7 +51,12 @@ export function AttachmentYouTube({
       {youtube.state === 'failed' && (
         <>
           <Chip tone="danger">YouTube upload failed</Chip>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{youtube.failure}</span>
+          <span
+            data-testid={ids.attachmentYoutubeFailure}
+            className="min-w-0 basis-full [overflow-wrap:anywhere]"
+          >
+            {youtube.failure}
+          </span>
           <button
             type="button"
             data-testid={ids.attachmentYoutubeRetry}
