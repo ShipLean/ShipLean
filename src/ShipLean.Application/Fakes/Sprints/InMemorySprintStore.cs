@@ -1,10 +1,13 @@
 using System.Data.Common;
 using ShipLean.Application.Fakes.Projects;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Sprints;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Application.Sprints;
 using ShipLean.Application.Fakes.Holidays;
 using ShipLean.Contracts.Holidays;
@@ -13,7 +16,7 @@ using ShipLean.Core.Sprints;
 
 namespace ShipLean.Application.Fakes.Sprints;
 
-public sealed class InMemorySprintStore(InMemoryPlanning world, IPublicHolidays? holidays = null, IProjectEvents? events = null, ICurrentUser? currentUser = null) : ISprintStore
+public sealed class InMemorySprintStore(InMemoryPlanning world, IPublicHolidays? holidays = null, IProjectEvents? events = null, ICurrentUser? currentUser = null, ITokenEstimates? estimates = null) : ISprintStore
 {
     private readonly IPublicHolidays holidays = holidays ?? new InMemoryPublicHolidays();
 
@@ -73,9 +76,15 @@ public sealed class InMemorySprintStore(InMemoryPlanning world, IPublicHolidays?
     public async Task<SprintCapacityDto> GetCapacityAsync(Guid sprintId, CancellationToken cancellationToken = default)
     {
         var calendar = await CalendarAsync(world, holidays, sprintId, cancellationToken);
+        var inTokens = await InTokensAsync(sprintId, cancellationToken);
         lock (world.Gate)
         {
-            return Capacity(world.Sprint(sprintId), calendar);
+            var sprint = world.Sprint(sprintId);
+            return inTokens
+                ? new SprintCapacityDto(
+                    sprint.Id, [], 0, null, 0, calendar.WorkingDays, calendar.DefaultDays, calendar.HolidayDtos(),
+                    world.Project(sprint.ProjectId).HolidayCountry, sprint.End < world.Today)
+                : Capacity(sprint, calendar);
         }
     }
 
@@ -87,6 +96,11 @@ public sealed class InMemorySprintStore(InMemoryPlanning world, IPublicHolidays?
         }
 
         var calendar = await CalendarAsync(world, holidays, sprintId, cancellationToken);
+        if (await InTokensAsync(sprintId, cancellationToken))
+        {
+            throw ApiException.Validation("This project estimates in tokens, so sprints have no capacity.");
+        }
+
         lock (world.Gate)
         {
             var sprint = world.Sprint(sprintId);
@@ -149,17 +163,33 @@ public sealed class InMemorySprintStore(InMemoryPlanning world, IPublicHolidays?
         return await CapacityCalendar.LoadAsync(holidays, country, workingDays, start, end, cancellationToken);
     }
 
-    public Task<RolloverDto> GetRolloverAsync(Guid sprintId, CancellationToken cancellationToken = default)
+    public async Task<RolloverDto> GetRolloverAsync(Guid sprintId, CancellationToken cancellationToken = default)
     {
+        Guid projectId;
+        List<Guid> ids;
+        List<Guid> nextIds;
+        lock (world.Gate)
+        {
+            projectId = world.Sprint(sprintId).ProjectId;
+            var next = NextOf(world.Sprint(sprintId));
+            ids = [.. world.CountedItems(sprintId).Select(i => i.Id)];
+            nextIds = next is null ? [] : [.. world.CountedItems(next.Id).Where(i => !IsRemoved(i)).Select(i => i.Id)];
+        }
+
+        var tokens = estimates is null ? null : await estimates.ForAsync(projectId, [.. ids, .. nextIds], cancellationToken);
         lock (world.Gate)
         {
             var sprint = world.Sprint(sprintId);
-            var next = world.Sprints.Where(s => s.ProjectId == sprint.ProjectId && s.Start > sprint.End).OrderBy(s => s.Start).FirstOrDefault();
-            var items = world.CountedItems(sprintId).Where(i => i.CompletedOn is null && world.States.Single(s => s.Id == i.StateId).Category != StateCategory.Removed)
-                .Select(i => ToRolloverItem(i, next?.Id)).ToList();
+            var next = NextOf(sprint);
+            var items = world.CountedItems(sprintId).Where(i => i.CompletedOn is null && !IsRemoved(i))
+                .Select(i => ToRolloverItem(i, next?.Id))
+                .Select(i => tokens is null ? i : i with { Points = null, Tokens = tokens[i.WorkItemId] }).ToList();
             var status = sprint.Rollover ?? Contracts.Sprints.RolloverStatus.Pending;
-            return Task.FromResult(new RolloverDto(
-                Ref(sprint), status, items, next is null ? null : Ref(next), world.TeamCapacity(next), next is null ? 0 : world.CountedItems(next.Id).Sum(i => i.Points ?? 0), sprint.End > world.Today));
+            var nextCapacity = tokens is null ? world.TeamCapacity(next) : null;
+            var nextPoints = tokens is null && next is not null ? world.CountedItems(next.Id).Sum(i => i.Points ?? 0) : 0;
+            return new RolloverDto(
+                Ref(sprint), status, items, next is null ? null : Ref(next), nextCapacity, nextPoints, sprint.End > world.Today,
+                tokens is null ? null : TokenTotals.Total(nextIds.Select(id => tokens[id])));
         }
     }
 
@@ -209,6 +239,27 @@ public sealed class InMemorySprintStore(InMemoryPlanning world, IPublicHolidays?
         }
 
         return dto;
+    }
+
+    private InMemoryPlanning.SprintRow? NextOf(InMemoryPlanning.SprintRow sprint)
+        => world.Sprints.Where(s => s.ProjectId == sprint.ProjectId && s.Start > sprint.End).OrderBy(s => s.Start).FirstOrDefault();
+
+    private bool IsRemoved(InMemoryPlanning.ItemRow item) => world.States.Single(s => s.Id == item.StateId).Category == StateCategory.Removed;
+
+    private async Task<bool> InTokensAsync(Guid sprintId, CancellationToken cancellationToken)
+    {
+        if (estimates is null)
+        {
+            return false;
+        }
+
+        Guid projectId;
+        lock (world.Gate)
+        {
+            projectId = world.Sprint(sprintId).ProjectId;
+        }
+
+        return await estimates.UnitAsync(projectId, cancellationToken) == EstimateUnit.Tokens;
     }
 
     private static void Check(InMemoryPlanning world, Guid projectId, Guid? self, string name, DateOnly start, DateOnly end)

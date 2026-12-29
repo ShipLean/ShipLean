@@ -33,12 +33,17 @@ public sealed partial class SprintStore
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var sprint = await LoadAsync(connection, transaction, sprintId, forUpdate: true, cancellationToken);
+        var project = await CapacityProject.LoadAsync(connection, transaction, sprint.ProjectId, cancellationToken);
+        if (project.InTokens)
+        {
+            throw ApiException.Validation("This project estimates in tokens, so sprints have no capacity.");
+        }
+
         if (sprint.End < SprintLabels.Today(clock))
         {
             throw ApiException.Validation("An ended sprint's capacity can't change.");
         }
 
-        var project = await CapacityProject.LoadAsync(connection, transaction, sprint.ProjectId, cancellationToken);
         var calendar = await CapacityCalendar.LoadAsync(holidays, project.HolidayCountry, project.Days, sprint.Start, sprint.End, cancellationToken);
         await CheckCapacityAsync(connection, transaction, sprint.ProjectId, capacities, calendar, cancellationToken);
         var now = clock.GetUtcNow();
@@ -111,6 +116,15 @@ public sealed partial class SprintStore
 
     private async Task<SprintCapacityDto> ReadCapacityAsync(DbConnection connection, DbTransaction? transaction, SprintRow sprint, CancellationToken cancellationToken)
     {
+        var project = await CapacityProject.LoadAsync(connection, transaction, sprint.ProjectId, cancellationToken);
+        var calendar = await CapacityCalendar.LoadAsync(holidays, project.HolidayCountry, project.Days, sprint.Start, sprint.End, cancellationToken);
+        if (project.InTokens)
+        {
+            return new SprintCapacityDto(
+                sprint.Id, [], 0, null, 0, calendar.WorkingDays, calendar.DefaultDays, calendar.HolidayDtos(), project.HolidayCountry,
+                sprint.End < SprintLabels.Today(clock));
+        }
+
         var rows = await connection.QueryAsync<CapacityRow>(new CommandDefinition(
             $"""
             SELECT {UserRefs.Columns}, c.days, c.capacity_points AS points, c.note
@@ -121,8 +135,6 @@ public sealed partial class SprintStore
         var members = rows.Select(r => r.ToDto()).ToList();
         var stored = await connection.ExecuteScalarAsync<decimal?>(new CommandDefinition(
             "SELECT capacity_velocity FROM sprint WHERE id = @id", new { id = sprint.Id }, transaction, cancellationToken: cancellationToken));
-        var project = await CapacityProject.LoadAsync(connection, transaction, sprint.ProjectId, cancellationToken);
-        var calendar = await CapacityCalendar.LoadAsync(holidays, project.HolidayCountry, project.Days, sprint.Start, sprint.End, cancellationToken);
         var previous = await connection.ExecuteScalarAsync<decimal?>(new CommandDefinition(
             """
             SELECT capacity_velocity FROM sprint

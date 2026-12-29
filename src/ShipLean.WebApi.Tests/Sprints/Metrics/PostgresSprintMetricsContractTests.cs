@@ -9,6 +9,7 @@ using ShipLean.Core.Sprints;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Contracts.Metrics;
 using ShipLean.WebApi.Tests.WorkItems.Store;
+using ShipLean.Application.Features.WorkItems.Reads.Estimates;
 
 namespace ShipLean.WebApi.Tests.Sprints.Metrics;
 
@@ -36,7 +37,7 @@ public sealed class PostgresSprintMetricsContractTests : SprintMetricsContract
         await _arrangement.DisposeAsync();
     }
 
-    protected override ISprintMetrics CreateMetrics() => new SprintMetrics(_dataSource, TimeProvider.System);
+    protected override ISprintMetrics CreateMetrics() => new SprintMetrics(_dataSource, TimeProvider.System, new TokenEstimates(_dataSource));
 
     protected override async Task<Guid> ArrangeProjectAsync() => (await _arrangement.ArrangeProjectAsync()).ProjectId;
 

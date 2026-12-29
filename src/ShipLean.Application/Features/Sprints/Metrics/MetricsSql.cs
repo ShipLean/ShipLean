@@ -121,6 +121,13 @@ internal static class MetricsSql
         ORDER BY d.day
         """;
 
+    // The stories, bugs and action items in one sprint now (@sprintId): what a token sprint's total covers (SHIP-177 C6).
+    public const string SprintItemIds =
+        """
+        SELECT w.id FROM work_item w JOIN state s ON s.id = w.state_id
+        WHERE w.sprint_id = @sprintId AND w.type = ANY(@storyLevel) AND s.category <> 'removed'
+        """;
+
     public const string SelectSprint =
         """
         SELECT sp.id, sp.project_id AS projectId, sp.name, to_char(sp.start_date, 'YYYY-MM-DD') AS startDate,
@@ -129,7 +136,7 @@ internal static class MetricsSql
         """;
 
     public const string SelectProject =
-        "SELECT velocity_window AS velocityWindow, velocity_override AS velocityOverride, array_to_string(working_days, ',') AS workingDays, sprint_naming AS naming FROM project WHERE id = @projectId";
+        "SELECT velocity_window AS velocityWindow, velocity_override AS velocityOverride, array_to_string(working_days, ',') AS workingDays, sprint_naming AS naming, estimate_unit = 'tokens' AS inTokens FROM project WHERE id = @projectId";
 
     public const string EndedSprints =
         """

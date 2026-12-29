@@ -166,6 +166,25 @@ public class EstimateUnitApiTests : ApiFixture
         (await SettingsAsync(project)).Sprints.EstimateUnit.ShouldBe(EstimateUnit.Points);
     }
 
+    // Working days or holidays may have changed while there was no capacity to keep up to date.
+    [Test]
+    public async Task SwitchBack_WhenASprintHasCapacity_ShouldRecomputeIt()
+    {
+        var project = await ProjectAsync();
+        var sprint = Guid.NewGuid();
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync(
+            "INSERT INTO sprint (id, project_id, name, start_date, end_date, capacity_velocity) VALUES (@sprint, @project, 'Capacity', current_date + 30, current_date + 43, 20)",
+            new { sprint, project = project.Id });
+        await connection.ExecuteAsync(
+            "INSERT INTO sprint_capacity (id, sprint_id, user_id, capacity_points) VALUES (@id, @sprint, @user, 99)", new { id = Guid.NewGuid(), sprint, user = SeedIds.Users.Priya });
+        await SwitchAsync(project, EstimateUnit.Tokens);
+
+        await SwitchAsync(project, EstimateUnit.Points);
+
+        (await connection.ExecuteScalarAsync<decimal>("SELECT capacity_points FROM sprint_capacity WHERE sprint_id = @sprint", new { sprint })).ShouldBe(20m);
+    }
+
     // The blank state name is refused after the items were patched, inside the same transaction.
     [Test]
     public async Task Switch_WhenSaveFails_ShouldChangeNothing()
