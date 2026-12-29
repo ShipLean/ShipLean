@@ -58,7 +58,7 @@ public sealed partial class ProjectSettingsService
         await transaction.RollbackAsync(cancellationToken);
     }
 
-    // The change with every kept field filled in (but an estimate unit left out stays out, so it is not written), the members to
+    // The change with every kept field filled in (but an estimate unit left out or unchanged stays out, so it is not written), the members to
     // write (null leaves them as they are), and the items to patch: those moving out of removed states and, when this save
     // switches the project to tokens, those with a ctx: tag.
     private sealed record ReadyChange(ProjectSettingsChange Change, List<(Guid UserId, ProjectRole Role)>? Members, StateMoves Moves, bool SwitchesToTokens);
@@ -67,9 +67,14 @@ public sealed partial class ProjectSettingsService
     {
         var general = await CheckHolidayCountryAsync(await CheckRitualsAsync(await CheckAgentAsync(CheckDesignReview(KeepUnprovided(CheckGeneral(change.General), current), current), current.AgentConnectionId, cancellationToken), current, cancellationToken), current.HolidayCountry, cancellationToken);
         CheckForecast(change.Sprints);
-        var sprints = change.Sprints with { SprintNaming = change.Sprints.SprintNaming ?? current.Forecast.SprintNaming };
+        // A unit the project already has is left out, so a save that repeats it can't undo a switch committed since the read.
+        var sprints = change.Sprints with
+        {
+            SprintNaming = change.Sprints.SprintNaming ?? current.Forecast.SprintNaming,
+            EstimateUnit = change.Sprints.EstimateUnit == current.EstimateUnit ? null : change.Sprints.EstimateUnit,
+        };
         var resolved = members is null ? null : await ResolveMembersAsync(members, cancellationToken);
-        var toTokens = sprints.EstimateUnit == EstimateUnit.Tokens && current.EstimateUnit == EstimateUnit.Points;
+        var toTokens = sprints.EstimateUnit == EstimateUnit.Tokens;
         var moves = await PlanMovesAsync(projectId, change.States, cancellationToken);
         if (toTokens)
         {
@@ -120,7 +125,7 @@ public sealed partial class ProjectSettingsService
             TrackRitualsSetting(projectId, general.RitualsEnabled ?? current.RitualsEnabled, surface);
         }
 
-        if (ready.Change.Sprints.EstimateUnit is { } unit && unit != current.EstimateUnit)
+        if (ready.Change.Sprints.EstimateUnit is { } unit)
         {
             TrackEstimateUnitSetting(projectId, unit, surface);
         }
@@ -487,7 +492,8 @@ public sealed partial class ProjectSettingsService
             return;
         }
 
-        var planned = moves.Patches.Select(p => p.Id).ToArray();
+        // A patch that only turns a ctx: tag into an estimate leaves the item where it is, so it does not count.
+        var planned = moves.Patches.Where(p => p.Patch.Changes.State is not null).Select(p => p.Id).ToArray();
         var late = await transaction.Connection!.QueryAsync<Guid>(new CommandDefinition(
             "SELECT id FROM work_item WHERE state_id = ANY(@removed) AND NOT (id = ANY(@planned)) ORDER BY id FOR UPDATE",
             new { removed, planned }, transaction, cancellationToken: cancellationToken));

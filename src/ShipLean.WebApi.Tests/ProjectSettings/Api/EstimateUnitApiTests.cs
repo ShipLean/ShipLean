@@ -318,6 +318,109 @@ public class EstimateUnitApiTests : ApiFixture
         changed.ShouldBe(2);
     }
 
+    [Test]
+    public async Task Switch_WhenASaveRepeatingTheOldUnitIsInFlight_ShouldSurvive()
+    {
+        var project = await ProjectAsync();
+        var item = await ItemAsync(project, ["ctx:60k"]);
+        _beforePatchMany = async () =>
+        {
+            _beforePatchMany = null;
+            await SwitchAsync(project, EstimateUnit.Tokens);
+        };
+
+        using var response = await PutAsync(project, EstimateUnit.Points);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await SettingsAsync(project)).Sprints.EstimateUnit.ShouldBe(EstimateUnit.Tokens);
+        (await ReadAsync(item)).Estimate.ShouldBe(60_000);
+    }
+
+    [Test]
+    public async Task Switch_WhenTheSameSwitchCommitsDuringTheSave_ShouldRefuseAndConvertOnce()
+    {
+        var project = await ProjectAsync();
+        var item = await ItemAsync(project, ["ctx:60k"]);
+        _beforePatchMany = async () =>
+        {
+            _beforePatchMany = null;
+            await SwitchAsync(project, EstimateUnit.Tokens);
+        };
+
+        using var response = await PutAsync(project, EstimateUnit.Tokens);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await SettingsAsync(project)).Sprints.EstimateUnit.ShouldBe(EstimateUnit.Tokens);
+        var stored = await ReadAsync(item);
+        stored.Estimate.ShouldBe(60_000);
+        stored.Revision.ShouldBe(2);
+    }
+
+    // The hook moves the item without a new revision: what the save sees when it entered the removed state between the read of
+    // the state moves and the read of the tagged items.
+    [Test]
+    public async Task Switch_WhenATaggedItemIsInARemovedStateButNotPlannedToMove_ShouldRefuseAndChangeNothing()
+    {
+        var project = await ProjectAsync();
+        var item = await ItemAsync(project, ["ctx:60k"]);
+        var active = project.State(WorkItemTypeId.Task, "Active");
+        _beforePatchMany = async () =>
+        {
+            await using var connection = await OpenDatabaseAsync();
+            await connection.ExecuteAsync("UPDATE work_item SET state_id = @active WHERE id = @item", new { active, item });
+        };
+
+        using var response = await PutAsync(project, EstimateUnit.Tokens, new StateChanges([], [], [], [new StateRemove(active, project.State(WorkItemTypeId.Task, "Resolved"))]));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var stored = await ReadAsync(item);
+        stored.Tags.ShouldBe(["ctx:60k"]);
+        stored.StateId.ShouldBe(active);
+        (await SettingsAsync(project)).Sprints.EstimateUnit.ShouldBe(EstimateUnit.Points);
+    }
+
+    [Test]
+    public async Task Put_WhenTokensIsRepeated_ShouldConvertNothing()
+    {
+        var project = await ProjectAsync();
+        await SwitchAsync(project, EstimateUnit.Tokens);
+        var item = await ItemAsync(project, ["ctx:60k"]);
+
+        await SwitchAsync(project, EstimateUnit.Tokens);
+
+        var stored = await ReadAsync(item);
+        stored.Estimate.ShouldBeNull();
+        stored.Tags.ShouldBe(["ctx:60k"]);
+        stored.Revision.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Switch_WhenItemHasAGoodAndAMalformedTag_ShouldRemoveOnlyTheGoodOne()
+    {
+        var project = await ProjectAsync();
+        var item = await ItemAsync(project, ["ctx:lots", "ctx:60k"]);
+
+        await SwitchAsync(project, EstimateUnit.Tokens);
+
+        var stored = await ReadAsync(item);
+        stored.Estimate.ShouldBe(60_000);
+        stored.Tags.ShouldBe(["ctx:lots"]);
+    }
+
+    [Test]
+    public async Task Switch_WhenATaggedItemAlsoMovesState_ShouldWriteOneRevisionWithBoth()
+    {
+        var project = await ProjectAsync();
+        var item = await ItemAsync(project, ["ctx:20k"], state: "Active");
+
+        await SwitchAsync(project, EstimateUnit.Tokens, new StateChanges([], [], [], [new StateRemove(project.State(WorkItemTypeId.Task, "Active"), project.State(WorkItemTypeId.Task, "Resolved"))]));
+
+        await using var connection = await OpenDatabaseAsync();
+        var revisions = (await connection.QueryAsync<string>("SELECT changes::text FROM revision WHERE work_item_id = @item AND rev > 1", new { item })).ToList();
+        using var changes = JsonDocument.Parse(revisions.ShouldHaveSingleItem());
+        changes.RootElement.EnumerateArray().Select(c => c.GetProperty("field").GetString()).ShouldBe(["state", "estimateTokens", "tags"], ignoreOrder: true);
+    }
+
     public class HookedStore : DispatchProxy
     {
         public IWorkItemStore Inner { get; set; } = null!;

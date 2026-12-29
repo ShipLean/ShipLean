@@ -67,7 +67,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings, ProjectSett
         changes.Add("sprint_naming", Naming(before.SprintNaming), Naming(after.SprintNaming));
         changes.Add("estimate_unit", SettingsWire.Of(before.EstimateUnit!), SettingsWire.Of(after.EstimateUnit!));
         IReadOnlyList<string> notes = before.EstimateUnit == EstimateUnit.Points && after.EstimateUnit == EstimateUnit.Tokens
-            ? [TagsNote((await estimates.EstimateSwitchAsync(projectId, cancellationToken)).TaggedTasks)]
+            ? TagsNotes((await estimates.EstimateSwitchAsync(projectId, cancellationToken)).TaggedTasks)
             : [];
         return Planned(projectId, "sprints", "sprints", changes, notes, new ProjectSettingsChange(Kept(current.General), after, NoStates));
     }
@@ -84,8 +84,12 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings, ProjectSett
         ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled);
 
     // An item that already has an estimate keeps it and only loses the tag.
-    private static string TagsNote(int tagged)
-        => tagged == 1 ? "1 ctx: tag becomes an estimate." : $"{tagged} ctx: tags become estimates.";
+    private static string[] TagsNotes(int tagged) => tagged switch
+    {
+        0 => [],
+        1 => ["1 item has a ctx: tag. The tag is removed, and becomes the estimate if the item has none."],
+        _ => [$"{tagged} items have a ctx: tag. The tags are removed, and become the estimate of each item that has none."],
+    };
 
     // Left out keeps the value; empty clears it.
     private static string? Text(string? wanted, string? current)
