@@ -73,10 +73,10 @@ const shownTokens = (row: BacklogRowDto) => row.tokens?.own ?? row.tokens?.child
 // that shows a sum brings the parts missing from it; a row with its own estimate is missing nothing.
 function tokensTaken(rows: readonly BacklogRowDto[]): TokenTotalDto {
   const total = rows.reduce((sum, row) => sum + (shownTokens(row) ?? 0), 0);
-  const unestimated = rows.reduce(
-    (sum, row) => sum + (row.tokens?.own == null ? (row.tokens?.unestimated ?? 0) : 0),
-    0,
-  );
+  const unestimated = rows.reduce((sum, row) => {
+    const { own = null, childSum = null, unestimated: missing = 0 } = row.tokens ?? {};
+    return sum + (own === null && childSum !== null ? missing : 0);
+  }, 0);
   return { total, left: total, unestimated };
 }
 
