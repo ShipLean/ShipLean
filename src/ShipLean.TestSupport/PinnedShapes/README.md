@@ -250,10 +250,11 @@ Read-side DTO pieces (C# `Contracts/Refs`, TS `api/refs.ts`), never stored insid
 | | `density` | `compact` \| `comfortable` | no | The `density` preference; `compact` when there's no row |
 | | `timeZone` | string | yes | `app_user.time_zone`, an IANA id (`Asia/Bangkok`); `null` when not set or not a zone the server knows, and every label then reads in UTC. Joel on the seed has none |
 | | `timeZoneLabel` | string | no | `DisplayDate.ZoneLabel` (`Asia/Bangkok (UTC+07:00)`, offset at now), or `Not set: times show in UTC` |
+| | `tours` | `{ enabled, seen }` | no | Guided tours: `enabled` is always `true` in production (test hosts turn it off); `seen` is the `tours` preference, tour id → version last seen, `{}` when there's no row |
 
 **`UserStatus`** is derived from `app_user`, first match wins: `disabled` (`disabled_at` set) → `noPassword` (`password_hash` null: created by a Jira import or by an admin before sign-in was set up) → `locked` (`locked_until` later than now) → `oneTimePassword` (`must_change_password`) → `active`.
 
-**Preference keys** (`user_preference.key`; `json` is the value itself, not wrapped): `theme` (`"os"`/`"light"`/`"dark"`), `density` (`"compact"`/`"comfortable"`), `recentProjects` (project ids, most recent first), and `view:<screen>` keys owned by the screen that writes them. Reset saved views sets every `view:*` row's `json` to JSON `null`; rows are never deleted. Reading a key with no row, or with JSON `null`, means the default.
+**Preference keys** (`user_preference.key`; `json` is the value itself, not wrapped): `theme` (`"os"`/`"light"`/`"dark"`), `density` (`"compact"`/`"comfortable"`), `recentProjects` (project ids, most recent first), `tours` (an object of tour id → version last seen, such as `{"board-intro": 2}`; Reset saved views leaves it alone), and `view:<screen>` keys owned by the screen that writes them. Reset saved views sets every `view:*` row's `json` to JSON `null`; rows are never deleted. Reading a key with no row, or with JSON `null`, means the default.
 
 ---
 

@@ -13,7 +13,8 @@
     "theme": "os",
     "density": "compact",
     "timeZone": null,
-    "timeZoneLabel": "Not set: times show in UTC"
+    "timeZoneLabel": "Not set: times show in UTC",
+    "tours": { "enabled": true, "seen": {} }
   },
   "users": [
     { "id": "00000001-0000-4000-8000-000000000002", "name": "Priya Shah", "email": "priya@shiplean.local", "initials": "PS", "avatarColour": "#2f7fd8", "photoUrl": "/api/users/00000001-0000-4000-8000-000000000002/photo?v=1", "isInstanceAdmin": false, "status": "active" },
