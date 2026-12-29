@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using ShipLean.Application.WorkItems.History;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Persisted;
@@ -14,12 +15,18 @@ public sealed partial class WorkItemStore
     // from the source's values in a field those revisions didn't bring to them, one more revision (by the item's last editor)
     // ends the history at the item's values. Backlog position stays as it is. Board position stays too, unless the state changed to
     // one the card's column doesn't map, or a task changed parent (its Taskboard order is per state and parent): then the card is
-    // placed as a new import is, by WorkItemPlacement.InitialAsync.
+    // placed as a new import is, by WorkItemPlacement.InitialAsync. An item whose state an automation holds keeps that state (and
+    // when it changed) and gets everything else; the next run brings the source's state in.
     private async Task<ImportResult> ImportExistingAsync(WriteScope scope, WorkItemRow row, Guid importJobId, ImportedWorkItem item, CancellationToken cancellationToken)
     {
         if (WorkItemTypes.Parse(row.Type) != item.Type)
         {
             throw ApiException.Validation("An imported work item can't change type on a re-run.");
+        }
+
+        if ((await stateLockReads.HeldAsync([row.Id], scope.Transaction, cancellationToken)).ContainsKey(row.Id))
+        {
+            item = item with { StateId = row.StateId, StateChangedAt = row.StateChangedAt };
         }
 
         var linksBefore = (await WorkItemQueries.LinksAsync(scope.Connection, scope.Transaction, [row.Id], cancellationToken)).GetValueOrDefault(row.Id) ?? [];
@@ -46,6 +53,15 @@ public sealed partial class WorkItemStore
         }
 
         var parentType = await WorkItemChecks.ValidateAsync(scope, proposed, cancellationToken);
+        if (proposed.StateId != before.StateId)
+        {
+            // Tells the lock, so a run that no longer holds the item is ended. An import runs with no request user, so the
+            // move is by the source's editor.
+            var move = new StateMove(
+                row.Id, row.Key, row.ProjectId, item.Type, before.StateId, proposed.StateId, item.ChangedBy, StateMoveSource.Import, scope.AutomationRunId, scope.At);
+            scope.Publish(await stateLocks.MoveAsync(move, scope.Transaction, cancellationToken));
+        }
+
         var linksAfter = await WorkItemLinks.ApplyAsync(scope, row.Id, row.ProjectId, item.ChangedBy, linksBefore, new WorkItemChanges { AddLinks = item.Links }, cancellationToken);
         var lastImported = await scope.Connection.QuerySingleAsync<DateTimeOffset?>(new CommandDefinition(
             "SELECT max(changed_at) FROM revision WHERE work_item_id = @id AND original_system IS NOT NULL",

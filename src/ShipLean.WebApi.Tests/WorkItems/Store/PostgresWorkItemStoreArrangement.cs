@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Database;
+using ShipLean.Application.Features.AgentDispatch.Automations;
 using ShipLean.Application.Features.WorkItems;
 using ShipLean.Application.Markdown;
 using ShipLean.Contracts;
@@ -40,8 +41,11 @@ public sealed class PostgresWorkItemStoreArrangement : IAsyncDisposable
     public WorkItemStore CreateStore(IWorkItemRules rules, Guid actorId)
         => CreateStore(rules, new FixedCurrentUser(actorId), new NoStateLocks());
 
-    public WorkItemStore CreateStore(IWorkItemRules rules, ICurrentUser user, IStateLocks locks, ICurrentAgent? agent = null)
-        => new(_dataSource, user, rules, Events, new MarkdownRenderer(), TimeProvider.System, agent ?? AgentIdentity.None, new FixedViewerZone(), locks);
+    public WorkItemStore CreateStore(IWorkItemRules rules, ICurrentUser user, IStateLocks locks, ICurrentAgent? agent = null, IStateLockReads? reads = null)
+        => new(_dataSource, user, rules, Events, new MarkdownRenderer(), TimeProvider.System, agent ?? AgentIdentity.None, new FixedViewerZone(), locks, reads ?? new NoStateLockReads());
+
+    // The real reads of the state locks over this database.
+    public IStateLockReads LockReads() => new StateLockReads(_dataSource, TimeProvider.System, new FixedViewerZone());
 
     public WorkItemReads CreateReads() => new(_dataSource, new MarkdownRenderer(), TimeProvider.System, IWorkItemExtras.None, new FixedViewerZone());
 

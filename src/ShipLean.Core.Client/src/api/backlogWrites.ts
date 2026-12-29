@@ -27,11 +27,12 @@ export interface BulkWriteRequest {
   items: BulkWriteItem[];
 }
 
-/** A row left out because its state is held; message says who holds it. */
+/** A row left out because its state is held; message says who holds it, agentName is that agent. */
 export interface LockedRowDto {
   id: string;
   key: string;
   message: string;
+  agentName: string | null;
 }
 
 /** A stale or locked item is not an error: it is in stale or locked, the others are written. All are in request order. */

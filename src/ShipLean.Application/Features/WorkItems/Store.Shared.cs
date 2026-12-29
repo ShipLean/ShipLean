@@ -27,7 +27,8 @@ public sealed partial class WorkItemStore(
     TimeProvider time,
     ICurrentAgent currentAgent,
     IViewerZone viewerZone,
-    IStateLocks stateLocks) : IWorkItemStore, IRevisionNotes
+    IStateLocks stateLocks,
+    IStateLockReads stateLockReads) : IWorkItemStore, IRevisionNotes
 {
     // The store reads only conflict bodies (inside its transaction), which never apply the extras.
     private readonly WorkItemReads _reads = new(dataSource, renderer, time, IWorkItemExtras.None, viewerZone);
