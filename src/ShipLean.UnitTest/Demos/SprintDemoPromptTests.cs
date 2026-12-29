@@ -643,6 +643,28 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("record every before on the before copy and every after on the current one");
     }
 
+    // SHIP-3002: one before copy for the whole sprint already held most of the changes it was meant to show.
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAFeatureChangesAnExistingScreen_ShouldAskForItsOwnBeforeCopy(string channel)
+    {
+        ChannelSource(channel).ShouldContain("Only a Feature that changes a screen people already had gets one, from just before its merge.");
+        ChannelSource(channel).ShouldContain("pass its key, story keys and pull requests from the data, and check the printed merges are its own.");
+        ChannelSource(channel).ShouldContain("One runs at a time: go Feature by Feature.");
+        ChannelSource(channel).ShouldContain("With only one copy, use that.");
+        ChannelSource(channel).ShouldContain("Never record a before screen that already shows the change.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAScreenIsNew_ShouldSayItIsNewWithNoBefore(string channel)
+    {
+        ChannelSource(channel).ShouldContain("A changed screen always gets its before");
+        ChannelSource(channel).ShouldContain("A new screen gets one plain sentence that it is new: no before clip, nothing invented.");
+        ChannelSource(channel).ShouldContain("Changed screens: record the before on the before copy");
+        ChannelSource(channel).ShouldContain("every changed screen has its before, and no new screen has one.");
+    }
+
     [TestCase("handover")]
     [TestCase("session")]
     public void Prompt_ShouldHoldEachScreenLongEnoughToRead(string channel)

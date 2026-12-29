@@ -19,11 +19,14 @@ public sealed class AttachmentsRailPanel(IPage page)
 
     public ILocator Items => Rail.GetByTestId(FeatureTestIds.RailItem);
 
+    public ILocator ItemNamed(string name) =>
+        Items.Filter(new LocatorFilterOptions { HasText = name });
+
     public ILocator OpenOf(string name) =>
-        Items.Filter(new LocatorFilterOptions { HasText = name }).GetByTestId(FeatureTestIds.RailItemOpen);
+        ItemNamed(name).GetByTestId(FeatureTestIds.RailItemOpen);
 
     public ILocator RemoveOf(string name) =>
-        Items.Filter(new LocatorFilterOptions { HasText = name }).GetByTestId(FeatureTestIds.RailItemRemove);
+        ItemNamed(name).GetByTestId(FeatureTestIds.RailItemRemove);
 
     public ILocator Markdown => Rail.GetByTestId(FeatureTestIds.RailGroupMarkdown);
 

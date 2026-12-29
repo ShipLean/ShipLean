@@ -37,6 +37,10 @@ public static class LocalHostRunner
                 await SeedAttachmentBlobs.PutAllAsync(app.Services.GetRequiredService<IBlobStore>());
             }
             await UseOwnBaseUrlAsync(app);
+            if (options.Data == LocalHostData.Fresh)
+            {
+                await LocalAgentConnection.AddToShipAsync(app);
+            }
         }
         catch
         {
