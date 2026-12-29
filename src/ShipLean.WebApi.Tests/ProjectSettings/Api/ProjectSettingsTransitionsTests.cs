@@ -49,9 +49,9 @@ public class ProjectSettingsTransitionsTests : ApiFixture
     private async Task<bool> IsValidAsync(ArrangedProject project)
     {
         await using var connection = await OpenDatabaseAsync();
-        var live = (await connection.QueryAsync<(Guid Id, string Type, string Name)>(
-            "SELECT id, type, name FROM state WHERE project_id = @id AND archived_at IS NULL", new { id = project.Id }))
-            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, true), s.Name, false)).ToList();
+        var live = (await connection.QueryAsync<(Guid Id, string Type, string Name, string Category)>(
+            "SELECT id, type, name, category FROM state WHERE project_id = @id AND archived_at IS NULL", new { id = project.Id }))
+            .Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, true), s.Name, false, Enum.Parse<StateCategory>(s.Category, true))).ToList();
         return TransitionStates.IsValid(await TransitionAsync(project), live);
     }
 
