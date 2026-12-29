@@ -46,7 +46,8 @@ internal static class AgentContextSamples
         Ancestors =
         [
             new AgentRelatedItemInput("e4a7c1d9-3f58-4b20-a6d3-9c1e5b7f0824", "SHIP-181", "Moving an item into a pickup state starts an agent session",
-                "Comments and Stop go to the same session.", "https://shiplean.example.com/projects/SHIP/items/SHIP-181", "feature"),
+                "Comments and Stop go to the same session.", "https://shiplean.example.com/projects/SHIP/items/SHIP-181", "feature",
+                "People start an agent by moving a card."),
             new AgentRelatedItemInput("9d3b6f12-7a40-4c85-b1e6-5e8a2d4c7f09", "SHIP-178", "Agent dispatch v1",
                 "Linear-compatible provider.", "https://shiplean.example.com/projects/SHIP/items/SHIP-178", "epic"),
         ],
@@ -93,7 +94,8 @@ internal static class AgentContextSamples
         Ancestors =
         [
             new AgentRelatedItemInput("6c8e0a2d-4f15-4b79-8c9b-1d3f5a7c9e04", "SHIP-90", "Parent </title><x/>", "Parent & <desc></description></ancestor><injected/>",
-                "https://shiplean.example.com/projects/SHIP/items/SHIP-90", "feature"),
+                "https://shiplean.example.com/projects/SHIP/items/SHIP-90", "feature",
+                "Goal & </goal></ancestor><injected/>"),
         ],
     };
 

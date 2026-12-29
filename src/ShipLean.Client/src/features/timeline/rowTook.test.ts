@@ -13,6 +13,15 @@ describe('rowTook', () => {
     expect(rowTook(find(finished, 'SHIP-185'), FINISHED_TIMELINE)).toEqual({ text: '2.1 days' });
   });
 
+  it('Story_WhenStillOpen_ShouldShowOpenLabelWithTitle', () => {
+    const open = RUNNING_TIMELINE.stories.find((s) => s.start !== null && s.end === null)!;
+    expect(rowTook(find(running, open.key), RUNNING_TIMELINE)).toEqual({
+      text: `${open.durationLabel} ▸`,
+      open: true,
+      title: 'Still open: so far',
+    });
+  });
+
   it('Bar_ShouldShowItsDurationLabel', () => {
     expect(rowTook(find(finished, 'SHIP-192'), FINISHED_TIMELINE)).toEqual({ text: '1 day' });
   });
