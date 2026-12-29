@@ -36,6 +36,21 @@ export function runTour(
   const steps = tour.steps.filter(isShown).map(driveStep);
   if (steps.length === 0) return null;
   const focused = document.activeElement;
+  // The press of Esc that closed the item modal is what let this tour start, and its keyup is still to come: driver.js
+  // may only close on a press that began while the tour was up.
+  let escapePressed = false;
+  const listening = new AbortController();
+  window.addEventListener(
+    'keydown',
+    ({ key, repeat }) => {
+      if (key === 'Escape' && !repeat) escapePressed = true;
+    },
+    { capture: true, signal: listening.signal },
+  );
+  const destroy = () => {
+    listening.abort();
+    instance.destroy();
+  };
   const instance: Driver = driver({
     steps,
     popoverClass: 'sl-tour',
@@ -56,15 +71,18 @@ export function runTour(
       popover.previousButton.dataset.testid = toursTestIds.tourPrev;
       popover.nextButton.dataset.testid =
         index === steps.length - 1 ? toursTestIds.tourDone : toursTestIds.tourNext;
+      // driver.js focuses the first button, the ×, once this hook returns; Enter should walk the tour on instead.
+      queueMicrotask(() => popover.nextButton.focus());
     },
     // Every way the user ends a tour comes through here. onDestroyed doesn't: driver.js skips it when the tour is
     // closed before its first transition has finished. destroy() itself never calls this.
-    onDestroyStarted: () => {
-      instance.destroy();
+    onDestroyStarted: (_element, _step, { reason }) => {
+      if (reason === 'escape' && !escapePressed) return;
+      destroy();
       if (focused instanceof HTMLElement && focused.isConnected) focused.focus();
       onClosed();
     },
   });
   instance.drive();
-  return () => instance.destroy();
+  return destroy;
 }

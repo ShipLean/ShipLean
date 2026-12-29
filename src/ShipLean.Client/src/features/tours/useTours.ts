@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MeDto } from '@shiplean/core/api/me';
 import { showToast } from '../../components/toastStore';
 import { useRouteQuery } from '../../pages/useRouteQuery';
@@ -17,16 +17,18 @@ import type { TourDefinition } from './types';
 let saving = Promise.resolve();
 
 function saveSeen(queryClient: QueryClient, tour: TourDefinition) {
+  // Nothing may escape: a rejected chain would save no later tour.
   saving = saving.then(async () => {
-    const seen = withSeen(queryClient.getQueryData<MeDto>(meKey)!.tours.seen, tour);
     try {
+      const current = queryClient.getQueryData<MeDto>(meKey);
+      if (!current) return;
+      const seen = withSeen(current.tours.seen, tour);
       await saveToursSeen(seen);
+      queryClient.setQueryData<MeDto>(meKey, (me) => me && { ...me, tours: { ...me.tours, seen } });
+      void queryClient.invalidateQueries({ queryKey: meKey });
     } catch {
       showToast("Could not save that you've seen this tour.", { tone: 'danger' });
-      return;
     }
-    queryClient.setQueryData<MeDto>(meKey, (me) => me && { ...me, tours: { ...me.tours, seen } });
-    void queryClient.invalidateQueries({ queryKey: meKey });
   });
 }
 
@@ -47,17 +49,28 @@ export function useTours(screen: RouteId, ready: boolean): void {
   // Bumped to look again: a replay was asked for, or a tour closed.
   const [turn, setTurn] = useState(0);
 
-  // Leaving the screen ends its tour and saves nothing.
+  // Takes the tour off the screen: nothing is saved, and replays queued behind it are dropped.
+  const abandon = useCallback(() => {
+    if (!stop.current) return;
+    stop.current();
+    stop.current = null;
+    replay.current = [];
+    setTourRunning(false);
+  }, []);
+
+  // Leaving the screen ends its tour.
   useEffect(
     () => () => {
+      abandon();
       replay.current = [];
-      if (!stop.current) return;
-      stop.current();
-      stop.current = null;
-      setTourRunning(false);
     },
-    [screen],
+    [screen, abandon],
   );
+
+  // So does an item modal opening over it, or the screen ceasing to be ready.
+  useEffect(() => {
+    if (!mayStart) abandon();
+  }, [mayStart, abandon]);
 
   useEffect(
     () =>
@@ -118,6 +131,8 @@ export function useTours(screen: RouteId, ready: boolean): void {
       },
       () => {
         if (dropped) return;
+        // The user asked for a replay, so says so; an automatic tour fails silently.
+        if (replaying) showToast('Could not start the tour. Try again.', { tone: 'danger' });
         replay.current = [];
         release();
         decide(null);
