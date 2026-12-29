@@ -1,3 +1,4 @@
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { useMe } from '../../../shell/useShellQueries';
 import { useProjectMembers } from '../../../workItem/workItemApi';
@@ -12,13 +13,14 @@ interface SprintRailProps {
   projectId: string;
   stories: SprintStory[];
   unparented: WorkItemDto[];
+  unit: EstimateUnit;
 }
 
-/** Beside the table: what is ready to pick up, who is on what, and the points by state category. */
-export function SprintRail({ projectId, stories, unparented }: SprintRailProps) {
+/** Beside the table: what is ready to pick up, who is on what, and, in a points project, the points by state category. */
+export function SprintRail({ projectId, stories, unparented, unit }: SprintRailProps) {
   const members = useProjectMembers(projectId).data ?? [];
   const meId = useMe().data?.id;
-  const summary = railSummary(stories, unparented);
+  const summary = railSummary(stories, unparented, unit);
   return (
     <aside
       data-testid={ids.rail}
@@ -26,7 +28,7 @@ export function SprintRail({ projectId, stories, unparented }: SprintRailProps) 
     >
       <ReadyToPickUp ready={summary.ready} />
       <InProgressNow members={members} meId={meId} activeByUser={summary.activeByUser} />
-      <PointsByState points={summary.points} />
+      {summary.points ? <PointsByState points={summary.points} /> : null}
     </aside>
   );
 }

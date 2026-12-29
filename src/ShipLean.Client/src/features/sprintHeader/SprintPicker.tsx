@@ -45,6 +45,8 @@ export function SprintPicker({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
+  // A token project has no Capacity tab, so picking from that page lands on the picked sprint's Backlog.
+  const keptTab = tab === 'capacity' && project.estimateUnit === 'tokens' ? 'backlog' : tab;
   const optionId = (sprintId: string) => `${listId}-${sprintId}`;
 
   function show() {
@@ -65,7 +67,7 @@ export function SprintPicker({
   function pick(picked: SprintDto) {
     close();
     if (picked.id !== sprint.id) {
-      void navigate(routePath(tabRoute[tab], { key: project.key, sprintId: picked.id }));
+      void navigate(routePath(tabRoute[keptTab], { key: project.key, sprintId: picked.id }));
     }
   }
 
@@ -104,7 +106,7 @@ export function SprintPicker({
           project={project}
           sprint={sprint}
           sprints={sprints}
-          tabLabel={tabLabel[tab]}
+          tabLabel={tabLabel[keptTab]}
           onPick={pick}
           onClose={close}
         />

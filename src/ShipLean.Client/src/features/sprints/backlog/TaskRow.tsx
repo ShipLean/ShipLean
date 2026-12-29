@@ -1,5 +1,6 @@
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { Avatar } from '../../../components/Avatar';
+import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { sprintsTestIds as ids } from '../testIds';
@@ -30,9 +31,17 @@ export function TaskRow({ task, changer }: { task: WorkItemDto; changer: StateCh
       <td className="px-3 py-1.5" />
       <td
         className="px-3 py-1.5 text-right text-ink-muted tabular-nums"
-        title="Task points are informational; sprint totals count stories and bugs"
+        title={
+          task.tokens != null
+            ? undefined
+            : 'Task points are informational; sprint totals count stories and bugs'
+        }
       >
-        {task.points ?? '—'}
+        {task.tokens != null ? (
+          <EstimateMark tokens={task.tokens} type={task.type.id} />
+        ) : (
+          (task.points ?? '—')
+        )}
       </td>
     </tr>
   );
@@ -41,7 +50,7 @@ export function TaskRow({ task, changer }: { task: WorkItemDto; changer: StateCh
 // The row whose States sheet is open takes the accent tint (design .row.hit).
 const OPEN_ROW = 'has-[[aria-haspopup=dialog][aria-expanded=true]]:bg-signal-soft';
 
-/** A task as two lines at touch, indented under its story: title, then key and state pill, the assignee on the right. No points. */
+/** A task as two lines at touch, indented under its story: title, then key and state pill, the assignee on the right. No points; a token project shows the estimate above the assignee. */
 export function TouchTaskRow({ task, changer }: { task: WorkItemDto; changer: StateChanger }) {
   const flash = changer.flashing === task.key;
   return (
@@ -49,7 +58,7 @@ export function TouchTaskRow({ task, changer }: { task: WorkItemDto; changer: St
       data-testid={ids.taskRow}
       data-key={task.key}
       data-flash={flash}
-      className={`grid min-h-[50px] grid-cols-[32px_minmax(0,1fr)_40px] items-start gap-x-1 border-b border-edge py-1.5 pr-2 pl-1 transition-colors duration-700 ${OPEN_ROW} ${flash ? 'bg-caution/15' : 'bg-sunken/40'}`}
+      className={`grid min-h-[50px] grid-cols-[32px_minmax(0,1fr)_minmax(40px,auto)] items-start gap-x-1 border-b border-edge py-1.5 pr-2 pl-1 transition-colors duration-700 ${OPEN_ROW} ${flash ? 'bg-caution/15' : 'bg-sunken/40'}`}
     >
       <span />
       <div className="grid min-w-0 gap-1 pl-3.5">
@@ -69,7 +78,12 @@ export function TouchTaskRow({ task, changer }: { task: WorkItemDto; changer: St
           <StatesSheet item={task} changer={changer} />
         </div>
       </div>
-      <div className="grid justify-items-end">
+      <div className="grid justify-items-end gap-1.5">
+        {task.tokens != null ? (
+          <span className="text-[length:var(--text-sm)] leading-snug">
+            <EstimateMark tokens={task.tokens} type={task.type.id} />
+          </span>
+        ) : null}
         {task.assignee ? (
           <Avatar {...task.assignee} />
         ) : (

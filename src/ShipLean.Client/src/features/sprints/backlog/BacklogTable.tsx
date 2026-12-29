@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import { conflictOf } from '@shiplean/core/api/workItems';
+import { columnLabel } from '../../../components/estimate/columnLabel';
 import { showToast } from '../../../components/toastStore';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { useProjectStates } from '../../workItem/workItemApi';
@@ -23,10 +25,17 @@ interface BacklogTableProps {
   sprintId: string;
   stories: SprintStory[];
   unparented: WorkItemDto[];
+  unit: EstimateUnit;
 }
 
 /** The sprint's stories and bugs, each with its tasks nested under it, then the tasks with no story. A row's state changes in place. */
-export function BacklogTable({ projectId, sprintId, stories, unparented }: BacklogTableProps) {
+export function BacklogTable({
+  projectId,
+  sprintId,
+  stories,
+  unparented,
+  unit,
+}: BacklogTableProps) {
   const [showTasks, setShowTasks] = useState(true);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
@@ -75,7 +84,8 @@ export function BacklogTable({ projectId, sprintId, stories, unparented }: Backl
         <div className="flex items-center gap-2 px-3 pt-3.5 pb-1.5 text-[length:var(--text-sm)] text-ink-muted">
           <b className="text-[length:var(--text-base)] font-semibold text-ink">Stories and bugs</b>
           <span data-testid={ids.listPoints}>
-            {stories.length} · {storyPoints(stories)} pts
+            {stories.length}
+            {unit === 'points' ? ` · ${storyPoints(stories)} pts` : null}
           </span>
           <button
             type="button"
@@ -146,7 +156,9 @@ export function BacklogTable({ projectId, sprintId, stories, unparented }: Backl
                   {heading}
                 </th>
               ))}
-              <th className="px-3 py-2 text-right font-semibold">Pts</th>
+              <th className="px-3 py-2 text-right font-semibold">
+                {columnLabel('points', 'Pts', unit)}
+              </th>
             </tr>
           </thead>
           <tbody>

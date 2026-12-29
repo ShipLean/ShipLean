@@ -100,3 +100,13 @@ test('railSummary sums story and bug points by category and leaves task points o
   );
   expect(summary.points).toEqual({ proposed: 0, inProgress: 7, resolved: 0, completed: 8 });
 });
+
+test('railSummary has no points by state in a project that estimates in tokens', () => {
+  const summary = railSummary(
+    [{ story: item('S1', 'story', 'proposed'), tasks: [] }],
+    [],
+    'tokens',
+  );
+  expect(summary.ready.map((r) => r.item.key)).toEqual(['S1']);
+  expect(summary.points).toBeNull();
+});
