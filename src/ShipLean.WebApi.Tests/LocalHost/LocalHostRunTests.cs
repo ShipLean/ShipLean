@@ -19,6 +19,10 @@ public class LocalHostRunTests
     // Seeded by db/seed/0010_attachments.sql.
     private const string SeededAttachmentId = "00000005-0000-4000-8003-000000000901";
 
+    // SHIP and its story SHIP-141, from db/seed.
+    private const string ShipProjectId = "00000002-0000-4000-8000-000000000001";
+    private const string SeededOpenStoryId = "00000005-0000-4000-8001-000000000141";
+
     private readonly string _database = "shiplean_lh_" + Guid.NewGuid().ToString("N")[..8];
     private string _bundleFolder = "";
 
@@ -110,6 +114,21 @@ public class LocalHostRunTests
         var text = await client.GetStringAsync($"/api/attachments/{SeededAttachmentId}/content");
 
         text.ShouldBe(SeedAttachmentBlobs.Contents["seed/attachments/wallet-scope.txt"]);
+    }
+
+    [Test]
+    public async Task Start_WhenDataIsFresh_ShouldGiveShipALiveAgentConnection()
+    {
+        await using var host = await StartAsync(new StringWriter(), withBundle: true);
+        using var client = await SignedInAsync(host);
+
+        using var panel = JsonDocument.Parse(await client.GetStringAsync($"/api/work-items/{SeededOpenStoryId}/agent-sessions"));
+        using var demo = JsonDocument.Parse(await client.GetStringAsync($"/api/projects/{ShipProjectId}/demo-settings"));
+        using var settings = JsonDocument.Parse(await client.GetStringAsync($"/api/projects/{ShipProjectId}/settings"));
+
+        panel.RootElement.GetProperty("availability").GetProperty("canStart").GetBoolean().ShouldBeTrue(panel.RootElement.GetRawText());
+        demo.RootElement.GetProperty("agentCheck").GetProperty("ready").GetBoolean().ShouldBeTrue(demo.RootElement.GetRawText());
+        settings.RootElement.GetProperty("general").GetProperty("agentConnectionId").GetGuid().ShouldNotBe(Guid.Empty);
     }
 
     [Test]

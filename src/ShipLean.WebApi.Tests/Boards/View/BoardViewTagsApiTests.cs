@@ -21,7 +21,7 @@ public class BoardViewTagsApiTests : ApiFixture
         var board = await Api.BoardAsync(Stories);
 
         board.Tags.Select(t => (t.Name, t.Count)).ShouldBe(SeedTags);
-        board.UntaggedCount.ShouldBe(31);
+        board.UntaggedCount.ShouldBe(37);
     }
 
     [Test]
@@ -31,7 +31,7 @@ public class BoardViewTagsApiTests : ApiFixture
 
         filtered.Cards().Select(c => c.Key).ShouldBe(["SHIP-129"]);
         filtered.Tags.Select(t => (t.Name, t.Count)).ShouldBe(SeedTags);
-        filtered.UntaggedCount.ShouldBe(31);
+        filtered.UntaggedCount.ShouldBe(37);
     }
 
     [Test]
