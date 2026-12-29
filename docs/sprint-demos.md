@@ -237,6 +237,20 @@ A video that isn't a sprint demo, such as research findings or a walkthrough, go
 
 Like the demo's forward, this has run against the fake and the stub only, not Google.
 
+### Changing who can watch a video
+
+A project admin's agent can make a published video public, unlisted or private with the MCP tool `set_video_visibility` ([mcp.md](mcp.md)). It reaches only videos ShipLean published from the named work item: `publish_video` videos and sprint demos, by the demo's own item, a demo video that a remade demo replaced included.
+
+- It previews first and changes nothing. The preview gives the title, the link, the visibility on record, the new one and who could then watch.
+- Making a video private is the step that can be undone.
+- A private demo no longer plays from YouTube on the Demo tab: the file ShipLean kept plays instead.
+- If the video is scheduled in YouTube Studio, the schedule is removed.
+- ShipLean records the visibility YouTube gives back, which can differ from the one asked for. Asking for the one already on record is allowed, because someone may have changed it in YouTube Studio.
+- If YouTube fails, nothing is recorded. YouTube may have made the change anyway, so run it again to make sure.
+- The video must be on the channel that is connected now.
+
+This has run against the fake and the stub only, not Google.
+
 ### Disconnecting
 
 **Disconnect** revokes the token at Google first, then always archives the channel and clears the token. If Google doesn't confirm the revocation, the channel is still disconnected, because ShipLean would have no token to try again with, and the panel tells the person to remove ShipLean's access in their Google account. Already published videos stay on YouTube.

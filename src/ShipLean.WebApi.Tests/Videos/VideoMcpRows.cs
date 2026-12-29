@@ -10,5 +10,6 @@ public sealed class VideoMcpRows : IMcpSweepRows
     public IEnumerable<McpSweepRow> Rows =>
     [
         new("publish_video", McpScopes.Plan, ProjectRole.Member, """{"key":"PART-1","title":"Sweep"}""", ReadOnly: true),
+        new("set_video_visibility", McpScopes.Plan, ProjectRole.Admin, """{"key":"PART-1","visibility":"private"}""", ReadOnly: true),
     ];
 }
