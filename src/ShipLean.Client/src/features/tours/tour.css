@@ -1,0 +1,121 @@
+/* Guided tours in the app's own panels and buttons (design/README.md). Every colour, size and shadow is a token, so
+   light, dark and both densities follow. Two classes beat driver.css's one, whichever stylesheet loads first. */
+.driver-popover.sl-tour {
+  max-width: 320px;
+  padding: var(--space-4);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-dialog);
+  font-family: var(--font-sans);
+  line-height: var(--leading);
+}
+
+.driver-popover.sl-tour .driver-popover-title {
+  padding-right: var(--space-5);
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading);
+}
+
+.driver-popover.sl-tour .driver-popover-description {
+  font-family: inherit;
+  font-size: var(--text-base);
+  line-height: var(--leading);
+}
+
+.driver-popover.sl-tour .driver-popover-footer {
+  gap: var(--space-3);
+}
+
+.driver-popover.sl-tour .driver-popover-progress-text {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.driver-popover.sl-tour .driver-popover-navigation-btns button + button {
+  margin-left: var(--space-2);
+}
+
+/* Secondary button (.btn). */
+.driver-popover.sl-tour .driver-popover-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-shadow: none;
+}
+
+.driver-popover.sl-tour .driver-popover-footer-btn:hover {
+  background-color: var(--color-surface-2);
+}
+
+/* Primary button (.btn-signal). */
+.driver-popover.sl-tour .driver-popover-footer-btn.driver-popover-next-btn {
+  background-color: var(--color-accent);
+  color: var(--color-accent-fg);
+  border-color: var(--color-accent);
+}
+
+.driver-popover.sl-tour .driver-popover-footer-btn.driver-popover-next-btn:hover {
+  background-color: color-mix(in srgb, var(--color-accent) 85%, transparent);
+}
+
+.driver-popover.sl-tour .driver-popover-footer-btn.driver-popover-btn-disabled {
+  opacity: 0.5;
+}
+
+.driver-popover.sl-tour .driver-popover-close-btn {
+  top: var(--space-2);
+  right: var(--space-2);
+  width: var(--control-height);
+  height: var(--control-height);
+  color: var(--color-muted);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-lg);
+}
+
+.driver-popover.sl-tour .driver-popover-close-btn:hover {
+  background-color: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.driver-popover.sl-tour button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* The arrow takes the panel's colour on the one side that shows. */
+.driver-popover.sl-tour .driver-popover-arrow-side-left {
+  border-left-color: var(--color-surface);
+}
+
+.driver-popover.sl-tour .driver-popover-arrow-side-right {
+  border-right-color: var(--color-surface);
+}
+
+.driver-popover.sl-tour .driver-popover-arrow-side-top {
+  border-top-color: var(--color-surface);
+}
+
+.driver-popover.sl-tour .driver-popover-arrow-side-bottom {
+  border-bottom-color: var(--color-surface);
+}
+
+@media (max-width: 900px) {
+  .driver-popover.sl-tour .driver-popover-footer-btn,
+  .driver-popover.sl-tour .driver-popover-close-btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
