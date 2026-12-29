@@ -186,6 +186,76 @@ public class CapturePlanTokenTests : McpFixture
         _actuals.AskedFor.ShouldBe(SeedIds.Projects.Ship);
     }
 
+    private static JsonObject Pointed(string feature, double points)
+        => Plan(feature, Story("Only", "1", Sized("Pointed", "mid", t => Set(t, ("context_k", 60), ("points", points)))));
+
+    [TestCase(-1)]
+    [TestCase(10_000)]
+    public async Task Capture_WhenProjectInTokensAndPointsOutOfRange_ShouldOnlyWarn(double points)
+    {
+        await UseAsync("tokens");
+
+        var (preview, _, tasks) = await CaptureAsync(Pointed("Stray points", points));
+
+        Warnings(preview).ShouldBe([("stories[0].tasks[0].points", "This project estimates in tokens, so points are left out.")]);
+        (await StoredAsync(tasks)).Single().Points.ShouldBeNull();
+    }
+
+    [TestCase(-1)]
+    [TestCase(10_000)]
+    public async Task Preview_WhenProjectInPointsAndPointsOutOfRange_ShouldRefuse(double points)
+    {
+        await UseAsync("points");
+
+        var reply = await PreviewAsync(Pointed("Bad points", points));
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        reply.Structured().GetProperty("error").GetProperty("field").GetString().ShouldBe("stories[0].tasks[0].points");
+    }
+
+    [TestCase("tokens")]
+    [TestCase("points")]
+    public async Task PlanStatus_WhenPlanWasCapturedInTokens_ShouldReadTheEstimate(string unitWhenRead)
+    {
+        await UseAsync("tokens");
+        var title = $"Read back in {unitWhenRead}";
+        await CaptureAsync(Sizes(title));
+        await UseAsync(unitWhenRead);
+        await using var connection = await OpenDatabaseAsync();
+        var feature = await connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE title = @title", new { title });
+
+        var status = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "plan_status", new JsonObject { ["item"] = feature }.ToJsonString());
+
+        status.IsToolError().ShouldBeFalse(status.Body);
+        status.Structured().GetProperty("waves").EnumerateArray().SelectMany(wave => wave.GetProperty("stories").EnumerateArray())
+            .SelectMany(story => story.GetProperty("tasks").EnumerateArray()).Select(task => task.GetProperty("context_k").GetInt32())
+            .ShouldBe([60, 45, 120]);
+    }
+
+    [Test]
+    public async Task Capture_WhenProjectInPointsAndEstimateIsBetweenThousands_ShouldRoundTheTag()
+    {
+        await UseAsync("points");
+
+        var (_, _, tasks) = await CaptureAsync(Plan("Rounded", Story("Only", "1",
+            Sized("Down", "mid", t => t["estimate"] = "1499"),
+            Sized("Up", "mid", t => t["estimate"] = "1500"))));
+
+        (await StoredAsync(tasks)).Select(s => s.Tags.Single(tag => tag.StartsWith("ctx:", StringComparison.Ordinal)))
+            .ShouldBe(["ctx:1k", "ctx:2k"]);
+    }
+
+    [Test]
+    public async Task Preview_WhenBudgetReadsLikeTheMedian_ShouldWriteItInFull()
+    {
+        await UseAsync("points");
+        _actuals.Medians = new Dictionary<string, RoleMedian> { ["mid"] = new(128, 12) };
+
+        var preview = (await PreviewAsync(Plan("Close", Story("Only", "1", Sized("Just under", "mid", t => t["estimate"] = "127900"))))).Structured();
+
+        Warnings(preview).Select(w => w.Message).ShouldContain("Finished mid tasks in SHIP used a median of 128k; this task is budgeted at 127,900.");
+    }
+
     [Test]
     public async Task Brief_WhenEstimateSet_ShouldNameTheBudget()
     {

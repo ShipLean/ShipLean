@@ -19,7 +19,7 @@ public sealed record CapturePlanTask
     [JsonPropertyName("context_k"), Description("The context the task should fit in, in thousands of tokens.")]
     public int? ContextK { get; init; }
 
-    [JsonPropertyName("estimate"), Description("The same size written in tokens, such as 60k. Send this or context_k.")]
+    [JsonPropertyName("estimate"), Description("The same size written in tokens, as text such as \"60k\", not a number. Send this or context_k.")]
     public string? Estimate { get; init; }
 
     // The size in tokens, from whichever was sent; null when neither was. The shape rules refuse two that differ.

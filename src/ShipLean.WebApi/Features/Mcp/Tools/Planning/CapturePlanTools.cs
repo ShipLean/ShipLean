@@ -96,17 +96,17 @@ internal sealed class CapturePlanTools(
 
         var target = await targets.ResolveAsync(feature, resolved.Id, cancellationToken);
         var findings = rules.Check(input);
+        if (await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens)
+        {
+            // Points are left out in a token project, so nothing about their value matters, not even an error.
+            findings = [.. findings.Where(f => !f.Field.EndsWith(".points", StringComparison.Ordinal)), .. PointsLeftOut(input)];
+        }
         ThrowOnErrors(findings);
         findings = [.. findings, .. await codeChecks.CheckAsync(input, target, cancellationToken)];
         ThrowOnErrors(findings);
 
         var sorted = CapturePlanMapper.Sort(input);
         var previewStories = sorted.Select(s => new PlanPreviewStory(s.Story.Title!, s.Wave.Text, s.Story.Lane, s.Story.Tasks?.Count ?? 0, Total(s.Story.Tasks ?? []))).ToList();
-        if (await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens)
-        {
-            // Points are left out in a token project, so nothing about their value matters.
-            findings = [.. findings.Where(f => !f.Field.EndsWith(".points", StringComparison.Ordinal)), .. PointsLeftOut(input)];
-        }
         findings = [.. findings, .. BelowMedians(input, resolved.Key, await actuals.MediansAsync(resolved.Id, cancellationToken))];
         var preview = new CapturePlanPreview(
             resolved.Key, openUrl, false, target?.Key ?? feature.Title ?? "", previewStories,
@@ -139,7 +139,7 @@ internal sealed class CapturePlanTools(
                 && task.SizeTokens() is { } size && size < median.MedianK * 1000L)
             {
                 yield return new PlanFinding(PlanFindingSeverity.Warning, $"{path}.context_k",
-                    $"Finished {model.Trim()} tasks in {projectKey} used a median of {TokenFormat.Format(median.MedianK * 1000L)}; this task is budgeted at {TokenFormat.Format(size)}.");
+                    $"Finished {model.Trim()} tasks in {projectKey} used a median of {TokenFormat.Format(median.MedianK * 1000L)}; this task is budgeted at {PlanShapeRules.Written(size, median.MedianK * 1000L)}.");
             }
         }
     }

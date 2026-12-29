@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using ShipLean.Application.Markdown;
@@ -198,7 +199,8 @@ public sealed partial class PlanShapeRules : IPlanShapeRules
 
         var field = task.ContextK is null && estimate is not null ? $"{path}.estimate" : $"{path}.context_k";
         var size = task.SizeTokens();
-        var written = task.ContextK is { } contextK ? $"{contextK}k" : TokenFormat.Format(size ?? 0);
+        var limit = size > ContextErrorOverK * 1000L ? ContextErrorOverK * 1000L : ContextWarningOverK * 1000L;
+        var written = task.ContextK is { } contextK ? $"{contextK}k" : Written(size ?? 0, limit);
         switch (size)
         {
             case null:
@@ -215,6 +217,10 @@ public sealed partial class PlanShapeRules : IPlanShapeRules
                 break;
         }
     }
+
+    // A size compared with another one. When both round to the same label ("100k is over 100k"), the size is written in full.
+    public static string Written(long size, long comparedWith)
+        => TokenFormat.Format(size) is var label && label == TokenFormat.Format(comparedWith) ? size.ToString("N0", CultureInfo.InvariantCulture) : label;
 
     // A wave without lanes is one story; lane names are unique within a wave.
     private static void CheckWaves(IReadOnlyList<CapturePlanStory> stories, List<PlanFinding> findings)
