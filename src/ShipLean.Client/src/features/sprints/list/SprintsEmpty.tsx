@@ -3,7 +3,7 @@ import { NewSprintRail } from '../newSprint/NewSprintRail';
 import { sprintsTestIds as ids } from '../testIds';
 
 /** A project with no sprints at 900px and below (SHIP-1807 P7): one panel saying what a sprint is, with + New sprint. */
-export function SprintsEmpty({ projectId }: { projectId: string }) {
+export function SprintsEmpty({ projectId, tokens }: { projectId: string; tokens: boolean }) {
   const [creating, setCreating] = useState(false);
   return (
     <section
@@ -12,8 +12,9 @@ export function SprintsEmpty({ projectId }: { projectId: string }) {
     >
       <h2 className="m-0 text-[length:var(--text-md)] font-semibold">No sprints yet</h2>
       <p className="m-0 text-ink-muted">
-        A sprint is a timebox the team commits points to. Create the first one; velocity shows here
-        once three have ended.
+        {tokens
+          ? 'A sprint is a timebox the team commits work to. Create the first one.'
+          : 'A sprint is a timebox the team commits points to. Create the first one; velocity shows here once three have ended.'}
       </p>
       <button
         type="button"

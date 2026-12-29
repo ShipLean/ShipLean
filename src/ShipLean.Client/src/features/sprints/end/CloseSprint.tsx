@@ -77,7 +77,8 @@ function CloseSprintDialog({
   onDone: () => void;
 }) {
   const sprintId = rollover.sprint.id;
-  const metrics = useSprintMetrics(project.id, sprintId);
+  // A token sprint has no committed or completed points for the dialog to show.
+  const metrics = useSprintMetrics(project.id, sprintId, project.estimateUnit !== 'tokens');
   const [choices, setChoices] = useState<Choices | null>(null);
   const [error, setError] = useState<string | null>(null);
   const apply = useApplyRollover(project.id, sprintId, onDone);

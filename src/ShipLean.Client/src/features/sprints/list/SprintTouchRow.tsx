@@ -15,22 +15,26 @@ const STATUS_LABEL: Record<SprintDto['status'], string> = {
   future: 'Future',
 };
 
+/** What a row takes: `tokens` says the project estimates in tokens, so it has no points or capacity to show. */
+export type ListRowProps = SprintRowProps & { tokens: boolean };
+
 const PAST_FOOTNOTE =
   'Ended. Its committed and completed points come from the history at its end date.';
 
 /**
  * A sprint at 900px and below (SHIP-1807 P4): name and dates over the goal (two lines at most), then Capacity, Committed
  * and Completed with their labels, then any capacity notes (P8). The whole row opens the sprint's Backlog; ⋯ opens its
- * sheet (P6).
+ * sheet (P6). In a token project there are no figures and no Capacity.
  */
 export function SprintTouchRow({
   projectKey,
   sprint,
   figures,
   velocity,
+  tokens,
   onEdit,
   onCloseSprint,
-}: SprintRowProps) {
+}: ListRowProps) {
   const navigate = useNavigate();
   // The ⋯ button lives in the shared MoreButton, so focus goes back to it through its wrapper when Edit sprint closes.
   const more = useRef<HTMLSpanElement>(null);
@@ -67,15 +71,19 @@ export function SprintTouchRow({
       committed === null ? undefined : `${committed} pts`,
     ),
     open('taskboard', 'Taskboard', 'taskboard', routePath('taskboard', params)),
-    open(
-      'capacity',
-      'Capacity',
-      'capacity',
-      routePath('capacity', params),
-      capacity !== undefined && capacity.members.length > 0
-        ? `${capacity.teamTotal} pts`
-        : undefined,
-    ),
+    ...(tokens
+      ? []
+      : [
+          open(
+            'capacity',
+            'Capacity',
+            'capacity',
+            routePath('capacity', params),
+            capacity !== undefined && capacity.members.length > 0
+              ? `${capacity.teamTotal} pts`
+              : undefined,
+          ),
+        ]),
     ...(sprint.status === 'future'
       ? []
       : [
@@ -125,7 +133,7 @@ export function SprintTouchRow({
           <MoreButton
             label={sprint.name}
             subtitle={`${sprint.datesLabel} · ${STATUS_LABEL[sprint.status]}`}
-            footer={sprint.status === 'past' ? PAST_FOOTNOTE : undefined}
+            footer={sprint.status === 'past' && !tokens ? PAST_FOOTNOTE : undefined}
             actions={actions}
           />
         </span>
@@ -133,32 +141,34 @@ export function SprintTouchRow({
       <p data-testid={ids.rowGoal} className="m-0 line-clamp-2 pr-2">
         {sprint.goal === '' ? <i className="text-ink-muted">No goal yet</i> : sprint.goal}
       </p>
-      <div className="flex flex-wrap gap-x-4 pr-2 text-[length:var(--text-sm)] text-ink-muted tabular-nums">
-        <Figure label="Capacity" testId={ids.rowCapacity}>
-          {capacity === undefined ? (
-            '—'
-          ) : capacity.members.length > 0 ? (
-            <b className="text-ink">{capacity.teamTotal}</b>
-          ) : velocity === undefined ? (
-            'velocity'
-          ) : (
-            `${velocity} · velocity`
-          )}
-        </Figure>
-        <Figure label="Committed" testId={ids.rowCommitted}>
-          {committed === null ? '—' : <b className="text-ink">{committed}</b>}
-        </Figure>
-        <Figure label="Completed" testId={ids.rowCompleted}>
-          {completed === null ? (
-            '—'
-          ) : (
-            <>
-              <b className="text-ink">{completed}</b>
-              {sprint.status === 'current' ? ' so far' : null}
-            </>
-          )}
-        </Figure>
-      </div>
+      {tokens ? null : (
+        <div className="flex flex-wrap gap-x-4 pr-2 text-[length:var(--text-sm)] text-ink-muted tabular-nums">
+          <Figure label="Capacity" testId={ids.rowCapacity}>
+            {capacity === undefined ? (
+              '—'
+            ) : capacity.members.length > 0 ? (
+              <b className="text-ink">{capacity.teamTotal}</b>
+            ) : velocity === undefined ? (
+              'velocity'
+            ) : (
+              `${velocity} · velocity`
+            )}
+          </Figure>
+          <Figure label="Committed" testId={ids.rowCommitted}>
+            {committed === null ? '—' : <b className="text-ink">{committed}</b>}
+          </Figure>
+          <Figure label="Completed" testId={ids.rowCompleted}>
+            {completed === null ? (
+              '—'
+            ) : (
+              <>
+                <b className="text-ink">{completed}</b>
+                {sprint.status === 'current' ? ' so far' : null}
+              </>
+            )}
+          </Figure>
+        </div>
+      )}
       {notes.length === 0 ? null : (
         <p
           data-testid={ids.rowNotes}

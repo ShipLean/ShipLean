@@ -252,10 +252,11 @@ export function useSprintBacklogRealtime(projectId: string) {
   }, [projectId, queryClient]);
 }
 
-export function useSprintMetrics(projectId: string, sprintId: string) {
+export function useSprintMetrics(projectId: string, sprintId: string, enabled = true) {
   return useQuery({
     queryKey: sprintMetricsKey(projectId, sprintId),
     queryFn: () => fetchSprintMetrics(sprintId),
+    enabled,
   });
 }
 

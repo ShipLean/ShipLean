@@ -2,6 +2,7 @@ import type { RolloverItemDto } from '@shiplean/core/api/sprints';
 import type { SprintRef } from '@shiplean/core/api/refs';
 import { Avatar } from '../../../components/Avatar';
 import { Chip } from '../../../components/Chip';
+import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { StateDot } from '../../../components/StateDot';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { useTouchShell } from '../../../touch/useTouchShell';
@@ -35,7 +36,7 @@ export function DestinationOptions({
 
 /**
  * One unfinished story or bug: what it is, where it stands, and a menu for where it goes. At 900px and below it is a
- * card (SHIP-724 D9 design): the type and the whole title, then key · points · tasks open, then a full-width select.
+ * card (SHIP-724 D9 design): the type and the whole title, then key · points or estimate · tasks open, then a full-width select.
  */
 export function UnfinishedRow({
   item,
@@ -69,7 +70,11 @@ export function UnfinishedRow({
         </span>
         <span className="col-start-2 flex flex-wrap gap-x-3 text-[length:var(--text-sm)] text-ink-muted">
           <span>{item.key}</span>
-          <span>{`${item.points ?? 0} pts`}</span>
+          {item.tokens != null ? (
+            <EstimateMark tokens={item.tokens} type={item.type} />
+          ) : (
+            <span>{`${item.points ?? 0} pts`}</span>
+          )}
           <span>{`${item.openTasks} of ${item.totalTasks} tasks open`}</span>
         </span>
         <div className="col-start-2 mt-1">{select('field w-full touch:h-10')}</div>
@@ -92,7 +97,13 @@ export function UnfinishedRow({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StateDot category={item.state.category} name={item.state.name} />
-          <Chip>{`${item.points ?? 0} pts`}</Chip>
+          {item.tokens != null ? (
+            <span className="text-[length:var(--text-sm)]">
+              <EstimateMark tokens={item.tokens} type={item.type} />
+            </span>
+          ) : (
+            <Chip>{`${item.points ?? 0} pts`}</Chip>
+          )}
           <Chip>{`${item.openTasks} of ${item.totalTasks} tasks open`}</Chip>
           {item.assignee ? <Avatar {...item.assignee} /> : null}
         </div>
