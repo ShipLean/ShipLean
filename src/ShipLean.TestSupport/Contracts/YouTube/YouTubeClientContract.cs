@@ -13,7 +13,7 @@ public abstract class YouTubeClientContract
 
     protected abstract IYouTubeClient Create();
 
-    // The channel gives every later upload this visibility, whatever the upload chose.
+    // The channel gives every later upload and visibility change this visibility, whatever was chosen.
     protected abstract void ForceVisibility(IYouTubeClient client, YouTubeVisibility visibility);
 
     // Every later upload fails with a Quota failure.
@@ -59,6 +59,49 @@ public abstract class YouTubeClientContract
 
         var read = await Should.ThrowAsync<YouTubeFailureException>(() => client.ReadPrivacyAsync("token", id, CancellationToken.None));
         read.Kind.ShouldBe(YouTubeFailureKind.Rejected);
+    }
+
+    [Test]
+    public async Task SetPrivacy_ShouldChangeItAndReturnWhatYouTubeSays()
+    {
+        var client = Create();
+        var id = await UploadAsync(client, YouTubeVisibility.Unlisted);
+
+        var given = await client.SetPrivacyAsync("token", id, YouTubeVisibility.Private, CancellationToken.None);
+
+        given.ShouldBe(YouTubeVisibility.Private);
+        (await client.ReadPrivacyAsync("token", id, CancellationToken.None)).ShouldBe(YouTubeVisibility.Private);
+    }
+
+    [Test]
+    public async Task SetPrivacy_WhenVisibilityForced_ShouldReturnWhatTheChannelGave()
+    {
+        var client = Create();
+        var id = await UploadAsync(client, YouTubeVisibility.Unlisted);
+        ForceVisibility(client, YouTubeVisibility.Private);
+
+        var given = await client.SetPrivacyAsync("token", id, YouTubeVisibility.Public, CancellationToken.None);
+
+        given.ShouldBe(YouTubeVisibility.Private);
+    }
+
+    [Test]
+    public async Task SetPrivacy_WhenNoSuchVideo_ShouldBeMissing()
+    {
+        var failure = await Should.ThrowAsync<YouTubeFailureException>(
+            () => Create().SetPrivacyAsync("token", "no-such-video", YouTubeVisibility.Private, CancellationToken.None));
+
+        failure.Kind.ShouldBe(YouTubeFailureKind.Missing);
+        failure.Message.ShouldBe("YouTube no longer has this video.");
+    }
+
+    [Test]
+    public async Task Delete_WhenNoSuchVideo_ShouldBeMissing()
+    {
+        var failure = await Should.ThrowAsync<YouTubeFailureException>(() => Create().DeleteAsync("token", "no-such-video", CancellationToken.None));
+
+        failure.Kind.ShouldBe(YouTubeFailureKind.Missing);
+        failure.Message.ShouldBe("YouTube no longer has this video.");
     }
 
     [Test]

@@ -16,6 +16,7 @@ public class DemoFixturesObeyContractTests
     [TestCase("sprint-demo-youtube-unlisted.json")]
     [TestCase("sprint-demo-youtube-private.json")]
     [TestCase("sprint-demo-youtube-failed.json")]
+    [TestCase("sprint-demo-youtube-deleted.json")]
     public void Ready_WhenFixtureIsReady_ShouldHaveAVideoAndAScript(string file)
     {
         var dto = Read(file);
@@ -75,6 +76,21 @@ public class DemoFixturesObeyContractTests
         dto["youTube"]!["state"]!.GetValue<string>().ShouldBe("failed");
         Has(dto["youTube"]!, "failureMessage").ShouldBeTrue();
         dto["actions"]!["canRetryYouTube"]!.GetValue<bool>().ShouldBeTrue();
+    }
+
+    [Test]
+    public void YouTube_WhenDeleted_ShouldCarryTheLabelAndNoLinks()
+    {
+        var dto = Read("sprint-demo-youtube-deleted.json");
+        var youTube = dto["youTube"]!;
+
+        youTube["state"]!.GetValue<string>().ShouldBe("deleted");
+        youTube["deletedLabel"]!.GetValue<string>().ShouldBe("29 Dec at 13:05 by Alexandria Montgomery-Fitzgerald");
+        Has(youTube, "watchUrl").ShouldBeFalse();
+        Has(youTube, "embedUrl").ShouldBeFalse();
+        Has(youTube, "privacy").ShouldBeFalse();
+        Has(youTube, "failureMessage").ShouldBeFalse();
+        dto["actions"]!["canRetryYouTube"]!.GetValue<bool>().ShouldBeFalse();
     }
 
     [Test]

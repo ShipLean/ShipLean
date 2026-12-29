@@ -616,3 +616,32 @@ test('WorkItemForm_WhenStory_ShouldPlaceSectionFirst', async ({ mount, page }) =
   );
   expect(first).toBe(true);
 });
+
+test('FieldsStrip_WhenEpic_ShouldOpenTheFeaturesBoardFilteredToItAndReportIt', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, { ...story, type: { id: 'epic', name: 'Epic' }, sprint: null });
+  const reported: unknown[] = [];
+  await page.route('**/api/projects/p1/usage/board-opened-from-item', (r) => {
+    reported.push(r.request().postDataJSON());
+    return r.fulfill({ status: 204 });
+  });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+
+  const link = screen.getByTestId(ids.featuresBoardLink);
+  await expect(link).toHaveText('Open on board');
+  await link.click();
+
+  await expect(screen.getByTestId(harness.location)).toHaveText('/p/SHIP/boards/features');
+  await expect(screen.getByTestId(harness.search)).toHaveText('?epic=w141');
+  await expect.poll(() => reported).toEqual([{ from: 'epicFields' }]);
+});
+
+test('FieldsStrip_WhenNotAnEpic_ShouldHaveNoFeaturesBoardLink', async ({ mount, page }) => {
+  await stubApi(page, story);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+
+  await expect(screen.getByTestId(ids.points)).toBeVisible();
+  await expect(screen.getByTestId(ids.featuresBoardLink)).toHaveCount(0);
+});

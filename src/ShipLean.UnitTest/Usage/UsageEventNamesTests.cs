@@ -62,6 +62,14 @@ public class UsageEventNamesTests
             .ShouldBe(("automation.finished", "automation_outcome", "chain_depth"));
     }
 
+    // SHIP-2932's events (C5), pinned so the two tools and the docs' event table agree on the wire names.
+    [Test]
+    public void VideoRemovalNames_ShouldBePinned()
+    {
+        (UsageEventNames.ItemVideoDeleteCalled, UsageEventNames.ItemVideoVisibilityCalled, UsageEventNames.ItemVideoYouTubeDeleted, UsageEventNames.ItemVideoYouTubeVisibilityChanged)
+            .ShouldBe(("item_video.delete_called", "item_video.visibility_called", "item_video.youtube_deleted", "item_video.youtube_visibility_changed"));
+    }
+
     [Test]
     public void ScreenIds_WhenChecked_ShouldHoldTheClientRoutes()
     {

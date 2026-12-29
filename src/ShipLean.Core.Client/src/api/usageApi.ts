@@ -149,3 +149,14 @@ export function postDescriptionTicketOpened(projectId: string): Promise<void> {
     {},
   );
 }
+
+/** Where a board was opened from on an item page: an Epic's fields strip, a Feature's, or a Feature's Stories and bugs heading. */
+export type BoardLinkOrigin = 'epicFields' | 'featureFields' | 'featureStories';
+
+/** POST api/projects/{id}/usage/board-opened-from-item: a link from an Epic or Feature page to its board was clicked. The server answers 204. */
+export function postBoardOpenedFromItem(projectId: string, from: BoardLinkOrigin): Promise<void> {
+  return api.post<void>(
+    `/api/projects/${encodeURIComponent(projectId)}/usage/board-opened-from-item`,
+    { from },
+  );
+}

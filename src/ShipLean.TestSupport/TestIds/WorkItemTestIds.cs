@@ -32,6 +32,7 @@ public static class WorkItemTestIds
     public const string ParentOption = "work-item-parent-option";
     public const string Tags = "work-item-tags";
     public const string TagInput = "work-item-tag-input";
+    public const string FeaturesBoardLink = "work-item-features-board-link";
     public const string Menu = "work-item-menu";
     public const string ReproBlock = "work-item-repro-block";
     public const string Description = "work-item-description";
@@ -123,6 +124,7 @@ public static class WorkItemTestIds
     public const string AttachmentYoutubeLink = "work-item-attachment-youtube-link";
     public const string AttachmentYoutubeRetry = "work-item-attachment-youtube-retry";
     public const string AttachmentYoutubeWarning = "work-item-attachment-youtube-warning";
+    public const string AttachmentYoutubeFailure = "work-item-attachment-youtube-failure";
     public const string AttachmentFile = "work-item-attachment-file";
     public const string AttachmentUpload = "work-item-attachment-upload";
     public const string AttachmentError = "work-item-attachment-error";
