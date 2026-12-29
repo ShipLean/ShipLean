@@ -59,10 +59,12 @@ public class AutomationLockJourneyTests : SeededAcceptanceTest
         var toms = new BoardMoves(_tom.Page);
         await toms.DropOnCellAsync(Toms.Card(bug.Key), Cell(Toms, bug.Key, BoardMoves.InReviewColumn));
 
-        // Tom also has the toast that says Joel moved it.
-        var toast = toms.Toasts.Filter(new() { HasText = $"{bug.Key} stays in" });
-        await Expect(toast).ToContainTextAsync($"{bug.Key} stays in Active: Lock relay has been working on it since");
-        await Expect(toast.GetByTestId(ComponentTestIds.ToastAction)).ToBeVisibleAsync();
+        // Tom also has the toast that says Joel moved it. One wait for the text and the link together: the toast goes away by itself.
+        await Expect(toms.Toasts.Filter(new()
+        {
+            HasText = $"{bug.Key} stays in Active: Lock relay has been working on it since",
+            Has = _tom.Page.GetByTestId(ComponentTestIds.ToastAction),
+        })).ToHaveCountAsync(1);
         await Expect(CardIn(Toms, bug.Key, BoardMoves.InProgressColumn)).ToHaveCountAsync(1);
         (await _journey.StateOfAsync(bug.Id)).ShouldBe("Active");
     }

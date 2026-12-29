@@ -42,7 +42,9 @@ public class AutomationChainJourneyTests : SeededAcceptanceTest
         await Expect(chip).ToHaveCountAsync(0);
         (await journey.SessionCountAsync(bug.Id)).ShouldBe(3);
         await new WorkItemScreen(Page).OpenAsync("SHIP", bug.Key);
-        await Expect(new AgentPanelScreen(Page).Result).ToContainTextAsync("No automation started: 3 had run in a row without a person.");
+        // Anywhere in the panel: which session is current goes by the server's clock, and only the third one says this.
+        await Expect(new AgentPanelScreen(Page).Panel.GetByTestId(AgentPanelTestIds.Result)
+            .Filter(new() { HasText = "No automation started: 3 had run in a row without a person." })).ToHaveCountAsync(1);
 
         // A person's move starts the count again.
         await journey.MoveAsync(bug.Id, "Active");
