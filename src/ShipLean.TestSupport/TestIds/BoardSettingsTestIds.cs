@@ -110,6 +110,7 @@ public static class BoardSettingsTestIds
     public const string TransitionDelete = "board-settings-transition-delete";
     public const string TransitionAddType = "board-settings-transition-add-type";
     public const string TransitionAddFrom = "board-settings-transition-add-from";
+    public const string TransitionAddFromCaret = "board-settings-transition-add-from-caret";
     public const string TransitionAddTo = "board-settings-transition-add-to";
     public const string TransitionAdd = "board-settings-transition-add";
     public const string TransitionAddRefusal = "board-settings-transition-add-refusal";
