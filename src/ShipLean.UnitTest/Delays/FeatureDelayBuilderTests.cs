@@ -36,10 +36,10 @@ public class FeatureDelayBuilderTests
     private static void Blocked(TimelineFactsBuilder facts, string key, double fromHours, double toHours)
         => facts.WithBlockedTag(key, T0.AddHours(fromHours), true).WithBlockedTag(key, T0.AddHours(toHours), false);
 
-    private static FeatureDelays Build(TimelineFactsBuilder builder)
+    private static FeatureDelays Build(TimelineFactsBuilder builder, DateTimeOffset? asOf = null)
     {
         var facts = builder.Build();
-        return FeatureDelayBuilder.Build(facts.Feature, TimelineBars.Execution(facts, AsOf));
+        return FeatureDelayBuilder.Build(facts.Feature, TimelineBars.Execution(facts, asOf ?? AsOf));
     }
 
     [Test]
@@ -154,5 +154,79 @@ public class FeatureDelayBuilderTests
 
         (delays.BuildHours, delays.WaitingHours).ShouldBe((0, 0));
         delays.Delays.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Build_WhenASecondPullRequestMergesJustAfter_ShouldNameTheFirstOnTheLongWait()
+    {
+        var merged = T0.AddHours(22).AddMinutes(5);
+        var facts = Facts("SHIP-2", "SHIP-3");
+        Worked(facts, "SHIP-2", 0, 2);
+        facts.WithMerge(T0.AddHours(22), PullRequest + "1", "SHIP-2").WithMerge(merged, PullRequest + "2", "SHIP-3")
+            .WithMove("SHIP-3", merged, "Active", StateCategory.InProgress).WithMove("SHIP-3", T0.AddHours(24), "Resolved", StateCategory.Resolved);
+        Done(facts, 24);
+
+        var delays = Build(facts);
+
+        delays.WaitingHours.ShouldBe(20.1);
+        var delay = delays.Delays.ShouldHaveSingleItem();
+        delay.Hours.ShouldBe(20.1);
+        delay.Waits.Select(wait => (wait.PullRequestUrl, wait.Label)).ShouldBe([(PullRequest + "1", "20 h"), (PullRequest + "2", "5 min")]);
+    }
+
+    [Test]
+    public void Build_WhenTheFirstTaskEndedAsItStarted_ShouldStillNameItBeforeThePause()
+    {
+        var facts = Facts("SHIP-2", "SHIP-3");
+        Worked(facts, "SHIP-2", 0, 0);
+
+        var delays = Build(facts, T0.AddHours(5));
+
+        delays.Delays.ShouldHaveSingleItem().Waits.ShouldHaveSingleItem().ItemKeys.ShouldBe(["SHIP-2"]);
+    }
+
+    [Test]
+    public void Build_WhenThereAreMoreThanTenWaits_ShouldListTheLongestTenAndCountThemAll()
+    {
+        var tasks = Enumerable.Range(2, 13).Select(number => $"SHIP-{number}").ToArray();
+        var facts = Facts(tasks);
+        var at = 0;
+        for (var i = 0; i < tasks.Length; i++)
+        {
+            // One hour of work, after a pause of i hours: twelve pauses of 1 to 12 hours.
+            Worked(facts, tasks[i], at + i, at + i + 1);
+            at += i + 1;
+        }
+
+        Done(facts, at);
+
+        var delay = Build(facts).Delays.ShouldHaveSingleItem();
+
+        delay.Hours.ShouldBe(78);
+        delay.Waits.Select(wait => wait.Hours).ShouldBe([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+    }
+
+    [Test]
+    public void Build_WhenARunningFeatureIsStillWaiting_ShouldEndTheWaitNow()
+    {
+        var facts = Facts("SHIP-2", "SHIP-3");
+        Worked(facts, "SHIP-2", 0, 4);
+
+        var wait = Build(facts, T0.AddHours(10)).Delays.ShouldHaveSingleItem().Waits.ShouldHaveSingleItem();
+
+        (wait.From, wait.To, wait.Hours).ShouldBe((T0.AddHours(4), T0.AddHours(10), 6));
+        wait.ItemKeys.ShouldBe(["SHIP-2"]);
+    }
+
+    [Test]
+    public void Build_WhenATaskIsStillBlocked_ShouldCountTheWaitUpToNow()
+    {
+        var facts = Facts("SHIP-2").WithMove("SHIP-2", T0, "Active", StateCategory.InProgress).WithBlockedTag("SHIP-2", T0.AddHours(2), true);
+
+        var delay = Build(facts, T0.AddHours(10)).Delays.ShouldHaveSingleItem();
+
+        delay.Kind.ShouldBe(FeatureDelayKind.Blocked);
+        var wait = delay.Waits.ShouldHaveSingleItem();
+        (wait.From, wait.To, wait.Hours).ShouldBe((T0.AddHours(2), T0.AddHours(10), 8));
     }
 }
