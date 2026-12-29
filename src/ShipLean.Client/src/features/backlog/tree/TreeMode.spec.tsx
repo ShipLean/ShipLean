@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import type { Locator, Page } from 'playwright';
 import { ToastHost } from '../../../components/ToastHost';
 import { componentTestIds } from '../../../components/testIds';
 import { PROJECT, itemRow, treeRows, treeView } from '../ct/fixtures';
@@ -11,23 +12,6 @@ const { rows } = treeRows();
 const view = treeView(rows);
 const idOf = (key: string) => rows.find((r) => r.key === key)!.id;
 
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-interface TreePage {
-  mouse: {
-    move(x: number, y: number, options?: { steps: number }): Promise<void>;
-    down(): Promise<void>;
-    up(): Promise<void>;
-  };
-  getByTestId(id: string): {
-    filter(options: { hasText: string }): { first(): { boundingBox(): Promise<Box | null> } };
-  };
-}
-
 // The sequence of keys on screen: groups and stories alike, in order ('' is the No parent group).
 const sequence = (page: {
   getByTestId(id: string): { evaluate<T>(f: (e: Element) => T): Promise<T> };
@@ -38,33 +22,31 @@ const sequence = (page: {
       [...el.querySelectorAll('tbody tr')].map((tr) => tr.getAttribute('data-key') ?? ''),
     );
 
-const gripOf = async (page: TreePage, key: string) =>
+const gripOf = async (page: Page, key: string) =>
   (await page.getByTestId(ids.row).filter({ hasText: key }).first().boundingBox())!;
 
-async function dragTo(page: TreePage, key: string, to: Box) {
+// Lets go only once the target shows that it is the one under the pointer: a drop in the same frame goes to the row before it.
+async function dragTo(page: Page, key: string, target: Locator) {
   const grip = await gripOf(page, key);
+  const to = (await target.boundingBox())!;
   const startX = grip.x + 12;
   const startY = grip.y + grip.height / 2;
   await page.mouse.move(startX, startY);
   await page.mouse.down();
   await page.mouse.move(startX + 6, startY + 10, { steps: 4 });
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await expect(target).toHaveAttribute('data-over', 'true');
   await page.mouse.up();
 }
 
 // Picks a story up by its grip and puts it down on another story's row.
-async function dragOnto(page: TreePage, key: string, target: string) {
-  await dragTo(page, key, await gripOf(page, target));
+async function dragOnto(page: Page, key: string, target: string) {
+  await dragTo(page, key, page.getByTestId(ids.row).filter({ hasText: target }).first());
 }
 
 // Puts a story down on a group row, found by its text.
-async function dragOntoGroup(page: TreePage, key: string, groupText: string) {
-  const to = (await page
-    .getByTestId(ids.treeGroup)
-    .filter({ hasText: groupText })
-    .first()
-    .boundingBox())!;
-  await dragTo(page, key, to);
+async function dragOntoGroup(page: Page, key: string, groupText: string) {
+  await dragTo(page, key, page.getByTestId(ids.treeGroup).filter({ hasText: groupText }).first());
 }
 
 test('Tree_WhenLoaded_ShouldShowGroupsStoriesAndNoParentLast', async ({ mount, page }) => {
