@@ -1,5 +1,5 @@
 import type { FeatureBoardRowDto, FeatureBoardViewDto } from '@shiplean/core/api/views';
-import { PRIYA, TOM, VIEW, task } from '../../taskboard/ct/fixtures';
+import { PRIYA, TOM, VIEW, task, withLockedStory } from '../../taskboard/ct/fixtures';
 
 export const FEATURE_ID = 'f-checkout';
 export const FEATURE_KEY = 'SHIP-100';
@@ -67,6 +67,9 @@ export const FEATURE_VIEW: FeatureBoardViewDto = {
   cardFields: [],
   annotations: VIEW.annotations,
 };
+
+/** The Feature board with SHIP-141 held by an agent. */
+export const LOCKED_FEATURE_VIEW: FeatureBoardViewDto = withLockedStory(FEATURE_VIEW);
 
 // A parent Feature: Reporting (SHIP-103) with its own story, Dashboard widgets (SHIP-104) under it with one story, and
 // Chart types (SHIP-105) under that with none.

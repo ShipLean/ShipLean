@@ -1,8 +1,21 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { componentTestIds } from '../../../components/testIds';
+import { ToastHost } from '../../../components/ToastHost';
+import { TaskboardSlot } from '../../../slots/TaskboardSlot';
+import { backlogTestIds } from '../../backlog/testIds';
 import { taskboardTestIds as ids } from '../testIds';
+import { PROJECT, SPRINT, SPRINTS, VIEW, withLockedStory } from './fixtures';
 import { GridHarness } from './GridHarness';
+import { stubTaskboard } from './stubApi';
 
 const route = { hooksConfig: { route: '/p/SHIP/sprints/s24/taskboard' } };
+const board = (
+  <>
+    <TaskboardSlot project={PROJECT} sprint={SPRINT} sprints={SPRINTS} />
+    <ToastHost />
+  </>
+);
+const NOTE = 'Locked while Claude works. Stop the agent to move it yourself.';
 
 test('TaskboardGrid_WhenGivenASubsetOfRows_ShouldDrawAndCountOnlyThose', async ({
   mount,
@@ -70,4 +83,85 @@ test('TaskboardGrid_WhenParentCrumbIsShort_ShouldKeepWordsWhole', async ({ mount
     return range.getClientRects().length;
   });
   expect(lines).toBe(1);
+});
+
+test('Taskboard_WhenAStoryIsLocked_ShouldLockItsStateAndStillMoveItsTasks', async ({
+  mount,
+  page,
+}) => {
+  const server = await stubTaskboard(page, withLockedStory(VIEW), { holdLaterReads: true });
+  await mount(board, route);
+  const row = page.locator(`[data-testid="${ids.row}"][data-row="id-SHIP-141"]`);
+  const header = row.getByTestId(ids.rowHeader);
+
+  await expect(header.getByTestId(backlogTestIds.rowLock)).toHaveAccessibleName(
+    'Claude is working',
+  );
+  await expect(header.getByTestId(componentTestIds.stateLockIcon)).toBeVisible();
+  await expect(header.locator('select')).toHaveCount(0);
+  const state = header.getByTestId(ids.rowState);
+  await expect(state).toHaveAccessibleName('State of SHIP-141, Claude is working');
+  await state.click();
+  await expect(page.getByTestId(componentTestIds.stateMenuLockedNote)).toHaveText(NOTE);
+  const closed = page.getByTestId(componentTestIds.stateMenuOption).filter({ hasText: 'Closed' });
+  await expect(closed).toHaveAttribute('aria-disabled', 'true');
+  // The menu lies over the rows below: the option is what a pointer meets, and clicking it picks nothing.
+  expect(
+    await closed.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }),
+  ).toBe(true);
+  await closed.click({ force: true });
+  await page.keyboard.press('Escape');
+
+  const card = row.getByTestId(ids.card).filter({ hasText: 'SHIP-173' });
+  const target = page.locator(
+    `[data-testid="${ids.row}"][data-row="id-SHIP-141"] [data-testid="${ids.cell}"][data-state="t-active"]`,
+  );
+  const from = (await card.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 + 8, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height - 8, { steps: 12 });
+  await page.mouse.up();
+
+  await expect.poll(() => server.moves.length).toBe(1);
+  expect(server.moves[0]).toMatchObject({ taskId: 'id-SHIP-173', stateId: 't-active' });
+  expect(server.patches).toHaveLength(0);
+});
+
+test('Taskboard_WhenAllTasksAreDoneAndTheStoryIsLocked_ShouldNotOfferToClose', async ({
+  mount,
+  page,
+}) => {
+  await stubTaskboard(page, withLockedStory(VIEW, { allDone: true }), { holdLaterReads: true });
+  await mount(board, route);
+  const offer = page.getByTestId(ids.rowOffer);
+
+  await expect(offer.getByTestId(ids.rowOfferResolve)).toBeDisabled();
+  await expect(offer).toContainText(NOTE);
+  await expect(offer.getByTestId(ids.rowOfferDismiss)).toBeEnabled();
+});
+
+test('TaskboardRowState_WhenTheServerAnswersStateLocked_ShouldKeepTheStateAndSayWhy', async ({
+  mount,
+  page,
+}) => {
+  const message = 'SHIP-141 stays in Active: Claude has been working on it since 14:02.';
+  const server = await stubTaskboard(page, VIEW, {
+    holdLaterReads: true,
+    patchAnswer: { status: 409, body: { error: message, code: 'state_locked' } },
+  });
+  await mount(board, route);
+  const select = page
+    .locator(`[data-testid="${ids.row}"][data-row="id-SHIP-141"]`)
+    .getByTestId(ids.rowState);
+
+  await select.selectOption('ps-closed');
+
+  await expect(page.getByTestId(componentTestIds.toast)).toContainText(message);
+  await expect(select).toHaveValue('ps-active');
+  await expect.poll(() => server.reads).toBe(2);
 });

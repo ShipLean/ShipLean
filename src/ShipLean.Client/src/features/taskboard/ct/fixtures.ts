@@ -2,6 +2,7 @@ import type { ProjectDto } from '@shiplean/core/api/projects';
 import type { StateRef, UserRef } from '@shiplean/core/api/refs';
 import type { SprintDto } from '@shiplean/core/api/sprints';
 import type { CardDto, TaskboardRowDto, TaskboardViewDto } from '@shiplean/core/api/views';
+import { stateLock } from '../../board/ct/fixtures';
 
 export const PROJECT: ProjectDto = {
   id: 'p1',
@@ -148,3 +149,28 @@ export const VIEW: TaskboardViewDto = {
   cardFields: [],
   annotations: { tasks: true, stories: true, bugs: true, features: true },
 };
+
+/** The board with the open story (SHIP-141) held by an agent. With `allDone` its row also offers Move to Resolved. */
+export function withLockedStory<V extends Pick<TaskboardViewDto, 'rows' | 'parentStates'>>(
+  view: V,
+  { allDone = false, agentName = 'Claude' } = {},
+): V {
+  return {
+    ...view,
+    parentStates: view.parentStates.map((types) => ({
+      ...types,
+      states: allDone
+        ? [...types.states, { id: 'ps-resolved', name: 'Resolved', category: 'resolved' as const }]
+        : types.states,
+    })),
+    rows: view.rows.map((row) =>
+      row.parent?.key === 'SHIP-141'
+        ? {
+            ...row,
+            offerResolve: allDone,
+            parent: { ...row.parent, stateLock: stateLock({ agentName }) },
+          }
+        : row,
+    ),
+  };
+}

@@ -5,7 +5,16 @@ import { PROJECT } from '../../taskboard/ct/fixtures';
 import { taskboardTestIds as ids } from '../../taskboard/testIds';
 import { FeatureBoardSlot } from '../../../slots/FeatureBoardSlot';
 import { featureBoardTestIds as boardIds } from '../testIds';
-import { FEATURE_ID, FEATURE_KEY, FEATURE_VIEW, PARENT_KEY, PARENT_VIEW } from './fixtures';
+import { componentTestIds } from '../../../components/testIds';
+import { backlogTestIds } from '../../backlog/testIds';
+import {
+  FEATURE_ID,
+  FEATURE_KEY,
+  FEATURE_VIEW,
+  LOCKED_FEATURE_VIEW,
+  PARENT_KEY,
+  PARENT_VIEW,
+} from './fixtures';
 import { stubFeatureBoard } from './stubFeatureBoard';
 
 const route = { hooksConfig: { route: `/p/SHIP/items/${FEATURE_KEY}/board` } };
@@ -291,4 +300,21 @@ test('FeatureBoard_WhenGroupedByPeopleOnALeaf_ShouldShowTheStoryAloneAndNoFeatur
   await expect(page.getByTestId(ids.cardParentFeature)).toHaveCount(0);
   await expect(page.getByTestId(ids.cardParent).first()).toBeVisible();
   await expect(page.getByTestId(ids.rowCount).first()).not.toContainText('Feature');
+});
+
+test('FeatureBoard_WhenAStoryIsLocked_ShouldShowTheLock', async ({ mount, page }) => {
+  await stubFeatureBoard(page, LOCKED_FEATURE_VIEW);
+  await mount(slot, route);
+  const header = page.getByTestId(ids.row).first().getByTestId(ids.rowHeader);
+  const lock = header.getByTestId(backlogTestIds.rowLock);
+
+  await expect(lock).toHaveAccessibleName('Claude is working');
+  await header.getByTestId(ids.rowState).click();
+  await expect(page.getByTestId(componentTestIds.stateMenuLockedNote)).toHaveText(
+    'Locked while Claude works. Stop the agent to move it yourself.',
+  );
+  await page.keyboard.press('Escape');
+  // A collapsed row has no picker, and still says who holds the state.
+  await header.getByTestId(ids.rowToggle).click();
+  await expect(lock).toBeVisible();
 });

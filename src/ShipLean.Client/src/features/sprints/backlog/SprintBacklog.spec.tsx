@@ -10,6 +10,8 @@ import { itemPeekTestIds } from '../../itemPeek/testIds';
 import { boardTestIds } from '../../board/testIds';
 import { LocationProbe } from '../../board/ct/LocationProbe';
 import { sprintsTestIds as ids } from '../testIds';
+import { backlogTestIds } from '../../backlog/testIds';
+import { stateLock } from '../../board/ct/fixtures';
 import { SprintBacklog } from './SprintBacklog';
 
 const project: ProjectDto = {
@@ -782,4 +784,62 @@ test('SprintBacklog_WhenReadyItemClicked_ShouldOpenItemModal', async ({ mount, p
   await expect(page.getByTestId(boardTestIds.locationProbe)).toHaveText(
     '/p/SHIP/sprints/s24/backlog?item=SHIP-182',
   );
+});
+
+test('SprintBacklog_WhenAStoryIsLocked_ShouldLockItsStateMenu', async ({ mount, page }) => {
+  await stub(page);
+  const sent: Sent[] = [];
+  const { live } = await stubPatch(page, sent);
+  live.find((i) => i.key === 'SHIP-141')!.stateLock = stateLock();
+  await mount(<SprintBacklog project={project} sprint={sprint} />);
+  const row = page.getByTestId(ids.storyRow).filter({ hasText: 'SHIP-141' });
+  const button = row.getByTestId(ids.stateButton);
+
+  await expect(row.getByTestId(backlogTestIds.rowLock)).toHaveAccessibleName('Claude is working');
+  await expect(row.getByTestId(componentTestIds.stateLockIcon)).toBeVisible();
+  await expect(button).toHaveAccessibleName('State of SHIP-141, Claude is working');
+  // The lock stands where the caret was.
+  await expect(button).not.toContainText('▾');
+  await expect(
+    page.getByTestId(ids.taskRow).getByTestId(componentTestIds.stateLockIcon),
+  ).toHaveCount(0);
+
+  await button.click();
+  await expect(page.getByTestId(componentTestIds.stateMenuLockedNote)).toHaveText(
+    'Locked while Claude works. Stop the agent to move it yourself.',
+  );
+  const closed = page.getByTestId(componentTestIds.stateMenuOption).filter({ hasText: 'Closed' });
+  await expect(closed).toHaveAttribute('aria-disabled', 'true');
+  // Playwright will not click what says it is off; a person can.
+  await closed.click({ force: true });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId(componentTestIds.stateMenu)).toHaveCount(0);
+  expect(sent).toHaveLength(0);
+});
+
+test('RowState_WhenTheServerAnswersStateLocked_ShouldPutTheStateBackAndSayWhy', async ({
+  mount,
+  page,
+}) => {
+  await stub(page);
+  const message = 'SHIP-172 stays in Active: Claude has been working on it since 14:02.';
+  await page.route('**/api/work-items/*', (route) =>
+    route.fulfill({ status: 409, json: { error: message, code: 'state_locked' } }),
+  );
+  await mount(
+    <>
+      <SprintBacklog project={project} sprint={sprint} />
+      <ToastHost />
+    </>,
+  );
+  const row = page.getByTestId(ids.taskRow).filter({ hasText: 'SHIP-172' });
+
+  await row.getByTestId(ids.stateButton).click();
+  await page.getByTestId(componentTestIds.stateMenuOption).filter({ hasText: 'Closed' }).click();
+
+  await expect(page.getByTestId(componentTestIds.toast)).toHaveCount(1);
+  await expect(page.getByTestId(componentTestIds.toast)).toContainText(message);
+  await expect(row.getByTestId(componentTestIds.stateDot)).toHaveText('Active');
+  // The toast says it: no second line above the table.
+  await expect(page.getByTestId(ids.stateNotice)).toBeHidden();
 });
