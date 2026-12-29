@@ -9,6 +9,7 @@ using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Core;
 using ShipLean.Core.Sprints;
+using ShipLean.Application.WorkItems.Estimates;
 
 namespace ShipLean.Application.Features.Sprints.Metrics;
 
@@ -18,18 +19,41 @@ public sealed partial class SprintMetrics(NpgsqlDataSource dataSource, TimeProvi
 {
     public async Task<SprintMetricsDto> GetSprintAsync(Guid sprintId, CancellationToken cancellationToken = default)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var sprint = await connection.QuerySingleOrDefaultAsync<SprintInfo>(new CommandDefinition(MetricsSql.SelectSprint, new { sprintId }, cancellationToken: cancellationToken))
-            ?? throw ApiException.NotFound("There is no such sprint.");
-        var project = await LoadProjectAsync(connection, sprint.ProjectId, cancellationToken);
-        var today = SprintLabels.Today(clock);
-        var days = Enumerable.Range(0, sprint.End.DayNumber - sprint.Start.DayNumber + 1).Select(sprint.Start.AddDays).ToList();
-        var working = days.Where(project.IsWorkingDay).ToList();
-        if (project.InTokens)
+        SprintInfo sprint;
+        List<DateOnly> working;
+        List<Guid> ids;
+
+        // The connection is returned to the pool before the estimates open their own.
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
-            return new SprintMetricsDto(sprintId, 0, 0, 0, [], working, await TokensAsync(connection, sprint, cancellationToken));
+            sprint = await connection.QuerySingleOrDefaultAsync<SprintInfo>(new CommandDefinition(MetricsSql.SelectSprint, new { sprintId }, cancellationToken: cancellationToken))
+                ?? throw ApiException.NotFound("There is no such sprint.");
+            var project = await LoadProjectAsync(connection, sprint.ProjectId, cancellationToken);
+            working = Enumerable.Range(0, sprint.End.DayNumber - sprint.Start.DayNumber + 1).Select(sprint.Start.AddDays).Where(project.IsWorkingDay).ToList();
+            if (!project.InTokens)
+            {
+                return await PointsAsync(connection, sprint, working, cancellationToken);
+            }
+
+            ids = [.. await connection.QueryAsync<Guid>(new CommandDefinition(
+                MetricsSql.SprintItemIds, new { sprintId, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken))];
         }
 
+        var tokens = await estimates.ForAsync(sprint.ProjectId, ids, cancellationToken);
+        if (tokens is not null)
+        {
+            return new SprintMetricsDto(sprintId, 0, 0, 0, [], working, TokenTotals.Total(tokens.Values));
+        }
+
+        // The project went back to points after its unit was read.
+        await using var again = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await PointsAsync(again, sprint, working, cancellationToken);
+    }
+
+    private async Task<SprintMetricsDto> PointsAsync(NpgsqlConnection connection, SprintInfo sprint, List<DateOnly> working, CancellationToken cancellationToken)
+    {
+        var sprintId = sprint.Id;
+        var today = SprintLabels.Today(clock);
         var figures = await FiguresAsync(connection, sprint, cancellationToken);
         var latest = DateOnly.FromDayNumber(Math.Min(today.DayNumber, sprint.End.DayNumber));
         if (latest < sprint.Start)

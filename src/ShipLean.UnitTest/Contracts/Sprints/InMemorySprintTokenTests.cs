@@ -85,6 +85,28 @@ public sealed class InMemorySprintTokenTests
     }
 
     [Test]
+    public async Task Metrics_WhenAnItemIsRemoved_ShouldLeaveItOut()
+    {
+        Add(_ended, 60_000);
+        _world.RemoveItem(Add(_ended, 999_000), Today);
+
+        var metrics = await new InMemorySprintMetrics(_world, _estimates).GetSprintAsync(_ended);
+
+        metrics.Tokens.ShouldBe(new TokenTotalDto(60_000, 60_000, 0));
+    }
+
+    [Test]
+    public async Task Rollover_WhenAnItemOfTheNextSprintIsRemoved_ShouldLeaveItOut()
+    {
+        Add(_next, 10_000);
+        _world.RemoveItem(Add(_next, 999_000), Today);
+
+        var rollover = await new InMemorySprintStore(_world, estimates: _estimates).GetRolloverAsync(_ended);
+
+        rollover.NextSprintTokens.ShouldBe(new TokenTotalDto(10_000, 10_000, 0));
+    }
+
+    [Test]
     public async Task Recompute_WhenProjectInTokens_ShouldChangeNothing()
     {
         var member = _world.AddUser("Sam Sample", "sam@example.com");
@@ -99,9 +121,10 @@ public sealed class InMemorySprintTokenTests
         (await inPoints.GetCapacityAsync(_next)).TeamTotal.ShouldBe(10m);
     }
 
-    private void Add(Guid sprint, long? tokens)
+    private Guid Add(Guid sprint, long? tokens)
     {
         var id = _world.AddItem(_project, WorkItemTypeId.Story, null, sprint);
         _estimates.Put(new InMemoryEstimateItem(_project, id, null, WorkItemTypeId.Story, StateCategory.Proposed, tokens));
+        return id;
     }
 }

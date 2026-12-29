@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using ShipLean.Application.Fakes.Projects;
 using ShipLean.Application.Features.Sprints.Metrics;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
@@ -30,7 +31,7 @@ public sealed partial class InMemorySprintMetrics(InMemoryPlanning world, IToken
             var project = world.Project(sprint.ProjectId);
             if (tokens is not null)
             {
-                return new SprintMetricsDto(sprintId, 0, 0, 0, [], WorkingDaysOf(project, sprint), SprintMetrics.Total(tokens.Values));
+                return new SprintMetricsDto(sprintId, 0, 0, 0, [], WorkingDaysOf(project, sprint), TokenTotals.Total(tokens.Values));
             }
 
             var committed = world.Committed(sprint);

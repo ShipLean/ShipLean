@@ -150,6 +150,22 @@ public class SprintTokenApiTests : ApiFixture
         velocity.Average.ShouldBeGreaterThan(0m);
     }
 
+    // Closing the running sprint ends it today, which recomputes the capacity of every sprint still open.
+    [Test]
+    public async Task Rollover_WhenProjectInTokensAndSprintEndsToday_ShouldLeaveTheStoredCapacity()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var later = await ArrangeCapacityAsync(connection, "Token later", Today.AddDays(490));
+        var running = await connection.QuerySingleAsync<Guid>(
+            "SELECT id FROM sprint WHERE project_id = @project AND archived_at IS NULL AND start_date <= @today AND end_date > @today ORDER BY start_date LIMIT 1",
+            new { project = SeedIds.Projects.Ship, today = Today });
+
+        using var response = await Api.PostJsonAsync($"api/sprints/{running}/rollover", new RolloverRequest([], EndToday: true));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await StoredAsync(connection, later)).ShouldBe([99m]);
+    }
+
     private static async Task<Guid> ArrangeSprintAsync(NpgsqlConnection connection, string name, DateOnly start, DateOnly end)
     {
         var id = Guid.NewGuid();

@@ -4,7 +4,6 @@ using ShipLean.Application.Identity;
 using ShipLean.Application.Sprints;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
-using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Sprints;
 using ShipLean.Core;
 using ShipLean.Core.Sprints;
@@ -34,7 +33,8 @@ public sealed partial class SprintStore
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var sprint = await LoadAsync(connection, transaction, sprintId, forUpdate: true, cancellationToken);
-        if (await estimates.UnitAsync(sprint.ProjectId, cancellationToken) == EstimateUnit.Tokens)
+        var project = await CapacityProject.LoadAsync(connection, transaction, sprint.ProjectId, cancellationToken);
+        if (project.InTokens)
         {
             throw ApiException.Validation("This project estimates in tokens, so sprints have no capacity.");
         }
@@ -44,7 +44,6 @@ public sealed partial class SprintStore
             throw ApiException.Validation("An ended sprint's capacity can't change.");
         }
 
-        var project = await CapacityProject.LoadAsync(connection, transaction, sprint.ProjectId, cancellationToken);
         var calendar = await CapacityCalendar.LoadAsync(holidays, project.HolidayCountry, project.Days, sprint.Start, sprint.End, cancellationToken);
         await CheckCapacityAsync(connection, transaction, sprint.ProjectId, capacities, calendar, cancellationToken);
         var now = clock.GetUtcNow();
@@ -119,7 +118,7 @@ public sealed partial class SprintStore
     {
         var project = await CapacityProject.LoadAsync(connection, transaction, sprint.ProjectId, cancellationToken);
         var calendar = await CapacityCalendar.LoadAsync(holidays, project.HolidayCountry, project.Days, sprint.Start, sprint.End, cancellationToken);
-        if (await estimates.UnitAsync(sprint.ProjectId, cancellationToken) == EstimateUnit.Tokens)
+        if (project.InTokens)
         {
             return new SprintCapacityDto(
                 sprint.Id, [], 0, null, 0, calendar.WorkingDays, calendar.DefaultDays, calendar.HolidayDtos(), project.HolidayCountry,

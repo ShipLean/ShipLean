@@ -1,6 +1,6 @@
 using System.Data.Common;
 using ShipLean.Application.Fakes.Projects;
-using ShipLean.Application.Features.Sprints.Metrics;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
@@ -189,7 +189,7 @@ public sealed class InMemorySprintStore(InMemoryPlanning world, IPublicHolidays?
             var nextPoints = tokens is null && next is not null ? world.CountedItems(next.Id).Sum(i => i.Points ?? 0) : 0;
             return new RolloverDto(
                 Ref(sprint), status, items, next is null ? null : Ref(next), nextCapacity, nextPoints, sprint.End > world.Today,
-                tokens is null ? null : SprintMetrics.Total(nextIds.Select(id => tokens[id])));
+                tokens is null ? null : TokenTotals.Total(nextIds.Select(id => tokens[id])));
         }
     }
 

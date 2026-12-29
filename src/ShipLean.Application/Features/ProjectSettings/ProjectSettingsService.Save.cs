@@ -90,7 +90,9 @@ public sealed partial class ProjectSettingsService
         var ready = await PrepareAsync(projectId, current, change, members, cancellationToken);
         var general = ready.Change.General;
         var capacityInputsChanged = string.Join(',', general.WorkingDays) != current.WorkingDays || general.HolidayCountry != current.HolidayCountry;
-        var saved = await SaveAllAsync(projectId, ready, capacityInputsChanged, cancellationToken);
+        // A token project's capacity is not kept up to date, so going back to points brings it up to date.
+        var backToPoints = ready.Change.Sprints.EstimateUnit == EstimateUnit.Points;
+        var saved = await SaveAllAsync(projectId, ready, capacityInputsChanged || backToPoints, cancellationToken);
         if (general.HolidayCountry is { } country && country != current.HolidayCountry)
         {
             // Only marks the country tracked and queues its refresh for the background job: the save never waits on the feed.
