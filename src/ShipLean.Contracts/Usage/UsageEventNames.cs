@@ -210,6 +210,13 @@ public static class UsageEventNames
     public const string ItemVideoPublishCalled = "item_video.publish_called";
     public const string ItemVideoYouTubeSent = "item_video.youtube_sent";
     public const string ItemVideoYouTubeRetried = "item_video.youtube_retried";
+
+    // Deleting a published video and changing who can watch it (delete_video, set_video_visibility). *_called counts every call, preview and apply;
+    // youtube_deleted and youtube_visibility_changed are one per applied call that reached YouTube, so they compare with youtube_sent over the same weeks.
+    public const string ItemVideoDeleteCalled = "item_video.delete_called";
+    public const string ItemVideoVisibilityCalled = "item_video.visibility_called";
+    public const string ItemVideoYouTubeDeleted = "item_video.youtube_deleted";
+    public const string ItemVideoYouTubeVisibilityChanged = "item_video.youtube_visibility_changed";
     public const string ProjectDemoSettingsChanged = "project_demo.settings_changed";
     public const string IssueIntakeSettingsChanged = "issue_intake.settings_changed";
     public const string ProjectDemoBrandChanged = "project_demo.brand_changed";

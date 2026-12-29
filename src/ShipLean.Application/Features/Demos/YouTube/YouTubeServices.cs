@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Demos;
+using ShipLean.Contracts.Videos;
 
 namespace ShipLean.Application.Features.Demos.YouTube;
 
@@ -22,6 +23,7 @@ public sealed class YouTubeServices : IServiceModule
         services.AddScoped<IYouTubeCheck, YouTubeCheck>();
         services.AddScoped<IYouTubeConnections, YouTubeConnections>();
         services.AddScoped<IDemoYouTubeRetry, DemoYouTubeRetry>();
+        services.AddScoped<IYouTubeAccess, YouTubeAccess>();
         services.AddHostedService<YouTubeClientEnvStartup>();
         services.AddHostedService<DemoYouTubePublisher>();
     }

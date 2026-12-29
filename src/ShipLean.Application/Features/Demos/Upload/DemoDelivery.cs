@@ -47,6 +47,24 @@ public sealed class DemoDelivery(IAttachmentStore attachments, ITransferTokens t
         TransferGrant grant, string name, string contentType, Stream content, AttachmentSource source, long? maxBytes, CancellationToken cancellationToken)
         => attachments.StageAsync(grant.WorkItemId, name, contentType, content, source, maxBytes, cancellationToken);
 
+    // Remembers the old demo's YouTube video before the pointer write forgets it, so it can still be deleted. The sprint row is locked first, whatever its
+    // state, so nothing that writes the video (a publish, a delete) can land between this copy and the clear.
+    private static async Task KeepOldVideoAsync(DbTransaction transaction, Guid itemId, CancellationToken cancellationToken)
+    {
+        await transaction.Connection!.ExecuteAsync(new CommandDefinition(
+            "SELECT id FROM sprint WHERE demo_work_item_id = @itemId FOR UPDATE", new { itemId }, transaction, cancellationToken: cancellationToken));
+        await transaction.Connection!.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO sprint_demo_replaced_video (id, sprint_id, work_item_id, youtube_video_id, youtube_privacy, youtube_state, published_at,
+                youtube_deleted_at, youtube_deleted_by, youtube_deleted_agent)
+            SELECT @id, id, demo_work_item_id, demo_youtube_video_id, demo_youtube_privacy, demo_youtube_state, demo_youtube_attempted_at,
+                demo_youtube_deleted_at, demo_youtube_deleted_by, demo_youtube_deleted_agent
+            FROM sprint
+            WHERE demo_work_item_id = @itemId AND demo_youtube_state IN ('published', 'deleted')
+            """,
+            new { id = Guid.CreateVersion7(), itemId }, transaction, cancellationToken: cancellationToken));
+    }
+
     // Runs on the commit's transaction, after the item row lock. Zero rows (the sprint no longer points at this item) throws, so every new row rolls back.
     private async Task<SprintRow> PointAsync(DbTransaction transaction, DemoDeliveryParts parts, Guid chaptersId, Guid scriptId, Guid videoId, CancellationToken cancellationToken)
     {
@@ -55,6 +73,7 @@ public sealed class DemoDelivery(IAttachmentStore attachments, ITransferTokens t
             throw ApiException.NotFound("That upload link is not valid.");
         }
 
+        await KeepOldVideoAsync(transaction, parts.Grant.WorkItemId, cancellationToken);
         var row = await transaction.Connection!.QuerySingleOrDefaultAsync<SprintRow>(new CommandDefinition(
             """
             UPDATE sprint s SET
@@ -70,7 +89,10 @@ public sealed class DemoDelivery(IAttachmentStore attachments, ITransferTokens t
                 demo_youtube_video_id = NULL,
                 demo_youtube_privacy = NULL,
                 demo_youtube_failure = NULL,
-                demo_youtube_attempted_at = NULL
+                demo_youtube_attempted_at = NULL,
+                demo_youtube_deleted_at = NULL,
+                demo_youtube_deleted_by = NULL,
+                demo_youtube_deleted_agent = NULL
             WHERE s.demo_work_item_id = @itemId
             RETURNING s.id AS Id, s.project_id AS ProjectId, s.name AS Name,
                 (SELECT p.key FROM project p WHERE p.id = s.project_id) AS ProjectKey,
