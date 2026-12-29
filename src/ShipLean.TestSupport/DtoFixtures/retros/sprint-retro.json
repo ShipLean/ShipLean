@@ -995,7 +995,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000002", "name": "Screenshot baselines need CI", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000024", "name": "Sprint 24", "status": "current"},
       "owner": null,
-      "impact": null
+      "impact": null,
+      "tokens": null
     },
     {
       "action": {
@@ -1011,7 +1012,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000003", "name": "Shared-branch merge conflicts", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000024", "name": "Sprint 24", "status": "current"},
       "owner": null,
-      "impact": null
+      "impact": null,
+      "tokens": null
     },
     {
       "action": {
@@ -1027,7 +1029,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000004", "name": "Brief too vague", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000023", "name": "Sprint 23", "status": "past"},
       "owner": {"id": "00000001-0000-4000-8000-000000000006", "name": "Ana Costa", "initials": "AC", "avatarColour": "#b83d7a", "photoUrl": null},
-      "impact": null
+      "impact": null,
+      "tokens": null
     }
   ],
   "recurring": [

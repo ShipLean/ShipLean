@@ -1,4 +1,5 @@
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Contracts.Views;
 
@@ -17,4 +18,5 @@ public sealed record FeatureBoardHeaderDto(
     int TasksClosed,
     int TasksTotal,
     IReadOnlyList<SprintRef> Sprints,
-    bool AnyInBacklog);
+    bool AnyInBacklog,
+    TokenTotalDto? Tokens = null);

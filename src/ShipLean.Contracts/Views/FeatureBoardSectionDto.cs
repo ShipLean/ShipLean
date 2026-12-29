@@ -1,5 +1,6 @@
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Contracts.Views;
 
@@ -15,4 +16,5 @@ public sealed record FeatureBoardSectionDto(
     int StoriesClosed,
     int StoriesTotal,
     decimal? PointsClosed,
-    decimal? PointsTotal);
+    decimal? PointsTotal,
+    TokenTotalDto? Tokens = null);
