@@ -1,6 +1,7 @@
 import { CapacityBar } from '../../../../components/CapacityBar';
 import { Chip } from '../../../../components/Chip';
 import type { PullLine } from '../../pull/usePullLine';
+import { PullSum } from '../../pull/PullSum';
 import { backlogTestIds as ids } from '../../testIds';
 
 /**
@@ -33,7 +34,15 @@ export function TouchPullLine({ line }: { line: PullLine }) {
           Above this line:{' '}
           <b>
             {line.count} item{line.count === 1 ? '' : 's'}
-          </b>{' '}
+          </b>
+          {line.tokenTotal === null ? (
+            ' '
+          ) : (
+            <>
+              {' · '}
+              <PullSum line={line} />,{' '}
+            </>
+          )}
           into
         </span>
         <select
@@ -56,13 +65,7 @@ export function TouchPullLine({ line }: { line: PullLine }) {
             <CapacityBar used={sum.after} capacity={limit} />
           </span>
         )}
-        <span
-          data-testid={ids.pullSum}
-          data-over={sum.over}
-          className={sum.over ? 'font-semibold text-alert' : 'font-semibold'}
-        >
-          {line.sumText}
-        </span>
+        {line.tokenTotal === null ? <PullSum line={line} /> : null}
         {line.unestimated > 0 ? (
           <Chip tone="warn">{line.unestimated} not estimated, counted as 0</Chip>
         ) : null}

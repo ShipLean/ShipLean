@@ -3,6 +3,7 @@ import type { BacklogSectionDto } from '@shiplean/core/api/views';
 import { itemCount } from '../itemCount';
 import { backlogTestIds as ids } from '../../testIds';
 import { sectionDropId } from '../planningTarget';
+import { SectionTotal } from '../SectionCapacity';
 import { SectionToggle } from '../SectionToggle';
 import type { SectionCollapse } from '../useSectionCollapse';
 import type { LitSection } from './useTouchPlanningDrop';
@@ -48,7 +49,12 @@ export function TouchBacklogBlock({
           data-testid={ids.planningSectionCount}
           className="text-[length:var(--text-sm)] text-ink-muted"
         >
-          {itemCount(section.rows.length)} · {section.points} pts
+          {itemCount(section.rows.length)}
+          {section.tokens != null ? (
+            <SectionTotal tokens={section.tokens} />
+          ) : (
+            ` · ${section.points} pts`
+          )}
         </span>
       </div>
       {forecast && velocity !== null && planned !== null ? (

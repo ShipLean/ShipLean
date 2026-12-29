@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { BULK_MAX_ROWS } from '@shiplean/core/api/backlogWrites';
+import type { TokenTotalDto } from '@shiplean/core/api/estimates';
 import type { SprintRef } from '@shiplean/core/api/refs';
 import type { VelocityDto } from '@shiplean/core/api/sprints';
 import type { BacklogRowDto, BacklogSectionDto } from '@shiplean/core/api/views';
@@ -24,9 +25,14 @@ export interface PullLine {
   count: number;
   /** The rows above the line that have no estimate and count 0. */
   unestimated: number;
-  /** The sprint after the rows above the line join it, in the app's one format, with " · capped" and " · +n over". */
-  sum: SprintSum | null;
+  /**
+   * The sprint after the rows above the line join it, in the app's one format, with " · capped" and " · +n over". A
+   * token project has no limit (`of` null): what the line takes is in `tokenTotal`, and the text follows it.
+   */
+  sum: Pick<SprintSum, 'after' | 'of' | 'over' | 'text'> | null;
   sumText: string;
+  /** What the line takes in a token project, with the parts missing from the rows' own sums. Null in a points project. */
+  tokenTotal: TokenTotalDto | null;
   /** The line has moved off what fits: Back to what fits shows. */
   moved: boolean;
   reset: () => void;
@@ -57,6 +63,23 @@ export interface PullLineInput {
 
 const NOTHING: ReadonlySet<string> = new Set();
 
+// A token project suggests no cut: the line starts at the top and stays where it is dragged.
+const NO_CUT = { selected: 0, capped: false };
+
+// What a row shows: its own estimate, else the sum of what is under it, else nothing.
+const shownTokens = (row: BacklogRowDto) => row.tokens?.own ?? row.tokens?.childSum ?? null;
+
+// What the line takes in a token project. Each row is a story or bug, so adding the rows counts nothing twice. A row
+// that shows a sum brings the parts missing from it; a row with its own estimate is missing nothing.
+function tokensTaken(rows: readonly BacklogRowDto[]): TokenTotalDto {
+  const total = rows.reduce((sum, row) => sum + (shownTokens(row) ?? 0), 0);
+  const unestimated = rows.reduce((sum, row) => {
+    const { own = null, childSum = null, unestimated: missing = 0 } = row.tokens ?? {};
+    return sum + (own === null && childSum !== null ? missing : 0);
+  }, 0);
+  return { total, left: total, unestimated };
+}
+
 const roomOf = (section: BacklogSectionDto, velocity: VelocityDto | null) =>
   sprintSum(section, [], velocity).of ?? 0;
 
@@ -70,7 +93,10 @@ function rowsBelow(y: number, rows: Element[]): number {
   return n;
 }
 
-/** The forecast's cut as a line in the Backlog, which Pull moves above-the-line rows into the next sprint. */
+/**
+ * The forecast's cut as a line in the Backlog, which Pull moves above-the-line rows into the next sprint. In a token
+ * project there is no forecast: the line is always there, for the user to drag.
+ */
 export function usePullLine({
   section,
   sprints,
@@ -84,6 +110,7 @@ export function usePullLine({
   const refocus = useRef(false);
 
   const rows = section.rows;
+  const tokens = section.tokens != null;
   const futures = useMemo(
     () => sprints.filter((s) => s.sprint !== null && s.sprint.status === 'future'),
     [sprints],
@@ -92,10 +119,12 @@ export function usePullLine({
   const fits = (sprint: BacklogSectionDto) =>
     pullCut(stack, roomOf(sprint, velocity), sprint.points);
   const chosen = futures.find((s) => s.id === targetId);
-  const target = chosen ?? futures.find((s) => fits(s).selected > 0) ?? futures[0] ?? null;
-  const auto = target === null ? null : fits(target);
+  const fitting = tokens ? undefined : futures.find((s) => fits(s).selected > 0);
+  const target = chosen ?? fitting ?? futures[0] ?? null;
+  const auto = target === null ? null : tokens ? NO_CUT : fits(target);
 
-  const on = forecast && !filtering && target !== null && auto !== null && rows.length > 0;
+  const on =
+    (tokens || forecast) && !filtering && target !== null && auto !== null && rows.length > 0;
   const furthest = Math.min(rows.length, BULK_MAX_ROWS);
   const n = !on ? 0 : Math.min(cut ?? auto.selected, furthest);
   const taken: BacklogRowDto[] = rows.slice(0, n);
@@ -105,7 +134,12 @@ export function usePullLine({
     () => (on ? new Set(rows.slice(0, n).map((r) => r.id)) : NOTHING),
     [on, rows, n],
   );
-  const sum = on ? sprintSum(target, taken, velocity) : null;
+  const tokenTotal = on && tokens ? tokensTaken(taken) : null;
+  const sum = !on
+    ? null
+    : tokenTotal !== null
+      ? { after: tokenTotal.total, of: null, over: false, text: 'tokens' }
+      : sprintSum(target, taken, velocity);
   const sumText =
     sum === null
       ? ''
@@ -173,13 +207,16 @@ export function usePullLine({
     target: on ? target.sprint : null,
     chooseTarget: (sprintId) => {
       setTargetId(sprintId);
-      setCut(null);
+      // Points go back to what fits the new sprint. Tokens have no such cut, so the drag stays.
+      if (!tokens) setCut(null);
     },
     count: taken.length,
-    unestimated: taken.filter((row) => row.points === null).length,
+    unestimated: taken.filter((row) => (tokens ? shownTokens(row) : row.points) === null).length,
     sum,
     sumText,
-    moved: on && cut !== null,
+    tokenTotal,
+    // There is no "what fits" to go back to in a token project.
+    moved: on && !tokens && cut !== null,
     reset,
     pull,
     grip: { onPointerDown, onKeyDown },

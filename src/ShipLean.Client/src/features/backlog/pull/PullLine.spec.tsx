@@ -244,3 +244,15 @@ test('Hidden_while_a_check_queue_is_open', async ({ mount, page }) => {
   await page.getByTestId(ids.planQueueExit).click();
   await expect(page.getByTestId(ids.pullLine)).toHaveCount(1);
 });
+
+test('Choosing_another_sprint_after_a_drag_goes_back_to_what_fits', async ({ mount, page }) => {
+  await start(page, mount);
+  const sum = page.getByTestId(ids.pullSum);
+  await dragTo(page, page.getByTestId(ids.pullGrip), rowOf(page, 'SHIP-170'));
+  await expect(sum).toHaveText('8 + 5 = 13 / 22');
+
+  await page.getByTestId(ids.pullTarget).selectOption('sp26');
+
+  await expect(sum).toHaveText('0 + 16 = 16 / 21');
+  await expect(page.getByTestId(ids.pullReset)).toHaveCount(0);
+});

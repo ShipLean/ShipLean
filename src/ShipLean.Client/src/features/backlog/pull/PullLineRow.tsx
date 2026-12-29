@@ -3,6 +3,7 @@ import { CapacityBar } from '../../../components/CapacityBar';
 import { Chip } from '../../../components/Chip';
 import type { BacklogRowDto, BacklogSectionDto } from '@shiplean/core/api/views';
 import { backlogTestIds as ids } from '../testIds';
+import { PullSum } from './PullSum';
 import type { PullLine } from './usePullLine';
 
 // The pull line, drawn under the row where the forecast's cut falls: what Everything above it would do to the next
@@ -48,6 +49,12 @@ export function PullLineRow({
             <b>
               {line.count} item{line.count === 1 ? '' : 's'}
             </b>
+            {line.tokenTotal === null ? null : (
+              <>
+                {' · '}
+                <PullSum line={line} />
+              </>
+            )}
             , into
           </span>
           <select
@@ -68,13 +75,7 @@ export function PullLineRow({
               <CapacityBar used={sum.after} capacity={limit} />
             </span>
           )}
-          <span
-            data-testid={ids.pullSum}
-            data-over={sum.over}
-            className={sum.over ? 'font-semibold text-alert' : 'font-semibold'}
-          >
-            {line.sumText}
-          </span>
+          {line.tokenTotal === null ? <PullSum line={line} /> : null}
           {line.unestimated > 0 ? (
             <Chip tone="warn">{line.unestimated} not estimated, counted as 0</Chip>
           ) : null}
