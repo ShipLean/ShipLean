@@ -4,6 +4,13 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const puts: unknown[] = [];
+const events = new Map<string, () => void>();
+vi.mock('../../realtime', () => ({
+  registerInvalidation: (type: string, handler: () => void) => {
+    events.set(type, handler);
+    return () => events.delete(type);
+  },
+}));
 vi.mock('@shiplean/core/api/client', async (original) => ({
   ...(await original<typeof import('@shiplean/core/api/client')>()),
   api: {
@@ -15,8 +22,12 @@ vi.mock('@shiplean/core/api/client', async (original) => ({
   },
 }));
 
-const { BACKLOG_COLUMNS, backlogViewKey, hiddenColumnsOf, useBacklogView } =
+const { BACKLOG_COLUMNS, backlogViewKey, hiddenColumnsOf, useBacklog, useBacklogView } =
   await import('./backlogApi');
+const { api } = await import('@shiplean/core/api/client');
+const { SelectionProvider } = await import('./selection/SelectionProvider');
+const { useSelection } = await import('./selection/useSelection');
+const { backlogView, itemRow, LOCK } = await import('./ct/fixtures');
 
 const FEATURE_COLUMNS = [
   { id: 'key', label: 'Key', required: true },
@@ -116,5 +127,50 @@ test('useBacklogView_WhenUpdatePatchesAnotherField_ShouldKeepHiddenColumns', asy
   });
   await act(async () => view.update({ forecast: false }));
   expect(puts[0]).toEqual({ hiddenColumns: { stories: ['tags'] }, forecast: false });
+  act(() => root.unmount());
+});
+
+test('Backlog_WhenStateLockChangedArrives_ShouldRefetchAndKeepTheSelection', async () => {
+  vi.useFakeTimers();
+  const rows = [itemRow({ key: 'SHIP-1' }), itemRow({ key: 'SHIP-2' })];
+  vi.mocked(api.get)
+    .mockResolvedValueOnce(backlogView(rows))
+    .mockResolvedValue(backlogView([{ ...rows[0], stateLock: LOCK }, rows[1]]));
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  let held!: (string | null)[];
+  let selection!: ReturnType<typeof useSelection>;
+  function Screen() {
+    const backlog = useBacklog({
+      projectId: 'p1',
+      level: 'stories',
+      mode: 'list',
+      filter: '',
+      includeCompleted: false,
+    });
+    const shown = backlog.data?.rows ?? [];
+    held = shown.map((row) => row.stateLock?.agentName ?? null);
+    selection = useSelection(shown.map((row) => row.id));
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  await write(() =>
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <SelectionProvider>
+          <Screen />
+        </SelectionProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  // The answer, then the observers hearing of it.
+  await write(() => {});
+  expect(held).toEqual([null, null]);
+  act(() => selection.toggle('id-SHIP-1'));
+
+  await write(() => events.get('stateLockChanged')?.());
+  await write(() => {});
+
+  expect(held).toEqual(['Claude', null]);
+  expect([...selection.ids]).toEqual(['id-SHIP-1']);
   act(() => root.unmount());
 });
