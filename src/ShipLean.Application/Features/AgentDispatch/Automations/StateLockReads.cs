@@ -42,7 +42,8 @@ public sealed class StateLockReads(NpgsqlDataSource dataSource, TimeProvider clo
         WHERE r.session_id = ANY(@sessionIds) AND (r.ended_at IS NOT NULL OR {AutomationRunSql.Held})
         """;
 
-    // The live session that was asked to stop, and the item's newest run with whether a session came after it.
+    // The live session that was asked to stop, and the item's newest run with whether a session came after it. Design sessions have
+    // their own slot and never block an automation, so neither lookup counts them.
     private const string NoticeSql =
         $"""
         SELECT stopping.id AS stoppingSessionId, stopping.name AS stoppingAgent, run.end_reason AS endReason, run.block, run.state AS toState,
@@ -51,12 +52,12 @@ public sealed class StateLockReads(NpgsqlDataSource dataSource, TimeProvider clo
         LEFT JOIN LATERAL (
             SELECT s.id, c.name
             FROM agent_session s LEFT JOIN agent_connection c ON c.id = s.connection_id
-            WHERE s.work_item_id = @itemId AND s.state IN {AgentSessionStates.LiveSql} AND s.stop_requested_at IS NOT NULL
+            WHERE s.work_item_id = @itemId AND s.mode <> 'design' AND s.state IN {AgentSessionStates.LiveSql} AND s.stop_requested_at IS NOT NULL
             ORDER BY s.created_at DESC LIMIT 1
         ) stopping ON true
         LEFT JOIN LATERAL (
             SELECT r.end_reason, r.block, t.name AS state,
-                   EXISTS (SELECT 1 FROM agent_session n WHERE n.work_item_id = r.work_item_id AND n.created_at > r.claimed_at) AS overtaken
+                   EXISTS (SELECT 1 FROM agent_session n WHERE n.work_item_id = r.work_item_id AND n.mode <> 'design' AND n.created_at > r.claimed_at) AS overtaken
             FROM automation_run r JOIN state t ON t.id = r.to_state_id
             WHERE r.work_item_id = @itemId
             ORDER BY r.claimed_at DESC, r.id DESC LIMIT 1

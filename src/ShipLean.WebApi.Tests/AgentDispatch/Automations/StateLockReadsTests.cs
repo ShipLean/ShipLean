@@ -42,7 +42,7 @@ public class StateLockReadsTests : ApiFixture
         var held = await Reads().HeldAsync([item]);
 
         held[item].ShouldBe(new HeldState(item, key, "Claude",
-            $"{key} stays in Active: Claude is working on it since 14:02. Stop the agent on the item's page to move it yourself."));
+            $"{key} stays in Active: Claude has been working on it since 14:02. Stop the agent on the item's page to move it yourself."));
     }
 
     [Test]
@@ -122,7 +122,7 @@ public class StateLockReadsTests : ApiFixture
         var view = await ViewAsync(run => run.Ended("unknownState").WithClosing("named", "Reviewed"));
 
         view.ShouldBe(new AutomationSessionView(false,
-            new AutomationResultDto(false, "The agent asked for “Reviewed”, which is not a state of a User Story. The item stayed in Active.")));
+            new AutomationResultDto(false, "The agent asked for “Reviewed”, which is not a state of this User Story. The item stayed in Active.")));
     }
 
     [Test]
@@ -142,12 +142,21 @@ public class StateLockReadsTests : ApiFixture
         view.Result.ShouldBe(new AutomationResultDto(false, "The agent asked for “Resolved” after the lock had ended. The item was not moved."));
     }
 
+    [TestCase("stale")]
+    [TestCase("expired")]
+    public async Task ForSessionsAsync_WhenTheLockEndedWithNoNamedState_ShouldHaveNoResult(string reason)
+    {
+        var view = await ViewAsync(run => run.Ended(reason).WithClosing("none"));
+
+        view.ShouldBe(new AutomationSessionView(false, null));
+    }
+
     [Test]
     public async Task ForSessionsAsync_WhenTheRunMovedAndTheChainStopped_ShouldNameBothStates()
     {
         var view = await ViewAsync(run => run.Ended("moved").WithClosing("named", "resolved", SeedIds.States.Ship.StoryResolved).WithChain(3, stopped: "limit"));
 
-        view.Result.ShouldBe(new AutomationResultDto(true,
+        view.Result.ShouldBe(new AutomationResultDto(false,
             "Next state: Resolved. Moved from Active to Resolved. No automation started: 3 had run in a row without a person."));
     }
 
@@ -201,11 +210,51 @@ public class StateLockReadsTests : ApiFixture
     {
         await using var connection = await OpenDatabaseAsync();
         var (item, session) = await RunningAsync(connection);
-        await connection.ExecuteAsync("UPDATE agent_session SET stop_requested_at = @Now WHERE id = @session", new { Now, session });
+        await StopAsync(connection, session);
 
         var notice = await Reads().NoticeAsync(item);
 
         notice.ShouldBe("Claude has not confirmed the stop yet. Until it does, a move starts no automation.");
+    }
+
+    [Test]
+    public async Task NoticeAsync_WhenAStopIsNotConfirmedAndTheLastMoveStartedNoAgent_ShouldSayTheStop()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var item = await ItemAsync(connection);
+        var session = await SessionAsync(connection, item, "working", Claimed.AddMinutes(-1));
+        await StopAsync(connection, session);
+        await Run(item).Ended("notStarted").WithBlock("liveSession").InsertAsync(connection);
+
+        var notice = await Reads().NoticeAsync(item);
+
+        notice.ShouldBe("Claude has not confirmed the stop yet. Until it does, a move starts no automation.");
+    }
+
+    [Test]
+    public async Task NoticeAsync_WhenADesignSessionIsAskedToStop_ShouldBeNull()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var item = await ItemAsync(connection);
+        var session = await DesignSessionAsync(connection, item, Claimed);
+        await StopAsync(connection, session);
+
+        var notice = await Reads().NoticeAsync(item);
+
+        notice.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task NoticeAsync_WhenADesignSessionOpenedAfterTheMove_ShouldStillSayWhy()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var item = await ItemAsync(connection);
+        await Run(item).Ended("notStarted").WithBlock("atCapacity").InsertAsync(connection);
+        await DesignSessionAsync(connection, item, Claimed.AddMinutes(1));
+
+        var notice = await Reads().NoticeAsync(item);
+
+        notice.ShouldBe("The move to Active started no agent. This agent connection is at its limit of running sessions for the project. Try again when one has finished.");
     }
 
     [Test]
@@ -232,6 +281,16 @@ public class StateLockReadsTests : ApiFixture
 
     private Task<Guid> SessionAsync(NpgsqlConnection connection, Guid item, string state, DateTimeOffset createdAt)
         => new AgentSessionSeeds(item, _claude).WithState(state).WithCreatedAt(createdAt).InsertAsync(connection);
+
+    private static Task StopAsync(NpgsqlConnection connection, Guid session)
+        => connection.ExecuteAsync("UPDATE agent_session SET stop_requested_at = @Now WHERE id = @session", new { Now, session });
+
+    private async Task<Guid> DesignSessionAsync(NpgsqlConnection connection, Guid item, DateTimeOffset createdAt)
+    {
+        var session = await SessionAsync(connection, item, "working", createdAt);
+        await connection.ExecuteAsync("UPDATE agent_session SET mode = 'design', design_name = 'board' WHERE id = @session", new { session });
+        return session;
+    }
 
     private async Task<(Guid Item, Guid Session)> RunningAsync(NpgsqlConnection connection, string sessionState = "working", DateTimeOffset? claimedAt = null)
     {

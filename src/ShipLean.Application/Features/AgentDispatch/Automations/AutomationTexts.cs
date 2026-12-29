@@ -15,16 +15,16 @@ public static class AutomationTexts
     public const string ChainRepeat = "repeat";
 
     public static string RefusedMove(string key, string state, string agent, string since)
-        => $"{key} stays in {state}: {agent} is working on it since {since}. Stop the agent on the item's page to move it yourself.";
+        => $"{key} stays in {state}: {agent} has been working on it since {since}. Stop the agent on the item's page to move it yourself.";
 
     public static AutomationResultDto Moved(string from, string to) => new(true, $"Next state: {to}. Moved from {from} to {to}.");
 
     public static AutomationResultDto NoneNamed(string state) => new(true, $"The agent named no next state. The item stayed in {state}.");
 
-    public static AutomationResultDto Unreadable(string state) => new(false, $"The closing text could not be read. The item stayed in {state}.");
+    public static AutomationResultDto Unreadable(string state) => new(false, $"The agent's next state could not be read. The item stayed in {state}.");
 
     public static AutomationResultDto UnknownState(string name, string type, string state)
-        => new(false, $"The agent asked for “{name}”, which is not a state of a {type}. The item stayed in {state}.");
+        => new(false, $"The agent asked for “{name}”, which is not a state of this {type}. The item stayed in {state}.");
 
     public static AutomationResultDto SameState(string state) => new(true, $"The agent asked for {state}, where the item already was.");
 
@@ -35,11 +35,11 @@ public static class AutomationTexts
 
     public static AutomationResultDto TooLate(string name) => new(false, $"The agent asked for “{name}” after the lock had ended. The item was not moved.");
 
-    // Adds why the move started no further automation; chainStopped is null when nothing stopped the chain.
+    // Adds why the move started no further automation, which a person should look at; chainStopped is null when nothing stopped the chain.
     public static AutomationResultDto WithChain(AutomationResultDto result, string? chainStopped) => chainStopped switch
     {
-        ChainLimit => result with { Text = $"{result.Text} No automation started: 3 had run in a row without a person." },
-        ChainRepeat => result with { Text = $"{result.Text} No automation started: the same one had just run." },
+        ChainLimit => result with { Ok = false, Text = $"{result.Text} No automation started: 3 had run in a row without a person." },
+        ChainRepeat => result with { Ok = false, Text = $"{result.Text} No automation started: the same one had just run." },
         _ => result,
     };
 
