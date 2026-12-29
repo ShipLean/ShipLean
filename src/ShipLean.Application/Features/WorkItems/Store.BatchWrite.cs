@@ -65,6 +65,7 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
         }, cancellationToken);
 
     // The rows that would change a held state. The rows are locked, so none of these items can be claimed before the write.
+    // A silent session that speaks again can still make its old run held; the lock then refuses the whole batch and nothing is written.
     private Task<IReadOnlyDictionary<Guid, HeldState>> HeldStateChangesAsync(
         WriteScope scope, IReadOnlyList<BatchWrite> items, IReadOnlyDictionary<Guid, WorkItemRow> rows, CancellationToken cancellationToken)
         => stateLockReads.HeldAsync(

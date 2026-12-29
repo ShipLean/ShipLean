@@ -130,7 +130,7 @@ public sealed partial class WorkItemStore(
     }
 
     // A state change on this write path goes through the lock, which may refuse it (nothing is written then).
-    // Importing an existing item and removing a state write state_id without it.
+    // Importing an existing item also goes through it, but keeps a held state. Removing a state writes state_id without it.
     private async Task MoveStateAsync(WriteScope scope, WorkItemSnapshot before, ProposedChange after, CancellationToken cancellationToken)
     {
         var move = new StateMove(
