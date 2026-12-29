@@ -3,10 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts;
 using ShipLean.Contracts.WorkItems.Estimates;
 
-namespace ShipLean.Application.Features.Estimates;
+namespace ShipLean.Application.Features.WorkItems.Reads.Estimates;
 
 public sealed class TokenEstimatesServices : IServiceModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
-        => services.AddScoped<ITokenEstimates, NoTokenEstimates>();
+        => services.AddScoped<ITokenEstimates, TokenEstimates>();
 }
