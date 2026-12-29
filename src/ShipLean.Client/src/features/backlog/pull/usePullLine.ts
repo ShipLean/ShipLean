@@ -69,17 +69,17 @@ const NO_CUT = { selected: 0, capped: false };
 // What a row shows: its own estimate, else the sum of what is under it, else nothing.
 const shownTokens = (row: BacklogRowDto) => row.tokens?.own ?? row.tokens?.childSum ?? null;
 
-// What the line takes in a token project. Each row is a story or bug, so adding the rows counts nothing twice. A row
-// that shows a sum brings the parts missing from it; a row with its own estimate is missing nothing. When no row taken
-// shows anything, every one of them counts as missing, so the total is ? and not 0.
+// What the line takes in a token project. Each row is a story or bug, so adding the rows counts nothing twice. What is
+// missing is counted as the server does for a section (TokenTotals): nothing for a row with its own estimate, the row
+// itself when it has no estimate and nothing under it, otherwise what is missing under it.
 function tokensTaken(rows: readonly BacklogRowDto[]): TokenTotalDto {
   const total = rows.reduce((sum, row) => sum + (shownTokens(row) ?? 0), 0);
   const unestimated = rows.reduce((sum, row) => {
     const { own = null, childSum = null, unestimated: missing = 0 } = row.tokens ?? {};
-    return sum + (own === null && childSum !== null ? missing : 0);
+    if (own !== null) return sum;
+    return sum + (childSum === null && missing === 0 ? 1 : missing);
   }, 0);
-  const nothing = rows.every((row) => shownTokens(row) === null);
-  return { total, left: total, unestimated: nothing ? rows.length : unestimated };
+  return { total, left: total, unestimated };
 }
 
 const roomOf = (section: BacklogSectionDto, velocity: VelocityDto | null) =>

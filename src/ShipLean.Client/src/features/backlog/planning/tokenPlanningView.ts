@@ -28,7 +28,7 @@ export const SECTION_TOTALS: Record<string, TokenTotalDto> = {
   sp24: total(310_000),
   sp25: total(185_000),
   sp26: total(0),
-  backlog: total(105_000, 1),
+  backlog: total(105_000, 4),
 };
 
 /** planningView() as a token project reads it: every section and row has tokens, and no points or capacity. */
