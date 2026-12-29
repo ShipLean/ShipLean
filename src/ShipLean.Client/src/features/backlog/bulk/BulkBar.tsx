@@ -5,6 +5,7 @@ import { BULK_MAX_ROWS } from '@shiplean/core/api/backlogWrites';
 import type { BacklogRowDto, BacklogViewDto } from '@shiplean/core/api/views';
 import { useProjectSprints, useProjectStates } from '../../workItem/workItemApi';
 import { parentTypesOf } from '../../workItem/form/ParentField';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { useListCommand } from '../commands/listCommands';
 import { CANCEL } from '../commands/useListKeys';
@@ -20,7 +21,9 @@ import { StateMenuBody } from './StateMenuBody';
 import { TagMenuBody } from './TagMenuBody';
 import { moveToBacklogEdgePlan, moveToEdgePlan, moveToSprintPlan } from './movePlan';
 import {
+  isUnestimated,
   removePlan,
+  setEstimatePlan,
   setParentPlan,
   setPointsPlan,
   setStatePlan,
@@ -60,6 +63,7 @@ export function BulkBar({ mode, projectId, view }: BulkBarProps) {
   const sprints = useProjectSprints(projectId).data ?? [];
   const [moving, setMoving] = useState(false);
   const { touch } = useTouchShell();
+  const unit = useEstimateUnit(projectId);
 
   const rows = useMemo(() => allRows(view), [view]);
   const selected = selection.selectedRows(rows);
@@ -130,7 +134,9 @@ export function BulkBar({ mode, projectId, view }: BulkBarProps) {
     else setMoving(false);
   });
 
-  const unestimated = selected.filter((row) => row.points === null).length;
+  const unestimated = selected.filter(isUnestimated).length;
+  const setEstimate = (value: number | null) =>
+    void apply((unit === 'tokens' ? setEstimatePlan : setPointsPlan)(selected, value));
   // Only parents every selected type may have.
   const parentTypes = selected.reduce<WorkItemTypeId[] | null>((common, row) => {
     const types = row.type === null ? [] : parentTypesOf(row.type.id);
@@ -157,7 +163,8 @@ export function BulkBar({ mode, projectId, view }: BulkBarProps) {
             void apply({ plan: moveToSprintPlan(selected, null), skipped: null }, true)
           }
           onMoveToEdge={(slot) => void moveToEdge(slot)}
-          onSetPoints={(points) => void apply(setPointsPlan(selected, points))}
+          unit={unit}
+          onSetPoints={setEstimate}
           onSetState={(name) => void apply(setStatePlan(selected, states, name))}
           onSetParent={(parent) => void apply(setParentPlan(selected, parent))}
           onAddTag={(tag) => void apply(setTagPlan(selected, tag))}
@@ -175,10 +182,11 @@ export function BulkBar({ mode, projectId, view }: BulkBarProps) {
               {count} selected
             </b>
             <span className="text-[length:var(--text-xs)] text-ink-muted">
-              {sumPoints(selected)} pts
+              {/* Tokens are not added up here: a selected row's sum may already hold another's. */}
+              {unit === 'tokens' ? null : `${sumPoints(selected)} pts`}
               {unestimated > 0 ? (
                 <>
-                  {' · '}
+                  {unit === 'tokens' ? null : ' · '}
                   <span className="font-semibold text-caution">{unestimated} not estimated</span>
                 </>
               ) : null}
@@ -241,12 +249,17 @@ export function BulkBar({ mode, projectId, view }: BulkBarProps) {
             <span className="text-[length:var(--text-2xs)] font-semibold tracking-wide text-ink-muted uppercase">
               Set
             </span>
-            <BulkMenu testId={ids.bulkSetPoints} label="Points" disabled={tooMany}>
+            <BulkMenu
+              testId={ids.bulkSetPoints}
+              label={unit === 'tokens' ? 'Estimate' : 'Points'}
+              disabled={tooMany}
+            >
               {(close) => (
                 <PointsMenuBody
-                  onSet={(points) => {
+                  unit={unit}
+                  onSet={(value) => {
                     close();
-                    void apply(setPointsPlan(selected, points));
+                    setEstimate(value);
                   }}
                 />
               )}

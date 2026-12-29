@@ -1,3 +1,4 @@
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import { useState } from 'react';
 import type { StateDto } from '@shiplean/core/api/projects';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
@@ -10,6 +11,7 @@ import { MoreButton } from '../../../touch/MoreButton';
 import { backlogTestIds as ids } from '../testIds';
 import { BulkParentSheet } from './BulkParentSheet';
 import { BulkPointsSheet } from './BulkPointsSheet';
+import { isUnestimated } from './setPlans';
 import { BulkSprintSheet, type MoveTarget } from './BulkSprintSheet';
 import { BulkStateSheet } from './BulkStateSheet';
 import { BulkTagSheet } from './BulkTagSheet';
@@ -32,7 +34,9 @@ export interface TouchBulkBarProps {
   onMoveTo: (target: MoveTarget) => void;
   onMoveToBacklog: () => void;
   onMoveToEdge: (slot: 'first' | 'last') => void;
-  onSetPoints: (points: number | null) => void;
+  unit: EstimateUnit;
+  /** Points, or tokens when `unit` says so. */
+  onSetPoints: (value: number | null) => void;
   onSetState: (name: string) => void;
   onSetParent: (parent: ParentRefDto | null) => void;
   onAddTag: (tag: string) => void;
@@ -47,11 +51,12 @@ const sumPoints = (rows: readonly BacklogRowDto[]) =>
  * SaveBar: nothing here is saved, each pick runs. A spacer keeps the list's last row clear of it.
  */
 export function TouchBulkBar(props: TouchBulkBarProps) {
-  const { count, selected, targets, velocity } = props;
+  const { count, selected, targets, velocity, unit } = props;
+  const tokens = unit === 'tokens';
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const close = () => setSheet(null);
   const tooMany = count > BULK_MAX_ROWS;
-  const unestimated = selected.filter((row) => row.points === null).length;
+  const unestimated = selected.filter(isUnestimated).length;
   const moreActions: SheetAction[] = [
     {
       id: 'parent',
@@ -87,8 +92,8 @@ export function TouchBulkBar(props: TouchBulkBarProps) {
             {count} selected
           </b>
           <span className="truncate text-[length:var(--text-xs)] text-ink-muted">
-            {sumPoints(selected)} pts
-            {unestimated > 0 ? ` · ${unestimated} not estimated` : ''}
+            {tokens ? null : `${sumPoints(selected)} pts`}
+            {unestimated > 0 ? `${tokens ? '' : ' · '}${unestimated} not estimated` : ''}
           </span>
         </div>
         {tooMany ? (
@@ -115,7 +120,7 @@ export function TouchBulkBar(props: TouchBulkBarProps) {
           className={barButtonClass}
           onClick={() => setSheet('points')}
         >
-          Points
+          {tokens ? 'Estimate' : 'Points'}
         </button>
         <button
           type="button"
@@ -136,7 +141,9 @@ export function TouchBulkBar(props: TouchBulkBarProps) {
           onClose={close}
         />
       ) : null}
-      {sheet === 'points' ? <BulkPointsSheet onSet={props.onSetPoints} onClose={close} /> : null}
+      {sheet === 'points' ? (
+        <BulkPointsSheet unit={unit} onSet={props.onSetPoints} onClose={close} />
+      ) : null}
       {sheet === 'sprint' ? (
         <BulkSprintSheet
           targets={targets}

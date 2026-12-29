@@ -42,10 +42,32 @@ test('attachments_ShouldTypeEveryFixture', () => {
   expect(items.length).toBeGreaterThan(0);
   expect(items.some((item) => item.uploadedBy === null)).toBe(true);
   expect(items.some((item) => item.agentName !== null)).toBe(true);
-  expect(new Set(items.map((item) => item.kind))).toEqual(new Set(['image', 'file', 'markdown']));
-  expect(new Set(items.map((item) => item.youtube?.state ?? null))).toEqual(
+  expect(new Set(items.map((item) => item.kind))).toEqual(
+    new Set(['image', 'file', 'markdown', 'video']),
+  );
+  expect(new Set(items.map((item) => item.youTube?.state ?? null))).toEqual(
     new Set([null, 'published', 'failed']),
   );
+});
+
+// The pinned list has no deleted video: this one is a published video from it, as it reads once it is deleted.
+test('attachment_ShouldTypeADeletedYouTubeVideo', () => {
+  const published = fixture.attachments.find((item) => item.youTube?.state === 'published')!;
+
+  const item = typed<AttachmentDto>()({
+    ...published,
+    youTube: {
+      state: 'deleted',
+      url: null,
+      privacy: null,
+      failure: null,
+      warning: null,
+      deletedLabel: 'today at 13:05 by Priya Nair',
+    },
+  });
+
+  expect(item.youTube?.state).toBe('deleted');
+  expect(item.youTube?.deletedLabel).toBe('today at 13:05 by Priya Nair');
 });
 
 test('attachmentCheck_ShouldTypeEveryFixture', () => {

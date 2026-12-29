@@ -5,6 +5,7 @@ import { backlogView, itemRow, planningView } from '../ct/fixtures';
 import { story } from '../../workItem/ct/fixtures';
 import { changesOf } from './changesOf';
 import { moveToBacklogEdgePlan, moveToEdgePlan, moveToSprintPlan } from './movePlan';
+import { setEstimatePlan } from './setPlans';
 import { undoOf } from './undoOf';
 import type { BulkOutcome } from './useBulkRun';
 
@@ -159,4 +160,60 @@ test('restores_an_included_rows_value_from_what_the_teammate_left', () => {
   const undo = undoOf(view, outcome(plan, 'B'), new Map([['id-B', teammate]]));
 
   expect(undo.items[0].changes?.sprint).toEqual({ value: 'sp24' });
+});
+
+test('restores_the_estimate_of_a_row_and_null_where_it_had_none', () => {
+  const estimated = rows.slice(0, 3).map((row, index) => ({
+    ...row,
+    tokens: {
+      own: [60_000, null, 45_000][index],
+      childSum: null,
+      left: 0,
+      unestimated: 0,
+      sumOver: false,
+    },
+  }));
+  const before = backlogView(estimated);
+  const plan = setEstimatePlan(estimated, 90_000).plan;
+
+  const undo = undoOf(before, { ...outcome(plan, 'A', 'B', 'C'), viewBefore: before });
+
+  expect(undo.items.map((i) => i.changes?.estimateTokens)).toEqual([
+    { value: 60_000 },
+    { value: null },
+    { value: 45_000 },
+  ]);
+  expect(undo.items[0].changes?.points).toBeNull();
+});
+
+const tokensOf = (own: number | null) => ({
+  own,
+  childSum: null,
+  left: 0,
+  unestimated: 0,
+  sumOver: false,
+});
+
+/** A bulk estimate on B, then the row as a teammate held it when Include it anyway sent it. */
+function includedEstimate(held: Partial<typeof story>) {
+  const before = backlogView([{ ...rows[1], tokens: tokensOf(60_000) }]);
+  const plan = setEstimatePlan(before.rows, 90_000).plan;
+  const teammate = { ...story, id: 'id-B', revision: 3, ...held };
+  return undoOf(
+    before,
+    { ...outcome(plan, 'B'), viewBefore: before },
+    new Map([['id-B', teammate]]),
+  );
+}
+
+test('restores_an_included_rows_estimate_from_what_the_teammate_left', () => {
+  const undo = includedEstimate({ tokens: tokensOf(20_000) });
+
+  expect(undo.items.map((i) => i.changes?.estimateTokens)).toEqual([{ value: 20_000 }]);
+});
+
+test('leaves_an_included_rows_estimate_alone_when_the_teammates_is_unknown', () => {
+  const undo = includedEstimate({ tokens: undefined });
+
+  expect(undo.items).toEqual([]);
 });

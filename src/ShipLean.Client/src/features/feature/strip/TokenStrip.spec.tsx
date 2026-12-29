@@ -46,10 +46,33 @@ test('FeatureStrip_WhenTokenProject_ShouldHaveTheEstimateAndSaveIt', async ({ mo
   expect(api.patches[0].changes.estimateTokens).toEqual({ value: 1_500_000 });
 });
 
+const left = `${ids.strip}-left`;
+
+test('FeatureStrip_WhenTokenProject_ShouldShowWhatIsLeftAfterTheEstimate', async ({
+  mount,
+  page,
+}) => {
+  await stubAll(page, { ...feature, tokens: TOKEN_SAMPLES.sumOnly });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, at);
+
+  await expect(screen.getByTestId(left)).toHaveText('310k tokens');
+  const estimate = (await screen.getByTestId(estimateTestIds.field).boundingBox())!;
+  const cell = (await screen.getByTestId(left).boundingBox())!;
+  expect(cell.x).toBeGreaterThanOrEqual(estimate.x + estimate.width);
+});
+
+test('FeatureStrip_WhenNothingIsEstimated_ShouldShowADashForLeft', async ({ mount, page }) => {
+  await stubAll(page, { ...feature, tokens: TOKEN_SAMPLES.none });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, at);
+
+  await expect(screen.getByTestId(left)).toHaveText('—');
+});
+
 test('FeatureStrip_WhenPointsProject_ShouldHaveNoEstimate', async ({ mount, page }) => {
   await stubAll(page, feature);
   const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, at);
 
   await expect(screen.getByTestId(ids.stripChildrenCount)).toBeVisible();
   await expect(screen.getByTestId(estimateTestIds.field)).toHaveCount(0);
+  await expect(screen.getByTestId(left)).toHaveCount(0);
 });

@@ -1,6 +1,7 @@
 import type { StateDto } from '@shiplean/core/api/projects';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
+import { formatTokens } from '@shiplean/core/tokens';
 import { changesOf } from './changesOf';
 import type { BulkPlan } from './useBulkRun';
 
@@ -50,6 +51,31 @@ export function setPointsPlan(rows: readonly BacklogRowDto[], points: number | n
     skipped: null,
   };
 }
+
+/** Sets the tokens estimate on every row; null clears it. */
+export function setEstimatePlan(rows: readonly BacklogRowDto[], tokens: number | null): SetPlan {
+  return {
+    plan: {
+      items: rows.map((row) => ({
+        row,
+        changes: changesOf({ estimateTokens: { value: tokens } }),
+        placement: null,
+      })),
+      label: (count) =>
+        tokens === null
+          ? `Estimate cleared on ${many(count)}`
+          : `${formatTokens(tokens)} tokens on ${many(count)}`,
+      undoable: true,
+    },
+    skipped: null,
+  };
+}
+
+/** True when the row shows no estimate: neither its own number nor, in tokens, a sum. */
+export const isUnestimated = (row: BacklogRowDto) =>
+  row.tokens != null
+    ? row.tokens.own === null && row.tokens.childSum === null
+    : row.points === null;
 
 /** The state names any of these rows' types has, in workflow order, without Removed. */
 export function stateNamesFor(

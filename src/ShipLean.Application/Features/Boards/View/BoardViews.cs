@@ -5,13 +5,14 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Views;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 
 namespace ShipLean.Application.Features.Boards.View;
 
 // What the level board endpoints do: the access check first, then the board's settings, then the read model or the move.
 [RegisterPerRequest]
-public sealed class BoardViews(IProjectAccess access, IBoardSettingsStore settings, IWorkTreeReads tree, BoardViewBuilder builder, BoardMoves moves)
+public sealed class BoardViews(IProjectAccess access, IBoardSettingsStore settings, IWorkTreeReads tree, BoardViewBuilder builder, BoardMoves moves, ITokenEstimates estimates)
 {
     public async Task<BoardViewDto> GetAsync(Guid boardId, BoardViewQuery query, CancellationToken cancellationToken)
     {
@@ -31,7 +32,8 @@ public sealed class BoardViews(IProjectAccess access, IBoardSettingsStore settin
     {
         var (projectId, _) = await access.RequireAsync(ProjectItem.WorkItem, itemId, ProjectRole.Member, cancellationToken);
         var items = await tree.DescendantsAsync(projectId, itemId, type, cancellationToken);
-        return [.. items.Select(i => new ChildSummaryDto(i.Id, i.Key, i.Type, i.Title, i.State, i.Assignee, i.Points, i.Sprint))];
+        var tokens = await estimates.ForAsync(projectId, [.. items.Select(i => i.Id)], cancellationToken);
+        return [.. items.Select(i => new ChildSummaryDto(i.Id, i.Key, i.Type, i.Title, i.State, i.Assignee, tokens is null ? i.Points : null, i.Sprint, tokens?[i.Id]))];
     }
 
     private async Task<BoardSettingsDto> LevelBoardAsync(Guid boardId, CancellationToken cancellationToken)
