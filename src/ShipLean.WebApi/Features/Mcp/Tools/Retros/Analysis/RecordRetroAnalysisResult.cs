@@ -19,4 +19,6 @@ internal sealed record RecordRetroAnalysisResult(
     [property: JsonPropertyName("created")] IReadOnlyList<string> Created,
     [property: JsonPropertyName("plan")] string? Plan,
     [property: JsonPropertyName("expires_in_minutes")] int? ExpiresInMinutes,
-    [property: JsonPropertyName("actions_project")] string ActionsProject) : McpResult(Project, OpenUrl);
+    [property: JsonPropertyName("actions_project")] string ActionsProject,
+    [property: JsonPropertyName("delays")] RetroDelayCounts Delays,
+    [property: JsonPropertyName("questions_item")] string? QuestionsItem) : McpResult(Project, OpenUrl);

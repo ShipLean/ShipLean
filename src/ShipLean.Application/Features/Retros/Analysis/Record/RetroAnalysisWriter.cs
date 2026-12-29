@@ -3,6 +3,8 @@ using Npgsql;
 using ShipLean.Application.Features.Retros.Decide;
 using ShipLean.Contracts.Asks;
 using ShipLean.Contracts.Comments;
+using ShipLean.Contracts.Delays;
+using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Retros;
 using ShipLean.Contracts.Retros.Analysis;
@@ -14,9 +16,11 @@ namespace ShipLean.Application.Features.Retros.Analysis.Record;
 // Apply does the same, runs the actions through the planner (each creates its own work item, so this is not one transaction with the analysis), then stores the analysis in one
 // transaction. A point decided since the preview is skipped by the planner and the analysis is still stored. Between the two, each new action item gets its pick-one question and
 // each extended one its comment. Those and the store ignore cancellation: a retry finds the points decided, so an item left without its question would never get one.
+// A sprint's unexplained delays are asked about before the store, which keeps each question's id; after it, the demo that waits for the analysis is released.
 internal sealed class RetroAnalysisWriter(
     DecideScopeReader scopeReader, RetroAnalysisReads reads, RetroAnalysisStore store, IRetroDecidePlanner planner,
-    IQuestionWrites questions, ICommentStore comments, ILogger<RetroAnalysisWriter> logger) : IRetroAnalysisWriter
+    IQuestionWrites questions, ICommentStore comments, RetroDelayCheck delayCheck, IDelayQuestions delayQuestions, ISprintDemoGate demoGate,
+    ILogger<RetroAnalysisWriter> logger) : IRetroAnalysisWriter
 {
     private const int MaxListedPoints = 20;
 
@@ -27,7 +31,7 @@ internal sealed class RetroAnalysisWriter(
         var create = outcome?.WouldCreate ?? [];
         var add = outcome?.WouldAdd ?? [];
         return new RetroAnalysisOutcome(
-            Funnel(run, create.Count, add.Count), Views(run.Ranked), create, add, outcome?.Skipped ?? [], run.Warnings, null, []);
+            Funnel(run, create.Count, add.Count), Views(run.Ranked), create, add, outcome?.Skipped ?? [], run.Warnings, null, [], Counts(run.Delays), null);
     }
 
     public async Task<RetroAnalysisOutcome> ApplyAsync(Guid projectId, RecordRetroAnalysisRequest request, RetroActor actor, CancellationToken cancellationToken)
@@ -42,10 +46,12 @@ internal sealed class RetroAnalysisWriter(
         var addedTo = applied?.Actions.Count(action => action.Key is not null && !action.Created) ?? 0;
         var funnel = Funnel(run, newActions, addedTo);
 
+        var asked = await AskAboutDelaysAsync(projectId, actor, run);
+
         Guid analysisId;
         try
         {
-            analysisId = await store.StoreAsync(projectId, request, actor, run.Ranked, actionByPattern, funnel, CancellationToken.None);
+            analysisId = await store.StoreAsync(projectId, request, actor, run.Ranked, actionByPattern, funnel, run.Delays, asked, CancellationToken.None);
         }
         catch (NpgsqlException exception) when (created.Count > 0)
         {
@@ -53,8 +59,14 @@ internal sealed class RetroAnalysisWriter(
             throw ApiException.Conflict($"The analysis could not be stored. These action items were already created: {string.Join(", ", created)}. {exception.Message}");
         }
 
+        if (request.Scope.SprintId is { } sprintId)
+        {
+            await demoGate.ReleaseAsync(projectId, sprintId, CancellationToken.None);
+        }
+
         return new RetroAnalysisOutcome(
-            funnel, Views(run.Ranked), applied?.Outcome.WouldCreate ?? [], applied?.Outcome.WouldAdd ?? [], applied?.Outcome.Skipped ?? [], run.Warnings, analysisId, created);
+            funnel, Views(run.Ranked), applied?.Outcome.WouldCreate ?? [], applied?.Outcome.WouldAdd ?? [], applied?.Outcome.Skipped ?? [], run.Warnings, analysisId, created,
+            Counts(run.Delays), asked?.ItemKey);
     }
 
     private async Task<Run> PrepareAsync(Guid projectId, RecordRetroAnalysisRequest request, bool strict, CancellationToken cancellationToken)
@@ -98,8 +110,9 @@ internal sealed class RetroAnalysisWriter(
             refs.Add(entry.Pattern.Ref);
         }
 
+        var delays = await delayCheck.CheckAsync(projectId, request, strict, warnings, cancellationToken);
         var plan = new DecidePlan(request.Scope, actions, [], [], []) { ActionsProjectId = request.ActionsProjectId };
-        return new Run(request, inScope.Count, ranked, warnings, plan, refs);
+        return new Run(request, inScope.Count, ranked, warnings, plan, refs, delays);
     }
 
     // The text of the fix's action item (C3). The evidence is of the points the item gets, which leaves out any the pattern holds that need no decision.
@@ -144,6 +157,33 @@ internal sealed class RetroAnalysisWriter(
                 run.Warnings.Add(created ? $"{key} was created, but its question could not be added." : $"Evidence was added to {key}, but its comment could not be added.");
             }
         }
+    }
+
+    // Only a sprint's closer is asked. The action items exist by now, so as above a question that can't be written is a warning.
+    private async Task<DelayQuestionsAsked?> AskAboutDelaysAsync(Guid projectId, RetroActor actor, Run run)
+    {
+        if (run.Request.Scope.SprintId is not { } sprintId)
+        {
+            return null;
+        }
+
+        var unexplained = run.Delays.Where(delay => delay.Said.Cause is null).Select(delay => delay.Found).ToList();
+        try
+        {
+            return await delayQuestions.AskAsync(projectId, sprintId, actor.UserId, unexplained, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "The questions about {Count} unexplained delays could not be asked.", unexplained.Count);
+            run.Warnings.Add("The questions about the unexplained delays could not be asked.");
+            return null;
+        }
+    }
+
+    private static RetroDelayCounts Counts(IReadOnlyList<RetroDelayCheck.Answered> delays)
+    {
+        var explained = delays.Count(delay => delay.Said.Cause is not null);
+        return new RetroDelayCounts(delays.Count, explained, delays.Count - explained);
     }
 
     // The checks that need the database. A preview wants every point in scope and undecided (or went-well); an apply only wants them to exist in the scope, because a point
@@ -224,5 +264,6 @@ internal sealed class RetroAnalysisWriter(
 
     // ActionPatterns[i] is the ref of the pattern whose action is Plan.Actions[i].
     private sealed record Run(
-        RecordRetroAnalysisRequest Request, int PointsIn, IReadOnlyList<RetroAnalysisRanking.RankedPattern> Ranked, List<string> Warnings, DecidePlan Plan, IReadOnlyList<string> ActionPatterns);
+        RecordRetroAnalysisRequest Request, int PointsIn, IReadOnlyList<RetroAnalysisRanking.RankedPattern> Ranked, List<string> Warnings, DecidePlan Plan, IReadOnlyList<string> ActionPatterns,
+        IReadOnlyList<RetroDelayCheck.Answered> Delays);
 }

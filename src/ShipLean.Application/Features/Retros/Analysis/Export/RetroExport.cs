@@ -2,6 +2,7 @@ using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Retros.Decide;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Delays;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Retros.Analysis;
 using ShipLean.Contracts.Retros.Decide;
@@ -9,9 +10,10 @@ using ShipLean.Contracts.Retros.Decide;
 namespace ShipLean.Application.Features.Retros.Analysis.Export;
 
 // export_retro_points (C1): one page of a scope's points with the context an agent needs. One query per concern per page, never one per point.
-internal sealed class RetroExport(NpgsqlDataSource dataSource, ICurrentUser currentUser) : IRetroExport
+internal sealed class RetroExport(NpgsqlDataSource dataSource, ICurrentUser currentUser, IFeatureDelays featureDelays) : IRetroExport
 {
     private const int BriefLength = 2000;
+    private const int MaxPreviousCauses = 50;
 
     public async Task<RetroExportPage> ExportAsync(Guid projectId, DecideScope scope, RetroExportOptions options, CancellationToken cancellationToken)
     {
@@ -43,6 +45,7 @@ internal sealed class RetroExport(NpgsqlDataSource dataSource, ICurrentUser curr
         var first = options.After is null;
         var points = rows.Select(row => Point(row, commits)).ToList();
         var last = rows.Count == 0 ? null : rows[^1];
+        var explainsDelays = first && (scope.SprintId is not null || scope.FeatureId is not null);
 
         return new RetroExportPage(
             await ScopeAsync(connection, scope, cancellationToken),
@@ -51,7 +54,29 @@ internal sealed class RetroExport(NpgsqlDataSource dataSource, ICurrentUser curr
             points,
             retros,
             first ? await OpenActionsAsync(connection, projectId, currentUser.Id, cancellationToken) : [],
-            first && (options.PatternsFromLatest || options.PatternsFromAnalysis is not null) ? await PatternsAsync(connection, projectId, options.PatternsFromAnalysis, cancellationToken) : []);
+            first && (options.PatternsFromLatest || options.PatternsFromAnalysis is not null) ? await PatternsAsync(connection, projectId, options.PatternsFromAnalysis, cancellationToken) : [],
+            explainsDelays ? await DelaysAsync(projectId, scope, cancellationToken) : [],
+            explainsDelays ? await PreviousCausesAsync(connection, projectId, currentUser.Id, cancellationToken) : []);
+    }
+
+    private async Task<IReadOnlyList<RetroExportDelay>> DelaysAsync(Guid projectId, DecideScope scope, CancellationToken cancellationToken)
+    {
+        var features = scope.SprintId is { } sprintId
+            ? await featureDelays.ForSprintAsync(projectId, sprintId, cancellationToken)
+            : await featureDelays.ForFeaturesAsync(projectId, [scope.FeatureId!.Value], cancellationToken);
+        return
+        [
+            .. features.SelectMany(feature => feature.Delays).Select(delay => new RetroExportDelay(
+                delay.FeatureKey, delay.FeatureTitle, delay.Kind, delay.Hours, delay.Label, delay.ShareOfBuild,
+                [.. delay.Waits.Select(wait => new RetroExportDelayWait(wait.From, wait.To, wait.Hours, wait.Label, wait.PullRequestUrl, wait.ItemKeys))])),
+        ];
+    }
+
+    private static async Task<IReadOnlyList<RetroExportCause>> PreviousCausesAsync(NpgsqlConnection connection, Guid projectId, Guid userId, CancellationToken cancellationToken)
+    {
+        var causes = await connection.QueryAsync<CauseRow>(
+            new CommandDefinition(RetroExportSql.PreviousCauses, new { projectId, userId, take = MaxPreviousCauses }, cancellationToken: cancellationToken));
+        return [.. causes.Select(row => new RetroExportCause(row.CauseRef, row.Cause, row.Feature, row.Action))];
     }
 
     private static async Task<RetroScopeView> ScopeAsync(NpgsqlConnection connection, DecideScope scope, CancellationToken cancellationToken)
@@ -139,6 +164,8 @@ internal sealed class RetroExport(NpgsqlDataSource dataSource, ICurrentUser curr
     private sealed record CommitRow(Guid ItemId, string Repository, string Sha, string Subject, Array Paths);
 
     private sealed record OpenActionRow(string Key, string Title, string State, string? FixType, string? Theme, int PointCount);
+
+    private sealed record CauseRow(string CauseRef, string Cause, string Feature, string? Action);
 
     private sealed record AnalysisRow(Guid Id, string EmbeddingModel);
 

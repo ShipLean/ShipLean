@@ -40,4 +40,7 @@ internal sealed record RecordRetroAnalysisInput
 
     [JsonPropertyName("actions_project")]
     public string? ActionsProject { get; init; }
+
+    [JsonPropertyName("delays")]
+    public IReadOnlyList<RetroAnalysisDelayInput>? Delays { get; init; }
 }

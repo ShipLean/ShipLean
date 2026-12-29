@@ -13,4 +13,6 @@ internal sealed record ExportRetroPointsResult(
     [property: JsonPropertyName("points")] IReadOnlyList<RetroExportPoint> Points,
     [property: JsonPropertyName("retros")] IReadOnlyDictionary<Guid, RetroExportRetro> Retros,
     [property: JsonPropertyName("open_actions")] IReadOnlyList<RetroExportOpenAction> OpenActions,
-    [property: JsonPropertyName("previous_patterns")] IReadOnlyList<RetroExportPattern> PreviousPatterns) : McpResult(Project, OpenUrl);
+    [property: JsonPropertyName("previous_patterns")] IReadOnlyList<RetroExportPattern> PreviousPatterns,
+    [property: JsonPropertyName("delays")] IReadOnlyList<RetroExportDelay> Delays,
+    [property: JsonPropertyName("previous_causes")] IReadOnlyList<RetroExportCause> PreviousCauses) : McpResult(Project, OpenUrl);

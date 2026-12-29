@@ -79,7 +79,7 @@ public class RecordRetroAnalysisContractTests : McpFixture
         result.GetProperty("plan").GetString().ShouldNotBeNullOrEmpty();
         result.GetProperty("expires_in_minutes").GetInt32().ShouldBe(15);
         Names(result).ShouldBe(
-            ["project", "open_url", "applied", "funnel", "patterns", "would_create", "would_add", "skipped", "warnings", "analysis_id", "created", "plan", "expires_in_minutes", "actions_project"], ignoreOrder: true);
+            ["project", "open_url", "applied", "funnel", "patterns", "would_create", "would_add", "skipped", "warnings", "analysis_id", "created", "plan", "expires_in_minutes", "actions_project", "delays", "questions_item"], ignoreOrder: true);
         Names(result.GetProperty("funnel")).ShouldBe(
             ["points_in", "noise", "folded", "one_off", "generic", "clustered", "clustered_percent", "unclustered", "patterns_problem", "patterns_went_well", "fixes_proposed", "already_enforced_fully", "already_enforced_partly", "discarded", "actions_new", "actions_added"],
             ignoreOrder: true);
@@ -198,7 +198,7 @@ public class RecordRetroAnalysisContractTests : McpFixture
         reply.IsToolError().ShouldBeFalse(reply.Body);
         var result = reply.Structured();
         Names(result).ShouldBe(
-            ["project", "open_url", "applied", "funnel", "patterns", "would_create", "would_add", "skipped", "warnings", "analysis_id", "created", "plan", "expires_in_minutes", "actions_project"],
+            ["project", "open_url", "applied", "funnel", "patterns", "would_create", "would_add", "skipped", "warnings", "analysis_id", "created", "plan", "expires_in_minutes", "actions_project", "delays", "questions_item"],
             ignoreOrder: true);
         Names(result.GetProperty("would_create")[0]).ShouldBe(
             ["title", "fix_type", "theme", "covers", "possible_duplicates", "description", "acceptance_criteria", "question"], ignoreOrder: true);

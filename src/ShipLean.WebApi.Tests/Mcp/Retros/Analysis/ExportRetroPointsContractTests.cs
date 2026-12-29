@@ -107,7 +107,7 @@ public class ExportRetroPointsContractTests : McpFixture
 
         reply.IsToolError().ShouldBeFalse(reply.Body);
         var result = reply.Structured();
-        Names(result).ShouldBe(["project", "open_url", "scope", "total_points", "next_cursor", "points", "retros", "open_actions", "previous_patterns"], ignoreOrder: true);
+        Names(result).ShouldBe(["project", "open_url", "scope", "total_points", "next_cursor", "points", "retros", "open_actions", "previous_patterns", "delays", "previous_causes"], ignoreOrder: true);
         Names(result.GetProperty("scope")).ShouldBe(["kind", "feature", "sprint", "from", "to"], ignoreOrder: true);
         result.GetProperty("scope").GetProperty("kind").GetString().ShouldBe("feature");
         var point = result.GetProperty("points")[0];
