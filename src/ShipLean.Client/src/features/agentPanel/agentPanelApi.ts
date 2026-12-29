@@ -21,10 +21,12 @@ export const stopAgent = (workItemId: string) =>
   api.post<void>(`${itemPath(workItemId)}/agent-session/stop`);
 
 // The panel's one view model, refetched when an agent session on this item changes (a teammate's Stop or Start, or the agent
-// writing an activity). This tab's own Start and Stop invalidate directly: the event of its own request never arrives here.
+// writing an activity). A lock change reads the item again (useWorkItem), and the panel's key is under the item's. This tab's
+// own Start and Stop invalidate directly: the event of its own request never arrives here.
 export function useAgentPanel(projectId: string, itemKey: string) {
   const queryClient = useQueryClient();
-  const workItemId = useWorkItem(projectId, itemKey).data?.id;
+  const item = useWorkItem(projectId, itemKey).data;
+  const workItemId = item?.id;
   const key = agentSessionsKey(projectId, itemKey);
   const query = useQuery({
     queryKey: key,
@@ -45,8 +47,10 @@ export function useAgentPanel(projectId: string, itemKey: string) {
   });
   const stop = useMutation({
     mutationFn: () => stopAgent(workItemId ?? ''),
-    onSuccess: refetch,
+    // Stop unlocks the state, and the lock shows on the item and on the board, backlog or sprint behind the item modal. So
+    // everything of the project is read again, as after a reconnect.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['projects', projectId] }),
     onError: refetch,
   });
-  return { query, start, stop };
+  return { query, start, stop, lock: item?.stateLock };
 }

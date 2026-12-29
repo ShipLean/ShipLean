@@ -2,12 +2,15 @@ import type { StateLockDto } from '@shiplean/core/api/workItems';
 import { componentTestIds } from '../testIds';
 import './stateLock.css';
 
-/** The small padlock beside a key or a state. It is decoration: the chip and the bar say it in words. */
-export function StateLockIcon({ lock }: { lock: StateLockDto }) {
+/**
+ * The small padlock beside a key or a state. It is decoration: the chip and the bar say it in words. `lock` is left out
+ * where only the fact of the lock is known.
+ */
+export function StateLockIcon({ lock }: { lock?: StateLockDto }) {
   return (
     <svg
       data-testid={componentTestIds.stateLockIcon}
-      data-phase={lock.phase}
+      data-phase={lock?.phase}
       className="state-lock-icon"
       width="11"
       height="12"

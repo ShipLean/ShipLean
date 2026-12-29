@@ -31,4 +31,7 @@ export const agentPanelTestIds = {
   startWarning: 'agent-panel-start-warning',
   retry: 'agent-panel-retry',
   retryNote: 'agent-panel-retry-note',
+  stateLocked: 'agent-panel-state-locked',
+  result: 'agent-panel-result',
+  notice: 'agent-panel-notice',
 } as const;

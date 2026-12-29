@@ -5,7 +5,8 @@ import type {
   AgentSessionDto,
   AgentStartAvailabilityDto,
 } from '@shiplean/core/api/agentSessions';
-import { mei, story } from '../workItem/ct/fixtures';
+import { componentTestIds } from '../../components/testIds';
+import { mei, stateLock, story } from '../workItem/ct/fixtures';
 import { stubApi } from '../workItem/ct/stubApi';
 import { stubComments } from '../workItem/ct/stubDetails';
 import { WorkItemDetailsHarness } from '../workItem/ct/WorkItemDetailsHarness';
@@ -305,4 +306,199 @@ test('AgentPanel_WhenEarlierSessionsExist_ShouldFoldThemUntilExpanded', async ({
   await screen.getByTestId(ids.earlierSession).locator('summary').click();
   await expect(screen.getByText('Old session thought')).toBeVisible();
   await expect(screen.getByTestId(ids.lastActivity).nth(1)).toHaveText('Ended 2 days ago');
+});
+
+const ended = (id: string, extra: Partial<AgentSessionDto> = {}) =>
+  session(id, { state: 'completed', live: false, endedLabel: '1 hour ago', ...extra });
+
+test('AgentPanel_WhenTheSessionHoldsTheState_ShouldSayStateLocked', async ({ mount, page }) => {
+  await stubPanel(page, {
+    visible: true,
+    availability: cannotStart,
+    sessions: [session('s1', { stateLocked: true })],
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.stateLocked)).toHaveText('State locked');
+  await expect(
+    screen.getByTestId(ids.stateLocked).getByTestId(componentTestIds.stateLockIcon),
+  ).toBeVisible();
+  await expect(screen.getByTestId(ids.stop)).toHaveAccessibleDescription(
+    'Stops the agent and unlocks the state.',
+  );
+  await expect(screen.getByTestId(ids.stop)).toHaveAttribute(
+    'title',
+    'Stops the agent and unlocks the state.',
+  );
+});
+
+test('AgentPanel_WhenTheAgentMovedTheItem_ShouldShowFromAndTo', async ({ mount, page }) => {
+  const text = 'Next state: Review. Moved from Active to Review.';
+  await stubPanel(page, {
+    visible: true,
+    availability: canStart,
+    sessions: [
+      ended('s2', { automationResult: { ok: true, text } }),
+      ended('s1', { automationResult: { ok: false, text: 'The agent named no next state.' } }),
+    ],
+  });
+  const screen = await mountWith(mount, page);
+
+  const results = screen.getByTestId(ids.result);
+  await expect(results).toHaveCount(2);
+  await expect(results.nth(0)).toHaveText(text);
+  await expect(results.nth(0)).toHaveAttribute('data-ok', 'true');
+  // An earlier session says it while it is still folded.
+  await expect(results.nth(1)).toBeVisible();
+  await expect(results.nth(1)).toHaveAttribute('data-ok', 'false');
+  // The earlier session's box keeps clear of the chips above it.
+  const chip = await screen.getByTestId(ids.state).nth(1).boundingBox();
+  const box = await results.nth(1).boundingBox();
+  expect(box!.y - (chip!.y + chip!.height)).toBeGreaterThanOrEqual(8);
+  expect(box!.y - (chip!.y + chip!.height)).toBeLessThanOrEqual(14);
+  const edge = (index: number) =>
+    results.nth(index).evaluate((node) => getComputedStyle(node).borderLeftColor);
+  expect(await edge(0)).not.toBe(await edge(1));
+  await expect(screen.getByTestId(ids.stateLocked)).toHaveCount(0);
+});
+
+test('AgentPanel_WhenTheAgentNamedAnUnknownState_ShouldShowItAsPlainText', async ({
+  mount,
+  page,
+}) => {
+  const text =
+    'The agent asked for “<img src=x> **Done** [go](http://x)”, which is not a state of this User Story. The item stayed in Active.';
+  await stubPanel(page, {
+    visible: true,
+    availability: canStart,
+    sessions: [ended('s1', { automationResult: { ok: false, text } })],
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.result)).toHaveText(text);
+  await expect(screen.getByTestId(ids.result).locator('img, strong, a')).toHaveCount(0);
+});
+
+test('AgentPanel_WhenAMoveStartedNoAgent_ShouldSayWhy', async ({ mount, page }) => {
+  const notice = 'The move to Active started no agent. The project has no repository.';
+  await stubPanel(page, {
+    visible: true,
+    availability: canStart,
+    sessions: [],
+    automationNotice: notice,
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.notice)).toHaveText(notice);
+});
+
+test('AgentPanel_WhenTheSessionWasStartedByHand_ShouldLookAsBefore', async ({ mount, page }) => {
+  await stubPanel(page, {
+    visible: true,
+    availability: cannotStart,
+    sessions: [session('s1', { stateLocked: false, automationResult: null })],
+    automationNotice: null,
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.stop)).toBeVisible();
+  await expect(screen.getByTestId(ids.stop)).not.toHaveAttribute('title');
+  await expect(screen.getByTestId(ids.stateLocked)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.result)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.notice)).toHaveCount(0);
+});
+
+// The item as the server has it while its automation runs: the lock names the session s1. `unlock` takes it away.
+async function mountLocked(
+  mount: Parameters<typeof mountWith>[0],
+  page: Parameters<typeof stubComments>[0],
+) {
+  let lock: typeof stateLock | null = { ...stateLock, sessionId: 's1' };
+  await stubApi(page, story);
+  await stubComments(page, mei, []);
+  await page.route('**/api/projects/p1/work-items/by-key/*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...story, stateLock: lock }),
+    }),
+  );
+  const screen = await mount(<WorkItemDetailsHarness itemKey="SHIP-141" />, route);
+  return { screen, unlock: () => (lock = null) };
+}
+
+test('AgentPanel_WhenTheSessionHoldsTheState_ShouldSayWhichMoveStartedIt', async ({
+  mount,
+  page,
+}) => {
+  await stubPanel(page, {
+    visible: true,
+    availability: cannotStart,
+    sessions: [session('s1', { stateLocked: true }), ended('s0')],
+  });
+  const { screen } = await mountLocked(mount, page);
+
+  await expect(screen.getByTestId(ids.started).nth(0)).toHaveText(
+    'Started 15 minutes ago by New → Active',
+  );
+  await expect(screen.getByTestId(ids.started).nth(1)).toHaveText('Started 15 minutes ago');
+});
+
+test('AgentPanel_WhenStopUnlocksTheItem_ShouldTakeTheLockBarAway', async ({ mount, page }) => {
+  await stubPanel(page, {
+    visible: true,
+    availability: cannotStart,
+    sessions: [session('s1', { stateLocked: true })],
+  });
+  const { screen, unlock } = await mountLocked(mount, page);
+  await expect(screen.getByTestId(componentTestIds.stateLockBar)).toBeVisible();
+
+  unlock();
+  await screen.getByTestId(ids.stop).click();
+
+  await expect(screen.getByTestId(componentTestIds.stateLockBar)).toHaveCount(0);
+});
+
+test('AgentPanel_WhenStoppedFromTheKeyboard_ShouldKeepTheFocusInThePanel', async ({
+  mount,
+  page,
+}) => {
+  await stubPanel(page, { visible: true, availability: cannotStart, sessions: [session('s1')] });
+  const screen = await mountWith(mount, page);
+
+  await screen.getByTestId(ids.stop).press('Enter');
+
+  await expect(screen.getByTestId(ids.stopping)).toBeVisible();
+  await expect(screen.getByTestId(ids.panel).locator('h2')).toBeFocused();
+});
+
+test('AgentPanel_WhenTheNoticeSaysWhyStartIsBlocked_ShouldSayItOnce', async ({ mount, page }) => {
+  const message = "This project has no repository. Add its URL in the project's General settings.";
+  await stubPanel(page, {
+    visible: true,
+    availability: { canStart: false, reason: 'noRepository', message, warning: null },
+    sessions: [],
+    automationNotice: `The move to Active started no agent. ${message}`,
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.notice)).toContainText(message);
+  await expect(screen.getByTestId(ids.startBlocked)).toHaveCount(0);
+});
+
+test('AgentPanel_WhenTheNoticeSaysSomethingElse_ShouldStillSayWhyStartIsBlocked', async ({
+  mount,
+  page,
+}) => {
+  const message = 'No agent connection is set up.';
+  await stubPanel(page, {
+    visible: true,
+    availability: { canStart: false, reason: 'noConnection', message, warning: null },
+    sessions: [],
+    automationNotice: 'Claude has not confirmed the stop yet.',
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.notice)).toBeVisible();
+  await expect(screen.getByTestId(ids.startBlocked)).toHaveText(message);
 });

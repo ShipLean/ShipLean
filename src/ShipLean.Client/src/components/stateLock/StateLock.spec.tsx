@@ -378,3 +378,14 @@ for (const theme of ['light', 'dark'] as const) {
     for (const ratio of measured) expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+test('StateLockIcon_WhenThereIsNoLock_ShouldDrawWithoutAPhase', async ({ mount, page }) => {
+  await mount(
+    <div>
+      <StateLockIcon />
+    </div>,
+  );
+  const icon = page.getByTestId(ids.stateLockIcon);
+  await expect(icon).toBeVisible();
+  await expect(icon).not.toHaveAttribute('data-phase');
+});
