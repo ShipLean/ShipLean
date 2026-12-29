@@ -3,6 +3,7 @@ using ShipLean.Contracts.Refs;
 namespace ShipLean.Contracts.Search;
 
 // ParentPath is the keys of the ancestors from the top down (["SHIP-2", "SHIP-7"]); empty for a top-level item.
+// ProjectId is the item's project: the ranker always sets it.
 // MatchedIn is the field of the best row. Attachment is the file name when an attachment matched, else null.
 public sealed record SearchResultItem(
     Guid WorkItemId,
@@ -20,4 +21,5 @@ public sealed record SearchResultItem(
     SearchField MatchedIn,
     string? Attachment,
     string Snippet,
-    double Score);
+    double Score,
+    Guid ProjectId = default);

@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Agoda.IoC.Core;
+using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Automations;
@@ -95,6 +96,7 @@ public sealed class StaleWrites(IWorkItemStore store, IStateLockReads stateLocks
         Add(changes.Assignee is not null, FieldIds.Assignee);
         Add(changes.Priority is not null, FieldIds.Priority);
         Add(changes.Points is not null, FieldIds.Points);
+        Add(changes.EstimateTokens is not null, FieldIds.EstimateTokens);
         Add(changes.Tags is not null, FieldIds.Tags);
         Add(changes.Sprint is not null, FieldIds.Sprint);
         Add(changes.Parent is not null, FieldIds.Parent);
@@ -115,7 +117,7 @@ public sealed class StaleWrites(IWorkItemStore store, IStateLockReads stateLocks
         {
             var who = r.ChangedBy?.Name ?? "Someone";
             var via = r.AgentName is { } agent ? $" via {agent}" : string.Empty;
-            var what = string.Join(", ", r.Changes.Select(c => c.ToLabel is { } to ? $"{c.Field} to {to}" : c.Field));
+            var what = string.Join(", ", r.Changes.Select(EstimateHistoryLabels.Labelled).Select(c => c.ToLabel is { } to ? $"{c.Field} to {to}" : c.Field));
             return $"{who}{via} changed {what}";
         });
         return $"{key} changed while this was being written (it is now at revision {conflict.Current.Revision}), so nothing was saved. {string.Join("; ", theirs)}. Look at {key} again and decide.";
