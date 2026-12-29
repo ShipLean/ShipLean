@@ -83,15 +83,19 @@ public sealed class AutomationSweeper(
 
     private async Task GiveUpAsync(DueRun run, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        bool ended;
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            if (!await AutomationRunWrites.EndClaimedAsync(transaction, run.Id, null, now))
-            {
-                return; // it started while this pass was on its way
-            }
-
+            ended = await AutomationRunWrites.EndClaimedAsync(transaction, run.Id, null, now);
             await transaction.CommitAsync(cancellationToken);
+        }
+
+        if (!ended)
+        {
+            // It started or ended while this pass was on its way, which the settler leaves alone, or it keeps a close.
+            await settler.SettleAsync(run.Id, cancellationToken);
+            return;
         }
 
         await events.PublishAsync(new StateLockChanged(run.ProjectId, run.WorkItemId, false));

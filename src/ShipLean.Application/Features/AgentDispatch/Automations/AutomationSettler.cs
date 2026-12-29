@@ -7,7 +7,6 @@ using Npgsql;
 using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
-using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Usage;
 using ShipLean.Contracts.WorkItems;
@@ -30,6 +29,7 @@ public sealed class AutomationSettler(
     // The first try and three more.
     private const int Tries = 4;
 
+    private const string StatusClaimed = "claimed";
     private const string ClosingNamed = "named";
     private const string ClosingUnreadable = "unreadable";
 
@@ -92,13 +92,14 @@ public sealed class AutomationSettler(
     {
         var run = await ReadAsync(runId, cancellationToken);
         var now = time.GetUtcNow();
-        // Ended already, or nothing to finish yet: the agent is still at work and the run has not expired.
-        if (run is null || (!run.SessionIsOver && run.LockUntil > now))
+        // Ended already, or nothing to finish yet: the agent is still at work or may still start, and the run has not expired.
+        if (run is null || (!run.SessionIsOver && !run.IsClaimWithClose && run.LockUntil > now))
         {
             return true;
         }
 
         var close = run.Webhook is null ? null : await StillDueAsync(run.WorkItemId, cancellationToken);
+        run = run with { CloseNotDue = run.Webhook is not null && close is null };
         var outcome = close is { } closeTo ? new Outcome(AutomationEndReason.Closed, closeTo) : await OutcomeOfAsync(run, now, cancellationToken);
         return outcome.MoveTo is { } target
             ? await MoveAsync(run, outcome.Reason, target, cancellationToken)
@@ -128,6 +129,12 @@ public sealed class AutomationSettler(
             return new(AutomationEndReason.Expired);
         }
 
+        // A claim is only settled when it keeps a close: here that close is no longer due, and no agent started.
+        if (run.Status == StatusClaimed)
+        {
+            return new(AutomationEndReason.NotStarted);
+        }
+
         if (run.ClosingKind == ClosingUnreadable)
         {
             return new(AutomationEndReason.BadBlock);
@@ -139,7 +146,9 @@ public sealed class AutomationSettler(
         }
 
         var type = Enum.Parse<WorkItemTypeId>(run.Type, ignoreCase: true);
-        if (ClosingState.Match(run.NextStateText!, await StatesAsync(run.ProjectId, cancellationToken), type) is not { } state)
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var states = await StateLocks.StatesAsync(connection, run.ProjectId, null, cancellationToken);
+        if (ClosingState.Match(run.NextStateText!, states, type) is not { } state)
         {
             return new(AutomationEndReason.UnknownState);
         }
@@ -222,7 +231,7 @@ public sealed class AutomationSettler(
     }
 
     // Locks the session and then the run (the caller holds the item's row), and says whether both are still what was decided on.
-    private static async Task<bool> IsUnchangedAsync(DbTransaction transaction, Run run, CancellationToken cancellationToken)
+    private async Task<bool> IsUnchangedAsync(DbTransaction transaction, Run run, CancellationToken cancellationToken)
     {
         var connection = transaction.Connection!;
         var session = await connection.QuerySingleOrDefaultAsync<SessionNow>(new CommandDefinition(
@@ -234,8 +243,15 @@ public sealed class AutomationSettler(
             FROM automation_run WHERE id = @Id AND ended_at IS NULL FOR UPDATE
             """,
             new { run.Id }, transaction, cancellationToken: cancellationToken));
-        return now == new RunNow(run.Status, run.SessionId, run.ClosingKind, run.NextStateText, run.Webhook)
-            && session?.State == run.SessionState && session?.StopRequestedAt == run.StopRequestedAt;
+        if (now != new RunNow(run.Status, run.SessionId, run.ClosingKind, run.NextStateText, run.Webhook)
+            || session?.State != run.SessionState || session?.StopRequestedAt != run.StopRequestedAt)
+        {
+            return false;
+        }
+
+        // A kept close that was not due is asked about again, with the item locked: the merge that makes it due can carry the
+        // same name as the one already kept, and then nothing on the run changes.
+        return !run.CloseNotDue || await heldCloses.StillDueAsync(run.WorkItemId, transaction, cancellationToken) is null;
     }
 
     // Null when the run has ended. One statement, so the run, its session and the item's revision belong together.
@@ -266,15 +282,6 @@ public sealed class AutomationSettler(
         return await heldCloses.StillDueAsync(workItemId, transaction, cancellationToken);
     }
 
-    private async Task<IReadOnlyList<TransitionState>> StatesAsync(Guid projectId, CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var rows = await connection.QueryAsync<StateRow>(new CommandDefinition(
-            "SELECT id, type, name, archived_at IS NOT NULL AS archived, category FROM state WHERE project_id = @projectId ORDER BY sort_order, id",
-            new { projectId }, cancellationToken: cancellationToken));
-        return [.. rows.Select(s => new TransitionState(s.Id, Enum.Parse<WorkItemTypeId>(s.Type, ignoreCase: true), s.Name, s.Archived, Enum.Parse<StateCategory>(s.Category, ignoreCase: true)))];
-    }
-
     private void Track(Run run, AutomationEndReason reason)
     {
         var outcome = reason switch
@@ -297,6 +304,10 @@ public sealed class AutomationSettler(
         string? ClosingKind, string? NextStateText, string? Webhook, string? SessionState, DateTimeOffset? StopRequestedAt,
         int Revision, Guid StateId, string Type, string? AgentName)
     {
+        public bool CloseNotDue { get; init; }
+
+        public bool IsClaimWithClose => Status == StatusClaimed && Webhook is not null;
+
         public bool SessionIsOver => StopRequestedAt is not null
             || SessionState is AgentSessionStates.Completed or AgentSessionStates.Failed or AgentSessionStates.Canceled or AgentSessionStates.Stale;
     }
@@ -304,6 +315,4 @@ public sealed class AutomationSettler(
     private sealed record SessionNow(string State, DateTimeOffset? StopRequestedAt);
 
     private sealed record RunNow(string Status, Guid? SessionId, string? ClosingKind, string? NextStateText, string? Webhook);
-
-    private sealed record StateRow(Guid Id, string Type, string Name, bool Archived, string Category);
 }

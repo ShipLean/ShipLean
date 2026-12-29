@@ -14,10 +14,10 @@ namespace ShipLean.Application.Features.AgentDispatch.Automations;
 
 // Opens the agent session of a claimed run that still holds its item; an older claim is left for the sweeper to give up. The
 // trigger and the sweeper may start the same run at once: the session is written only while the run is still claimed, and only a
-// claimed run is ever given up.
+// claimed run is ever given up. A claim that keeps a merged pull request's close is not given up here: the settler finishes it.
 public sealed class AutomationStarter(
-    NpgsqlDataSource dataSource, AgentSessionStarter sessions, IProjectEvents events, IUsageEvents usage, TimeProvider time,
-    ILogger<AutomationStarter> logger) : IAutomationStarter
+    NpgsqlDataSource dataSource, AgentSessionStarter sessions, IAutomationSettler settler, IProjectEvents events, IUsageEvents usage,
+    TimeProvider time, ILogger<AutomationStarter> logger) : IAutomationStarter
 {
     private const string ClaimedSql =
         $"""
@@ -99,18 +99,22 @@ public sealed class AutomationStarter(
             runId, row.ProjectId, row.WorkItemId, row.StartedBy, row.ConnectionId, row.ChainDepth, guidance, new AgentTransitionInput(from, row.ToState));
     }
 
-    // No agent can start. Nothing happens when the run is no longer claimed: another start of it won, and the block came from that.
+    // No agent can start. When the claim is not given up here, another start of it won (and the block came from that), or it keeps
+    // a close: the settler leaves the first alone and finishes the second.
     private async Task GiveUpAsync(Start run, AgentStartBlock block, CancellationToken cancellationToken)
     {
+        bool ended;
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         await using (var transaction = await connection.BeginTransactionAsync(cancellationToken))
         {
-            if (!await AutomationRunWrites.EndClaimedAsync(transaction, run.RunId, block, time.GetUtcNow()))
-            {
-                return;
-            }
-
+            ended = await AutomationRunWrites.EndClaimedAsync(transaction, run.RunId, block, time.GetUtcNow());
             await transaction.CommitAsync(cancellationToken);
+        }
+
+        if (!ended)
+        {
+            await settler.SettleAsync(run.RunId, cancellationToken);
+            return;
         }
 
         await events.PublishAsync(new StateLockChanged(run.ProjectId, run.WorkItemId, false));
