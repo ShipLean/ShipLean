@@ -4,7 +4,7 @@ using ShipLean.Contracts.Blobs;
 namespace ShipLean.LocalEnvironment.Blobs;
 
 // The bytes behind db/seed/0010_attachments.sql, 0011_feature_editor_links.sql, 0016_ship_design.sql, 0017_ship_design_review.sql and
-// 0019_ship_demo_media.sql (the seed writes rows only). A test that downloads a seeded attachment, or reads a seeded link's preview
+// SHIP-101's video in 0019 (the seed writes rows only). A test that downloads a seeded attachment, or reads a seeded link's preview
 // image, pins a blob store and puts these into it; the attachment lengths match the rows' size_bytes. The dashboard page, its styles,
 // its pictures and its video are the files under Blobs/Files, embedded in this assembly.
 public static class SeedAttachmentBlobs
@@ -23,7 +23,7 @@ public static class SeedAttachmentBlobs
     // its stand-in script and with each picture replaced by a small inline SVG of the same size. Its forms are D4, D5 and Q2.
     public const string ReviewDesignKey = "seed/design/review.html";
 
-    // The bytes behind db/seed/0019_ship_demo_media.sql: SHIP-101's video, eight seconds of the same dashboard.
+    // SHIP-101's video (seed file 0019): eight seconds of the same dashboard.
     public const string DemoVideoKey = "seed/demo/dashboard-tour.mp4";
 
     private static readonly byte[] DesignLight = FileBytes("design.dashboard-light.png");
