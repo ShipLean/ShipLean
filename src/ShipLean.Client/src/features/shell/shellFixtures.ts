@@ -19,6 +19,7 @@ export function meDto(overrides: Partial<MeDto> = {}): MeDto {
     density: 'compact',
     timeZone: null,
     timeZoneLabel: 'Not set: times show in UTC',
+    tours: { enabled: false, seen: {} },
     ...overrides,
   };
 }

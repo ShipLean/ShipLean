@@ -104,14 +104,6 @@ internal abstract class CursorWatchFixture : ApiFixture
             """);
     }
 
-    // When the watcher's candidates query last ran on any connection (its text stays in pg_stat_activity), so a test can tell that a pass has happened.
-    protected async Task<DateTimeOffset?> LastPassAsync()
-    {
-        await using var database = await OpenDatabaseAsync();
-        return await database.ExecuteScalarAsync<DateTimeOffset?>(
-            "SELECT max(query_start) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND query LIKE '%s.external_run_id AS RunId%' AND datname = current_database()");
-    }
-
     protected int Finishes() => ((RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>()).Events.Count(e => e.Name == UsageEventNames.AgentSessionFinished);
 
     protected static CursorRunEvent Status(string status) => new("status", null, status);

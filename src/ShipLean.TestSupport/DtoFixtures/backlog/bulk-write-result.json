@@ -255,7 +255,8 @@
         "healthSet": null,
         "rollups": [],
         "needsYou": null,
-        "inspectionEnabled": false
+        "inspectionEnabled": false,
+        "stateLock": null
       },
       "theirChanges": [
         {
@@ -297,6 +298,14 @@
           "webhook": null
         }
       ]
+    }
+  ],
+  "locked": [
+    {
+      "id": "00000005-0000-4000-8001-000000000133",
+      "key": "SHIP-133",
+      "message": "SHIP-133 is locked: Claude has been working on it since 14:02. Stop the session to unlock it.",
+      "agentName": "Claude"
     }
   ]
 }

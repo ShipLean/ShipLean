@@ -16,6 +16,8 @@ export const workItemTestIds = {
   sectionChip: 'work-item-section-chip',
   copyKey: 'work-item-copy-key',
   saveError: 'work-item-save-error',
+  // The line under the State field: why a change of the state was refused or undone.
+  stateNote: 'work-item-state-note',
   fields: 'work-item-fields',
   stateButton: 'work-item-state-button',
   assigneeButton: 'work-item-assignee-button',
@@ -28,6 +30,7 @@ export const workItemTestIds = {
   parentOption: 'work-item-parent-option',
   tags: 'work-item-tags',
   tagInput: 'work-item-tag-input',
+  featuresBoardLink: 'work-item-features-board-link',
   menu: 'work-item-menu',
   // L714b: a Bug's repro block (repro steps and severity), for its phone shot.
   reproBlock: 'work-item-repro-block',
@@ -120,6 +123,7 @@ export const workItemTestIds = {
   attachmentYoutubeLink: 'work-item-attachment-youtube-link',
   attachmentYoutubeRetry: 'work-item-attachment-youtube-retry',
   attachmentYoutubeWarning: 'work-item-attachment-youtube-warning',
+  attachmentYoutubeFailure: 'work-item-attachment-youtube-failure',
   attachmentFile: 'work-item-attachment-file',
   attachmentUpload: 'work-item-attachment-upload',
   attachmentError: 'work-item-attachment-error',

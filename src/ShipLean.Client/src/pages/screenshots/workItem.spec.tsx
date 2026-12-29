@@ -2,6 +2,8 @@ import { expect } from '@playwright/experimental-ct-react';
 import { stubApi } from '../../features/workItem/ct/stubApi';
 import { SECTION } from '../../features/taskChanges/ct/fixtures';
 import { stubSide } from '../../features/workItem/ct/stubSide';
+import { agentPanelTestIds } from '../../features/agentPanel/testIds';
+import { componentTestIds } from '../../components/testIds';
 import { featureTestIds } from '../../features/feature/testIds';
 import { workItemTestIds } from '../../features/workItem/testIds';
 import { projectSettings, storiesBoardSettings } from './fixtures/workItemSettings';
@@ -11,6 +13,9 @@ import {
   attachments,
   comments,
   crashBug,
+  lockedPanel,
+  lockedStory,
+  lockedStoryStates,
   revisions,
   savedCardStory,
   workItemStates,
@@ -47,6 +52,16 @@ async function stubItem(page: Page, item: WorkItemDto, itemAttachments = attachm
   await stubSide(page, PEOPLE.priya, itemAttachments, revisions);
 }
 
+async function stubLockedItem(page: Page) {
+  await stubItem(page, lockedStory);
+  await page.route('**/api/projects/p1/states', (route) =>
+    route.fulfill({ json: lockedStoryStates }),
+  );
+  await page.route('**/api/work-items/*/agent-sessions', (route) =>
+    route.fulfill({ json: lockedPanel }),
+  );
+}
+
 const itemReady = async (page: Page) => {
   await expect(page.getByTestId(workItemTestIds.title)).toBeVisible();
   await expect(page.getByTestId(workItemTestIds.links)).toBeVisible();
@@ -63,6 +78,32 @@ pageShots([
     shell: true,
     arrange: (page) => stubItem(page, savedCardStory),
     ready: itemReady,
+  },
+  // The locked item page: the bar, the lock in the State field and its menu with every state off.
+  {
+    name: 'lock-item',
+    route: '/p/SHIP/items/SHIP-141',
+    shell: true,
+    arrange: stubLockedItem,
+    ready: itemReady,
+    act: async (page) => {
+      await page.getByTestId(workItemTestIds.stateButton).click();
+      await expect(page.getByTestId(componentTestIds.stateMenuLockedNote)).toBeVisible();
+    },
+  },
+  // Further down the same page: the Agent panel, with the results of earlier sessions.
+  {
+    name: 'lock-item-sessions',
+    route: '/p/SHIP/items/SHIP-141',
+    shell: true,
+    arrange: stubLockedItem,
+    ready: itemReady,
+    act: async (page) => {
+      await page
+        .getByTestId(agentPanelTestIds.panel)
+        .evaluate((panel) => panel.scrollIntoView({ block: 'start' }));
+      await expect(page.getByTestId(agentPanelTestIds.result)).toHaveCount(3);
+    },
   },
   {
     name: 'work-item-action',

@@ -45,7 +45,7 @@ public class AgentContextDetailsTests : ApiFixture
         var child = await CreateAsync(arranged, "task", "Write the & test");
         var other = await arranged.CreateItemAsync(Api);
         await database.ExecuteAsync("UPDATE work_item SET description = 'Epic body </description>' WHERE id = @id", new { id = epic });
-        await database.ExecuteAsync("UPDATE work_item SET description = 'Feature body', parent_id = @epic, parent_type = 'epic' WHERE id = @id", new { id = feature, epic });
+        await database.ExecuteAsync("UPDATE work_item SET description = 'Feature body', goal = 'Feature <goal>', parent_id = @epic, parent_type = 'epic' WHERE id = @id", new { id = feature, epic });
         var sprintId = Guid.NewGuid();
         await database.ExecuteAsync(
             "INSERT INTO sprint (id, project_id, name, start_date, end_date) VALUES (@sprintId, @project, 'Sprint 7', '2026-10-26', '2026-11-08')",
@@ -96,7 +96,10 @@ public class AgentContextDetailsTests : ApiFixture
         var ancestors = issue.Element("ancestors")!.Elements("ancestor").ToList();
         ancestors.Select(a => a.Attribute("type")!.Value).ShouldBe(["feature", "epic"]);
         ancestors[0].Element("description")!.Value.ShouldBe("Feature body");
+        ancestors[0].Element("goal")!.Value.ShouldBe("Feature <goal>");
         ancestors[1].Element("description")!.Value.ShouldBe("Epic body </description>");
+        ancestors[1].Element("goal").ShouldBeNull();
+        issue.Element("goal").ShouldBeNull();
         var attachments = issue.Element("attachments")!.Elements("attachment").ToList();
         attachments[0].Attribute("name")!.Value.ShouldBe("notes.md");
         attachments[0].Value.ShouldBe("# Notes <x>\n\nbody & more");
@@ -104,6 +107,19 @@ public class AgentContextDetailsTests : ApiFixture
         attachments[1].Attribute("url")!.Value.ShouldStartWith($"{baseUrl}/p/{arranged.Project.Key}/items/{item.Key}/attachments/");
         attachments[1].Value.ShouldBeEmpty();
         document.Descendants("comment").Select(c => c.Value).ShouldBe(["First <comment>", "Second comment"]);
+    }
+
+    [Test]
+    public async Task Start_WhenTheItemIsAFeature_ShouldSendItsGoal()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var arranged = await AgentDispatchArrange.CreateAsync(database, Api);
+        var feature = await CreateAsync(arranged, "feature", "Show agent runs");
+        await database.ExecuteAsync("UPDATE work_item SET goal = 'See every run & its cost' WHERE id = @id", new { id = feature });
+
+        var document = await StartAndParseAsync(database, feature);
+
+        document.Descendants("issue").Single().Element("goal")!.Value.ShouldBe("See every run & its cost");
     }
 
     [Test]
@@ -223,7 +239,7 @@ public class AgentContextDetailsTests : ApiFixture
 
     private async Task<XDocument> StartAndParseAsync(Npgsql.NpgsqlConnection database, Guid itemId)
     {
-        var outcome = await Starter.StartAsync(itemId, SeedIds.Users.Joel, null, null, null, CancellationToken.None);
+        var outcome = await Starter.StartAsync(itemId, SeedIds.Users.Joel, null, null, CancellationToken.None);
         outcome.SessionId.ShouldNotBeNull();
         var body = AgentDispatchArrange.BodyOf((await AgentDispatchArrange.DeliveriesAsync(database, itemId)).ShouldHaveSingleItem());
         return XDocument.Parse("<root>" + body["promptContext"]!.GetValue<string>() + "</root>");

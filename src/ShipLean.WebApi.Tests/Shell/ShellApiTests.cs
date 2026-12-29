@@ -227,6 +227,17 @@ public class ShellApiTests : ApiFixture
         (await ApiClient.ReadApiErrorAsync(invalidPut, HttpStatusCode.BadRequest)).Code.ShouldBe(ApiErrorCodes.Validation);
     }
 
+    // The default host: tours are off whatever is stored (NoTours).
+    [Test]
+    public async Task Me_WhenHostDefault_ShouldShowToursDisabled()
+    {
+        (await Api.PutJsonAsync("api/me/preferences/tours", new { a = 1 })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var tours = (await ReadAsync<JsonElement>("api/me")).GetProperty("tours");
+
+        tours.GetRawText().ShouldBe("""{"enabled":false,"seen":{}}""");
+    }
+
     [Test]
     public async Task ResetViews_ShouldNullViewKeysOnly()
     {

@@ -79,21 +79,109 @@ A stamp change ends the authorization for good: consenting again creates a fresh
 
 ## Sending an item to an agent (board Automations)
 
-An item reaches a connected agent through a **transition** stored in the board settings of the Stories or Features board (the Automations tab; Epics and the Taskboard have none). There is no per-state "Starts an agent" flag any more. A transition names a type (a Stories board carries story and bug, the Features board feature), a `from` state or Any state, a `to` state, and one or more **Send to agent** actions. An action has a prompt (up to 20,000 characters) and an optional connection that overrides the project's. The board settings JSON holds them as `transitions`; the pinned shape is in `src/ShipLean.TestSupport/PinnedShapes/board-settings.*.json`.
+An item reaches a connected agent through a **transition** stored in the board settings of the Stories or Features board (the Automations tab; Epics and the Taskboard have none). There is no per-state "Starts an agent" flag any more. A transition names a type (a Stories board carries story, bug and action item, the Features board feature), one or more From states or Any state, a To state, and one or more **Send to agent** actions. An action has a prompt (up to 20,000 characters) and an optional connection that overrides the project's. The board settings JSON holds them as `transitions`; the pinned shape is in `src/ShipLean.TestSupport/PinnedShapes/board-settings.*.json`.
 
-When a transition fires, `AgentTrigger` opens one session through the same starter as the panel's Start agent. The prompt goes into the delivered `promptContext` inside `<guidance>` and into the envelope's `guidance` array, beside the item, its parent and feature and the repository. Code: `src/ShipLean.Application/Features/AgentDispatch/AgentTrigger.cs`.
+When a transition fires, ShipLean records an automation run in the same database write as the move. After that write, it opens one session through the same starter as the panel's Start agent. The prompt goes into the delivered `promptContext` inside `<guidance>` and into the envelope's `guidance` array, beside the item, its parent and feature and the repository. Code: `src/ShipLean.Application/Features/AgentDispatch/Automations/`.
 
-**What is sent.** The whole item goes inline in the Linear `promptContext` (description with acceptance criteria, links, children, the full ancestor chain, comments, attachments), so agent-relay needs no ShipLean access and no change. `<guidance>` holds the transition's prompt (also the envelope's `guidance` array, as a Linear `Team` rule). Markdown attachments are inlined in upload order up to 200 KB in all, counted as sent (the XML-escaped UTF-8 size); the first that does not fit, and every one after it, an unreadable one and every non-Markdown file are listed as links. agent-relay refuses a body over 1 MiB, so if the serialized `created` body passes about 900 KB the starter sends every attachment as a link, and if that is still too big it drops the oldest comments and says how many in `<guidance>`.
+**What is sent.** The whole item goes inline in the Linear `promptContext` (a Feature's goal, description with acceptance criteria, links, children, the full ancestor chain, comments, attachments), so agent-relay needs no ShipLean access and no change. `<guidance>` holds the transition's prompt (also the envelope's `guidance` array, as a Linear `Team` rule). Markdown attachments are inlined in upload order up to 200 KB in all, counted as sent (the XML-escaped UTF-8 size); the first that does not fit, and every one after it, an unreadable one and every non-Markdown file are listed as links. agent-relay refuses a body over 1 MiB, so if the serialized `created` body passes about 900 KB the starter sends every attachment as a link, and if that is still too big it drops the oldest comments and says how many in `<guidance>`.
 
 **The run log.** Every session except a propose session or a ritual session gets a one-use agent-log link, valid for 24 hours, issued on the transaction that opens it, and `<guidance>` ends with "If you end with an error, POST your last 200 lines of output as text/plain to <url>." The agent or relay sends `curl -X POST -H 'Content-Type: text/plain' --data-binary @run.log '<url>'` with no other credential. The body must be `text/plain` and at most 1 MiB, counted as it streams. It is stored as `agent-run-<session id>.log` on the item, as the session's creator and stamped with the connection's name, and becomes the session's run log. The link is built from the instance's `base_url` only, never from the request that started the session (its Host header is the caller's to choose), so an instance with no `base_url` issues no link and adds no line. Any other upload of a live run log's name, through the attachment API or `attach_file`/`attach_markdown`, is refused with "That name is reserved for an agent run log.", so a member can't archive it by uploading over it. A second use, an expired link and a creator who is no longer a member all answer 404, and a refused upload gives the link back so it can be sent again. Only project admins see the run log: in the Agent panel, the item's attachment list, the download route, and `get_work_item` and `read_attachment` over MCP. To anyone else it isn't there. The link lives only in the `created` delivery body: it is never logged and no read returns it. The token sits in the link's query string, so the request log stays clean only at the production log level: `appsettings.json` sets `Microsoft.AspNetCore` to `Warning`, while `appsettings.Development.json` sets it to `Information`, which logs every request's path and query string, the token included. A relay that ignores the line loses nothing.
 
 Rules and gates:
 
-- Only a person's state change counts: a `WorkItemUpdated` whose fields include `state`. An item **created** into a state fires nothing. An import, a webhook, a named MCP agent and a bulk write (a states Save moving items, a rollover) fire nothing, and neither does a revision older than five minutes.
-- A transition matches on the item's type and the move's from and to. When an exact `from` and an Any transition both match, only the exact one runs. One move opens at most one session, from the first Send to agent action of the transition that won.
-- Invalid transitions never fire. A transition is Invalid when a state it names was removed or archived. It is kept, flagged Invalid in the Automations tab, and becomes valid again when a state with the same name is added back: a project-states Save re-binds transitions by state name and publishes `boardSettingsChanged` (with `transitions`) for each board it repaired.
-- The usual starter gates still apply: the project needs a connection (or the action's own) and a repository, and an item with a live session starts nothing. A blocked start is logged and the panel's Start agent remains the manual route.
+- A person's state change starts an automation. So does a state that an automation's agent named (see [Chains](#chains)). Nothing else does: not an item **created** into a state, an import, a webhook, an agent over MCP or a bulk write (a states Save that moves items, a rollover).
+- A transition matches on the item's type and the move's From and To. A transition that names the From state wins over an Any state transition. One move opens at most one session, from the first Send to agent action of the transition that won.
+- Two transitions of the same type and To can't share a From state: saving that is refused and names the state. A transition can't go from a state to itself. The From states of an existing transition can be changed, and the prompt stays.
+- A transition is Invalid, and never fires, when its To state or every one of its From states was removed. When only some From states were removed, it still fires from the others, and the Automations tab names the removed ones. A state added back with the same name joins again.
+- To start an agent, the project needs a connection (or the action's own) and a repository, the connection must be under its limit of live sessions, and the item must have no live session. If one of these is missing, the move still happens, the item's page says why no agent started, and you can use Start agent in the Agent panel.
 - The person who moved the item is the session's creator.
+
+### The state lock
+
+While an automation's agent works on an item, the item's state is locked. Only sessions that an automation started lock it: Start agent, @mentions and design, demo, propose and ritual sessions don't. Stories, bugs, action items and features can be locked, because they are the types that have automations. Tasks and epics can't.
+
+The lock starts in the same write as the move, so when two people move a card at the same moment, the second move is refused. It covers the state only. Removing the item is a state change, so that is refused too. Title, points, assignee, sprint, comments, links and order can still be changed.
+
+A locked state can't be changed by anyone, including project admins and the agent that is working:
+
+- A refused change answers HTTP 409 with the code `state_locked`. The message names the agent, says since when, and says how to stop it. Agents over MCP get the same code, with [advice on what to do next](mcp.md#tool-errors). A call that sends a state and other fields is refused as a whole.
+- A bulk edit writes the other items and lists the locked ones, with the agent's name.
+- A project states Save that removes a state with a locked item in it is refused. It names the items (up to 10 keys, then a count).
+- A second Jira import updates everything else on a locked item. The next run brings the state in.
+- A merged pull request does not close a locked item until the automation ends ([webhooks](webhooks.md#a-merge-while-the-item-is-locked)).
+
+Board cards show a lock and the agent's name. Rows in the backlog, the sprint backlog, the Taskboard and the Feature board show the lock. Some other lists, such as retrospective action items, a Feature's child items and quick search, show the state without a lock. The item page says who is working and links to the session. A locked card can still be reordered in its column.
+
+The lock ends:
+
+| What happens | When the lock ends |
+|---|---|
+| The agent answers | When ShipLean has moved the item or decided that it stays. This step holds the lock for 2 minutes at most. |
+| The session fails | At once. A Cursor Cloud session that never calls ShipLean fails after 25 minutes. |
+| The delivery to the agent fails | When the session fails. ShipLean tries again after 1 minute, and the session fails if that fails too. It fails at once if the agent has no capacity. |
+| Someone presses **Stop** | At once, before the agent confirms. Until it confirms, a new move starts no automation, and the item's page says so. ShipLean cancels the session 10 minutes after Stop if the agent never confirms. |
+| A session that is starting or working says nothing for 30 minutes | When ShipLean marks it stale. It checks every 5 minutes. |
+| No agent can start (no connection, no repository, at capacity) | At once. |
+| The start was lost, for example in a restart | ShipLean tries again after 30 seconds and gives up after 5 minutes. |
+| Nothing else ends it | After 24 hours. |
+
+A session that waits for a person's answer keeps the lock. The 30 minute rule doesn't apply to it, so it can hold the lock for the full 24 hours. Stop still works.
+
+### The next state
+
+The agent can say where the item goes next. ShipLean adds a short paragraph after the automation's prompt: the format, the state names the agent may use, that leaving the block out keeps the state, and that state changes over MCP are refused while it runs. You don't need to write this in your prompt. It works with every agent connection, Linear-compatible and Cursor Cloud, because ShipLean reads the agent's final response. agent-relay needs no change.
+
+The agent ends its final message with this block:
+
+````text
+The work is done and the tests pass.
+
+```shiplean-state
+Review
+```
+````
+
+- The block must be the last thing in the message, fenced with backticks, with one state name on one line. A block anywhere else is ignored.
+- The name must match a state of the item's type, except states in the Removed category. Capitals and spaces around it don't matter.
+- ShipLean does not post the block in the item's comment. The session shows what happened.
+- The move is in the item's history under the agent's name, for the person who started the automation.
+- The block can only move this one item to one existing state. It is shown as plain text, cut at 100 characters.
+
+| The final message | What happens to the item |
+|---|---|
+| No block | It stays. This is normal. |
+| A block without exactly one name | It stays. The session says the next state could not be read. |
+| A name that is not an allowed state | It stays. The session shows the name. |
+| The state the item is already in | It stays. |
+| A state the item can't be moved to | It stays. The session says so. |
+
+A session that failed, was stopped or ran out of time never moves the item to the named state. A merged pull request wins over the named state.
+
+### Chains
+
+A state named by an agent can start the next automation. For example, an automation that builds can lead to one that reviews. There are two limits:
+
+- At most 3 automations in a row without a person's move.
+- The same transition does not run twice in a row.
+
+At a limit the item still moves, no agent starts, and the session says why. A person's move starts a new chain.
+
+### Going back to an older version
+
+A server from before the state lock can't read board settings that this version saved, if the board has at least one automation. It answers 500 for that board and for changes to its items.
+
+Before you go back, let running automations finish, or stop them on their items' pages. An older version does not know about them:
+
+- Their items are no longer locked, and a next state that a running agent names is ignored.
+- A merged pull request's close that waits for a locked item is lost. The item stays open although its pull request is merged.
+
+Then stop every new server, run this SQL on the database, and start the older version:
+
+```sql
+UPDATE board SET settings = jsonb_set(settings, '{transitions}', (SELECT jsonb_agg(t - 'froms' ORDER BY n) FROM jsonb_array_elements(settings -> 'transitions') WITH ORDINALITY AS x(t, n))) WHERE jsonb_array_length(settings -> 'transitions') > 0;
+```
+
+It changes only boards that have automations. Extra From states are lost: each transition keeps the first one. If that first state was removed, the older version shows the transition as Invalid. During a rolling update, don't save board settings or project states, or create a project as a copy of another, until every server runs the new version. A project states Save also writes board settings when it renames, removes or adds back a state that an automation uses.
 
 **Sprint rule (related, not an agent feature).** A story or bug with no sprint that a person moves from a Proposed state to an In progress state goes into the sprint running today (UTC) and the write carries the notice `sprinted`. It runs in the same write as the move, so a transition into an In progress state fires on an item that already has its sprint.
 
@@ -102,10 +190,14 @@ Rules and gates:
 A closed sprint's demo video is made by an agent, started the same way as Start agent and board Automations ([sprint-demos.md](sprint-demos.md)).
 
 - **The work item is a BAU item** ("Sprint 24 demo"), one per sprint, made by ShipLean and hidden from lists. An agent session needs a work item, and this is the one that carries it. The session, its activities and its comments show on that item's page, which the Demo tab links to. The one-live-session rule stops two runs at once.
-- **Who starts it.** Create demo on the Demo tab, or Automatic demos when the sprint is closed (by Close sprint or `end_sprint`). Both use the same gate as any agent start: the project needs a connection and a repository, and a live session blocks a second. The person who pressed the button, or who closed the sprint, is the session's creator. `create_sprint_demo` over MCP is the way for an agent you already have: it skips the agent check and the closed-sprint check and returns the prompt to the caller instead of starting a session.
+- **Who starts it.** Create demo on the Demo tab, or Automatic demos when the sprint is closed (by Close sprint or `end_sprint`). Both use the same gate as any agent start: the project needs a connection and a repository, and a live session blocks a second. The person who pressed the button, or who closed the sprint, is the session's creator. `create_sprint_demo` over MCP is the way for an agent you already have: it skips the agent check and the closed-sprint check and returns the prompt to the caller instead of starting a session. A demo waits for the sprint's retro analysis: until one is saved after the close, Create demo and Automatic demos start no session, and the demo starts by itself when it is saved. `create_sprint_demo` refuses instead.
 - **What is sent.** The demo prompt goes in as the session's `<guidance>`, beside the item and the repository, so agent-relay changes nothing. The prompt holds the sprint's data and the one-time upload link. The link is issued and the body written only for the starter that wins the race for the item, so a losing click never issues one and never revokes the winner's.
 - **What comes back.** The agent uploads the video, chapters and script to the link, then comments on the BAU item with what it left out. The sprint's Demo tab refetches on `sprintDemoChanged`.
 - The prompt is stored in plain text in the delivery, like every prompt. The agent panel doesn't show it, and the agent is told never to write the link in a comment or an activity.
+
+## Finding any run
+
+**Instance settings › Agents › Runs** lists every agent session on the install, newest first and 50 at a time: work items, issue proposals, demos, designs and rituals. Instance admins search it by item key, title, project, person, connection, session id or the error a run ended with, and filter it by connection, kind and state. A row opens the run's activity, why it ended, its run log and its delivery attempts. A run of a project you aren't a member of is listed with its project, state and times only: join the project on the Projects tab to open it. A ritual's run that was skipped or blocked never reached an agent, so it is on the ritual's page and not here.
 
 ## A design's agent session
 

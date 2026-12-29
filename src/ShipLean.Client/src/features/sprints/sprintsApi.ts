@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { api } from '@shiplean/core/api/client';
+import { api, isStateLocked } from '@shiplean/core/api/client';
 import type { WorkItemChanges, WorkItemDto } from '@shiplean/core/api/workItems';
 import type {
   RolloverDto,
@@ -21,6 +21,7 @@ import type {
 } from '@shiplean/core/api/sprints';
 import { showToast } from '../../components/toastStore';
 import { registerInvalidation } from '../../realtime';
+import { useLockedToast } from '../agentPanel/useLockedToast';
 import { projectMembersKey, projectSprintsKey } from '../../queries/shared';
 import { backlogRootKey } from '../backlog/backlogApi';
 import { patchWorkItem } from '../workItem/workItemApi';
@@ -243,6 +244,8 @@ export function useSprintBacklogRealtime(projectId: string) {
       registerInvalidation('sprintChanged', refetchItems),
       registerInvalidation('workItemReordered', refetchItems),
       registerInvalidation('statesChanged', refetchAll),
+      // A lock changes the rows, not the figures.
+      registerInvalidation('stateLockChanged', refetchItems),
       ...WIDE_FIGURE_EVENTS.map((type) => registerInvalidation(type, refetchItems)),
     ];
     return () => unregister.forEach((off) => off());
@@ -306,10 +309,13 @@ export interface StateChange {
 /**
  * Changes one item's state from its row. Whatever the outcome the items, the sprint's figures and its capacity are
  * refetched directly (a tab ignores its own events), which also replaces a row a stale write found out of date.
+ * A change the server refuses because an agent holds the state is told here, in a toast; the caller's `onError` hears
+ * every other failure.
  */
 export function useChangeItemState(projectId: string, sprintId: string) {
   const queryClient = useQueryClient();
-  return useMutation({
+  const lockedToast = useLockedToast();
+  const mutation = useMutation({
     mutationFn: ({ item, stateId }: StateChange) =>
       patchWorkItem(item.id, {
         expectedRevision: item.revision,
@@ -319,6 +325,9 @@ export function useChangeItemState(projectId: string, sprintId: string) {
     onSuccess: (result) => {
       if (result.notices.includes('pulled')) showToast('Assigned to you', { tone: 'ok' });
     },
+    onError: (error, { item }) => {
+      if (isStateLocked(error)) lockedToast(item.key, error.message);
+    },
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: sprintItemsKey(projectId) }),
@@ -326,6 +335,14 @@ export function useChangeItemState(projectId: string, sprintId: string) {
         queryClient.invalidateQueries({ queryKey: sprintCapacityKey(projectId, sprintId) }),
       ]),
   });
+  const mutate: typeof mutation.mutate = (change, options) =>
+    mutation.mutate(change, {
+      ...options,
+      onError: (error, ...rest) => {
+        if (!isStateLocked(error)) options?.onError?.(error, ...rest);
+      },
+    });
+  return { ...mutation, mutate };
 }
 
 export const putSprintCapacity = (sprintId: string, put: SprintCapacityPut) =>

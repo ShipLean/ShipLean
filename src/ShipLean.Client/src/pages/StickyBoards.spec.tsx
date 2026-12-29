@@ -67,7 +67,9 @@ test('LevelBoard_WhenTheCardsScroll_ShouldKeepTheToolbarFiltersAndColumnHeadersI
 }) => {
   await stubShell(page);
   await stubBoard(page, longBoard());
-  await mount(<AppRoutes />, { hooksConfig: { route: '/p/SHIP/boards/stories' } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/boards/stories' },
+  });
   await page.getByTestId(boardTestIds.filterToggle).click();
   const pinned = [
     page.getByTestId(boardTestIds.toolbar),
@@ -102,7 +104,7 @@ test('Taskboard_WhenThePageScrolls_ShouldKeepTheToolbarOverTheColumnHeaders', as
   // The Taskboard stub treats every preference PUT as its own; the shell's recent-projects write must not reach it.
   await page.route('**/api/me/preferences/recentProjects', (r) => r.fulfill({ status: 204 }));
   await mount(<AppRoutes />, {
-    hooksConfig: { route: '/p/SHIP/sprints/sprint-24/taskboard' },
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/sprints/sprint-24/taskboard' },
   });
   await expect(page.getByTestId(taskboardTestIds.card).first()).toBeVisible();
   const bar = page.getByTestId(taskboardTestIds.stickyBar);
@@ -121,7 +123,9 @@ test('FeatureBoard_WhenThePageScrolls_ShouldKeepTheToolbarOverTheColumnHeaders',
   page,
 }) => {
   await arrangeFeatureBoard(page, FEATURE_BOARD_PARENT_VIEW);
-  await mount(<AppRoutes />, { hooksConfig: { route: FEATURE_BOARD_PARENT_ROUTE } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: FEATURE_BOARD_PARENT_ROUTE },
+  });
   await featureBoardReady(page);
   const bar = page.getByTestId(taskboardTestIds.stickyBar);
   const header = page
@@ -151,7 +155,9 @@ test('FeatureBoard_WhenAJumpChipIsClicked_ShouldBringTheSectionInUnderTheToolbar
   page,
 }) => {
   await arrangeFeatureBoard(page, FEATURE_BOARD_PARENT_VIEW);
-  await mount(<AppRoutes />, { hooksConfig: { route: FEATURE_BOARD_PARENT_ROUTE } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: FEATURE_BOARD_PARENT_ROUTE },
+  });
   await featureBoardReady(page);
   const chip = page.getByTestId(featureBoardTestIds.jumpChip).first();
   const key = (await chip.getAttribute('data-section'))!;
@@ -174,7 +180,9 @@ test('FeatureBoard_WhenItIsWiderThanThePage_ShouldNotScrollFurtherSidewaysForThe
 }) => {
   await page.setViewportSize({ width: 920, height: 480 });
   await arrangeFeatureBoard(page, FEATURE_BOARD_PARENT_VIEW);
-  await mount(<AppRoutes />, { hooksConfig: { route: FEATURE_BOARD_PARENT_ROUTE } });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: FEATURE_BOARD_PARENT_ROUTE },
+  });
   await featureBoardReady(page);
 
   const grid = (await page.getByTestId(taskboardTestIds.grid).first().boundingBox())!;

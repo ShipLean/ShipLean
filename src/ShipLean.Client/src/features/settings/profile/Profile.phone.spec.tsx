@@ -27,6 +27,7 @@ const me: MeDto = {
   density: 'compact',
   timeZone: null,
   timeZoneLabel: 'Not set: times show in UTC',
+  tours: { enabled: false, seen: {} },
 };
 
 const projects: ProjectSummaryDto[] = [

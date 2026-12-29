@@ -15,12 +15,16 @@ The seed is the world drawn in `design/screens/shared.js`. Ids are deterministic
 | `0008_metric_history.sql` | History items and revisions behind Sprints 19-23's committed/completed points and Sprint 24's burndown (see "Metric history") |
 | `0009_comments.sql` | Two comments by Joel on SHIP-90 (`SeedIds.Comments`): routes keyed on a comment id need one; the second is for archive tests |
 | `0010_attachments.sql` | Two text attachments by Joel on SHIP-90 (`SeedIds.Attachments`); rows only, their bytes are in `SeedAttachmentBlobs` (TestSupport) for tests that pin an in-memory blob store |
+| `0016_ship_design.sql` | Turns Design on for SHIP only; four attachments by Joel on SHIP-104 (`SeedIds.Design`): a dashboard page, its stylesheet, and its light and dark pictures (1280x800). The bytes are files under `src/ShipLean.LocalEnvironment/Blobs/Files/design`, and each `size_bytes` is the file's length |
+| `0019_ship_demo_media.sql` | One video by Joel on SHIP-101 (`SeedIds.Attachments.Ship101Video`): eight silent seconds of that dashboard, H.264 1280x720, faststart, from `Blobs/Files/demo` |
 | `0011_feature_editor_links.sql` | Two URL links by Joel on SHIP-101, a Feature (`SeedIds.Links`): a GitHub pull request with a stored preview (its image and favicon blobs are in `SeedAttachmentBlobs`) and a page link for archive tests; routes keyed on a link id need them |
 | `0012_asks.sql` | Open decisions D1-D4 and questions Q1-Q2 on SHIP-124, Tom's Story (`SeedIds.Asks`), each with its raised or asked event: the access sweep's asks rows (D1 confirm, D2 change, D3 withdraw, D4 discuss, Q1 answer, Q2 withdraw). Tom owns the item, so tests acting as Joel, Mei, Priya or Kai never wait on them |
 | `0013_inbox.sql` | Tom's Inbox (`SeedIds.Inbox`): SHIP-103 assigned to Tom with a status line verified 5 days before `today` (stale); SHIP-104 assigned to Tom with a status line verified at the start of `today` (each one's revision 1 rewritten to carry the assignee); two comments by Priya on SHIP-124 naming `@Tom Okafor`, one mention `open`, one `seen` |
 | `0014_phone_screens.sql` | The phone app's screens (`SeedIds.Screens`): SHIP-102 (`atRisk`) and SHIP-108 (`blocked`, status line "blocked on the sign-in decision") assigned to Tom, health set by Tom at the start of yesterday (revision 1 of each rewritten to carry the assignee); Joel's person retro on Sprint 24 with one `improve` point, which Priya supports (live); Tom's `feature_digest_seen` for SHIP at the start of `today` - 2 days |
 | `0015_ship_meeting.sql` | Turns Meetings on for SHIP only and seeds the meeting SHIP-88 "Sprint planning" (`SeedIds.WorkItems.ShipMeeting`): a hidden `meeting` work item in SHIP's Recorded state, its transcript and summary, two attendees (`SeedIds.MeetingAttendees`: Joel as a member, `Matt (Contoso)` as text) and one related link to SHIP-101 (`SeedIds.Links.ShipMeetingRelated`). Its key is a free number below the epics, so `next_item_number` stays 184 |
 | `0018_ship_rituals.sql` | Turns Rituals on for SHIP only and seeds two rituals (`SeedIds.Rituals`), both saved by Joel: `RitualNightly` (daily at 02:00 UTC, on) with two runs skipped as `missed`, `RitualRunMissed` the newer; `RitualLongName` (off, a name over 80 characters, no runs). SHIP has no agent connection and no session |
+| `0020_ship_repository.sql` | SHIP's repository (`https://github.com/ShipLean/ShipLean`, `main`). No agent connection: LocalHost adds one on fresh data |
+| `0021_ship_finished_work.sql` | Finished work for Inspection: histories for SHIP's Closed tasks, new Closed tasks SHIP-53..60, Closed bugs SHIP-61..66, commit and merged pull request links |
 
 ## Accounts and first-run projects (`0007`)
 
@@ -79,7 +83,7 @@ was carried from Sprint 23 (that move is a real revision) and now closes on Spri
 ## What is not here
 
 `board.html`'s page-local extras (SHIP-146, 148, 149, 152, 157) are not seeded. Revisions are keyed `(work_item_id, rev)`; nothing may
-assume rev 1 is the latest. SHIP's other items still have a single revision.
+assume rev 1 is the latest. SHIP's other items still have a single revision, apart from the finished work of `0021`.
 
 ## Editing the seed
 

@@ -9,7 +9,7 @@ namespace ShipLean.WebApi.Features.Usage;
 
 // What the SPA reports about how a project's screens are used, where no write already tells the server.
 [Route("api/projects/{id:guid}/usage")]
-public sealed class ProjectUsageController(BacklogSorts sorts, TimelineUsage timeline, BoardFilterUsage boardFilter, InspectionMetricsUsage inspectionMetrics, RetroThemeSheetUsage themeSheet, PromptsUsage prompts, DescriptionTicketUsage descriptionTickets) : ApiControllerBase
+public sealed class ProjectUsageController(BacklogSorts sorts, TimelineUsage timeline, BoardFilterUsage boardFilter, InspectionMetricsUsage inspectionMetrics, RetroThemeSheetUsage themeSheet, PromptsUsage prompts, DescriptionTicketUsage descriptionTickets, BoardLinkUsage boardLinks) : ApiControllerBase
 {
     [HttpPost("backlog-sort")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -155,6 +155,16 @@ public sealed class ProjectUsageController(BacklogSorts sorts, TimelineUsage tim
     public async Task<NoContentResult> DescriptionTicketOpened(Guid id, CancellationToken cancellationToken)
     {
         await descriptionTickets.OpenedAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("board-opened-from-item")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    public async Task<NoContentResult> BoardOpenedFromItem(Guid id, BoardOpenedFromItemDto request, CancellationToken cancellationToken)
+    {
+        await boardLinks.OpenedAsync(id, request, cancellationToken);
         return NoContent();
     }
 }

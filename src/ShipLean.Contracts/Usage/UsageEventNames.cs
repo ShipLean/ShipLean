@@ -92,6 +92,7 @@ public static class UsageEventNames
     public const string BoardHealthFiltered = "board.health_filtered";
     public const string BoardTagFiltered = "board.tag_filtered";
     public const string BoardTagsDisplayed = "board.tags_displayed";
+    public const string BoardOpenedFromItem = "board.opened_from_item";
     public const string RetroPointAdded = "retro.point_added";
     public const string RetroListed = "retro.listed";
     public const string RetroSearched = "retro.searched";
@@ -190,6 +191,7 @@ public static class UsageEventNames
     public const string InstanceAgentConnectionCreated = "instance.agent_connection_created";
     public const string InstanceAgentConnectionChanged = "instance.agent_connection_changed";
     public const string InstanceAgentConnectionTested = "instance.agent_connection_tested";
+    public const string InstanceAgentRunOpened = "instance.agent_run_opened";
     public const string InstanceUserAdded = "instance.user_added";
     public const string InstanceUserChanged = "instance.user_changed";
     public const string InstanceSearchReindexed = "instance.search_reindexed";
@@ -203,6 +205,7 @@ public static class UsageEventNames
     public const string InspectionRunsListed = "inspection.runs_listed";
     public const string InspectionRunViewed = "inspection.run_viewed";
     public const string SprintDemoCreated = "sprint_demo.created";
+    public const string SprintDemoHeldForAnalysis = "sprint_demo.held_for_analysis";
 
     // The system event of a delivered demo, one per committed delivery, so deliveries compare with sprint_demo.created over the same weeks.
     public const string SprintDemoDelivered = "sprint_demo.delivered";
@@ -213,6 +216,13 @@ public static class UsageEventNames
     public const string ItemVideoPublishCalled = "item_video.publish_called";
     public const string ItemVideoYouTubeSent = "item_video.youtube_sent";
     public const string ItemVideoYouTubeRetried = "item_video.youtube_retried";
+
+    // Deleting a published video and changing who can watch it (delete_video, set_video_visibility). *_called counts every call, preview and apply;
+    // youtube_deleted and youtube_visibility_changed are one per applied call that reached YouTube, so they compare with youtube_sent over the same weeks.
+    public const string ItemVideoDeleteCalled = "item_video.delete_called";
+    public const string ItemVideoVisibilityCalled = "item_video.visibility_called";
+    public const string ItemVideoYouTubeDeleted = "item_video.youtube_deleted";
+    public const string ItemVideoYouTubeVisibilityChanged = "item_video.youtube_visibility_changed";
     public const string ProjectDemoSettingsChanged = "project_demo.settings_changed";
     public const string IssueIntakeSettingsChanged = "issue_intake.settings_changed";
     public const string ProjectDemoBrandChanged = "project_demo.brand_changed";
@@ -270,6 +280,9 @@ public static class UsageEventNames
 
     // System: the backup job emits it when a run ends, whatever started it.
     public const string BackupRunFinished = "backup.run_finished";
+
+    // Once per automation run that finished or could not start, with automation_outcome and chain_depth.
+    public const string AutomationFinished = "automation.finished";
 
     public static readonly IReadOnlySet<string> All = typeof(UsageEventNames)
         .GetFields(BindingFlags.Public | BindingFlags.Static)

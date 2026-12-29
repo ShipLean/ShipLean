@@ -13,6 +13,12 @@ phone tests work is in [`docs/testing.md` › Phone tests](testing.md#phone-test
   moves while you build the touch layout means the change leaked upwards.
 - Every new screen meets the rules below, and its route is in the route sweep (below) and passes it.
 
+## The state lock
+
+The mobile web layout shows [the state lock](agents.md#the-state-lock) on cards, rows and the item page.
+
+The phone app does not show it yet. **Change state** stays on for a locked item. ShipLean refuses the change, the item keeps its state, and the app says "Changed on the server. Open ABC-123 to check.", with the item's key.
+
 ## The rules (SHIP-805, as built, with its rule numbers)
 
 - **Rule 1:** **One breakpoint, 900px inclusive.** Nothing uses 899px or another width. The one exception is

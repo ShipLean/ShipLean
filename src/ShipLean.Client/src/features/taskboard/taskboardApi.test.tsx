@@ -184,3 +184,8 @@ test('useCreateOnTaskboard_WhenFeatureScope_ShouldPutAStoryUnderTheFeatureWithNo
     { type: 'story', parentId: 'f1', sprintId: null },
   ]);
 });
+
+test('Taskboard_WhenStateLockChanged_ShouldRefetch', async () => {
+  await deliver({ type: 'stateLockChanged', workItemId: 'i', locked: true });
+  expect(reads.count).toBe(1);
+});

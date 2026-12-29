@@ -61,7 +61,9 @@ it is shared by every local run from that checkout.
 
 ## What differs from production
 
-The host uses the `Local` profile of `AppHost`. Nothing leaves the machine:
+The host uses the `Local` profile of `AppHost`. It sends nothing to anyone, but it does make one kind of read. The seeded
+project SHIP names the public repository `ShipLean/ShipLean`, so a local copy reads that repository's design system from
+GitHub. On fresh data the host also adds a sample agent connection named "Coding agent" to SHIP. Nothing is delivered to it.
 
 - The first-admin, blob-store and webhook-secret settings from your own configuration are blanked, so a developer's
   environment variables cannot reach a local instance.

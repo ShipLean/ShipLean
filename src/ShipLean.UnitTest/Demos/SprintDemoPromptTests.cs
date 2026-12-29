@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Features.Demos.Prompt;
 using ShipLean.Contracts.Demos;
@@ -153,6 +154,19 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("The one exception is the sample data you add to the local copy (step 5)");
     }
 
+    // The Sprint 6 demo showed "No repository set" and said there was no design: nobody added the data, or looked again after changing project.
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_ShouldGiveEveryScreenItsDataAndCheckItBeforeDescribingIt(string channel)
+    {
+        ChannelSource(channel).ShouldContain("### Give every screen the data it shows");
+        ChannelSource(channel).ShouldContain("make a list with one row for each screen you will show");
+        ChannelSource(channel).ShouldContain("After a change of project or data, look again");
+        ChannelSource(channel).ShouldContain("Never say that the local copy has none of something unless you looked at that page in the project you recorded.");
+        ChannelSource(channel).ShouldContain("Extract a frame from the middle of every clip segment and read it next to that segment's narration.");
+        ChannelSource(channel).ShouldContain("No clip, frame or slide shows an empty page");
+    }
+
     // SHIP-2330: work with no UI shows its interface as code, read from the repository.
     [TestCase("handover")]
     [TestCase("session")]
@@ -174,6 +188,7 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("**\"Choices to question\"** slide");
         ChannelSource(channel).ShouldContain("Never round a number into a vague word.");
         ChannelSource(channel).ShouldContain("Every limit, timeout, retry or default you mention has its value");
+        ChannelSource(channel).ShouldContain("then asks whether those values are right.");
     }
 
     // SHIP-2330: Feature slides put the points left and a framed screenshot right.
@@ -726,6 +741,28 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("record every before on the before copy and every after on the current one");
     }
 
+    // SHIP-3002: one before copy for the whole sprint already held most of the changes it was meant to show.
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAFeatureChangesAnExistingScreen_ShouldAskForItsOwnBeforeCopy(string channel)
+    {
+        ChannelSource(channel).ShouldContain("Only a Feature that changes a screen people already had gets one, from just before its merge.");
+        ChannelSource(channel).ShouldContain("pass its key, story keys and pull requests from the data, and check the printed merges are its own.");
+        ChannelSource(channel).ShouldContain("One runs at a time: go Feature by Feature.");
+        ChannelSource(channel).ShouldContain("With only one copy, use that.");
+        ChannelSource(channel).ShouldContain("Never record a before screen that already shows the change.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAScreenIsNew_ShouldSayItIsNewWithNoBefore(string channel)
+    {
+        ChannelSource(channel).ShouldContain("A changed screen always gets its before");
+        ChannelSource(channel).ShouldContain("A new screen gets one plain sentence that it is new: no before clip, nothing invented.");
+        ChannelSource(channel).ShouldContain("Changed screens: record the before on the before copy");
+        ChannelSource(channel).ShouldContain("every changed screen has its before, and no new screen has one.");
+    }
+
     [TestCase("handover")]
     [TestCase("session")]
     public void Prompt_ShouldHoldEachScreenLongEnoughToRead(string channel)
@@ -741,8 +778,67 @@ public class SprintDemoPromptTests
     {
         ChannelSource(channel).ShouldContain("### How the agents built it");
         ChannelSource(channel).ShouldContain("how long each wave took");
-        ChannelSource(channel).ShouldContain("**Point out the biggest delays**: from `plan.timing.longestWaits` and `plan.timing.longestBlocked`");
-        ChannelSource(channel).ShouldContain("**What came out of them**");
+        ChannelSource(channel).ShouldContain("**Why each big delay happened**, on a slide and in the narration, with or without `plan.timing`.");
+        ChannelSource(channel).ShouldContain("say what waited (`kind` and `evidence`), how long (`label`) and `shareOfBuild` as a % of the build time.");
+        ChannelSource(channel).ShouldContain("With no `delays`, say in one sentence that nothing big held it up.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenADelayHasNoCause_ShouldSayWeDontKnowWhy(string channel)
+    {
+        ChannelSource(channel).ShouldContain("- No `cause`, or one that gives no reason (\"I don't know\"): say \"We don't know why\" and go to the next delay.");
+        ChannelSource(channel).ShouldContain("- `cause` only: say it, then that no change is proposed yet.");
+        ChannelSource(channel).ShouldContain("- `cause` and `proposedChange`: say both.");
+        ChannelSource(channel).ShouldContain("Never offer a cause that isn't in the data.");
+        ChannelSource(channel).ShouldContain("never present it as adding up to `label`. Leave people's names out of all of it, on the slide too.");
+    }
+
+    [TestCase("kind", "evidence", "label", "shareOfBuild", "cause", "proposedChange")]
+    public void Prompt_WhenItNamesADelayField_ShouldMatchTheData(params string[] fields)
+    {
+        var delay = JsonSerializer.SerializeToElement(new SprintDemoDelay(default, 0, "", 0, [], null, null, null), JsonSerializerOptions.Web);
+
+        fields.Where(f => !delay.TryGetProperty(f, out _) || !Template.Contains($"`{f}`", StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Prompt_WhenItNamesADelaySummaryField_ShouldMatchTheData()
+    {
+        var summary = JsonSerializer.SerializeToElement(new SprintDemoDelaySummary(0, 0, 0, 0, new("", 0, 0, 0, 0)), JsonSerializerOptions.Web);
+        string[] fields = ["explained", "total", "waitingHours", "buildHours", "previous"];
+
+        fields.Where(f => !summary.TryGetProperty(f, out _) || !Template.Contains($"`{f}`", StringComparison.Ordinal)).ShouldBeEmpty();
+        summary.GetProperty("previous").TryGetProperty("sprint", out _).ShouldBeTrue();
+        Template.ShouldContain("name its `sprint`");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenThereAreChoices_ShouldNameEachValueBeforeAsking(string channel)
+    {
+        ChannelSource(channel).ShouldContain("The narration says each choice on the slide by name, with its value and unit, then asks whether those values are right.");
+        ChannelSource(channel).ShouldContain("\n- The narration says every choice's name and value before it asks whether they are right.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenRendered_ShouldNotNameTheRemovedFields(string channel)
+    {
+        var text = new SprintDemoPrompt().Render(Data("Run the app with make dev."), Upload, DefaultBrand, Enum.Parse<DemoPromptChannel>(channel, ignoreCase: true), Template);
+
+        text.ShouldNotContain("longestWaits");
+        text.ShouldNotContain("longestBlocked");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenThereIsAPreviousSprint_ShouldAskToCompareWithIt(string channel)
+    {
+        ChannelSource(channel).ShouldContain("then one line from `delaySummary`: \"`explained` of `total` big delays have a cause and a proposed change\", and `waitingHours` as a % of `buildHours`.");
+        ChannelSource(channel).ShouldContain("Never call the other delays unknown: some have a cause and no change yet.");
+        ChannelSource(channel).ShouldContain("When `previous` isn't null, name its `sprint` and give its waiting %. When it is null, compare with nothing.");
+        ChannelSource(channel).ShouldContain("With `total` 0, say there were no big delays. With `buildHours` 0, leave out the %.");
     }
 
     [TestCase("handover")]
@@ -1083,7 +1179,7 @@ public class SprintDemoPromptTests
     public void Prompt_ShouldSayTheClipShowsTheLocalCopyNotTheData(string channel)
     {
         ChannelSource(channel).ShouldContain("**The clip shows the local copy, not the data above.**");
-        ChannelSource(channel).ShouldContain("say in the intro that the clips come from a separate seeded copy");
+        ChannelSource(channel).ShouldContain("say in one line that they come from a separate local copy with sample data");
         ChannelSource(channel).ShouldContain("never read them out");
     }
 

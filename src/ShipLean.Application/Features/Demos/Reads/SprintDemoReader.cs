@@ -74,7 +74,7 @@ public sealed class SprintDemoReader(
             [.. chapters.Select(c => new SprintDemoChapterDto(c.Title, c.StartSeconds, SprintDemoLabels.Duration(c.StartSeconds), c.FeatureKey))],
             await FeaturesAsync(row, chapters, cancellationToken),
             await ScriptAsync(row, files, cancellationToken),
-            YouTubeOf(row),
+            YouTubeOf(row, now),
             await ActionsAsync(row, live, cancellationToken),
             await NumbersAsync(row.Id, cancellationToken),
             SprintDemoStatusRule.Said(facts, now),
@@ -226,9 +226,16 @@ public sealed class SprintDemoReader(
             f.Key, f.Title, new StateRef(f.StateId, f.StateName, Enum.Parse<StateCategory>(f.StateCategory, ignoreCase: true)), $"/p/{row.ProjectKey}/items/{f.Key}"))];
     }
 
-    private static SprintDemoYouTubeDto YouTubeOf(SprintDemoRow row)
+    private SprintDemoYouTubeDto YouTubeOf(SprintDemoRow row, DateTimeOffset now)
     {
         var state = Enum.Parse<YouTubeDemoState>(row.YouTubeState, ignoreCase: true);
+        // No watch or embed address, so the page plays the kept file.
+        if (state == YouTubeDemoState.Deleted)
+        {
+            var deleted = $"{DisplayDate.DayAt(row.YouTubeDeletedAt!.Value, now, viewerZone.Zone)} by {row.YouTubeDeletedByName}";
+            return new SprintDemoYouTubeDto(state, null, null, null, null, deleted);
+        }
+
         if (state != YouTubeDemoState.Published || string.IsNullOrEmpty(row.YouTubeVideoId))
         {
             return new SprintDemoYouTubeDto(state, null, null, null, state == YouTubeDemoState.Failed ? row.YouTubeFailure : null);

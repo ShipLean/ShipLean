@@ -20,7 +20,7 @@ public sealed class FakeYouTubeClient : IYouTubeClient
     private readonly List<(string PlaylistId, string VideoId)> _playlistItems = [];
     private int _next;
 
-    // The channel gives this visibility to every upload, whatever the upload chose. Null: the channel honours the choice.
+    // The channel gives this visibility to every upload and visibility change, whatever was chosen. Null: the channel honours the choice.
     public YouTubeVisibility? ForcedVisibility { get; set; }
 
     // When true, the consent comes back without the full scope.
@@ -163,13 +163,47 @@ public sealed class FakeYouTubeClient : IYouTubeClient
         {
             if (!_videos.Remove(videoId))
             {
-                throw NoVideo();
+                throw Missing();
             }
 
             _deletes.Add(videoId);
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<YouTubeVisibility> SetPrivacyAsync(string accessToken, string videoId, YouTubeVisibility visibility, CancellationToken cancellationToken)
+    {
+        ThrowIfFailing(uploading: false);
+        lock (_gate)
+        {
+            if (!_videos.ContainsKey(videoId))
+            {
+                throw Missing();
+            }
+
+            var given = ForcedVisibility ?? visibility;
+            _videos[videoId] = given;
+            return Task.FromResult(given);
+        }
+    }
+
+    // Drops a video as if someone deleted it in YouTube Studio: not one of Deletes.
+    public void Forget(string videoId)
+    {
+        lock (_gate)
+        {
+            _videos.Remove(videoId);
+        }
+    }
+
+    // Who can watch the video now; null when there is no such video.
+    public YouTubeVisibility? VisibilityOf(string videoId)
+    {
+        lock (_gate)
+        {
+            return _videos.TryGetValue(videoId, out var visibility) ? visibility : null;
+        }
     }
 
     public async Task SetThumbnailAsync(string accessToken, string videoId, Stream image, long length, string contentType, CancellationToken cancellationToken)
@@ -233,6 +267,9 @@ public sealed class FakeYouTubeClient : IYouTubeClient
 
     private static YouTubeFailureException Revoked() =>
         new(YouTubeFailureKind.Revoked, "Access to the YouTube channel was removed. Connect it again.");
+
+    private static YouTubeFailureException Missing() =>
+        new(YouTubeFailureKind.Missing, "YouTube no longer has this video.");
 
     private static YouTubeFailureException NoVideo() =>
         new(YouTubeFailureKind.Rejected, "YouTube has no such video.");

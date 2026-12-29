@@ -110,9 +110,15 @@ public static class BoardSettingsTestIds
     public const string TransitionDelete = "board-settings-transition-delete";
     public const string TransitionAddType = "board-settings-transition-add-type";
     public const string TransitionAddFrom = "board-settings-transition-add-from";
+    public const string TransitionAddFromCaret = "board-settings-transition-add-from-caret";
     public const string TransitionAddTo = "board-settings-transition-add-to";
     public const string TransitionAdd = "board-settings-transition-add";
     public const string TransitionAddRefusal = "board-settings-transition-add-refusal";
+    public const string TransitionFromOption = "board-settings-transition-from-option";
+    public const string TransitionFromAny = "board-settings-transition-from-any";
+    public const string TransitionFromDone = "board-settings-transition-from-done";
+    public const string TransitionChangeFrom = "board-settings-transition-change-from";
+    public const string TransitionFromRemoved = "board-settings-transition-from-removed";
     public const string ActionRow = "board-settings-action-row";
     public const string ActionPrompt = "board-settings-action-prompt";
     public const string ActionPromptError = "board-settings-action-prompt-error";

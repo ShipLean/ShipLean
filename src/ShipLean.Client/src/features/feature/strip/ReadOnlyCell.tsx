@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { FieldCell } from '../../workItem/form/FieldCell';
 
-// A strip cell that only shows a value (Started, the stories-and-bugs count).
+// A strip cell that only shows a value (Started).
 export function ReadOnlyCell({
   label,
   field,

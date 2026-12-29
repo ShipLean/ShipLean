@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using ShipLean.Contracts.Demos;
 
@@ -18,6 +19,21 @@ internal static class YouTubeErrors
     public static async Task<YouTubeFailureException> FromAsync(HttpResponseMessage response, string what, CancellationToken cancellationToken)
     {
         var (oauthError, reasons) = await ReadAsync(response, cancellationToken);
+        return Refused(response, what, oauthError, reasons);
+    }
+
+    // For videos.delete and videos.update, where "videoNotFound" means the video is gone. Thumbnails and playlists answer
+    // the same about a video, and there it stays a refusal.
+    public static async Task<YouTubeFailureException> FromVideoChangeAsync(HttpResponseMessage response, string what, CancellationToken cancellationToken)
+    {
+        var (oauthError, reasons) = await ReadAsync(response, cancellationToken);
+        return response.StatusCode == HttpStatusCode.NotFound && reasons.Contains("videoNotFound")
+            ? Missing()
+            : Refused(response, what, oauthError, reasons);
+    }
+
+    private static YouTubeFailureException Refused(HttpResponseMessage response, string what, string? oauthError, string[] reasons)
+    {
         var status = (int)response.StatusCode;
         if (oauthError == "invalid_grant" || status == 401)
         {
@@ -35,6 +51,8 @@ internal static class YouTubeErrors
     }
 
     public static YouTubeFailureException Failure(YouTubeFailureKind kind, string message) => new(kind, message);
+
+    public static YouTubeFailureException Missing() => Failure(YouTubeFailureKind.Missing, "YouTube no longer has this video.");
 
     public static YouTubeFailureException Unreachable(string what) =>
         Failure(YouTubeFailureKind.Network, $"ShipLean couldn't reach YouTube while {what}. Try again later.");

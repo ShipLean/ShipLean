@@ -82,6 +82,7 @@ public sealed partial class SprintStore
         IReadOnlyList<Guid> recomputed = [];
         var today = SprintLabels.Today(clock);
         var attempt = 0;
+        Guid closedBy;
         while (true)
         {
             attempt++;
@@ -110,6 +111,9 @@ public sealed partial class SprintStore
                 .ToList();
             var toBacklog = request.Moves.Where(m => m.TargetSprintId is null).Select(m => m.WorkItemId).ToArray();
             var planned = tasks.ToDictionary(t => t.Id, t => t.Revision);
+
+            // Read on this path and nowhere else: CurrentUser.Id throws off a request, and this store also runs off one (capacity recomputes).
+            closedBy = currentUser.Id;
             var options = new WriteOptions(
                 async (transaction, token) =>
                 {
@@ -119,8 +123,8 @@ public sealed partial class SprintStore
                     }
 
                     await transaction.Connection!.ExecuteAsync(new CommandDefinition(
-                        "UPDATE sprint SET rollover_status = 'decided', updated_at = @now WHERE id = @sprintId",
-                        new { sprintId, now = clock.GetUtcNow() }, transaction, cancellationToken: token));
+                        "UPDATE sprint SET rollover_status = 'decided', closed_by = @closedBy, closed_at = @now, updated_at = @now WHERE id = @sprintId",
+                        new { sprintId, closedBy, now = clock.GetUtcNow() }, transaction, cancellationToken: token));
                     await PutOnTopOfBacklogAsync(transaction, sprint.ProjectId, toBacklog, token);
                 },
                 RevisionOrigin.User,
@@ -167,8 +171,7 @@ public sealed partial class SprintStore
             await events.PublishAsync(new SprintChanged(sprint.ProjectId, other));
         }
 
-        // Read here and nowhere else: CurrentUser.Id throws off a request, and this store also runs off one (capacity recomputes).
-        await events.PublishAsync(new SprintClosed(sprint.ProjectId, sprintId, currentUser.Id));
+        await events.PublishAsync(new SprintClosed(sprint.ProjectId, sprintId, closedBy));
 
         await using var reload = await dataSource.OpenConnectionAsync(cancellationToken);
         return (await LoadAsync(reload, null, sprintId, forUpdate: false, cancellationToken)).ToDto(SprintLabels.Today(clock));

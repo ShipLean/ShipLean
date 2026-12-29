@@ -39,13 +39,14 @@ export const fetchBacklog = ({
 };
 
 // The events that change what a backlog shows: the items, their order, sprints (chips), states, the board's tag
-// colours and the project's forecast and velocity. Each refetches the backlog the screen holds; own writes invalidate directly (a tab ignores its own events).
+// colours, who holds a state and the project's forecast and velocity. Each refetches the backlog the screen holds; own writes invalidate directly (a tab ignores its own events).
 const BACKLOG_EVENTS = [
   'workItemCreated',
   'workItemUpdated',
   'workItemMoved',
   'workItemReordered',
   'workItemRemoved',
+  'stateLockChanged',
   'boardSettingsChanged',
   'sprintChanged',
   'statesChanged',

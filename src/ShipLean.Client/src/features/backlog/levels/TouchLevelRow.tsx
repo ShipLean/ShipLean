@@ -1,8 +1,10 @@
 import type { MouseEvent } from 'react';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
+import { stateLockChipText } from '../../../components/stateLock/stateLockText';
 import { StateDot } from '../../../components/StateDot';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { useItemPeek } from '../../itemPeek/useItemPeek';
+import { RowLock } from '../list/ListCell';
 import { ParentCell } from '../list/ParentCell';
 import { backlogTestIds as ids } from '../testIds';
 import { countUnder } from './countUnder';
@@ -41,7 +43,8 @@ export function TouchLevelRow({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`${row.key} ${row.title}`}
+      // The row is a button, so nothing inside it is read out: its name has to say who holds the state.
+      aria-label={`${row.key} ${row.title}${row.stateLock ? `, ${stateLockChipText(row.stateLock)}` : ''}`}
       data-testid={ids.row}
       data-project-key={projectKey}
       data-key={row.key}
@@ -71,8 +74,11 @@ export function TouchLevelRow({
         >
           <span data-testid={ids.key}>{row.key}</span>
           {row.state ? (
-            <span data-testid={ids.state}>
-              <StateDot category={row.state.category} name={row.state.name} />
+            <span className="inline-flex items-center gap-2">
+              <span data-testid={ids.state}>
+                <StateDot category={row.state.category} name={row.state.name} />
+              </span>
+              {row.stateLock ? <RowLock lock={row.stateLock} /> : null}
             </span>
           ) : null}
           {level === 'epics' ? (

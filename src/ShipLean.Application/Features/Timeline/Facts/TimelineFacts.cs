@@ -5,6 +5,7 @@ namespace ShipLean.Application.Features.Timeline.Facts;
 // Links only join items of this Feature, normalised to "From must finish before To". Waves maps a story or bug key to its wave
 // label from the plan's tags. Commits are the tasks' commits that have a time. People maps a user id to the person's name. PlannedBy is who created the Feature's earliest story or
 // bug (revision 1), which is who captured the plan or who added that first story; null when there is none.
+// Merges are the pull requests linked to the Feature or anything under it that merged, one each, for the ones whose merge time is known.
 public sealed record TimelineFacts(
     string ProjectKey,
     TimelineFeatureFact Feature,
@@ -19,4 +20,5 @@ public sealed record TimelineFacts(
     IReadOnlyList<TimelineSprintFact> Sprints,
     IReadOnlyDictionary<Guid, string> People,
     IReadOnlyList<TimelineCommitFact> Commits,
-    TimelineActorFact? PlannedBy = null);
+    TimelineActorFact? PlannedBy = null,
+    IReadOnlyList<TimelineMergeFact>? Merges = null);

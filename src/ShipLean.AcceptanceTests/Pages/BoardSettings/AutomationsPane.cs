@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ShipLean.AcceptanceTests.Harness;
 using ShipLean.TestSupport.TestIds;
 
@@ -19,9 +20,19 @@ public sealed class AutomationsPane(IPage page)
     public async Task OpenAsync(string projectKey, string level) =>
         await page.GotoAsync(Links.BoardSettings(projectKey, level, "automations"));
 
-    public async Task AddAsync(string from, string to)
+    public Task AddAsync(string from, string to) => AddAsync([from], to);
+
+    // No From state means Any state. The page is wider than 900 px, where the From list is a menu that Esc closes.
+    public async Task AddAsync(IReadOnlyList<string> froms, string to)
     {
-        await page.GetByTestId(BoardSettingsTestIds.TransitionAddFrom).SelectOptionAsync(new SelectOptionValue { Label = from });
+        await page.GetByTestId(BoardSettingsTestIds.TransitionAddFrom).ClickAsync();
+        foreach (var from in froms)
+        {
+            await page.GetByTestId(BoardSettingsTestIds.TransitionFromOption)
+                .Filter(new() { HasTextRegex = new Regex($"^{Regex.Escape(from)}$") })
+                .ClickAsync();
+        }
+        await page.Keyboard.PressAsync("Escape");
         await page.GetByTestId(BoardSettingsTestIds.TransitionAddTo).SelectOptionAsync(new SelectOptionValue { Label = to });
         await page.GetByTestId(BoardSettingsTestIds.TransitionAdd).ClickAsync();
     }

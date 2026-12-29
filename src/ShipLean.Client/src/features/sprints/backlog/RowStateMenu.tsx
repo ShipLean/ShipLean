@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { StateDto } from '@shiplean/core/api/projects';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
-import { StateDot } from '../../../components/StateDot';
+import { lockedNote, stateLockChipText } from '../../../components/stateLock/stateLockText';
+import { StateDot, type StateCategory } from '../../../components/StateDot';
 import { StateMenu } from '../../../components/StateMenu';
+import { RowLock } from '../../backlog/list/ListCell';
 import { sprintsTestIds as ids } from '../testIds';
 
 /** What a row needs to change an item's state: the project's states, whether a change is in flight, and the change. */
@@ -15,8 +17,21 @@ export interface StateChanger {
   flashing?: string | null;
 }
 
+/** A state's dot and name where the lock stands beside them: a name too long for its room is cut, never the lock. */
+export function CutStateName({ state }: { state: { name: string; category: StateCategory } }) {
+  return (
+    <span
+      title={state.name}
+      className="min-w-0 [&>span]:block [&>span]:truncate [&>span>span]:mr-1.5 [&>span>span]:inline-block [&>span>span]:align-middle"
+    >
+      <StateDot category={state.category} name={state.name} />
+    </span>
+  );
+}
+
 /** The row's state as a button that opens the item type's states; picking another one asks `onChange` for it. */
 export function RowStateMenu({ item, changer }: { item: WorkItemDto; changer: StateChanger }) {
+  const lock = item.stateLock;
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; left: number; above: number } | null>(null);
   const root = useRef<HTMLSpanElement>(null);
@@ -66,13 +81,14 @@ export function RowStateMenu({ item, changer }: { item: WorkItemDto; changer: St
   const options = changer.states
     .filter((state) => state.type === item.type.id && state.category !== 'removed')
     .sort((a, b) => a.order - b.order);
+  // Unlocked rows keep the room the lock takes, so the column does not jump when a row locks.
   return (
-    <span ref={root} className="relative inline-flex">
+    <span ref={root} className={`relative inline-flex items-center gap-1 ${lock ? '' : 'pr-5'}`}>
       <button
         ref={button}
         type="button"
         data-testid={ids.stateButton}
-        aria-label={`State of ${item.key}`}
+        aria-label={`State of ${item.key}${lock ? `: ${item.state.name}, ${stateLockChipText(lock)}` : ''}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={changer.busy}
@@ -80,16 +96,20 @@ export function RowStateMenu({ item, changer }: { item: WorkItemDto; changer: St
         onClick={toggle}
       >
         <StateDot category={item.state.category} name={item.state.name} />
-        <span aria-hidden="true" className="text-ink-muted">
-          ▾
-        </span>
+        {lock ? null : (
+          <span aria-hidden="true" className="text-ink-muted">
+            ▾
+          </span>
+        )}
       </button>
+      {lock ? <RowLock lock={lock} /> : null}
       {open && anchor
         ? createPortal(
             <div ref={menu} style={{ top: anchor.top, left: anchor.left }} className="fixed z-30">
               <StateMenu
                 states={options}
                 currentId={item.state.id}
+                lockedNote={lock ? lockedNote(lock) : undefined}
                 onClose={closeToButton}
                 onSelect={(stateId) => {
                   closeToButton();

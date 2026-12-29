@@ -81,11 +81,10 @@ public sealed class AgentSessionStarter(
 
     // connectionId and prompt: see PlanAsync;
     // the prompt goes to the agent as guidance and the session stores the connection it ran with.
-    // transition is the move that fired an automation, carried in the context; null for a person's Start agent.
     // mode is stored on the session (implement unless said otherwise); a propose session needs the item's github_issue (Validation
     // otherwise, before anything is written) and gets the allowlisted context (IAgentSessionStarter.StartWinnerAsync).
     public async Task<AgentStartOutcome> StartAsync(
-        Guid workItemId, Guid creatorId, Guid? connectionId, string? prompt, AgentTransitionInput? transition, CancellationToken cancellationToken,
+        Guid workItemId, Guid creatorId, Guid? connectionId, string? prompt, CancellationToken cancellationToken,
         AgentSessionMode mode = AgentSessionMode.Implement)
     {
         var plan = await PlanAsync(workItemId, connectionId, prompt, cancellationToken);
@@ -96,7 +95,7 @@ public sealed class AgentSessionStarter(
 
         var sessionId = Guid.CreateVersion7();
         var now = time.GetUtcNow();
-        var input = await LoadAsync(workItemId, sessionId, now, plan, creatorId, plan.Prompt, mode, null, cancellationToken) with { Transition = transition };
+        var input = await LoadAsync(workItemId, sessionId, now, plan, creatorId, plan.Prompt, mode, null, cancellationToken);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -162,9 +161,25 @@ public sealed class AgentSessionStarter(
     // Anything thrown after the insert rolls back the session, the delivery and whatever winnerPrompt wrote.
     // fence, when given, runs on the winning transaction right after the insert (before winnerPrompt): false rolls everything back
     // and returns an outcome with neither a session nor a block.
-    public async Task<AgentStartOutcome> StartWinnerAsync(
+    public Task<AgentStartOutcome> StartWinnerAsync(
         Guid workItemId, Guid creatorId, Guid? connectionId, Func<DbTransaction, CancellationToken, Task<string>> winnerPrompt, CancellationToken cancellationToken,
         AgentSessionMode mode = AgentSessionMode.Implement, IReadOnlyList<AgentRelatedWork>? relatedItems = null, Func<DbTransaction, CancellationToken, Task<bool>>? fence = null)
+        => StartFencedAsync(
+            workItemId, creatorId, connectionId, winnerPrompt, null, fence is null ? null : (transaction, _, token) => fence(transaction, token), mode, relatedItems,
+            cancellationToken);
+
+    // StartWinnerAsync for a board automation: the transition goes into the context, and the fence is told the session's id so the
+    // run can take it on the winning transaction.
+    public Task<AgentStartOutcome> StartAutomationAsync(
+        Guid workItemId, Guid creatorId, Guid? connectionId, string guidance, AgentTransitionInput transition,
+        Func<DbTransaction, Guid, CancellationToken, Task<bool>> fence, CancellationToken cancellationToken)
+        => StartFencedAsync(
+            workItemId, creatorId, connectionId, (_, _) => Task.FromResult(guidance), transition, fence, AgentSessionMode.Implement, null, cancellationToken);
+
+    private async Task<AgentStartOutcome> StartFencedAsync(
+        Guid workItemId, Guid creatorId, Guid? connectionId, Func<DbTransaction, CancellationToken, Task<string>> winnerPrompt, AgentTransitionInput? transition,
+        Func<DbTransaction, Guid, CancellationToken, Task<bool>>? fence, AgentSessionMode mode, IReadOnlyList<AgentRelatedWork>? relatedItems,
+        CancellationToken cancellationToken)
     {
         if (relatedItems?.Count > IAgentSessionStarter.MaxRelatedItems)
         {
@@ -191,7 +206,7 @@ public sealed class AgentSessionStarter(
             return new AgentStartOutcome(null, AgentStartBlock.LiveSession);
         }
 
-        if (fence is not null && !await fence(transaction, cancellationToken))
+        if (fence is not null && !await fence(transaction, sessionId, cancellationToken))
         {
             await transaction.RollbackAsync(cancellationToken);
             return new AgentStartOutcome(null, null);
@@ -199,7 +214,7 @@ public sealed class AgentSessionStarter(
 
         var prompt = await winnerPrompt(transaction, cancellationToken);
         var runLogUrl = await IssueRunLogLinkAsync(transaction, workItemId, sessionId, creatorId, plan.ConnectionId, mode, cancellationToken);
-        var body = RenderBody(input with { Guidance = prompt, RunLogUrl = runLogUrl }, workItemId);
+        var body = RenderBody(input with { Guidance = prompt, Transition = transition, RunLogUrl = runLogUrl }, workItemId);
         await InsertDeliveryAsync(connection, transaction, sessionId, body, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await notifier.ChangedAsync(sessionId);

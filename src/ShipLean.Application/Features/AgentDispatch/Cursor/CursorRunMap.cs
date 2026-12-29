@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ShipLean.Application.Features.AgentDispatch.Automations;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Agents.Cursor;
 
@@ -15,6 +16,8 @@ public static class CursorRunMap
     public const string StartedTooLate = "Cursor had not started the agent after 15 minutes, so ShipLean stopped it.";
     public const string FinishedWithoutText = "The Cursor agent finished the run.";
     public const string ErroredWithoutText = "The Cursor run ended with an error.";
+
+    private static readonly string[] FenceEnds = ["\n\n", "\n```\n\n", "\n~~~\n\n"];
 
     // The activity for a thought or an action; null for any other event (and for one without text).
     public static AgentActivityCreate? Progress(Guid sessionId, string runId, CursorRunEvent runEvent)
@@ -49,7 +52,28 @@ public static class CursorRunMap
             return null;
         }
 
-        return text.Length <= AgentReports.MaxActivityText ? text : text[..AgentReports.MaxActivityText];
+        return text.Length <= AgentReports.MaxActivityText ? text : Cut(text);
+    }
+
+    // The start of a text that is too long. A closing block at its end names the next state, so it is kept after the cut. The cut
+    // can fall inside a fence, which would swallow the block: then that fence is closed first.
+    private static string Cut(string text)
+    {
+        var closing = ClosingState.Parse(text);
+        if (closing.Kind != ClosingStateKind.None)
+        {
+            var block = text[closing.Body.Length..].Trim();
+            var kept = FenceEnds
+                .Where(end => end.Length + block.Length < AgentReports.MaxActivityText)
+                .Select(end => $"{text[..(AgentReports.MaxActivityText - end.Length - block.Length)]}{end}{block}")
+                .FirstOrDefault(cut => ClosingState.Parse(cut) is var again && again.Kind == closing.Kind && again.Name == closing.Name);
+            if (kept is not null)
+            {
+                return kept;
+            }
+        }
+
+        return text[..AgentReports.MaxActivityText];
     }
 
     private static AgentActivityCreate Terminal(Guid sessionId, string runId, string type, string text)

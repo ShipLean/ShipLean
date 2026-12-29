@@ -1,4 +1,5 @@
 using System.Text;
+using ShipLean.Contracts.Delays;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Inbox;
 using ShipLean.Contracts.Retros;
@@ -15,7 +16,8 @@ internal static class RecordRetroAnalysisParser
 
     private const int MaxOptionName = 120;
 
-    public static RecordRetroAnalysisRequest Parse(RecordRetroAnalysisInput input, DecideScope scope, IReadOnlyList<Guid?> existing)
+    public static RecordRetroAnalysisRequest Parse(
+        RecordRetroAnalysisInput input, DecideScope scope, IReadOnlyList<Guid?> existing, IReadOnlyList<Guid?> delayFeatures, IReadOnlyList<Guid?> delayActions)
     {
         var embeddingModel = Required(input.EmbeddingModel, "embedding_model");
         var report = Required(input.ReportMarkdown, "report_markdown");
@@ -35,7 +37,47 @@ internal static class RecordRetroAnalysisParser
             }
         }
 
-        return new RecordRetroAnalysisRequest(scope, input.ExcludeCovered ?? true, embeddingModel, string.IsNullOrWhiteSpace(input.RewriteModel) ? null : input.RewriteModel.Trim(), points, patterns, fixes, report);
+        return new RecordRetroAnalysisRequest(scope, input.ExcludeCovered ?? true, embeddingModel, string.IsNullOrWhiteSpace(input.RewriteModel) ? null : input.RewriteModel.Trim(), points, patterns, fixes, report)
+        {
+            Delays = Delays(input.Delays ?? [], delayFeatures, delayActions),
+        };
+    }
+
+    // A delay is answered by a whole cause or by none of its four parts.
+    private static List<RetroAnalysisDelay> Delays(IReadOnlyList<RetroAnalysisDelayInput> inputs, IReadOnlyList<Guid?> features, IReadOnlyList<Guid?> actions)
+    {
+        var delays = new List<RetroAnalysisDelay>();
+        for (var i = 0; i < inputs.Count; i++)
+        {
+            var input = inputs[i] ?? throw ApiException.Validation($"delays[{i}] is required.", $"delays[{i}]");
+            var feature = features[i] ?? throw ApiException.Validation($"delays[{i}].feature is required.", $"delays[{i}].feature");
+            var kind = Choice<FeatureDelayKind>(input.Kind, $"delays[{i}].kind", "waitingForMerge, betweenTasks or blocked");
+            if (delays.Exists(earlier => earlier.FeatureId == feature && earlier.Kind == kind))
+            {
+                throw ApiException.Validation("A Feature and kind appear once.", $"delays[{i}].kind");
+            }
+
+            var explained = new[] { input.CauseRef, input.Cause, input.Evidence, input.ProposedChange }.Any(part => !string.IsNullOrWhiteSpace(part));
+            delays.Add(new RetroAnalysisDelay(
+                feature,
+                kind,
+                explained ? Slug(input.CauseRef, $"delays[{i}].cause_ref") : null,
+                explained ? Required(input.Cause, $"delays[{i}].cause") : null,
+                explained ? Required(input.Evidence, $"delays[{i}].evidence") : null,
+                explained ? Required(input.ProposedChange, $"delays[{i}].proposed_change") : null,
+                actions[i]));
+        }
+
+        return delays;
+    }
+
+    // Lower-cased, so that one cause written two ways still counts as the same one.
+    private static string Slug(string? value, string field)
+    {
+        var slug = Required(value, field).ToLowerInvariant();
+        return slug.All(letter => char.IsAsciiLetterOrDigit(letter) || letter == '-')
+            ? slug
+            : throw ApiException.Validation($"{field} is a short slug of letters, digits and hyphens, such as slow-review.", field);
     }
 
     private static List<RetroAnalysisPoint> Points(IReadOnlyList<RetroAnalysisPointInput> inputs)

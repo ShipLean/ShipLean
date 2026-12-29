@@ -8,6 +8,7 @@ using ShipLean.Application.Features.Mcp.Orient;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Asks;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Comments;
@@ -44,7 +45,8 @@ internal sealed class GetWorkItemTool(
     IViewerZone viewerZone,
     McpItemTypeSlot itemType,
     IMeetingLinks meetingLinks,
-    IMeetingsGate meetingsGate)
+    IMeetingsGate meetingsGate,
+    IStateLockReads stateLocks)
 {
     private const int CommentCount = 5;
     private const int HistoryCount = 10;
@@ -52,7 +54,7 @@ internal sealed class GetWorkItemTool(
     private const int ChangeTextLength = 200;
 
     [McpServerTool(Name = "get_work_item"), McpScope(McpScopes.Read)]
-    [Description("Everything about one work item by key, like SHIP-123: its fields, revision, the parents above it, its children with their states, links, its attachments, the last 5 comments (or the 5 before comments_before) and the last 10 history entries (with the agent's name when an agent made the change) and its 5 newest agent sessions (agent_sessions: state and why each ended; get_agent_session reads one). Keep the revision if you mean to change the item.")]
+    [Description("Everything about one work item by key, like SHIP-123: its fields, revision, the parents above it, its children with their states, links, its attachments, the last 5 comments (or the 5 before comments_before) and the last 10 history entries (with the agent's name when an agent made the change) and its 5 newest agent sessions (agent_sessions: state and why each ended; get_agent_session reads one). state_lock names the agent holding the state now, or is null. Keep the revision if you mean to change the item.")]
     public async Task<CallToolResult> GetWorkItemAsync(
         [Description("The work item key, like SHIP-123.")] string key,
         [Description("ISO 8601 time of the oldest comment you already have; returns the 5 comments before it.")] string? comments_before = null,
@@ -74,6 +76,8 @@ internal sealed class GetWorkItemTool(
             cancellationToken);
         var itemAsks = await asks.GetAsync(item.Id, cancellationToken);
         var sessions = await agentSessions.NewestAsync(item.Id, AgentSessionCount, cancellationToken);
+        var automations = await stateLocks.ForSessionsAsync([.. sessions.Select(s => s.Id)], cancellationToken);
+        var locks = await stateLocks.ForItemsAsync([item.Id], cancellationToken);
         var (commits, openComments) = await ItemCodeReads.ReadAsync(taskCommits, codeComments, snapshot.Type, item.Id, cancellationToken);
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
         var meetings = await MeetingsAsync(snapshot.Type, item, cancellationToken);
@@ -102,7 +106,7 @@ internal sealed class GetWorkItemTool(
             commentsOlder,
             [.. listed.Select(a => new WorkItemResult.Attachment(
                 a.Name, a.SizeBytes, a.ContentType, a.Kind == AttachmentKind.Markdown, a.UploadedBy?.Name, a.CreatedAt.ToString("O"), a.AgentName, a.Via,
-                a.YouTube is { } y ? new WorkItemResult.AttachmentYouTube(y.State.ToString().ToLowerInvariant(), y.Url, y.Privacy?.ToString().ToLowerInvariant(), y.Failure, y.Warning) : null, a.ScreenMockup))],
+                a.YouTube is { } y ? new WorkItemResult.AttachmentYouTube(y.State.ToString().ToLowerInvariant(), y.Url, y.Privacy?.ToString().ToLowerInvariant(), y.Failure, y.Warning, y.DeletedLabel) : null, a.ScreenMockup))],
             [.. revisions.Select(r => new WorkItemResult.HistoryEntry(
                 r.Rev,
                 r.ChangedBy is { } who && names.Users.TryGetValue(who, out var name) ? name : null,
@@ -118,7 +122,7 @@ internal sealed class GetWorkItemTool(
                 q.WithdrawnAt?.ToString("O")))],
             itemAsks.OpenQuestions,
             itemAsks.OpenDecisions,
-            [.. sessions.Select(s => AgentSessionLineOf(s, item.Role))],
+            [.. sessions.Select(s => AgentSessionLineOf(s, item.Role, automations.GetValueOrDefault(s.Id)))],
             commits,
             openComments,
             isFeature ? snapshot.Goal : null,
@@ -128,7 +132,8 @@ internal sealed class GetWorkItemTool(
             StartedLabel(snapshot),
             snapshot.Type == WorkItemTypeId.Bug ? snapshot.FoundBeforeRelease : null,
             meetings,
-            await ItemCodeReads.QueuedAsync(taskCommits, snapshot.Type, item.Id, cancellationToken));
+            await ItemCodeReads.QueuedAsync(taskCommits, snapshot.Type, item.Id, cancellationToken),
+            StateLockOf(locks.GetValueOrDefault(item.Id)));
         return OrientReply.Of(result, $"{result.Key} {result.Title}: {result.State}, revision {result.Revision}, {result.Children.Count} children, {result.Attachments.Count} attachments, {result.Comments.Count} recent comments{AsksSuffix(itemAsks)}.");
     }
 
@@ -158,13 +163,17 @@ internal sealed class GetWorkItemTool(
         return text;
     }
 
-    private static WorkItemResult.AgentSessionLine AgentSessionLineOf(AgentSessionRow session, ProjectRole role)
+    private static WorkItemResult.StateLockView? StateLockOf(StateLockDto? held)
+        => held is null ? null : new(held.AgentName, held.Phase, held.Since.ToUniversalTime().ToString("O"), held.SessionId);
+
+    private static WorkItemResult.AgentSessionLine AgentSessionLineOf(AgentSessionRow session, ProjectRole role, AutomationSessionView? automation)
     {
         var end = AgentSessionVisibility.Apply(session.EndReason, session.EndDetail, null, role);
         return new WorkItemResult.AgentSessionLine(
             session.Id, session.Connection, session.State, session.Started.ToString("O"),
             session.State == "stale" ? null : session.Ended?.ToString("O"),
-            end.EndReason, end.EndText);
+            end.EndReason, end.EndText,
+            automation?.StateLocked == true, WorkItemResult.AutomationResultLine.From(automation?.Result));
     }
 
     private static string Plural(int count, string noun) => count == 1 ? noun : noun + "s";

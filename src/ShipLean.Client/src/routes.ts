@@ -230,6 +230,9 @@ export interface RouteQuery {
   // Rituals: the starter a new ritual opens with (dependencyCheck, stalePullRequests or backlogTidy), and the run open on a ritual.
   starter?: string;
   run?: string;
+  // Instance settings › Agents: the runs list's connection (its id) and kind of run; words, state and run, above, are its search, state and open run.
+  connection?: string;
+  kind?: string;
 }
 
 interface RouteDef<I extends RouteId> {
@@ -258,7 +261,7 @@ const routeDefs: { [I in RouteId]: RouteDef<I> } = {
   },
   instanceSettings: {
     pattern: '/instance/:tab',
-    query: [],
+    query: ['words', 'connection', 'kind', 'state', 'run'],
     installLevel: true,
     crumbs: () => ['Instance settings'],
   },

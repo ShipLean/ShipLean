@@ -13,6 +13,7 @@
   <!-- WorkItemTypesTests (UnitTest) checks the internal WorkItemTypes rules directly. -->
   <ItemGroup>
     <InternalsVisibleTo Include="ShipLean.UnitTest" />
+    <InternalsVisibleTo Include="ShipLean.WebApi.Tests" />
   </ItemGroup>
 
   <!-- db/** ships inside the assembly, so the app and the test fixtures find the schema from any working directory. -->

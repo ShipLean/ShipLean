@@ -314,6 +314,38 @@ public class TimelineFactsReaderTests : ApiFixture
         facts.Commits.Select(commit => (commit.ItemKey, commit.CommittedAt)).ShouldBe([(tree.TaskKey, T0.AddHours(2)), (tree.TaskKey, T0.AddHours(4))]);
     }
 
+    // A pull request counts once however many items link to it; one with no merge time, one behind an archived link and one linked
+    // only to another Feature don't count. Mutation: drop archived_at IS NULL, or the source_id filter, from TimelineFactsSql.Merges.
+    [Test]
+    public async Task Read_WhenLinkedPullRequestsMerged_ShouldReturnTheirMergeTimesOnce()
+    {
+        var tree = await TreeAsync();
+        var other = await TreeAsync();
+        await using var connection = await OpenDatabaseAsync();
+        var repository = $"https://github.com/acme/{Guid.NewGuid():N}/pull/";
+        async Task PullRequestAsync(int number, DateTimeOffset? mergedAt, bool archived, params Guid[] items)
+        {
+            var url = repository + number;
+            foreach (var item in items)
+            {
+                await connection.ExecuteAsync(
+                    "INSERT INTO work_item_link (id, source_id, link_type, url, title, archived_at) VALUES (gen_random_uuid(), @item, 'url', @url, 'PR', CASE WHEN @archived THEN now() END)",
+                    new { item, url, archived });
+            }
+            await connection.ExecuteAsync(
+                "INSERT INTO link_state (url_key, url, state, as_of, source, merged_at) VALUES (link_url_key(@url), @url, @state, @asOf, 'github', @mergedAt)",
+                new { url, state = mergedAt is null ? "open" : "merged", asOf = T0, mergedAt });
+        }
+
+        await PullRequestAsync(1, T0.AddHours(8), false, tree.Task, tree.Feature);
+        await PullRequestAsync(2, T0.AddHours(5), false, tree.Task);
+        await PullRequestAsync(3, null, false, tree.Task);
+        await PullRequestAsync(4, T0.AddHours(6), true, tree.Task);
+        await PullRequestAsync(5, T0.AddHours(7), false, other.Task);
+
+        (await ReadAsync(tree.Feature)).Merges.ShouldNotBeNull().Select(merge => merge.At).ShouldBe([T0.AddHours(5), T0.AddHours(8)]);
+    }
+
     [Test]
     public async Task Read_WhenChildRemoved_ShouldLeaveItOut()
     {

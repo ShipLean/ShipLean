@@ -177,6 +177,22 @@ test('DemoStatusBand_WhenAnalyticsWarningSet_ShouldShowItUnderTheRow', async ({ 
   expect(line.width).toBeGreaterThan(band.width - 12 * 2 - 4 - 1);
 });
 
+test('DemoStatusBand_WhenAnalyticsWarningSet_ShouldUseTheCautionColour', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<DemoBandHarness demo={analyticsUnreadableDemo} />);
+
+  // The class must exist: a dead utility falls back to body ink, so compare with the theme token itself.
+  const warn = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-warn)';
+    document.body.append(probe);
+    return getComputedStyle(probe).color;
+  });
+  await expect(component.getByTestId(ids.demoAnalyticsWarning)).toHaveCSS('color', warn);
+});
+
 test('DemoStatusBand_WhenAnalyticsWarningNull_ShouldShowNoWarning', async ({ mount }) => {
   const component = await mount(<DemoBandHarness demo={readyDemo} />);
 

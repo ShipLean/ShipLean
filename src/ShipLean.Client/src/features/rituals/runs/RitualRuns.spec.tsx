@@ -578,6 +578,9 @@ test('RitualRuns_WhenALinkedRunNotLoadedYetIsLiveThenEnds_ShouldSendSeenForEachA
   );
   await mountComponent(<RitualRunsHarness ritual={ritual} initialRunId={olderId} strict />);
   await expect.poll(() => sent.seen().length).toBe(1);
+  // The answer to `seen` reads the runs again, which would cancel a next page already on its way.
+  const runsRead = `GET ${base}/${ritual.id}/runs`;
+  await expect.poll(() => sent.sent.filter((line) => line === runsRead).length).toBe(2);
 
   // The run ends; its page then loads with the run already ended, and the read of the run says the same.
   live.state = 'completed';
@@ -587,7 +590,10 @@ test('RitualRuns_WhenALinkedRunNotLoadedYetIsLiveThenEnds_ShouldSendSeenForEachA
     }),
   );
   await page.getByTestId(ids.runsMore).click();
+  // The rows are five before and after (the linked run moves into its page), so the button going says the page is here.
+  await expect(page.getByTestId(ids.runsMore)).toHaveCount(0);
   await expect(page.getByTestId(ids.runRow)).toHaveCount(5);
+  await expect.poll(() => sent.seen().length).toBe(2);
   await reread(page);
   await drawn(page);
 

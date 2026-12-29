@@ -2,6 +2,7 @@ using System.Net;
 using Dapper;
 using Npgsql;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLean.Application.Features.Demos.Runs;
 using ShipLean.Application.Storage;
 using ShipLean.Contracts.Agents;
 using ShipLean.TestSupport;
@@ -12,6 +13,7 @@ using ShipLean.Contracts.Events;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Tests.AgentDispatch;
 using ShipLean.WebApi.Tests.Mcp.Transport;
+using ShipLean.TestSupport.Retros;
 
 namespace ShipLean.WebApi.Tests.Demos;
 
@@ -44,6 +46,22 @@ public class SprintDemoRunsTests : McpFixture
         {
             return await ShipLean.TestSupport.Fixtures.ApiClient.ReadApiErrorAsync(response, status);
         }
+    }
+
+    [Test]
+    public async Task SavedAnalysis_WhenInserted_ShouldBeReadBackBySprint()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, sprintId, _) = await DemoRunCalls.ArrangeAsync(database, Api, closed: false);
+        // Whole seconds, so the database gives back the same value.
+        var createdAt = DateTimeOffset.FromUnixTimeSeconds(TimeProvider.System.GetUtcNow().ToUnixTimeSeconds()).AddDays(-3);
+
+        await SavedAnalysis.InsertAsync(database, project.Id, sprintId, SeedIds.Users.Joel, createdAt);
+
+        var saved = await database.QuerySingleAsync<(string Scope, Guid ProjectId, Guid By, DateTimeOffset At, DateTimeOffset? Archived)>(
+            "SELECT scope_kind AS scope, project_id AS projectId, created_by_user_id AS by, created_at AS at, archived_at AS archived FROM retro_analysis WHERE sprint_id = @sprintId",
+            new { sprintId });
+        saved.ShouldBe(("sprint", project.Id, SeedIds.Users.Joel, createdAt, null));
     }
 
     [Test]
@@ -109,6 +127,7 @@ public class SprintDemoRunsTests : McpFixture
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api.ActingAs(TestUser.Joel), connection: false);
         var sprintId = await DemoRunArrange.NewSprintAsync(database, arranged.Project.Id);
         await database.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided' WHERE id = @sprintId", new { sprintId });
+        await SavedAnalysis.InsertAsync(database, arranged.Project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
 
         var error = await ErrorOfAsync(await DemoRunCalls.ButtonAsync(Api, sprintId), HttpStatusCode.BadRequest);
 
@@ -124,6 +143,7 @@ public class SprintDemoRunsTests : McpFixture
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api.ActingAs(TestUser.Joel), repository: false);
         var sprintId = await DemoRunArrange.NewSprintAsync(database, arranged.Project.Id);
         await database.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided' WHERE id = @sprintId", new { sprintId });
+        await SavedAnalysis.InsertAsync(database, arranged.Project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
 
         var error = await ErrorOfAsync(await DemoRunCalls.ButtonAsync(Api, sprintId), HttpStatusCode.BadRequest);
 
@@ -136,7 +156,8 @@ public class SprintDemoRunsTests : McpFixture
     public async Task Button_WhenSprintNotClosed_ShouldBeValidation()
     {
         await using var database = await OpenDatabaseAsync();
-        var (_, sprintId, _) = await DemoRunCalls.ArrangeAsync(database, Api, closed: false);
+        var (project, sprintId, _) = await DemoRunCalls.ArrangeAsync(database, Api, closed: false);
+        await SavedAnalysis.InsertAsync(database, project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
 
         var error = await ErrorOfAsync(await DemoRunCalls.ButtonAsync(Api, sprintId), HttpStatusCode.BadRequest);
 
@@ -297,6 +318,7 @@ public class SprintDemoRunsTests : McpFixture
         for (var round = 0; round < 3; round++)
         {
             var (project, sprintId, name) = await DemoRunCalls.ArrangeAsync(database, Api, agent: false, closed: false);
+            await SavedAnalysis.InsertAsync(database, project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
             var barrier = new TaskCompletionSource();
             var racers = Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
             {
@@ -318,6 +340,40 @@ public class SprintDemoRunsTests : McpFixture
 
             usable.ShouldBe(1);
         }
+    }
+
+    private static async Task<(string? Via, Guid? By, bool Waits, string? Message)> HeldRequestAsync(NpgsqlConnection database, Guid sprintId)
+        => await database.QuerySingleAsync<(string? Via, Guid? By, bool Waits, string? Message)>(
+            "SELECT demo_requested_via AS via, demo_requested_by AS by, demo_waits_for_analysis AS waits, demo_blocked_message AS message FROM sprint WHERE id = @sprintId", new { sprintId });
+
+    [Test]
+    public async Task Button_WhenTheAnalysisIsMissing_ShouldRecordTheRequestAndWait()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, sprintId, _) = await DemoRunCalls.ArrangeAsync(database, Api, analysed: false);
+
+        using var response = await DemoRunCalls.ButtonAsync(Api, sprintId);
+
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
+        body.ShouldContain("Waiting for this sprint");
+        (await HeldRequestAsync(database, sprintId)).ShouldBe(("button", SeedIds.Users.Joel, true, SprintDemoGate.WaitingMessage));
+        (await database.ExecuteScalarAsync<DateTimeOffset?>("SELECT demo_requested_at FROM sprint WHERE id = @sprintId", new { sprintId })).ShouldNotBeNull();
+        (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldBeNull();
+        (await database.ExecuteScalarAsync<int>("SELECT count(*) FROM work_item WHERE project_id = @projectId AND type = 'bau'", new { projectId = project.Id })).ShouldBe(0);
+        (await database.ExecuteScalarAsync<int>("SELECT count(*) FROM agent_session s JOIN work_item w ON w.id = s.work_item_id WHERE w.project_id = @projectId", new { projectId = project.Id })).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Button_WhenNoAgentIsConnected_ShouldRefuseAsBefore()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (_, sprintId, _) = await DemoRunCalls.ArrangeAsync(database, Api, agent: false, analysed: false);
+
+        var error = await ErrorOfAsync(await DemoRunCalls.ButtonAsync(Api, sprintId), HttpStatusCode.BadRequest);
+
+        error.Error.ShouldContain("agent connection");
+        (await HeldRequestAsync(database, sprintId)).ShouldBe((null, null, false, null));
     }
 
     private static async Task<string> SetBaseUrlAsync(NpgsqlConnection database, string baseUrl)

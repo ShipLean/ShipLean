@@ -17,7 +17,8 @@ namespace ShipLean.Contracts.Errors;
 // `repo_unreadable` (422) are the commit commands' refusals: commits go only on a Task or Bug, a sha must be 7 to 64 hex
 // characters naming a commit that exists, and the instance token must be able to read the repository. `meetings_disabled`
 // (403) is a meeting tool or page used in a project that has Meetings off, and `rituals_disabled` (403) a ritual route used in a project that has Rituals off. `external_id_taken` (409, field externalId) is a meeting
-// external ID another meeting of the project already has.
+// external ID another meeting of the project already has. `state_locked` (409) is a state change of an item whose state a board
+// automation holds.
 public static class ApiErrorCodes
 {
     public const string NotFound = "not_found";
@@ -55,9 +56,10 @@ public static class ApiErrorCodes
     public const string NotADesign = "not_a_design";
     public const string DesignAgentBusy = "design_agent_busy";
     public const string RitualsDisabled = "rituals_disabled";
+    public const string StateLocked = "state_locked";
 
     public static IReadOnlyList<string> All { get; } =
-        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, NotHtml, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken, DesignDisabled, DesignReviewDisabled, NotADesign, DesignAgentBusy, RitualsDisabled];
+        [NotFound, Ambiguous, Conflict, OutOfScope, Blocked, NeedsConfirmation, Validation, NotConfigured, Unauthorized, Forbidden, RateLimited, SessionEnded, PasswordChangeRequired, Internal, SlugTaken, LinkInvalidUrl, LinkDuplicate, NotMarkdown, NotVideo, NotHtml, MarkdownTooLarge, RepositoryTaken, NoRepoUrl, NotMember, IntakeOn, NotTaskOrBug, RepoUnreadable, BadSha, MeetingsDisabled, ExternalIdTaken, DesignDisabled, DesignReviewDisabled, NotADesign, DesignAgentBusy, RitualsDisabled, StateLocked];
 
     // not_found 404; validation 400; out_of_scope and blocked 422 (understood, refused);
     // conflict, ambiguous, needs_confirmation, slug_taken and link_duplicate 409 (state must change or the caller must decide).
@@ -71,7 +73,7 @@ public static class ApiErrorCodes
         Internal => 500,
         NotConfigured => 503,
         OutOfScope or Blocked or RepoUnreadable => 422,
-        Conflict or Ambiguous or NeedsConfirmation or SlugTaken or LinkDuplicate or RepositoryTaken or IntakeOn or ExternalIdTaken or DesignAgentBusy => 409,
+        Conflict or Ambiguous or NeedsConfirmation or SlugTaken or LinkDuplicate or RepositoryTaken or IntakeOn or ExternalIdTaken or DesignAgentBusy or StateLocked => 409,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Unknown API error code."),
     };
 }

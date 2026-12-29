@@ -1,4 +1,7 @@
 import type { ComponentProps } from 'react';
+import { StateLockChip } from '../../../components/stateLock/StateLockChip';
+import { StateLockIcon } from '../../../components/stateLock/StateLockIcon';
+import { stateLockCardClass } from '../../../components/stateLock/stateLockText';
 import { TypeIcon } from '../../../components/TypeIcon';
 import type { BoardViewDto, CardDto } from '@shiplean/core/api/views';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
@@ -99,7 +102,7 @@ export function Card({
       data-rule={card.styleRuleId ?? undefined}
       className={`relative grid gap-1 paper paper-sheet rounded-control border border-edge bg-panel px-2 py-1.5 text-[length:var(--text-sm)] ${
         card.type.id === 'bug' ? 'paper-bug' : ''
-      } ${flashing ? 'board-card-flash' : ''}`}
+      } ${flashing ? 'board-card-flash' : ''} ${stateLockCardClass(card.stateLock)}`}
       style={{ ...ruleCardStyle(rule), ...frame?.style }}
       onClick={(event) => {
         frame?.onClick?.(event);
@@ -121,6 +124,7 @@ export function Card({
             {card.key}
           </span>
         ) : null}
+        {card.stateLock ? <StateLockIcon lock={card.stateLock} /> : null}
         {card.type.id === 'feature' ? (
           <HealthPill health={card.health} testId={ids.cardHealth} />
         ) : null}
@@ -182,6 +186,12 @@ export function Card({
           onRollupClick={onRollupClick}
           openType={touch && childList ? (openList?.type ?? null) : undefined}
         />
+      ) : null}
+      {card.stateLock ? (
+        // The wrapper may shrink below the chip's words, so a long agent name is cut and the card keeps its width.
+        <div className="flex min-w-0">
+          <StateLockChip lock={card.stateLock} />
+        </div>
       ) : null}
       {openList && childList ? <ChildListInline open={openList} host={childList} /> : null}
       {card.offerDone && !inDone ? <CardOffer card={card} onMoveToDone={onMoveToDone} /> : null}

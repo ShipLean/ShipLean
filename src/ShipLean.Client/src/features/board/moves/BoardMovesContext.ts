@@ -8,7 +8,7 @@ export interface BoardMoves {
   /** The same move as a drop, from a sheet (Move to, Lane, top, bottom): pull rule, lane criteria, done check and toast all apply. */
   moveTo: (itemId: string, to: DropTarget) => void;
   /** Alt + an arrow key on a focused card. True when the key was a move key (the card takes focus again once it lands). */
-  keyMove: (itemId: string, cardKey: string, key: string) => boolean;
+  keyMove: (itemId: string, cardKey: string, key: string, repeat?: boolean) => boolean;
   /** The card's "Move to Done" offer: one move into the board's last column, in the card's lane. */
   finish: (itemId: string) => void;
   /** True once, for the card a keyboard move just put down: it takes focus back. */

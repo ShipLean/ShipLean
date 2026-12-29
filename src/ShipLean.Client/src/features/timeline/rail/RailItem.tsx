@@ -310,6 +310,9 @@ export function RailStory({ view, story, onSelect }: Common & { story: TimelineS
         </Fact>
         <Fact label="Took">
           <b>{story.durationLabel ?? '—'}</b>
+          {story.start !== null && story.end === null && (
+            <span className="text-ink-muted">so far, still open</span>
+          )}
         </Fact>
       </Facts>
       <section>

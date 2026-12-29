@@ -1,4 +1,5 @@
 using ShipLean.Application.Features.AgentDispatch;
+using ShipLean.Application.Features.AgentDispatch.Automations;
 using ShipLean.Application.Features.Backups.Schedule;
 using ShipLean.Application.Features.Demos.Videos;
 using ShipLean.Application.Features.Demos.YouTube;
@@ -18,13 +19,16 @@ namespace ShipLean.LocalEnvironment.Hosting;
 
 public static class HostProfiles
 {
-    // The hosted-service implementation types a profile removes from the app. Nothing leaves the machine in either
-    // profile: no holiday feed (it would call the internet) and no webhook sending (a session's outbox stays queued), no
-    // GitHub issue writes (github_outbox stays queued), no issue rounds or proposals (issue_job stays queued; tests drive
-    // RoundJobWorker and ProposalJobWorker), no commit queue loop in tests (they drive CommitQueueWorker), and no scheduled backups (Back up now still runs: the backup worker stays). Tests drive ArchivedVideoSweeper themselves.
+    // The hosted-service implementation types a profile removes from the app. Neither profile sends anything off the
+    // machine; a Local copy does read the design system of SHIP's public repository from GitHub. Removed: no holiday feed
+    // (it would call the internet) and no webhook sending (a session's outbox stays queued), no GitHub issue writes
+    // (github_outbox stays queued), no issue rounds or proposals (issue_job stays queued; tests drive RoundJobWorker and
+    // ProposalJobWorker), no commit queue loop in tests (they drive CommitQueueWorker), and no scheduled backups (Back up
+    // now still runs: the backup worker stays). Tests drive ArchivedVideoSweeper themselves, and AutomationSweeper, so no
+    // background pass ends a run a test arranged.
     public static IReadOnlyList<Type> RemovedHostedServices(HostProfile profile) => profile switch
     {
-        HostProfile.Test => [typeof(SearchIndexHostedService), typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(CommitQueueService), typeof(DesignReadService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService), typeof(RitualSchedulerService), typeof(ArchivedVideoService)],
+        HostProfile.Test => [typeof(SearchIndexHostedService), typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(CommitQueueService), typeof(DesignReadService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService), typeof(RitualSchedulerService), typeof(ArchivedVideoService), typeof(AutomationSweepService)],
         HostProfile.Local => [typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService), typeof(RitualSchedulerService)],
         _ => throw new ArgumentOutOfRangeException(nameof(profile), profile, "Unknown host profile."),
     };

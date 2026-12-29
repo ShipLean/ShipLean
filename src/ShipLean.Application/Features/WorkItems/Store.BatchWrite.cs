@@ -1,4 +1,5 @@
 using Dapper;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.WorkItems;
@@ -8,7 +9,8 @@ namespace ShipLean.Application.Features.WorkItems;
 public sealed partial class WorkItemStore : IWorkItemBatchWriter
 {
     // The partial write behind the bulk endpoint, in one transaction: the project's write lock, then every row lock, once (the order
-    // PatchMany takes). A row whose expected revision is out of date is left out and reported; the others are patched in request
+    // PatchMany takes). A row whose expected revision is out of date is left out and reported, and so is a row that changes a state an
+    // automation holds (none of its fields are written); the others are patched in request
     // order, then each block of equal placements is placed in request order. A bad value on any row throws and rolls everything back.
     // A position-only row (no changes) is not revision-checked, as a reorder isn't.
     public Task<BatchWriteOutcome> WriteBatchAsync(IReadOnlyList<BatchWrite> items, WriteOptions options, Guid? projectId = null, CancellationToken cancellationToken = default)
@@ -26,7 +28,7 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
             }
 
             var stale = new List<ConflictDto>();
-            var live = new List<BatchWrite>();
+            var fresh = new List<BatchWrite>();
             foreach (var item in items)
             {
                 if (item.Changes is not null && rows[item.Id].Revision != item.ExpectedRevision)
@@ -35,13 +37,16 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
                 }
                 else
                 {
-                    live.Add(item);
+                    fresh.Add(item);
                 }
             }
 
+            var held = await HeldStateChangesAsync(scope, fresh, rows, cancellationToken);
+            var locked = fresh.Where(i => held.ContainsKey(i.Id)).Select(i => LockedRow(held[i.Id])).ToList();
+            var live = fresh.Where(i => !held.ContainsKey(i.Id)).ToList();
             if (live.Count == 0)
             {
-                return (new BatchWriteOutcome([], stale), false);
+                return (new BatchWriteOutcome([], stale, locked), false);
             }
 
             await RunBeforePatchAsync(scope, options, cancellationToken);
@@ -56,8 +61,17 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
             }
 
             await PlaceBlocksAsync(scope, live, rows, cancellationToken);
-            return (new BatchWriteOutcome(written, stale), true);
+            return (new BatchWriteOutcome(written, stale, locked), true);
         }, cancellationToken);
+
+    // The rows that would change a held state. The rows are locked, so none of these items can be claimed before the write.
+    // A silent session that speaks again can still make its old run held; the lock then refuses the whole batch and nothing is written.
+    private Task<IReadOnlyDictionary<Guid, HeldState>> HeldStateChangesAsync(
+        WriteScope scope, IReadOnlyList<BatchWrite> items, IReadOnlyDictionary<Guid, WorkItemRow> rows, CancellationToken cancellationToken)
+        => stateLockReads.HeldAsync(
+            [.. items.Where(i => i.Changes?.State is { } state && state.Value != rows[i.Id].StateId).Select(i => i.Id)], scope.Transaction, cancellationToken);
+
+    private static LockedRowDto LockedRow(HeldState held) => new(held.WorkItemId, held.Key, held.Message, held.AgentName);
 
     // Consecutive rows with an equal placement form a block, which lands in request order whichever slot it is for.
     private async Task<WriteResult> WriteOneAsync(WriteScope scope, BatchWrite item, WorkItemRow row, IReadOnlyDictionary<Guid, IReadOnlyList<LinkSnapshot>> owned, CancellationToken cancellationToken)
@@ -77,7 +91,7 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
 
     private static async Task PlaceBlocksAsync(WriteScope scope, IReadOnlyList<BatchWrite> live, IReadOnlyDictionary<Guid, WorkItemRow> rows, CancellationToken cancellationToken)
     {
-        // Runs over the live sequence: a row with no placement ends a block, a stale row (already left out) does not.
+        // Runs over the live sequence: a row with no placement ends a block, a stale or locked row (already left out) does not.
         for (var start = 0; start < live.Count;)
         {
             if (live[start].Placement is null)

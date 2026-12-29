@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Automations;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Features.AgentDispatch;
@@ -12,7 +14,8 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // the newest is kept (alone) and every other is dropped. Times are labelled here, never in the browser.
 // A session that is not live (terminal or stale) carries its end reason, sentence, detail, run log and delivery attempts, as
 // AgentSessionVisibility lets the viewer's project role see them (C3); a live session carries none of them.
-public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDeliveryAttempts attempts, TimeProvider time, IViewerZone viewerZone)
+// An item's sessions also say what their automation holds or did. The lock reads are scoped and this reader is not, so they come from a scope of its own.
+public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDeliveryAttempts attempts, TimeProvider time, IViewerZone viewerZone, IServiceScopeFactory scopes)
 {
     // Only the newest this many activities of a session are read; a session with more shows its tail.
     public const int MaxActivities = 200;
@@ -21,15 +24,28 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
 
     // An item's sessions, newest first; design sessions are the design band's, not the panel's.
     public Task<IReadOnlyList<AgentSessionDto>> SessionsAsync(Guid workItemId, ProjectRole viewerRole, CancellationToken cancellationToken)
-        => ReadAsync(ritual: false, new { workItemId }, viewerRole, cancellationToken);
+        => ReadAsync(ItemSessionsQuery, ItemActivitiesQuery, new { workItemId }, viewerRole, cancellationToken);
+
+    // Why the item's last move started no agent, or that a stopping agent has not confirmed; null when neither.
+    public async Task<string?> NoticeAsync(Guid workItemId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IStateLockReads>().NoticeAsync(workItemId, cancellationToken);
+    }
 
     // One ritual's session by its id, drawn as the panel draws an item's; empty when the id is not a ritual's session. Who may read it is the caller's check.
     public async Task<AgentSessionDto?> RitualSessionAsync(Guid sessionId, ProjectRole viewerRole, CancellationToken cancellationToken)
-        => (await ReadAsync(ritual: true, new { sessionId }, viewerRole, cancellationToken)).SingleOrDefault();
+        => (await ReadAsync(RitualSessionsQuery, RitualActivitiesQuery, new { sessionId }, viewerRole, cancellationToken)).SingleOrDefault();
+
+    // Any session by its id, whatever its mode; null when there is none. Who may read it is the caller's check.
+    public async Task<AgentSessionDto?> SessionAsync(Guid sessionId, ProjectRole viewerRole, CancellationToken cancellationToken)
+        => (await ReadAsync(AnySessionsQuery, AnyActivitiesQuery, new { sessionId }, viewerRole, cancellationToken)).SingleOrDefault();
 
     private const string ItemSessions = "s.work_item_id = @workItemId AND s.mode <> 'design'";
 
     private const string RitualSession = "s.id = @sessionId AND s.mode = 'ritual'";
+
+    private const string AnySession = "s.id = @sessionId";
 
     private const string SessionsOrder = "ORDER BY s.created_at DESC, s.id DESC";
 
@@ -62,22 +78,35 @@ public sealed class AgentPanelReader(NpgsqlDataSource dataSource, IAgentDelivery
 
     private const string RitualActivitiesQuery = $"{ActivitiesSql} {RitualSession}{ActivitiesOrder}";
 
-    private async Task<IReadOnlyList<AgentSessionDto>> ReadAsync(bool ritual, object arguments, ProjectRole viewerRole, CancellationToken cancellationToken)
+    private const string AnySessionsQuery = $"{SessionsSql} {AnySession} {SessionsOrder}";
+
+    private const string AnyActivitiesQuery = $"{ActivitiesSql} {AnySession}{ActivitiesOrder}";
+
+    private async Task<IReadOnlyList<AgentSessionDto>> ReadAsync(
+        string sessionsQuery, string activitiesQuery, object arguments, ProjectRole viewerRole, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var parameters = new DynamicParameters(arguments);
         parameters.Add("cap", MaxActivities);
         var sessions = (await connection.QueryAsync<SessionRow>(new CommandDefinition(
-            ritual ? RitualSessionsQuery : ItemSessionsQuery, parameters, cancellationToken: cancellationToken))).ToList();
+            sessionsQuery, parameters, cancellationToken: cancellationToken))).ToList();
         var activities = (await connection.QueryAsync<ActivityRow>(new CommandDefinition(
-            ritual ? RitualActivitiesQuery : ItemActivitiesQuery, parameters, cancellationToken: cancellationToken))).ToLookup(a => a.SessionId);
+            activitiesQuery, parameters, cancellationToken: cancellationToken))).ToLookup(a => a.SessionId);
 
         Guid[] ended = [.. sessions.Where(s => !IsLive(s.State)).Select(s => s.Id)];
         var deliveries = await attempts.ForSessionsAsync(ended, cancellationToken);
 
         var now = time.GetUtcNow();
         var zone = viewerZone.Zone;
-        return sessions.Select(session => ToDto(session, activities[session.Id].ToList(), deliveries[session.Id].ToList(), viewerRole, now, zone)).ToList();
+        AgentSessionDto[] read = [.. sessions.Select(session => ToDto(session, activities[session.Id].ToList(), deliveries[session.Id].ToList(), viewerRole, now, zone))];
+        return await WithAutomationsAsync(read, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<AgentSessionDto>> WithAutomationsAsync(AgentSessionDto[] sessions, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var automations = await scope.ServiceProvider.GetRequiredService<IStateLockReads>().ForSessionsAsync([.. sessions.Select(s => s.Id)], cancellationToken);
+        return [.. sessions.Select(s => automations.TryGetValue(s.Id, out var own) ? s with { StateLocked = own.StateLocked, AutomationResult = own.Result } : s)];
     }
 
     private static bool IsLive(string state) => state is AgentSessionStates.Submitted or AgentSessionStates.Working or AgentSessionStates.InputRequired;

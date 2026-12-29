@@ -11,7 +11,7 @@ import type {
 import type { ForecastDto, VelocityDto } from './sprints';
 import type { SprintRef, StateCategory, StateRef, TypeRef, UserRef, WorkItemTypeId } from './refs';
 import type { FeatureHealth, NeedsYouDto } from './screens';
-import type { ParentRefDto } from './workItems';
+import type { ParentRefDto, StateLockDto } from './workItems';
 
 export const BOARD_LANE_KINDS = ['criteria', 'manual', 'default', 'epic', 'noEpic'] as const;
 export type BoardLaneKind = (typeof BOARD_LANE_KINDS)[number];
@@ -67,6 +67,8 @@ export interface CardDto {
   revision: number;
   /** Set on Features board cards; null on other cards. */
   health: FeatureHealth | null;
+  /** Set while a board automation holds the item's state. */
+  stateLock?: StateLockDto | null;
 }
 
 export interface ColumnStateDto {
@@ -253,6 +255,8 @@ export interface BacklogRowDto {
   needsYou: NeedsYouDto | null;
   /** Keys of open blocked-by links; [] when none. */
   blockedBy: string[];
+  /** Set while a board automation holds the row's state. */
+  stateLock?: StateLockDto | null;
 }
 
 /** sprint is null for the Backlog section; capacity is null when none is entered. */
@@ -351,10 +355,26 @@ export interface TimelineGapDto {
   soFar: boolean;
 }
 
+/** A length of time: hours to one decimal, and the server's label ("2.5 h"). */
+export interface TimelineSpanDto {
+  hours: number;
+  label: string;
+}
+
+/** Where an execution's time went; the four parts add up to it. leftOpen is after the work was done and merged. */
+export interface TimelineSplitDto {
+  building: TimelineSpanDto;
+  waitingForMerge: TimelineSpanDto;
+  betweenTasks: TimelineSpanDto;
+  leftOpen: TimelineSpanDto;
+}
+
+/** split is null until something started. */
 export interface TimelineExecutionDto {
   start: string | null;
   end: string | null;
   calendarDays: number | null;
+  split: TimelineSplitDto | null;
 }
 
 /** One calendar day in the viewer's zone; a daylight-saving day is 23 or 25 hours long. */
@@ -386,7 +406,7 @@ export interface TimelineScaleDto {
   sprints: TimelineSprintDto[];
 }
 
-/** A story's or bug's bracket: first task Active to last task Resolved; end is null while a task is open. */
+/** A story's or bug's bracket: first task Active to last task Resolved; end is null while it still has work to do. */
 export interface TimelineStoryDto {
   key: string;
   type: Extract<WorkItemTypeId, 'story' | 'bug'>;

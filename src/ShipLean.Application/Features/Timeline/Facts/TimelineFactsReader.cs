@@ -50,6 +50,9 @@ public sealed class TimelineFactsReader(NpgsqlDataSource dataSource) : ITimeline
         var commits = (await Query<CommitRow>(TimelineFactsSql.Commits, new { taskIds, commitPrefix = PlanMarkers.CommitPrefix }))
             .Select(row => new TimelineCommitFact(row.ItemKey, row.CommittedAt)).ToList();
 
+        var merges = (await Query<MergeRow>(TimelineFactsSql.Merges, new { ids }))
+            .Select(row => new TimelineMergeFact(row.At, row.Url, [.. ((string[])row.ItemKeys).Distinct()])).ToList();
+
         var taskKeys = tasks.Select(task => task.Key).ToHashSet();
         var sprints = await ReadSprintsAsync(Query<SprintRow>, projectId, moves.Where(move => taskKeys.Contains(move.ItemKey)), asOf);
 
@@ -85,7 +88,7 @@ public sealed class TimelineFactsReader(NpgsqlDataSource dataSource) : ITimeline
         ];
         var people = (await Query<PersonRow>(TimelineFactsSql.People, new { userIds = userIds.Distinct().ToArray() })).ToDictionary(row => row.Id, row => row.Name);
 
-        return new TimelineFacts(head.ProjectKey, feature, appliedAt, storyFacts, taskFacts, moves, blocked, links, waves, reviews, sprints, people, commits, plannedBy);
+        return new TimelineFacts(head.ProjectKey, feature, appliedAt, storyFacts, taskFacts, moves, blocked, links, waves, reviews, sprints, people, commits, plannedBy, merges);
     }
 
     // From must finish before To: A successor B is A to B; A predecessor B and A blockedBy B are B to A.
@@ -130,6 +133,9 @@ public sealed class TimelineFactsReader(NpgsqlDataSource dataSource) : ITimeline
     private sealed record ReviewRow(string ItemKey, DateTimeOffset At, string Verdict, string? Note, Guid ByUserId, string? AgentName);
 
     private sealed record CommitRow(string ItemKey, DateTimeOffset CommittedAt);
+
+    // ItemKeys is an Array, as ItemRow's Tags is.
+    private sealed record MergeRow(DateTimeOffset At, string Url, Array ItemKeys);
 
     private sealed record SprintRow(string Name, string StartDate, string EndDate);
 

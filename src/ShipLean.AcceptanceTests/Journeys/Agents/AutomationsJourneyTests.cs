@@ -94,9 +94,20 @@ public class AutomationsJourneyTests : SeededAcceptanceTest
             expectedRevision = feature.GetProperty("revision").GetInt32(),
             changes = new { state = new { value = idea } },
         });
-        // The trigger runs after the move commits: wait, in the page, until the item's agent panel lists the session.
-        await Page.WaitForFunctionAsync(
-            "async id => (await (await fetch(`/api/work-items/${id}/agent-sessions`)).json()).sessions.length > 0", featureId.ToString());
+        // The agent starts after the move commits: ask, in the page, until the item's agent panel lists the session.
+        // (WaitForFunctionAsync takes the promise of an async function for a yes, and doesn't wait.)
+        var opened = await Page.EvaluateAsync<bool>(
+            """
+            async id => {
+              for (let tries = 0; tries < 100; tries++) {
+                const { sessions } = await (await fetch(`/api/work-items/${id}/agent-sessions`)).json();
+                if (sessions.length > 0) return true;
+                await new Promise(next => setTimeout(next, 100));
+              }
+              return false;
+            }
+            """, featureId.ToString());
+        opened.ShouldBeTrue("the move into Idea should open an agent session");
         var body = await DeliveredContextAsync(featureId);
         var context = body.GetProperty("promptContext").GetString()!;
         context.ShouldContain("<guidance>");
@@ -110,6 +121,9 @@ public class AutomationsJourneyTests : SeededAcceptanceTest
         var panel = Page.GetByTestId(AgentPanelTestIds.Panel);
         await Expect(panel).ToBeVisibleAsync();
         await Expect(panel.GetByTestId(AgentPanelTestIds.Connection)).ToHaveTextAsync("Relay");
+
+        // Idea can't be removed while the automation holds the feature in it: stop the agent first.
+        await ApiAsync("POST", $"/api/work-items/{featureId}/agent-session/stop", new { });
 
         // 3. Removing Idea shows the transition as Invalid, and adding it back makes it valid.
         await states.OpenAsync();
@@ -140,6 +154,36 @@ public class AutomationsJourneyTests : SeededAcceptanceTest
         started.GetProperty("notices").EnumerateArray().Select(n => n.GetString()).ShouldContain("sprinted");
         var sprintId = await QueryAsync<Guid>("SELECT sprint_id FROM work_item WHERE id = @id", ("id", story.GetProperty("id").GetGuid()));
         sprintId.ShouldBe(SeedIds.Sprints.Sprint24);
+    }
+
+    [Test]
+    public async Task Automations_WhenSeveralFromsAreSaved_ShouldFireFromEach()
+    {
+        using var journey = new AutomationJourney(Page, BaseUrl, ConnectionString);
+        await journey.ConnectAsync("Froms relay");
+        var automations = new AutomationsPane(Page);
+        await automations.OpenAsync("SHIP", "stories");
+        await Page.GetByTestId(BoardSettingsTestIds.TransitionAddType).SelectOptionAsync("bug");
+        await automations.AddAsync(["New", "Triaged"], "Active");
+        await Expect(automations.Rows).ToHaveCountAsync(1);
+        await automations.Prompt(0).FillAsync(Prompt);
+        await automations.SaveAsync(SeedIds.Boards.ShipStories);
+
+        var fromNew = await journey.CreateBugAsync("Starts from New");
+        await journey.MoveAsync(fromNew.Id, "Active");
+        await journey.LiveSessionAsync(fromNew.Id);
+        var fromTriaged = await journey.CreateBugAsync("Starts from Triaged");
+        await journey.MoveAsync(fromTriaged.Id, "Triaged");
+        await journey.MoveAsync(fromTriaged.Id, "Active");
+        await journey.LiveSessionAsync(fromTriaged.Id);
+        var fromResolved = await journey.CreateBugAsync("Comes back from Resolved");
+        await journey.MoveAsync(fromResolved.Id, "Resolved");
+        await journey.MoveAsync(fromResolved.Id, "Active");
+
+        (await DeliveredContextAsync(fromNew.Id)).GetProperty("promptContext").GetString()!.ShouldContain("<state from=\"New\" to=\"Active\"/>");
+        (await DeliveredContextAsync(fromTriaged.Id)).GetProperty("promptContext").GetString()!.ShouldContain("<state from=\"Triaged\" to=\"Active\"/>");
+        // The claim is written with the move, so none here means none will start.
+        (await QueryAsync<long>("SELECT count(*) FROM automation_run WHERE work_item_id = @id", ("id", fromResolved.Id))).ShouldBe(0);
     }
 
     private static async Task<int> RowOfAsync(SettingsStatesPage states, string name)
