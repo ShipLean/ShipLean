@@ -93,14 +93,15 @@ public sealed record WorkItemResult(
         [property: JsonPropertyName("youtube")] AttachmentYouTube? YouTube = null,
         [property: JsonPropertyName("screen_mockup")] bool ScreenMockup = false);
 
-    // A video sent with publish_video: state is pending, published or failed; url and privacy once published, failure when it failed, and warning when it
-    // published but its thumbnail or playlist didn't stick.
+    // A video sent with publish_video: state is pending, published, failed or deleted; url and privacy once published, failure when it failed, and warning when
+    // it published but its thumbnail or playlist didn't stick. deleted says when it was deleted from YouTube and by whom; a deleted video has only that and state.
     public sealed record AttachmentYouTube(
         [property: JsonPropertyName("state")] string State,
         [property: JsonPropertyName("url")] string? Url,
         [property: JsonPropertyName("privacy")] string? Privacy,
         [property: JsonPropertyName("failure")] string? Failure,
-        [property: JsonPropertyName("warning")] string? Warning = null);
+        [property: JsonPropertyName("warning")] string? Warning = null,
+        [property: JsonPropertyName("deleted")] string? Deleted = null);
 
     public sealed record HistoryEntry(
         [property: JsonPropertyName("revision")] int Number,

@@ -6,6 +6,7 @@ using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using ShipLean.Application.Features.Demos.Runs;
+using ShipLean.Application.Identity;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
@@ -16,6 +17,7 @@ using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Tests.AgentDispatch;
+using ShipLean.WebApi.Tests.Videos;
 
 namespace ShipLean.WebApi.Tests.Demos;
 
@@ -54,6 +56,13 @@ public class SprintDemoReaderTests : ApiFixture
         var itemId = await scope.ServiceProvider.GetRequiredService<IDemoRunStarter>().GetOrCreateItemAsync(project.Project.Id, sprintId, "Sprint 23", CancellationToken.None);
         var key = await database.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE id = @itemId", new { itemId });
         return new Arranged(project, sprintId, itemId, key ?? string.Empty);
+    }
+
+    // The app keeps a user's zone for a minute, so a change made in SQL is forgotten there too.
+    private async Task SetViewerZoneAsync(NpgsqlConnection database, string? zone)
+    {
+        await database.ExecuteAsync("UPDATE app_user SET time_zone = @zone WHERE id = @id", new { zone, id = SeedIds.Users.Joel });
+        Host.Services.GetRequiredService<UserSessions>().Forget(SeedIds.Users.Joel);
     }
 
     private async Task<SprintDemoDto> GetAsync(Guid sprintId)
@@ -328,6 +337,39 @@ public class SprintDemoReaderTests : ApiFixture
         dto.YouTube.EmbedUrl.ShouldBeNull();
         dto.Video.ShouldNotBeNull().AttachmentId.ShouldBe(videoId);
         dto.Actions.CanRetryYouTube.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Get_WhenTheDemoWasDeletedFromYouTube_ShouldPlayTheFileAndSaySo()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var project = (await ArrangeAsync(database, withItem: false)).Project.Project.Id;
+        var deletedAt = new DateTimeOffset(2025, 3, 10, 20, 0, 0, TimeSpan.Zero);
+        var (sprintId, _, videoId) = await PublishedVideoRows.InsertSprintDemoAsync(
+            database, project, state: "deleted", youTubeVideoId: "abc123XYZ_-",
+            deletion: new PublishedVideoRows.Deletion(SeedIds.Users.Priya, null, deletedAt));
+        await database.ExecuteAsync("UPDATE sprint SET demo_youtube_failure = 'An old failure.' WHERE id = @sprintId", new { sprintId });
+        await SetViewerZoneAsync(database, "Asia/Bangkok");
+        SprintDemoDto dto;
+        try
+        {
+            dto = await GetAsync(sprintId);
+        }
+        finally
+        {
+            // The other tests of this class read their labels in UTC.
+            await SetViewerZoneAsync(database, null);
+        }
+
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Bangkok");
+        dto.YouTube.State.ShouldBe(YouTubeDemoState.Deleted);
+        dto.YouTube.DeletedLabel.ShouldBe($"{DisplayDate.DayAt(deletedAt, TimeProvider.System.GetUtcNow(), zone)} by Priya Shah");
+        dto.YouTube.WatchUrl.ShouldBeNull();
+        dto.YouTube.EmbedUrl.ShouldBeNull();
+        dto.YouTube.Privacy.ShouldBeNull();
+        dto.YouTube.FailureMessage.ShouldBeNull();
+        dto.Video.ShouldNotBeNull().AttachmentId.ShouldBe(videoId!.Value);
+        dto.Actions.CanRetryYouTube.ShouldBeFalse();
     }
 
     [Test]

@@ -215,6 +215,7 @@ The agent always uploads to ShipLean. When a demo arrives and the project has a 
 - **Published.** If the video isn't private, the tab embeds it (from `youtube-nocookie.com`) and links to it; a chapter click seeks the embed. If it came back **private**, the embed can't be watched, so the tab plays ShipLean's file, adds **Watch on YouTube** and says that only the channel owner can watch it there.
 - **Failed** (quota, revoked access, a rejected upload, the network). The attachment is untouched and the tab plays it, with the reason and **Retry upload**. A retry sets the state back to pending. A failure sticks until someone retries; it isn't retried by itself.
 - **None**, when the channel was disconnected meanwhile or there was never one.
+- **Deleted**, when the video was later deleted from YouTube through ShipLean. The tab plays the kept file, with no YouTube embed, link or retry, and says "Deleted from YouTube", when and by whom.
 
 A local seeded instance (`ShipLean.LocalHost`) doesn't run the forwarding loop.
 
@@ -229,6 +230,7 @@ A video that isn't a sprint demo, such as research findings or a walkthrough, go
 - A thumbnail comes on a second one-use link: a PNG or JPEG of at most 2 MB, attached beside the video as `<title> thumbnail.png` (or `.jpg`). A video that asked for one isn't sent until the thumbnail lands, so it never goes out with a frame YouTube picked while the real one is on its way. If the link expires unused (24 hours), the video goes out without it.
 - The thumbnail and the playlist are applied after the video is up. If YouTube refuses either, the video stays published and the attachment shows why under its **Watch on YouTube** link (`warning` in `get_work_item`). YouTube takes custom thumbnails only from a channel whose phone number is verified, so that is the likely refusal.
 - The attachment shows how the send is going, on the item page and in a Feature's attachments rail: **Sending to YouTube**, **Watch on YouTube** with the privacy that came back, or **YouTube upload failed** with the reason and **Retry upload**. Retry sends the kept file again, so nobody uploads twice. `get_work_item` lists the same state and link on the attachment.
+- A video deleted from YouTube through ShipLean shows **Deleted from YouTube** on its attachment, with when and by whom, and no link, privacy, reason or warning. The file stays on the item. `get_work_item` gives the state `deleted`.
 - A failure sticks until someone retries. A video whose file was replaced or removed before the send fails and says so. A channel disconnected meanwhile leaves the video unsent (state `none`).
 - It needs a connected channel. With YouTube off the tool answers `not_found`, and with no connected channel it answers `conflict`.
 
