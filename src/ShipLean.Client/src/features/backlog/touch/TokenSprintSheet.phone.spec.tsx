@@ -56,6 +56,10 @@ for (const [key, moved] of [
       .tap();
 
     await expect(page.getByTestId(ids.rowSprintOption)).toHaveCount(4);
+    // Said once, under the title: no sprint repeats it or shows a sum.
+    await expect(page.getByTestId(ids.rowSprintOption).filter({ hasText: /item|=/ })).toHaveCount(
+      0,
+    );
     await expect(sheet(page)).toContainText(moved);
     await expectNoCapacity(page);
     expect(capacity).toEqual([]);
@@ -83,6 +87,7 @@ test('TokenBulkSprintSheet_ShouldShowWhatMoves', async ({ mount, page }) => {
   await page.getByTestId(ids.bulkTouchSprint).tap();
 
   await expect(page.getByTestId(ids.bulkMoveSprint).first()).toBeVisible();
+  await expect(page.getByTestId(ids.bulkSum)).toHaveCount(0);
   await expect(sheet(page)).toContainText('3 items · 180k');
   await expect(sheet(page)).toContainText('SHIP-3 has no estimate, so it adds 0.');
   await expectNoCapacity(page);
