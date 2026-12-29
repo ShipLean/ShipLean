@@ -35,6 +35,8 @@ public sealed class SprintCapacityRecompute(NpgsqlDataSource dataSource, TimePro
             SELECT id, to_char(start_date, 'YYYY-MM-DD') AS startDate, to_char(end_date, 'YYYY-MM-DD') AS endDate, capacity_velocity AS velocity
             FROM sprint
             WHERE project_id = @projectId AND archived_at IS NULL AND capacity_velocity IS NOT NULL AND (end_date >= @today OR id = @editedSprintId)
+              -- A token project has no capacity: what is stored stays, for when it goes back to points (SHIP-177 C6).
+              AND EXISTS (SELECT 1 FROM project p WHERE p.id = @projectId AND p.estimate_unit = 'points')
             ORDER BY start_date FOR UPDATE
             """,
             new { projectId, editedSprintId, today = SprintLabels.Today(clock) }, transaction, cancellationToken: cancellationToken))).ToList();

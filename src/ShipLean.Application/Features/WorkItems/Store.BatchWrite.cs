@@ -25,13 +25,13 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
                 throw ApiException.NotFound("Work item not found.");
             }
 
-            var stale = new List<ConflictDto>();
+            var behind = new List<(Guid Id, int ExpectedRevision)>();
             var live = new List<BatchWrite>();
             foreach (var item in items)
             {
                 if (item.Changes is not null && rows[item.Id].Revision != item.ExpectedRevision)
                 {
-                    stale.Add(await _reads.ConflictAsync(scope.Connection, scope.Transaction, item.Id, item.ExpectedRevision, cancellationToken));
+                    behind.Add((item.Id, item.ExpectedRevision));
                 }
                 else
                 {
@@ -39,6 +39,7 @@ public sealed partial class WorkItemStore : IWorkItemBatchWriter
                 }
             }
 
+            var stale = await _reads.ConflictsAsync(scope.Connection, scope.Transaction, behind, cancellationToken);
             if (live.Count == 0)
             {
                 return (new BatchWriteOutcome([], stale), false);

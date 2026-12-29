@@ -4,6 +4,7 @@ import {
   type CardFieldSettingJson,
   type FieldDefinition,
 } from '@shiplean/core/api/persisted';
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 
 const definitions: readonly FieldDefinition[] = FIELD_IDS;
@@ -18,6 +19,10 @@ export const ALWAYS_DRAWN_FIELDS: Record<string, string> = {
 export const MAX_EXTRA_FIELDS = 10;
 
 export type CoreField = 'showKey' | 'showAssignee' | 'showTags' | 'showPoints' | 'showEmptyFields';
+
+/** What the card's `showPoints` switch is called in a project of this unit. */
+export const pointsFieldLabel = (unit: EstimateUnit) =>
+  unit === 'tokens' ? 'Estimate' : 'Story points';
 
 /** The extra fields a card of this type can show, in the canonical field order. */
 export function extraFieldsFor(type: WorkItemTypeId) {

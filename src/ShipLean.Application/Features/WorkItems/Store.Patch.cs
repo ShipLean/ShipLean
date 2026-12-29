@@ -28,11 +28,10 @@ public sealed partial class WorkItemStore
             }
 
             var rows = await LockAsync(scope, [.. patches.Select(p => p.Id)], cancellationToken);
-            var stale = new List<ConflictDto>();
-            foreach (var (id, patch) in patches.Where(p => rows[p.Id].Revision != p.Patch.ExpectedRevision))
-            {
-                stale.Add(await _reads.ConflictAsync(scope.Connection, scope.Transaction, id, patch.ExpectedRevision, cancellationToken));
-            }
+            var stale = await _reads.ConflictsAsync(
+                scope.Connection, scope.Transaction,
+                [.. patches.Where(p => rows[p.Id].Revision != p.Patch.ExpectedRevision).Select(p => (p.Id, p.Patch.ExpectedRevision))],
+                cancellationToken);
 
             if (stale.Count > 0)
             {

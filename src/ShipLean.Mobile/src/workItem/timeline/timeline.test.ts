@@ -123,6 +123,17 @@ describe('timeline', () => {
     );
   });
 
+  it('words a cleared estimate from its labels', () => {
+    const cleared = {
+      field: 'estimateTokens',
+      from: 60000,
+      to: null,
+      fromLabel: '60k',
+      toLabel: null,
+    };
+    expect(changeLine(cleared)).toBe('Estimate 60k → —');
+  });
+
   it('words an ask event from its badge', () => {
     expect(askLine(ask('D10', 'x'))).toBe('D10 approved');
     expect(askLine(ask('Q1', 'x', { kind: 'answered', to: 'Yes' }))).toBe('Q1 answered Yes');

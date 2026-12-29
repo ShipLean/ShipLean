@@ -2,6 +2,7 @@ using Agoda.IoC.Core;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Identity;
+using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Asks;
 using ShipLean.Contracts.Refs;
@@ -29,7 +30,7 @@ public sealed class HistoryEndpoints(IProjectAccess access, IWorkItemStore items
             r.ChangedAt,
             DisplayDate.Relative(r.ChangedAt, clock.GetUtcNow(), viewerZone.Zone),
             r.Origin,
-            r.Changes,
+            [.. r.Changes.Select(EstimateHistoryLabels.Labelled)],
             r.AgentName,
             r.Webhook))],
             await askHistory.ListAsync(workItemId, cancellationToken));

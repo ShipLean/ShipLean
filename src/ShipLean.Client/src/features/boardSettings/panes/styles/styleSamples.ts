@@ -1,4 +1,5 @@
 import type { BoardLevel } from '@shiplean/core/api/boards';
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type {
   BoardSettingsJson,
   CardFieldSettingJson,
@@ -8,7 +9,13 @@ import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import type { CardDto } from '@shiplean/core/api/views';
 import { fieldValuesOf, matches, type FieldValues } from '../../../../criteria/matches';
 import { checkCriteria } from '../../../../criteria/validate';
-import { previewCard, sampleRuleValues, SAMPLE_PEOPLE } from '../fields/samplePreview';
+import {
+  inTokens,
+  previewCard,
+  sampleRuleValues,
+  sampleTokens,
+  SAMPLE_PEOPLE,
+} from '../fields/samplePreview';
 import { colourOfTag } from '../tags/tagEdits';
 
 /** The signed-in user: `@me` in a rule stands for them, and one sample is assigned to them. */
@@ -29,7 +36,8 @@ interface Sample {
   title: string;
   tags: string[];
   priority: number;
-  points: number | null;
+  points: number;
+  tokens: number;
   /** Who the card is assigned to: nobody, the signed-in user, or the other sample person. */
   assignedTo: 'nobody' | 'me' | 'mei';
 }
@@ -43,6 +51,7 @@ const SAMPLES: Sample[] = [
     tags: ['Blocked', 'Security'],
     priority: 1,
     points: 8,
+    tokens: 120_000,
     assignedTo: 'me',
   },
   {
@@ -52,6 +61,7 @@ const SAMPLES: Sample[] = [
     tags: ['Spike'],
     priority: 2,
     points: 3,
+    tokens: 30_000,
     assignedTo: 'nobody',
   },
   {
@@ -61,6 +71,7 @@ const SAMPLES: Sample[] = [
     tags: ['Customer'],
     priority: 1,
     points: 2,
+    tokens: 20_000,
     assignedTo: 'mei',
   },
   {
@@ -70,6 +81,7 @@ const SAMPLES: Sample[] = [
     tags: ['Checkout'],
     priority: 3,
     points: 5,
+    tokens: 60_000,
     assignedTo: 'nobody',
   },
 ];
@@ -123,6 +135,7 @@ export function sampleOutcomes(
   settings: BoardSettingsJson,
   level: BoardLevel,
   viewer: Viewer,
+  unit: EstimateUnit = 'points',
 ): SampleOutcome[] {
   return SAMPLES.map((sample, index) => {
     const type = TYPES_OF_LEVEL[level][index];
@@ -145,7 +158,12 @@ export function sampleOutcomes(
       parent: null,
       tags: sample.tags.map((name) => ({ name, colour: null })),
     };
-    return styledOutcome(card, sampleRuleValues(type, sample.priority), settings, viewer.id);
+    return styledOutcome(
+      unit === 'tokens' ? inTokens(card, sampleTokens(sample.tokens)) : card,
+      sampleRuleValues(type, sample.priority, sample.points),
+      settings,
+      viewer.id,
+    );
   });
 }
 

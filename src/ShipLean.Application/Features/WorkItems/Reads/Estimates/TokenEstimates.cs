@@ -25,13 +25,21 @@ public sealed class TokenEstimates(NpgsqlDataSource dataSource) : ITokenEstimate
 
     public async Task<IReadOnlyDictionary<Guid, TokenEstimateDto>?> ForAsync(Guid projectId, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default)
     {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await ForAsync(connection, null, projectId, itemIds, cancellationToken);
+    }
+
+    // For a caller that holds a connection already, so that a request never takes a second one. Inside a transaction it also
+    // sees what that transaction wrote.
+    public async Task<IReadOnlyDictionary<Guid, TokenEstimateDto>?> ForAsync(
+        NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid projectId, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default)
+    {
         if (itemIds.Count == 0)
         {
-            return await UnitAsync(projectId, cancellationToken) == EstimateUnit.Tokens ? new Dictionary<Guid, TokenEstimateDto>() : null;
+            return await UnitAsync(connection, transaction, projectId, cancellationToken) == EstimateUnit.Tokens ? new Dictionary<Guid, TokenEstimateDto>() : null;
         }
 
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var command = new CommandDefinition(Sql, new { projectId, ids = itemIds.Distinct().ToArray() }, cancellationToken: cancellationToken);
+        var command = new CommandDefinition(Sql, new { projectId, ids = itemIds.Distinct().ToArray() }, transaction, cancellationToken: cancellationToken);
         var rows = (await connection.QueryAsync<Row>(command)).ToList();
         return rows.Count == 0 ? null : rows.ToDictionary(r => r.Id, r => From(r.Own, r.Done, r.ChildSum, r.OpenLeft, r.Unestimated));
     }
@@ -39,8 +47,13 @@ public sealed class TokenEstimates(NpgsqlDataSource dataSource) : ITokenEstimate
     public async Task<EstimateUnit> UnitAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await UnitAsync(connection, null, projectId, cancellationToken);
+    }
+
+    private static async Task<EstimateUnit> UnitAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid projectId, CancellationToken cancellationToken)
+    {
         var command = new CommandDefinition(
-            "SELECT estimate_unit = 'tokens' FROM project WHERE id = @projectId", new { projectId }, cancellationToken: cancellationToken);
+            "SELECT estimate_unit = 'tokens' FROM project WHERE id = @projectId", new { projectId }, transaction, cancellationToken: cancellationToken);
         return await connection.ExecuteScalarAsync<bool>(command) ? EstimateUnit.Tokens : EstimateUnit.Points;
     }
 

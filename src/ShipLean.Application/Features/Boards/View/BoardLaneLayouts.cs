@@ -2,6 +2,7 @@ using System.Text.Json;
 using Agoda.IoC.Core;
 using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Views;
 using ShipLean.Contracts.WorkItems;
@@ -13,7 +14,7 @@ namespace ShipLean.Application.Features.Boards.View;
 [RegisterPerRequest]
 public sealed class BoardLaneLayouts(BoardReads reads)
 {
-    public async Task<LaneLayout> BuildAsync(BoardSettingsDto board, EpicLookup epics, CancellationToken cancellationToken)
+    public async Task<LaneLayout> BuildAsync(BoardSettingsDto board, EpicLookup epics, EstimateUnit unit, CancellationToken cancellationToken)
     {
         var preference = await reads.LanePreferenceAsync(board.Id, cancellationToken);
         var stored = board.Settings.Swimlanes;
@@ -23,7 +24,7 @@ public sealed class BoardLaneLayouts(BoardReads reads)
             case BoardLevel.Features when preference == "epic":
                 return ByEpic(epics);
             case BoardLevel.Stories or BoardLevel.Features when !collapsed && stored.Count > 0:
-                return new LaneLayout(LaneMode.Stored, await StoredAsync(board, cancellationToken));
+                return new LaneLayout(LaneMode.Stored, await StoredAsync(board, unit, cancellationToken));
             default:
                 return new LaneLayout(LaneMode.Single, [Single(stored)]);
         }
@@ -41,7 +42,7 @@ public sealed class BoardLaneLayouts(BoardReads reads)
             : new LaneDef(lane.Id, lane.Name, lane.Colour, BoardLaneKind.Default, null, null, true, null);
     }
 
-    private async Task<IReadOnlyList<LaneDef>> StoredAsync(BoardSettingsDto board, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<LaneDef>> StoredAsync(BoardSettingsDto board, EstimateUnit unit, CancellationToken cancellationToken)
     {
         var ids = board.Settings.Swimlanes
             .Where(l => l.Criteria is not null)
@@ -52,7 +53,7 @@ public sealed class BoardLaneLayouts(BoardReads reads)
             .Distinct()
             .ToList();
         var names = await reads.NamesAsync(board.ProjectId, ids, cancellationToken);
-        return [.. board.Settings.Swimlanes.Select(l => ToLane(l, names))];
+        return [.. board.Settings.Swimlanes.Select(l => ToLane(l, names, unit))];
     }
 
     private static IEnumerable<string?> Values(JsonElement value)
@@ -67,7 +68,7 @@ public sealed class BoardLaneLayouts(BoardReads reads)
 
     private static string? AsText(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private static LaneDef ToLane(SwimlaneJson lane, IReadOnlyDictionary<Guid, string> names)
+    private static LaneDef ToLane(SwimlaneJson lane, IReadOnlyDictionary<Guid, string> names, EstimateUnit unit)
     {
         var kind = Enum.Parse<BoardLaneKind>(lane.Kind.ToString());
         if (lane.Kind != SwimlaneKind.Criteria || lane.Criteria is null)
@@ -76,7 +77,7 @@ public sealed class BoardLaneLayouts(BoardReads reads)
             return new LaneDef(lane.Id, lane.Name, lane.Colour, kind, null, null, lane.Kind != SwimlaneKind.Criteria, null);
         }
 
-        return new LaneDef(lane.Id, lane.Name, lane.Colour, kind, CriteriaWords.Describe(lane.Criteria, names), null, LaneWrites.CanDropInto(lane.Criteria), lane.Criteria);
+        return new LaneDef(lane.Id, lane.Name, lane.Colour, kind, CriteriaWords.Describe(lane.Criteria, names), null, LaneWrites.CanDropInto(lane.Criteria, unit), lane.Criteria);
     }
 
     private static List<LaneDef> EpicLanes(EpicLookup epics)
