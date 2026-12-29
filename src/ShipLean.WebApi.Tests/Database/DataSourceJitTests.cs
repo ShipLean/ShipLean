@@ -23,9 +23,7 @@ public sealed class DataSourceJitTests
     [Test]
     public async Task DataSource_WhenConnectionUsedAgain_ShouldStillHaveJitOff()
     {
-        // With options of its own the string is never topped up from PGOPTIONS, so a jit=on there can't reach this test.
-        var withOptions = new NpgsqlConnectionStringBuilder(_database.ConnectionString) { Options = "-c statement_timeout=0" };
-        using var host = Host(withOptions.ConnectionString);
+        using var host = Host(_database.ConnectionString);
         var dataSource = host.Services.GetRequiredService<NpgsqlDataSource>();
 
         (await ShowAsync(dataSource, "jit")).ShouldBe("off");
@@ -43,10 +41,21 @@ public sealed class DataSourceJitTests
         (await ShowAsync(dataSource, "jit")).ShouldBe("on");
     }
 
-    private static IHost Host(string connectionString)
+    [Test]
+    public async Task DataSource_WhenOperatorSetsPgOptions_ShouldLetThemWin()
+    {
+        using var host = Host(_database.ConnectionString, "-c jit=on");
+        var dataSource = host.Services.GetRequiredService<NpgsqlDataSource>();
+
+        (await ShowAsync(dataSource, "jit")).ShouldBe("on");
+    }
+
+    // PGOPTIONS is always set here, so that one in the machine's environment can't reach a test.
+    private static IHost Host(string connectionString, string pgOptions = "")
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
         builder.Configuration[DatabaseServices.ConnectionKey] = connectionString;
+        builder.Configuration["PGOPTIONS"] = pgOptions;
         new DatabaseServices().AddServices(builder.Services, builder.Configuration);
         return builder.Build();
     }
