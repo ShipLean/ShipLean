@@ -64,7 +64,8 @@ export function SaveBar({
         <button
           type="button"
           data-testid={touchTestIds.saveBarDiscard}
-          className="btn-ghost h-[var(--touch-target)] shrink-0"
+          className="btn-ghost h-[var(--touch-target)] shrink-0 disabled:opacity-50"
+          disabled={saving}
           onClick={onDiscard}
         >
           Discard

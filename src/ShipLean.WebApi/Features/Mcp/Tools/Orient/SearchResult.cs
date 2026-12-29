@@ -30,5 +30,6 @@ public sealed record SearchResult(
         [property: JsonPropertyName("dates")] string? Dates = null,
         [property: JsonPropertyName("matched_in")] string? MatchedIn = null,
         [property: JsonPropertyName("snippet")] string? Snippet = null,
-        [property: JsonPropertyName("attachment")] string? Attachment = null);
+        [property: JsonPropertyName("attachment")] string? Attachment = null,
+        [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null);
 }

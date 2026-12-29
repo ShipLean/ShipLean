@@ -8,6 +8,7 @@ import { ItemLink } from '../../itemPeek/ItemLink';
 import { CardExtraFields } from '../../board/cards/CardExtraFields';
 import { lockedNote, stateLockChipText } from '../../../components/stateLock/stateLockText';
 import { StateDot } from '../../../components/StateDot';
+import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { StateMenu } from '../../../components/StateMenu';
 import { RowLock } from '../../backlog/list/ListCell';
 import { CutStateName } from '../../sprints/backlog/RowStateMenu';
@@ -186,13 +187,23 @@ export function StoryRowHeader({
   }
   if (compact) {
     return (
-      <div data-testid={ids.rowHeader} className={`${paper} grid pb-1 pl-0.5 pr-2.5 pt-0.5`}>
+      <div
+        data-testid={ids.rowHeader}
+        className={`${paper} grid grid-cols-[minmax(0,1fr)] pb-1 pl-0.5 pr-2.5 pt-0.5`}
+      >
         <CardLayer collapsed={false} />
         <div className="flex min-h-[var(--touch-target)] items-center gap-1.5">
           <RowToggle collapsed={false} onToggle={onToggle} label={parent.key} />
           <TypeIcon type={parent.type.id} />
           <span className="flex min-w-0 flex-1 font-semibold">{title}</span>
-          {fields.showPoints && (parent.points !== null || fields.showEmptyFields) ? (
+          {fields.showPoints && parent.tokens != null ? (
+            <span
+              data-testid={ids.rowPoints}
+              className="mr-1.5 flex-none text-[length:var(--text-xs)]"
+            >
+              <EstimateMark tokens={parent.tokens} type={parent.type.id} />
+            </span>
+          ) : fields.showPoints && (parent.points !== null || fields.showEmptyFields) ? (
             <span
               data-testid={ids.rowPoints}
               className="flex-none text-[length:var(--text-xs)] font-semibold"
@@ -257,13 +268,19 @@ export function StoryRowHeader({
       className={`${paper} grid gap-1 self-start py-3 pl-3 pr-4 has-[[aria-haspopup=menu][aria-expanded=true]]:z-20`}
     >
       <CardLayer collapsed={false} />
-      <div className="flex items-center gap-2 text-[length:var(--text-xs)] text-ink-muted">
+      <div
+        className={`flex items-center gap-2 text-[length:var(--text-xs)] text-ink-muted ${parent.tokens != null ? 'flex-wrap' : ''}`}
+      >
         <RowToggle collapsed={false} onToggle={onToggle} label={parent.key} />
         <TypeIcon type={parent.type.id} />
         {fields.showKey ? <span>{parent.key}</span> : null}
         {sprint === undefined ? null : <SprintPill sprint={sprint} />}
         <span className="flex-1" />
-        {fields.showPoints && (parent.points !== null || fields.showEmptyFields) ? (
+        {fields.showPoints && parent.tokens != null ? (
+          <span data-testid={ids.rowPoints} className="ml-auto inline-flex">
+            <EstimateMark tokens={parent.tokens} type={parent.type.id} />
+          </span>
+        ) : fields.showPoints && (parent.points !== null || fields.showEmptyFields) ? (
           <span data-testid={ids.rowPoints}>{parent.points ?? '–'} pts</span>
         ) : null}
       </div>

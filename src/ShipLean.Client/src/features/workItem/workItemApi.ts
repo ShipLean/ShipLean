@@ -78,8 +78,8 @@ export const fetchHistory = (workItemId: string) =>
 export const renderMarkdown = (markdown: string) =>
   api.post<{ markdown: string; html: string }>('/api/markdown/render', { markdown });
 
-/** The item, refetched when another tab or person changes it (its `workItemUpdated`, moved,
- * removed or `stateLockChanged` event). */
+/** The item, refetched when another tab or person changes it (its `workItemUpdated`, moved, removed or `stateLockChanged`
+ * event) or the project. */
 export function useWorkItem(projectId: string, itemKey: string) {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -98,6 +98,14 @@ export function useWorkItem(projectId: string, itemKey: string) {
       registerInvalidation('workItemUpdated', refetch),
       registerInvalidation('workItemMoved', refetch),
       registerInvalidation('workItemRemoved', refetch),
+      // Another estimate unit changes what the item carries; the event names no item. Every part of the page that reads the
+      // item hears it, and they share one read.
+      registerInvalidation('projectChanged', () => {
+        void queryClient.invalidateQueries(
+          { queryKey: workItemKey(projectId, itemKey) },
+          { cancelRefetch: false },
+        );
+      }),
       // A lock starts, changes its phase or ends without a new revision. The item is read again: the event's `locked`
       // is not the state now, as two events can arrive in the wrong order.
       registerInvalidation('stateLockChanged', (event) => refetch({ id: event.workItemId })),

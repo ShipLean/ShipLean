@@ -14,8 +14,9 @@ namespace ShipLean.UnitTest.Harness;
 // Whitespace and blank lines do not matter.
 //
 // Pairs: src/ShipLean.Client/src/features/<area>/testIds.ts <-> TestIds/<Area>TestIds.cs, plus the fixed pairs
-// src/testIds.ts <-> AppTestIds.cs (appTestIds), src/components/testIds.ts <-> ComponentTestIds.cs (componentTestIds)
-// and src/touch/testIds.ts <-> TouchTestIds.cs (touchTestIds).
+// src/testIds.ts <-> AppTestIds.cs (appTestIds), src/components/testIds.ts <-> ComponentTestIds.cs (componentTestIds),
+// src/components/estimate/testIds.ts <-> EstimateTestIds.cs (estimateTestIds) and src/touch/testIds.ts <-> TouchTestIds.cs
+// (touchTestIds).
 public static partial class TestIdPin
 {
     public sealed record Pair(string Name, string? TsPath, string? CsPath, string ExportName, string ClassName, string? Problem = null);
@@ -43,6 +44,8 @@ public static partial class TestIdPin
         pairs.Add(Make("components", "componentTestIds", "ComponentTestIds", Path.Combine(clientSrc, "components", "testIds.ts"), csDirectory));
         pairs.Add(Make("touch", "touchTestIds", "TouchTestIds", Path.Combine(clientSrc, "touch", "testIds.ts"), csDirectory));
 
+        pairs.Add(Make("estimate", "estimateTestIds", "EstimateTestIds", Path.Combine(clientSrc, "components", "estimate", "testIds.ts"), csDirectory));
+
         // A C# class with no TS file also fails.
         if (Directory.Exists(csDirectory))
         {
@@ -63,7 +66,7 @@ public static partial class TestIdPin
                 if (pairs.All(p => p.TsPath != tsPath))
                 {
                     pairs.Add(new Pair(tsPath, tsPath, null, string.Empty, string.Empty,
-                        $"{tsPath}: testIds.ts belongs in features/<area>/, src/, src/components/ or src/touch/"));
+                        $"{tsPath}: testIds.ts belongs in features/<area>/, src/, src/components/, src/components/estimate/ or src/touch/"));
                 }
             }
         }

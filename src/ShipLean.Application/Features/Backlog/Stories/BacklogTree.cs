@@ -1,7 +1,10 @@
 using ShipLean.Application.Features.Backlog.Shared;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Views;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 
 namespace ShipLean.Application.Features.Backlog.Stories;
@@ -15,14 +18,17 @@ namespace ShipLean.Application.Features.Backlog.Stories;
 public static class BacklogTree
 {
     public static async Task<IReadOnlyList<BacklogRowDto>> BuildAsync(
-        IWorkTreeReads reads, Guid projectId, TreeStories source, CriteriaJson? filter, BacklogRows factory, CancellationToken cancellationToken)
+        IWorkTreeReads reads, ITokenEstimates estimates, Guid projectId, TreeStories source, Func<Task<IReadOnlyList<StackRowDto>>> allStories,
+        CriteriaJson? filter, BacklogRows factory, CancellationToken cancellationToken)
     {
         var stories = source.Visible;
         var epics = await reads.StackAsync(projectId, StackLevel.Epic, null, true, cancellationToken);
         var features = await reads.StackAsync(projectId, StackLevel.Feature, null, true, cancellationToken);
         var groups = epics.Concat(features).ToDictionary(g => g.Id);
 
-        var home = await LiveParentsAsync(reads, projectId, groups, source.WithClosed, cancellationToken);
+        // What is under each group, kept so that a second LiveParentsAsync reads no group again.
+        var below = new Dictionary<Guid, IReadOnlyList<Guid>>();
+        var home = await LiveParentsAsync(reads, projectId, groups, below, source.WithClosed, cancellationToken);
         var storiesByParent = stories.Where(s => home.ContainsKey(s.Id)).ToLookup(s => home[s.Id]);
         var groupsByParent = groups.Values.Where(g => g.Parent is not null && groups.ContainsKey(g.Parent.Id)).ToLookup(g => g.Parent!.Id);
         var topLevel = epics.Concat(features).Where(g => g.Parent is null || !groups.ContainsKey(g.Parent.Id)).ToList();
@@ -70,19 +76,50 @@ public static class BacklogTree
         }
 
         var orphans = stories.Where(s => !home.ContainsKey(s.Id)).ToList();
+        // The stories the No parent row counts: closed ones too, shown or not.
+        var counted = orphans.Count == 0 ? [] : source.WithClosed.Where(s => !home.ContainsKey(s.Id)).ToList();
         if (orphans.Count > 0)
         {
-            var counted = source.WithClosed.Where(s => !home.ContainsKey(s.Id)).ToList();
             rows.Add(BacklogRows.NoParent(OrphanRollups(counted), OrphanPoints(counted)));
             rows.AddRange(orphans.Select(story => factory.Item(story, 1, rank[story.Id])));
         }
-        return rows;
+
+        // The stories the No parent row adds up in a token project. The filter never changes a number (D13), so a filtered view
+        // loads every story for them.
+        var noParent = counted.Select(s => s.Id).ToList();
+        if (orphans.Count > 0 && filter is not null)
+        {
+            if (await estimates.UnitAsync(projectId, cancellationToken) == EstimateUnit.Points)
+            {
+                return rows;
+            }
+            var all = await allStories();
+            var homes = await LiveParentsAsync(reads, projectId, groups, below, all, cancellationToken);
+            noParent = all.Where(s => !homes.ContainsKey(s.Id)).Select(s => s.Id).ToList();
+        }
+
+        // One ask for every row and every story the No parent row adds up.
+        var shown = rows.Where(r => r.Kind != BacklogRowKind.NoParentGroup).Select(r => r.Id);
+        var tokens = await estimates.ForAsync(projectId, [.. shown.Concat(noParent).Distinct()], cancellationToken);
+        if (tokens is null)
+        {
+            return rows;
+        }
+        if (orphans.Count == 0)
+        {
+            return BacklogRows.InTokens(rows, tokens);
+        }
+
+        var items = noParent.Select(id => tokens[id]).ToList();
+        var withNoParent = new Dictionary<Guid, TokenEstimateDto>(tokens) { [Guid.Empty] = BacklogRows.NoParentTokens(items, TokenTotals.Total(items)) };
+        return BacklogRows.InTokens(rows, withNoParent);
     }
 
     // Story id -> the live group it sits under: its Parent when that is a live group, else the deepest live group above it (a Removed
     // Feature is walked through). A story with no live group above is not in the map.
     private static async Task<Dictionary<Guid, Guid>> LiveParentsAsync(
-        IWorkTreeReads reads, Guid projectId, Dictionary<Guid, StackRowDto> groups, IReadOnlyList<StackRowDto> stories, CancellationToken cancellationToken)
+        IWorkTreeReads reads, Guid projectId, Dictionary<Guid, StackRowDto> groups, Dictionary<Guid, IReadOnlyList<Guid>> below,
+        IReadOnlyList<StackRowDto> stories, CancellationToken cancellationToken)
     {
         var home = stories.Where(s => s.Parent is not null && groups.ContainsKey(s.Parent.Id)).ToDictionary(s => s.Id, s => s.Parent!.Id);
         var lost = stories.Where(s => s.Parent is not null && !home.ContainsKey(s.Id)).Select(s => s.Id).ToHashSet();
@@ -93,12 +130,16 @@ public static class BacklogTree
         var best = new Dictionary<Guid, (Guid Group, int Size)>();
         foreach (var group in groups.Keys)
         {
-            var below = (await reads.DescendantsAsync(projectId, group, null, cancellationToken)).Select(d => d.Id).ToList();
-            foreach (var id in below.Where(lost.Contains))
+            if (!below.TryGetValue(group, out var under))
             {
-                if (!best.TryGetValue(id, out var known) || below.Count < known.Size)
+                under = [.. (await reads.DescendantsAsync(projectId, group, null, cancellationToken)).Select(d => d.Id)];
+                below[group] = under;
+            }
+            foreach (var id in under.Where(lost.Contains))
+            {
+                if (!best.TryGetValue(id, out var known) || under.Count < known.Size)
                 {
-                    best[id] = (group, below.Count);
+                    best[id] = (group, under.Count);
                 }
             }
         }

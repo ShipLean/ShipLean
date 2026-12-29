@@ -231,7 +231,7 @@ public sealed partial class SearchRanker(
         var rows = await connection.QueryAsync<ItemRow>(new CommandDefinition(
             """
             SELECT w.id, w.key, w.title, w.type, s.name AS state, s.category AS stateCategory, p.key AS projectKey,
-                   u.name AS assignee, sp.name AS sprint, w.story_points AS points, w.tags AS tags
+                   u.name AS assignee, sp.name AS sprint, w.story_points AS points, w.tags AS tags, w.project_id AS projectId
             FROM work_item w
             JOIN state s ON s.id = w.state_id
             JOIN project p ON p.id = w.project_id
@@ -254,7 +254,7 @@ public sealed partial class SearchRanker(
     }
 
     // Tags is an Array because that is the type Npgsql reports for text[], and Dapper matches the constructor on it.
-    private sealed record ItemRow(Guid Id, string Key, string Title, string Type, string State, string StateCategory, string ProjectKey, string? Assignee, string? Sprint, decimal? Points, Array Tags)
+    private sealed record ItemRow(Guid Id, string Key, string Title, string Type, string State, string StateCategory, string ProjectKey, string? Assignee, string? Sprint, decimal? Points, Array Tags, Guid ProjectId)
     {
         public IReadOnlyList<string> ParentPath { get; init; } = [];
 
@@ -274,6 +274,7 @@ public sealed partial class SearchRanker(
             fused.Best.Field,
             fused.Best.Attachment,
             fused.Best.Snippet.Length == 0 ? Title : fused.Best.Snippet,
-            fused.Score);
+            fused.Score,
+            ProjectId);
     }
 }

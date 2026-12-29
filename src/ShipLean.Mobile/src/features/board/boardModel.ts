@@ -5,6 +5,7 @@ import type {
   FeatureBoardSectionDto,
   FeatureBoardViewDto,
 } from '@shiplean/core/api/views';
+import { formatTokens } from '@shiplean/core/tokens';
 
 // The pure rules of one Feature's board, ported from the web's featureBoardLayout.ts, FeatureBoardHeader.tsx and
 // feature/children/storiesAndBugs.ts.
@@ -47,10 +48,44 @@ export function boardFigures(view: FeatureBoardViewDto): BoardFigures {
   };
 }
 
-// The web header's points percent: 0 with no points.
-export function pointsPercent(header: FeatureBoardHeaderDto): number {
-  if (header.pointsTotal === null || header.pointsTotal === 0) return 0;
-  return Math.round(((header.pointsClosed ?? 0) / header.pointsTotal) * 100);
+export interface EstimateFigure {
+  value: string;
+  // "+1?", drawn in the warning colour, or "?" alone when nothing is estimated. Null when every part has an estimate.
+  missing: string | null;
+  // The accessible label: every digit, and the words for "+n?".
+  spoken: string;
+}
+
+const inFull = (tokens: number) => tokens.toLocaleString('en-US');
+
+// What a token project shows where points were: what is left of the total, both as the server sent them. Null in a
+// points project, and from a server older than tokens.
+export function estimateFigure({ tokens }: FeatureBoardHeaderDto): EstimateFigure | null {
+  if (tokens == null) return null;
+  const { left, total, unestimated } = tokens;
+  if (total === 0 && unestimated > 0) {
+    return {
+      value: '',
+      missing: '?',
+      spoken: `Not estimated: ${unestimated} ${unestimated === 1 ? 'item' : 'items'}`,
+    };
+  }
+  const missing = unestimated > 0;
+  return {
+    value: `${formatTokens(left)} left of ${formatTokens(total)}`,
+    missing: missing ? `+${unestimated}?` : null,
+    spoken: `Estimate: ${inFull(left)} tokens left of ${inFull(total)}${missing ? `, plus ${unestimated} unestimated` : ''}`,
+  };
+}
+
+// The web header's percent: closed points, or closed tasks in a token project, where tokens left is not a share of
+// work done. 0 with nothing to count.
+export function closedPercent(header: FeatureBoardHeaderDto): number {
+  const [done, total] =
+    header.tokens != null
+      ? [header.tasksClosed, header.tasksTotal]
+      : [header.pointsClosed ?? 0, header.pointsTotal ?? 0];
+  return total === 0 ? 0 : Math.round((done / total) * 100);
 }
 
 export interface TaskBar {

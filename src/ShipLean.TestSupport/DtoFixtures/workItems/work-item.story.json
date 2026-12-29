@@ -158,7 +158,8 @@
         "photoUrl": null
       },
       "points": null,
-      "sprint": null
+      "sprint": null,
+      "tokens": null
     },
     {
       "id": "00000005-0000-4000-8001-000000000143",
@@ -181,7 +182,8 @@
         "photoUrl": null
       },
       "points": null,
-      "sprint": null
+      "sprint": null,
+      "tokens": null
     },
     {
       "id": "00000005-0000-4000-8001-000000000145",
@@ -204,7 +206,8 @@
         "photoUrl": "/api/users/00000001-0000-4000-8000-000000000002/photo?v=1"
       },
       "points": null,
-      "sprint": null
+      "sprint": null,
+      "tokens": null
     }
   ],
   "originalSystem": null,
@@ -224,6 +227,7 @@
   "rollups": [],
   "needsYou": null,
   "inspectionEnabled": false,
+  "tokens": null,
   "stateLock": {
     "agentName": "Claude",
     "phase": "working",

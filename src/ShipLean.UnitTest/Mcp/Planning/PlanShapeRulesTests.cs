@@ -405,4 +405,25 @@ public class PlanShapeRulesTests
     {
         Only(Fixture() with { Stories = [] }, PlanFindingSeverity.Error).ShouldBe("stories");
     }
+
+    [TestCase(null, "60k", null)]
+    [TestCase(null, "100000", null)]
+    [TestCase(60, "60k", null)]
+    [TestCase(60, "", null)]
+    [TestCase(null, "120k", "stories[0].tasks[0].estimate|120k is over 100k; consider splitting the task.|Warning")]
+    [TestCase(null, "200k", "stories[0].tasks[0].estimate|200k is over 150k; split the task.|Error")]
+    [TestCase(null, "100400", "stories[0].tasks[0].estimate|100,400 is over 100k; consider splitting the task.|Warning")]
+    [TestCase(null, "150400", "stories[0].tasks[0].estimate|150,400 is over 150k; split the task.|Error")]
+    [TestCase(null, "500", "stories[0].tasks[0].estimate|A task's context is at least 1k.|Error")]
+    [TestCase(null, "lots", "stories[0].tasks[0].estimate|\"lots\" is not a number of tokens. Send one such as 60k or 1.5m.|Error")]
+    [TestCase(60, "61k", "stories[0].tasks[0].estimate|estimate and context_k are different sizes; send one.|Error")]
+    [TestCase(null, "", "stories[0].tasks[0].context_k|A task needs the context it should fit in, in thousands of tokens.|Error")]
+    public void Rules_TaskSize_ShouldBeCheckedHoweverItWasSent(int? contextK, string estimate, string? expected)
+    {
+        var plan = WithTask(Fixture(), 0, 0, task => task with { ContextK = contextK, Estimate = estimate });
+
+        var findings = Rules.Check(plan).Select(f => $"{f.Field}|{f.Message}|{f.Severity}");
+
+        findings.ShouldBe(expected is null ? [] : [expected]);
+    }
 }

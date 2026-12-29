@@ -79,6 +79,7 @@ export const TASKBOARD_EVENTS = [
   'boardSettingsChanged',
   'sprintChanged',
   'statesChanged',
+  'projectChanged',
   // A lock starts, changes its phase or ends. agentSessionChanged fires on every line an agent writes, so it stays out.
   'stateLockChanged',
 ] as const;

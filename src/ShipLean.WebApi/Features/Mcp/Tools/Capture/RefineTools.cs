@@ -6,6 +6,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Payloads;
 using ShipLean.WebApi.Features.Mcp.Notes;
@@ -15,16 +16,17 @@ using ShipLean.WebApi.Features.Mcp.Writes;
 namespace ShipLean.WebApi.Features.Mcp.Tools.Capture;
 
 [McpServerToolType]
-internal sealed class RefineTools(ItemResolver itemResolver, IWorkItemStore store, NoteWriter notes, StaleWrites writes, CaptureSupport support)
+internal sealed class RefineTools(ItemResolver itemResolver, IWorkItemStore store, NoteWriter notes, StaleWrites writes, CaptureSupport support, ITokenEstimates estimates)
 {
     [McpServerTool(Name = "refine_work_item"), McpScope(McpScopes.Write), McpPayload]
-    [Description("Improve one work item: rewrite its title, description or acceptance criteria, and set its points, tags, priority, severity, found_before_release (a bug only) or parent. A rewritten checklist keeps the ticked state of every line whose text is unchanged. Pass expected_revision (from get_work_item) to refuse if someone has edited it since you read it. A note becomes a comment explaining the change. It does not change state: to move or close an item, use update_progress. When the new description is already in a file or is over about 20 KB, upload it with create_payload_upload (curl -T) and pass payload.")]
+    [Description("Improve one work item: rewrite its title, description or acceptance criteria, and set its points or estimate, tags, priority, severity, found_before_release (a bug only) or parent. A rewritten checklist keeps the ticked state of every line whose text is unchanged. Pass expected_revision (from get_work_item) to refuse if someone has edited it since you read it. A note becomes a comment explaining the change. It does not change state: to move or close an item, use update_progress. When the new description is already in a file or is over about 20 KB, upload it with create_payload_upload (curl -T) and pass payload.")]
     public async Task<CallToolResult> RefineWorkItem(
         [Description("The item's key, such as SHIP-12.")] string item,
         [Description("A new title.")] string? title = null,
         [Description("A new description in Markdown; replaces the old one.")] string? description = null,
         [Description("The whole acceptance checklist, one line each; replaces the old one.")] IReadOnlyList<string>? acceptance_criteria = null,
         [Description("Story points.")] decimal? points = null,
+        [Description(EstimateArgument.Description + " Empty clears it.")] string? estimate = null,
         [Description("The whole tag list; replaces the old one.")] IReadOnlyList<string>? tags = null,
         [Description("1 (highest) to 4.")] int? priority = null,
         [Description("A bug's severity, 1 (critical) to 4 (low).")] int? severity = null,
@@ -57,6 +59,7 @@ internal sealed class RefineTools(ItemResolver itemResolver, IWorkItemStore stor
             Description = description is null ? null : new FieldSet<string>(description),
             AcceptanceCriteria = acceptance_criteria is null ? null : new FieldSet<IReadOnlyList<ChecklistItem>>(Rewrite(snapshot.AcceptanceCriteria, acceptance_criteria)),
             Points = points is null ? null : new FieldSet<decimal?>(points),
+            EstimateTokens = EstimateArgument.Change(estimate, "estimate"),
             Tags = tags is null ? null : new FieldSet<IReadOnlyList<string>>(tags),
             Priority = priority is null ? null : new FieldSet<int>(priority.Value),
             Severity = severity is null ? null : new FieldSet<int?>(severity),
@@ -66,7 +69,7 @@ internal sealed class RefineTools(ItemResolver itemResolver, IWorkItemStore stor
         var fields = StaleWrites.Fields(changes);
         if (fields.Count == 0)
         {
-            throw ApiException.Validation("Say what to change: a title, description, acceptance criteria, points, tags, priority, severity, found before release or parent. To move or close it, use update_progress with state.");
+            throw ApiException.Validation("Say what to change: a title, description, acceptance criteria, points, estimate, tags, priority, severity, found before release or parent. To move or close it, use update_progress with state.");
         }
 
         var written = await writes.PatchAsync(resolved.Id, resolved.Key, changes, expected_revision ?? snapshot.Revision, expected_revision is not null, cancellationToken);
@@ -74,9 +77,11 @@ internal sealed class RefineTools(ItemResolver itemResolver, IWorkItemStore stor
         var noteOutcome = string.IsNullOrWhiteSpace(note) ? null : await notes.AddAsync(resolved.Id, note, cancellationToken);
 
         var project = await support.ProjectOfAsync(resolved, cancellationToken);
+        var after = await estimates.ForAsync(resolved.ProjectId, [resolved.Id], cancellationToken);
         var result = new RefineResult(
             project.Key, McpOpenUrls.WorkItem(await support.BaseUrlAsync(cancellationToken), project.Key, resolved.Key), resolved.Key,
-            written.Revision, [.. written.Changes.Select(c => c.Field)], written.Notices, noteOutcome?.Added, noteOutcome?.Error);
+            written.Revision, [.. written.Changes.Select(c => c.Field)], written.Notices, noteOutcome?.Added, noteOutcome?.Error,
+            McpEstimate.From(after?[resolved.Id]));
         var summary = written.Changes.Count == 0 ? $"{resolved.Key} already had those values; nothing changed." : $"Updated {resolved.Key}: {string.Join(", ", result.Changed)}.";
         return CaptureSupport.Reply(result, noteOutcome is { Added: false } ? summary + " The note was not added: " + noteOutcome.Error : summary);
     }

@@ -16,10 +16,12 @@ export interface AddFields {
   type: WorkItemTypeId;
   title: string;
   points: number | null;
+  /** Set only in a token project, where points are null. */
+  estimateTokens?: number | null;
   parent: ParentRefDto | null;
 }
 
-/** The text in the add row's title and points boxes. */
+/** The text in the add row's title and estimate boxes; `points` holds tokens in a token project. */
 export interface Draft {
   title: string;
   points: string;
@@ -107,6 +109,7 @@ export function createAddStore() {
               title: fields.title,
               description: null,
               points: fields.points,
+              estimateTokens: fields.estimateTokens,
               parentId: fields.parent?.id ?? null,
               tasks: [],
             },

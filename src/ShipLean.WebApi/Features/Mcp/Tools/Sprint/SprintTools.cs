@@ -4,13 +4,16 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ShipLean.Application.Features.Mcp.Sprint;
 using ShipLean.Application.Features.Mcp.Status;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 using ShipLean.Core;
 using ShipLean.WebApi.Features.Mcp.Contracts;
@@ -35,6 +38,7 @@ internal sealed class SprintTools(
     SprintPlanReads planReads,
     PlanEnvelope envelope,
     IAgentAddresses addresses,
+    ITokenEstimates estimates,
     TimeProvider clock)
 {
     private const string PlanKind = "plan_sprint";
@@ -43,21 +47,36 @@ internal sealed class SprintTools(
     private const int DefaultLengthDays = 14;
 
     [McpServerTool(Name = "plan_sprint"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
-    [Description("Fill a sprint from the top of the backlog. Without `plan` it only proposes: the unplanned stories and bugs, in stack order, that fit the sprint's room (the team's entered capacity, else the velocity; items already in the sprint count against it), and a plan. Call again with that plan to move exactly those items in. Going over capacity warns and never blocks. A sprint with no capacity and no velocity (a first sprint) gets no cut line: pass points_limit to get one.")]
+    [Description("Fill a sprint from the top of the backlog. Without `plan` it only proposes: the unplanned stories and bugs, in stack order, that fit the sprint's room (the team's entered capacity, else the velocity; items already in the sprint count against it), and a plan. Call again with that plan to move exactly those items in. Going over capacity warns and never blocks. A sprint with no capacity and no velocity (a first sprint) gets no cut line: pass points_limit to get one. A project that estimates in tokens has no capacity, velocity or cut line, and refuses points_limit: without `keys` the top of the stack is listed; with `keys` exactly those are previewed, with token totals, and a plan moves them.")]
     public async Task<CallToolResult> PlanSprint(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("next, current or a sprint name. Defaults to next.")] string? sprint = null,
         [Description("Fill up to this many points instead of the capacity or velocity.")] decimal? points_limit = null,
         [Description("The plan a preview returned. Moves exactly what it holds into the sprint.")] string? plan = null,
+        [Description("Token projects only: the keys of the unplanned stories, bugs and action items to move in.")] string[]? keys = null,
         CancellationToken cancellationToken = default)
     {
         var resolved = await projects.ResolveAsync(project, forWrite: true, cancellationToken);
         await access.RequireAsync(resolved.Id, ProjectRole.Member, cancellationToken);
 
+        var inTokens = await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens;
+        if (inTokens && points_limit is not null)
+        {
+            throw ApiException.Validation(TokenWords.NoCapacity, "points_limit");
+        }
+        if (!inTokens && keys is { Length: > 0 })
+        {
+            throw ApiException.Validation("`keys` is for a project that estimates in tokens. This one is filled from the top of the backlog.", "keys");
+        }
+        if (keys?.Any(string.IsNullOrWhiteSpace) == true)
+        {
+            throw ApiException.Validation("`keys` holds an empty entry. Give each item's key, such as SHIP-12.", "keys");
+        }
+
         if (plan is not null)
         {
             var sealedPlan = envelope.Open<PlanSprintPlan>(PlanKind, plan, resolved.Id);
-            return await ApplyPlanAsync(resolved, sealedPlan, cancellationToken);
+            return await ApplyPlanAsync(resolved, sealedPlan, inTokens, keys ?? [], cancellationToken);
         }
 
         if (points_limit is < 0)
@@ -72,12 +91,17 @@ internal sealed class SprintTools(
             throw ApiException.Validation($"{head.Name} has already ended; plan a sprint that is running or still to come.", "sprint");
         }
 
-        var (room, source) = await RoomAsync(target.Id, resolved.Id, points_limit, cancellationToken);
         var stack = await tree.StackAsync(resolved.Id, StackLevel.Requirement, null, includeCompleted: true, cancellationToken);
         var alreadyIn = stack.Where(r => r.Sprint?.Id == target.Id && r.State.Category != StateCategory.Removed).Sum(r => r.Points ?? 0m);
         var candidates = stack.Where(r => r.Sprint is null && r.State.Category is not (StateCategory.Completed or StateCategory.Removed)).ToList();
         var url = McpOpenUrls.SprintBacklog((await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer, resolved.Key, target.Id);
 
+        if (inTokens)
+        {
+            return await PlanInTokensAsync(resolved, target.Id, head.Name, url, candidates, keys ?? [], cancellationToken);
+        }
+
+        var (room, source) = await RoomAsync(target.Id, resolved.Id, points_limit, cancellationToken);
         if (room is null)
         {
             var noCut = new PlanSprintResult(
@@ -112,7 +136,7 @@ internal sealed class SprintTools(
     }
 
     [McpServerTool(Name = "end_sprint"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
-    [Description("Close a sprint: the Close sprint button as a tool. Without `plan` it previews which unfinished stories and bugs move to the next sprint (or the backlog) and returns a plan; call again with that plan to move them. The roll-over then shows as decided for everyone. A sprint can be closed from its end day on; while it is still running (its end date is after today) pass end_today: true, which moves its end date to today first. An earlier sprint that has already ended is named by `sprint`.")]
+    [Description("Close a sprint: the Close sprint button as a tool. Without `plan` it previews which unfinished stories and bugs move to the next sprint (or the backlog) and returns a plan; call again with that plan to move them. The roll-over then shows as decided for everyone. A sprint can be closed from its end day on; while it is still running (its end date is after today) pass end_today: true, which moves its end date to today first. An earlier sprint that has already ended is named by `sprint`. A token project gets token totals instead of points.")]
     public async Task<CallToolResult> EndSprint(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("current (the sprint running today) or a sprint name. Defaults to current.")] string? sprint = null,
@@ -162,21 +186,34 @@ internal sealed class SprintTools(
         var url = McpOpenUrls.Sprints((await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer, resolved.Key);
         var targetName = destination == "backlog" || rollover.NextSprint is null ? "backlog" : rollover.NextSprint.Name;
         var current = rollover.Items.Select(i => (Item: i, Target: destination == "backlog" ? null : i.DefaultTargetSprintId)).ToList();
-        var lines = current.Select(m => new SprintItemLine(m.Item.Key, m.Item.Title, m.Item.Type.ToString().ToLowerInvariant(), m.Item.Points, targetName)).ToList();
+        // Read before anything moves, so the sprint's total is what it held when it closed.
+        var sprintTokens = await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens
+            ? McpTokenTotal.From((await metrics.GetSprintAsync(sprintId, cancellationToken)).Tokens)
+            : null;
+        var inTokens = sprintTokens is not null;
+        var itemsTokens = inTokens ? McpTokenTotal.From(TokenTotals.Total(current.Select(m => m.Item.Tokens!))) : null;
+        var lines = current.Select(m => new SprintItemLine(
+            m.Item.Key, m.Item.Title, m.Item.Type.ToString().ToLowerInvariant(), inTokens ? null : m.Item.Points, targetName, McpEstimate.From(m.Item.Tokens))).ToList();
         var movedPoints = current.Sum(m => m.Item.Points ?? 0m);
+        var moved = itemsTokens is null ? $"{movedPoints} points" : itemsTokens.Describe("tokens");
 
         if (sealedPlan is not null)
         {
             await CheckUnchangedAsync(sealedPlan.Moves, [.. current.Select(m => (m.Item.WorkItemId, m.Target))], cancellationToken);
             await sprintStore.RolloverAsync(sprintId, new RolloverRequest([.. current.Select(m => new RolloverMove(m.Item.WorkItemId, m.Target))], movesEndDate), cancellationToken);
-            var done = new EndSprintResult(resolved.Key, url, head.Name, true, lines, movedPoints, [], null, null);
-            return SprintReply.Of(done, $"{head.Name} is closed: {lines.Count} items ({movedPoints} points) moved to {targetName}.");
+            var done = new EndSprintResult(
+                resolved.Key, url, head.Name, true, lines, inTokens ? null : movedPoints, inTokens ? [TokenWords.NoCapacity] : [], null, null, itemsTokens, sprintTokens);
+            return SprintReply.Of(done, $"{head.Name} is closed: {lines.Count} items ({moved}) moved to {targetName}.");
         }
 
         var warnings = new List<string>();
+        if (inTokens)
+        {
+            warnings.Add(TokenWords.NoCapacity);
+        }
         if (movesEndDate)
         {
-            warnings.Add($"{head.Name}'s end date will move from {head.EndDate:yyyy-MM-dd} to today, which shortens its burndown.");
+            warnings.Add($"{head.Name}'s end date will move from {head.EndDate:yyyy-MM-dd} to today{(inTokens ? string.Empty : ", which shortens its burndown")}.");
         }
         if (destination != "backlog" && rollover.NextSprint is null && lines.Count > 0)
         {
@@ -193,9 +230,10 @@ internal sealed class SprintTools(
             moves.Add(new EndSprintMove(item.WorkItemId, (await store.GetAsync(item.WorkItemId, cancellationToken)).Revision, target));
         }
         var preview = new EndSprintResult(
-            resolved.Key, url, head.Name, false, lines, movedPoints, warnings,
-            envelope.Seal(EndKind, resolved.Id, new EndSprintPlan(sprintId, destination, endToday, moves)), (int)PlanEnvelope.Lifetime.TotalMinutes);
-        return SprintReply.Of(preview, $"Preview: {lines.Count} unfinished items ({movedPoints} points) of {head.Name} would move to {targetName}. Nothing moved yet; call end_sprint again with the `plan` value from the JSON below to apply it.");
+            resolved.Key, url, head.Name, false, lines, inTokens ? null : movedPoints, warnings,
+            envelope.Seal(EndKind, resolved.Id, new EndSprintPlan(sprintId, destination, endToday, moves)), (int)PlanEnvelope.Lifetime.TotalMinutes,
+            itemsTokens, sprintTokens);
+        return SprintReply.Of(preview, $"Preview: {lines.Count} unfinished items ({moved}) of {head.Name} would move to {targetName}. Nothing moved yet; call end_sprint again with the `plan` value from the JSON below to apply it.");
     }
 
     [McpServerTool(Name = "create_sprint"), McpScope(McpScopes.Plan)]
@@ -229,7 +267,7 @@ internal sealed class SprintTools(
         return SprintReply.Of(result, $"Created {created.Name}: {result.StartDate} to {result.EndDate} ({result.LengthDays} days).");
     }
 
-    private async Task<CallToolResult> ApplyPlanAsync(ResolvedProject project, PlanSprintPlan plan, CancellationToken cancellationToken)
+    private async Task<CallToolResult> ApplyPlanAsync(ResolvedProject project, PlanSprintPlan plan, bool inTokens, string[] keys, CancellationToken cancellationToken)
     {
         var head = await heads.HeadAsync(plan.SprintId, cancellationToken);
         if (head.EndDate < SprintLabels.Today(clock))
@@ -246,6 +284,10 @@ internal sealed class SprintTools(
             }
             snapshots.Add(snapshot);
         }
+        if (keys.Length > 0 && !Wanted(keys).SetEquals(snapshots.Select(s => s.Key)))
+        {
+            throw ApiException.Validation("`keys` differ from what the plan holds, so nothing was moved. Leave `keys` out to apply the plan, or preview again without `plan`.", "keys");
+        }
 
         var changes = new WorkItemChanges { Sprint = new FieldSet<Guid?>(plan.SprintId) };
         var outcome = await store.PatchManyAsync([.. snapshots.Select(s => (s.Id, new WorkItemPatch(s.Revision, changes)))], WriteOptions.User with { Bulk = true }, cancellationToken);
@@ -254,12 +296,57 @@ internal sealed class SprintTools(
             throw ApiException.Conflict($"{string.Join(", ", stale.Select(c => c.Current.Key))} changed since the preview, so nothing was moved. Preview again, then apply the new plan.");
         }
 
-        var lines = snapshots.Select(s => new SprintItemLine(s.Key, s.Title, s.Type.ToString().ToLowerInvariant(), s.Points)).ToList();
+        var shown = inTokens ? await estimates.ForAsync(project.Id, [.. snapshots.Select(s => s.Id)], cancellationToken) : null;
+        var itemsTokens = shown is null ? null : McpTokenTotal.From(TokenTotals.Total(snapshots.Select(s => shown[s.Id])));
+        var lines = snapshots.Select(s => new SprintItemLine(
+            s.Key, s.Title, s.Type.ToString().ToLowerInvariant(), inTokens ? null : s.Points, Estimate: McpEstimate.From(shown?[s.Id]))).ToList();
         var points = snapshots.Sum(s => s.Points ?? 0m);
         var result = new PlanSprintResult(
             project.Key, McpOpenUrls.SprintBacklog((await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer, project.Key, plan.SprintId), head.Name,
-            true, null, null, 0m, lines, points, [], [], false, null, null);
-        return SprintReply.Of(result, $"Moved {lines.Count} items ({points} points) into {head.Name}.");
+            true, null, null, inTokens ? null : 0m, lines, inTokens ? null : points, [], inTokens ? [TokenWords.NoCapacity] : [], false, null, null,
+            ItemsTokens: itemsTokens);
+        var moved = itemsTokens is null ? $"{points} points" : itemsTokens.Describe("tokens");
+        return SprintReply.Of(result, $"Moved {lines.Count} items ({moved}) into {head.Name}.");
+    }
+
+    private static HashSet<string> Wanted(string[] keys) => keys.Select(k => k.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    // A token project's sprint has no room to fill: the caller names what goes in.
+    private async Task<CallToolResult> PlanInTokensAsync(
+        ResolvedProject project, Guid sprintId, string sprintName, string url, IReadOnlyList<StackRowDto> candidates, string[] keys, CancellationToken cancellationToken)
+    {
+        var wanted = Wanted(keys);
+        if (wanted.Count > SprintFill.MaxItems)
+        {
+            throw ApiException.Validation($"Give at most {SprintFill.MaxItems} keys at a time.", "keys");
+        }
+        var selected = candidates.Where(r => wanted.Contains(r.Key)).ToList();
+        var unknown = wanted.Except(selected.Select(r => r.Key), StringComparer.OrdinalIgnoreCase).ToList();
+        if (unknown.Count > 0)
+        {
+            throw ApiException.Validation($"Not an unplanned, open story, bug or action item of {project.Key}: {string.Join(", ", unknown)}.", "keys");
+        }
+
+        var next = candidates.Where(r => !wanted.Contains(r.Key)).Take(wanted.Count == 0 ? NextShown * 2 : NextShown).ToList();
+        var already = McpTokenTotal.From((await metrics.GetSprintAsync(sprintId, cancellationToken)).Tokens);
+        var shown = await estimates.ForAsync(project.Id, [.. selected.Concat(next).Select(r => r.Id)], cancellationToken);
+        SprintItemLine TokenLine(StackRowDto row) => Line(row) with { Points = null, Estimate = McpEstimate.From(shown?[row.Id]) };
+        var warnings = new List<string> { TokenWords.NoCapacity };
+        var items = selected.Select(TokenLine).ToList();
+        var unestimated = items.Where(i => i.Estimate is { Tokens: null }).Select(i => i.Key).ToList();
+        if (unestimated.Count > 0)
+        {
+            warnings.Add($"Not estimated: {string.Join(", ", unestimated)}.");
+        }
+
+        var total = selected.Count == 0 || shown is null ? null : McpTokenTotal.From(TokenTotals.Total(selected.Select(r => shown[r.Id])));
+        var seal = selected.Count == 0 ? null : envelope.Seal(PlanKind, project.Id, new PlanSprintPlan(sprintId, [.. selected.Select(r => new PlanItem(r.Id, r.Revision))]));
+        var result = new PlanSprintResult(
+            project.Key, url, sprintName, false, null, null, null, items, null, [.. next.Select(TokenLine)], warnings,
+            false, seal, seal is null ? null : (int)PlanEnvelope.Lifetime.TotalMinutes, already, total);
+        return SprintReply.Of(result, total is null
+            ? $"The top of the stack is listed for {sprintName}: call plan_sprint again with the `keys` to move in."
+            : $"Preview: {items.Count} items ({total.Describe("tokens")}) into {sprintName}. Nothing moved yet; call plan_sprint again with the `plan` value from the JSON below to apply it.");
     }
 
     // The unfinished items, their destinations and their revisions must be exactly what the preview saw.

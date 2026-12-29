@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import type { NewItemKind } from '../../../routes';
 import { useNewItemFromLink } from '../useNewItemFromLink';
 import { FilterButton } from '../filter/FilterButton';
@@ -7,7 +8,7 @@ import { FilterPanel } from '../filter/FilterPanel';
 import { NewFeatureDialog } from '../newFeature/NewFeatureDialog';
 import { backlogTestIds as ids } from '../testIds';
 import { BacklogToolbar } from '../toolbar/BacklogToolbar';
-import type { LevelBacklogLevel, LevelColumnId } from './levelColumns';
+import { columnsIn, type LevelBacklogLevel, type LevelColumnId } from './levelColumns';
 import { LevelTable } from './LevelTable';
 import { LevelTree } from './LevelTree';
 import { BacklogSearchBox } from '../search/BacklogSearchBox';
@@ -41,6 +42,7 @@ export function LevelBacklog({
     else state.setAdding(true);
   });
   const { backlog, view, refused, criteria, lists } = state;
+  const specs = columnsIn(state.specs, useEstimateUnit(project.id));
   const columns = state.specs.filter((c) => !view.hidden.includes(c.id)).map((c) => c.id);
   const { touch } = useTouchShell();
   const search = useBacklogSearch();
@@ -51,7 +53,7 @@ export function LevelBacklog({
     searched,
     columns,
   );
-  const sortColumn = state.specs.find((c) => c.id === sort.sort?.column);
+  const sortColumn = specs.find((c) => c.id === sort.sort?.column);
 
   if ((backlog.isError && refused === null) || view.failed) {
     return (
@@ -100,7 +102,7 @@ export function LevelBacklog({
             narrowed: state.filtering || search.active,
             whole: state.unfilteredCount,
           })}
-          columns={{ options: state.specs, hidden: view.hidden, onChange: view.setHidden }}
+          columns={{ options: specs, hidden: view.hidden, onChange: view.setHidden }}
           filter={() => (
             <FilterButton
               criteria={criteria}
@@ -130,7 +132,7 @@ export function LevelBacklog({
           <LevelTree
             rows={searched}
             columns={columns as LevelColumnId[]}
-            specs={state.specs}
+            specs={specs}
             projectKey={project.key}
             filtered={state.filtering || search.active}
           />
@@ -138,7 +140,7 @@ export function LevelBacklog({
           <LevelTable
             rows={sort.rows}
             columns={columns as LevelColumnId[]}
-            specs={state.specs}
+            specs={specs}
             level={level}
             projectId={project.id}
             projectKey={project.key}

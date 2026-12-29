@@ -1,9 +1,31 @@
 import { useDroppable } from '@dnd-kit/core';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
+import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { StateDot } from '../../../components/StateDot';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { backlogTestIds as ids } from '../testIds';
 import { rollupText } from './treeRows';
+
+// What a group says on its right: its roll-up, and in a token project its estimate as the rows draw theirs.
+export function GroupRollup({
+  row,
+  includeCompleted,
+}: {
+  row: BacklogRowDto;
+  includeCompleted: boolean;
+}) {
+  return (
+    <>
+      {rollupText(row, includeCompleted)}
+      {row.tokens != null ? (
+        <>
+          {' · '}
+          <EstimateMark tokens={row.tokens} type={row.type?.id ?? 'feature'} />
+        </>
+      ) : null}
+    </>
+  );
+}
 
 // An Epic, a Feature or the No parent group: a caret to fold it, what it is and its roll-up. A story dropped on it takes it as parent (No parent clears it).
 export function TreeGroupRow({
@@ -61,7 +83,7 @@ export function TreeGroupRow({
             data-warn={row.sumWarn}
             className={`text-[length:var(--text-xs)] ${row.sumWarn ? 'text-caution' : 'text-ink-muted'}`}
           >
-            {rollupText(row, includeCompleted)}
+            <GroupRollup row={row} includeCompleted={includeCompleted} />
           </span>
         </div>
       </td>

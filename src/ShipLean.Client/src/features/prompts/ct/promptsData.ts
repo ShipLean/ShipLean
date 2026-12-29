@@ -10,8 +10,8 @@ export const adminPage = page as PromptsPageDto;
 export const memberPage: PromptsPageDto = { ...adminPage, canEdit: false };
 
 /** The pinned project (Storefront), as its admin and as a member sees it. */
-export const adminProject: ProjectDto = { ...project, role: 'admin' };
-export const memberProject: ProjectDto = { ...project, role: 'member' };
+export const adminProject: ProjectDto = { ...project, role: 'admin', estimateUnit: 'points' };
+export const memberProject: ProjectDto = { ...project, role: 'member', estimateUnit: 'points' };
 
 export const PROMPTS_URL = '**/api/projects/*/prompts';
 export const PROMPTS_OPENED_URL = '**/api/projects/*/usage/prompts-opened';

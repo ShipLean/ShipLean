@@ -18,7 +18,7 @@ test('RailAgentRuns_WithRuns_ShouldLinkEachRunToItsRunPage', async ({ mount, pag
   await expect(rows).toHaveCount(agentRunsSection.rows.length);
   // The traced run: its agent, errors, when, how long and tokens.
   await expect(rows.first()).toContainText('Claude Code · 4 errors');
-  await expect(rows.first()).toContainText('2 days ago · 1 m · 8.5k tokens');
+  await expect(rows.first()).toContainText('2 days ago · 1 m · 8.47k tokens');
   await expect(rows.first().getByRole('link')).toHaveAttribute(
     'href',
     '/p/SHIP/items/SHIP-1/runs/sess-cc-1',

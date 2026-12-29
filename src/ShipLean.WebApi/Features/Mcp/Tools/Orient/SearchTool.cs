@@ -11,6 +11,7 @@ using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Search;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Resolve;
 using ShipLean.WebApi.Features.Mcp.Tools.Capture;
@@ -27,7 +28,8 @@ internal sealed class SearchTool(
     ItemResolver items,
     OrientReads reads,
     IAgentAddresses addresses,
-    ISearchRanker ranker)
+    ISearchRanker ranker,
+    ITokenEstimates estimates)
 {
     private const int DefaultWordsLimit = 10;
 
@@ -121,11 +123,23 @@ internal sealed class SearchTool(
                 Criteria: criteria),
             cancellationToken);
 
+        // One read per project in the result; a points project answers null.
+        var tokens = new Dictionary<Guid, TokenEstimateDto>();
+        foreach (var inProject in results.Items.GroupBy(i => i.ProjectId))
+        {
+            var read = await estimates.ForAsync(inProject.Key, [.. inProject.Select(i => i.WorkItemId)], cancellationToken);
+            foreach (var (itemId, estimate) in read ?? new Dictionary<Guid, TokenEstimateDto>())
+            {
+                tokens.Add(itemId, estimate);
+            }
+        }
+
         var matches = new List<SearchResult.Match>();
         matches.AddRange(results.Items.Select(i => new SearchResult.Match(
             "item", i.Title, i.ProjectKey, McpOpenUrls.WorkItem(issuer, i.ProjectKey, i.Key),
-            i.Key, i.Type.ToString(), i.State, i.ParentPath.LastOrDefault(), i.Assignee, i.Sprint, i.Points, i.Tags,
-            MatchedIn: i.MatchedIn.ToString().ToLowerInvariant(), Snippet: i.Snippet, Attachment: i.Attachment)));
+            i.Key, i.Type.ToString(), i.State, i.ParentPath.LastOrDefault(), i.Assignee, i.Sprint, tokens.ContainsKey(i.WorkItemId) ? null : i.Points, i.Tags,
+            MatchedIn: i.MatchedIn.ToString().ToLowerInvariant(), Snippet: i.Snippet, Attachment: i.Attachment,
+            Estimate: McpEstimate.From(tokens.GetValueOrDefault(i.WorkItemId)))));
         matches.AddRange(results.Sprints.Select(s => new SearchResult.Match(
             "sprint", string.IsNullOrWhiteSpace(s.Goal) ? s.Name : $"{s.Name}: {s.Goal}", s.ProjectKey, McpOpenUrls.Taskboard(issuer, s.ProjectKey, s.Id),
             Goal: s.Goal, Dates: $"{s.StartDate:yyyy-MM-dd} to {s.EndDate:yyyy-MM-dd}")));
@@ -161,13 +175,15 @@ internal sealed class SearchTool(
 
         var page = await reads.SearchAsync(filter, cancellationToken);
         var shown = page.Hits.Take(limit).ToList();
+        var sums = await estimates.ForAsync(resolved.Id, [.. shown.Select(h => h.Id)], cancellationToken);
         var result = new SearchResult(
             resolved.Key,
             McpOpenUrls.Backlog(issuer, resolved.Key, "stories"),
             false,
             [.. shown.Select(h => new SearchResult.Match(
                 "item", h.Title, resolved.Key, McpOpenUrls.WorkItem(issuer, resolved.Key, h.Key),
-                h.Key, Enum.Parse<WorkItemTypeId>(h.Type, true).ToString(), h.State, h.Parent, h.Assignee, h.Sprint, h.Points, h.Tags, Attachment: h.AttachmentFile))],
+                h.Key, Enum.Parse<WorkItemTypeId>(h.Type, true).ToString(), h.State, h.Parent, h.Assignee, h.Sprint, sums is null ? h.Points : null, h.Tags, Attachment: h.AttachmentFile,
+                Estimate: McpEstimate.From(sums?[h.Id])))],
             page.More || page.Hits.Count > shown.Count);
         return OrientReply.Of(result, $"{result.Matches.Count} match{(result.Matches.Count == 1 ? string.Empty : "es")} in {resolved.Key}{(result.More ? ", more beyond these" : string.Empty)}.");
     }

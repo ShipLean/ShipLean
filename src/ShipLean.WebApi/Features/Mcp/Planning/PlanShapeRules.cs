@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using ShipLean.Application.Markdown;
 using ShipLean.Application.Plans;
 using ShipLean.Application.WorkItems;
+using ShipLean.Core;
 using ShipLean.WebApi.Features.Mcp.Tools.Planning;
 
 namespace ShipLean.WebApi.Features.Mcp.Planning;
@@ -178,22 +180,47 @@ public sealed partial class PlanShapeRules : IPlanShapeRules
         {
             findings.Add(Error($"{path}.points", $"Points run from 0 to {MaxPoints:N2}."));
         }
-        switch (task.ContextK)
+        CheckSizeOfTask(task, path, findings);
+    }
+
+    // A task's size, sent as context_k, as estimate or as both. A finding names the field the size came from.
+    private static void CheckSizeOfTask(CapturePlanTask task, string path, List<PlanFinding> findings)
+    {
+        if (!TokenFormat.TryParse(task.Estimate, out var estimate))
+        {
+            findings.Add(Error($"{path}.estimate", $"\"{Shorten(task.Estimate!)}\" is not a number of tokens. Send one such as 60k or 1.5m."));
+            return;
+        }
+        if (estimate is not null && task.ContextK is not null && estimate != task.ContextK * 1000L)
+        {
+            findings.Add(Error($"{path}.estimate", "estimate and context_k are different sizes; send one."));
+            return;
+        }
+
+        var field = task.ContextK is null && estimate is not null ? $"{path}.estimate" : $"{path}.context_k";
+        var size = task.SizeTokens();
+        var limit = size > ContextErrorOverK * 1000L ? ContextErrorOverK * 1000L : ContextWarningOverK * 1000L;
+        var written = task.ContextK is { } contextK ? $"{contextK}k" : Written(size ?? 0, limit);
+        switch (size)
         {
             case null:
-                findings.Add(Error($"{path}.context_k", "A task needs the context it should fit in, in thousands of tokens."));
+                findings.Add(Error(field, "A task needs the context it should fit in, in thousands of tokens."));
                 break;
-            case < 1:
-                findings.Add(Error($"{path}.context_k", "A task's context is at least 1k."));
+            case < 1000:
+                findings.Add(Error(field, "A task's context is at least 1k."));
                 break;
-            case > ContextErrorOverK:
-                findings.Add(Error($"{path}.context_k", $"{task.ContextK}k is over {ContextErrorOverK}k; split the task."));
+            case > ContextErrorOverK * 1000L:
+                findings.Add(Error(field, $"{written} is over {ContextErrorOverK}k; split the task."));
                 break;
-            case > ContextWarningOverK:
-                findings.Add(new PlanFinding(PlanFindingSeverity.Warning, $"{path}.context_k", $"{task.ContextK}k is over {ContextWarningOverK}k; consider splitting the task."));
+            case > ContextWarningOverK * 1000L:
+                findings.Add(new PlanFinding(PlanFindingSeverity.Warning, field, $"{written} is over {ContextWarningOverK}k; consider splitting the task."));
                 break;
         }
     }
+
+    // A size compared with another one. When both round to the same label ("100k is over 100k"), the size is written in full.
+    public static string Written(long size, long comparedWith)
+        => TokenFormat.Format(size) is var label && label == TokenFormat.Format(comparedWith) ? size.ToString("N0", CultureInfo.InvariantCulture) : label;
 
     // A wave without lanes is one story; lane names are unique within a wave.
     private static void CheckWaves(IReadOnlyList<CapturePlanStory> stories, List<PlanFinding> findings)

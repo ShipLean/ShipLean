@@ -12,7 +12,7 @@ import { retrosTestIds as ids } from '../../../../testIds';
 // Regenerate the shots with scripts/update-page-shots.sh src/features/retros/sprint/views/byWorkItem/ct/ByWorkItem.phone.spec.tsx.
 
 const THEMES = ['light', 'dark'] as const;
-const project: ProjectDto = { ...projectFixture, role: 'member' };
+const project: ProjectDto = { ...projectFixture, role: 'member', estimateUnit: 'points' };
 // Sprint 24 from the pinned list, under the id the mounted route names.
 const sprint: SprintDto = { ...(sprintsFixture[1] as SprintDto), id: 'sprint-24' };
 const mountOptions = { hooksConfig: { route: '/p/SHIP/sprints/sprint-24/retro?view=item' } };

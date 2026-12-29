@@ -1,5 +1,6 @@
 using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Contracts.Views;
 
@@ -22,4 +23,5 @@ public sealed record BoardViewDto(
     IReadOnlyList<CardFieldSettingJson> CardFields,
     CardAnnotationsJson Annotations,
     IReadOnlyList<BoardTagDto> Tags,
-    int UntaggedCount);
+    int UntaggedCount,
+    TokenTotalDto? Tokens = null);

@@ -66,19 +66,26 @@ export function PlanningScreen({
   const { touch } = useTouchShell();
   const [overriding, setOverriding] = useState(false);
   const createSprint = useCreateNextSprint(project.id);
+  // A token project has no capacity, velocity or forecast: a Forecast left on shows nothing.
+  const tokens = view.sections.some((section) => section.tokens != null);
+  const showForecast = forecast && !tokens;
   const planned = view.velocity === null ? null : (view.velocity.override ?? view.velocity.average);
   const moreActions: SheetAction[] = [
     // A switch: tapping it keeps the sheet open (K1 toggle).
-    {
-      id: 'forecast',
-      label: 'Forecast',
-      icon: forecastIcon,
-      hint: 'Marks where each backlog item is likely to land',
-      group: '',
-      toggle: { on: forecast },
-      onSelect: () => onForecastChange(!forecast),
-    },
-    ...(forecast && planned !== null
+    ...(tokens
+      ? []
+      : [
+          {
+            id: 'forecast',
+            label: 'Forecast',
+            icon: forecastIcon,
+            hint: 'Marks where each backlog item is likely to land',
+            group: '',
+            toggle: { on: forecast },
+            onSelect: () => onForecastChange(!forecast),
+          } satisfies SheetAction,
+        ]),
+    ...(showForecast && planned !== null
       ? [
           {
             id: 'override-velocity',
@@ -151,7 +158,9 @@ export function PlanningScreen({
                         : () => (
                             <>
                               <AddManyButton />
-                              <ForecastToggle checked={forecast} onChange={onForecastChange} />
+                              {tokens ? null : (
+                                <ForecastToggle checked={forecast} onChange={onForecastChange} />
+                              )}
                             </>
                           )
                     }
@@ -178,8 +187,8 @@ export function PlanningScreen({
                 <PlanningTouch
                   sections={sections}
                   velocity={view.velocity}
-                  forecast={forecast}
-                  marks={forecast ? forecastMarks(view.forecast) : NO_MARKS}
+                  forecast={showForecast}
+                  marks={showForecast ? forecastMarks(view.forecast) : NO_MARKS}
                   projectId={project.id}
                   projectKey={project.key}
                   adding={adding}
@@ -206,8 +215,8 @@ export function PlanningScreen({
                     <PlanningSections
                       sections={sections}
                       velocity={view.velocity}
-                      forecast={forecast}
-                      marks={forecast ? forecastMarks(view.forecast) : NO_MARKS}
+                      forecast={showForecast}
+                      marks={showForecast ? forecastMarks(view.forecast) : NO_MARKS}
                       projectId={project.id}
                       projectKey={project.key}
                       adding={adding}
@@ -228,7 +237,7 @@ export function PlanningScreen({
                   )}
                 </PlanningDnd>
               )}
-              {touch && view.velocity !== null ? (
+              {touch && !tokens && view.velocity !== null ? (
                 <TouchVelocitySheet
                   open={overriding}
                   onClose={() => setOverriding(false)}

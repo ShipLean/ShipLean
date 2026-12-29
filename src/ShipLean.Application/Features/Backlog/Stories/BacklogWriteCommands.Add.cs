@@ -19,8 +19,8 @@ public sealed partial class BacklogWriteCommands
         }
 
         var items = request.Items.Select(i => new WorkItemBlockCreate.Item(
-            Create(projectId, i.Type, i.Title, i.ParentId, request.SprintId, i.Points, i.Description),
-            [.. i.Tasks.Select(t => Create(projectId, WorkItemTypeId.Task, t.Title, null, request.SprintId, t.Points, null))])).ToList();
+            Create(projectId, i.Type, i.Title, i.ParentId, request.SprintId, i.Points, i.EstimateTokens, i.Description),
+            [.. i.Tasks.Select(t => Create(projectId, WorkItemTypeId.Task, t.Title, null, request.SprintId, t.Points, t.EstimateTokens, null))])).ToList();
         var placement = request.Placement is { } p ? new BatchPlacement(p.Slot, p.BeforeItemId) : null;
         var created = await blocks.CreateBlockAsync(new WorkItemBlockCreate(projectId, placement, items), WriteOptions.User, cancellationToken);
         return new BacklogAddResult(created);
@@ -44,9 +44,9 @@ public sealed partial class BacklogWriteCommands
         }
     }
 
-    private static WorkItemCreate Create(Guid projectId, WorkItemTypeId type, string title, Guid? parentId, Guid? sprintId, decimal? points, string? description)
+    private static WorkItemCreate Create(Guid projectId, WorkItemTypeId type, string title, Guid? parentId, Guid? sprintId, decimal? points, long? estimateTokens, string? description)
     {
-        if (points is null && description is null)
+        if (points is null && estimateTokens is null && description is null)
         {
             return new WorkItemCreate(projectId, type, title.Trim(), parentId, sprintId, null);
         }
@@ -54,6 +54,7 @@ public sealed partial class BacklogWriteCommands
         var changes = new WorkItemChanges
         {
             Points = points is { } p ? new FieldSet<decimal?>(p) : null,
+            EstimateTokens = estimateTokens is { } e ? new FieldSet<long?>(e) : null,
             Description = description is { } d ? new FieldSet<string>(d) : null,
         };
         return new WorkItemCreate(projectId, type, title.Trim(), parentId, sprintId, changes);

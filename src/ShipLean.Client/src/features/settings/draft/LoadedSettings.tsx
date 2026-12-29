@@ -12,6 +12,7 @@ import { MembersTab } from './MembersTab';
 import { ReadOnlyBanner } from './ReadOnlyBanner';
 import { SettingsHeader } from './SettingsHeader';
 import { SprintsTab } from './SprintsTab';
+import { SwitchUnitDialog } from './SwitchUnitDialog';
 import { TabList } from './TabList';
 import { SettingsIndex } from './touch/SettingsIndex';
 import { SettingsSaveBar } from './touch/SettingsSaveBar';
@@ -62,8 +63,25 @@ export function LoadedSettings({
       : {},
   );
   const readOnly = project.role !== 'admin';
-  const { draft, setDraft, changes, errors, stale, saving, saveError, save, discard } =
+  const { draft, setDraft, changes, errors, unitSwitch, stale, saving, saveError, save, discard } =
     useSettingsDraft(project.id, settings);
+  const [asking, setAsking] = useState(false);
+  // A teammate's same switch takes the question away; it must not come back when another unit is picked.
+  if (asking && unitSwitch === undefined) setAsking(false);
+  const main = useRef<HTMLElement>(null);
+  // Where the focus was when Save was pressed. Noted then: the browser drops it as soon as the field is disabled.
+  const pressedIn = useRef<Element>(null);
+  // Saving disables the button that was pressed and the fields: focus goes to the page, not the body, and back to where
+  // it was when the save ends, unless the person has moved it since.
+  useEffect(() => {
+    if (!saving) return undefined;
+    const page = main.current;
+    page?.focus();
+    return () => {
+      if (document.activeElement === page && pressedIn.current instanceof HTMLElement)
+        pressedIn.current.focus();
+    };
+  }, [saving]);
   const [focusRequest, setFocusRequest] = useState<FocusRequest>();
   const focused = useRef(focusRequest);
 
@@ -80,7 +98,8 @@ export function LoadedSettings({
       void navigate(routePath('projectSettings', { key: project.key, tab: target }));
   };
 
-  const submit = async () => {
+  const commit = async () => {
+    pressedIn.current = document.activeElement;
     const result = await save();
     const first = result.ok ? undefined : result.errors[0];
     if (first === undefined) return;
@@ -88,12 +107,19 @@ export function LoadedSettings({
     setFocusRequest({ tab: first.tab, field: first.field, type: first.type });
   };
 
+  // Another estimate unit is asked about first; everything else saves at once.
+  const submit = () => {
+    if (saving) return;
+    if (unitSwitch === undefined) void commit();
+    else setAsking(true);
+  };
+
   useEffect(() => {
     if (readOnly) return;
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === 's') {
         event.preventDefault();
-        if (changes.length > 0 && !saving) void submit();
+        if (changes.length > 0) submit();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -118,7 +144,7 @@ export function LoadedSettings({
           readOnly={readOnly}
           saving={saving}
           errorCount={errors.length}
-          onSave={() => void submit()}
+          onSave={submit}
           onDiscard={discard}
         />
       )}
@@ -126,7 +152,14 @@ export function LoadedSettings({
         {touch || tab === undefined ? null : (
           <TabList projectKey={project.key} active={tab} dirty={dirty} errored={errored} />
         )}
-        <main className="min-h-0 overflow-auto p-4 touch:overflow-visible touch:p-0">
+        <main
+          ref={main}
+          tabIndex={-1}
+          className="min-h-0 overflow-auto p-4 focus:outline-none touch:overflow-visible touch:p-0"
+        >
+          <span role="status" className="sr-only">
+            {saving ? 'Saving…' : ''}
+          </span>
           {readOnly ? <ReadOnlyBanner projectName={project.name} admins={admins} /> : null}
           {saveError === undefined ? null : (
             <div
@@ -152,22 +185,30 @@ export function LoadedSettings({
               memberCount={draft.members.length}
               dirty={dirty}
               errored={errored}
+              estimateUnit={settings.sprints.estimateUnit ?? 'points'}
             />
           )}
-          {tab === 'general' && (
-            <GeneralTab
-              project={project}
-              agentConnections={settings.general.agentConnections}
-              {...tabProps}
-            />
-          )}
-          {tab === 'members' && <MembersTab {...tabProps} changedMembers={changedMembers} />}
-          {tab === 'sprints' && <SprintsTab project={project} {...tabProps} />}
-          {tab === 'rituals' && (
-            <RitualsSettings project={project} saved={settings.general} {...tabProps} />
-          )}
+          {/* A save takes seconds and replaces the draft, so nothing in it can be edited meanwhile. */}
+          <fieldset disabled={saving} className="contents">
+            {tab === 'general' && (
+              <GeneralTab
+                project={project}
+                agentConnections={settings.general.agentConnections}
+                {...tabProps}
+              />
+            )}
+            {tab === 'members' && <MembersTab {...tabProps} changedMembers={changedMembers} />}
+            {tab === 'sprints' && (
+              <SprintsTab project={project} saved={settings.sprints} {...tabProps} />
+            )}
+            {tab === 'rituals' && (
+              <RitualsSettings project={project} saved={settings.general} {...tabProps} />
+            )}
+            <SettingsDraftContext.Provider value={{ settings, focus: focusRequest, ...tabProps }}>
+              {tab === 'states' && states}
+            </SettingsDraftContext.Provider>
+          </fieldset>
           <SettingsDraftContext.Provider value={{ settings, focus: focusRequest, ...tabProps }}>
-            {tab === 'states' && states}
             {tab === 'integrations' && integrations}
             {tab === 'demos' && demos}
             {tab === 'inspection' && inspection}
@@ -178,10 +219,21 @@ export function LoadedSettings({
               changes={changes}
               saving={saving}
               onJump={(change) => jumpTo(change.tab)}
-              onSave={() => void submit()}
+              onSave={submit}
               onDiscard={discard}
             />
           )}
+          {asking && unitSwitch !== undefined ? (
+            <SwitchUnitDialog
+              projectId={project.id}
+              to={unitSwitch}
+              onCancel={() => setAsking(false)}
+              onConfirm={() => {
+                setAsking(false);
+                void commit();
+              }}
+            />
+          ) : null}
         </main>
       </div>
     </div>

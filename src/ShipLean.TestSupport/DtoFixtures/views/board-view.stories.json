@@ -261,6 +261,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -281,7 +282,8 @@
           "olderCount": 0,
           "olderCursor": null
         }
-      ]
+      ],
+      "tokens": null
     },
     {
       "id": "lane-default",
@@ -355,6 +357,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             },
             {
@@ -401,6 +404,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             },
             {
@@ -452,6 +456,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -519,6 +524,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             },
             {
@@ -565,6 +571,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -624,6 +631,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -697,6 +705,7 @@
               ],
               "revision": 7,
               "health": null,
+              "tokens": null,
               "stateLock": null
             },
             {
@@ -766,6 +775,7 @@
               ],
               "revision": 4,
               "health": null,
+              "tokens": null,
               "stateLock": {
                 "agentName": "Claude",
                 "phase": "working",
@@ -847,6 +857,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             },
             {
@@ -912,6 +923,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             },
             {
@@ -977,6 +989,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -1045,6 +1058,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             },
             {
@@ -1110,6 +1124,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             },
             {
@@ -1167,6 +1182,7 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             },
             {
@@ -1219,13 +1235,15 @@
               ],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
           "olderCount": 1,
           "olderCursor": "done-00000005-0000-4000-8001-000000000126"
         }
-      ]
+      ],
+      "tokens": null
     }
   ],
   "styleRules": [
@@ -1328,5 +1346,6 @@
       "count": 1
     }
   ],
-  "untaggedCount": 5
+  "untaggedCount": 5,
+  "tokens": null
 }

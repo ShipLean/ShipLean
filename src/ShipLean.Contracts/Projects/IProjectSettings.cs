@@ -9,6 +9,9 @@ public interface IProjectSettings
     // Throws ApiException.NotFound (unknown project).
     Task<ProjectSettingsDto> GetAsync(Guid projectId, CancellationToken cancellationToken = default);
 
+    // What switching to tokens would act on: the items whose ctx: tag becomes their estimate, and those whose points are hidden.
+    Task<EstimateSwitchDto> EstimateSwitchAsync(Guid projectId, CancellationToken cancellationToken = default);
+
     // Throws what SaveAsync would throw for the same change, and writes nothing. A conflict with a write that lands in between is only found by the save.
     Task CheckAsync(Guid projectId, ProjectSettingsChange change, CancellationToken cancellationToken = default);
 

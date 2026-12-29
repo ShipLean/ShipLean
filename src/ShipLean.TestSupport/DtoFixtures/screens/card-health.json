@@ -39,5 +39,6 @@
   "extraFields": [],
   "revision": 1,
   "health": "onTrack",
+  "tokens": null,
   "stateLock": null
 }

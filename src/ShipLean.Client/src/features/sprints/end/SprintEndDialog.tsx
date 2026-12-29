@@ -3,7 +3,7 @@ import { Dialog } from '../../../components/Dialog';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { sprintsTestIds as ids } from '../testIds';
 import { EndsEarlyNote } from './EndsEarlyNote';
-import { NextSprintCallout } from './NextSprintCallout';
+import { NextSprintCallout, TokenNextSprintCallout } from './NextSprintCallout';
 import {
   destinationOf,
   nextSprintFigures,
@@ -42,7 +42,8 @@ export function SprintEndDialog({
   error,
 }: SprintEndDialogProps) {
   const { sprint, items, nextSprint } = rollover;
-  const points = items.reduce((sum, item) => sum + (item.points ?? 0), 0);
+  // A token project sends each item its estimate, and adds nothing up here.
+  const inTokens = items.some((item) => item.tokens != null);
   const choose = (itemId: string, destination: Destination) =>
     onChoices(new Map(choices).set(itemId, destination));
   const everyChoice = (destination: Destination) => onChoices(setAll(items, destination));
@@ -50,7 +51,13 @@ export function SprintEndDialog({
   const destinations = new Set(items.map((item) => destinationOf(item, choices)));
   // The select shows the one destination every item has; mixed choices show a placeholder until one is picked.
   const common = destinations.size === 1 ? [...destinations][0] : '';
-  const unfinished = `${items.length} ${items.length === 1 ? 'item' : 'items'} unfinished (${points} pts)`;
+  const counted = `${items.length} ${items.length === 1 ? 'item' : 'items'} unfinished`;
+  const unfinished = inTokens
+    ? counted
+    : `${counted} (${items.reduce((sum, item) => sum + (item.points ?? 0), 0)} pts)`;
+  // The points sprint's history; a token sprint has no committed or completed figures.
+  const pointMetrics = inTokens ? undefined : metrics;
+  const openTasks = `Open tasks move with their story; closed tasks stay in ${sprint.name}.`;
   return (
     <Dialog
       title={`Close ${sprint.name}`}
@@ -91,10 +98,10 @@ export function SprintEndDialog({
           data-testid={ids.endUnfinished}
           className="m-0 text-[length:var(--text-sm)] text-ink-muted"
         >
-          {`${metrics ? `${metrics.completed} of ${metrics.committed} committed points completed · ` : ''}${unfinished}`}
+          {`${pointMetrics ? `${pointMetrics.completed} of ${pointMetrics.committed} committed points completed · ` : ''}${unfinished}`}
         </p>
       )}
-      {rollover.endsEarly ? <EndsEarlyNote sprintName={sprint.name} /> : null}
+      {rollover.endsEarly ? <EndsEarlyNote sprintName={sprint.name} inTokens={inTokens} /> : null}
       {touch ? (
         <div className="grid gap-1">
           <label
@@ -160,7 +167,9 @@ export function SprintEndDialog({
           {`Leave in ${sprint.name}`}
         </button>
       </div>
-      {nextSprint ? (
+      {nextSprint && rollover.nextSprintTokens != null ? (
+        <TokenNextSprintCallout sprint={nextSprint} tokens={rollover.nextSprintTokens} />
+      ) : nextSprint ? (
         <NextSprintCallout
           sprint={nextSprint}
           figures={nextSprintFigures(
@@ -172,15 +181,19 @@ export function SprintEndDialog({
       ) : null}
       {touch ? (
         <p data-testid={ids.endHistory} className="m-0 text-[length:var(--text-sm)] text-ink-muted">
-          {`${sprint.name} keeps ${metrics ? `${metrics.committed} committed and ${metrics.completed} completed` : 'its committed and completed points'} for velocity. Open tasks move with their story; closed tasks stay in ${sprint.name}.`}
+          {inTokens
+            ? openTasks
+            : `${sprint.name} keeps ${metrics ? `${metrics.committed} committed and ${metrics.completed} completed` : 'its committed and completed points'} for velocity. ${openTasks}`}
         </p>
       ) : (
         <div
           data-testid={ids.endHistory}
           className="rounded-panel border border-edge border-l-[3px] border-l-edge bg-sunken px-3 py-2 text-[length:var(--text-sm)]"
         >
-          <b className="block">History stays as it was</b>
-          {`${sprint.name} keeps ${metrics ? `${metrics.committed} committed / ${metrics.completed} completed` : 'its committed and completed points'} for velocity. Committed is what was in it at 00:00 UTC on its start date; completed is what finished in it and was still finished when it ended. Open tasks move with their story; closed tasks stay in ${sprint.name}.`}
+          {inTokens ? null : <b className="block">History stays as it was</b>}
+          {inTokens
+            ? openTasks
+            : `${sprint.name} keeps ${metrics ? `${metrics.committed} committed / ${metrics.completed} completed` : 'its committed and completed points'} for velocity. Committed is what was in it at 00:00 UTC on its start date; completed is what finished in it and was still finished when it ended. ${openTasks}`}
         </div>
       )}
       <p

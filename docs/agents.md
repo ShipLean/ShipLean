@@ -100,7 +100,7 @@ Rules and gates:
 
 While an automation's agent works on an item, the item's state is locked. Only sessions that an automation started lock it: Start agent, @mentions and design, demo, propose and ritual sessions don't. Stories, bugs, action items and features can be locked, because they are the types that have automations. Tasks and epics can't.
 
-The lock starts in the same write as the move, so when two people move a card at the same moment, the second move is refused. It covers the state only. Removing the item is a state change, so that is refused too. Title, points, assignee, sprint, comments, links and order can still be changed.
+The lock starts in the same write as the move, so when two people move a card at the same moment, the second move is refused. It covers the state only. Removing the item is a state change, so that is refused too. Title, points or estimate, assignee, sprint, comments, links and order can still be changed.
 
 A locked state can't be changed by anyone, including project admins and the agent that is working:
 

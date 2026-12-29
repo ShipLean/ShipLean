@@ -1,5 +1,6 @@
 // Sprints, capacity and metrics. C#: ShipLean.Contracts.Sprints. Nothing is omitted: absent values are null; dates are
 // yyyy-MM-dd strings and labels are formatted by the server.
+import type { TokenEstimateDto, TokenTotalDto } from './estimates';
 import type { SprintRef, SprintStatus, StateRef, UserRef, WorkItemTypeId } from './refs';
 
 export const ROLLOVER_STATUSES = ['pending', 'decided'] as const;
@@ -108,6 +109,7 @@ export interface SprintMetricsDto {
   burndown: BurndownPoint[];
   /** Every working day of the sprint (yyyy-MM-dd, the sprint's UTC calendar days), the burndown's x-axis. */
   workingDays: string[];
+  tokens?: TokenTotalDto | null;
 }
 
 export interface VelocityEntryDto {
@@ -154,6 +156,7 @@ export interface RolloverItemDto {
   openTasks: number;
   totalTasks: number;
   defaultTargetSprintId: string | null;
+  tokens?: TokenEstimateDto | null;
 }
 
 export interface RolloverDto {
@@ -166,6 +169,7 @@ export interface RolloverDto {
   nextSprintPoints: number;
   /** The sprint is still running, so closing it moves its end date to today. */
   endsEarly: boolean;
+  nextSprintTokens?: TokenTotalDto | null;
 }
 
 export interface RolloverMove {

@@ -1,3 +1,4 @@
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import { WORK_ITEM_TYPE_IDS, type WorkItemTypeId } from '@shiplean/core/api/refs';
 import { isStoryLevel, typeName } from '@shiplean/core/api/workItemTypes';
 import type { DuplicateItem } from '@shiplean/core/api/backlogWrites';
@@ -10,19 +11,21 @@ const itemTypes = WORK_ITEM_TYPE_IDS.filter(isStoryLevel);
 // A task keeps its story's place below it, and its type is fixed.
 export function PasteRow({
   row,
+  unit,
   duplicate,
   onChange,
   onTitleCommit,
   onRemove,
 }: {
   row: Row;
+  unit: EstimateUnit;
   duplicate: DuplicateItem | null;
   onChange: (patch: Partial<Pick<Row, 'type' | 'title' | 'points'>>) => void;
   /** The title input lost focus; the host checks it again if it changed. */
   onTitleCommit: () => void;
   onRemove: () => void;
 }) {
-  const badPoints = pointsError(row.points);
+  const badPoints = pointsError(row.points, unit);
   const emptyTitle = row.title.trim() === '';
   return (
     <tr data-testid={ids.pasteRow} data-kind={row.kind} className="border-b border-edge">
@@ -69,13 +72,15 @@ export function PasteRow({
           </span>
         ) : null}
       </td>
-      <td className="w-20 py-1 pr-2">
+      {/* A plain token number can be nine digits long. */}
+      <td className={`py-1 pr-2 ${unit === 'tokens' ? 'w-28' : 'w-20'}`}>
         <input
           data-testid={ids.pasteRowPoints}
-          aria-label="Points"
+          aria-label={unit === 'tokens' ? 'Estimate' : 'Points'}
           aria-invalid={badPoints !== null}
           title={badPoints ?? undefined}
-          inputMode="decimal"
+          // A phone's number pad has no k or m.
+          inputMode={unit === 'tokens' ? 'text' : 'decimal'}
           placeholder="?"
           className={`field w-full ${badPoints ? 'border-alert' : ''}`}
           value={row.points}

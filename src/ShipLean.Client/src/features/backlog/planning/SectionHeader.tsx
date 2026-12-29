@@ -6,13 +6,13 @@ import { routePath } from '../../../routes';
 import { useSectionPreview } from '../drag/GroupDragContext';
 import { itemCount } from './itemCount';
 import { backlogTestIds as ids } from '../testIds';
-import { SectionCapacity } from './SectionCapacity';
+import { SectionCapacity, SectionTotal } from './SectionCapacity';
 import { SectionToggle } from './SectionToggle';
 import type { SectionCollapse } from './useSectionCollapse';
 import { useSectionDrop } from './useSectionDrop';
 
 // A sprint section's header: name, Current chip, item count, its load and a link to the sprint (its backlog when
-// current, its capacity otherwise).
+// current, its capacity otherwise). In a token project: the count and token total, and no load or capacity.
 export function SectionHeader({
   section,
   projectKey,
@@ -71,16 +71,19 @@ export function SectionHeader({
             className="text-[length:var(--text-sm)] text-ink-muted"
           >
             {itemCount(section.rows.length)}
+            {section.tokens != null ? <SectionTotal tokens={section.tokens} /> : null}
           </span>
           {action}
           <span className="flex-1" />
-          <SectionCapacity
-            committed={section.points}
-            capacity={section.capacity}
-            velocity={velocity}
-            preview={preview}
-          />
-          {current ? null : (
+          {section.tokens != null ? null : (
+            <SectionCapacity
+              committed={section.points}
+              capacity={section.capacity}
+              velocity={velocity}
+              preview={preview}
+            />
+          )}
+          {current || section.tokens != null ? null : (
             <Link
               data-testid={ids.planningSectionCapacityLink}
               className="btn-ghost"

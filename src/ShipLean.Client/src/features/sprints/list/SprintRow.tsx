@@ -4,8 +4,7 @@ import { Chip } from '../../../components/Chip';
 import { routePath } from '../../../routes';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { sprintsTestIds as ids } from '../testIds';
-import type { SprintRowProps } from './sprintRowProps';
-import { SprintTouchRow } from './SprintTouchRow';
+import { SprintTouchRow, type ListRowProps } from './SprintTouchRow';
 
 const STATUS_CHIP = {
   past: { tone: 'muted', label: 'Past' },
@@ -15,13 +14,13 @@ const STATUS_CHIP = {
 
 const NUMBER_CELL = 'px-3 py-2 text-right font-semibold tabular-nums';
 
-/** One sprint: its link to the backlog, dates, status, goal, team capacity (or velocity when none is entered), committed and completed points. */
-export function SprintRow(props: SprintRowProps) {
+/** One sprint: its link to the backlog, dates, status, goal, and in a points project team capacity (or velocity when none is entered), committed and completed points. */
+export function SprintRow(props: ListRowProps) {
   const { touch } = useTouchShell();
   return touch ? <SprintTouchRow {...props} /> : <SprintTableRow {...props} />;
 }
 
-function SprintTableRow({ projectKey, sprint, figures, velocity, onEdit }: SprintRowProps) {
+function SprintTableRow({ projectKey, sprint, figures, velocity, tokens, onEdit }: ListRowProps) {
   const chip = STATUS_CHIP[sprint.status];
   const metrics = figures?.metrics;
   const capacity = figures?.capacity;
@@ -61,23 +60,27 @@ function SprintTableRow({ projectKey, sprint, figures, velocity, onEdit }: Sprin
       >
         {sprint.goal === '' ? <i>No goal yet</i> : sprint.goal}
       </td>
-      <td data-testid={ids.rowCapacity} className={NUMBER_CELL}>
-        {capacity === undefined ? (
-          '—'
-        ) : capacity.members.length > 0 ? (
-          <CapacityTotal capacity={capacity} />
-        ) : (
-          <span className="font-normal text-ink-muted">
-            {velocity === undefined ? 'velocity' : `${velocity} · velocity`}
-          </span>
-        )}
-      </td>
-      <td data-testid={ids.rowCommitted} className={NUMBER_CELL}>
-        {committed}
-      </td>
-      <td data-testid={ids.rowCompleted} className={NUMBER_CELL}>
-        {completed}
-      </td>
+      {tokens ? null : (
+        <>
+          <td data-testid={ids.rowCapacity} className={NUMBER_CELL}>
+            {capacity === undefined ? (
+              '—'
+            ) : capacity.members.length > 0 ? (
+              <CapacityTotal capacity={capacity} />
+            ) : (
+              <span className="font-normal text-ink-muted">
+                {velocity === undefined ? 'velocity' : `${velocity} · velocity`}
+              </span>
+            )}
+          </td>
+          <td data-testid={ids.rowCommitted} className={NUMBER_CELL}>
+            {committed}
+          </td>
+          <td data-testid={ids.rowCompleted} className={NUMBER_CELL}>
+            {completed}
+          </td>
+        </>
+      )}
       <td className="px-3 py-2 text-right">
         <button
           type="button"

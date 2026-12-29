@@ -42,7 +42,7 @@ internal static class CriteriaMatcher
     {
         switch (kind)
         {
-            case FieldKind.Number or FieldKind.Points:
+            case FieldKind.Number or FieldKind.Points or FieldKind.Tokens:
                 return actual.TryGetDecimal(out var a) && wanted.TryGetDecimal(out var w) && a == w;
             case FieldKind.User or FieldKind.State or FieldKind.Sprint or FieldKind.WorkItem:
                 var wantedText = wanted.GetString() == CriteriaClauseCheck.Me ? me?.ToString() : wanted.GetString();

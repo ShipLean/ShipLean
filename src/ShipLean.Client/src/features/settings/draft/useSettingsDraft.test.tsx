@@ -7,7 +7,7 @@ import type { ProjectSettingsDto, ProjectSettingsPut } from '@shiplean/core/api/
 import { WORK_ITEM_TYPE_IDS } from '@shiplean/core/api/refs';
 
 const puts: ProjectSettingsPut[] = [];
-let refusal: ApiRequestError | undefined;
+let refusal: Error | undefined;
 vi.mock('../settingsApi', () => ({
   projectSettingsKey: (id: string) => ['projects', id, 'settings'],
   saveProjectSettings: (_id: string, put: ProjectSettingsPut) => {
@@ -140,6 +140,7 @@ function mountProbe(settings: ProjectSettingsDto) {
       </QueryClientProvider>,
     ),
   );
+  return client;
 }
 
 const refused = (field: string | undefined) =>
@@ -193,4 +194,65 @@ test('save_WhenServerRefusesAnotherField_ShouldKeepItAsTheSaveMessage', async ()
 
   expect(seen.hook?.errors).toEqual([]);
   expect(seen.hook?.saveError).toBe('Rituals need an agent connection.');
+});
+
+test('save_WhenTheConnectionDrops_ShouldSaySoAndReadTheProjectsAgain', async () => {
+  const client = mountProbe(loaded);
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  act(() => seen.hook?.setDraft((d) => ({ ...d, name: 'Storefront Plus' })));
+  refusal = new TypeError('Failed to fetch');
+  let result: unknown;
+  await act(async () => {
+    result = await seen.hook?.save();
+  });
+  refusal = undefined;
+
+  expect(result).toEqual({ ok: false, errors: [] });
+  expect(seen.hook?.saveError).toBe(
+    'The connection was lost, so the settings may or may not have been saved. Check them before you save again.',
+  );
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['projects'] });
+  expect(seen.hook?.saving).toBe(false);
+});
+
+test('save_WhenCalledTwiceAtOnce_ShouldSendOnePut', async () => {
+  mountProbe(loaded);
+  act(() => seen.hook?.setDraft((d) => ({ ...d, name: 'Storefront Plus' })));
+  const before = puts.length;
+
+  await act(async () => {
+    await Promise.all([seen.hook?.save(), seen.hook?.save()]);
+  });
+
+  expect(puts.length - before).toBe(1);
+});
+
+test('rebase_WhenTheSaveOfALostAnswerWentThrough_ShouldTakeTheMessagesAway', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const client = new QueryClient();
+  const root = createRoot(document.createElement('div'));
+  const render = (settings: ProjectSettingsDto) =>
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe settings={settings} />
+        </QueryClientProvider>,
+      ),
+    );
+  render(loaded);
+  act(() => seen.hook?.setDraft((d) => ({ ...d, name: 'Storefront Plus' })));
+  render(teammate);
+  refusal = new TypeError('Failed to fetch');
+  await act(async () => {
+    await seen.hook?.save();
+  });
+  refusal = undefined;
+  expect(seen.hook?.stale).toBe(true);
+  expect(seen.hook?.saveError).toContain('The connection was lost');
+
+  render({ ...teammate, general: { ...teammate.general, name: 'Storefront Plus' } });
+
+  expect(seen.hook?.changes).toEqual([]);
+  expect(seen.hook?.saveError).toBeUndefined();
+  expect(seen.hook?.stale).toBe(false);
 });

@@ -299,6 +299,7 @@ public static class ActionUsageMap
             "Projects.Members",
             "Projects.Sprints",
             "Projects.States",
+            "EstimateSwitch.Get",
             "ProjectSettings.Get",
             "ProjectSprints.Next",
             "ProjectVelocity.Get",

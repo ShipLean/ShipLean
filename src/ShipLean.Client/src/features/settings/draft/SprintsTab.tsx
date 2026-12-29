@@ -1,8 +1,14 @@
 import { Link } from 'react-router-dom';
-import type { ProjectDto, SprintNaming } from '@shiplean/core/api/projects';
+import type {
+  ProjectDto,
+  ProjectForecastSettings,
+  SprintNaming,
+} from '@shiplean/core/api/projects';
 import { routePath } from '../../../routes';
 import { settingsTestIds } from '../testIds';
+import { EstimatesPanel } from './EstimatesPanel';
 import { FieldErrorText } from './FieldErrorText';
+import { pickUnit } from './model';
 import { Panel } from './Panel';
 import type { TabProps } from './tabProps';
 
@@ -11,11 +17,12 @@ const input =
 
 export function SprintsTab({
   project,
+  saved,
   draft,
   setDraft,
   readOnly,
   errors,
-}: TabProps & { project: ProjectDto }) {
+}: TabProps & { project: ProjectDto; saved: ProjectForecastSettings }) {
   return (
     <>
       <Panel title="Sprints">
@@ -58,51 +65,65 @@ export function SprintsTab({
           All sprints
         </Link>
       </Panel>
-      <Panel title="Velocity and forecast" testId={settingsTestIds.sprintsPanel}>
-        <label className="grid gap-1 text-[length:var(--text-sm)] font-medium text-ink">
-          Velocity window (ended sprints averaged)
-          <input
-            id="settings-field-velocityWindow"
-            data-testid={settingsTestIds.velocityWindow}
-            className={`${input} touch:w-full`}
-            value={draft.velocityWindow}
-            inputMode="numeric"
-            disabled={readOnly}
-            autoComplete="off"
-            onChange={(e) => setDraft((d) => ({ ...d, velocityWindow: e.target.value }))}
-          />
-          <FieldErrorText errors={errors} field="velocityWindow" />
-        </label>
-        <label className="grid gap-1 text-[length:var(--text-sm)] font-medium text-ink">
-          Velocity override (points)
-          <span className="flex items-center gap-2">
+      <EstimatesPanel
+        unit={draft.estimateUnit}
+        readOnly={readOnly}
+        onPick={(unit) => setDraft((d) => pickUnit(d, unit, saved))}
+      />
+      {draft.estimateUnit === 'tokens' ? (
+        <p
+          className="m-0 mb-4 px-4 text-[length:var(--text-sm)] text-ink-muted touch:mb-3"
+          data-testid={settingsTestIds.velocityHidden}
+        >
+          Velocity settings are hidden while estimates are in tokens.
+        </p>
+      ) : (
+        <Panel title="Velocity and forecast" testId={settingsTestIds.sprintsPanel}>
+          <label className="grid gap-1 text-[length:var(--text-sm)] font-medium text-ink">
+            Velocity window (ended sprints averaged)
             <input
-              id="settings-field-velocityOverride"
-              data-testid={settingsTestIds.velocityOverride}
-              className={`${input} touch:min-w-0 touch:flex-1`}
-              value={draft.velocityOverride}
-              inputMode="decimal"
+              id="settings-field-velocityWindow"
+              data-testid={settingsTestIds.velocityWindow}
+              className={`${input} touch:w-full`}
+              value={draft.velocityWindow}
+              inputMode="numeric"
               disabled={readOnly}
               autoComplete="off"
-              onChange={(e) => setDraft((d) => ({ ...d, velocityOverride: e.target.value }))}
+              onChange={(e) => setDraft((d) => ({ ...d, velocityWindow: e.target.value }))}
             />
-            {draft.velocityOverride === '' || readOnly ? null : (
-              <button
-                type="button"
-                data-testid={settingsTestIds.velocityClear}
-                className="text-[length:var(--text-sm)] text-signal touch:min-h-[var(--touch-target)] touch:shrink-0 touch:px-2"
-                onClick={() => setDraft((d) => ({ ...d, velocityOverride: '' }))}
-              >
-                Use calculated
-              </button>
-            )}
-          </span>
-          <FieldErrorText errors={errors} field="velocityOverride" />
-          <span className="font-normal text-ink-muted">
-            Leave it blank to use the calculated velocity.
-          </span>
-        </label>
-      </Panel>
+            <FieldErrorText errors={errors} field="velocityWindow" />
+          </label>
+          <label className="grid gap-1 text-[length:var(--text-sm)] font-medium text-ink">
+            Velocity override (points)
+            <span className="flex items-center gap-2">
+              <input
+                id="settings-field-velocityOverride"
+                data-testid={settingsTestIds.velocityOverride}
+                className={`${input} touch:min-w-0 touch:flex-1`}
+                value={draft.velocityOverride}
+                inputMode="decimal"
+                disabled={readOnly}
+                autoComplete="off"
+                onChange={(e) => setDraft((d) => ({ ...d, velocityOverride: e.target.value }))}
+              />
+              {draft.velocityOverride === '' || readOnly ? null : (
+                <button
+                  type="button"
+                  data-testid={settingsTestIds.velocityClear}
+                  className="text-[length:var(--text-sm)] text-signal touch:min-h-[var(--touch-target)] touch:shrink-0 touch:px-2"
+                  onClick={() => setDraft((d) => ({ ...d, velocityOverride: '' }))}
+                >
+                  Use calculated
+                </button>
+              )}
+            </span>
+            <FieldErrorText errors={errors} field="velocityOverride" />
+            <span className="font-normal text-ink-muted">
+              Leave it blank to use the calculated velocity.
+            </span>
+          </label>
+        </Panel>
+      )}
     </>
   );
 }

@@ -261,4 +261,79 @@ public class PlanStatusTests : McpFixture
         reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe("validation");
         reply.Structured().GetProperty("error").GetProperty("field").GetString().ShouldBe("item");
     }
+
+    private async Task ReportAsync(string key, string context)
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+        var reply = await CallToolAsync(token, "report_task", $$"""{"item":"{{key}}","status":"partial",{{context}}}""");
+        reply.IsToolError().ShouldBeFalse(reply.ResultText());
+    }
+
+    private static int? IntOf(JsonElement element, string name)
+        => element.GetProperty(name) is { ValueKind: not JsonValueKind.Null } value ? value.GetInt32() : null;
+
+    private static decimal? DecimalOf(JsonElement element, string name)
+        => element.GetProperty(name) is { ValueKind: not JsonValueKind.Null } value ? value.GetDecimal() : null;
+
+    [Test]
+    public async Task Status_WhenTasksReported_ShouldGiveActualsAndTheSummary()
+    {
+        var tasks = PlanFixture.FeatureEditor.Stories.SelectMany(story => story.Tasks).Take(4).ToList();
+        var keys = tasks.Select(task => _keys.Tasks[task.Title]).ToList();
+        var budgets = tasks.Select(task => task.ContextK).ToList();
+        // Over its estimate by half, over 100k and compacted.
+        await ReportAsync(keys[0], $"\"context_used_k\":{budgets[0] * 3 / 2 + 100},\"context_start_k\":40,\"context_measured\":true,\"compactions\":2");
+        // Exactly its estimate: not over.
+        await ReportAsync(keys[1], $"\"context_used_k\":{budgets[1]},\"context_start_k\":21,\"context_measured\":true,\"compactions\":0");
+        await ReportAsync(keys[2], $"\"context_used_k\":{budgets[2] * 2},\"context_measured\":true");
+        // A guess: shown on its task, left out of the summary.
+        await ReportAsync(keys[3], "\"context_used_k\":900,\"context_start_k\":800,\"compactions\":5");
+
+        var status = await StatusAsync(_keys.Feature);
+
+        var rows = keys.Select(key => TasksOf(status).Single(task => task.GetProperty("key").GetString() == key)).ToList();
+        var first = budgets[0] * 3 / 2 + 100;
+        IntOf(rows[0], "estimate_k").ShouldBe(budgets[0]);
+        IntOf(rows[0], "context_k").ShouldBe(budgets[0]);
+        IntOf(rows[0], "actual_k").ShouldBe(first);
+        IntOf(rows[0], "actual_start_k").ShouldBe(40);
+        rows[0].GetProperty("actual_measured").GetBoolean().ShouldBeTrue();
+        IntOf(rows[0], "compactions").ShouldBe(2);
+        DecimalOf(rows[0], "actual_over_estimate").ShouldBe(Math.Round((decimal)first / budgets[0], 1, MidpointRounding.AwayFromZero));
+        DecimalOf(rows[1], "actual_over_estimate").ShouldBe(1.0m);
+        IntOf(rows[2], "actual_start_k").ShouldBeNull();
+        IntOf(rows[2], "compactions").ShouldBeNull();
+        rows[3].GetProperty("actual_measured").GetBoolean().ShouldBeFalse();
+        IntOf(rows[3], "actual_k").ShouldBe(900);
+
+        var summary = status.GetProperty("estimates");
+        IntOf(summary, "measured_tasks").ShouldBe(3);
+        var ratios = new[] { (decimal)first / budgets[0], 1m, 2m }.Order().ToList();
+        DecimalOf(summary, "median_actual_over_estimate").ShouldBe(Math.Round(ratios[1], 1, MidpointRounding.AwayFromZero));
+        IntOf(summary, "tasks_over_estimate").ShouldBe(2);
+        IntOf(summary, "tasks_over_100k").ShouldBe(new[] { first, budgets[1], budgets[2] * 2 }.Count(k => k > 100));
+        IntOf(summary, "tasks_compacted").ShouldBe(1);
+        IntOf(summary, "median_start_k").ShouldBe(31);
+    }
+
+    [Test]
+    public async Task Status_WhenNothingReported_ShouldGiveNulls()
+    {
+        var status = await StatusAsync(_keys.Feature);
+
+        var task = TasksOf(status).First();
+        IntOf(task, "estimate_k").ShouldNotBeNull();
+        IntOf(task, "actual_k").ShouldBeNull();
+        IntOf(task, "actual_start_k").ShouldBeNull();
+        task.GetProperty("actual_measured").ValueKind.ShouldBe(JsonValueKind.Null);
+        IntOf(task, "compactions").ShouldBeNull();
+        DecimalOf(task, "actual_over_estimate").ShouldBeNull();
+        var summary = status.GetProperty("estimates");
+        IntOf(summary, "measured_tasks").ShouldBe(0);
+        DecimalOf(summary, "median_actual_over_estimate").ShouldBeNull();
+        IntOf(summary, "tasks_over_estimate").ShouldBe(0);
+        IntOf(summary, "tasks_over_100k").ShouldBe(0);
+        IntOf(summary, "tasks_compacted").ShouldBe(0);
+        IntOf(summary, "median_start_k").ShouldBeNull();
+    }
 }

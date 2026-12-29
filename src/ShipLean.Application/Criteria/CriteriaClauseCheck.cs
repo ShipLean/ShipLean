@@ -42,6 +42,7 @@ internal static partial class CriteriaClauseCheck
     {
         FieldKind.Number => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out _),
         FieldKind.Points => PointsOk(value),
+        FieldKind.Tokens => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var tokens) && tokens is >= 0 and <= MaxTokens,
         FieldKind.User => value.ValueKind == JsonValueKind.String && (value.GetString() == Me || IdOk(value)),
         FieldKind.State or FieldKind.Sprint or FieldKind.WorkItem => IdOk(value),
         FieldKind.StateCategory or FieldKind.Type => value.ValueKind == JsonValueKind.String
@@ -59,6 +60,9 @@ internal static partial class CriteriaClauseCheck
         && decimal.Round(points, 2) == points && Math.Abs(points) <= MaxPoints;
 
     private const decimal MaxPoints = 9999.99m;
+
+    // The most an estimate can hold (SHIP-177 contract C1).
+    private const long MaxTokens = 999_000_000_000_000;
 
     // An ISO 8601 instant with its offset (Z or +hh:mm), so every evaluator reads it the same way.
     private static bool DateOk(JsonElement value)

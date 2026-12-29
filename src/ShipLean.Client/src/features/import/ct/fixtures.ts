@@ -57,12 +57,16 @@ const base = `**/api/projects/${project.id}`;
 export const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-// Stubs the connection and Jira project reads of the import; a null connection answers 204.
+// Stubs the reads of the import: the projects list (the Fields step reads the estimate unit from it), the connection (null
+// answers 204) and the Jira projects.
 export async function stubImport(
   page: Page,
   saved: JiraConnectionDto | null,
   projects = jiraProjects,
 ) {
+  await page.route('**/api/projects', (route) =>
+    route.request().method() === 'GET' ? json(route, [project]) : route.fallback(),
+  );
   await page.route(`${base}/jira/connection`, (route) =>
     route.request().method() === 'GET'
       ? saved === null

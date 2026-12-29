@@ -54,6 +54,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     },
     {
@@ -118,6 +119,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     },
     {
@@ -171,6 +173,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     },
     {
@@ -219,6 +222,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": {
         "agentName": "Release notes and changelog agent",
         "phase": "starting",
@@ -272,6 +276,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     },
     {
@@ -331,6 +336,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     },
     {
@@ -373,6 +379,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     },
     {
@@ -419,6 +426,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     },
     {
@@ -457,6 +465,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     },
     {
@@ -488,6 +497,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     },
     {
@@ -518,6 +528,7 @@
       "health": null,
       "needsYou": null,
       "blockedBy": [],
+      "tokens": null,
       "stateLock": null
     }
   ],

@@ -1,5 +1,6 @@
 import { FIELD_IDS } from '@shiplean/core/api/persisted';
 import type { FieldChange } from '@shiplean/core/api/persisted';
+import { tokensText } from '../../../components/estimate/tokensText';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { workItemTestIds as ids } from '../testIds';
 
@@ -23,6 +24,10 @@ function plain(value: FieldChange['from']): string | null {
   return null;
 }
 
+// An estimate is written as tokens are typed (60k).
+const estimate = (value: FieldChange['from']): string | null =>
+  typeof value === 'number' ? tokensText(value) : plain(value);
+
 // From → to for a change: the server's labels where it gave them (states, people, sprints), otherwise the values when
 // they are short. Long text, checklists and links have nothing short to show: they say "changed".
 function summary(change: FieldChange): { from: string; to: string } | { word: string } {
@@ -30,9 +35,12 @@ function summary(change: FieldChange): { from: string; to: string } | { word: st
   if (change.from === null && change.to === null && change.toLabel === 'edited') {
     return { word: 'edited' };
   }
-  if (change.toLabel !== null) return { from: change.fromLabel ?? 'none', to: change.toLabel };
-  const from = plain(change.from);
-  const to = plain(change.to);
+  if (change.fromLabel !== null || change.toLabel !== null) {
+    return { from: change.fromLabel ?? 'none', to: change.toLabel ?? 'none' };
+  }
+  const write = change.field === 'estimateTokens' ? estimate : plain;
+  const from = write(change.from);
+  const to = write(change.to);
   return from !== null && to !== null ? { from, to } : { word: 'changed' };
 }
 

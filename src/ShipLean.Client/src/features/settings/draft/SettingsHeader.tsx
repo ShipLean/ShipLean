@@ -90,7 +90,11 @@ export function SettingsHeader({
             disabled={changeCount === 0 || saving}
             onClick={onSave}
           >
-            {errorCount > 0 ? `Fix ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}` : 'Save'}
+            {saving
+              ? 'Saving…'
+              : errorCount > 0
+                ? `Fix ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`
+                : 'Save'}
           </button>
         </>
       )}

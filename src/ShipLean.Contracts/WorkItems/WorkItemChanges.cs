@@ -46,4 +46,6 @@ public sealed record WorkItemChanges
     public IReadOnlyList<LinkValue> AddLinks { get; init; } = [];
 
     public IReadOnlyList<Guid> RemoveLinkIds { get; init; } = [];
+
+    public FieldSet<long?>? EstimateTokens { get; init; }
 }

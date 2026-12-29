@@ -38,11 +38,12 @@ public sealed class PostgresWorkItemStoreArrangement : IAsyncDisposable
 
     public static async Task<PostgresWorkItemStoreArrangement> CreateAsync() => new(await ShipLeanDatabase.CloneSeedAsync());
 
-    public WorkItemStore CreateStore(IWorkItemRules rules, Guid actorId)
-        => CreateStore(rules, new FixedCurrentUser(actorId), new NoStateLocks());
+    // dataSource: a test's own pool, say a small one; otherwise the arrangement's.
+    public WorkItemStore CreateStore(IWorkItemRules rules, Guid actorId, NpgsqlDataSource? dataSource = null)
+        => CreateStore(rules, new FixedCurrentUser(actorId), new NoStateLocks(), dataSource: dataSource);
 
-    public WorkItemStore CreateStore(IWorkItemRules rules, ICurrentUser user, IStateLocks locks, ICurrentAgent? agent = null, IStateLockReads? reads = null)
-        => new(_dataSource, user, rules, Events, new MarkdownRenderer(), TimeProvider.System, agent ?? AgentIdentity.None, new FixedViewerZone(), locks, reads ?? new NoStateLockReads());
+    public WorkItemStore CreateStore(IWorkItemRules rules, ICurrentUser user, IStateLocks locks, ICurrentAgent? agent = null, IStateLockReads? reads = null, NpgsqlDataSource? dataSource = null)
+        => new(dataSource ?? _dataSource, user, rules, Events, new MarkdownRenderer(), TimeProvider.System, agent ?? AgentIdentity.None, new FixedViewerZone(), locks, reads ?? new NoStateLockReads());
 
     // The real reads of the state locks over this database.
     public IStateLockReads LockReads() => new StateLockReads(_dataSource, TimeProvider.System, new FixedViewerZone());

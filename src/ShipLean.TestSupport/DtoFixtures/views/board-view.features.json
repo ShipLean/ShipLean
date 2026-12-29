@@ -186,6 +186,7 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -262,6 +263,7 @@
               "extraFields": [],
               "revision": 12,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -282,7 +284,8 @@
           "olderCount": 0,
           "olderCursor": null
         }
-      ]
+      ],
+      "tokens": null
     },
     {
       "id": "epic-00000005-0000-4000-8001-000000000091",
@@ -380,6 +383,7 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -400,7 +404,8 @@
           "olderCount": 0,
           "olderCursor": null
         }
-      ]
+      ],
+      "tokens": null
     },
     {
       "id": "epic-00000005-0000-4000-8001-000000000092",
@@ -473,6 +478,7 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -537,6 +543,7 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -557,7 +564,8 @@
           "olderCount": 0,
           "olderCursor": null
         }
-      ]
+      ],
+      "tokens": null
     },
     {
       "id": "epic-00000005-0000-4000-8001-000000000093",
@@ -641,6 +649,7 @@
               "extraFields": [],
               "revision": 1,
               "health": null,
+              "tokens": null,
               "stateLock": null
             }
           ],
@@ -668,7 +677,8 @@
           "olderCount": 0,
           "olderCursor": null
         }
-      ]
+      ],
+      "tokens": null
     },
     {
       "id": "lane-no-epic",
@@ -716,7 +726,8 @@
           "olderCount": 0,
           "olderCursor": null
         }
-      ]
+      ],
+      "tokens": null
     }
   ],
   "styleRules": [
@@ -773,5 +784,6 @@
       "count": 1
     }
   ],
-  "untaggedCount": 3
+  "untaggedCount": 3,
+  "tokens": null
 }

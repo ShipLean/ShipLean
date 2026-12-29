@@ -57,6 +57,8 @@ export interface Draft {
   sprint: SprintRef | null;
   priority: number;
   points: number | null;
+  /** The own estimate in a token project (null: none); undefined while the text typed is not a number (C5). */
+  estimateTokens: number | null | undefined;
   parent: ParentRefDto | null;
   tags: string[];
   /** Feature only, like statusLine: '' on every other type. */
@@ -76,6 +78,7 @@ export const draftFields: readonly DraftField[] = [
   'assignee',
   'sprint',
   'points',
+  'estimateTokens',
   'priority',
   'parent',
   'tags',
@@ -96,6 +99,7 @@ export const fieldLabels: Record<DraftField, string> = {
   assignee: 'Assignee',
   sprint: 'Sprint',
   points: 'Story points',
+  estimateTokens: 'Estimate',
   priority: 'Priority',
   parent: 'Parent',
   tags: 'Tags',
@@ -123,6 +127,7 @@ export function draftOf(item: WorkItemDto): Draft {
     sprint: item.sprint,
     priority: item.priority,
     points: item.points,
+    estimateTokens: item.tokens?.own ?? null,
     parent: item.parent,
     tags: item.tags,
     goal: item.goal,
@@ -192,6 +197,10 @@ export function changesOf(base: Draft, draft: Draft): WorkItemChanges {
     sprint: changed.has('sprint') ? set(draft.sprint?.id ?? null) : null,
     priority: changed.has('priority') ? set(draft.priority) : null,
     points: changed.has('points') ? set(draft.points) : null,
+    estimateTokens:
+      changed.has('estimateTokens') && draft.estimateTokens !== undefined
+        ? set(draft.estimateTokens)
+        : null,
     parent: changed.has('parent') ? set(draft.parent?.id ?? null) : null,
     tags: changed.has('tags') ? set(draft.tags) : null,
     goal: changed.has('goal') ? set(draft.goal) : null,

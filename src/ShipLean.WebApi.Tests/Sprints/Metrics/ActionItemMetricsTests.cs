@@ -6,6 +6,7 @@ using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.TestSupport.Builders;
 using ShipLean.WebApi.Tests.WorkItems.Store;
+using ShipLean.Application.Features.WorkItems.Reads.Estimates;
 
 namespace ShipLean.WebApi.Tests.Sprints.Metrics;
 
@@ -33,7 +34,7 @@ public class ActionItemMetricsTests
 
     private static DateOnly Today => DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
 
-    private SprintMetrics Metrics() => new(_dataSource, TimeProvider.System);
+    private SprintMetrics Metrics() => new(_dataSource, TimeProvider.System, new TokenEstimates(_dataSource));
 
     // An ended 14-day sprint holding one 5-point action item, completed (or not) four days before the sprint's end.
     private async Task<(Guid Project, Guid Sprint, DateOnly End)> ArrangeAsync(bool completed)

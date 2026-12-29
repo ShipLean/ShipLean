@@ -85,7 +85,8 @@
         "id": "00000004-0000-4000-8001-000000000024",
         "name": "Sprint 24",
         "status": "current"
-      }
+      },
+      "tokens": null
     }
   ],
   "originalSystem": null,
@@ -129,5 +130,6 @@
   "rollups": [],
   "needsYou": null,
   "inspectionEnabled": false,
+  "tokens": null,
   "stateLock": null
 }

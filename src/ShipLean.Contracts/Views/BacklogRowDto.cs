@@ -2,6 +2,7 @@ using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.Contracts.Screens;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Contracts.Views;
 
@@ -34,4 +35,5 @@ public sealed record BacklogRowDto(
     FeatureHealth? Health,
     NeedsYouDto? NeedsYou,
     IReadOnlyList<string> BlockedBy,
+    TokenEstimateDto? Tokens = null,
     StateLockDto? StateLock = null);

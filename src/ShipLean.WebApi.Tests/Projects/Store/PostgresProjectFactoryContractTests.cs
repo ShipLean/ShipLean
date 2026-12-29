@@ -19,6 +19,7 @@ using ShipLean.TestSupport.Contracts.Users;
 using ShipLean.LocalEnvironment.Database;
 using ShipLean.WebApi.Tests.Boards.Settings;
 using ShipLean.WebApi.Tests.Sprints.Api;
+using ShipLean.Application.Features.WorkItems.Reads.Estimates;
 
 namespace ShipLean.WebApi.Tests.Projects.Store;
 
@@ -48,7 +49,7 @@ public sealed class PostgresProjectFactoryContractTests : ProjectFactoryContract
     {
         var user = new SettableCurrentUser { Id = actorId };
         var boards = new BoardSettingsStore(_dataSource, TimeProvider.System, new InMemoryCriteriaEvaluator(user), new DiscardingProjectEvents());
-        var sprints = new SprintStore(_dataSource, TimeProvider.System, new DiscardingProjectEvents(), new ThrowingWorkItemStore(), new InMemoryPublicHolidays(), new SprintMetrics(_dataSource, TimeProvider.System), new SprintCapacityRecompute(_dataSource, TimeProvider.System, new InMemoryPublicHolidays()), new SettableCurrentUser());
+        var sprints = new SprintStore(_dataSource, TimeProvider.System, new DiscardingProjectEvents(), new ThrowingWorkItemStore(), new InMemoryPublicHolidays(), new SprintMetrics(_dataSource, TimeProvider.System, new TokenEstimates(_dataSource)), new SprintCapacityRecompute(_dataSource, TimeProvider.System, new InMemoryPublicHolidays()), new SettableCurrentUser(), new TokenEstimates(_dataSource));
         return new ProjectFactory(_dataSource, TimeProvider.System, user, boards, sprints, new StateCatalog(_dataSource));
     }
 

@@ -27,9 +27,10 @@ public class ReportTaskCommentRefusedTests : ReportTestBase
         await PickUpAsync(task);
         var before = await RevisionOfAsync(task);
 
-        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}}}""");
+        var reply = await ReportAsync($$"""{"item":"{{task}}","status":"done",{{TestsRun}},"context_used_k":50,"context_measured":true}""");
 
         reply.IsToolError().ShouldBeTrue();
+        (await ContextRowsOfAsync(task)).ShouldBeEmpty();
         (await StateOfAsync(task)).ShouldBe("Active");
         (await RevisionOfAsync(task)).ShouldBe(before);
         (await CommentsOfAsync(task)).ShouldBeEmpty();

@@ -215,4 +215,30 @@ describe('draft', () => {
     const untouched = rebase(from, { ...from, goal: 'Mine' }, { ...from, health: 'atRisk' });
     expect(untouched).toMatchObject({ health: 'atRisk', goal: 'Mine' });
   });
+
+  const estimated = {
+    ...story,
+    points: null,
+    tokens: { own: 60_000, childSum: null, left: 60_000, unestimated: 0, sumOver: false },
+  };
+
+  it('draftOf_WhenTokenProject_ShouldHoldTheOwnEstimate', () => {
+    expect(draftOf(estimated).estimateTokens).toBe(60_000);
+    expect(draftOf(story).estimateTokens).toBeNull();
+  });
+
+  it('changesOf_WhenEstimateEdited_ShouldSetOnlyIt', () => {
+    const changes = changesOf(draftOf(estimated), {
+      ...draftOf(estimated),
+      estimateTokens: null,
+    });
+    expect(changes.estimateTokens).toEqual({ value: null });
+    expect(changes.points).toBeNull();
+  });
+
+  it('changesOf_WhenEstimateUnreadable_ShouldBeChangedAndSendNothing', () => {
+    const draft = { ...draftOf(estimated), estimateTokens: undefined };
+    expect(changedFields(draftOf(estimated), draft)).toEqual(['estimateTokens']);
+    expect(changesOf(draftOf(estimated), draft).estimateTokens).toBeNull();
+  });
 });

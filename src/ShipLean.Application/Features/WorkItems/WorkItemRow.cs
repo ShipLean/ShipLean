@@ -23,6 +23,7 @@ internal sealed record WorkItemRow(
     Guid? SprintId,
     int Priority,
     decimal? Points,
+    long? EstimateTokens,
     string BacklogOrder,
     Guid? ParentId,
     string? ParentType,
@@ -59,7 +60,7 @@ internal sealed record WorkItemRow(
         SELECT w.id, w.project_id AS projectId, w.number, w.key, w.type, w.title, w.description,
                w.acceptance_criteria::text AS acceptanceCriteria, w.repro_steps AS reproSteps, w.severity::int AS severity,
                w.state_id AS stateId, w.assigned_to AS assigneeId, w.sprint_id AS sprintId, w.priority::int AS priority,
-               w.story_points AS points, w.backlog_order AS backlogOrder, w.parent_id AS parentId, w.parent_type AS parentType,
+               w.story_points AS points, w.estimate_tokens AS estimateTokens, w.backlog_order AS backlogOrder, w.parent_id AS parentId, w.parent_type AS parentType,
                to_jsonb(w.tags)::text AS tagsJson, w.board_column_id AS columnId, w.board_column_done AS columnDone, w.swimlane_id AS laneId,
                w.column_order AS columnOrder, w.original_system AS originalSystem, w.original_system_id AS originalSystemId,
                w.original_url AS originalUrl, w.revision, w.created_by AS createdBy, w.created_at AS createdAt,
@@ -87,5 +88,5 @@ internal sealed record WorkItemRow(
         SprintId, Priority, WorkItemPoints.Normalise(Points), BacklogOrder, ParentId, ParentType is null ? null : WorkItemTypes.Parse(ParentType),
         Tags, ColumnId, ColumnDone, LaneId, ColumnOrder, Original, Revision, CreatedBy, CreatedAt, ChangedBy, ChangedAt, StateChangedAt, links,
         Goal, StatusLine, StatusVerifiedAt, StatusVerifiedBy, StatusVerifiedAgent, StatusVerifiedVia, Slug, StartedOn,
-        HealthValue, HealthSetAt, HealthSetBy, HealthSetAgent, FoundBeforeRelease);
+        HealthValue, HealthSetAt, HealthSetBy, HealthSetAgent, FoundBeforeRelease, EstimateTokens);
 }

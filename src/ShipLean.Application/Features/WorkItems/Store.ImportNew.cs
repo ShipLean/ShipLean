@@ -51,11 +51,11 @@ public sealed partial class WorkItemStore
         await scope.Connection.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO work_item (id, project_id, number, key, type, title, description, acceptance_criteria, repro_steps, severity, state_id,
-                                   assigned_to, sprint_id, priority, story_points, backlog_order, parent_id, parent_type, tags, board_column_id,
+                                   assigned_to, sprint_id, priority, story_points, estimate_tokens, backlog_order, parent_id, parent_type, tags, board_column_id,
                                    board_column_done, swimlane_id, column_order, original_system, original_system_id, original_url, revision,
                                    created_by, created_at, changed_by, changed_at, state_changed_at)
             VALUES (@id, @projectId, @number, @key, @type, @title, @description, @criteria::jsonb, @repro, @severity, @stateId,
-                    @assignee, @sprint, @priority, @points, @backlogOrder, @parentId, @parentType, @tags, @columnId,
+                    @assignee, @sprint, @priority, @points, @estimateTokens, @backlogOrder, @parentId, @parentType, @tags, @columnId,
                     @columnDone, @laneId, @columnOrder, @system, @externalId, @url, 1,
                     @createdBy, @createdAt, @changedBy, @changedAt, @stateChangedAt)
             """,

@@ -1,0 +1,10 @@
+{
+  "estimates": {
+    "own": { "own": 60000, "childSum": null, "left": 60000, "unestimated": 0, "sumOver": false },
+    "ownOnATaskOverTheLimit": { "own": 140000, "childSum": null, "left": 140000, "unestimated": 0, "sumOver": false },
+    "ownAndSum": { "own": 600000, "childSum": 760000, "left": 600000, "unestimated": 0, "sumOver": true },
+    "sumOnly": { "own": null, "childSum": 590000, "left": 240000, "unestimated": 1, "sumOver": false },
+    "notEstimated": { "own": null, "childSum": null, "left": 0, "unestimated": 0, "sumOver": false }
+  },
+  "total": { "total": 470000, "left": 120000, "unestimated": 2 }
+}

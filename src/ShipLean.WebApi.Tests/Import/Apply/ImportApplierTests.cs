@@ -349,4 +349,34 @@ public sealed class ImportApplierTests : ApiFixture
     {
         JiraImportUser.Id.ShouldBe(SeedIds.Users.JiraImport);
     }
+
+    [Test]
+    [Order(14)]
+    public async Task Import_WhenProjectInTokens_ShouldStorePointsAndNoEstimate()
+    {
+        await SetEstimateUnitAsync("tokens");
+        try
+        {
+            var outcome = await WithApplierAsync(async (applier, run, _) =>
+            {
+                await applier.PrepareAsync(run, []);
+                return await applier.ApplyIssueAsync(run, JiraWorld.Issue("PLAT-40", points: 8));
+            });
+
+            await using var connection = await OpenDatabaseAsync();
+            var stored = await connection.QuerySingleAsync<(decimal? Points, long? Tokens)>(
+                "SELECT story_points, estimate_tokens FROM work_item WHERE id = @id", new { id = outcome.ItemId });
+            stored.ShouldBe((8m, null));
+        }
+        finally
+        {
+            await SetEstimateUnitAsync("points");
+        }
+    }
+
+    private async Task SetEstimateUnitAsync(string unit)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE project SET estimate_unit = @unit WHERE id = @id", new { unit, id = SeedIds.Projects.Empt });
+    }
 }

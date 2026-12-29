@@ -6,6 +6,7 @@ import { EndsEarlyNote } from './EndsEarlyNote';
 export function CloseSprintConfirm({
   sprintName,
   endsEarly,
+  inTokens,
   onCancel,
   onClose,
   closing,
@@ -13,6 +14,7 @@ export function CloseSprintConfirm({
 }: {
   sprintName: string;
   endsEarly: boolean;
+  inTokens: boolean;
   onCancel: () => void;
   onClose: () => void;
   closing: boolean;
@@ -48,7 +50,7 @@ export function CloseSprintConfirm({
       <p data-testid={ids.endConfirm} className="m-0">
         {`Nothing is unfinished in ${sprintName}. Once closed, it's done for everyone.`}
       </p>
-      {endsEarly ? <EndsEarlyNote sprintName={sprintName} /> : null}
+      {endsEarly ? <EndsEarlyNote sprintName={sprintName} inTokens={inTokens} /> : null}
       <p
         data-testid={ids.endError}
         role="alert"

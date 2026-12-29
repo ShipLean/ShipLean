@@ -63,7 +63,7 @@ The range picker shows the last 6 sprints (default), this quarter, last quarter 
 
 ## Cost: tokens per task
 
-- **Tokens only**, never money (SHIP-1463 D21): a run's input plus output tokens, labelled `950`, `18.2k` or `1.2M`.
+- **Tokens only**, never money (SHIP-1463 D21): a run's input plus output tokens, labelled `950`, `18.2k` or `1.23m`.
 - Tokens come from the **agent runs** of Inspection (agent runs on work items, see [optional features](optional-features.md)).
   The Cost view and card need that feature on for the instance and the project; with it off, the view says *Agent runs are
   off* and the Overview has no tokens card.

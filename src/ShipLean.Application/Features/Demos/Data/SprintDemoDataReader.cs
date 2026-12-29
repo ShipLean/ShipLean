@@ -3,17 +3,19 @@ using System.Text.Json;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Plans;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts.Backlog;
 using ShipLean.Contracts.Delays;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Views.Timeline;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Application.Features.Demos.Data;
 
 // K7: what a sprint demo needs to know, per Feature, so the agent needn't call get_work_item. The SQL is SprintDemoDataSql's and reads no
 // failure log, root cause, comment body or author. Anything cut to a limit sets Truncated.
-public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFeatureReads backlog, IFeatureTimelineReads timelines, IFeatureDelays featureDelays) : ISprintDemoData
+public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFeatureReads backlog, IFeatureTimelineReads timelines, IFeatureDelays featureDelays, ITokenEstimates estimates) : ISprintDemoData
 {
     internal const int MaxWhyLength = 4096;
     internal const int MaxStoriesPerFeature = 50;
@@ -51,6 +53,11 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
             SprintDemoDataSql.RetroPoints, new { sprintId, textLength = MaxPointTextLength }, cancellationToken: cancellationToken))).ToList();
         var actions = await connection.QueryAsync<ActionRow>(new CommandDefinition(SprintDemoDataSql.Actions, new { sprintId }, cancellationToken: cancellationToken));
 
+        // Released first: the estimates, the timelines and the delays each take a connection of their own. Dapper opens this one again
+        // for the few reads after them.
+        await connection.CloseAsync();
+        var tokens = await estimates.ForAsync(head.ProjectId, storyIds, cancellationToken);
+
         // SHIP-2330: the plan's timing comes from each planned Feature's timeline, read in UTC with no viewer.
         var timings = new Dictionary<Guid, FeatureTimelineViewDto>();
         foreach (var featureId in featureRows.Select(row => row.Id).Where(id => plan.Any(member => member.FeatureId == id && member.Kind == "story")))
@@ -63,11 +70,11 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
 
         var shown = featureRows.Select(row => row.Id).ToHashSet();
         var features = featureRows.Select(row => Feature(
-            row, head.ProjectKey, stories.Where(story => story.FeatureId == row.Id).ToList(), tasks, plan.Where(member => member.FeatureId == row.Id).ToList(),
+            row, head.ProjectKey, stories.Where(story => story.FeatureId == row.Id).ToList(), tasks, tokens, plan.Where(member => member.FeatureId == row.Id).ToList(),
             reviews.GetValueOrDefault(row.Id), timings.GetValueOrDefault(row.Id), [.. pullRequests[row.Id].Distinct()], [.. attachments[row.Id]],
             points.Where(point => point.FeatureId == row.Id).ToList(), truncation) with
         { Delays = [.. delayLines[row.Id]] }).ToList();
-        var otherWork = stories.Where(story => story.FeatureId is null).Select(story => Story(story, tasks, truncation)).ToList();
+        var otherWork = stories.Where(story => story.FeatureId is null).Select(story => Story(story, tasks, tokens, truncation)).ToList();
 
         var allDelays = features.SelectMany(feature => feature.Delays).ToList();
         var summary = new SprintDemoDelaySummary(
@@ -144,7 +151,7 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
     }
 
     private static SprintDemoFeatureData Feature(
-        FeatureRow row, string projectKey, List<StoryRow> stories, ILookup<Guid, TaskRow> tasks, List<PlanRow> members, int reviewRounds,
+        FeatureRow row, string projectKey, List<StoryRow> stories, ILookup<Guid, TaskRow> tasks, IReadOnlyDictionary<Guid, TokenEstimateDto>? tokens, List<PlanRow> members, int reviewRounds,
         FeatureTimelineViewDto? timeline, IReadOnlyList<string> pullRequests, IReadOnlyList<string> attachmentNames, List<PointRow> points, Truncation truncation)
     {
         var parts = DemoWhy.Extract(row.Description);
@@ -157,7 +164,7 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
         truncation.Mark(stories.Count > MaxStoriesPerFeature);
         return new SprintDemoFeatureData(
             row.Key, row.Title, row.State, $"/p/{projectKey}/items/{row.Key}", row.Goal, why, parts.Measure,
-            [.. stories.Take(MaxStoriesPerFeature).Select(story => Story(story, tasks, truncation))],
+            [.. stories.Take(MaxStoriesPerFeature).Select(story => Story(story, tasks, tokens, truncation))],
             PlanFacts(members, reviewRounds, pullRequests, timeline, truncation),
             Retro(points, truncation, MaxRetroPointsPerFeature),
             attachmentNames,
@@ -185,7 +192,8 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
         return new SprintDemoPlanFacts(waves, planStories.Count, members.Count(member => member.Kind == "task"), reviewRounds, pullRequests, timing);
     }
 
-    private static SprintDemoStoryLine Story(StoryRow row, ILookup<Guid, TaskRow> tasks, Truncation truncation)
+    private static SprintDemoStoryLine Story(
+        StoryRow row, ILookup<Guid, TaskRow> tasks, IReadOnlyDictionary<Guid, TokenEstimateDto>? tokens, Truncation truncation)
     {
         var summary = string.IsNullOrWhiteSpace(row.Summary) ? null : row.Summary.Trim();
         if (summary is not null && summary.Length > MaxSummaryLength)
@@ -199,9 +207,10 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
         var taskLines = tasks[row.Id].ToList();
         truncation.Mark(taskLines.Count > MaxTasksPerStory);
         return new SprintDemoStoryLine(
-            row.Key, row.Type, row.Title, row.State, row.Points, summary,
+            row.Key, row.Type, row.Title, row.State, tokens is null ? row.Points : null, summary,
             [.. criteria.Take(MaxCriteria)],
-            [.. taskLines.Take(MaxTasksPerStory).Select(task => new SprintDemoTaskLine(task.Title, task.State))]);
+            [.. taskLines.Take(MaxTasksPerStory).Select(task => new SprintDemoTaskLine(task.Title, task.State))],
+            tokens is null ? null : TokenLabel.Of(tokens[row.Id]));
     }
 
     private static SprintDemoRetroData Retro(List<PointRow> points, Truncation truncation, int limit = MaxRetroPointsPerFeature)

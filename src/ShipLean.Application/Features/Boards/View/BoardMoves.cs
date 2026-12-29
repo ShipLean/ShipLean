@@ -3,6 +3,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Usage;
 using ShipLean.Contracts.Views;
 using ShipLean.Contracts.WorkItems;
@@ -34,15 +35,29 @@ public sealed class BoardMoves(BoardReads reads, BoardLaneLayouts laneLayouts, I
         }
 
         var epics = new EpicLookup(await reads.HierarchyAsync(board.ProjectId, cancellationToken));
-        var layout = await laneLayouts.BuildAsync(board, epics, cancellationToken);
-        var (laneId, set) = Lane(board.Level, layout, epics, card, request.LaneId);
-        var target = new MoveTarget(request.ExpectedRevision, request.ColumnId, request.Done, laneId, request.BeforeItemId, set);
+        var unit = card.Tokens is null ? EstimateUnit.Points : EstimateUnit.Tokens;
+        var layout = await laneLayouts.BuildAsync(board, epics, unit, cancellationToken);
+        var (laneId, set) = Lane(board.Level, layout, epics, card, unit, request.LaneId);
+        var target = new MoveTarget(request.ExpectedRevision, request.ColumnId, request.Done, laneId, request.BeforeItemId, set is null ? null : KeepHidden(set, card));
         return await store.MoveAsync(card.Id, target, WriteOptions.User, cancellationToken);
+    }
+
+    // A drag must not erase the estimate in the unit the project doesn't show, so a clear of it is dropped. A value for it
+    // stays, for the store to refuse.
+    private static WorkItemChanges KeepHidden(WorkItemChanges set, BoardCardRow card)
+    {
+        var inTokens = card.Tokens is not null;
+        if (inTokens && set.Points is { Value: null })
+        {
+            return set with { Points = null };
+        }
+
+        return !inTokens && set.EstimateTokens is { Value: null } ? set with { EstimateTokens = null } : set;
     }
 
     // The stored lane id to write and the field changes the drop into the requested lane carries. A generated Epic lane is
     // recognised by its id, whatever the user's lane preference says now. On a board that shows one lane the request's lane is ignored.
-    private (string? LaneId, WorkItemChanges? Set) Lane(BoardLevel level, LaneLayout layout, EpicLookup epics, BoardCardRow card, string? requested)
+    private (string? LaneId, WorkItemChanges? Set) Lane(BoardLevel level, LaneLayout layout, EpicLookup epics, BoardCardRow card, EstimateUnit unit, string? requested)
     {
         var epicId = epics.EpicOf(card.ParentId);
         if (requested is null)
@@ -55,7 +70,7 @@ public sealed class BoardMoves(BoardReads reads, BoardLaneLayouts laneLayouts, I
             return (null, EpicDrop(BoardLaneLayouts.ByEpic(epics), card, epicId, requested));
         }
 
-        return layout.Mode == LaneMode.Stored ? StoredDrop(layout, card, epicId, requested) : (null, null);
+        return layout.Mode == LaneMode.Stored ? StoredDrop(layout, card, epicId, unit, requested) : (null, null);
     }
 
     // A Feature dropped into another Epic's lane becomes that Epic's direct child; No Epic clears the parent. Dropping into the
@@ -71,7 +86,7 @@ public sealed class BoardMoves(BoardReads reads, BoardLaneLayouts laneLayouts, I
         return new WorkItemChanges { Parent = new FieldSet<Guid?>(lane.Epic?.Id) };
     }
 
-    private (string? LaneId, WorkItemChanges? Set) StoredDrop(LaneLayout layout, BoardCardRow card, Guid? epicId, string requested)
+    private (string? LaneId, WorkItemChanges? Set) StoredDrop(LaneLayout layout, BoardCardRow card, Guid? epicId, EstimateUnit unit, string requested)
     {
         var lane = layout.Find(requested) ?? throw ApiException.Validation("That lane isn't on the board.");
         if (lane.Id == layout.LaneOf(card, epicId, evaluator).Id)
@@ -88,7 +103,7 @@ public sealed class BoardMoves(BoardReads reads, BoardLaneLayouts laneLayouts, I
                 throw ApiException.Validation("This lane has no criteria, so cards can't be dropped into it.");
             }
 
-            return lane.AcceptsDrops
+            return lane.AcceptsDrops || LaneWrites.SetsHiddenEstimate(lane.Criteria, unit)
                 ? (lane.Id, LaneWrites.Entering(lane.Criteria, currentUser.Id, leaving))
                 : throw ApiException.Validation($"Cards can't be dropped into {lane.Name}: its criteria aren't all \"=\" on a field a drop can set.");
         }

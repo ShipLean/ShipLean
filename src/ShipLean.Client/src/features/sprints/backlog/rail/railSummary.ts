@@ -1,3 +1,4 @@
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type { StateCategory } from '@shiplean/core/api/refs';
 import type { WorkItemDto } from '@shiplean/core/api/workItems';
 import type { SprintStory } from '../sprintStories';
@@ -16,14 +17,18 @@ export interface RailSummary {
   ready: ReadyItem[];
   /** What each person (by user id) has assigned in an In progress state, in backlog order. */
   activeByUser: ReadonlyMap<string, WorkItemDto[]>;
-  /** Story and bug points by state category (tasks carry none that count). */
-  points: Record<RailCategory, number>;
+  /** Story and bug points by state category (tasks carry none that count). Null in a project that estimates in tokens. */
+  points: Record<RailCategory, number> | null;
 }
 
 const isStarted = (category: StateCategory) => category !== 'proposed';
 
 /** The rail's three lists from the sprint's items, grouped by state category so custom states still roll up. */
-export function railSummary(stories: SprintStory[], unparented: WorkItemDto[]): RailSummary {
+export function railSummary(
+  stories: SprintStory[],
+  unparented: WorkItemDto[],
+  unit: EstimateUnit = 'points',
+): RailSummary {
   const ready: ReadyItem[] = [];
   const activeByUser = new Map<string, WorkItemDto[]>();
   const points: Record<RailCategory, number> = {
@@ -46,5 +51,5 @@ export function railSummary(stories: SprintStory[], unparented: WorkItemDto[]): 
     }
   }
   unparented.forEach((task) => visit(task, task.key));
-  return { ready, activeByUser, points };
+  return { ready, activeByUser, points: unit === 'tokens' ? null : points };
 }

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import {
   projectSettingsTabLabels,
   projectSettingsTabs,
@@ -29,12 +30,15 @@ export function SettingsIndex({
   memberCount,
   dirty,
   errored,
+  estimateUnit,
 }: {
   projectKey: string;
   projectName: string;
   memberCount: number;
   dirty: ReadonlySet<ProjectSettingsTab>;
   errored: ReadonlySet<ProjectSettingsTab>;
+  /** The saved unit: a token project's sprints page has no velocity settings to name. */
+  estimateUnit: EstimateUnit;
 }) {
   return (
     <section data-testid={ids.settingsIndex} aria-label="Settings sections" className="grid gap-2">
@@ -68,7 +72,9 @@ export function SettingsIndex({
                 ) : null}
               </span>
               <span className="text-[length:var(--text-sm)] text-ink-muted">
-                {HOLDS[tab](projectName)}
+                {tab === 'sprints' && estimateUnit === 'tokens'
+                  ? 'Sprint length and estimates'
+                  : HOLDS[tab](projectName)}
               </span>
             </span>
             {tab === 'members' ? (

@@ -1,12 +1,15 @@
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Sprints.Metrics;
 using ShipLean.Application.Identity;
 using ShipLean.Application.Sprints;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Sprints;
@@ -29,24 +32,51 @@ public sealed partial class SprintStore
 
     public async Task<RolloverDto> GetRolloverAsync(Guid sprintId, CancellationToken cancellationToken = default)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var sprint = await LoadAsync(connection, null, sprintId, forUpdate: false, cancellationToken);
-        var next = await connection.QueryFirstOrDefaultAsync<SprintRow>(new CommandDefinition(
-            $"SELECT {SprintRow.Columns} FROM sprint WHERE project_id = @projectId AND archived_at IS NULL AND start_date > @end ORDER BY start_date LIMIT 1",
-            new { projectId = sprint.ProjectId, end = sprint.End }, cancellationToken: cancellationToken));
-        var items = (await connection.QueryAsync<RolloverItemRow>(new CommandDefinition(UnfinishedItems, new { sprintId, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken))).ToList();
+        SprintRow sprint;
+        SprintRow? next;
+        List<RolloverItemRow> items;
+        var nextIds = new List<Guid>();
         decimal? nextCapacity = null;
         var nextPoints = 0m;
-        if (next is not null)
+        bool inTokens;
+
+        // The connection is returned to the pool before the estimates open their own.
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
-            nextCapacity = await connection.ExecuteScalarAsync<decimal?>(new CommandDefinition(
-                "SELECT sum(capacity_points) FROM sprint_capacity WHERE sprint_id = @id AND archived_at IS NULL", new { next.Id }, cancellationToken: cancellationToken));
-            nextPoints = await connection.ExecuteScalarAsync<decimal>(new CommandDefinition(
-                """
-                SELECT coalesce(sum(w.story_points), 0) FROM work_item w JOIN state s ON s.id = w.state_id
-                WHERE w.sprint_id = @id AND w.type = ANY(@storyLevel) AND s.category <> 'removed'
-                """,
-                new { next.Id, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken));
+            sprint = await LoadAsync(connection, null, sprintId, forUpdate: false, cancellationToken);
+            next = await connection.QueryFirstOrDefaultAsync<SprintRow>(new CommandDefinition(
+                $"SELECT {SprintRow.Columns} FROM sprint WHERE project_id = @projectId AND archived_at IS NULL AND start_date > @end ORDER BY start_date LIMIT 1",
+                new { projectId = sprint.ProjectId, end = sprint.End }, cancellationToken: cancellationToken));
+            items = (await connection.QueryAsync<RolloverItemRow>(new CommandDefinition(UnfinishedItems, new { sprintId, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken))).ToList();
+            inTokens = (await CapacityProject.LoadAsync(connection, null, sprint.ProjectId, cancellationToken)).InTokens;
+            if (next is not null)
+            {
+                if (inTokens)
+                {
+                    nextIds = [.. await connection.QueryAsync<Guid>(new CommandDefinition(
+                        MetricsSql.SprintItemIds, new { sprintId = next.Id, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken))];
+                }
+
+                nextCapacity = await connection.ExecuteScalarAsync<decimal?>(new CommandDefinition(
+                    "SELECT sum(capacity_points) FROM sprint_capacity WHERE sprint_id = @id AND archived_at IS NULL", new { next.Id }, cancellationToken: cancellationToken));
+                nextPoints = await connection.ExecuteScalarAsync<decimal>(new CommandDefinition(
+                    """
+                    SELECT coalesce(sum(w.story_points), 0) FROM work_item w JOIN state s ON s.id = w.state_id
+                    WHERE w.sprint_id = @id AND w.type = ANY(@storyLevel) AND s.category <> 'removed'
+                    """,
+                    new { next.Id, storyLevel = WorkItemTypeRules.StoryLevelDb }, cancellationToken: cancellationToken));
+            }
+        }
+
+        // Null when the project went back to points after the unit was read: the answer is then in points.
+        var tokens = inTokens
+            ? await estimates.ForAsync(sprint.ProjectId, [.. items.Select(i => i.Id), .. nextIds], cancellationToken)
+            : null;
+        TokenTotalDto? nextTokens = null;
+        if (tokens is not null)
+        {
+            nextTokens = TokenTotals.Total(nextIds.Select(id => tokens[id]));
+            (nextCapacity, nextPoints) = (null, 0m);
         }
 
         var today = SprintLabels.Today(clock);
@@ -54,7 +84,7 @@ public sealed partial class SprintStore
 
         return new RolloverDto(
             Ref(sprint, today), status,
-            [.. items.Select(i => i.ToDto(next?.Id))], next is null ? null : Ref(next, today), nextCapacity, nextPoints, sprint.End > today);
+            [.. items.Select(i => i.ToDto(next?.Id, tokens?[i.Id]))], next is null ? null : Ref(next, today), nextCapacity, nextPoints, sprint.End > today, nextTokens);
     }
 
     private const int MAX_ATTEMPTS = 3;

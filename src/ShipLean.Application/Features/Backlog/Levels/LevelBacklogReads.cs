@@ -1,10 +1,14 @@
+using Npgsql;
 using ShipLean.Application.Features.Backlog.Shared;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts.Backlog.Levels;
 using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Views;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 
 namespace ShipLean.Application.Features.Backlog.Levels;
@@ -12,7 +16,7 @@ namespace ShipLean.Application.Features.Backlog.Levels;
 // The Features or Epics backlog over the tree reads: one stack read of the level carries the filter and includeCompleted, and one
 // roll-up read gives every row's counts (story-level items and nested Features at any depth, closed ones included). Tag colours are
 // the level's own board's. Tree mode (Features only) lays the same Features out under their Epics and parent Features (LevelBacklogTree).
-public sealed class LevelBacklogReads(IWorkTreeReads reads, IBoardSettingsStore boards, BacklogTriage triage, BacklogRowExtras extras) : ILevelBacklogReads
+public sealed class LevelBacklogReads(IWorkTreeReads reads, IBoardSettingsStore boards, BacklogTriage triage, BacklogRowExtras extras, ITokenEstimates estimates, NpgsqlDataSource dataSource) : ILevelBacklogReads
 {
     public async Task<BacklogViewDto> GetAsync(Guid projectId, BoardLevel level, BacklogMode mode, string? filter, bool includeCompleted, CancellationToken cancellationToken = default)
     {
@@ -53,12 +57,64 @@ public sealed class LevelBacklogReads(IWorkTreeReads reads, IBoardSettingsStore 
                     ? factory.LevelItem(x.Row, x.Depth, rank[x.Row.Id], Shown(own), ChildPoints(own))
                     : factory.Group(x.Row, x.Depth, Shown(own), ChildPoints(own));
             }).ToList();
-            return await extras.ApplyAsync(new BacklogViewDto(projectId, level, BacklogMode.Tree, items.Count, treeRows, [], factory.TagColours, null, null, waiting.Count, waiting.StateIds), cancellationToken);
+            // The Features under No parent: all of them, whatever the view's filter and includeCompleted leave out.
+            var noParent = treeRows.Any(r => r.Kind == BacklogRowKind.NoParentGroup) && await estimates.UnitAsync(projectId, cancellationToken) == EstimateUnit.Tokens
+                ? await NoParentFeaturesAsync(projectId, epics, features, cancellationToken)
+                : [];
+            var shownRows = await InTokensAsync(projectId, treeRows, noParent, cancellationToken);
+            return await extras.ApplyAsync(new BacklogViewDto(projectId, level, BacklogMode.Tree, items.Count, shownRows, [], factory.TagColours, null, null, waiting.Count, waiting.StateIds), cancellationToken);
         }
 
         var rollups = await RollupsAsync(projectId, [.. items.Select(i => i.Id)], cancellationToken);
         var rows = items.Select(item => factory.LevelItem(item, 0, rank[item.Id], Shown(rollups[item.Id]), ChildPoints(rollups[item.Id]))).ToList();
-        return await extras.ApplyAsync(new BacklogViewDto(projectId, level, BacklogMode.List, rows.Count, rows, [], factory.TagColours, null, null, waiting.Count, waiting.StateIds), cancellationToken);
+        var listed = await InTokensAsync(projectId, rows, [], cancellationToken);
+        return await extras.ApplyAsync(new BacklogViewDto(projectId, level, BacklogMode.List, listed.Count, listed, [], factory.TagColours, null, null, waiting.Count, waiting.StateIds), cancellationToken);
+    }
+
+    // One ask for every row and every Feature the No parent row adds up (none of them outside the tree).
+    private async Task<IReadOnlyList<BacklogRowDto>> InTokensAsync(
+        Guid projectId, IReadOnlyList<BacklogRowDto> rows, IReadOnlyList<StackRowDto> noParent, CancellationToken cancellationToken)
+    {
+        var shown = rows.Where(r => r.Kind != BacklogRowKind.NoParentGroup).Select(r => r.Id);
+        var tokens = await estimates.ForAsync(projectId, [.. shown.Concat(noParent.Select(f => f.Id)).Distinct()], cancellationToken);
+        if (tokens is null)
+        {
+            return rows;
+        }
+        var parentOf = noParent.Count == 0 ? [] : await FeatureParents.ReadAsync(dataSource, projectId, cancellationToken);
+        var group = noParent.Select(f => (f.Id, Tokens: tokens[f.Id])).ToList();
+        // Features nest: one under another of the group is already in that one's numbers (D21).
+        var total = TokenTotals.Total(group, id => parentOf.TryGetValue(id, out var parent) ? parent : null);
+        var withNoParent = new Dictionary<Guid, TokenEstimateDto>(tokens) { [Guid.Empty] = BacklogRows.NoParentTokens([.. group.Select(f => f.Tokens)], total) };
+        return BacklogRows.InTokens(rows, withNoParent);
+    }
+
+    // The Features with no live Epic above them, the parentless ones' own nested Features included.
+    private async Task<IReadOnlyList<StackRowDto>> NoParentFeaturesAsync(
+        Guid projectId, IReadOnlyList<StackRowDto> epics, IReadOnlyList<StackRowDto> features, CancellationToken cancellationToken)
+    {
+        var byId = features.ToDictionary(f => f.Id);
+        var epicIds = epics.Select(e => e.Id).ToHashSet();
+        bool UnderEpic(StackRowDto feature)
+        {
+            var seen = new HashSet<Guid>();
+            while (seen.Add(feature.Id) && feature.Parent is { } parent)
+            {
+                if (epicIds.Contains(parent.Id))
+                {
+                    return true;
+                }
+                if (!byId.TryGetValue(parent.Id, out var above))
+                {
+                    return false;
+                }
+                feature = above;
+            }
+            return false;
+        }
+
+        var visible = await triage.ReadAsync(projectId, [DbType(StackLevel.Feature)], null, cancellationToken);
+        return [.. visible.Visible(features).Where(f => !UnderEpic(f))];
     }
 
     private static string DbType(StackLevel level) => level == StackLevel.Feature ? "feature" : "epic";

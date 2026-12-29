@@ -46,6 +46,7 @@ export interface BulkWriteResult {
 export interface BacklogAddTask {
   title: string;
   points: number | null;
+  estimateTokens?: number | null;
 }
 
 export interface BacklogAddItem {
@@ -55,6 +56,7 @@ export interface BacklogAddItem {
   points: number | null;
   parentId: string | null;
   tasks: BacklogAddTask[];
+  estimateTokens?: number | null;
 }
 
 /** POST api/projects/{id}/backlog/items: 1 to BULK_MAX_ROWS rows counting tasks; a null placement means first. */

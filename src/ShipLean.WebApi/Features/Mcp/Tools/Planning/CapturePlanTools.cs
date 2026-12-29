@@ -5,6 +5,9 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Projects;
+using ShipLean.Contracts.WorkItems.Estimates;
+using ShipLean.Core;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Payloads;
 using ShipLean.WebApi.Features.Mcp.Plan;
@@ -17,7 +20,8 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Planning;
 [McpServerToolType]
 internal sealed class CapturePlanTools(
     ProjectResolver projects, IProjectAccess access, PlanEnvelope envelope, IAgentAddresses addresses,
-    IPlanShapeRules rules, PlanCodeChecks codeChecks, CapturePlanTargets targets, CapturePlanWriter writer, CapturePlanClaims claims)
+    IPlanShapeRules rules, PlanCodeChecks codeChecks, CapturePlanTargets targets, CapturePlanWriter writer, CapturePlanClaims claims,
+    ITokenEstimates estimates, IContextActuals actuals)
 {
     private const string PlanKind = "capture_plan";
     private const string ArgumentsChanged = "The arguments changed since the preview. Send the same arguments as the preview, or preview again.";
@@ -92,17 +96,60 @@ internal sealed class CapturePlanTools(
 
         var target = await targets.ResolveAsync(feature, resolved.Id, cancellationToken);
         var findings = rules.Check(input);
+        var inTokens = await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens;
+        if (inTokens)
+        {
+            // Points are left out in a token project, so nothing about their value matters, not even an error.
+            findings = [.. findings.Where(f => !f.Field.EndsWith(".points", StringComparison.Ordinal))];
+        }
+
         ThrowOnErrors(findings);
+        if (inTokens)
+        {
+            // After the errors: a plan that passes them has no null story or task.
+            findings = [.. findings, .. PointsLeftOut(input)];
+        }
+
         findings = [.. findings, .. await codeChecks.CheckAsync(input, target, cancellationToken)];
         ThrowOnErrors(findings);
 
-        var previewStories = CapturePlanMapper.Sort(input).Select(s => new PlanPreviewStory(s.Story.Title!, s.Wave.Text, s.Story.Lane, s.Story.Tasks?.Count ?? 0)).ToList();
+        var sorted = CapturePlanMapper.Sort(input);
+        var previewStories = sorted.Select(s => new PlanPreviewStory(s.Story.Title!, s.Wave.Text, s.Story.Lane, s.Story.Tasks?.Count ?? 0, Total(s.Story.Tasks ?? []))).ToList();
+        findings = [.. findings, .. BelowMedians(input, resolved.Key, await actuals.MediansAsync(resolved.Id, cancellationToken))];
         var preview = new CapturePlanPreview(
             resolved.Key, openUrl, false, target?.Key ?? feature.Title ?? "", previewStories,
             previewStories.Count + previewStories.Sum(s => s.Tasks) + (target is null ? 1 : 0),
+            Total([.. sorted.SelectMany(s => s.Story.Tasks ?? [])]),
             [.. findings.Where(f => f.Severity == PlanFindingSeverity.Warning).Select(f => new PlanWarning(f.Field, f.Message))],
             envelope.Seal(PlanKind, resolved.Id, new CapturePlanSeal(CapturePlanDigest.Of(input), target?.Id, Guid.NewGuid())), (int)PlanEnvelope.Lifetime.TotalMinutes);
         return PlanningReply.Of(preview, $"Preview of the plan for {resolved.Key}; nothing is created yet. Call capture_plan again with the same arguments and the `plan` value from the JSON below to create it.");
+    }
+
+    // What the tasks' sizes add up to, as an estimate that is a sum. The rules have passed, so every task has a size.
+    private static McpEstimate Total(IReadOnlyList<CapturePlanTask> tasks)
+        => McpEstimate.From(new TokenEstimateDto(null, tasks.Sum(task => task.SizeTokens() ?? 0), 0, 0, false))!;
+
+    // The tasks of a plan, each with its argument path.
+    private static IEnumerable<(string Path, CapturePlanTask Task)> Tasks(CapturePlanInput input)
+        => input.Stories!.SelectMany((story, s) => (story.Tasks ?? []).Select((task, t) => ($"stories[{s}].tasks[{t}]", task)));
+
+    private static IEnumerable<PlanFinding> PointsLeftOut(CapturePlanInput input)
+        => Tasks(input)
+            .Where(at => at.Task.Points is not null)
+            .Select(at => new PlanFinding(PlanFindingSeverity.Warning, $"{at.Path}.points", "This project estimates in tokens, so points are left out."));
+
+    // A task sized under what finished tasks of its model role really used. The medians leave out a role with too few.
+    private static IEnumerable<PlanFinding> BelowMedians(CapturePlanInput input, string projectKey, IReadOnlyDictionary<string, RoleMedian> medians)
+    {
+        foreach (var (path, task) in Tasks(input))
+        {
+            if (task.Model is { } model && medians.TryGetValue(model.Trim(), out var median)
+                && task.SizeTokens() is { } size && size < median.MedianK * 1000L)
+            {
+                yield return new PlanFinding(PlanFindingSeverity.Warning, $"{path}.context_k",
+                    $"Finished {model.Trim()} tasks in {projectKey} used a median of {TokenFormat.Format(median.MedianK * 1000L)}; this task is budgeted at {PlanShapeRules.Written(size, median.MedianK * 1000L)}.");
+            }
+        }
     }
 
     private static void ThrowOnErrors(IReadOnlyList<PlanFinding> findings)

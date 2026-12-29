@@ -1,4 +1,7 @@
+import { useState, type AriaAttributes } from 'react';
 import type { CriteriaClause, CriteriaValue, FieldDefinition } from '@shiplean/core/api/persisted';
+import { parseTokens } from '@shiplean/core/tokens';
+import { tokensText } from '../components/estimate/tokensText';
 import { criteriaTestIds } from '../features/criteria/testIds';
 import { FreeListInput } from './FreeListInput';
 import { InValuePicker } from './InValuePicker';
@@ -8,6 +11,41 @@ const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
 function scalar(value: CriteriaValue): string | number | null {
   return Array.isArray(value) ? null : value;
+}
+
+/** The number the text stands for, or the text itself when it isn't one, which the clause check refuses. */
+function tokenValue(text: string): CriteriaValue {
+  const parsed = parseTokens(text);
+  return parsed.ok ? parsed.value : text;
+}
+
+const tokenDraft = (value: string | number | null) =>
+  typeof value === 'number' ? tokensText(value) : (value ?? '');
+
+/** A number of tokens, typed as 100k and held as 100000. The typed text stays until the value changes from outside. */
+function TokenValueInput({
+  value,
+  onChange,
+  ...marks
+}: Pick<AriaAttributes, 'aria-invalid' | 'aria-describedby'> & {
+  value: string | number | null;
+  onChange: (value: CriteriaValue) => void;
+}) {
+  const [draft, setDraft] = useState(() => tokenDraft(value));
+  const text = tokenValue(draft) === value ? draft : tokenDraft(value);
+  return (
+    <input
+      data-testid={criteriaTestIds.value}
+      className="field w-full touch:min-h-[var(--touch-target)]"
+      aria-label="Value"
+      {...marks}
+      value={text}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onChange(tokenValue(event.target.value));
+      }}
+    />
+  );
 }
 
 /** The value editor of one clause: nothing for isEmpty, checkboxes for `in`, a select for a fixed set, otherwise a typed input of the field's kind. */
@@ -78,6 +116,10 @@ export function ClauseValue({
         ))}
       </select>
     );
+  }
+
+  if (field.kind === 'tokens') {
+    return <TokenValueInput value={current} onChange={onChange} {...marks} />;
   }
 
   if (field.kind === 'number' || field.kind === 'points') {

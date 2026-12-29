@@ -1,6 +1,7 @@
 import { Fragment, useMemo, type RefObject } from 'react';
 import type { VelocityDto } from '@shiplean/core/api/sprints';
 import type { BacklogRowDto, BacklogSectionDto } from '@shiplean/core/api/views';
+import { columnLabel } from '../../../components/estimate/columnLabel';
 import { AddInButton, AddInSection } from '../add/AddInSection';
 import { BACKLOG_COLUMNS, type BacklogColumnId } from '../backlogApi';
 import { NewItemRow } from '../list/NewItemRow';
@@ -65,6 +66,7 @@ export function PlanningSections({
   const columnCount = COLUMNS.length + 2 + (forecast ? 1 : 0);
   const sprints = sections.filter((s) => s.sprint !== null);
   const backlog = sections.find((s) => s.sprint === null);
+  const unit = backlog?.tokens != null ? 'tokens' : 'points';
   const planned = velocity === null ? null : (velocity.override ?? velocity.average);
   const dates = useSprintDates(projectId);
   const shownIds = useMemo(
@@ -110,7 +112,11 @@ export function PlanningSections({
                 // The list's width, so a locked row's state does not push the other columns about.
                 className={`px-2 font-semibold ${numeric.includes(column) ? 'text-right' : ''} ${column === 'state' ? 'w-[137px]' : ''}`}
               >
-                {BACKLOG_COLUMNS.find((c) => c.id === column)?.label}
+                {columnLabel(
+                  column,
+                  BACKLOG_COLUMNS.find((c) => c.id === column)?.label ?? '',
+                  unit,
+                )}
               </th>
             ))}
           </tr>

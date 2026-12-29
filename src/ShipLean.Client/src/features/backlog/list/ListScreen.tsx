@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
+import { columnLabel } from '../../../components/estimate/columnLabel';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { isStoryLevel } from '@shiplean/core/api/workItemTypes';
 import { NEW_ITEM_KINDS, type NewItemKind } from '../../../routes';
 import { AddBelowProvider } from '../add/AddBelowProvider';
@@ -57,6 +59,8 @@ export function ListScreen({ project, state }: { project: ProjectDto; state: Bac
   );
   const sort = useColumnSort(project.id, 'storiesBacklog', searched, shown);
   const rows = sort.rows;
+  const unit = useEstimateUnit(project.id);
+  const sortedColumn = BACKLOG_COLUMNS.find((c) => c.id === sort.sort?.column);
   const flashing = useTeammateChanges(project.id, items);
   // Drag stops for a filter, a search, a check queue or a column sort; adding stops for a filter or a search only
   // (a sort stops adding below a row, which ListTable handles).
@@ -100,7 +104,7 @@ export function ListScreen({ project, state }: { project: ProjectDto; state: Bac
                   sort={
                     sort.sort
                       ? {
-                          label: `${BACKLOG_COLUMNS.find((c) => c.id === sort.sort?.column)?.label ?? sort.sort.column}, ${sort.sort.direction === 'asc' ? 'ascending' : 'descending'}`,
+                          label: `${sortedColumn ? columnLabel(sortedColumn.id, sortedColumn.label, unit) : sort.sort.column}, ${sort.sort.direction === 'asc' ? 'ascending' : 'descending'}`,
                           onClear: sort.clear,
                         }
                       : undefined

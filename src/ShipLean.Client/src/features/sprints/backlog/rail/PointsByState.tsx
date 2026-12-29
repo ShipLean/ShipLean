@@ -11,7 +11,7 @@ const LABELS = {
 } as const;
 
 /** The sprint's story points grouped by state category, so custom states still roll up. */
-export function PointsByState({ points }: { points: RailSummary['points'] }) {
+export function PointsByState({ points }: { points: NonNullable<RailSummary['points']> }) {
   return (
     <section className="grid gap-1.5">
       <div className="text-[length:var(--text-xs)] font-semibold tracking-wide text-ink-muted uppercase">
@@ -41,7 +41,7 @@ const CATEGORY_COLOURS = {
 } as const;
 
 /** The same points on a phone (SHIP-724 D7): one bar split by state category, with a legend under it. */
-export function PointsBar({ points }: { points: RailSummary['points'] }) {
+export function PointsBar({ points }: { points: NonNullable<RailSummary['points']> }) {
   const total = RAIL_CATEGORIES.reduce((sum, category) => sum + points[category], 0);
   return (
     <div className="grid gap-[5px]">

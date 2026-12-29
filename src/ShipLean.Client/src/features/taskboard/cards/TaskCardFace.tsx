@@ -2,6 +2,7 @@ import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from 'react';
 import type { CardDto, TaskboardViewDto } from '@shiplean/core/api/views';
 import { Avatar } from '../../../components/Avatar';
 import { Chip } from '../../../components/Chip';
+import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { CardExtraFields } from '../../board/cards/CardExtraFields';
@@ -130,7 +131,12 @@ export function TaskCardFace({
             ))
           : null}
         <span className="flex-1" />
-        {fields.showPoints && (card.points !== null || fields.showEmptyFields) ? (
+        {fields.showPoints && card.tokens != null ? (
+          // The card's own ink: the footer around it is muted.
+          <span data-testid={id(ids.cardPoints)} className="inline-flex text-ink">
+            <EstimateMark tokens={card.tokens} type={card.type.id} />
+          </span>
+        ) : fields.showPoints && (card.points !== null || fields.showEmptyFields) ? (
           <span data-testid={id(ids.cardPoints)}>{card.points ?? '–'}</span>
         ) : null}
         {pickUp ? (

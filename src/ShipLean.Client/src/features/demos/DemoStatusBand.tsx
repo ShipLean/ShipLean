@@ -10,7 +10,7 @@ import type { DemoProps } from './DemoProps';
 import { demosTestIds as ids } from './testIds';
 
 const BAU_NOTE =
-  'It runs as a BAU item (Business As Usual: background work that is never on a sprint), so it never counts in your velocity.';
+  'It runs as a BAU item (Business As Usual: background work that is never on a sprint)';
 
 interface BandLook {
   chip: string;
@@ -49,7 +49,7 @@ function headline(demo: SprintDemoDto): string {
 }
 
 // The line under the headline: why Create is off when it is, else what the status needs explaining.
-function detail(demo: SprintDemoDto): string | null {
+function detail(demo: SprintDemoDto, tokens: boolean): string | null {
   if (!demo.actions.canCreate && demo.actions.createBlockedMessage !== null) {
     return demo.actions.createBlockedMessage;
   }
@@ -57,7 +57,7 @@ function detail(demo: SprintDemoDto): string | null {
     return `A demo is a short video of what the sprint finished. It's made by an agent working a BAU item (Business As Usual: background work that is never on a sprint).`;
   }
   if (demo.status === 'none') {
-    return `An agent starts a seeded copy of the project, records a walk-through of what this sprint moved, and uploads the video here. ${BAU_NOTE}`;
+    return `An agent starts a seeded copy of the project, records a walk-through of what this sprint moved, and uploads the video here. ${BAU_NOTE}${tokens ? '.' : ', so it never counts in your velocity.'}`;
   }
   return null;
 }
@@ -92,12 +92,12 @@ const buttonClass =
  * A demo that could not read the analytics gets the server's warning on a line of its own: under the row on the desktop,
  * under the message on a phone.
  */
-export function DemoStatusBand({ demo }: DemoProps) {
+export function DemoStatusBand({ demo, tokens }: DemoProps & { tokens: boolean }) {
   const { touch } = useTouchShell();
   const { pathname } = useLocation();
   const create = useCreateSprintDemo(demo.sprintId);
   const look = LOOKS[demo.status];
-  const note = detail(demo);
+  const note = detail(demo, tokens);
   const labels = runLabels(demo, touch);
   const { actions, run } = demo;
   // On a phone the agent's words leave the message for a block of their own (P5); the desktop keeps the one sentence.

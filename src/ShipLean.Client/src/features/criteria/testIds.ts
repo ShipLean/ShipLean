@@ -12,6 +12,7 @@ export const criteriaTestIds = {
   remove: 'criteria-remove',
   add: 'criteria-add',
   error: 'criteria-error',
+  hiddenNote: 'criteria-hidden-note',
   documentError: 'criteria-document-error',
   chips: 'criteria-chips',
 } as const;

@@ -85,7 +85,7 @@ Narrate the why and the stated measure. A Feature with no `why` gets the sentenc
 
 **Never make up data.** No invented numbers, names, dates, quotes, before states, results or stories, on a slide or in the narration. Everything comes from the data above, an item you read, or the project's code. The one exception is the sample data you add to the local copy (step 5): it may be invented, because it only appears in clips and screenshots, and it is never narrated as the sprint's work.
 
-Where the data holds nothing for a section (no `summary` or `criteria` for before and after or the implementation, no `plan` numbers), say so in one sentence and describe what the data does hold (stories, points, states, tasks). Quote the `plan` numbers as what the plan recorded, and don't reconcile them with the stories listed.
+Where the data holds nothing for a section (no `summary` or `criteria` for before and after or the implementation, no `plan` numbers), say so in one sentence and describe what the data does hold (stories, estimates, states, tasks). Quote the `plan` numbers as what the plan recorded, and don't reconcile them with the stories listed.
 
 ## 4. Retro themes for the whole sprint
 

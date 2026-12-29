@@ -80,6 +80,16 @@ public abstract class ReportTestBase : McpFixture
             new { key, orphan = PlanTags.Orphan })];
     }
 
+    protected async Task<IReadOnlyList<ContextRow>> ContextRowsOfAsync(string key)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        return [.. await connection.QueryAsync<ContextRow>(
+            "SELECT r.used_k AS UsedK, r.start_k AS StartK, r.measured AS Measured, r.compactions AS Compactions FROM task_context_report r JOIN work_item w ON w.id = r.work_item_id WHERE w.key = @key ORDER BY r.reported_at",
+            new { key })];
+    }
+
+    protected sealed record ContextRow(int UsedK, int? StartK, bool Measured, int? Compactions);
+
     protected sealed record CommentRow(string Body, string? AgentName, bool Superseded);
 
     protected sealed record LinkRow(string Url, string Title);

@@ -1,4 +1,6 @@
 import { Fragment, useMemo } from 'react';
+import { columnLabel } from '../../../components/estimate/columnLabel';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
 import { BACKLOG_COLUMNS, type BacklogColumnId } from '../backlogApi';
@@ -68,6 +70,7 @@ export function ListTable({
         ? 'Nothing matches this filter'
         : 'Nothing to show'
       : `Nothing matches "${searched}"`;
+  const unit = useEstimateUnit(projectId);
   const rowIds = useMemo(() => rows.map((row) => row.id), [rows]);
   useSelection(rowIds);
   return (
@@ -86,7 +89,11 @@ export function ListTable({
                 numeric={numeric.includes(column)}
                 width={widths[column]}
               >
-                {BACKLOG_COLUMNS.find((c) => c.id === column)?.label}
+                {columnLabel(
+                  column,
+                  BACKLOG_COLUMNS.find((c) => c.id === column)?.label ?? '',
+                  unit,
+                )}
               </SortableHeader>
             ))}
           </tr>

@@ -1,5 +1,7 @@
+import type { TokenTotalDto } from '@shiplean/core/api/estimates';
 import { CapacityBar } from '../../../components/CapacityBar';
 import { Chip } from '../../../components/Chip';
+import { EstimateTotal } from '../../../components/estimate/EstimateTotal';
 import type { SprintSum } from '../bulk/sprintSum';
 import { backlogTestIds as ids } from '../testIds';
 import { capacityLoad } from './capacityLoad';
@@ -84,5 +86,15 @@ export function SectionCapacity({
       )}
       <Capacity {...load} />
     </span>
+  );
+}
+
+// A token project's section has no load, only what it adds up to, after the item count.
+export function SectionTotal({ tokens }: { tokens: TokenTotalDto }) {
+  return (
+    <>
+      {' '}
+      · <EstimateTotal tokens={tokens} show="total" /> tokens
+    </>
   );
 }

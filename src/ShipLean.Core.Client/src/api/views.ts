@@ -1,4 +1,5 @@
 // Read-model shapes of the backlog, board and Taskboard screens. C#: ShipLean.Contracts.Views.
+import type { TokenEstimateDto, TokenTotalDto } from './estimates';
 import type { BacklogReviewDto } from './backlogWrites';
 import type { BoardLevel, BoardTypeStatesDto } from './boards';
 import type {
@@ -67,6 +68,7 @@ export interface CardDto {
   revision: number;
   /** Set on Features board cards; null on other cards. */
   health: FeatureHealth | null;
+  tokens?: TokenEstimateDto | null;
   /** Set while a board automation holds the item's state. */
   stateLock?: StateLockDto | null;
 }
@@ -113,6 +115,7 @@ export interface BoardLaneDto {
   cardCount: number;
   openPoints: number;
   cells: BoardCellDto[];
+  tokens?: TokenTotalDto | null;
 }
 
 /** A tag on this board's cards, and how many cards have it. */
@@ -135,6 +138,7 @@ export interface BoardViewDto {
   annotations: CardAnnotationsJson;
   tags: BoardTagDto[];
   untaggedCount: number;
+  tokens?: TokenTotalDto | null;
 }
 
 export interface TaskboardColumnDto {
@@ -196,6 +200,7 @@ export interface FeatureBoardSectionDto {
   storiesTotal: number;
   pointsClosed: number | null;
   pointsTotal: number | null;
+  tokens?: TokenTotalDto | null;
 }
 
 /** The tree's roll-up, counted from the rows. sprints are ordered by start date. */
@@ -213,6 +218,7 @@ export interface FeatureBoardHeaderDto {
   tasksTotal: number;
   sprints: SprintRef[];
   anyInBacklog: boolean;
+  tokens?: TokenTotalDto | null;
 }
 
 /** GET of a Feature's board: rows are flat (section then row order); peopleRows cover the whole tree. */
@@ -255,6 +261,7 @@ export interface BacklogRowDto {
   needsYou: NeedsYouDto | null;
   /** Keys of open blocked-by links; [] when none. */
   blockedBy: string[];
+  tokens?: TokenEstimateDto | null;
   /** Set while a board automation holds the row's state. */
   stateLock?: StateLockDto | null;
 }
@@ -267,6 +274,7 @@ export interface BacklogSectionDto {
   points: number;
   capacity: number | null;
   rows: BacklogRowDto[];
+  tokens?: TokenTotalDto | null;
 }
 
 /** List and tree fill rows; planning fills sections. forecast and velocity are null unless asked for. */

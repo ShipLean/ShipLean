@@ -6,7 +6,8 @@ import { TouchHandle } from '../../touch/TouchHandle';
 import { TouchRow } from '../../touch/TouchRow';
 import { TouchRowGhost } from '../../touch/TouchRowGhost';
 import { backlogTestIds as ids } from '../../testIds';
-import { rollupText, visibleRows } from '../treeRows';
+import { visibleRows } from '../treeRows';
+import { GroupRollup } from '../TreeGroupRow';
 import { treeParents } from './treePath';
 import { useTouchReparent } from './useTouchReparent';
 
@@ -24,11 +25,14 @@ export function TouchTreeGroup({
   // The ancestors above it, "Epic › Feature ›", or '' for an Epic and the No parent group.
   parents: string;
   open: boolean;
-  // The roll-up text on the right.
-  rollup: string;
+  // The roll-up on the right.
+  rollup: ReactNode;
   over?: boolean;
   onToggle: () => void;
 }) {
+  // An estimate and its sum are wide: in a token project the key and title run as text, so a word breaks only when it
+  // doesn't fit a line alone, and the roll-up takes a line of its own when it doesn't fit beside them.
+  const wraps = row.tokens != null;
   return (
     <div
       data-testid={ids.treeGroup}
@@ -48,8 +52,10 @@ export function TouchTreeGroup({
       >
         {open ? '▼' : '▶'}
       </button>
-      <div className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-3">
-        <div className="min-w-0 flex-1">
+      <div
+        className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-3 ${wraps ? 'flex-wrap gap-y-0.5' : ''}`}
+      >
+        <div className={`min-w-0 ${wraps ? 'flex-auto' : 'flex-1'}`}>
           {parents !== '' ? (
             <div
               data-testid={ids.treeGroupPath}
@@ -58,13 +64,14 @@ export function TouchTreeGroup({
               {parents}
             </div>
           ) : null}
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div className={wraps ? 'break-words *:mr-1' : 'flex min-w-0 items-center gap-1.5'}>
             {row.kind === 'group' && row.type ? <TypeIcon type={row.type.id} /> : null}
             {row.kind === 'group' ? (
               <span data-testid={ids.key} className="flex-none text-ink-muted">
                 {row.key}
               </span>
             ) : null}
+            {wraps ? ' ' : null}
             <span
               data-testid={ids.title}
               className={`min-w-0 break-words ${row.kind === 'group' ? 'font-semibold' : 'text-ink-muted'}`}
@@ -77,7 +84,7 @@ export function TouchTreeGroup({
         <span
           data-testid={ids.treeRollup}
           data-warn={row.sumWarn}
-          className={`flex-none text-right text-[length:var(--text-xs)] ${row.sumWarn ? 'text-caution' : 'text-ink-muted'}`}
+          className={`flex-none text-right text-[length:var(--text-xs)] ${wraps ? 'ml-auto' : ''} ${row.sumWarn ? 'text-caution' : 'text-ink-muted'}`}
         >
           {rollup}
         </span>
@@ -179,7 +186,7 @@ export function TouchTree({
               parents={treeParents(rows, row)}
               open={!collapsed.has(row.id)}
               over={reparent.overId === row.id}
-              rollup={rollupText(row, includeCompleted)}
+              rollup={<GroupRollup row={row} includeCompleted={includeCompleted} />}
               onToggle={() => toggle(row.id)}
             />
           ),

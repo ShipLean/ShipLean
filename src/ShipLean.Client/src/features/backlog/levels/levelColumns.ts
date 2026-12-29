@@ -1,3 +1,5 @@
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
+import { columnLabel } from '../../../components/estimate/columnLabel';
 import type { Level } from '../../../routes';
 import type { ColumnSpec } from '../backlogApi';
 
@@ -32,3 +34,7 @@ export type LevelBacklogLevel = Exclude<Level, 'stories'>;
 
 export const columnsOf = (level: LevelBacklogLevel): readonly ColumnSpec[] =>
   level === 'epics' ? EPIC_COLUMNS : FEATURE_COLUMNS;
+
+/** The columns as headings and the column menu name them in the project's unit. */
+export const columnsIn = (specs: readonly ColumnSpec[], unit: EstimateUnit): ColumnSpec[] =>
+  specs.map((spec) => ({ ...spec, label: columnLabel(spec.id, spec.label, unit) }));

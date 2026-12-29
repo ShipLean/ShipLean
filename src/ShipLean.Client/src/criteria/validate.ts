@@ -27,6 +27,16 @@ function isPoints(value: unknown): boolean {
   );
 }
 
+/** A whole number of tokens up to the column's limit (999t). */
+function isTokens(value: unknown): boolean {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 999_000_000_000_000
+  );
+}
+
 function isId(value: unknown): boolean {
   return typeof value === 'string' && UUID.test(value);
 }
@@ -37,6 +47,8 @@ function scalarOk(field: FieldDefinition, value: unknown): boolean {
       return isInt32(value);
     case 'points':
       return isPoints(value);
+    case 'tokens':
+      return isTokens(value);
     case 'user':
       return value === ME || isId(value);
     case 'state':

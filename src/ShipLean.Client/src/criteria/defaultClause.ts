@@ -21,6 +21,7 @@ export function defaultValue(
   switch (field.kind) {
     case 'number':
     case 'points':
+    case 'tokens':
       return null;
     default:
       return '';

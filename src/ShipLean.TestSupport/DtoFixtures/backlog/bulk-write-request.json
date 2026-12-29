@@ -26,7 +26,8 @@
         "confirmStatus": false,
         "health": null,
         "addLinks": [],
-        "removeLinkIds": []
+        "removeLinkIds": [],
+        "estimateTokens": null
       },
       "placement": {
         "slot": "first",
@@ -68,7 +69,8 @@
         "confirmStatus": false,
         "health": null,
         "addLinks": [],
-        "removeLinkIds": []
+        "removeLinkIds": [],
+        "estimateTokens": null
       },
       "placement": null
     }

@@ -1,4 +1,5 @@
 import type { CriteriaClause, CriteriaOp, FieldKind } from '@shiplean/core/api/persisted';
+import { tokensText } from '../components/estimate/tokensText';
 import { criteriaField } from './fieldDefinition';
 import { valueOptions, type PickLists } from './valueOptions';
 
@@ -28,6 +29,7 @@ function scalarLabel(
 ): string {
   if (element === null) return 'none';
   const field = criteriaField(clause.field);
+  if (field?.kind === 'tokens' && typeof element === 'number') return tokensText(element);
   const options = field ? valueOptions(field, clause.op, lists) : null;
   return options?.find((o) => o.value === element)?.label ?? String(element);
 }
