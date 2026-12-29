@@ -2,9 +2,11 @@ using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using ShipLean.Application.Features.AgentDispatch.Automations;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Comments;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Events;
 using ShipLean.Contracts.IssueIntake;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Webhooks;
@@ -21,6 +23,9 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // started another session (and if a start wins the race for the live slot, the activity is kept and the session stays stale). An ephemeral activity (thought and action only) is marked replaced (replaced_at, which every read leaves out) when the session's next activity arrives.
 // The body of a response or error is also posted as a comment, written as the user who started the session and stamped with the
 // connection name, so it never becomes a `prompted` webhook. The session changed event goes out after each commit.
+// A session an automation started (it has a run) differs for its response: a completed one saves what the closing block says on the
+// run, in the same transaction; the comment leaves the block out; and the comment is posted before the notification, which finishes
+// the run and may start the next agent.
 // A propose session's response (D9, C4) also enqueues a `proposal` issue_job (key proposal:<sessionId>, payload { sessionId, body }) in the
 // activity's own transaction, so the response and the job that processes it commit together or not at all. When the item has no
 // GitHub issue, the response still commits but the session ends failed, with no job (a warning names the session).
@@ -32,6 +37,7 @@ public sealed class AgentReports(
     IDesignAgentResults designResults,
     IGitHubIssueStore githubIssues,
     IIssueJobs issueJobs,
+    IProjectEvents events,
     TimeProvider time,
     ILogger<AgentReports> logger) : IAgentReports
 {
@@ -89,8 +95,25 @@ public sealed class AgentReports(
             ended = await FailAsync(connection, transaction, create.SessionId, now, cancellationToken);
         }
 
+        var run = await connection.QuerySingleOrDefaultAsync<SessionRun>(new CommandDefinition(
+            "SELECT project_id AS projectId, work_item_id AS workItemId, ended_at IS NULL AS open FROM automation_run WHERE session_id = @sessionId",
+            new { sessionId = create.SessionId }, transaction, cancellationToken: cancellationToken));
+        var closing = run is not null && create.Type == Response ? ClosingState.Parse(create.Body) : null;
+        var finishing = closing is not null && ended == AgentSessionStates.Completed;
+        if (finishing)
+        {
+            await AutomationRunWrites.MarkSettlingAsync(transaction, create.SessionId, closing!, now);
+        }
+
         await transaction.CommitAsync(cancellationToken);
-        await notifier.ChangedAsync(create.SessionId, ended);
+        if (run is null)
+        {
+            await notifier.ChangedAsync(create.SessionId, ended);
+        }
+        else if (finishing && run.Open)
+        {
+            await events.PublishAsync(new StateLockChanged(run.ProjectId, run.WorkItemId, true));
+        }
 
         if (session.Mode == AgentSessionModes.Design)
         {
@@ -102,7 +125,17 @@ public sealed class AgentReports(
         }
         else if (create.Type is Response or Error && session.WorkItemId is { } itemId) // a ritual's session has no item to comment on: its log is the output
         {
-            await PostCommentAsync(reporter, session, itemId, create.Body!, cancellationToken);
+            var body = closing is null or { Kind: ClosingStateKind.None } ? create.Body! : closing.Body;
+            if (body.Length > 0) // an answer that was only the block says nothing to people
+            {
+                // With a run the notification still has to follow, so a caller that has gone away cancels nothing here.
+                await PostCommentAsync(reporter, session, itemId, body, run is null ? cancellationToken : CancellationToken.None);
+            }
+        }
+
+        if (run is not null)
+        {
+            await notifier.ChangedAsync(create.SessionId, ended);
         }
 
         return id;
@@ -363,6 +396,8 @@ public sealed class AgentReports(
     private sealed record StoredUrl(string Url, string? Label);
 
     private sealed record LockedSession(Guid? WorkItemId, string State, DateTimeOffset? StopRequestedAt, Guid CreatedBy, string ExternalUrls, string Plan, string Mode);
+
+    private sealed record SessionRun(Guid ProjectId, Guid WorkItemId, bool Open);
 
     private sealed record SessionOnItem(Guid WorkItemId, Guid CreatedBy);
 }
