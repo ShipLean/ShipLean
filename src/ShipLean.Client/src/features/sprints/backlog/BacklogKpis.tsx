@@ -81,6 +81,9 @@ interface TokenKpisProps {
 
 /** The same row in a project that estimates in tokens: estimated, left, tasks closed and the days left. No capacity. */
 export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProps) {
+  const { touch } = useTouchShell();
+  // A phone's four tiles have no room for a unit beside the value: the k and m say tokens, and the label says tasks.
+  const unit = touch ? undefined : 'tokens';
   const loose = unparented.filter((task) => task.state.category === 'completed').length;
   const closed = stories.reduce((count, entry) => count + doneTaskCount(entry), loose);
   const all = stories.reduce((count, entry) => count + entry.tasks.length, unparented.length);
@@ -89,7 +92,7 @@ export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProp
       <KpiTile
         testId={ids.kpiCommitted}
         value={formatTokens(tokens.total)}
-        unit="tokens"
+        unit={unit}
         label={
           <>
             Estimated
@@ -107,10 +110,15 @@ export function TokenKpis({ sprint, tokens, stories, unparented }: TokenKpisProp
       <KpiTile
         testId={ids.kpiRemaining}
         value={formatTokens(tokens.left)}
-        unit="tokens"
+        unit={unit}
         label="Left"
       />
-      <KpiTile testId={ids.kpiCompleted} value={`${closed} / ${all}`} unit="tasks" label="Closed" />
+      <KpiTile
+        testId={ids.kpiCompleted}
+        value={`${closed} / ${all}`}
+        unit={touch ? undefined : 'tasks'}
+        label={touch ? 'Tasks' : 'Closed'}
+      />
       <KpiTile testId={ids.kpiDaysLeft} value={sprint.timeLabel} label="Time left" wrap />
     </div>
   );

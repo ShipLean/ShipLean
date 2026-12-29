@@ -49,9 +49,9 @@ for (const theme of ['light', 'dark'] as const) {
     );
     await mount(<AppRoutes />, { hooksConfig: { route } });
 
-    await expect(page.getByTestId(ids.kpiCommitted)).toHaveText('470ktokens');
-    await expect(page.getByTestId(ids.kpiRemaining)).toHaveText('150ktokens');
-    await expect(page.getByTestId(ids.kpiCompleted)).toHaveText(/^\d+ \/ \d+tasks$/);
+    await expect(page.getByTestId(ids.kpiCommitted)).toHaveText('470k');
+    await expect(page.getByTestId(ids.kpiRemaining)).toHaveText('150k');
+    await expect(page.getByTestId(ids.kpiCompleted)).toHaveText(/^\d+ \/ \d+$/);
     await expect(
       page.getByTestId(ids.storyRow).first().getByTestId(estimateTestIds.mark),
     ).toBeVisible();
