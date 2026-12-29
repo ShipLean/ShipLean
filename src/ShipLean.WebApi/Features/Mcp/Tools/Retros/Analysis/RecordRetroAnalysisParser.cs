@@ -61,7 +61,7 @@ internal static class RecordRetroAnalysisParser
             delays.Add(new RetroAnalysisDelay(
                 feature,
                 kind,
-                explained ? Required(input.CauseRef, $"delays[{i}].cause_ref") : null,
+                explained ? Slug(input.CauseRef, $"delays[{i}].cause_ref") : null,
                 explained ? Required(input.Cause, $"delays[{i}].cause") : null,
                 explained ? Required(input.Evidence, $"delays[{i}].evidence") : null,
                 explained ? Required(input.ProposedChange, $"delays[{i}].proposed_change") : null,
@@ -69,6 +69,15 @@ internal static class RecordRetroAnalysisParser
         }
 
         return delays;
+    }
+
+    // Lower-cased, so that one cause written two ways still counts as the same one.
+    private static string Slug(string? value, string field)
+    {
+        var slug = Required(value, field).ToLowerInvariant();
+        return slug.All(letter => char.IsAsciiLetterOrDigit(letter) || letter == '-')
+            ? slug
+            : throw ApiException.Validation($"{field} is a short slug of letters, digits and hyphens, such as slow-review.", field);
     }
 
     private static List<RetroAnalysisPoint> Points(IReadOnlyList<RetroAnalysisPointInput> inputs)

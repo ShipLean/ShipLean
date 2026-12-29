@@ -59,7 +59,8 @@ internal sealed class RetroDelayCheck(IFeatureDelays featureDelays, DecideScopeR
         return answered;
     }
 
-    // A cause that has come up before needs an action item, and an action named must be one.
+    // A cause that has come up before needs an action item, and an action named must be one. Before means in this run, or in an earlier analysis for another Feature
+    // or kind: the same delay analysed again is not a repeat.
     private async Task RequireActionsAsync(Guid projectId, RecordRetroAnalysisRequest request, CancellationToken cancellationToken)
     {
         var refs = request.Delays.Select(delay => delay.CauseRef).OfType<string>().ToList();
@@ -72,10 +73,11 @@ internal sealed class RetroDelayCheck(IFeatureDelays featureDelays, DecideScopeR
                 _ = await actions.LiveActionAsync(request.ActionsProjectId ?? projectId, actionId, cancellationToken)
                     ?? throw ApiException.Validation("That is not a live action item.", $"delays[{index}].action");
             }
-            else if (said.CauseRef is { } causeRef && (refs.Count(other => other == causeRef) > 1 || earlier.Contains(causeRef)))
+            else if (said.CauseRef is { } causeRef && (refs.Count(other => other == causeRef) > 1
+                     || earlier.Any(row => row.CauseRef == causeRef && (row.FeatureId != said.FeatureId || row.Kind != Name(said.Kind)))))
             {
                 throw ApiException.Validation(
-                    $"The cause \"{causeRef}\" has come up more than once, so this delay needs action. Make the action item with capture_work, or reuse the action in previous_causes.",
+                    $"The cause \"{causeRef}\" has come up more than once, so this delay needs action. Make the action item with capture_work, or reuse the action in previous_causes if it is in the project that gets the action items.",
                     $"delays[{index}].action");
             }
         }
@@ -89,18 +91,18 @@ internal sealed class RetroDelayCheck(IFeatureDelays featureDelays, DecideScopeR
         return [.. features.SelectMany(feature => feature.Delays)];
     }
 
-    private async Task<HashSet<string>> EarlierAsync(Guid projectId, List<string> refs, CancellationToken cancellationToken)
+    private async Task<List<EarlierCause>> EarlierAsync(Guid projectId, List<string> refs, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var earlier = await connection.QueryAsync<string>(
+        var earlier = await connection.QueryAsync<EarlierCause>(
             new CommandDefinition(
                 """
-                SELECT d.cause_ref FROM retro_analysis_delay d JOIN retro_analysis a ON a.id = d.analysis_id
+                SELECT d.cause_ref AS CauseRef, d.feature_id AS FeatureId, d.kind FROM retro_analysis_delay d JOIN retro_analysis a ON a.id = d.analysis_id
                 WHERE a.project_id = @projectId AND a.archived_at IS NULL AND d.cause_ref = ANY(@refs)
                 """,
                 new { projectId, refs = refs.ToArray() },
                 cancellationToken: cancellationToken));
-        return new HashSet<string>(earlier, StringComparer.Ordinal);
+        return [.. earlier];
     }
 
     private async Task<string> KeyAsync(Guid featureId, CancellationToken cancellationToken)
@@ -114,4 +116,6 @@ internal sealed class RetroDelayCheck(IFeatureDelays featureDelays, DecideScopeR
 
     // A delay ShipLean found and what the analysis says about it.
     internal sealed record Answered(FeatureDelay Found, RetroAnalysisDelay Said);
+
+    private sealed record EarlierCause(string CauseRef, Guid FeatureId, string Kind);
 }

@@ -101,8 +101,8 @@ public class RetroAnalysisDelayTests : McpFixture
     {
         var feature = await FeatureAsync();
         var action = await ActionAsync();
-        var older = $"older-{feature.Key}";
-        var newer = $"newer-{feature.Key}";
+        var older = Slug("older", feature);
+        var newer = Slug("newer", feature);
         await CauseAsync(feature, older, Now.AddDays(-3), action.Id);
         await CauseAsync(feature, newer, Now.AddDays(-2));
 
@@ -122,7 +122,21 @@ public class RetroAnalysisDelayTests : McpFixture
         var theirs = await ArrangedProject.CreateAsync(connection, (SeedIds.Users.Priya, ProjectRole.Member));
         var action = await new WorkItemBuilder(theirs.Id).WithType("action").InsertAsync(connection);
         var feature = await FeatureAsync();
-        await CauseAsync(feature, $"theirs-{feature.Key}", Now.AddDays(-1), action);
+        await CauseAsync(feature, Slug("theirs", feature), Now.AddDays(-1), action);
+
+        var result = await ExportAsync($$"""{"project":"SHIP","feature":"{{feature.Key}}"}""");
+
+        var cause = result.GetProperty("previous_causes").EnumerateArray().Single(found => found.GetProperty("feature").GetString() == feature.Key);
+        cause.GetProperty("action").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Test]
+    public async Task Export_WhenTheActionIsRemoved_ShouldNotNameIt()
+    {
+        var feature = await FeatureAsync();
+        await using var connection = await OpenDatabaseAsync();
+        var action = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("action").WithStateNamed("Removed").InsertAsync(connection);
+        await CauseAsync(feature, Slug("removed", feature), Now.AddDays(-1), action);
 
         var result = await ExportAsync($$"""{"project":"SHIP","feature":"{{feature.Key}}"}""");
 
@@ -218,12 +232,13 @@ public class RetroAnalysisDelayTests : McpFixture
         var second = await FeatureAsync();
         var action = await ActionAsync();
         _delays.Set(sprint.Id, Delay(first, FeatureDelayKind.Blocked), Delay(second, FeatureDelayKind.Blocked));
-        var causeRef = $"twice-{first.Key}";
+        var causeRef = Slug("twice", first);
 
         var reply = await PreviewAsync(sprint, Explained(first, "blocked", causeRef, action.Key), Explained(second, "blocked", causeRef));
 
         Error(reply).ShouldBe(("validation", "delays[1].action"));
         Message(reply).ShouldContain("capture_work");
+        Message(reply).ShouldContain("if it is in the project that gets the action items");
     }
 
     [Test]
@@ -233,7 +248,7 @@ public class RetroAnalysisDelayTests : McpFixture
         var feature = await FeatureAsync();
         var action = await ActionAsync();
         _delays.Set(sprint.Id, Delay(feature, FeatureDelayKind.Blocked));
-        var causeRef = $"again-{feature.Key}";
+        var causeRef = Slug("again", feature);
         await CauseAsync(await FeatureAsync(), causeRef, Now.AddDays(-5));
 
         var without = await PreviewAsync(sprint, Explained(feature, "blocked", causeRef));
@@ -244,13 +259,79 @@ public class RetroAnalysisDelayTests : McpFixture
     }
 
     [Test]
+    public async Task Preview_WhenTheSameSprintIsAnalysedAgain_ShouldNotNeedAnAction()
+    {
+        var sprint = await SprintAsync();
+        var feature = await FeatureAsync();
+        _delays.Set(sprint.Id, Delay(feature, FeatureDelayKind.Blocked));
+        await ApplyAsync(new { sprint = sprint.Name }, Explained(feature, "blocked", Slug("rerun", feature)));
+
+        var reply = await PreviewAsync(sprint, Explained(feature, "blocked", Slug("rerun", feature)));
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+    }
+
+    [Test]
+    public async Task Preview_WhenTheFeatureWasAnalysedBeforeItsSprint_ShouldNotNeedAnAction()
+    {
+        var sprint = await SprintAsync();
+        var feature = await FeatureAsync();
+        _delays.Set(feature.Id, Delay(feature, FeatureDelayKind.Blocked));
+        _delays.Set(sprint.Id, Delay(feature, FeatureDelayKind.Blocked));
+        await ApplyAsync(new { feature = feature.Key }, Explained(feature, "blocked", Slug("first", feature)));
+
+        var reply = await PreviewAsync(sprint, Explained(feature, "blocked", Slug("first", feature)));
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+    }
+
+    [Test]
+    public async Task Preview_WhenTheFeatureHadTheCauseForAnotherKind_ShouldNeedAnAction()
+    {
+        var sprint = await SprintAsync();
+        var feature = await FeatureAsync();
+        _delays.Set(sprint.Id, Delay(feature, FeatureDelayKind.WaitingForMerge));
+        await CauseAsync(feature, Slug("kind", feature), Now.AddDays(-5));
+
+        var reply = await PreviewAsync(sprint, Explained(feature, "waitingForMerge", Slug("kind", feature)));
+
+        Error(reply).ShouldBe(("validation", "delays[0].action"));
+    }
+
+    [Test]
+    public async Task Preview_WhenTwoCauseRefsDifferOnlyInCase_ShouldCountThemAsOne()
+    {
+        var sprint = await SprintAsync();
+        var feature = await FeatureAsync();
+        _delays.Set(sprint.Id, Delay(feature, FeatureDelayKind.Blocked), Delay(feature, FeatureDelayKind.BetweenTasks));
+
+        var reply = await PreviewAsync(sprint, Explained(feature, "blocked", "Slow-Review"), Explained(feature, "betweenTasks", " slow-review "));
+
+        Error(reply).ShouldBe(("validation", "delays[0].action"));
+    }
+
+    [TestCase("slow review")]
+    [TestCase("slow_review")]
+    public async Task Preview_WhenTheCauseRefIsNotASlug_ShouldNameIt(string causeRef)
+    {
+        var sprint = await SprintAsync();
+        var feature = await FeatureAsync();
+        _delays.Set(sprint.Id, Delay(feature, FeatureDelayKind.Blocked));
+
+        var reply = await PreviewAsync(sprint, Explained(feature, "blocked", causeRef));
+
+        Error(reply).ShouldBe(("validation", "delays[0].cause_ref"));
+        Message(reply).ShouldContain("letters, digits and hyphens");
+    }
+
+    [Test]
     public async Task Preview_WhenTheActionIsNotAnActionItem_ShouldRefuse()
     {
         var sprint = await SprintAsync();
         var feature = await FeatureAsync();
         _delays.Set(sprint.Id, Delay(feature, FeatureDelayKind.Blocked));
 
-        var reply = await PreviewAsync(sprint, Explained(feature, "blocked", $"wrong-{feature.Key}", feature.Key));
+        var reply = await PreviewAsync(sprint, Explained(feature, "blocked", Slug("wrong", feature), feature.Key));
 
         Error(reply).ShouldBe(("validation", "delays[0].action"));
     }
@@ -278,11 +359,11 @@ public class RetroAnalysisDelayTests : McpFixture
         var action = await ActionAsync();
         _delays.Set(sprint.Id, Delay(feature, FeatureDelayKind.WaitingForMerge));
 
-        var applied = await ApplyAsync(new { sprint = sprint.Name }, Explained(feature, "waitingForMerge", $"once-{feature.Key}", action.Key));
+        var applied = await ApplyAsync(new { sprint = sprint.Name }, Explained(feature, "waitingForMerge", Slug("once", feature), action.Key));
 
         var row = (await StoredAsync(applied)).ShouldHaveSingleItem();
         row.ShouldBe(new StoredDelay(
-            feature.Id, "waitingForMerge", 10.7, 0.43, "10.7 h", $"once-{feature.Key}", "Nobody was asked to merge.", "The pull request.", "Ask on opening.", action.Id, null));
+            feature.Id, "waitingForMerge", 10.7, 0.43, "10.7 h", Slug("once", feature), "Nobody was asked to merge.", "The pull request.", "Ask on opening.", action.Id, null));
         var counts = applied.GetProperty("delays");
         (counts.GetProperty("total").GetInt32(), counts.GetProperty("explained").GetInt32(), counts.GetProperty("unexplained").GetInt32()).ShouldBe((1, 1, 0));
     }
@@ -295,7 +376,7 @@ public class RetroAnalysisDelayTests : McpFixture
         _delays.Set(sprint.Id, Delay(feature, FeatureDelayKind.WaitingForMerge), Delay(feature, FeatureDelayKind.Blocked));
 
         var applied = await ApplyAsync(
-            new { sprint = sprint.Name }, Explained(feature, "waitingForMerge", $"one-{feature.Key}"), Unexplained(feature, "blocked"));
+            new { sprint = sprint.Name }, Explained(feature, "waitingForMerge", Slug("one", feature)), Unexplained(feature, "blocked"));
 
         var call = _questions.For(sprint.Id).ShouldHaveSingleItem();
         call.Owner.ShouldBe(SeedIds.Users.Joel);
@@ -382,6 +463,8 @@ public class RetroAnalysisDelayTests : McpFixture
             "SELECT created_at FROM retro_analysis WHERE id = @id", new { id = Guid.Parse(applied.GetProperty("analysis_id").GetString()!) });
         createdAt.ShouldBe(Now.UtcDateTime);
     }
+
+    private static string Slug(string prefix, Feature feature) => $"{prefix}-{feature.Key}".ToLowerInvariant();
 
     private static FeatureDelay Delay(Feature feature, FeatureDelayKind kind)
         => new(
