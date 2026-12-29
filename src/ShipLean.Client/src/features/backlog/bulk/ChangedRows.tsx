@@ -1,6 +1,6 @@
+import type { LockedRowDto } from '@shiplean/core/api/backlogWrites';
 import type { ConflictDto } from '@shiplean/core/api/workItems';
 import { backlogTestIds as ids } from '../testIds';
-import type { LockedRow } from './useBulkRun';
 
 /**
  * Rows the run left out, a teammate having changed them or an agent holding their state: what the run did to the others,
@@ -16,7 +16,7 @@ export function ChangedRows({
 }: {
   summary: string;
   conflicts: readonly ConflictDto[];
-  locked?: readonly LockedRow[];
+  locked?: readonly LockedRowDto[];
   canInclude: boolean;
   onInclude: () => void;
   onLeave: () => void;

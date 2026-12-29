@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api } from '@shiplean/core/api/client';
 import { BULK_MAX_ROWS, type BulkWriteRequest } from '@shiplean/core/api/backlogWrites';
+import { showToast } from '../../../components/toastStore';
 import { backlogView, itemRow } from '../ct/fixtures';
 import { backlogKey, backlogRootKey } from '../../../queries/backlogKeys';
 import { moveToEdgePlan } from './movePlan';
@@ -11,6 +12,7 @@ import { useBulkRun, type BulkRunner } from './useBulkRun';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock('@shiplean/core/api/client', () => ({ api: { post: vi.fn() } }));
+vi.mock('../../../components/toastStore', () => ({ showToast: vi.fn() }));
 
 const post = vi.mocked(api.post);
 const key = backlogKey('p1', 'stories', 'list', '', false);
@@ -28,6 +30,7 @@ function Probe() {
 
 beforeEach(() => {
   post.mockReset();
+  vi.mocked(showToast).mockReset();
   queryClient = new QueryClient();
   root = createRoot(document.createElement('div'));
   act(() =>
@@ -118,4 +121,30 @@ test('refuses_over_100_without_a_request', async () => {
 
   expect(post).not.toHaveBeenCalled();
   expect(outcome).toMatchObject({ written: [], failed: true });
+});
+
+const locked = (id: string, agentName: string | null) => ({
+  id,
+  key: id,
+  message: 'held',
+  agentName,
+});
+
+test('names_locked_rows_before_the_backlog_is_read_again', async () => {
+  queryClient.setQueryData(key, backlogView(rows));
+  // The read never answers, so whatever waits for it never happens.
+  vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(new Promise<void>(() => {}));
+  post.mockResolvedValue({
+    written: [written(rows[0].id)],
+    stale: [],
+    locked: [locked(rows[1].id, 'Claude')],
+  });
+  const plan = { ...moveToEdgePlan(rows, 'first'), undoable: false };
+
+  await act(async () => {
+    void runner.run(plan);
+  });
+
+  expect(runner.outcome?.locked).toEqual([locked(rows[1].id, 'Claude')]);
+  expect(showToast).toHaveBeenCalledTimes(1);
 });
