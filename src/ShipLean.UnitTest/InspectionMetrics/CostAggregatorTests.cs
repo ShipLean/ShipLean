@@ -78,7 +78,7 @@ public class CostAggregatorTests
 
         var stats = PeriodStats(cost, S3);
         (stats.Tasks, stats.TasksWithRuns, stats.TokensPerTask, stats.TokensTotal).ShouldBe((2, 1, (long?)1000, (long?)1000));
-        stats.TokensPerTaskLabel.ShouldBe("1.0k");
+        stats.TokensPerTaskLabel.ShouldBe("1k");
     }
 
     // Mutation: divide by 1 when no PR merged.
@@ -157,7 +157,7 @@ public class CostAggregatorTests
         var top = cost.MostTokens;
         top.Count.ShouldBe(8);
         top.Select(t => t.Key).ShouldBe(["SHIP-9", "SHIP-8", "SHIP-7", "SHIP-6", "SHIP-10", "SHIP-5", "SHIP-4", "SHIP-3"]);
-        (top[0].TokensLabel, top[0].Agent, top[0].Who, top[0].Runs, top[0].LeadLabel).ShouldBe(("9.0k", true, "Claude Code", 2, "1 day"));
+        (top[0].TokensLabel, top[0].Agent, top[0].Who, top[0].Runs, top[0].LeadLabel).ShouldBe(("9k", true, "Claude Code", 2, "1 day"));
     }
 
     // Mutation: drop the Feature-less tasks, or sort ascending.
@@ -215,8 +215,8 @@ public class CostAggregatorTests
 
     [TestCase(950L, "950")]
     [TestCase(18_150L, "18.2k")]
-    [TestCase(999_990L, "1.0M")]
-    [TestCase(1_234_567L, "1.2M")]
+    [TestCase(999_990L, "1m")]
+    [TestCase(1_234_567L, "1.23m")]
     public void Of_ShouldShortenTokens(long tokens, string label)
     {
         TokenLabel.Of(tokens).ShouldBe(label);

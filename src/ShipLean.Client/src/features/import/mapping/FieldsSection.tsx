@@ -1,4 +1,5 @@
 import type { ImportMappingDto } from '@shiplean/core/api/import';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { importTestIds as ids } from '../testIds';
 import { setInclude, setStoryPointsField } from './mappingEdits';
 import type { IncludeOption } from './mappingEdits';
@@ -12,13 +13,16 @@ const options: [IncludeOption, string, string][] = [
 
 // The story points field and which optional parts come across. The rest of the field list is fixed.
 export function FieldsSection({
+  projectId,
   mapping,
   onChange,
 }: {
+  projectId: string;
   mapping: ImportMappingDto;
   onChange: (mapping: ImportMappingDto) => void;
 }) {
   const { fields } = mapping;
+  const unit = useEstimateUnit(projectId);
   const chosen = fields.candidates.find((c) => c.fieldId === fields.storyPointsFieldId);
   return (
     <section
@@ -47,6 +51,11 @@ export function FieldsSection({
         <p data-testid={ids.mappingStoryPointsNote} className="text-ink-muted">
           {chosen.populated.toLocaleString('en-GB')} set · {chosen.missing.toLocaleString('en-GB')}{' '}
           without story points import unestimated.
+        </p>
+      ) : null}
+      {unit === 'tokens' ? (
+        <p data-testid={ids.mappingTokensNote} className="text-ink-muted">
+          This project estimates in tokens. Points are imported and kept, but hidden.
         </p>
       ) : null}
       <ul className="m-0 flex list-none flex-wrap gap-[var(--space-4)] p-0">

@@ -65,6 +65,7 @@ export const importTestIds = {
   mappingFields: 'import-mapping-fields',
   mappingStoryPoints: 'import-mapping-story-points',
   mappingStoryPointsNote: 'import-mapping-story-points-note',
+  mappingTokensNote: 'import-mapping-tokens-note',
   mappingIncludeComponents: 'import-mapping-include-components',
   mappingIncludeComments: 'import-mapping-include-comments',
   mappingIncludeAttachments: 'import-mapping-include-attachments',
