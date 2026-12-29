@@ -16,12 +16,16 @@ internal sealed record CodeHostReply(int Status, string? Body, string? NextPage,
 
     public static async Task<CodeHostReply> GetAsync(HttpClient client, Uri url, Action<HttpRequestMessage> decorate, CancellationToken cancellationToken)
     {
+        // The client's own timeout ends when the headers arrive, so it is applied here to the whole call: a body that stalls must
+        // not hold the caller forever.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(client.Timeout);
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.UserAgent.Add(new ProductInfoHeaderValue("ShipLean", "1"));
             decorate(request);
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token);
             var status = (int)response.StatusCode;
             if (IsRateLimit(response))
             {
@@ -34,12 +38,12 @@ internal sealed record CodeHostReply(int Status, string? Body, string? NextPage,
             }
 
             var next = response.Headers.TryGetValues("x-next-page", out var values) ? values.FirstOrDefault() : null;
-            var body = await ReadAsync(response.Content, cancellationToken);
+            var body = await ReadAsync(response.Content, limit.Token);
             return body is null ? new CodeHostReply(0, null, null) : new CodeHostReply(status, body, next);
         }
         // FormatException: a token the header rules refuse. Its message quotes the value, so it is dropped here, not logged.
         catch (Exception exception) when (exception is HttpRequestException or IOException or NotSupportedException or FormatException
-                                          || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+                                          || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             return new CodeHostReply(0, null, null);
         }

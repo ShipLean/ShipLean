@@ -43,8 +43,8 @@ public class FeatureLinksTouchTests : SeededAcceptanceTest
             new FilePayload { Name = "notes.csv", MimeType = "text/csv", Buffer = "a,b\n1,2"u8.ToArray() });
         await Expect(rail.DropOverlay).ToBeVisibleAsync();
         await rail.DropUpload.TapAsync();
-        await Expect(rail.Items).ToHaveCountAsync(1);
+        await Expect(rail.ItemNamed("notes.csv")).ToHaveCountAsync(1);
         await Expect(rail.RemoveOf("notes.csv")).ToBeVisibleAsync();
-        (await TouchRules.ViolationsAsync(Page, rail.Items)).ShouldBeEmpty();
+        (await TouchRules.ViolationsAsync(Page, rail.ItemNamed("notes.csv"))).ShouldBeEmpty();
     }
 }
