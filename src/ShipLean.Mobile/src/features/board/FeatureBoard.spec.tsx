@@ -19,7 +19,7 @@ import {
 import { apiError, type ApiTable } from '../../test-support/fakeApi';
 import { anInbox } from '../../test-support/inbox';
 import { renderWithVoice } from '../../test-support/voiceUi';
-import type { Scheme } from '../../theme';
+import { themes, type Scheme } from '../../theme';
 import { primitiveIds, uiIds } from '../../ui/testIds';
 import {
   featureBoardGroupCountId,
@@ -391,6 +391,9 @@ describe.each(['light', 'dark'] as const)('One Feature board in a token project 
 
     expect(text(featureBoardIds.figurePoints)).toHaveTextContent('405k left of 590k +1?');
     const header = within(text(featureBoardIds.header));
+    expect(header.getByText('+1?', { exact: false })).toHaveStyle({
+      color: themes[scheme].colors.warn,
+    });
     expect(header.getByText('Estimate')).toBeOnTheScreen();
     expect(header.queryByText('Points')).toBeNull();
     expect(
@@ -408,9 +411,13 @@ describe.each(['light', 'dark'] as const)('One Feature board in a token project 
     expect(value.props.numberOfLines).toBeUndefined();
     expect(value.props.allowFontScaling).not.toBe(false);
     expect(value.props.maxFontSizeMultiplier).toBeUndefined();
-    expect(
-      screen.getByLabelText('Estimate: 405,000 tokens left of 590,000, plus 1 unestimated'),
-    ).toHaveStyle({ flexBasis: '100%' });
+    const figure = screen.getByLabelText(
+      'Estimate: 405,000 tokens left of 590,000, plus 1 unestimated',
+    );
+    expect(figure).toHaveStyle({ flexBasis: '100%' });
+    // Read as one, by its label.
+    expect(figure.props.accessible).toBe(true);
+    expect(figure.parent).toHaveStyle({ flexWrap: 'wrap' });
   });
 
   it("draws a folded Feature's percent from closed tasks", async () => {

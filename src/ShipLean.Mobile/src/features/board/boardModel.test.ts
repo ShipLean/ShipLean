@@ -106,6 +106,7 @@ describe('feature board model', () => {
     view.header.tokens = { total: 590_000, left: 405_000, unestimated: 0 };
     expect(estimateFigure(view.header)).toEqual({
       value: '405k left of 590k',
+      missing: null,
       spoken: 'Estimate: 405,000 tokens left of 590,000',
     });
   });
@@ -114,7 +115,8 @@ describe('feature board model', () => {
     const view = board();
     view.header.tokens = { total: 590_000, left: 405_000, unestimated: 1 };
     expect(estimateFigure(view.header)).toEqual({
-      value: '405k left of 590k +1?',
+      value: '405k left of 590k',
+      missing: '+1?',
       spoken: 'Estimate: 405,000 tokens left of 590,000, plus 1 unestimated',
     });
   });
@@ -122,7 +124,7 @@ describe('feature board model', () => {
   it('says zero of zero when nothing is estimated', () => {
     const view = board();
     view.header.tokens = { total: 0, left: 0, unestimated: 3 };
-    expect(estimateFigure(view.header)?.value).toBe('0 left of 0 +3?');
+    expect(estimateFigure(view.header)).toMatchObject({ value: '0 left of 0', missing: '+3?' });
   });
 
   it('keeps the points figure and percent without tokens, sent as null or not at all', () => {

@@ -3,6 +3,7 @@ import type { FeatureRowDto } from '@shiplean/core/api/featuresOverview';
 import type { FeatureBoardHeaderDto } from '@shiplean/core/api/views';
 import { platform } from '@shiplean/core/platform';
 import { openBrowserAsync } from 'expo-web-browser';
+import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { webUrl } from '../../links';
 import { useTheme } from '../../theme';
@@ -52,7 +53,7 @@ export function BoardHeader({
   const estimate = estimateFigure(header);
 
   // `spoken` makes a figure a row of its own, read as one: "405k left of 590k +1?" does not fit a quarter of the width.
-  const figure = (testID: string, value: string, label: string, spoken?: string) => (
+  const figure = (testID: string, value: ReactNode, label: string, spoken?: string) => (
     <View
       accessible={spoken !== undefined}
       accessibilityLabel={spoken}
@@ -167,7 +168,17 @@ export function BoardHeader({
               figures.points === null ? '—' : text(figures.points),
               'Points',
             )
-          : figure(featureBoardIds.figurePoints, estimate.value, 'Estimate', estimate.spoken)}
+          : figure(
+              featureBoardIds.figurePoints,
+              <>
+                {estimate.value}
+                {estimate.missing === null ? null : (
+                  <Text style={{ color: colors.warn }}> {estimate.missing}</Text>
+                )}
+              </>,
+              'Estimate',
+              estimate.spoken,
+            )}
       </View>
       <View style={{ marginTop: theme.space[2] }}>
         {row !== undefined ? (
