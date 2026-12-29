@@ -10,7 +10,16 @@ import type {
 } from '@shiplean/core/api/views';
 import type { ChildSummaryDto } from '@shiplean/core/api/workItems';
 import { withTags } from '../../../features/board/ct/countTags';
-import { card, cell, column, lane, SETTINGS, BOARD_ID } from '../../../features/board/ct/fixtures';
+import {
+  card,
+  cell,
+  column,
+  lane,
+  SETTINGS,
+  BOARD_ID,
+  stateLock,
+  withLocks,
+} from '../../../features/board/ct/fixtures';
 import {
   emptySettings,
   boardSettingsDto,
@@ -541,5 +550,86 @@ export function storiesBoardForSettings(): BoardViewDto {
       }),
     ],
     ...SETTINGS,
+  });
+}
+
+// ---- A Stories board with locked cards (the lock-board mock-up of the automation state lock) ----
+
+const CHECKOUT_PARENT = {
+  id: 'id-SHIP-101',
+  key: 'SHIP-101',
+  type: FEATURE,
+  title: 'Checkout v2',
+};
+
+const lockedStory = (
+  n: number,
+  title: string,
+  points: number | null,
+  extra: Partial<CardDto> = {},
+): CardDto =>
+  card({ key: `SHIP-${n}`, type: STORY, title, points, parent: CHECKOUT_PARENT, ...extra });
+
+/** One card in each phase of the lock, among cards that are free. SHIP-153 is tinted by the Blocked rule. */
+export function lockedStoriesBoard(): BoardViewDto {
+  const byColumn: Record<string, CardDto[]> = {
+    'col-new': [
+      lockedStory(160, 'Biometric sign-in', null),
+      lockedStory(164, 'Remember the last address', 2),
+      lockedStory(147, 'Export orders as CSV', 3, { assignee: ref(PEOPLE.sam) }),
+    ],
+    'col-prog': [
+      lockedStory(141, 'Pay with saved card', 5, { assignee: ref(PEOPLE.priya) }),
+      lockedStory(153, 'Voucher total is off by a cent', 2, {
+        type: BUG,
+        assignee: ref(PEOPLE.mei),
+        styleRuleId: 'rule-blocked',
+      }),
+      lockedStory(144, 'Address autocomplete', 3),
+      lockedStory(158, 'Gift card balance check', 3, { assignee: ref(PEOPLE.mei) }),
+    ],
+    'col-done': [lockedStory(140, 'Guest checkout', 3, { assignee: ref(PEOPLE.mei) })],
+  };
+  const ids = ['col-new', 'col-prog', 'col-review', 'col-done'];
+  const names = ['New', 'In progress', 'Review', 'Done'];
+  const states = [NEW, ACTIVE, RESOLVED, CLOSED];
+  const view = withTags({
+    boardId: BOARD_ID,
+    projectId: 'p1',
+    level: 'stories',
+    openCount: 7,
+    openPoints: 18,
+    columns: ids.map((id, i) =>
+      column({
+        id,
+        name: names[i],
+        count: (byColumn[id] ?? []).length,
+        wipLimit: [null, 5, 3, null][i],
+        states: [{ type: 'story', state: states[i] }],
+      }),
+    ),
+    lanes: [
+      lane({
+        id: 'lane-default',
+        name: 'Default lane',
+        kind: 'default',
+        cardCount: 8,
+        openPoints: 18,
+        cells: ids.map((id, i) =>
+          cell(
+            id,
+            (byColumn[id] ?? []).map((item) => ({ ...item, state: states[i]! })),
+          ),
+        ),
+      }),
+    ],
+    ...SETTINGS,
+    styleRules: [BLOCKED_RULE],
+  });
+  return withLocks(view, {
+    'SHIP-141': stateLock(),
+    'SHIP-153': stateLock({ phase: 'waiting' }),
+    'SHIP-144': stateLock({ phase: 'starting' }),
+    'SHIP-147': stateLock({ phase: 'finishing' }),
   });
 }

@@ -1,6 +1,7 @@
 import { expect } from '@playwright/experimental-ct-react';
 import { storiesBoard } from '../../features/board/ct/fixtures';
 import { stubBoard } from '../../features/board/ct/stubApi';
+import { componentTestIds } from '../../components/testIds';
 import { boardTestIds } from '../../features/board/testIds';
 import { boardSettingsTestIds } from '../../features/boardSettings/testIds';
 import { settingsDialogTestIds } from '../../features/settingsDialog/testIds';
@@ -13,6 +14,7 @@ import {
   featuresBoardByEpic,
   featuresBoardNoLanes,
   featuresBoardSwimlanes,
+  lockedStoriesBoard,
   storiesBoardForSettings,
   storiesSettings,
 } from './fixtures/boards';
@@ -55,6 +57,26 @@ pageShots([
       await stubBoard(page, storiesBoard());
     },
     ready: (page) => expect(page.getByTestId(boardTestIds.card).first()).toBeVisible(),
+  },
+  // The locked look: a card in each phase, the chip's tooltip and the toast of a refused move. The clock stands still, so
+  // the toast stays.
+  {
+    name: 'lock-board',
+    route: '/p/SHIP/boards/stories',
+    shell: true,
+    arrange: async (page) => {
+      await page.clock.install({ time: 0 });
+      await stubShell(page);
+      await stubBoard(page, lockedStoriesBoard());
+    },
+    ready: (page) => expect(page.getByTestId(componentTestIds.stateLockChip)).toHaveCount(4),
+    act: async (page) => {
+      await card(page, 'SHIP-141').focus();
+      await page.keyboard.press('Alt+ArrowRight');
+      await expect(page.getByTestId(componentTestIds.toast)).toBeVisible();
+      await card(page, 'SHIP-141').getByTestId(componentTestIds.stateLockChip).hover();
+      await expect(page.getByTestId(componentTestIds.stateLockTip)).toBeVisible();
+    },
   },
   {
     name: 'features-board',
