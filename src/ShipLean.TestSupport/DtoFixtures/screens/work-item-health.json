@@ -81,7 +81,8 @@
         "photoUrl": "/api/users/00000001-0000-4000-8000-000000000002/photo?v=1"
       },
       "points": 5,
-      "sprint": null
+      "sprint": null,
+      "tokens": null
     }
   ],
   "originalSystem": null,
@@ -136,5 +137,6 @@
     "decisions": 2,
     "onChildren": true
   },
-  "inspectionEnabled": false
+  "inspectionEnabled": false,
+  "tokens": null
 }

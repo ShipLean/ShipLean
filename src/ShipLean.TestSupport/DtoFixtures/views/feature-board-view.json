@@ -24,7 +24,8 @@
         "status": "current"
       }
     ],
-    "anyInBacklog": true
+    "anyInBacklog": true,
+    "tokens": null
   },
   "columns": [
     {
@@ -75,7 +76,8 @@
       "storiesClosed": 1,
       "storiesTotal": 3,
       "pointsClosed": 2,
-      "pointsTotal": 10
+      "pointsTotal": 10,
+      "tokens": null
     },
     {
       "id": "00000005-0000-4000-8001-000000000110",
@@ -91,7 +93,8 @@
       "storiesClosed": 0,
       "storiesTotal": 1,
       "pointsClosed": 0,
-      "pointsTotal": 8
+      "pointsTotal": 8,
+      "tokens": null
     },
     {
       "id": "00000005-0000-4000-8001-000000000111",
@@ -115,7 +118,8 @@
       "storiesClosed": 1,
       "storiesTotal": 1,
       "pointsClosed": 3,
-      "pointsTotal": 3
+      "pointsTotal": 3,
+      "tokens": null
     }
   ],
   "rows": [
@@ -171,7 +175,8 @@
         "styleRuleId": null,
         "extraFields": [],
         "revision": 7,
-        "health": null
+        "health": null,
+        "tokens": null
       },
       "offerResolve": false,
       "cells": [
@@ -210,7 +215,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         },
@@ -255,7 +261,8 @@
               "styleRuleId": "rule-priority-1",
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         },
@@ -300,7 +307,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         },
@@ -369,7 +377,8 @@
         "styleRuleId": null,
         "extraFields": [],
         "revision": 1,
-        "health": null
+        "health": null,
+        "tokens": null
       },
       "offerResolve": false,
       "cells": [
@@ -426,7 +435,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         }
@@ -486,7 +496,8 @@
         "styleRuleId": null,
         "extraFields": [],
         "revision": 3,
-        "health": null
+        "health": null,
+        "tokens": null
       },
       "offerResolve": true,
       "cells": [
@@ -548,7 +559,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000176",
@@ -588,7 +600,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         }
@@ -657,7 +670,8 @@
         "styleRuleId": "rule-blocked",
         "extraFields": [],
         "revision": 4,
-        "health": null
+        "health": null,
+        "tokens": null
       },
       "offerResolve": false,
       "cells": [
@@ -701,7 +715,8 @@
               "styleRuleId": "rule-blocked",
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         },
@@ -746,7 +761,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         },
@@ -795,7 +811,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000180",
@@ -835,7 +852,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         }
@@ -895,7 +913,8 @@
         "styleRuleId": null,
         "extraFields": [],
         "revision": 1,
-        "health": null
+        "health": null,
+        "tokens": null
       },
       "offerResolve": false,
       "cells": [
@@ -952,7 +971,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         }
@@ -1002,7 +1022,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000179",
@@ -1041,7 +1062,8 @@
               "styleRuleId": "rule-blocked",
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         },
@@ -1118,7 +1140,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         },
@@ -1191,7 +1214,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000176",
@@ -1231,7 +1255,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         }
@@ -1292,7 +1317,8 @@
               "styleRuleId": "rule-priority-1",
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         },
@@ -1346,7 +1372,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         }
@@ -1407,7 +1434,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         },
@@ -1456,7 +1484,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         }
@@ -1525,7 +1554,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             },
             {
               "id": "00000005-0000-4000-8001-000000000181",
@@ -1565,7 +1595,8 @@
               "styleRuleId": null,
               "extraFields": [],
               "revision": 1,
-              "health": null
+              "health": null,
+              "tokens": null
             }
           ]
         }

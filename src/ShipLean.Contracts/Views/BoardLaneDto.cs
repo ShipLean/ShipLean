@@ -1,5 +1,6 @@
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Contracts.Views;
 
@@ -15,4 +16,5 @@ public sealed record BoardLaneDto(
     bool AcceptsDrops,
     int CardCount,
     decimal OpenPoints,
-    IReadOnlyList<BoardCellDto> Cells);
+    IReadOnlyList<BoardCellDto> Cells,
+    TokenTotalDto? Tokens = null);

@@ -50,7 +50,8 @@
     "styleRuleId": null,
     "extraFields": [],
     "revision": 7,
-    "health": null
+    "health": null,
+    "tokens": null
   },
   "offerResolve": false,
   "cells": [
@@ -89,7 +90,8 @@
           "styleRuleId": null,
           "extraFields": [],
           "revision": 1,
-          "health": null
+          "health": null,
+          "tokens": null
         }
       ]
     },
@@ -134,7 +136,8 @@
           "styleRuleId": "rule-priority-1",
           "extraFields": [],
           "revision": 1,
-          "health": null
+          "health": null,
+          "tokens": null
         }
       ]
     },
@@ -179,7 +182,8 @@
           "styleRuleId": null,
           "extraFields": [],
           "revision": 1,
-          "health": null
+          "health": null,
+          "tokens": null
         }
       ]
     },

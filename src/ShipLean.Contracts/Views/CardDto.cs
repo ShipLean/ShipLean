@@ -1,6 +1,7 @@
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.Contracts.Screens;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Contracts.Views;
 
@@ -26,4 +27,5 @@ public sealed record CardDto(
     string? StyleRuleId,
     IReadOnlyList<CardFieldDto> ExtraFields,
     int Revision,
-    FeatureHealth? Health);
+    FeatureHealth? Health,
+    TokenEstimateDto? Tokens = null);

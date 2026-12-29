@@ -2,6 +2,7 @@ using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Screens;
 using ShipLean.Contracts.Views;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Contracts.WorkItems;
 
@@ -55,4 +56,5 @@ public sealed record WorkItemDto(
     HealthSetDto? HealthSet,
     IReadOnlyList<RollupCountDto> Rollups,
     NeedsYouDto? NeedsYou,
-    bool InspectionEnabled);
+    bool InspectionEnabled,
+    TokenEstimateDto? Tokens = null);

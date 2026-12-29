@@ -204,7 +204,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000002", "name": "Screenshot baselines need CI", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000024", "name": "Sprint 24", "status": "current"},
       "owner": null,
-      "impact": null
+      "impact": null,
+      "tokens": null
     },
     {
       "action": {
@@ -220,7 +221,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000003", "name": "Shared-branch merge conflicts", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000024", "name": "Sprint 24", "status": "current"},
       "owner": null,
-      "impact": null
+      "impact": null,
+      "tokens": null
     },
     {
       "action": {
@@ -236,7 +238,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000004", "name": "Brief too vague", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000023", "name": "Sprint 23", "status": "past"},
       "owner": {"id": "00000001-0000-4000-8000-000000000006", "name": "Ana Costa", "initials": "AC", "avatarColour": "#b83d7a", "photoUrl": null},
-      "impact": null
+      "impact": null,
+      "tokens": null
     },
     {
       "action": {
@@ -252,7 +255,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000005", "name": "Plan missed a dependency", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000024", "name": "Sprint 24", "status": "current"},
       "owner": null,
-      "impact": null
+      "impact": null,
+      "tokens": null
     },
     {
       "action": {
@@ -268,7 +272,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000002", "name": "Screenshot baselines need CI", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000022", "name": "Sprint 22", "status": "past"},
       "owner": {"id": "00000001-0000-4000-8000-000000000004", "name": "Mei Lin", "initials": "ML", "avatarColour": "#7b4fc9", "photoUrl": null},
-      "impact": "tooEarly"
+      "impact": "tooEarly",
+      "tokens": null
     },
     {
       "action": {
@@ -284,7 +289,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000001", "name": "Contract missing at handoff", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000020", "name": "Sprint 20", "status": "past"},
       "owner": {"id": "00000001-0000-4000-8000-000000000002", "name": "Priya Shah", "initials": "PS", "avatarColour": "#2f7fd8", "photoUrl": "/api/users/00000001-0000-4000-8000-000000000002/photo?v=1"},
-      "impact": "helped"
+      "impact": "helped",
+      "tokens": null
     },
     {
       "action": {
@@ -300,7 +306,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000008", "name": "Dev host missing tooling", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000019", "name": "Sprint 19", "status": "past"},
       "owner": {"id": "00000001-0000-4000-8000-000000000003", "name": "Tom Okafor", "initials": "TO", "avatarColour": "#16a089", "photoUrl": null},
-      "impact": "someEffect"
+      "impact": "someEffect",
+      "tokens": null
     },
     {
       "action": {
@@ -316,7 +323,8 @@
       "theme": {"id": "00000010-0000-4000-8001-000000000009", "name": "Review feedback arrives late", "tone": "bad"},
       "raisedIn": {"id": "00000004-0000-4000-8001-000000000020", "name": "Sprint 20", "status": "past"},
       "owner": {"id": "00000001-0000-4000-8000-000000000005", "name": "Sam Rivera", "initials": "SR", "avatarColour": "#c9611a", "photoUrl": null},
-      "impact": "noEffect"
+      "impact": "noEffect",
+      "tokens": null
     }
   ],
   "impact": [
