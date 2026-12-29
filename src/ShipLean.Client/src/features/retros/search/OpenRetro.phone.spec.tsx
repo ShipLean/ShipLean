@@ -19,8 +19,16 @@ const searchRoute = (url: URL) => /^\/api\/projects\/[^/]+\/retros$/.test(url.pa
 // A tap leaves Chromium's pointer on the tapped note, and .paper-sheet:hover rings it. Moving the pointer away is not
 // enough: Chromium works out again what is under the tap when the sheet over the note moves. So the notes stop taking
 // the pointer, and the pointer moves until the hover it left is gone (one move is sometimes lost right after a tap).
+// On a slow runner the ring has still been painted after that, so a hovered note is also drawn as it is at rest.
+const NOTES_AT_REST = `
+  .paper-sheet { pointer-events: none !important; }
+  .paper-sheet:hover {
+    border-color: var(--sheet-edge, var(--paper-edge)) !important;
+    box-shadow: var(--sheet-bar, 0 0 #0000), var(--paper-shadow) !important;
+  }
+`;
 const settleHover = async (page: Page) => {
-  await page.addStyleTag({ content: '.paper-sheet { pointer-events: none !important; }' });
+  await page.addStyleTag({ content: NOTES_AT_REST });
   await expect(async () => {
     await page.mouse.move(1, 1);
     await page.mouse.move(0, 0);
