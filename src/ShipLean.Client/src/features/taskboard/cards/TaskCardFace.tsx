@@ -132,7 +132,8 @@ export function TaskCardFace({
           : null}
         <span className="flex-1" />
         {fields.showPoints && card.tokens != null ? (
-          <span data-testid={id(ids.cardPoints)} className="inline-flex">
+          // The card's own ink: the footer around it is muted.
+          <span data-testid={id(ids.cardPoints)} className="inline-flex text-ink">
             <EstimateMark tokens={card.tokens} type={card.type.id} />
           </span>
         ) : fields.showPoints && (card.points !== null || fields.showEmptyFields) ? (
