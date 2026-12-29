@@ -1,11 +1,36 @@
 import { useEffect, useRef } from 'react';
+import type { TokenEstimateDto } from '@shiplean/core/api/estimates';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
 import { ConflictBanner } from '../../../components/ConflictBanner';
+import { EstimateInput } from '../../../components/estimate/EstimateInput';
+import { EstimateMark } from '../../../components/estimate/EstimateMark';
+import { tokensText } from '../../../components/estimate/tokensText';
 import { backlogTestIds as ids } from '../testIds';
 import { PointsInput } from './PointsInput';
 import { useEstimate } from './useEstimate';
 
-function Read({ points }: { points: number | null }) {
+// The mark with `own` as the number showing, which may still be saving. The sum stays the one last read.
+function Tokens({
+  row,
+  tokens,
+  own,
+}: {
+  row: BacklogRowDto;
+  tokens: TokenEstimateDto;
+  own: number | null;
+}) {
+  return <EstimateMark tokens={{ ...tokens, own }} type={row.type?.id ?? 'story'} />;
+}
+
+function Read({ row }: { row: BacklogRowDto }) {
+  const { points, tokens } = row;
+  if (tokens != null) {
+    return (
+      <span data-testid={ids.points}>
+        <Tokens row={row} tokens={tokens} own={tokens.own} />
+      </span>
+    );
+  }
   return points === null ? (
     <span data-testid={ids.points} title="Not estimated" className="font-semibold text-caution">
       ?
@@ -28,10 +53,19 @@ export function PointsCell({ row }: { row: BacklogRowDto }) {
     wasEditing.current = estimate.isEditing;
   }, [estimate.isEditing]);
 
-  if (!estimate.editable) return <Read points={row.points} />;
+  if (!estimate.editable) return <Read row={row} />;
+  const { tokens } = row;
   return (
     <div className="relative inline-block">
-      {estimate.isEditing ? (
+      {estimate.isEditing && tokens != null ? (
+        <EstimateInput
+          start={estimate.seed ?? tokensText(estimate.shown)}
+          seeded={estimate.seed !== null}
+          label={`Estimate for ${row.key}`}
+          onCommit={estimate.commit}
+          onCancel={estimate.cancel}
+        />
+      ) : estimate.isEditing ? (
         <PointsInput
           rowKey={row.key}
           start={estimate.seed ?? (estimate.shown === null ? '' : String(estimate.shown))}
@@ -39,6 +73,18 @@ export function PointsCell({ row }: { row: BacklogRowDto }) {
           onCommit={estimate.commit}
           onCancel={estimate.cancel}
         />
+      ) : tokens != null ? (
+        // The mark says what the number is in its own tooltip, so the button has none.
+        <button
+          ref={button}
+          type="button"
+          data-testid={ids.points}
+          tabIndex={-1}
+          className="h-[22px] min-w-[34px] cursor-text rounded-control border border-transparent px-[5px] text-right hover:border-edge hover:bg-panel focus-visible:border-edge focus-visible:bg-panel focus-visible:outline-none"
+          onClick={estimate.open}
+        >
+          <Tokens row={row} tokens={tokens} own={estimate.shown} />
+        </button>
       ) : (
         <button
           ref={button}

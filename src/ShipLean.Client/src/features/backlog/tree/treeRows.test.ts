@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TOKEN_SAMPLES, withTokens } from '../../../components/estimate/ct/tokenSamples';
 import { treeRows } from '../ct/fixtures';
 import { rollupText, visibleRows } from './treeRows';
 
@@ -42,5 +43,23 @@ describe('rollupText', () => {
 
   it('leaves the points out when nothing is estimated, and says item for one', () => {
     expect(rollupText(mobile, false)).toBe('1 item');
+  });
+});
+
+describe('rollupText in a token project', () => {
+  it('shows the sum of what is under the group and how many are missing', () => {
+    expect(rollupText(withTokens(checkout, TOKEN_SAMPLES.sumOnly), false)).toBe(
+      '3 items · Σ590k +1?',
+    );
+  });
+
+  it('shows the own estimate before the sum', () => {
+    expect(rollupText(withTokens(checkout, TOKEN_SAMPLES.ownAndSum), false)).toBe(
+      '3 items · 600k · Σ750k',
+    );
+  });
+
+  it('leaves the estimate out when there is none', () => {
+    expect(rollupText(withTokens(mobile, TOKEN_SAMPLES.none), false)).toBe('1 item');
   });
 });

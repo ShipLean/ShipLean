@@ -1,14 +1,19 @@
 import { useState } from 'react';
+import { useMatch } from 'react-router-dom';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
+import { useProjectByKey } from '../../../realtime/useProjectByKey';
 import { Dialog } from '../../../components/Dialog';
 import { backlogTestIds as ids } from '../testIds';
 import { useListCommand } from './listCommands';
 
-const KEYS: readonly { keys: readonly string[]; label: string }[] = [
+type Key = { keys: readonly string[]; label: string };
+
+const keysFor = (estimateLabel: string): readonly Key[] => [
   { keys: ['J', 'K'], label: 'Next, previous row' },
   { keys: ['X'], label: 'Select this row' },
   { keys: ['Esc'], label: 'Clear the selection, or close' },
   { keys: ['Enter'], label: 'Open the item' },
-  { keys: ['0-9'], label: 'Start typing points' },
+  { keys: ['0-9'], label: estimateLabel },
   { keys: ['N'], label: 'Add below this row' },
   { keys: ['M', '1'], label: 'Move to a sprint' },
   { keys: ['M', 'T'], label: 'Move to the top' },
@@ -21,12 +26,19 @@ const KEYS: readonly { keys: readonly string[]; label: string }[] = [
 export function KeysDialog() {
   const [open, setOpen] = useState(false);
   useListCommand('help', () => setOpen(true));
-  if (!open) return null;
+  return open ? <Keys onClose={() => setOpen(false)} /> : null;
+}
+
+function Keys({ onClose }: { onClose: () => void }) {
+  // The screens that mount the dialog don't all have the project at hand, so it is read from the address.
+  const key = useMatch('/p/:key/*')?.params.key;
+  const unit = useEstimateUnit(useProjectByKey(key).data?.id ?? '');
+  const keys = keysFor(unit === 'tokens' ? 'Start typing an estimate' : 'Start typing points');
   return (
     <Dialog
       title="Keyboard, on the list"
-      onClose={() => setOpen(false)}
-      onBackdropClick={() => setOpen(false)}
+      onClose={onClose}
+      onBackdropClick={onClose}
       testId={ids.keysDialog}
       footer={
         <span className="text-[length:var(--text-xs)] text-ink-muted">
@@ -35,7 +47,7 @@ export function KeysDialog() {
       }
     >
       <dl className="m-0 grid gap-1.5">
-        {KEYS.map(({ keys, label }) => (
+        {keys.map(({ keys, label }) => (
           <div key={label} className="flex items-center justify-between gap-4">
             <dt className="text-ink">{label}</dt>
             <dd className="m-0 flex gap-1">

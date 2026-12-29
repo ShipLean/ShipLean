@@ -1,4 +1,6 @@
+import type { TokenEstimateDto } from '@shiplean/core/api/estimates';
 import { expect, test } from 'vitest';
+import { TOKEN_SAMPLES, withTokens } from '../../../components/estimate/ct/tokenSamples';
 import { itemRow } from '../ct/fixtures';
 import { nextSort, sortRows } from './columnSort';
 
@@ -125,6 +127,31 @@ test('sortRows_WhenProgress_ShouldCompareTheShareDoneAndPutNothingUnderLast', ()
   expect(keys(sortRows(rows, { column: 'progress', direction: 'desc' }))).toEqual([
     'SHIP-2',
     'SHIP-3',
+    'SHIP-1',
+  ]);
+});
+
+const estimated = (key: string, rank: number, tokens: TokenEstimateDto) =>
+  withTokens(itemRow({ key, rank }), tokens);
+
+test('sortRows_WhenTokens_ShouldOrderByTheNumberThatShowsAndPutNotEstimatedLast', () => {
+  const rows = [
+    estimated('SHIP-1', 1, TOKEN_SAMPLES.none),
+    estimated('SHIP-2', 2, TOKEN_SAMPLES.ownAndSum),
+    estimated('SHIP-3', 3, TOKEN_SAMPLES.sumOnly),
+    estimated('SHIP-4', 4, TOKEN_SAMPLES.largeTask),
+  ];
+  // 120k own, 590k sum, 600k own (its 750k sum is not what counts), then none.
+  expect(keys(sortRows(rows, { column: 'points', direction: 'asc' }))).toEqual([
+    'SHIP-4',
+    'SHIP-3',
+    'SHIP-2',
+    'SHIP-1',
+  ]);
+  expect(keys(sortRows(rows, { column: 'points', direction: 'desc' }))).toEqual([
+    'SHIP-2',
+    'SHIP-3',
+    'SHIP-4',
     'SHIP-1',
   ]);
 });
