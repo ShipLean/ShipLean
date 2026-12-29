@@ -734,6 +734,38 @@ public class SprintDemoDataTests : ApiFixture
 
     private static string Serialize(SprintDemoData data) => JsonSerializer.Serialize(data, Json);
 
+    [Test]
+    public async Task DemoData_WhenProjectInTokens_ShouldNameNoPoints()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureAsync("F");
+        var own = await world.ItemAsync("story", parent: feature, sprint: world.Sprint, title: "Own", points: 3);
+        var summed = await world.ItemAsync("story", parent: feature, sprint: world.Sprint, title: "Summed");
+        var task = await world.ItemAsync("task", parent: summed);
+        await world.ItemAsync("bug", sprint: world.Sprint, title: "Loose", points: 2);
+        await ProjectEstimates.UseTokensAsync(world.Connection, world.Project.Id);
+        await world.Connection.ExecuteAsync(
+            "UPDATE work_item SET estimate_tokens = CASE WHEN id = @own THEN 60000 ELSE 590000 END WHERE id IN (@own, @task)", new { own, task });
+
+        var data = await world.ReadAsync();
+
+        data.Features.Single().Stories.Select(s => (s.Title, s.Points, s.Estimate)).ShouldBe([("Own", null, "60k"), ("Summed", null, "Σ590k")]);
+        data.OtherWork.Select(s => (s.Title, s.Points, s.Estimate)).ShouldBe([("Loose", null, null)]);
+    }
+
+    [Test]
+    public async Task DemoData_WhenProjectInPoints_ShouldNotChange()
+    {
+        await using var world = await WorldAsync();
+        var story = await world.ItemAsync("story", sprint: world.Sprint, title: "Pay", points: 3);
+        await world.Connection.ExecuteAsync("UPDATE work_item SET estimate_tokens = 60000 WHERE id = @story", new { story });
+
+        var data = await world.ReadAsync();
+
+        data.OtherWork.Single().Points.ShouldBe(3m);
+        JsonSerializer.Serialize(data, Json).ShouldNotContain("\"estimate\"");
+    }
+
     private async Task<World> WorldAsync()
     {
         var connection = await OpenDatabaseAsync();
