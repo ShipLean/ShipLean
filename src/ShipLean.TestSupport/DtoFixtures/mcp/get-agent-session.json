@@ -10,7 +10,8 @@
       "end_reason": "deliveryFailed",
       "end_text": "<AgentEndText.For(end_reason, end_detail), filled in by the test>",
       "end_detail": "No answer within 5 seconds. (2 tries)",
-      "run_log": { "attachment": "agent-run-0000000e-0000-4000-8001-0000000000a1.log", "size_bytes": 18432 }
+      "run_log": { "attachment": "agent-run-0000000e-0000-4000-8001-0000000000a1.log", "size_bytes": 18432 },
+      "state_locked": false
     },
     "activities": [
       {

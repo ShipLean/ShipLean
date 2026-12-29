@@ -4,6 +4,7 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
 using ShipLean.WebApi.Features.Mcp.Contracts;
@@ -14,7 +15,7 @@ using ShipLean.WebApi.Features.Mcp.Tools.Planning;
 namespace ShipLean.WebApi.Features.Mcp.Tools.Agents;
 
 [McpServerToolType]
-internal sealed class GetAgentSessionTool(ItemResolver items, AgentSessionMcpReads reads, AgentSessionDetailReader details, ICurrentUser currentUser, IAgentAddresses addresses, IProjectAccess access)
+internal sealed class GetAgentSessionTool(ItemResolver items, AgentSessionMcpReads reads, AgentSessionDetailReader details, ICurrentUser currentUser, IAgentAddresses addresses, IProjectAccess access, IStateLockReads stateLocks)
 {
     private const int DefaultLimit = 50;
     private const int MaxLimit = 100;
@@ -63,7 +64,8 @@ internal sealed class GetAgentSessionTool(ItemResolver items, AgentSessionMcpRea
 
         var projectKey = PlanningReply.ProjectKeyOf(resolved.Key);
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
-        return Reply(read, resolved.Role, projectKey, McpOpenUrls.WorkItem(issuer, projectKey, resolved.Key), read.ItemKey!);
+        var automations = await stateLocks.ForSessionsAsync([read.Session.Id], cancellationToken);
+        return Reply(read, automations.GetValueOrDefault(read.Session.Id), resolved.Role, projectKey, McpOpenUrls.WorkItem(issuer, projectKey, resolved.Key), read.ItemKey!);
     }
 
     // A ritual's session: its project's members read it, and anyone else gets the not-found an unknown id gets. Its address is the run's.
@@ -82,7 +84,8 @@ internal sealed class GetAgentSessionTool(ItemResolver items, AgentSessionMcpRea
         var take = TakeOf(limit);
         var read = await details.ReadRitualSessionAsync(session, ritual.Ritual, before, take, cancellationToken) ?? throw ApiException.NotFound(SessionNotFound);
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
-        return Reply(read, role, ritual.ProjectKey, McpOpenUrls.RitualRun(issuer, ritual.ProjectKey, ritual.RitualId, ritual.RunId), $"ritual {ritual.Ritual}");
+        // No automation starts a ritual's session, so there is nothing to read for it.
+        return Reply(read, null, role, ritual.ProjectKey, McpOpenUrls.RitualRun(issuer, ritual.ProjectKey, ritual.RitualId, ritual.RunId), $"ritual {ritual.Ritual}");
     }
 
     private static int TakeOf(int? limit)
@@ -91,7 +94,7 @@ internal sealed class GetAgentSessionTool(ItemResolver items, AgentSessionMcpRea
         return take is < 1 or > MaxLimit ? throw ApiException.Validation($"limit must be between 1 and {MaxLimit}.", "limit") : take;
     }
 
-    private static CallToolResult Reply(AgentSessionDetail read, ProjectRole role, string projectKey, string openUrl, string subject)
+    private static CallToolResult Reply(AgentSessionDetail read, AutomationSessionView? automation, ProjectRole role, string projectKey, string openUrl, string subject)
     {
         var row = read.Session;
         // A live session has no end and no delivery attempts for anyone, as in the panel and the demo band.
@@ -105,7 +108,8 @@ internal sealed class GetAgentSessionTool(ItemResolver items, AgentSessionMcpRea
                 row.Id, read.ItemKey, read.Ritual, row.Connection, row.State, row.Started.ToString("O"),
                 row.State == "stale" ? null : row.Ended?.ToString("O"),
                 end.EndReason, end.EndText, end.EndDetail,
-                end.RunLog is { } log ? new GetAgentSessionResult.RunLogView(log.Name, log.SizeBytes) : null),
+                end.RunLog is { } log ? new GetAgentSessionResult.RunLogView(log.Name, log.SizeBytes) : null,
+                automation?.StateLocked == true, WorkItemResult.AutomationResultLine.From(automation?.Result)),
             [.. read.Activities.Select(a => new GetAgentSessionResult.ActivityView(a.Id, a.Type, a.Body, a.Action, a.Parameter, a.Result, a.Truncated, a.At.ToString("O")))],
             read.NextBefore,
             end.ShowDeliveries

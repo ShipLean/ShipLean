@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ShipLean.Contracts.Mcp;
+using ShipLean.WebApi.Features.Mcp.Tools.Orient;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Agents;
 
@@ -24,7 +25,9 @@ public sealed record GetAgentSessionResult(
         [property: JsonPropertyName("end_reason")] string? EndReason,
         [property: JsonPropertyName("end_text")] string? EndText,
         [property: JsonPropertyName("end_detail")] string? EndDetail,
-        [property: JsonPropertyName("run_log")] RunLogView? RunLog);
+        [property: JsonPropertyName("run_log")] RunLogView? RunLog,
+        [property: JsonPropertyName("state_locked")] bool StateLocked,
+        [property: JsonPropertyName("automation_result")] WorkItemResult.AutomationResultLine? AutomationResult);
 
     // attachment is the attachment's name, for read_attachment.
     public sealed record RunLogView(
