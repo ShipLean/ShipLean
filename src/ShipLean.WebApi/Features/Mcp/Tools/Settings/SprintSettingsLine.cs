@@ -6,4 +6,5 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Settings;
 internal sealed record SprintSettingsLine(
     [property: JsonPropertyName("velocity_window")] int VelocityWindow,
     [property: JsonPropertyName("velocity_override")] decimal? VelocityOverride,
-    [property: JsonPropertyName("sprint_naming")] string SprintNaming);
+    [property: JsonPropertyName("sprint_naming")] string SprintNaming,
+    [property: JsonPropertyName("estimate_unit")] string EstimateUnit);

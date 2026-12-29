@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Agoda.IoC.Core;
+using ShipLean.Application.Features.ProjectSettings;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Usage;
@@ -10,7 +11,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Settings;
 
 // General and Sprints & forecast: two sections of the document IProjectSettings saves. The rest of the document is sent as it is.
 [RegisterPerRequest]
-public sealed class DocumentSettingsPlans(IProjectSettings settings)
+public sealed class DocumentSettingsPlans(IProjectSettings settings, ProjectSettingsService estimates)
 {
     private static readonly StateChanges NoStates = new([], [], [], []);
 
@@ -58,12 +59,17 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
         var after = new ProjectForecastSettings(
             input.VelocityWindow ?? before.VelocityWindow,
             input.VelocityOverride is { } points ? Override(points) : before.VelocityOverride,
-            input.SprintNaming is { } naming ? SettingsWire.Parse<SprintNaming>(naming, "sprints.sprint_naming") : before.SprintNaming);
+            input.SprintNaming is { } naming ? SettingsWire.Parse<SprintNaming>(naming, "sprints.sprint_naming") : before.SprintNaming,
+            input.EstimateUnit is { } unit ? SettingsWire.Parse<EstimateUnit>(unit, "sprints.estimate_unit") : before.EstimateUnit);
         var changes = new SettingChanges();
         changes.Add("velocity_window", Number(before.VelocityWindow), Number(after.VelocityWindow));
         changes.Add("velocity_override", Number(before.VelocityOverride), Number(after.VelocityOverride));
         changes.Add("sprint_naming", Naming(before.SprintNaming), Naming(after.SprintNaming));
-        return Planned(projectId, "sprints", "sprints", changes, [], new ProjectSettingsChange(Kept(current.General), after, NoStates));
+        changes.Add("estimate_unit", SettingsWire.Of(before.EstimateUnit!), SettingsWire.Of(after.EstimateUnit!));
+        IReadOnlyList<string> notes = before.EstimateUnit == EstimateUnit.Points && after.EstimateUnit == EstimateUnit.Tokens
+            ? [TagsNote((await estimates.EstimateSwitchAsync(projectId, cancellationToken)).TaggedTasks)]
+            : [];
+        return Planned(projectId, "sprints", "sprints", changes, notes, new ProjectSettingsChange(Kept(current.General), after, NoStates));
     }
 
     public PlannedSettings Planned(Guid projectId, string section, string tab, SettingChanges changes, IReadOnlyList<string> notes, ProjectSettingsChange change)
@@ -76,6 +82,10 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
     public static ProjectGeneralPut Kept(ProjectGeneralSettings general) => new(
         general.Name, general.Description, general.WorkingDays, general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry,
         ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled);
+
+    // An item that already has an estimate keeps it and only loses the tag.
+    private static string TagsNote(int tagged)
+        => tagged == 1 ? "1 ctx: tag becomes an estimate." : $"{tagged} ctx: tags become estimates.";
 
     // Left out keeps the value; empty clears it.
     private static string? Text(string? wanted, string? current)
