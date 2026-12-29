@@ -5,6 +5,8 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Usage;
 
 namespace ShipLean.Application.Features.Demos.Runs;
 
@@ -14,8 +16,16 @@ public sealed class SprintDemoRuns(
     IDemoRunStarter starter,
     IAgentSessionStarter sessions,
     ISprintDemoReader reader,
-    ICurrentUser currentUser) : ISprintDemoRuns
+    ICurrentUser currentUser,
+    ISprintDemoGate gate,
+    IProjectEvents events,
+    IUsageEvents usage,
+    TimeProvider time) : ISprintDemoRuns
 {
+    private const string RunAnalysisFirst =
+        "This sprint has no retro analysis saved since it was closed, so its demo cannot be made yet. Run the analysis first: call planning_guide with part retro_analysis, "
+        + "with this sprint as the scope, and save it. Then call create_sprint_demo again.";
+
     // Closed sprints only. A refusal (not closed, no agent, a live session) happens before anything changes, so a refused retry leaves the current link alive.
     public async Task<SprintDemoDto> CreateFromButtonAsync(Guid sprintId, CancellationToken cancellationToken = default)
     {
@@ -42,6 +52,12 @@ public sealed class SprintDemoRuns(
             throw ApiException.Validation(SprintDemoAutomaticRun.BaseUrlMessage);
         }
 
+        if (!await gate.IsReadyAsync(sprintId, cancellationToken))
+        {
+            await SprintDemoGate.HoldAsync(dataSource, gate, events, usage, time, new SprintDemoGate.Held(sprint.ProjectId, sprintId, currentUser.Id), cancellationToken);
+            return await reader.GetAsync(sprintId, cancellationToken);
+        }
+
         var itemId = await starter.GetOrCreateItemAsync(sprint.ProjectId, sprintId, sprint.Name, cancellationToken);
         var request = new DemoRunRequest(sprint.ProjectId, sprintId, itemId, currentUser.Id, "button", baseUrl.TrimEnd('/'), "ShipLean", null);
         var outcome = await starter.StartSessionAsync(request, cancellationToken);
@@ -53,10 +69,16 @@ public sealed class SprintDemoRuns(
         return await reader.GetAsync(sprintId, cancellationToken);
     }
 
-    // No agent check and no closed check: the tool always works. The one refusal is a live session on the item, which HandOverAsync throws.
+    // No agent check and no closed check. It refuses a sprint with no retro analysis, because the caller would make the video now, and
+    // HandOverAsync refuses a live session on the item.
     public async Task<SprintDemoHandover> CreateForAgentAsync(Guid sprintId, string baseUrl, string agentStamp, Guid? authorizationId, CancellationToken cancellationToken = default)
     {
         var sprint = await ReadSprintAsync(sprintId, cancellationToken);
+        if (!await gate.IsReadyAsync(sprintId, cancellationToken))
+        {
+            throw ApiException.Conflict(RunAnalysisFirst);
+        }
+
         var itemId = await starter.GetOrCreateItemAsync(sprint.ProjectId, sprintId, sprint.Name, cancellationToken);
         var request = new DemoRunRequest(sprint.ProjectId, sprintId, itemId, currentUser.Id, "mcp", baseUrl, agentStamp, authorizationId);
         return await starter.HandOverAsync(request, cancellationToken);

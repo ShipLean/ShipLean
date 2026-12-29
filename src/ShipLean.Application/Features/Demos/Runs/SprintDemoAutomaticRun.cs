@@ -2,7 +2,9 @@ using Dapper;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Usage;
 
 namespace ShipLean.Application.Features.Demos.Runs;
 
@@ -14,6 +16,8 @@ public sealed class SprintDemoAutomaticRun(
     IAgentSessionStarter sessions,
     TimeProvider time,
     IProjectEvents events,
+    ISprintDemoGate gate,
+    IUsageEvents usage,
     ILogger<SprintDemoAutomaticRun> logger) : ISprintDemoAutomaticRun
 {
     public const string BaseUrlMessage = "The instance has no base URL, so the demo's upload link cannot be made. Set it in the instance settings.";
@@ -28,7 +32,7 @@ public sealed class SprintDemoAutomaticRun(
         catch (Exception failed)
         {
             logger.LogError(failed, "The automatic demo of sprint {SprintId} failed", sprintId);
-            await StoreMessageAsync(projectId, sprintId, FailedMessage, CancellationToken.None);
+            await StoreMessageAsync(dataSource, events, projectId, sprintId, FailedMessage, CancellationToken.None);
         }
     }
 
@@ -47,26 +51,51 @@ public sealed class SprintDemoAutomaticRun(
 
         await events.PublishAsync(new SprintDemoChanged(projectId, sprintId));
 
+        var (message, baseUrl) = await CheckAsync(dataSource, sessions, projectId, cancellationToken);
+        if (message is null && !await gate.IsReadyAsync(sprintId, cancellationToken))
+        {
+            await SprintDemoGate.HoldAsync(dataSource, gate, events, usage, time, new SprintDemoGate.Held(projectId, sprintId, null), cancellationToken);
+            return;
+        }
+
+        message ??= await StartSessionAsync(starter, projectId, sprintId, (name, closedBy, "close"), baseUrl, cancellationToken);
+        if (message is not null)
+        {
+            await StoreMessageAsync(dataSource, events, projectId, sprintId, message, cancellationToken);
+        }
+    }
+
+    // The checks before a demo starts with no request, also used when a waiting demo is released: the message to store, or the base URL.
+    public static async Task<(string? Message, string BaseUrl)> CheckAsync(
+        NpgsqlDataSource dataSource, IAgentSessionStarter sessions, Guid projectId, CancellationToken cancellationToken)
+    {
         if (await sessions.PlanProjectAsync(projectId, null, cancellationToken) is { } block)
         {
-            await StoreMessageAsync(projectId, sprintId, AgentStartMessages.For(block), cancellationToken);
-            return;
+            return (AgentStartMessages.For(block), string.Empty);
         }
 
-        var baseUrl = await BaseUrlAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(baseUrl))
-        {
-            await StoreMessageAsync(projectId, sprintId, BaseUrlMessage, cancellationToken);
-            return;
-        }
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var baseUrl = await connection.ExecuteScalarAsync<string?>(new CommandDefinition("SELECT base_url FROM instance_settings", cancellationToken: cancellationToken));
+        return string.IsNullOrWhiteSpace(baseUrl) ? (BaseUrlMessage, string.Empty) : (null, baseUrl.TrimEnd('/'));
+    }
 
-        var itemId = await starter.GetOrCreateItemAsync(projectId, sprintId, name, cancellationToken);
-        var request = new DemoRunRequest(projectId, sprintId, itemId, closedBy, "close", baseUrl.TrimEnd('/'), "ShipLean", null);
+    // Makes the item and starts its session as the person who asked: the message to store, or null when a session started or one is live.
+    public static async Task<string?> StartSessionAsync(
+        IDemoRunStarter starter, Guid projectId, Guid sprintId, (string SprintName, Guid UserId, string Via) asked, string baseUrl, CancellationToken cancellationToken)
+    {
+        var itemId = await starter.GetOrCreateItemAsync(projectId, sprintId, asked.SprintName, cancellationToken);
+        var request = new DemoRunRequest(projectId, sprintId, itemId, asked.UserId, asked.Via, baseUrl, "ShipLean", null);
         var outcome = await starter.StartSessionAsync(request, cancellationToken);
-        if (outcome.Block is { } refused and not AgentStartBlock.LiveSession)
-        {
-            await StoreMessageAsync(projectId, sprintId, AgentStartMessages.For(refused), cancellationToken);
-        }
+        return outcome.Block is { } refused and not AgentStartBlock.LiveSession ? AgentStartMessages.For(refused) : null;
+    }
+
+    public static async Task StoreMessageAsync(
+        NpgsqlDataSource dataSource, IProjectEvents events, Guid projectId, Guid sprintId, string message, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE sprint SET demo_blocked_message = @message WHERE id = @sprintId", new { message, sprintId }, cancellationToken: cancellationToken));
+        await events.PublishAsync(new SprintDemoChanged(projectId, sprintId));
     }
 
     private async Task<bool> IsAutomaticAsync(Guid projectId, CancellationToken cancellationToken)
@@ -87,19 +116,5 @@ public sealed class SprintDemoAutomaticRun(
             RETURNING name
             """,
             new { closedBy, now = time.GetUtcNow(), sprintId, projectId }, cancellationToken: cancellationToken));
-    }
-
-    private async Task<string?> BaseUrlAsync(CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        return await connection.ExecuteScalarAsync<string?>(new CommandDefinition("SELECT base_url FROM instance_settings", cancellationToken: cancellationToken));
-    }
-
-    private async Task StoreMessageAsync(Guid projectId, Guid sprintId, string message, CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await connection.ExecuteAsync(new CommandDefinition(
-            "UPDATE sprint SET demo_blocked_message = @message WHERE id = @sprintId", new { message, sprintId }, cancellationToken: cancellationToken));
-        await events.PublishAsync(new SprintDemoChanged(projectId, sprintId));
     }
 }

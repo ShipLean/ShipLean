@@ -61,7 +61,7 @@ public class SprintDemoAutomaticTests : McpFixture
     }
 
     // A closed-by-the-bus project: agent and repository ready, a sprint whose dates are past, and the automatic flag as given.
-    private async Task<(Guid ProjectId, Guid SprintId, string Name, string Key)> ArrangeAsync(NpgsqlConnection database, bool? automatic, bool agent = true, bool repository = true)
+    private async Task<(Guid ProjectId, Guid SprintId, string Name, string Key)> ArrangeAsync(NpgsqlConnection database, bool? automatic, bool agent = true, bool repository = true, bool analysed = true)
     {
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api.ActingAs(TestUser.Joel), connection: agent, repository: repository);
         var name = $"Spr {Guid.NewGuid():N}"[..14];
@@ -71,7 +71,11 @@ public class SprintDemoAutomaticTests : McpFixture
             "INSERT INTO sprint (id, project_id, name, start_date, end_date, rollover_status) VALUES (@sprintId, @projectId, @name, @start, @end, 'pending')",
             new { sprintId, projectId = arranged.Project.Id, name, start, end = start.AddDays(13) });
         // A day ahead: these tests close the sprint after this.
-        await SavedAnalysis.InsertAsync(database, arranged.Project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow().AddDays(1));
+        if (analysed)
+        {
+            await SavedAnalysis.InsertAsync(database, arranged.Project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow().AddDays(1));
+        }
+
         if (automatic is { } on)
         {
             await database.ExecuteAsync(
@@ -391,6 +395,36 @@ public class SprintDemoAutomaticTests : McpFixture
         await Should.NotThrowAsync(() => captured.Handler.ShouldNotBeNull()(new SprintClosed(projectId, sprintId, SeedIds.Users.Kai)));
 
         _logs.Events.ShouldContain(e => e.StartsWith("Error ", StringComparison.Ordinal) && e.Contains("Could not start the automatic demo") && e.Contains(sprintId.ToString()));
+    }
+
+    [Test]
+    [CancelAfter(120_000)]
+    public async Task Automatic_WhenTheAnalysisIsMissing_ShouldWaitAndStartNoSession()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId, _, _) = await ArrangeAsync(database, automatic: true, analysed: false);
+
+        await CloseByEventAsync(projectId, sprintId, SeedIds.Users.Kai);
+
+        var request = await RequestOfAsync(database, sprintId);
+        (request.By, request.Via, request.Message).ShouldBe((SeedIds.Users.Kai, "close", SprintDemoGate.WaitingMessage));
+        (await database.ExecuteScalarAsync<bool>("SELECT demo_waits_for_analysis FROM sprint WHERE id = @sprintId", new { sprintId })).ShouldBeTrue();
+        (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldBeNull();
+        (await SessionsInProjectAsync(database, projectId)).ShouldBe(0);
+    }
+
+    [Test]
+    [CancelAfter(120_000)]
+    public async Task Automatic_WhenTheAnalysisIsThere_ShouldStart()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId, _, _) = await ArrangeAsync(database, automatic: true);
+
+        await CloseByEventAsync(projectId, sprintId, SeedIds.Users.Kai);
+
+        var itemId = (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldNotBeNull();
+        (await AgentDispatchArrange.SessionsAsync(database, itemId)).ShouldHaveSingleItem();
+        (await database.ExecuteScalarAsync<bool>("SELECT demo_waits_for_analysis FROM sprint WHERE id = @sprintId", new { sprintId })).ShouldBeFalse();
     }
 
     [Test]

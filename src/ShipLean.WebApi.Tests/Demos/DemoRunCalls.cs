@@ -47,8 +47,8 @@ internal static class DemoRunCalls
     }
 
     // Joel is admin. An agent connection and a repository are set unless left out. The sprint is closed (rollover decided), with a saved retro
-    // analysis, unless left open.
-    public static async Task<(ArrangedProject Project, Guid SprintId, string SprintName)> ArrangeAsync(NpgsqlConnection database, ApiClient api, bool agent = true, bool closed = true)
+    // analysis (unless analysed is false), unless left open.
+    public static async Task<(ArrangedProject Project, Guid SprintId, string SprintName)> ArrangeAsync(NpgsqlConnection database, ApiClient api, bool agent = true, bool closed = true, bool analysed = true)
     {
         var arranged = await AgentDispatchArrange.CreateAsync(database, api.ActingAs(TestUser.Joel), connection: agent, repository: agent);
         var name = $"Spr {Guid.NewGuid():N}"[..14];
@@ -56,6 +56,10 @@ internal static class DemoRunCalls
         if (closed)
         {
             await database.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided' WHERE id = @sprintId", new { sprintId });
+        }
+
+        if (closed && analysed)
+        {
             await SavedAnalysis.InsertAsync(database, arranged.Project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
         }
 
