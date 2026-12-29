@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { TouchRowHarness } from '../ct/TouchRowHarness';
-import { itemRow, ROWS } from '../ct/fixtures';
+import { itemRow, LOCK, ROWS } from '../ct/fixtures';
 import { backlogTestIds as ids } from '../testIds';
 
 // The Stories touch row and list on a phone (SHIP-716 D1). Runs in the CT phone project.
@@ -159,4 +159,30 @@ test('TouchRowList_WhenHandleDroppedOnARow_ShouldCallTheReorderWrite', async ({ 
   await expect(page.getByTestId(HARNESS_DROP_LOG_ID).getByRole('listitem')).toHaveText([
     `${ROWS[0].id} on ${ROWS[1].id}`,
   ]);
+});
+
+test('BacklogRow_WhenLockedOnAPhone_ShouldShowTheLock', async ({ mount, page }) => {
+  const held = itemRow({
+    key: 'SHIP-172',
+    state: { id: 's-waiting', name: 'Waiting for customer feedback', category: 'inProgress' },
+    stateLock: { ...LOCK, agentName: 'Release notes and changelog agent' },
+  });
+  await mount(<TouchRowHarness rows={[held, LONG_PARENT]} />, route);
+  const words = 'Release notes and changelog agent is working';
+
+  const row = page.locator(`[data-testid="${ids.row}"][data-key="SHIP-172"]`);
+  await expect(row).toHaveAccessibleName(`SHIP-172 Title of SHIP-172, ${words}`);
+  await expect(page.getByTestId(ids.rowLock)).toHaveCount(1);
+  const lock = row.getByTestId(ids.rowLock);
+  await expect(lock).toHaveAccessibleName(words);
+  await expect(lock.locator('.state-lock-ring')).toBeVisible();
+  // Beside the state, on its line.
+  const state = (await row.getByTestId(ids.state).boundingBox())!;
+  const marks = (await lock.boundingBox())!;
+  expect(marks.x - (state.x + state.width)).toBe(8);
+  expect(Math.abs(marks.y + marks.height / 2 - (state.y + state.height / 2))).toBeLessThan(2);
+  const sideways = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(sideways).toBe(false);
 });

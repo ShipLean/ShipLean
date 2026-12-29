@@ -1,5 +1,6 @@
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import type { SprintDto } from '@shiplean/core/api/sprints';
+import type { StateLockDto } from '@shiplean/core/api/workItems';
 import type { BacklogReviewDto } from '@shiplean/core/api/backlogWrites';
 import type { BacklogRowDto, BacklogViewDto } from '@shiplean/core/api/views';
 
@@ -24,6 +25,17 @@ export const TOM = {
   initials: 'TO',
   avatarColour: '#2a7ab5',
   photoUrl: null,
+};
+
+/** A board automation's agent holding a row's state. */
+export const LOCK: StateLockDto = {
+  agentName: 'Claude',
+  phase: 'working',
+  since: '2026-12-29T14:02:00Z',
+  sinceLabel: '14:02',
+  moveLabel: 'New → Active',
+  startedLabel: 'today 14:02',
+  sessionId: 'session-1',
 };
 
 export function itemRow(overrides: Partial<BacklogRowDto> & { key: string }): BacklogRowDto {

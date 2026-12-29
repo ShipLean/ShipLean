@@ -1,7 +1,8 @@
 import type { Page } from 'playwright';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { componentTestIds } from '../../../components/testIds';
-import { backlogView, itemRow } from '../ct/fixtures';
+import { story } from '../../workItem/ct/fixtures';
+import { backlogView, itemRow, LOCK } from '../ct/fixtures';
 import { BulkOutcomeHarness } from '../ct/BulkOutcomeHarness';
 import { stubBacklog } from '../ct/stubApi';
 import { backlogTestIds as ids } from '../testIds';
@@ -276,4 +277,130 @@ test('Include_it_anyway_gives_Undo_nine_seconds_again', async ({ mount, page }) 
 
   await page.clock.fastForward(5000);
   await expect(page.getByTestId(ids.undo)).toHaveCount(0);
+});
+
+const AGENT = 'Release notes and changelog agent';
+const message = (key: string) =>
+  `${key} stays in New: ${AGENT} has been working on it since 14:02.`;
+
+// From now on a bulk write leaves the held rows out as locked and the changed ones out as stale, and the backlog read
+// shows the held rows' locks.
+async function hold(
+  page: Page,
+  server: Awaited<ReturnType<typeof start>>,
+  held: string[],
+  changed: string[] = [],
+) {
+  const sent: { id: string; expectedRevision: number }[][] = [];
+  await page.route('**/api/projects/p1/backlog/bulk', (route) => {
+    const { items } = route.request().postDataJSON() as {
+      items: { id: string; expectedRevision: number }[];
+    };
+    sent.push(items);
+    server.setBacklog(
+      backlogView(
+        ROWS.map((row) =>
+          held.includes(row.id) ? { ...row, stateLock: { ...LOCK, agentName: AGENT } } : row,
+        ),
+      ),
+    );
+    const left = sent.length === 1 ? changed : [];
+    const body = {
+      written: items
+        .filter((i) => !held.includes(i.id) && !left.includes(i.id))
+        .map((i) => ({
+          id: i.id,
+          key: i.id,
+          revision: i.expectedRevision + 1,
+          changes: [],
+          notices: [],
+        })),
+      stale: items
+        .filter((i) => left.includes(i.id))
+        .map((i) => ({
+          error: 'conflict',
+          code: 'conflict',
+          current: { ...story, id: i.id, key: i.id, revision: i.expectedRevision + 1 },
+          theirChanges: [],
+        })),
+      locked: items
+        .filter((i) => held.includes(i.id))
+        .map((i) => ({ id: i.id, key: i.id, message: message(i.id) })),
+    };
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  return sent;
+}
+
+test('Bulk_WhenSomeRowsAreLocked_ShouldNameThemAndNotOfferToIncludeThem', async ({
+  mount,
+  page,
+}) => {
+  const server = await start(page);
+  const sent = await hold(page, server, ['id-SHIP-2']);
+  await mount(<BulkOutcomeHarness />, route);
+  await ready(page, server);
+  await page.getByTestId('select-all').click();
+  await page.getByTestId('run-sprint').click();
+
+  const row = page.getByTestId(ids.bulkLockedRow);
+  await expect(row).toHaveText(`id-SHIP-2 wasn't changed: ${AGENT} is working on it.`);
+  await expect(row).toHaveAttribute('title', message('id-SHIP-2'));
+  await expect(page.getByTestId(ids.bulkChangedRow)).toHaveCount(0);
+  await expect(page.getByTestId(ids.bulkIncludeAnyway)).toHaveCount(0);
+
+  await page.getByTestId(ids.bulkLeave).click();
+
+  await expect(page.getByTestId(ids.bulkChanged)).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+});
+
+test('Bulk_WhenStaleAndLockedRowsComeBack_ShouldIncludeOnlyTheStale', async ({ mount, page }) => {
+  const server = await start(page);
+  const sent = await hold(page, server, ['id-SHIP-2'], ['id-SHIP-3']);
+  await mount(<BulkOutcomeHarness />, route);
+  await ready(page, server);
+  await page.getByTestId('select-all').click();
+  await page.getByTestId('run-sprint').click();
+
+  await expect(page.getByTestId(ids.bulkLockedRow)).toHaveAttribute('data-key', 'id-SHIP-2');
+  await expect(page.getByTestId(ids.bulkChangedRow)).toHaveAttribute('data-key', 'id-SHIP-3');
+  await page.getByTestId(ids.bulkIncludeAnyway).click();
+
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1].map((i) => i.id)).toEqual(['id-SHIP-3']);
+  await expect(page.getByTestId(ids.bulkChanged)).toHaveCount(0);
+});
+
+test('Bulk_WhenUndone_ShouldLeaveLockedRowsOut', async ({ mount, page }) => {
+  const server = await start(page);
+  const sent = await hold(page, server, ['id-SHIP-2']);
+  await mount(<BulkOutcomeHarness />, route);
+  await ready(page, server);
+  await page.getByTestId('select-all').click();
+  await page.getByTestId('run-sprint').click();
+  await expect(page.getByTestId(ids.bulkLockedRow)).toHaveCount(1);
+
+  await page.getByTestId(ids.undo).click();
+
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1].map((i) => i.id)).toEqual(['id-SHIP-1', 'id-SHIP-3']);
+});
+
+// Changing one row's state may start an agent, so the way back can meet its lock.
+test('Bulk_WhenUndoMeetsALock_ShouldNameTheRowInTheSameStrip', async ({ mount, page }) => {
+  const server = await start(page);
+  await mount(<BulkOutcomeHarness />, route);
+  await ready(page, server);
+  await page.getByTestId('select-all').click();
+  await page.getByTestId('run-sprint').click();
+  await expect(page.getByTestId(ids.undo)).toBeVisible();
+  await hold(page, server, ['id-SHIP-3']);
+
+  await page.getByTestId(ids.undo).click();
+
+  await expect(page.getByTestId(ids.bulkLockedRow)).toHaveText(
+    `id-SHIP-3 wasn't changed: ${AGENT} is working on it.`,
+  );
+  await expect(page.getByTestId(ids.bulkIncludeAnyway)).toHaveCount(0);
 });

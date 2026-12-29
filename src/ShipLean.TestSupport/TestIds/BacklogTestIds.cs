@@ -50,6 +50,7 @@ public static class BacklogTestIds
     public const string Key = "backlog-key";
     public const string Title = "backlog-title";
     public const string State = "backlog-state";
+    public const string RowLock = "backlog-row-lock";
     public const string Assignee = "backlog-assignee";
     public const string Points = "backlog-points";
     public const string SprintChip = "backlog-sprint-chip";
@@ -139,6 +140,7 @@ public static class BacklogTestIds
     public const string BulkLimit = "backlog-bulk-limit";
     public const string BulkChanged = "backlog-bulk-changed";
     public const string BulkChangedRow = "backlog-bulk-changed-row";
+    public const string BulkLockedRow = "backlog-bulk-locked-row";
     public const string BulkIncludeAnyway = "backlog-bulk-include-anyway";
     public const string BulkLeave = "backlog-bulk-leave";
     public const string BulkPointsInput = "backlog-bulk-points-input";
