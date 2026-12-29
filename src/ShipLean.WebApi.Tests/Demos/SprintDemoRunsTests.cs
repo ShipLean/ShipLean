@@ -12,6 +12,7 @@ using ShipLean.Contracts.Events;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Tests.AgentDispatch;
 using ShipLean.WebApi.Tests.Mcp.Transport;
+using ShipLean.TestSupport.Retros;
 
 namespace ShipLean.WebApi.Tests.Demos;
 
@@ -44,6 +45,22 @@ public class SprintDemoRunsTests : McpFixture
         {
             return await ShipLean.TestSupport.Fixtures.ApiClient.ReadApiErrorAsync(response, status);
         }
+    }
+
+    [Test]
+    public async Task SavedAnalysis_WhenInserted_ShouldBeReadBackBySprint()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, sprintId, _) = await DemoRunCalls.ArrangeAsync(database, Api, closed: false);
+        // Whole seconds, so the database gives back the same value.
+        var createdAt = DateTimeOffset.FromUnixTimeSeconds(TimeProvider.System.GetUtcNow().ToUnixTimeSeconds()).AddDays(-3);
+
+        await SavedAnalysis.InsertAsync(database, project.Id, sprintId, SeedIds.Users.Joel, createdAt);
+
+        var saved = await database.QuerySingleAsync<(string Scope, Guid ProjectId, Guid By, DateTimeOffset At, DateTimeOffset? Archived)>(
+            "SELECT scope_kind AS scope, project_id AS projectId, created_by_user_id AS by, created_at AS at, archived_at AS archived FROM retro_analysis WHERE sprint_id = @sprintId",
+            new { sprintId });
+        saved.ShouldBe(("sprint", project.Id, SeedIds.Users.Joel, createdAt, null));
     }
 
     [Test]
@@ -109,6 +126,7 @@ public class SprintDemoRunsTests : McpFixture
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api.ActingAs(TestUser.Joel), connection: false);
         var sprintId = await DemoRunArrange.NewSprintAsync(database, arranged.Project.Id);
         await database.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided' WHERE id = @sprintId", new { sprintId });
+        await SavedAnalysis.InsertAsync(database, arranged.Project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
 
         var error = await ErrorOfAsync(await DemoRunCalls.ButtonAsync(Api, sprintId), HttpStatusCode.BadRequest);
 
@@ -124,6 +142,7 @@ public class SprintDemoRunsTests : McpFixture
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api.ActingAs(TestUser.Joel), repository: false);
         var sprintId = await DemoRunArrange.NewSprintAsync(database, arranged.Project.Id);
         await database.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided' WHERE id = @sprintId", new { sprintId });
+        await SavedAnalysis.InsertAsync(database, arranged.Project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
 
         var error = await ErrorOfAsync(await DemoRunCalls.ButtonAsync(Api, sprintId), HttpStatusCode.BadRequest);
 
@@ -136,7 +155,8 @@ public class SprintDemoRunsTests : McpFixture
     public async Task Button_WhenSprintNotClosed_ShouldBeValidation()
     {
         await using var database = await OpenDatabaseAsync();
-        var (_, sprintId, _) = await DemoRunCalls.ArrangeAsync(database, Api, closed: false);
+        var (project, sprintId, _) = await DemoRunCalls.ArrangeAsync(database, Api, closed: false);
+        await SavedAnalysis.InsertAsync(database, project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
 
         var error = await ErrorOfAsync(await DemoRunCalls.ButtonAsync(Api, sprintId), HttpStatusCode.BadRequest);
 
@@ -297,6 +317,7 @@ public class SprintDemoRunsTests : McpFixture
         for (var round = 0; round < 3; round++)
         {
             var (project, sprintId, name) = await DemoRunCalls.ArrangeAsync(database, Api, agent: false, closed: false);
+            await SavedAnalysis.InsertAsync(database, project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
             var barrier = new TaskCompletionSource();
             var racers = Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
             {
