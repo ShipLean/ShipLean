@@ -41,3 +41,31 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('TokenActionsPhone_WhenStateIsLongBesideAWideSum_ShouldNotScrollSideways', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await stubRetros(page);
+  const row = tokenLongTitles.actionItems[0];
+  const wide = {
+    ...row,
+    action: { ...row.action, state: { ...row.action.state, name: 'Waiting for acceptance' } },
+    tokens: {
+      ...row.tokens!,
+      own: 123_000_000,
+      childSum: 456_000_000,
+      left: 123_000_000,
+      unestimated: 0,
+    },
+  };
+  const insights = { ...tokenLongTitles, actionItems: [wide] };
+  await mount(<ActionsImpactHarness view="actions" insights={insights} />, open);
+  await expect(page.getByTestId(estimateTestIds.mark)).toContainText('Σ456m');
+  const card = (await page.getByTestId(ids.retroActionCard).boundingBox())!;
+  const mark = (await page.getByTestId(estimateTestIds.mark).boundingBox())!;
+  // Inside the card's 12 px of padding.
+  expect(mark.x + mark.width).toBeLessThanOrEqual(card.x + card.width - 12);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});

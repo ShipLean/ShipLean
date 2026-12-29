@@ -46,7 +46,8 @@ export function ActionItemCard({
       data-item-key={action.key}
       className="relative grid gap-1 rounded-panel border border-edge bg-panel px-3 py-2 text-[length:var(--text-sm)]"
     >
-      <div className="flex items-center gap-2">
+      {/* A long state beside a wide sum doesn't fit 320 px: the estimate drops to a line of its own. */}
+      <div className={`flex items-center gap-2${row.tokens != null ? ' flex-wrap' : ''}`}>
         <TypeIcon type="action" />
         <span className="font-mono text-[length:var(--text-xs)] text-ink-muted">{action.key}</span>
         <StateDot category={action.state.category} name={action.state.name} />

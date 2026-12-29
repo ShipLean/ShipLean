@@ -46,6 +46,21 @@ test('TokenActions_WhenProjectInTokens_ShouldHeadTheColumnEstimate', async ({ mo
   await expect(table.getByRole('columnheader', { name: 'Pts', exact: true })).toHaveCount(0);
 });
 
+for (const [unit, says] of [
+  ['tokens', 'carries an estimate and is pulled'],
+  ['points', 'carries points and is pulled'],
+] as const) {
+  test(`TokenActions_WhenProjectIn_${unit}_ShouldSayWhatAnActionItemCarries`, async ({
+    mount,
+    page,
+  }) => {
+    await stubRetros(page);
+    await stubUnit(page, unit);
+    const component = await mount(view(tokenActions), open);
+    await expect(component).toContainText(`It sits in the Stories backlog, ${says} into a sprint`);
+  });
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`TokenActions_WhenTitlesAreLong_ShouldNotCutAnEstimate_${theme}`, async ({
     mount,

@@ -38,7 +38,8 @@ export function ActionItemsTable({ project, insights }: RetroInsightsSlotProps) 
     <div className="flex flex-col gap-3">
       <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">
         <TypeIcon type="action" /> <b>Action item</b> is a work item type at the same level as
-        stories and bugs. It sits in the Stories backlog, carries points and is pulled into a sprint
+        stories and bugs. It sits in the Stories backlog,{' '}
+        {unit === 'tokens' ? 'carries an estimate' : 'carries points'} and is pulled into a sprint
         like any story; it also links to the theme it addresses.
       </p>
       <section
