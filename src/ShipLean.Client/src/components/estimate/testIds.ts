@@ -1,0 +1,15 @@
+export const estimateTestIds = {
+  mark: 'estimate-mark',
+  own: 'estimate-mark-own',
+  sum: 'estimate-mark-sum',
+  missing: 'estimate-mark-missing',
+  none: 'estimate-mark-none',
+  total: 'estimate-total',
+  totalMissing: 'estimate-total-missing',
+  input: 'estimate-input',
+  field: 'estimate-field',
+  fieldInput: 'estimate-field-input',
+  fieldNote: 'estimate-field-note',
+  useThousands: 'estimate-field-use-thousands',
+  useSum: 'estimate-field-use-sum',
+} as const;
