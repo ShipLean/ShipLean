@@ -59,6 +59,26 @@ public class CreateSprintDemoToolTests : McpFixture
     }
 
     [Test]
+    public async Task Tool_WhenTheAnalysisIsMissing_ShouldSayToRunItFirst()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, closed, closedName) = await DemoRunCalls.ArrangeAsync(database, Api, analysed: false);
+        var running = await DemoRunArrange.NewSprintAsync(database, project.Id, "Still running");
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        foreach (var (sprintId, name) in new[] { (closed, closedName), (running, "Still running") })
+        {
+            var reply = await CallToolAsync(token, Tool, DemoRunCalls.ToolArguments(project.Key, name));
+
+            reply.IsToolError().ShouldBeTrue(reply.Body);
+            var error = reply.Structured().GetProperty("error");
+            error.GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Conflict);
+            error.GetProperty("message").GetString().ShouldNotBeNull().ShouldContain("planning_guide with part retro_analysis");
+            (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldBeNull();
+        }
+    }
+
+    [Test]
     public async Task CreateSprintDemo_ShouldReturnInstructionsInMarkdownAndUrlInJson()
     {
         await using var database = await OpenDatabaseAsync();

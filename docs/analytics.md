@@ -318,6 +318,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `sprint.status_viewed` | `sprint_status` |  |
 | `sprint.reviewed` | `sprint_review` |  |
 | `sprint_demo.created` | `create_sprint_demo` | `SprintDemo.Create` |
+| `sprint_demo.held_for_analysis` |  | system: SprintDemoGate, once when a demo asked for at close or with the button starts to wait for the sprint's retro analysis. Read it per week next to `sprint_demo.created` |
 | `sprint_demo.youtube_retried` |  | `SprintDemo.RetryYouTube` |
 | `item_video.youtube_retried` |  | `AttachmentYouTube.Retry` |
 | `item_video.youtube_sent` |  | system: ItemVideoYouTubePublisher, one per send, outcome `ok` when published and `error` when failed. Compare sends with `item_video.publish_called` and with `sprint_demo.created` over the same weeks. A published send carries `thumbnail` and `playlist` (true when the custom thumbnail, or the playlist, stuck): read the share of published sends per week with each, before and after SHIP-2485, and the `thumbnail` false share among videos that asked for one as YouTube's refusal rate |
