@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { ToastHost } from './components/ToastHost';
 import { useProjectRealtime } from './realtime';
@@ -10,6 +10,7 @@ import { useBrowserZoneOnLoad } from './features/shell/timeZone/useBrowserZoneOn
 import { useRememberProject } from './features/shell/useRememberProject';
 import { useShellProject } from './features/shell/useShellProject';
 import { useWebVitals } from './features/webVitals/useWebVitals';
+import { subscribeReplay } from './features/tours/tourStore';
 import { TopBarRealtime } from './shell/slots/TopBarRealtime';
 import { appTestIds } from './testIds';
 import { TopBarProvider } from './touch/TopBar';
@@ -58,12 +59,14 @@ function DesktopFrame() {
   );
 }
 
-// The drawer remembers the location it opened on, so any navigation (a tap in it, back, a link) closes it.
+// The drawer remembers the location it opened on, so any navigation (a tap in it, back, a link) closes it. So does a
+// tour replay, which would otherwise run underneath it.
 function TouchFrame() {
   const location = useLocation();
   const [openOn, setOpenOn] = useState<string | undefined>();
   const drawerOpen = openOn === location.key;
   const close = useCallback(() => setOpenOn(undefined), []);
+  useEffect(() => subscribeReplay(close), [close]);
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <TouchTopBar

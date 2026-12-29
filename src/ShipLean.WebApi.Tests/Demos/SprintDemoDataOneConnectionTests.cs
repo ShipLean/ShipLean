@@ -4,6 +4,7 @@ using ShipLean.Application.Database;
 using ShipLean.Application.Features.Demos.Data;
 using ShipLean.Application.Features.Mcp.Backlog;
 using ShipLean.Application.Features.WorkItems.Reads.Estimates;
+using ShipLean.Contracts.Delays;
 using ShipLean.Contracts.Views.Timeline;
 using ShipLean.LocalEnvironment.Database;
 using ShipLean.TestSupport;
@@ -30,7 +31,7 @@ public class SprintDemoDataOneConnectionTests
         var story = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("story").WithSprint(sprint).InsertAsync(connection);
         await connection.ExecuteAsync("UPDATE work_item SET estimate_tokens = 60000 WHERE id = @story", new { story });
         await connection.ExecuteAsync("UPDATE project SET estimate_unit = @unit WHERE id = @id", new { unit, id = SeedIds.Projects.Ship });
-        var reader = new SprintDemoDataReader(source, new BacklogReads(source), new NoTimelines(), new TokenEstimates(source));
+        var reader = new SprintDemoDataReader(source, new BacklogReads(source), new NoTimelines(), new NoDelays(), new TokenEstimates(source));
 
         var data = await reader.ReadAsync(sprint);
 
@@ -42,5 +43,14 @@ public class SprintDemoDataOneConnectionTests
     {
         public Task<FeatureTimelineViewDto> ReadUtcAsync(Guid projectId, Guid featureId, CancellationToken cancellationToken)
             => throw new NotSupportedException();
+    }
+
+    private sealed class NoDelays : IFeatureDelays
+    {
+        public Task<IReadOnlyList<FeatureDelays>> ForFeaturesAsync(Guid projectId, IReadOnlyList<Guid> featureIds, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<FeatureDelays>>([]);
+
+        public Task<IReadOnlyList<FeatureDelays>> ForSprintAsync(Guid projectId, Guid sprintId, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<FeatureDelays>>([]);
     }
 }

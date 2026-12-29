@@ -15,4 +15,7 @@ public sealed record SprintDemoFeatureData(
     SprintDemoRetroData Retro,
     IReadOnlyList<string> AttachmentNames,
     IReadOnlyList<string> PullRequests,
-    int StoriesOmitted = 0);
+    int StoriesOmitted = 0)
+{
+    public IReadOnlyList<SprintDemoDelay> Delays { get; init; } = [];
+}

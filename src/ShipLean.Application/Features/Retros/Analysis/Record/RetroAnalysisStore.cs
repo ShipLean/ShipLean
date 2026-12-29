@@ -1,18 +1,21 @@
 using System.Text.Json;
 using Dapper;
 using Npgsql;
+using ShipLean.Contracts.Delays;
 using ShipLean.Contracts.Retros;
 using ShipLean.Contracts.Retros.Analysis;
 using ShipLean.Contracts.Retros.Decide;
 
 namespace ShipLean.Application.Features.Retros.Analysis.Record;
 
-// Stores one analysis in one transaction: the analysis, its patterns, the points it covered and the fixes with the action item each pattern's acting fixes share.
-internal sealed class RetroAnalysisStore(NpgsqlDataSource dataSource)
+// Stores one analysis in one transaction: the analysis, its patterns, the points it covered, the fixes with the action item each pattern's acting fixes share and
+// what it says about each delay. It writes created_at itself: the demo gate compares it with the time the sprint was closed, which is the clock's too.
+internal sealed class RetroAnalysisStore(NpgsqlDataSource dataSource, TimeProvider time)
 {
     public async Task<Guid> StoreAsync(
         Guid projectId, RecordRetroAnalysisRequest request, RetroActor actor, IReadOnlyList<RetroAnalysisRanking.RankedPattern> ranked,
-        IReadOnlyDictionary<string, Guid> actionByPattern, RetroFunnel funnel, CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, Guid> actionByPattern, RetroFunnel funnel, IReadOnlyList<RetroDelayCheck.Answered> delays, DelayQuestionsAsked? asked,
+        CancellationToken cancellationToken)
     {
         var analysisId = Guid.NewGuid();
         var patternIds = ranked.ToDictionary(entry => entry.Pattern.Ref, _ => Guid.NewGuid(), StringComparer.Ordinal);
@@ -23,8 +26,8 @@ internal sealed class RetroAnalysisStore(NpgsqlDataSource dataSource)
         await connection.ExecuteAsync(
             new CommandDefinition(
                 """
-                INSERT INTO retro_analysis (id, project_id, scope_kind, feature_id, sprint_id, range_from, range_to, created_by_user_id, agent_name, embedding_model, rewrite_model, report_markdown, points_in, actions_new, actions_added)
-                VALUES (@analysisId, @projectId, @scopeKind, @featureId, @sprintId, @rangeFrom::date, @rangeTo::date, @userId, @agentName, @embeddingModel, @rewriteModel, @report, @pointsIn, @actionsNew, @actionsAdded)
+                INSERT INTO retro_analysis (id, project_id, scope_kind, feature_id, sprint_id, range_from, range_to, created_by_user_id, agent_name, embedding_model, rewrite_model, report_markdown, points_in, actions_new, actions_added, created_at)
+                VALUES (@analysisId, @projectId, @scopeKind, @featureId, @sprintId, @rangeFrom::date, @rangeTo::date, @userId, @agentName, @embeddingModel, @rewriteModel, @report, @pointsIn, @actionsNew, @actionsAdded, @createdAt)
                 """,
                 new
                 {
@@ -43,6 +46,7 @@ internal sealed class RetroAnalysisStore(NpgsqlDataSource dataSource)
                     pointsIn = funnel.PointsIn,
                     actionsNew = funnel.ActionsNew,
                     actionsAdded = funnel.ActionsAdded,
+                    createdAt = time.GetUtcNow().UtcDateTime,
                 },
                 transaction,
                 cancellationToken: cancellationToken));
@@ -118,6 +122,34 @@ internal sealed class RetroAnalysisStore(NpgsqlDataSource dataSource)
                         transaction,
                         cancellationToken: cancellationToken));
             }
+        }
+
+        foreach (var (found, said) in delays)
+        {
+            await connection.ExecuteAsync(
+                new CommandDefinition(
+                    """
+                    INSERT INTO retro_analysis_delay (id, analysis_id, feature_id, kind, hours, share_of_build, label, cause_ref, cause, evidence, proposed_change, action_work_item_id, question_id)
+                    VALUES (@id, @analysisId, @featureId, @kind, @hours, @shareOfBuild, @label, @causeRef, @cause, @evidence, @proposedChange, @actionId, @questionId)
+                    """,
+                    new
+                    {
+                        id = Guid.NewGuid(),
+                        analysisId,
+                        featureId = found.FeatureId,
+                        kind = Camel(found.Kind),
+                        hours = found.Hours,
+                        shareOfBuild = found.ShareOfBuild,
+                        label = found.Label,
+                        causeRef = said.CauseRef,
+                        cause = said.Cause,
+                        evidence = said.Evidence,
+                        proposedChange = said.ProposedChange,
+                        actionId = said.ActionId,
+                        questionId = asked?.Questions.FirstOrDefault(question => question.FeatureId == found.FeatureId && question.Kind == found.Kind)?.QuestionId,
+                    },
+                    transaction,
+                    cancellationToken: cancellationToken));
         }
 
         await transaction.CommitAsync(cancellationToken);

@@ -11,6 +11,7 @@ using ShipLean.TestSupport.Hosting;
 using ShipLean.WebApi.Tests.AgentDispatch;
 using ShipLean.WebApi.Tests.Demos;
 using ShipLean.WebApi.Tests.Mcp.Transport;
+using ShipLean.TestSupport.Retros;
 
 namespace ShipLean.WebApi.Tests.Mcp.Sprint;
 
@@ -47,13 +48,34 @@ public class CreateSprintDemoToolTests : McpFixture
     public async Task CreateSprintDemo_WhenNoAgentSetUp_ShouldStillWork()
     {
         await using var database = await OpenDatabaseAsync();
-        var (project, _, name) = await DemoRunCalls.ArrangeAsync(database, Api, agent: false, closed: false);
+        var (project, sprintId, name) = await DemoRunCalls.ArrangeAsync(database, Api, agent: false, closed: false);
+        await SavedAnalysis.InsertAsync(database, project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
         var token = await TokenAsync(TestUser.Joel, ReadWrite);
 
         var reply = await CallToolAsync(token, Tool, DemoRunCalls.ToolArguments(project.Key, name));
 
         reply.IsToolError().ShouldBeFalse(reply.Body);
         (await UsableAsync(UploadUrlOf(reply))).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Tool_WhenTheAnalysisIsMissing_ShouldSayToRunItFirst()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (project, closed, closedName) = await DemoRunCalls.ArrangeAsync(database, Api, analysed: false);
+        var running = await DemoRunArrange.NewSprintAsync(database, project.Id, "Still running");
+        var token = await TokenAsync(TestUser.Joel, ReadWrite);
+
+        foreach (var (sprintId, name) in new[] { (closed, closedName), (running, "Still running") })
+        {
+            var reply = await CallToolAsync(token, Tool, DemoRunCalls.ToolArguments(project.Key, name));
+
+            reply.IsToolError().ShouldBeTrue(reply.Body);
+            var error = reply.Structured().GetProperty("error");
+            error.GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Conflict);
+            error.GetProperty("message").GetString().ShouldNotBeNull().ShouldContain("planning_guide with part retro_analysis");
+            (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldBeNull();
+        }
     }
 
     [Test]
@@ -156,6 +178,7 @@ public class CreateSprintDemoToolTests : McpFixture
         var running = await DemoRunArrange.NewSprintAsync(database, project.Id, "Still running");
         await database.ExecuteAsync("UPDATE sprint SET rollover_status = 'decided' WHERE id = @newer", new { newer });
         await database.ExecuteAsync("UPDATE sprint SET end_date = (SELECT end_date FROM sprint WHERE id = @newer) + 30 WHERE id = @running", new { newer, running });
+        await SavedAnalysis.InsertAsync(database, project.Id, newer, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
         var token = await TokenAsync(TestUser.Joel, ReadWrite);
 
         var reply = await CallToolAsync(token, Tool, $$"""{"project":"{{project.Key}}"}""");
@@ -195,6 +218,7 @@ public class CreateSprintDemoToolTests : McpFixture
         var running = await DemoRunArrange.NewSprintAsync(database, project.Id, "Running today");
         await database.ExecuteAsync(
             "UPDATE sprint SET start_date = current_date - 3, end_date = current_date + 7 WHERE id = @running", new { running });
+        await SavedAnalysis.InsertAsync(database, project.Id, running, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
         var before = await DemoColumnsAsync(database, closed);
         var token = await TokenAsync(TestUser.Joel, ReadWrite);
 

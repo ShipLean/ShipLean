@@ -137,6 +137,17 @@ Mark each fix:
 
 If an open action item from `open_actions` already covers the fix, send its key as `existing`, and the points are added to it.
 
+### Step 8a: Explain the delays
+
+A delay is the waits of one kind in a Feature, added up, that come to at least 25% of its build time and at least 2 hours. The first page of the export has `delays` for a sprint or a Feature scope, and none for a date range. Every one goes back in `delays` of `record_retro_analysis`, with its `feature` and `kind`.
+
+- Look for the cause in the evidence: the pull request's reviews and checks, the tasks on either side of the gap, and the retro points and failure logs of that Feature. Send it as `cause`, with a short slug as `cause_ref` (lower-case letters, digits and hyphens), what shows it quoted in `evidence`, and a `proposed_change`.
+- A guess is not a cause. Without evidence, leave `cause` out: in a sprint scope, ShipLean asks the person who closed the sprint.
+- Reuse a `cause_ref` from `previous_causes` when it is the same cause. A cause repeats when it is found on a different delay: another Feature or another kind. The same delay analysed again is not a repeat. A cause that repeats needs an action item: put its key in `action`. Use the one listed there, or make one with `capture_work`, with type `action`. The item must be in the project that gets the action items.
+- On a second run of a sprint, read the questions on its "<sprint name>: delays to explain" item with `get_work_item`, and use the closer's answers as evidence.
+- Only an analysis with the sprint as its scope, saved after the sprint was closed, starts the demo that waits for it. One saved before the close, or for a Feature or a date range, doesn't count.
+- A sprint with no retro points still gets an analysis, with its delays. Send `embedding_model` all the same, and `points` as an empty list.
+
 ### Step 9: Write the action item
 
 For each problem pattern, write five fields on its top-ranked fix that is `notCaught` or `partly`, the one that makes or extends the action item. Other fixes can leave all five out; one that sends some is checked like the first.
@@ -185,7 +196,7 @@ An invented pattern and the fix that makes its action item. The `point` ids are 
 
 Write the report using the template under Report. Then call `record_retro_analysis`. The report is part of the arguments, and the apply must repeat them exactly, so send a draft report first, preview, write the final report with ShipLean's numbers, and preview again before you apply:
 
-1. Send the scope, `exclude_covered` as you exported, `embedding_model`, `rewrite_model` if you want it kept, `points` (every point you looked at, with `outcome`, `folded_into` for folded points, and `generic` for clustered, unclustered and oneOff ones), `patterns` (with `ref`, `kind`, `title`, `lesson`, `asks`, `point_ids`, an optional `centroid` and an optional `continues`), `fixes` (with `pattern_ref`, `title`, `fix_type`, `enforcement`, `enforced_by`, `reason`, `existing`, and the five fields from step 9), `actions_project` if you use it, and `report_markdown`. Leave `plan` out. That is a preview.
+1. Send the scope, `exclude_covered` as you exported, `embedding_model`, `rewrite_model` if you want it kept, `points` (every point you looked at, with `outcome`, `folded_into` for folded points, and `generic` for clustered, unclustered and oneOff ones), `patterns` (with `ref`, `kind`, `title`, `lesson`, `asks`, `point_ids`, an optional `centroid` and an optional `continues`), `fixes` (with `pattern_ref`, `title`, `fix_type`, `enforcement`, `enforced_by`, `reason`, `existing`, and the five fields from step 9), `actions_project` if you use it, `delays` from step 8a, and `report_markdown`. Leave `plan` out. That is a preview.
 2. Read the preview. ShipLean has worked out the funnel and each pattern's evidence from its own data, ranked the patterns, and listed the action items it would create (`would_create`, each with its `description`, `acceptance_criteria` and `question`) or add to (`would_add`, each with the `comment` it will post). Read that text. Check the numbers against yours. Points in scope that you did not send are listed in `warnings`: go back and look at them, or say in the report why you left them. Use ShipLean's numbers in your report, not your own, and preview again with the final report.
 3. Apply by calling it again with exactly the same arguments plus the `plan` the preview returned. Changed arguments are refused.
 
@@ -233,6 +244,9 @@ Embedding model, rewrite model and clustering settings.
 
 ## Patterns, ranked
 For each problem pattern, in rank order: title, lesson, evidence (points, items, Features, sprints, agents, first and last logged), the specific asks, and the action item it became.
+
+## Delays
+Each delay: Feature, kind, hours and share of build time, then its cause, evidence and proposed change, or that it is unexplained.
 
 ## Fixes by tier
 Fix, structure, analyzer, test, skill or guide, each with its fixes: what, which pattern, and its enforcement.

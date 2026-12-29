@@ -56,6 +56,7 @@ public sealed class Preferences(NpgsqlDataSource dataSource, ICurrentUser curren
             "theme" => value.ValueKind == JsonValueKind.String && value.GetString() is "os" or "light" or "dark",
             "density" => value.ValueKind == JsonValueKind.String && value.GetString() is "compact" or "comfortable",
             "recentProjects" => value.ValueKind == JsonValueKind.Array && value.EnumerateArray().All(v => v.ValueKind == JsonValueKind.String && Guid.TryParse(v.GetString(), out _)),
+            "tours" => TourSeenRules.IsValid(value),
             _ => true,
         };
         if (!allowed)

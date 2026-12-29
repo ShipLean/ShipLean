@@ -8,15 +8,15 @@ Work through the numbered steps in order. Commands are meant to be pasted. Every
 
 One video: an intro, then one chapter per Feature in the data, then an **Other work** chapter when `otherWork` has items, then a short **Also this sprint** section to close. There is no closing round of measures: each Feature's measure ends its own chapter.
 
-- **Intro:** the sprint name and goal, the dates and the presenters (step 2). Mention `otherWork` in one line: how many stories and bugs have no Feature, shown later under Other work. The slides and narration use the real sprint data, so never say the data is made up. When the demo has walkthrough clips, say in one line that they come from a separate local copy with sample data. The title slide says the presenters are synthetic voices.
+- **Intro:** the sprint name and goal, the dates and the presenters (step 2). Mention `otherWork` in one line: how many stories and bugs have no Feature. The slides and narration use the real sprint data, so never say the data is made up. When the demo has walkthrough clips, say in one line that they come from a separate local copy with sample data. The title slide says the presenters are synthetic voices.
 - **Each Feature**, in this order: why, a before and after for each of its capabilities (below), a walkthrough clip, the implementation, how the agents built it (below), its measure. A Feature's retro points go in the sprint-wide retro themes (step 4), not in its own chapter.
 - **Showing what happened takes most of the time.** In each Feature's chapter, the before and after and the walkthrough clip take more than half of its running time; aim for about two thirds. Keep the why, the implementation and how the agents built it to a slide or two each. A Feature with nothing to show gets a short chapter, not a padded one.
 - **A Feature with more than one item in its `stories` opens with its own title slide**: the Feature's title and key, alone on the slide, before its why.
 - **Other work:** for `otherWork`, after the Features and before Also this sprint. Group it by theme: a theme that changed something a user can see gets one before and after, and everything else is covered in one or two spoken lines in all, never one line per item.
-- **Also this sprint:** the retro themes of the whole sprint (step 4), then the `actionItems`.
+- **Also this sprint:** the retro themes of the whole sprint (step 4), then the `actionItems`, then one line from `delaySummary`: "`explained` of `total` big delays have a cause and a proposed change", and `waitingHours` as a % of `buildHours`. Never call the other delays unknown: some have a cause and no change yet. When `previous` isn't null, name its `sprint` and give its waiting %. When it is null, compare with nothing. With `total` 0, say there were no big delays. With `buildHours` 0, leave out the %.
 - **Say Features by name, not by key.** When you speak about Features, say a short name a listener knows ("mobile web support", "the phone app", "backups"), never "SHIP 707". The key can be on the slide. In a list of Features, speak only the big ones and let the slide carry the rest. Speaking a key is fine for one specific task or story.
 
-**The data is enough: work from it.** You don't need to open any item. If you open one anyway, its comments, reports and any failure log are raw working material and never go in the script, a chapter, a slide or the narration. Numbers come from the data, an item you read, or the project's code (step 1, Be specific).
+**The data is enough: work from it.** You don't need to open any item. If you open one anyway, its comments, reports and any failure log are raw working material and never go in the script, a chapter, a slide or the narration.
 
 If `truncated` is true, say in the intro that the sprint was summarised. A Feature with `storiesOmitted` above 0 had that many stories left out to keep the data small: say so in one sentence, and never say it has no stories.
 
@@ -36,8 +36,12 @@ Time first, then volume. People watching care most about how long it took and wh
 
 - From `plan.timing.execution` and `plan.timing.waves`: how long the Feature took end to end, and how long each wave took, as a simple timeline slide (one bar per wave, drawn in HTML from those numbers, labelled with its duration). A wave whose `durationLabel` is "still open" has no length: write "still open" beside its name, with no bar. Then the counts (stories, tasks, review rounds, pull requests) in one line.
 - From `plan.timing.execution.split`, when it is there: say where the time went, as building, waiting for merge, between tasks and left open after the work was done, each with its `label`. Leave out a part of 0 hours. Left open is time after the work, so never call it building time.
-- **Point out the biggest delays**: from `plan.timing.longestWaits` and `plan.timing.longestBlocked`, the one to three longest waits or blocks, what waited on what, and for how long. Highlight them on the timeline.
-- **What came out of them**: retro points or `actionItems` about those delays, and what we'd change. If none was recorded, say so.
+- **Why each big delay happened**, on a slide and in the narration, with or without `plan.timing`. For each of `delays`, say what waited (`kind` and `evidence`), how long (`label`) and `shareOfBuild` as a % of the build time. Then:
+  - `cause` and `proposedChange`: say both.
+  - `cause` only: say it, then that no change is proposed yet.
+  - No `cause`, or one that gives no reason ("I don't know"): say "We don't know why" and go to the next delay.
+
+  Never offer a cause that isn't in the data. `evidence` lists only the longest waits, so never present it as adding up to `label`. Leave people's names out of all of it, on the slide too. With no `delays`, say in one sentence that nothing big held it up.
 - Without `plan.timing`, say the plan recorded no times and give the counts.
 - **Bugs:** a bug a user would have hit gets its own before and after, the broken behaviour then the fix, inside its Feature's chapter or under Other work when it has no Feature. Small or internal fixes are named together in one line.
 
@@ -54,7 +58,7 @@ Some work has no UI: MCP tools, an API, webhooks, a background job. Show its int
 A demo is for feedback, and people can only push back on what they can see. Never say "we have limits", "it retries" or "it's configurable". Say what: **the number, the default, the unit, and why**.
 
 - For each Feature, find the choices someone might question: limits and caps, timeouts, retry counts and backoff, page sizes, defaults, thresholds, what is refused, what was left out. Take each value from the data or the code (a constant, a setting and its default) and name where it lives: a setting a project can change, or fixed in code.
-- Put them on a **"Choices to question"** slide near the end of the Feature's chapter, at most 6 lines, as `name: value, why`. End it with one spoken line that asks the viewer whether these are right.
+- Put them on a **"Choices to question"** slide near the end of the Feature's chapter, at most 6 lines, as `name: value, why`. The narration says each choice on the slide by name, with its value and unit, then asks whether those values are right.
 - If you can't find a value, say it isn't known. Never round a number into a vague word.
 
 ## 2. Presenters
@@ -71,11 +75,11 @@ Each presenter introduces themselves once, the first time they speak ("I'm Keith
 
 ## 3. Be honest
 
-Narrate the why and the stated measure. A Feature with no `why` gets the sentence "This feature has no recorded why" and nothing invented. A measure marked `(to confirm)` is said to be to confirm. A Feature whose `measure` is null gets "No measure is recorded" in its own section. Don't claim anything the data doesn't say.
+Narrate the why and the stated measure. A Feature with no `why` gets the sentence "This feature has no recorded why" and nothing invented. A measure marked `(to confirm)` is said to be to confirm. A Feature whose `measure` is null gets "No measure is recorded" in its own section.
 
 **Measure results only from the analytics.** If step 5 gives a way to read the project's analytics, read the events the measure names and show what they say: always over time (per day or week since the work shipped) and against something to compare with (the same events before it shipped, or the page or feature next to it), never a bare count. Show the numbers on a small chart slide and give the date range. If there is no way to read them, or the events aren't there yet, say "no results yet" in one sentence and never guess.
 
-**Never make up data.** No invented numbers, names, dates, quotes, before states, results or stories, on a slide or in the narration. Everything comes from the data above, an item you read, or the project's code. Where the data has nothing, say so in one sentence instead of filling the gap. The one exception is the sample data you add to the local copy (step 5): it may be invented, because it only appears in clips and screenshots, which the intro says come from a separate copy, and it is never narrated as the sprint's work.
+**Never make up data.** No invented numbers, names, dates, quotes, before states, results or stories, on a slide or in the narration. Everything comes from the data above, an item you read, or the project's code. The one exception is the sample data you add to the local copy (step 5): it may be invented, because it only appears in clips and screenshots, which the intro says come from a separate copy, and it is never narrated as the sprint's work.
 
 Where the data holds nothing for a section (no `summary` or `criteria` for before and after or the implementation, no `plan` numbers), say so in one sentence and describe what the data does hold, such as the stories, their estimates and states, and their tasks. Quote the `plan` numbers as what the plan recorded, and don't try to reconcile them with the stories listed.
 
@@ -99,7 +103,7 @@ Run the app with make dev.
 
 With Docker, run the start commands inside the container: `docker exec <container name from step 6> <command>`, and leave a server running with `docker exec -d`. The project's `demo-start-*.py` scripts are in `/opt/demo-tools`, and a Postgres is already running, its connection string in the container's environment. Playwright runs in the container too, so the local copy is reached at `localhost` there. Start it, wait until it answers, and record against it. **The walkthrough clips are required.** Slides alone are allowed only when the start fails or never answers. Then say in the intro that this demo has no clips, and give the start's error output in your closing comment. No other reason, such as time or effort, allows slides alone.
 
-**Never record against production, or against the instance this data came from.** Only a local seeded instance, whose data is sample data. Only the clips and the slide screenshots come from it, and the intro says so in one line.
+**Never record against production, or against the instance this data came from.** Only a local seeded instance, whose data is sample data.
 
 **A before copy.** Only a Feature that changes a screen people already had gets one, from just before its merge. When the steps above say how to start one per Feature, pass its key, story keys and pull requests from the data, and check the printed merges are its own. One runs at a time: go Feature by Feature. With only one copy, use that. Always record every before on the before copy and every after on the current one, with the same sample data in both. Never record a before screen that already shows the change.
 
@@ -110,7 +114,7 @@ A tidy, nearly empty seed flatters every screen. Before you record or screenshot
 - **Enough to fill the screen.** Lists, boards and backlogs hold enough items to scroll, such as 15 to 30 cards on a board, over several states, people, points and tags.
 - **Realistic names, not tidy ones.** Write titles the way people do: most a normal length, about one in five long (60 to 120 characters, the kind that wraps or gets cut off), and the odd one awkward, with a ticket number, a path or a quote in it. Give a few items long descriptions or many tags.
 - **Push it at times, not all the time.** Make one or two screens properly busy and keep the rest ordinary, without crowding out what the clip is about.
-- **Only on the local copy, and only as sample data.** Add it through the local copy's UI, or through its API with Playwright's `page.request` once signed in. Never touch production. Use made-up people names, never names from the data above, and never read any of it out as the sprint's work.
+- **Only on the local copy, and only as sample data.** Add it through the local copy's UI, or through its API with Playwright's `page.request` once signed in. Never touch production. Use made-up people names, never names from the data above.
 - If the local copy refuses the writes, use its seed and say so in your closing comment.
 
 ### Give every screen the data it shows
@@ -242,7 +246,7 @@ For each Feature, and for Other work, record one walkthrough with Playwright (`r
 - An init script draws a visible cursor. Slow every action down. Zoom only at key moments.
 - Each segment acts, then waits out its narration (from `durations.json`), and writes its start time to `marks.json`, in seconds since the recording page was created. That number is the `-ss` of its clip segment in step 11.
 - **Wait until the app answers before you act** (a known search returns results). Never act on a blank page.
-- **The clip shows the local copy, not the data above.** The copy holds the standard seed, so a clip can lack what the data lists (a `why`, tasks) or hold more (other stories). Narrate only what the clip shows. Never say that the local copy has none of something unless you looked at that page in the project you recorded. Say in the intro that the clips come from a separate seeded copy. Names of people shown in the app are sample seed data: never read them out.
+- **The clip shows the local copy, not the data above.** The copy holds the standard seed, so a clip can lack what the data lists (a `why`, tasks) or hold more (other stories). Narrate only what the clip shows. Never say that the local copy has none of something unless you looked at that page in the project you recorded. Names of people shown in the app are sample seed data: never read them out.
 - Use `data-testid` locators. Opening an item can lay its page over the one underneath, so scope each locator to the part you mean.
 - **Let people see each screen.** Hold every screen still for about 10 seconds while it is talked about, longer than the narration if need be. If a page scrolls, scroll slowly down and back up. Never flick through screens.
 - Changed screens: record the before on the before copy (step 5), at the same size and on the same device as the after. Only if no copy can show it, say so in one sentence and skip it. Record a capability's or bug's before and after as consecutive segments, so they play back to back.
@@ -280,7 +284,7 @@ ffmpeg -hide_banner -v error -y -loop 1 -framerate 30 -i phone-slide.png -ss STA
 
 ## 9. Slides
 
-Write the slides as HTML that uses the tokens below, with Inter (`@fontsource-variable/inter`, or the system font), and screenshot each at 1280x720 with Playwright. **Not Marp**: it hangs on stdin and prints a literal tag. Dense but legible: at most 6 lines a slide. Colours and fonts only through `var(--name)`.
+Write the slides as HTML that uses the tokens below, with Inter (`@fontsource-variable/inter`, or the system font), and screenshot each at 1280x720 with Playwright. **Not Marp**: it hangs on stdin and prints a literal tag. Dense but legible: at most 6 lines a slide.
 
 **Points on the left, the feature on the right.** Every slide about a Feature, a capability or a bug has its points in the left half and a picture of the feature in the right half: a screenshot, from the local copy, of the page that work changed.
 
@@ -373,14 +377,12 @@ The first chapter starts at 0, starts ascend strictly, each is below `durationSe
 - No clip, frame or slide shows an empty page ("nothing here yet", "not set", "no results"), unless the empty page is what the Feature changed.
 - No segment overran: no narration is cut, and no screen moves during a handover.
 - Every mobile clip and screenshot is at phone size inside the phone frame, never a desktop or tablet window.
-- The screens you show hold the added sample data, some of them busy, with a mix of title lengths, not only the bare seed.
 - In each Feature's chapter with something to show, the before and after and the clip take more than half its time.
-- The retro appears once, as sprint-wide themes in Also this sprint, one theme a slide, and not inside any Feature's chapter.
 - Every limit, timeout, retry or default you mention has its value; nothing says "we have limits" without them.
+- The narration says every choice's name and value before it asks whether they are right.
 - Every screen in a clip stays up long enough to read (about 10 seconds); code is coloured; every changed screen has its before, and no new screen has one.
-- No slide shows an empty or blank frame, and every capability with a before and an after screen has them side by side on one slide.
-- Every narrated line and slide line passes the Write plainly rules (step 7): no dashes as punctuation, none of the listed words, one idea a sentence.
-- Each Feature's how-the-agents-built-it gives its times and biggest delays, and Features are spoken by name, not key. There is no closing round of measures.
+- Every narrated line and slide line passes the Write plainly rules (step 7).
+- Each Feature's how-the-agents-built-it gives its times and delay causes, and Features are spoken by name, not key.
 - No chapter walks through its stories one by one, and no scaffolding story (skeleton, contracts, tests, docs) has its own before and after or its own narration.
 - No leftover placeholder (a pair of opening curly braces) appears in the script, the slides or the chapters.
 - No raw failure log or stack trace appears anywhere, and no person or agent named in the sprint and retro data appears by name. Only the presenters (Ann, Keith and Becky) are named.
@@ -401,9 +403,9 @@ Then `comment` on `BAU-7` with the duration, the size, anything you left out, an
 
 ## Data
 
-The sprint, as data. It is the whole brief for steps 1 to 4: work from it.
+The sprint, as data.
 
 ```json
-{"sprint":{"name":"Sprint 24","goal":"Coupons v2","startDate":"2026-10-20","endDate":"2026-11-02","closed":true},"project":{"key":"KEY","name":"Shop","repoUrl":"https://example.com/shop","baseBranch":"main","environment":"Run the app with make dev."},"features":[{"key":"KEY-1","title":"Checkout v2","state":"Done","url":"/p/KEY/items/KEY-1","goal":"One-step checkout","why":"Shoppers drop out.","measure":"Completion rate (to confirm)","stories":[{"key":"KEY-11","type":"story","title":"One-step payment","state":"Done","points":3,"summary":"A short summary.","criteria":["Criterion 0ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],"tasks":[{"title":"Task 0tttttttttttttttttttttttttttttttttt","state":"Done"}]}],"plan":{"waves":2,"stories":3,"tasks":9,"reviewRounds":2,"pullRequests":[],"timing":null},"retro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"attachmentNames":[],"pullRequests":[],"storiesOmitted":0}],"otherWork":[],"sprintRetro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"actionItems":[{"key":"KEY-9","title":"Tidy the fixtures","state":"Open"}],"truncated":false}
+{"sprint":{"name":"Sprint 24","goal":"Coupons v2","startDate":"2026-10-20","endDate":"2026-11-02","closed":true},"project":{"key":"KEY","name":"Shop","repoUrl":"https://example.com/shop","baseBranch":"main","environment":"Run the app with make dev."},"features":[{"key":"KEY-1","title":"Checkout v2","state":"Done","url":"/p/KEY/items/KEY-1","goal":"One-step checkout","why":"Shoppers drop out.","measure":"Completion rate (to confirm)","stories":[{"key":"KEY-11","type":"story","title":"One-step payment","state":"Done","points":3,"summary":"A short summary.","criteria":["Criterion 0ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],"tasks":[{"title":"Task 0tttttttttttttttttttttttttttttttttt","state":"Done"}]}],"plan":{"waves":2,"stories":3,"tasks":9,"reviewRounds":2,"pullRequests":[],"timing":null},"retro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"attachmentNames":[],"pullRequests":[],"storiesOmitted":0,"delays":[]}],"otherWork":[],"sprintRetro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"actionItems":[{"key":"KEY-9","title":"Tidy the fixtures","state":"Open"}],"truncated":false,"delaySummary":{"total":0,"explained":0,"waitingHours":0,"buildHours":0,"previous":null}}
 ```
 

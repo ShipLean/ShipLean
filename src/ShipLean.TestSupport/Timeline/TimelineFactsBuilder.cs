@@ -26,7 +26,7 @@ public sealed class TimelineFactsBuilder
     private readonly List<TimelineSprintFact> _sprints = [];
     private readonly Dictionary<Guid, string> _people = [];
     private readonly List<TimelineCommitFact> _commits = [];
-    private readonly List<DateTimeOffset> _merges = [];
+    private readonly List<TimelineMergeFact> _merges = [];
     private readonly Dictionary<string, int> _revs = new(StringComparer.Ordinal);
     private string _projectKey = "SHIP";
     private TimelineFeatureFact _feature = new(FeatureId, "SHIP-99", "Coupons v2", "New", StateCategory.Proposed, Start, null, null);
@@ -135,10 +135,10 @@ public sealed class TimelineFactsBuilder
         return this;
     }
 
-    // A pull request linked to the Feature or anything under it merged at a time.
-    public TimelineFactsBuilder WithMerge(DateTimeOffset at)
+    // A pull request linked to the Feature or anything under it merged at a time. Without an address it gets one of its own.
+    public TimelineFactsBuilder WithMerge(DateTimeOffset at, string? url = null, params string[] itemKeys)
     {
-        _merges.Add(at);
+        _merges.Add(new TimelineMergeFact(at, url ?? $"https://github.com/acme/shop/pull/{_merges.Count + 1}", itemKeys));
         return this;
     }
 

@@ -155,7 +155,7 @@ public sealed class DemoRunStarter(
             transaction, cancellationToken);
         await connection.ExecuteAsync(new CommandDefinition(
             """
-            UPDATE sprint SET demo_requested_by = @userId, demo_requested_via = @via, demo_requested_at = @now, demo_blocked_message = NULL, demo_upload_expires_at = @expires
+            UPDATE sprint SET demo_requested_by = @userId, demo_requested_via = @via, demo_requested_at = @now, demo_blocked_message = NULL, demo_upload_expires_at = @expires, demo_waits_for_analysis = false
             WHERE id = @sprintId
             """,
             new { userId = request.UserId, via = request.Via, now = time.GetUtcNow(), expires = issued.ExpiresAt, sprintId = request.SprintId }, transaction, cancellationToken: cancellationToken));
