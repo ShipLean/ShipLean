@@ -226,3 +226,33 @@ test('save_WhenCalledTwiceAtOnce_ShouldSendOnePut', async () => {
 
   expect(puts.length - before).toBe(1);
 });
+
+test('rebase_WhenTheSaveOfALostAnswerWentThrough_ShouldTakeTheMessagesAway', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const client = new QueryClient();
+  const root = createRoot(document.createElement('div'));
+  const render = (settings: ProjectSettingsDto) =>
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe settings={settings} />
+        </QueryClientProvider>,
+      ),
+    );
+  render(loaded);
+  act(() => seen.hook?.setDraft((d) => ({ ...d, name: 'Storefront Plus' })));
+  render(teammate);
+  refusal = new TypeError('Failed to fetch');
+  await act(async () => {
+    await seen.hook?.save();
+  });
+  refusal = undefined;
+  expect(seen.hook?.stale).toBe(true);
+  expect(seen.hook?.saveError).toContain('The connection was lost');
+
+  render({ ...teammate, general: { ...teammate.general, name: 'Storefront Plus' } });
+
+  expect(seen.hook?.changes).toEqual([]);
+  expect(seen.hook?.saveError).toBeUndefined();
+  expect(seen.hook?.stale).toBe(false);
+});

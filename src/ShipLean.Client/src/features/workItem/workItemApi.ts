@@ -97,9 +97,13 @@ export function useWorkItem(projectId: string, itemKey: string) {
       registerInvalidation('workItemUpdated', refetch),
       registerInvalidation('workItemMoved', refetch),
       registerInvalidation('workItemRemoved', refetch),
-      // Another estimate unit changes what the item carries; the event names no item.
+      // Another estimate unit changes what the item carries; the event names no item. Every part of the page that reads the
+      // item hears it, and they share one read.
       registerInvalidation('projectChanged', () => {
-        void queryClient.invalidateQueries({ queryKey: workItemKey(projectId, itemKey) });
+        void queryClient.invalidateQueries(
+          { queryKey: workItemKey(projectId, itemKey) },
+          { cancelRefetch: false },
+        );
       }),
     ];
     return () => unregister.forEach((off) => off());

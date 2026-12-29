@@ -49,9 +49,13 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
       const rebased = rebase(settings, base, draft, seen.states);
       setBase(rebased.base);
       setDraft(rebased.draft);
-      // With none of my edits left over (they made the same ones) there is nothing to say was kept.
       const kept = changesBetween(rebased.base, rebased.draft, settings.states).length > 0;
-      if (kept && !sameSettings(settings, seen)) setStale(true);
+      if (!kept) {
+        // None of my edits are left over (they made the same ones, or a save whose answer was lost went through):
+        // nothing was kept, and there is nothing to save again.
+        setStale(false);
+        setSaveError(undefined);
+      } else if (!sameSettings(settings, seen)) setStale(true);
     }
   }
 

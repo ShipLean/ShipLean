@@ -69,9 +69,18 @@ export function LoadedSettings({
   // A teammate's same switch takes the question away; it must not come back when another unit is picked.
   if (asking && unitSwitch === undefined) setAsking(false);
   const main = useRef<HTMLElement>(null);
-  // Saving disables the button that was pressed and the fields: focus goes to the page, not the body.
+  // Where the focus was when Save was pressed. Noted then: the browser drops it as soon as the field is disabled.
+  const pressedIn = useRef<Element>(null);
+  // Saving disables the button that was pressed and the fields: focus goes to the page, not the body, and back to where
+  // it was when the save ends, unless the person has moved it since.
   useEffect(() => {
-    if (saving) main.current?.focus();
+    if (!saving) return undefined;
+    const page = main.current;
+    page?.focus();
+    return () => {
+      if (document.activeElement === page && pressedIn.current instanceof HTMLElement)
+        pressedIn.current.focus();
+    };
   }, [saving]);
   const [focusRequest, setFocusRequest] = useState<FocusRequest>();
   const focused = useRef(focusRequest);
@@ -90,6 +99,7 @@ export function LoadedSettings({
   };
 
   const commit = async () => {
+    pressedIn.current = document.activeElement;
     const result = await save();
     const first = result.ok ? undefined : result.errors[0];
     if (first === undefined) return;

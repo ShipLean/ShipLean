@@ -232,3 +232,17 @@ test('Estimates_ShouldNameTheChoiceAndAnnounceTheCounts', async ({ mount, page }
 
   await expect(page.locator('[aria-live="polite"]').filter({ hasText: '412 items' })).toBeVisible();
 });
+
+test('Save_WhenTheShortcutIsPressedInAField_ShouldGiveTheFocusBack', async ({ mount, page }) => {
+  const { release } = await stubEstimates(page, { hold: true });
+  const view = await mount(<EstimateUnitHarness />, sprints);
+  const naming = view.getByTestId(ids.sprintNaming);
+  await naming.selectOption('yearQuarterNumber');
+  await naming.focus();
+  await page.keyboard.press('Control+s');
+
+  await expect(view.getByRole('main')).toBeFocused();
+  release();
+
+  await expect(naming).toBeFocused();
+});

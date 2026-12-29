@@ -28,11 +28,13 @@ const projectId = '0199a000-0000-7000-8000-000000000012';
 
 function Screen() {
   useProjectRealtime('SHIP');
+  // The page, its form and its side each read the item.
+  useWorkItem(projectId, 'SHIP-1');
   useWorkItem(projectId, 'SHIP-1');
   return null;
 }
 
-test('useWorkItem_WhenTeammateChangedTheProject_ShouldReadTheItemAgain', async () => {
+test('useWorkItem_WhenTeammateChangedTheProject_ShouldReadTheItemAgainOnce', async () => {
   vi.useFakeTimers();
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const client = new QueryClient({
