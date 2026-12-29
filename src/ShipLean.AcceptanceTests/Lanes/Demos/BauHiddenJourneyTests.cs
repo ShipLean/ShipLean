@@ -15,6 +15,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Search;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.TestIds;
+using ShipLean.TestSupport.Retros;
 
 namespace ShipLean.AcceptanceTests.Lanes.Demos;
 
@@ -34,6 +35,7 @@ public class BauHiddenJourneyTests : SeededAcceptanceTest
     {
         var callbackToken = await ArrangeAgentAsync();
         var sprint = SeedIds.Sprints.Sprint23;
+        await SavedAnalysis.InsertAsync(ConnectionString, SeedIds.Projects.Ship, sprint, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow());
         var tab = new SprintDemoTab(Page);
         await tab.GotoAsync("SHIP", sprint);
         await new LiveStatus(Page).WaitUntilLiveAsync();

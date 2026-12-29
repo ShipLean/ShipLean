@@ -19,6 +19,7 @@ using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Logging;
 using ShipLean.WebApi.Tests.AgentDispatch;
 using ShipLean.WebApi.Tests.Mcp.Transport;
+using ShipLean.TestSupport.Retros;
 
 namespace ShipLean.WebApi.Tests.Demos;
 
@@ -69,6 +70,8 @@ public class SprintDemoAutomaticTests : McpFixture
         await database.ExecuteAsync(
             "INSERT INTO sprint (id, project_id, name, start_date, end_date, rollover_status) VALUES (@sprintId, @projectId, @name, @start, @end, 'pending')",
             new { sprintId, projectId = arranged.Project.Id, name, start, end = start.AddDays(13) });
+        // A day ahead: these tests close the sprint after this.
+        await SavedAnalysis.InsertAsync(database, arranged.Project.Id, sprintId, SeedIds.Users.Joel, TimeProvider.System.GetUtcNow().AddDays(1));
         if (automatic is { } on)
         {
             await database.ExecuteAsync(
