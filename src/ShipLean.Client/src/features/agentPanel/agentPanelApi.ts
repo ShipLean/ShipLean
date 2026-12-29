@@ -21,7 +21,7 @@ export const stopAgent = (workItemId: string) =>
   api.post<void>(`${itemPath(workItemId)}/agent-session/stop`);
 
 // The panel's one view model, refetched when an agent session on this item changes (a teammate's Stop or Start, or the agent
-// writing an activity). This tab's own Start and Stop invalidate directly: the event of its own request never arrives here.
+// writing an activity) and when the item's state lock does (the lock and the automation's result are in it). This tab's own Start and Stop invalidate directly: the event of its own request never arrives here.
 export function useAgentPanel(projectId: string, itemKey: string) {
   const queryClient = useQueryClient();
   const workItemId = useWorkItem(projectId, itemKey).data?.id;
@@ -33,9 +33,14 @@ export function useAgentPanel(projectId: string, itemKey: string) {
   });
   useEffect(() => {
     if (workItemId === undefined) return undefined;
-    return registerInvalidation('agentSessionChanged', (event) => {
+    const refetch = (event: { workItemId: string }) => {
       if (event.workItemId === workItemId) void queryClient.invalidateQueries({ queryKey: key });
-    });
+    };
+    const unregister = [
+      registerInvalidation('agentSessionChanged', refetch),
+      registerInvalidation('stateLockChanged', refetch),
+    ];
+    return () => unregister.forEach((off) => off());
   }, [workItemId, queryClient, key]);
   const refetch = () => queryClient.invalidateQueries({ queryKey: key });
   const start = useMutation({

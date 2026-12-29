@@ -26,6 +26,13 @@ vi.mock('@shiplean/core/api/client', async (original) => ({
   },
 }));
 
+// The item's id without the item's own reads: that hook also reads the whole item's key again on a lock change, which would
+// hide whether the panel listens itself.
+vi.mock('../workItem/workItemApi', async (original) => ({
+  ...(await original<typeof import('../workItem/workItemApi')>()),
+  useWorkItem: () => ({ data: { id: 'item' } }),
+}));
+
 const { useProjectRealtime } = await import('../../realtime/useProjectRealtime');
 const { useAgentPanel } = await import('./agentPanelApi');
 
@@ -80,4 +87,25 @@ test('useAgentPanel_WhenAnAgentSessionChangedOnTheItem_ShouldReadThePanelAgain',
 
 test('useAgentPanel_WhenAnAgentSessionChangedOnAnotherItem_ShouldNotRead', async () => {
   expect(await refetched('other')).toBe(false);
+});
+
+async function refetchedOnLock(workItemId: string) {
+  const before = reads.count;
+  hub.deliver({
+    type: 'stateLockChanged',
+    projectId,
+    clientId: null,
+    workItemId,
+    locked: false,
+  });
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  return reads.count > before;
+}
+
+test('agentPanelApi_WhenStateLockChanged_ShouldRefetch', async () => {
+  expect(await refetchedOnLock('item')).toBe(true);
+});
+
+test('agentPanelApi_WhenStateLockChangedOnAnotherItem_ShouldNotRead', async () => {
+  expect(await refetchedOnLock('other')).toBe(false);
 });

@@ -306,3 +306,95 @@ test('AgentPanel_WhenEarlierSessionsExist_ShouldFoldThemUntilExpanded', async ({
   await expect(screen.getByText('Old session thought')).toBeVisible();
   await expect(screen.getByTestId(ids.lastActivity).nth(1)).toHaveText('Ended 2 days ago');
 });
+
+const ended = (id: string, extra: Partial<AgentSessionDto> = {}) =>
+  session(id, { state: 'completed', live: false, endedLabel: '1 hour ago', ...extra });
+
+test('AgentPanel_WhenTheSessionHoldsTheState_ShouldSayStateLocked', async ({ mount, page }) => {
+  await stubPanel(page, {
+    visible: true,
+    availability: cannotStart,
+    sessions: [session('s1', { stateLocked: true })],
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.stateLocked)).toHaveText('State locked');
+  await expect(screen.getByTestId(ids.stop)).toHaveAccessibleDescription(
+    'Stops the agent and unlocks the state.',
+  );
+  await expect(screen.getByTestId(ids.stop)).toHaveAttribute(
+    'title',
+    'Stops the agent and unlocks the state.',
+  );
+});
+
+test('AgentPanel_WhenTheAgentMovedTheItem_ShouldShowFromAndTo', async ({ mount, page }) => {
+  const text = 'Next state: Review. Moved from Active to Review.';
+  await stubPanel(page, {
+    visible: true,
+    availability: canStart,
+    sessions: [
+      ended('s2', { automationResult: { ok: true, text } }),
+      ended('s1', { automationResult: { ok: false, text: 'The agent named no next state.' } }),
+    ],
+  });
+  const screen = await mountWith(mount, page);
+
+  const results = screen.getByTestId(ids.result);
+  await expect(results).toHaveCount(2);
+  await expect(results.nth(0)).toHaveText(text);
+  await expect(results.nth(0)).toHaveAttribute('data-ok', 'true');
+  // An earlier session says it while it is still folded.
+  await expect(results.nth(1)).toBeVisible();
+  await expect(results.nth(1)).toHaveAttribute('data-ok', 'false');
+  const edge = (index: number) =>
+    results.nth(index).evaluate((node) => getComputedStyle(node).borderLeftColor);
+  expect(await edge(0)).not.toBe(await edge(1));
+  await expect(screen.getByTestId(ids.stateLocked)).toHaveCount(0);
+});
+
+test('AgentPanel_WhenTheAgentNamedAnUnknownState_ShouldShowItAsPlainText', async ({
+  mount,
+  page,
+}) => {
+  const text =
+    'The agent asked for “<img src=x> **Done** [go](http://x)”, which is not a state of this User Story. The item stayed in Active.';
+  await stubPanel(page, {
+    visible: true,
+    availability: canStart,
+    sessions: [ended('s1', { automationResult: { ok: false, text } })],
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.result)).toHaveText(text);
+  await expect(screen.getByTestId(ids.result).locator('img, strong, a')).toHaveCount(0);
+});
+
+test('AgentPanel_WhenAMoveStartedNoAgent_ShouldSayWhy', async ({ mount, page }) => {
+  const notice = 'The move to Active started no agent. The project has no repository.';
+  await stubPanel(page, {
+    visible: true,
+    availability: canStart,
+    sessions: [],
+    automationNotice: notice,
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.notice)).toHaveText(notice);
+});
+
+test('AgentPanel_WhenTheSessionWasStartedByHand_ShouldLookAsBefore', async ({ mount, page }) => {
+  await stubPanel(page, {
+    visible: true,
+    availability: cannotStart,
+    sessions: [session('s1', { stateLocked: false, automationResult: null })],
+    automationNotice: null,
+  });
+  const screen = await mountWith(mount, page);
+
+  await expect(screen.getByTestId(ids.stop)).toBeVisible();
+  await expect(screen.getByTestId(ids.stop)).not.toHaveAttribute('title');
+  await expect(screen.getByTestId(ids.stateLocked)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.result)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.notice)).toHaveCount(0);
+});

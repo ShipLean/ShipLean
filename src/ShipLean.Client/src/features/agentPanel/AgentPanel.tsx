@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { SessionBody } from './SessionBody';
-import { SessionHeader } from './SessionHeader';
+import { SessionHeader, SessionResult } from './SessionHeader';
 import { useAgentPanel } from './agentPanelApi';
 import { clearReveal, pendingReveal, subscribeReveal } from './revealAgentPanel';
 import { StartWarning } from './StartWarning';
@@ -52,6 +52,7 @@ export function AgentPanel({ project, itemKey }: { project: ProjectDto; itemKey:
               data-testid={ids.stop}
               className={button}
               disabled={stop.isPending}
+              title={current.stateLocked ? 'Stops the agent and unlocks the state.' : undefined}
               onClick={() => stop.mutate()}
             >
               Stop
@@ -88,9 +89,18 @@ export function AgentPanel({ project, itemKey }: { project: ProjectDto; itemKey:
           {panel.availability.message}
         </p>
       ) : null}
+      {panel.automationNotice ? (
+        <p
+          data-testid={ids.notice}
+          className="m-0 text-[length:var(--text-sm)] wrap-anywhere text-ink-muted"
+        >
+          {panel.automationNotice}
+        </p>
+      ) : null}
       {current ? (
         <div data-testid={ids.current} className="grid gap-3">
           <SessionHeader session={current} />
+          <SessionResult session={current} />
           <SessionBody
             session={current}
             retry={
@@ -109,9 +119,10 @@ export function AgentPanel({ project, itemKey }: { project: ProjectDto; itemKey:
           {earlier.map((session) => (
             <details key={session.id} data-testid={ids.earlierSession} className="grid gap-2">
               <summary className="cursor-pointer">
-                <span className="inline-flex align-middle">
+                <span className="inline-flex max-w-[calc(100%-1.5em)] align-top">
                   <SessionHeader session={session} />
                 </span>
+                <SessionResult session={session} />
               </summary>
               <div className="pt-2">
                 <SessionBody session={session} />
