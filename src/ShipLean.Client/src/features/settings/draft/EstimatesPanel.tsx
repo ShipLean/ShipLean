@@ -1,0 +1,55 @@
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
+import { settingsTestIds } from '../testIds';
+import { Panel } from './Panel';
+
+const choices: { unit: EstimateUnit; testId: string; title: string; text: string }[] = [
+  {
+    unit: 'points',
+    testId: settingsTestIds.estimatePoints,
+    title: 'Story points',
+    text: 'With velocity, capacity and burndown.',
+  },
+  {
+    unit: 'tokens',
+    testId: settingsTestIds.estimateTokens,
+    title: 'Tokens',
+    text: 'Task estimates add up to Stories, Features and Epics. Sprints have no capacity or velocity.',
+  },
+];
+
+/** What the project estimates in. Picking only changes the draft; Save asks before it switches. */
+export function EstimatesPanel({
+  unit,
+  readOnly,
+  onPick,
+}: {
+  unit: EstimateUnit;
+  readOnly: boolean;
+  onPick(unit: EstimateUnit): void;
+}) {
+  return (
+    <Panel title="Estimates" testId={settingsTestIds.estimatesPanel}>
+      {choices.map((choice) => (
+        <label
+          key={choice.unit}
+          className="flex items-start gap-2 text-[length:var(--text-sm)] touch:min-h-[var(--touch-target)]"
+        >
+          <input
+            type="radio"
+            id={`settings-estimate-${choice.unit}`}
+            name="estimate-unit"
+            className="mt-1"
+            data-testid={choice.testId}
+            checked={unit === choice.unit}
+            disabled={readOnly}
+            onChange={() => onPick(choice.unit)}
+          />
+          <span className="grid gap-0.5">
+            <b className="font-medium text-ink">{choice.title}</b>
+            <span className="text-ink-muted">{choice.text}</span>
+          </span>
+        </label>
+      ))}
+    </Panel>
+  );
+}

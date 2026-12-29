@@ -66,6 +66,15 @@ public static class SettingsTestIds
     public const string VelocityWindow = "settings-velocity-window";
     public const string VelocityOverride = "settings-velocity-override";
     public const string VelocityClear = "settings-velocity-clear";
+    public const string EstimatesPanel = "settings-estimates-panel";
+    public const string EstimatePoints = "settings-estimate-points";
+    public const string EstimateTokens = "settings-estimate-tokens";
+    public const string VelocityHidden = "settings-velocity-hidden";
+    public const string UnitDialogTagged = "settings-unit-dialog-tagged";
+    public const string UnitDialogPointed = "settings-unit-dialog-pointed";
+    public const string UnitDialogCountsFailed = "settings-unit-dialog-counts-failed";
+    public const string UnitDialogCancel = "settings-unit-dialog-cancel";
+    public const string UnitDialogConfirm = "settings-unit-dialog-confirm";
 
     public const string StatesPanel = "settings-states-panel";
     public const string StateTypeEpic = "settings-state-type-epic";

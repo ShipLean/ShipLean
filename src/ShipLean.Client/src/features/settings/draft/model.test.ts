@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectSettingsDto, StateDto } from '@shiplean/core/api/projects';
 import { WORK_ITEM_TYPE_IDS } from '@shiplean/core/api/refs';
-import { changesBetween, parse, rebase, toDraft, toPut, validate } from './model';
+import { changesBetween, parse, pickUnit, rebase, toDraft, toPut, validate } from './model';
 
 const user = { id: 'u1', name: 'Joel', initials: 'J', avatarColour: '#5b6b8c', photoUrl: null };
 const statesOf = (): StateDto[] =>
@@ -359,5 +359,66 @@ describe('settings draft model', () => {
     const base = toDraft(saved);
     const draft = { ...base, ritualsEnabled: true };
     expect(rebase(saved, base, draft, saved.states).draft.ritualsEnabled).toBe(true);
+  });
+
+  const inUnit = (estimateUnit: 'points' | 'tokens'): ProjectSettingsDto => ({
+    ...saved,
+    sprints: { ...saved.sprints, estimateUnit },
+  });
+  const putOf = (base: ReturnType<typeof toDraft>, draft: ReturnType<typeof toDraft>) => {
+    const result = parse(draft, saved.states);
+    if ('errors' in result) throw new Error('draft should parse');
+    return toPut(draft, result.parsed, base.estimateUnit).sprints;
+  };
+
+  it('toDraft_WhenLoaded_ShouldTakeTheSavedUnitAndElsePoints', () => {
+    expect(toDraft(inUnit('tokens')).estimateUnit).toBe('tokens');
+    expect(toDraft(saved).estimateUnit).toBe('points');
+  });
+
+  it('estimateUnit_WhenChanged_ShouldBeAChangeAndBeSent', () => {
+    const base = toDraft(inUnit('points'));
+    const draft = { ...base, estimateUnit: 'tokens' as const };
+    expect(changesBetween(base, draft, saved.states)).toEqual([
+      { tab: 'sprints', label: 'Estimates' },
+    ]);
+    expect(putOf(base, draft).estimateUnit).toBe('tokens');
+  });
+
+  it('toPut_WhenUnitNotChanged_ShouldNotSendIt', () => {
+    const base = toDraft(inUnit('tokens'));
+    expect(putOf(base, { ...base, velocityWindow: '4' })).not.toHaveProperty('estimateUnit');
+  });
+
+  it('rebase_WhenTeammateSwitchedTheUnitAndIDidNot_ShouldTakeTheirs', () => {
+    const base = toDraft(inUnit('points'));
+    const next = rebase(inUnit('tokens'), base, { ...base, name: 'Mine' }, saved.states);
+    expect(next.draft.estimateUnit).toBe('tokens');
+    expect(putOf(next.base, next.draft)).not.toHaveProperty('estimateUnit');
+  });
+
+  it('rebase_WhenIPickedAUnit_ShouldKeepMine', () => {
+    const base = toDraft(inUnit('points'));
+    const draft = { ...base, estimateUnit: 'tokens' as const };
+    expect(rebase(inUnit('points'), base, draft, saved.states).draft.estimateUnit).toBe('tokens');
+  });
+
+  it('pickUnit_WhenTokensPicked_ShouldKeepValidVelocityValuesAndPutBackInvalidOnes', () => {
+    const base = toDraft(saved);
+    const stored = { velocityWindow: 3, velocityOverride: 12.5 };
+    const valid = pickUnit(
+      { ...base, velocityWindow: '6', velocityOverride: '' },
+      'tokens',
+      stored,
+    );
+    expect(valid).toMatchObject({ velocityWindow: '6', velocityOverride: '' });
+    const invalid = { ...base, velocityWindow: '0', velocityOverride: 'lots' };
+    expect(pickUnit(invalid, 'tokens', stored)).toMatchObject({
+      estimateUnit: 'tokens',
+      velocityWindow: '3',
+      velocityOverride: '12.5',
+    });
+    // In points the fields are on screen, so what was typed stays.
+    expect(pickUnit(invalid, 'points', stored)).toMatchObject({ velocityWindow: '0' });
   });
 });

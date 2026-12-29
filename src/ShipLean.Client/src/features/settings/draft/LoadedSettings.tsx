@@ -12,6 +12,7 @@ import { MembersTab } from './MembersTab';
 import { ReadOnlyBanner } from './ReadOnlyBanner';
 import { SettingsHeader } from './SettingsHeader';
 import { SprintsTab } from './SprintsTab';
+import { SwitchUnitDialog } from './SwitchUnitDialog';
 import { TabList } from './TabList';
 import { SettingsIndex } from './touch/SettingsIndex';
 import { SettingsSaveBar } from './touch/SettingsSaveBar';
@@ -62,8 +63,9 @@ export function LoadedSettings({
       : {},
   );
   const readOnly = project.role !== 'admin';
-  const { draft, setDraft, changes, errors, stale, saving, saveError, save, discard } =
+  const { draft, setDraft, changes, errors, unitSwitch, stale, saving, saveError, save, discard } =
     useSettingsDraft(project.id, settings);
+  const [asking, setAsking] = useState(false);
   const [focusRequest, setFocusRequest] = useState<FocusRequest>();
   const focused = useRef(focusRequest);
 
@@ -80,7 +82,7 @@ export function LoadedSettings({
       void navigate(routePath('projectSettings', { key: project.key, tab: target }));
   };
 
-  const submit = async () => {
+  const commit = async () => {
     const result = await save();
     const first = result.ok ? undefined : result.errors[0];
     if (first === undefined) return;
@@ -88,12 +90,19 @@ export function LoadedSettings({
     setFocusRequest({ tab: first.tab, field: first.field, type: first.type });
   };
 
+  // Another estimate unit is asked about first; everything else saves at once.
+  const submit = () => {
+    if (saving) return;
+    if (unitSwitch === undefined) void commit();
+    else setAsking(true);
+  };
+
   useEffect(() => {
     if (readOnly) return;
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === 's') {
         event.preventDefault();
-        if (changes.length > 0 && !saving) void submit();
+        if (changes.length > 0) submit();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -118,7 +127,7 @@ export function LoadedSettings({
           readOnly={readOnly}
           saving={saving}
           errorCount={errors.length}
-          onSave={() => void submit()}
+          onSave={submit}
           onDiscard={discard}
         />
       )}
@@ -152,6 +161,7 @@ export function LoadedSettings({
               memberCount={draft.members.length}
               dirty={dirty}
               errored={errored}
+              estimateUnit={settings.sprints.estimateUnit ?? 'points'}
             />
           )}
           {tab === 'general' && (
@@ -178,10 +188,21 @@ export function LoadedSettings({
               changes={changes}
               saving={saving}
               onJump={(change) => jumpTo(change.tab)}
-              onSave={() => void submit()}
+              onSave={submit}
               onDiscard={discard}
             />
           )}
+          {asking && unitSwitch !== undefined ? (
+            <SwitchUnitDialog
+              projectId={project.id}
+              to={unitSwitch}
+              onCancel={() => setAsking(false)}
+              onConfirm={() => {
+                setAsking(false);
+                void commit();
+              }}
+            />
+          ) : null}
         </main>
       </div>
     </div>
