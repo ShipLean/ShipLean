@@ -35,6 +35,7 @@ public class ClosingStateTests
     [TestCase("```md\n```shiplean-state\nReview\n```\n```")]
     [TestCase("~~~\n```shiplean-state\nReview\n```\n~~~")]
     [TestCase("```\n```shiplean-state\nReview\n```")]
+    [TestCase("````\n```\n```shiplean-state\nReview\n```")]
     public void Parse_WhenTheBlockIsInsideAnotherFence_ShouldBeNone(string body)
     {
         ClosingState.Parse(body).ShouldBe(new ClosingState(ClosingStateKind.None, null, body));
