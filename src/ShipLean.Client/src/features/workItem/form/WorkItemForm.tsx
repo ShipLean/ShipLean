@@ -328,6 +328,7 @@ export function WorkItemForm({
               <FieldsStrip
                 // The sums change without a new revision of this item (a task added below), so they are the live ones.
                 item={{ ...base, tokens: item.tokens, children: item.children }}
+                projectKey={projectKey}
                 draft={draft}
                 changed={changed}
                 onChange={edit}

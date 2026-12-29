@@ -31,6 +31,7 @@ public static class WorkItemTestIds
     public const string ParentOption = "work-item-parent-option";
     public const string Tags = "work-item-tags";
     public const string TagInput = "work-item-tag-input";
+    public const string FeaturesBoardLink = "work-item-features-board-link";
     public const string Menu = "work-item-menu";
     public const string ReproBlock = "work-item-repro-block";
     public const string Description = "work-item-description";

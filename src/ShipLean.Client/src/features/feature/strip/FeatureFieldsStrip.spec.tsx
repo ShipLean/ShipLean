@@ -74,3 +74,23 @@ test('EpicField_WhenEpicTitleIsVeryLong_ShouldKeepOpenLinkInsideTheCell', async 
   expect(link!.x).toBeGreaterThanOrEqual(cell!.x);
   expect(link!.x + link!.width).toBeLessThanOrEqual(cell!.x + cell!.width + 1);
 });
+
+test('FeatureStrip_WhenOpenOnBoardClicked_ShouldOpenTheTaskBoardAndReportIt', async ({
+  mount,
+  page,
+}) => {
+  await stubWithEpic(page);
+  const reported: unknown[] = [];
+  await page.route('**/api/projects/p1/usage/board-opened-from-item', (r) => {
+    reported.push(r.request().postDataJSON());
+    return r.fulfill({ status: 204 });
+  });
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, at);
+
+  const link = screen.getByTestId(ids.stripBoardLink);
+  await expect(link).toHaveText('Open on board');
+  await link.click();
+
+  await expect(screen.getByTestId(harness.location)).toHaveText('/p/SHIP/items/SHIP-100/board');
+  await expect.poll(() => reported).toEqual([{ from: 'featureFields' }]);
+});

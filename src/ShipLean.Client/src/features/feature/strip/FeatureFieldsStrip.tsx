@@ -1,5 +1,8 @@
 import { EstimateField } from '../../../components/estimate/EstimateField';
+import { routePath } from '../../../routes';
 import { useTouchShell } from '../../../touch/useTouchShell';
+import { BoardLink } from '../../workItem/form/BoardLink';
+import { FieldCell } from '../../workItem/form/FieldCell';
 import { StateField } from '../../workItem/form/StateField';
 import { TagsField } from '../../workItem/form/TagsField';
 import { closedCount } from '../children/storiesAndBugs';
@@ -14,8 +17,15 @@ const stripClass = 'flex flex-wrap items-stretch border-b border-edge bg-panel p
 const touchStripClass =
   'flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:grid touch:grid-cols-2 touch:items-stretch touch:gap-px touch:bg-edge touch:p-0 touch:*:min-h-[60px] touch:*:max-w-none touch:*:min-w-0 touch:*:bg-panel touch:*:px-3 touch:*:py-2';
 
-// State, Epic, the Estimate (token projects only, a whole row on a phone), Slug, Started, the stories-and-bugs count and Tags across the full width.
-export function FeatureFieldsStrip({ item, draft, changed, setField }: FeatureRegionProps) {
+// State, Epic, the Estimate (token projects only, a whole row on a phone), Slug, Started, the stories-and-bugs count with a
+// link to the Feature's task board, and Tags across the full width.
+export function FeatureFieldsStrip({
+  item,
+  draft,
+  changed,
+  setField,
+  projectKey,
+}: FeatureRegionProps) {
   const { touch } = useTouchShell();
   const { closed, total } = closedCount(item.children);
   return (
@@ -54,14 +64,25 @@ export function FeatureFieldsStrip({ item, draft, changed, setField }: FeatureRe
       <ReadOnlyCell label="Started" field="started" testId={ids.stripStarted}>
         {item.startedLabel ?? 'Not started'}
       </ReadOnlyCell>
-      <ReadOnlyCell
+      <FieldCell
         label="Stories and bugs"
         field="children"
-        testId={ids.stripChildrenCount}
+        changed={false}
         className="touch:col-span-2"
       >
-        {closed} of {total} closed
-      </ReadOnlyCell>
+        <div className="flex items-center gap-3">
+          <span data-testid={ids.stripChildrenCount} className="text-[length:var(--text-sm)]">
+            {closed} of {total} closed
+          </span>
+          <BoardLink
+            projectId={item.projectId}
+            to={routePath('featureBoard', { key: projectKey, itemKey: item.key })}
+            from="featureFields"
+            title="Task board of this Feature"
+            testId={ids.stripBoardLink}
+          />
+        </div>
+      </FieldCell>
       <TagsField
         value={draft.tags}
         changed={changed.includes('tags')}
