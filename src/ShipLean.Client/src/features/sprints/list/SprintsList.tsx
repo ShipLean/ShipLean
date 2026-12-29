@@ -20,22 +20,50 @@ const SECTIONS = [
   { status: 'past', heading: 'Past' },
 ] as const;
 
-/** The All sprints body: the velocity chart, then every sprint (current, future, past) with its figures. */
-export function SprintsList({ project, sprints }: { project: ProjectDto; sprints: SprintDto[] }) {
+interface SprintsListProps {
+  project: ProjectDto;
+  sprints: SprintDto[];
+}
+
+/**
+ * The All sprints body: the velocity chart, then every sprint (current, future, past) with its figures. A project that
+ * estimates in tokens has no velocity, capacity or points (SHIP-177): it is never asked for them.
+ */
+export function SprintsList(props: SprintsListProps) {
+  return props.project.estimateUnit === 'tokens' ? (
+    <SprintsBody {...props} tokens velocity={undefined} />
+  ) : (
+    <PointsSprintsList {...props} />
+  );
+}
+
+function PointsSprintsList(props: SprintsListProps) {
+  const velocity = useVelocity(props.project.id).data;
+  const planningVelocity =
+    velocity === undefined ? undefined : (velocity.override ?? velocity.average);
+  return <SprintsBody {...props} tokens={false} velocity={planningVelocity} />;
+}
+
+function SprintsBody({
+  project,
+  sprints,
+  tokens,
+  velocity,
+}: SprintsListProps & { tokens: boolean; velocity: number | undefined }) {
   const { touch } = useTouchShell();
   useSprintsRealtime(project.id);
-  const figures = useSprintFigures(project.id, sprints);
-  const velocity = useVelocity(project.id).data;
+  // Metrics and capacity are points figures, so a token project reads none.
+  const figures = useSprintFigures(project.id, tokens ? [] : sprints);
   // The sprint whose Edit sprint rail is open above the table.
   const [editingId, setEditingId] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const editing = sprints.find((sprint) => sprint.id === editingId);
-  const planningVelocity =
-    velocity === undefined ? undefined : (velocity.override ?? velocity.average);
   // The sprint whose Close sprint dialog is open (the touch row's ⋯ sheet).
   const [closingId, setClosingId] = useState<string | null>(null);
   const closing = sprints.find((sprint) => sprint.id === closingId);
-  if (touch && sprints.length === 0) return <SprintsEmpty projectId={project.id} />;
+  if (touch && sprints.length === 0) {
+    return <SprintsEmpty projectId={project.id} tokens={tokens} />;
+  }
   const ordered = orderSprints(sprints);
   const row = (sprint: SprintDto) => (
     <SprintRow
@@ -43,7 +71,8 @@ export function SprintsList({ project, sprints }: { project: ProjectDto; sprints
       projectKey={project.key}
       sprint={sprint}
       figures={figures.get(sprint.id)}
-      velocity={planningVelocity}
+      velocity={velocity}
+      tokens={tokens}
       onEdit={(button) => {
         trigger.current = button;
         setEditingId(sprint.id);
@@ -53,7 +82,7 @@ export function SprintsList({ project, sprints }: { project: ProjectDto; sprints
   );
   return (
     <div className="grid content-start gap-4">
-      <VelocityCard projectId={project.id} />
+      {tokens ? null : <VelocityCard projectId={project.id} />}
       {closing === undefined ? null : (
         <CloseSprintSlot
           project={project}
@@ -103,7 +132,7 @@ export function SprintsList({ project, sprints }: { project: ProjectDto; sprints
                     {heading}
                   </th>
                 ))}
-                {NUMBER_HEADINGS.map((heading) => (
+                {(tokens ? [] : NUMBER_HEADINGS).map((heading) => (
                   <th key={heading} className="px-3 py-2 text-right font-semibold">
                     {heading}
                   </th>

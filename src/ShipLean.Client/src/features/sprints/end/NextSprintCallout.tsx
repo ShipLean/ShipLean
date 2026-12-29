@@ -1,4 +1,6 @@
+import type { TokenTotalDto } from '@shiplean/core/api/estimates';
 import type { SprintRef } from '@shiplean/core/api/refs';
+import { EstimateTotal } from '../../../components/estimate/EstimateTotal';
 import { sprintsTestIds as ids } from '../testIds';
 import type { NextSprintFigures } from './rolloverChoices';
 
@@ -33,6 +35,32 @@ export function NextSprintCallout({
             : `${figures.room} pts of room left.`}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * The same in a project that estimates in tokens: what the server says is already planned into the next sprint. There is
+ * no capacity to be over.
+ */
+export function TokenNextSprintCallout({
+  sprint,
+  tokens,
+}: {
+  sprint: SprintRef;
+  tokens: TokenTotalDto;
+}) {
+  return (
+    <div
+      data-testid={ids.endAfter}
+      data-over={false}
+      className="rounded-panel border border-edge border-l-[3px] border-l-edge bg-sunken px-3 py-2 text-[length:var(--text-sm)]"
+    >
+      <b className="block">
+        {`${sprint.name}: `}
+        <EstimateTotal tokens={tokens} show="total" />
+        {' tokens planned'}
+      </b>
     </div>
   );
 }

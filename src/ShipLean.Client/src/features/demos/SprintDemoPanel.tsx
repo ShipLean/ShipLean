@@ -15,7 +15,7 @@ import { demosTestIds as ids } from './testIds';
 
 /**
  * The Demo tab: the status band over the player and its side lists, then the script. On a phone the sprint's three numbers
- * sit above the band as one row of tiles (SHIP-1810 P7), and the YouTube notice moves between the player and its facts (P3).
+ * sit above the band as one row of tiles (SHIP-1810 P7; a token project has no points, so only the Features one), and the YouTube notice moves between the player and its facts (P3).
  */
 export function SprintDemoPanel({ project, sprint }: { project: ProjectDto; sprint: SprintDto }) {
   const { touch } = useTouchShell();
@@ -23,6 +23,7 @@ export function SprintDemoPanel({ project, sprint }: { project: ProjectDto; spri
   useSprintDemoRealtime(project.id, sprint.id);
   const player = useMemo(() => newPlayerHandle(), []);
   const demo = query.data;
+  const points = project.estimateUnit !== 'tokens';
   return (
     <div
       data-testid={ids.demoPanel}
@@ -52,17 +53,24 @@ export function SprintDemoPanel({ project, sprint }: { project: ProjectDto; spri
       ) : (
         <>
           {touch && (
-            <div data-testid={ids.demoNumbers} className="grid grid-cols-3 gap-1.5">
-              <KpiTile
-                testId={ids.demoNumberCommitted}
-                value={`${demo.numbers.committed}`}
-                label="Points committed"
-              />
-              <KpiTile
-                testId={ids.demoNumberCompleted}
-                value={`${demo.numbers.completed}`}
-                label="Points completed"
-              />
+            <div
+              data-testid={ids.demoNumbers}
+              className={`grid gap-1.5 ${points ? 'grid-cols-3' : 'grid-cols-1'}`}
+            >
+              {points && (
+                <>
+                  <KpiTile
+                    testId={ids.demoNumberCommitted}
+                    value={`${demo.numbers.committed}`}
+                    label="Points committed"
+                  />
+                  <KpiTile
+                    testId={ids.demoNumberCompleted}
+                    value={`${demo.numbers.completed}`}
+                    label="Points completed"
+                  />
+                </>
+              )}
               <KpiTile
                 testId={ids.demoNumberFeaturesMoved}
                 value={`${demo.numbers.featuresMoved}`}
