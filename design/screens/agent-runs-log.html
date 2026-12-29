@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShipLean · Agent run log (reference)</title>
+<!--
+  Instance settings › Agents › Run log (SHIP-2979, mock-up, not built). Every agent session on the install in one list.
+  Decisions to confirm are in ../ship-2979-agent-runs-log.md. Not the Agent runs of SHIP-1463 (agent-runs.html), which
+  are traces of one Task's runs.
+  States: ?run=<n> opens a run (?run=3 failed to deliver, ?run=5 project you're not in, ?run=4 you're a member, not an admin),
+  ?status=failed, ?q=<text>, ?empty. Rows, the filters and the search all work.
+-->
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shiplean.css">
+<script src="shared.js"></script>
+<style>
+[hidden] { display: none !important; }
+.head { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); background: var(--color-surface); border-bottom: 1px solid var(--color-border); flex: none; flex-wrap: wrap; }
+.head h1 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.sbody { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+.stabs { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-2); background: var(--color-surface); border-right: 1px solid var(--color-border); overflow: auto; }
+.stab { display: flex; align-items: center; height: 30px; flex: none; padding: 0 var(--space-2); border-radius: var(--radius-sm); color: var(--color-muted); font-weight: var(--weight-medium); text-decoration: none; }
+.stab[aria-current="page"] { background: var(--color-accent-soft); color: var(--color-text); font-weight: var(--weight-semibold); }
+.content { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.sub { display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-4) 0; background: var(--color-surface); }
+.toolbar .field[type="search"] { width: 290px; }
+.body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.body.open { grid-template-columns: minmax(0, 1fr) 360px; }
+.scroll { border-right: 1px solid var(--color-border); }
+table.list { table-layout: fixed; }
+table.list td { height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); }
+tr.item { cursor: pointer; }
+tr.item[aria-selected="true"] td { background: var(--color-accent-soft); }
+tr.item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+td small { display: block; font-size: var(--text-xs); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; }
+.body.open .wide { display: none; }
+.s { display: inline-flex; align-items: center; gap: 6px; }
+.s::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--color-muted); flex: none; }
+.s.working::before { background: var(--color-accent); } .s.input::before { background: var(--color-warn); } .s.completed::before { background: var(--color-ok); } .s.failed::before { background: var(--color-danger); } .s.stale::before { background: var(--color-warn); }
+.more { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); font-size: var(--text-xs); color: var(--color-muted); }
+.none { padding: var(--space-5); display: grid; gap: var(--space-2); justify-items: center; text-align: center; color: var(--color-muted); font-size: var(--text-sm); }
+.none b { color: var(--color-text); font-size: var(--text-md); }
+.detail { overflow: auto; background: var(--color-surface); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.detail header { display: flex; gap: var(--space-2); align-items: flex-start; }
+.detail h2 { margin: 0; flex: 1; font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.detail h3 { margin: 0 0 4px; }
+.detail dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 5px var(--space-2); margin: 0; font-size: var(--text-sm); }
+.detail dt { color: var(--color-muted); } .detail dd { margin: 0; overflow-wrap: anywhere; }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--text-sm); }
+.steps li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: var(--space-2); }
+.steps time { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .sbody, .body, .body.open { display: block; }
+  .stabs { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--color-border); }
+  .stab { height: var(--touch-target); }
+  .toolbar .field[type="search"] { width: 100%; }
+  .toolbar .field, .toolbar .btn { height: var(--touch-target); }
+  .toolbar:not(.filters) select.field { display: none; }
+  .scroll { border: 0; }
+  table.list, table.list tbody { display: block; }
+  table.list thead { display: none; }
+  table.list tr.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "work work" "state started"; gap: 2px var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
+  table.list td { display: block; height: auto; padding: 0; border: 0; }
+  table.list td.c-work { grid-area: work; } table.list td.c-state { grid-area: state; } table.list td.c-started { grid-area: started; text-align: right; }
+  table.list td.wide, table.list td.c-conn { display: none; }
+  .detail { position: fixed; inset: 0; z-index: 40; }
+}
+</style>
+</head>
+<body>
+<div id="appbar"></div>
+<section class="head" aria-label="Instance settings">
+  <h1>Instance settings</h1>
+  <span class="sm muted" id="sub"></span>
+  <span class="spacer"></span>
+  <span class="chip">Instance admins only</span>
+</section>
+<div class="sbody">
+  <nav class="stabs" aria-label="Instance settings sections">
+    <a class="stab" href="instance.html?tab=general">General</a>
+    <a class="stab" href="instance.html?tab=users">Users</a>
+    <a class="stab" href="instance.html?tab=projects">Projects</a>
+    <a class="stab" href="instance.html?tab=integrations">Integrations</a>
+    <a class="stab" href="agent-runs-log.html" aria-current="page">Agents</a>
+  </nav>
+  <main class="content">
+    <nav class="sub tabs" aria-label="Agents">
+      <a class="tab" href="cursor-connection-screens.html">Connections</a>
+      <a class="tab" href="agent-runs-log.html" aria-current="page">Run log</a>
+    </nav>
+    <div class="toolbar" id="toolbar">
+      <input class="field" type="search" id="q" placeholder="Search key, title, person or error" aria-label="Search runs">
+      <button class="btn m-only" type="button" id="filterBtn" aria-expanded="false">Filter</button>
+      <select class="field" id="status" aria-label="State"></select>
+      <select class="field" id="conn" aria-label="Connection"></select>
+      <select class="field" id="project" aria-label="Project"></select>
+      <select class="field" id="kind" aria-label="Kind"></select>
+      <select class="field" id="range" aria-label="Started"><option>Any time</option><option>Last 24 hours</option><option>Last 7 days</option><option>Last 30 days</option></select>
+      <button class="btn ghost" type="button" id="clear" hidden>Clear all</button>
+      <span class="spacer"></span><span class="sm muted" id="count" role="status"></span>
+    </div>
+    <div class="body" id="body"><div class="scroll" id="list"></div><aside class="detail" id="detail" aria-label="Run" hidden></aside></div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const { instance, people, esc, av, toast } = SL;
+  document.getElementById('appbar').outerHTML = SL.appBar('instance');
+  const $ = id => document.getElementById(id);
+  $('sub').textContent = `${instance.name} · applies to everyone on this install`;
+
+  // You are Priya. access: admin | member | none (your role in the run's project).
+  const access = { SHIP: 'admin', MOB: 'admin', PAY: 'member', DATA: 'member', CORE: 'none' };
+  const STATES = { submitted: ['Waiting to start', ''], working: ['Working', 'working'], inputRequired: ['Needs input', 'input'], completed: ['Completed', 'completed'], failed: ['Failed', 'failed'], canceled: ['Canceled', ''], stale: ['Stale', 'stale'] };
+  const R = 'Home relay', C = 'Cursor · eu-build pool';
+  // [state, project, key, title, kind, connection, person, day, start, took, end text, detail]
+  const runs = [
+    ['working', 'SHIP', 'SHIP-141', 'Pay with saved card', 'Implement', R, 'priya', 'Today', '11:32', '14 min so far'],
+    ['inputRequired', 'SHIP', 'SHIP-129', 'Sign in with passkey', 'Implement', C, 'sam', 'Today', '11:04', '42 min so far'],
+    ['failed', 'MOB', 'MOB-412', 'Offline queue for uploads', 'Implement', R, 'tom', 'Today', '10:47', '1 min', "The agent connection didn't take the job", 'No answer within 5 seconds. (2 tries)'],
+    ['failed', 'PAY', 'PAY-2210', 'Retry failed payouts', 'Implement', C, 'tom', 'Today', '09:15', '< 1 min', 'The agent platform had no room', 'The pool has no free worker.'],
+    ['completed', 'CORE', 'CORE-18', 'Rotate signing keys', 'Implement', R, 'ravi', 'Today', '08:52', '23 min', 'The agent finished.'],
+    ['completed', 'SHIP', 'SHIP-101', 'Checkout v2 · checkout.html', 'Design', R, 'mei', 'Yesterday', '17:20', '9 min', 'The agent finished.'],
+    ['completed', 'SHIP', '', 'Dependency check', 'Ritual', R, 'priya', 'Yesterday', '07:00', '6 min', 'The agent finished.'],
+    ['stale', 'DATA', 'DATA-77', 'Backfill event timestamps', 'Implement', C, 'mei', 'Yesterday', '06:31', '48 min', 'The agent went quiet for 30 minutes.'],
+    ['canceled', 'SHIP', 'SHIP-153', 'Crash when biometric prompt is cancelled', 'Implement', R, 'ana', '22 Oct', '15:02', '4 min', 'The agent session was stopped.'],
+    ['completed', 'SHIP', 'SHIP-176', 'Sprint 23 demo', 'Demo', R, 'priya', '19 Oct', '09:10', '18 min', 'The agent finished.'],
+    ['failed', 'CORE', 'CORE-15', 'Move health checks', 'Implement', C, 'ravi', '16 Oct', '13:44', '7 min', 'The agent reported an error', 'Build failed: 3 tests did not pass.'],
+    ['completed', 'MOB', 'MOB-398', 'Crash on cold start', 'Propose', R, 'sam', '12 Oct', '10:05', '3 min', 'The agent finished.'],
+    ['failed', 'SHIP', 'SHIP-160', 'Session expires during checkout', 'Implement', R, 'tom', '9 Oct', '14:20', '11 min', 'The agent reported an error', 'Build failed: 3 tests did not pass.'],
+  ].map(([state, project, key, title, kind, conn, who, day, start, took, end, detail], i) => ({ n: i + 1, state, project, key, title, kind, conn, who, day, start, took, end, detail, role: access[project] }));
+  if (!people.ravi) people.ravi = { name: 'Ravi Menon', initials: 'RM', color: '#5a5fc9' };
+
+  const params = new URLSearchParams(location.search);
+  const empty = params.has('empty');
+  let open = Number(params.get('run')) || null;
+  const ranges = { 'Last 24 hours': ['Today'], 'Last 7 days': ['Today', 'Yesterday', '22 Oct', '19 Oct'] };
+
+  const options = (id, all, values) => { $(id).innerHTML = `<option value="">${all}</option>` + values.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join(''); };
+  const uniq = k => [...new Set(runs.map(r => r[k]))].map(v => [v, v]);
+  options('status', 'Any state', [['live', 'Live'], ...Object.entries(STATES).map(([k, v]) => [k, v[0]])]);
+  options('conn', 'Any connection', uniq('conn'));
+  options('project', 'Any project', uniq('project'));
+  options('kind', 'Any kind', uniq('kind'));
+  $('q').value = params.get('q') || '';
+  $('status').value = params.get('status') || '';
+
+  // A title, and an error detail a role may not see, are never searched: a match would give them away.
+  const detailFor = r => r.role === 'none' || (r.role !== 'admin' && r.end?.startsWith("The agent connection")) ? '' : r.detail || '';
+  const haystack = r => [r.key, r.role === 'none' ? '' : r.title, people[r.who].name, r.conn, r.role === 'none' ? '' : r.end || '', detailFor(r)].join(' ').toLowerCase();
+
+  function filtered() {
+    const q = $('q').value.trim().toLowerCase(), s = $('status').value, range = ranges[$('range').value];
+    return empty ? [] : runs.filter(r => (!q || haystack(r).includes(q))
+      && (!s || (s === 'live' ? ['submitted', 'working', 'inputRequired'].includes(r.state) : r.state === s))
+      && (!$('conn').value || r.conn === $('conn').value) && (!$('project').value || r.project === $('project').value)
+      && (!$('kind').value || r.kind === $('kind').value) && (!range || range.includes(r.day)));
+  }
+  const active = () => ['q', 'status', 'conn', 'project', 'kind'].filter(id => $(id).value).length + ($('range').selectedIndex ? 1 : 0);
+  const stateTag = r => `<span class="s ${STATES[r.state][1]}">${STATES[r.state][0]}</span>`;
+  const workName = r => r.role === 'none' ? '<span class="muted">Hidden: not your project</span>' : esc(r.title);
+
+  function drawList(rows) {
+    if (!rows.length) {
+      $('list').innerHTML = empty
+        ? '<div class="none"><b>No agent runs yet</b>A run appears here when someone starts an agent on an item, or a board automation or ritual does.<a class="btn" href="cursor-connection-screens.html">Set up a connection</a></div>'
+        : '<div class="none"><b>No runs match</b>Try another word, or widen the filters.<button class="btn" type="button" data-clear>Clear all</button></div>';
+      return;
+    }
+    $('list').innerHTML = `<table class="list"><thead><tr><th style="width:92px">Started</th><th style="width:250px">State</th><th>Work</th><th class="wide" style="width:90px">Kind</th><th class="wide" style="width:170px">Connection</th><th class="wide" style="width:60px">By</th><th class="wide" style="width:100px">Took</th></tr></thead><tbody>${rows.map(r => `
+      <tr class="item" tabindex="0" data-run="${r.n}" aria-selected="${r.n === open}">
+        <td class="c-started">${r.start}<small>${r.day}</small></td>
+        <td class="c-state">${stateTag(r)}${r.role !== 'none' && ['failed', 'stale'].includes(r.state) ? `<small title="${esc(r.end)}">${esc(r.end)}</small>` : ''}</td>
+        <td class="c-work"><span class="pkey alt">${r.project}</span> <span class="key">${r.key || 'Ritual'}</span> ${workName(r)}</td>
+        <td class="wide">${r.kind}</td><td class="wide c-conn">${esc(r.conn)}</td>
+        <td class="wide" title="${people[r.who].name}">${av(r.who)}</td><td class="wide">${r.took}</td></tr>`).join('')}</tbody></table>
+      <div class="more">${active() ? `${rows.length} shown` : `Showing ${rows.length} of 142`}${active() ? '' : '<button class="btn" type="button" data-more>Load 50 more</button>'}</div>`;
+  }
+
+  function drawDetail() {
+    const r = runs.find(x => x.n === open);
+    $('detail').hidden = !r;
+    $('body').classList.toggle('open', !!r);
+    if (!r) return;
+    const live = ['submitted', 'working', 'inputRequired'].includes(r.state);
+    const delivery = r.n === 3;
+    const hideDetail = delivery && r.role !== 'admin';
+    const rows = [['Project', r.project], ['Kind', r.kind], ['Connection', esc(r.conn)], ['Started by', esc(people[r.who].name)], ['Started', `${r.day} ${r.start}`], ['Took', r.took]];
+    if (r.role !== 'none') rows.push(['Repository', '<code>larkspur/storefront</code> from <code>main</code>']);
+    if (r.role !== 'none' && r.conn === C && !live) rows.push(['Tokens', '41,200 in · 3,900 out']);
+    const steps = [[r.start, 'Run created'], ...(delivery
+      ? [[r.start, 'Delivery try 1: no answer within 5 seconds'], ['10:48', 'Delivery try 2: no answer within 5 seconds'], ['10:48', 'Failed']]
+      : r.conn === C && r.n === 4 ? [[r.start, 'Cursor refused the job'], [r.start, 'Failed']]
+      : [[r.start, 'Delivered to the connection'], [r.start, 'Agent first answered'], ...(live ? [] : [['', STATES[r.state][0]]])])];
+    $('detail').innerHTML = `<header><h2>${r.key || 'Ritual'}${r.role === 'none' ? '' : ' · ' + esc(r.title)}</h2><button class="ib" type="button" data-close aria-label="Close">✕</button></header>
+      <div>${stateTag(r)}</div>
+      ${r.role === 'none' ? `<div class="callout"><b>You're not a member of ${r.project}</b>Its titles, errors and logs stay with the project. Joining adds you to its Members, where everyone in the project can see it.<div style="margin-top:8px"><button class="btn" type="button" data-join="${r.project}">Join ${r.project} as admin</button></div></div>`
+        : r.end && r.state !== 'completed' ? `<div class="callout warn"><b>${esc(r.end)}</b>${r.detail && !hideDetail ? esc(r.detail) : hideDetail ? `<span class="muted">The detail is for ${r.project} admins.</span>` : ''}</div>` : ''}
+      <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+      ${r.role === 'admin' ? `<section><h3 class="overline">Timeline</h3><ol class="steps">${steps.map(([t, s]) => `<li><time>${t}</time><span>${s}</span></li>`).join('')}</ol></section>` : ''}
+      ${r.role === 'admin' && r.end?.startsWith('The agent reported') ? '<section><h3 class="overline">Run log</h3><button class="btn" type="button" data-log>Download run log · 18 KB</button></section>' : ''}
+      ${r.role === 'member' ? `<p class="xs muted" style="margin:0">Delivery tries and the run log are for ${r.project} admins.</p>` : ''}
+      ${r.role === 'none' ? '' : `<div class="row"><a class="btn primary" href="${r.key ? 'work-item.html?key=' + r.key : '#'}">${r.key ? 'Open ' + r.key : 'Open ritual'}</a></div>`}`;
+  }
+
+  function render() {
+    const rows = filtered(), n = active();
+    if (open && !rows.some(r => r.n === open)) open = null;
+    $('count').textContent = empty ? '' : n ? `${rows.length} runs match` : '142 runs since 3 Aug · 2 live';
+    $('clear').hidden = !n;
+    $('filterBtn').textContent = n ? `Filter (${n})` : 'Filter';
+    drawList(rows);
+    drawDetail();
+  }
+  const clear = () => { ['q', 'status', 'conn', 'project', 'kind'].forEach(id => $(id).value = ''); $('range').selectedIndex = 0; render(); };
+
+  $('toolbar').addEventListener('input', render);
+  $('clear').onclick = clear;
+  $('filterBtn').onclick = () => $('filterBtn').setAttribute('aria-expanded', $('toolbar').classList.toggle('filters'));
+  $('body').addEventListener('click', e => {
+    if (e.target.closest('[data-close]')) open = null;
+    else if (e.target.closest('[data-clear]')) return clear();
+    else if (e.target.closest('[data-more]')) return toast('Loads the next 50, newest first');
+    else if (e.target.closest('[data-log]')) return toast('Downloads agent-run-….log');
+    else if (e.target.closest('[data-join]')) { const k = e.target.closest('[data-join]').dataset.join; access[k] = 'admin'; runs.forEach(r => r.role = access[r.project]); toast(`You're now an Admin of <b>${k}</b>`); }
+    else if (e.target.closest('[data-run]')) open = Number(e.target.closest('[data-run]').dataset.run);
+    else return;
+    render();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && open) { open = null; render(); }
+    if (e.key === 'Enter' && e.target.dataset.run) { open = Number(e.target.dataset.run); render(); }
+  });
+  render();
+  SL.preview();
+})();
+</script>
+</body>
+</html>

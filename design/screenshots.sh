@@ -143,6 +143,10 @@ declare -A variants=(
   [agent-runs-cursor]="agent-runs.html?view=run&run=cursor"
   [agent-runs-truncated]="agent-runs.html?view=run&state=truncated"
   [agent-runs-expired]="agent-runs.html?view=run&state=expired"
+  # SHIP-2979: Instance settings › Agents › Run log
+  [agent-runs-log-failed]="agent-runs-log.html?run=3"
+  [agent-runs-log-hidden]="agent-runs-log.html?run=5"
+  [agent-runs-log-empty]="agent-runs-log.html?empty"
   # SHIP-1465: Feature timeline
   [feature-timeline-summary]="feature.html?timeline"
   [feature-timeline-selected]="feature-timeline.html?select=SHIP-192"

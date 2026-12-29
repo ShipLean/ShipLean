@@ -175,7 +175,7 @@
     'work-item': ['Backlogs', 'SHIP-141'], feature: ['Backlogs', 'Features', 'SHIP-101'], 'feature-timeline': ['Backlogs', new URLSearchParams(location.search).get('key') || 'SHIP-99', 'Timeline'], 'feature-board': ['Backlogs', new URLSearchParams(location.search).get('key') || 'SHIP-101', 'Feature board'], attachment: ['Backlogs', 'SHIP-101', 'design-v0.2.md'], settings: ['Settings'], import: ['Jira import'],
     'sprint-retro': ['Sprints', 'Sprint 24', 'Retro'], 'sprint-demo': ['Sprints', 'Sprint 23', 'Demo'], retros: ['Retrospectives', 'Search'], 'retros-features': ['Retrospectives', 'Features'], 'retro-item': ['Retrospectives', 'Features', new URLSearchParams(location.search).get('key') || 'SHIP-101'], 'retro-insights': ['Retrospectives', 'Insights'],
     inspection: ['Inspection', { leadtime: 'Lead time', period: 'Lead time', quality: 'Quality', cost: 'Cost', json: 'Overview' }[new URLSearchParams(location.search).get('view')] || 'Overview'],
-    'new-project': ['New project'], instance: ['Instance settings'], profile: ['Your profile'],
+    'new-project': ['New project'], instance: ['Instance settings'], profile: ['Your profile'], 'agent-runs-log': ['Instance settings', 'Agents'],
     prompts: ['Ways of working'], 'design-review': ['Design', 'Mock-ups', 'SCR-1132'],
     design: (() => { const q = new URLSearchParams(location.search), v = q.get('view') || 'overview'; const n = { overview: 'Overview', tokens: 'Tokens', components: 'Components', screens: 'Current screens', mockups: 'Mock-ups' }; return v === 'settings' ? ['Settings'] : v === 'item' ? ['Backlogs', 'Features', 'SCR-1132'] : v === 'mock' ? ['Design', 'Mock-ups', 'SCR-1132'] : ['Design', n[v]]; })(),
     meetings: ['Meetings'], meeting: ['Meetings', new URLSearchParams(location.search).get('key') || 'SHIP-181'],
@@ -191,7 +191,7 @@
     attachment: ['feature.html', 'SHIP-101'], meeting: ['meetings.html', 'Meetings'], 'retro-item': ['retros-features.html', 'Features'],
   };
   // Pages that belong to the install or to you, not to a project: the breadcrumb starts at ShipLean and there's no Live dot.
-  const instanceLevel = new Set(['new-project', 'instance', 'profile']);
+  const instanceLevel = new Set(['new-project', 'instance', 'profile', 'agent-runs-log']);
 
   function presenceStack(ids) {
     if (!ids.length) return '';
