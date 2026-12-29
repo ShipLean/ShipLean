@@ -136,7 +136,7 @@ export function Card({
           <HealthPill health={card.health} testId={ids.cardHealth} />
         ) : null}
         {card.tokens != null ? (
-          <span className="ml-auto flex items-center gap-1.5">{trailing}</span>
+          <span className="ml-auto flex items-center gap-1.5 empty:hidden">{trailing}</span>
         ) : (
           <>
             {/* At touch the spacer takes the free width, so what follows it (points, ⋯) sits at the right edge with or
