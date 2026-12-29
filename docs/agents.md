@@ -104,21 +104,22 @@ The lock starts in the same write as the move, so when two people move a card at
 
 A locked state can't be changed by anyone, including project admins and the agent that is working:
 
-- A refused change answers HTTP 409 with the code `state_locked`. The message names the agent, says since when, and says how to stop it. Agents over MCP get the same code. A call that sends a state and other fields is refused as a whole.
+- A refused change answers HTTP 409 with the code `state_locked`. The message names the agent, says since when, and says how to stop it. Agents over MCP get the same code, with [advice on what to do next](mcp.md#tool-errors). A call that sends a state and other fields is refused as a whole.
 - A bulk edit writes the other items and lists the locked ones, with the agent's name.
 - A project states Save that removes a state with a locked item in it is refused. It names the items (up to 10 keys, then a count).
 - A second Jira import updates everything else on a locked item. The next run brings the state in.
 - A merged pull request does not close a locked item until the automation ends ([webhooks](webhooks.md#a-merge-while-the-item-is-locked)).
 
-Board cards show a lock and the agent's name. List rows show the lock. The item page says who is working and links to the session. A locked card can still be reordered in its column.
+Board cards show a lock and the agent's name. Rows in the backlog, the sprint backlog, the Taskboard and the Feature board show the lock. Some other lists, such as retrospective action items, a Feature's child items and quick search, show the state without a lock. The item page says who is working and links to the session. A locked card can still be reordered in its column.
 
 The lock ends:
 
 | What happens | When the lock ends |
 |---|---|
 | The agent answers | When ShipLean has moved the item or decided that it stays. This step holds the lock for 2 minutes at most. |
-| The session fails, or the delivery fails | At once. A Cursor Cloud session that never calls ShipLean fails after 25 minutes. |
-| Someone presses **Stop** | At once, before the agent confirms. Until it confirms, a new move starts no automation, and the item's page says so. |
+| The session fails | At once. A Cursor Cloud session that never calls ShipLean fails after 25 minutes. |
+| The delivery to the agent fails | When the session fails. ShipLean tries again after 1 minute, and the session fails if that fails too. It fails at once if the agent has no capacity. |
+| Someone presses **Stop** | At once, before the agent confirms. Until it confirms, a new move starts no automation, and the item's page says so. ShipLean cancels the session 10 minutes after Stop if the agent never confirms. |
 | A session that is starting or working says nothing for 30 minutes | When ShipLean marks it stale. It checks every 5 minutes. |
 | No agent can start (no connection, no repository, at capacity) | At once. |
 | The start was lost, for example in a restart | ShipLean tries again after 30 seconds and gives up after 5 minutes. |
@@ -163,17 +164,24 @@ A state named by an agent can start the next automation. For example, an automat
 - At most 3 automations in a row without a person's move.
 - The same transition does not run twice in a row.
 
-At a limit the item still moves, no agent starts, and the session says why. A person's move starts a new chain. A move that an agent makes over MCP starts nothing.
+At a limit the item still moves, no agent starts, and the session says why. A person's move starts a new chain.
 
 ### Going back to an older version
 
-A server from before the state lock can't read board settings that this version saved, if the board has at least one automation. It answers 500 for that board and for changes to its items. To go back, stop every new server, run this SQL on the database, then start the older version:
+A server from before the state lock can't read board settings that this version saved, if the board has at least one automation. It answers 500 for that board and for changes to its items.
+
+Before you go back, let running automations finish, or stop them on their items' pages. An older version does not know about them:
+
+- Their items are no longer locked, and a next state that a running agent names is ignored.
+- A merged pull request's close that waits for a locked item is lost. The item stays open although its pull request is merged.
+
+Then stop every new server, run this SQL on the database, and start the older version:
 
 ```sql
 UPDATE board SET settings = jsonb_set(settings, '{transitions}', (SELECT jsonb_agg(t - 'froms' ORDER BY n) FROM jsonb_array_elements(settings -> 'transitions') WITH ORDINALITY AS x(t, n))) WHERE jsonb_array_length(settings -> 'transitions') > 0;
 ```
 
-It changes only boards that have automations. Extra From states are lost: each transition keeps the first one. If that first state was removed, the older version shows the transition as Invalid. During a rolling update, don't save board settings until every server runs the new version.
+It changes only boards that have automations. Extra From states are lost: each transition keeps the first one. If that first state was removed, the older version shows the transition as Invalid. During a rolling update, don't save board settings or project states, or create a project as a copy of another, until every server runs the new version. A project states Save also writes board settings when it renames, removes or adds back a state that an automation uses.
 
 **Sprint rule (related, not an agent feature).** A story or bug with no sprint that a person moves from a Proposed state to an In progress state goes into the sprint running today (UTC) and the write carries the notice `sprinted`. It runs in the same write as the move, so a transition into an In progress state fires on an item that already has its sprint.
 

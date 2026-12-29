@@ -446,7 +446,7 @@ Why: a locked state should stop repeated moves and agent starts, and make chains
 
 What to compare:
 
-- **Refused moves:** events with `error_code` `state_locked` against all events of the same names on the same `surface`. The names are `work_item.moved`, `work_item.updated` and `work_item.removed` on `web` and `app`, and `work_item.progress_updated`, `work_item.updated`, `task.picked_up`, `task.handed_back` and `task.reported` on `mcp`. Some of these events change no state, so the share of real moves is higher. The web app turns state controls off on a locked item, so expect few refusals there.
+- **Refused moves:** events with `error_code` `state_locked` against all events of the same names on the same `surface`. The names are `work_item.moved`, `work_item.updated` and `work_item.removed` on `web` and `app`, and `work_item.progress_updated`, `work_item.updated`, `task.picked_up`, `task.handed_back`, `task.reported` and `work_item.status_set` on `mcp`. Some of these events change no state, so the share of real moves is higher. The web app turns state controls off on a locked item, so expect few refusals there.
 - **Agent starts per move:** `agent_session.opened` with `source` `system:AgentTrigger` against `work_item.moved` plus `work_item.updated` from people. The events carry no item id, so this is per move, not per item.
 - **Valid next state:** `automation.finished` with `moved`, `sameState` or `moveRefused`, against all `automation.finished` except `notStarted`. A `closed` run does not say what the agent named.
 
