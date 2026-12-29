@@ -1,6 +1,7 @@
 using Agoda.IoC.Core;
 using ShipLean.Application.Markdown;
 using ShipLean.Application.WorkItems.History;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Persisted;
@@ -20,7 +21,8 @@ public sealed class BoardViewBuilder(
     IWorkTreeReads tree,
     ICriteriaEvaluator evaluator,
     MarkdownRenderer markdown,
-    CardExtraFields extraFields)
+    CardExtraFields extraFields,
+    IStateLockReads stateLocks)
 {
     // Done shows this many cards per lane, then "Show older" (decision 5).
     public const int DoneShown = 4;
@@ -38,13 +40,16 @@ public sealed class BoardViewBuilder(
         var states = (await reads.StatesAsync([.. settings.Columns.SelectMany(c => c.StateMappings).Select(m => m.StateId).Distinct()], cancellationToken)).ToDictionary(s => s.Id);
         var filter = BoardFilter.From(query);
         var lastColumn = settings.Columns[^1].Id;
+        var locks = await stateLocks.ForItemsAsync(
+            [.. rows.Where(r => TransitionStates.BoardLevel(Enum.Parse<WorkItemTypeId>(r.Type, ignoreCase: true)) is not null).Select(r => r.Id)], cancellationToken);
 
         var placed = rows.Select(row =>
         {
             var epicId = epics.EpicOf(row.ParentId);
             return new PlacedCard(row, epicId, layout.LaneOf(row, epicId, evaluator).Id, filter.Shows(row, epicId));
         }).ToList();
-        CardDto BuildCard(PlacedCard p) => Card(board, p.Row, p.EpicId, rollups[p.Row.Id].ToList(), p.Row.ColumnId == lastColumn);
+        CardDto BuildCard(PlacedCard p) =>
+            Card(board, p.Row, p.EpicId, rollups[p.Row.Id].ToList(), p.Row.ColumnId == lastColumn) with { StateLock = locks.GetValueOrDefault(p.Row.Id) };
 
         var older = query.Older ?? [];
         var tags = BoardTags.Count(rows);
