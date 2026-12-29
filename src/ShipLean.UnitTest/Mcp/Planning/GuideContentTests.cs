@@ -371,6 +371,19 @@ public class GuideContentTests
     }
 
     [Test]
+    public void RetroAnalysis_WhenItHasDelays_ShouldNameEveryFieldOfOne()
+    {
+        var step = Section(RetroAnalysis, "### Step 8a: Explain the delays", "### Step 9:");
+        var fields = typeof(RetroAnalysisDelayInput).GetProperties()
+            .Select(property => property.GetCustomAttribute<JsonPropertyNameAttribute>()!.Name)
+            .Append("delays").Append("previous_causes")
+            .ToList();
+
+        fields.ShouldAllBe(field => step.Contains($"`{field}`"));
+        Section(RetroAnalysis, "## Report", "Finish by telling").ShouldContain("\n## Delays\n");
+    }
+
+    [Test]
     public void RetroAnalysis_Tiers_ShouldNameThePyramidAndTheInstructionFiles()
     {
         var tiers = RetroAnalysis[RetroAnalysis.IndexOf("\n## Tiers\n", StringComparison.Ordinal)..];
