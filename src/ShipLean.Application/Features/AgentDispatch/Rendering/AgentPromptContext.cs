@@ -80,7 +80,7 @@ internal static class AgentPromptContext
         }
     }
 
-    // Type, state (the move that fired the session when there is one, else the current state), assignee, sprint and points; each only when known.
+    // Type, state (the move that fired the session when there is one, else the current state), assignee, sprint, and points or the estimate; each only when known.
     private static void AppendDetails(StringBuilder xml, AgentContextInput input)
     {
         var item = input.RequiredItem;
@@ -107,6 +107,10 @@ internal static class AgentPromptContext
         if (item.Points is { } points)
         {
             xml.Append("  <points>").Append(points.ToString("0.##", CultureInfo.InvariantCulture)).Append("</points>\n");
+        }
+        if (item.Estimate is { } estimate)
+        {
+            xml.Append("  <estimate>").Append(AgentXml.Escape(estimate)).Append("</estimate>\n");
         }
     }
 
