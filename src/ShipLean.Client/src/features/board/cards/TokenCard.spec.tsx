@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { componentTestIds } from '../../../components/testIds';
 import type { TokenEstimateDto } from '@shiplean/core/api/estimates';
 import type { CardDto } from '@shiplean/core/api/views';
 import { TOKEN_SAMPLES, withTokens } from '../../../components/estimate/ct/tokenSamples';
@@ -87,4 +88,33 @@ test('TokenCard_WhenTheCardIsNarrow_ShouldKeepTheMarkAndAvatarInside', async ({ 
     .getByTestId(ids.card)
     .evaluate((element) => element.scrollWidth - element.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('TokenCard_WhenOnlyTheAvatarWouldWrap_ShouldTakeTheMarkWithIt', async ({ mount, page }) => {
+  await mount(
+    <div style={{ width: 600 }}>
+      {drawn(TOKEN_SAMPLES.sumOnly, { type: feature, health: 'atRisk' }, true)}
+    </div>,
+    route,
+  );
+  const element = page.getByTestId(ids.card);
+  const mark = page.getByTestId(estimateTestIds.mark);
+  const avatar = page.getByTestId(componentTestIds.avatar);
+  const before = (await element.boundingBox())!;
+  const health = (await page.getByTestId(ids.cardHealth).boundingBox())!;
+  const markWidth = (await mark.boundingBox())!.width;
+  const avatarWidth = (await avatar.boundingBox())!.width;
+  // 4px short of what one line needs (two 6px gaps, 9px of padding and border): the avatar no longer fits.
+  const oneLine = health.x + health.width - before.x + 6 + markWidth + 6 + avatarWidth + 9;
+  await element.evaluate((node, width) => (node.style.width = `${width}px`), oneLine - 4);
+
+  const card = (await element.boundingBox())!;
+  const markBox = (await mark.boundingBox())!;
+  const avatarBox = (await avatar.boundingBox())!;
+  // Wrapped under the key, on one line, at the right edge.
+  expect(markBox.y).toBeGreaterThan(health.y + health.height - 1);
+  expect(
+    Math.abs(avatarBox.y + avatarBox.height / 2 - (markBox.y + markBox.height / 2)),
+  ).toBeLessThanOrEqual(2);
+  expect(card.x + card.width - (avatarBox.x + avatarBox.width)).toBeLessThanOrEqual(10);
 });

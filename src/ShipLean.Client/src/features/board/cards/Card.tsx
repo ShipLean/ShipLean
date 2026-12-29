@@ -87,6 +87,14 @@ export function Card({
   const titleClass = `leading-[1.35] font-medium touch:min-h-[var(--touch-target)] ${compact ? 'line-clamp-1' : 'line-clamp-2'} ${
     inDone ? 'text-ink-muted' : 'text-ink'
   }`;
+  // What ends the header row, at its right.
+  const trailing = (
+    <>
+      {showPoints ? <CardPoints card={card} level={level} /> : null}
+      {compact && showAssignee ? <CardAssignee card={card} /> : null}
+      {touch && actions ? <CardMore card={card} actions={actions} /> : null}
+    </>
+  );
   return (
     <article
       {...frame}
@@ -114,7 +122,7 @@ export function Card({
       }}
     >
       {dropBefore ? <DropLine above /> : null}
-      {/* A token mark is wider than a points pill: on a narrow card what follows the key wraps rather than leave it. */}
+      {/* A token mark is wider than a points pill: on a narrow card the mark, avatar and ⋯ wrap together, to the right. */}
       <div
         className={`flex min-w-0 items-center gap-1.5 ${card.tokens != null ? 'flex-wrap' : ''}`}
       >
@@ -127,12 +135,16 @@ export function Card({
         {card.type.id === 'feature' ? (
           <HealthPill health={card.health} testId={ids.cardHealth} />
         ) : null}
-        {/* At touch the spacer takes the free width, so what follows it (points, ⋯) sits at the right edge with or
-            without points; CardPoints' own ml-auto no longer has to carry the ⋯ there. */}
-        <span aria-hidden className="hidden min-w-0 flex-1 touch:block" />
-        {showPoints ? <CardPoints card={card} level={level} /> : null}
-        {compact && showAssignee ? <CardAssignee card={card} /> : null}
-        {touch && actions ? <CardMore card={card} actions={actions} /> : null}
+        {card.tokens != null ? (
+          <span className="ml-auto flex items-center gap-1.5">{trailing}</span>
+        ) : (
+          <>
+            {/* At touch the spacer takes the free width, so what follows it (points, ⋯) sits at the right edge with or
+                without points; CardPoints' own ml-auto no longer has to carry the ⋯ there. */}
+            <span aria-hidden className="hidden min-w-0 flex-1 touch:block" />
+            {trailing}
+          </>
+        )}
       </div>
       {linkTitle ? (
         <ItemLink
