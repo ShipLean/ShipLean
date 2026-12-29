@@ -1,6 +1,7 @@
 import type { BacklogRowDto } from '@shiplean/core/api/views';
 import { backlogTestIds as ids } from '../testIds';
 import { LevelCell } from './LevelCell';
+import { NoParentRollup } from './NoParentRollup';
 import type { LevelColumnId } from './levelColumns';
 import { countUnder } from './countUnder';
 
@@ -67,7 +68,7 @@ export function LevelTreeRow({
               data-testid={ids.treeRollup}
               className="text-[length:var(--text-xs)] text-ink-muted"
             >
-              {features} {features === 1 ? 'Feature' : 'Features'}
+              <NoParentRollup row={row} features={features} />
             </span>
           </div>
         </td>
