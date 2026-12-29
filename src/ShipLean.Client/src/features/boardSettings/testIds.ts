@@ -107,6 +107,7 @@ export const boardSettingsTestIds = {
   transitionDelete: 'board-settings-transition-delete',
   transitionAddType: 'board-settings-transition-add-type',
   transitionAddFrom: 'board-settings-transition-add-from',
+  transitionAddFromCaret: 'board-settings-transition-add-from-caret',
   transitionAddTo: 'board-settings-transition-add-to',
   transitionAdd: 'board-settings-transition-add',
   transitionAddRefusal: 'board-settings-transition-add-refusal',
