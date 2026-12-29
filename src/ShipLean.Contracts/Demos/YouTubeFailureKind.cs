@@ -6,4 +6,7 @@ public enum YouTubeFailureKind
     Revoked,
     Rejected,
     Network,
+
+    // YouTube has no such video. Only DeleteAsync and SetPrivacyAsync throw it.
+    Missing,
 }
