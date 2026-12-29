@@ -14,6 +14,13 @@ public sealed class AgentPanelScreen(IPage page)
 
     public ILocator State => Current.GetByTestId(AgentPanelTestIds.State);
 
+    public ILocator Stop => Panel.GetByTestId(AgentPanelTestIds.Stop);
+
+    public ILocator Stopping => Panel.GetByTestId(AgentPanelTestIds.Stopping);
+
+    // What the automation's run came to.
+    public ILocator Result => Current.GetByTestId(AgentPanelTestIds.Result);
+
     public ILocator Start => Panel.GetByTestId(AgentPanelTestIds.Start);
 
     public ILocator StartBlocked => Panel.GetByTestId(AgentPanelTestIds.StartBlocked);
