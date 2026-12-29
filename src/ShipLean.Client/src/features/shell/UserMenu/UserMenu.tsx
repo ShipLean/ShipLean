@@ -35,8 +35,8 @@ function ReplayTourItem({ screen, onChoose }: { screen: RouteId; onChoose: () =>
 }
 
 // The signed-in user at the bottom of the side menu, and the menu it opens upwards: who you are, Your profile,
-// Replay tour (screens with a tour only), Instance settings (instance admins only) and Sign out. In the touch drawer it opens upwards from the drawer's bottom too,
-// with 32px rows.
+// Replay tour (screens with a tour only), Instance settings (instance admins only) and Sign out. In the touch drawer
+// it opens upwards from the drawer's bottom too, with 32px rows.
 export function UserMenu() {
   const meQuery = useMe();
   const me = meQuery.data;
@@ -146,7 +146,16 @@ export function UserMenu() {
           >
             Your profile
           </Link>
-          {screen ? <ReplayTourItem screen={screen} onChoose={() => setOpen(false)} /> : null}
+          {screen ? (
+            <ReplayTourItem
+              screen={screen}
+              onChoose={() => {
+                // The item unmounts with the menu, so the tour needs somewhere to hand focus back to.
+                setOpen(false);
+                button.current?.focus();
+              }}
+            />
+          ) : null}
           {me.isInstanceAdmin ? (
             <Link
               role="menuitem"

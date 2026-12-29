@@ -69,3 +69,14 @@ test('ReplayTour_WhenArrowKeys_ShouldReachTheItem', async ({ mount, page }) => {
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId(ids.userMenuInstance)).toBeFocused();
 });
+
+test('ReplayTour_WhenChosen_ShouldReturnFocusToUserButton', async ({ mount, page }) => {
+  await stubs(page);
+  await mount(<TourHarness />, { hooksConfig: { fullWindow: true, route: stories } });
+  await page.getByTestId(ids.userButton).click();
+
+  await page.getByTestId(ids.userMenuReplayTour).click();
+
+  await expect(page.getByTestId(ids.userMenu)).toHaveCount(0);
+  await expect(page.getByTestId(ids.userButton)).toBeFocused();
+});
