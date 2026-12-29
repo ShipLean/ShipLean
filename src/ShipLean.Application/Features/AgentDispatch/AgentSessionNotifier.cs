@@ -70,7 +70,7 @@ public sealed class AgentSessionNotifier(
         await RunEndHooksAsync(sessionId);
     }
 
-    // A session without a run costs the one lookup. A failure is logged and never thrown: the automation sweep picks the run up later.
+    // A session without an open run costs the one lookup. A failure is logged and never thrown: the automation sweep picks the run up later.
     private async Task MoveRunAsync(Guid sessionId)
     {
         try
@@ -80,7 +80,7 @@ public sealed class AgentSessionNotifier(
                 $"""
                 SELECT r.project_id AS projectId, coalesce(s.state IN {AgentSessionStates.LiveSql} AND s.stop_requested_at IS NULL, false) AS live
                 FROM automation_run r JOIN agent_session s ON s.id = r.session_id
-                WHERE r.session_id = @sessionId
+                WHERE r.session_id = @sessionId AND r.ended_at IS NULL
                 """,
                 new { sessionId }));
             if (run is null)

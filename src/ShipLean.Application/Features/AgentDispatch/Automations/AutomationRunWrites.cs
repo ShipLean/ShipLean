@@ -21,12 +21,25 @@ internal static class AutomationRunWrites
             new { runId, reason = CamelCase(reason), at = at.ToUniversalTime(), nextStateText, nextStateId, block = block is { } value ? CamelCase(value) : null },
             transaction) == 1;
 
-    // Ends the run as notStarted only while it is still claimed, so a late failure never ends a run that did start.
+    // Ends the run as notStarted only while it is still claimed, so a late failure never ends a run that did start. False also
+    // for a claim that keeps a merged pull request's close: it keeps the block, and the caller has the settler finish it.
     public static async Task<bool> EndClaimedAsync(DbTransaction transaction, Guid runId, AgentStartBlock? block, DateTimeOffset at)
-        => await transaction.Connection!.ExecuteAsync(
-            "UPDATE automation_run SET status = 'ended', ended_at = @at, end_reason = @reason, block = @block WHERE id = @runId AND status = 'claimed'",
-            new { runId, reason = CamelCase(AutomationEndReason.NotStarted), at = at.ToUniversalTime(), block = block is { } value ? CamelCase(value) : null },
-            transaction) == 1;
+    {
+        var values = new { runId, reason = CamelCase(AutomationEndReason.NotStarted), at = at.ToUniversalTime(), block = block is { } value ? CamelCase(value) : null };
+        var ended = await transaction.Connection!.ExecuteAsync(
+            """
+            UPDATE automation_run SET status = 'ended', ended_at = @at, end_reason = @reason, block = @block
+            WHERE id = @runId AND status = 'claimed' AND pending_close_webhook IS NULL
+            """,
+            values, transaction) == 1;
+        if (!ended)
+        {
+            await transaction.Connection!.ExecuteAsync(
+                "UPDATE automation_run SET block = coalesce(@block, block) WHERE id = @runId AND status = 'claimed'", values, transaction);
+        }
+
+        return ended;
+    }
 
     public static async Task<bool> MarkRunningAsync(DbTransaction transaction, Guid runId, Guid sessionId)
         => await transaction.Connection!.ExecuteAsync(
