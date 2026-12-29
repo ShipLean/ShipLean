@@ -215,7 +215,8 @@ The agent always uploads to ShipLean. When a demo arrives and the project has a 
 - **Published.** If the video isn't private, the tab embeds it (from `youtube-nocookie.com`) and links to it; a chapter click seeks the embed. If it came back **private**, the embed can't be watched, so the tab plays ShipLean's file, adds **Watch on YouTube** and says that only the channel owner can watch it there.
 - **Failed** (quota, revoked access, a rejected upload, the network). The attachment is untouched and the tab plays it, with the reason and **Retry upload**. A retry sets the state back to pending. A failure sticks until someone retries; it isn't retried by itself.
 - **None**, when the channel was disconnected meanwhile or there was never one.
-- **Deleted**, when the video was later deleted from YouTube through ShipLean. The tab plays the kept file, with no YouTube embed, link or retry, and says "Deleted from YouTube", when and by whom.
+
+A published video that is later deleted from YouTube through ShipLean becomes **Deleted**: the tab plays the kept file, with no YouTube embed, link or retry, and says "Deleted from YouTube", when and by whom.
 
 A local seeded instance (`ShipLean.LocalHost`) doesn't run the forwarding loop.
 

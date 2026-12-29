@@ -1,13 +1,11 @@
 using System.Net;
 using System.Text.Json;
 using Dapper;
-using Microsoft.Extensions.DependencyInjection;
-using ShipLean.Application.Identity;
 using ShipLean.Contracts;
-using ShipLean.Core;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.TestSupport.Identity;
 using ShipLean.WebApi.Tests.Mcp.Transport;
 using ShipLean.WebApi.Tests.ProjectSettings.Api;
 
@@ -25,15 +23,7 @@ public class DeletedVideoReadTests : McpFixture
     private sealed record Arranged(Guid ItemId, string Key);
 
     [SetUp]
-    public Task ResetZone() => SetViewerZoneAsync(null);
-
-    // The app keeps a user's zone for a minute, so a change made in SQL is forgotten there too.
-    private async Task SetViewerZoneAsync(string? zone)
-    {
-        await using var database = await OpenDatabaseAsync();
-        await database.ExecuteAsync("UPDATE app_user SET time_zone = @zone WHERE id = @id", new { zone, id = SeedIds.Users.Joel });
-        Host.Services.GetRequiredService<UserSessions>().Forget(SeedIds.Users.Joel);
-    }
+    public Task ResetZone() => ViewerZoneArrange.SetAsync(Api, TestUser.Joel, "UTC");
 
     // An item with one video that Priya deleted from YouTube. The row keeps what a published video had, so the read has something to leave out.
     private async Task<Arranged> ArrangeAsync()
@@ -57,9 +47,6 @@ public class DeletedVideoReadTests : McpFixture
         return JsonDocument.Parse(body).RootElement.EnumerateArray().Single(a => a.GetProperty("name").GetString() == Name).GetProperty("youTube").Clone();
     }
 
-    private static string LabelIn(string zone)
-        => $"{DisplayDate.DayAt(DeletedAt, TimeProvider.System.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(zone))} by Priya Shah";
-
     [Test]
     public async Task Attachments_WhenTheVideoWasDeleted_ShouldSayWhenAndByWhom()
     {
@@ -68,7 +55,7 @@ public class DeletedVideoReadTests : McpFixture
         var youTube = await ApiYouTubeAsync(arranged);
 
         youTube.GetProperty("state").GetString().ShouldBe("deleted");
-        youTube.GetProperty("deletedLabel").GetString().ShouldBe(LabelIn("UTC"));
+        youTube.GetProperty("deletedLabel").GetString().ShouldBe("10 Mar 2025 at 20:00 by Priya Shah");
         youTube.GetProperty("url").ValueKind.ShouldBe(JsonValueKind.Null);
         youTube.GetProperty("privacy").ValueKind.ShouldBe(JsonValueKind.Null);
         youTube.GetProperty("failure").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -79,12 +66,11 @@ public class DeletedVideoReadTests : McpFixture
     public async Task Attachments_WhenTheViewerIsInAnotherZone_ShouldUseTheirDay()
     {
         var arranged = await ArrangeAsync();
-        await SetViewerZoneAsync("Asia/Bangkok");
+        await ViewerZoneArrange.SetAsync(Api, TestUser.Joel, "Asia/Bangkok");
 
         var youTube = await ApiYouTubeAsync(arranged);
 
-        LabelIn("Asia/Bangkok").ShouldNotBe(LabelIn("UTC"));
-        youTube.GetProperty("deletedLabel").GetString().ShouldBe(LabelIn("Asia/Bangkok"));
+        youTube.GetProperty("deletedLabel").GetString().ShouldBe("11 Mar 2025 at 03:00 by Priya Shah");
     }
 
     [Test]
@@ -97,7 +83,7 @@ public class DeletedVideoReadTests : McpFixture
         reply.IsToolError().ShouldBeFalse(reply.Body);
         var youTube = reply.Structured().GetProperty("attachments").EnumerateArray().Single(a => a.GetProperty("name").GetString() == Name).GetProperty("youtube");
         youTube.GetProperty("state").GetString().ShouldBe("deleted");
-        youTube.GetProperty("deleted").GetString().ShouldBe(LabelIn("UTC"));
+        youTube.GetProperty("deleted").GetString().ShouldBe("10 Mar 2025 at 20:00 by Priya Shah");
         // get_work_item leaves out what is null, so a deleted video has these two fields and no others.
         youTube.EnumerateObject().Select(p => p.Name).ShouldBe(["state", "deleted"], ignoreOrder: true);
     }

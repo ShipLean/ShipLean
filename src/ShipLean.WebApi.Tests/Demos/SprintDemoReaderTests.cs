@@ -6,7 +6,6 @@ using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using ShipLean.Application.Features.Demos.Runs;
-using ShipLean.Application.Identity;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
@@ -16,6 +15,7 @@ using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.TestSupport.Identity;
 using ShipLean.WebApi.Tests.AgentDispatch;
 using ShipLean.WebApi.Tests.Videos;
 
@@ -56,13 +56,6 @@ public class SprintDemoReaderTests : ApiFixture
         var itemId = await scope.ServiceProvider.GetRequiredService<IDemoRunStarter>().GetOrCreateItemAsync(project.Project.Id, sprintId, "Sprint 23", CancellationToken.None);
         var key = await database.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE id = @itemId", new { itemId });
         return new Arranged(project, sprintId, itemId, key ?? string.Empty);
-    }
-
-    // The app keeps a user's zone for a minute, so a change made in SQL is forgotten there too.
-    private async Task SetViewerZoneAsync(NpgsqlConnection database, string? zone)
-    {
-        await database.ExecuteAsync("UPDATE app_user SET time_zone = @zone WHERE id = @id", new { zone, id = SeedIds.Users.Joel });
-        Host.Services.GetRequiredService<UserSessions>().Forget(SeedIds.Users.Joel);
     }
 
     private async Task<SprintDemoDto> GetAsync(Guid sprintId)
@@ -349,7 +342,7 @@ public class SprintDemoReaderTests : ApiFixture
             database, project, state: "deleted", youTubeVideoId: "abc123XYZ_-",
             deletion: new PublishedVideoRows.Deletion(SeedIds.Users.Priya, null, deletedAt));
         await database.ExecuteAsync("UPDATE sprint SET demo_youtube_failure = 'An old failure.' WHERE id = @sprintId", new { sprintId });
-        await SetViewerZoneAsync(database, "Asia/Bangkok");
+        await ViewerZoneArrange.SetAsync(Api, TestUser.Joel, "Asia/Bangkok");
         SprintDemoDto dto;
         try
         {
@@ -358,12 +351,11 @@ public class SprintDemoReaderTests : ApiFixture
         finally
         {
             // The other tests of this class read their labels in UTC.
-            await SetViewerZoneAsync(database, null);
+            await ViewerZoneArrange.SetAsync(Api, TestUser.Joel, "UTC");
         }
 
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Bangkok");
         dto.YouTube.State.ShouldBe(YouTubeDemoState.Deleted);
-        dto.YouTube.DeletedLabel.ShouldBe($"{DisplayDate.DayAt(deletedAt, TimeProvider.System.GetUtcNow(), zone)} by Priya Shah");
+        dto.YouTube.DeletedLabel.ShouldBe("11 Mar 2025 at 03:00 by Priya Shah");
         dto.YouTube.WatchUrl.ShouldBeNull();
         dto.YouTube.EmbedUrl.ShouldBeNull();
         dto.YouTube.Privacy.ShouldBeNull();
