@@ -396,7 +396,7 @@ public class ProfileApiTests : ApiFixture
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var returned = await ProfileWire.ReadMeAsync(response);
         var me = await ProfileWire.GetMeAsync(Api, owner);
-        me.ShouldBe(returned);
+        me.ShouldBeEquivalentTo(returned);
         me.Name.ShouldBe("Ada Lovelace");
         me.Initials.ShouldBe("AL");
         me.AvatarColour.ShouldBe("#7b4fc9");
@@ -465,7 +465,7 @@ public class ProfileApiTests : ApiFixture
         using var response = await Api.ActingAs(owner).PutJsonAsync("/api/me/profile", new UpdateProfileRequest("Ada Lovelace", "#7b4fc9"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await ProfileWire.GetMeAsync(Api, other)).ShouldBe(before);
+        (await ProfileWire.GetMeAsync(Api, other)).ShouldBeEquivalentTo(before);
     }
 
     [Test]
