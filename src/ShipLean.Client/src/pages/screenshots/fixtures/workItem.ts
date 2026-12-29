@@ -1,7 +1,9 @@
+import type { AgentPanelDto } from '@shiplean/core/api/agentSessions';
 import type { CommentDto } from '@shiplean/core/api/comments';
 import type { StateDto } from '@shiplean/core/api/projects';
 import type { LinkDto, WorkItemDto } from '@shiplean/core/api/workItems';
-import { story } from '../../../features/workItem/ct/fixtures';
+import { activity, endedSession } from '../../../features/agentPanel/ct/fixtures';
+import { stateLock, story } from '../../../features/workItem/ct/fixtures';
 import { attachment, change, revision } from '../../../features/workItem/ct/stubSide';
 import { PEOPLE, SHELL_SPRINTS } from '../shellStub';
 
@@ -227,3 +229,61 @@ export const revisions = [
   }),
   revision(2, PEOPLE.ana, [change('priority', 3, 2)], { changedAtLabel: 'Mon 12 Oct, 16:15' }),
 ];
+
+// ---- The locked item page (the lock-item mock-up of the automation state lock) ----
+
+export const lockedStory: WorkItemDto = { ...savedCardStory, stateLock };
+
+export const lockedStoryStates: StateDto[] = [
+  stateRow('s-new', 'story', 'New', 1),
+  stateRow('s-active', 'story', 'Active', 2),
+  { ...stateRow('s-review', 'story', 'Review', 3), category: 'resolved' },
+  stateRow('s-closed', 'story', 'Closed', 4),
+];
+
+const earlier = (id: string, endedLabel: string, ok: boolean, text: string) =>
+  endedSession(id, {
+    connectionName: 'Claude',
+    startedLabel: endedLabel,
+    endedLabel,
+    automationResult: { ok, text },
+  });
+
+// The sentences are the server's (AutomationTexts).
+export const lockedPanel: AgentPanelDto = {
+  visible: true,
+  availability: {
+    canStart: false,
+    reason: 'liveSession',
+    message: 'An agent session is already running on this item.',
+    warning: null,
+  },
+  sessions: [
+    endedSession(stateLock.sessionId!, {
+      connectionName: 'Claude',
+      state: 'working',
+      live: true,
+      stateLocked: true,
+      startedLabel: '14:02',
+      lastActivityLabel: '14:06',
+      endedLabel: null,
+      activities: [
+        activity('a1', 'thought', 'Reading the story and its tasks', { createdLabel: '14:02' }),
+        activity('a2', 'thought', 'Running the checkout tests', { createdLabel: '14:06' }),
+      ],
+    }),
+    earlier('s3', 'Mon 11:20', true, 'Next state: Review. Moved from Active to Review.'),
+    earlier(
+      's2',
+      'Fri 16:05',
+      false,
+      'The agent asked for “Reviewed”, which is not a state of this User Story. The item stayed in Active.',
+    ),
+    earlier(
+      's1',
+      'Thu 09:41',
+      false,
+      'Next state: Review. Moved from Active to Review. No automation started: 3 had run in a row without a person.',
+    ),
+  ],
+};

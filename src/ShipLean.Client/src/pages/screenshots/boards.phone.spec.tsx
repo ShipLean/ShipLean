@@ -11,6 +11,7 @@ import {
   epicsBoard,
   featuresBoardByEpic,
   featuresBoardSwimlanes,
+  lockedStoriesBoard,
 } from './fixtures/boards';
 import { boardWithExpediteInReady } from './fixtures/boardDetails';
 import { holdCardOver } from './fixtures/holdCardOver';
@@ -78,6 +79,26 @@ phonePageShots([
       await stubBoard(page, storiesBoard());
     },
     ready: (page) => expect(page.getByTestId(boardTestIds.card).first()).toBeVisible(),
+  },
+  // The actions sheet of a locked card: the moves are off and say why.
+  {
+    name: 'lock-phoneboard',
+    route: '/p/SHIP/boards/stories',
+    shell: true,
+    arrange: async (page) => {
+      await stubShell(page);
+      await stubBoard(page, lockedStoriesBoard());
+    },
+    ready: (page) => expect(page.getByTestId(boardTestIds.card).first()).toBeVisible(),
+    act: async (page) => {
+      await page
+        .getByTestId(touchTestIds.pagerChip)
+        .and(page.locator('[data-page-id="col-prog"]'))
+        .tap();
+      await expect(card(page, 'SHIP-141')).toBeInViewport({ ratio: 1 });
+      await card(page, 'SHIP-141').getByTestId(touchTestIds.moreButton).tap();
+      await expect(page.getByTestId(touchTestIds.sheet)).toBeVisible();
+    },
   },
   {
     name: 'board-ready',
