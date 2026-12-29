@@ -79,10 +79,10 @@ public class GuideRulesTests
     {
         var step2 = Between(Part(PlanGuidePart.Guide), "## Step 2", "## Step 3");
 
-        step2.ShouldContain("|---|---|\n| Starting context (system prompt, tools, skills, instruction files, memory) | measure it, or use the median starting context of the project's last plan |");
-        step2.ShouldContain("The estimate includes the starting context.");
-        step2.ShouldContain("A task's `context_k` is its estimate. In a token project the tasks add up to the Story and the Feature.");
-        step2.ShouldContain("`capture_plan` warns when a task's budget is below what finished tasks of the same role in this project used; raise it or split the task.");
+        step2.ShouldContain("|---|---|\n| Starting context ");
+        step2.ShouldContain("`median_start_k`");
+        step2.ShouldContain("(`context_k`) includes the starting context");
+        step2.ShouldContain("the warning doesn't block");
         step2.ShouldContain("about 60k tokens of work, not counting the starting context");
     }
 
@@ -91,7 +91,8 @@ public class GuideRulesTests
     {
         var step4 = Between(Part(PlanGuidePart.Guide), "## Step 4", "## Step 5");
 
-        step4.ShouldContain("In a project that estimates in points, after applying the plan, give every Story");
+        step4.ShouldContain("`estimate_unit`");
+        step4.ShouldContain("In a points project, after applying the plan, give every Story");
         step4.ShouldContain("In a token project, set no estimate on a Story or Feature: it would replace the sum of its tasks.");
     }
 
@@ -102,7 +103,8 @@ public class GuideRulesTests
         step9 = step9[step9.IndexOf("## Step 9", StringComparison.Ordinal)..];
 
         step9.ShouldContain("Fill in its Token estimates section.");
-        step9.ShouldContain("Log an `improve` point when the median task used over 1.5 times its estimate, or any agent compacted.");
+        // Before the step that decides what to do with the points, or the point is never decided.
+        Between(step9, "\n4. ", "\n5. ").ShouldContain("Log an `improve` point when `plan_status` shows `median_actual_over_estimate` over 1.5 or `tasks_compacted` over 0.");
     }
 
     [Test]
@@ -119,7 +121,11 @@ public class GuideRulesTests
     {
         var report = Part(PlanGuidePart.Report);
 
-        report.ShouldContain("- `context_used_k`: the largest your context got, in thousands of tokens. Measure it, don't guess: if your tool keeps a transcript with token usage, take the largest input + cached input + output of any one model call. If you can't measure it, send your best guess and set `context_measured` to false.\n");
+        // The tool stores a number as a guess unless it is told otherwise, and only measured ones count.
+        var used = Between(report, "- `context_used_k`", "- `context_start_k`");
+        used.ShouldContain("cached input counted once");
+        used.ShouldContain("set `context_measured` to true");
+        used.ShouldContain("send your best guess and leave `context_measured` out");
         report.ShouldContain("- `context_start_k`: your context at the first model call, measured the same way. Leave out if you can't measure it.\n");
         report.ShouldContain("- `compactions`: how many times your context was compacted, 0 if none. Leave out if you don't know.\n");
     }
@@ -128,7 +134,7 @@ public class GuideRulesTests
     public void Brief_WhenReporting_ShouldAskForTheMeasuredNumber()
     {
         Between(Part(PlanGuidePart.Brief), "## Before reporting", "When you stop work")
-            .ShouldContain("Measure your context. Report the measured number, not a guess.");
+            .ShouldContain("Measure your context, as `context_used_k`");
     }
 
     [Test]
@@ -140,7 +146,7 @@ public class GuideRulesTests
             .ShouldBeLessThan(Part(PlanGuidePart.Retro).IndexOf("## Token estimates", StringComparison.Ordinal));
         section.ShouldContain("`plan_status`");
         section.ShouldContain("| Task | Estimate | Actual | Actual ÷ estimate | Starting context | Compactions | Measured? |");
-        section.ShouldContain("Never fill in a number you don't have.");
+        section.ShouldContain("write \"guess\" or \"unknown\"");
         foreach (var point in new[] { "Overall", "Why the estimates were off", "Starting context", "Change for next time" })
         {
             section.ShouldContain($"- **{point}:**");

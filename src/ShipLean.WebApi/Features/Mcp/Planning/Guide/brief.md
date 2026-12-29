@@ -34,7 +34,7 @@ If the common brief says the costly CI variant applies, never pull from or push 
 ## Before reporting
 
 - Your commits sit on top of the shared branch.
-- Measure your context. Report the measured number, not a guess.
+- Measure your context, as `context_used_k` in the report part says.
 - Diff the configuration files (compiler, linter, test runner, CI, project files) against the shared branch and list every change in the report.
 - Every red test is yours or traced to a named owner.
 

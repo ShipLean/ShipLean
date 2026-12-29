@@ -8,13 +8,13 @@ With <items>, this would need about <n>k tokens across <n> agents instead of <n>
 
 ## Token estimates
 
-This table comes from `plan_status`.
+The table and the Overall numbers come from `plan_status` (`estimates` has the totals).
 
 | Task | Estimate | Actual | Actual ÷ estimate | Starting context | Compactions | Measured? |
 |---|---|---|---|---|---|---|
 | | | | | | | |
 
-Actual is the largest the agent's context got. If a task has no measured number, read it from the agent's transcript now if you can. If you can't, write "guess" or "unknown". Never fill in a number you don't have.
+Actual is the largest the agent's context got. If a task has no measured number, read it from the agent's transcript now if you can. If you can't, write "guess" or "unknown".
 
 - **Overall:** <Median actual ÷ estimate, tasks over estimate, tasks over 100k, compactions, and how many tasks have a measured number.>
 - **Why the estimates were off:** <For each task over 1.5 times its estimate or compacted, the cause and the evidence: starting context left out, more reads than listed, repeated test output, fix rounds, rebases, or a task that should have been split.>
@@ -23,10 +23,10 @@ Actual is the largest the agent's context got. If a task has no measured number,
 
 ## Timeline
 
-| Task | Wave | Model role | Started | Finished | Context used | Test runs | Review rounds | Notes |
-|---|---|---|---|---|---|---|---|---|
-| Setup (orchestrator) | | | | | | | | |
-| Agent 0 | 0 | | | | | | | |
+| Task | Wave | Model role | Started | Finished | Test runs | Review rounds | Notes |
+|---|---|---|---|---|---|---|---|
+| Setup (orchestrator) | | | | | | | |
+| Agent 0 | 0 | | | | | | |
 
 ## Constraint breaks
 
