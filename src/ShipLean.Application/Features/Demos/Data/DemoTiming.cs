@@ -7,13 +7,11 @@ namespace ShipLean.Application.Features.Demos.Data;
 
 // SHIP-2330: how long a Feature's plan took, taken from its timeline rather than worked out again. Waves come from the plan's
 // stories (key and wave label, in key order): tagged waves in wave order, then each untagged story as a wave of its own. A wave's
-// times are its stories' brackets on the timeline. Waits are the timeline's labelled edges (12 h or more), Blocked the Blocked
-// periods of task bars. Every list is capped; Cut says whether a cap dropped anything.
+// times are its stories' brackets on the timeline. Every list is capped; Cut says whether a cap dropped anything.
 internal static class DemoTiming
 {
     internal const int MaxWaves = SprintDemoDataReader.MaxStoriesPerFeature;
     internal const int MaxStoryKeysPerWave = SprintDemoDataReader.MaxStoriesPerFeature;
-    internal const int MaxLongest = 3;
     internal const string StillOpen = "still open";
 
     public static (SprintDemoTiming Timing, bool Cut) Build(FeatureTimelineViewDto timeline, IReadOnlyList<(string Key, WaveLabel? Wave)> planStories)
@@ -28,28 +26,8 @@ internal static class DemoTiming
         var cut = groups.Count > MaxWaves || groups.Any(group => group.Keys.Count > MaxStoryKeysPerWave);
         var waves = groups.Take(MaxWaves).Select(group => Wave(group.Label, group.Keys, stories)).ToList();
 
-        var titles = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (key, title) in timeline.Stories.Select(story => (story.Key, story.Title)).Concat(timeline.Bars.Select(bar => (bar.Key, bar.Title))))
-        {
-            titles.TryAdd(key, title);
-        }
-        var waits = timeline.Edges
-            .Where(edge => edge is { WaitHours: >= 12, WaitLabel: not null })
-            .OrderByDescending(edge => edge.WaitHours).ThenBy(edge => edge.From, StringComparer.Ordinal).ThenBy(edge => edge.To, StringComparer.Ordinal)
-            .Take(MaxLongest)
-            .Select(edge => new SprintDemoWait(
-                edge.From, titles.GetValueOrDefault(edge.From, string.Empty), edge.To, titles.GetValueOrDefault(edge.To, string.Empty),
-                edge.Kind == TimelineEdgeKind.Blocked ? "blocked" : "depends", edge.WaitHours!.Value, edge.WaitLabel!, edge.OnCriticalPath))
-            .ToList();
-        var blocked = timeline.Bars
-            .SelectMany(bar => bar.History.Where(period => period.State == TimelinePeriodState.Blocked && period.Hours is > 0)
-                .Select(period => new SprintDemoBlocked(bar.Key, bar.Title, period.Hours!.Value, period.DurationLabel ?? DisplayDate.Duration(period.Hours.Value))))
-            .OrderByDescending(period => period.Hours).ThenBy(period => period.TaskKey, StringComparer.Ordinal)
-            .Take(MaxLongest)
-            .ToList();
-
         var execution = new SprintDemoExecution(timeline.Execution.Start, timeline.Execution.End, timeline.Execution.CalendarDays, timeline.Execution.Split);
-        return (new SprintDemoTiming(execution, waves, waits, blocked, timeline.Links.Ui), cut);
+        return (new SprintDemoTiming(execution, waves, timeline.Links.Ui), cut);
     }
 
     private static SprintDemoWave Wave(string? label, List<string> keys, Dictionary<string, TimelineStoryDto> stories)
