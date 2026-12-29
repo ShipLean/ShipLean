@@ -11,6 +11,9 @@ public sealed record BreakDownChild
     [JsonPropertyName("points"), Description("Story points, if known.")]
     public decimal? Points { get; init; }
 
+    [JsonPropertyName("estimate"), Description(EstimateArgument.Description)]
+    public string? Estimate { get; init; }
+
     [JsonPropertyName("description"), Description("The child's description, as Markdown.")]
     public string? Description { get; init; }
 

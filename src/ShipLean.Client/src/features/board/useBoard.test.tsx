@@ -15,8 +15,9 @@ const reads = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@shiplean/core/api/client', async (original) => ({
   ...(await original<typeof import('@shiplean/core/api/client')>()),
   api: {
-    get: vi.fn(async () => {
-      reads.count += 1;
+    // Only the board's reads: a changed project reads the project itself again too.
+    get: vi.fn(async (path: string) => {
+      if (!path.includes('/by-key/')) reads.count += 1;
       return { boardId: 'board-1' };
     }),
   },

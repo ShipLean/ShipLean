@@ -10,7 +10,8 @@ import {
 import { Sheet } from '../../../touch/Sheet';
 import { useSprintDates } from '../planning/useSprintDates';
 import { backlogTestIds as ids } from '../testIds';
-import { sprintSum } from './sprintSum';
+import { isUnestimated } from './setPlans';
+import { movedText, sprintSum } from './sprintSum';
 
 /** A sprint the selection can move into, with the section whose points it adds to. */
 export interface MoveTarget {
@@ -39,7 +40,7 @@ const rowClass = `${actionSheetRowClass} gap-3 text-ink`;
 /**
  * The bar's Sprint sheet (SHIP-716 D3): "Move n items to", the selection's keys and points, every sprint that is not
  * past with its dates, its points once the selection joins it and a capacity bar, then the Backlog. Over the limit it
- * warns and never blocks.
+ * warns and never blocks. In a token project it says what is being moved, "3 items · 180k", and no capacity.
  */
 export function BulkSprintSheet({
   targets,
@@ -61,9 +62,12 @@ export function BulkSprintSheet({
   onClose: () => void;
 }) {
   const dates = useSprintDates(projectId);
-  const unestimated = selected.filter((row) => row.points === null);
+  const unestimated = selected.filter(isUnestimated);
+  const inTokens = selected.some((row) => row.tokens != null);
   const points = selected.reduce((sum, row) => sum + (row.points ?? 0), 0);
-  const subtitle = `${selected.length > 3 ? `${selected.length} items` : selected.map((row) => row.key).join(', ')} · ${points} pts`;
+  const subtitle = inTokens
+    ? movedText(selected)
+    : `${selected.length > 3 ? `${selected.length} items` : selected.map((row) => row.key).join(', ')} · ${points} pts`;
   return (
     <Sheet
       open
@@ -91,7 +95,7 @@ export function BulkSprintSheet({
               face={{
                 label: target.sprint.name,
                 hint: hint(target.sprint.status === 'current' ? 'Current' : null, label),
-                detail: (
+                detail: inTokens ? undefined : (
                   <span className="grid justify-items-end gap-1">
                     <span
                       data-testid={ids.bulkSum}

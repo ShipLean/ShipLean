@@ -10,4 +10,5 @@ public sealed record CapturePreview(
     [property: JsonPropertyName("applied")] bool Applied,
     [property: JsonPropertyName("items")] IReadOnlyList<PreviewItem> Items,
     [property: JsonPropertyName("plan")] string Plan,
-    [property: JsonPropertyName("expires_in_minutes")] int ExpiresInMinutes) : McpResult(Project, OpenUrl);
+    [property: JsonPropertyName("expires_in_minutes")] int ExpiresInMinutes,
+    [property: JsonPropertyName("notices")] IReadOnlyList<string> Notices) : McpResult(Project, OpenUrl);
