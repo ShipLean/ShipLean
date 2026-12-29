@@ -7,6 +7,7 @@ using Npgsql;
 using ShipLean.Application.Integrations;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Demos;
+using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
@@ -383,6 +384,42 @@ public class SetVideoVisibilityToolTests : McpFixture
 
         (error.Code, error.Field).ShouldBe(("validation", "plan"));
         _client.Inner.VisibilityOf(videoId).ShouldBe(YouTubeVisibility.Unlisted);
+    }
+
+    [Test]
+    public async Task SetVisibility_WhenTheDemoWasRemadeSinceThePreview_ShouldRefuseThePlanAndNotCallYouTube()
+    {
+        var arranged = await ArrangeAsync();
+        var (old, remade) = (await UploadAsync(), await UploadAsync());
+        await using var database = await OpenDatabaseAsync();
+        var (sprintId, _, _) = await PublishedVideoRows.InsertSprintDemoAsync(database, arranged.ProjectId, arranged.ItemId, youTubeVideoId: old);
+        var plan = (await PreviewAsync(arranged, "public")).GetProperty("plan").GetString();
+        // The old video is deleted too, so the new one is the only one the apply can pick without being told which.
+        await PublishedVideoRows.InsertReplacedDemoAsync(
+            database, sprintId, arranged.ItemId, old, "deleted", deletion: new PublishedVideoRows.Deletion(SeedIds.Users.Joel, null, Connected.AddDays(1)));
+        await database.ExecuteAsync("UPDATE sprint SET demo_youtube_video_id = @remade WHERE id = @sprintId", new { remade, sprintId });
+
+        var error = Error(await CallAsync(arranged, "public", plan: plan));
+
+        (error.Code, error.Field).ShouldBe(("validation", "plan"));
+        _client.Inner.VisibilityOf(remade).ShouldBe(YouTubeVisibility.Unlisted);
+        Changes.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task SetVisibility_WhenItFailsUnexpectedly_ShouldTrackAnInternalError()
+    {
+        var arranged = await ArrangeAsync();
+        var videoId = await ArrangeItemVideoAsync(arranged.ItemId);
+        // Not a YouTube failure or an ApiException, as a database error while recording the change would not be.
+        _client.SetPrivacyThrows = new InvalidOperationException("Broken.");
+
+        var reply = await ApplyAsync(arranged, "private", videoId);
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        var tracked = Changes.ShouldHaveSingleItem();
+        tracked.Outcome.ShouldBe(UsageOutcome.Error);
+        tracked.ErrorCode.ShouldBe(ApiErrorCodes.Internal);
     }
 
     [TestCase("item", "itemVideo", false)]

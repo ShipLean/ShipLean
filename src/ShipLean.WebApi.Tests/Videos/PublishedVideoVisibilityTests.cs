@@ -123,6 +123,45 @@ public class PublishedVideoVisibilityTests : ApiFixture
     }
 
     [Test]
+    public async Task Set_WhenTheDemoIsDeletedDuringTheYouTubeCall_ShouldBeConflictAndKeepTheRecord()
+    {
+        var arranged = await ArrangeAsync();
+        var videoId = await UploadAsync();
+        await using var database = await OpenDatabaseAsync();
+        await PublishedVideoRows.InsertSprintDemoAsync(database, arranged.ProjectId, arranged.ItemId, youTubeVideoId: videoId);
+        var picked = await PickAsync(arranged.ItemId, videoId);
+        _wrapped = new InterruptedClient(_client, () => database.ExecuteAsync(
+            "UPDATE sprint SET demo_youtube_state = 'deleted', demo_youtube_deleted_at = now(), demo_youtube_deleted_by = @user WHERE demo_youtube_video_id = @videoId",
+            new { videoId, user = SeedIds.Users.Joel }));
+
+        var refused = await Should.ThrowAsync<ApiException>(async () => await SetAsync(picked, new RecordingProjectEvents()));
+
+        refused.Code.ShouldBe("conflict");
+        (await PrivacyAsync("SELECT demo_youtube_state || ' ' || demo_youtube_privacy FROM sprint WHERE demo_youtube_video_id = @videoId", videoId))
+            .ShouldBe("deleted unlisted");
+    }
+
+    [Test]
+    public async Task Set_WhenTheReplacedDemoIsDeletedDuringTheYouTubeCall_ShouldBeConflictAndKeepTheRecord()
+    {
+        var arranged = await ArrangeAsync();
+        var videoId = await UploadAsync();
+        await using var database = await OpenDatabaseAsync();
+        var (sprintId, _, _) = await PublishedVideoRows.InsertSprintDemoAsync(database, arranged.ProjectId, arranged.ItemId, youTubeVideoId: await UploadAsync());
+        await PublishedVideoRows.InsertReplacedDemoAsync(database, sprintId, arranged.ItemId, videoId);
+        var picked = await PickAsync(arranged.ItemId, videoId);
+        _wrapped = new InterruptedClient(_client, () => database.ExecuteAsync(
+            "UPDATE sprint_demo_replaced_video SET youtube_state = 'deleted', youtube_deleted_at = now(), youtube_deleted_by = @user WHERE youtube_video_id = @videoId",
+            new { videoId, user = SeedIds.Users.Joel }));
+
+        var refused = await Should.ThrowAsync<ApiException>(async () => await SetAsync(picked, new RecordingProjectEvents()));
+
+        refused.Code.ShouldBe("conflict");
+        (await PrivacyAsync("SELECT youtube_state || ' ' || youtube_privacy FROM sprint_demo_replaced_video WHERE youtube_video_id = @videoId", videoId))
+            .ShouldBe("deleted unlisted");
+    }
+
+    [Test]
     public async Task Set_ShouldTellOpenPages()
     {
         var arranged = await ArrangeAsync();
@@ -155,7 +194,7 @@ public class PublishedVideoVisibilityTests : ApiFixture
         await PublishedVideoRows.InsertItemVideoAsync(database, arranged.ItemId, youTubeVideoId: videoId);
         var picked = await PickAsync(arranged.ItemId, videoId);
         using var caller = new CancellationTokenSource();
-        _wrapped = new HangUpClient(_client, caller);
+        _wrapped = new InterruptedClient(_client, caller.CancelAsync);
 
         await SetAsync(picked, new RecordingProjectEvents(), caller.Token);
 
@@ -163,12 +202,12 @@ public class PublishedVideoVisibilityTests : ApiFixture
         (await PrivacyAsync("SELECT youtube_privacy FROM item_video WHERE youtube_video_id = @videoId", videoId)).ShouldBe("private");
     }
 
-    // The fake, with a caller who hangs up as the visibility change arrives; a call that was given the caller's token then stops, as an HTTP call would.
-    private sealed class HangUpClient(FakeYouTubeClient inner, CancellationTokenSource caller) : IYouTubeClient
+    // The fake, with something happening as the visibility change arrives. A call given a token that is then cancelled stops, as an HTTP call would.
+    private sealed class InterruptedClient(FakeYouTubeClient inner, Func<Task> meanwhile) : IYouTubeClient
     {
         public async Task<YouTubeVisibility> SetPrivacyAsync(string accessToken, string videoId, YouTubeVisibility visibility, CancellationToken cancellationToken)
         {
-            await caller.CancelAsync();
+            await meanwhile();
             cancellationToken.ThrowIfCancellationRequested();
             return await inner.SetPrivacyAsync(accessToken, videoId, visibility, cancellationToken);
         }

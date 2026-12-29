@@ -111,7 +111,7 @@ internal sealed class SetVideoVisibilityTool(
             : $"{Private} A private demo no longer plays from YouTube on the Demo tab.";
     }
 
-    // One youtube_visibility_changed per call that reached YouTube, ok or error.
+    // One youtube_visibility_changed per applied call that set out to reach YouTube, ok or error.
     private async Task<YouTubeVisibility> ApplyAsync(PublishedVideo video, YouTubeVisibility visibility, long started, CancellationToken cancellationToken)
     {
         var properties = new Dictionary<string, object>(StringComparer.Ordinal)
@@ -123,11 +123,12 @@ internal sealed class SetVideoVisibilityTool(
         {
             given = await visibilities.SetAsync(video, visibility, cancellationToken);
         }
-        catch (ApiException failure)
+        catch (Exception failure) when (failure is not OperationCanceledException)
         {
             events.Track(new UsageEvent(
                 UsageEventNames.ItemVideoYouTubeVisibilityChanged, UsageSurface.Mcp, UsageActor.ForUser(currentUser.Id), video.ProjectId, 1, UsageOutcome.Error,
-                failure.Code, (long)time.GetElapsedTime(started).TotalMilliseconds, Source, time.GetUtcNow(), properties));
+                failure is ApiException api ? api.Code : ApiErrorCodes.Internal, (long)time.GetElapsedTime(started).TotalMilliseconds, Source,
+                time.GetUtcNow(), properties));
             throw;
         }
 
