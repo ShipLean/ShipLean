@@ -186,6 +186,8 @@ for (const width of [390, 320]) {
 
     const group = groupOf(page, 'SHIP-2943');
     await expect(group.getByTestId(ids.title)).toHaveText(LONG_GROUP);
+    // Read out as two things, not SHIP-2943Sticky.
+    await expect(group).toContainText(`SHIP-2943 ${LONG_GROUP}`);
     // A word on one line has one box.
     const broken = await group.getByTestId(ids.title).evaluate((title) => {
       const text = title.firstChild!;
