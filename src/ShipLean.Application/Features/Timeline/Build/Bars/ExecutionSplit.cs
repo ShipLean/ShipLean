@@ -1,3 +1,5 @@
+using ShipLean.Application.Features.Timeline.Facts;
+using ShipLean.Contracts.Delays;
 using ShipLean.Contracts.Views.Timeline;
 using ShipLean.Core;
 
@@ -8,17 +10,22 @@ internal static class ExecutionSplit
 {
     // Work is when a started task was open; a commit of a task with no recorded start is a span of no length. MoreToStart: an open
     // story still has a task nobody started, so time after the last work is a pause, not a Feature left open.
-    public static TimelineSplitDto Of(
-        IEnumerable<(DateTimeOffset Start, DateTimeOffset End)> work, IReadOnlyList<DateTimeOffset> merges, DateTimeOffset start, DateTimeOffset stop, bool moreToStart)
+    // Building is unrounded; the gaps are the two kinds of waiting, in time order.
+    public static (TimelineSplitDto Split, TimeSpan Building, IReadOnlyList<ExecutionGap> Gaps) Of(
+        IEnumerable<(DateTimeOffset Start, DateTimeOffset End, string Task)> work, IReadOnlyList<TimelineMergeFact> merges,
+        DateTimeOffset start, DateTimeOffset stop, bool moreToStart)
     {
+        var gaps = new List<ExecutionGap>();
+        string? before = null;
         var (building, merging, between, leftOpen) = (TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero);
         var at = start;
         foreach (var span in work.Where(span => span.Start < stop).OrderBy(span => span.Start))
         {
             if (span.Start > at)
             {
-                between += AfterMerge(at, span.Start);
+                between += Pause(span.Start, AfterMerge(at, span.Start, span.Task), span.Task);
                 at = span.Start;
+                before = span.Task;
             }
 
             var end = span.End < stop ? span.End : stop;
@@ -26,15 +33,16 @@ internal static class ExecutionSplit
             {
                 building += end - at;
                 at = end;
+                before = span.Task;
             }
         }
 
         if (stop > at)
         {
-            var rest = AfterMerge(at, stop);
+            var rest = AfterMerge(at, stop, null);
             if (moreToStart)
             {
-                between += rest;
+                between += Pause(stop, rest, null);
             }
             else
             {
@@ -42,14 +50,32 @@ internal static class ExecutionSplit
             }
         }
 
-        return new TimelineSplitDto(Span(building), Span(merging), Span(between), Span(leftOpen));
+        var split = new TimelineSplitDto(Span(building), Span(merging), Span(between), Span(leftOpen));
+        return (split, building, gaps);
 
         // Counts the gap up to its last merge as waiting for merge and returns what is left of it.
-        TimeSpan AfterMerge(DateTimeOffset from, DateTimeOffset to)
+        TimeSpan AfterMerge(DateTimeOffset from, DateTimeOffset to, string? after)
         {
-            var merged = merges.Where(merge => merge > from && merge <= to).Select(merge => (DateTimeOffset?)merge).Max() ?? from;
-            merging += merged - from;
-            return to - merged;
+            var merge = merges.Where(merge => merge.At > from && merge.At <= to).MaxBy(merge => merge.At);
+            if (merge is null)
+            {
+                return to - from;
+            }
+
+            gaps.Add(new ExecutionGap(FeatureDelayKind.WaitingForMerge, from, merge.At, merge, before, after));
+            merging += merge.At - from;
+            return to - merge.At;
+        }
+
+        // The end of a gap that nothing merged in: the last rest of it, up to to.
+        TimeSpan Pause(DateTimeOffset to, TimeSpan rest, string? after)
+        {
+            if (rest > TimeSpan.Zero)
+            {
+                gaps.Add(new ExecutionGap(FeatureDelayKind.BetweenTasks, to - rest, to, null, before, after));
+            }
+
+            return rest;
         }
     }
 

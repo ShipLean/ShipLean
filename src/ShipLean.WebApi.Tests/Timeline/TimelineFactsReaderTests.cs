@@ -343,7 +343,7 @@ public class TimelineFactsReaderTests : ApiFixture
         await PullRequestAsync(4, T0.AddHours(6), true, tree.Task);
         await PullRequestAsync(5, T0.AddHours(7), false, other.Task);
 
-        (await ReadAsync(tree.Feature)).Merges.ShouldBe([T0.AddHours(5), T0.AddHours(8)]);
+        (await ReadAsync(tree.Feature)).Merges.ShouldNotBeNull().Select(merge => merge.At).ShouldBe([T0.AddHours(5), T0.AddHours(8)]);
     }
 
     [Test]
