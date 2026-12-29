@@ -1,7 +1,9 @@
 using ShipLean.Application.Features.Backlog.Shared;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Views;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 
 namespace ShipLean.Application.Features.Backlog.Stories;
@@ -15,7 +17,8 @@ namespace ShipLean.Application.Features.Backlog.Stories;
 public static class BacklogTree
 {
     public static async Task<IReadOnlyList<BacklogRowDto>> BuildAsync(
-        IWorkTreeReads reads, Guid projectId, TreeStories source, CriteriaJson? filter, BacklogRows factory, CancellationToken cancellationToken)
+        IWorkTreeReads reads, ITokenEstimates estimates, Guid projectId, TreeStories source, Func<Task<IReadOnlyList<StackRowDto>>> allStories,
+        CriteriaJson? filter, BacklogRows factory, CancellationToken cancellationToken)
     {
         var stories = source.Visible;
         var epics = await reads.StackAsync(projectId, StackLevel.Epic, null, true, cancellationToken);
@@ -70,13 +73,39 @@ public static class BacklogTree
         }
 
         var orphans = stories.Where(s => !home.ContainsKey(s.Id)).ToList();
+        // The stories the No parent row counts: closed ones too, shown or not.
+        var counted = orphans.Count == 0 ? [] : source.WithClosed.Where(s => !home.ContainsKey(s.Id)).ToList();
         if (orphans.Count > 0)
         {
-            var counted = source.WithClosed.Where(s => !home.ContainsKey(s.Id)).ToList();
             rows.Add(BacklogRows.NoParent(OrphanRollups(counted), OrphanPoints(counted)));
             rows.AddRange(orphans.Select(story => factory.Item(story, 1, rank[story.Id])));
         }
-        return rows;
+
+        // One ask for every row and every story the No parent row adds up.
+        var shown = rows.Where(r => r.Kind != BacklogRowKind.NoParentGroup).Select(r => r.Id);
+        var tokens = await estimates.ForAsync(projectId, [.. shown.Concat(counted.Select(s => s.Id)).Distinct()], cancellationToken);
+        if (tokens is null)
+        {
+            return rows;
+        }
+        if (orphans.Count == 0)
+        {
+            return BacklogRows.InTokens(rows, tokens);
+        }
+
+        var under = tokens;
+        var noParent = counted.Select(s => s.Id).ToList();
+        if (filter is not null)
+        {
+            // The filter never changes a number (D13), so a filtered view asks once more, for every story with no live group.
+            var all = await allStories();
+            var homes = await LiveParentsAsync(reads, projectId, groups, all, cancellationToken);
+            noParent = all.Where(s => !homes.ContainsKey(s.Id)).Select(s => s.Id).ToList();
+            under = (await estimates.ForAsync(projectId, noParent, cancellationToken))!;
+        }
+        var items = noParent.Select(id => under[id]).ToList();
+        var withNoParent = new Dictionary<Guid, TokenEstimateDto>(tokens) { [Guid.Empty] = BacklogRows.NoParentTokens(items, TokenTotals.Total(items)) };
+        return BacklogRows.InTokens(rows, withNoParent);
     }
 
     // Story id -> the live group it sits under: its Parent when that is a live group, else the deepest live group above it (a Removed
