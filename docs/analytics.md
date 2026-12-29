@@ -280,6 +280,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `project_settings.mcp_update_called` | `update_project_settings` | (preview and apply; an applied change also self-emits its section's event with surface `mcp`: `project.settings_changed`, `issue_intake.settings_changed`, `project_demo.settings_changed` or `project_demo.brand_changed`) |
 | `project_youtube.mcp_check_called` | `check_youtube_channel` | (preview and apply; a check that ran also self-emits `project_youtube.changed` with surface `mcp`) |
 | `item_video.publish_called` | `publish_video` | (preview and apply) |
+| `item_video.visibility_called` | `set_video_visibility` | (preview and apply) |
 | `inspection_metrics.tool_read` | `inspection_metrics` |  |
 | `inspection_metrics.commit_times_backfilled` | `backfill_commit_times` (temporary) |  |
 | `changes.viewed` | `whats_changed_since` |  |
@@ -321,6 +322,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `sprint_demo.youtube_retried` |  | `SprintDemo.RetryYouTube` |
 | `item_video.youtube_retried` |  | `AttachmentYouTube.Retry` |
 | `item_video.youtube_sent` |  | system: ItemVideoYouTubePublisher, one per send, outcome `ok` when published and `error` when failed. Compare sends with `item_video.publish_called` and with `sprint_demo.created` over the same weeks. A published send carries `thumbnail` and `playlist` (true when the custom thumbnail, or the playlist, stuck): read the share of published sends per week with each, before and after SHIP-2485, and the `thumbnail` false share among videos that asked for one as YouTube's refusal rate |
+| `item_video.youtube_visibility_changed` |  | `set_video_visibility` (self-emitted, surface `mcp`): one per applied call that reached YouTube, outcome `ok` or `error`, with `video_kind` (`itemVideo` or `sprintDemo`; a replaced demo is `sprintDemo`). Compare changes per week with `item_video.youtube_sent` over the same weeks |
 | `project_demo.settings_changed` |  | `ProjectDemoSettings.Put` |
 | `issue_intake.settings_changed` |  | `IssueIntakeSettings.Put` |
 | `project_demo.brand_changed` |  | `DemoBrand.ReplaceLogo`, `DemoBrand.RemoveLogo`, `DemoBrand.PutTokens` |
