@@ -39,7 +39,7 @@ export function MappingStep({
         people={members.data.map((m) => m.user)}
         onChange={onChange}
       />
-      <FieldsSection mapping={mapping} onChange={onChange} />
+      <FieldsSection projectId={projectId} mapping={mapping} onChange={onChange} />
     </div>
   );
 }

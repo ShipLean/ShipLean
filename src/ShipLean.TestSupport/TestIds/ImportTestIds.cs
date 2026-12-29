@@ -68,6 +68,7 @@ public static class ImportTestIds
     public const string MappingFields = "import-mapping-fields";
     public const string MappingStoryPoints = "import-mapping-story-points";
     public const string MappingStoryPointsNote = "import-mapping-story-points-note";
+    public const string MappingTokensNote = "import-mapping-tokens-note";
     public const string MappingIncludeComponents = "import-mapping-include-components";
     public const string MappingIncludeComments = "import-mapping-include-comments";
     public const string MappingIncludeAttachments = "import-mapping-include-attachments";

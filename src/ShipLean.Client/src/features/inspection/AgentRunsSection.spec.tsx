@@ -37,7 +37,7 @@ test('Section_WithRuns_ShouldShowTotalsRowsAndFooter', async ({ mount, page }) =
   await expect(page.getByTestId(ids.agentRunsRow)).toHaveCount(2);
   await expect(page.getByTestId(ids.agentRunsTotalRuns)).toHaveText('2 runs');
   await expect(page.getByTestId(ids.agentRunsTotalTook)).toHaveText('1 m');
-  await expect(page.getByTestId(ids.agentRunsTotalTokens)).toHaveText('8.5k tokens');
+  await expect(page.getByTestId(ids.agentRunsTotalTokens)).toHaveText('8.47k tokens');
   await expect(page.getByTestId(ids.agentRunsTotalErrors)).toHaveText('4 errors');
   await expect(page.getByTestId(ids.agentRunsTotalWait)).toContainText('Waited 3 s');
   const first = page.getByTestId(ids.agentRunsRow).first();
