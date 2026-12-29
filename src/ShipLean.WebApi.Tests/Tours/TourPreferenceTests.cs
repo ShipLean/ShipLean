@@ -98,6 +98,7 @@ public class TourPreferenceTests : ApiFixture
         yield return Case("key -a", """{"-a":1}""");
         yield return Case("key a-", """{"a-":1}""");
         yield return Case("empty key", """{"":1}""");
+        yield return Case("key with a lone surrogate", """{"\ud800":1}""");
         yield return Case("key ending in a newline", """{"a\n":1}""");
         yield return Case("a key of 65 characters", $$"""{"{{new string('a', 65)}}":1}""");
         yield return Case("201 entries", Entries(201));

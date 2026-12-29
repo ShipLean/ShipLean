@@ -16,7 +16,20 @@ public static partial class TourSeenRules
             return false;
         }
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        return value.EnumerateObject().All(tour => ids.Count < MaxTours && ids.Add(tour.Name) && IsId(tour.Name) && IsVersion(tour.Value));
+        return value.EnumerateObject().All(tour => ids.Count < MaxTours && ReadId(tour) is { } id && ids.Add(id) && IsId(id) && IsVersion(tour.Value));
+    }
+
+    // A name escaping a lone surrogate (\ud800) parses as JSON but cannot be read as a string.
+    private static string? ReadId(JsonProperty tour)
+    {
+        try
+        {
+            return tour.Name;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private static bool IsId(string id) => id.Length <= MaxIdLength && KebabCase().IsMatch(id);
