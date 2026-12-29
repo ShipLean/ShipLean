@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json.Serialization;
+using ShipLean.Core;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Planning;
 
@@ -17,6 +18,13 @@ public sealed record CapturePlanTask
 
     [JsonPropertyName("context_k"), Description("The context the task should fit in, in thousands of tokens.")]
     public int? ContextK { get; init; }
+
+    [JsonPropertyName("estimate"), Description("The same size written in tokens, such as 60k. Send this or context_k.")]
+    public string? Estimate { get; init; }
+
+    // The size in tokens, from whichever was sent; null when neither was. The shape rules refuse two that differ.
+    public long? SizeTokens()
+        => TokenFormat.TryParse(Estimate, out var estimate) && estimate is { } tokens ? tokens : ContextK * 1000L;
 
     [JsonPropertyName("points"), Description("Story points, when the team estimates tasks.")]
     public decimal? Points { get; init; }

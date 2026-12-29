@@ -5,6 +5,7 @@ using ShipLean.Application.Features.Mcp.Planning.Waves;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts.Asks;
 using ShipLean.Contracts.Prompts;
+using ShipLean.Core;
 using ShipLean.WebApi.Features.Mcp.Tools.Orient;
 
 namespace ShipLean.WebApi.Features.Mcp.Planning.Briefs;
@@ -43,7 +44,9 @@ public static class BriefMarkdown
             [PlanPlaceholders.CommonBrief] = commonBrief ?? NoCommonBrief,
             [PlanPlaceholders.TaskKey] = task.Key,
             [PlanPlaceholders.TaskTitle] = Line(task.Title),
-            [PlanPlaceholders.TaskBrief] = task.Description,
+            [PlanPlaceholders.TaskBrief] = task.EstimateTokens is { } budget
+                ? $"Context budget: {TokenFormat.Format(budget)} tokens.\n\n{task.Description}"
+                : task.Description,
             [PlanPlaceholders.SharedBranch] = tree.Feature.SharedBranch ?? NoBranch,
             [PlanPlaceholders.ReportTemplate] = reportTemplate,
         });
@@ -90,9 +93,18 @@ public static class BriefMarkdown
         foreach (var task in story.Tasks)
         {
             text.Append("| ").Append(task.Key).Append(" | ").Append(Cell(task.Title)).Append(" | ").Append(task.Tags.Model ?? Dash)
-                .Append(" | ").Append(task.Tags.ContextK is { } k ? $"{k}k" : Dash).Append(" | ").Append(Cell(task.StateName)).AppendLine(" |");
+                .Append(" | ").Append(Budget(task)).Append(" | ").Append(Cell(task.StateName)).AppendLine(" |");
         }
         return text.ToString().TrimEnd();
+    }
+
+    private static string Budget(PlanTask task)
+    {
+        if (task.EstimateTokens is { } tokens)
+        {
+            return TokenFormat.Format(tokens);
+        }
+        return task.Tags.ContextK is { } k ? $"{k}k" : Dash;
     }
 
     // The decisions and questions on the brief's item and its plan parents, so an agent sees what its owner already

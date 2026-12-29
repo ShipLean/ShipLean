@@ -52,6 +52,10 @@ public sealed class PlanReads(NpgsqlDataSource dataSource) : IPlanReads
         var taskRows = await connection.QueryAsync<PlanItemRow>(new CommandDefinition(
             $"SELECT {ItemColumns} FROM work_item w {ItemJoins} WHERE w.project_id = @projectId AND w.parent_id = ANY(@storyIds) AND w.type = 'task' AND {TreeSql.Live} ORDER BY {TreeSql.StackOrder}",
             new { projectId = head.ProjectId, storyIds = stories.Select(s => s.Row.Id).ToArray() }, cancellationToken: cancellationToken));
+        var estimates = (await connection.QueryAsync<(Guid Id, long Tokens)>(new CommandDefinition(
+            "SELECT id, estimate_tokens FROM work_item WHERE id = ANY(@taskIds) AND estimate_tokens IS NOT NULL",
+            new { taskIds = taskRows.Select(row => row.Id).ToArray() }, cancellationToken: cancellationToken)))
+            .ToDictionary(row => row.Id, row => row.Tokens);
         var tasksByStory = taskRows.ToLookup(row => row.ParentId);
 
         var feature = new PlanFeature(head.Id, head.ProjectKey, head.Key, head.Title, head.Goal, head.Description, PlanTags.Parse((string[])head.Tags).Branch);
@@ -59,7 +63,7 @@ public sealed class PlanReads(NpgsqlDataSource dataSource) : IPlanReads
             .OrderBy(s => s.Tags.Wave!) // a stable sort: stories of one wave stay in rank order
             .Select(s => new PlanStory(
                 s.Row.Id, s.Row.Key, s.Row.Title, s.Tags.Wave!, s.Tags.Lane, s.Row.StateName, Category(s.Row), s.Row.Assignee, s.Row.Rank,
-                [.. tasksByStory[s.Row.Id].Select(ToTask)]))
+                [.. tasksByStory[s.Row.Id].Select(row => ToTask(row, estimates.TryGetValue(row.Id, out var tokens) ? tokens : null))]))
             .ToList();
         return new PlanTree(feature, planStories);
     }
@@ -122,10 +126,15 @@ public sealed class PlanReads(NpgsqlDataSource dataSource) : IPlanReads
         return waved;
     }
 
-    private static PlanTask ToTask(PlanItemRow row)
+    // A task's size is its estimate, else its ctx: tag, so briefs and plan_status read one value in both units.
+    private static PlanTask ToTask(PlanItemRow row, long? estimate)
     {
         var tags = PlanTags.Parse((string[])row.Tags);
-        return new PlanTask(row.Id, row.Key, row.Title, row.Description, row.StateName, Category(row), row.Assignee, tags, tags.Orphan);
+        if (estimate is { } tokens)
+        {
+            tags = tags with { ContextK = PlanTaskTags.ThousandsOf(tokens) };
+        }
+        return new PlanTask(row.Id, row.Key, row.Title, row.Description, row.StateName, Category(row), row.Assignee, tags, tags.Orphan, estimate);
     }
 
     private static StateCategory Category(PlanItemRow row) => Enum.Parse<StateCategory>(row.StateCategory, ignoreCase: true);
