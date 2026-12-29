@@ -1,6 +1,6 @@
 import type { AgentSessionDto, AgentSessionState } from '@shiplean/core/api/agentSessions';
 import { Chip, type ChipTone } from '../../components/Chip';
-import '../../components/stateLock/stateLock.css';
+import { StateLockIcon } from '../../components/stateLock/StateLockIcon';
 import { agentPanelTestIds as ids } from './testIds';
 
 const stateChip: Record<AgentSessionState, { tone: ChipTone; label: string }> = {
@@ -13,25 +13,15 @@ const stateChip: Record<AgentSessionState, { tone: ChipTone; label: string }> = 
   stale: { tone: 'warn', label: 'Stale' },
 };
 
-// The shared padlock's drawing: its component takes a whole lock, and a session carries only whether there is one.
-function LockGlyph() {
-  return (
-    <svg
-      className="state-lock-icon"
-      width="11"
-      height="12"
-      viewBox="0 0 11 12"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect x="1" y="5" width="9" height="6.2" rx="1.4" fill="currentColor" />
-      <path d="M3 5V3.4a2.5 2.5 0 0 1 5 0V5" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
 // Who ran the session, how it stands, and when it started and last did something (labels come from the server).
-export function SessionHeader({ session }: { session: AgentSessionDto }) {
+export function SessionHeader({
+  session,
+  move,
+}: {
+  session: AgentSessionDto;
+  /** The move that started the session, such as "New → Active"; known only while its automation holds the state. */
+  move?: string;
+}) {
   const chip = stateChip[session.state];
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--text-sm)]">
@@ -44,13 +34,14 @@ export function SessionHeader({ session }: { session: AgentSessionDto }) {
       {session.stateLocked ? (
         <span data-testid={ids.stateLocked}>
           <Chip>
-            <LockGlyph />
+            <StateLockIcon />
             State locked
           </Chip>
         </span>
       ) : null}
       <span data-testid={ids.started} className="text-[length:var(--text-xs)] text-ink-muted">
         Started {session.startedLabel}
+        {move ? ` by ${move}` : null}
       </span>
       <span data-testid={ids.lastActivity} className="text-[length:var(--text-xs)] text-ink-muted">
         {session.endedLabel
@@ -62,14 +53,20 @@ export function SessionHeader({ session }: { session: AgentSessionDto }) {
 }
 
 // What the session's automation did with the item. The text can quote the agent, so it is text and nothing else.
-export function SessionResult({ session }: { session: AgentSessionDto }) {
+export function SessionResult({
+  session,
+  className = '',
+}: {
+  session: AgentSessionDto;
+  className?: string;
+}) {
   const result = session.automationResult;
   if (!result) return null;
   return (
     <div
       data-testid={ids.result}
       data-ok={result.ok}
-      className={`rounded-control border-l-[3px] bg-canvas px-2.5 py-[7px] text-[length:var(--text-sm)] wrap-anywhere ${result.ok ? 'border-l-good' : 'border-l-caution'}`}
+      className={`rounded-control border-l-[3px] bg-canvas px-2.5 py-[7px] text-[length:var(--text-sm)] wrap-anywhere ${result.ok ? 'border-l-good' : 'border-l-caution'} ${className}`}
     >
       {result.text}
     </div>
