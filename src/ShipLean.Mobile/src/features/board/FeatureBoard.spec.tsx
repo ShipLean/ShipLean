@@ -374,3 +374,51 @@ describe('One Feature board states', () => {
     expect(api.calls.filter((c) => c.path.includes('//'))).toEqual([]);
   });
 });
+
+// SHIP-906's board as a token project sends it: no points, and the header's tokens.
+function tokenBoard(): FeatureBoardViewDto {
+  const board = leafBoard();
+  board.header.pointsClosed = null;
+  board.header.pointsTotal = null;
+  board.header.tokens = { total: 590_000, left: 405_000, unestimated: 1 };
+  return board;
+}
+
+describe.each(['light', 'dark'] as const)('One Feature board in a token project (%s)', (scheme) => {
+  it('shows the tokens left of the total where points were, and says it in full', async () => {
+    await renderBoard({ board: tokenBoard(), scheme });
+    await screen.findByTestId(featureBoardStoryId('SHIP-141'));
+
+    expect(text(featureBoardIds.figurePoints)).toHaveTextContent('405k left of 590k +1?');
+    const header = within(text(featureBoardIds.header));
+    expect(header.getByText('Estimate')).toBeOnTheScreen();
+    expect(header.queryByText('Points')).toBeNull();
+    expect(
+      header.getByLabelText('Estimate: 405,000 tokens left of 590,000, plus 1 unestimated'),
+    ).toBeOnTheScreen();
+  });
+
+  // Jest lays nothing out: what can be pinned is that nothing cuts the figure or stops it scaling, and that it
+  // has a row of its own to wrap in.
+  it('gives the figure a full row and never cuts it, so it wraps at the largest text size', async () => {
+    await renderBoard({ board: tokenBoard(), scheme });
+    await screen.findByTestId(featureBoardStoryId('SHIP-141'));
+
+    const value = text(featureBoardIds.figurePoints);
+    expect(value.props.numberOfLines).toBeUndefined();
+    expect(value.props.allowFontScaling).not.toBe(false);
+    expect(value.props.maxFontSizeMultiplier).toBeUndefined();
+    expect(
+      screen.getByLabelText('Estimate: 405,000 tokens left of 590,000, plus 1 unestimated'),
+    ).toHaveStyle({ flexBasis: '100%' });
+  });
+
+  it("draws a folded Feature's percent from closed tasks", async () => {
+    const overview = anOverview([aFeatureGroup('completed', [aFeatureRow({ key: KEY })])]);
+    await renderBoard({ board: tokenBoard(), overview, scheme });
+
+    const percent = await screen.findByTestId(featureBoardIds.percent);
+    // 6 of 11 tasks.
+    expect(percent.props.accessibilityValue).toEqual({ min: 0, max: 100, now: 55 });
+  });
+});
