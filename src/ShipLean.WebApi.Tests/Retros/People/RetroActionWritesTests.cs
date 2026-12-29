@@ -180,7 +180,20 @@ public sealed class RetroActionWritesTests : RetroPeopleFixture
         await using var world = await World.CreateAsync(await OpenDatabaseAsync());
         var pointId = await PointAsync(world);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 2).Select(async _ => await CreateAsync(world, [pointId])));
+        // Holds the point's row, so both requests pass the early check and make their item before either can link it.
+        await using var holder = await OpenDatabaseAsync();
+        await using var transaction = await holder.BeginTransactionAsync();
+        await holder.ExecuteAsync("SELECT 1 FROM retro_point WHERE id = @pointId FOR UPDATE", new { pointId }, transaction);
+        var racing = Enumerable.Range(0, 2).Select(async _ => await CreateAsync(world, [pointId])).ToList();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        while (await ActionCountAsync(world) < 2)
+        {
+            timeout.IsCancellationRequested.ShouldBeFalse("The two requests never both made their item.");
+            await Task.Yield();
+        }
+
+        await transaction.CommitAsync();
+        var responses = await Task.WhenAll(racing);
 
         try
         {
