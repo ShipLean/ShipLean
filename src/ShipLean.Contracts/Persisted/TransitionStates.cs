@@ -95,12 +95,13 @@ public static class TransitionStates
         foreach (var from in FromsOf(transition))
         {
             var bound = Rebind(type, from, live);
-            if (bound != from && (bound.StateId == to.StateId || taken.Contains((type, bound.StateId, to.StateId)) || froms.Any(f => f.StateId == bound.StateId)))
+            if (bound != from && (bound.StateId == to.StateId || taken.Contains((type, bound.StateId, to.StateId)) || froms.Concat(FromsOf(transition)).Any(f => f.StateId == bound.StateId)))
             {
                 bound = from;
             }
-            // A live From that the new To would collide with cannot be dropped, so the To stays.
-            if (toMoved && (bound.StateId == to.StateId || taken.Contains((type, bound.StateId, to.StateId))))
+            // A live From that the new To would collide with cannot be dropped, so the To stays. A removed From collides with nothing:
+            // counting one would let a later pass, after it was re-bound elsewhere, change what this one left.
+            if (toMoved && Has(type, bound, live) && (bound.StateId == to.StateId || taken.Contains((type, bound.StateId, to.StateId))))
             {
                 return null;
             }

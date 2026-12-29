@@ -158,6 +158,42 @@ public class TransitionStatesTests
     }
 
     [Test]
+    public void Normalize_WhenARemovedFromHasTheNameOfALaterLiveFrom_ShouldNotListItTwice()
+    {
+        var removed = Waiting with { Id = Guid.NewGuid(), Archived = true };
+        var removedDone = Done with { Id = Guid.NewGuid(), Archived = true };
+
+        var result = TransitionStates.Normalize([Several("t1", removedDone, removed, Waiting)], [removed, Waiting, removedDone, Done]).Single();
+
+        result.To.ShouldBe(Ref(Done));
+        result.Froms.ShouldBe([Ref(removed), Ref(Waiting)]);
+    }
+
+    [Test]
+    public void Normalize_WhenRunTwiceAfterAFromAndAToWereAddedBack_ShouldChangeNothingMore()
+    {
+        var removed = Waiting with { Id = Guid.NewGuid(), Archived = true };
+        var removedDone = Done with { Id = Guid.NewGuid(), Archived = true };
+        TransitionState[] states = [New, Active, removed, Waiting, removedDone, Done];
+
+        var once = TransitionStates.Normalize([Several("t1", Done, New, removed), Several("t2", removedDone, Active, removed)], states);
+        var twice = TransitionStates.Normalize(once, states);
+
+        twice.ShouldBe(once);
+        once[1].To.ShouldBe(Ref(Done));
+    }
+
+    [Test]
+    public void Match_WhenFromsIsEmpty_ShouldMatchAnyState()
+    {
+        var any = Transition(null, Done) with { Froms = [] };
+
+        var result = TransitionStates.Match([any], [New, Done], WorkItemTypeId.Story, New.Id, Done.Id);
+
+        result.ShouldNotBeNull().Id.ShouldBe("t1");
+    }
+
+    [Test]
     public void IsValid_WhenEveryFromIsGone_ShouldBeFalse()
     {
         TransitionStates.IsValid(Several("t1", Done, New, Waiting), [Done]).ShouldBeFalse();

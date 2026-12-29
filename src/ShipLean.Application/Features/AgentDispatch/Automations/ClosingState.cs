@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using ShipLean.Contracts.Persisted;
@@ -67,9 +69,14 @@ public sealed record ClosingState(ClosingStateKind Kind, string? Name, string Bo
     public static IReadOnlyList<TransitionState> Allowed(IReadOnlyCollection<TransitionState> states, WorkItemTypeId type)
         => [.. states.Where(s => !s.Archived && s.Type == type && s.Category != StateCategory.Removed)];
 
-    // The allowed state with this name, ignoring case and outer spaces.
+    // The allowed state with this name, ignoring case. Both sides are cleaned and cut as a parsed name is, so a state whose name
+    // holds a joiner or is longer than the cut is still found. Null when none or more than one fits.
     public static TransitionState? Match(string name, IReadOnlyCollection<TransitionState> states, WorkItemTypeId type)
-        => Allowed(states, type).FirstOrDefault(s => string.Equals(s.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+    {
+        var wanted = Clean(name);
+        var found = Allowed(states, type).Where(s => string.Equals(Clean(s.Name), wanted, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+        return found.Count == 1 ? found[0] : null;
+    }
 
     // What the agent is told after the automation's prompt. The names go in as JSON, so none can break out of the list.
     public static string Guidance(string typeName, IReadOnlyList<string> stateNames) =>
@@ -96,9 +103,10 @@ public sealed record ClosingState(ClosingStateKind Kind, string? Name, string Bo
         return length < FenceLength ? null : new Fence(mark, length, line[(indent + length)..].Trim(), start);
     }
 
+    // Without what cannot be seen or reorders text (controls, bidi marks, zero widths, line separators), trimmed and cut.
     private static string Clean(string line)
     {
-        var name = new string([.. line.Where(c => !char.IsControl(c))]).Trim();
+        var name = string.Concat(line.EnumerateRunes().Where(IsShown)).Trim();
         if (name.Length <= NameLength)
         {
             return name;
@@ -106,6 +114,9 @@ public sealed record ClosingState(ClosingStateKind Kind, string? Name, string Bo
         var cut = char.IsHighSurrogate(name[NameLength - 1]) ? NameLength - 1 : NameLength;
         return name[..cut].TrimEnd();
     }
+
+    private static bool IsShown(Rune rune)
+        => Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator);
 
     private sealed record Fence(char Mark, int Length, string Info, int Start);
 }
