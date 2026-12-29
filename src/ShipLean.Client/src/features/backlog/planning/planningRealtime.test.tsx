@@ -37,7 +37,8 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
-      reads.push(url);
+      // Only the backlog's reads: a changed project reads the project itself again too.
+      if (url.includes('/backlog?')) reads.push(url);
       return Promise.resolve(
         new Response(JSON.stringify(planningView()), {
           status: 200,
