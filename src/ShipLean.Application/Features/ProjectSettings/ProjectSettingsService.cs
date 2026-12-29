@@ -2,6 +2,7 @@ using Dapper;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Holidays;
@@ -20,7 +21,7 @@ namespace ShipLean.Application.Features.ProjectSettings;
 // Admin to save).
 public sealed partial class ProjectSettingsService(
     NpgsqlDataSource dataSource, TimeProvider clock, IProjectEvents events, IWorkItemStore workItems, IStateCatalog states, IUserDirectory users, ICurrentUser currentUser,
-    IPublicHolidays holidays, ISprintCapacityRecompute capacity, IUsageEvents usage, ILogger<ProjectSettingsService> logger) : IProjectSettings
+    IPublicHolidays holidays, ISprintCapacityRecompute capacity, IStateLockReads stateLocks, IUsageEvents usage, ILogger<ProjectSettingsService> logger) : IProjectSettings
 {
     public async Task<ProjectSettingsDto> GetAsync(Guid projectId, CancellationToken cancellationToken = default)
     {

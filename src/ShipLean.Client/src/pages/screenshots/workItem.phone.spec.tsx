@@ -1,6 +1,7 @@
 import { expect } from '@playwright/experimental-ct-react';
 import { stubApi } from '../../features/workItem/ct/stubApi';
 import { stubSide } from '../../features/workItem/ct/stubSide';
+import { componentTestIds } from '../../components/testIds';
 import { featureTestIds } from '../../features/feature/testIds';
 import { workItemTestIds } from '../../features/workItem/testIds';
 import { retroActionDetail, stubRetros } from '../../features/retros/ct/retroFixtures';
@@ -10,6 +11,9 @@ import {
   attachments,
   comments,
   crashBug,
+  lockedPanel,
+  lockedStory,
+  lockedStoryStates,
   revisions,
   savedCardStory,
   workItemStates,
@@ -34,6 +38,16 @@ async function stubItem(page: Page, item: WorkItemDto, itemAttachments = attachm
   await stubSide(page, PEOPLE.priya, itemAttachments, revisions);
 }
 
+async function stubLockedItem(page: Page) {
+  await stubItem(page, lockedStory);
+  await page.route('**/api/projects/p1/states', (route) =>
+    route.fulfill({ json: lockedStoryStates }),
+  );
+  await page.route('**/api/work-items/*/agent-sessions', (route) =>
+    route.fulfill({ json: lockedPanel }),
+  );
+}
+
 const itemReady = async (page: Page) => {
   await expect(page.getByTestId(workItemTestIds.title)).toBeVisible();
   await expect(page.getByTestId(workItemTestIds.links)).toBeVisible();
@@ -50,6 +64,17 @@ phonePageShots([
     shell: true,
     arrange: (page) => stubItem(page, savedCardStory),
     ready: itemReady,
+  },
+  {
+    name: 'lock-phoneitem',
+    route: '/p/SHIP/items/SHIP-141',
+    shell: true,
+    arrange: stubLockedItem,
+    ready: itemReady,
+    act: async (page) => {
+      await page.getByTestId(workItemTestIds.stateButton).tap();
+      await expect(page.getByTestId(componentTestIds.stateMenuLockedNote)).toBeVisible();
+    },
   },
   {
     name: 'work-item-bug',

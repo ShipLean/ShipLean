@@ -277,6 +277,9 @@ public static class UsageEventNames
     // System: the backup job emits it when a run ends, whatever started it.
     public const string BackupRunFinished = "backup.run_finished";
 
+    // Once per automation run that finished or could not start, with automation_outcome and chain_depth.
+    public const string AutomationFinished = "automation.finished";
+
     public static readonly IReadOnlySet<string> All = typeof(UsageEventNames)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.IsLiteral)

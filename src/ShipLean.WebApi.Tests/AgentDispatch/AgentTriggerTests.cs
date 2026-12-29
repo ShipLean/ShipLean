@@ -6,13 +6,17 @@ using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ShipLean.Application.Features.AgentDispatch;
+using ShipLean.Application.Features.WorkItems;
+using ShipLean.Contracts.WorkItems;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Projects;
 using ShipLean.WebApi.Features.ProjectSettings;
 using ShipLean.WebApi.Tests.Sprints.Api;
+using ShipLean.WebApi.Tests.WorkItems.Store;
 using ShipLean.Contracts.Refs;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Contracts.Mcp;
 using ShipLean.TestSupport.Fixtures;
 
 namespace ShipLean.WebApi.Tests.AgentDispatch;
@@ -295,16 +299,15 @@ public class AgentTriggerTests : ApiFixture
         var item = await arranged.CreateItemAsync(Api);
         var moved = await AgentDispatchArrange.MoveAsync(Api, item.Id, item.Revision, arranged.Active);
         await HandledAsync<WorkItemUpdated>(item.Id);
-        var out1 = await AgentDispatchArrange.MoveAsync(Api, item.Id, moved.Revision, arranged.Resolved);
-        await HandledAsync<WorkItemUpdated>(item.Id);
+        using var refused = await Api.PatchJsonAsync(
+            $"api/work-items/{item.Id}", new { expectedRevision = moved.Revision, changes = new { state = new { value = arranged.Resolved } } });
 
-        var in2 = await AgentDispatchArrange.MoveAsync(Api, item.Id, out1.Revision, arranged.Active);
-        await HandledAsync<WorkItemUpdated>(item.Id);
-
+        var text = await refused.Content.ReadAsStringAsync();
+        (refused.StatusCode, text.Contains("state_locked", StringComparison.Ordinal)).ShouldBe((HttpStatusCode.Conflict, true), text);
         (await AgentDispatchArrange.SessionsAsync(database, item.Id)).ShouldHaveSingleItem();
         (await AgentDispatchArrange.DeliveriesAsync(database, item.Id)).ShouldHaveSingleItem();
         await database.ExecuteAsync("UPDATE agent_session SET state = 'completed', ended_at = now() WHERE work_item_id = @id", new { id = item.Id });
-        var out2 = await AgentDispatchArrange.MoveAsync(Api, item.Id, in2.Revision, arranged.Resolved);
+        var out2 = await AgentDispatchArrange.MoveAsync(Api, item.Id, moved.Revision, arranged.Resolved);
         await HandledAsync<WorkItemUpdated>(item.Id);
 
         await AgentDispatchArrange.MoveAsync(Api, item.Id, out2.Revision, arranged.Active);
@@ -350,20 +353,13 @@ public class AgentTriggerTests : ApiFixture
         await using var database = await OpenDatabaseAsync();
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api);
         await AgentDispatchArrange.AddTransitionAsync(database, arranged.Project.Id, WorkItemTypeId.Story, null, arranged.Active);
-        var item = await ArrangeItemAsync(database, arranged);
-        var job = Guid.NewGuid();
-        var jira = Guid.NewGuid();
-        await database.ExecuteAsync(
-            "INSERT INTO jira_connection (id, project_id, base_url, email, created_by) VALUES (@jira, @project, 'https://jira.example.com', 'j@example.com', @joel)",
-            new { jira, project = arranged.Project.Id, joel = SeedIds.Users.Joel });
-        await database.ExecuteAsync(
-            "INSERT INTO import_job (id, connection_id, jira_project_key, project_key, project_id, status, progress) VALUES (@job, @connection, 'PLAT', 'EMPT', @project, 'running', '{}'::jsonb)",
-            new { job, connection = jira, project = arranged.Project.Id });
-        await new RevisionBuilder(item).WithChangedBy(SeedIds.Users.Joel).WithChanges(StateChangeTo(arranged.Active)).WithImport("jira", job).InsertAsync(database);
+        var item = await arranged.CreateItemAsync(Api);
 
-        await RunAsync(new WorkItemUpdated(arranged.Project.Id, item, 2, ["state"], false));
+        await StoreMoveAsync(item.Id, item.Revision, arranged.Active, new WriteOptions(null, RevisionOrigin.Jira));
+        await HandledAsync<WorkItemUpdated>(item.Id);
 
-        (await AgentDispatchArrange.SessionsAsync(database, item)).ShouldBeEmpty();
+        (await RunCountAsync(database, item.Id)).ShouldBe(0);
+        (await AgentDispatchArrange.SessionsAsync(database, item.Id)).ShouldBeEmpty();
     }
 
     [Test]
@@ -386,12 +382,13 @@ public class AgentTriggerTests : ApiFixture
         await using var database = await OpenDatabaseAsync();
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api);
         await AgentDispatchArrange.AddTransitionAsync(database, arranged.Project.Id, WorkItemTypeId.Story, null, arranged.Active);
-        var item = await ArrangeItemAsync(database, arranged);
-        await new RevisionBuilder(item).WithChangedBy(null).WithChanges(StateChangeTo(arranged.Active)).InsertAsync(database);
+        var item = await arranged.CreateItemAsync(Api);
 
-        await RunAsync(new WorkItemUpdated(arranged.Project.Id, item, 2, ["state"], false));
+        await StoreMoveAsync(item.Id, item.Revision, arranged.Active, WriteOptions.FromWebhook("GitHub acme/api#12"));
+        await HandledAsync<WorkItemUpdated>(item.Id);
 
-        (await AgentDispatchArrange.SessionsAsync(database, item)).ShouldBeEmpty();
+        (await RunCountAsync(database, item.Id)).ShouldBe(0);
+        (await AgentDispatchArrange.SessionsAsync(database, item.Id)).ShouldBeEmpty();
     }
 
     [Test]
@@ -414,12 +411,16 @@ public class AgentTriggerTests : ApiFixture
         await using var database = await OpenDatabaseAsync();
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api);
         await AgentDispatchArrange.AddTransitionAsync(database, arranged.Project.Id, WorkItemTypeId.Story, null, arranged.Active);
-        var item = await ArrangeItemAsync(database, arranged);
-        await new RevisionBuilder(item).WithChangedBy(SeedIds.Users.Joel).WithChanges(StateChangeTo(arranged.Active)).WithChangedAt(TimeProvider.System.GetUtcNow().AddHours(-1)).InsertAsync(database);
+        var item = await arranged.CreateItemAsync(Api);
 
-        await RunAsync(new WorkItemUpdated(arranged.Project.Id, item, 2, ["state"], false));
+        // A person's move, written by a store whose clock is an hour behind: the claim is too old to start.
+        await StoreMoveAsync(item.Id, item.Revision, arranged.Active, WriteOptions.User, time: new HourAgo());
+        var claimed = await database.ExecuteScalarAsync<int>(
+            "SELECT count(*)::int FROM automation_run WHERE work_item_id = @Id AND status = 'claimed'", new { item.Id });
+        claimed.ShouldBe(1);
+        await HandledAsync<WorkItemUpdated>(item.Id);
 
-        (await AgentDispatchArrange.SessionsAsync(database, item)).ShouldBeEmpty();
+        (await AgentDispatchArrange.SessionsAsync(database, item.Id)).ShouldBeEmpty();
     }
 
     [Test]
@@ -428,12 +429,12 @@ public class AgentTriggerTests : ApiFixture
         await using var database = await OpenDatabaseAsync();
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api);
         await AgentDispatchArrange.AddTransitionAsync(database, arranged.Project.Id, WorkItemTypeId.Story, null, arranged.Active);
-        var item = await ArrangeItemAsync(database, arranged);
-        await new RevisionBuilder(item).WithChangedBy(SeedIds.Users.Priya).WithChanges(StateChangeTo(arranged.Active)).InsertAsync(database);
+        var item = await arranged.CreateItemAsync(Api);
 
-        await RunAsync(new WorkItemUpdated(arranged.Project.Id, item, 2, ["state"], false));
+        await StoreMoveAsync(item.Id, item.Revision, arranged.Active, WriteOptions.User, SeedIds.Users.Priya);
+        await HandledAsync<WorkItemUpdated>(item.Id);
 
-        (await AgentDispatchArrange.SessionsAsync(database, item)).ShouldHaveSingleItem().CreatedBy.ShouldBe(SeedIds.Users.Priya);
+        (await AgentDispatchArrange.SessionsAsync(database, item.Id)).ShouldHaveSingleItem().CreatedBy.ShouldBe(SeedIds.Users.Priya);
     }
 
     [Test]
@@ -442,12 +443,14 @@ public class AgentTriggerTests : ApiFixture
         await using var database = await OpenDatabaseAsync();
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api);
         await AgentDispatchArrange.AddTransitionAsync(database, arranged.Project.Id, WorkItemTypeId.Story, null, arranged.Active);
-        var item = await ArrangeItemAsync(database, arranged);
-        await new RevisionBuilder(item).WithChangedBy(SeedIds.Users.Joel).WithChanges(StateChangeTo(arranged.Resolved)).InsertAsync(database);
+        var item = await arranged.CreateItemAsync(Api);
+        var moved = await AgentDispatchArrange.MoveAsync(Api, item.Id, item.Revision, arranged.Resolved);
+        await HandledAsync<WorkItemUpdated>(item.Id);
+        await AgentDispatchArrange.AddTransitionAsync(database, arranged.Project.Id, WorkItemTypeId.Story, null, arranged.Resolved);
 
-        await RunAsync(new WorkItemUpdated(arranged.Project.Id, item, 2, ["state"], false));
+        await RunAsync(new WorkItemUpdated(arranged.Project.Id, item.Id, moved.Revision, ["state"], false));
 
-        (await AgentDispatchArrange.SessionsAsync(database, item)).ShouldBeEmpty();
+        (await AgentDispatchArrange.SessionsAsync(database, item.Id)).ShouldBeEmpty();
     }
 
     [Test]
@@ -456,14 +459,22 @@ public class AgentTriggerTests : ApiFixture
         await using var database = await OpenDatabaseAsync();
         var arranged = await AgentDispatchArrange.CreateAsync(database, Api);
         await AgentDispatchArrange.AddTransitionAsync(database, arranged.Project.Id, WorkItemTypeId.Story, null, arranged.Active);
-        foreach (var arrange in new Func<RevisionBuilder, RevisionBuilder>[] { r => r.WithAgent("Claude Code (claude.ai)"), r => r.WithBulk(), r => r.WithWebhook("GitHub acme/api#12") })
+        var agent = new SettableCurrentAgent();
+        agent.ActAs("Claude Code", "claude.ai", true);
+        foreach (var (options, actingAgent) in new[]
         {
-            var item = await ArrangeItemAsync(database, arranged);
-            await arrange(new RevisionBuilder(item).WithChangedBy(SeedIds.Users.Joel).WithChanges(StateChangeTo(arranged.Active))).InsertAsync(database);
+            (WriteOptions.User, agent),
+            (WriteOptions.User with { Bulk = true }, new SettableCurrentAgent()),
+            (WriteOptions.FromWebhook("GitHub acme/api#12"), new SettableCurrentAgent()),
+        })
+        {
+            var item = await arranged.CreateItemAsync(Api);
 
-            await RunAsync(new WorkItemUpdated(arranged.Project.Id, item, 2, ["state"], false));
+            await StoreMoveAsync(item.Id, item.Revision, arranged.Active, options, agent: actingAgent);
+            await HandledAsync<WorkItemUpdated>(item.Id);
 
-            (await AgentDispatchArrange.SessionsAsync(database, item)).ShouldBeEmpty();
+            (await RunCountAsync(database, item.Id)).ShouldBe(0);
+            (await AgentDispatchArrange.SessionsAsync(database, item.Id)).ShouldBeEmpty();
         }
     }
 
@@ -492,10 +503,26 @@ public class AgentTriggerTests : ApiFixture
         (await AgentDispatchArrange.SessionsAsync(database, item.Id)).ShouldBeEmpty();
     }
 
-    private static string StateChangeTo(Guid stateId) => $$"""[{"field":"state","from":"{{Guid.NewGuid()}}","to":"{{stateId}}"}]""";
-
     private static Task<Guid> ArrangeItemAsync(Npgsql.NpgsqlConnection database, AgentDispatchArrange arranged)
         => new WorkItemBuilder(arranged.Project.Id).WithState(arranged.Active).InsertAsync(database);
 
+    // A real write through the store, for the sources the API of a signed-in person cannot be.
+    private async Task StoreMoveAsync(
+        Guid itemId, int revision, Guid stateId, WriteOptions options, Guid? userId = null, SettableCurrentAgent? agent = null, TimeProvider? time = null)
+    {
+        await using var scope = Host.Services.CreateAsyncScope();
+        object[] given = [new FixedCurrentUser(userId ?? SeedIds.Users.Joel), agent ?? new SettableCurrentAgent()];
+        var store = ActivatorUtilities.CreateInstance<WorkItemStore>(scope.ServiceProvider, time is null ? given : [.. given, time]);
+        await store.PatchAsync(itemId, new WorkItemPatch(revision, new WorkItemChanges { State = new(stateId) }), options);
+    }
+
+    private static Task<int> RunCountAsync(Npgsql.NpgsqlConnection database, Guid itemId)
+        => database.ExecuteScalarAsync<int>("SELECT count(*)::int FROM automation_run WHERE work_item_id = @itemId", new { itemId });
+
     private Task RunAsync(ProjectEvent projectEvent) => Host.Services.GetRequiredService<AgentTrigger>().HandleAsync(projectEvent, CancellationToken.None);
+
+    private sealed class HourAgo : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => System.GetUtcNow().AddHours(-1);
+    }
 }

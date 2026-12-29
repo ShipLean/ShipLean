@@ -21,6 +21,14 @@ public class BacklogDtoTests
     }
 
     [Test]
+    public void BulkWriteResult_WhenNothingIsLocked_ShouldSendAnEmptyList()
+    {
+        var written = JsonSerializer.SerializeToNode(new BulkWriteResult([], []), BoardDtoFixture.Options)!;
+
+        written["locked"].ShouldNotBeNull().AsArray().ShouldBeEmpty();
+    }
+
+    [Test]
     public void BacklogAddRequest_WhenRoundTripped_ShouldMatchTheFixture()
     {
         BoardDtoFixture.SurvivesRoundTrip<BacklogAddRequest>(BoardDtoFixture.Read("backlog", "backlog-add-request.json")).ShouldBeTrue();

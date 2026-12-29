@@ -7,6 +7,7 @@ import type {
   SprintMetricsDto,
   VelocityDto,
 } from '@shiplean/core/api/sprints';
+import { stateLock } from '../../../features/workItem/ct/fixtures';
 import type { StateDto } from '@shiplean/core/api/projects';
 import type { StateCategory, UserRef } from '@shiplean/core/api/refs';
 import type { ChildSummaryDto, WorkItemDto } from '@shiplean/core/api/workItems';
@@ -274,11 +275,16 @@ const burndown: SprintMetricsDto['burndown'] = [
   { date: '2026-10-23', label: '23 Oct', day: '23', remaining: 16, ideal: 11.7 },
 ];
 
-export async function stubSprintBacklog(page: Page) {
+/** The sprint's items with two stories locked: one agent working, one waiting for a person. */
+export const lockedSprintItems: WorkItemDto[] = sprintItems.map((i) => {
+  if (i.key === 'SHIP-141') return { ...i, stateLock };
+  if (i.key === 'SHIP-144') return { ...i, stateLock: { ...stateLock, phase: 'waiting' } };
+  return i;
+});
+
+export async function stubSprintBacklog(page: Page, items: WorkItemDto[] = sprintItems) {
   await stubSprintFigures(page, burndown);
-  await page.route('**/api/projects/p1/work-items', (route) =>
-    route.fulfill({ json: sprintItems }),
-  );
+  await page.route('**/api/projects/p1/work-items', (route) => route.fulfill({ json: items }));
   await page.route('**/api/projects/p1/states', (route) => route.fulfill({ json: states }));
 }
 

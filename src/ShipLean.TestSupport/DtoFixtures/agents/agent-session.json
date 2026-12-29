@@ -42,7 +42,9 @@
     "endDetail": null,
     "runLog": null,
     "deliveries": [],
-    "usage": null
+    "usage": null,
+    "stateLocked": true,
+    "automationResult": null
   },
   "deliveryFailedAdmin": {
     "id": "0000000e-0000-4000-8001-000000000002",
@@ -92,7 +94,9 @@
         "nextAttemptLabel": null
       }
     ],
-    "usage": null
+    "usage": null,
+    "stateLocked": false,
+    "automationResult": null
   },
   "deliveryFailedMember": {
     "id": "0000000e-0000-4000-8001-000000000002",
@@ -114,7 +118,9 @@
     "endDetail": null,
     "runLog": null,
     "deliveries": [],
-    "usage": null
+    "usage": null,
+    "stateLocked": false,
+    "automationResult": null
   },
   "capacityEnded": {
     "id": "0000000e-0000-4000-8001-000000000004",
@@ -136,7 +142,9 @@
     "endDetail": "No worker is free in pool build-farm.",
     "runLog": null,
     "deliveries": [],
-    "usage": null
+    "usage": null,
+    "stateLocked": false,
+    "automationResult": null
   },
   "stale": {
     "id": "0000000e-0000-4000-8001-000000000003",
@@ -170,7 +178,9 @@
         "nextAttemptLabel": null
       }
     ],
-    "usage": null
+    "usage": null,
+    "stateLocked": false,
+    "automationResult": null
   },
   "completedWithUsage": {
     "id": "0000000e-0000-4000-8001-000000000001",
@@ -219,6 +229,11 @@
       "inputTokens": 1200,
       "outputTokens": 340,
       "costUsd": 0.42
+    },
+    "stateLocked": false,
+    "automationResult": {
+      "ok": true,
+      "text": "Moved to Resolved."
     }
   }
 }

@@ -4,9 +4,12 @@ import { stubShell } from '../../../../pages/screenshots/shellStub';
 import {
   SPRINT_24,
   sprintsWithGoals,
+  sprintItems,
   stubSprintBacklog,
 } from '../../../../pages/screenshots/fixtures/sprints';
 import { componentTestIds } from '../../../../components/testIds';
+import { backlogTestIds } from '../../../backlog/testIds';
+import { stateLock } from '../../../board/ct/fixtures';
 import { touchTestIds } from '../../../../touch/testIds';
 import { itemPeekTestIds } from '../../../itemPeek/testIds';
 import { sprintsTestIds as ids } from '../../testIds';
@@ -147,6 +150,56 @@ for (const theme of THEMES) {
     await expect(page.getByTestId(touchTestIds.sheet)).toHaveScreenshot(
       `sprint-backlog-states-phone.${theme}.png`,
       { animations: 'disabled' },
+    );
+  });
+}
+
+for (const width of [390, 768]) {
+  test(`SprintBacklog_WhenLockedOnAPhone_ShouldShowTheNoteInTheSheet at ${width}px`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await stubShell(page, { sprints: sprintsWithGoals });
+    await stubSprintBacklog(page);
+    const long = 'Release notes and changelog agent';
+    await page.route('**/api/projects/p1/work-items', (route) =>
+      route.fulfill({
+        json: sprintItems.map((item) =>
+          item.key === 'SHIP-141'
+            ? {
+                ...item,
+                state: { ...item.state, name: 'Waiting for customer feedback' },
+                stateLock: stateLock({ agentName: long }),
+              }
+            : item,
+        ),
+      }),
+    );
+    await mount(<AppRoutes />, { hooksConfig: { route } });
+    const row = page.locator(`[data-testid="${ids.storyRow}"][data-key="SHIP-141"]`);
+    const button = row.getByTestId(ids.stateButton);
+
+    await expect(button).toHaveAccessibleName(
+      `State of SHIP-141: Waiting for customer feedback, ${long} is working`,
+    );
+    const lock = row.getByTestId(backlogTestIds.rowLock);
+    await expect(lock).toHaveAccessibleName(`${long} is working`);
+    await expect(lock).toBeInViewport({ ratio: 1 });
+    const widths = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.clientWidth,
+    ]);
+    expect(widths[0]).toBeLessThanOrEqual(widths[1]!);
+
+    await button.tap();
+    const sheet = page.getByTestId(touchTestIds.sheet);
+    await expect(sheet.getByTestId(componentTestIds.stateMenuLockedNote)).toHaveText(
+      `Locked while ${long} works. Stop the agent to move it yourself.`,
+    );
+    await expect(sheet.getByTestId(componentTestIds.stateMenuOption).first()).toHaveAttribute(
+      'aria-disabled',
+      'true',
     );
   });
 }

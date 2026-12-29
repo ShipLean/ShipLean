@@ -7,13 +7,15 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // The item-level agent routes. Every one needs Member on the item's project, checked before anything else.
 public sealed class AgentSessionEndpoints(IProjectAccess access, ICurrentUser currentUser, AgentSessionStarter starter, AgentPrompter prompter, AgentPanelReader panel, IAgentConnectionWarnings warnings)
 {
-    // The whole Agent panel in one response: sessions newest first, and whether Start agent works.
+    // The whole Agent panel in one response: sessions newest first, whether Start agent works, and the automation notice. A notice
+    // shows the panel even with no connection, so the page can say why a move started no agent.
     public async Task<AgentPanelDto> SessionsAsync(Guid workItemId, CancellationToken cancellationToken)
     {
         var (_, role) = await access.RequireAsync(ProjectItem.WorkItem, workItemId, ProjectRole.Member, cancellationToken);
         var availability = await AvailabilityCoreAsync(workItemId, cancellationToken);
         var sessions = await panel.SessionsAsync(workItemId, role, cancellationToken);
-        return new AgentPanelDto(sessions.Count > 0 || availability.Reason is not AgentStartBlock.NoConnection, availability, sessions);
+        var notice = await panel.NoticeAsync(workItemId, cancellationToken);
+        return new AgentPanelDto(sessions.Count > 0 || notice is not null || availability.Reason is not AgentStartBlock.NoConnection, availability, sessions, notice);
     }
 
     public async Task<AgentStartAvailabilityDto> AvailabilityAsync(Guid workItemId, CancellationToken cancellationToken)
@@ -36,7 +38,7 @@ public sealed class AgentSessionEndpoints(IProjectAccess access, ICurrentUser cu
     public async Task<AgentSessionStartedDto> StartAsync(Guid workItemId, CancellationToken cancellationToken)
     {
         await access.RequireAsync(ProjectItem.WorkItem, workItemId, ProjectRole.Member, cancellationToken);
-        var outcome = await starter.StartAsync(workItemId, currentUser.Id, null, null, null, cancellationToken);
+        var outcome = await starter.StartAsync(workItemId, currentUser.Id, null, null, cancellationToken);
         return outcome switch
         {
             { SessionId: { } id } => new AgentSessionStartedDto(id, AgentSessionStates.Submitted),

@@ -8,6 +8,7 @@ import { LINK_TYPES } from './persisted';
 import { STATE_CATEGORIES, WORK_ITEM_TYPE_IDS } from './refs';
 import {
   REVISION_ORIGINS,
+  STATE_LOCK_PHASES,
   type ConflictDto,
   type HistoryDto,
   type WorkItemChanges,
@@ -76,6 +77,12 @@ test('workItems_ShouldTypeEveryFixture', () => {
     [...history.revisions, ...conflict.theirChanges].map((revision) => revision.origin),
     REVISION_ORIGINS,
   );
+
+  expectAll(
+    everyItem.map((item) => item.stateLock?.phase ?? null),
+    STATE_LOCK_PHASES,
+  );
+  expect(items[0].stateLock?.agentName).toBe('Claude');
 
   expect(conflict.code).toBe('conflict');
   expect(history.revisions.map((revision) => revision.agentName)).toContain(
@@ -164,4 +171,11 @@ test('conflictOf reads the ConflictDto a stale write answers, and nothing else',
   ).toBeUndefined();
   expect(conflictOf(new ApiRequestError('No.', 404, 'not_found'))).toBeUndefined();
   expect(conflictOf(new Error('boom'))).toBeUndefined();
+});
+
+test('conflictOf_WhenStateLocked_ShouldBeNull', () => {
+  // Even a body shaped like a conflict is not one: the code decides.
+  const body = { error: 'SHIP-1 is locked.', code: 'state_locked', current: {}, theirChanges: [] };
+
+  expect(conflictOf(new ApiRequestError(body.error, 409, 'state_locked', body))).toBeUndefined();
 });

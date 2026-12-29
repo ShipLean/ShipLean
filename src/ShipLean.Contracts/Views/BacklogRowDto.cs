@@ -1,3 +1,4 @@
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.Contracts.Screens;
@@ -10,7 +11,8 @@ namespace ShipLean.Contracts.Views;
 // (null on a tree group row). Rollups, ChildPoints and SumWarn are set on Features, Epics and the NoParentGroup row (SumWarn false there), empty / null / false on the rest.
 // The sprint counts on Rollups (InCurrentSprint, InOtherSprint) come from the tree roll-up; the NoParentGroup rows, counted in C#
 // from the rows they head, send 0 and 0. Health is a Feature row's (null elsewhere); NeedsYou is null when nothing waits on the caller;
-// BlockedBy holds the keys of open blocked-by links, [] when none.
+// BlockedBy holds the keys of open blocked-by links, [] when none. StateLock is set while a board automation holds the row's state.
+// It is null on a Group or NoParentGroup row, which only shows the state.
 public sealed record BacklogRowDto(
     BacklogRowKind Kind,
     Guid Id,
@@ -31,4 +33,5 @@ public sealed record BacklogRowDto(
     int Revision,
     FeatureHealth? Health,
     NeedsYouDto? NeedsYou,
-    IReadOnlyList<string> BlockedBy);
+    IReadOnlyList<string> BlockedBy,
+    StateLockDto? StateLock = null);

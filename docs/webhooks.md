@@ -58,6 +58,12 @@ Writes go through the work item store as webhook writes: the revision has no per
 
 The answer lists what happened: `{"outcome":"processed","linked":["SHIP-12"],"closed":["SHIP-12"]}`. GitHub and GitLab show it in the delivery log.
 
+### A merge while the item is locked
+
+A board automation [locks the item's state](agents.md#the-state-lock) while its agent works. A merge in that time is recorded as usual and the card shows it, but the item is not closed yet, and the answer does not list it under `closed`.
+
+ShipLean keeps the close and applies it when the automation ends, however it ends, if the close rule still says so: every linked pull or merge request is merged or closed, and at least one merged. It wins over a state that the agent named. If a person moves the item after the lock has ended and before the close is applied, their move stays.
+
 ## Security
 
 - **GitHub:** `X-Hub-Signature-256` must be the HMAC-SHA256 of the raw body under the secret. **GitLab:** `X-Gitlab-Token` must be the secret. Both are compared in constant time. A wrong or missing signature is 401, logged with the delivery id and address but not the body.

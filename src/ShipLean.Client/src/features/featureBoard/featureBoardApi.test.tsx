@@ -17,6 +17,14 @@ vi.mock('@shiplean/core/api/client', async (original) => ({
   },
 }));
 
+const handlers = vi.hoisted(() => new Map<string, () => void>());
+vi.mock('../../realtime', () => ({
+  registerInvalidation: (type: string, handler: () => void) => {
+    handlers.set(type, handler);
+    return () => handlers.delete(type);
+  },
+}));
+
 const projectId = '0199a000-0000-7000-8000-000000000012';
 const featureScope = { kind: 'feature', featureId: 'f1' } as const;
 
@@ -72,4 +80,14 @@ test('useCreateOnTaskboard_WhenOnAFeatureBoard_ShouldInvalidateTheFeatureScopeKe
   expect(queryClient.getQueryState(taskboardKey(projectId, featureScope))?.isInvalidated).toBe(
     false,
   );
+});
+
+test('FeatureBoard_WhenStateLockChanged_ShouldRefetch', async () => {
+  await act(async () => {
+    handlers.get('stateLockChanged')?.();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+  expect(reads.paths).toHaveLength(2);
+  expect(handlers.has('agentSessionChanged')).toBe(false);
 });

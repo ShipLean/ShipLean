@@ -1,7 +1,7 @@
 import type { BacklogRowDto } from '@shiplean/core/api/views';
-import { StateDot } from '../../../components/StateDot';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { ItemLink } from '../../itemPeek/ItemLink';
+import { StateCell } from '../list/ListCell';
 import { ParentCell } from '../list/ParentCell';
 import { backlogTestIds as ids } from '../testIds';
 import type { LevelColumnId } from './levelColumns';
@@ -48,11 +48,7 @@ export function LevelCell({
         </span>
       );
     case 'state':
-      return row.state ? (
-        <span data-testid={ids.state}>
-          <StateDot category={row.state.category} name={row.state.name} />
-        </span>
-      ) : null;
+      return row.state ? <StateCell state={row.state} lock={row.stateLock} /> : null;
     case 'features':
       return <span data-testid={ids.levelFeatureCount}>{countUnder(row, 'feature').total}</span>;
     case 'points':

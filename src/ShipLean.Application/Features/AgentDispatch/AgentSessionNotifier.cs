@@ -1,7 +1,9 @@
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using ShipLean.Application.Features.AgentDispatch.Automations;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Usage;
@@ -15,8 +17,11 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // A caller whose commit moved the session to a terminal state passes that state as endedState, and the notifier tracks agent_session.finished once,
 // with the end_reason that commit wrote (unknown if a writer left it null, so the measure shows the gap). A stale session is not
 // terminal (it can revive), so its callers pass no endedState and it is never counted.
+// A session that a board automation started also moves its run: the run's phase follows the live session, and a session that ended, went
+// stale or was asked to stop has its run settled. The settler is lazy, as the end hooks are: it writes through the store, which publishes events.
 public sealed class AgentSessionNotifier(
-    NpgsqlDataSource dataSource, IProjectEvents events, IUsageEvents usage, Lazy<IAgentSessionEndHooks> endHooks, TimeProvider time, ILogger<AgentSessionNotifier> logger)
+    NpgsqlDataSource dataSource, IProjectEvents events, IUsageEvents usage, Lazy<IAgentSessionEndHooks> endHooks, Lazy<IAutomationSettler> settler, TimeProvider time,
+    ILogger<AgentSessionNotifier> logger)
 {
     public async Task ChangedAsync(Guid sessionId, string? endedState = null)
     {
@@ -61,7 +66,41 @@ public sealed class AgentSessionNotifier(
             logger.LogError(failed, "Could not publish AgentSessionChanged for agent session {SessionId}", sessionId);
         }
 
+        await MoveRunAsync(sessionId);
         await RunEndHooksAsync(sessionId);
+    }
+
+    // A session without an open run costs the one lookup. A failure is logged and never thrown: the automation sweep picks the run up later.
+    private async Task MoveRunAsync(Guid sessionId)
+    {
+        try
+        {
+            await using var connection = await dataSource.OpenConnectionAsync();
+            var run = await connection.QuerySingleOrDefaultAsync<SessionRun>(new CommandDefinition(
+                $"""
+                SELECT r.project_id AS projectId, coalesce(s.state IN {AgentSessionStates.LiveSql} AND s.stop_requested_at IS NULL, false) AS live
+                FROM automation_run r JOIN agent_session s ON s.id = r.session_id
+                WHERE r.session_id = @sessionId AND r.ended_at IS NULL
+                """,
+                new { sessionId }));
+            if (run is null)
+            {
+                return;
+            }
+
+            if (!run.Live)
+            {
+                await settler.Value.SettleForSessionAsync(sessionId);
+            }
+            else if (await AutomationRunWrites.MovePhaseAsync(connection, sessionId) is { } workItemId)
+            {
+                await events.PublishAsync(new StateLockChanged(run.ProjectId, workItemId, true));
+            }
+        }
+        catch (Exception failed)
+        {
+            logger.LogError(failed, "Could not move the automation run of agent session {SessionId}", sessionId);
+        }
     }
 
     // A session that is terminal or stale is hooked once: one conditional UPDATE claims end_hook_at, so a second notification or another
@@ -115,6 +154,8 @@ public sealed class AgentSessionNotifier(
             UsageEventNames.AgentSessionFinished, UsageSurface.System, UsageActor.System, projectId, 1, outcome, null, null,
             $"system:{nameof(AgentSessionNotifier)}", time.GetUtcNow(), new Dictionary<string, object> { [UsageProps.EndReason] = endReason ?? AgentEndReasons.Unknown, [UsageProps.AgentMode] = mode }));
     }
+
+    private sealed record SessionRun(Guid ProjectId, bool Live);
 
     private sealed record SessionIds(Guid ProjectId, Guid? WorkItemId, Guid? RitualId, string? EndReason, string Mode, string? DesignName, bool DesignMoved);
 }

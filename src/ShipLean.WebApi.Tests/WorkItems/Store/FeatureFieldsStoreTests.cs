@@ -7,6 +7,7 @@ using ShipLean.Application.Markdown;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.TestSupport.Automations;
 using ShipLean.TestSupport.Contracts.WorkItems;
 using ShipLean.TestSupport.Identity;
 
@@ -27,7 +28,7 @@ public class FeatureFieldsStoreTests : PostgresWorkItemStoreTestBase
     public async Task CloseDataSource() => await _dataSource.DisposeAsync();
 
     private WorkItemStore StoreAt(FakeTimeProvider clock, AgentIdentity? agent = null)
-        => new(_dataSource, new FixedCurrentUser(Actor), new PassThroughWorkItemRules(), Arrangement.Events, new MarkdownRenderer(), clock, agent ?? AgentIdentity.None, new FixedViewerZone());
+        => new(_dataSource, new FixedCurrentUser(Actor), new PassThroughWorkItemRules(), Arrangement.Events, new MarkdownRenderer(), clock, agent ?? AgentIdentity.None, new FixedViewerZone(), new NoStateLocks(), new NoStateLockReads());
 
     [TestCase(14, 0, false)]
     [TestCase(14, 1, true)]
