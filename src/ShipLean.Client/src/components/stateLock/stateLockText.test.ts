@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   lockedNote,
   lockedToast,
+  stateLockBarSentence,
   stateLockCardClass,
   stateLockChipText,
   stateLockHeadline,
@@ -33,11 +34,14 @@ describe('stateLockText', () => {
     expect(stateLockChipText(lock(phase))).toBe(chip);
     expect(stateLockHeadline(lock(phase))).toBe(headline);
     expect(stateLockCardClass(lock(phase))).toBe(card);
+    expect(stateLockBarSentence(lock(phase))).toBe(
+      phase === 'working' ? 'Claude has been working on this since 14:02.' : `${headline}.`,
+    );
     expect(lockedNote(lock(phase))).toBe(
       'Locked while Claude works. Stop the agent to move it yourself.',
     );
     expect(lockedToast('SHIP-141', 'In progress', lock(phase))).toBe(
-      'SHIP-141 stays in In progress: Claude is working on it since 14:02.',
+      'SHIP-141 stays in In progress: Claude has been working on it since 14:02.',
     );
   });
 

@@ -17,6 +17,7 @@ public static class ComponentTestIds
     public const string StateLockChip = "state-lock-chip";
     public const string StateLockBar = "state-lock-bar";
     public const string StateLockTip = "state-lock-tip";
+    public const string StateLockOpenSession = "state-lock-open-session";
     public const string CapacityBar = "capacity-bar";
     public const string CapacityBarFill = "capacity-bar-fill";
     public const string ReconnectBanner = "reconnect-banner";

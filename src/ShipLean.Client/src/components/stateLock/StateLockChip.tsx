@@ -1,11 +1,13 @@
 import type { StateLockDto } from '@shiplean/core/api/workItems';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { componentTestIds } from '../testIds';
 import { stateLockChipText, stateLockHeadline } from './stateLockText';
 
 const GAP = 6;
 const EDGE = 8;
+// How far a pressed pointer travels before it is a drag and not a shaky click.
+const DRAG = 4;
 
 /**
  * Who holds the state, as a pill with a ring that spins while the agent is busy. It never grows wider than its parent: a
@@ -16,6 +18,41 @@ export function StateLockChip({ lock }: { lock: StateLockDto }) {
   const chip = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const id = useId();
+  const endPress = useRef<() => void>(undefined);
+
+  // The tooltip is fixed to the window, so it would stay behind when the chip scrolls away. Capture, because a scroll
+  // does not bubble from the box that scrolls.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, [open]);
+
+  useEffect(() => () => endPress.current?.(), []);
+
+  // A drag that starts here closes the tooltip. The window is watched: a native drag is of the card, not of the chip,
+  // and takes the pointer away with a pointercancel.
+  const onPointerDown = ({ clientX, clientY }: PointerEvent) => {
+    endPress.current?.();
+    const press = new AbortController();
+    const options = { capture: true, signal: press.signal };
+    const dragged = () => {
+      setOpen(false);
+      press.abort();
+    };
+    window.addEventListener(
+      'pointermove',
+      (move) => {
+        if (Math.hypot(move.clientX - clientX, move.clientY - clientY) > DRAG) dragged();
+      },
+      options,
+    );
+    window.addEventListener('dragstart', dragged, options);
+    window.addEventListener('pointercancel', dragged, options);
+    window.addEventListener('pointerup', () => press.abort(), options);
+    endPress.current = () => press.abort();
+  };
 
   // Under the chip, or above it when the window has no room below; kept inside the window sideways.
   useLayoutEffect(() => {
@@ -45,6 +82,7 @@ export function StateLockChip({ lock }: { lock: StateLockDto }) {
       onMouseLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)}
       onBlur={() => setOpen(false)}
+      onPointerDown={onPointerDown}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) return;
         event.stopPropagation();

@@ -18,7 +18,7 @@ export function stateLockChipText({ agentName, phase }: StateLockDto): string {
   }
 }
 
-/** Who is doing what to this item: the first line of the tooltip, and of the bar before the time. */
+/** Who is doing what to this item: the first line of the tooltip. */
 export function stateLockHeadline({ agentName, phase }: StateLockDto): string {
   switch (phase) {
     case 'starting':
@@ -30,6 +30,15 @@ export function stateLockHeadline({ agentName, phase }: StateLockDto): string {
     case 'finishing':
       return `${agentName} is finishing this`;
   }
+}
+
+/**
+ * The first sentence of the bar. Only the working one gives a time: the lock began before the later phases did.
+ */
+export function stateLockBarSentence(lock: StateLockDto): string {
+  return lock.phase === 'working'
+    ? `${lock.agentName} has been working on this since ${lock.sinceLabel}.`
+    : `${stateLockHeadline(lock)}.`;
 }
 
 /** The classes of a locked card: a soft pulse round it, none while the agent waits for a person. Empty without a lock. */
@@ -49,5 +58,5 @@ export function lockedToast(
   stateName: string,
   { agentName, sinceLabel }: StateLockDto,
 ): string {
-  return `${key} stays in ${stateName}: ${agentName} is working on it since ${sinceLabel}.`;
+  return `${key} stays in ${stateName}: ${agentName} has been working on it since ${sinceLabel}.`;
 }

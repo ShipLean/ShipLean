@@ -14,6 +14,7 @@ export const componentTestIds = {
   stateLockChip: 'state-lock-chip',
   stateLockBar: 'state-lock-bar',
   stateLockTip: 'state-lock-tip',
+  stateLockOpenSession: 'state-lock-open-session',
   capacityBar: 'capacity-bar',
   capacityBarFill: 'capacity-bar-fill',
   reconnectBanner: 'reconnect-banner',
