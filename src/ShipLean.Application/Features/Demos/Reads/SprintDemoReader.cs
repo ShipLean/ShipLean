@@ -59,7 +59,10 @@ public sealed class SprintDemoReader(
             session?.Message);
         var (status, message) = SprintDemoStatusRule.Decide(facts, now);
 
-        var chapters = await ChaptersAsync(row, files, cancellationToken);
+        var chaptersFile = await ChaptersFileAsync(row, files, cancellationToken);
+        IReadOnlyList<DemoChapterJson> chapters = chaptersFile?.Chapters?.Where(c => c is not null).ToList() ?? [];
+        // Not while a remake is working or has failed over an old video: the warning is about the demo the tab calls ready.
+        var analyticsUnreadable = status == SprintDemoStatus.Ready && chaptersFile?.Analytics == DemoAnalytics.Unreachable;
         var video = VideoOf(row, files, now);
         return new SprintDemoDto(
             row.Id,
@@ -74,7 +77,8 @@ public sealed class SprintDemoReader(
             YouTubeOf(row, now),
             await ActionsAsync(row, live, cancellationToken),
             await NumbersAsync(row.Id, cancellationToken),
-            SprintDemoStatusRule.Said(facts, now));
+            SprintDemoStatusRule.Said(facts, now),
+            analyticsUnreadable ? SprintDemoLabels.AnalyticsUnreadable : null);
     }
 
     private async Task<SprintDemoNumbersDto> NumbersAsync(Guid sprintId, CancellationToken cancellationToken)
@@ -150,22 +154,22 @@ public sealed class SprintDemoReader(
             row.DeliveredAt is { } delivered ? $"Delivered {DisplayDate.DayAt(delivered, now, viewerZone.Zone)}" : string.Empty);
     }
 
-    // A missing, archived or unreadable chapters file is no chapters, not an error.
-    private async Task<IReadOnlyList<DemoChapterJson>> ChaptersAsync(SprintDemoRow row, IReadOnlyDictionary<Guid, FileRow> files, CancellationToken cancellationToken)
+    // A missing, archived or unreadable chapters file is no chapters and no analytics value, not an error.
+    private async Task<DemoChaptersJson?> ChaptersFileAsync(SprintDemoRow row, IReadOnlyDictionary<Guid, FileRow> files, CancellationToken cancellationToken)
     {
         var text = await ReadTextAsync(row.ChaptersAttachmentId, files, cancellationToken);
         if (text is null)
         {
-            return [];
+            return null;
         }
 
         try
         {
-            return JsonSerializer.Deserialize<DemoChaptersJson>(text, Json)?.Chapters?.Where(c => c is not null).ToList() ?? [];
+            return JsonSerializer.Deserialize<DemoChaptersJson>(text, Json);
         }
         catch (JsonException)
         {
-            return [];
+            return null;
         }
     }
 

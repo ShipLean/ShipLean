@@ -115,6 +115,8 @@ export interface SprintDemoDto {
   numbers: SprintDemoNumbersDto;
   /** Set only when the status message quotes what the agent said; `statusMessage` still carries the whole sentence. */
   agentSaid: SprintDemoAgentSaidDto | null;
+  /** The sentence to show on a Ready demo that could not read the project's analytics; null otherwise. */
+  analyticsWarning: string | null;
 }
 
 export interface DemoAgentCheckDto {
@@ -243,6 +245,8 @@ export interface DemoChapterJson {
 export interface DemoChaptersJson {
   durationSeconds: number;
   chapters: DemoChapterJson[];
+  /** Whether the agent could read the project's analytics; absent or null when it did not say. */
+  analytics?: 'read' | 'unreachable' | 'notSetUp' | null;
 }
 
 /** What the prompt and `create_sprint_demo` carry (server side only; pinned here by its fixtures). */

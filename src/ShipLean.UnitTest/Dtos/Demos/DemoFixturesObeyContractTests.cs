@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ShipLean.Application.Features.Demos.Reads;
 using ShipLean.TestSupport;
 using ShipLean.UnitTest.Dtos.Projects;
 
@@ -13,6 +14,7 @@ public class DemoFixturesObeyContractTests
     private static bool Has(JsonNode node, string property) => node[property] is not null;
 
     [TestCase("sprint-demo-ready.json")]
+    [TestCase("sprint-demo-ready-analytics-unreachable.json")]
     [TestCase("sprint-demo-youtube-unlisted.json")]
     [TestCase("sprint-demo-youtube-private.json")]
     [TestCase("sprint-demo-youtube-failed.json")]
@@ -27,6 +29,18 @@ public class DemoFixturesObeyContractTests
         dto["video"]!["contentUrl"]!.GetValue<string>().ShouldBe($"/api/attachments/{dto["video"]!["attachmentId"]!.GetValue<string>()}/content");
         dto["chapters"]!.AsArray().Count.ShouldBeGreaterThan(0);
         dto["features"]!.AsArray().Count.ShouldBeGreaterThan(0);
+    }
+
+    [Test]
+    public void AnalyticsWarning_WhenAnalyticsUnreachable_ShouldBeTheOnlyDifferenceFromReady()
+    {
+        var dto = Read("sprint-demo-ready-analytics-unreachable.json");
+        var ready = Read("sprint-demo-ready.json");
+
+        Has(ready, "analyticsWarning").ShouldBeFalse();
+        dto["analyticsWarning"]!.GetValue<string>().ShouldBe(SprintDemoLabels.AnalyticsUnreadable);
+        dto["analyticsWarning"] = null;
+        JsonNode.DeepEquals(dto, ready).ShouldBeTrue();
     }
 
     [Test]

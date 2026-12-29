@@ -78,5 +78,6 @@
     "completed": 21,
     "featuresMoved": 3
   },
-  "agentSaid": null
+  "agentSaid": null,
+  "analyticsWarning": null
 }

@@ -263,6 +263,102 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("say \"no results yet\" in one sentence and never guess.");
     }
 
+    // SHIP-2990: the analytics are checked first, with retries, and "could not read them" is never told as "no results yet".
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAnalyticsCouldNotBeRead_ShouldSaySoOnceAndNeverNoResultsYet(string channel)
+    {
+        var source = ChannelSource(channel);
+
+        var rule = Section(source, "## 3. Be honest", "## 4. ");
+        rule.ShouldContain("- **`unreachable`:** every try failed. The intro says once, \"We could not read the analytics for this demo.\" "
+                           + "Each Feature's measure slide shows the stated measure and the words \"not read\". Never say \"no results yet\".");
+        rule.ShouldContain("The intro says once, \"This project has no analytics set up for demos.\" Each measure slide shows the stated measure only, with no result line.");
+        rule.ShouldContain("this rule wins over any other wording in the environment steps");
+        source.ShouldNotContain("If there is no way to read them, or the events aren't there yet");
+        Section(source, "## 12. ", "## 13. ").ShouldContain("When it is `unreachable`, the intro says so once, every measure slide says \"not read\", and \"no results yet\" appears nowhere.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_ShouldCheckTheAnalyticsBeforeNarration(string channel)
+    {
+        var source = ChannelSource(channel);
+
+        var check = source.IndexOf("**Check the analytics first**, before you start a copy or write any narration.", StringComparison.Ordinal);
+        check.ShouldBeGreaterThan(0);
+        check.ShouldBeLessThan(source.IndexOf("{{environment_block}}", StringComparison.Ordinal));
+        check.ShouldBeLessThan(source.IndexOf("## 7. Narration first", StringComparison.Ordinal));
+        source.ShouldContain("Decide the outcome once, `read`, `unreachable` or `notSetUp` (step 3), and don't try again later.");
+        source.ShouldContain("carry on and make the video.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_ShouldRetryTheFirstAnalyticsRead(string channel)
+    {
+        var check = Section(ChannelSource(channel), "**Check the analytics first**", "{{environment_block}}");
+
+        check.ShouldContain("`--fail-with-body --retry 4 --retry-delay 15 --retry-all-errors --retry-connrefused -m 10`");
+        check.ShouldContain("Any answer that isn't 2xx is a failed try.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_ShouldWriteTheAnalyticsOutcomeIntoChapters(string channel)
+    {
+        var source = ChannelSource(channel);
+
+        var assembly = Section(source, "## 11. Assembly", "## 12. ");
+        assembly.ShouldContain("{ \"durationSeconds\": 142.6, \"analytics\": \"read\", \"chapters\": [");
+        assembly.ShouldContain("`analytics` is the outcome from step 5: `read`, `unreachable` or `notSetUp`.");
+        Section(source, "## 12. ", "## 13. ").ShouldContain("`analytics` in `chapters.json` matches what the video says.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Return_WhenAnalyticsUnreadable_ShouldStartTheClosingCommentWithTheReason(string channel)
+    {
+        Block($"sprint-demo-return-{channel}.md").ShouldContain(
+            "If the analytics outcome is `unreachable`, the comment starts with `The analytics could not be read: ` and the last error, with no link, id or token in it.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenALaterReadForOneMeasureFails_ShouldSayNotReadAndKeepTheOutcome(string channel)
+    {
+        Section(ChannelSource(channel), "## 3. Be honest", "## 4. ").ShouldContain(
+            "If the first read worked and a later read for one measure fails, that measure's slide shows the stated measure and \"not read\", "
+            + "the outcome stays `read`, and your closing comment names the measure.");
+        Block($"sprint-demo-return-{channel}.md").ShouldContain("If the outcome is `read` but a later read for one measure failed, name that measure and say it was not read.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAReadMayNotBeRun_ShouldCountItAsUnreachable(string channel)
+    {
+        Section(ChannelSource(channel), "**Check the analytics first**", "{{environment_block}}").ShouldContain(
+            "A read you may not run (a command you are not allowed, or one with a variable) counts as `unreachable`, with the command's name as the reason.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAnalyticsAreNotSetUp_ShouldCheckTheIntroAndTheMeasureSlides(string channel)
+    {
+        Section(ChannelSource(channel), "## 12. ", "## 13. ").ShouldContain(
+            "When it is `notSetUp`, the intro says so once and no measure slide has a result line.");
+    }
+
+    // The text from one marker up to the next one after it.
+    private static string Section(string source, string from, string to)
+    {
+        var start = source.IndexOf(from, StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0);
+        var end = source.IndexOf(to, start, StringComparison.Ordinal);
+        end.ShouldBeGreaterThan(start);
+        return source[start..end];
+    }
+
     [TestCase("handover")]
     [TestCase("session")]
     public void Prompt_ShouldNotInventAMissingWhy(string channel)
@@ -1205,7 +1301,8 @@ public class SprintDemoPromptTests
     // C4: the handover channel (the create_sprint_demo MCP tool) renders exactly the text it rendered before the channels existed. The goldens
     // were rendered from the template before the tools and return blocks moved out of it.
     // The handover goldens were regenerated for the demo image (SHIP-2277 C3, D4): the tools, start and level parts now offer the image first when Docker
-    // is there, and keep the install text as the Without Docker branch. The session goldens are untouched.
+    // is there, and keep the install text as the Without Docker branch.
+    // Later, the handover and session goldens were all regenerated for the analytics check and its three outcomes (SHIP-2990).
     [TestCase("environment")]
     [TestCase("no-environment")]
     [TestCase("project-logo")]

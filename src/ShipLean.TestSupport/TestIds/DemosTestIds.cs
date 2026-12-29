@@ -61,6 +61,7 @@ public static class DemosTestIds
     // SHIP-889 touch
     public const string DemoCreateReason = "demo-create-reason";
     public const string DemoCreateWarning = "demo-create-warning";
+    public const string DemoAnalyticsWarning = "demo-analytics-warning";
 
     // SHIP-1936 touch
     public const string DemoNumbers = "demo-numbers";

@@ -14,9 +14,11 @@ using ShipLean.Contracts.Blobs;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport.Identity;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Usage;
 using ShipLean.WebApi.Tests.Sprints.Api;
 
 namespace ShipLean.WebApi.Tests.Demos;
@@ -33,6 +35,11 @@ public class DemoDeliveryTests : ApiFixture
         services.Remove(real);
         services.AddSingleton<IBlobStore>(sp => _blobs = new FailingBlobStore((IBlobStore)real.ImplementationFactory!(sp)));
     };
+
+    private RecordingUsageEvents Usage => (RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>();
+
+    private IReadOnlyList<UsageEvent> DeliveredEvents(Guid projectId)
+        => [.. Usage.Events.Where(e => e.Name == UsageEventNames.SprintDemoDelivered && e.ProjectId == projectId)];
 
     [SetUp]
     public void HealBlobs() => _blobs?.Heal();
@@ -85,7 +92,9 @@ public class DemoDeliveryTests : ApiFixture
         var store = new AttachmentStore(
             services.GetRequiredService<NpgsqlDataSource>(), services.GetRequiredService<ICurrentUser>(), services.GetRequiredService<IBlobStore>(),
             TimeProvider.System, services.GetRequiredService<IProjectEvents>(), effective, new FixedViewerZone());
-        var delivery = new DemoDelivery(store, services.GetRequiredService<ITransferTokens>(), services.GetRequiredService<IProjectEvents>(), effective);
+        var delivery = new DemoDelivery(
+            store, services.GetRequiredService<ITransferTokens>(), services.GetRequiredService<IProjectEvents>(), effective,
+            services.GetRequiredService<IUsageEvents>(), TimeProvider.System);
         return await delivery.DeliverAsync(
             new DemoDeliveryParts(grant, token, chapters ?? Chapters(), script, new MemoryStream(Enumerable.Repeat(fill, videoBytes).ToArray())), CancellationToken.None);
     }
@@ -445,11 +454,47 @@ public class DemoDeliveryTests : ApiFixture
         var token = await TokenAsync(demo);
         var grant = (await services.GetRequiredService<ITransferTokens>().FindAsync(TransferKind.Demo, token))!;
 
-        var uploaded = await new DemoDelivery(store, services.GetRequiredService<ITransferTokens>(), events, services.GetRequiredService<AttachmentLimits>())
+        var uploaded = await new DemoDelivery(
+                store, services.GetRequiredService<ITransferTokens>(), events, services.GetRequiredService<AttachmentLimits>(),
+                services.GetRequiredService<IUsageEvents>(), TimeProvider.System)
             .DeliverAsync(new DemoDeliveryParts(grant, token, Chapters(), "# Demo", new MemoryStream(new byte[100])), CancellationToken.None);
 
         events.Published.ShouldBe([new SprintDemoChanged(demo.ProjectId, demo.SprintId)]);
         events.VideoPointerAtPublish.ShouldBe(uploaded.VideoAttachmentId);
+    }
+
+    [TestCase("read", "read")]
+    [TestCase("unreachable", "unreachable")]
+    [TestCase("notSetUp", "notSetUp")]
+    [TestCase(null, "notReported")]
+    public async Task Deliver_WhenCommitted_ShouldTrackDeliveredWithTheAnalyticsValue(string? inFile, string tracked)
+    {
+        var demo = await ArrangeAsync();
+
+        await DeliverAsync(demo, chapters: Chapters() with { Analytics = inFile });
+
+        var delivered = DeliveredEvents(demo.ProjectId).ShouldHaveSingleItem();
+        delivered.Surface.ShouldBe(UsageSurface.System);
+        delivered.Actor.ShouldBe(UsageActor.System);
+        delivered.ProjectCount.ShouldBe(1);
+        delivered.Outcome.ShouldBe(UsageOutcome.Ok);
+        delivered.Source.ShouldBe("system:DemoDelivery");
+        delivered.Properties.ShouldHaveSingleItem().ShouldBe(new KeyValuePair<string, object>("analytics", tracked));
+    }
+
+    [Test]
+    public async Task Deliver_WhenTheLinkWasRevoked_ShouldTrackNothing()
+    {
+        var demo = await ArrangeAsync();
+        var stale = await TokenAsync(demo, claim: true);
+        using (var scope = Host.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ITransferTokens>().RevokeAsync(TransferKind.Demo, demo.ItemId);
+        }
+
+        await Should.ThrowAsync<ApiException>(async () => await DeliverAsync(demo, token: stale));
+
+        DeliveredEvents(demo.ProjectId).ShouldBeEmpty();
     }
 
     [Test]

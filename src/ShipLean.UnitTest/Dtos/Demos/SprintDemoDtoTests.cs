@@ -27,6 +27,12 @@ public class SprintDemoDtoTests
     }
 
     [Test]
+    public void SprintDemoDto_WhenSprintDemoReadyAnalyticsUnreachableFixtureRoundTripped_ShouldMatchTheFixture()
+    {
+        Check<SprintDemoDto>("sprint-demo-ready-analytics-unreachable.json").ShouldBeTrue();
+    }
+
+    [Test]
     public void SprintDemoDto_WhenSprintDemoYoutubeUnlistedFixtureRoundTripped_ShouldMatchTheFixture()
     {
         Check<SprintDemoDto>("sprint-demo-youtube-unlisted.json").ShouldBeTrue();

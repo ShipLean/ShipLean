@@ -35,6 +35,10 @@ public static class UsageProps
     // The client being connected, on agent.connected / agent.consent_denied; cut to 64 characters.
     public const string AgentName = "agent_name";
 
+    // Whether a delivered sprint demo could read the project's analytics, on sprint_demo.delivered: one of DemoAnalytics (read, unreachable,
+    // notSetUp or notReported).
+    public const string Analytics = "analytics";
+
     // How a work item was moved (MoveMethods) on work_item.moved, or how the user signed in (SignInMethods) on auth.signed_in.
     public const string Method = "method";
 
