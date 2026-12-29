@@ -83,6 +83,7 @@ public static class ToolUsageMap
         ["create_ritual"] = UsageEventNames.RitualMcpCreateCalled,
         ["publish_video"] = UsageEventNames.ItemVideoPublishCalled,
         ["delete_video"] = UsageEventNames.ItemVideoDeleteCalled,
+        ["set_video_visibility"] = UsageEventNames.ItemVideoVisibilityCalled,
         ["list_meetings"] = UsageEventNames.MeetingsListed,
         ["update_meeting"] = UsageEventNames.MeetingUpdated,
     };

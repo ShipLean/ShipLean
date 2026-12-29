@@ -15,7 +15,9 @@ using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.TestSupport.Identity;
 using ShipLean.WebApi.Tests.AgentDispatch;
+using ShipLean.WebApi.Tests.Videos;
 
 namespace ShipLean.WebApi.Tests.Demos;
 
@@ -328,6 +330,38 @@ public class SprintDemoReaderTests : ApiFixture
         dto.YouTube.EmbedUrl.ShouldBeNull();
         dto.Video.ShouldNotBeNull().AttachmentId.ShouldBe(videoId);
         dto.Actions.CanRetryYouTube.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Get_WhenTheDemoWasDeletedFromYouTube_ShouldPlayTheFileAndSaySo()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var project = (await ArrangeAsync(database, withItem: false)).Project.Project.Id;
+        var deletedAt = new DateTimeOffset(2025, 3, 10, 20, 0, 0, TimeSpan.Zero);
+        var (sprintId, _, videoId) = await PublishedVideoRows.InsertSprintDemoAsync(
+            database, project, state: "deleted", youTubeVideoId: "abc123XYZ_-",
+            deletion: new PublishedVideoRows.Deletion(SeedIds.Users.Priya, null, deletedAt));
+        await database.ExecuteAsync("UPDATE sprint SET demo_youtube_failure = 'An old failure.' WHERE id = @sprintId", new { sprintId });
+        await ViewerZoneArrange.SetAsync(Api, TestUser.Joel, "Asia/Bangkok");
+        SprintDemoDto dto;
+        try
+        {
+            dto = await GetAsync(sprintId);
+        }
+        finally
+        {
+            // The other tests of this class read their labels in UTC.
+            await ViewerZoneArrange.SetAsync(Api, TestUser.Joel, "UTC");
+        }
+
+        dto.YouTube.State.ShouldBe(YouTubeDemoState.Deleted);
+        dto.YouTube.DeletedLabel.ShouldBe("11 Mar 2025 at 03:00 by Priya Shah");
+        dto.YouTube.WatchUrl.ShouldBeNull();
+        dto.YouTube.EmbedUrl.ShouldBeNull();
+        dto.YouTube.Privacy.ShouldBeNull();
+        dto.YouTube.FailureMessage.ShouldBeNull();
+        dto.Video.ShouldNotBeNull().AttachmentId.ShouldBe(videoId!.Value);
+        dto.Actions.CanRetryYouTube.ShouldBeFalse();
     }
 
     [Test]

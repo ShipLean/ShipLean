@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { AttachmentDto, AttachmentYouTubeDto } from '@shiplean/core/api/attachments';
+import { componentTestIds } from '../../../components/testIds';
 import { mei, story } from '../ct/fixtures';
 import { SideRailHarness } from '../ct/SideRailHarness';
 import { stubApi } from '../ct/stubApi';
@@ -124,6 +125,36 @@ test('AttachmentYouTube_WhenFailedAndRetried_ShouldSayWhyThenSendItAgain', async
 
   await expect(screen.getByTestId(ids.attachmentYoutube)).toHaveAttribute('data-state', 'pending');
   expect(side.retried).toEqual(['v1']);
+});
+
+test('AttachmentYouTube_WhenDeleted_ShouldSayWhenAndByWhomWithNoLinkOrRetry', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story);
+  await stubSide(
+    page,
+    mei,
+    [
+      video('v1', {
+        state: 'deleted',
+        url: null,
+        privacy: null,
+        failure: null,
+        warning: null,
+        deletedLabel: 'today at 13:05 by Priya Nair',
+      }),
+    ],
+    [],
+  );
+  const screen = await mount(<SideRailHarness itemKey="SHIP-141" />, route);
+
+  const line = screen.getByTestId(ids.attachmentYoutube);
+  await expect(line).toHaveText('Deleted from YouTubetoday at 13:05 by Priya Nair');
+  await expect(line.getByTestId(componentTestIds.chip)).toHaveText('Deleted from YouTube');
+  await expect(line.getByTestId(componentTestIds.chip)).toHaveAttribute('data-tone', 'muted');
+  await expect(screen.getByTestId(ids.attachmentYoutubeLink)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.attachmentYoutubeRetry)).toHaveCount(0);
 });
 
 test('AttachmentYouTube_WhenTheFileWasNotSentWithPublishVideo_ShouldShowNoLine', async ({

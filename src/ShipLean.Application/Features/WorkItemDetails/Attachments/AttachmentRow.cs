@@ -30,6 +30,8 @@ internal sealed record AttachmentRow(
     string? YouTubePrivacy,
     string? YouTubeFailure,
     string? YouTubeWarning,
+    DateTimeOffset? YouTubeDeletedAt,
+    string? YouTubeDeletedByName,
     bool ScreenMockup,
     bool Design)
 {
@@ -41,10 +43,10 @@ internal sealed record AttachmentRow(
         (SELECT count(*)::int FROM attachment r WHERE r.work_item_id = a.work_item_id AND r.name = a.name AND r.archived_at IS NOT NULL) AS replacedCount,
         a.sanitized,
         v.youtube_state AS youTubeState, v.youtube_video_id AS youTubeVideoId, v.youtube_privacy AS youTubePrivacy, v.youtube_failure AS youTubeFailure,
-        v.youtube_warning AS youTubeWarning, a.screen_mockup AS screenMockup, a.design
+        v.youtube_warning AS youTubeWarning, v.youtube_deleted_at AS youTubeDeletedAt, d.name AS youTubeDeletedByName, a.screen_mockup AS screenMockup, a.design
         """;
 
-    public const string From = "FROM attachment a LEFT JOIN app_user u ON u.id = a.uploaded_by LEFT JOIN item_video v ON v.attachment_id = a.id";
+    public const string From = "FROM attachment a LEFT JOIN app_user u ON u.id = a.uploaded_by LEFT JOIN item_video v ON v.attachment_id = a.id LEFT JOIN app_user d ON d.id = v.youtube_deleted_by";
 
     public AttachmentDto ToDto(DateTimeOffset now, TimeZoneInfo zone)
         => new(
@@ -54,17 +56,20 @@ internal sealed record AttachmentRow(
             AttachmentKinds.Of(Name, ContentType),
             ReplacedCount,
             AgentName, UploadedVia,
-            YouTubeOf(),
+            YouTubeOf(now, zone),
             ScreenMockup,
             Design);
 
-    private AttachmentYouTubeDto? YouTubeOf() => YouTubeState switch
+    private AttachmentYouTubeDto? YouTubeOf(DateTimeOffset now, TimeZoneInfo zone) => YouTubeState switch
     {
         "pending" => new(AttachmentYouTubeState.Pending, null, null, null),
         "published" => new(
             AttachmentYouTubeState.Published, $"https://www.youtube.com/watch?v={Uri.EscapeDataString(YouTubeVideoId!)}",
             Enum.Parse<YouTubeVisibility>(YouTubePrivacy!, ignoreCase: true), null, YouTubeWarning),
         "failed" => new(AttachmentYouTubeState.Failed, null, null, YouTubeFailure),
+        "deleted" => new(
+            AttachmentYouTubeState.Deleted, null, null, null,
+            DeletedLabel: $"{DisplayDate.DayAt(YouTubeDeletedAt!.Value, now, zone)} by {YouTubeDeletedByName}"),
         _ => null,
     };
 }

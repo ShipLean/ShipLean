@@ -89,6 +89,7 @@ public class BauToolCoverageTests
         ["create_ritual"] = Kind.NoItems,
         ["publish_video"] = Kind.ByKeyOnly,
         ["delete_video"] = Kind.ByKeyOnly,
+        ["set_video_visibility"] = Kind.ByKeyOnly,
         // Lists meetings, never work items.
         ["list_meetings"] = Kind.NoItems,
         ["update_meeting"] = Kind.ByKeyOnly,
