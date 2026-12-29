@@ -11,6 +11,10 @@ namespace ShipLean.WebApi.Tests.Boards.View;
 [TestFixture]
 public class BoardTokenDragApiTests : ApiFixture
 {
+    private const string SixtyThousandLane = """{"id":"lane-60k","name":"60k","colour":null,"kind":"criteria","criteria":{"match":"all","clauses":[{"field":"estimateTokens","op":"=","value":60000}]}}""";
+
+    private const string FivePointLane = """{"id":"lane-5","name":"Five","colour":null,"kind":"criteria","criteria":{"match":"all","clauses":[{"field":"points","op":"=","value":5}]}}""";
+
     [Test]
     public async Task Drag_WhenProjectInPoints_ShouldKeepTheHiddenEstimate()
     {
@@ -24,13 +28,53 @@ public class BoardTokenDragApiTests : ApiFixture
 
         (await connection.ExecuteScalarAsync<int>("SELECT priority::int FROM work_item WHERE id = @story", new { story })).ShouldBe(2);
         (await EstimateAsync(connection, story)).ShouldBe(60_000);
+
+        await DragAsync(story, 2, "lane-default");
+        (await EstimateAsync(connection, story)).ShouldBe(60_000);
+    }
+
+    [Test]
+    public async Task Drag_WhenPointsProjectDropsIntoATokenLane_ShouldRefuseIt()
+    {
+        await using var connection = await ProjectAsync("points");
+        await SetLanesAsync(connection, SixtyThousandLane);
+        var story = await AddAsync(connection, "story", column: "col-new");
+
+        await RefusedAsync(story, "lane-60k", "This project estimates in story points. Send points.");
+
+        (await EstimateAsync(connection, story)).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Drag_WhenTokenProjectLeavesAPointsLane_ShouldKeepTheHiddenPoints()
+    {
+        await using var connection = await TokenProjectAsync();
+        await SetLanesAsync(connection, FivePointLane);
+        var story = await AddAsync(connection, "story", column: "col-new");
+        await connection.ExecuteAsync("UPDATE work_item SET story_points = 5 WHERE id = @story", new { story });
+
+        await DragAsync(story, 1, "lane-default");
+
+        (await PointsAsync(connection, story)).ShouldBe(5m);
+    }
+
+    [Test]
+    public async Task Drag_WhenTokenProjectDropsIntoAPointsLane_ShouldRefuseIt()
+    {
+        await using var connection = await TokenProjectAsync();
+        await SetLanesAsync(connection, FivePointLane);
+        var story = await AddAsync(connection, "story", column: "col-new");
+
+        await RefusedAsync(story, "lane-5", "This project estimates in tokens. Send an estimate, such as 60k.");
+
+        (await PointsAsync(connection, story)).ShouldBeNull();
     }
 
     [Test]
     public async Task Drag_WhenProjectInTokens_ShouldWriteAndClearTheEstimateOfTheLane()
     {
         await using var connection = await TokenProjectAsync();
-        await SetLanesAsync(connection, """{"id":"lane-60k","name":"60k","colour":null,"kind":"criteria","criteria":{"match":"all","clauses":[{"field":"estimateTokens","op":"=","value":60000}]}}""");
+        await SetLanesAsync(connection, SixtyThousandLane);
         var story = await AddAsync(connection, "story", column: "col-new");
 
         await DragAsync(story, 1, "lane-60k");
@@ -52,10 +96,24 @@ public class BoardTokenDragApiTests : ApiFixture
     private static Task<long?> EstimateAsync(NpgsqlConnection connection, Guid id)
         => connection.ExecuteScalarAsync<long?>("SELECT estimate_tokens FROM work_item WHERE id = @id", new { id });
 
+    private static Task<decimal?> PointsAsync(NpgsqlConnection connection, Guid id)
+        => connection.ExecuteScalarAsync<decimal?>("SELECT story_points FROM work_item WHERE id = @id", new { id });
+
+    private Task<HttpResponseMessage> MoveAsync(Guid itemId, int revision, string laneId)
+        => Api.PostJsonAsync(
+            $"api/boards/{SeedIds.Boards.ShipStories}/moves", new { itemId, expectedRevision = revision, columnId = "col-new", done = false, laneId });
+
+    private async Task RefusedAsync(Guid itemId, string laneId, string message)
+    {
+        using var response = await MoveAsync(itemId, 1, laneId);
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, body);
+        body.ShouldContain(message);
+    }
+
     private async Task DragAsync(Guid itemId, int revision, string laneId)
     {
-        using var response = await Api.PostJsonAsync(
-            $"api/boards/{SeedIds.Boards.ShipStories}/moves", new { itemId, expectedRevision = revision, columnId = "col-new", done = false, laneId });
+        using var response = await MoveAsync(itemId, revision, laneId);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 

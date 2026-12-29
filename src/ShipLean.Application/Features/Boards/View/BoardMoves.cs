@@ -36,14 +36,21 @@ public sealed class BoardMoves(BoardReads reads, BoardLaneLayouts laneLayouts, I
         var epics = new EpicLookup(await reads.HierarchyAsync(board.ProjectId, cancellationToken));
         var layout = await laneLayouts.BuildAsync(board, epics, cancellationToken);
         var (laneId, set) = Lane(board.Level, layout, epics, card, request.LaneId);
-        // A points project shows no estimate, so every card matches "estimate is empty"; a drag must not erase the hidden one.
-        if (card.Tokens is null && set is not null)
+        var target = new MoveTarget(request.ExpectedRevision, request.ColumnId, request.Done, laneId, request.BeforeItemId, set is null ? null : KeepHidden(set, card));
+        return await store.MoveAsync(card.Id, target, WriteOptions.User, cancellationToken);
+    }
+
+    // A drag must not erase the estimate in the unit the project doesn't show, so a clear of it is dropped. A value for it
+    // stays, for the store to refuse.
+    private static WorkItemChanges KeepHidden(WorkItemChanges set, BoardCardRow card)
+    {
+        var inTokens = card.Tokens is not null;
+        if (inTokens && set.Points is { Value: null })
         {
-            set = set with { EstimateTokens = null };
+            return set with { Points = null };
         }
 
-        var target = new MoveTarget(request.ExpectedRevision, request.ColumnId, request.Done, laneId, request.BeforeItemId, set);
-        return await store.MoveAsync(card.Id, target, WriteOptions.User, cancellationToken);
+        return !inTokens && set.EstimateTokens is { Value: null } ? set with { EstimateTokens = null } : set;
     }
 
     // The stored lane id to write and the field changes the drop into the requested lane carries. A generated Epic lane is
