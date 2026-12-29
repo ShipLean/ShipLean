@@ -15,7 +15,7 @@ import { stubTours } from './tourFixtures';
 const route = '/p/SHIP/backlogs/stories';
 const seenAll = { 'harness-one': 1, 'harness-two': 1, 'harness-missing': 1 };
 const toastText = "Could not save that you've seen this tour.";
-const loadToastText = 'Could not start the tour. Try again.';
+const loadToastText = 'Could not start the tour. Reload the page and try again.';
 const openItem = 'tour-spec-open-item';
 
 function meWith(seen: Record<string, number> = {}, overrides: Partial<MeDto> = {}): MeDto {

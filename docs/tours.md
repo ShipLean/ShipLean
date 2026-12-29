@@ -12,14 +12,15 @@ that screen, and again for everyone after its `version` goes up.
 It does not start:
 
 - while the screen is loading or has failed to load
-- while a work item modal is open (`?item=`); a modal opened later does not stop a running tour
+- while a work item modal is open (`?item=`)
 - while another tour is running
 
 At most one tour starts by itself each time the screen mounts. If a screen has two unseen tours, the second waits for the
 next visit.
 
 Closing a tour in any way (finishing, skipping, the close button, Esc, a click on the dimmed page) marks it seen. Leaving
-the screen in the middle of a tour does not. If saving fails, the app shows a toast and does not retry.
+the screen in the middle of a tour does not, and nor does opening a work item: the tour ends and comes back on the next
+visit. If saving fails, the app shows a toast and does not retry.
 
 "Replay tour" in the user menu shows only on a screen that has a tour. It runs all of that screen's tours, one after
 another, even the seen ones and even when tours are off. If the component that calls `useTours` is mounted but not ready, the
@@ -169,7 +170,7 @@ test('boardIntro_WhenWalkedThrough_ShouldBeSavedAsSeen', async ({ mount, page })
 - That `stubShell` does not answer `GET /api/auth/instance`, so call `stubInstance` too.
 - Give `me` a time zone. With `timeZone: null` the shell sends `PUT /api/me/time-zone`.
 - Pass `me` to `stubTours` so that a refetch of `/api/me` returns what was saved.
-- Ask for reduced motion: driver.js ignores Next and the arrow keys while a step animates.
+- Ask for reduced motion: driver.js ignores the arrow keys while a step animates.
 - Click `tour-next` until `tour-done` shows, then click that. Don't count steps.
 - The popover has `data-tour` (the tour id) and `data-step` (from 0, counting only the steps shown).
 - During a tour only the popover and the lit element take pointer events. To click anything else mid-tour, use
