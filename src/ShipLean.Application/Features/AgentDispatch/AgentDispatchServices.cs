@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using ShipLean.Application.Features.AgentDispatch.Runs;
 using ShipLean.Application.Features.AgentDispatch.Transports;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
@@ -19,6 +20,7 @@ public sealed class AgentDispatchServices : IServiceModule
         services.AddSingleton<AgentTrigger>();
         services.AddSingleton<AgentPanelReader>();
         services.AddSingleton<AgentSessionEndpoints>();
+        services.AddSingleton<AgentRuns>();
         services.AddHostedService<AgentDispatchSubscriber>();
 
         // Webhooks out. The client never follows a redirect (a 3xx is a failed delivery) and gives up after Linear's 5 s.

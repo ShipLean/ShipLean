@@ -111,6 +111,12 @@ public class AllowedSweepTests : ApiFixture
                 """,
                 new { id, name = $"Sweep {id}", hash = id.ToByteArray() });
         }
+        await Dapper.SqlMapper.ExecuteAsync(connection,
+            """
+            INSERT INTO agent_session (id, work_item_id, connection_id, state, repo_url, base_branch, last_activity_at, created_by, created_at, ended_at, end_reason)
+            VALUES (@id, @item, @connectionId, 'completed', 'https://github.com/ShipLean/ShipLean.git', 'main', now(), @user, now(), now(), 'completed')
+            """,
+            new { id = AgentConnectionSweepIds.Run, item = SeedIds.WorkItems.Ship90, connectionId = AgentConnectionSweepIds.Live, user = SeedIds.Users.Joel });
         // cursor-models answers 404 for anything but a live cursor-cloud connection, so the sweep has one, with a key the fake API accepts.
         await Dapper.SqlMapper.ExecuteAsync(connection,
             """
