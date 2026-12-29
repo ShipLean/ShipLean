@@ -308,7 +308,13 @@ export function WorkItemForm({
             <>
               {header}
               {chips}
-              <FieldsStrip item={base} draft={draft} changed={changed} onChange={edit} />
+              <FieldsStrip
+                item={base}
+                projectKey={projectKey}
+                draft={draft}
+                changed={changed}
+                onChange={edit}
+              />
               {banners}
               <div className="grid grid-cols-[minmax(0,1fr)_20rem] gap-4 p-4 touch:grid-cols-[minmax(0,1fr)] touch:p-3">
                 <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">

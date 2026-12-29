@@ -17,9 +17,15 @@ public sealed class GoogleYouTubeClient(IHttpClientFactory clients, IOptions<You
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan UploadTimeout = TimeSpan.FromMinutes(30);
 
+    // The status fields videos.update takes. An update replaces the whole part, so each one YouTube gave goes back to it.
+    // publishAt is writable too and is never sent; the other fields of a status can't be written.
+    private static readonly string[] WritableStatus = ["privacyStatus", "license", "embeddable", "publicStatsViewable", "selfDeclaredMadeForKids", "containsSyntheticMedia"];
+
     private readonly YouTubeEndpoints _endpoints = endpoints.Value;
 
     private delegate Task<T> Reader<T>(HttpResponseMessage reply, string what, CancellationToken cancellationToken);
+
+    private delegate Task<YouTubeFailureException> Refusal(HttpResponseMessage reply, string what, CancellationToken cancellationToken);
 
     public string AuthorizationUrl(YouTubeClientSettings client, string redirectUri, string state) =>
         _endpoints.Authorization + "?" + Form(
@@ -109,7 +115,33 @@ public sealed class GoogleYouTubeClient(IHttpClientFactory clients, IOptions<You
     public async Task DeleteAsync(string accessToken, string videoId, CancellationToken cancellationToken)
     {
         using var request = Authorized(HttpMethod.Delete, $"{_endpoints.Api}/videos?id={Uri.EscapeDataString(videoId)}", accessToken);
-        await SendAsync(request, "deleting the video", CallTimeout, Done, cancellationToken);
+        await ChangeVideoAsync(request, "deleting the video", cancellationToken);
+    }
+
+    // videos.update replaces the whole status part, so the status is read first and sent back with only the privacy changed.
+    public async Task<YouTubeVisibility> SetPrivacyAsync(string accessToken, string videoId, YouTubeVisibility visibility, CancellationToken cancellationToken)
+    {
+        const string what = "changing who can see the video";
+        using var list = Authorized(HttpMethod.Get, $"{_endpoints.Api}/videos?part=status&id={Uri.EscapeDataString(videoId)}", accessToken);
+        var video = Items(await SendAsync(list, what, CallTimeout, ReadJsonAsync, cancellationToken)).FirstOrDefault();
+        if (video.ValueKind != JsonValueKind.Object)
+        {
+            throw YouTubeErrors.Missing();
+        }
+
+        // Without the current status the update would reset embedding, statistics and the licence.
+        if (!video.TryGetProperty("status", out var current) || current.ValueKind != JsonValueKind.Object)
+        {
+            throw YouTubeErrors.Failure(YouTubeFailureKind.Rejected, "YouTube didn't say how the video is set up, so ShipLean left it as it was.");
+        }
+
+        var status = current.EnumerateObject().Where(field => WritableStatus.Contains(field.Name)).ToDictionary(field => field.Name, field => (object)field.Value);
+        status["privacyStatus"] = visibility.ToString().ToLowerInvariant();
+
+        using var update = Authorized(HttpMethod.Put, $"{_endpoints.Api}/videos?part=status", accessToken);
+        update.Content = JsonContent.Create(new { id = videoId, status });
+        await ChangeVideoAsync(update, what, cancellationToken);
+        return await ReadPrivacyAsync(accessToken, videoId, cancellationToken);
     }
 
     // thumbnails.set is a media upload of the image as the whole body, on the upload host.
@@ -185,10 +217,17 @@ public sealed class GoogleYouTubeClient(IHttpClientFactory clients, IOptions<You
         return await SendAsync(request, what, CallTimeout, read, cancellationToken);
     }
 
+    // For the calls that change the video itself: only there does "videoNotFound" mean the video is Missing.
+    private Task<bool> ChangeVideoAsync(HttpRequestMessage request, string what, CancellationToken cancellationToken) =>
+        SendAsync(request, what, CallTimeout, Done, YouTubeErrors.FromVideoChangeAsync, cancellationToken);
+
+    private Task<T> SendAsync<T>(HttpRequestMessage request, string what, TimeSpan timeout, Reader<T> read, CancellationToken cancellationToken) =>
+        SendAsync(request, what, timeout, read, YouTubeErrors.FromAsync, cancellationToken);
+
     // Sends the request, then reads the answer with `read`, all under one time limit. A success is returned as `read` made it. Any
     // other answer, and any failure to get or read one (a refused connection, a drop or a stall mid-body, the limit), is a
     // YouTubeFailureException with fixed text; the caller's own cancellation is not turned into one.
-    private async Task<T> SendAsync<T>(HttpRequestMessage request, string what, TimeSpan timeout, Reader<T> read, CancellationToken cancellationToken)
+    private async Task<T> SendAsync<T>(HttpRequestMessage request, string what, TimeSpan timeout, Reader<T> read, Refusal refusal, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(timeout);
@@ -197,7 +236,7 @@ public sealed class GoogleYouTubeClient(IHttpClientFactory clients, IOptions<You
             using var reply = await clients.CreateClient(YouTubeServices.HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token);
             if (!reply.IsSuccessStatusCode)
             {
-                throw await YouTubeErrors.FromAsync(reply, what, limit.Token);
+                throw await refusal(reply, what, limit.Token);
             }
 
             return await read(reply, what, limit.Token);

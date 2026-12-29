@@ -41,6 +41,13 @@ public class DemoDeliveryTests : ApiFixture
 
     private sealed record Pointers(Guid? VideoId, Guid? ScriptId, Guid? ChaptersId, decimal? DurationSeconds, string YouTubeState);
 
+    private sealed record Replaced(
+        Guid SprintId, Guid ItemId, string VideoId, string? Privacy, string State, DateTimeOffset PublishedAt,
+        DateTimeOffset? DeletedAt, Guid? DeletedBy, string? DeletedAgent);
+
+    private static readonly DateTimeOffset OldPublishedAt = new(2026, 3, 4, 10, 30, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset OldDeletedAt = new(2026, 3, 5, 8, 0, 0, TimeSpan.Zero);
+
     private async Task<Arranged> ArrangeAsync()
     {
         await using var database = await OpenDatabaseAsync();
@@ -89,6 +96,18 @@ public class DemoDeliveryTests : ApiFixture
         return await database.QuerySingleAsync<Pointers>(
             "SELECT demo_video_attachment_id AS VideoId, demo_script_attachment_id AS ScriptId, demo_chapters_attachment_id AS ChaptersId, demo_duration_seconds AS DurationSeconds, demo_youtube_state AS YouTubeState FROM sprint WHERE id = @sprintId",
             new { sprintId });
+    }
+
+    private async Task<IReadOnlyList<Replaced>> ReplacedAsync(Guid sprintId)
+    {
+        await using var database = await OpenDatabaseAsync();
+        return [.. await database.QueryAsync<Replaced>(
+            """
+            SELECT sprint_id AS SprintId, work_item_id AS ItemId, youtube_video_id AS VideoId, youtube_privacy AS Privacy, youtube_state AS State,
+                   published_at AS PublishedAt, youtube_deleted_at AS DeletedAt, youtube_deleted_by AS DeletedBy, youtube_deleted_agent AS DeletedAgent
+            FROM sprint_demo_replaced_video WHERE sprint_id = @sprintId
+            """,
+            new { sprintId })];
     }
 
     private async Task<IReadOnlyList<AttachmentDto>> LiveAsync(Guid itemId)
@@ -312,6 +331,107 @@ public class DemoDeliveryTests : ApiFixture
         var row = await database.QuerySingleAsync<(string State, string? VideoId, string? Privacy, string? Failure, DateTimeOffset? Attempted)>(
             "SELECT demo_youtube_state, demo_youtube_video_id, demo_youtube_privacy, demo_youtube_failure, demo_youtube_attempted_at FROM sprint WHERE id = @id", new { id = demo.SprintId });
         row.ShouldBe(("none", null, null, null, null));
+    }
+
+    [Test]
+    public async Task Deliver_WhenTheOldDemoIsOnYouTube_ShouldKeepItsVideoAsReplaced()
+    {
+        var demo = await ArrangeAsync();
+        var videoId = $"old-{demo.SprintId:N}";
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync(
+            """
+            UPDATE sprint SET demo_youtube_state = 'published', demo_youtube_video_id = @videoId, demo_youtube_privacy = 'public',
+                demo_youtube_attempted_at = @OldPublishedAt WHERE id = @id
+            """, new { id = demo.SprintId, videoId, OldPublishedAt });
+
+        await DeliverAsync(demo);
+
+        (await ReplacedAsync(demo.SprintId)).ShouldBe([new Replaced(demo.SprintId, demo.ItemId, videoId, "public", "published", OldPublishedAt, null, null, null)]);
+    }
+
+    [Test]
+    public async Task Deliver_WhenTheOldDemoWasDeletedFromYouTube_ShouldKeepWhoDeletedIt()
+    {
+        var demo = await ArrangeAsync();
+        var videoId = $"gone-{demo.SprintId:N}";
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync(
+            """
+            UPDATE sprint SET demo_youtube_state = 'deleted', demo_youtube_video_id = @videoId, demo_youtube_privacy = 'private',
+                demo_youtube_attempted_at = @OldPublishedAt, demo_youtube_deleted_at = @OldDeletedAt, demo_youtube_deleted_by = @user,
+                demo_youtube_deleted_agent = 'Claude Code' WHERE id = @id
+            """, new { id = demo.SprintId, videoId, OldPublishedAt, OldDeletedAt, user = SeedIds.Users.Priya });
+
+        await DeliverAsync(demo);
+
+        (await ReplacedAsync(demo.SprintId)).ShouldBe(
+            [new Replaced(demo.SprintId, demo.ItemId, videoId, "private", "deleted", OldPublishedAt, OldDeletedAt, SeedIds.Users.Priya, "Claude Code")]);
+        (await database.ExecuteScalarAsync<bool>(
+            "SELECT demo_youtube_deleted_at IS NULL AND demo_youtube_deleted_by IS NULL AND demo_youtube_deleted_agent IS NULL FROM sprint WHERE id = @id",
+            new { id = demo.SprintId })).ShouldBeTrue();
+    }
+
+    // A delete holds the sprint row while the delivery runs, so the copy has to wait for it and take what it committed.
+    [Test]
+    public async Task Deliver_WhenTheDemoIsBeingDeletedFromYouTube_ShouldWaitAndKeepTheDeletion()
+    {
+        var demo = await ArrangeAsync();
+        var videoId = $"racing-{demo.SprintId:N}";
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync(
+            """
+            UPDATE sprint SET demo_youtube_state = 'published', demo_youtube_video_id = @videoId, demo_youtube_privacy = 'public',
+                demo_youtube_attempted_at = @OldPublishedAt WHERE id = @id
+            """, new { id = demo.SprintId, videoId, OldPublishedAt });
+        await using var deleting = await OpenDatabaseAsync();
+        await using var deletion = await deleting.BeginTransactionAsync();
+        await deleting.ExecuteAsync(
+            """
+            UPDATE sprint SET demo_youtube_state = 'deleted', demo_youtube_deleted_at = @OldDeletedAt, demo_youtube_deleted_by = @user,
+                demo_youtube_deleted_agent = 'Claude Code' WHERE id = @id
+            """, new { id = demo.SprintId, OldDeletedAt, user = SeedIds.Users.Priya }, deletion);
+
+        var delivering = DeliverAsync(demo);
+        await WaitUntilBlockedByAsync(database, deleting.ProcessID, delivering);
+        await deletion.CommitAsync();
+        await delivering;
+
+        (await ReplacedAsync(demo.SprintId)).ShouldBe(
+            [new Replaced(demo.SprintId, demo.ItemId, videoId, "public", "deleted", OldPublishedAt, OldDeletedAt, SeedIds.Users.Priya, "Claude Code")]);
+    }
+
+    // Returns once some backend waits on a lock the holder has. Throws if the work finishes without waiting, or after the limit.
+    private static async Task WaitUntilBlockedByAsync(NpgsqlConnection observer, int holder, Task work)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var blocked = new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND @holder = ANY(pg_blocking_pids(pid)))",
+            new { holder }, cancellationToken: limit.Token);
+        while (!await observer.ExecuteScalarAsync<bool>(blocked))
+        {
+            if (work.IsCompleted)
+            {
+                await work;
+                throw new InvalidOperationException("The work finished without waiting on the holder's lock.");
+            }
+        }
+    }
+
+    [TestCase("none", null)]
+    [TestCase("pending", null)]
+    [TestCase("failed", "half-sent")]
+    public async Task Deliver_WhenTheOldDemoNeverReachedYouTube_ShouldKeepNothing(string state, string? videoId)
+    {
+        var demo = await ArrangeAsync();
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync(
+            "UPDATE sprint SET demo_youtube_state = @state, demo_youtube_video_id = @videoId, demo_youtube_attempted_at = now() WHERE id = @id",
+            new { id = demo.SprintId, state, videoId });
+
+        await DeliverAsync(demo);
+
+        (await ReplacedAsync(demo.SprintId)).ShouldBeEmpty();
     }
 
     [Test]

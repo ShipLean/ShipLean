@@ -54,4 +54,19 @@ phonePageShots([
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     },
   },
+  {
+    name: 'agent-runs-phone',
+    route: '/instance/agents?run=r-demo',
+    shell: false,
+    arrange,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.agentRunsRow)).toHaveCount(5);
+      await expect(page.getByTestId(ids.agentRunsDetail)).toBeVisible();
+    },
+    act: async (page) => {
+      await page
+        .getByTestId(ids.agentRuns)
+        .evaluate((runs) => runs.scrollIntoView({ block: 'start' }));
+    },
+  },
 ]);
