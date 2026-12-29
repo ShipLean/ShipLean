@@ -92,6 +92,7 @@ public static class UsageEventNames
     public const string BoardHealthFiltered = "board.health_filtered";
     public const string BoardTagFiltered = "board.tag_filtered";
     public const string BoardTagsDisplayed = "board.tags_displayed";
+    public const string BoardOpenedFromItem = "board.opened_from_item";
     public const string RetroPointAdded = "retro.point_added";
     public const string RetroListed = "retro.listed";
     public const string RetroSearched = "retro.searched";
@@ -190,6 +191,7 @@ public static class UsageEventNames
     public const string InstanceAgentConnectionCreated = "instance.agent_connection_created";
     public const string InstanceAgentConnectionChanged = "instance.agent_connection_changed";
     public const string InstanceAgentConnectionTested = "instance.agent_connection_tested";
+    public const string InstanceAgentRunOpened = "instance.agent_run_opened";
     public const string InstanceUserAdded = "instance.user_added";
     public const string InstanceUserChanged = "instance.user_changed";
     public const string InstanceSearchReindexed = "instance.search_reindexed";

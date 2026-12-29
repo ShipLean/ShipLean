@@ -258,11 +258,20 @@ jobs:
           NUNIT_METRICS_ES_ENDPOINT: https://devmetrics.dicko.dev:18888/dotnet/nunit
           DEVFEEDBACK_TEST_TOKEN: ${{ secrets.DEVFEEDBACK_TEST_TOKEN }}
 
-  component:
-    name: component tests
+  component-shard:
+    name: component tests (${{ matrix.shard }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
+    # The slowest shard of a full run takes about 15 minutes. Without a limit, a hung checkout once held this job for an hour.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Playwright splits the specs by test count. Speed this up with more shards, not more
+        # workers: each worker is a whole Chromium, and the tests are CPU-bound. To change the
+        # number of shards, edit only this list. A shard that gets no tests passes.
+        shard: [1, 2, 3, 4]
     # Same image used to generate the committed screenshot snapshots. The
     # GitHub-hosted runner image and this container ship different font
     # packages even on matching Ubuntu versions, which is enough to break
@@ -296,6 +305,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           # The job container runs as root and the checkout belongs to the runner, so Git
           # treats the worktree as unsafe. `git diff` then exits 129 with "not a git
           # repository". Playwright --only-changed invokes git too, so the exception is
@@ -308,25 +318,40 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" != "pull_request" ]; then
-            pnpm run test-ct --workers=2
+            pnpm run test-ct --workers=2 --shard="$SHARD"
             exit 0
           fi
           changed=$(git diff --name-only "$BASE_SHA")
           if printf '%s\n' "$changed" | grep -Eq '^src/((package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml)$|ShipLean\.Core\.Client/package\.json$|ShipLean.Client/(playwright-ct\.config\.ts|playwright/|tsconfig\.json|package\.json|src/index\.css|src/styles/))'; then
             echo "Change is outside Playwright's component graph; running the full suite"
-            pnpm run test-ct --workers=2
+            pnpm run test-ct --workers=2 --shard="$SHARD"
           elif printf '%s\n' "$changed" | grep -Eq '^src/ShipLean\.(Client|Core\.Client)/'; then
             echo "Playwright --only-changed ${BASE_SHA}"
-            pnpm run test-ct --workers=2 --only-changed="$BASE_SHA"
+            pnpm run test-ct --workers=2 --shard="$SHARD" --only-changed="$BASE_SHA"
           else
             echo "No files under src/ShipLean.Client or src/ShipLean.Core.Client changed; skipping component tests"
           fi
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: src/ShipLean.Client/playwright-report/
           retention-days: 14
+
+  # One check for all the shards, under the name the ruleset lists. A skipped matrix job reports
+  # an unexpanded name, so the shards themselves cannot be required checks.
+  component:
+    name: component tests
+    needs: [changes, component-shard]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.component-shard.result }}
+        run: |
+          echo "Component test shards: $RESULT"
+          [ "$RESULT" = "success" ]
 
   acceptance:
     name: acceptance (${{ matrix.group }})
