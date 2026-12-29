@@ -28,14 +28,29 @@ for (const forecast of [false, true]) {
     const top = (await line.boundingBox())!;
     expect(top.y + top.height).toBeLessThanOrEqual((await row('SHIP-170').boundingBox())!.y + 1);
 
-    const from = (await page.getByTestId(ids.pullGrip).boundingBox())!;
-    const to = (await row('SHIP-171').boundingBox())!;
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height * 0.85, { steps: 12 });
-    await page.mouse.up();
+    const dragTo = async (key: string) => {
+      const from = (await page.getByTestId(ids.pullGrip).boundingBox())!;
+      const to = (await row(key).boundingBox())!;
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height * 0.85, { steps: 12 });
+      await page.mouse.up();
+    };
+    const content = page.getByTestId(ids.pullContent);
+    const chip = content.getByText('1 not estimated, counted as 0');
 
-    await expect(sum).toHaveText('105k tokens');
+    await dragTo('SHIP-172');
+    await expect(content).toContainText('3 items · 105k +1? tokens, into');
+    await expect(chip).toBeVisible();
+
+    await dragTo('SHIP-171');
+    await expect(content).toContainText('2 items · 105k +1? tokens, into');
+    await expect(chip).toHaveCount(0);
+    await expect(sum).toHaveText('105k +1? tokens');
+
+    // Another sprint keeps the line where it was dragged: tokens have no automatic cut to go back to.
+    await page.getByTestId(ids.pullTarget).selectOption('sp26');
+    await expect(sum).toHaveText('105k +1? tokens');
     await expect(sum).toHaveAttribute('data-over', 'false');
     await expect(page.getByTestId(ids.pullReset)).toHaveCount(0);
     await page.getByTestId(ids.pullGo).click();

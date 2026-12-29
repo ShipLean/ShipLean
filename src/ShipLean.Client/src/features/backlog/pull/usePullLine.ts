@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { BULK_MAX_ROWS } from '@shiplean/core/api/backlogWrites';
+import type { TokenTotalDto } from '@shiplean/core/api/estimates';
 import type { SprintRef } from '@shiplean/core/api/refs';
 import type { VelocityDto } from '@shiplean/core/api/sprints';
 import type { BacklogRowDto, BacklogSectionDto } from '@shiplean/core/api/views';
-import { formatTokens } from '@shiplean/core/tokens';
 import { moveToSprintPlan } from '../bulk/movePlan';
 import { sprintSum, type SprintSum } from '../bulk/sprintSum';
 import { useBulkRunner } from '../bulk/useBulkRun';
@@ -27,10 +27,12 @@ export interface PullLine {
   unestimated: number;
   /**
    * The sprint after the rows above the line join it, in the app's one format, with " · capped" and " · +n over". A
-   * token project has no limit (`of` null), and the text is what the line takes, in tokens.
+   * token project has no limit (`of` null): what the line takes is in `tokenTotal`, and the text follows it.
    */
   sum: Pick<SprintSum, 'after' | 'of' | 'over' | 'text'> | null;
   sumText: string;
+  /** What the line takes in a token project, with the parts missing from the rows' own sums. Null in a points project. */
+  tokenTotal: TokenTotalDto | null;
   /** The line has moved off what fits: Back to what fits shows. */
   moved: boolean;
   reset: () => void;
@@ -67,10 +69,15 @@ const NO_CUT = { selected: 0, capped: false };
 // What a row shows: its own estimate, else the sum of what is under it, else nothing.
 const shownTokens = (row: BacklogRowDto) => row.tokens?.own ?? row.tokens?.childSum ?? null;
 
-// What the line takes in a token project. Each row is a story or bug, so adding the rows counts nothing twice.
-function tokensTaken(rows: readonly BacklogRowDto[]) {
+// What the line takes in a token project. Each row is a story or bug, so adding the rows counts nothing twice. A row
+// that shows a sum brings the parts missing from it; a row with its own estimate is missing nothing.
+function tokensTaken(rows: readonly BacklogRowDto[]): TokenTotalDto {
   const total = rows.reduce((sum, row) => sum + (shownTokens(row) ?? 0), 0);
-  return { after: total, of: null, over: false, text: `${formatTokens(total)} tokens` };
+  const unestimated = rows.reduce(
+    (sum, row) => sum + (row.tokens?.own == null ? (row.tokens?.unestimated ?? 0) : 0),
+    0,
+  );
+  return { total, left: total, unestimated };
 }
 
 const roomOf = (section: BacklogSectionDto, velocity: VelocityDto | null) =>
@@ -127,7 +134,12 @@ export function usePullLine({
     () => (on ? new Set(rows.slice(0, n).map((r) => r.id)) : NOTHING),
     [on, rows, n],
   );
-  const sum = !on ? null : tokens ? tokensTaken(taken) : sprintSum(target, taken, velocity);
+  const tokenTotal = on && tokens ? tokensTaken(taken) : null;
+  const sum = !on
+    ? null
+    : tokenTotal !== null
+      ? { after: tokenTotal.total, of: null, over: false, text: 'tokens' }
+      : sprintSum(target, taken, velocity);
   const sumText =
     sum === null
       ? ''
@@ -195,12 +207,14 @@ export function usePullLine({
     target: on ? target.sprint : null,
     chooseTarget: (sprintId) => {
       setTargetId(sprintId);
-      setCut(null);
+      // Points go back to what fits the new sprint. Tokens have no such cut, so the drag stays.
+      if (!tokens) setCut(null);
     },
     count: taken.length,
     unestimated: taken.filter((row) => (tokens ? shownTokens(row) : row.points) === null).length,
     sum,
     sumText,
+    tokenTotal,
     // There is no "what fits" to go back to in a token project.
     moved: on && !tokens && cut !== null,
     reset,

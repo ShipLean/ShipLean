@@ -28,6 +28,9 @@ test('TokenPlanning_AtTouch_ShouldShowTotalsInTheBlocks', async ({ mount, page }
   await expect(page.getByTestId(ids.planningVelocity)).toHaveCount(0);
   await expect(page.getByTestId(ids.touchRowForecast)).toHaveCount(0);
   await expect(page.getByTestId(ids.pullSum)).toHaveText('0 tokens');
+  await page.getByTestId(ids.pullDown).tap();
+  await page.getByTestId(ids.pullDown).tap();
+  await expect(page.getByTestId(ids.pullContent)).toContainText('2 items · 105k +1? tokens, into');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

@@ -9,12 +9,12 @@ const own = (value: number): TokenEstimateDto => ({
   left: value,
 });
 
-// SHIP-170 has its own estimate, SHIP-171 only a sum, SHIP-172 none.
+// SHIP-170 has its own estimate and a sum under it, SHIP-171 only a sum with a part missing, SHIP-172 none.
 const ROW_TOKENS: Record<string, TokenEstimateDto> = {
   'SHIP-160': own(310_000),
   'SHIP-158': own(185_000),
-  'SHIP-170': own(60_000),
-  'SHIP-171': { ...TOKEN_SAMPLES.sumOnly, childSum: 45_000, left: 45_000, unestimated: 0 },
+  'SHIP-170': { ...own(60_000), childSum: 40_000 },
+  'SHIP-171': { ...TOKEN_SAMPLES.sumOnly, childSum: 45_000, left: 45_000, unestimated: 1 },
   'SHIP-172': TOKEN_SAMPLES.none,
 };
 
