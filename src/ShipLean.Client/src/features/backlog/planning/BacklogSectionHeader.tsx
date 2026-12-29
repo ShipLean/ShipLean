@@ -2,6 +2,7 @@ import type { BacklogSectionDto } from '@shiplean/core/api/views';
 import type { VelocityDto } from '@shiplean/core/api/sprints';
 import { itemCount } from './itemCount';
 import { backlogTestIds as ids } from '../testIds';
+import { SectionTotal } from './SectionCapacity';
 import { SectionToggle } from './SectionToggle';
 import type { SectionCollapse } from './useSectionCollapse';
 import { useSectionDrop } from './useSectionDrop';
@@ -49,7 +50,12 @@ export function BacklogSectionHeader({
             data-testid={ids.planningSectionCount}
             className="text-[length:var(--text-sm)] text-ink-muted"
           >
-            {itemCount(section.rows.length)} · {section.points} pts
+            {itemCount(section.rows.length)}
+            {section.tokens != null ? (
+              <SectionTotal tokens={section.tokens} />
+            ) : (
+              ` · ${section.points} pts`
+            )}
           </span>
           <span className="flex-1" />
           {forecast && velocity ? (

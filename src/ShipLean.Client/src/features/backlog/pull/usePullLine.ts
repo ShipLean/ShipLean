@@ -3,6 +3,7 @@ import { BULK_MAX_ROWS } from '@shiplean/core/api/backlogWrites';
 import type { SprintRef } from '@shiplean/core/api/refs';
 import type { VelocityDto } from '@shiplean/core/api/sprints';
 import type { BacklogRowDto, BacklogSectionDto } from '@shiplean/core/api/views';
+import { formatTokens } from '@shiplean/core/tokens';
 import { moveToSprintPlan } from '../bulk/movePlan';
 import { sprintSum, type SprintSum } from '../bulk/sprintSum';
 import { useBulkRunner } from '../bulk/useBulkRun';
@@ -24,8 +25,11 @@ export interface PullLine {
   count: number;
   /** The rows above the line that have no estimate and count 0. */
   unestimated: number;
-  /** The sprint after the rows above the line join it, in the app's one format, with " · capped" and " · +n over". */
-  sum: SprintSum | null;
+  /**
+   * The sprint after the rows above the line join it, in the app's one format, with " · capped" and " · +n over". A
+   * token project has no limit (`of` null), and the text is what the line takes, in tokens.
+   */
+  sum: Pick<SprintSum, 'after' | 'of' | 'over' | 'text'> | null;
   sumText: string;
   /** The line has moved off what fits: Back to what fits shows. */
   moved: boolean;
@@ -57,6 +61,18 @@ export interface PullLineInput {
 
 const NOTHING: ReadonlySet<string> = new Set();
 
+// A token project suggests no cut: the line starts at the top and stays where it is dragged.
+const NO_CUT = { selected: 0, capped: false };
+
+// What a row shows: its own estimate, else the sum of what is under it, else nothing.
+const shownTokens = (row: BacklogRowDto) => row.tokens?.own ?? row.tokens?.childSum ?? null;
+
+// What the line takes in a token project. Each row is a story or bug, so adding the rows counts nothing twice.
+function tokensTaken(rows: readonly BacklogRowDto[]) {
+  const total = rows.reduce((sum, row) => sum + (shownTokens(row) ?? 0), 0);
+  return { after: total, of: null, over: false, text: `${formatTokens(total)} tokens` };
+}
+
 const roomOf = (section: BacklogSectionDto, velocity: VelocityDto | null) =>
   sprintSum(section, [], velocity).of ?? 0;
 
@@ -70,7 +86,10 @@ function rowsBelow(y: number, rows: Element[]): number {
   return n;
 }
 
-/** The forecast's cut as a line in the Backlog, which Pull moves above-the-line rows into the next sprint. */
+/**
+ * The forecast's cut as a line in the Backlog, which Pull moves above-the-line rows into the next sprint. In a token
+ * project there is no forecast: the line is always there, for the user to drag.
+ */
 export function usePullLine({
   section,
   sprints,
@@ -84,6 +103,7 @@ export function usePullLine({
   const refocus = useRef(false);
 
   const rows = section.rows;
+  const tokens = section.tokens != null;
   const futures = useMemo(
     () => sprints.filter((s) => s.sprint !== null && s.sprint.status === 'future'),
     [sprints],
@@ -92,10 +112,12 @@ export function usePullLine({
   const fits = (sprint: BacklogSectionDto) =>
     pullCut(stack, roomOf(sprint, velocity), sprint.points);
   const chosen = futures.find((s) => s.id === targetId);
-  const target = chosen ?? futures.find((s) => fits(s).selected > 0) ?? futures[0] ?? null;
-  const auto = target === null ? null : fits(target);
+  const fitting = tokens ? undefined : futures.find((s) => fits(s).selected > 0);
+  const target = chosen ?? fitting ?? futures[0] ?? null;
+  const auto = target === null ? null : tokens ? NO_CUT : fits(target);
 
-  const on = forecast && !filtering && target !== null && auto !== null && rows.length > 0;
+  const on =
+    (tokens || forecast) && !filtering && target !== null && auto !== null && rows.length > 0;
   const furthest = Math.min(rows.length, BULK_MAX_ROWS);
   const n = !on ? 0 : Math.min(cut ?? auto.selected, furthest);
   const taken: BacklogRowDto[] = rows.slice(0, n);
@@ -105,7 +127,7 @@ export function usePullLine({
     () => (on ? new Set(rows.slice(0, n).map((r) => r.id)) : NOTHING),
     [on, rows, n],
   );
-  const sum = on ? sprintSum(target, taken, velocity) : null;
+  const sum = !on ? null : tokens ? tokensTaken(taken) : sprintSum(target, taken, velocity);
   const sumText =
     sum === null
       ? ''
@@ -176,10 +198,11 @@ export function usePullLine({
       setCut(null);
     },
     count: taken.length,
-    unestimated: taken.filter((row) => row.points === null).length,
+    unestimated: taken.filter((row) => (tokens ? shownTokens(row) : row.points) === null).length,
     sum,
     sumText,
-    moved: on && cut !== null,
+    // There is no "what fits" to go back to in a token project.
+    moved: on && !tokens && cut !== null,
     reset,
     pull,
     grip: { onPointerDown, onKeyDown },
