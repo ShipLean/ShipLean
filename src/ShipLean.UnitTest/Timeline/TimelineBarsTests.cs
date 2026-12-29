@@ -219,7 +219,7 @@ public class TimelineBarsTests
     }
 
     [Test]
-    public void Build_WhenStoryHasInferredChild_ShouldEndAtItsDiamond()
+    public void Build_WhenANeverStartedTaskIsClosedLater_ShouldNotStretchTheBracket()
     {
         var f = Facts().WithTask("SHIP-3", "SHIP-1");
         Active(f, "SHIP-2", 9);
@@ -229,7 +229,100 @@ public class TimelineBarsTests
         var story = Build(f).Stories.Single();
 
         story.Start.ShouldBe(T0.AddHours(9));
-        story.End.ShouldBe(T0.AddHours(50));
+        story.End.ShouldBe(T0.AddHours(12));
+        story.Hours.ShouldBe(3);
+    }
+
+    [Test]
+    public void Build_WhenANeverStartedTaskHasACommit_ShouldEndTheBracketAtTheCommit()
+    {
+        var f = Facts().WithTask("SHIP-3", "SHIP-1");
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 12);
+        f.WithCommit("SHIP-3", T0.AddHours(14)).WithMove("SHIP-3", T0.AddHours(50), "Closed", StateCategory.Completed);
+
+        Build(f).Stories.Single().End.ShouldBe(T0.AddHours(14));
+    }
+
+    [Test]
+    public void Build_WhenAFinishedStoryHasATaskNobodyStarted_ShouldEndAtItsLastWork()
+    {
+        var f = Facts().WithTask("SHIP-3", "SHIP-1");
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 12);
+        f.WithMove("SHIP-1", T0.AddHours(13), "Closed", StateCategory.Completed);
+
+        var part = Build(f);
+
+        part.Stories.Single().End.ShouldBe(T0.AddHours(12));
+        part.NotStarted.Select(n => n.Key).ShouldBe(["SHIP-3"]);
+    }
+
+    [Test]
+    public void Build_WhenAnOpenStoryHasATaskNobodyStarted_ShouldLeaveBracketEndNull()
+    {
+        var f = Facts().WithTask("SHIP-3", "SHIP-1");
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 12);
+
+        Build(f).Stories.Single().End.ShouldBeNull();
+    }
+
+    private static (double Building, double Merge, double Between, double LeftOpen) SplitOf(TimelineFactsBuilder f)
+    {
+        var split = Build(f).Execution.Split.ShouldNotBeNull();
+        return (split.Building.Hours, split.WaitingForMerge.Hours, split.BetweenTasks.Hours, split.LeftOpen.Hours);
+    }
+
+    // Two waves with a merge between them, leftovers closed with the Feature weeks later (SHIP-1398's shape). Mutation: count the
+    // never-started task's close as work, or drop the merges.
+    [Test]
+    public void Split_WhenMergesAndALateClose_ShouldSeparateBuildingWaitingPausesAndLeftOpen()
+    {
+        var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed).WithTask("SHIP-3", "SHIP-1").WithTask("SHIP-4", "SHIP-1");
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 12);
+        f.WithMerge(T0.AddHours(16));
+        Active(f, "SHIP-3", 17);
+        Resolved(f, "SHIP-3", 19);
+        f.WithMerge(T0.AddHours(20));
+        f.WithMove("SHIP-4", T0.AddHours(219), "Closed", StateCategory.Completed);
+        f.WithMove("SHIP-99", T0.AddHours(220), "Done", StateCategory.Completed);
+
+        SplitOf(f).ShouldBe((5, 5, 1, 200));
+        Build(f).Execution.Split!.LeftOpen.Label.ShouldBe("8.3 days");
+    }
+
+    [Test]
+    public void Split_WhenTasksOverlap_ShouldCountTheTimeOnce()
+    {
+        var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed).WithTask("SHIP-3", "SHIP-1");
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 15);
+        Active(f, "SHIP-3", 10);
+        Resolved(f, "SHIP-3", 12);
+        f.WithMove("SHIP-99", T0.AddHours(15), "Done", StateCategory.Completed);
+
+        SplitOf(f).ShouldBe((6, 0, 0, 0));
+    }
+
+    [Test]
+    public void Split_WhenMoreTasksAreToStart_ShouldCallThePauseBetweenTasks()
+    {
+        var f = Facts().WithTask("SHIP-3", "SHIP-1");
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 12);
+
+        SplitOf(f).ShouldBe((3, 0, 228, 0));
+    }
+
+    [Test]
+    public void Split_WhenATaskIsInFlight_ShouldBuildToAsOf()
+    {
+        var f = Facts();
+        Active(f, "SHIP-2", 9);
+
+        SplitOf(f).ShouldBe((231, 0, 0, 0));
     }
 
     [Test]
