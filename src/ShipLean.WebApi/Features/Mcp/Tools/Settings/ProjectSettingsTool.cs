@@ -24,7 +24,7 @@ internal sealed class ProjectSettingsTool(
     private static readonly string[] Sections = [.. Document, "issue_intake", "demos", "youtube", "inspection"];
 
     [McpServerTool(Name = "project_settings"), McpScope(McpScopes.Read)]
-    [Description("Read a project's settings: general (name, working days, holidays, meetings, bug weights, repository, agent connection), sprints (velocity and naming), states, members, issue_intake (GitHub), demos, youtube (whether a channel is connected, its visibility and why the last check failed) and inspection. Pass `section` for one of them. Tokens and secrets are never returned, only whether one is set. To change a setting use update_project_settings; for a YouTube channel use check_youtube_channel; prompts are read with prompts.")]
+    [Description("Read a project's settings: general (name, working days, holidays, meetings, bug weights, repository, agent connection), sprints (velocity, naming and estimate unit), states, members, issue_intake (GitHub), demos, youtube (whether a channel is connected, its visibility and why the last check failed) and inspection. Pass `section` for one of them. Tokens and secrets are never returned, only whether one is set. To change a setting use update_project_settings; for a YouTube channel use check_youtube_channel; prompts are read with prompts.")]
     public async Task<CallToolResult> ProjectSettings(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("general, sprints, states, members, issue_intake, demos, youtube or inspection. Leave it out for all of them.")] string? section = null,
@@ -46,7 +46,7 @@ internal sealed class ProjectSettingsTool(
             McpOpenUrls.ProjectSettings(await support.BaseUrlAsync(cancellationToken), resolved.Key, Tab(only)),
             role >= ProjectRole.Admin,
             Wants("general") ? General(document!.General) : null,
-            Wants("sprints") ? new SprintSettingsLine(document!.Sprints.VelocityWindow, document.Sprints.VelocityOverride, SettingsWire.Of(document.Sprints.SprintNaming!)) : null,
+            Wants("sprints") ? new SprintSettingsLine(document!.Sprints.VelocityWindow, document.Sprints.VelocityOverride, SettingsWire.Of(document.Sprints.SprintNaming!), SettingsWire.Of(document.Sprints.EstimateUnit!)) : null,
             Wants("states") ? [.. StateSettingsPlans.Shown(document!.States).Select(s => new StateSettingsLine(CaptureSupport.TypeName(s.Type), s.Name, SettingsWire.Of(s.Category), s.ItemCount))] : null,
             Wants("members") ? [.. document!.Members.Select(m => new MemberSettingsLine(m.User.Name, m.Email, SettingsWire.Of(m.Role), SettingsWire.Of(m.Status)))] : null,
             Wants("issue_intake") ? Intake(await intake.GetAsync(resolved.Id, cancellationToken)) : null,

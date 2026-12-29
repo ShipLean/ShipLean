@@ -46,6 +46,9 @@ internal sealed class GatedYouTubeClient : IYouTubeClient
 
     public Task DeleteAsync(string accessToken, string videoId, CancellationToken cancellationToken) => Inner.DeleteAsync(accessToken, videoId, cancellationToken);
 
+    public Task<YouTubeVisibility> SetPrivacyAsync(string accessToken, string videoId, YouTubeVisibility visibility, CancellationToken cancellationToken)
+        => Inner.SetPrivacyAsync(accessToken, videoId, visibility, cancellationToken);
+
     public Task SetThumbnailAsync(string accessToken, string videoId, Stream image, long length, string contentType, CancellationToken cancellationToken)
         => Inner.SetThumbnailAsync(accessToken, videoId, image, length, contentType, cancellationToken);
 

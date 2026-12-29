@@ -1,3 +1,4 @@
+import { EstimateField } from '../../../components/estimate/EstimateField';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { StateField } from '../../workItem/form/StateField';
 import { TagsField } from '../../workItem/form/TagsField';
@@ -13,7 +14,7 @@ const stripClass = 'flex flex-wrap items-stretch border-b border-edge bg-panel p
 const touchStripClass =
   'flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:grid touch:grid-cols-2 touch:items-stretch touch:gap-px touch:bg-edge touch:p-0 touch:*:min-h-[60px] touch:*:max-w-none touch:*:min-w-0 touch:*:bg-panel touch:*:px-3 touch:*:py-2';
 
-// State, Epic, Slug, Started, the stories-and-bugs count and Tags across the full width.
+// State, Epic, the Estimate (token projects only, a whole row on a phone), Slug, Started, the stories-and-bugs count and Tags across the full width.
 export function FeatureFieldsStrip({ item, draft, changed, setField }: FeatureRegionProps) {
   const { touch } = useTouchShell();
   const { closed, total } = closedCount(item.children);
@@ -21,7 +22,9 @@ export function FeatureFieldsStrip({ item, draft, changed, setField }: FeatureRe
     <div
       data-testid={ids.strip}
       aria-label="Fields"
-      className={touch ? touchStripClass : stripClass}
+      className={
+        touch ? `${touchStripClass} touch:[&>[data-field=estimateTokens]]:col-span-2` : stripClass
+      }
     >
       <StateField
         projectId={item.projectId}
@@ -37,6 +40,16 @@ export function FeatureFieldsStrip({ item, draft, changed, setField }: FeatureRe
         changed={changed.includes('parent')}
         onChange={(parent) => setField({ parent })}
       />
+      {item.tokens ? (
+        <EstimateField
+          tokens={item.tokens}
+          childNoun="stories"
+          childCount={item.children.length}
+          value={draft.estimateTokens}
+          changed={changed.includes('estimateTokens')}
+          onChange={(estimateTokens) => setField({ estimateTokens })}
+        />
+      ) : null}
       <SlugField slug={item.slug} />
       <ReadOnlyCell label="Started" field="started" testId={ids.stripStarted}>
         {item.startedLabel ?? 'Not started'}

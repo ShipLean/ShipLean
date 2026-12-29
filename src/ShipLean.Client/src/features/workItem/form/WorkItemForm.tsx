@@ -78,7 +78,8 @@ export function WorkItemForm({
   useRememberItem(projectKey, item);
   const queryClient = useQueryClient();
   const invalidateBacklog = useInvalidateBacklog();
-  // The revision the draft is based on. A newer one arriving (another tab saved) replaces it only while the form is clean.
+  // The item the draft is based on. A newer revision arriving (another tab saved), or another estimate at the same
+  // revision, replaces it only while the form is clean.
   const [base, setBase] = useState(item);
   const [draft, setDraft] = useState<Draft>(() => draftOf(item));
   const [error, setError] = useState<FeatureRegionProps['saveError']>(null);
@@ -86,7 +87,14 @@ export function WorkItemForm({
   const baseDraft = draftOf(base);
   const changed = changedFields(baseDraft, draft);
   const dirty = changed.length > 0;
-  if (!dirty && item.revision !== base.revision) {
+  // The estimate's text is not a number: nothing is saved until it is, or until Discard.
+  const unreadable = draft.estimateTokens === undefined;
+  // Switching the project's unit shows another estimate without a new revision.
+  const estimateMoved =
+    Boolean(item.tokens) !== Boolean(base.tokens) ||
+    item.tokens?.own !== base.tokens?.own ||
+    item.points !== base.points;
+  if (!dirty && (item.revision !== base.revision || estimateMoved)) {
     setBase(item);
     setDraft(draftOf(item));
   }
@@ -112,6 +120,14 @@ export function WorkItemForm({
       const itemKey = sent.base.key;
       const projectId = sent.base.projectId;
       void invalidateBacklog(projectId);
+      // Token sums include this item all the way up, so the other item pages (the one under a modal too) are read again.
+      if (sent.base.tokens) {
+        void queryClient.invalidateQueries({
+          queryKey: ['projects', projectId, 'work-items'],
+          // Only the items themselves (workItemKey): what hangs off one (asks, comments, history) has a longer key.
+          predicate: (query) => query.queryKey.length === 4 && query.queryKey[3] !== itemKey,
+        });
+      }
       let fresh: WorkItemDto;
       try {
         fresh = await queryClient.fetchQuery({
@@ -173,7 +189,7 @@ export function WorkItemForm({
   };
 
   const submit = () => {
-    if (!dirty || save.isPending || conflict) return;
+    if (!dirty || unreadable || save.isPending || conflict) return;
     if (draft.title.trim() === '') {
       fail(TITLE_REQUIRED_MESSAGE);
       return;
@@ -207,7 +223,7 @@ export function WorkItemForm({
       projectKey={projectKey}
       title={draft.title}
       changed={changed}
-      saving={save.isPending || conflict !== null}
+      saving={save.isPending || conflict !== null || unreadable}
       onTitleChange={(title) => edit({ title })}
       onSave={submit}
       onDiscard={discard}
@@ -247,7 +263,8 @@ export function WorkItemForm({
           <button
             type="button"
             data-testid={ids.saveConfirmOk}
-            className="ml-auto h-6 rounded-control bg-signal px-2 font-semibold text-signal-ink"
+            className="ml-auto h-6 rounded-control bg-signal px-2 font-semibold text-signal-ink disabled:opacity-50"
+            disabled={unreadable}
             onClick={() => gate.confirm(() => save.mutate({ base, baseDraft, draft }))}
           >
             Save anyway
@@ -308,7 +325,13 @@ export function WorkItemForm({
             <>
               {header}
               {chips}
-              <FieldsStrip item={base} draft={draft} changed={changed} onChange={edit} />
+              <FieldsStrip
+                // The sums change without a new revision of this item (a task added below), so they are the live ones.
+                item={{ ...base, tokens: item.tokens, children: item.children }}
+                draft={draft}
+                changed={changed}
+                onChange={edit}
+              />
               {banners}
               <div className="grid grid-cols-[minmax(0,1fr)_20rem] gap-4 p-4 touch:grid-cols-[minmax(0,1fr)] touch:p-3">
                 <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
@@ -360,7 +383,7 @@ export function WorkItemForm({
             }
             onDiscard={discard}
             onSave={submit}
-            saveDisabled={conflict !== null}
+            saveDisabled={conflict !== null || unreadable}
             saving={save.isPending}
           />
         </div>

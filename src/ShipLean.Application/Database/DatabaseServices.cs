@@ -17,7 +17,7 @@ public sealed class DatabaseServices : IServiceModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         DapperTypeHandlers.Register();
-        services.AddSingleton(sp => NpgsqlDataSource.Create(WithoutJit(ConnectionString(sp.GetRequiredService<IConfiguration>()))));
+        services.AddSingleton(sp => NpgsqlDataSource.Create(WithoutJit(sp.GetRequiredService<IConfiguration>())));
         services.AddHostedService<DatabaseMigrationService>();
     }
 
@@ -30,10 +30,10 @@ public sealed class DatabaseServices : IServiceModule
     // query using it, which costs hundreds of milliseconds more than running it. The operator's own options (the connection
     // string's, else PGOPTIONS, which Npgsql reads only while the string has none) come after, so they win. Only the data
     // source: pg_dump refuses a connection string with Options.
-    private static string WithoutJit(string connectionString)
+    private static string WithoutJit(IConfiguration configuration)
     {
-        var builder = new NpgsqlConnectionStringBuilder(connectionString);
-        builder.Options = $"-c jit=off {builder.Options ?? Environment.GetEnvironmentVariable("PGOPTIONS")}".TrimEnd();
+        var builder = new NpgsqlConnectionStringBuilder(ConnectionString(configuration));
+        builder.Options = $"-c jit=off {builder.Options ?? configuration["PGOPTIONS"]}".TrimEnd();
         return builder.ConnectionString;
     }
 

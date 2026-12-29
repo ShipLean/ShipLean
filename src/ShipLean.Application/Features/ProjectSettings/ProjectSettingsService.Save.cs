@@ -4,6 +4,7 @@ using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using ShipLean.Application.Integrations;
+using ShipLean.Application.Plans;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
@@ -57,16 +58,30 @@ public sealed partial class ProjectSettingsService
         await transaction.RollbackAsync(cancellationToken);
     }
 
-    // The change with every kept field filled in, the members to write (null leaves them as they are), and the items to move out of removed states.
-    private sealed record ReadyChange(ProjectSettingsChange Change, List<(Guid UserId, ProjectRole Role)>? Members, StateMoves Moves);
+    // The change with every kept field filled in (but an estimate unit left out or unchanged stays out, so it is not written), the members to
+    // write (null leaves them as they are), and the items to patch: those moving out of removed states and, when this save
+    // switches the project to tokens, those with a ctx: tag.
+    private sealed record ReadyChange(ProjectSettingsChange Change, List<(Guid UserId, ProjectRole Role)>? Members, StateMoves Moves, bool SwitchesToTokens);
 
     private async Task<ReadyChange> PrepareAsync(Guid projectId, ProjectRow current, ProjectSettingsChange change, IReadOnlyList<MemberPut>? members, CancellationToken cancellationToken)
     {
         var general = await CheckHolidayCountryAsync(await CheckRitualsAsync(await CheckAgentAsync(CheckDesignReview(KeepUnprovided(CheckGeneral(change.General), current), current), current.AgentConnectionId, cancellationToken), current, cancellationToken), current.HolidayCountry, cancellationToken);
         CheckForecast(change.Sprints);
-        var sprints = change.Sprints with { SprintNaming = change.Sprints.SprintNaming ?? current.Forecast.SprintNaming };
+        // A unit the project already has is left out, so a save that repeats it can't undo a switch committed since the read.
+        var sprints = change.Sprints with
+        {
+            SprintNaming = change.Sprints.SprintNaming ?? current.Forecast.SprintNaming,
+            EstimateUnit = change.Sprints.EstimateUnit == current.EstimateUnit ? null : change.Sprints.EstimateUnit,
+        };
         var resolved = members is null ? null : await ResolveMembersAsync(members, cancellationToken);
-        return new ReadyChange(new ProjectSettingsChange(general, sprints, change.States), resolved, await PlanMovesAsync(projectId, change.States, cancellationToken));
+        var toTokens = sprints.EstimateUnit == EstimateUnit.Tokens;
+        var moves = await PlanMovesAsync(projectId, change.States, cancellationToken);
+        if (toTokens)
+        {
+            moves = moves with { Patches = await WithEstimatesAsync(projectId, moves.Patches, cancellationToken) };
+        }
+
+        return new ReadyChange(new ProjectSettingsChange(general, sprints, change.States), resolved, moves, toTokens);
     }
 
     private async Task<SettingsSaveResult> SaveCheckedAsync(
@@ -110,8 +125,18 @@ public sealed partial class ProjectSettingsService
             TrackRitualsSetting(projectId, general.RitualsEnabled ?? current.RitualsEnabled, surface);
         }
 
+        if (ready.Change.Sprints.EstimateUnit is { } unit)
+        {
+            TrackEstimateUnitSetting(projectId, unit, surface);
+        }
+
         return saved;
     }
+
+    private void TrackEstimateUnitSetting(Guid projectId, EstimateUnit unit, UsageSurface surface)
+        => usage.Track(new UsageEvent(
+            UsageEventNames.EstimateUnitSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
+            surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.To] = unit == EstimateUnit.Tokens ? "tokens" : "points" }));
 
     private void TrackRitualsSetting(Guid projectId, bool enabled, UsageSurface surface)
         => usage.Track(new UsageEvent(
@@ -148,7 +173,7 @@ public sealed partial class ProjectSettingsService
     // everything back, so the same body can be sent again.
     private async Task<SettingsSaveResult> SaveAllAsync(Guid projectId, ReadyChange ready, bool recomputeCapacity, CancellationToken cancellationToken)
     {
-        var ((general, sprints, changes), members, moves) = ready;
+        var ((general, sprints, changes), members, moves, toTokens) = ready;
         var (inserts, stateChanges) = InTwoSteps(changes);
         IReadOnlyList<Guid> removedUsers = [];
         IReadOnlyList<Guid> recomputed = [];
@@ -166,6 +191,11 @@ public sealed partial class ProjectSettingsService
 
                 removedUsers = members is null ? [] : await WriteMembersAsync(transaction, projectId, members, token);
                 await RefuseLateItemsAsync(transaction, stateChanges, moves, token);
+                if (toTokens)
+                {
+                    await RefuseLateTagsAsync(transaction, projectId, token);
+                }
+
                 await states.ApplyAsync(projectId, stateChanges, transaction, token);
                 touchedBoards = await BoardMappingRepair.RunAsync(transaction, projectId, moves.Targets, token);
             },
@@ -331,6 +361,11 @@ public sealed partial class ProjectSettingsService
             throw ApiException.Validation("Pick a sprint naming convention from the list.", "sprintNaming");
         }
 
+        if (forecast.EstimateUnit is { } unit && !Enum.IsDefined(unit))
+        {
+            throw ApiException.Validation("Estimates are in points or tokens.", "estimateUnit");
+        }
+
         if (forecast.VelocityOverride is { } points && (points is < 0 or > LargestOverride || decimal.Round(points, 2) != points))
         {
             throw ApiException.Validation("The velocity override is zero or more points, with at most two decimal places.");
@@ -401,6 +436,52 @@ public sealed partial class ProjectSettingsService
             targets);
     }
 
+    // Every item with a well-formed ctx: tag, in the items it already patches or in a patch of its own: the tag goes, and it
+    // becomes the estimate of an item that has none. One patch per item, so it gets one revision.
+    private async Task<IReadOnlyList<(Guid Id, WorkItemPatch Patch)>> WithEstimatesAsync(
+        Guid projectId, IReadOnlyList<(Guid Id, WorkItemPatch Patch)> moves, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var patches = moves.ToDictionary(m => m.Id, m => m.Patch);
+        foreach (var item in await ContextTaggedAsync(connection, null, projectId, cancellationToken))
+        {
+            var patch = patches.GetValueOrDefault(item.Id) ?? new WorkItemPatch(item.Revision, new WorkItemChanges());
+            patches[item.Id] = patch with
+            {
+                Changes = patch.Changes with
+                {
+                    Tags = new FieldSet<IReadOnlyList<string>>([.. item.Tags.Where(tag => ContextK(tag) is null)]),
+                    EstimateTokens = item.Estimate is null ? new FieldSet<long?>(PlanTags.Parse(item.Tags).ContextK * 1000L) : null,
+                },
+            };
+        }
+
+        return [.. patches.Select(p => (p.Key, p.Value))];
+    }
+
+    // An item tagged after the plan was read is in no patch: refuse the whole save, as a late item in a removed state is.
+    private static async Task RefuseLateTagsAsync(DbTransaction transaction, Guid projectId, CancellationToken cancellationToken)
+    {
+        if ((await ContextTaggedAsync(transaction.Connection!, transaction, projectId, cancellationToken)).Count > 0)
+        {
+            throw ApiException.Conflict("Items changed while you were switching the estimates; reload and try again. Nothing was saved.");
+        }
+    }
+
+    private sealed record TaggedItem(Guid Id, int Revision, string[] Tags, long? Estimate);
+
+    // PlanTags says what a ctx: tag is; the SQL only narrows the rows it reads.
+    private static async Task<IReadOnlyList<TaggedItem>> ContextTaggedAsync(
+        DbConnection connection, DbTransaction? transaction, Guid projectId, CancellationToken cancellationToken)
+    {
+        var rows = await connection.QueryAsync<(Guid Id, int Revision, string[] Tags, long? Estimate)>(new CommandDefinition(
+            "SELECT id, revision, tags, estimate_tokens FROM work_item w WHERE project_id = @projectId AND EXISTS (SELECT 1 FROM unnest(w.tags) tag WHERE tag LIKE @prefix) ORDER BY id",
+            new { projectId, prefix = PlanTags.Context + "%" }, transaction, cancellationToken: cancellationToken));
+        return [.. rows.Where(r => PlanTags.Parse(r.Tags).ContextK is not null).Select(r => new TaggedItem(r.Id, r.Revision, r.Tags, r.Estimate))];
+    }
+
+    private static int? ContextK(string tag) => PlanTags.Parse([tag]).ContextK;
+
     // An item that entered a removed state after the plan was read is in no patch, so it would reach the catalog's plain-SQL
     // fallback with no revision or event. Lock whatever is left in the removed states and refuse the whole save.
     private static async Task RefuseLateItemsAsync(DbTransaction transaction, StateChanges changes, StateMoves moves, CancellationToken cancellationToken)
@@ -411,7 +492,8 @@ public sealed partial class ProjectSettingsService
             return;
         }
 
-        var planned = moves.Patches.Select(p => p.Id).ToArray();
+        // A patch that only turns a ctx: tag into an estimate leaves the item where it is, so it does not count.
+        var planned = moves.Patches.Where(p => p.Patch.Changes.State is not null).Select(p => p.Id).ToArray();
         var late = await transaction.Connection!.QueryAsync<Guid>(new CommandDefinition(
             "SELECT id FROM work_item WHERE state_id = ANY(@removed) AND NOT (id = ANY(@planned)) ORDER BY id FOR UPDATE",
             new { removed, planned }, transaction, cancellationToken: cancellationToken));
@@ -426,13 +508,14 @@ public sealed partial class ProjectSettingsService
         var updated = await transaction.Connection!.ExecuteAsync(new CommandDefinition(
             """
             UPDATE project SET name = @name, description = @description, working_days = @days::smallint[],
-                               velocity_window = @window, velocity_override = @override, sprint_naming = @naming, updated_at = @now,
+                               velocity_window = @window, velocity_override = @override, sprint_naming = @naming, estimate_unit = COALESCE(@unit, estimate_unit), updated_at = @now,
                                agent_connection_id = @agentConnectionId, repo_url = @repoUrl, repo_base_branch = @repoBaseBranch, holiday_country = @holidayCountry::char(2),
                                bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled, design_review_enabled = @designReviewEnabled, rituals_enabled = @ritualsEnabled
             WHERE id = @projectId
             """,
             new { projectId, name = general.Name, description = general.Description, days = general.WorkingDays.ToArray(), window = forecast.VelocityWindow, @override = forecast.VelocityOverride,
                 naming = forecast.SprintNaming == SprintNaming.YearQuarterNumber ? "yearQuarterNumber" : "number",
+                unit = forecast.EstimateUnit?.ToString().ToLowerInvariant(),
                 general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, now = clock.GetUtcNow(),
                 weights = JsonSerializer.Serialize(general.BugSeverityWeights!.ToDictionary(w => w.Key.ToString(CultureInfo.InvariantCulture), w => w.Value)) },
             transaction, cancellationToken: cancellationToken));

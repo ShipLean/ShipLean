@@ -61,7 +61,7 @@ public sealed class StateSettingsPlans(IProjectSettings settings, DocumentSettin
 
         return documents.Planned(
             projectId, "states", "states", changes, notes,
-            new ProjectSettingsChange(DocumentSettingsPlans.Kept(current.General), current.Sprints, new StateChanges(adds, updates, orders, removes)));
+            new ProjectSettingsChange(DocumentSettingsPlans.Kept(current.General), DocumentSettingsPlans.KeptUnit(current.Sprints), new StateChanges(adds, updates, orders, removes)));
     }
 
     // The states of the types agents work with: the hidden types (background work, meetings) are for the settings page.
