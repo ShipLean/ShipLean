@@ -59,3 +59,41 @@ test('StateMenu_WhenShown_ShouldNotShowTheRawCategory', async ({ mount, page }) 
   await expect(page.getByTestId(ids.stateMenuOption).nth(1)).toContainText('In progress');
   await expect(page.getByTestId(ids.stateMenu)).not.toContainText('inProgress');
 });
+
+test('StateMenu_WhenLocked_ShouldShowTheNoteAndIgnoreAPick', async ({ mount, page }) => {
+  const picked: string[] = [];
+  let closed = 0;
+  const note =
+    'Locked while Release notes and changelog agent works. Stop the agent to move it yourself.';
+  await mount(
+    <StateMenu
+      states={states}
+      currentId="active"
+      lockedNote={note}
+      onSelect={(id) => picked.push(id)}
+      onClose={() => (closed += 1)}
+    />,
+  );
+  const menu = page.getByTestId(ids.stateMenu);
+  const shown = menu.getByTestId(ids.stateMenuLockedNote);
+  await expect(shown).toHaveText(note);
+  await expect(menu).toHaveAccessibleDescription(note);
+  await expect(menu).toHaveCSS('width', '268px');
+  const options = menu.getByTestId(ids.stateMenuOption);
+  await expect(options).toHaveCount(3);
+  for (const option of await options.all()) {
+    await expect(option).toHaveAttribute('aria-disabled', 'true');
+  }
+  expect((await shown.boundingBox())!.y).toBeLessThan((await options.nth(0).boundingBox())!.y);
+
+  // Playwright's own click waits for an enabled element, so the click is forced as a person's would land.
+  await options.nth(2).click({ force: true });
+  await expect(menu).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(options.nth(2)).toHaveAttribute('data-active', 'true');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press(' ');
+  await page.keyboard.press('Escape');
+  expect(picked).toEqual([]);
+  expect(closed).toBe(1);
+});
