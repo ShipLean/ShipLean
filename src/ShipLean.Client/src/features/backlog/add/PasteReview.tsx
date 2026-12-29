@@ -7,7 +7,9 @@ import {
   type BacklogAddRequest,
   type DuplicateItem,
 } from '@shiplean/core/api/backlogWrites';
+import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
+import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { Dialog } from '../../../components/Dialog';
 import type { BacklogViewDto } from '@shiplean/core/api/views';
 import { showToast } from '../../../components/toastStore';
@@ -15,24 +17,24 @@ import { backlogRootKey } from '../../../queries/backlogKeys';
 import { useBacklogAdd, useDuplicateCheck } from '../bulk/useBacklogAdd';
 import { useSelection } from '../selection/useSelection';
 import { backlogTestIds as ids } from '../testIds';
-import { parsePaste, pointsError, pointsValue, type PasteRow as Row } from './pasteParse';
+import { estimateFields, parsePaste, pointsError, type PasteRow as Row } from './pasteParse';
 import { defaultPlace, placeContext, placeOptions, placeRequest } from './pastePlace';
 import { PasteRow } from './PasteRow';
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-function itemsOf(rows: readonly Row[]): BacklogAddItem[] {
+function itemsOf(rows: readonly Row[], unit: EstimateUnit): BacklogAddItem[] {
   const items: BacklogAddItem[] = [];
   for (const row of rows) {
-    const points = pointsValue(row.points);
+    const estimate = estimateFields(row.points, unit);
     if (row.kind === 'task')
-      items[items.length - 1]?.tasks.push({ title: row.title.trim(), points });
+      items[items.length - 1]?.tasks.push({ title: row.title.trim(), ...estimate });
     else
       items.push({
         type: row.type,
         title: row.title.trim(),
         description: null,
-        points,
+        ...estimate,
         parentId: null,
         tasks: [],
       });
@@ -54,8 +56,9 @@ export function PasteReview({
   defaultType: WorkItemTypeId;
   onClose: () => void;
 }) {
+  const unit = useEstimateUnit(projectId);
   const [text, setText] = useState(initialText);
-  const [rows, setRows] = useState(() => parsePaste(initialText, defaultType));
+  const [rows, setRows] = useState(() => parsePaste(initialText, defaultType, unit));
   const [duplicates, setDuplicates] = useState<Record<string, DuplicateItem>>({});
   const checked = useRef(new Set<string>());
   // A paste into the box is checked when its text lands, not when the box loses focus; typing waits for the blur.
@@ -114,7 +117,9 @@ export function PasteReview({
   const items = rows.filter((row) => row.kind === 'item').length;
   const tasks = rows.length - items;
   const over = rows.length > BULK_MAX_ROWS;
-  const flagged = rows.some((row) => pointsError(row.points) !== null || row.title.trim() === '');
+  const flagged = rows.some(
+    (row) => pointsError(row.points, unit) !== null || row.title.trim() === '',
+  );
   const canCreate = rows.length > 0 && !over && !flagged && !add.isPending;
 
   function send(request: Omit<BacklogAddRequest, 'sprintId' | 'placement'>) {
@@ -181,7 +186,7 @@ export function PasteReview({
             data-testid={ids.pasteCreate}
             className="btn-signal"
             disabled={!canCreate}
-            onClick={() => send({ items: itemsOf(rows) })}
+            onClick={() => send({ items: itemsOf(rows, unit) })}
           >
             {rows.length === 0
               ? 'Add'
@@ -205,8 +210,17 @@ export function PasteReview({
     >
       <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">
         Nothing is created until you press Add. One line, one item. An indented line is a task under
-        the line above. <code>bug:</code> makes a bug. <code>(3 pts)</code> or a number column sets
-        points. They keep the order you pasted.
+        the line above. <code>bug:</code> makes a bug.{' '}
+        {unit === 'tokens' ? (
+          <>
+            <code>60k</code> at the end of a line, or a number column, sets the estimate.
+          </>
+        ) : (
+          <>
+            <code>(3 pts)</code> or a number column sets points.
+          </>
+        )}{' '}
+        They keep the order you pasted.
       </p>
       <textarea
         data-testid={ids.pasteSource}
@@ -216,7 +230,7 @@ export function PasteReview({
         value={text}
         onChange={(event) => {
           setText(event.target.value);
-          const parsed = parsePaste(event.target.value, defaultType);
+          const parsed = parsePaste(event.target.value, defaultType, unit);
           setRows(parsed);
           if (pasting.current) checkTitles(parsed);
           pasting.current = false;
@@ -241,7 +255,7 @@ export function PasteReview({
           <tr className="text-left text-[length:var(--text-xs)] text-ink-muted">
             <th className="py-1 pr-2">Type</th>
             <th className="py-1 pr-2">Title</th>
-            <th className="py-1 pr-2">Pts</th>
+            <th className="py-1 pr-2">{unit === 'tokens' ? 'Estimate' : 'Pts'}</th>
             <th />
           </tr>
         </thead>
@@ -250,6 +264,7 @@ export function PasteReview({
             <PasteRow
               key={row.id}
               row={row}
+              unit={unit}
               duplicate={row.kind === 'item' ? (duplicates[row.title.trim()] ?? null) : null}
               onChange={(change) => patch(row.id, change)}
               onTitleCommit={() => checkTitles(rows)}

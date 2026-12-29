@@ -12,6 +12,21 @@ import { TreeMode } from '../tree/TreeMode';
 
 const route = { hooksConfig: { route: '/p/SHIP/backlogs/stories' } };
 
+test('TouchRow_WhenInTokens_ShouldShowTheEstimateWherePointsAre', async ({ mount, page }) => {
+  await stubBacklog(
+    page,
+    backlogView([
+      withTokens(itemRow({ key: 'SHIP-1', rank: 1 }), TOKEN_SAMPLES.ownAndSum),
+      withTokens(itemRow({ key: 'SHIP-2', rank: 2 }), TOKEN_SAMPLES.sumOnly),
+    ]),
+  );
+  await mount(<ListMode project={PROJECT} />, route);
+
+  const points = page.getByTestId(ids.row).getByTestId(ids.points);
+  await expect(points.nth(0)).toHaveText('600kΣ750k');
+  await expect(points.nth(1)).toHaveText('Σ590k+1?');
+});
+
 test('MoreSheet_WhenSortedByTheEstimate_ShouldSayEstimate', async ({ mount, page }) => {
   await stubBacklog(page, backlogView([withTokens(itemRow({ key: 'SHIP-1' }), TOKEN_SAMPLES.own)]));
   const project = { ...PROJECT, estimateUnit: 'tokens' };

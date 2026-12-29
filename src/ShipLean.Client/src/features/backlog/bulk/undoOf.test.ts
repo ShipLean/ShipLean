@@ -5,6 +5,7 @@ import { backlogView, itemRow, planningView } from '../ct/fixtures';
 import { story } from '../../workItem/ct/fixtures';
 import { changesOf } from './changesOf';
 import { moveToBacklogEdgePlan, moveToEdgePlan, moveToSprintPlan } from './movePlan';
+import { setEstimatePlan } from './setPlans';
 import { undoOf } from './undoOf';
 import type { BulkOutcome } from './useBulkRun';
 
@@ -159,4 +160,28 @@ test('restores_an_included_rows_value_from_what_the_teammate_left', () => {
   const undo = undoOf(view, outcome(plan, 'B'), new Map([['id-B', teammate]]));
 
   expect(undo.items[0].changes?.sprint).toEqual({ value: 'sp24' });
+});
+
+test('restores_the_estimate_of_a_row_and_null_where_it_had_none', () => {
+  const estimated = rows.slice(0, 3).map((row, index) => ({
+    ...row,
+    tokens: {
+      own: [60_000, null, 45_000][index],
+      childSum: null,
+      left: 0,
+      unestimated: 0,
+      sumOver: false,
+    },
+  }));
+  const before = backlogView(estimated);
+  const plan = setEstimatePlan(estimated, 90_000).plan;
+
+  const undo = undoOf(before, { ...outcome(plan, 'A', 'B', 'C'), viewBefore: before });
+
+  expect(undo.items.map((i) => i.changes?.estimateTokens)).toEqual([
+    { value: 60_000 },
+    { value: null },
+    { value: 45_000 },
+  ]);
+  expect(undo.items[0].changes?.points).toBeNull();
 });

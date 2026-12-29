@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
+import { parseTokens } from '@shiplean/core/tokens';
+import { tokensText } from '../../../components/estimate/tokensText';
 import { ConflictBanner } from '../../../components/ConflictBanner';
 import { StateDot } from '../../../components/StateDot';
 import { TypeIcon } from '../../../components/TypeIcon';
@@ -70,7 +72,8 @@ function ItemCard({ row }: { row: BacklogRowDto }) {
 
 /**
  * The Points sheet's body: the item, the 1–21 scale and ? as one-tap buttons, and a field for any other value. A pick
- * saves; `onSaved` runs once the server took it. A save that fails keeps the item and says so.
+ * saves; `onSaved` runs once the server took it. A save that fails keeps the item and says so. A token project has no
+ * scale: the field takes the row's own estimate, and Clear removes it.
  */
 export function PointsBody({
   row,
@@ -83,7 +86,10 @@ export function PointsBody({
   queue?: PointsQueueStep;
   onSaved: () => void;
 }) {
-  const [text, setText] = useState(estimate.shown === null ? '' : String(estimate.shown));
+  const tokens = row.tokens != null;
+  const [text, setText] = useState(() =>
+    tokens ? tokensText(estimate.shown) : estimate.shown === null ? '' : String(estimate.shown),
+  );
   const [invalid, setInvalid] = useState(false);
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
   // A pick, Save or Use mine: wait for the server, then move on, or stay on the item and say so.
@@ -94,7 +100,7 @@ export function PointsBody({
   };
   const save = (value: number | null) => settle(estimate.commit(value, false));
   const saveText = () => {
-    const parsed = parsePoints(text);
+    const parsed = tokens ? parseTokens(text) : parsePoints(text);
     if (!parsed.ok) {
       setInvalid(true);
       return;
@@ -117,40 +123,43 @@ export function PointsBody({
         />
       ) : (
         <>
-          <div className="grid grid-cols-4 gap-2">
-            {SCALE.map((points) => (
+          {tokens ? null : (
+            <div className="grid grid-cols-4 gap-2">
+              {SCALE.map((points) => (
+                <button
+                  key={points}
+                  type="button"
+                  data-testid={ids.pointsScale}
+                  data-points={points}
+                  aria-pressed={estimate.shown === points}
+                  disabled={off}
+                  className={`${buttonClass} tabular-nums aria-pressed:border-signal aria-pressed:bg-signal-soft`}
+                  onClick={() => void save(points)}
+                >
+                  {points}
+                </button>
+              ))}
               <button
-                key={points}
                 type="button"
-                data-testid={ids.pointsScale}
-                data-points={points}
-                aria-pressed={estimate.shown === points}
+                data-testid={ids.pointsSheetClear}
+                aria-label="Not estimated"
                 disabled={off}
-                className={`${buttonClass} tabular-nums aria-pressed:border-signal aria-pressed:bg-signal-soft`}
-                onClick={() => void save(points)}
+                className={buttonClass}
+                onClick={() => void save(null)}
               >
-                {points}
+                ?
               </button>
-            ))}
-            <button
-              type="button"
-              data-testid={ids.pointsSheetClear}
-              aria-label="Not estimated"
-              disabled={off}
-              className={buttonClass}
-              onClick={() => void save(null)}
-            >
-              ?
-            </button>
-          </div>
+            </div>
+          )}
           <div className="flex gap-2">
             <input
               data-testid={ids.pointsSheetInput}
-              aria-label={`Other points for ${row.key}`}
+              aria-label={`${tokens ? 'Estimate' : 'Other points'} for ${row.key}`}
               aria-invalid={invalid}
-              inputMode="decimal"
+              // A phone's number pad has no k or m.
+              inputMode={tokens ? 'text' : 'decimal'}
               value={text}
-              placeholder="Other value"
+              placeholder={tokens ? 'Tokens, such as 60k' : 'Other value'}
               className="h-[var(--touch-target)] min-w-0 flex-1 rounded-control border border-edge bg-panel px-3 text-[length:var(--text-base)] tabular-nums aria-invalid:border-alert"
               onChange={(event) => {
                 setText(event.target.value);
@@ -172,10 +181,23 @@ export function PointsBody({
             >
               Save
             </button>
+            {tokens ? (
+              <button
+                type="button"
+                data-testid={ids.pointsSheetClear}
+                disabled={off}
+                className={buttonClass}
+                onClick={() => void save(null)}
+              >
+                Clear
+              </button>
+            ) : null}
           </div>
           {invalid ? (
             <p role="alert" className="m-0 text-[length:var(--text-sm)] text-alert">
-              Use a number from 0 to 9999.99, with up to two decimals.
+              {tokens
+                ? 'Write tokens, such as 60k or 1.5m.'
+                : 'Use a number from 0 to 9999.99, with up to two decimals.'}
             </p>
           ) : null}
           {state === 'failed' ? (
@@ -184,14 +206,21 @@ export function PointsBody({
               role="alert"
               className="m-0 text-[length:var(--text-sm)] text-alert"
             >
-              {row.key} wasn&apos;t saved. Pick again{queue ? ' or skip it' : ''}.
+              {row.key} wasn&apos;t saved. {tokens ? 'Try' : 'Pick'} again
+              {queue ? ' or skip it' : ''}.
             </p>
           ) : null}
         </>
       )}
       <div className="flex items-center gap-2 pt-1">
         <span className="min-w-0 flex-1 text-[length:var(--text-sm)] text-ink-muted">
-          {queue ? 'Picking one saves it and goes to the next.' : 'Picking one saves it.'}
+          {tokens
+            ? queue
+              ? 'Saving goes to the next.'
+              : 'Saving closes the sheet.'
+            : queue
+              ? 'Picking one saves it and goes to the next.'
+              : 'Picking one saves it.'}
         </span>
         {queue ? (
           <button
@@ -222,7 +251,11 @@ export function PointsSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet open={open} title={`Points · ${row.key}`} onClose={onClose}>
+    <Sheet
+      open={open}
+      title={`${row.tokens != null ? 'Estimate' : 'Points'} · ${row.key}`}
+      onClose={onClose}
+    >
       <div data-testid={ids.pointsSheet} className="grid gap-3">
         <PointsBody row={row} estimate={estimate} onSaved={onClose} />
       </div>

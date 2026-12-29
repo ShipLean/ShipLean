@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { SprintRef } from '@shiplean/core/api/refs';
 import type { ParentRefDto } from '@shiplean/core/api/workItems';
 import type { BacklogRowDto } from '@shiplean/core/api/views';
+import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { MoreButton } from '../../../touch/MoreButton';
 import type { SheetAction } from '../../../touch/ActionSheet';
 import { parentTypesOf } from '../../workItem/form/ParentField';
@@ -30,6 +31,15 @@ import { useTouchSelectMode } from './selectMode';
 
 type Sub = 'points' | 'sprint' | 'parent';
 
+// The mark with `own` as the number showing. The sum is the one last read; whether it is well over is worked out
+// against that number, as PointsCell does.
+function TokenMark({ row, own }: { row: BacklogRowDto; own: number | null }) {
+  const { tokens } = row;
+  if (tokens == null) return null;
+  const sumOver = own !== null && tokens.childSum !== null && tokens.childSum > own * 1.25;
+  return <EstimateMark tokens={{ ...tokens, own, sumOver }} type={row.type?.id ?? 'story'} />;
+}
+
 function Points({
   row,
   shown,
@@ -39,6 +49,24 @@ function Points({
   shown: number | null;
   onOpen: (() => void) | null;
 }) {
+  const { tokens } = row;
+  // In a token project the mark takes the points' place; `shown` is the own estimate, which may still be saving.
+  if (tokens != null && (shown !== null || tokens.childSum !== null)) {
+    const mark = <TokenMark row={row} own={shown} />;
+    return onOpen === null ? (
+      <span data-testid={ids.points}>{mark}</span>
+    ) : (
+      <button
+        type="button"
+        data-testid={ids.points}
+        aria-label={`Estimate ${row.key}`}
+        className="inline-grid min-h-[var(--touch-target)] min-w-[var(--touch-target)] place-items-center rounded-control active:bg-signal-soft"
+        onClick={onOpen}
+      >
+        {mark}
+      </button>
+    );
+  }
   if (shown !== null) {
     return (
       <span data-testid={ids.points} className="font-semibold tabular-nums">
@@ -70,10 +98,12 @@ function Points({
 // The row's one-row writes, as today's bulk plans: the same K1 request and Undo toast as the bar and the drag.
 function MoreActions({
   row,
+  shown,
   open,
   setSub,
 }: {
   row: BacklogRowDto;
+  shown: number | null;
   open: () => void;
   setSub: (sub: Sub) => void;
 }) {
@@ -92,10 +122,12 @@ function MoreActions({
       ? [
           {
             id: 'points',
-            label: 'Points',
+            label: row.tokens != null ? 'Estimate' : 'Points',
             icon: estimateIcon,
             detail:
-              row.points === null ? (
+              row.tokens != null ? (
+                <TokenMark row={row} own={shown} />
+              ) : row.points === null ? (
                 <span className="font-semibold text-caution">?</span>
               ) : (
                 row.points
@@ -155,7 +187,7 @@ function MoreActions({
 
 /**
  * The right edge of a touch row (SHIP-716 D9, Row ⋯): the points (a ? chip opening the Points sheet while there is no
- * estimate), then `children` (the assignee), then the ⋯ with Open, Points, Sprint ›, Parent ›, Move to top, Move to
+ * estimate; in a token project the mark, which opens it too), then `children` (the assignee), then the ⋯ with Open, Points, Sprint ›, Parent ›, Move to top, Move to
  * bottom and Select. The ⋯ needs a BulkRunProvider (List, Planning, Tree) and is off while selecting; Points and
  * Select need the SelectionProvider, so Tree rows keep a display-only ?.
  */
@@ -180,7 +212,12 @@ export function RowActions({ row, children }: { row: BacklogRowDto; children?: R
         {children}
       </div>
       {runner !== null && !selecting && projectId !== null ? (
-        <MoreActions row={row} open={() => peek.open(row.key)} setSub={setSub} />
+        <MoreActions
+          row={row}
+          shown={estimate.shown}
+          open={() => peek.open(row.key)}
+          setSub={setSub}
+        />
       ) : null}
       {estimate.editable ? (
         <PointsSheet

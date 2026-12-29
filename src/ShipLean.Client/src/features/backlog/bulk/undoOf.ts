@@ -32,6 +32,9 @@ function oldValuesOf(
   const old: Partial<WorkItemChanges> = {};
   if (changes.sprint) old.sprint = { value: sprint?.id ?? null };
   if (changes.points) old.points = { value: points };
+  // The row's own estimate, never a sum: null where it had none.
+  const source = held ?? row;
+  if (changes.estimateTokens) old.estimateTokens = { value: source.tokens?.own ?? null };
   if (changes.state && state) old.state = { value: state.id };
   if (changes.parent) old.parent = { value: parent?.id ?? null };
   if (changes.tags) old.tags = { value: tags };
