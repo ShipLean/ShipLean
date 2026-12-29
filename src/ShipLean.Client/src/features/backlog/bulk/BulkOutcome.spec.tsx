@@ -2,7 +2,7 @@ import type { Page } from 'playwright';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { componentTestIds } from '../../../components/testIds';
 import { story } from '../../workItem/ct/fixtures';
-import { backlogView, itemRow, LOCK } from '../ct/fixtures';
+import { backlogView, itemRow } from '../ct/fixtures';
 import { BulkOutcomeHarness } from '../ct/BulkOutcomeHarness';
 import { stubBacklog } from '../ct/stubApi';
 import { backlogTestIds as ids } from '../testIds';
@@ -284,11 +284,7 @@ const message = (key: string) =>
   `${key} stays in New: ${AGENT} has been working on it since 14:02.`;
 
 // From now on a bulk write leaves the held rows out as locked, with the agent's name, and the changed ones out as stale.
-async function hold(
-  page: Page,
-  held: string[],
-  changed: string[] = [],
-) {
+async function hold(page: Page, held: string[], changed: string[] = []) {
   const sent: { id: string; expectedRevision: number }[][] = [];
   await page.route('**/api/projects/p1/backlog/bulk', (route) => {
     const { items } = route.request().postDataJSON() as {
