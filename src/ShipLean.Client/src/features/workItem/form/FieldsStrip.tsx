@@ -14,7 +14,7 @@ import { isStoryLevel } from '@shiplean/core/api/workItemTypes';
 // Above 900px a row of cells (work-item.html .fields); at touch a two-column grid of tiles.
 const stripClass = 'flex flex-wrap items-stretch border-b border-edge bg-panel px-2';
 const touchStripClass =
-  'flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:grid touch:grid-cols-2 touch:gap-px touch:bg-edge touch:p-0 touch:*:min-h-[60px] touch:*:max-w-none touch:*:min-w-0 touch:*:bg-panel touch:*:px-3 touch:*:py-2';
+  'flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-edge bg-panel px-4 py-3 touch:grid touch:grid-cols-2 touch:items-stretch touch:gap-px touch:bg-edge touch:p-0 touch:*:min-h-[60px] touch:*:max-w-none touch:*:min-w-0 touch:*:bg-panel touch:*:px-3 touch:*:py-2';
 
 // State, Assignee, Sprint, Story points, Priority, Parent and Tags across the full width. At 900px and below they are
 // always open as a two-column grid of tiles (SHIP-714 D5); Priority, Parent and Tags take a whole row.

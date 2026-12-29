@@ -55,7 +55,10 @@ export function StateField({
         look="cell"
         button={
           <>
-            <StateDot category={value.category} name={value.name} />
+            {/* A long name is cut here, so the lock after it stays inside the button. */}
+            <span className="min-w-0 truncate">
+              <StateDot category={value.category} name={value.name} />
+            </span>
             {lock ? <StateLockIcon lock={lock} /> : null}
           </>
         }
@@ -78,7 +81,7 @@ export function StateField({
         // Above 900px the cell takes the sentence's width, or a value's width would cut it into a tall column. At touch it
         // wraps to its tile.
         <p
-          data-testid={ids.saveError}
+          data-testid={ids.stateNote}
           role="alert"
           className="m-0 w-56 text-[length:var(--text-xs)] text-alert touch:w-auto"
         >

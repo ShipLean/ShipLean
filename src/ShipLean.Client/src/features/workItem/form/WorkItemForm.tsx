@@ -130,9 +130,14 @@ export function WorkItemForm({
       const projectId = sent.base.projectId;
       void invalidateBacklog(projectId);
       let fresh: WorkItemDto;
+      const queryKey = workItemKey(projectId, itemKey);
       try {
+        // The read has to start now. fetchQuery would join a read that began before the save, or answer from the cache
+        // when the clock has stepped back and the cached item looks fresh.
+        await queryClient.cancelQueries({ queryKey, exact: true });
+        await queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' });
         fresh = await queryClient.fetchQuery({
-          queryKey: workItemKey(projectId, itemKey),
+          queryKey,
           queryFn: () => fetchWorkItem(projectId, itemKey),
           staleTime: 0,
         });
@@ -190,9 +195,9 @@ export function WorkItemForm({
     setUndone(`Your change of the state was undone: ${lock.agentName} is working on this.`);
   }
 
-  // A stale write's `current` never says who holds the state, so the item is read again after it is shown.
+  // A stale write's `current` never says who holds the state: it keeps the lock the page has, and the item is read again.
   const showCurrent = (current: WorkItemDto) => {
-    cacheIfNewer(queryClient, current);
+    cacheIfNewer(queryClient, { ...current, stateLock: item.stateLock });
     void queryClient.invalidateQueries({ queryKey: workItemKey(current.projectId, current.key) });
   };
 

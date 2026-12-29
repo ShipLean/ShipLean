@@ -15,7 +15,7 @@ import { stubComments } from '../ct/stubDetails';
 import { stubSide } from '../ct/stubSide';
 import { WorkItemFormHarness } from '../ct/WorkItemFormHarness';
 import { workItemTestIds as ids } from '../testIds';
-import { STALE_MESSAGE } from './WorkItemForm';
+import { STALE_MESSAGE, TITLE_REQUIRED_MESSAGE } from './WorkItemForm';
 
 const route = { hooksConfig: { route: '/p/SHIP/items/SHIP-141' } };
 const locked: WorkItemDto = { ...story, stateLock };
@@ -101,7 +101,7 @@ test('ItemPage_WhenTheLockArrivesWithAnUnsavedState_ShouldUndoOnlyTheState', asy
 
   await expect(screen.getByTestId(componentTestIds.stateLockBar)).toBeVisible();
   await expect(button).toContainText('Active');
-  await expect(screen.getByTestId(ids.saveError)).toHaveText(undone);
+  await expect(screen.getByTestId(ids.stateNote)).toHaveText(undone);
   await expect(screen.getByTestId(ids.saveState)).toHaveText('Unsaved: Title');
   await expect(title).toHaveValue('Pay with a saved card');
   await expect(title).toBeFocused();
@@ -111,7 +111,7 @@ test('ItemPage_WhenTheLockArrivesWithAnUnsavedState_ShouldUndoOnlyTheState', asy
   api.setCurrent(story);
   await screen.getByTestId(harness.refetch).evaluate((el: HTMLElement) => el.click());
   await expect(screen.getByTestId(componentTestIds.stateLockBar)).toHaveCount(0);
-  await expect(screen.getByTestId(ids.saveError)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.stateNote)).toHaveCount(0);
   await expect(title).toBeFocused();
   await expect(title).toHaveValue('Pay with a saved card');
 });
@@ -143,7 +143,7 @@ test('ItemPage_WhenTheSaveItselfStartsTheLock_ShouldSayNothingWasUndone', async 
 
   await expect(screen.getByTestId(ids.saveState)).toHaveText('Saved · revision 8');
   await expect(screen.getByTestId(ids.stateButton)).toContainText('Active');
-  await expect(screen.getByTestId(ids.saveError)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.stateNote)).toHaveCount(0);
 });
 
 test('ItemPage_WhenSavingAnswersStateLocked_ShouldShowTheMessageAndKeepTheDraft', async ({
@@ -167,7 +167,7 @@ test('ItemPage_WhenSavingAnswersStateLocked_ShouldShowTheMessageAndKeepTheDraft'
 
   // The page read the item again: it shows the lock, and the state that can't be saved goes back.
   await expect(screen.getByTestId(componentTestIds.stateLockBar)).toBeVisible();
-  await expect(screen.getByTestId(ids.saveError)).toHaveText(`${refusal.error} ${undone}`);
+  await expect(screen.getByTestId(ids.stateNote)).toHaveText(`${refusal.error} ${undone}`);
   await expect(screen.getByTestId(ids.fields).getByRole('alert')).toContainText(refusal.error);
   await expect(screen.getByTestId(ids.title)).toHaveValue('Pay with a saved card');
   await expect(screen.getByTestId(ids.saveState)).toHaveText('Unsaved: Title');
@@ -186,12 +186,12 @@ test('ItemPage_WhenStateLockedButTheLockHasEnded_ShouldKeepTheWholeDraft', async
 
   await screen.getByTestId(ids.save).click();
 
-  await expect(screen.getByTestId(ids.saveError)).toHaveText(refusal.error);
+  await expect(screen.getByTestId(ids.stateNote)).toHaveText(refusal.error);
   await expect(screen.getByTestId(ids.stateButton)).toContainText('New');
   await expect(screen.getByTestId(ids.saveState)).toHaveText('Unsaved: State');
 
   await screen.getByTestId(ids.discard).click();
-  await expect(screen.getByTestId(ids.saveError)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.stateNote)).toHaveCount(0);
 });
 
 test('ItemPage_WhenAnother409Arrives_ShouldStillSayStale', async ({ mount, page }) => {
@@ -235,6 +235,121 @@ test('ItemPage_WhenAStaleWriteFindsALockedItem_ShouldShowTheBarOnceItIsRead', as
   await expect(screen.getByTestId(componentTestIds.stateLockBar)).toBeVisible();
 });
 
+// The by-key read, held back from the moment `hold` is called. A held read answers with the item as it was then.
+async function holdableReads(page: Parameters<typeof stubApi>[0], item: WorkItemDto) {
+  let held: Promise<void> | null = null;
+  let release = () => {};
+  const asked: string[] = [];
+  let holdOnce = false;
+  await page.route('**/api/projects/p1/work-items/by-key/*', async (route) => {
+    const gate = held;
+    if (!gate) return (route as unknown as { fallback(): Promise<void> }).fallback();
+    asked.push(route.request().url());
+    if (holdOnce) held = null;
+    await gate;
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(item),
+    });
+  });
+  return {
+    asked,
+    hold: (options: { once?: boolean } = {}) => {
+      holdOnce = options.once ?? false;
+      held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    },
+    release: () => release(),
+  };
+}
+
+test('ItemPage_WhenTheClockStepsBackBeforeASave_ShouldReadTheItemAgain', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, locked);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
+  await screen.getByTestId(ids.title).fill('Pay with a saved card');
+  // The read that filled the page now looks like one from the future.
+  await page.evaluate(() => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() - 60_000;
+  });
+
+  await screen.getByTestId(ids.save).click();
+
+  await expect(screen.getByTestId(ids.saveState)).toHaveText('Saved · revision 8');
+  await expect(screen.getByTestId(ids.saveError)).toHaveCount(0);
+});
+
+test('ItemPage_WhenAReadIsInFlightAtTheSave_ShouldNotTakeItsAnswer', async ({ mount, page }) => {
+  await stubApi(page, locked);
+  const reads = await holdableReads(page, locked);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
+  await screen.getByTestId(ids.title).fill('Pay with a saved card');
+  // A read that began before the save, as an event's refetch does. It is not answered until the end.
+  reads.hold({ once: true });
+  await screen.getByTestId(harness.refetch).click();
+  await expect.poll(() => reads.asked.length).toBe(1);
+
+  await screen.getByTestId(ids.save).click();
+
+  await expect(screen.getByTestId(ids.saveState)).toHaveText('Saved · revision 8');
+  reads.release();
+  await expect(screen.getByTestId(ids.saveState)).toHaveText('Saved · revision 8');
+  await expect(screen.getByTestId(ids.saveError)).toHaveCount(0);
+});
+
+test('ItemPage_WhenASaveFailsAfterARefusal_ShouldKeepTheTwoMessagesApart', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, story, () => ({ status: 409, body: refusal }));
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
+  await screen.getByTestId(ids.stateButton).click();
+  await screen.getByTestId(componentTestIds.stateMenuOption).filter({ hasText: 'New' }).click();
+  await screen.getByTestId(ids.save).click();
+  await expect(screen.getByTestId(ids.stateNote)).toHaveText(refusal.error);
+
+  await screen.getByTestId(ids.title).fill('');
+  await screen.getByTestId(ids.save).click();
+
+  await expect(screen.getByTestId(ids.saveError)).toHaveText(TITLE_REQUIRED_MESSAGE);
+  await expect(screen.getByTestId(ids.stateNote)).toHaveText(refusal.error);
+});
+
+for (const action of ['conflictReloadTheirs', 'conflictReapplyMine'] as const) {
+  test(`ItemPage_WhenTheirsIsShownBeforeTheReadAnswers_ShouldKeepTheBar ${action}`, async ({
+    mount,
+    page,
+  }) => {
+    await stubApi(page, locked, () => ({
+      status: 409,
+      body: {
+        error: 'Someone else saved this item first.',
+        code: 'conflict',
+        current: { ...story, stateLock: null, revision: 8, points: 13 },
+        theirChanges: [],
+      },
+    }));
+    const reads = await holdableReads(page, locked);
+    const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
+    await screen.getByTestId(ids.title).fill('Pay with a saved card');
+    await screen.getByTestId(ids.save).click();
+    await expect(screen.getByTestId(ids.conflict)).toBeVisible();
+    reads.hold();
+
+    await screen.getByTestId(ids[action]).click();
+
+    await expect(screen.getByTestId(ids.points)).toHaveValue('13');
+    await expect.poll(() => reads.asked.length).toBeGreaterThan(0);
+    await expect(screen.getByTestId(componentTestIds.stateLockBar)).toBeVisible();
+    reads.release();
+  });
+}
+
 async function stubFeaturePage(page: StubbedPage, item: WorkItemDto) {
   const api = await stubApi(page, item);
   await stubSide(page, priya, [], []);
@@ -256,6 +371,39 @@ async function stubFeaturePage(page: StubbedPage, item: WorkItemDto) {
   );
   return api;
 }
+
+test('FeaturePage_WhenStillTrueIsStale_ShouldKeepTheBarUntilTheReadAnswers', async ({
+  mount,
+  page,
+}) => {
+  const item: WorkItemDto = { ...feature, stateLock };
+  await stubFeaturePage(page, item);
+  await page.route('**/api/work-items/*/status/confirm', (r) =>
+    r.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: 'Someone else saved this item first.',
+        code: 'conflict',
+        current: { ...item, stateLock: null, revision: item.revision + 1 },
+        theirChanges: [],
+      }),
+    }),
+  );
+  const reads = await holdableReads(page, item);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, {
+    hooksConfig: { route: '/p/SHIP/items/SHIP-100' },
+  });
+  await expect(screen.getByTestId(componentTestIds.stateLockBar)).toBeVisible();
+  reads.hold();
+
+  await screen.getByTestId(featureTestIds.statusStillTrue).click();
+
+  await expect(screen.getByTestId(featureTestIds.statusError)).toBeVisible();
+  await expect.poll(() => reads.asked.length).toBeGreaterThan(0);
+  await expect(screen.getByTestId(componentTestIds.stateLockBar)).toBeVisible();
+  reads.release();
+});
 
 test('FeaturePage_WhenLocked_ShouldLockTheStateAndKeepStillTrue', async ({ mount, page }) => {
   const item: WorkItemDto = {
