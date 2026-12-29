@@ -30,7 +30,7 @@ Every point except Went well gets a decision, which is one of three: **undecided
 
 ## Action items
 
-An action item is a work item of type `action` ("Action item"), at the same level as a story or bug: it takes points, goes into sprints and counts in velocity. New ones start in New with no sprint, so pulling one into a sprint is the human approval.
+An action item is a work item of type `action` ("Action item"), at the same level as a story or bug: it takes points or a token estimate, goes into sprints and, in a points project, counts in velocity. New ones start in New with no sprint, so pulling one into a sprint is the human approval.
 
 - One action item covers many points, from Can be improved, Went badly or Not in the plan. Add points to an open one with Add to existing (`existing` for agents). A point belongs to at most one live action item.
 - It has a title, which a new one requires, a **type of fix** (fix, structure, analyzer, test, skill, guide, product or other) and one **theme**: the one given, otherwise the commonest among its points, and editable afterwards. Verdicts judge that theme. An action item raised before decisions existed has no type of fix and keeps it empty until someone sets one.
