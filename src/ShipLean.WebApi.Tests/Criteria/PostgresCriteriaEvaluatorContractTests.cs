@@ -134,6 +134,17 @@ public sealed class PostgresCriteriaEvaluatorContractTests : CriteriaEvaluatorCo
         InMemory(criteria, null).ShouldBe(none, "points project, in memory");
     }
 
+    // BAU and Meeting items have no estimate, so a number stored on one (a type changed later, an import) does not show.
+    [TestCase("bau", "proposed")]
+    [TestCase("meeting", "completed")]
+    public async Task Filter_WhenItemWithoutEstimatesStoresOne_ShouldTreatItAsEmpty(string type, string stateCategory)
+    {
+        var item = await InsertAsync(new { type, stateCategory, estimateTokens = 60_000 });
+
+        (await RunAsync(item, "{0}", One(FieldIds.EstimateTokens, CriteriaOp.GreaterThan, 50_000))).ShouldBeFalse();
+        (await RunAsync(item, "{0}", One(FieldIds.EstimateTokens, CriteriaOp.IsEmpty, (string?)null))).ShouldBeTrue();
+    }
+
     [Test]
     public async Task Filter_WhenOwnEstimateIsUnderTheSum_ShouldUseTheOwn()
     {
