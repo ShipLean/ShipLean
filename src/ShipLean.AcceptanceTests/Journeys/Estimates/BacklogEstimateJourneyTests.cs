@@ -14,8 +14,13 @@ public class BacklogEstimateJourneyTests : EstimateJourney
         await SwitchToTokensAsync();
         var feature = await CreateAsync("feature", "Checkout in one step");
         var story = await CreateAsync("story", "Pay from the basket", feature);
-        await EstimateAsync(await CreateAsync("task", "Basket total", story), 60_000);
+        var task = await CreateAsync("task", "Basket total", story);
         await EstimateAsync(await CreateAsync("task", "Payment button", story), 40_000);
+
+        var screen = new WorkItemScreen(Page);
+        await screen.OpenAsync("SHIP", task.Key);
+        await Page.GetByTestId(EstimateTestIds.FieldInput).FillAsync("60k");
+        (await screen.SaveAsync(task.Id)).Ok.ShouldBeTrue();
 
         var features = new LevelBacklog(Page);
         var featureCell = features.Row(feature.Key).GetByTestId(BacklogTestIds.LevelPoints);
@@ -39,7 +44,6 @@ public class BacklogEstimateJourneyTests : EstimateJourney
         await features.OpenAsync("SHIP", "features");
         await Expect(Sum(featureCell)).ToHaveTextAsync("Σ150k");
 
-        var screen = new WorkItemScreen(Page);
         await screen.OpenAsync("SHIP", feature.Key);
         await Page.GetByTestId(EstimateTestIds.FieldInput).FillAsync("300k");
         (await screen.SaveAsync(feature.Id)).Ok.ShouldBeTrue();

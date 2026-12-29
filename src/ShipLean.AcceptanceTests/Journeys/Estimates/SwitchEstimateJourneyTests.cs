@@ -1,4 +1,5 @@
 using Npgsql;
+using ShipLean.AcceptanceTests.Pages.Sprints;
 using ShipLean.AcceptanceTests.Pages.WorkItem;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.TestIds;
@@ -44,8 +45,8 @@ public class SwitchEstimateJourneyTests : EstimateJourney
     {
         var sprint = SeedIds.Sprints.Sprint24;
         await Page.GotoAsync(Harness.Links.SprintCapacity("SHIP", sprint));
-        var capacity = Page.GetByTestId(SprintsTestIds.CapacityKpiCapacity);
-        var velocity = Page.GetByTestId(SprintsTestIds.CapacityKpiVelocity);
+        var page = new CapacityPage(Page);
+        var (capacity, velocity) = (page.KpiCapacity, page.KpiVelocity);
         await Expect(capacity).ToContainTextAsync(new System.Text.RegularExpressions.Regex("[1-9]"));
         await Expect(velocity).ToContainTextAsync(new System.Text.RegularExpressions.Regex("[1-9]"));
         return (await capacity.InnerTextAsync(), await velocity.InnerTextAsync());
