@@ -17,14 +17,13 @@ public sealed class InMemoryTokenEstimates : ITokenEstimates
     public void Put(InMemoryEstimateItem item) => _items[item.Id] = item;
 
     public Task<IReadOnlyDictionary<Guid, TokenEstimateDto>?> ForAsync(Guid projectId, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default)
-    {
-        if (!_tokenProjects.Contains(projectId))
-        {
-            return Task.FromResult<IReadOnlyDictionary<Guid, TokenEstimateDto>?>(null);
-        }
+        => Task.FromResult(_tokenProjects.Contains(projectId) ? EstimatesOf(projectId, itemIds) : null);
 
+    // The estimates whatever the project's unit, for a caller that can't await, such as the fake store's conflict body.
+    public IReadOnlyDictionary<Guid, TokenEstimateDto> EstimatesOf(Guid projectId, IReadOnlyCollection<Guid> itemIds)
+    {
         var children = _items.Values.Where(i => i.ProjectId == projectId && i.ParentId is not null).ToLookup(i => i.ParentId!.Value);
-        return Task.FromResult<IReadOnlyDictionary<Guid, TokenEstimateDto>?>(itemIds.Distinct().ToDictionary(id => id, id => Estimate(projectId, id, children)));
+        return itemIds.Distinct().ToDictionary(id => id, id => Estimate(projectId, id, children));
     }
 
     public Task<EstimateUnit> UnitAsync(Guid projectId, CancellationToken cancellationToken = default)

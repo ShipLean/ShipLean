@@ -167,6 +167,22 @@ public abstract class WorkItemEstimateContract
         written.SelectMany(r => r.Changes).Select(c => c.Field).ShouldNotContain(FieldIds.EstimateTokens);
     }
 
+    [Test]
+    public async Task PatchMany_WhenStaleInTokenProject_ShouldGiveEachTheirEstimateInTheConflict()
+    {
+        var (store, project) = await ArrangeAsync(tokens: true);
+        var story = await CreateAsync(store, project, WorkItemTypeId.Story, "Story");
+        var other = await CreateAsync(store, project, WorkItemTypeId.Story, "Other");
+        await PatchAsync(store, story.Id, 1, new() { EstimateTokens = new(60_000) });
+        await PatchAsync(store, other.Id, 1, new() { EstimateTokens = new(5_000) });
+
+        var outcome = await store.PatchManyAsync(
+            [(other.Id, new(1, new() { EstimateTokens = new(2) })), (story.Id, new(1, new() { EstimateTokens = new(1) }))], WriteOptions.User);
+
+        outcome.Conflicts.ShouldNotBeNull().Select(c => (c.Current.Id, c.Current.Tokens?.Own, c.Current.Points))
+            .ShouldBe([(other.Id, 5_000L, null), (story.Id, 60_000L, null)]);
+    }
+
     private async Task<(IWorkItemStore Store, ArrangedProject Project)> ArrangeAsync(bool tokens)
     {
         var store = CreateStore(new PassThroughWorkItemRules(), Actor);

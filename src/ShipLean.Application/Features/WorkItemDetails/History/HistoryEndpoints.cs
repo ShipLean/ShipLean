@@ -1,9 +1,11 @@
+using System.Text.Json;
 using Agoda.IoC.Core;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Identity;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Asks;
+using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.Core;
@@ -29,9 +31,15 @@ public sealed class HistoryEndpoints(IProjectAccess access, IWorkItemStore items
             r.ChangedAt,
             DisplayDate.Relative(r.ChangedAt, clock.GetUtcNow(), viewerZone.Zone),
             r.Origin,
-            r.Changes,
+            [.. r.Changes.Select(Labelled)],
             r.AgentName,
             r.Webhook))],
             await askHistory.ListAsync(workItemId, cancellationToken));
     }
+
+    // The store keeps an estimate as the plain number; it reads in short form. Points lines stay as they were written.
+    private static FieldChange Labelled(FieldChange change)
+        => change.Field == FieldIds.EstimateTokens ? change with { FromLabel = Label(change.From), ToLabel = Label(change.To) } : change;
+
+    private static string? Label(JsonElement tokens) => tokens.ValueKind == JsonValueKind.Number ? TokenFormat.Format(tokens.GetInt64()) : null;
 }

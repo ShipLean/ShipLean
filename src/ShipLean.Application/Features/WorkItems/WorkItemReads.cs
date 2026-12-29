@@ -2,6 +2,7 @@ using System.Text.Json;
 using Agoda.IoC.Core;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.WorkItems.Reads.Estimates;
 using ShipLean.Application.Identity;
 using ShipLean.Application.Markdown;
 using ShipLean.Application.Sprints;
@@ -13,6 +14,7 @@ using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Screens;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Features.WorkItems;
@@ -22,59 +24,114 @@ namespace ShipLean.Application.Features.WorkItems;
 [RegisterPerRequest]
 public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer renderer, TimeProvider time, IWorkItemExtras extras, IViewerZone viewerZone)
 {
-    public async Task<WorkItemDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var rows = await WorkItemQueries.RowsAsync(connection, null, $"{WorkItemRow.Select} WHERE w.id = @id", new { id }, cancellationToken);
-        var item = (await BuildAsync(connection, null, rows, cancellationToken)).SingleOrDefault() ?? throw ApiException.NotFound("Work item not found.");
-        return await extras.ApplyAsync(item, cancellationToken);
-    }
+    // Built here, not injected, because the store builds its own WorkItemReads from the data source alone.
+    private readonly ITokenEstimates _estimates = new TokenEstimates(dataSource);
+
+    public Task<WorkItemDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
+        => OneAsync($"{WorkItemRow.Select} WHERE w.id = @id", new { id }, cancellationToken);
 
     // The key is matched exactly (keys are stored upper case); an unknown key and another project's key are both not found.
-    public async Task<WorkItemDto> GetByKeyAsync(Guid projectId, string key, CancellationToken cancellationToken = default)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var rows = await WorkItemQueries.RowsAsync(connection, null, $"{WorkItemRow.Select} WHERE w.project_id = @projectId AND w.key = @key", new { projectId, key = key.ToUpperInvariant() }, cancellationToken);
-        var item = (await BuildAsync(connection, null, rows, cancellationToken)).SingleOrDefault() ?? throw ApiException.NotFound("Work item not found.");
-        return await extras.ApplyAsync(item, cancellationToken);
-    }
+    public Task<WorkItemDto> GetByKeyAsync(Guid projectId, string key, CancellationToken cancellationToken = default)
+        => OneAsync($"{WorkItemRow.Select} WHERE w.project_id = @projectId AND w.key = @key", new { projectId, key = key.ToUpperInvariant() }, cancellationToken);
 
     // Backlog order; items in the Removed category are left out.
     public async Task<IReadOnlyList<WorkItemDto>> ListAsync(Guid projectId, WorkItemTypeId? type, CancellationToken cancellationToken = default)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var rows = await WorkItemQueries.RowsAsync(
-            connection,
-            null,
-            $"""
-            {WorkItemRow.Select}
-            JOIN state s ON s.id = w.state_id
-            WHERE w.project_id = @projectId AND s.category <> 'removed' AND {WorkItemTypeRules.NotHiddenSql} AND (@type::text IS NULL OR w.type = @type)
-            ORDER BY w.backlog_order, w.number
-            """,
-            new { projectId, type = type is { } t ? WorkItemTypes.Db(t) : null },
-            cancellationToken);
-        // A list names no meeting (they are hidden from lists, so are the links to them); the item's own read has them.
-        return await BuildAsync(connection, null, rows, cancellationToken, withMeetingLinks: false);
+        IReadOnlyList<WorkItemDto> items;
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
+        {
+            var rows = await WorkItemQueries.RowsAsync(
+                connection,
+                null,
+                $"""
+                {WorkItemRow.Select}
+                JOIN state s ON s.id = w.state_id
+                WHERE w.project_id = @projectId AND s.category <> 'removed' AND {WorkItemTypeRules.NotHiddenSql} AND (@type::text IS NULL OR w.type = @type)
+                ORDER BY w.backlog_order, w.number
+                """,
+                new { projectId, type = type is { } t ? WorkItemTypes.Db(t) : null },
+                cancellationToken);
+            // A list names no meeting (they are hidden from lists, so are the links to them); the item's own read has them.
+            items = await BuildAsync(connection, null, rows, cancellationToken, withMeetingLinks: false);
+        }
+
+        return await WithEstimatesAsync(items, cancellationToken);
     }
 
     // The 409 body for a stale expectedRevision, read inside the writer's transaction.
     public async Task<ConflictDto> ConflictAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, int expectedRevision, CancellationToken cancellationToken)
+        => (await ConflictsAsync(connection, transaction, [(id, expectedRevision)], cancellationToken)).Single();
+
+    // The bodies for several stale writes at once, in the order asked for, with one read of their estimates. The estimates are
+    // read on a connection of their own, which sees what is committed: the writer has written nothing yet.
+    public async Task<IReadOnlyList<ConflictDto>> ConflictsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<(Guid Id, int ExpectedRevision)> stale, CancellationToken cancellationToken)
     {
-        var current = (await WorkItemQueries.RowsAsync(connection, transaction, $"{WorkItemRow.Select} WHERE w.id = @id", new { id }, cancellationToken)).Single();
-        var item = (await BuildAsync(connection, transaction, [current], cancellationToken)).Single();
-        var theirs = (await WorkItemQueries.RevisionRowsAsync(connection, transaction, current.Id, cancellationToken)).Where(r => r.Rev > expectedRevision).Reverse().ToList();
-        var users = await UsersAsync(connection, transaction, [.. theirs.Select(r => r.ChangedBy).OfType<Guid>().Distinct()], cancellationToken);
-        var dtos = theirs.Select(r => new RevisionDto(
-            r.Rev,
-            r.ChangedBy is { } by ? users.GetValueOrDefault(by) : null,
-            r.ChangedAt,
-            DisplayDate.Relative(r.ChangedAt, time.GetUtcNow(), viewerZone.Zone),
-            r.Origin,
-            r.Changes,
-            r.AgentName,
-            r.Webhook)).ToList();
-        return new ConflictDto("This work item was changed by someone else.", ApiErrorCodes.Conflict, item, dtos);
+        if (stale.Count == 0)
+        {
+            return [];
+        }
+
+        var rows = await WorkItemQueries.RowsAsync(
+            connection, transaction, $"{WorkItemRow.Select} WHERE w.id = ANY(@ids)", new { ids = stale.Select(s => s.Id).ToArray() }, cancellationToken);
+        var items = (await WithEstimatesAsync(await BuildAsync(connection, transaction, rows, cancellationToken), cancellationToken)).ToDictionary(i => i.Id);
+        var conflicts = new List<ConflictDto>(stale.Count);
+        foreach (var (id, expectedRevision) in stale)
+        {
+            var theirs = (await WorkItemQueries.RevisionRowsAsync(connection, transaction, id, cancellationToken)).Where(r => r.Rev > expectedRevision).Reverse().ToList();
+            var users = await UsersAsync(connection, transaction, [.. theirs.Select(r => r.ChangedBy).OfType<Guid>().Distinct()], cancellationToken);
+            var dtos = theirs.Select(r => new RevisionDto(
+                r.Rev,
+                r.ChangedBy is { } by ? users.GetValueOrDefault(by) : null,
+                r.ChangedAt,
+                DisplayDate.Relative(r.ChangedAt, time.GetUtcNow(), viewerZone.Zone),
+                r.Origin,
+                r.Changes,
+                r.AgentName,
+                r.Webhook)).ToList();
+            conflicts.Add(new ConflictDto("This work item was changed by someone else.", ApiErrorCodes.Conflict, items[id], dtos));
+        }
+
+        return conflicts;
+    }
+
+    // In a token project the item and its children carry tokens and no points (C3); in a points project nothing changes.
+    public static WorkItemDto WithEstimates(WorkItemDto item, IReadOnlyDictionary<Guid, TokenEstimateDto> estimates) => item with
+    {
+        Points = null,
+        Tokens = estimates[item.Id],
+        Children = [.. item.Children.Select(c => c with { Points = null, Tokens = estimates[c.Id] })],
+    };
+
+    private async Task<WorkItemDto> OneAsync(string sql, object parameters, CancellationToken cancellationToken)
+    {
+        WorkItemDto item;
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
+        {
+            var rows = await WorkItemQueries.RowsAsync(connection, null, sql, parameters, cancellationToken);
+            item = (await BuildAsync(connection, null, rows, cancellationToken)).SingleOrDefault() ?? throw ApiException.NotFound("Work item not found.");
+        }
+
+        return await extras.ApplyAsync((await WithEstimatesAsync([item], cancellationToken))[0], cancellationToken);
+    }
+
+    // One ITokenEstimates call per project, for the items and their children together.
+    private async Task<IReadOnlyList<WorkItemDto>> WithEstimatesAsync(IReadOnlyList<WorkItemDto> items, CancellationToken cancellationToken)
+    {
+        var result = items.ToDictionary(i => i.Id);
+        foreach (var project in items.GroupBy(i => i.ProjectId))
+        {
+            var ids = project.SelectMany(i => i.Children.Select(c => c.Id).Prepend(i.Id)).ToList();
+            if (await _estimates.ForAsync(project.Key, ids, cancellationToken) is { } estimates)
+            {
+                foreach (var item in project)
+                {
+                    result[item.Id] = WithEstimates(item, estimates);
+                }
+            }
+        }
+
+        return [.. items.Select(i => result[i.Id])];
     }
 
     private async Task<IReadOnlyList<WorkItemDto>> BuildAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IReadOnlyList<WorkItemRow> rows, CancellationToken cancellationToken, bool withMeetingLinks = true)

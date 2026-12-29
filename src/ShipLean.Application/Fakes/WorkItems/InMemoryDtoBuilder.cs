@@ -1,3 +1,5 @@
+using ShipLean.Application.Fakes.Estimates;
+using ShipLean.Application.Features.WorkItems;
 using ShipLean.Application.Markdown;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
@@ -17,7 +19,8 @@ internal sealed class InMemoryDtoBuilder(
     IReadOnlyDictionary<Guid, SprintRef> sprints,
     MarkdownRenderer renderer,
     TimeProvider time,
-    IViewerZone viewerZone)
+    IViewerZone viewerZone,
+    Func<Guid, bool> estimatesInTokens)
 {
     private static readonly Dictionary<WorkItemTypeId, string> TypeNames = new()
     {
@@ -38,7 +41,27 @@ internal sealed class InMemoryDtoBuilder(
             .OrderByDescending(r => r.Rev)
             .Select(Revision)
             .ToList();
-        return new ConflictDto("This work item was changed by someone else.", ApiErrorCodes.Conflict, Item(current), theirs);
+        return new ConflictDto("This work item was changed by someone else.", ApiErrorCodes.Conflict, WithEstimates(Item(current)), theirs);
+    }
+
+    // As the real reads do it, from what the fake store holds. Item is built without estimates.
+    private WorkItemDto WithEstimates(WorkItemDto item)
+    {
+        if (!estimatesInTokens(item.ProjectId))
+        {
+            return item;
+        }
+
+        var estimates = new InMemoryTokenEstimates();
+        var project = world.Projects[item.ProjectId];
+        foreach (var stored in world.Items.Values.Where(i => i.ProjectId == item.ProjectId))
+        {
+            estimates.Put(new InMemoryEstimateItem(
+                stored.ProjectId, stored.Id, stored.ParentId, stored.Type, State(project, stored.StateId).Category, stored.EstimateTokens));
+        }
+
+        var forItems = estimates.EstimatesOf(item.ProjectId, [.. item.Children.Select(c => c.Id).Prepend(item.Id)]);
+        return WorkItemReads.WithEstimates(item, forItems);
     }
 
     public RevisionDto Revision(RevisionSnapshot revision) => new(
