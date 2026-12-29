@@ -82,6 +82,7 @@ public static class ToolUsageMap
         ["check_youtube_channel"] = UsageEventNames.ProjectYouTubeMcpCheckCalled,
         ["create_ritual"] = UsageEventNames.RitualMcpCreateCalled,
         ["publish_video"] = UsageEventNames.ItemVideoPublishCalled,
+        ["delete_video"] = UsageEventNames.ItemVideoDeleteCalled,
         ["list_meetings"] = UsageEventNames.MeetingsListed,
         ["update_meeting"] = UsageEventNames.MeetingUpdated,
     };

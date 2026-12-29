@@ -88,6 +88,7 @@ public class BauToolCoverageTests
         // Names a ritual, never a work item.
         ["create_ritual"] = Kind.NoItems,
         ["publish_video"] = Kind.ByKeyOnly,
+        ["delete_video"] = Kind.ByKeyOnly,
         // Lists meetings, never work items.
         ["list_meetings"] = Kind.NoItems,
         ["update_meeting"] = Kind.ByKeyOnly,
