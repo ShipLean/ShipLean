@@ -143,8 +143,10 @@ A delay is the waits of one kind in a Feature, added up, that come to at least 2
 
 - Look for the cause in the evidence: the pull request's reviews and checks, the tasks on either side of the gap, and the retro points and failure logs of that Feature. Send it as `cause`, with a short slug as `cause_ref` (lower-case letters, digits and hyphens), what shows it quoted in `evidence`, and a `proposed_change`.
 - A guess is not a cause. Without evidence, leave `cause` out: in a sprint scope, ShipLean asks the person who closed the sprint.
-- Reuse a `cause_ref` from `previous_causes` when it is the same cause. A cause repeats when it is found on a different delay: another Feature or another kind. The same delay analysed again is not a repeat. A cause that repeats needs an action item: put its key in `action`. Use the one listed there, or make one with `capture_work`. The item must be in the project that gets the action items.
-- A sprint with no retro points still gets an analysis, with its delays: the sprint's demo waits for it.
+- Reuse a `cause_ref` from `previous_causes` when it is the same cause. A cause repeats when it is found on a different delay: another Feature or another kind. The same delay analysed again is not a repeat. A cause that repeats needs an action item: put its key in `action`. Use the one listed there, or make one with `capture_work`, with type `action`. The item must be in the project that gets the action items.
+- On a second run of a sprint, read the questions on its "<sprint name>: delays to explain" item with `get_work_item`, and use the closer's answers as evidence.
+- Only an analysis with the sprint as its scope, saved after the sprint was closed, starts the demo that waits for it. One saved before the close, or for a Feature or a date range, doesn't count.
+- A sprint with no retro points still gets an analysis, with its delays. Send `embedding_model` all the same, and `points` as an empty list.
 
 ### Step 9: Write the action item
 
