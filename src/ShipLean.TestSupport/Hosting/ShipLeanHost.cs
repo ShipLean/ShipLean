@@ -9,11 +9,13 @@ using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Analytics;
 using ShipLean.Contracts.Retros;
 using ShipLean.Contracts.Search;
+using ShipLean.Contracts.Tours;
 using ShipLean.Contracts.Usage;
 using ShipLean.LocalEnvironment;
 using ShipLean.LocalEnvironment.Hosting;
 using ShipLean.TestSupport.Http;
 using ShipLean.TestSupport.Search;
+using ShipLean.TestSupport.Tours;
 using ShipLean.TestSupport.Usage;
 using ShipLean.TestSupport.WebVitals;
 
@@ -84,6 +86,8 @@ public sealed class ShipLeanHost : IAsyncDisposable
                 services.Replace(ServiceDescriptor.Singleton<IWebVitalsQueue>(new RecordingWebVitals()));
                 // Likewise the retro themer: pick mode, so no test depends on auto clustering. A fixture opts into auto mode with RetroThemerServices.Register.
                 services.Replace(ServiceDescriptor.Singleton<IRetroThemer>(sp => sp.GetRequiredService<PickRetroThemer>()));
+                // Likewise guided tours: off, so no test meets an overlay. A fixture opts into the real state with TourServices.Register.
+                services.Replace(ServiceDescriptor.Singleton<ITourState>(new NoTours()));
                 if (user != null)
                 {
                     TestAuthentication.Add(services, user);

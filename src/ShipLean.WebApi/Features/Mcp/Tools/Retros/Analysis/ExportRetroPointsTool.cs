@@ -21,7 +21,7 @@ internal sealed class ExportRetroPointsTool(ItemResolver items, ProjectResolver 
     private const int MaxLimit = 100;
 
     [McpServerTool(Name = "export_retro_points"), McpScope(McpScopes.Read)]
-    [Description("Export the retrospective points of one scope (a Feature, a sprint, or a date range) for an aggregate analysis, a page at a time. Each point comes with its root cause, item, Feature, sprint, agent and the item's commits; each retro on the page comes once with its failure log. Points already actioned or marked Not needed are left out, and so are points an earlier analysis recorded as noise, folded or oneOff unless exclude_covered is false. The first page also lists the project's open action items and, with with_patterns_from, the patterns of an earlier analysis. Give exactly one scope. Pages are 50 points by default (limit 1 to 100); pass next_cursor as cursor for the next page until it is null. Nothing is written. planning_guide with part retro_analysis holds the method that follows.")]
+    [Description("Export the retrospective points of one scope (a Feature, a sprint, or a date range) for an aggregate analysis, a page at a time. Each point comes with its root cause, item, Feature, sprint, agent and the item's commits; each retro on the page comes once with its failure log. Points already actioned or marked Not needed are left out, and so are points an earlier analysis recorded as noise, folded or oneOff unless exclude_covered is false. The first page also lists the project's open action items and, with with_patterns_from, the patterns of an earlier analysis. For a sprint or a Feature it lists the big delays too (delays, each with its waits) and the causes earlier analyses gave (previous_causes). Give exactly one scope. Pages are 50 points by default (limit 1 to 100); pass next_cursor as cursor for the next page until it is null. Nothing is written. planning_guide with part retro_analysis holds the method that follows.")]
     public async Task<CallToolResult> ExportRetroPoints(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("Scope: a Feature's key. Its own retro plus its stories' and bugs'.")] string? feature = null,
@@ -50,7 +50,7 @@ internal sealed class ExportRetroPointsTool(ItemResolver items, ProjectResolver 
         var page = await export.ExportAsync(resolved.Id, scope, options, cancellationToken);
         var result = new ExportRetroPointsResult(
             resolved.Key, McpOpenUrls.Retros(await support.BaseUrlAsync(cancellationToken), resolved.Key), page.Scope, page.TotalPoints,
-            page.NextCursor is null ? null : RetroExportCursors.Encode(page.NextCursor), page.Points, page.Retros, page.OpenActions, page.PreviousPatterns);
+            page.NextCursor is null ? null : RetroExportCursors.Encode(page.NextCursor), page.Points, page.Retros, page.OpenActions, page.PreviousPatterns, page.Delays, page.PreviousCauses);
         return PlanningReply.Of(result, $"{page.Points.Count} of {page.TotalPoints} points{(result.NextCursor is null ? ", the last page." : "; pass next_cursor as cursor for the next page.")}");
     }
 

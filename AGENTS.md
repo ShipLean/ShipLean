@@ -2,7 +2,7 @@
 
 Self-hosted lean planning tool (backlogs, boards, sprints, a sprint taskboard) built around one work item model. ASP.NET Core on .NET 10 with Npgsql + Dapper over Postgres 18, and a React/Vite SPA served from the API's `wwwroot`. It exists as a small-team replacement for the heavyweight Agile board tools: the model is [issue #1](https://github.com/joeldickson/ShipLean/issues/1), the build plan it was built from [issue #7](https://github.com/joeldickson/ShipLean/issues/7).
 
-**UI work** (any screen, component, colour, spacing or theming): read `design/README.md` first.
+**UI work** (any screen, component, colour, spacing or theming): read `design/README.md` first; when a screen changes, check its tour (`docs/tours.md`).
 
 ## Behavioural norms
 
@@ -63,6 +63,7 @@ New feature should have analytic events in them, we should be measuring impact o
 - [`docs/auth.md`](docs/auth.md): sign-in, sessions, the project access rule, how tests sign in, the access sweep.
 - [`docs/events.md`](docs/events.md): project events and the `X-ShipLean-Client` header.
 - [`docs/analytics.md`](docs/analytics.md): usage analytics: how events are captured, how to track a new action, the property rules, and running against a local Umami.
+- [`docs/tours.md`](docs/tours.md): guided tours: adding one to a screen, versions, targets, tests.
 - [`docs/mobile.md`](docs/mobile.md): what supporting mobile means for new work; check new UI at 390×844 and add its route to the sweep.
 - Debugging production: query Seq, VictoriaMetrics and Grafana from the arr host; recipes in home-setup `docs/sg-observability.md` (the OpenTelemetry settings are in [`docs/observability.md`](docs/observability.md)).
 - [`db/README.md`](db/README.md): schema rules. [`design/README.md`](design/README.md): tokens and reference screens.

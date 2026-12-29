@@ -2,6 +2,7 @@ import type { RetroActionRowDto, RetroInsightsMode } from '@shiplean/core/api/re
 import type { SprintDto } from '@shiplean/core/api/sprints';
 import { Avatar } from '../../../../components/Avatar';
 import { Chip } from '../../../../components/Chip';
+import { EstimateMark } from '../../../../components/estimate/EstimateMark';
 import { StateDot } from '../../../../components/StateDot';
 import { TypeIcon } from '../../../../components/TypeIcon';
 import { ItemLink } from '../../../itemPeek/ItemLink';
@@ -45,13 +46,20 @@ export function ActionItemCard({
       data-item-key={action.key}
       className="relative grid gap-1 rounded-panel border border-edge bg-panel px-3 py-2 text-[length:var(--text-sm)]"
     >
-      <div className="flex items-center gap-2">
+      {/* A long state beside a wide sum doesn't fit 320 px: the estimate drops to a line of its own. */}
+      <div className={`flex items-center gap-2${row.tokens != null ? ' flex-wrap' : ''}`}>
         <TypeIcon type="action" />
         <span className="font-mono text-[length:var(--text-xs)] text-ink-muted">{action.key}</span>
         <StateDot category={action.state.category} name={action.state.name} />
         <span className="flex-1" />
         <span className="text-[length:var(--text-xs)] text-ink-muted tabular-nums">
-          {action.points === null ? '— pts' : `${action.points} pts`}
+          {row.tokens != null ? (
+            <EstimateMark tokens={row.tokens} type="action" />
+          ) : action.points === null ? (
+            '— pts'
+          ) : (
+            `${action.points} pts`
+          )}
         </span>
       </div>
       <ItemLink

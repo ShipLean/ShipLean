@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace ShipLean.Contracts.Demos;
 
+// Estimate: set only in a token project, where Points is null. Left out of the JSON otherwise.
 public sealed record SprintDemoStoryLine(
     string Key,
     string Type,
@@ -8,4 +11,5 @@ public sealed record SprintDemoStoryLine(
     decimal? Points,
     string? Summary,
     IReadOnlyList<string> Criteria,
-    IReadOnlyList<SprintDemoTaskLine> Tasks);
+    IReadOnlyList<SprintDemoTaskLine> Tasks,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Estimate = null);

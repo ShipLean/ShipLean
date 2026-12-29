@@ -2,9 +2,11 @@ using System.Data.Common;
 using System.Text;
 using System.Text.Json;
 using Dapper;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using ShipLean.Application.Features.AgentDispatch.Rendering;
+using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Blobs;
@@ -12,6 +14,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.IssueIntake;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Persisted;
+using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Application.Features.AgentDispatch;
 
@@ -20,7 +23,8 @@ namespace ShipLean.Application.Features.AgentDispatch;
 // Markdown attachments are read through the blob store, in upload order, up to InlineAttachmentBytes in all, counted as they will be sent (UTF-8 bytes
 // of the XML-escaped text); the first one that does not fit, and every attachment after it, is left as a link. One that cannot be read (missing or
 // failing blob) is a warning in the log, and it and the rest are links too. Without a blob store (a follow-up prompt, which sends no promptContext) all are links.
-internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlobStore>? blobs = null, ILogger? logger = null)
+// Without a scope factory (the same follow-up prompt, which renders neither) no estimate is read.
+internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlobStore>? blobs = null, ILogger? logger = null, IServiceScopeFactory? scopes = null)
 {
     public const int InlineAttachmentBytes = 200 * 1024;
 
@@ -105,6 +109,10 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
         // The links come from base_url only (SHIP-1919): the request that started the session chooses its own Host. With none they are relative.
         baseUrl = string.IsNullOrWhiteSpace(baseUrl) ? string.Empty : baseUrl;
 
+        // Released before the estimate and the blobs are read: each may take a connection of its own.
+        await connection.CloseAsync();
+        var tokens = await TokensAsync(item, cancellationToken);
+
         string Url(string key) => McpOpenUrls.WorkItem(baseUrl, item.ProjectKey, key);
         AgentRelatedItemInput Related(AgentRelatedRow row) => new(row.Id.ToString(), row.Key, row.Title, Blank(row.Description), Url(row.Key), Goal: Blank(row.Goal));
         var attachments = await AttachmentsAsync(attachmentRows, row => McpOpenUrls.WorkItemAttachment(baseUrl, item.ProjectKey, item.Key, row.Id), cancellationToken);
@@ -122,13 +130,14 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
                 item.Id.ToString(), item.Key, item.Title, Blank(item.Description), Url(item.Key),
                 JsonSerializer.Deserialize<string[]>(item.Tags, PersistedJson.Options) ?? [],
                 [.. criteria.Select(c => new AgentCriterionInput(c.Text, c.Done))],
-                item.Type, item.State, item.Assignee, item.Sprint, item.Points,
+                item.Type, item.State, item.Assignee, item.Sprint, tokens is null ? item.Points : null,
                 [.. links.Select(l => l.TargetKey is null
                     ? new AgentLinkInput(l.Type, null, l.Title, l.Url ?? string.Empty)
                     : new AgentLinkInput(l.Type, l.TargetKey, l.TargetTitle, McpOpenUrls.WorkItem(baseUrl, l.TargetProjectKey ?? item.ProjectKey, l.TargetKey)))],
                 [.. children.Select(c => new AgentChildInput(c.Key, c.Title, c.State, Url(c.Key)))],
                 attachments,
-                Blank(item.Goal)),
+                Blank(item.Goal),
+                tokens is null ? null : TokenLabel.Of(tokens[item.Id])),
             parent is null ? null : Related(parent),
             feature is null ? null : Related(feature),
             [.. comments.Select(c => new AgentCommentInput(c.Id.ToString(), new AgentUserInput(c.AuthorId?.ToString() ?? string.Empty, c.AuthorName, string.Empty), c.CreatedAt, c.Body))],
@@ -136,6 +145,17 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
             guidance,
             null,
             [.. ancestors.Select(a => Related(a) with { Type = a.Type })]);
+    }
+
+    // Null in a project that estimates in points. ITokenEstimates is scoped and the loader lives in singletons.
+    private async Task<IReadOnlyDictionary<Guid, TokenEstimateDto>?> TokensAsync(AgentItemRow item, CancellationToken cancellationToken)
+    {
+        if (scopes is null)
+        {
+            return null;
+        }
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ITokenEstimates>().ForAsync(item.ProjectId, [item.Id], cancellationToken);
     }
 
     // A propose session's input, built from an allowlist, not by filtering the one above (D10, D17): the github_issue's repository,

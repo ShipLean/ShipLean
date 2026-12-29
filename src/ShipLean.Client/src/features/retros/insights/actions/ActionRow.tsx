@@ -4,6 +4,7 @@ import { TypeIcon } from '../../../../components/TypeIcon';
 import type { RetroActionRowDto, RetroInsightsMode } from '@shiplean/core/api/retros';
 import type { SprintDto } from '@shiplean/core/api/sprints';
 import { Chip } from '../../../../components/Chip';
+import { EstimateMark } from '../../../../components/estimate/EstimateMark';
 import { ItemLink } from '../../../itemPeek/ItemLink';
 import { retrosTestIds as ids } from '../../testIds';
 import { VerdictChip } from '../recurring/VerdictChip';
@@ -88,7 +89,11 @@ export function ActionRow({
         )}
       </td>
       <td data-cell="points" className="px-3 py-2 text-right tabular-nums">
-        {action.points ?? NONE}
+        {row.tokens != null ? (
+          <EstimateMark tokens={row.tokens} type="action" />
+        ) : (
+          (action.points ?? NONE)
+        )}
       </td>
       <td data-cell="owner" className="px-3 py-2">
         {owner ? (

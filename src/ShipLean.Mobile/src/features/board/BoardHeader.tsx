@@ -3,6 +3,7 @@ import type { FeatureRowDto } from '@shiplean/core/api/featuresOverview';
 import type { FeatureBoardHeaderDto } from '@shiplean/core/api/views';
 import { platform } from '@shiplean/core/platform';
 import { openBrowserAsync } from 'expo-web-browser';
+import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { webUrl } from '../../links';
 import { useTheme } from '../../theme';
@@ -11,7 +12,7 @@ import { layout } from '../../ui/layout';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { StatePill } from '../../ui/StatePill';
 import { featureBoardIds } from '../testIds';
-import { pointsPercent, type BoardFigures, type Fraction } from './boardModel';
+import { closedPercent, estimateFigure, type BoardFigures, type Fraction } from './boardModel';
 
 export interface BoardHeaderProps {
   projectKey: string;
@@ -48,12 +49,16 @@ export function BoardHeader({
   const { colors } = theme;
   const verified = item?.statusVerified ?? null;
   const stale = verified?.stale === true;
-  const percent = pointsPercent(header);
+  const percent = closedPercent(header);
+  const estimate = estimateFigure(header);
 
-  const figure = (testID: string, value: string, label: string) => (
+  // `spoken` makes a figure a row of its own, read as one: "405k left of 590k +1?" does not fit a quarter of the width.
+  const figure = (testID: string, value: ReactNode, label: string, spoken?: string) => (
     <View
+      accessible={spoken !== undefined}
+      accessibilityLabel={spoken}
       style={{
-        flex: 1,
+        ...(spoken === undefined ? { flex: 1 } : { flexBasis: '100%' }),
         backgroundColor: colors.surface2,
         borderRadius: theme.radius.md,
         paddingVertical: theme.space[2],
@@ -146,21 +151,40 @@ export function BoardHeader({
           )}
         </>
       )}
-      <View style={{ flexDirection: 'row', gap: theme.space[2], marginTop: theme.space[2] }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: estimate === null ? 'nowrap' : 'wrap',
+          gap: theme.space[2],
+          marginTop: theme.space[2],
+        }}
+      >
         {figure(featureBoardIds.figureStories, text(figures.stories), 'Stories')}
         {figure(featureBoardIds.figureBugs, text(figures.bugs), 'Bugs')}
         {figure(featureBoardIds.figureTasks, text(figures.tasks), 'Tasks')}
-        {figure(
-          featureBoardIds.figurePoints,
-          figures.points === null ? '—' : text(figures.points),
-          'Points',
-        )}
+        {estimate === null
+          ? figure(
+              featureBoardIds.figurePoints,
+              figures.points === null ? '—' : text(figures.points),
+              'Points',
+            )
+          : figure(
+              featureBoardIds.figurePoints,
+              <>
+                {estimate.value}
+                {estimate.missing === null ? null : (
+                  <Text style={{ color: colors.warn }}> {estimate.missing}</Text>
+                )}
+              </>,
+              'Estimate',
+              estimate.spoken,
+            )}
       </View>
       <View style={{ marginTop: theme.space[2] }}>
         {row !== undefined ? (
           <ProgressBar rollups={row.rollups} />
         ) : overviewSettled ? (
-          // A Closed Feature is folded out of the overview: draw the web header's points percent instead.
+          // A Closed Feature is folded out of the overview: draw the web header's percent instead.
           <View
             testID={featureBoardIds.percent}
             accessibilityRole="progressbar"

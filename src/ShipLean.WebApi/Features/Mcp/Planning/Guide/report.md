@@ -11,7 +11,9 @@ Hand in the report with `report_task` on your task, once per stop, whether you f
 - `acceptance_tests`: the acceptance tests that define done, each with pass or fail.
 - `config_files_changed`: every configuration file you changed and why, or leave out.
 - `red_tests`: each red test with the task that owns it, or leave out.
-- `context_used_k`: about how much context you used, in thousands of tokens.
+- `context_used_k`: the largest your context got, in thousands of tokens. If your tool keeps a transcript with token usage, take the largest input + output of any one model call, with cached input counted once, and set `context_measured` to true. If you can't measure it, send your best guess and leave `context_measured` out.
+- `context_start_k`: your context at the first model call, measured the same way. Leave out if you can't measure it.
+- `compactions`: how many times your context was compacted, 0 if none. Leave out if you don't know.
 - `public_surface`: the types, tools, endpoints and signatures you added that others build on. Signatures only.
 - `decisions`: anything a later task would otherwise have to rediscover. Each one the owner should confirm is also recorded with `record_decisions` on your task.
 - `gotchas`: what cost you time, and what not to touch.

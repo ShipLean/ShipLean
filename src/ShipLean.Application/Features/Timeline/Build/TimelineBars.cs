@@ -17,11 +17,8 @@ public static class TimelineBars
             feature.Id, feature.Key, feature.Title, feature.StateName, feature.StateCategory,
             feature.Epic is null ? null : new TimelineEpicDto(feature.Epic.Key, feature.Epic.Title));
 
-        // Removed stories and bugs are left out with their tasks; so are removed tasks.
-        var parents = facts.Stories.Where(s => s.StateCategory != StateCategory.Removed).ToList();
-        var kept = parents.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
-        var tasks = facts.Tasks.Where(t => t.StateCategory != StateCategory.Removed && kept.Contains(t.ParentKey)).ToList();
-        var traces = tasks.Select(t => (Task: t, Trace: TaskTrace.Of(t, facts))).ToList();
+        var (parents, traces) = Traces(facts);
+        var tasks = traces.Select(t => t.Task).ToList();
         var traced = traces.Where(t => t.Trace is not null).Select(t => (t.Task, Trace: t.Trace!)).ToList();
 
         var finish = TimelineKeyDates.FinishMove(facts);
@@ -57,7 +54,7 @@ public static class TimelineBars
         var ordered = stories.OrderBy(s => s.Start is null ? 1 : 0).ThenBy(s => s.Start).ToList();
         var barList = ordered.SelectMany(s => s.Tasks).Select(key => bars[key]).ToList();
 
-        var firstStart = traced.Where(t => !t.Trace.Inferred).OrderBy(t => t.Trace.Start).ThenBy(t => t.Task.Key, StringComparer.Ordinal).FirstOrDefault();
+        var firstStart = FirstStart(traced);
         (DateTimeOffset, string, TimelinePersonDto?, string)? execution = firstStart.Trace is null
             ? null
             : (firstStart.Trace.Start!.Value, firstStart.Task.Key, bars[firstStart.Task.Key].Assignee, firstStart.Trace.StartMove!.StateName);
@@ -68,9 +65,56 @@ public static class TimelineBars
 
         return new TimelineBarsPart(
             header, finish is not null, dates, TimelineKeyDates.Gaps(lens, dates),
-            new TimelineExecutionDto(execStart, execEnd, calendarDays, execStart is { } s1 ? Split(facts, parents, traces, s1, execEnd ?? asOf) : null),
+            new TimelineExecutionDto(execStart, execEnd, calendarDays, execStart is { } s1 ? Split(facts, parents, traces, s1, execEnd ?? asOf).Split : null),
             scale, ordered, barList, notStarted);
     }
+
+    // What the delays are made from, out of the same walk as the split: the building time, the gaps and each task's Blocked periods
+    // within the execution. Null when no task ever started.
+    public static (TimeSpan Building, IReadOnlyList<ExecutionGap> Gaps, IReadOnlyList<(string Task, DateTimeOffset From, DateTimeOffset To)> Blocked)? Execution(
+        TimelineFacts facts, DateTimeOffset asOf)
+    {
+        var (parents, traces) = Traces(facts);
+        var first = FirstStart([.. traces.Where(t => t.Trace is not null).Select(t => (t.Task, Trace: t.Trace!))]);
+        if (first.Trace is null)
+        {
+            return null;
+        }
+
+        var start = first.Trace.Start!.Value;
+        var stop = TimelineKeyDates.FinishMove(facts)?.At ?? asOf;
+        var (_, building, gaps) = Split(facts, parents, traces, start, stop);
+        var blocked = new List<(string Task, DateTimeOffset From, DateTimeOffset To)>();
+        foreach (var (task, trace) in traces)
+        {
+            var periods = trace?.Periods ?? [];
+            for (var i = 0; i < periods.Count; i++)
+            {
+                var from = periods[i].From;
+                var to = i + 1 < periods.Count ? periods[i + 1].From : stop;
+                to = to < stop ? to : stop;
+                if (periods[i].State == TimelinePeriodState.Blocked && to > from)
+                {
+                    blocked.Add((task.Key, from, to));
+                }
+            }
+        }
+
+        return (building, gaps, blocked);
+    }
+
+    // Removed stories and bugs are left out with their tasks; so are removed tasks.
+    private static (List<TimelineStoryFact> Parents, List<(TimelineTaskFact Task, TaskTrace? Trace)> Traces) Traces(TimelineFacts facts)
+    {
+        var parents = facts.Stories.Where(s => s.StateCategory != StateCategory.Removed).ToList();
+        var kept = parents.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
+        var tasks = facts.Tasks.Where(t => t.StateCategory != StateCategory.Removed && kept.Contains(t.ParentKey));
+        return (parents, [.. tasks.Select(t => (Task: t, Trace: TaskTrace.Of(t, facts)))]);
+    }
+
+    // The task whose start began the execution; a default when none started.
+    private static (TimelineTaskFact Task, TaskTrace Trace) FirstStart(List<(TimelineTaskFact Task, TaskTrace Trace)> traced) =>
+        traced.Where(t => !t.Trace.Inferred).OrderBy(t => t.Trace.Start).ThenBy(t => t.Task.Key, StringComparer.Ordinal).FirstOrDefault();
 
     // SHIP-2457: the last thing drawn on a drawn bar's row: its end or diamond, a review or a commit. The axis ends on its day.
     private static DateTimeOffset? LastWork(TimelineFacts facts, List<(TimelineTaskFact Task, TaskTrace Trace)> traced)
@@ -100,10 +144,10 @@ public static class TimelineBars
     // A finished story's never-started tasks are leftovers, not work to come.
     private static bool IsFinished(TimelineStoryFact story) => story.StateCategory is StateCategory.Resolved or StateCategory.Completed;
 
-    private static TimelineSplitDto Split(
+    private static (TimelineSplitDto Split, TimeSpan Building, IReadOnlyList<ExecutionGap> Gaps) Split(
         TimelineFacts facts, List<TimelineStoryFact> parents, List<(TimelineTaskFact Task, TaskTrace? Trace)> traces, DateTimeOffset start, DateTimeOffset stop)
     {
-        var work = new List<(DateTimeOffset, DateTimeOffset)>();
+        var work = new List<(DateTimeOffset, DateTimeOffset, string)>();
         foreach (var (task, trace) in traces)
         {
             if (trace is null)
@@ -114,7 +158,7 @@ public static class TimelineBars
             var end = WorkEnd(trace, LastCommit(facts, task.Key));
             if ((trace.Start ?? end) is { } from)
             {
-                work.Add((from, end ?? stop));
+                work.Add((from, end ?? stop, task.Key));
             }
         }
 
