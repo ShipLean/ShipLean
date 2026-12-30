@@ -219,6 +219,59 @@ test('FileEditor_WhenTabbedIntoEmptyFile_ShouldTakeWhatIsTyped', async ({ mount,
   await expect.poll(last(reported)).toBe('hi');
 });
 
+/**
+ * Holds the page's animation frames, so the test runs them one at a time. The returned function runs frames until the
+ * text box is there, and none after it: what the editor leaves for a later frame has not happened yet.
+ */
+async function holdFrames(page: ReturnType<MountResult['page']>) {
+  const nextFrame = await page.evaluateHandle(() => {
+    const real = window.requestAnimationFrame.bind(window);
+    const held = new Map<number, FrameRequestCallback>();
+    let last = 0;
+    window.requestAnimationFrame = (callback) => {
+      held.set(++last, callback);
+      return last;
+    };
+    window.cancelAnimationFrame = (frame) => void held.delete(frame);
+    // Looking and running are one step, so the box can't arrive between them.
+    return () =>
+      new Promise<boolean>((done) =>
+        real((time) => {
+          const shown = [...document.querySelectorAll('*')].some((element) =>
+            element.shadowRoot?.querySelector('[role="textbox"]'),
+          );
+          if (!shown) {
+            const due = [...held.values()];
+            held.clear();
+            due.forEach((callback) => callback(time));
+          }
+          done(shown);
+        }),
+      );
+  });
+  return async () => {
+    while (!(await nextFrame.evaluate((next) => next())));
+  };
+}
+
+test('FileEditor_WhenTabbedIntoAsSoonAsItShows_ShouldTakeWhatIsTyped', async ({ mount, page }) => {
+  const runUntilShown = await holdFrames(page);
+  const reported: string[] = [];
+  await mount(
+    <FileEditor
+      name="stage.py"
+      text=""
+      label="Text of stage.py"
+      onChange={(next) => reported.push(next)}
+    />,
+  );
+  await runUntilShown();
+
+  await tabInAndType(page, page.getByRole('textbox'));
+
+  await expect.poll(last(reported)).toBe('hi');
+});
+
 test('FileEditor_WhenTabbedIntoAReplacedText_ShouldTakeWhatIsTyped', async ({ mount, page }) => {
   const { component, box, reported } = await open(mount, python);
   await component.update(

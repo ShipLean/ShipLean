@@ -1,5 +1,5 @@
 import { getFiletypeFromFileName } from '@pierre/diffs';
-import { Editor } from '@pierre/diffs/edit';
+import { Editor, type EditorInitialState } from '@pierre/diffs/edit';
 import { EditProvider, File, Virtualizer } from '@pierre/diffs/react';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { currentThemeType } from '../../taskChanges/diffTheme';
@@ -74,7 +74,23 @@ export default function ColouredEditor({ name, text, onChange, label, invalid, t
 
   return (
     <div onKeyDown={onKeyDown}>
-      <EditProvider createEditor={(type, options, key) => new Editor(type, options, key)}>
+      <EditProvider
+        createEditor={(type, options, key) =>
+          // Without a caret the box takes the focus and ignores what is typed, after Tab for one. The package gives
+          // this one in the same step that makes the box editable; onAttach comes a frame later, which is too late.
+          new Editor(
+            type,
+            {
+              ...options,
+              initialState: {
+                type,
+                editor: { selections: [{ start, end: start, direction: 0 }] },
+              } as EditorInitialState<typeof type, undefined>,
+            },
+            key,
+          )
+        }
+      >
         <Virtualizer className="max-h-[70dvh] min-h-24 overflow-auto py-1">
           <File
             key={session.id}
@@ -83,10 +99,6 @@ export default function ColouredEditor({ name, text, onChange, label, invalid, t
             editorOptions={{
               onAttach: (attached) => {
                 editor.current = attached;
-                // Without a caret the box takes the focus and ignores what is typed, after Tab for one.
-                if (!attached.getViewState().selections?.length) {
-                  attached.setViewState({ selections: [{ start, end: start, direction: 0 }] });
-                }
                 latestMark.current();
               },
             }}
