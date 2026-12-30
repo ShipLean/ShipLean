@@ -1,4 +1,5 @@
 import type { PromptDto } from '@shiplean/core/api/prompts';
+import { ChangedPart, FileChanges } from '../files/FileChanges';
 import { promptsTestIds as ids } from '../testIds';
 import { promptDiffHunks } from './diffParse';
 import { PatchView } from './update/PatchView';
@@ -17,7 +18,16 @@ export function YourChangesTab(props: { prompt: PromptDto }) {
       aria-label={`Your changes to ${prompt.name}`}
       className="grid"
     >
-      {hunks.length === 0 ? (
+      {prompt.yourFileChanges.length > 0 ? (
+        <div>
+          {hunks.length === 0 ? null : (
+            <ChangedPart name="Prompt text" added={added} removed={removed}>
+              <PatchView patch={patch ?? ''} testId={ids.yourChangesDiff} />
+            </ChangedPart>
+          )}
+          <FileChanges changes={prompt.yourFileChanges} />
+        </div>
+      ) : hunks.length === 0 ? (
         <p data-testid={ids.yourChangesEmpty} className="m-0 p-3 text-ink-muted">
           No changes
         </p>

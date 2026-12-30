@@ -36,6 +36,8 @@ export function HistoryTab(props: {
 
   const { versions, baseLabel } = history.data;
   const anyInUse = versions.some((v) => v.inUse);
+  // A prompt that never had files says nothing about them.
+  const hasFiles = prompt.builtInFiles.length > 0 || versions.some((v) => v.files.length > 0);
   const confirm = (number: number) => {
     use.mutate(number, { onSettled: () => setConfirming(null) });
   };
@@ -125,7 +127,14 @@ export function HistoryTab(props: {
                 }
               >
                 <td>v{v.number}</td>
-                <td data-testid={ids.historyVersionNote}>{v.note}</td>
+                <td>
+                  <span data-testid={ids.historyVersionNote}>{v.note}</span>
+                  {hasFiles && v.filesLabel !== '' ? (
+                    <span data-testid={ids.historyFiles} className="block text-ink-muted">
+                      {v.filesLabel}
+                    </span>
+                  ) : null}
+                </td>
                 <td>
                   {v.by}
                   {v.agent ? (
