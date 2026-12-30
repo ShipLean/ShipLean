@@ -1,6 +1,6 @@
 import { expect } from '@playwright/experimental-ct-react';
 import {
-  builtInFilesPage,
+  builtInFilesShortPage,
   customFilesPage,
   customWithFiles,
   filesAssembled,
@@ -84,7 +84,7 @@ pageShots([
     name: 'prompts-files-source',
     route: FILES_ROUTE,
     shell: true,
-    arrange: (p) => arrangeFiles(p, builtInFilesPage),
+    arrange: (p) => arrangeFiles(p, builtInFilesShortPage),
     ready,
     act: async (p) => {
       await fileToggle(p, 'recording-clips.md').click();
@@ -102,7 +102,10 @@ pageShots([
       await p.getByTestId(ids.actionEdit).click();
       await fileToggle(p, 'stage.py').click();
       await toTop(p, ids.editor);
-      await expect(p.getByTestId(ids.fileBody)).toContainText('FPS');
+      // The plain stand-in holds the whole text; only the coloured view has a keyword of its own.
+      await expect(
+        p.getByTestId(ids.fileBody).getByText('import', { exact: true }).first(),
+      ).toBeVisible();
     },
   },
   {
