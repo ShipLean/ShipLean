@@ -309,7 +309,9 @@ public class DemoRunStarterTests : ApiFixture
         (await AgentDispatchArrange.SessionsAsync(database, itemId)).ShouldBeEmpty();
         (await UsableAsync(DemoRunArrange.TokenIn(handover.UploadUrl))).ShouldBeTrue();
         // The stub renders only the link; the built-in's file list follows it.
-        handover.Instructions.Split("\n\n## Files\n\n")[0].ShouldBe($"Upload to {handover.UploadUrl}");
+        var instructions = handover.Instructions.Split("\n\n## Files\n\n");
+        instructions.Length.ShouldBe(2);
+        instructions[0].ShouldBe($"Upload to {handover.UploadUrl}");
         (await database.ExecuteScalarAsync<string>("SELECT demo_requested_via FROM sprint WHERE id = @sprintId", new { sprintId })).ShouldBe("mcp");
     }
 
