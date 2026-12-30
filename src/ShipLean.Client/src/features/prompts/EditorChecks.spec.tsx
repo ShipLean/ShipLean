@@ -153,3 +153,19 @@ test('EditorChecks_WhenThePromptHasFiles_ShouldShortenThePlaceholderList', async
   await expect(rows).toHaveCount(brief.placeholders.length);
   await expect(more).toHaveCount(0);
 });
+
+test('EditorChecks_WhenSomePlaceholdersAreMissing_ShouldNameThemAndCountTheRest', async ({
+  mount,
+}) => {
+  const missing = [brief.placeholders[1]!, brief.placeholders[2]!];
+  const text = brief.placeholders.filter((p) => !missing.includes(p)).join('\n');
+  const component = await mount(
+    <EditorChecks text={text} prompt={brief} hasFiles onChange={() => undefined} />,
+  );
+
+  await expect(component.getByTestId(ids.checkPlaceholderMissing)).toHaveText(missing);
+  await expect(component.getByTestId(ids.checkPlaceholderRow)).toHaveCount(missing.length);
+  await expect(component.getByTestId(ids.checkPlaceholderMore)).toHaveText(
+    `and ${brief.placeholders.length - missing.length} more, all in the text`,
+  );
+});

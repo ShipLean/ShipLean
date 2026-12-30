@@ -84,6 +84,10 @@ test('Editor_WhenARowHasKeepOnAPhone_ShouldLineUpAndShowTheWholeName', async ({ 
   const keepBox = (await choice.getByTestId(ids.fileKeep).boundingBox())!;
   expect(keepBox.y).toBeGreaterThan(size.y + size.height);
   expect(keepBox.height).toBeGreaterThanOrEqual(32);
+  // The tab order is the order on screen: Remove, then Keep under it.
+  await choice.getByTestId(ids.fileRemove).focus();
+  await page.keyboard.press('Tab');
+  await expect(choice.getByTestId(ids.fileKeep)).toBeFocused();
 
   await choice.getByTestId(ids.fileName).click();
   const input = choice.getByTestId(ids.fileNameInput);
