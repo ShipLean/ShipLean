@@ -279,7 +279,8 @@ test('FileEditor_WhenFocusLeavesAfterEscape_ShouldIndentOnTheNextTab', async ({ 
   await box.blur();
   await expect(box).not.toBeFocused();
 
-  await toEnd(box);
+  // Back without a key press, which would disarm Escape by itself.
+  await box.focus();
   await page.keyboard.press('Tab');
 
   await expect.poll(last(reported)).toMatch(/^x\s+$/);
@@ -301,12 +302,15 @@ test('FileEditor_WhenFindIsClosedWithEscape_ShouldReturnToTheText', async ({ mou
 });
 
 test('FileEditor_WhenScrolled_ShouldKeepItsNameAndDescription', async ({ mount, page }) => {
-  const { box } = await open(mount, 'x = 1\n'.repeat(2000));
-  await toEnd(box);
-  await expect(box).toContainText('x = 1');
-  await page.keyboard.type('end');
+  const text = Array.from({ length: 2000 }, (_, line) => `line_${line} = 1\n`).join('');
+  const { component, box } = await open(mount, text);
+  await expect(box).not.toContainText('line_1000 ');
 
-  await expect(box).toContainText('end');
+  // Scrolling draws other lines, with no keystroke and no new props.
+  await component.hover();
+  await page.mouse.wheel(0, 1000 * 18.6);
+
+  await expect(box).toContainText('line_1000 ');
   await expect(box).toHaveAccessibleName('Text of stage.py');
   await expect(box).toHaveAccessibleDescription('Press Escape, then Tab, to leave the editor.');
 });

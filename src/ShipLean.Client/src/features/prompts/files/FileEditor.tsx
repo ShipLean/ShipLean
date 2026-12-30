@@ -25,9 +25,7 @@ export function FileEditor({
   const [leaving, setLeaving] = useState(false);
   const onKeyDownCapture = (event: KeyboardEvent) => {
     if (leaving && event.key === 'Tab') event.stopPropagation();
-    // Escape in the find panel only closes the panel.
-    const inPanel = event.nativeEvent.composedPath()[0] instanceof HTMLInputElement;
-    if (event.key !== 'Shift') setLeaving(event.key === 'Escape' && !inPanel);
+    if (event.key !== 'Shift') setLeaving(event.key === 'Escape');
   };
 
   return (
