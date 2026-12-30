@@ -143,7 +143,7 @@ for i in $(seq 60); do docker exec demo-BAU-7 pg_isready -q -h 127.0.0.1 -U post
 docker exec demo-BAU-7 demo-image-check
 ```
 
-If the folder is not a git checkout, leave out the `GITDIR` mount. Everything the demo runs goes through `docker exec demo-BAU-7 <command>`: `demo-python`, `ffmpeg`, `ffprobe`, the demo-start scripts and the project's start commands. Wherever a command in this prompt starts with `demo-python`, `python3`, `ffmpeg` or `ffprobe`, put `docker exec -w "$PWD" demo-BAU-7` in front of it, so it runs in your working folder. Your working folder is mounted at the same path inside, so file names mean the same on both sides. No port is published: every call to the local copy from your shell goes through `docker exec demo-BAU-7 curl ...`, and Playwright inside the container reaches it at `localhost`. Claude Code itself, the Read and Write tools and the upload `curl` stay on this machine; the container is only the toolbox and the box the local copy runs in. Use `docker exec -i` when a command reads standard input.
+If the folder is not a git checkout, leave out the `GITDIR` mount. Everything the demo runs goes through `docker exec demo-BAU-7 <command>`: `demo-python`, `ffmpeg`, `ffprobe`, the demo-start scripts and the project's start commands. Wherever a command in this prompt or its files starts with `demo-python`, `python3`, `ffmpeg` or `ffprobe`, put `docker exec -w "$PWD" demo-BAU-7` in front of it, so it runs in your working folder. Your working folder is mounted at the same path inside, so file names mean the same on both sides. No port is published: every call to the local copy from your shell goes through `docker exec demo-BAU-7 curl ...`, and Playwright inside the container reaches it at `localhost`. Claude Code itself, the Read and Write tools and the upload `curl` stay on this machine; the container is only the toolbox and the box the local copy runs in. Use `docker exec -i` when a command reads standard input.
 
 **Remove the container at the end, also when anything fails.** Run `docker rm -f demo-BAU-7` as your last step, and before you stop on an error. The `sprint-demo-cache` volume keeps the package caches between demos and holds no credentials; leave it.
 
@@ -171,7 +171,7 @@ The extra index installs the CPU build of torch. Without it, Linux pulls the CUD
 
 `$FF` has libx264, aac, loudnorm and overlay, and **no ffprobe**. Read an audio duration with `soundfile` (`soundfile.info(path).duration`) and a video duration by parsing the `Duration:` line of `$FF -hide_banner -i file.mp4 2>&1` (the command exits non-zero without an output; that is fine). The commands above install Playwright for Python and its Chromium; another Playwright you already have works as well. `$FF` is a shell variable: set it again in every new shell. If neither `uv` nor `python3 -m venv` works, that is a tool you can't have: comment and stop.
 
-Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place, never an `ffmpeg` that happens to be on your PATH. The narration script reads the model and voices from the `hf` folder inside the folder `DEMO_TOOLS` names, so set it in every new shell before you run Python:
+Whenever a command in this prompt or its files starts with `ffmpeg`, use `$FF` in its place, never an `ffmpeg` that happens to be on your PATH. The narration script reads the model and voices from the `hf` folder inside the folder `DEMO_TOOLS` names, so set it in every new shell before you run Python:
 
 ```bash
 export DEMO_TOOLS="$HOME/.local/demo-tools"
