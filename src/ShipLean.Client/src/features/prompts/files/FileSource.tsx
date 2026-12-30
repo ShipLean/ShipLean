@@ -20,10 +20,24 @@ export function FileSource({
   const extension = extensionOf(name);
   if (extension === 'md' || extension === 'markdown')
     return (
-      <div data-testid={testId} className="min-w-0 p-3">
+      // The limit is on the Markdown's own box, which takes the keyboard focus, so the arrow keys scroll it.
+      <div
+        data-testid={testId}
+        className="min-w-0 [&>pre]:max-h-[70dvh] [&>pre]:overflow-auto [&>pre]:p-3"
+      >
         <SourceBlock text={text} label={label} testId={`${testId}-markdown`} bleed />
       </div>
     );
+  const plain = (
+    <pre
+      data-testid={`${testId}-loading`}
+      className="m-0 px-3 py-2 font-mono text-[length:var(--text-sm)] leading-[1.55] whitespace-pre-wrap text-ink [overflow-wrap:anywhere]"
+    >
+      {text}
+      {/* The coloured view shows the line after a last line end, and a pre alone doesn't. */}
+      {text.endsWith('\n') ? '\n' : null}
+    </pre>
+  );
   return (
     <div
       data-testid={testId}
@@ -32,17 +46,8 @@ export function FileSource({
       tabIndex={0}
       className="max-h-[70dvh] min-w-0 overflow-auto py-1"
     >
-      <Suspense
-        fallback={
-          <pre
-            data-testid={`${testId}-loading`}
-            className="m-0 p-3 font-mono text-[length:var(--text-sm)] leading-[1.55] whitespace-pre-wrap text-ink"
-          >
-            {text}
-          </pre>
-        }
-      >
-        <ColouredSource name={name} text={text} />
+      <Suspense fallback={plain}>
+        <ColouredSource name={name} text={text} plain={plain} />
       </Suspense>
     </div>
   );

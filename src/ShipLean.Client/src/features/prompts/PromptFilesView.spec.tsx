@@ -107,6 +107,7 @@ test('Assembled_WhenThereAreFiles_ShouldNumberTheirLayer', async ({ mount, page 
   await page.getByTestId(ids.tabAssembled).click();
 
   await expect(page.getByTestId(ids.assembledLayerNumber)).toHaveText(['1', '2', '3', '4']);
+  await expect(page.getByTestId(ids.assembledIntro)).toContainText('the highlighted layers.');
   const files = page.getByTestId(ids.assembledFiles);
   await expect(files).toContainText('Files, 4');
   await expect(files).toHaveAttribute('data-owned', 'true');
@@ -123,4 +124,5 @@ test('Assembled_WhenThereAreNone_ShouldLookAsToday', async ({ mount, page }) => 
 
   await expect(page.getByTestId(ids.assembledLayerNumber)).toHaveText(['1', '2', '2a', '3', '+']);
   await expect(page.getByTestId(ids.assembledFiles)).toHaveCount(0);
+  await expect(page.getByTestId(ids.assembledIntro)).toContainText('the highlighted layer.');
 });

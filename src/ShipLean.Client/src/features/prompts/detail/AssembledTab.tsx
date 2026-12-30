@@ -31,7 +31,7 @@ export function AssembledTab(props: {
         className="m-0 text-[length:var(--text-sm)] text-ink-muted"
       >
         What an agent receives for this step, top to bottom. Your custom version replaces only the
-        highlighted layer.
+        highlighted {hasFiles ? 'layers' : 'layer'}.
       </p>
       <AgentSegment agents={agents} selected={agent} onSelect={setChosen} />
       {assembled.isError ? (

@@ -34,9 +34,13 @@ test('FilesList_WhenOnAPhone_ShouldNotScrollSideways', async ({ mount, page }) =
   await fits();
 
   await page.getByTestId(ids.fileToggle).first().click();
-  await expect(page.getByTestId(ids.fileBody)).toBeVisible();
+  // The coloured string, once it is drawn: the plain text that stands in until then is gone.
   await expect(page.getByTestId('prompts-file-source-loading')).toHaveCount(0);
+  const code = page.getByTestId(ids.fileBody).getByText(/x{300}/);
+  await expect(code).toBeVisible();
   await fits();
+  const drawn = (await code.boundingBox())!;
+  expect(drawn.x + drawn.width).toBeLessThanOrEqual(390);
 });
 
 test('FilesList_WhenOnAPhone_ShouldHaveTallRowsAndNoLanguage', async ({ mount, page }) => {
