@@ -220,7 +220,7 @@ Agents on REST, not MCP, follow the same rule: progress, reports, decisions and 
 - at most 150 items (the Feature when new, the stories and the tasks);
 - sizes in UTF-8 bytes: a brief up to 10 KB, the common brief up to 64 KB, `plan_markdown` up to 200 KB, and descriptions within the Markdown render limit. A plan still has to fit in one `/mcp` body.
 
-**Markers** (`PlanMarkers`): comments start `Report · `, `Review · ` or `Retro · `, and links are titled `commit <sha7> <subject>` or `PR <title or url>`. A reviewer records each review round as a `Review · ` comment, and a lead closes its story with `update_progress` once every task has passed review, which is what moves the plan on to the next wave.
+**Markers** (`PlanMarkers`): comments start `Report · `, `Review · ` or `Retro · `, and links are titled `commit <sha7> <subject>` or `PR <title or url>`. A reviewer records each review round as a `Review · ` comment, and a lead closes its story with `update_progress` once every task has passed review and CI is green, which is what moves the plan on to the next wave.
 
 ## Estimates
 

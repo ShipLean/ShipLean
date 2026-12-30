@@ -22,7 +22,7 @@ Check each item and report blocking findings first, then non-blocking:
 9. Placeholders, stubs or known gaps from earlier work or from Agent 0 that this plan consumes without an owner.
 10. Questions whose answer would change the work that nobody has asked the user.
 11. Model assignment: grunt work not on a fast cheap model; a reviewer from the same model family as the author.
-12. A claim in a brief about code, fixtures, rules or mock-ups (a file name, a limit, a test project, what a rule says) that is paraphrased instead of quoted in a ```quote path=...``` block. `capture_plan` checks quotes against the repository but can't check prose. Blocking when an implementer would build on the claim.
+12. A claim in a brief about code, fixtures, rules or mock-ups (a file name, a limit, a test project, what a rule says), or a decision or assumption carried over from a comment, a design or another item, that is paraphrased instead of quoted in a ```quote path=...``` block. `capture_plan` checks quotes against the repository but can't check prose, nor what was carried over: compare that with the item it names. Blocking when an implementer would build on the claim.
 13. The Feature description has a section headed exactly "## Contracts", its goal is in the Goal field and not in a heading, and the shared branch and common brief are set.
 14. Open each mock-up. Every element and statement in it matches a contract field, including its empty state. A statement the contract contradicts, or a note that the mock-up is outdated with no evidence, is blocking. Ask for each field's null, empty and limit rules too: what it shows or accepts with no value, when empty and at its limit. A field missing one is a finding.
 
