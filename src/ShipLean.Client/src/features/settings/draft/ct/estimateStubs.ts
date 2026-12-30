@@ -25,6 +25,7 @@ const settings = (estimateUnit: EstimateUnit): ProjectSettingsDto => ({
     agentConnections: [],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     meetingsEnabled: false,
+    sprintsEnabled: true,
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,

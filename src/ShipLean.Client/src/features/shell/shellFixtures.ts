@@ -33,6 +33,7 @@ export function summary(key: string, name: string, memberCount = 3): ProjectSumm
     memberCount,
     isOnlyAdmin: false,
     meetingsEnabled: false,
+    sprintsEnabled: true,
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
