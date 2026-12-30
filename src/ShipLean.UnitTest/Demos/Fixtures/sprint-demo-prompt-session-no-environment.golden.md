@@ -176,21 +176,10 @@ Every line read out and every line on a slide follows these rules, from the unsl
 
 Write the narration before anything else: one text per segment, a WAV per segment, and `durations.json` (segment id to seconds), so timing follows speech. Then level every WAV to the same loudness, because the voices differ.
 
+The script is in `audio-and-assembly.md`. Before you make the audio, read it. Its `D =` line is this one:
+
 ```python
-import json, os, soundfile as sf
 D = os.environ["DEMO_TOOLS"]
-os.environ.setdefault("HF_HOME", D + "/hf")
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
-from pocket_tts import TTSModel
-m = TTSModel.load_model()  # load once: it is slow
-voices = {v: m.get_state_for_audio_prompt(v) for v in ("anna", "stuart_bell", "cosette")}
-segments = [{"id": "s01", "voice": "anna", "text": "Hello, I'm Ann."}]  # all of them
-durations = {}
-for s in segments:
-    audio = m.generate_audio(voices[s["voice"]], s["text"])   # 1-D torch tensor
-    sf.write(s["id"] + ".wav", audio.numpy(), m.sample_rate)
-    durations[s["id"]] = audio.shape[0] / m.sample_rate
-json.dump(durations, open("durations.json", "w"))
 ```
 
 Save the script with the Write tool as `narrate.py` and run it with `demo-python narrate.py`. Then level each WAV with its own command, every file name written out, one line per segment:
@@ -204,72 +193,23 @@ Or level them at the end of `narrate.py`, one call per segment: `subprocess.run(
 
 ## 8. The clip
 
-For each Feature, and for Other work, record one walkthrough with Playwright (`recordVideo`, 1280x720, or phone size for a mobile change, below) against the local instance from step 5, scripted from the Feature's page and its stories (and their criteria, if any). Sign in before you start recording:
+For each Feature, and for Other work, record one walkthrough.
 
-- An init script draws a visible cursor. Slow every action down. Zoom only at key moments.
-- Each segment acts, then waits out its narration (from `durations.json`), and writes its start time to `marks.json`, in seconds since the recording page was created. That number is the `-ss` of its clip segment in step 11.
-- **Wait until the app answers before you act** (a known search returns results). Never act on a blank page.
+Before you record, read `recording-clips.md`. Before you take a screenshot or make a slide, read `slides-and-branding.md`.
+
 - **The clip shows the local copy, not the data above.** The copy holds the standard seed, so a clip can lack what the data lists or hold more. Narrate only what the clip shows. Never say that the local copy has none of something unless you looked at that page in the project you recorded. Names of people shown in the app are sample seed data: never read them out.
-- Use `data-testid` locators. Opening an item can lay its page over the one underneath, so scope each locator to the part you mean.
-- **Let people see each screen.** Hold every screen still for about 10 seconds while it is talked about, longer than the narration if need be. If a page scrolls, scroll slowly down and back up. Never flick through screens.
-- Changed screens: record the before on the before copy (step 5), at the same size and on the same device as the after. Only if no copy can show it, say so in one sentence and skip it. Record a capability's or bug's before and after as consecutive segments.
-
-```js
-// Pass this string to context.addInitScript (any language) before any page loads. It runs itself: a bare function would only be defined.
-(() => {
-  const dot = document.createElement('div');
-  dot.style.cssText = 'position:fixed;z-index:2147483647;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#e8451e;border:2px solid #fff;pointer-events:none;transition:transform .1s';
-  const attach = () => document.documentElement.appendChild(dot);
-  document.documentElement ? attach() : addEventListener('DOMContentLoaded', attach);
-  const at = p => { dot.style.left = p.clientX + 'px'; dot.style.top = p.clientY + 'px'; };
-  const press = scale => () => { dot.style.transform = scale; };
-  addEventListener('mousemove', at, true);
-  addEventListener('mousedown', press('scale(.6)'), true);
-  addEventListener('mouseup', press(''), true);
-  addEventListener('touchstart', e => { at(e.touches[0]); press('scale(.6)')(); }, true);
-  addEventListener('touchend', press(''), true);
-})();
-```
-
-Move the mouse in steps (`page.mouse.move(x, y, { steps: 20 })`).
 
 ### Mobile changes are shown on a phone
 
 A capability is a **mobile change** when its Feature or stories are about the phone or touch layout, a mobile app or small screens: its title, summary, criteria or tags say so. Show it at phone size inside a phone frame, **never in a desktop or tablet window**, and never by narrowing a desktop window.
 
-- **Record it at phone size:** a context of its own with `viewport` 390x844, `deviceScaleFactor` 2, `isMobile` and `hasTouch` on, and `recordVideo` at 390x844. Act with taps (`page.tap`), and scroll as a thumb would.
-- **Show it in the phone frame** from step 9, at the right of a 1280x720 slide, with the capability's name and points at the left. Render two PNGs with Playwright: `phone-slide.png`, the slide with the points and an empty space for the phone; and `phone-bezel.png`, 1280x720 and transparent except the phone's body, with the screen cut out. Measure where the screen sits in pixels and write those numbers into the command.
-- **A mobile clip segment** puts the recording into the screen and the bezel over it (here the screen is 300x650 at 820,35):
-
-```bash
-ffmpeg -hide_banner -v error -y -loop 1 -framerate 30 -i phone-slide.png -ss START -i rec-phone.webm -i s03-n.wav -i phone-bezel.png -i logo.png \
-  -filter_complex "[1:v]scale=300:650,fps=30,tpad=stop_mode=clone:stop_duration=10[clip];[0:v][clip]overlay=820:35[a1];[a1][3:v]overlay=0:0[a2];[a2][4:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[2:a]apad=pad_dur=0.6[a]" \
-  -map "[v]" -map "[a]" -t 4.2 -r 30 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s03.mp4
-```
+When a Feature or Other work has a mobile change, read `phone-frames.md`.
 
 ## 9. Slides
 
-Write the slides as HTML that uses the tokens below, with Inter (`@fontsource-variable/inter`, or the system font), and screenshot each at 1280x720 with Playwright. **Not Marp**: it hangs on stdin. Dense but legible: at most 6 lines a slide.
-
-**Points on the left, the feature on the right.** On every slide about a Feature, a capability or a bug, the right half is a screenshot, from the local copy, of the page that work changed.
-
-- **A mobile change** (step 8) is screenshotted at phone size (390x844, `deviceScaleFactor` 2, `isMobile`) and sits in a **phone frame**: a dark rounded body with a thin bezel and a notch.
-- **Anything else** is screenshotted at 1280x800 and sits in a **desktop browser frame**: a title bar with three dots and an address bar showing the page's path.
-- Draw both frames in HTML and CSS, with nothing loaded from the web.
-- **A little artistic licence is fine.** The frame may run slightly off the right or bottom edge, or tilt by a few degrees, as long as the part that matters stays on screen and clear of the logo in the bottom-right corner.
-- With no local copy (slides alone), or no page that shows the change, leave the picture out and let the points take the full width. Never draw a made-up screen.
-- **Never show an empty frame.** Every frame on a slide holds a real screenshot that shows the screen it is about: not blank, not a loading spinner, not the sign-in page. Open each slide PNG and look at it. If a screenshot can't be had, drop that frame rather than show it empty.
+Before you take a screenshot or make a slide, read `slides-and-branding.md`. When you explain how three or more parts connect, draw a small diagram instead of saying it. When a slide has code or a diagram, read `code-and-diagrams.md`.
 
 **Before and after side by side.** When a capability has both a before and an after screen, put them on one slide next to each other, so the change is easy to see: the before on the left and the after on the right, each labelled ("Before", "After") above its frame, in the same frame and at the same scale (two phones for a mobile change). The points shrink to one short line under each frame. This slide follows the before and after clips, and stays up while Keith says what changed.
-- Title, intro, handover, closing, retro and measure slides need no picture.
-
-### Code
-
-Code is shown in colour, in a window, never as plain monospace. Render it in Python with Pygments (its `highlight` function with `HtmlFormatter(style="monokai", noclasses=True)` and the lexer for the language) and put the HTML in a dark window: rounded corners, a title bar with three dots and the file or tool name, 18 to 22 px text, at most about 14 lines. Trim long lines and responses with `…` rather than shrinking the font. If Pygments isn't installed, colour it by hand with `<span style="color:…">` for keywords, strings, numbers and comments.
-
-### Diagrams
-
-When you explain how parts connect (a webhook goes to a job, then to a comment), draw a small diagram instead of saying it: three to six boxes with short labels and arrows between them, left to right, in HTML and CSS or inline SVG on the slide, in the tokens' colours. Use one when there are three or more parts and an order or direction; never for a list. Draw only parts the data or the code names.
 
 ## 10. Branding
 
@@ -288,41 +228,11 @@ Put a logo on a page **only through `<img src="logo-file">`** with a local file,
 :root { --color-bg: #e8eef7; }
 ```
 
-Slides use only `--color-bg`, `--color-surface`, `--color-text`, `--color-muted`, `--color-accent`, `--color-accent-fg` and `--font-sans`, through `var(--name)`. If the file's `@import` of a web font fails, carry on with the system font.
-
-Render the logo, unchanged, to a transparent PNG at a fixed height of 40 px with Playwright (a page holding only the `<img>`, `omitBackground: true` on the screenshot). Don't recolour or stretch it. Overlay it bottom right on **every** frame, slides and clips alike, with ffmpeg `overlay` (below).
+How to use the logo and the tokens is in `slides-and-branding.md`.
 
 ## 11. Assembly
 
-Build one MP4 segment per narration segment, so slides and clips join the same way. Each has the segment's levelled WAV, padded with a short pause; `-t` is the segment's duration plus 0.6 s, and at least 10 s for a clip segment that shows a screen (step 8).
-
-```bash
-# A slide segment (slide.png is the 1280x720 screenshot, logo.png the 40 px logo):
-ffmpeg -hide_banner -v error -y -loop 1 -framerate 30 -i slide.png -i s01-n.wav -i logo.png \
-  -filter_complex "[0:v]scale=1280:720[bg];[bg][2:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[1:a]apad=pad_dur=0.6[a]" \
-  -map "[v]" -map "[a]" -t 3.6 -r 30 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s01.mp4
-
-# A clip segment (rec.webm is the recording; START is the segment's mark in seconds):
-ffmpeg -hide_banner -v error -y -ss START -i rec.webm -i s02-n.wav -i logo.png \
-  -filter_complex "[0:v]scale=1280:720,fps=30,tpad=stop_mode=clone:stop_duration=10[bg];[bg][2:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[1:a]apad=pad_dur=0.6[a]" \
-  -map "[v]" -map "[a]" -t 2.6 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s02.mp4
-```
-
-Join them in order, with the chapters as ffmetadata. `list.txt` has one `file 'seg-s01.mp4'` line per segment. `meta.txt` starts `;FFMETADATA1` and has one `[CHAPTER]` per chapter, milliseconds:
-
-```
-;FFMETADATA1
-[CHAPTER]
-TIMEBASE=1/1000
-START=0
-END=3600
-title=Intro
-```
-
-```bash
-ffmpeg -hide_banner -v error -y -f concat -safe 0 -i list.txt -i meta.txt -map 0:v -map 0:a -map_metadata 1 \
-  -c copy -pix_fmt yuv420p -movflags +faststart demo.mp4
-```
+The segment and join commands are in `audio-and-assembly.md`. Before you build the first segment, read it. For mobile clip segments, read `phone-frames.md`.
 
 If `demo.mp4` is over 200 MB, raise `-crf` on the segments (28, then 32) and join again. Output is H.264 and AAC, `yuv420p`, 720p, `+faststart`.
 

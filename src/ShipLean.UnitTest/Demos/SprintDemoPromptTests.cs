@@ -4,7 +4,9 @@ using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Features.Demos.Prompt;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Demos.Assets;
+using ShipLean.Contracts.Prompts;
 using ShipLean.TestSupport;
+using ShipLean.WebApi.Features.Prompts;
 
 namespace ShipLean.UnitTest.Demos;
 
@@ -27,7 +29,11 @@ public class SprintDemoPromptTests
         [("intro_block", "intro"), ("tools_block", "tools"), ("models_block", "models"), ("level_block", "level"), ("ffmpeg", "ffmpeg"), ("return_block", "return")];
 
     private static string ChannelSource(string channel)
-        => ChannelParts.Aggregate(Template, (text, part) => text.Replace("{{" + part.Placeholder + "}}", Block($"sprint-demo-{part.Part}-{channel}.md"), StringComparison.Ordinal));
+        => ChannelParts.Aggregate(Template, (text, part) => text.Replace("{{" + part.Placeholder + "}}", Block($"sprint-demo-{part.Part}-{channel}.md"), StringComparison.Ordinal))
+           + FileTexts;
+
+    // The prompt's files, as a session that gets their text inside the prompt reads them: after the main text, with nothing filled in.
+    private static string FileTexts => string.Concat(new BuiltInPrompts().Files(PromptKey.SprintDemo).Select(file => "\n\n" + file.Text));
 
     // A rule that lives in the shared template reaches both channels; each such pin runs once per channel on that channel's source.
     private static string Block(string file) => File.ReadAllText(Path.Combine(Path.GetDirectoryName(TemplatePath)!, file)).TrimEnd('\n');
@@ -1319,7 +1325,7 @@ public class SprintDemoPromptTests
     }
 
     // C4: the session channel (a ShipLean-started agent-relay session) carries every rule the handover channel does, in the same words.
-    private static string Session(SprintDemoData? data = null, DemoBrand? brand = null) => Render(data, brand, DemoPromptChannel.Session);
+    private static string Session(SprintDemoData? data = null, DemoBrand? brand = null) => Render(data, brand, DemoPromptChannel.Session) + FileTexts;
 
     [TestCase("Upload once, with this command")]
     [TestCase("and works once. On a 400 answer, fix the part it names and retry the same link.")]
