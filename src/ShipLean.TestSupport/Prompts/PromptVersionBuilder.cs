@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dapper;
 using Npgsql;
 using ShipLean.Contracts.Prompts;
@@ -16,6 +17,8 @@ public sealed class PromptVersionBuilder(Guid projectId, PromptKey key)
     private Guid? _createdBy;
     private DateTimeOffset _createdAt = TimeProvider.System.GetUtcNow();
     private string? _builtInText;
+    private IReadOnlyList<PromptFile> _files = [];
+    private IReadOnlyList<PromptFile>? _builtInFiles;
     private bool _inUse;
     private string? _keptBuiltInHash;
 
@@ -62,6 +65,19 @@ public sealed class PromptVersionBuilder(Guid projectId, PromptKey key)
         return this;
     }
 
+    public PromptVersionBuilder WithFiles(params PromptFile[] files)
+    {
+        _files = files;
+        return this;
+    }
+
+    // The files of the built-in this version started from; the default is the current built-in's.
+    public PromptVersionBuilder WithBuiltInFiles(params PromptFile[] files)
+    {
+        _builtInFiles = files;
+        return this;
+    }
+
     public PromptVersionBuilder InUse()
     {
         _inUse = true;
@@ -81,23 +97,24 @@ public sealed class PromptVersionBuilder(Guid projectId, PromptKey key)
         await connection.OpenAsync();
         var wire = PromptKeys.ToWire(key);
         var builtIn = (_builtInText ?? new BuiltInPrompts().Text(key)).Replace("\r\n", "\n", StringComparison.Ordinal);
-        var hash = PromptHash.Of(builtIn);
+        var builtInFiles = _builtInFiles ?? new BuiltInPrompts().Files(key);
+        var hash = PromptHash.Of(builtIn, builtInFiles);
         var id = Guid.NewGuid();
         await connection.ExecuteAsync(
             """
-            INSERT INTO prompt_built_in (prompt, hash, text, first_seen_at) VALUES (@wire, @hash, @builtIn, @createdAt)
+            INSERT INTO prompt_built_in (prompt, hash, text, files, first_seen_at) VALUES (@wire, @hash, @builtIn, @files::jsonb, @createdAt)
             ON CONFLICT DO NOTHING
             """,
-            new { wire, hash, builtIn, createdAt = _createdAt.UtcDateTime });
+            new { wire, hash, builtIn, files = Json(builtInFiles), createdAt = _createdAt.UtcDateTime });
         await connection.ExecuteAsync(
             """
-            INSERT INTO prompt_version (id, project_id, prompt, number, text, base_hash, note, source, created_by, created_at)
+            INSERT INTO prompt_version (id, project_id, prompt, number, text, files, base_hash, note, source, created_by, created_at)
             VALUES (@id, @projectId, @wire, COALESCE(@number, (SELECT COALESCE(MAX(number), 0) + 1 FROM prompt_version WHERE project_id = @projectId AND prompt = @wire)),
-                    @text, @hash, @note, @source, @createdBy, @createdAt)
+                    @text, @files::jsonb, @hash, @note, @source, @createdBy, @createdAt)
             """,
             new
             {
-                id, projectId, wire, number = _number, text = _text, hash, note = _note,
+                id, projectId, wire, number = _number, text = _text, files = Json(_files), hash, note = _note,
                 source = PromptKeys.ToWire(_source), createdBy = _createdBy, createdAt = _createdAt.UtcDateTime,
             });
         if (_inUse || _keptBuiltInHash is not null)
@@ -115,4 +132,7 @@ public sealed class PromptVersionBuilder(Guid projectId, PromptKey key)
         }
         return id;
     }
+
+    // The stored shape: [{"name","text"}].
+    private static string Json(IReadOnlyList<PromptFile> files) => JsonSerializer.Serialize(files, JsonSerializerOptions.Web);
 }

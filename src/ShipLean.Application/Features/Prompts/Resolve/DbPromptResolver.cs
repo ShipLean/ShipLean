@@ -25,7 +25,7 @@ public sealed class DbPromptResolver(
 
         if (request.ProjectId is not { } projectId)
         {
-            return new ResolvedPrompt(request.Key, AgentSections.Filter(builtIns.Text(request.Key), agent), null, agent, hash);
+            return new ResolvedPrompt(request.Key, AgentSections.Filter(builtIns.Text(request.Key), agent), null, agent, hash, string.Empty);
         }
 
         // Read on every call, never cached: a save reaches the next call.
@@ -44,9 +44,10 @@ public sealed class DbPromptResolver(
 
         var text = AgentSections.Filter(inUse?.Text ?? builtIns.Text(request.Key), agent);
         await servingLog.RecordAsync(
-            new PromptServing(projectId, request.Key, inUse?.Number, hash, agent, connected?.Raw, connected is null ? null : CamelCase(connected.Source), request.ItemKey, userId, time.GetUtcNow()),
+            new PromptServing(projectId, request.Key, inUse?.Number, hash, agent, connected?.Raw, connected is null ? null : CamelCase(connected.Source), request.ItemKey, userId, time.GetUtcNow(), File: null),
             cancellationToken);
-        return new ResolvedPrompt(request.Key, text, inUse?.Number, agent, hash);
+        // TODO: the files block is empty until the resolver reads a prompt's files.
+        return new ResolvedPrompt(request.Key, text, inUse?.Number, agent, hash, string.Empty);
     }
 
     private static string CamelCase(AgentSignalSource source) => char.ToLowerInvariant(source.ToString()[0]) + source.ToString()[1..];

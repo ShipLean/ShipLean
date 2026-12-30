@@ -9,6 +9,6 @@ internal sealed class RoundPromptResolverDouble(ResolverCalls calls, RoundPrompt
     public Task<ResolvedPrompt> ResolveAsync(PromptRequest request, CancellationToken cancellationToken = default)
     {
         calls.Add(request, request.Agent ?? PromptAgents.Other);
-        return Task.FromResult(new ResolvedPrompt(request.Key, text.Value, null, request.Agent ?? PromptAgents.Other, string.Empty));
+        return Task.FromResult(new ResolvedPrompt(request.Key, text.Value, null, request.Agent ?? PromptAgents.Other, string.Empty, string.Empty));
     }
 }

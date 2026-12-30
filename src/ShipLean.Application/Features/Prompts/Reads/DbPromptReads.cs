@@ -67,7 +67,7 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
         var zone = viewerZone.Zone;
         var versions = rows.Versions
             .Select(v => new PromptVersionDto(v.Number, v.Note, v.By ?? "ShipLean", Label(v.CreatedAt, zone), v.Id == inUse,
-                Enum.GetValues<PromptVersionSource>().First(s => PromptKeys.ToWire(s) == v.Source), v.Text, v.AgentName))
+                Enum.GetValues<PromptVersionSource>().First(s => PromptKeys.ToWire(s) == v.Source), v.Text, v.AgentName, [], "no files"))
             .ToList();
         var oldest = rows.Versions.LastOrDefault();
         return new PromptHistoryDto(key, versions, oldest is null ? null : BaseLabel(oldest.BaseFirstSeen, zone));
@@ -156,7 +156,7 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
             return Build(facts, PromptStatus.BuiltIn, currentText, currentHash, null, null, null, 0);
         }
         var custom = new PromptCustomDto(shown.Number, shown.Text, inUse is not null, shown.By ?? "ShipLean", Label(shown.CreatedAt, zone), shown.Note,
-            BaseLabel(shown.BaseFirstSeen, zone), shown.BaseText);
+            BaseLabel(shown.BaseFirstSeen, zone), shown.BaseText, [], []);
         var patch = PromptDiff.Patch(shown.BaseText, shown.Text);
         var errors = AgentSections.Check(shown.Text).Count;
         if (inUse is null)
@@ -170,12 +170,14 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
         var changedAt = builtInRows[(PromptKeys.ToWire(facts.Key), currentHash)].FirstSeenAt;
         var merge = PromptMerge.Merge(inUse.BaseText, inUse.Text, currentText);
         var update = new PromptUpdateDto(Day(changedAt, zone), BaseLabel(inUse.BaseFirstSeen, zone),
-            PromptDiff.Patch(inUse.BaseText, currentText), merge.Clean, merge.Text);
+            PromptDiff.Patch(inUse.BaseText, currentText), merge.Clean, merge.Text, [], [], merge.Clean, null);
         return Build(facts, PromptStatus.BuiltInUpdated, currentText, currentHash, custom, patch, update, errors);
     }
 
     private static PromptDto Build(PromptFacts f, PromptStatus status, string text, string hash, PromptCustomDto? custom, string? patch, PromptUpdateDto? update, int errors)
-        => new(f.Key, f.File, f.Name, f.WhenRuns, f.ServedBy, f.ReadBy, f.Note, f.Placeholders, f.InsertedParts, status, text, hash, custom, patch, update, errors);
+        // TODO: the files, their changes and the two version names are empty until versions store files.
+        => new(f.Key, f.File, f.Name, f.WhenRuns, f.ServedBy, f.ReadBy, f.Note, f.Placeholders, f.InsertedParts, status, text, hash, custom, patch, update, errors,
+            [], [], string.Empty, string.Empty);
 
     private async Task<(List<PromptVersionRow> Versions, Guid? InUseId)> ProjectVersionsAsync(Guid projectId, PromptKey key, CancellationToken cancellationToken)
     {
