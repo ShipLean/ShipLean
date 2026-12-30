@@ -75,17 +75,20 @@ public class PromptsTouchTests : SeededAcceptanceTest
     {
         const string Line = "Pause on the result.";
         await new PromptVersionBuilder(SeedIds.Projects.Ship, PromptKey.Work)
-            .WithText("# Work\n\nRead `clips.md` before you record.")
-            .WithFiles(new PromptFile("clips.md", "# Clips\n\n" + Line + "\n"))
+            .WithText("# Work\n\nRead `clips.py` before you record.")
+            .WithFiles(new PromptFile("clips.py", "# " + Line + "\nprint('clips')\n"))
             .WithCreatedBy(SeedIds.Users.Joel)
             .InUse()
             .InsertAsync(ConnectionString);
         var prompts = new PromptsMemberPage(Page);
         await prompts.OpenAsync("SHIP", "work");
-        await Expect(prompts.FileNames).ToHaveTextAsync(["clips.md"]);
+        await Expect(prompts.FileNames).ToHaveTextAsync(["clips.py"]);
 
-        await prompts.FileToggle("clips.md").TapAsync();
+        await prompts.FileToggle("clips.py").TapAsync();
 
+        await Expect(prompts.FileBody).ToContainTextAsync(Line);
+        // The touch rules are for the coloured view, not the plain text shown while it loads.
+        await Expect(prompts.FileSourceLoading).ToHaveCountAsync(0);
         await Expect(prompts.FileBody).ToContainTextAsync(Line);
         (await TouchRules.ViolationsAsync(Page, prompts.Detail)).ShouldBeEmpty();
     }

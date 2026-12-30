@@ -124,12 +124,12 @@ public sealed class PromptsAdminPage(IPage page)
 
     public ILocator FileNeedsYou => page.GetByTestId(PromptsTestIds.FileNeedsYouChip);
 
-    // Adds a file in the editor and types its content. The coloured editor's text box is the editor's id with "-text".
+    // Adds a file in the editor and types its content.
     public async Task AddFileAsync(string name, string text)
     {
         await page.GetByTestId(PromptsTestIds.FilesAdd).ClickAsync();
         await page.GetByTestId(PromptsTestIds.FileNameInput).FillAsync(name);
-        var box = page.GetByTestId(PromptsTestIds.FileTextEditor + "-text");
+        var box = page.GetByTestId(PromptsTestIds.FileTextEditorText);
         await box.ClickAsync();
         await page.Keyboard.InsertTextAsync(text);
         await Assertions.Expect(box).ToContainTextAsync(text);

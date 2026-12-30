@@ -71,16 +71,18 @@ public partial class PromptFilesJourneyTests : SeededAcceptanceTest
     {
         const string Changed = "phone-frames.md";
         const string Gone = "old-notes.md";
+        const string Mine = "team-notes.md";
+        const string MyWords = "Team notes, as this project words them.";
         var builtIns = new BuiltInPrompts();
         var text = builtIns.Text(PromptKey.SprintDemo).Replace("\r\n", "\n", StringComparison.Ordinal);
         var files = builtIns.Files(PromptKey.SprintDemo);
-        // The older built-in the project started from had other words in one file, and one file today's built-in dropped. The project removed the
-        // first and changed the second, so the update can't choose either for them.
+        // The older built-in the project started from had other words in one file, and two files today's built-in dropped. The project removed the
+        // first and changed the other two, so the update can't choose any of them.
         await Version(PromptKey.SprintDemo).WithNumber(1)
             .WithText(text.TrimEnd('\n') + "\n\nProject rule: keep it short.\n")
             .WithBuiltInText(text)
-            .WithBuiltInFiles([.. files.Select(f => f.Name == Changed ? new PromptFile(Changed, "Older frame rules.\n") : f), new PromptFile(Gone, "Old notes.\n")])
-            .WithFiles([.. files.Where(f => f.Name != Changed), new PromptFile(Gone, "Old notes, as this project words them.\n")])
+            .WithBuiltInFiles([.. files.Select(f => f.Name == Changed ? new PromptFile(Changed, "Older frame rules.\n") : f), new PromptFile(Gone, "Old notes.\n"), new PromptFile(Mine, "Team notes.\n")])
+            .WithFiles([.. files.Where(f => f.Name != Changed), new PromptFile(Gone, "Old notes, as this project words them.\n"), new PromptFile(Mine, MyWords + "\n")])
             .InUse().InsertAsync(ConnectionString);
         var prompts = new PromptsAdminPage(Page);
         await prompts.OpenAsync(Project, "sprintDemo");
@@ -88,21 +90,24 @@ public partial class PromptFilesJourneyTests : SeededAcceptanceTest
         await Expect(prompts.UpdateApply).ToHaveCountAsync(0);
         await prompts.UpdateApplyEdit.ClickAsync();
 
-        await Expect(prompts.FileNeedsYou).ToHaveCountAsync(2);
+        await Expect(prompts.FileNeedsYou).ToHaveCountAsync(3);
         await prompts.EditorNote.FillAsync("Took the built-in's frames");
         await Expect(prompts.Save).ToBeDisabledAsync();
         await prompts.KeepFileAsync(Changed);
         await prompts.RemoveFileAsync(Gone);
+        await prompts.KeepFileAsync(Mine);
         await Expect(prompts.FileNeedsYou).ToHaveCountAsync(0);
         await prompts.SaveWithNoteAsync("Took the built-in's frames");
 
         await Expect(prompts.DetailChip).ToContainTextAsync("Custom v2");
         await Expect(prompts.UpdateBanner).ToBeHiddenAsync();
-        await Expect(prompts.FileRows).ToHaveCountAsync(files.Count);
+        await Expect(prompts.FileRows).ToHaveCountAsync(files.Count + 1);
         await Expect(prompts.FileRow(Gone)).ToHaveCountAsync(0);
         await prompts.OpenFileAsync(Changed);
         var kept = files.Single(f => f.Name == Changed).Text.Split('\n').First(l => l.Length > 0 && char.IsLetter(l[0]));
         await Expect(prompts.FileBody).ToContainTextAsync(kept);
+        await prompts.OpenFileAsync(Mine);
+        await Expect(prompts.FileBody).ToContainTextAsync(MyWords);
     }
 
     [Test]
@@ -131,6 +136,7 @@ public partial class PromptFilesJourneyTests : SeededAcceptanceTest
         await using var mcp = await ConnectAsync();
         var read = await CallAsync(mcp, "prompts", new() { ["project"] = Project, ["prompt"] = "fix" });
         read.GetProperty("versions").GetArrayLength().ShouldBe(1);
+        read.GetProperty("text").GetString().ShouldBe("Someone else's wording.\n");
     }
 
     [Test]

@@ -217,6 +217,8 @@ public static class PromptsTestIds
     public const string FileNameError = "prompts-file-name-error";
     public const string FileRemove = "prompts-file-remove";
     public const string FileTextEditor = "prompts-file-text-editor";
+    public const string FileTextEditorText = "prompts-file-text-editor-text";
+    public const string FileSourceLoading = "prompts-file-source-loading";
     public const string FileBlankWarning = "prompts-file-blank-warning";
     public const string FileSizeMeter = "prompts-file-size-meter";
     public const string FileSizeOver = "prompts-file-size-over";

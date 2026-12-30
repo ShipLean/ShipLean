@@ -71,6 +71,9 @@ public sealed class PromptsMemberPage(IPage page)
 
     public ILocator FileBody => page.GetByTestId(PromptsTestIds.FileBody);
 
+    // The plain text a file shows until its coloured view is drawn.
+    public ILocator FileSourceLoading => page.GetByTestId(PromptsTestIds.FileSourceLoading);
+
     // The button of one file's row: it opens and closes the file.
     public ILocator FileToggle(string name) => page.GetByTestId(PromptsTestIds.FileToggle).Filter(new() { HasText = name });
 
