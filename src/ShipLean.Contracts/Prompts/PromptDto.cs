@@ -1,6 +1,6 @@
 namespace ShipLean.Contracts.Prompts;
 
-// Custom is the version in use, else the newest. SectionErrors is the number of agent-section errors in the text in use.
+// Custom is the version in use, else the newest. SectionErrors is the number of agent-section errors in the text in use and its .md files.
 // Update is set only when Status is BuiltInUpdated.
 public sealed record PromptDto(
     PromptKey Key,

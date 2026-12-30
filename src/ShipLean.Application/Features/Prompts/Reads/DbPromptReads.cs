@@ -6,6 +6,7 @@ using ShipLean.Application.Features.Prompts.Sections;
 using ShipLean.Application.Features.Prompts.Updates;
 using ShipLean.Application.Features.Prompts.Writes;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Prompts;
 using ShipLean.Core;
 
@@ -221,10 +222,26 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
         var merge = PromptMerge.Merge(inUse.BaseText, inUse.Text, currentText);
         // In use, so the shown version's files are the ones to merge.
         var fileMerge = PromptFileMerge.Merge(baseFiles, files, currentFiles);
+        // A clean text merge can still be refused by the save. A conflicted one is the person's to edit.
+        var problem = (merge.Clean ? TextProblem(merge.Text) : null) ?? fileMerge.Problem;
         var update = new PromptUpdateDto(Day(changedAt, zone), BaseLabel(inUse.BaseFirstSeen, zone),
-            PromptDiff.Patch(inUse.BaseText, currentText), merge.Clean && fileMerge.Clean && fileMerge.Problem is null, merge.Text,
-            fileMerge.FileChanges, FileDtos(fileMerge.Files), merge.Clean, fileMerge.Problem);
+            PromptDiff.Patch(inUse.BaseText, currentText), merge.Clean && fileMerge.Clean && problem is null, merge.Text,
+            fileMerge.FileChanges, FileDtos(fileMerge.Files), merge.Clean, problem);
         return Build(PromptStatus.BuiltInUpdated, custom, patch, update, errors);
+    }
+
+    // Why a save would refuse this text, or null.
+    private static string? TextProblem(string text)
+    {
+        try
+        {
+            PromptTextRules.Text(text);
+            return null;
+        }
+        catch (ApiException refused)
+        {
+            return refused.Message;
+        }
     }
 
     private static IReadOnlyList<PromptFileDto> FileDtos(IReadOnlyList<PromptFile> files)

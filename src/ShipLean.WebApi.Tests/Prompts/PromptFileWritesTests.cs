@@ -292,7 +292,7 @@ public class PromptFileWritesTests : ApiFixture
     }
 
     [Test]
-    public async Task Page_WhenTheUpdateHasFiles_ShouldOfferThemAndNotApplyCleanly()
+    public async Task Page_WhenTheBuiltInRemovedAFileYouChanged_ShouldNotApplyCleanly()
     {
         var project = await ArrangeProjectAsync();
         await new PromptVersionBuilder(project, PromptKey.Brief).WithText("The old built-in.").WithFiles(Clips).WithBuiltInText("The old built-in.")

@@ -14,6 +14,27 @@ test('SourceTab_WhenSectionErrors_ShouldWarnThatOnlyUntaggedTextIsServed', async
   );
 });
 
+test('SourceTab_WhenSectionErrorsAndFiles_ShouldSayWhichPartIsUntagged', async ({
+  mount,
+  page,
+}) => {
+  const file = { name: 'clips.md', text: '<cursor>', bytes: 8, sizeLabel: '0 KB' };
+  const edited = {
+    ...adminPage,
+    stages: adminPage.stages.map((s) => ({
+      ...s,
+      prompts: s.prompts.map((p) =>
+        p.key === 'guide' && p.custom ? { ...p, custom: { ...p.custom, files: [file] } } : p,
+      ),
+    })),
+  };
+  await openByAdminFlag(mount, page, 'guide', true, edited);
+
+  await expect(page.getByTestId(ids.sectionErrorFlag)).toContainText(
+    'only the untagged part of the text or file that has it',
+  );
+});
+
 test('SourceTab_WhenCustom_ShouldHighlightPlaceholdersAndAgentTags', async ({ mount, page }) => {
   const custom = adminPage.stages.flatMap((s) => s.prompts).find((p) => p.key === 'brief')?.custom;
   const text =

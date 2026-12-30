@@ -14,14 +14,15 @@ using ShipLean.WebApi.Tests.ProjectSettings.Api;
 
 namespace ShipLean.WebApi.Tests.Prompts;
 
-// What the prompts page, its history and "What the agent gets" say about a prompt's files. The built-ins of Brief, Retro, IssueProposal,
-// Design and SprintDemo come with one file.
+// What the prompts page, its history and "What the agent gets" say about a prompt's files and its update. The built-ins of Brief, Retro,
+// IssueProposal, Design and SprintDemo come with one file; those of Lead, Fix and Report have a changed text and none.
 [TestFixture]
 public class PromptFileReadsTests : ApiFixture
 {
     private const string ListNote = "Only this list goes with the prompt. The agent opens each file by its name.";
     private const string TextNote = "The files\u2019 text goes with the prompt.";
     private const string DemoNote = "Your own agent gets this list. A demo ShipLean starts gets the files\u2019 text until its relay can open them.";
+    private const string OldText = "a\nb\nc\n";
     private static readonly PromptFile Shipped = new("shipped.md", "Comes with ShipLean.\n");
     private static readonly PromptFile Clips = new("recording-clips.md", "Record it.\n");
     private static readonly PromptFile Stage = new("stage.py", "print(1)\n");
@@ -32,7 +33,12 @@ public class PromptFileReadsTests : ApiFixture
         services.RemoveAll<IBuiltInPrompts>();
         services.AddSingleton<IBuiltInPrompts>(_ => new ChangedBuiltInPrompts(
             new BuiltInPrompts(),
-            new Dictionary<PromptKey, string>(),
+            new Dictionary<PromptKey, string>
+            {
+                [PromptKey.Lead] = OldText + new string('y', 40_000) + "\n",
+                [PromptKey.Fix] = OldText + "d\n",
+                [PromptKey.Report] = OldText + "d\n",
+            },
             new[] { PromptKey.Brief, PromptKey.Retro, PromptKey.IssueProposal, PromptKey.Design, PromptKey.SprintDemo }
                 .ToDictionary(key => key, IReadOnlyList<PromptFile> (_) => [Shipped])));
     };
@@ -47,6 +53,14 @@ public class PromptFileReadsTests : ApiFixture
     private async Task SeedBeforeFilesAsync(Guid project, params PromptFile[] files)
         => await new PromptVersionBuilder(project, PromptKey.Brief).WithText("Mine.").WithFiles(files).WithBuiltInFiles()
             .WithCreatedBy(SeedIds.Users.Joel).InUse().InsertAsync(ConnectionString);
+
+    // A custom version in use over an older built-in text, with no files on either side.
+    private async Task<PromptUpdateDto> UpdateOfAsync(PromptKey key, string mine)
+    {
+        var project = await ArrangeProjectAsync();
+        await new PromptVersionBuilder(project, key).WithText(mine).WithBuiltInText(OldText).InUse().InsertAsync(ConnectionString);
+        return (await PromptAsync(project, key)).Update!;
+    }
 
     private async Task<T> ReadAsync<T>(string route)
     {
@@ -116,6 +130,45 @@ public class PromptFileReadsTests : ApiFixture
         update.MergedFiles.Count.ShouldBe(21);
         update.TextAppliesCleanly.ShouldBeTrue();
         update.AppliesCleanly.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Page_WhenTheMergedTextIsOverTheLimit_ShouldSayWhy()
+    {
+        var update = await UpdateOfAsync(PromptKey.Lead, new string('x', 40_000) + "\n" + OldText);
+
+        update.TextAppliesCleanly.ShouldBeTrue();
+        update.MergedProblem.ShouldBe("The prompt text is at most 64 KB.");
+        update.AppliesCleanly.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Page_WhenTheMergedTextLeavesASectionOpen_ShouldSayWhy()
+    {
+        var update = await UpdateOfAsync(PromptKey.Fix, "<cursor>\n" + OldText);
+
+        update.TextAppliesCleanly.ShouldBeTrue();
+        update.MergedProblem.ShouldBe("Line 1: <cursor> is never closed.");
+        update.AppliesCleanly.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Page_WhenTheTextDoesNotMergeCleanly_ShouldLeaveItToThePerson()
+    {
+        var update = await UpdateOfAsync(PromptKey.Fix, "<cursor>\n" + OldText + "mine\n");
+
+        update.TextAppliesCleanly.ShouldBeFalse();
+        update.MergedProblem.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Page_WhenAPromptWithoutFilesHasANormalUpdate_ShouldApplyCleanly()
+    {
+        var update = await UpdateOfAsync(PromptKey.Report, "A\nb\nc\n");
+
+        (update.MergedText, update.AppliesCleanly, update.TextAppliesCleanly, update.MergedProblem).ShouldBe(("A\nb\nc\nd\n", true, true, null));
+        update.FileChanges.ShouldBeEmpty();
+        update.MergedFiles.ShouldBeEmpty();
     }
 
     [Test]
