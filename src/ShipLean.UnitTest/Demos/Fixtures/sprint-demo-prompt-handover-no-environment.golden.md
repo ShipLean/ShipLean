@@ -229,7 +229,9 @@ for f in s*.wav; do $FF -hide_banner -v error -y -i "$f" -af loudnorm=I=-16:TP=-
 
 ## 8. The clip
 
-Before you record, read `recording-clips.md`.
+For each Feature, and for Other work, record one walkthrough.
+
+Before you record, read `recording-clips.md`. Before you take a screenshot or make a slide, read `slides-and-branding.md`.
 
 - **The clip shows the local copy, not the data above.** The copy holds the standard seed, so a clip can lack what the data lists or hold more. Narrate only what the clip shows. Never say that the local copy has none of something unless you looked at that page in the project you recorded. Names of people shown in the app are sample seed data: never read them out.
 
@@ -237,11 +239,11 @@ Before you record, read `recording-clips.md`.
 
 A capability is a **mobile change** when its Feature or stories are about the phone or touch layout, a mobile app or small screens: its title, summary, criteria or tags say so. Show it at phone size inside a phone frame, **never in a desktop or tablet window**, and never by narrowing a desktop window.
 
-When a Feature has a mobile change, read `phone-frames.md`.
+When a Feature or Other work has a mobile change, read `phone-frames.md`.
 
 ## 9. Slides
 
-Before you make a slide, read `slides-and-branding.md`. When a slide has code or a diagram, read `code-and-diagrams.md`.
+Before you take a screenshot or make a slide, read `slides-and-branding.md`. When you explain how three or more parts connect, draw a small diagram instead of saying it. When a slide has code or a diagram, read `code-and-diagrams.md`.
 
 **Before and after side by side.** When a capability has both a before and an after screen, put them on one slide next to each other, so the change is easy to see: the before on the left and the after on the right, each labelled ("Before", "After") above its frame, in the same frame and at the same scale (two phones for a mobile change). The points shrink to one short line under each frame. This slide follows the before and after clips, and stays up while Keith says what changed.
 
@@ -266,7 +268,7 @@ How to use the logo and the tokens is in `slides-and-branding.md`.
 
 ## 11. Assembly
 
-The segment and join commands are in `audio-and-assembly.md`. Before you make the audio, read it.
+The segment and join commands are in `audio-and-assembly.md`. Before you build the first segment, read it. For mobile clip segments, read `phone-frames.md`.
 
 If `demo.mp4` is over 200 MB, raise `-crf` on the segments (28, then 32) and join again. Output is H.264 and AAC, `yuv420p`, 720p, `+faststart`.
 

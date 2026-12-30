@@ -6,4 +6,4 @@ Code is shown in colour, in a window, never as plain monospace. Render it in Pyt
 
 ### Diagrams
 
-When you explain how parts connect (a webhook goes to a job, then to a comment), draw a small diagram instead of saying it: three to six boxes with short labels and arrows between them, left to right, in HTML and CSS or inline SVG on the slide, in the tokens' colours. Use one when there are three or more parts and an order or direction; never for a list. Draw only parts the data or the code names.
+When you explain how three or more parts connect (a webhook goes to a job, then to a comment), draw a small diagram instead of saying it: three to six boxes with short labels and arrows between them, left to right, in HTML and CSS or inline SVG on the slide, in the tokens' colours. Use one when there are three or more parts and an order or direction; never for a list. Draw only parts the data or the code names.
