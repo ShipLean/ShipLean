@@ -38,6 +38,7 @@ export function HistoryTab(props: {
   const anyInUse = versions.some((v) => v.inUse);
   // A prompt that never had files says nothing about them.
   // A label that names a change counts too: the version that removed the last file holds none.
+  // 'no files' is the server's own label for no change (PromptFileDiff.Label); keep the two the same.
   const hasFiles =
     prompt.builtInFiles.length > 0 ||
     versions.some((v) => v.files.length > 0 || !['', 'no files'].includes(v.filesLabel));
