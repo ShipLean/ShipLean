@@ -1,8 +1,12 @@
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using ShipLean.Application.Features.Prompts.Writes;
+using ShipLean.Contracts.Prompts;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Prompts;
 using ShipLean.WebApi.Features.Prompts;
 
 namespace ShipLean.WebApi.Tests.Prompts;
@@ -11,6 +15,15 @@ namespace ShipLean.WebApi.Tests.Prompts;
 [TestFixture]
 public class PromptSnapshotTests : ApiFixture
 {
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.RemoveAll<IBuiltInPrompts>();
+        services.AddSingleton<IBuiltInPrompts>(_ => new ChangedBuiltInPrompts(
+            new BuiltInPrompts(),
+            new Dictionary<PromptKey, string>(),
+            new Dictionary<PromptKey, IReadOnlyList<PromptFile>> { [PromptKey.Retro] = [new PromptFile("shipped.md", "One.\r\nTwo.")] }));
+    };
+
     private async Task<int> RowsAsync()
     {
         await using var connection = await OpenDatabaseAsync();
@@ -31,6 +44,18 @@ public class PromptSnapshotTests : ApiFixture
         await snapshotter.StartAsync(CancellationToken.None);
 
         (await RowsAsync()).ShouldBe(13);
+    }
+
+    [Test]
+    public async Task Snapshot_WhenABuiltInHasFiles_ShouldStoreThem()
+    {
+        await using var connection = await OpenDatabaseAsync();
+
+        var stored = await connection.QuerySingleAsync<string>("SELECT files::text FROM prompt_built_in WHERE prompt = 'retro'");
+        var others = await connection.QuerySingleAsync<int>("SELECT count(*)::int FROM prompt_built_in WHERE files = '[]'");
+
+        PromptFileRules.FromJson(stored).ShouldBe([new PromptFile("shipped.md", "One.\nTwo.")]);
+        others.ShouldBe(12);
     }
 
     [Test]

@@ -1,5 +1,7 @@
+using System.Text;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Prompts.Files;
 using ShipLean.Application.Features.Prompts.Sections;
 using ShipLean.Application.Features.Prompts.Updates;
 using ShipLean.Application.Features.Prompts.Writes;
@@ -14,7 +16,8 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
     private const string VersionColumns =
         """
         v.prompt, v.id, v.number, v.text, v.base_hash AS BaseHash, b.text AS BaseText, b.first_seen_at AS BaseFirstSeen, v.note, v.source,
-        COALESCE(u.name, 'ShipLean') AS "By", v.created_at AS CreatedAt, v.agent_name AS AgentName
+        COALESCE(u.name, 'ShipLean') AS "By", v.created_at AS CreatedAt, v.agent_name AS AgentName,
+        v.files::text AS Files, b.files::text AS BaseFiles
         """;
 
     private const string VersionJoins =
@@ -67,7 +70,7 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
         var zone = viewerZone.Zone;
         var versions = rows.Versions
             .Select(v => new PromptVersionDto(v.Number, v.Note, v.By ?? "ShipLean", Label(v.CreatedAt, zone), v.Id == inUse,
-                Enum.GetValues<PromptVersionSource>().First(s => PromptKeys.ToWire(s) == v.Source), v.Text, v.AgentName, [], "no files"))
+                Enum.GetValues<PromptVersionSource>().First(s => PromptKeys.ToWire(s) == v.Source), v.Text, v.AgentName, FileDtos(PromptFileRules.FromJson(v.Files)), "no files"))
             .ToList();
         var oldest = rows.Versions.LastOrDefault();
         return new PromptHistoryDto(key, versions, oldest is null ? null : BaseLabel(oldest.BaseFirstSeen, zone));
@@ -151,33 +154,46 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
         var currentHash = builtIns.Hash(facts.Key);
         var inUse = pointer?.InUseVersionId is { } id ? versions.FirstOrDefault(v => v.Id == id) : null;
         var shown = inUse ?? versions.FirstOrDefault();
+        var builtInRef = PromptVersionRef.OfBuiltIn(currentHash).ToString();
+        var inUseRef = inUse is null ? builtInRef : PromptVersionRef.OfVersion(inUse.Number).ToString();
+        var currentFiles = PromptFileRules.Normalised(builtIns.Files(facts.Key));
+        // The parts every return shares; the file changes are not computed yet.
+        PromptDto Build(PromptStatus status, PromptCustomDto? custom, string? patch, PromptUpdateDto? update, int errors)
+            => new(facts.Key, facts.File, facts.Name, facts.WhenRuns, facts.ServedBy, facts.ReadBy, facts.Note, facts.Placeholders, facts.InsertedParts,
+                status, currentText, currentHash, custom, patch, update, errors, FileDtos(currentFiles), [], inUseRef, builtInRef);
         if (shown is null)
         {
-            return Build(facts, PromptStatus.BuiltIn, currentText, currentHash, null, null, null, 0);
+            return Build(PromptStatus.BuiltIn, null, null, null, 0);
         }
         var custom = new PromptCustomDto(shown.Number, shown.Text, inUse is not null, shown.By ?? "ShipLean", Label(shown.CreatedAt, zone), shown.Note,
-            BaseLabel(shown.BaseFirstSeen, zone), shown.BaseText, [], []);
+            BaseLabel(shown.BaseFirstSeen, zone), shown.BaseText,
+            FileDtos(PromptFileRules.FromJson(shown.Files)), FileDtos(PromptFileRules.FromJson(shown.BaseFiles)));
         var patch = PromptDiff.Patch(shown.BaseText, shown.Text);
         var errors = AgentSections.Check(shown.Text).Count;
         if (inUse is null)
         {
-            return Build(facts, PromptStatus.UsingBuiltIn, currentText, currentHash, custom, patch, null, errors);
+            return Build(PromptStatus.UsingBuiltIn, custom, patch, null, errors);
         }
         if (inUse.BaseHash == currentHash || pointer?.KeptBuiltInHash == currentHash)
         {
-            return Build(facts, PromptStatus.Custom, currentText, currentHash, custom, patch, null, errors);
+            return Build(PromptStatus.Custom, custom, patch, null, errors);
         }
         var changedAt = builtInRows[(PromptKeys.ToWire(facts.Key), currentHash)].FirstSeenAt;
         var merge = PromptMerge.Merge(inUse.BaseText, inUse.Text, currentText);
+        // TODO: files are not merged yet, so the version's own are offered and an update with files on either side never applies cleanly.
+        var mine = PromptFileRules.FromJson(inUse.Files);
+        var clean = merge.Clean && mine.Count == 0 && currentFiles.Count == 0;
         var update = new PromptUpdateDto(Day(changedAt, zone), BaseLabel(inUse.BaseFirstSeen, zone),
-            PromptDiff.Patch(inUse.BaseText, currentText), merge.Clean, merge.Text, [], [], merge.Clean, null);
-        return Build(facts, PromptStatus.BuiltInUpdated, currentText, currentHash, custom, patch, update, errors);
+            PromptDiff.Patch(inUse.BaseText, currentText), clean, merge.Text, [], FileDtos(mine), merge.Clean, null);
+        return Build(PromptStatus.BuiltInUpdated, custom, patch, update, errors);
     }
 
-    private static PromptDto Build(PromptFacts f, PromptStatus status, string text, string hash, PromptCustomDto? custom, string? patch, PromptUpdateDto? update, int errors)
-        // TODO: the files, their changes and the two version names are empty until versions store files.
-        => new(f.Key, f.File, f.Name, f.WhenRuns, f.ServedBy, f.ReadBy, f.Note, f.Placeholders, f.InsertedParts, status, text, hash, custom, patch, update, errors,
-            [], [], string.Empty, string.Empty);
+    private static IReadOnlyList<PromptFileDto> FileDtos(IReadOnlyList<PromptFile> files)
+        => [.. files.Select(file =>
+        {
+            var bytes = Encoding.UTF8.GetByteCount(file.Text);
+            return new PromptFileDto(file.Name, file.Text, bytes, PromptFileSize.Label(bytes));
+        })];
 
     private async Task<(List<PromptVersionRow> Versions, Guid? InUseId)> ProjectVersionsAsync(Guid projectId, PromptKey key, CancellationToken cancellationToken)
     {

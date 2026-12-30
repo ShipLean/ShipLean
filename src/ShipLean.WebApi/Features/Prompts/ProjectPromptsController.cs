@@ -48,11 +48,14 @@ public sealed class ProjectPromptsController(
     {
         var started = time.GetTimestamp();
         var key = await KeyAsync(id, prompt, ProjectRole.Admin, cancellationToken);
-        var saved = await writes.SaveAsync(id, key, save, cancellationToken: cancellationToken);
+        var saved = await writes.SaveAsync(id, key, save, BaseOf(save), cancellationToken);
         var name = save.Source == PromptVersionSource.BuiltInUpdate ? UsageEventNames.PromptUpdateApplied : UsageEventNames.PromptSaved;
-        SelfEmittedUsage.TrackOk(
-            events, scope, time, started, name, currentUser.Id, "api:ProjectPrompts.SaveVersion", id,
-            new Dictionary<string, object> { [UsageProps.Prompt] = PromptKeys.ToWire(key) });
+        var properties = new Dictionary<string, object> { [UsageProps.Prompt] = PromptKeys.ToWire(key) };
+        if (name == UsageEventNames.PromptSaved)
+        {
+            properties[UsageProps.HasFiles] = scope.Properties[UsageProps.HasFiles];
+        }
+        SelfEmittedUsage.TrackOk(events, scope, time, started, name, currentUser.Id, "api:ProjectPrompts.SaveVersion", id, properties);
         return saved;
     }
 
@@ -77,6 +80,24 @@ public sealed class ProjectPromptsController(
     [ProducesResponseType<ApiError>(StatusCodes.Status409Conflict)]
     public async Task<PromptSavedDto> KeepMine(Guid id, string prompt, CancellationToken cancellationToken)
         => await writes.KeepMineAsync(id, await TrackedKeyAsync(id, prompt, cancellationToken), cancellationToken);
+
+    // What the page showed (C4). A page from before saves named their base sends nothing, so nothing is checked.
+    private static PromptBase? BaseOf(PromptSaveDto save)
+    {
+        if (save.BasedOn is null)
+        {
+            return null;
+        }
+
+        if (!PromptVersionRef.TryParse(save.BasedOn, out var basedOn))
+        {
+            throw ApiException.Validation("BasedOn is a version, such as v4 or built-in@1a2b3c4d.", "basedOn");
+        }
+
+        // A built-in named as the base is checked too: another built-in is another version in use.
+        var shownBuiltIn = basedOn is { Version: null, BuiltIn: not null } ? basedOn.ToString() : null;
+        return new PromptBase(basedOn.Version, save.BuiltIn ?? shownBuiltIn);
+    }
 
     // Access first, then the key: a non-member never learns which keys exist.
     private async Task<PromptKey> KeyAsync(Guid id, string prompt, ProjectRole minimum, CancellationToken cancellationToken)
