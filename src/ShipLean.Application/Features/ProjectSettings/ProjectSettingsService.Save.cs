@@ -129,6 +129,11 @@ public sealed partial class ProjectSettingsService
             TrackRitualsSetting(projectId, general.RitualsEnabled ?? current.RitualsEnabled, surface);
         }
 
+        if (!general.UiSourceFolders!.SequenceEqual(current.UiSourceFolders, StringComparer.Ordinal))
+        {
+            TrackUiSourceFoldersSetting(projectId, general.UiSourceFolders!.Count, surface);
+        }
+
         if (ready.Change.Sprints.EstimateUnit is { } unit)
         {
             TrackEstimateUnitSetting(projectId, unit, surface);
@@ -141,6 +146,11 @@ public sealed partial class ProjectSettingsService
         => usage.Track(new UsageEvent(
             UsageEventNames.EstimateUnitSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
             surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.To] = unit == EstimateUnit.Tokens ? "tokens" : "points" }));
+
+    private void TrackUiSourceFoldersSetting(Guid projectId, int folders, UsageSurface surface)
+        => usage.Track(new UsageEvent(
+            UsageEventNames.UiSourceFoldersSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
+            surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Count] = folders }));
 
     private void TrackRitualsSetting(Guid projectId, bool enabled, UsageSurface surface)
         => usage.Track(new UsageEvent(
@@ -276,7 +286,7 @@ public sealed partial class ProjectSettingsService
         }
 
         return new ProjectGeneralPut(
-            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled);
+            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.UiSourceFolders is { } folders ? ProjectAgentRules.UiSourceFolders(folders) : null);
     }
 
     // Design review needs Design on: turning it on while Design is off is refused. A review switch left on when Design is turned off stays saved but inert.
@@ -332,6 +342,7 @@ public sealed partial class ProjectSettingsService
             DesignEnabled = general.DesignEnabled ?? current.DesignEnabled,
             DesignReviewEnabled = general.DesignReviewEnabled ?? current.DesignReviewEnabled,
             RitualsEnabled = general.RitualsEnabled ?? current.RitualsEnabled,
+            UiSourceFolders = general.UiSourceFolders ?? current.UiSourceFolders,
         };
 
     // A connection can be picked only while it is not archived; keeping the one already chosen is always allowed.
@@ -543,13 +554,15 @@ public sealed partial class ProjectSettingsService
             UPDATE project SET name = @name, description = @description, working_days = @days::smallint[],
                                velocity_window = @window, velocity_override = @override, sprint_naming = @naming, estimate_unit = COALESCE(@unit, estimate_unit), updated_at = @now,
                                agent_connection_id = @agentConnectionId, repo_url = @repoUrl, repo_base_branch = @repoBaseBranch, holiday_country = @holidayCountry::char(2),
-                               bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled, design_review_enabled = @designReviewEnabled, rituals_enabled = @ritualsEnabled
+                               bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled, design_review_enabled = @designReviewEnabled, rituals_enabled = @ritualsEnabled,
+                               ui_source_folders = @uiSourceFolders
             WHERE id = @projectId
             """,
             new { projectId, name = general.Name, description = general.Description, days = general.WorkingDays.ToArray(), window = forecast.VelocityWindow, @override = forecast.VelocityOverride,
                 naming = forecast.SprintNaming == SprintNaming.YearQuarterNumber ? "yearQuarterNumber" : "number",
                 unit = forecast.EstimateUnit?.ToString().ToLowerInvariant(),
                 general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, now = clock.GetUtcNow(),
+                uiSourceFolders = general.UiSourceFolders!.ToArray(),
                 weights = JsonSerializer.Serialize(general.BugSeverityWeights!.ToDictionary(w => w.Key.ToString(CultureInfo.InvariantCulture), w => w.Value)) },
             transaction, cancellationToken: cancellationToken));
         if (updated == 0)

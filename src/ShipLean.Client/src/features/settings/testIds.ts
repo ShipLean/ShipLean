@@ -351,6 +351,7 @@ export const settingsTestIds = {
   generalAgentConnection: 'settings-general-agent-connection',
   generalRepoUrl: 'settings-general-repo-url',
   generalRepoBaseBranch: 'settings-general-repo-base-branch',
+  generalUiSourceFolders: 'settings-general-ui-source-folders',
   // Profile, proxy mode
   profileEmailSource: 'settings-profile-email-source',
   // Users admin, proxy mode

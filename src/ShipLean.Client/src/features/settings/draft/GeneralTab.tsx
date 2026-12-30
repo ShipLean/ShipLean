@@ -116,6 +116,23 @@ export function GeneralTab({
           />
           <FieldErrorText errors={errors} field="repoBaseBranch" />
         </label>
+        <label className="grid gap-1 text-[length:var(--text-sm)] font-medium text-ink">
+          UI source folders
+          <textarea
+            data-testid={settingsTestIds.generalUiSourceFolders}
+            className={`${input} h-16 py-1 font-mono touch:h-24`}
+            value={draft.uiSourceFolders}
+            placeholder="web/src"
+            spellCheck={false}
+            autoComplete="off"
+            disabled={readOnly}
+            onChange={(e) => setDraft((d) => ({ ...d, uiSourceFolders: e.target.value }))}
+          />
+          <span className="font-normal text-ink-muted">
+            One folder per line, from the repository root. A planned task that names a file in one
+            of them needs a mock-up.
+          </span>
+        </label>
       </Panel>
       <Panel title="Working days">
         <WorkingDays {...tab} />
