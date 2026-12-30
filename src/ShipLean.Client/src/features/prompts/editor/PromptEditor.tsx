@@ -273,9 +273,7 @@ export function PromptEditor(props: {
             )}
           </div>
         ) : null}
-        {tab === 'changes' ? (
-          <ChangesPanel hunks={hunks} files={changedFiles} />
-        ) : null}
+        {tab === 'changes' ? <ChangesPanel hunks={hunks} files={changedFiles} /> : null}
         {textError ? (
           <p
             data-testid={ids.editorError}
