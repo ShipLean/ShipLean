@@ -46,7 +46,7 @@ The prompt, as Markdown, plus a one-time upload link. There are two ways an agen
 - **ShipLean starts the agent** (Create demo, or Automatic demos). It starts a session on the demo's BAU item through the project's agent connection, and the prompt is the session's body. The upload link is built from the instance's `base_url` only, never from the request's Host header, which the caller chooses; with no `base_url`, Create demo refuses with "The instance has no base URL, so the demo's upload link cannot be made. Set it in the instance settings." and changes nothing. Through agent-relay this is a demo session with its own tool profile; see [Demos made through agent-relay](#demos-made-through-agent-relay).
 - **An agent asks** with the MCP tool `create_sprint_demo` ([mcp.md](mcp.md#feature-editor-tools)). It has no closed-sprint check and no agent check. It refuses when a live agent session is already making this demo, or when the sprint has no retro analysis yet. With no `sprint` it takes the most recently closed sprint that has never had a video delivered, else the current one; a named sprint is used whatever its demo state. `sprint_status` reads a sprint's `demo_status` without requesting anything. It fails, like `attach_file`, when the only host ShipLean knows is a cluster service name; set `base_url`.
 
-The task, presenters, honesty and environment text come from the **Sprint demo video** prompt, which a project admin can customize in Ways of working ([prompts.md](prompts.md)). The 14 inserted parts (tools, models, ffmpeg, level, start, intro and return, for handover and session) cannot be customized: they depend on where the agent runs. A session ShipLean starts (not an agent's own `create_sprint_demo` call) gets the untagged text only.
+The task, presenters, honesty and environment text come from the **Sprint demo video** prompt and its files, which a project admin can customize in Ways of working ([prompts.md](prompts.md)). The 14 inserted parts (tools, models, ffmpeg, level, start, intro and return, for handover and session) cannot be customized: they depend on where the agent runs. A session ShipLean starts (not an agent's own `create_sprint_demo` call) gets the untagged text only.
 
 What the prompt holds, in order:
 
@@ -75,6 +75,20 @@ What the prompt holds, in order:
 
 Each Feature needs a `## Why` section in its description for the demo to say anything about why it was done: the text up to the next `## ` heading, with the measure taken from a line starting `**Measure`. A measure marked `(to confirm)` is narrated as to confirm. `planning_guide` asks for the section.
 
+### What is in which file
+
+The main text holds what every demo needs from the start: what to make, the presenters, honesty, retro themes, the environment and tools, the narration rules, the logo and tokens, the lists of the project's assets, the final checks, the return and the sprint's data. The how-to is in five files, which the text tells the agent to read at the step that needs them:
+
+| File | Holds | Read |
+|---|---|---|
+| `recording-clips.md` | recording the clip (step 8) | before recording |
+| `phone-frames.md` | recording and framing mobile changes | when there is a mobile change |
+| `slides-and-branding.md` | slides, and using the logo and tokens (steps 9 and 10) | before a screenshot or a slide |
+| `code-and-diagrams.md` | coloured code and small diagrams | when a slide has code or a diagram |
+| `audio-and-assembly.md` | the voice script and the ffmpeg commands (steps 7 and 11) | before the audio and the first segment |
+
+A `create_sprint_demo` prompt lists the files, and the agent opens each with `prompt_file` ([mcp.md](mcp.md#planning)). A session ShipLean starts holds the files' text inside its prompt until `SHIPLEAN_DEMO_PROMPT_FILE_TOOL` is `true` ([configuration.md](configuration.md)). A project that customizes the prompt can change the files or add its own ([prompts.md](prompts.md#files)).
+
 ### The upload
 
 The prompt ends with one `curl`:
@@ -98,7 +112,7 @@ curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@
 
 When ShipLean starts the agent, the session is marked as a demo: `agent_session.mode` is `demo` and the `created` webhook carries `"shipleanMode": "demo"`. The prompt is rendered in its **session channel**; `create_sprint_demo` still hands over the **handover channel**, unchanged. One template holds both (`Features/Demos/Prompt/sprint-demo-prompt.md`), and each place they differ is a placeholder filled from a `sprint-demo-<part>-handover.md` or `sprint-demo-<part>-session.md` file next to it.
 
-**The profile.** agent-relay runs a demo turn with Claude Code in `dontAsk` mode, its own settings and hooks off, no MCP servers, and only the tools Bash, Read, Write, Edit, Glob and Grep. Bash may run only `demo-python`, `ffmpeg`, `ffprobe`, `curl`, `mkdir` and `ls` (`DemoRunnerTools.Commands` pins the same list). Any `$` expansion, backquote or `~` path is refused. The turn runs in a fresh detached checkout of the base branch with an empty temporary home and no GitHub token, and both are removed afterwards. It has up to 200 turns and 2 hours. Nothing is committed, pushed or opened as a pull request.
+**The profile.** agent-relay runs a demo turn with Claude Code in `dontAsk` mode, its own settings and hooks off, and only the tools Bash, Read, Write, Edit, Glob and Grep. It has no MCP servers, unless the relay host sets `RELAY_DEMO_MCP_CONFIG`: the session then also gets ShipLean's `prompt_file`, and no other MCP tool. Bash may run only `demo-python`, `ffmpeg`, `ffprobe`, `curl`, `mkdir` and `ls` (`DemoRunnerTools.Commands` pins the same list). Any `$` expansion, backquote or `~` path is refused. The turn runs in a fresh detached checkout of the base branch with an empty temporary home and no GitHub token, and both are removed afterwards. It has up to 200 turns and 2 hours. Nothing is committed, pushed or opened as a pull request.
 
 **The tools** are installed once on the relay host with `deploy/demo-tools.sh` in the agent-relay repository: `demo-python` (Python with Pocket TTS, soundfile and Playwright with its Chromium, and `DEMO_TOOLS` pointing at the folder whose `hf` cache holds the Pocket TTS model and voices), `ffmpeg`, `ffprobe` and the Inter font. `deploy/demo-tools.sh --check` verifies them as the run user, and `--smoke` checks that Claude Code is allowed to run them. The session prompt installs nothing. It checks the three tools and ends the run with the exact failure if one is missing.
 
