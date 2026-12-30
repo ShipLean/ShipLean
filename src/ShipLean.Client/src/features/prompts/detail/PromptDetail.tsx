@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import type { PromptDto, PromptStatus, PromptsPageDto } from '@shiplean/core/api/prompts';
+import type {
+  PromptDto,
+  PromptFileChangeDto,
+  PromptStatus,
+  PromptsPageDto,
+} from '@shiplean/core/api/prompts';
 import { promptCustomizeOpened } from '@shiplean/core/api/usageApi';
 import { Chip, type ChipTone } from '../../../components/Chip';
 import { usePromptHistory, useUseVersion } from '../usePrompts';
@@ -30,12 +35,18 @@ const STATUS: Record<PromptStatus, { tone: ChipTone; testId: string; dot: string
   usingBuiltIn: { tone: 'muted', testId: ids.chipUsingBuiltIn, dot: null },
 };
 
-/** "+N −M" from the custom's patch against the built-in, or nothing when there is no patch. */
-function changeCount(patch: string | null): string | undefined {
-  if (patch === null) return undefined;
-  const lines = promptDiffHunks(patch).flatMap((hunk) => hunk.lines);
-  const added = lines.filter((line) => line.kind === 'add').length;
-  const removed = lines.filter((line) => line.kind === 'del').length;
+/** "+N −M" from the custom's text and files against the built-in, or nothing when there is neither. */
+function changeCount(patch: string | null, files: PromptFileChangeDto[]): string | undefined {
+  if (patch === null && files.length === 0) return undefined;
+  const lines = promptDiffHunks(patch ?? '').flatMap((hunk) => hunk.lines);
+  const added = files.reduce(
+    (sum, file) => sum + file.added,
+    lines.filter((line) => line.kind === 'add').length,
+  );
+  const removed = files.reduce(
+    (sum, file) => sum + file.removed,
+    lines.filter((line) => line.kind === 'del').length,
+  );
   return `+${added} \u2212${removed}`;
 }
 
@@ -82,14 +93,24 @@ export function PromptDetail({
 
   // A paused prompt's custom version is the newest one: Edit custom version starts from its text, not the built-in's.
   const editText = prompt.status === 'usingBuiltIn' && custom !== null ? custom.text : inUseText;
-  const open = (state: EditorState) => {
+  // The files that go with `editText`.
+  const editFiles =
+    custom !== null && (custom.inUse || prompt.status === 'usingBuiltIn')
+      ? custom.files
+      : prompt.builtInFiles;
+  const open = (state: Omit<EditorState, 'inUseRef' | 'builtInRef'>) => {
     if (editor !== null) return;
     void promptCustomizeOpened(projectId, prompt.key).catch(() => undefined);
-    openEditor(state);
+    openEditor({ ...state, inUseRef: prompt.inUseRef, builtInRef: prompt.builtInRef });
   };
   const applyAndEdit = () => {
     if (prompt.update !== null)
-      open({ initialText: prompt.update.mergedText, source: 'builtInUpdate' });
+      open({
+        initialText: prompt.update.mergedText,
+        initialFiles: prompt.update.mergedFiles,
+        updates: prompt.update.fileChanges,
+        source: 'builtInUpdate',
+      });
   };
 
   // The same query HistoryTab reads (Contract 13): the count comes from its cache, and opening History shows the
@@ -108,7 +129,7 @@ export function PromptDetail({
     {
       id: 'yourChanges',
       label: 'Your changes',
-      count: changeCount(prompt.yourChangesPatch),
+      count: changeCount(prompt.yourChangesPatch, prompt.yourFileChanges),
       testId: ids.tabYourChanges,
       show: custom !== null,
     },
@@ -171,7 +192,14 @@ export function PromptDetail({
             <PromptActions
               prompt={prompt}
               canEdit={page.canEdit}
-              onEdit={() => open({ initialText: editText, source: 'editor' })}
+              onEdit={() =>
+                open({
+                  initialText: editText,
+                  initialFiles: editFiles,
+                  updates: [],
+                  source: 'editor',
+                })
+              }
               onUseBuiltIn={() => setConfirmingUseBuiltIn(true)}
               onResume={(number) => {
                 setResumeError(null);
@@ -263,8 +291,7 @@ export function PromptDetail({
           projectId={projectId}
           prompt={prompt}
           rules={page.rules}
-          initialText={editor.initialText}
-          source={editor.source}
+          state={editor}
           onClose={closeEditor}
           onDirtyChange={onEditorDirtyChange}
         />

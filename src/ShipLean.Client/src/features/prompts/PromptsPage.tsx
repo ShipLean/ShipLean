@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { ProjectDto } from '@shiplean/core/api/projects';
-import { PROMPT_KEYS, type PromptKey, type PromptVersionSource } from '@shiplean/core/api/prompts';
+import {
+  PROMPT_KEYS,
+  type PromptFile,
+  type PromptFileUpdateDto,
+  type PromptKey,
+  type PromptVersionSource,
+} from '@shiplean/core/api/prompts';
 import { promptsOpened } from '@shiplean/core/api/usageApi';
 import { Dialog } from '../../components/Dialog';
 import { PromptDetail } from './detail/PromptDetail';
@@ -11,9 +17,17 @@ import { StageNav } from './nav/StageNav';
 import { promptsTestIds as ids } from './testIds';
 import { usePromptsPage } from './usePrompts';
 
-/** What the editor opens with: the text and where it came from (the version's `source`). */
+/**
+ * What the editor opens with: the text, its files and where they came from (the version's `source`). The refs are as
+ * they were at opening, so a refetch in the background never makes an old draft look new.
+ */
 export interface EditorState {
   initialText: string;
+  initialFiles: PromptFile[];
+  inUseRef: string;
+  builtInRef: string;
+  /** The files of a built-in update, for those that need the person. */
+  updates: PromptFileUpdateDto[];
   source: PromptVersionSource;
 }
 
