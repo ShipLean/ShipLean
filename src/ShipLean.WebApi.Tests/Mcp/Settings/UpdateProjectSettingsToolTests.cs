@@ -341,6 +341,19 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
     }
 
     [Test]
+    public async Task UpdateProjectSettings_WhenSprintsEnabledFalse_ShouldSaveIt()
+    {
+        var project = await ProjectAsync();
+
+        var applied = await PreviewAndApplyAsync(project, """{"general":{"sprints_enabled":false}}""");
+
+        Fields(applied).ShouldBe(["sprints_enabled"]);
+        (await SettingsAsync(project, "general")).GetProperty("sprints_enabled").GetBoolean().ShouldBeFalse();
+        var sprints = await Usage.WaitForAsync(e => e.Name == UsageEventNames.SprintsSettingChanged && e.ProjectId == project.Id, Wait);
+        (sprints.Surface, sprints.Source).ShouldBe((UsageSurface.Mcp, "tool:update_project_settings"));
+    }
+
+    [Test]
     public async Task UpdateProjectSettings_WhenDesignEnabledGiven_ShouldSaveIt()
     {
         var project = await ProjectAsync();

@@ -276,6 +276,7 @@ public static class UsageEventNames
     public const string RitualsSettingChanged = "rituals.setting_changed";
 
     // The unit a project estimates in was changed in its settings (property to: points or tokens).
+    public const string SprintsSettingChanged = "sprints.setting_changed";
     public const string EstimateUnitSettingChanged = "estimate_unit.setting_changed";
 
     // The tool create_ritual, preview and apply. An applied create also self-emits ritual.saved with surface mcp.

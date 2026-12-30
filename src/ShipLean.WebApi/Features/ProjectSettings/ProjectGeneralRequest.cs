@@ -75,6 +75,9 @@ public sealed record ProjectGeneralRequest(string? Key, string Name, string Desc
     // Null (or left out) keeps the saved Rituals switch. Turning it on needs a live agent connection.
     public bool? RitualsEnabled { get; init; }
 
+    // Null (or left out) keeps the saved sprints switch.
+    public bool? SprintsEnabled { get; init; }
+
     [JsonIgnore]
     public ProvidedAgentFields Provided => _provided;
 }

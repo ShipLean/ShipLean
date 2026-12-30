@@ -85,7 +85,7 @@ public static class UsageProps
     // Why an agent session ended, on agent_session.finished: one of AgentEndReasons.
     public const string EndReason = "end_reason";
 
-    // Whether the switch was turned on, on meetings.setting_changed: true (Meetings turned on) or false (turned off). On board.tags_displayed, what the Display tags checkbox became.
+    // Whether the switch was turned on, on meetings.setting_changed and sprints.setting_changed: true (Meetings or sprints turned on) or false (turned off). On board.tags_displayed, what the Display tags checkbox became.
     public const string Enabled = "enabled";
 
     // The estimate unit a project was switched to, on estimate_unit.setting_changed: points or tokens.

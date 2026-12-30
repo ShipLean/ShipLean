@@ -31,6 +31,8 @@ export interface ProjectSummaryDto {
   designReviewEnabled: boolean;
   /** Rituals is turned on for the project (C#: ProjectSummaryDto.RitualsEnabled). */
   ritualsEnabled: boolean;
+  /** The project plans in sprints (C#: ProjectSummaryDto.SprintsEnabled). */
+  sprintsEnabled: boolean;
   estimateUnit?: EstimateUnit;
 }
 
@@ -97,6 +99,8 @@ export interface ProjectGeneralSettings {
   designReviewEnabled: boolean;
   /** The project's Rituals switch. Turning it on needs a live agent connection. */
   ritualsEnabled: boolean;
+  /** The project's sprints switch. */
+  sprintsEnabled: boolean;
 }
 
 /** How the project names the sprints it makes by default; changing it renames nothing. */
@@ -137,6 +141,8 @@ export interface ProjectGeneralPut {
   designReviewEnabled?: boolean | null;
   /** Null (or left out) keeps the saved switch. */
   ritualsEnabled?: boolean | null;
+  /** Null (or left out) keeps the saved switch. */
+  sprintsEnabled?: boolean | null;
 }
 
 export interface MemberPut {

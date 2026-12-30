@@ -129,6 +129,11 @@ public sealed partial class ProjectSettingsService
             TrackRitualsSetting(projectId, general.RitualsEnabled ?? current.RitualsEnabled, surface);
         }
 
+        if (general.SprintsEnabled != current.SprintsEnabled)
+        {
+            TrackSprintsSetting(projectId, general.SprintsEnabled ?? current.SprintsEnabled, surface);
+        }
+
         if (ready.Change.Sprints.EstimateUnit is { } unit)
         {
             TrackEstimateUnitSetting(projectId, unit, surface);
@@ -160,6 +165,11 @@ public sealed partial class ProjectSettingsService
     private void TrackMeetingsSetting(Guid projectId, bool enabled, UsageSurface surface)
         => usage.Track(new UsageEvent(
             UsageEventNames.MeetingsSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
+            surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Enabled] = enabled }));
+
+    private void TrackSprintsSetting(Guid projectId, bool enabled, UsageSurface surface)
+        => usage.Track(new UsageEvent(
+            UsageEventNames.SprintsSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
             surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Enabled] = enabled }));
 
     // The added states under temporary names (their ids), then every other change, which gives them their real names.
@@ -276,7 +286,7 @@ public sealed partial class ProjectSettingsService
         }
 
         return new ProjectGeneralPut(
-            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled);
+            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.SprintsEnabled);
     }
 
     // Design review needs Design on: turning it on while Design is off is refused. A review switch left on when Design is turned off stays saved but inert.
@@ -332,6 +342,7 @@ public sealed partial class ProjectSettingsService
             DesignEnabled = general.DesignEnabled ?? current.DesignEnabled,
             DesignReviewEnabled = general.DesignReviewEnabled ?? current.DesignReviewEnabled,
             RitualsEnabled = general.RitualsEnabled ?? current.RitualsEnabled,
+            SprintsEnabled = general.SprintsEnabled ?? current.SprintsEnabled,
         };
 
     // A connection can be picked only while it is not archived; keeping the one already chosen is always allowed.
@@ -543,13 +554,13 @@ public sealed partial class ProjectSettingsService
             UPDATE project SET name = @name, description = @description, working_days = @days::smallint[],
                                velocity_window = @window, velocity_override = @override, sprint_naming = @naming, estimate_unit = COALESCE(@unit, estimate_unit), updated_at = @now,
                                agent_connection_id = @agentConnectionId, repo_url = @repoUrl, repo_base_branch = @repoBaseBranch, holiday_country = @holidayCountry::char(2),
-                               bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled, design_review_enabled = @designReviewEnabled, rituals_enabled = @ritualsEnabled
+                               bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled, design_review_enabled = @designReviewEnabled, rituals_enabled = @ritualsEnabled, sprints_enabled = @sprintsEnabled
             WHERE id = @projectId
             """,
             new { projectId, name = general.Name, description = general.Description, days = general.WorkingDays.ToArray(), window = forecast.VelocityWindow, @override = forecast.VelocityOverride,
                 naming = forecast.SprintNaming == SprintNaming.YearQuarterNumber ? "yearQuarterNumber" : "number",
                 unit = forecast.EstimateUnit?.ToString().ToLowerInvariant(),
-                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, now = clock.GetUtcNow(),
+                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.SprintsEnabled, now = clock.GetUtcNow(),
                 weights = JsonSerializer.Serialize(general.BugSeverityWeights!.ToDictionary(w => w.Key.ToString(CultureInfo.InvariantCulture), w => w.Value)) },
             transaction, cancellationToken: cancellationToken));
         if (updated == 0)
