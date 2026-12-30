@@ -1,9 +1,12 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import page from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompts-page.json';
+import filledPage from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompts-page-files.json';
 import history from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-history.json';
 import assembled from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-assembled.json';
 import saved from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-saved.json';
 import {
+  PROMPT_FILE_CHANGES,
+  PROMPT_FILE_NEEDS_YOU,
   PROMPT_KEYS,
   PROMPT_LAYER_KINDS,
   PROMPT_STAGES,
@@ -71,6 +74,19 @@ test('prompts_ShouldRoundTripEachFixture', () => {
   for (const version of history.versions) expect(PROMPT_VERSION_SOURCES).toContain(version.source);
   for (const layer of typedAssembled.layers) expect(PROMPT_LAYER_KINDS).toContain(layer.kind);
   expect(saved.key).toBe('brief');
+});
+
+// The file shapes and their enum values, which the empty lists of prompts-page.json leave out.
+test('prompts_ShouldRoundTripTheFilledFileFixture', () => {
+  const [prompt] = typed<PromptsPageDto>()(filledPage).stages.flatMap((stage) => stage.prompts);
+
+  expect(prompt!.yourFileChanges.map((change) => change.change).sort()).toEqual([
+    ...PROMPT_FILE_CHANGES,
+  ]);
+  expect(prompt!.update?.fileChanges.map((change) => change.needsYou)).toEqual([
+    null,
+    ...PROMPT_FILE_NEEDS_YOU,
+  ]);
 });
 
 // D19: the server sends the day alone; each surface writes its own copy around it.

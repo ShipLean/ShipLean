@@ -1,0 +1,185 @@
+{
+  "stages": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "when": "A Feature or Epic is broken down into stories and tasks.",
+      "prompts": [
+        {
+          "key": "guide",
+          "file": "guide.md",
+          "name": "Planning and breakdown",
+          "whenRuns": "Read before breaking a Feature or Epic down, whatever its size. It picks the mode (Direct, orchestrator or conductor), shapes waves and contracts, and walks the run through to the retro.",
+          "servedBy": "`planning_guide` (default part)",
+          "readBy": "The conductor, before any breakdown",
+          "note": null,
+          "placeholders": [],
+          "insertedParts": [],
+          "status": "builtInUpdated",
+          "builtInText": "# guide\n\nShort built-in text for guide.\nSecond line.\n",
+          "builtInHash": "2b162279cdf19a424e3513284b9c8b5ae9e3f0f8ebd4a686a4b8b69309f288d6",
+          "custom": {
+            "number": 1,
+            "text": "# guide\n\nShort built-in text for guide.\nOur own line.\n",
+            "inUse": true,
+            "by": "Maria Santos",
+            "atLabel": "12 Nov",
+            "note": "Add our own line",
+            "baseLabel": "10 Nov",
+            "baseText": "# guide\n\nShort built-in text for guide.\nSecond line.\n",
+            "files": [
+              {
+                "name": "recording-clips.md",
+                "text": "Record it twice.\n",
+                "bytes": 17,
+                "sizeLabel": "0 KB"
+              }
+            ],
+            "baseFiles": [
+              {
+                "name": "recording-clips.md",
+                "text": "Record it.\n",
+                "bytes": 11,
+                "sizeLabel": "0 KB"
+              }
+            ]
+          },
+          "yourChangesPatch": "@@ -3,7 +3,7 @@ line 2\n line 3\n line 4\n line 5\n-line 6\n+line six, reworded\n line 7\n line 8\n line 9\n",
+          "update": {
+            "changedLabel": "20 Nov",
+            "baseLabel": "10 Nov",
+            "patch": "@@ -1,6 +1,6 @@\n line 1\n line 2\n-line 3\n+line three, reworded\n line 4\n line 5\n line 6\n@@ -24,7 +24,7 @@ line 23\n line 24\n line 25\n line 26\n-line 27\n+line twenty-seven, reworded\n line 28\n line 29\n line 30\n",
+            "appliesCleanly": false,
+            "mergedText": "# guide\n\nShort built-in text for guide, now updated.\nOur own line.\n",
+            "fileChanges": [
+              {
+                "name": "results.md",
+                "change": "added",
+                "patch": "@@ -0,0 +1 @@\n+Comes with ShipLean.\n",
+                "added": 1,
+                "removed": 0,
+                "needsYou": null
+              },
+              {
+                "name": "recording-clips.md",
+                "change": "changed",
+                "patch": "@@ -1 +1 @@\n-Record it.\n+Record it twice.\n",
+                "added": 1,
+                "removed": 1,
+                "needsYou": "bothChanged"
+              },
+              {
+                "name": "phone-frames.md",
+                "change": "changed",
+                "patch": "@@ -1 +1 @@\n-Record it.\n+Record it twice.\n",
+                "added": 1,
+                "removed": 1,
+                "needsYou": "youRemoved"
+              },
+              {
+                "name": "stage.py",
+                "change": "removed",
+                "patch": "@@ -1 +0,0 @@\n-print(1)\n",
+                "added": 0,
+                "removed": 1,
+                "needsYou": "builtInRemoved"
+              }
+            ],
+            "mergedFiles": [
+              {
+                "name": "recording-clips.md",
+                "text": "Record it twice.\n",
+                "bytes": 17,
+                "sizeLabel": "0 KB"
+              },
+              {
+                "name": "results.md",
+                "text": "Comes with ShipLean.\n",
+                "bytes": 21,
+                "sizeLabel": "0 KB"
+              }
+            ],
+            "textAppliesCleanly": true,
+            "mergedProblem": "A prompt has at most 20 files."
+          },
+          "sectionErrors": 1,
+          "builtInFiles": [
+            {
+              "name": "results.md",
+              "text": "Comes with ShipLean.\n",
+              "bytes": 21,
+              "sizeLabel": "0 KB"
+            }
+          ],
+          "yourFileChanges": [
+            {
+              "name": "recording-clips.md",
+              "change": "changed",
+              "patch": "@@ -1 +1 @@\n-Record it.\n+Record it twice.\n",
+              "added": 1,
+              "removed": 1
+            },
+            {
+              "name": "results.md",
+              "change": "added",
+              "patch": "@@ -0,0 +1 @@\n+Comes with ShipLean.\n",
+              "added": 1,
+              "removed": 0
+            },
+            {
+              "name": "stage.py",
+              "change": "removed",
+              "patch": "@@ -1 +0,0 @@\n-print(1)\n",
+              "added": 0,
+              "removed": 1
+            }
+          ],
+          "inUseRef": "v1",
+          "builtInRef": "built-in@2b162279"
+        }
+      ]
+    }
+  ],
+  "customCount": 1,
+  "canEdit": true,
+  "adminNames": [
+    "Joel Dickson",
+    "Maria Santos"
+  ],
+  "agents": [
+    {
+      "id": "claude-code",
+      "label": "Claude Code"
+    },
+    {
+      "id": "codex-cli",
+      "label": "Codex CLI"
+    },
+    {
+      "id": "cursor",
+      "label": "Cursor"
+    },
+    {
+      "id": "other",
+      "label": "Another agent"
+    }
+  ],
+  "builtInOnly": [
+    {
+      "name": "Sprint demo inserted parts (14 files: tools, models, ffmpeg, level, start, intro and return, each for handover and session)",
+      "why": "They depend on where the agent runs, so they stay built-in."
+    },
+    {
+      "name": "Server instructions",
+      "why": "Sent when the agent connects, before it picks a project. Same for every project, so not editable here."
+    }
+  ],
+  "rules": {
+    "maxNoteLength": 200,
+    "noteRequired": false,
+    "maxTextBytes": 65536,
+    "maxFiles": 20,
+    "maxFileBytes": 65536,
+    "maxFileNameLength": 80
+  }
+}
