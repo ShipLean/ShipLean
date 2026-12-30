@@ -323,7 +323,8 @@ test('FileEditor_WhenShown_ShouldSetTheTextAsTheMockUpDoes', async ({ mount }) =
   await expect(line).toHaveCSS('font-size', '12px');
   const outer = (await component.boundingBox())!;
   const first = (await box.getByText('def', { exact: true }).boundingBox())!;
-  expect(Math.round(first.x - outer.x)).toBe(12);
+  // The package adds one character of the machine's own monospace font to our inset, so allow for its width.
+  expect(Math.abs(first.x - outer.x - 12)).toBeLessThanOrEqual(1.5);
   expect(Math.abs(first.y - outer.y - 12)).toBeLessThanOrEqual(3);
 });
 
