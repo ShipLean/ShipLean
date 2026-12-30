@@ -52,10 +52,11 @@ public class PromptSnapshotTests : ApiFixture
         await using var connection = await OpenDatabaseAsync();
 
         var stored = await connection.QuerySingleAsync<string>("SELECT files::text FROM prompt_built_in WHERE prompt = 'retro'");
-        var others = await connection.QuerySingleAsync<int>("SELECT count(*)::int FROM prompt_built_in WHERE files = '[]'");
+        var withFiles = await connection.QueryAsync<string>("SELECT prompt FROM prompt_built_in WHERE files <> '[]' ORDER BY prompt");
 
         PromptFileRules.FromJson(stored).ShouldBe([new PromptFile("shipped.md", "One.\nTwo.")]);
-        others.ShouldBe(12);
+        // The demo prompt ships with files of its own; no other built-in does.
+        withFiles.ShouldBe(["retro", "sprintDemo"]);
     }
 
     [Test]
