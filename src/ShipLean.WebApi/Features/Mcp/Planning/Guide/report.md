@@ -26,6 +26,7 @@ Before you hand in the report, call `log_retrospective` on your task's story wit
 Rules:
 
 - Status done means every acceptance test in your definition of done passes. A task whose own definition of done appears in its left-undone list is not done.
+- A check that could not run has not passed. Report partial and name it.
 - Status blocked unassigns the task and returns it to the team with your reason, so say precisely what blocks you and what you tried.
 - Status partial leaves the task with you; list exactly what is left so a fresh agent can continue.
 - Report what happened, not what you hoped. A red test you did not mention is a defect in the report.

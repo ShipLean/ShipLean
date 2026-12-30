@@ -37,6 +37,7 @@ If the common brief says the costly CI variant applies, never pull from or push 
 - Measure your context, as `context_used_k` under Report says.
 - Diff the configuration files (compiler, linter, test runner, CI, project files) against the shared branch and list every change in the report.
 - Every red test is yours or traced to a named owner.
+- Every check in your brief ran, or is listed as not run with the reason. If a check fails on a file you didn't change, don't edit that file to make it pass: compare your tool versions with CI's and report the difference.
 
 When you stop work on a Task or Bug, send the commits you made for it: report_task's commits for a task of a plan, add_commits for anything else. Each commit is its repository, as `git remote get-url origin` prints it, and its full sha (`git log --format=%H origin/main..HEAD`, only your own commits on a shared branch), plus its `committed_at`: the commit's author date, from `git log -1 --format=%aI <sha>` (ISO 8601 with an offset). Commits go on Tasks and Bugs only, never a Story or Feature. When one comes back with open_code_comments, fix each one and answer it in answered_comments.
 

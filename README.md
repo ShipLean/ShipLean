@@ -72,7 +72,7 @@ pnpm --dir src/ShipLean.Client test                                            #
 pnpm --dir src/ShipLean.Mobile test                                            # phone app
 ```
 
-[AGENTS.md](AGENTS.md) has the project layout and the coding rules, for people as well as coding agents. The [docs](docs/README.md) folder explains how each feature works, and [design](design/README.md) holds the design system and the mock-ups.
+[AGENTS.md](AGENTS.md) has the project layout and the coding rules, for people as well as coding agents. The [docs](docs/README.md) folder explains how each feature works, and [design](design/README.md) holds the design system and the older reference screens.
 
 ### Tests that need extra setup
 

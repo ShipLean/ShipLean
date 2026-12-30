@@ -47,7 +47,8 @@ public class GuideContentTests
         paragraph.ShouldContain("`read_attachment`");
         paragraph.ShouldContain("`Mock-up:`");
         paragraph.ShouldContain("Feature");
-        paragraph.ShouldContain("`design/`");
+        paragraph.ShouldContain("Mock-ups live on the Feature, not in git.");
+        paragraph.ShouldNotContain("design/");
         paragraph.ShouldContain("`Mock-up: none (no visual change)`");
         paragraph.ShouldNotContain("merges before");
     }
@@ -421,7 +422,7 @@ public class GuideContentTests
     [Test]
     public void GuideAndWork_ShouldPointToTheActionItemFormat()
     {
-        var decide = Section(Guide.ReplaceLineEndings("\n"), "**Decide what to do.**", "\n6. ");
+        var decide = Section(Guide.ReplaceLineEndings("\n"), "**Decide what to do.**", "\n7. ");
         var retrospectives = Section(Work.ReplaceLineEndings("\n"), "## Retrospectives", "## The Feature body");
 
         foreach (var text in new[] { decide, retrospectives })
