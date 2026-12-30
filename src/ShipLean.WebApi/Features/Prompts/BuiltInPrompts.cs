@@ -13,6 +13,10 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
 
     private static readonly IReadOnlyList<string> None = [];
 
+    // The demo prompt's files, in the order an agent gets to them.
+    private static readonly IReadOnlyList<string> SprintDemoFileNames =
+        ["recording-clips.md", "phone-frames.md", "slides-and-branding.md", "code-and-diagrams.md", "audio-and-assembly.md"];
+
     private static readonly IReadOnlyList<PromptStageFacts> StageList =
     [
         new(PromptStage.Intake, "Intake", "A GitHub issue arrives on a connected repository."),
@@ -78,6 +82,7 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
 
     private static readonly ConcurrentDictionary<PromptKey, string> Texts = new();
     private static readonly ConcurrentDictionary<PromptKey, string> Hashes = new();
+    private static readonly Lazy<IReadOnlyList<PromptFile>> SprintDemoFiles = new(ReadSprintDemoFiles);
 
     public IReadOnlyList<PromptStageFacts> Stages => StageList;
 
@@ -91,7 +96,7 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
 
     public string Text(PromptKey key) => Texts.GetOrAdd(key, Load);
 
-    public IReadOnlyList<PromptFile> Files(PromptKey key) => [];
+    public IReadOnlyList<PromptFile> Files(PromptKey key) => key == PromptKey.SprintDemo ? SprintDemoFiles.Value : [];
 
     public string Hash(PromptKey key) => Hashes.GetOrAdd(key, k => PromptHash.Of(Text(k), Files(k)));
 
@@ -118,10 +123,15 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Unknown prompt."),
     };
 
-    private static string ReadSprintDemo()
+    private static string ReadSprintDemo() => ReadEmbedded(SprintDemoResource);
+
+    private static IReadOnlyList<PromptFile> ReadSprintDemoFiles()
+        => [.. SprintDemoFileNames.Select(name => new PromptFile(name, ReadEmbedded("sprint-demo/" + name).ReplaceLineEndings("\n")))];
+
+    private static string ReadEmbedded(string resource)
     {
-        using var stream = ApplicationMarker.Assembly.GetManifestResourceStream(SprintDemoResource)
-            ?? throw new InvalidOperationException($"The embedded template {SprintDemoResource} is missing.");
+        using var stream = ApplicationMarker.Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"The embedded template {resource} is missing.");
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
     }
