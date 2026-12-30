@@ -73,6 +73,8 @@ What the prompt holds, in order:
 - **The project's assets.** Its voices, files and music, where their notes allow it (see [A project's assets](#a-projects-assets)).
 - **The upload command** and what to do with it.
 
+Each Feature needs a `## Why` section in its description for the demo to say anything about why it was done: the text up to the next `## ` heading, with the measure taken from a line starting `**Measure`. A measure marked `(to confirm)` is narrated as to confirm. `planning_guide` asks for the section.
+
 ### What is in which file
 
 The main text holds what every demo needs from the start: what to make, the presenters, honesty, retro themes, the environment and tools, the narration rules, the logo and tokens, the lists of the project's assets, the final checks, the return and the sprint's data. The how-to is in five files, which the text tells the agent to read at the step that needs them:
@@ -86,8 +88,6 @@ The main text holds what every demo needs from the start: what to make, the pres
 | `audio-and-assembly.md` | the voice script and the ffmpeg commands (steps 7 and 11) | before the audio and the first segment |
 
 A `create_sprint_demo` prompt lists the files, and the agent opens each with `prompt_file` ([mcp.md](mcp.md#planning)). A session ShipLean starts holds the files' text inside its prompt until `SHIPLEAN_DEMO_PROMPT_FILE_TOOL` is `true` ([configuration.md](configuration.md)). A project that customizes the prompt can change the files or add its own ([prompts.md](prompts.md#files)).
-
-Each Feature needs a `## Why` section in its description for the demo to say anything about why it was done: the text up to the next `## ` heading, with the measure taken from a line starting `**Measure`. A measure marked `(to confirm)` is narrated as to confirm. `planning_guide` asks for the section.
 
 ### The upload
 

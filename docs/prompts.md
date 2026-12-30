@@ -173,13 +173,13 @@ The Proposal instructions box under Integrations moved here. Existing text was m
 1. Server instructions.
 2. The prompt in use, untagged text.
 3. The agent's own sections. There is no such layer for `other`.
-4. Files, when the prompt has any: the `## Files` list.
+4. Files, when the prompt has any: the `## Files` list. For Issue proposal and Design guide, whose agents have no tools, the files' text.
 5. Ways of working (SHIP-568). Planned, not built. Shown only for Work, Planning and breakdown, Task brief and Lead brief.
 6. Client notes (SHIP-246). Planned, not built.
 
 ## Runs
 
-Each time ShipLean serves a prompt, it writes a `prompt_serving` row: project, prompt, version (null for the built-in), the built-in hash, agent, the client name and which signal gave it, the item key, the person and the time. Each `prompt_file` call that names a project writes one too, with the file's name. Inspection shows, on a run's header, the prompts served to the run's items to the same agent as the run, from 5 minutes before the run started to its end (newest 20). It is not a link from one session to one serving, so two runs of the same item by the same agent at the same time share a list. Opened files are listed too, such as `sprint-demo.md built-in › stage.py`: one line a file, the newest 40. Files put inside a prompt are not opened, so they have no line.
+Each time ShipLean serves a prompt, it writes a `prompt_serving` row: project, prompt, version (null for the built-in), the built-in hash, agent, the client name and which signal gave it, the item key, the person and the time. Each `prompt_file` call that names a project writes one too, with the file's name. Inspection shows, on a run's header, the prompts served to the run's items to the same agent as the run, from 5 minutes before the run started to its end (newest 20). It is not a link from one session to one serving, so two runs of the same item by the same agent at the same time share a list. Opened files are listed too, such as `sprint-demo-prompt.md custom v4 › stage.py`: one line a file, the newest 40. Files put inside a prompt are not opened, so they have no line.
 
 ## For developers
 
