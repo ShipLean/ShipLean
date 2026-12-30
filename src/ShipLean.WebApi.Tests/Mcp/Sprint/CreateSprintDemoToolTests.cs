@@ -90,7 +90,10 @@ public class CreateSprintDemoToolTests : McpFixture
         reply.IsToolError().ShouldBeFalse(reply.Body);
         var url = UploadUrlOf(reply);
         url.ShouldContain("/api/uploads/demo?token=");
-        reply.Texts()[1].ShouldBe($"Upload to {url}");
+        // The stub renders only the link; the built-in's file list follows it.
+        var instructions = reply.Texts()[1].Split("\n\n## Files\n\n");
+        instructions.Length.ShouldBe(2);
+        instructions[0].ShouldBe($"Upload to {url}");
         var item = (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldNotBeNull();
         var result = reply.Structured();
         result.GetProperty("project").GetString().ShouldBe(project.Key);

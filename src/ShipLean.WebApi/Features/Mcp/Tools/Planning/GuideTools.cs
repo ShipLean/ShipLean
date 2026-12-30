@@ -43,13 +43,15 @@ internal sealed class GuideTools(ProjectResolver projects, IProjectAccess access
             // Deliberate second read: RequireEnabledAsync throws the one design_review_disabled error the rest of the app uses.
             await designReview.RequireEnabledAsync(served!.Id, cancellationToken);
         }
-        var text = served is null
-            ? builtIns.Text(KeyOf(wanted))
-            : (await prompts.ResolveAsync(new PromptRequest(served.Id, KeyOf(wanted)), cancellationToken)).Text;
+        var key = KeyOf(wanted);
+        // In no project the text is the whole built-in, and the resolver is asked only for the list of its files, when it has any.
+        var prompt = served is null && builtIns.Files(key).Count == 0 ? null : await prompts.ResolveAsync(new PromptRequest(served?.Id, key), cancellationToken);
+        var text = served is null || prompt is null ? builtIns.Text(key) : prompt.Text;
         if (!designOn && wanted == PlanGuidePart.Work)
         {
             text = WithoutDesignRow(text);
         }
+        text = prompt?.WithFiles(text) ?? text;
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
 
         var newest = resolved is null ? [] : await lessons.NewestAsync(resolved.Id, cancellationToken);

@@ -1482,6 +1482,7 @@ public class SprintDemoPromptTests
         text.ShouldContain("A note may name a presenter by name or by Pocket TTS voice: Ann or `anna`, Keith or `stuart_bell`, Becky or `cosette`, as in the table in step 2.");
         text.ShouldContain("Replace PRESENTER with that presenter's Pocket TTS voice from the table in step 2 (`anna`, `stuart_bell` or `cosette`), never the presenter's name, and VOICE_FILE with the file name in that voice's own command above.");
         text.ShouldContain("| Keith | `stuart_bell` |");
+        text.ShouldContain("After the `voices = …` line of the narration script, add one `try` block for each voice you use:");
         text.ShouldContain("- **Narrator voice** (voice). For stuart_bell.\n```bash\ncurl --fail -sS -o asset-1.safetensors '" + AssetsBase + "/api/downloads/demo-asset?token=" + TokenOf(1) + "'\n```");
         text.ShouldContain("voices[\"PRESENTER\"] = m.get_state_for_audio_prompt(\"VOICE_FILE\")");
         text.ShouldContain("If a file does not download or does not load, keep the built-in voice and say so in your closing comment.");
@@ -1603,6 +1604,7 @@ public class SprintDemoPromptTests
     {
         var text = RenderWith(Linked(Music), channel);
 
+        text.ShouldContain("Join the segments into `voice.mp4` instead of `demo.mp4`, with the join command of step 11.");
         var ffmpeg = Block($"sprint-demo-ffmpeg-{channel.ToString().ToLowerInvariant()}.md");
         text.ShouldContain($"```bash\n{ffmpeg} -hide_banner -v error -y -i voice.mp4 -stream_loop -1 -i TRACK \\\n  -filter_complex \"[1:a]loudnorm=I=-36:TP=-6,");
         text.ShouldContain($"movflags +faststart demo.mp4\n{ffmpeg} -hide_banner -nostats -i voice.mp4 -map 0:a -af ebur128 -f null -\n{ffmpeg} -hide_banner -nostats -i demo.mp4 -map 0:a -af ebur128 -f null -\n```");

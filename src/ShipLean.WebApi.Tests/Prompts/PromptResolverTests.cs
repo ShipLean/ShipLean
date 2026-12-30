@@ -33,6 +33,42 @@ public class PromptResolverTests : ApiFixture
     }
 
     [Test]
+    public async Task Resolve_WhenThereAreNoFiles_ShouldEqualToday()
+    {
+        await new PromptVersionBuilder(SeedIds.Projects.Pay, PromptKey.Fix).WithText("No files here.\n\n").InUse().InsertAsync(ConnectionString);
+
+        var custom = await ResolveAsync(new PromptRequest(SeedIds.Projects.Pay, PromptKey.Fix, ItemKey: "PAY-1"));
+        var inlined = await ResolveAsync(new PromptRequest(SeedIds.Projects.Pay, PromptKey.Fix, InlineFiles: true));
+        var builtIn = await ResolveAsync(new PromptRequest(SeedIds.Projects.Pay, PromptKey.Guide));
+        var none = await ResolveAsync(new PromptRequest(null, PromptKey.Guide));
+
+        var guide = AgentSections.Filter(Host.Services.GetRequiredService<IBuiltInPrompts>().Text(PromptKey.Guide), PromptAgents.Other);
+        (custom.Text, custom.FilesBlock, custom.WithFiles(custom.Text)).ShouldBe(("No files here.\n\n", string.Empty, "No files here.\n\n"));
+        inlined.FilesBlock.ShouldBeEmpty();
+        (builtIn.Text, builtIn.FilesBlock).ShouldBe((guide, string.Empty));
+        (none.Text, none.FilesBlock).ShouldBe((guide, string.Empty));
+    }
+
+    [Test]
+    public async Task Resolve_WhenTheVersionInUseHasNoFilesButTheBuiltInDoes_ShouldHaveNone()
+    {
+        await new PromptVersionBuilder(SeedIds.Projects.Pay, PromptKey.SprintDemo).WithText("One text.").InUse().InsertAsync(ConnectionString);
+
+        var resolved = await ResolveAsync(new PromptRequest(SeedIds.Projects.Pay, PromptKey.SprintDemo));
+
+        resolved.FilesBlock.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Resolve_WhenNoProjectAndTheBuiltInHasFiles_ShouldListThemWithNoProject()
+    {
+        var resolved = await ResolveAsync(new PromptRequest(null, PromptKey.SprintDemo));
+
+        var version = PromptVersionRef.OfBuiltIn(resolved.BuiltInHash);
+        resolved.FilesBlock.ShouldContain($"MCP server: prompt `sprintDemo`, version `{version}` and the file's name.\n\n- `recording-clips.md` (");
+    }
+
+    [Test]
     public async Task Resolve_WhenNoProject_ShouldReturnTheBuiltInAndRecordNothing()
     {
         var before = _log.Servings.Count;

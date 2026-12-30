@@ -2,6 +2,7 @@ using System.Data.Common;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Demos.Assets;
+using ShipLean.Application.Features.Demos.Prompt;
 using ShipLean.Application.Storage;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Demos;
@@ -24,6 +25,7 @@ public sealed class DemoRunStarter(
     ISprintDemoData sprintData,
     ISprintDemoPrompt prompt,
     IPromptResolver prompts,
+    DemoPromptFileSettings fileSettings,
     IDemoBrandSource brandSource,
     DemoAssetPromptSource assetSource,
     ITransferTokens transfers,
@@ -74,7 +76,7 @@ public sealed class DemoRunStarter(
             {
                 // After the starter's guards, so a blocked start records no serving. The serving is on its own connection.
                 var template = await ResolveTemplateAsync(request, DemoPromptChannel.Session, token);
-                return (await DecideAsync(transaction, request, data, inspection, assets, token)).Finish(prompt, data, DemoPromptChannel.Session, template.Text).Instructions;
+                return (await DecideAsync(transaction, request, data, inspection, assets, token)).Finish(prompt, data, DemoPromptChannel.Session, template).Instructions;
             },
             cancellationToken, AgentSessionMode.Demo);
         if (outcome.SessionId is not null)
@@ -106,7 +108,7 @@ public sealed class DemoRunStarter(
         await transaction.CommitAsync(cancellationToken);
         // Nothing is stored with the handover's text, so it is resolved after the commit: a demo that rolls back leaves no serving behind.
         var template = await ResolveTemplateAsync(request, DemoPromptChannel.Handover, cancellationToken);
-        var decided = decision.Finish(prompt, data, DemoPromptChannel.Handover, template.Text);
+        var decided = decision.Finish(prompt, data, DemoPromptChannel.Handover, template);
         await events.PublishAsync(new SprintDemoChanged(request.ProjectId, request.SprintId));
         return decided;
     }
@@ -122,9 +124,13 @@ public sealed class DemoRunStarter(
                 "SELECT key FROM work_item WHERE id = @itemId", new { itemId = request.ItemId }, cancellationToken: cancellationToken)) ?? string.Empty;
         }
 
-        // A relay session has no OAuth client (D16), so it is addressed as another agent; a handover goes to the caller.
+        // A relay session has no OAuth client (D16), so it is addressed as another agent; a handover goes to the caller. A relay session can
+        // open a file only when the setting says its host gives it the tool; the agent taking a handover is connected, so it can.
+        var session = channel == DemoPromptChannel.Session;
         return await prompts.ResolveAsync(
-            new PromptRequest(request.ProjectId, PromptKey.SprintDemo, channel == DemoPromptChannel.Session ? PromptAgents.Other : null, itemKey, request.UserId), cancellationToken);
+            new PromptRequest(
+                request.ProjectId, PromptKey.SprintDemo, session ? PromptAgents.Other : null, itemKey, request.UserId, InlineFiles: session && !fileSettings.UseTool),
+            cancellationToken);
     }
 
     // Runs under the project lock as the create's last step: the new item is the project's highest-numbered BAU item.
@@ -186,7 +192,7 @@ public sealed class DemoRunStarter(
     // The writes' result: everything but the rendered instructions, which need the resolved prompt.
     private sealed record Decision(SprintDemoHandover Handover, DemoUploadTarget Target, DemoPromptAssets? Assets)
     {
-        public SprintDemoHandover Finish(ISprintDemoPrompt prompt, SprintDemoData data, DemoPromptChannel channel, string template)
-            => Handover with { Instructions = prompt.Render(data, Target, Handover.Brand, channel, template, Assets) };
+        public SprintDemoHandover Finish(ISprintDemoPrompt prompt, SprintDemoData data, DemoPromptChannel channel, ResolvedPrompt template)
+            => Handover with { Instructions = template.WithFiles(prompt.Render(data, Target, Handover.Brand, channel, template.Text, Assets)) };
     }
 }
