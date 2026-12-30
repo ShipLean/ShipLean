@@ -46,17 +46,22 @@ public sealed class DbPromptSavePreview(NpgsqlDataSource dataSource, IBuiltInPro
         var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in removeFiles ?? [])
         {
-            if (replaced.ContainsKey(name ?? string.Empty))
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw ApiException.Validation("remove_files has an empty name. Give the name of each file to remove.", "remove_files");
+            }
+
+            if (replaced.ContainsKey(name))
             {
                 throw ApiException.Validation($"{name} is in both files and remove_files.", "remove_files");
             }
 
-            if (!kept.Contains(name ?? string.Empty))
+            if (!kept.Contains(name))
             {
                 throw ApiException.Validation($"There is no file called {name} to remove.", "remove_files");
             }
 
-            removed.Add(name!);
+            removed.Add(name);
         }
 
         IReadOnlyList<PromptFile> merged =

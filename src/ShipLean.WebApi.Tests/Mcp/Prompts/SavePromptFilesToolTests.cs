@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Application.Features.Prompts.Writes;
@@ -250,6 +251,8 @@ public class SavePromptFilesToolTests : McpFixture
     [TestCase("""{"files":[{"name":"Notes.md","text":"x"}],"remove_files":["notes.md"]}""", "remove_files", "notes.md is in both files and remove_files.")]
     [TestCase("""{"remove_files":["gone.md"]}""", "remove_files", "There is no file called gone.md to remove.")]
     [TestCase("""{"files":[{"name":"notes.md","text":"Read me first.\n"}]}""", "text", "Nothing changed from the version in use.")]
+    [TestCase("""{"remove_files":[null]}""", "remove_files", "remove_files has an empty name. Give the name of each file to remove.")]
+    [TestCase("""{"remove_files":[" "]}""", "remove_files", "remove_files has an empty name. Give the name of each file to remove.")]
     [TestCase("{}", "text", "Nothing changed from the version in use.")]
     [TestCase("""{"files":[{"name":"a.md","text":"x"},{"name":"A.md","text":"y"}]}""", "files[1]", "There is already a file called A.md.")]
     [TestCase("""{"files":[{"name":"a.md"}]}""", "files[0]", "a.md can't be empty.")]
@@ -281,6 +284,75 @@ public class SavePromptFilesToolTests : McpFixture
         var warning = preview.GetProperty("warnings").EnumerateArray().Single(w => w.GetProperty("kind").GetString() == "placeholderInFile");
         warning.GetProperty("file").GetString().ShouldBe("logo.md");
         warning.GetProperty("placeholder").GetString().ShouldBe("{{logo_block}}");
+    }
+
+    [Test]
+    public async Task SavePrompt_WhenAFileHasBackticks_ShouldFenceThePreviewWithMore()
+    {
+        var basedOn = await AdminSavesAsync([Notes]);
+        var args = Args(basedOn);
+        args["files"] = new[] { File("fences.md", "`````\ninside\n`````\n") };
+
+        var reply = await CallAsync(args);
+
+        var shown = string.Join("\n", reply.Texts());
+        Regex.Match(shown, "(`+)diff\n").Groups[1].Value.Length.ShouldBe(6);
+        shown.ShouldContain("+`````\n``````");
+    }
+
+    [Test]
+    public async Task SavePrompt_WhenOnlyTheCapitalsOfANameChange_ShouldSaveTheNewName()
+    {
+        var basedOn = await AdminSavesAsync([Notes, Stage]);
+        var args = Args(basedOn);
+        args["files"] = new[] { File("Notes.md", Notes.Text) };
+
+        var preview = await OkAsync(args);
+        args["plan"] = preview.GetProperty("plan").GetString()!;
+        await OkAsync(args);
+
+        var change = preview.GetProperty("file_changes").EnumerateArray().Single();
+        (change.GetProperty("change").GetString(), change.GetProperty("patch").GetString()).ShouldBe(("changed", string.Empty));
+        (await NewestAsync()).Files.ShouldBe([Notes with { Name = "Notes.md" }, Stage]);
+    }
+
+    [Test]
+    public async Task SavePrompt_WhenFilesIsEmpty_ShouldKeepThem()
+    {
+        var basedOn = await AdminSavesAsync([Notes, Stage]);
+        var args = Args(basedOn);
+        args["text"] = $"Empty list {Guid.NewGuid():N}\n";
+        args["files"] = Array.Empty<object>();
+
+        await OkAsync(await PlannedAsync(args));
+
+        (await NewestAsync()).Files.ShouldBe([Notes, Stage]);
+    }
+
+    [Test]
+    public async Task SavePrompt_WhenTheMergedFilesAreOverTwenty_ShouldRefuse()
+    {
+        var basedOn = await AdminSavesAsync([Notes, Stage]);
+        var args = Args(basedOn);
+        args["files"] = Enumerable.Range(1, 19).Select(n => File($"more-{n}.md", "More.\n")).ToArray();
+
+        var reply = await CallAsync(args);
+
+        ErrorField(reply).ShouldBe("files");
+        ErrorMessage(reply).ShouldBe("A prompt has at most 20 files.");
+    }
+
+    [Test]
+    public async Task SavePrompt_WhenAFileIsOver64Kb_ShouldRefuse()
+    {
+        var basedOn = await AdminSavesAsync([Notes]);
+        var args = Args(basedOn);
+        args["files"] = new[] { File("big.md", new string('a', 65_537)) };
+
+        var reply = await CallAsync(args);
+
+        ErrorField(reply).ShouldBe("files[0]");
+        ErrorMessage(reply).ShouldBe("big.md is at most 64 KB.");
     }
 
     // The built-ins of the running release, swapped by a test to stand in for a deploy.

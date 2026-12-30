@@ -4,6 +4,7 @@ using ShipLean.Contracts.Prompts;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Prompts;
+using ShipLean.WebApi.Features.Prompts;
 using ShipLean.WebApi.Tests.Mcp.Transport;
 
 namespace ShipLean.WebApi.Tests.Mcp.Prompts;
@@ -196,8 +197,24 @@ public class PromptsToolTests : McpFixture
         inUse.GetProperty("text").GetString().ShouldBe(raw);
         inUse.GetProperty("opened_file").GetString().ShouldBe("notes.md");
         asked.GetProperty("text").GetString().ShouldBe("Newer.");
+        listed.GetProperty("text_of").GetString().ShouldBe("v1");
+        inUse.GetProperty("text_of").GetString().ShouldBe("notes.md of v1");
+        asked.GetProperty("text_of").GetString().ShouldBe("notes.md of v2");
         ErrorCode(missing).ShouldBe("not_found");
         missing.GetProperty("error").GetProperty("message").GetString().ShouldNotBeNull().ShouldContain("Its files: notes.md.");
+    }
+
+    [Test]
+    public async Task Prompts_WhenTheBuiltInHasFiles_ShouldListThemAllAndOpenOne()
+    {
+        var names = new BuiltInPrompts().Files(PromptKey.SprintDemo).Select(file => file.Name).ToList();
+
+        var listed = await ReadAsync("""{"project":"SHIP","prompt":"sprintDemo"}""");
+        var opened = await ReadAsync($$"""{"project":"SHIP","prompt":"sprintDemo","file":"{{names[^1]}}"}""");
+
+        names.Count.ShouldBeGreaterThan(1);
+        listed.GetProperty("files").EnumerateArray().Select(file => file.GetProperty("name").GetString()).ShouldBe(names);
+        opened.GetProperty("text_of").GetString().ShouldBe($"{names[^1]} of built-in");
     }
 
     [Test]

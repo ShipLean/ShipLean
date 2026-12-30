@@ -7,7 +7,8 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Prompts;
 internal sealed record PromptFileLine([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("bytes")] int Bytes);
 
 // prompts with `prompt`: one prompt, the text of one version (TextOf: "v3" or "built-in"), the names of its files and the prompt's
-// versions, newest first. With `file`, OpenedFile names it and Text is that file's text.
+// versions, newest first. With `file`, OpenedFile names it, Text is that file's text and TextOf says so
+// ("notes.md of v1").
 internal sealed record PromptDetailResult(
     string? Project,
     string OpenUrl,

@@ -63,12 +63,15 @@ internal sealed class PromptsTools(ProjectResolver projects, IProjectAccess acce
                     $"{wire} {textOf} has no file called {file}. {(files.Count == 0 ? "It has no files." : $"Its files: {string.Join(", ", files.Select(f => f.Name))}.")}", "file");
             text = opened.Text;
         }
+
+        // An agent that reads only the JSON must not take a file's text for the prompt's.
+        var shown = opened is null ? textOf : $"{opened.Name} of {textOf}";
         var detail = new PromptDetailResult(
             resolved.Key, McpOpenUrls.Prompts(baseUrl, resolved.Key, wire), wire, dto.Name, dto.File, dto.WhenRuns, dto.ServedBy, dto.ReadBy,
-            PromptArgs.Wire(dto.Status), inUse?.Number, dto.Placeholders, dto.InsertedParts, textOf, text,
+            PromptArgs.Wire(dto.Status), inUse?.Number, dto.Placeholders, dto.InsertedParts, shown, text,
             history.Versions.Select(v => new PromptVersionLine(v.Number, v.Note, v.By, v.Agent, v.AtLabel, PromptKeys.ToWire(v.Source), v.InUse)).ToList(),
             role >= ProjectRole.Admin, [.. files.Select(f => new PromptFileLine(f.Name, f.Bytes))], opened?.Name);
-        var what = opened is null ? $"the text of {textOf}" : $"{opened.Name} of {textOf}";
+        var what = opened is null ? $"the text of {textOf}" : shown;
         var listed = opened is null && files.Count > 0 ? $" Its files, to read with `file`: {string.Join(", ", files.Select(f => f.Name))}." : string.Empty;
         return PlanningReply.Of(detail, $"{wire}: {what} is in the Markdown below.{listed}", text);
     }
