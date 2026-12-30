@@ -5,6 +5,7 @@ using ShipLean.Contracts.Prompts;
 using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.TestSupport.Prompts;
 using ShipLean.TestSupport.Usage;
 using ShipLean.WebApi.Tests.Mcp.Transport;
 
@@ -317,13 +318,30 @@ public class SavePromptToolTests : McpFixture
         (await VersionsAsync("work")).ShouldBe(before);
     }
 
-    [Test]
-    public async Task SavePrompt_WhenBasedOnInvalid_ShouldBeValidationOnBasedOn()
+    [TestCase("latest")]
+    [TestCase("v")]
+    [TestCase("v0")]
+    [TestCase("v-1")]
+    [TestCase("vv3")]
+    [TestCase("v3.5")]
+    public async Task SavePrompt_WhenBasedOnInvalid_ShouldBeValidationOnBasedOn(string basedOn)
     {
-        var reply = await CallAsync(Args("guide", Unique("Text"), "A change.", "latest"));
+        var reply = await CallAsync(Args("guide", Unique("Text"), "A change.", basedOn));
 
         ErrorCode(reply).ShouldBe("validation");
         ErrorField(reply).ShouldBe("based_on");
+        ErrorMessage(reply).ShouldBe("based_on must be a version number such as 3, or built-in.");
+    }
+
+    [TestCase("v1", PromptKey.Retro, "retro")]
+    [TestCase("V1", PromptKey.Report, "report")]
+    public async Task SavePrompt_WhenBasedOnHasAV_ShouldPreview(string basedOn, PromptKey key, string prompt)
+    {
+        await new PromptVersionBuilder(SeedIds.Projects.Ship, key).WithNumber(1).WithText("In use.").InUse().InsertAsync(ConnectionString);
+
+        var result = await OkAsync(Args(prompt, Unique("Next"), "A change.", basedOn));
+
+        result.GetProperty("next_version").GetInt32().ShouldBe(2);
     }
 
     [Test]

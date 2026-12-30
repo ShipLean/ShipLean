@@ -160,12 +160,30 @@ public class PromptsToolTests : McpFixture
     [TestCase("0")]
     [TestCase("-1")]
     [TestCase("\"abc\"")]
+    [TestCase("\"v\"")]
+    [TestCase("\"v0\"")]
+    [TestCase("\"v-1\"")]
+    [TestCase("\"vv3\"")]
+    [TestCase("\"v3.5\"")]
     public async Task Prompts_WhenVersionInvalid_ShouldBeValidationOnVersion(string version)
     {
         var result = await ReadAsync($$"""{"project":"SHIP","prompt":"guide","version":{{version}}}""");
 
         ErrorCode(result).ShouldBe("validation");
         ErrorField(result).ShouldBe("version");
+        result.GetProperty("error").GetProperty("message").GetString().ShouldBe("version must be a version number such as 3, or built-in.");
+    }
+
+    [TestCase("v1")]
+    [TestCase("V1")]
+    public async Task Prompts_WhenVersionIsWrittenWithAV_ShouldReturnThatVersionsText(string version)
+    {
+        await VersionAsync(PromptKey.PlanReviewer, "Reviewer text.", inUse: true);
+
+        var result = await ReadAsync($$"""{"project":"SHIP","prompt":"planReviewer","version":"{{version}}"}""");
+
+        result.GetProperty("text_of").GetString().ShouldBe("v1");
+        result.GetProperty("text").GetString().ShouldBe("Reviewer text.");
     }
 
     [Test]
