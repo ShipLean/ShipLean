@@ -39,6 +39,11 @@ internal static class PromptTextRules
             throw ApiException.Validation("The prompt text can't be empty.", "text");
         }
 
+        if (normalised.Contains('\0', StringComparison.Ordinal))
+        {
+            throw ApiException.Validation("The prompt text can't contain a NUL character.", "text");
+        }
+
         if (Encoding.UTF8.GetByteCount(normalised) > MaxTextBytes)
         {
             throw ApiException.Validation("The prompt text is at most 64 KB.", "text");
@@ -95,8 +100,9 @@ internal static class PromptTextRules
 
         if (expected.Version != inUse)
         {
-            var what = inUse is { } number ? $"saved v{number}" : "switched to the built-in";
-            throw ApiException.Conflict($"Someone {what} since you opened this prompt. Copy what you need, then reload.");
+            // Saved or switched back to: "in use" is true of both.
+            var now = inUse is { } number ? $"v{number}" : "The built-in";
+            throw ApiException.Conflict($"{now} is now in use. Copy what you need, then reload.");
         }
 
         if (expected.BuiltIn is not null && expected.BuiltIn != builtInRef)

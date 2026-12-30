@@ -44,6 +44,7 @@ public sealed class ProjectPromptsController(
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status409Conflict)]
     public async Task<PromptSavedDto> SaveVersion(Guid id, string prompt, PromptSaveDto save, CancellationToken cancellationToken)
     {
         var started = time.GetTimestamp();
@@ -51,9 +52,10 @@ public sealed class ProjectPromptsController(
         var saved = await writes.SaveAsync(id, key, save, BaseOf(save), cancellationToken);
         var name = save.Source == PromptVersionSource.BuiltInUpdate ? UsageEventNames.PromptUpdateApplied : UsageEventNames.PromptSaved;
         var properties = new Dictionary<string, object> { [UsageProps.Prompt] = PromptKeys.ToWire(key) };
-        if (name == UsageEventNames.PromptSaved)
+        // The save is committed by now, so a missing property must not fail it.
+        if (name == UsageEventNames.PromptSaved && scope.Properties.TryGetValue(UsageProps.HasFiles, out var hasFiles))
         {
-            properties[UsageProps.HasFiles] = scope.Properties[UsageProps.HasFiles];
+            properties[UsageProps.HasFiles] = hasFiles;
         }
         SelfEmittedUsage.TrackOk(events, scope, time, started, name, currentUser.Id, "api:ProjectPrompts.SaveVersion", id, properties);
         return saved;

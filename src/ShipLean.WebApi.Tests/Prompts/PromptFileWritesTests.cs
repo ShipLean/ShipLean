@@ -182,8 +182,62 @@ public class PromptFileWritesTests : ApiFixture
         using var response = await SaveAsync(project, "guide", "Mine.", basedOn: shown);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await ErrorOfAsync(response)).Error.ShouldBe("Someone saved v1 since you opened this prompt. Copy what you need, then reload.");
+        (await ErrorOfAsync(response)).Error.ShouldBe("v1 is now in use. Copy what you need, then reload.");
         (await VersionsAsync(project)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Save_WhenSomeoneWentBackToAnEarlierVersion_ShouldSayItIsInUse()
+    {
+        var project = await ArrangeProjectAsync();
+        await SavedAsync(project, "guide", "One.");
+        await SavedAsync(project, "guide", "Two.");
+        using var use = await Api.PostJsonAsync($"api/projects/{project}/prompts/guide/versions/1/use", null);
+
+        using var response = await SaveAsync(project, "guide", "Mine.", basedOn: "v2");
+
+        (await ErrorOfAsync(response)).Error.ShouldBe("v1 is now in use. Copy what you need, then reload.");
+    }
+
+    [Test]
+    public async Task Update_WhenOnlyTheNewBuiltInHasFiles_ShouldBeRefusedWithoutThem()
+    {
+        var project = await ArrangeProjectAsync();
+        await SeedOldBaseAsync(project, PromptKey.Retro);
+        var builtIn = PromptVersionRef.OfBuiltIn(PromptHash.Of(new BuiltInPrompts().Text(PromptKey.Retro), [Shipped])).ToString();
+
+        using var response = await SaveAsync(project, "retro", "Merged.", source: "builtInUpdate", basedOn: "v1", builtIn: builtIn);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ErrorOfAsync(response)).Field.ShouldBe("files");
+        (await VersionsAsync(project)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Update_WhenBuiltInIsNotNamed_ShouldConflict()
+    {
+        var project = await ArrangeProjectAsync();
+        await SeedOldBaseAsync(project, PromptKey.Brief);
+
+        using var response = await SaveAsync(project, "brief", "Merged.", source: "builtInUpdate", basedOn: "v1");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ErrorOfAsync(response)).Error.ShouldBe("Reload the page, then apply the update again.");
+        (await VersionsAsync(project)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Update_WhenItSendsItsFiles_ShouldSaveThem()
+    {
+        var project = await ArrangeProjectAsync();
+        await SeedOldBaseAsync(project, PromptKey.Brief, Clips);
+
+        using var response = await SaveAsync(project, "brief", "Merged.", [Stage], "builtInUpdate", "v1", BriefRef);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var prompt = await PromptAsync(project, PromptKey.Brief);
+        prompt.InUseRef.ShouldBe("v2");
+        Of(prompt.Custom!.Files).ShouldBe([Stage]);
     }
 
     [Test]

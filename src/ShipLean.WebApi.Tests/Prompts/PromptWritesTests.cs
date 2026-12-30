@@ -114,6 +114,17 @@ public class PromptWritesTests : ApiFixture
     }
 
     [Test]
+    public async Task Save_WhenTextHasANul_ShouldBeValidationOnText()
+    {
+        var project = await ArrangeProjectAsync();
+
+        using var response = await SaveAsync(project, "guide", "a\0b");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ErrorOfAsync(response)).Field.ShouldBe("text");
+    }
+
+    [Test]
     public async Task Save_WhenExactly64KB_ShouldSave()
     {
         var project = await ArrangeProjectAsync();
