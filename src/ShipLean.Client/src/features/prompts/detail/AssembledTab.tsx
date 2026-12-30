@@ -17,6 +17,7 @@ export function AssembledTab(props: {
   const agent = chosen ?? agents[0]?.id ?? '';
   const assembled = usePromptAssembled(projectId, prompt.key, agent, agent !== '');
   const agentLabel = agents.find((a) => a.id === agent)?.label;
+  const hasFiles = assembled.data?.layers.some((layer) => layer.kind === 'files') === true;
   const version = prompt.custom?.inUse === true ? `custom v${prompt.custom.number}` : 'built-in';
 
   return (
@@ -30,7 +31,7 @@ export function AssembledTab(props: {
         className="m-0 text-[length:var(--text-sm)] text-ink-muted"
       >
         What an agent receives for this step, top to bottom. Your custom version replaces only the
-        highlighted layer.
+        highlighted {hasFiles ? 'layers' : 'layer'}.
       </p>
       <AgentSegment agents={agents} selected={agent} onSelect={setChosen} />
       {assembled.isError ? (
@@ -48,7 +49,7 @@ export function AssembledTab(props: {
             className="m-0 grid max-w-[760px] list-none gap-1.5 p-0"
           >
             {assembled.data.layers.map((layer) => (
-              <LayerCard key={layer.kind} layer={layer} prompt={prompt} />
+              <LayerCard key={layer.kind} layer={layer} prompt={prompt} hasFiles={hasFiles} />
             ))}
           </ol>
           {agentLabel === undefined ? null : (

@@ -2,6 +2,7 @@
 // ordinary imports the bundler drops what they don't use, and none of it is in a page's first load.
 import { getFiletypeFromFileName } from '@pierre/diffs';
 import { File } from '@pierre/diffs/react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { currentThemeType, diffThemes, diffUnsafeCss } from '../../taskChanges/diffTheme';
 import { extensionOf } from './language';
 
@@ -20,14 +21,34 @@ export const codeOptions = {
   unsafeCSS: codeCss,
 } as const;
 
-export default function ColouredSource({ name, text }: { name: string; text: string }) {
+/** `plain` stands in until the package has drawn the lines: it mounts an empty box first, and draws once its
+ * highlighter has loaded. */
+export default function ColouredSource({
+  name,
+  text,
+  plain,
+}: {
+  name: string;
+  text: string;
+  plain: ReactNode;
+}) {
   // The highlighter matches extensions by case.
   const lang = getFiletypeFromFileName(`file.${extensionOf(name)}`);
+  const [drawn, setDrawn] = useState(false);
+  const onPostRender = useCallback((node: HTMLElement) => {
+    if (node.shadowRoot?.querySelector('[data-line]')) setDrawn(true);
+  }, []);
   return (
-    <File
-      file={{ name, contents: text, lang }}
-      options={{ ...codeOptions, themeType: currentThemeType() }}
-      className="block min-w-0 px-[5px]"
-    />
+    <>
+      {drawn ? null : plain}
+      {/* No height, not hidden: it draws at its real width. */}
+      <div className={drawn ? undefined : 'h-0 overflow-hidden'}>
+        <File
+          file={{ name, contents: text, lang }}
+          options={{ ...codeOptions, themeType: currentThemeType(), onPostRender }}
+          className="block min-w-0 px-[5px]"
+        />
+      </div>
+    </>
   );
 }

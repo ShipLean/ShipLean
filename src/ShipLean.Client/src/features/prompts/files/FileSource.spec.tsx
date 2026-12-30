@@ -61,3 +61,39 @@ test('FileSource_WhenShowingCode_ShouldSetItAsTheMockUpDoes', async ({ mount }) 
   expect(Math.abs(first.x - outer.x - 12)).toBeLessThanOrEqual(1.5);
   expect(Math.abs(first.y - outer.y - 12)).toBeLessThanOrEqual(3);
 });
+
+test('FileSource_WhenMarkdownIsLong_ShouldScrollWithinTheScreen', async ({ mount, page }) => {
+  await mount(<FileSource name="long.md" text={'A line.\n'.repeat(500)} label="long.md" />);
+  const text = page.getByTestId('prompts-file-source-markdown');
+  const limit = page.viewportSize()!.height * 0.7;
+
+  expect((await text.boundingBox())!.height).toBeLessThanOrEqual(limit + 1);
+  await text.focus();
+  await page.keyboard.press('End');
+  await expect.poll(() => text.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+test('FileSource_WhenCodeIsNotDrawnYet_ShouldKeepThePlainText', async ({ mount, page }) => {
+  // The grammar is held back, so the highlighter can't draw until the test lets it.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const asked = page.waitForRequest(/\/python-[^/]*\.js$/);
+  await page.route(/\/python-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const component = await mount(
+    <FileSource name="stage.py" text={'def cue(x):\n'.repeat(20)} label="stage.py" />,
+  );
+  await asked;
+  const plain = page.getByTestId('prompts-file-source-loading');
+
+  await expect(plain).toBeVisible();
+  const before = (await component.boundingBox())!.height;
+  expect(before).toBeGreaterThan(300);
+
+  release();
+  await expect(plain).toHaveCount(0);
+  await expect(component.getByText('def', { exact: true }).first()).toBeVisible();
+  expect(Math.abs((await component.boundingBox())!.height - before)).toBeLessThanOrEqual(8);
+});
