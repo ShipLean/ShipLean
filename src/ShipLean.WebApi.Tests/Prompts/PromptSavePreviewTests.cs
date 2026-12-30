@@ -184,4 +184,20 @@ public class PromptSavePreviewTests : ApiFixture
 
         (await VersionsAsync(project)).ShouldBe(0);
     }
+
+    [Test]
+    public async Task PreviewAsync_WhenOnlyAFileChanges_ShouldDiffTheFileAlone()
+    {
+        var project = await ArrangeProjectAsync();
+        await new PromptVersionBuilder(project, PromptKey.Guide).WithNumber(1).WithText("Same.\n").WithFiles(new PromptFile("notes.md", "Old.\n"))
+            .WithCreatedBy(SeedIds.Users.Joel).InUse().InsertAsync(ConnectionString);
+        using var scope = Host.Services.CreateScope();
+
+        var preview = await scope.ServiceProvider.GetRequiredService<IPromptSavePreview>()
+            .PreviewAsync(project, PromptKey.Guide, "Same.\n", "A change.", new PromptBase(1), [new PromptFile("notes.md", "New.\n")]);
+
+        preview.Patch.ShouldBeEmpty();
+        var change = preview.FileChanges.Single();
+        (change.Name, change.Change, change.Added, change.Removed).ShouldBe(("notes.md", PromptFileChange.Changed, 1, 1));
+    }
 }
