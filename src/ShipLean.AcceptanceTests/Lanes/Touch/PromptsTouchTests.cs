@@ -69,4 +69,24 @@ public class PromptsTouchTests : SeededAcceptanceTest
         await Page.GetByTestId(PromptsTestIds.TabAssembled).TapAsync();
         await Expect(prompts.Panel(PromptsTestIds.PanelAssembled)).ToBeVisibleAsync();
     }
+
+    [Test]
+    public async Task Prompts_WhenAFileIsTappedOnAPhone_ShouldShowItsText()
+    {
+        const string Line = "Pause on the result.";
+        await new PromptVersionBuilder(SeedIds.Projects.Ship, PromptKey.Work)
+            .WithText("# Work\n\nRead `clips.md` before you record.")
+            .WithFiles(new PromptFile("clips.md", "# Clips\n\n" + Line + "\n"))
+            .WithCreatedBy(SeedIds.Users.Joel)
+            .InUse()
+            .InsertAsync(ConnectionString);
+        var prompts = new PromptsMemberPage(Page);
+        await prompts.OpenAsync("SHIP", "work");
+        await Expect(prompts.FileNames).ToHaveTextAsync(["clips.md"]);
+
+        await prompts.FileToggle("clips.md").TapAsync();
+
+        await Expect(prompts.FileBody).ToContainTextAsync(Line);
+        (await TouchRules.ViolationsAsync(Page, prompts.Detail)).ShouldBeEmpty();
+    }
 }
