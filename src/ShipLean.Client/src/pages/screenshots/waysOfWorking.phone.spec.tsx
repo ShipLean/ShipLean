@@ -1,4 +1,5 @@
 import { expect } from '@playwright/experimental-ct-react';
+import { builtInFilesShortPage, filesHistory } from '../../features/prompts/ct/promptFilesVariants';
 import { promptsTestIds as ids } from '../../features/prompts/testIds';
 import { projectSettings } from './fixtures/workItemSettings';
 import fx from './fixtures/waysOfWorking.fixture.json' with { type: 'json' };
@@ -41,7 +42,30 @@ async function atRest(page: Page) {
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
+// A prompt with files, read only, from the component tests' sample data.
+async function arrangeFiles(page: Page) {
+  await arrange(page);
+  await page.route('**/api/projects/*/prompts', (r) => r.fulfill({ json: builtInFilesShortPage }));
+  await page.route('**/api/projects/*/prompts/*/history', (r) => r.fulfill({ json: filesHistory }));
+}
+
 phonePageShots([
+  {
+    name: 'prompts-phone-files',
+    route: `${ROUTE}?prompt=sprintDemo`,
+    shell: true,
+    arrange: arrangeFiles,
+    ready,
+    act: async (p) => {
+      await p
+        .getByTestId(ids.fileRow)
+        .filter({ hasText: 'recording-clips.md' })
+        .getByTestId(ids.fileToggle)
+        .click();
+      await expect(p.getByTestId(ids.fileBody)).toContainText('Recording a clip');
+      await p.getByTestId(ids.tabBar).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    },
+  },
   {
     name: 'prompts-phone',
     route: `${ROUTE}?prompt=brief`,

@@ -150,7 +150,12 @@ export function UpdateTab(props: {
           {update.patch === '' && update.textAppliesCleanly ? null : (
             <ChangedPart
               name="Prompt text"
-              chips={<ApplyChip needsYou={!update.textAppliesCleanly} />}
+              // A result that can't be saved doesn't apply, so a clean merge of the text isn't said to.
+              chips={
+                update.textAppliesCleanly && update.mergedProblem !== null ? null : (
+                  <ApplyChip needsYou={!update.textAppliesCleanly} />
+                )
+              }
               added={textLines.filter((l) => l.kind === 'add').length}
               removed={textLines.filter((l) => l.kind === 'del').length}
             >

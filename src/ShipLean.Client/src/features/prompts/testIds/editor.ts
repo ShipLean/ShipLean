@@ -35,6 +35,7 @@ export const editorTestIds = {
   checkSizeOver: 'prompts-check-size-over',
   checkProblem: 'prompts-check-problem',
   checkPlaceholderWarning: 'prompts-check-placeholder-warning',
+  checkPlaceholderMore: 'prompts-check-placeholder-more',
   editorStartedFrom: 'prompts-editor-started-from',
   editorBody: 'prompts-editor-body',
   editorFooter: 'prompts-editor-footer',

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { PromptRulesDto } from '@shiplean/core/api/prompts';
+import { useTouchShell } from '../../../touch/useTouchShell';
 import { promptByteSize } from '../editor/byteSize';
 import { unknownPlaceholders } from '../editor/placeholders';
 import { promptsTestIds as ids } from '../testIds';
@@ -33,6 +34,7 @@ export function FilesEditor(props: {
   saveTried: boolean;
 }) {
   const { files, setFiles, openId, setOpenId, rules, refused, saveTried } = props;
+  const { touch } = useTouchShell();
   // Where the focus goes once a change is drawn: what had it is gone, so it would fall to the page.
   const prefix = useId();
   const domId = (part: 'name' | 'toggle' | 'error' | 'add', id = 0) => `${prefix}${part}-${id}`;
@@ -59,6 +61,10 @@ export function FilesEditor(props: {
     if (id === openId) setOpenId(null);
   };
   const names = files.map((f) => f.name);
+  // Keep makes one row's buttons wider, so then every row gets that width and the columns still line up.
+  const hasChoice = files.some(
+    (f) => f.needsYou === 'youRemoved' || f.needsYou === 'builtInRemoved',
+  );
   const listRefusal = refused?.id === null ? refused.message : null;
 
   return (
@@ -90,7 +96,7 @@ export function FilesEditor(props: {
       {files.map((file, index) => {
         const open = file.id === openId;
         const nameProblem =
-          file.fresh === true && !saveTried
+          file.fresh === true && !saveTried && open
             ? null
             : fileNameProblem(file.name, names.slice(0, index), rules.maxFileNameLength);
         const errors = [nameProblem, refused?.id === file.id ? refused.message : null].filter(
@@ -105,6 +111,22 @@ export function FilesEditor(props: {
           choice !== null || (file.needsYou === 'bothChanged' && hasConflictMarks(file.text));
         const label = file.name === '' ? 'the new file' : file.name;
         const toggle = () => setOpenId(open ? null : file.id);
+        const keepButton =
+          choice === null ? null : (
+            <button
+              type="button"
+              data-testid={ids.fileKeep}
+              aria-label={`Keep ${label}`}
+              // On a phone it has a line of its own, after Remove, so it is drawn there too: the tab order follows.
+              className={`${BUTTON} touch:col-start-2 touch:justify-self-start`}
+              onClick={() => {
+                focusNext.current = domId('toggle', file.id);
+                update(file.id, { needsYou: null });
+              }}
+            >
+              Keep
+            </button>
+          );
         return (
           <div key={file.id} data-testid={ids.fileRow} data-name={file.name} className="min-w-0">
             <div className={`${ROW} ${open ? 'bg-signal-soft' : ''}`}>
@@ -177,21 +199,10 @@ export function FilesEditor(props: {
               >
                 {sizeLabel(file.text)}
               </span>
-              <div className="flex items-center justify-end gap-2">
-                {choice === null ? null : (
-                  <button
-                    type="button"
-                    data-testid={ids.fileKeep}
-                    aria-label={`Keep ${label}`}
-                    className={BUTTON}
-                    onClick={() => {
-                      focusNext.current = domId('toggle', file.id);
-                      update(file.id, { needsYou: null });
-                    }}
-                  >
-                    Keep
-                  </button>
-                )}
+              <div
+                className={`flex items-center justify-end gap-2 touch:contents ${hasChoice ? 'min-w-40' : ''}`}
+              >
+                {touch ? null : keepButton}
                 <button
                   type="button"
                   data-testid={ids.fileRemove}
@@ -212,6 +223,7 @@ export function FilesEditor(props: {
                   )}
                 </div>
               ) : null}
+              {touch ? keepButton : null}
             </div>
             {open ? (
               <div data-testid={ids.fileBody} className="relative min-w-0 border-t border-edge">

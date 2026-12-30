@@ -200,6 +200,14 @@ export const builtInFilesPage: PromptsPageDto = withPrompt(
   'sprintDemo',
   () => builtInWithFiles,
 );
+// For page pictures: a short open file, so the other files' rows show under it.
+const shortClips = `${recordingClips}- Use \`data-testid\` locators.\n`;
+export const builtInFilesShortPage: PromptsPageDto = withPrompt(adminPage, 'sprintDemo', () => ({
+  ...builtInWithFiles,
+  builtInFiles: builtInFiles.map((f) =>
+    f.name === 'recording-clips.md' ? { ...f, text: shortClips } : f,
+  ),
+}));
 export const customFilesPage: PromptsPageDto = withPrompt(
   adminPage,
   'sprintDemo',
@@ -245,7 +253,7 @@ export const filesHistory: PromptHistoryDto = {
 const filesBlock = [
   '## Files',
   '',
-  "Open a file at the step that needs it, with the `prompt_file` tool of the ShipLean MCP server: project `SHIP`, prompt `sprintDemo`, version `v4` and the file's name.",
+  "Open a file at the step that needs it, with the `prompt_file` tool of the ShipLean MCP server: project `SHIP`, prompt `sprintDemo`, version `v3` and the file's name.",
   '',
   ...customFiles.map((f) => `- \`${f.name}\` (${f.sizeLabel})`),
   '',
@@ -265,7 +273,7 @@ export const filesAssembled: PromptAssembledDto = {
     },
     {
       kind: 'prompt',
-      title: 'Sprint demo video — custom v4',
+      title: 'Sprint demo video — custom v3',
       text: customWithFiles.custom!.text,
       planned: false,
       note: 'create_sprint_demo. ShipLean fills in 17 placeholders.',

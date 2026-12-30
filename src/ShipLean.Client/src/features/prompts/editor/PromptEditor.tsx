@@ -257,7 +257,12 @@ export function PromptEditor(props: {
               data-testid={ids.editorSide}
               className="col-start-2 row-span-2 row-start-1 grid min-w-0 content-start gap-3 border-l border-edge bg-canvas p-3 text-[length:var(--text-xs)] touch:col-start-1 touch:row-span-1 touch:row-start-auto touch:border-t touch:border-l-0"
             >
-              <EditorChecks text={text} prompt={prompt} onChange={setText} />
+              <EditorChecks
+                text={text}
+                prompt={prompt}
+                onChange={setText}
+                hasFiles={files.length > 0}
+              />
               <SizeMeter
                 bytes={bytes}
                 maxBytes={rules.maxTextBytes}
