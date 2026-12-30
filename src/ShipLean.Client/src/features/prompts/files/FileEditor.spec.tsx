@@ -326,3 +326,31 @@ test('FileEditor_WhenShown_ShouldSetTheTextAsTheMockUpDoes', async ({ mount }) =
   expect(Math.round(first.x - outer.x)).toBe(12);
   expect(Math.abs(first.y - outer.y - 12)).toBeLessThanOrEqual(3);
 });
+
+/** How far the caret the package draws is from the real one, in px: the larger of across and down. */
+function caretError(box: Box) {
+  return box.evaluate(async (element) => {
+    // The package draws its caret a frame after the selection moves.
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const root = element.getRootNode() as ShadowRoot & { getSelection: () => Selection };
+    const real = root.getSelection().getRangeAt(0).getBoundingClientRect();
+    const drawn = root.querySelector('[data-caret]')!.getBoundingClientRect();
+    const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+    return Math.max(Math.abs(drawn.left - real.left), Math.abs(middle(drawn) - middle(real)));
+  });
+}
+
+test('FileEditor_WhenALineWraps_ShouldDrawTheCaretWhereTypingGoes', async ({ mount, page }) => {
+  const { box } = await open(mount, `def cue(x): ${'word = 1; '.repeat(40)}`);
+  await toEnd(box);
+  await page.keyboard.press('Control+Home');
+
+  // Every 13th character of a line that wraps over several rows.
+  const errors: number[] = [];
+  for (let position = 0; position < 25; position++) {
+    for (let step = 0; step < 13; step++) await page.keyboard.press('ArrowRight');
+    errors.push(await caretError(box));
+  }
+
+  expect(Math.max(...errors)).toBeLessThanOrEqual(2);
+});

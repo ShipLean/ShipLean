@@ -96,7 +96,7 @@ export default function ColouredEditor({ name, text, onChange, label, invalid, t
               onChange(next);
             }}
             options={{ ...codeOptions, themeType: currentThemeType(), onPostRender }}
-            className="block min-w-0"
+            className="block min-w-0 px-[5px]"
           />
         </Virtualizer>
       </EditProvider>

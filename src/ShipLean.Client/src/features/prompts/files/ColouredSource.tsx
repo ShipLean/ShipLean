@@ -9,7 +9,6 @@ import { extensionOf } from './language';
 // below, 4px is the scrolling box's own: without padding on it, the package opens a long file at its end.
 const codeCss = `${diffUnsafeCss}
 :host { --diffs-font-size: var(--text-sm); --diffs-line-height: 1.55; --diffs-gap-block: 8px; }
-[data-line] { padding-inline: 12px; }
 `;
 
 /** How both the reader and the editor draw a file. */
@@ -28,7 +27,7 @@ export default function ColouredSource({ name, text }: { name: string; text: str
     <File
       file={{ name, contents: text, lang }}
       options={{ ...codeOptions, themeType: currentThemeType() }}
-      className="block min-w-0"
+      className="block min-w-0 px-[5px]"
     />
   );
 }
