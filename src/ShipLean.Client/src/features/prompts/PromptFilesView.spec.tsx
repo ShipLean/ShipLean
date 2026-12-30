@@ -7,8 +7,10 @@ import {
   builtInFilesPage,
   customFiles,
   customFilesPage,
+  customWithFiles,
   filesAssembled,
 } from './ct/promptFilesVariants';
+import { withPrompt } from './ct/promptVariants';
 import { adminPage } from './ct/promptsData';
 import { promptsTestIds as ids } from './testIds';
 
@@ -49,15 +51,22 @@ test('Source_WhenAFileIsOpened_ShouldCloseTheOther', async ({ mount, page }) => 
 
 test('Source_WhenAFileIsCopied_ShouldCopyItsExactText', async ({ mount, page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await openByPageJson(mount, page, 'sprintDemo', customFilesPage);
+  // Blank space at both ends, which a copy must keep.
+  const text = '    indented = 1\n\tsecond = 2\n\n';
+  const exact = withPrompt(customFilesPage, 'sprintDemo', () => ({
+    ...customWithFiles,
+    custom: {
+      ...customWithFiles.custom!,
+      files: [{ name: 'exact.py', text, bytes: text.length, sizeLabel: '0.1 KB' }],
+    },
+  }));
+  await openByPageJson(mount, page, 'sprintDemo', exact);
   await expect(page.getByTestId(ids.fileCopy)).toHaveCount(0);
 
-  await page.getByTestId(ids.fileToggle).nth(2).click();
+  await page.getByTestId(ids.fileToggle).click();
   await page.getByTestId(ids.fileCopy).click();
 
-  await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toBe(customFiles[2].text);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
 });
 
 test('Source_WhenAMemberReads_ShouldShowNoEditControls', async ({ mount, page }) => {

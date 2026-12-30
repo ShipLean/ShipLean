@@ -20,17 +20,23 @@ const page390 = withPrompt(customFilesPage, 'sprintDemo', () => ({
 test('FilesList_WhenOnAPhone_ShouldNotScrollSideways', async ({ mount, page }) => {
   expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
   await openByPageJson(mount, page, 'sprintDemo', page390);
-  const toggles = page.getByTestId(ids.fileToggle);
-  await toggles.first().click();
+  const list = page.getByTestId(ids.filesSection);
+  // Closed, then with the long file open.
+  const fits = async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    const box = (await list.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  };
+  await expect(page.getByTestId(ids.fileSize).first()).toBeVisible();
+  await fits();
+
+  await page.getByTestId(ids.fileToggle).first().click();
   await expect(page.getByTestId(ids.fileBody)).toBeVisible();
   await expect(page.getByTestId('prompts-file-source-loading')).toHaveCount(0);
-
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  const list = page.getByTestId(ids.filesSection);
-  expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
-  const box = (await list.boundingBox())!;
-  expect(box.x + box.width).toBeLessThanOrEqual(390);
-  await expect(page.getByTestId(ids.fileSize).first()).toBeInViewport();
+  await fits();
 });
 
 test('FilesList_WhenOnAPhone_ShouldHaveTallRowsAndNoLanguage', async ({ mount, page }) => {
