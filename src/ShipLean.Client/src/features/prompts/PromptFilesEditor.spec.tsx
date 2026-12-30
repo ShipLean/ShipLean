@@ -74,7 +74,7 @@ const row = (page: Page, name: string) =>
 const openFile = (page: Page, name: string) => row(page, name).getByTestId(ids.fileToggle).click();
 const box = (page: Page) => page.getByTestId(`${ids.fileTextEditor}-text`);
 const save = (page: Page) => page.getByTestId(ids.editorSave);
-const keep = (page: Page) => page.getByTestId(ids.fileRemove).filter({ hasText: 'Keep' });
+const keep = (page: Page) => page.getByTestId(ids.fileKeep);
 
 /** Clicks into the open file and types once the editor has drawn its caret. */
 async function type(page: Page, text: string) {
@@ -163,8 +163,14 @@ test('Editor_WhenANameOrTextIsEmpty_ShouldStopTheSave', async ({ mount, page }) 
   await edit(mount, page);
   await page.getByTestId(ids.filesAdd).click();
 
-  await expect(page.getByTestId(ids.fileNameError)).toHaveText('Give the file a name.');
+  await expect(page.getByTestId(ids.fileNameInput)).toBeFocused();
+  await expect(page.getByTestId(ids.fileNameError)).toHaveCount(0);
   await expect(save(page)).toBeDisabled();
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId(ids.fileNameError)).toHaveText('Give the file a name.');
+  await expect(page.getByTestId(ids.fileNameInput)).toHaveAccessibleDescription(
+    'Give the file a name.',
+  );
   await page.getByTestId(ids.fileNameInput).fill('notes.md');
   await expect(page.getByTestId(ids.editorSaveError)).toHaveText(
     'Write the content of notes.md to save.',
@@ -331,7 +337,7 @@ test('Editor_WhenTheBuiltInRemovedAChangedFile_ShouldWaitForAChoice', async ({ m
   await expect(removed).toContainText('The built-in removed this file and you changed it.');
   await expect(save(page)).toBeDisabled();
 
-  await removed.getByTestId(ids.fileRemove).filter({ hasText: 'Remove' }).click();
+  await removed.getByTestId(ids.fileRemove).click();
 
   await save(page).click();
   await expect.poll(() => posts.length).toBe(1);
@@ -344,7 +350,7 @@ test('Editor_WhenAMergeHasTooManyFiles_ShouldStopTheSave', async ({ mount, page 
   await keep(page).click();
 
   await expect(rows(page)).toHaveCount(21);
-  await expect(page.getByTestId(ids.filesSection).getByTestId(ids.editorSaveError)).toHaveText(
+  await expect(page.getByTestId(ids.editorSaveError)).toHaveText(
     'A prompt has at most 20 files. Remove 1 to save.',
   );
   await expect(page.getByTestId(ids.filesAdd)).toBeDisabled();
@@ -411,3 +417,154 @@ test('Editor_WhenThereAreNoFiles_ShouldSaveAsToday', async ({ mount, page }) => 
       .inUseRef,
   });
 });
+
+test('Editor_WhenSavedRightAfterTyping_ShouldSendTheLastKeys', async ({ mount, page }) => {
+  const posts = await edit(mount, page);
+  await addFile(page, 'notes.md', 'Hello');
+
+  await page.keyboard.type(' LAST');
+  await page.keyboard.press('Control+s');
+
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]!.files!.at(-1)).toEqual({ name: 'notes.md', text: 'Hello LAST' });
+});
+
+test('Editor_WhenTheRefusedLastFileIsReplaced_ShouldNotShowItsRefusal', async ({ mount, page }) => {
+  await edit(mount, page, customFilesPage, {
+    status: 400,
+    field: 'files[2]',
+    message: 'audio-and-assembly.md holds a NUL character.',
+  });
+  await row(page, 'scenes.md').getByTestId(ids.fileRemove).click();
+  await save(page).click();
+  await expect(page.getByTestId(ids.fileNameError)).toBeVisible();
+
+  await rows(page).last().getByTestId(ids.fileRemove).click();
+  await page.getByTestId(ids.filesAdd).click();
+
+  await expect(page.getByTestId(ids.fileNameInput)).toBeFocused();
+  await expect(page.getByTestId(ids.fileNameError)).toHaveCount(0);
+});
+
+test('Editor_WhenANewFileIsRemovedAndAnotherAdded_ShouldFocusItsName', async ({ mount, page }) => {
+  await edit(mount, page);
+  await page.getByTestId(ids.filesAdd).click();
+  await rows(page).last().getByTestId(ids.fileRemove).click();
+
+  await page.getByTestId(ids.filesAdd).click();
+
+  await expect(page.getByTestId(ids.fileNameInput)).toBeFocused();
+});
+
+test('Editor_WhenTheListIsRefusedOnTheChangesTab_ShouldGoBackAndSayIt', async ({ mount, page }) => {
+  await edit(mount, page, customFilesPage, {
+    status: 400,
+    field: 'files',
+    message: 'Too much in the files.',
+  });
+  await row(page, 'scenes.md').getByTestId(ids.fileRemove).click();
+  await page.getByTestId(ids.editorTabChanges).click();
+
+  await page.keyboard.press('Control+s');
+
+  await expect(page.getByTestId(ids.filesSection).getByTestId(ids.editorSaveError)).toHaveText(
+    'Too much in the files.',
+  );
+});
+
+test('Editor_WhenAReloadFails_ShouldKeepTheDraft', async ({ mount, page }) => {
+  await edit(mount, page);
+  await row(page, 'scenes.md').getByTestId(ids.fileRemove).click();
+  await page.route('**/api/projects/*/prompts', (route) => route.fulfill({ status: 500 }));
+
+  const failed = page.waitForResponse('**/api/projects/*/prompts');
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await failed;
+  // The reload has failed once the page's own unsaved mark has been drawn again after the answer.
+  await page.getByTestId(ids.editorNote).fill('Still here');
+
+  await expect(page.getByTestId(ids.loadFailed)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(3);
+});
+
+test('Editor_WhenFilesAreNamed_ShouldNameTheirButtons', async ({ mount, page }) => {
+  await edit(mount, page, updateFilesPage);
+
+  await expect(keep(page)).toHaveAccessibleName('Keep phone-frames.md');
+  await expect(rows(page).first().getByTestId(ids.fileRemove)).toHaveAccessibleName(
+    'Remove recording-clips.md',
+  );
+  const keepBox = (await keep(page).boundingBox())!;
+  const removeBox = (await row(page, 'phone-frames.md').getByTestId(ids.fileRemove).boundingBox())!;
+  expect(Math.abs(keepBox.y - removeBox.y)).toBeLessThan(2);
+
+  await page.getByTestId(ids.filesAdd).click();
+  await rows(page).first().getByTestId(ids.fileToggle).click();
+  await expect(rows(page).last().getByTestId(ids.fileName)).toHaveAccessibleName(
+    'Open the new file',
+  );
+});
+
+test('Editor_WhenAButtonOrNameGoesAway_ShouldKeepTheFocusInTheList', async ({ mount, page }) => {
+  await edit(mount, page, updateFilesPage);
+  await row(page, 'stage.py').getByTestId(ids.fileName).press('Enter');
+  await expect(page.getByTestId(ids.fileNameInput)).toBeFocused();
+
+  await keep(page).press('Enter');
+  await expect(row(page, 'phone-frames.md').getByTestId(ids.fileToggle)).toBeFocused();
+
+  await row(page, 'phone-frames.md').getByTestId(ids.fileRemove).press('Enter');
+  await expect(row(page, 'results.md').getByTestId(ids.fileToggle)).toBeFocused();
+});
+
+test('Editor_WhenARefusedFileAlsoHasANameProblem_ShouldShowBoth', async ({ mount, page }) => {
+  await edit(mount, page, customFilesPage, {
+    status: 400,
+    field: 'files[0]',
+    message: 'This file was refused.',
+  });
+  await row(page, 'scenes.md').getByTestId(ids.fileRemove).click();
+  await save(page).click();
+  await expect(page.getByTestId(ids.fileNameError)).toHaveText('This file was refused.');
+
+  await page.getByTestId(ids.fileNameInput).fill('');
+
+  await expect(page.getByTestId(ids.fileNameError)).toHaveText([
+    'Give the file a name.',
+    'This file was refused.',
+  ]);
+});
+
+for (const choice of ['youRemoved', 'builtInRemoved'] as const) {
+  test(`Editor_WhenTheChoiceLeavesNothingToSave_ShouldSayWhy: ${choice}`, async ({
+    mount,
+    page,
+  }) => {
+    // The update's only change is phone-frames.md: what the choice leaves is exactly what is in use.
+    const mine = updateWithFiles.custom!.files;
+    const [theirs] = updateWithFiles.builtInFiles.filter((f) => f.name === 'phone-frames.md');
+    const name = choice === 'youRemoved' ? theirs!.name : mine[0]!.name;
+    const change = { ...updateWithFiles.update!.fileChanges[0]!, name, needsYou: choice };
+    await edit(
+      mount,
+      page,
+      pageWith({
+        ...updateWithFiles,
+        update: {
+          ...updateWithFiles.update!,
+          mergedText: updateWithFiles.custom!.text,
+          fileChanges: [change],
+          mergedFiles: choice === 'youRemoved' ? [...mine, theirs!] : mine,
+        },
+      }),
+    );
+
+    if (choice === 'youRemoved') await row(page, name).getByTestId(ids.fileRemove).click();
+    else await keep(page).click();
+
+    await expect(save(page)).toBeDisabled();
+    await expect(page.getByTestId(ids.editorSaveError)).toHaveText(
+      'Nothing differs from your version. Choose “Keep mine as it is” on the Built-in update tab.',
+    );
+  });
+}

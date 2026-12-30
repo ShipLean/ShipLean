@@ -13,7 +13,13 @@ export interface FileDraft extends PromptFile {
   id: number;
   /** Why a built-in update needs the person, until they have chosen. */
   needsYou: PromptFileNeedsYou | null;
+  /** Added and not yet named: its name's problem is not said before anything is typed or a save is tried. */
+  fresh?: boolean;
 }
+
+let lastId = 0;
+/** An id for a draft. It never goes back, so a new file never takes over what was said about a removed one. */
+export const newDraftId = () => ++lastId;
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]+$/;
 const CONFLICT = /^<<<<<<< yours/m;
@@ -33,13 +39,6 @@ export function fileNameProblem(
   return same === undefined ? null : `There is already a file called ${same}.`;
 }
 
-/** The problem of the whole list, shown under it. */
-export function fileCountProblem(count: number, maxFiles: number): string | null {
-  return count > maxFiles
-    ? `A prompt has at most ${maxFiles} files. Remove ${count - maxFiles} to save.`
-    : null;
-}
-
 /** Why these files can't be saved, as the footer says it, or null. */
 export function filesBlocker(files: readonly FileDraft[], rules: PromptRulesDto): string | null {
   const names = files.map((file) => file.name);
@@ -55,7 +54,9 @@ export function filesBlocker(files: readonly FileDraft[], rules: PromptRulesDto)
   if (blank) return `Write the content of ${blank.name} to save.`;
   const large = files.find((f) => promptByteSize(f.text) > rules.maxFileBytes);
   if (large) return `${large.name} is too large to save.`;
-  return fileCountProblem(files.length, rules.maxFiles);
+  return files.length > rules.maxFiles
+    ? `A prompt has at most ${rules.maxFiles} files. Remove ${files.length - rules.maxFiles} to save.`
+    : null;
 }
 
 export interface FileDiff {
@@ -82,25 +83,34 @@ function patchOf(hunks: PromptDiffHunk[]): string {
     .join('');
 }
 
+// A draft that didn't change is the same object, so its comparison is kept.
+const compared = new WeakMap<PromptFile, { from: string; to: string; hunks: PromptDiffHunk[] }>();
+
+function hunksFor(file: PromptFile, from: string, to: string): PromptDiffHunk[] {
+  const kept = compared.get(file);
+  if (kept?.from === from && kept.to === to) return kept.hunks;
+  const hunks = changesFromBuiltIn(from, to);
+  compared.set(file, { from, to, hunks });
+  return hunks;
+}
+
 /** The files that differ from the built-in's. Names match ignoring case. */
 export function fileDiffs(base: readonly PromptFile[], files: readonly PromptFile[]): FileDiff[] {
   const key = (file: PromptFile) => file.name.toLowerCase();
   const before = new Map(base.map((file) => [key(file), file]));
   const kept = new Set(files.map(key));
-  const diff = (name: string, change: PromptFileChange, from: string, to: string): FileDiff => {
-    const hunks = changesFromBuiltIn(from, to);
-    return { name, change, patch: patchOf(hunks), ...countChanges(hunks) };
+  const diff = (file: PromptFile, change: PromptFileChange, from: string, to: string): FileDiff => {
+    const hunks = hunksFor(file, from, to);
+    return { name: file.name, change, patch: patchOf(hunks), ...countChanges(hunks) };
   };
   return [
     ...files.flatMap((file) => {
       const old = before.get(key(file));
-      if (old === undefined) return [diff(file.name, 'added', '', file.text)];
+      if (old === undefined) return [diff(file, 'added', '', file.text)];
       return old.text === file.text && old.name === file.name
         ? []
-        : [diff(file.name, 'changed', old.text, file.text)];
+        : [diff(file, 'changed', old.text, file.text)];
     }),
-    ...base.flatMap((file) =>
-      kept.has(key(file)) ? [] : [diff(file.name, 'removed', file.text, '')],
-    ),
+    ...base.flatMap((file) => (kept.has(key(file)) ? [] : [diff(file, 'removed', file.text, '')])),
   ];
 }

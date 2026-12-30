@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { isApiError } from '@shiplean/core/api/client';
 import type { PromptDto, PromptFile, PromptRulesDto } from '@shiplean/core/api/prompts';
 import { Dialog } from '../../../components/Dialog';
 import { Markdown } from '../../../components/Markdown';
 import { useItemMarkdown } from '../../feature/featureApi';
 import { useUnsavedGuard } from '../../workItem/form/useUnsavedGuard';
-import { fileDiffs, filesBlocker, type FileDraft } from '../files/fileNameProblem';
+import { fileDiffs, filesBlocker, newDraftId, type FileDraft } from '../files/fileNameProblem';
 import { FilesEditor } from '../files/FilesEditor';
 import type { EditorState } from '../PromptsPage';
 import { promptsTestIds as ids } from '../testIds';
@@ -25,8 +25,8 @@ const sameFiles = (a: readonly PromptFile[], b: readonly PromptFile[]) =>
   a.length === b.length && a.every((f, i) => f.name === b[i]!.name && f.text === b[i]!.text);
 
 function draftsOf(state: EditorState): FileDraft[] {
-  return state.initialFiles.map(({ name, text }, id) => ({
-    id,
+  return state.initialFiles.map(({ name, text }) => ({
+    id: newDraftId(),
     name,
     text,
     needsYou:
@@ -64,7 +64,14 @@ export function PromptEditor(props: {
   const { projectId, prompt, rules, state, onClose, onDirtyChange } = props;
   const { initialText, initialFiles, source } = state;
   const [text, setText] = useState(initialText);
-  const [files, setFiles] = useState(() => draftsOf(state));
+  const [files, showFiles] = useState(() => draftsOf(state));
+  // The newest drafts, ahead of the render: Ctrl/⌘+S right after a key must send that key.
+  const newest = useRef(files);
+  const setFiles = (change: SetStateAction<FileDraft[]>) => {
+    newest.current = typeof change === 'function' ? change(newest.current) : change;
+    showFiles(newest.current);
+  };
+  const [saveTried, setSaveTried] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   // The ids in the order the last save sent them, to find the file a refusal names.
   const [sentIds, setSentIds] = useState<number[]>([]);
@@ -87,14 +94,25 @@ export function PromptEditor(props: {
   const bytes = promptByteSize(text);
   const checks = checkPrompt(text, prompt);
   const nextNumber = (prompt.custom?.number ?? 0) + 1;
-  const canSave =
+  const textAllows =
     !save.isPending &&
     note.length <= rules.maxNoteLength &&
     (!rules.noteRequired || note.trim() !== '') &&
     bytes <= rules.maxTextBytes &&
-    (text !== inUseText || !sameFiles(files, inUseFiles)) &&
-    blocker === null &&
     checks.canSave;
+  const differs = (drafts: readonly FileDraft[]) =>
+    text !== inUseText || !sameFiles(drafts, inUseFiles);
+  const savable = (drafts: readonly FileDraft[]) =>
+    textAllows && differs(drafts) && filesBlocker(drafts, rules) === null;
+  const canSave = textAllows && differs(files) && blocker === null;
+  // An update can end as what is in use, after Keep or Remove. Save is then off, and this says why.
+  const nothingToSave =
+    source === 'builtInUpdate' &&
+    blocker === null &&
+    (initialFiles.length > 0 || inUseFiles.length > 0) &&
+    !differs(files)
+      ? 'Nothing differs from your version. Choose “Keep mine as it is” on the Built-in update tab.'
+      : null;
 
   // The built-in this text starts from: the new one after a built-in update, else the one the custom version was cut from.
   const baseText =
@@ -130,25 +148,30 @@ export function PromptEditor(props: {
   const preview = useItemMarkdown(text, undefined, tab === 'preview' && text.trim() !== '');
 
   const doSave = () => {
-    if (!canSave) return;
-    const sent = files.map((f) => f.id);
+    const drafts = newest.current;
+    if (!savable(drafts)) {
+      setSaveTried(true);
+      return;
+    }
+    const sent = drafts.map((f) => f.id);
     setSentIds(sent);
     save.mutate(
       {
         text,
         note: note.trim(),
         source,
-        files: files.map((f) => ({ name: f.name, text: f.text })),
+        files: drafts.map((f) => ({ name: f.name, text: f.text })),
         basedOn: state.inUseRef,
         ...(source === 'builtInUpdate' ? { builtIn: state.builtInRef } : {}),
       },
       {
         onSuccess: onClose,
         onError: (error) => {
-          const index = fileIndex(refusal(error).field);
-          if (index === null) return;
+          const { field } = refusal(error);
+          const index = fileIndex(field);
+          if (index === null && field !== 'files') return;
           setTab('edit');
-          setOpenId(sent[index] ?? null);
+          if (index !== null) setOpenId(sent[index] ?? null);
         },
       },
     );
@@ -178,7 +201,7 @@ export function PromptEditor(props: {
       : null;
   const otherError =
     failure !== null && failure.field !== 'text' && refusedFiles === null ? failure.message : null;
-  const footerError = otherError ?? blocker;
+  const footerError = otherError ?? blocker ?? nothingToSave;
   const openFile = files.find((f) => f.id === openId);
 
   return (
@@ -227,6 +250,7 @@ export function PromptEditor(props: {
                 setOpenId={setOpenId}
                 rules={rules}
                 refused={refusedFiles}
+                saveTried={saveTried}
               />
             </div>
             <div

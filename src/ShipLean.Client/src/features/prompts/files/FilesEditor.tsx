@@ -1,15 +1,10 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useId, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { PromptRulesDto } from '@shiplean/core/api/prompts';
 import { promptByteSize } from '../editor/byteSize';
 import { unknownPlaceholders } from '../editor/placeholders';
 import { promptsTestIds as ids } from '../testIds';
 import { FileEditor } from './FileEditor';
-import {
-  fileCountProblem,
-  fileNameProblem,
-  hasConflictMarks,
-  type FileDraft,
-} from './fileNameProblem';
+import { fileNameProblem, hasConflictMarks, newDraftId, type FileDraft } from './fileNameProblem';
 import { languageLabel } from './language';
 
 const CHOICES = {
@@ -35,29 +30,36 @@ export function FilesEditor(props: {
   rules: PromptRulesDto;
   /** What the server refused about one file, or about the whole list. */
   refused: { id: number | null; message: string } | null;
+  saveTried: boolean;
 }) {
-  const { files, setFiles, openId, setOpenId, rules, refused } = props;
-  const added = useRef<number | null>(null);
-  const nameInput = useRef<HTMLInputElement>(null);
-  // A new file opens with its name focused.
+  const { files, setFiles, openId, setOpenId, rules, refused, saveTried } = props;
+  // Where the focus goes once a change is drawn: what had it is gone, so it would fall to the page.
+  const prefix = useId();
+  const domId = (part: 'name' | 'toggle' | 'error' | 'add', id = 0) => `${prefix}${part}-${id}`;
+  const focusNext = useRef<string | null>(null);
   useEffect(() => {
-    if (added.current === null || added.current !== openId) return;
-    added.current = null;
-    nameInput.current?.focus();
-  }, [openId]);
+    if (focusNext.current === null) return;
+    document.getElementById(focusNext.current)?.focus();
+    focusNext.current = null;
+  });
 
   const update = (id: number, change: Partial<FileDraft>) =>
     setFiles((current) => current.map((f) => (f.id === id ? { ...f, ...change } : f)));
   const add = () => {
-    const id = files.reduce((highest, f) => Math.max(highest, f.id), 0) + 1;
-    setFiles((current) => [...current, { id, name: '', text: '', needsYou: null }]);
-    added.current = id;
+    const id = newDraftId();
+    setFiles((current) => [...current, { id, name: '', text: '', needsYou: null, fresh: true }]);
+    focusNext.current = domId('name', id);
     setOpenId(id);
   };
+  const remove = (index: number) => {
+    const { id } = files[index]!;
+    const next = files[index + 1] ?? files[index - 1];
+    focusNext.current = next === undefined ? domId('add') : domId('toggle', next.id);
+    setFiles((current) => current.filter((f) => f.id !== id));
+    if (id === openId) setOpenId(null);
+  };
   const names = files.map((f) => f.name);
-  const listProblem =
-    (refused?.id === null ? refused.message : null) ??
-    fileCountProblem(files.length, rules.maxFiles);
+  const listRefusal = refused?.id === null ? refused.message : null;
 
   return (
     <section
@@ -75,6 +77,7 @@ export function FilesEditor(props: {
           when to read it.
         </span>
         <button
+          id={domId('add')}
           type="button"
           data-testid={ids.filesAdd}
           className={BUTTON}
@@ -86,9 +89,14 @@ export function FilesEditor(props: {
       </header>
       {files.map((file, index) => {
         const open = file.id === openId;
-        const nameError =
-          (refused?.id === file.id ? refused.message : null) ??
-          fileNameProblem(file.name, names.slice(0, index), rules.maxFileNameLength);
+        const nameProblem =
+          file.fresh === true && !saveTried
+            ? null
+            : fileNameProblem(file.name, names.slice(0, index), rules.maxFileNameLength);
+        const errors = [nameProblem, refused?.id === file.id ? refused.message : null].filter(
+          (message) => message !== null,
+        );
+        const invalid = errors.length > 0;
         const choice =
           file.needsYou === 'youRemoved' || file.needsYou === 'builtInRemoved'
             ? file.needsYou
@@ -101,6 +109,7 @@ export function FilesEditor(props: {
           <div key={file.id} data-testid={ids.fileRow} data-name={file.name} className="min-w-0">
             <div className={`${ROW} ${open ? 'bg-signal-soft' : ''}`}>
               <button
+                id={domId('toggle', file.id)}
                 type="button"
                 data-testid={ids.fileToggle}
                 aria-expanded={open}
@@ -113,36 +122,48 @@ export function FilesEditor(props: {
               <div className="min-w-0">
                 {open ? (
                   <input
-                    ref={nameInput}
+                    id={domId('name', file.id)}
                     data-testid={ids.fileNameInput}
                     aria-label="File name"
-                    aria-invalid={nameError !== null}
+                    aria-invalid={invalid}
+                    aria-describedby={invalid ? domId('error', file.id) : undefined}
                     spellCheck={false}
                     autoCapitalize="none"
                     autoCorrect="off"
-                    className={`field w-full font-mono touch:min-h-[var(--touch-target)] ${nameError === null ? '' : 'border-alert'}`}
+                    className={`field w-full font-mono touch:min-h-[var(--touch-target)] ${invalid ? 'border-alert' : ''}`}
                     value={file.name}
-                    onChange={(event) => update(file.id, { name: event.target.value })}
+                    onChange={(event) =>
+                      update(file.id, { name: event.target.value, fresh: false })
+                    }
                   />
                 ) : (
                   <button
                     type="button"
                     data-testid={ids.fileName}
+                    aria-label={file.name === '' ? `Open ${label}` : undefined}
                     className="min-h-7 w-full cursor-pointer border-0 bg-transparent p-0 text-left font-mono text-[length:var(--text-sm)] [overflow-wrap:anywhere] text-ink touch:min-h-[var(--touch-target)]"
-                    onClick={toggle}
+                    onClick={() => {
+                      focusNext.current = domId('name', file.id);
+                      toggle();
+                    }}
                   >
                     {file.name}
                   </button>
                 )}
-                {nameError === null ? null : (
-                  <span
-                    data-testid={ids.fileNameError}
-                    role="alert"
-                    className="block text-[length:var(--text-sm)] text-alert"
-                  >
-                    {nameError}
-                  </span>
-                )}
+                {invalid ? (
+                  <div id={domId('error', file.id)}>
+                    {errors.map((message) => (
+                      <span
+                        key={message}
+                        data-testid={ids.fileNameError}
+                        role="alert"
+                        className="block text-[length:var(--text-sm)] text-alert"
+                      >
+                        {message}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
               <span
                 data-testid={ids.fileLanguage}
@@ -156,34 +177,38 @@ export function FilesEditor(props: {
               >
                 {sizeLabel(file.text)}
               </span>
-              <button
-                type="button"
-                data-testid={ids.fileRemove}
-                data-choice="remove"
-                className={DANGER}
-                onClick={() => setFiles((current) => current.filter((f) => f.id !== file.id))}
-              >
-                Remove
-              </button>
+              <div className="flex items-center justify-end gap-2">
+                {choice === null ? null : (
+                  <button
+                    type="button"
+                    data-testid={ids.fileKeep}
+                    aria-label={`Keep ${label}`}
+                    className={BUTTON}
+                    onClick={() => {
+                      focusNext.current = domId('toggle', file.id);
+                      update(file.id, { needsYou: null });
+                    }}
+                  >
+                    Keep
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid={ids.fileRemove}
+                  aria-label={`Remove ${label}`}
+                  className={DANGER}
+                  onClick={() => remove(index)}
+                >
+                  Remove
+                </button>
+              </div>
               {needsYou ? (
                 <div className="col-[2/-1] flex flex-wrap items-center gap-2 py-1 text-[length:var(--text-sm)]">
                   <span data-testid={ids.fileNeedsYouChip} className="font-semibold text-caution">
                     Needs you
                   </span>
                   {choice === null ? null : (
-                    <>
-                      <span className="text-ink-muted">{CHOICES[choice]}</span>
-                      {/* There is no test id of its own for Keep: it shares the row's choice id. */}
-                      <button
-                        type="button"
-                        data-testid={ids.fileRemove}
-                        data-choice="keep"
-                        className={BUTTON}
-                        onClick={() => update(file.id, { needsYou: null })}
-                      >
-                        Keep
-                      </button>
-                    </>
+                    <span className="text-ink-muted">{CHOICES[choice]}</span>
                   )}
                 </div>
               ) : null}
@@ -219,13 +244,13 @@ export function FilesEditor(props: {
           </div>
         );
       })}
-      {listProblem === null ? null : (
+      {listRefusal === null ? null : (
         <p
           data-testid={ids.editorSaveError}
           role="alert"
           className="m-0 border-t border-edge px-3 py-1 text-[length:var(--text-sm)] text-alert"
         >
-          {listProblem}
+          {listRefusal}
         </p>
       )}
     </section>

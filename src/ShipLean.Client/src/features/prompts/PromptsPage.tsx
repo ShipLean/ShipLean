@@ -95,7 +95,8 @@ export function PromptsPage({ project }: { project: ProjectDto }) {
       </p>
     );
   }
-  if (query.isError || page === undefined) {
+  // A failed reload keeps what is shown, and with it an open editor's draft.
+  if (page === undefined) {
     return (
       <div data-testid={ids.loadFailed} role="alert" className="grid gap-2 p-4 text-alert">
         <span>The prompts could not be loaded.</span>
