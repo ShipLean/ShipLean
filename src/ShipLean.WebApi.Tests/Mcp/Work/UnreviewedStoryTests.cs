@@ -127,6 +127,25 @@ public class UnreviewedStoryTests : McpFixture
     }
 
     [Test]
+    public async Task UpdateProgress_WhenStoryMovesBetweenCompletedStates_ShouldNotWarn()
+    {
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            await connection.ExecuteAsync(
+                "INSERT INTO state (id, project_id, type, name, category, sort_order) VALUES (gen_random_uuid(), @project, 'story', 'Released', 'completed', 90)",
+                new { project = SeedIds.Projects.Ship });
+        }
+        var story = await StoryAsync("Closed");
+        await TaskAsync(story);
+
+        var (result, summary) = await CloseAsync(story, "Released");
+
+        Unreviewed(result).ShouldBeEmpty();
+        summary.ShouldNotContain("review");
+        await StateShouldBeAsync(story, "Released");
+    }
+
+    [Test]
     public async Task UpdateProgress_WhenStoryWasAlreadyClosed_ShouldNotWarn()
     {
         var story = await StoryAsync("Closed");
