@@ -98,7 +98,8 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
     agentConnectionId: settings.general.agentConnectionId ?? '',
     repoUrl: settings.general.repoUrl ?? '',
     repoBaseBranch: settings.general.repoBaseBranch ?? '',
-    uiSourceFolders: settings.general.uiSourceFolders.join('\n'),
+    // A server from before this field, met during a rolling deploy, sends none.
+    uiSourceFolders: (settings.general.uiSourceFolders ?? []).join('\n'),
     holidayCountry: settings.general.holidayCountry ?? '',
     bugSeverityWeights: {
       '1': String(settings.general.bugSeverityWeights['1']),

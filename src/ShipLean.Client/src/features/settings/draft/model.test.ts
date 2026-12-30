@@ -150,6 +150,12 @@ describe('settings draft model', () => {
     ]);
   });
 
+  it('toDraft_WhenTheServerSendsNoUiSourceFolders_ShouldHoldNone', () => {
+    const general = { ...saved.general, uiSourceFolders: undefined as unknown as string[] };
+
+    expect(toDraft({ ...saved, general }).uiSourceFolders).toBe('');
+  });
+
   it('toDraft_WhenUiSourceFoldersSaved_ShouldShowOnePerLineAndSendThemBack', () => {
     const settings = {
       ...saved,

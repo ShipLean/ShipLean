@@ -6,7 +6,7 @@
 - **Taskboard**: the sprint's stories and bugs against the Task states, grouped by stories or by people, with its own styles and tag colours.
 - **Feature board**: the Taskboard scoped to one Feature, with its stories and bugs from every sprint and the Backlog as rows and their tasks as cards, in sections for a parent Feature. Moves never change a sprint.
 - **Work items** with fields, tasks, a Markdown discussion, links, attachments and a revision history. Saving over a teammate's change is a conflict with the changes since your revision, never a silent overwrite.
-- **Project settings**: a permanent 2–4 letter project key (`SHIP-123`), working days, your own states per work item type, members, whether estimates are in story points or tokens, and the velocity window used by the forecast.
+- **Project settings**: a permanent 2–4 letter project key (`SHIP-123`), working days, your own states per work item type, members, the folders that hold UI source (which decide when a plan needs a mock-up), whether estimates are in story points or tokens, and the velocity window used by the forecast.
 - **Jira import**: one Jira project into one ShipLean project in five steps, with mapping, progress, an error log and re-runs. Jira Epics become Features; issue numbers are kept.
 - **Instance admin**: users, one-time passwords, lockouts, instance admins, who may create projects, and a first admin bootstrapped from the environment.
 - **Agents over MCP**: an AI agent (Claude Code, Cursor, Claude Desktop) connects to `/mcp`, the person approves it in the browser, and the agent reads and writes work items under its own name. See [Connecting an agent](agents.md).
