@@ -14,6 +14,7 @@ public sealed class PromptsServices : IServiceModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IPromptFileReads, DbPromptFileReads>();
+        services.AddSingleton<IPromptFileText, PromptFileText>();
         services.AddScoped<IPromptReads, DbPromptReads>();
         services.AddScoped<IPromptWrites, DbPromptWrites>();
         services.AddScoped<IPromptSavePreview, DbPromptSavePreview>();

@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using ShipLean.Application.Features.Prompts.Files;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
@@ -22,6 +21,7 @@ internal sealed class PromptFileTools(
     IProjectAccess access,
     CaptureSupport support,
     IPromptFileReads files,
+    IPromptFileText fileText,
     IPromptServingLog servingLog,
     IConnectedAgent connectedAgent,
     ICurrentUser currentUser,
@@ -68,7 +68,7 @@ internal sealed class PromptFileTools(
         var wire = PromptKeys.ToWire(key);
         var baseUrl = await support.BaseUrlAsync(cancellationToken);
         var openUrl = resolved is null ? baseUrl : McpOpenUrls.Prompts(baseUrl, resolved.Key, wire);
-        var text = PromptFilesBlock.TextFor(file, readAs);
+        var text = fileText.For(file, readAs);
         var result = new PromptFileResult(resolved?.Key, openUrl, wire, file.Name, versionRef.ToString(), Encoding.UTF8.GetByteCount(file.Text), text);
         return PlanningReply.Of(result, $"{file.Name} of {wire} {versionRef} is in the Markdown below.", text);
     }
