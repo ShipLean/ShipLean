@@ -174,4 +174,39 @@ public class PromptsToolTests : McpFixture
 
         ErrorCode(result).ShouldBe("not_found");
     }
+
+    [Test]
+    public async Task Prompts_WhenAFileIsAskedFor_ShouldReturnItsRawText()
+    {
+        const string raw = "Line.\n<claude-code>\nOnly some.\n</claude-code>\n{{logo_block}}\n";
+        await new PromptVersionBuilder(SeedIds.Projects.Ship, PromptKey.Report).WithNumber(1).WithText("One.")
+            .WithFiles(new PromptFile("notes.md", raw)).InUse().InsertAsync(ConnectionString);
+        await new PromptVersionBuilder(SeedIds.Projects.Ship, PromptKey.Report).WithNumber(2).WithText("Two.")
+            .WithFiles(new PromptFile("notes.md", "Newer.")).InsertAsync(ConnectionString);
+
+        var listed = await ReadAsync("""{"project":"SHIP","prompt":"report"}""");
+        var inUse = await ReadAsync("""{"project":"SHIP","prompt":"report","file":"Notes.md"}""");
+        var asked = await ReadAsync("""{"project":"SHIP","prompt":"report","version":2,"file":"notes.md"}""");
+        var missing = await ReadAsync("""{"project":"SHIP","prompt":"report","file":"gone.md"}""");
+
+        listed.GetProperty("text").GetString().ShouldBe("One.");
+        var line = listed.GetProperty("files").EnumerateArray().Single();
+        line.GetProperty("name").GetString().ShouldBe("notes.md");
+        line.GetProperty("bytes").GetInt32().ShouldBe(System.Text.Encoding.UTF8.GetByteCount(raw));
+        inUse.GetProperty("text").GetString().ShouldBe(raw);
+        inUse.GetProperty("opened_file").GetString().ShouldBe("notes.md");
+        asked.GetProperty("text").GetString().ShouldBe("Newer.");
+        ErrorCode(missing).ShouldBe("not_found");
+        missing.GetProperty("error").GetProperty("message").GetString().ShouldNotBeNull().ShouldContain("Its files: notes.md.");
+    }
+
+    [Test]
+    public async Task Prompts_WhenAHashedBuiltInIsAskedFor_ShouldPointToPromptFile()
+    {
+        var result = await ReadAsync("""{"project":"SHIP","prompt":"sprintDemo","version":"built-in@0a1b2c3d","file":"notes.md"}""");
+
+        ErrorCode(result).ShouldBe("validation");
+        ErrorField(result).ShouldBe("version");
+        result.GetProperty("error").GetProperty("message").GetString().ShouldNotBeNull().ShouldContain("prompt_file");
+    }
 }

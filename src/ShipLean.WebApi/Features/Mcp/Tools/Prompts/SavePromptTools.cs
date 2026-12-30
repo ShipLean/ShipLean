@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ShipLean.Contracts;
@@ -16,6 +18,9 @@ using ShipLean.WebApi.Infrastructure;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Prompts;
 
+// A file as save_prompt is sent it. Either may be left out by a caller, which the rules then refuse.
+internal sealed record PromptFileArg([property: JsonPropertyName("name")] string? Name, [property: JsonPropertyName("text")] string? Text);
+
 // Saves a new custom version of a project prompt, as the editor's Save does. Without `plan` it previews (the checks, the diff, the warnings)
 // and returns a plan; with the plan and the same arguments it saves through IPromptWrites (source mcp, based_on checked under the lock). Admin.
 // After a save it also emits the web's prompt.saved on the mcp surface, so the web event counts MCP saves too (C5).
@@ -27,6 +32,7 @@ internal sealed class SavePromptTools(
     PlanEnvelope envelope,
     IPromptSavePreview previews,
     IPromptWrites writes,
+    IBuiltInPrompts builtIns,
     ICurrentUser currentUser,
     IUsageEvents events,
     IUsageScope scope,
@@ -35,12 +41,14 @@ internal sealed class SavePromptTools(
     private const string PlanKind = "save_prompt";
 
     [McpServerTool(Name = "save_prompt"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
-    [Description("Save a new version of a project prompt with the full new text and a note saying what changed; agents get it from then on. Read the prompt with prompts first and pass the version you read as `based_on`. Without `plan` it only previews: the checks, a diff against the version in use, and warnings such as a missing placeholder. Call again with the same arguments and the `plan` it returned to save. If someone saved in between, the save is refused: read the prompt again. Only a project admin can save, and only when the person you work for asks.")]
+    [Description("Save a new version of a project prompt, with a note saying what changed; agents get it from then on. A prompt has a text and may have files next to it, which the text tells an agent to open. Send only what changes: `text` is the full new text (leave it out to keep it), `files` adds or replaces files by name, each with its full new text, and `remove_files` removes them. Every file you don't name is kept. Read the prompt with prompts first, with `file` for a file you want to change, and pass the version you read as `based_on`. Without `plan` it only previews: the checks, a diff of the text and of each file against the version in use, and warnings such as a missing placeholder. Call again with the same arguments and the `plan` it returned to save. If someone saved in between, the save is refused: read the prompt again. Only a project admin can save, and only when the person you work for asks.")]
     public async Task<CallToolResult> SavePrompt(
         [Description("A prompt's key, such as guide or work.")] string prompt,
-        [Description("The full new text of the prompt, not a diff.")] string text,
         [Description("What you changed and why, at most 200 characters; it may be empty. It shows in the prompt's history.")] string note,
         [Description("The version you read as in use with prompts. A version number such as 3, or \"built-in\".")] JsonElement based_on,
+        [Description("The full new text of the prompt, not a diff. Leave it out to keep the text as it is.")] string? text = null,
+        [Description("Files to add or replace, each with its name, such as stage.py, and its full text.")] IReadOnlyList<PromptFileArg>? files = null,
+        [Description("Names of files to remove.")] IReadOnlyList<string>? remove_files = null,
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("The plan a preview returned. Pass it with the same arguments to save.")] string? plan = null,
         CancellationToken cancellationToken = default)
@@ -52,39 +60,89 @@ internal sealed class SavePromptTools(
         var basedOn = PromptArgs.Version(based_on, "based_on");
         var wire = PromptKeys.ToWire(key);
         var openUrl = McpOpenUrls.Prompts(await support.BaseUrlAsync(cancellationToken), resolved.Key, wire);
-        var sealedArgs = new SavePromptPlan(wire, PromptHash.Of(text), PromptHash.Of(note), basedOn);
-        var expected = new PromptBase(basedOn);
+        var builtInHash = builtIns.Hash(key);
+        // A missing name or text reads as empty, which the rules then refuse.
+        IReadOnlyList<PromptFile>? sent = files is null ? null : [.. files.Select(file => new PromptFile(file?.Name ?? string.Empty, file?.Text ?? string.Empty))];
+        var sealedArgs = new SavePromptPlan(
+            wire, text is null ? null : PromptHash.Of(text), PromptHash.Of(string.Empty, sent ?? []),
+            PromptHash.Of(JsonSerializer.Serialize(remove_files ?? [])), PromptHash.Of(note), basedOn, builtInHash);
+        var expected = new PromptBase(basedOn, PromptVersionRef.OfBuiltIn(builtInHash).ToString());
 
         if (plan is not null)
         {
-            if (envelope.Open<SavePromptPlan>(PlanKind, plan, resolved.Id) != sealedArgs)
+            var previewed = envelope.Open<SavePromptPlan>(PlanKind, plan, resolved.Id);
+            if (previewed with { BuiltInHash = builtInHash } != sealedArgs)
             {
                 throw ApiException.Validation("The arguments changed since the preview. Preview again.", "plan");
             }
 
-            var warnings = Lines(previews.Warnings(key, text));
-            var saved = await writes.SaveAsync(resolved.Id, key, new PromptSaveDto(text, note, PromptVersionSource.Mcp), expected, cancellationToken);
+            if (previewed.BuiltInHash != builtInHash)
+            {
+                throw ApiException.Conflict("The built-in changed since the preview. Read the prompt again with prompts, then preview.");
+            }
+
+            var content = await previews.MergeAsync(resolved.Id, key, text, sent, remove_files, expected, cancellationToken);
+            var warnings = Lines(previews.Warnings(key, content.Text, content.Files));
+            var saved = await writes.SaveAsync(
+                resolved.Id, key, new PromptSaveDto(content.Text, note, PromptVersionSource.Mcp, content.Files), expected, cancellationToken);
             SelfEmittedUsage.TrackOk(
                 events, scope, time, started, UsageEventNames.PromptSaved, currentUser.Id, "tool:save_prompt", resolved.Id,
-                new Dictionary<string, object> { [UsageProps.Prompt] = wire }, UsageSurface.Mcp);
+                new Dictionary<string, object> { [UsageProps.Prompt] = wire, [UsageProps.HasFiles] = content.Files.Count > 0 }, UsageSurface.Mcp);
             var applied = new SavePromptResult(
-                resolved.Key, openUrl, true, wire, null, null, null, null, saved.InUseVersion, PromptArgs.Wire(saved.Status), warnings, null, null);
+                resolved.Key, openUrl, true, wire, null, null, null, null, saved.InUseVersion, PromptArgs.Wire(saved.Status), warnings, null, null,
+                FileLines(content.Files), null);
             return PlanningReply.Of(applied, $"Saved {wire} v{saved.InUseVersion}; agents get it from now on.{WarningNote(warnings)}");
         }
 
-        var preview = await previews.PreviewAsync(resolved.Id, key, text, note, expected, cancellationToken);
+        var whole = await previews.MergeAsync(resolved.Id, key, text, sent, remove_files, expected, cancellationToken);
+        var preview = await previews.PreviewAsync(resolved.Id, key, whole.Text, note, expected, whole.Files, cancellationToken);
         var lines = Lines(preview.Warnings);
+        var changes = preview.FileChanges.Select(c => new PromptFileChangeLine(c.Name, PromptArgs.Wire(c.Change), c.Patch, c.Added, c.Removed)).ToList();
         var result = new SavePromptResult(
             resolved.Key, openUrl, false, wire, PromptArgs.Label(basedOn), preview.NextVersion, preview.Patch, preview.Bytes, null, null, lines,
-            envelope.Seal(PlanKind, resolved.Id, sealedArgs), (int)PlanEnvelope.Lifetime.TotalMinutes);
+            envelope.Seal(PlanKind, resolved.Id, sealedArgs), (int)PlanEnvelope.Lifetime.TotalMinutes, FileLines(whole.Files), changes);
         return PlanningReply.Of(
             result,
             $"Preview: would save {wire} v{preview.NextVersion} in place of {PromptArgs.Label(preview.InUseVersion)}.{WarningNote(lines)} Nothing was written; call save_prompt again with the same arguments and the `plan` value from the JSON below to save it.",
-            $"```diff\n{preview.Patch.TrimEnd('\n')}\n```");
+            Diffs(preview, result.Files));
+    }
+
+    private static List<PromptFileLine> FileLines(IReadOnlyList<PromptFile> files)
+        => [.. files.Select(file => new PromptFileLine(file.Name, Encoding.UTF8.GetByteCount(file.Text)))];
+
+    // The text's diff, then one per changed file with its size.
+    private static string Diffs(PromptSavePreviewDto preview, IReadOnlyList<PromptFileLine> files)
+    {
+        var blocks = new List<string>();
+        if (preview.Patch.Length > 0)
+        {
+            blocks.Add(Fenced(preview.Patch));
+        }
+
+        foreach (var change in preview.FileChanges)
+        {
+            var size = files.FirstOrDefault(file => file.Name == change.Name) is { } line ? $", {line.Bytes} bytes" : string.Empty;
+            blocks.Add($"`{change.Name}` ({PromptArgs.Wire(change.Change)}{size})\n\n{Fenced(change.Patch)}");
+        }
+
+        return string.Join("\n\n", blocks);
+    }
+
+    // A fence longer than any run of backticks inside, so a file's own fences don't end it.
+    private static string Fenced(string patch)
+    {
+        var length = 3;
+        while (patch.Contains(new string('`', length), StringComparison.Ordinal))
+        {
+            length++;
+        }
+
+        var fence = new string('`', length);
+        return $"{fence}diff\n{patch.TrimEnd('\n')}\n{fence}";
     }
 
     private static List<PromptWarningLine> Lines(IReadOnlyList<PromptWarningDto> warnings)
-        => [.. warnings.Select(w => new PromptWarningLine(PromptArgs.Wire(w.Kind), w.Message, w.Placeholder, w.Tag, w.Line))];
+        => [.. warnings.Select(w => new PromptWarningLine(PromptArgs.Wire(w.Kind), w.Message, w.Placeholder, w.Tag, w.Line, w.File))];
 
     private static string WarningNote(IReadOnlyList<PromptWarningLine> warnings)
         => warnings.Count == 0 ? string.Empty : $" Warnings ({warnings.Count}): {string.Join(" ", warnings.Select(w => w.Message))}";

@@ -19,11 +19,12 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Prompts;
 internal sealed class PromptsTools(ProjectResolver projects, IProjectAccess access, CaptureSupport support, IPromptReads reads)
 {
     [McpServerTool(Name = "prompts"), McpScope(McpScopes.Read)]
-    [Description("Read the project's prompts: the instructions ShipLean gives agents at each stage (Ways of working). Without `prompt` it lists every prompt with its status, the version in use and how many versions it has. With `prompt` it returns that prompt's details, its versions (newest first, with who saved each and why) and the full text of the version in use, or of `version` when given. Read a prompt this way before you change it with save_prompt.")]
+    [Description("Read the project's prompts: the instructions ShipLean gives agents at each stage (Ways of working). Without `prompt` it lists every prompt with its status, the version in use and how many versions it has. With `prompt` it returns that prompt's details, its versions (newest first, with who saved each and why), the full text of the version in use, or of `version` when given, and the names and sizes of that version's files. A prompt can have files next to its text, which the text tells an agent to open: pass `file` to read one. Read a prompt this way, and each file you want to change, before you change it with save_prompt.")]
     public async Task<CallToolResult> Prompts(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("A prompt's key, such as guide or work. Leave it out to list every prompt.")] string? prompt = null,
         [Description("The version whose text to return. A version number such as 3, or \"built-in\". Defaults to the version in use.")] JsonElement? version = null,
+        [Description("The name of one of that version's files. `text` is then that file's raw text instead of the prompt's.")] string? file = null,
         CancellationToken cancellationToken = default)
     {
         var resolved = await projects.ResolveAsync(project, forWrite: false, cancellationToken);
@@ -32,23 +33,44 @@ internal sealed class PromptsTools(ProjectResolver projects, IProjectAccess acce
         var page = await reads.PageAsync(resolved.Id, role, cancellationToken);
         if (prompt is null)
         {
+            if (file is not null)
+            {
+                throw ApiException.Validation("Name the `prompt` whose file you want.", "prompt");
+            }
+
             return await ListAsync(resolved, baseUrl, page, cancellationToken);
         }
 
         var key = PromptArgs.Key(prompt);
+        if (version is { ValueKind: JsonValueKind.String } named && named.GetString()!.Trim().StartsWith($"{PromptArgs.BuiltIn}@", StringComparison.OrdinalIgnoreCase))
+        {
+            throw ApiException.Validation(
+                $"Here `{PromptArgs.BuiltIn}` is the current built-in. To open a file of the version you were given, use the prompt_file tool.", "version");
+        }
+
         var wanted = version is null ? (int?)null : PromptArgs.Version(version, "version");
         var asked = version is not null;
         var dto = page.Stages.SelectMany(stage => stage.Prompts).Single(p => p.Key == key);
         var history = await reads.HistoryAsync(resolved.Id, key, cancellationToken);
         var inUse = history.Versions.FirstOrDefault(v => v.InUse);
-        var (textOf, text) = TextFor(dto, history, inUse, asked, wanted);
+        var (textOf, text, files) = TextFor(dto, history, inUse, asked, wanted);
         var wire = PromptKeys.ToWire(key);
+        PromptFileDto? opened = null;
+        if (file is not null)
+        {
+            opened = files.FirstOrDefault(f => string.Equals(f.Name, file.Trim(), StringComparison.OrdinalIgnoreCase))
+                ?? throw ApiException.NotFound(
+                    $"{wire} {textOf} has no file called {file}. {(files.Count == 0 ? "It has no files." : $"Its files: {string.Join(", ", files.Select(f => f.Name))}.")}", "file");
+            text = opened.Text;
+        }
         var detail = new PromptDetailResult(
             resolved.Key, McpOpenUrls.Prompts(baseUrl, resolved.Key, wire), wire, dto.Name, dto.File, dto.WhenRuns, dto.ServedBy, dto.ReadBy,
             PromptArgs.Wire(dto.Status), inUse?.Number, dto.Placeholders, dto.InsertedParts, textOf, text,
             history.Versions.Select(v => new PromptVersionLine(v.Number, v.Note, v.By, v.Agent, v.AtLabel, PromptKeys.ToWire(v.Source), v.InUse)).ToList(),
-            role >= ProjectRole.Admin);
-        return PlanningReply.Of(detail, $"{wire}: the text of {textOf} is in the Markdown below.", text);
+            role >= ProjectRole.Admin, [.. files.Select(f => new PromptFileLine(f.Name, f.Bytes))], opened?.Name);
+        var what = opened is null ? $"the text of {textOf}" : $"{opened.Name} of {textOf}";
+        var listed = opened is null && files.Count > 0 ? $" Its files, to read with `file`: {string.Join(", ", files.Select(f => f.Name))}." : string.Empty;
+        return PlanningReply.Of(detail, $"{wire}: {what} is in the Markdown below.{listed}", text);
     }
 
     private async Task<CallToolResult> ListAsync(ResolvedProject resolved, string baseUrl, PromptsPageDto page, CancellationToken cancellationToken)
@@ -74,20 +96,21 @@ internal sealed class PromptsTools(ProjectResolver projects, IProjectAccess acce
         return PlanningReply.Of(list, $"{lines.Count} prompts in {resolved.Key}: {page.CustomCount} custom.", table.ToString());
     }
 
-    private static (string TextOf, string Text) TextFor(PromptDto dto, PromptHistoryDto history, PromptVersionDto? inUse, bool asked, int? wanted)
+    private static (string TextOf, string Text, IReadOnlyList<PromptFileDto> Files) TextFor(
+        PromptDto dto, PromptHistoryDto history, PromptVersionDto? inUse, bool asked, int? wanted)
     {
         if (!asked)
         {
-            return inUse is null ? (PromptArgs.BuiltIn, dto.BuiltInText) : (PromptArgs.Label(inUse.Number), inUse.Text);
+            return inUse is null ? (PromptArgs.BuiltIn, dto.BuiltInText, dto.BuiltInFiles) : (PromptArgs.Label(inUse.Number), inUse.Text, inUse.Files);
         }
 
         if (wanted is not { } number)
         {
-            return (PromptArgs.BuiltIn, dto.BuiltInText);
+            return (PromptArgs.BuiltIn, dto.BuiltInText, dto.BuiltInFiles);
         }
 
         var found = history.Versions.FirstOrDefault(v => v.Number == number)
             ?? throw ApiException.NotFound($"There is no version {number} of {PromptKeys.ToWire(dto.Key)}.", "version");
-        return (PromptArgs.Label(number), found.Text);
+        return (PromptArgs.Label(number), found.Text, found.Files);
     }
 }
