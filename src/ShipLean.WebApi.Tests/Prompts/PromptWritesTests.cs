@@ -50,8 +50,9 @@ public class PromptWritesTests : ApiFixture
         return (await ArrangedProject.CreateAsync(database, (SeedIds.Users.Joel, ProjectRole.Admin))).Id;
     }
 
-    private async Task<HttpResponseMessage> SaveAsync(Guid project, string prompt, string text, string note = "A change.", string source = "editor")
-        => await Api.PostJsonAsync($"api/projects/{project}/prompts/{prompt}/versions", new { text, note, source });
+    private async Task<HttpResponseMessage> SaveAsync(
+        Guid project, string prompt, string text, string note = "A change.", string source = "editor", string? basedOn = null, string? builtIn = null)
+        => await Api.PostJsonAsync($"api/projects/{project}/prompts/{prompt}/versions", new { text, note, source, basedOn, builtIn });
 
     private async Task<PromptSavedDto> SavedAsync(Guid project, string prompt, string text, string source = "editor")
     {
@@ -110,6 +111,17 @@ public class PromptWritesTests : ApiFixture
         var error = await ErrorOfAsync(response);
         error.Code.ShouldBe(ApiErrorCodes.Validation);
         error.Field.ShouldBe("text");
+    }
+
+    [Test]
+    public async Task Save_WhenTextHasANul_ShouldBeValidationOnText()
+    {
+        var project = await ArrangeProjectAsync();
+
+        using var response = await SaveAsync(project, "guide", "a\0b");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ErrorOfAsync(response)).Field.ShouldBe("text");
     }
 
     [Test]
@@ -273,7 +285,9 @@ public class PromptWritesTests : ApiFixture
         var project = await ArrangeProjectAsync();
         await SeedOldBaseAsync(project, PromptKey.Brief);
 
-        var saved = await SavedAsync(project, "brief", "Merged text.", "builtInUpdate");
+        var builtIn = PromptVersionRef.OfBuiltIn(PromptHash.Of(ChangedBrief)).ToString();
+        using var response = await SaveAsync(project, "brief", "Merged text.", source: "builtInUpdate", basedOn: "v1", builtIn: builtIn);
+        var saved = JsonSerializer.Deserialize<PromptSavedDto>(await response.Content.ReadAsStringAsync(), Wire);
 
         saved.ShouldBe(new PromptSavedDto(PromptKey.Brief, PromptStatus.Custom, 2));
         await using var database = await OpenDatabaseAsync();

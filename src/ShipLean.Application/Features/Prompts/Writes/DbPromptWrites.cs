@@ -3,21 +3,22 @@ using Npgsql;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Prompts;
+using ShipLean.Contracts.Usage;
 
 namespace ShipLean.Application.Features.Prompts.Writes;
 
 // C6 over C7's tables. Every call is one transaction holding the project's project_prompt row for the prompt, so two writes can't take the same
 // version number. Nothing is deleted: a version stays, and "use built-in" only moves the pointer. Callers check access first (Admin).
 // Every save stamps agent_name with the acting agent (null on the web); source mcp is only for an agent.
-public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts builtIns, ICurrentUser currentUser, ICurrentAgent currentAgent, TimeProvider clock) : IPromptWrites
+public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts builtIns, ICurrentUser currentUser, ICurrentAgent currentAgent, IUsageScope usage, TimeProvider clock) : IPromptWrites
 {
     private sealed record VersionRow(Guid Id, string BaseHash);
 
     private sealed record Pointer(Guid? InUseId, string? KeptHash);
 
-    private sealed record InUse(int Number, string Text, string BaseHash);
+    private sealed record InUse(int Number, string Text, string Files, string BaseHash);
 
-    private sealed record State(Guid? InUseId, int? InUseNumber, string? InUseText, string? InUseBaseHash, string? KeptHash);
+    private sealed record State(Guid? InUseId, int? InUseNumber, string? InUseText, IReadOnlyList<PromptFile>? InUseFiles, string? InUseBaseHash, string? KeptHash);
 
     public async Task<PromptSavedDto> SaveAsync(Guid projectId, PromptKey key, PromptSaveDto save, PromptBase? expected = null, CancellationToken cancellationToken = default)
     {
@@ -34,33 +35,51 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
 
         var note = PromptTextRules.Note(save.Note);
         var text = PromptTextRules.Text(save.Text);
+        var sent = save.Files is null ? null : PromptFileRules.Check(save.Files);
+        var isUpdate = save.Source == PromptVersionSource.BuiltInUpdate;
 
         var wire = PromptKeys.ToWire(key);
         var current = builtIns.Hash(key);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var state = await LockAsync(connection, transaction, projectId, wire, cancellationToken);
-        // Stale before unchanged: a save racing another writer who saved the same text is reported as stale.
-        PromptTextRules.Expected(expected, state.InUseNumber);
-        PromptTextRules.Changed(text, state.InUseText ?? PromptTextRules.Normalised(builtIns.Text(key)));
+        // A page opened before saves named their base can't say which built-in its update was reviewed against.
+        if (isUpdate && (expected is null || save.BuiltIn is null))
+        {
+            throw ApiException.Conflict("Reload the page, then apply the update again.");
+        }
 
-        var baseHash = save.Source == PromptVersionSource.BuiltInUpdate ? current : state.InUseBaseHash ?? current;
+        // Stale before unchanged: a save racing another writer who saved the same text is reported as stale.
+        PromptTextRules.Expected(expected, state.InUseNumber, PromptVersionRef.OfBuiltIn(current).ToString(), fromPage: save.BasedOn is not null);
+        var builtInText = PromptTextRules.Normalised(builtIns.Text(key));
+        var builtInFiles = PromptFileRules.Normalised(builtIns.Files(key));
+        var inUseFiles = state.InUseFiles ?? builtInFiles;
+        if (isUpdate && sent is null && (inUseFiles.Count > 0 || builtInFiles.Count > 0))
+        {
+            throw ApiException.Validation("Send the prompt's files with the update.", "files");
+        }
+
+        var files = sent ?? inUseFiles;
+        PromptTextRules.Changed(text, files, state.InUseText ?? builtInText, inUseFiles);
+
+        var baseHash = isUpdate ? current : state.InUseBaseHash ?? current;
         await connection.ExecuteAsync(new CommandDefinition(
-            "INSERT INTO prompt_built_in (prompt, hash, text, first_seen_at) VALUES (@wire, @current, @builtInText, @now) ON CONFLICT DO NOTHING",
-            new { wire, current, builtInText = PromptTextRules.Normalised(builtIns.Text(key)), now = clock.GetUtcNow().UtcDateTime },
+            "INSERT INTO prompt_built_in (prompt, hash, text, files, first_seen_at) VALUES (@wire, @current, @builtInText, @builtInFiles::jsonb, @now) ON CONFLICT DO NOTHING",
+            new { wire, current, builtInText, builtInFiles = PromptFileRules.ToJson(builtInFiles), now = clock.GetUtcNow().UtcDateTime },
             transaction, cancellationToken: cancellationToken));
         var versionId = Guid.NewGuid();
         var number = await connection.QuerySingleAsync<int>(new CommandDefinition(
             """
-            INSERT INTO prompt_version (id, project_id, prompt, number, text, base_hash, note, source, agent_name, created_by, created_at)
-            SELECT @versionId, @projectId, @wire, COALESCE(MAX(number), 0) + 1, @text, @baseHash, @note, @source, @agentName, @by, @now
+            INSERT INTO prompt_version (id, project_id, prompt, number, text, files, base_hash, note, source, agent_name, created_by, created_at)
+            SELECT @versionId, @projectId, @wire, COALESCE(MAX(number), 0) + 1, @text, @files::jsonb, @baseHash, @note, @source, @agentName, @by, @now
             FROM prompt_version WHERE project_id = @projectId AND prompt = @wire
             RETURNING number
             """,
-            new { versionId, projectId, wire, text, baseHash, note, source = PromptKeys.ToWire(save.Source), agentName, by = currentUser.Id, now = clock.GetUtcNow().UtcDateTime },
+            new { versionId, projectId, wire, text, files = PromptFileRules.ToJson(files), baseHash, note, source = PromptKeys.ToWire(save.Source), agentName, by = currentUser.Id, now = clock.GetUtcNow().UtcDateTime },
             transaction, cancellationToken: cancellationToken));
         await SetPointerAsync(connection, transaction, projectId, wire, versionId, clearKept: true, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        usage.AddProperty(UsageProps.HasFiles, files.Count > 0);
         return new PromptSavedDto(key, StatusFor(baseHash, current), number);
     }
 
@@ -128,13 +147,13 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
             new { projectId, wire }, transaction, cancellationToken: cancellationToken));
         if (pointer.InUseId is null)
         {
-            return new State(null, null, null, null, pointer.KeptHash);
+            return new State(null, null, null, null, null, pointer.KeptHash);
         }
 
         var version = await connection.QuerySingleAsync<InUse>(new CommandDefinition(
-            "SELECT number AS Number, text AS Text, base_hash AS BaseHash FROM prompt_version WHERE id = @id",
+            "SELECT number AS Number, text AS Text, files::text AS Files, base_hash AS BaseHash FROM prompt_version WHERE id = @id",
             new { id = pointer.InUseId }, transaction, cancellationToken: cancellationToken));
-        return new State(pointer.InUseId, version.Number, version.Text, version.BaseHash, pointer.KeptHash);
+        return new State(pointer.InUseId, version.Number, version.Text, PromptFileRules.FromJson(version.Files), version.BaseHash, pointer.KeptHash);
     }
 
     private async Task SetPointerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid projectId, string wire, Guid? versionId, bool clearKept, CancellationToken cancellationToken)
