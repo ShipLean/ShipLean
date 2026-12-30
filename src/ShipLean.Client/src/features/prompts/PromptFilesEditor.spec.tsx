@@ -480,7 +480,7 @@ test('Editor_WhenAReloadFails_ShouldKeepTheDraft', async ({ mount, page }) => {
   const failed = page.waitForResponse('**/api/projects/*/prompts');
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await failed;
-  // The reload has failed once the page's own unsaved mark has been drawn again after the answer.
+  // Typing after the answer shows the editor is still there.
   await page.getByTestId(ids.editorNote).fill('Still here');
 
   await expect(page.getByTestId(ids.loadFailed)).toHaveCount(0);
