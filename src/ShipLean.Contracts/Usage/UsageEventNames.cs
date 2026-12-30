@@ -169,6 +169,7 @@ public static class UsageEventNames
     public const string PromptsMcpRead = "prompts.mcp_read";
     public const string PromptMcpSaveCalled = "prompt.mcp_save_called";
     public const string PromptMcpVersionUsed = "prompt.mcp_version_used";
+    public const string PromptFileOpened = "prompt.file_opened";
 
     // Project settings over MCP: the tools project_settings, update_project_settings and check_youtube_channel. An applied change also self-emits
     // the event the settings page counts (project.settings_changed, project_youtube.changed and the like) with surface mcp.

@@ -15,11 +15,16 @@ public sealed partial class ItemResolver(NpgsqlDataSource dataSource, IProjectAc
     [GeneratedRegex("^[A-Z]{2,4}-[0-9]+$")]
     private static partial Regex KeyShape();
 
+    // Whether the text reads as a work item key, as ResolveAsync reads it. It says nothing about the item existing.
+    public static bool IsKey(string? key) => KeyShape().IsMatch(Wanted(key));
+
+    private static string Wanted(string? key) => (key ?? string.Empty).Trim().ToUpperInvariant();
+
     // project: when the caller already resolved a project, a key from another project is a validation error.
     public async Task<ResolvedItem> ResolveAsync(string key, ProjectRole minimum, Guid? project = null, string field = "item", CancellationToken cancellationToken = default)
     {
-        var wanted = (key ?? string.Empty).Trim().ToUpperInvariant();
-        if (!KeyShape().IsMatch(wanted))
+        var wanted = Wanted(key);
+        if (!IsKey(wanted))
         {
             throw ApiException.Validation($"\"{key}\" is not a work item key like SHIP-123.", field);
         }
