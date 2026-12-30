@@ -12,6 +12,8 @@ import { promptDiffHunks } from './diffParse';
 const bannerClass =
   'rounded-control border border-edge border-l-[3px] border-l-caution bg-[color-mix(in_srgb,var(--color-caution)_9%,var(--color-panel))] px-3 py-2 text-[length:var(--text-sm)]';
 
+const textConflict = 'Conflicts with your changes: Apply and edit to resolve them';
+
 // The built-in's own change, with Applies cleanly and the apply actions.
 export function UpdateTab(props: {
   projectId: string;
@@ -152,6 +154,14 @@ export function UpdateTab(props: {
               added={textLines.filter((l) => l.kind === 'add').length}
               removed={textLines.filter((l) => l.kind === 'del').length}
             >
+              {update.textAppliesCleanly ? null : (
+                <p
+                  data-testid={ids.updateNeedsMerge}
+                  className="m-0 px-3 py-2 text-[length:var(--text-sm)]"
+                >
+                  {textConflict}
+                </p>
+              )}
               <PatchView patch={update.patch} testId={ids.updateDiff} />
             </ChangedPart>
           )}
@@ -190,7 +200,7 @@ export function UpdateTab(props: {
             </span>
           ) : (
             <span data-testid={ids.updateNeedsMerge} className="text-caution">
-              Conflicts with your changes: Apply and edit to resolve them
+              {textConflict}
             </span>
           )}
         </div>

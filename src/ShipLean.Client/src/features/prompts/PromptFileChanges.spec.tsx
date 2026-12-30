@@ -143,6 +143,35 @@ for (const needsYou of PROMPT_FILE_NEEDS_YOU) {
   });
 }
 
+test('Update_WhenTheTextNeedsYou_ShouldSaySoUnderItsHeader', async ({ mount, page }) => {
+  const prompt: PromptDto = {
+    ...updateWithFiles,
+    update: { ...updateWithFiles.update!, textAppliesCleanly: false },
+  };
+  await openByPageJson(mount, page, 'sprintDemo', pageWith(prompt));
+  await page.getByTestId(ids.tabUpdate).click();
+
+  const text = page.getByTestId(ids.fileChangeRow).filter({ hasText: 'Prompt text' });
+  await expect(text.getByTestId(ids.updateNeedsMerge)).toHaveText(
+    'Conflicts with your changes: Apply and edit to resolve them',
+  );
+});
+
+test('YourChanges_WhenOnlyTheCapitalsChanged_ShouldSaySo', async ({ mount, page }) => {
+  const renamed = withPrompt(customFilesPage, 'sprintDemo', (p) => ({
+    ...p,
+    yourFileChanges: [
+      { name: 'Stage.py', change: 'changed' as const, patch: '', added: 0, removed: 0 },
+    ],
+  }));
+  await openByPageJson(mount, page, 'sprintDemo', renamed);
+  await page.getByTestId(ids.tabYourChanges).click();
+
+  const row = page.getByTestId(ids.fileChangeRow).filter({ hasText: 'Stage.py' });
+  await expect(row).toContainText('Only the capitals in the name changed.');
+  await expect(row.getByTestId(ids.fileChangeDiff)).toHaveCount(0);
+});
+
 test('Update_WhenTheMergedFilesAreTooMany_ShouldSaySoAndNotOfferApply', async ({ mount, page }) => {
   // Every file applies cleanly, so only the problem holds Apply back.
   const tooMany: PromptDto = {
@@ -201,4 +230,21 @@ test('History_WhenThePromptNeverHadFiles_ShouldSayNothingOfThem', async ({ mount
 
   await expect(page.getByTestId(ids.historyRowInUse)).toBeVisible();
   await expect(page.getByTestId(ids.historyFiles)).toHaveCount(0);
+});
+
+test('History_WhenAVersionRemovedTheLastFile_ShouldSayWhich', async ({ mount, page }) => {
+  const [, noFiles] = filesHistory.versions;
+  await page.route('**/api/projects/*/prompts/brief/history', (route) =>
+    route.fulfill({
+      json: {
+        ...filesHistory,
+        key: 'brief',
+        versions: [{ ...noFiles, inUse: true, filesLabel: 'stage.py removed' }],
+      },
+    }),
+  );
+  await openByPageJson(mount, page, 'brief');
+  await page.getByTestId(ids.tabHistory).click();
+
+  await expect(page.getByTestId(ids.historyFiles)).toHaveText('stage.py removed');
 });

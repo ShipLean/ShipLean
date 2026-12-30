@@ -79,12 +79,26 @@ export function ChangedPart(props: {
   );
 }
 
-function FileChange({ file, update }: { file: PromptFileChangeDto; update: boolean }) {
+// `needsYou` is left out in Your changes; in an update it is null for a file that applies cleanly.
+function FileChange({
+  file,
+  needsYou,
+}: {
+  file: PromptFileChangeDto;
+  needsYou?: PromptFileNeedsYou | null;
+}) {
   const [open, setOpen] = useState(false);
-  const needsYou = update ? (file as PromptFileUpdateDto).needsYou : null;
+  const update = needsYou !== undefined;
   const isNew = update && file.change === 'added';
-  const patch =
-    file.change === 'removed' ? null : <PatchView patch={file.patch} testId={ids.fileChangeDiff} />;
+  let body: ReactNode = <PatchView patch={file.patch} testId={ids.fileChangeDiff} />;
+  if (file.change === 'removed') body = null;
+  else if (file.change === 'changed' && file.patch === '') {
+    body = (
+      <p className="m-0 px-3 py-2 text-[length:var(--text-sm)]">
+        Only the capitals in the name changed.
+      </p>
+    );
+  }
   const chips = (
     <>
       {file.change === 'changed' ? null : (
@@ -96,10 +110,10 @@ function FileChange({ file, update }: { file: PromptFileChangeDto; update: boole
           )}
         </span>
       )}
-      {update && (needsYou !== null || !isNew) ? <ApplyChip needsYou={needsYou !== null} /> : null}
+      {update && (needsYou || !isNew) ? <ApplyChip needsYou={!!needsYou} /> : null}
     </>
   );
-  if (needsYou !== null) {
+  if (needsYou) {
     return (
       <ChangedPart name={file.name} chips={chips}>
         <p className="m-0 px-3 py-2 text-[length:var(--text-sm)]">{needsYouText[needsYou]}</p>
@@ -114,17 +128,17 @@ function FileChange({ file, update }: { file: PromptFileChangeDto; update: boole
       removed={file.removed}
       toggle={isNew ? { open, onToggle: () => setOpen(!open) } : undefined}
     >
-      {isNew && !open ? null : patch}
+      {isNew && !open ? null : body}
     </ChangedPart>
   );
 }
 
 /** Your changes to each file. */
 export function FileChanges({ changes }: { changes: PromptFileChangeDto[] }) {
-  return changes.map((file) => <FileChange key={file.name} file={file} update={false} />);
+  return changes.map((file) => <FileChange key={file.name} file={file} />);
 }
 
 /** The built-in's change to each file, saying which apply cleanly and which need you. */
 export function FileUpdates({ changes }: { changes: PromptFileUpdateDto[] }) {
-  return changes.map((file) => <FileChange key={file.name} file={file} update />);
+  return changes.map((file) => <FileChange key={file.name} file={file} needsYou={file.needsYou} />);
 }

@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { openByPageJson } from './ct/openPrompt';
-import { updateWithFiles } from './ct/promptFilesVariants';
+import { customFilesPage, filesHistory, updateWithFiles } from './ct/promptFilesVariants';
 import { withPrompt } from './ct/promptVariants';
 import { adminPage } from './ct/promptsData';
 import { promptsTestIds as ids } from './testIds';
 
-// The longest name a file may have, and a line with nowhere to break.
-const longName = `${'recording-clips-'.repeat(4)}for-the-sprint.md`;
+// Names of the longest length a file may have (80) and a line, each with nowhere to break.
+const longName = `${'a'.repeat(77)}.md`;
+const otherName = `${'b'.repeat(77)}.md`;
 const longLine = `@@ -0,0 +1,1 @@\n+${'a'.repeat(200)}\n`;
 
 test('PromptFileChanges_WhenOnAPhone_ShouldNotScrollSideways', async ({ mount, page }) => {
@@ -19,7 +20,7 @@ test('PromptFileChanges_WhenOnAPhone_ShouldNotScrollSideways', async ({ mount, p
       ...updateWithFiles.update!,
       fileChanges: [
         { ...long, change: 'changed' as const, needsYou: null },
-        { ...long, name: `b-${longName.slice(2)}`, change: 'added' as const, needsYou: null },
+        { ...long, name: otherName, change: 'added' as const, needsYou: null },
       ],
     },
   }));
@@ -45,4 +46,27 @@ test('PromptFileChanges_WhenOnAPhone_ShouldNotScrollSideways', async ({ mount, p
   await expect(page.getByTestId(ids.fileChangeDiff)).toBeVisible();
   expect(await fits()).toBe(true);
   expect(await panelFits(ids.panelYourChanges)).toBe(true);
+});
+
+// The table already scrolls a little on a phone, so it is compared with itself without the label.
+test('History_WhenOnAPhoneAndTheNamesAreLong_ShouldNotWidenTheTable', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [first] = filesHistory.versions;
+  await page.route('**/api/projects/*/prompts/sprintDemo/history', (route) =>
+    route.fulfill({
+      json: {
+        ...filesHistory,
+        versions: [{ ...first, filesLabel: `${longName} added, ${otherName} added` }],
+      },
+    }),
+  );
+  await openByPageJson(mount, page, 'sprintDemo', customFilesPage);
+  await page.getByTestId(ids.tabHistory).click();
+  await expect(page.getByTestId(ids.historyFiles)).toBeVisible();
+
+  const width = () =>
+    page.getByTestId(ids.historyTable).evaluate((el) => el.getBoundingClientRect().width);
+  const withLabel = await width();
+  await page.getByTestId(ids.historyFiles).evaluate((el) => (el.style.display = 'none'));
+  expect(withLabel).toBeLessThanOrEqual((await width()) + 1);
 });
