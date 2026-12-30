@@ -156,7 +156,7 @@ export interface PromptDto {
   yourChangesPatch: string | null;
   /** Only when the status is builtInUpdated. */
   update: PromptUpdateDto | null;
-  /** AgentSections.Check errors in the text in use; above 0 every agent gets only untagged text. */
+  /** AgentSections.Check errors in the text in use and its .md files; where there is one, agents get only untagged text. */
   sectionErrors: number;
   builtInFiles: PromptFileDto[];
   yourFileChanges: PromptFileChangeDto[];

@@ -17,6 +17,21 @@ public class PromptsDtoPinnedTests
         ProjectDtoFixture.SurvivesRoundTrip<PromptsPageDto>(Read("prompts-page.json")).ShouldBeTrue();
     }
 
+    // C4: the fields inside the file shapes and every value of their enums, which the empty lists of prompts-page.json leave out.
+    [Test]
+    public void Page_WhenFilesAreFilled_ShouldMatchTheFixture()
+    {
+        var document = Read("prompts-page-files.json");
+
+        var prompt = document["stages"]![0]!["prompts"]![0]!;
+
+        ProjectDtoFixture.SurvivesRoundTrip<PromptsPageDto>(document).ShouldBeTrue();
+        prompt["yourFileChanges"]!.AsArray().Select(change => change!["change"]!.GetValue<string>()).Order()
+            .ShouldBe(["added", "changed", "removed"]);
+        prompt["update"]!["fileChanges"]!.AsArray().Select(change => change!["needsYou"]?.GetValue<string>())
+            .ShouldBe([null, "bothChanged", "youRemoved", "builtInRemoved"]);
+    }
+
     [Test]
     public void History_WhenRoundTripped_ShouldMatchTheFixture()
     {

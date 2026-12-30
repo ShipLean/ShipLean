@@ -21,8 +21,9 @@ export function SourceTab(props: { prompt: PromptDto }) {
           data-testid={ids.sectionErrorFlag}
           className="m-0 rounded-control border border-caution px-3 py-2 text-[length:var(--text-sm)] text-caution"
         >
-          This version has an agent-section error, so every agent gets only the untagged text. Edit
-          it to fix the tags.
+          {files.length === 0
+            ? 'This version has an agent-section error, so every agent gets only the untagged text. Edit it to fix the tags.'
+            : 'This version has an agent-section error. Every agent gets only the untagged part of the text or file that has it. Edit it to fix the tags.'}
         </p>
       ) : null}
       <SourceBlock
