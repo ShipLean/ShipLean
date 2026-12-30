@@ -11,4 +11,5 @@ public sealed record PromptServing(
     string? ClientSource,
     string? ItemKey,
     Guid? UserId,
-    DateTimeOffset ServedAt);
+    DateTimeOffset ServedAt,
+    string? File);

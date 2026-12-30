@@ -9,6 +9,6 @@ internal sealed class RecordingPromptResolver(IBuiltInPrompts builtIns, IConnect
     {
         var agent = request.Agent ?? connectedAgent.Current.Id;
         calls.Add(request, agent);
-        return Task.FromResult(new ResolvedPrompt(request.Key, builtIns.Text(request.Key), null, agent, builtIns.Hash(request.Key)));
+        return Task.FromResult(new ResolvedPrompt(request.Key, builtIns.Text(request.Key), null, agent, builtIns.Hash(request.Key), string.Empty));
     }
 }

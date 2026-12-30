@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ShipLean.Contracts.Prompts;
 using ShipLean.UnitTest.Dtos.Projects;
 
@@ -66,6 +67,51 @@ public class PromptsDtoPinnedTests
         rules["maxNoteLength"]!.GetValue<int>().ShouldBe(200);
         rules["noteRequired"]!.GetValue<bool>().ShouldBeFalse();
         rules["maxTextBytes"]!.GetValue<int>().ShouldBe(65_536);
+        rules["maxFiles"]!.GetValue<int>().ShouldBe(20);
+        rules["maxFileBytes"]!.GetValue<int>().ShouldBe(65_536);
+        rules["maxFileNameLength"]!.GetValue<int>().ShouldBe(80);
+    }
+
+    // C4: a prompt from before files reads as having none.
+    [Test]
+    public void Page_WhenFixture_ShouldCarryTheFileFieldsAsEmpty()
+    {
+        var prompts = Read("prompts-page.json")["stages"]!.AsArray().SelectMany(stage => stage!["prompts"]!.AsArray()).Select(prompt => prompt!.AsObject()).ToList();
+
+        prompts.ShouldAllBe(prompt => prompt["builtInFiles"]!.AsArray().Count == 0 && prompt["yourFileChanges"]!.AsArray().Count == 0);
+        prompts.ShouldAllBe(prompt => prompt.ContainsKey("inUseRef") && prompt.ContainsKey("builtInRef"));
+        var customs = prompts.Where(prompt => prompt["custom"] is not null).Select(prompt => prompt["custom"]!).ToList();
+        customs.ShouldNotBeEmpty();
+        customs.ShouldAllBe(custom => custom["files"]!.AsArray().Count == 0 && custom["baseFiles"]!.AsArray().Count == 0);
+        var updates = prompts.Where(prompt => prompt["update"] is not null).Select(prompt => prompt["update"]!.AsObject()).ToList();
+        updates.ShouldNotBeEmpty();
+        updates.ShouldAllBe(update => update["fileChanges"]!.AsArray().Count == 0 && update["mergedFiles"]!.AsArray().Count == 0
+            && update["textAppliesCleanly"]!.GetValue<bool>() == update["appliesCleanly"]!.GetValue<bool>() && update.ContainsKey("mergedProblem"));
+    }
+
+    [Test]
+    public void History_WhenFixture_ShouldSayNoFiles()
+    {
+        var versions = Read("prompt-history.json")["versions"]!.AsArray().Select(version => version!).ToList();
+
+        versions.ShouldAllBe(version => version["files"]!.AsArray().Count == 0 && version["filesLabel"]!.GetValue<string>() == "no files");
+    }
+
+    // C1: the names both the server's and the editor's checks run.
+    [Test]
+    public void FileNames_WhenFixture_ShouldAgreeWithTheNameRule()
+    {
+        var names = Read("prompt-file-names.json");
+        var rule = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]+\z");
+        Func<string, bool> allowed = name => name.Length <= 80 && rule.IsMatch(name);
+
+        var valid = names["valid"]!.AsArray().Select(name => name!.GetValue<string>()).ToList();
+        var invalid = names["invalid"]!.AsArray().Select(entry => entry!).ToList();
+
+        valid.ShouldNotBeEmpty();
+        valid.ShouldAllBe(name => allowed(name));
+        invalid.ShouldNotBeEmpty();
+        invalid.ShouldAllBe(entry => !allowed(entry["name"]!.GetValue<string>()) && entry["why"]!.GetValue<string>().Length > 0);
     }
 
     [Test]

@@ -91,7 +91,9 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
 
     public string Text(PromptKey key) => Texts.GetOrAdd(key, Load);
 
-    public string Hash(PromptKey key) => Hashes.GetOrAdd(key, k => PromptHash.Of(Text(k)));
+    public IReadOnlyList<PromptFile> Files(PromptKey key) => [];
+
+    public string Hash(PromptKey key) => Hashes.GetOrAdd(key, k => PromptHash.Of(Text(k), Files(k)));
 
     private static int IndexOf(PromptKey key)
         => Array.FindIndex(Facts_, facts => facts.Key == key) is var index and >= 0

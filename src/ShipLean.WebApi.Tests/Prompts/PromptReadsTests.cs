@@ -106,7 +106,7 @@ public class PromptReadsTests : ApiFixture
     {
         var page = await PageAsync(SeedIds.Projects.Empt);
 
-        page.Rules.ShouldBe(new PromptRulesDto(MaxNoteLength: 200, NoteRequired: false, MaxTextBytes: 65_536));
+        page.Rules.ShouldBe(new PromptRulesDto(MaxNoteLength: 200, NoteRequired: false, MaxTextBytes: 65_536, MaxFiles: 20, MaxFileBytes: 65_536, MaxFileNameLength: 80));
     }
 
     // SHIP-2444: the note limit the page serves is the one a save enforces (validation is 400, ApiErrorCodes).

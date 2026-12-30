@@ -18,4 +18,8 @@ public sealed record PromptDto(
     PromptCustomDto? Custom,
     string? YourChangesPatch,
     PromptUpdateDto? Update,
-    int SectionErrors);
+    int SectionErrors,
+    IReadOnlyList<PromptFileDto> BuiltInFiles,
+    IReadOnlyList<PromptFileChangeDto> YourFileChanges,
+    string InUseRef,
+    string BuiltInRef);

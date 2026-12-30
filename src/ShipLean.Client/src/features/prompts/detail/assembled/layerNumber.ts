@@ -5,6 +5,7 @@ const numbers: Record<PromptLayerKind, string> = {
   serverInstructions: '1',
   prompt: '2',
   agentSections: '2a',
+  files: '3',
   waysOfWorking: '3',
   clientNotes: '+',
 };
@@ -15,5 +16,5 @@ export function layerNumber(kind: PromptLayerKind): string {
 
 // The layers a custom version replaces.
 export function isOwnedLayer(kind: PromptLayerKind): boolean {
-  return kind === 'prompt' || kind === 'agentSections';
+  return kind === 'prompt' || kind === 'agentSections' || kind === 'files';
 }

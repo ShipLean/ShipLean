@@ -3,6 +3,7 @@ import { assembledTestIds } from './testIds/assembled';
 import { changesTestIds } from './testIds/changes';
 import { detailTestIds } from './testIds/detail';
 import { editorTestIds } from './testIds/editor';
+import { filesTestIds } from './testIds/files';
 import { navTestIds } from './testIds/nav';
 import { pageTestIds } from './testIds/page';
 import { searchTestIds } from './testIds/search';
@@ -15,6 +16,7 @@ const areas = {
   changes: changesTestIds,
   assembled: assembledTestIds,
   editor: editorTestIds,
+  files: filesTestIds,
 };
 
 describe('prompts test ids', () => {

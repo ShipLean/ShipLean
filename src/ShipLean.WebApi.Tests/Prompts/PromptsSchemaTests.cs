@@ -37,6 +37,45 @@ public class PromptsSchemaTests
     }
 
     [Test]
+    public async Task Files_WhenARowIsFromBeforeTheRelease_ShouldReadAsEmpty()
+    {
+        await using var connection = await _database.OpenAsync();
+        // The columns a release before files wrote: files is left to its default.
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO prompt_built_in (prompt, hash, text, first_seen_at) VALUES ('design', 'old-hash', 'Text.', now());
+            INSERT INTO prompt_version (id, project_id, prompt, number, text, base_hash, note, source, created_at)
+            VALUES (gen_random_uuid(), @project, 'design', 1, 'Text.', 'old-hash', 'A change.', 'editor', now());
+            """,
+            new { project = SeedIds.Projects.Ship });
+
+        var files = await connection.QueryAsync<string>(
+            """
+            SELECT files::text FROM prompt_built_in WHERE hash = 'old-hash'
+            UNION ALL SELECT files::text FROM prompt_version WHERE base_hash = 'old-hash'
+            """);
+
+        files.ShouldBe(["[]", "[]"]);
+    }
+
+    [Test]
+    public async Task Files_WhenNotAnArray_ShouldBeRefused()
+    {
+        await new PromptVersionBuilder(SeedIds.Projects.Ship, PromptKey.CodeReviewer)
+            .WithFiles(new PromptFile("a.md", "One.")).InsertAsync(_database.ConnectionString);
+        await using var connection = await _database.OpenAsync();
+        (await connection.QuerySingleAsync<string>("SELECT files->0->>'name' FROM prompt_version WHERE prompt = 'codeReviewer'")).ShouldBe("a.md");
+
+        var version = await Should.ThrowAsync<PostgresException>(
+            () => connection.ExecuteAsync("""UPDATE prompt_version SET files = '{}' WHERE prompt = 'codeReviewer'"""));
+        var builtIn = await Should.ThrowAsync<PostgresException>(
+            () => connection.ExecuteAsync("""UPDATE prompt_built_in SET files = '"a.md"' WHERE prompt = 'codeReviewer'"""));
+
+        version.ConstraintName.ShouldBe("prompt_version_files_check");
+        builtIn.ConstraintName.ShouldBe("prompt_built_in_files_check");
+    }
+
+    [Test]
     public async Task SourceCheck_WhenMcp_ShouldAccept()
     {
         var versionId = await new PromptVersionBuilder(SeedIds.Projects.Ship, PromptKey.Lead).WithSource(PromptVersionSource.Mcp).InsertAsync(_database.ConnectionString);

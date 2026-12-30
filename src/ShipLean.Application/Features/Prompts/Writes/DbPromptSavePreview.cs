@@ -31,8 +31,9 @@ public sealed class DbPromptSavePreview(NpgsqlDataSource dataSource, IBuiltInPro
         var inUse = current.InUseText ?? PromptTextRules.Normalised(builtIns.Text(key));
         PromptTextRules.Changed(normalised, inUse);
 
+        // TODO: no file changes until a save takes files.
         return new PromptSavePreviewDto(
-            key, current.InUseNumber, current.MaxNumber + 1, PromptDiff.Patch(inUse, normalised), Encoding.UTF8.GetByteCount(normalised), Warnings(key, normalised));
+            key, current.InUseNumber, current.MaxNumber + 1, PromptDiff.Patch(inUse, normalised), Encoding.UTF8.GetByteCount(normalised), Warnings(key, normalised), []);
     }
 
     public IReadOnlyList<PromptWarningDto> Warnings(PromptKey key, string text) => PromptWarnings.Of(text, builtIns.Facts(key).Placeholders);

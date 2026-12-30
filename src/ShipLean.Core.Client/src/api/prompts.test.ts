@@ -84,6 +84,10 @@ test('prompts_ShouldCarryDayOnlyBuiltInLabels', () => {
   expect(history.baseLabel).toBe('10 Nov');
 });
 
+test('prompts_ShouldListTheFilesLayerAfterTheAgentSections', () => {
+  expect(PROMPT_LAYER_KINDS.indexOf('files')).toBe(PROMPT_LAYER_KINDS.indexOf('agentSections') + 1);
+});
+
 test('prompts_ShouldEncodeThePromptKeyInUrls', async () => {
   const calls = [
     [
@@ -135,4 +139,18 @@ test('savePromptVersion_ShouldPostTheTextNoteAndSource', async () => {
     method: 'POST',
     body: { text: 'T', note: 'N', source: 'builtInUpdate' },
   });
+});
+
+test('savePromptVersion_WhenGivenFilesAndItsBase_ShouldPostThem', async () => {
+  const fetchStub = stubFetch(ok(saved));
+  const body = {
+    text: 'T',
+    note: 'N',
+    source: 'editor',
+    files: [{ name: 'stage.py', text: 'FPS = 30\n' }],
+    basedOn: 'v3',
+    builtIn: 'built-in@1a2b3c4d',
+  } as const;
+  await savePromptVersion('p/1', 'brief', { ...body, files: [...body.files] });
+  expect(sent(fetchStub).body).toEqual(body);
 });
