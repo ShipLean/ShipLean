@@ -7,6 +7,9 @@ namespace ShipLean.Contracts.Reviews;
 public interface IReviewLog
 {
     Task<LoggedReview> AppendAsync(ReviewInput input, CancellationToken cancellationToken = default);
+
+    // Those of the tasks whose newest review isn't approved, tasks with no review included, in the order given.
+    Task<IReadOnlyList<Guid>> NotApprovedAsync(IReadOnlyList<Guid> taskIds, CancellationToken cancellationToken = default);
 }
 
 public sealed record ReviewInput(Guid WorkItemId, ReviewVerdict Verdict, string? Note);

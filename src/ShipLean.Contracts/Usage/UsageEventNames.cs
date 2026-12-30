@@ -278,6 +278,9 @@ public static class UsageEventNames
     // The UI source folders in a project's General settings were changed (property count: how many folders it now has).
     public const string UiSourceFoldersSettingChanged = "project.ui_source_folders_changed";
 
+    // update_progress closed a Story and looked for tasks without an approved review (property count: how many there were, 0 included).
+    public const string StoryReviewChecked = "story.review_checked";
+
     // The unit a project estimates in was changed in its settings (property to: points or tokens).
     public const string EstimateUnitSettingChanged = "estimate_unit.setting_changed";
 

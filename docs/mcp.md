@@ -98,7 +98,7 @@ Every tool, one line each. The scope is the one the call needs ([Scopes](#scopes
 | `capture_work` | write | Puts up to 100 new epics, features, stories, bugs or tasks in the backlog. |
 | `break_down` | write | Splits a story, bug or action item into tasks, a feature into stories, or an epic into features. |
 | `refine_work_item` | write | Rewrites an item's title, description or acceptance criteria and sets its points or estimate, tags, priority or parent. |
-| `update_progress` | write | Moves any item to a state by name, with a note, a link and points or an estimate. |
+| `update_progress` | write | Moves any item to a state by name, with a note, a link and points or an estimate. Closing a Story warns about its tasks with no approved review (`unreviewed_tasks`); it closes all the same. |
 | `comment` | write | Adds a comment to an item. |
 | `link` | write | Links an item to another item or to an outside page. |
 | `report_link_state` | write | Reports the title and state of an address ShipLean cannot read, such as a private merge request. |

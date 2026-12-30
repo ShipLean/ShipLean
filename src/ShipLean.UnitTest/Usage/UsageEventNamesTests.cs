@@ -61,6 +61,13 @@ public class UsageEventNamesTests
         UsageEventNames.UiSourceFoldersSettingChanged.ShouldBe("project.ui_source_folders_changed");
     }
 
+    // SHIP-3176's event, pinned so update_progress and the docs' event table agree on the wire name.
+    [Test]
+    public void StoryReviewCheckName_ShouldBePinned()
+    {
+        UsageEventNames.StoryReviewChecked.ShouldBe("story.review_checked");
+    }
+
     // The automation run's event and its properties, pinned so the tasks that track it agree on the wire names.
     [Test]
     public void AutomationNames_ShouldBePinned()
