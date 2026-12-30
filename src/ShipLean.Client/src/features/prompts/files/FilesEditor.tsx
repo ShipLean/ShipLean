@@ -59,6 +59,10 @@ export function FilesEditor(props: {
     if (id === openId) setOpenId(null);
   };
   const names = files.map((f) => f.name);
+  // Keep makes one row's buttons wider, so then every row gets that width and the columns still line up.
+  const hasChoice = files.some(
+    (f) => f.needsYou === 'youRemoved' || f.needsYou === 'builtInRemoved',
+  );
   const listRefusal = refused?.id === null ? refused.message : null;
 
   return (
@@ -90,7 +94,7 @@ export function FilesEditor(props: {
       {files.map((file, index) => {
         const open = file.id === openId;
         const nameProblem =
-          file.fresh === true && !saveTried
+          file.fresh === true && !saveTried && open
             ? null
             : fileNameProblem(file.name, names.slice(0, index), rules.maxFileNameLength);
         const errors = [nameProblem, refused?.id === file.id ? refused.message : null].filter(
@@ -177,13 +181,15 @@ export function FilesEditor(props: {
               >
                 {sizeLabel(file.text)}
               </span>
-              <div className="flex items-center justify-end gap-2">
+              <div
+                className={`flex items-center justify-end gap-2 touch:contents ${hasChoice ? 'min-w-40' : ''}`}
+              >
                 {choice === null ? null : (
                   <button
                     type="button"
                     data-testid={ids.fileKeep}
                     aria-label={`Keep ${label}`}
-                    className={BUTTON}
+                    className={`${BUTTON} touch:order-last touch:col-start-2 touch:justify-self-start`}
                     onClick={() => {
                       focusNext.current = domId('toggle', file.id);
                       update(file.id, { needsYou: null });

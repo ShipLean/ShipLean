@@ -568,3 +568,26 @@ for (const choice of ['youRemoved', 'builtInRemoved'] as const) {
     );
   });
 }
+
+test('Editor_WhenARowHasKeep_ShouldLineUpWithTheOthers', async ({ mount, page }) => {
+  await edit(mount, page, updateFilesPage);
+  const other = rows(page).first();
+  const choice = row(page, 'phone-frames.md');
+  await expect(keep(page)).toBeVisible();
+
+  for (const part of [ids.fileLanguage, ids.fileSize]) {
+    const a = (await other.getByTestId(part).boundingBox())!;
+    const b = (await choice.getByTestId(part).boundingBox())!;
+    expect(Math.abs(a.x - b.x)).toBeLessThan(1.5);
+  }
+});
+
+test('Editor_WhenANewFileWithoutANameIsClosed_ShouldSayWhy', async ({ mount, page }) => {
+  await edit(mount, page);
+  await page.getByTestId(ids.filesAdd).click();
+  await expect(page.getByTestId(ids.fileNameError)).toHaveCount(0);
+
+  await rows(page).first().getByTestId(ids.fileToggle).click();
+
+  await expect(rows(page).last().getByTestId(ids.fileNameError)).toBeVisible();
+});

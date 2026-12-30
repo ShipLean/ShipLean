@@ -2,7 +2,12 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator } from 'playwright';
 import type { PromptSaveDto } from '@shiplean/core/api/prompts';
 import { openByPageJson } from './ct/openPrompt';
-import { customFiles, customFilesPage, filesHistory } from './ct/promptFilesVariants';
+import {
+  customFiles,
+  customFilesPage,
+  filesHistory,
+  updateFilesPage,
+} from './ct/promptFilesVariants';
 import { promptsTestIds as ids } from './testIds';
 
 const height = async (target: Locator) => (await target.boundingBox())!.height;
@@ -58,4 +63,30 @@ test('Editor_WhenOnAPhone_ShouldAddNameAndTypeAFile', async ({ mount, page }) =>
     ...customFiles.map(({ name, text }) => ({ name, text })),
     { name: 'notes.md', text: 'Read me.' },
   ]);
+});
+
+test('Editor_WhenARowHasKeepOnAPhone_ShouldLineUpAndShowTheWholeName', async ({ mount, page }) => {
+  await page.route('**/api/projects/*/usage/prompt-customize-opened', (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await page.route('**/api/projects/*/prompts/sprintDemo/history', (route) =>
+    route.fulfill({ json: filesHistory }),
+  );
+  await openByPageJson(mount, page, 'sprintDemo', updateFilesPage);
+  await page.getByTestId(ids.tabUpdate).click();
+  await page.getByTestId(ids.updateApplyEdit).click();
+
+  const other = page.getByTestId(ids.fileRow).first();
+  const choice = page.getByTestId(ids.fileRow).filter({ has: page.getByTestId(ids.fileKeep) });
+  const otherSize = (await other.getByTestId(ids.fileSize).boundingBox())!;
+  const size = (await choice.getByTestId(ids.fileSize).boundingBox())!;
+  expect(Math.abs(size.x + size.width - (otherSize.x + otherSize.width))).toBeLessThan(1.5);
+  const keepBox = (await choice.getByTestId(ids.fileKeep).boundingBox())!;
+  expect(keepBox.y).toBeGreaterThan(size.y + size.height);
+  expect(keepBox.height).toBeGreaterThanOrEqual(32);
+
+  await choice.getByTestId(ids.fileName).click();
+  const input = choice.getByTestId(ids.fileNameInput);
+  expect(await input.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

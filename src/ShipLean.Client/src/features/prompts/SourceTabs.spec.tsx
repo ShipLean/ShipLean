@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
-import { openByAdminFlag } from './ct/openPrompt';
+import { openByAdminFlag, openByPageJson } from './ct/openPrompt';
+import { updateWithMergedProblem } from './ct/promptFilesVariants';
+import { withPrompt } from './ct/promptVariants';
 import { adminPage } from './ct/promptsData';
 import { promptsTestIds as ids } from './testIds';
 
@@ -122,4 +124,22 @@ test('SourceTab_ShouldRenderWithoutLineNumbers', async ({ mount, page }) => {
     .builtInText.split('\n')[0];
   expect((await source.innerText()).split('\n')[0]).toBe(first);
   await expect(source.getByTestId(ids.sourceLineNumber)).toHaveCount(0);
+});
+
+test('UpdateTab_WhenTheMergedTextCantBeSaved_ShouldNotSayItAppliesCleanly', async ({
+  mount,
+  page,
+}) => {
+  const problem = 'The prompt text is over 64 KB.';
+  const served = withPrompt(adminPage, 'sprintDemo', () => ({
+    ...updateWithMergedProblem,
+    update: { ...updateWithMergedProblem.update!, fileChanges: [], mergedProblem: problem },
+  }));
+  await openByPageJson(mount, page, 'sprintDemo', served);
+  await page.getByTestId(ids.tabUpdate).click();
+
+  await expect(page.getByTestId(ids.updateProblem)).toHaveText(problem);
+  const text = page.getByTestId(ids.fileChangeRow).filter({ hasText: 'Prompt text' });
+  await expect(text).toBeVisible();
+  await expect(text.getByTestId(ids.fileNeedsYouChip)).toHaveCount(0);
 });
