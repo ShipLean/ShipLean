@@ -52,16 +52,23 @@ internal sealed class PromptFileTools(
             throw ApiException.Validation("A version number needs its project. Pass project, as the prompt's list of files gives it.", "project");
         }
 
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw ApiException.Validation("name must be a file's name, such as stage.py.", "name");
+        }
+
         var named = Agent(agent);
         var connected = named is null ? connectedAgent.Current : null;
         var readAs = named ?? connected!.Id;
         var (file, builtInHash) = await files.OpenAsync(resolved?.Id, key, versionRef, name.Trim(), cancellationToken);
         if (resolved is not null)
         {
+            // An item that can't be a key is left out, like one that doesn't exist: recording it must not stop the read.
+            var itemKey = ItemResolver.IsKey(item) ? item : null;
             var source = connected is null ? null : PromptArgs.Wire(connected.Source);
             await servingLog.RecordAsync(
                 new PromptServing(
-                    resolved.Id, key, versionRef.Version, builtInHash, readAs, connected?.Raw, source, item, currentUser.Id, time.GetUtcNow(), file.Name),
+                    resolved.Id, key, versionRef.Version, builtInHash, readAs, connected?.Raw, source, itemKey, currentUser.Id, time.GetUtcNow(), file.Name),
                 cancellationToken);
         }
 

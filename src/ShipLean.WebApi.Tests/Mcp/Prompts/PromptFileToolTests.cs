@@ -201,5 +201,38 @@ public class PromptFileToolTests : McpFixture
         Text(reply).ShouldBe(Sections);
     }
 
+    [Test]
+    public async Task PromptFile_WhenTheVersionIsOnlyInAnotherProject_ShouldBeNotFound()
+    {
+        await new PromptVersionBuilder(SeedIds.Projects.Part, PromptKey.Retro).WithNumber(7).WithFiles(new PromptFile("a.md", "Theirs."))
+            .InsertAsync(ConnectionString);
+
+        var reply = await OpenAsync(new { project = "SHIP", prompt = "retro", name = "a.md", version = "v7" });
+
+        Error(reply).GetProperty("code").GetString().ShouldBe("not_found");
+        reply.Body.ShouldNotContain("Theirs.");
+    }
+
+    [Test]
+    public async Task PromptFile_WhenTheItemIsNotAKey_ShouldOpenAndNotLogIt()
+    {
+        await SaveVersionAsync(PromptKey.Fix, 2, new PromptFile("odd-item.md", "A."));
+
+        var reply = await OpenAsync(new { project = "SHIP", prompt = "fix", name = "odd-item.md", version = "v2", item = "SHIP-1\u0000" });
+
+        Text(reply).ShouldBe("A.");
+        (await RowsAsync(PromptKey.Fix)).Where(row => row.File == "odd-item.md").Select(row => row.ItemKey).ShouldBe([null]);
+    }
+
+    [TestCase(null)]
+    [TestCase("  ")]
+    public async Task PromptFile_WhenThereIsNoName_ShouldBeRefused(string? name)
+    {
+        var reply = await OpenAsync(new { project = "SHIP", prompt = "fix", name, version = "v1" });
+
+        Error(reply).GetProperty("code").GetString().ShouldBe("validation");
+        Error(reply).GetProperty("field").GetString().ShouldBe("name");
+    }
+
     private sealed record Row(string? File, int? Version, string? ItemKey, string Agent, Guid? UserId);
 }
