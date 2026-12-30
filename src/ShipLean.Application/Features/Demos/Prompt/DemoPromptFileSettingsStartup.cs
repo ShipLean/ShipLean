@@ -1,7 +1,4 @@
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using ShipLean.Contracts;
 
 namespace ShipLean.Application.Features.Demos.Prompt;
 
@@ -15,13 +12,4 @@ public sealed class DemoPromptFileSettingsStartup(DemoPromptFileSettings setting
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-}
-
-public sealed class DemoPromptFileServices : IServiceModule
-{
-    public void AddServices(IServiceCollection services, IConfiguration configuration)
-    {
-        services.AddSingleton(provider => DemoPromptFileSettings.FromConfiguration(provider.GetRequiredService<IConfiguration>()));
-        services.AddHostedService<DemoPromptFileSettingsStartup>();
-    }
 }

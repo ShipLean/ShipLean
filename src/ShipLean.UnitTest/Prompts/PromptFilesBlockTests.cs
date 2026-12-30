@@ -29,6 +29,15 @@ public class PromptFilesBlockTests
     }
 
     [Test]
+    public void List_WhenAFileHoldsNonAsciiText_ShouldCountUtf8Bytes()
+    {
+        var block = PromptFilesBlock.List("SHIP", PromptKey.Work, PromptVersionRef.OfVersion(1), null, null,
+            [new("notes.md", string.Concat(Enumerable.Repeat("é–", 1000)))]);
+
+        block.ShouldContain("- `notes.md` (4.9 KB)\n");
+    }
+
+    [Test]
     public void List_WhenThereIsNoProject_ShouldLeaveItOut()
     {
         var block = PromptFilesBlock.List(null, PromptKey.Work, PromptVersionRef.OfBuiltIn("0123456789abcdef"), null, null, Files);
