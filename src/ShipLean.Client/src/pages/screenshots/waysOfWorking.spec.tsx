@@ -1,4 +1,13 @@
 import { expect } from '@playwright/experimental-ct-react';
+import {
+  builtInFilesPage,
+  customFilesPage,
+  customWithFiles,
+  filesAssembled,
+  filesHistory,
+  updateFilesPage,
+} from '../../features/prompts/ct/promptFilesVariants';
+import { withPrompt } from '../../features/prompts/ct/promptVariants';
 import { promptsTestIds as ids } from '../../features/prompts/testIds';
 import { projectSettings } from './fixtures/workItemSettings';
 import fx from './fixtures/waysOfWorking.fixture.json' with { type: 'json' };
@@ -41,7 +50,97 @@ async function atRest(page: Page) {
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
+// A prompt with files (design: prompt-files.html), from the component tests' sample data.
+const FILES_ROUTE = `${ROUTE}?prompt=sprintDemo`;
+
+// The sample text holds no placeholders, so the editor would list all of them as missing.
+const filledFilesPage = withPrompt(customFilesPage, 'sprintDemo', () => ({
+  ...customWithFiles,
+  custom: {
+    ...customWithFiles.custom!,
+    text: `# Make the demo\n\n${customWithFiles.placeholders.join('\n')}\n\nBefore you record, read \`recording-clips.md\`.\n`,
+  },
+}));
+
+async function arrangeFiles(page: Page, served: object) {
+  await arrange(page);
+  await page.route('**/api/projects/*/prompts', (r) => r.fulfill({ json: served }));
+  await page.route('**/api/projects/*/prompts/*/history', (r) => r.fulfill({ json: filesHistory }));
+  await page.route('**/api/projects/*/prompts/*/assembled**', (r) =>
+    r.fulfill({ json: filesAssembled }),
+  );
+}
+
+// The page is taller than the window, so a shot starts at the part that shows the files.
+async function toTop(page: Page, testId: string) {
+  await page.getByTestId(testId).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+}
+
+const fileToggle = (page: Page, name: string) =>
+  page.getByTestId(ids.fileRow).filter({ hasText: name }).getByTestId(ids.fileToggle);
+
 pageShots([
+  {
+    name: 'prompts-files-source',
+    route: FILES_ROUTE,
+    shell: true,
+    arrange: (p) => arrangeFiles(p, builtInFilesPage),
+    ready,
+    act: async (p) => {
+      await fileToggle(p, 'recording-clips.md').click();
+      await expect(p.getByTestId(ids.fileBody)).toContainText('Recording a clip');
+      await toTop(p, ids.tabBar);
+    },
+  },
+  {
+    name: 'prompts-files-edit',
+    route: FILES_ROUTE,
+    shell: true,
+    arrange: (p) => arrangeFiles(p, filledFilesPage),
+    ready,
+    act: async (p) => {
+      await p.getByTestId(ids.actionEdit).click();
+      await fileToggle(p, 'stage.py').click();
+      await toTop(p, ids.editor);
+      await expect(p.getByTestId(ids.fileBody)).toContainText('FPS');
+    },
+  },
+  {
+    name: 'prompts-files-changes',
+    route: FILES_ROUTE,
+    shell: true,
+    arrange: (p) => arrangeFiles(p, customFilesPage),
+    ready,
+    act: async (p) => {
+      await p.getByTestId(ids.tabYourChanges).click();
+      await expect(p.getByTestId(ids.panelYourChanges)).toBeVisible();
+      await toTop(p, ids.tabBar);
+    },
+  },
+  {
+    name: 'prompts-files-update',
+    route: FILES_ROUTE,
+    shell: true,
+    arrange: (p) => arrangeFiles(p, updateFilesPage),
+    ready,
+    act: async (p) => {
+      await p.getByTestId(ids.tabUpdate).click();
+      await expect(p.getByTestId(ids.panelUpdate)).toBeVisible();
+      await toTop(p, ids.tabBar);
+    },
+  },
+  {
+    name: 'prompts-files-assembled',
+    route: FILES_ROUTE,
+    shell: true,
+    arrange: (p) => arrangeFiles(p, customFilesPage),
+    ready,
+    act: async (p) => {
+      await p.getByTestId(ids.tabAssembled).click();
+      await expect(p.getByTestId(ids.assembledFiles)).toBeVisible();
+      await toTop(p, ids.tabBar);
+    },
+  },
   {
     name: 'prompts',
     route: `${ROUTE}?prompt=guide`,
