@@ -28,13 +28,17 @@ test('FileSource_WhenMarkdown_ShouldShowHeadingsAndBlanks', async ({ mount }) =>
 test('FileSource_WhenExtensionIsUnknown_ShouldShowPlainText', async ({ mount }) => {
   const component = await mount(<FileSource name="data.zzz" text={python} label="data.zzz" />);
 
+  await expect(component.getByTestId('prompts-file-source-loading')).toHaveCount(0);
   await expect(component.getByText('def cue(x):', { exact: true })).toBeVisible();
+  // A coloured keyword is an element of its own.
+  await expect(component.getByText('def', { exact: true })).toHaveCount(0);
 });
 
 test('FileSource_WhenTextHoldsHtml_ShouldNotRenderIt', async ({ mount, page }) => {
   const html = '<img src="x" data-testid="injected">';
   const component = await mount(<FileSource name="page.html" text={html} label="page.html" />);
 
+  await expect(component.getByTestId('prompts-file-source-loading')).toHaveCount(0);
   await expect(component).toContainText(html);
   await expect(page.getByTestId('injected')).toHaveCount(0);
 });

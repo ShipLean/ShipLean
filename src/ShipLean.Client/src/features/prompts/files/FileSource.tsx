@@ -60,7 +60,10 @@ export function FileSource({
     >
       <Suspense
         fallback={
-          <pre className="m-0 px-3 font-mono text-[length:var(--text-xs)] whitespace-pre-wrap text-ink">
+          <pre
+            data-testid={`${testId}-loading`}
+            className="m-0 px-3 font-mono text-[length:var(--text-xs)] whitespace-pre-wrap text-ink"
+          >
             {text}
           </pre>
         }
