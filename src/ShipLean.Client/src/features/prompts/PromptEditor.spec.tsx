@@ -73,6 +73,8 @@ test('PromptEditor_WhenSaved_ShouldPostTextNoteAndSource', async ({ mount, page 
     text: '# Mine\n\nOur rules.\n',
     note: 'Rewrote it',
     source: 'editor',
+    files: [],
+    basedOn: work.inUseRef,
   });
   await expect(page.getByTestId(ids.editor)).toHaveCount(0);
 });
@@ -110,6 +112,9 @@ test('PromptEditor_WhenOpenedFromApplyAndEdit_ShouldPrefillTheMergedTextAndSaveA
     text: merged,
     note: 'Took the update',
     source: 'builtInUpdate',
+    files: [],
+    basedOn: guide.inUseRef,
+    builtIn: guide.builtInRef,
   });
 });
 
@@ -135,7 +140,13 @@ test('PromptEditor_WhenNoNote_ShouldStillAllowSave', async ({ mount, page }) => 
   await page.getByTestId(ids.editorText).press('Control+s');
 
   await expect.poll(() => posts.length).toBe(1);
-  expect(posts[0]).toEqual({ text: '# Changed\n', note: '', source: 'editor' });
+  expect(posts[0]).toEqual({
+    text: '# Changed\n',
+    note: '',
+    source: 'editor',
+    files: [],
+    basedOn: work.inUseRef,
+  });
 });
 
 test('PromptEditor_WhenOver64KB_ShouldDisableSave', async ({ mount, page }) => {

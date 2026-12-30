@@ -177,6 +177,8 @@ public static class PromptsTestIds
     public const string EditorStartedFrom = "prompts-editor-started-from";
     public const string EditorBody = "prompts-editor-body";
     public const string EditorFooter = "prompts-editor-footer";
+    // the Keep button of a prompt file that needs you
+    public const string FileKeep = "prompts-file-keep";
     // header search results menu (SHIP-2294)
     public const string SearchResultName = "prompts-search-result-name";
     public const string SearchResultStage = "prompts-search-result-stage";

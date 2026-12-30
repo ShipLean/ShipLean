@@ -12,6 +12,7 @@ export const filesTestIds = {
   fileNameInput: 'prompts-file-name-input',
   fileNameError: 'prompts-file-name-error',
   fileRemove: 'prompts-file-remove',
+  fileKeep: 'prompts-file-keep',
   fileTextEditor: 'prompts-file-text-editor',
   fileBlankWarning: 'prompts-file-blank-warning',
   fileSizeMeter: 'prompts-file-size-meter',
