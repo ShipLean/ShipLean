@@ -6,6 +6,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Prompts;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Fixtures;
+using ShipLean.TestSupport.Prompts;
 using ShipLean.WebApi.Tests.Sprints.Api;
 
 namespace ShipLean.WebApi.Tests.DesignReview.Agent;
@@ -63,6 +64,23 @@ public class DesignBatchSendTests : DesignBatchFixture
         sent.PromptText.ShouldNotContain(guide.TrimEnd());
         sent.StartText.ShouldContain("/api/downloads/");
         sent.StartText.ShouldContain("/api/uploads/design?token=");
+    }
+
+    [Test]
+    public async Task DesignSession_WhenThePromptHasFiles_ShouldHoldTheirTextBeforeTheBatch()
+    {
+        await new PromptVersionBuilder(SeedIds.Projects.Ship, PromptKey.Design).WithText("The design guide.")
+            .WithFiles(new PromptFile("how.md", "Keep the header.")).InUse().InsertAsync(ConnectionString);
+        var (name, attachment) = await ArrangeDesignAsync();
+        await QueueSessionAsync(name);
+        var comment = await AddCommentAsync(name, attachment, "Smaller.");
+
+        await SendOkAsync(name, [comment]);
+
+        var sent = Sessions.Sent.ShouldHaveSingleItem();
+        sent.StartText.ShouldBe(
+            "The design guide.\n\n## Files\n\nThe files this prompt names. Where a step says to read one, read it here."
+            + "\n\n### how.md\n\n```\nKeep the header.\n```\n\n---\n\n" + sent.PromptText);
     }
 
     [Test]

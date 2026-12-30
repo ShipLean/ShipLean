@@ -107,7 +107,7 @@ public sealed class RoundJobWorker(
     }
 
     // The Issue proposal in use for the project (D7), served as "other": a proposal session has no OAuth client (D16). Off a request, so
-    // the run-as member rides on the request (C3).
+    // the run-as member rides on the request (C3). It has no MCP tools either, so the prompt holds its files' text.
     private async Task<string> ResolveInstructionsAsync(IssueIntakeProject project, GitHubIssueRecord issue, Guid runAs, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -115,8 +115,8 @@ public sealed class RoundJobWorker(
             "SELECT key FROM work_item WHERE id = @WorkItemId", new { issue.WorkItemId }, cancellationToken: cancellationToken));
         await using var scope = scopes.CreateAsyncScope();
         var resolved = await scope.ServiceProvider.GetRequiredService<IPromptResolver>().ResolveAsync(
-            new PromptRequest(project.ProjectId, PromptKey.IssueProposal, PromptAgents.Other, itemKey, runAs), cancellationToken);
-        return resolved.Text;
+            new PromptRequest(project.ProjectId, PromptKey.IssueProposal, PromptAgents.Other, itemKey, runAs, InlineFiles: true), cancellationToken);
+        return resolved.WithFiles(resolved.Text);
     }
 
     // Inside the start's transaction, after the session insert: the new session is the item's only live one.
