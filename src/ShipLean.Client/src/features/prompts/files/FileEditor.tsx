@@ -1,6 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { currentThemeType, diffThemes, diffUnsafeCss } from '../../taskChanges/diffTheme';
-import { extensionOf } from './language';
+import { lazy, Suspense, useState, type KeyboardEvent } from 'react';
 
 type EditorProps = {
   name: string;
@@ -11,87 +9,8 @@ type EditorProps = {
   testId?: string;
 };
 
-const lineFeeds = (text: string) => text.replace(/\r\n?/g, '\n');
-
-// The editor and highlighter are loaded when a file opens, so the prompts page doesn't carry them.
-const ColouredEditor = lazy(async () => {
-  const [{ EditProvider, File, Virtualizer }, { Editor }, { getFiletypeFromFileName }] =
-    await Promise.all([
-      import('@pierre/diffs/react'),
-      import('@pierre/diffs/edit'),
-      import('@pierre/diffs'),
-    ]);
-  return {
-    default: function Coloured({
-      name,
-      text,
-      onChange,
-      label,
-      invalid,
-      testId,
-    }: Required<EditorProps>) {
-      const lang = getFiletypeFromFileName(`file.${extensionOf(name)}`);
-      // The editor owns the document once it opens, so what it was given stays as it was. It starts again only for a
-      // text it did not report itself, or another language or label.
-      const [session, setSession] = useState({ id: 0, seed: text, seen: text, text, lang, label });
-      if (session.text !== text || session.lang !== lang || session.label !== label) {
-        const restart = session.lang !== lang || session.label !== label || session.seen !== text;
-        setSession({
-          id: restart ? session.id + 1 : session.id,
-          seed: restart ? text : session.seed,
-          seen: text,
-          text,
-          lang,
-          label,
-        });
-      }
-
-      const textbox = useRef<HTMLElement | null>(null);
-      const mark = () => {
-        textbox.current?.setAttribute('data-testid', `${testId}-text`);
-        textbox.current?.setAttribute('aria-invalid', String(invalid));
-      };
-      useEffect(mark);
-
-      return (
-        <EditProvider createEditor={(type, options, key) => new Editor(type, options, key)}>
-          <Virtualizer className="max-h-[70dvh] min-h-24 overflow-auto py-1">
-            <File
-              key={session.id}
-              // The editor names its text box after the file, so the file takes the label and the language is given.
-              file={{ name: label, contents: lineFeeds(session.seed), lang }}
-              edit
-              editorOptions={{
-                onAttach: (_, instance) => {
-                  // The text box lives in the package's shadow root, where only the element itself can reach it.
-                  const host = (instance as unknown as { fileContainer?: HTMLElement })
-                    .fileContainer;
-                  textbox.current =
-                    host?.shadowRoot?.querySelector<HTMLElement>('[role="textbox"]') ?? null;
-                  mark();
-                },
-              }}
-              onEditChange={(event) => {
-                const next = lineFeeds(event.editor.getText());
-                setSession((current) => ({ ...current, seen: next }));
-                onChange(next);
-              }}
-              options={{
-                theme: diffThemes,
-                themeType: currentThemeType(),
-                disableFileHeader: true,
-                disableLineNumbers: true,
-                overflow: 'wrap',
-                unsafeCSS: diffUnsafeCss,
-              }}
-              className="block min-w-0"
-            />
-          </Virtualizer>
-        </EditProvider>
-      );
-    },
-  };
-});
+// The editor and highlighter are loaded when a file opens, so no page carries them for prompts with no files.
+const ColouredEditor = lazy(() => import('./ColouredEditor'));
 
 /** A prompt's file in an editor coloured by its extension. Lines end with a line feed. */
 export function FileEditor({
@@ -106,20 +25,23 @@ export function FileEditor({
   const [leaving, setLeaving] = useState(false);
   const onKeyDownCapture = (event: KeyboardEvent) => {
     if (leaving && event.key === 'Tab') event.stopPropagation();
-    if (event.key !== 'Shift') setLeaving(event.key === 'Escape');
+    // Escape in the find panel only closes the panel.
+    const inPanel = event.nativeEvent.composedPath()[0] instanceof HTMLInputElement;
+    if (event.key !== 'Shift') setLeaving(event.key === 'Escape' && !inPanel);
   };
 
   return (
     <div
       data-testid={testId}
       onKeyDownCapture={onKeyDownCapture}
+      onBlur={() => setLeaving(false)}
       data-invalid={invalid}
       // The ring is its own layer: the editor paints over an outline or an inset shadow on the box itself.
       className="relative min-w-0 [tab-size:2] after:pointer-events-none after:absolute after:inset-0 after:z-10 after:border-2 after:border-transparent after:content-[''] focus-within:after:border-signal data-[invalid=true]:after:border-alert"
     >
       <Suspense
         fallback={
-          <pre className="m-0 px-3 font-mono text-[length:var(--text-xs)] whitespace-pre-wrap text-ink">
+          <pre className="m-0 p-3 font-mono text-[length:var(--text-sm)] leading-[1.55] whitespace-pre-wrap text-ink">
             {text}
           </pre>
         }

@@ -42,3 +42,21 @@ test('FileSource_WhenTextHoldsHtml_ShouldNotRenderIt', async ({ mount, page }) =
   await expect(component).toContainText(html);
   await expect(page.getByTestId('injected')).toHaveCount(0);
 });
+
+test('FileSource_WhenMarkdownIsSpelledOut_ShouldShowItAsMarkdown', async ({ mount, page }) => {
+  await mount(<FileSource name="clips.markdown" text="## Recording" label="clips.markdown" />);
+
+  await expect(page.getByTestId('prompts-file-source-markdown')).toHaveText('## Recording');
+  await expect(page.getByTestId(ids.sourceText)).toHaveCount(0);
+});
+
+test('FileSource_WhenShowingCode_ShouldSetItAsTheMockUpDoes', async ({ mount }) => {
+  const component = await mount(<FileSource name="stage.py" text={python} label="stage.py" />);
+  const keyword = component.getByText('def', { exact: true });
+
+  await expect(keyword).toHaveCSS('font-size', '12px');
+  const outer = (await component.boundingBox())!;
+  const first = (await keyword.boundingBox())!;
+  expect(Math.round(first.x - outer.x)).toBe(12);
+  expect(Math.abs(first.y - outer.y - 12)).toBeLessThanOrEqual(3);
+});

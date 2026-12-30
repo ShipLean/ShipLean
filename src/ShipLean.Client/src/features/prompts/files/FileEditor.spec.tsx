@@ -24,8 +24,10 @@ async function open(
   return { component, box, reported };
 }
 
+type Box = ReturnType<MountResult['getByTestId']>;
+
 /** Puts the caret at the end of the document. */
-async function toEnd(box: ReturnType<MountResult['getByTestId']>) {
+async function toEnd(box: Box) {
   await box.click();
   await box.page().keyboard.press('Control+End');
 }
@@ -114,17 +116,17 @@ test('FileEditor_WhenTheTextIs64Kb_ShouldKeepEveryByte', async ({ mount, page })
   const line = `value = "${'é'.repeat(20)}"  # note\n`;
   const bytes = Buffer.byteLength(line);
   const full = line.repeat(Math.floor(65_536 / bytes) - 1);
-  const text = `${full}${'#'.repeat(65_528 - Buffer.byteLength(full))}\n# last`;
+  // A mark half way down, far from the lines in view and from the end.
+  const half = full.length / 2;
+  const marked = `${full.slice(0, half)}# middle\n${full.slice(half)}`;
+  const text = `${marked}${'#'.repeat(65_535 - Buffer.byteLength(marked))}`;
 
-  const started = Date.now();
   const { box, reported } = await open(mount, text);
-  const opened = Date.now();
   // Only the lines in view are drawn, which is what keeps typing quick.
-  await expect(box).not.toContainText('# last');
+  await expect(box).not.toContainText('# middle');
   await toEnd(box);
   await page.keyboard.type('!');
   await expect.poll(() => reported.length).toBe(1);
-  console.log(`64 KB: opened in ${opened - started} ms, first key in ${Date.now() - opened} ms`);
 
   expect(reported[0]).toBe(`${text}!`);
   expect(Buffer.byteLength(reported[0])).toBe(65_536);
@@ -191,4 +193,131 @@ test('FileEditor_WhenDark_ShouldUseTheDarkColours', async ({ mount }) => {
 
   // github-dark's keyword colour.
   await expect(box.getByText('def', { exact: true })).toHaveCSS('color', 'rgb(249, 117, 131)');
+});
+
+/** Tabs into the editor from the page and types, with no click first. */
+async function tabInAndType(page: ReturnType<MountResult['page']>, box: Box) {
+  await expect(box).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(box).toBeFocused();
+  await page.keyboard.type('hi');
+}
+
+test('FileEditor_WhenTabbedInto_ShouldTakeWhatIsTyped', async ({ mount, page }) => {
+  const { box, reported } = await open(mount, python);
+
+  await tabInAndType(page, box);
+
+  await expect.poll(last(reported)).toBe(`hi${python}`);
+});
+
+test('FileEditor_WhenTabbedIntoEmptyFile_ShouldTakeWhatIsTyped', async ({ mount, page }) => {
+  const { box, reported } = await open(mount, '');
+
+  await tabInAndType(page, box);
+
+  await expect.poll(last(reported)).toBe('hi');
+});
+
+test('FileEditor_WhenTabbedIntoAReplacedText_ShouldTakeWhatIsTyped', async ({ mount, page }) => {
+  const { component, box, reported } = await open(mount, python);
+  await component.update(
+    <FileEditor
+      name="stage.py"
+      text="other = 2"
+      label="Text of stage.py"
+      onChange={(next) => reported.push(next)}
+    />,
+  );
+  await expect(box).toHaveText('other = 2');
+
+  await tabInAndType(page, box);
+
+  await expect.poll(last(reported)).toBe('hiother = 2');
+});
+
+test('FileEditor_WhenRenamedAfterTyping_ShouldKeepTheHistory', async ({ mount, page }) => {
+  const { component, box, reported } = await open(mount, python);
+  await toEnd(box);
+  await page.keyboard.type('z');
+  await expect.poll(last(reported)).toBe(`${python}z`);
+
+  // Another name and another language.
+  await component.update(
+    <FileEditor
+      name="notes.md"
+      text={`${python}z`}
+      label="Text of notes.md"
+      onChange={(next) => reported.push(next)}
+    />,
+  );
+  await expect(box).toHaveAccessibleName('Text of notes.md');
+  await page.keyboard.press('Control+z');
+
+  await expect.poll(last(reported)).toBe(python);
+});
+
+test('FileEditor_WhenAnUntouchedFileGetsAnExtension_ShouldColourIt', async ({ mount }) => {
+  const { component, box } = await open(mount, python);
+  const keyword = box.getByText('def', { exact: true });
+  await component.update(
+    <FileEditor name="stage" text={python} label="Text of stage" onChange={() => {}} />,
+  );
+  await expect(keyword).toHaveCount(0);
+
+  await component.update(
+    <FileEditor name="stage.py" text={python} label="Text of stage.py" onChange={() => {}} />,
+  );
+
+  await expect(keyword).toHaveCSS('color', 'rgb(215, 58, 73)');
+});
+
+test('FileEditor_WhenFocusLeavesAfterEscape_ShouldIndentOnTheNextTab', async ({ mount, page }) => {
+  const { box, reported } = await open(mount, 'x');
+  await toEnd(box);
+  await page.keyboard.press('Escape');
+  await box.blur();
+  await expect(box).not.toBeFocused();
+
+  await toEnd(box);
+  await page.keyboard.press('Tab');
+
+  await expect.poll(last(reported)).toMatch(/^x\s+$/);
+  await expect(box).toBeFocused();
+});
+
+test('FileEditor_WhenFindIsClosedWithEscape_ShouldReturnToTheText', async ({ mount, page }) => {
+  const { box, reported } = await open(mount, '');
+  await toEnd(box);
+  await page.keyboard.press('Control+f');
+  await expect(box).not.toBeFocused();
+
+  await page.keyboard.press('Escape');
+
+  await expect(box).toBeFocused();
+  // The panel's Escape doesn't count for leaving: Tab still indents.
+  await page.keyboard.press('Tab');
+  await expect.poll(last(reported)).toMatch(/^\s+$/);
+});
+
+test('FileEditor_WhenScrolled_ShouldKeepItsNameAndDescription', async ({ mount, page }) => {
+  const { box } = await open(mount, 'x = 1\n'.repeat(2000));
+  await toEnd(box);
+  await expect(box).toContainText('x = 1');
+  await page.keyboard.type('end');
+
+  await expect(box).toContainText('end');
+  await expect(box).toHaveAccessibleName('Text of stage.py');
+  await expect(box).toHaveAccessibleDescription('Press Escape, then Tab, to leave the editor.');
+});
+
+test('FileEditor_WhenShown_ShouldSetTheTextAsTheMockUpDoes', async ({ mount }) => {
+  const { component, box } = await open(mount, python);
+  const line = box.getByText('return').first();
+
+  await expect(line).toHaveCSS('font-size', '12px');
+  const outer = (await component.boundingBox())!;
+  const first = (await box.getByText('def', { exact: true }).boundingBox())!;
+  expect(Math.round(first.x - outer.x)).toBe(12);
+  expect(Math.abs(first.y - outer.y - 12)).toBeLessThanOrEqual(3);
 });
