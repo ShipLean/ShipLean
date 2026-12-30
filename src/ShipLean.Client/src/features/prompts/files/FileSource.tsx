@@ -30,7 +30,7 @@ export function FileSource({
       role="group"
       aria-label={label}
       tabIndex={0}
-      className="max-h-[70dvh] min-w-0 overflow-auto"
+      className="max-h-[70dvh] min-w-0 overflow-auto py-1"
     >
       <Suspense
         fallback={

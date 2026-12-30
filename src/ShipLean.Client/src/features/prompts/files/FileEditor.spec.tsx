@@ -304,6 +304,7 @@ test('FileEditor_WhenFindIsClosedWithEscape_ShouldReturnToTheText', async ({ mou
 test('FileEditor_WhenScrolled_ShouldKeepItsNameAndDescription', async ({ mount, page }) => {
   const text = Array.from({ length: 2000 }, (_, line) => `line_${line} = 1\n`).join('');
   const { component, box } = await open(mount, text);
+  // A long file opens at its start.
   await expect(box).toContainText('line_0 ');
 
   // Scrolling draws other lines, with no keystroke and no new props.

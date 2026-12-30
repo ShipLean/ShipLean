@@ -75,7 +75,7 @@ export default function ColouredEditor({ name, text, onChange, label, invalid, t
   return (
     <div onKeyDown={onKeyDown}>
       <EditProvider createEditor={(type, options, key) => new Editor(type, options, key)}>
-        <Virtualizer className="max-h-[70dvh] min-h-24 overflow-auto">
+        <Virtualizer className="max-h-[70dvh] min-h-24 overflow-auto py-1">
           <File
             key={session.id}
             file={{ name: fileName, contents: lineFeeds(session.seed), lang: session.lang }}
