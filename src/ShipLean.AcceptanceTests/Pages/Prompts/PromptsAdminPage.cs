@@ -101,6 +101,49 @@ public sealed class PromptsAdminPage(IPage page)
 
     public ILocator HistoryConfirm => page.GetByTestId(PromptsTestIds.HistoryConfirm);
 
+    public ILocator TabSource => page.GetByTestId(PromptsTestIds.TabSource);
+
+    // One row per file, in the source view and in the editor.
+    public ILocator FileRows => page.GetByTestId(PromptsTestIds.FileRow);
+
+    // A closed row's name, in the order drawn; the editor's open row has an input instead.
+    public ILocator FileNames => page.GetByTestId(PromptsTestIds.FileName);
+
+    public ILocator FileBody => page.GetByTestId(PromptsTestIds.FileBody);
+
+    public ILocator SaveError => page.GetByTestId(PromptsTestIds.EditorSaveError);
+
+    public ILocator FileRow(string name) => FileRows.Filter(new LocatorFilterOptions { HasText = name });
+
+    public Task OpenFileAsync(string name) => FileRow(name).GetByTestId(PromptsTestIds.FileToggle).ClickAsync();
+
+    // The editor's answers for a file that needs you.
+    public Task KeepFileAsync(string name) => FileRow(name).GetByTestId(PromptsTestIds.FileKeep).ClickAsync();
+
+    public Task RemoveFileAsync(string name) => FileRow(name).GetByTestId(PromptsTestIds.FileRemove).ClickAsync();
+
+    public ILocator FileNeedsYou => page.GetByTestId(PromptsTestIds.FileNeedsYouChip);
+
+    // Adds a file in the editor and types its content.
+    public async Task AddFileAsync(string name, string text)
+    {
+        await page.GetByTestId(PromptsTestIds.FilesAdd).ClickAsync();
+        await page.GetByTestId(PromptsTestIds.FileNameInput).FillAsync(name);
+        var box = page.GetByTestId(PromptsTestIds.FileTextEditorText);
+        await box.ClickAsync();
+        await page.Keyboard.InsertTextAsync(text);
+        await Assertions.Expect(box).ToContainTextAsync(text);
+    }
+
+    // Puts an earlier version back in use from History.
+    public async Task UseVersionAsync(int number)
+    {
+        await TabHistory.ClickAsync();
+        await HistoryUse.Filter(new LocatorFilterOptions { HasText = "Use v" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) }).ClickAsync();
+        await HistoryConfirm.ClickAsync();
+        await Assertions.Expect(DetailChip).ToContainTextAsync("Custom v" + number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     // The preview's text as the source block holds it, without its line-number gutter (an empty line is drawn as one space).
     public Task<string> AssembledRawTextAsync() =>
         AssembledText.EvaluateAsync<string>("el => Array.from(el.children).map(row => row.children[1].textContent.replace(/^ $/, '')).join('\\n')");

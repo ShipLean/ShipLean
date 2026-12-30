@@ -14,6 +14,8 @@ export const filesTestIds = {
   fileRemove: 'prompts-file-remove',
   fileKeep: 'prompts-file-keep',
   fileTextEditor: 'prompts-file-text-editor',
+  fileTextEditorText: 'prompts-file-text-editor-text',
+  fileSourceLoading: 'prompts-file-source-loading',
   fileBlankWarning: 'prompts-file-blank-warning',
   fileSizeMeter: 'prompts-file-size-meter',
   fileSizeOver: 'prompts-file-size-over',
