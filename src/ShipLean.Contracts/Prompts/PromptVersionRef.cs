@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -24,7 +25,7 @@ public sealed partial record PromptVersionRef
 
     public static PromptVersionRef OfBuiltIn(string hash) => new(null, hash[..HashStartLength]);
 
-    public static bool TryParse(string? text, out PromptVersionRef? reference)
+    public static bool TryParse(string? text, [NotNullWhen(true)] out PromptVersionRef? reference)
     {
         reference = null;
         if (text is null)

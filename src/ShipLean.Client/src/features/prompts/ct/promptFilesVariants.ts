@@ -127,10 +127,30 @@ export const customWithFiles: PromptDto = {
   inUseRef: 'v3',
 };
 
+// The update's own versions of the files, so base, yours, the new built-in and the merged list follow the merge rule.
+const [builtInRecording, phoneFrames, slides, diagrams, builtInAudio] = builtInFiles;
+const [yourRecording, , stage] = customFiles;
+const results = file('results.md', 1229, '1.2 KB', '## Results\n\n');
+const oldPhoneFrames = file('phone-frames.md', 1434, '1.4 KB', '## Phone frames\n\n');
+const oldSlides = file('slides-and-branding.md', 2867, '2.8 KB', '## Slides and branding\n\n');
+
+const updateBase = [builtInRecording, oldPhoneFrames, oldSlides, diagrams, audio];
+const updateYours = [yourRecording, stage, oldSlides, diagrams, audio];
+const updateBuiltIn = [builtInRecording, phoneFrames, slides, diagrams, builtInAudio, results];
+const updateMerged = [yourRecording, stage, slides, diagrams, builtInAudio, phoneFrames, results];
+
 /** The text and three files apply cleanly; phone-frames.md was removed by the project and needs you. */
 export const updateWithFiles: PromptDto = {
   ...customWithFiles,
   status: 'builtInUpdated',
+  builtInFiles: updateBuiltIn,
+  custom: { ...customWithFiles.custom!, files: updateYours, baseFiles: updateBase },
+  // Still 214 added and 61 removed in 4 files: here the removed file is phone-frames.md.
+  yourFileChanges: [
+    change('stage.py', 'added', 198, 0),
+    change('recording-clips.md', 'changed', 4, 28),
+    change('phone-frames.md', 'removed', 0, 24),
+  ],
   update: {
     changedLabel: '14 Jan',
     baseLabel: '29 Dec',
@@ -143,18 +163,34 @@ export const updateWithFiles: PromptDto = {
       updated('audio-and-assembly.md', 'changed', 2, 2),
       updated('phone-frames.md', 'changed', 5, 1, 'youRemoved'),
     ],
-    mergedFiles: [...customFiles, file('results.md', 1229, '1.2 KB', '## Results\n\n')],
+    mergedFiles: updateMerged,
     textAppliesCleanly: true,
     mergedProblem: null,
   },
 };
 
-/** Everything merges, but the result has too many files to save. */
+// Files all three sides hold unchanged, so only the merged count moves: 19 yours, 20 built-in, 21 merged.
+const sharedFiles = Array.from({ length: 14 }, (_, i) =>
+  file(`notes-${i + 1}.md`, 1024, '1 KB', '## Notes\n\n'),
+);
+
+/** The same update on a longer list: the merged result has too many files to save. */
 export const updateWithMergedProblem: PromptDto = {
   ...updateWithFiles,
+  builtInFiles: [...updateBuiltIn, ...sharedFiles],
+  custom: {
+    ...updateWithFiles.custom!,
+    files: [...updateYours, ...sharedFiles],
+    baseFiles: [...updateBase, ...sharedFiles],
+  },
   update: {
     ...updateWithFiles.update!,
-    fileChanges: [updated('results.md', 'added', 38, 0)],
+    mergedFiles: [
+      ...updateYours.map((f) => updateMerged.find((m) => m.name === f.name)!),
+      ...sharedFiles,
+      phoneFrames,
+      results,
+    ],
     mergedProblem: 'A prompt has at most 20 files. Applying this would make 21.',
   },
 };
@@ -209,11 +245,11 @@ export const filesHistory: PromptHistoryDto = {
 const filesBlock = [
   '## Files',
   '',
-  'Open a file at the step that needs it, with the `prompt_file` tool of the ShipLean MCP server: project `SHIP`, prompt `sprintDemo`, version `v4` and the file’s name.',
+  "Open a file at the step that needs it, with the `prompt_file` tool of the ShipLean MCP server: project `SHIP`, prompt `sprintDemo`, version `v4` and the file's name.",
   '',
   ...customFiles.map((f) => `- \`${f.name}\` (${f.sizeLabel})`),
   '',
-  'If the tool is missing or fails, stop and say so. Don’t go on without the file.',
+  "If the tool is missing or fails, stop and say so. Don't go on without the file.",
 ].join('\n');
 
 export const filesAssembled: PromptAssembledDto = {
