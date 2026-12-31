@@ -81,21 +81,23 @@ export function TaskBoardsTable({
                 onClick={(event) => open(event, path, onOpenFeature)}
               >
                 <td className={cell}>
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="flex items-start gap-1.5">
                     <TypeIcon type="feature" />
-                    <Link
-                      data-testid={ids.rowTitle}
-                      to={path}
-                      onClick={onOpenFeature}
-                      className="font-medium text-ink no-underline hover:text-signal hover:underline"
-                    >
-                      {feature.title}
-                    </Link>
-                    <span className="text-[length:var(--text-xs)] text-ink-muted">
-                      {feature.key}
-                      {feature.featuresUnder > 0
-                        ? ` · ${featuresUnderText(feature.featuresUnder)}`
-                        : ''}
+                    <span className="min-w-0 break-words">
+                      <Link
+                        data-testid={ids.rowTitle}
+                        to={path}
+                        onClick={onOpenFeature}
+                        className="font-medium text-ink no-underline hover:text-signal hover:underline"
+                      >
+                        {feature.title}
+                      </Link>{' '}
+                      <span className="text-[length:var(--text-xs)] text-ink-muted">
+                        {feature.key}
+                        {feature.featuresUnder > 0
+                          ? ` · ${featuresUnderText(feature.featuresUnder)}`
+                          : ''}
+                      </span>
                     </span>
                   </span>
                 </td>
@@ -114,7 +116,12 @@ export function TaskBoardsTable({
           >
             <td className={cell}>
               <span className="font-medium">No Feature</span>{' '}
-              <Link data-testid={ids.noFeatureOpen} to={noFeaturePath} className="text-signal">
+              <Link
+                data-testid={ids.noFeatureOpen}
+                to={noFeaturePath}
+                aria-label="Open the No Feature board"
+                className="text-signal"
+              >
                 Open
               </Link>
             </td>

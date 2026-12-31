@@ -16,6 +16,9 @@ test('TaskBoardsPage_WhenOnAPhone_ShouldBeAListThatFits', async ({ mount, page }
   await expect(rows.nth(1).getByTestId(ids.estimate)).toHaveText('1/4 closed');
   await expect(screen.getByTestId(ids.noFeature)).toContainText('0/2 pts · 2 loose tasks');
   await expect(screen.getByTestId(ids.table)).toHaveCount(0);
+  // The whole panel is the link, so its name says which board it opens.
+  await expect(screen.getByTestId(ids.noFeature)).toHaveRole('link');
+  await expect(screen.getByTestId(ids.noFeature)).toHaveAccessibleName(/^No Feature /);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await rows.nth(0).click();
 

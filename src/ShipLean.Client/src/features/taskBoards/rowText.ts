@@ -3,9 +3,9 @@ import type { NoFeatureSummaryDto, TaskBoardFeatureDto } from '@shiplean/core/ap
 /** The numbers a Feature's row and the No Feature row share. */
 export type RowNumbers = TaskBoardFeatureDto | NoFeatureSummaryDto;
 
-/** What a row's bar counts: its points when it has any, else its stories and bugs (a token project has no points). */
+/** What a row's bar counts: its points when they add up to more than 0, else its stories and bugs (a token project has no points). */
 export function barOf(row: RowNumbers) {
-  return row.pointsTotal === null
+  return !row.pointsTotal
     ? {
         done: row.storiesClosed,
         inProgress: row.storiesInProgress,

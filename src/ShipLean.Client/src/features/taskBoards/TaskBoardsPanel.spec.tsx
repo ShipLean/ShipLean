@@ -33,6 +33,39 @@ test('TaskBoardsPage_ShouldShowEachFeatureThenNoFeature', async ({ mount, page }
   await expect(screen.getByTestId(ids.empty)).toHaveCount(0);
 });
 
+test('TaskBoardsPage_WhenEveryEstimateIsZero_ShouldBarTheStories', async ({ mount, page }) => {
+  const zero = { pointsDone: 0, pointsInProgress: 0, pointsTotal: 0 };
+  await stubTaskBoards(page, { ...boards, features: [featureRow(zero)] });
+  const screen = await mount(<TaskBoardsHarness />, at);
+
+  const bar = screen.getByTestId(ids.row).getByTestId(componentTestIds.splitBar);
+  await expect(bar).toHaveAttribute('data-done', '50');
+  await expect(bar).toHaveAttribute('data-in-progress', '25');
+});
+
+test('TaskBoardsPage_ShouldNameWhatTheNoFeatureLinkOpens', async ({ mount, page }) => {
+  await stubTaskBoards(page, boards);
+  const screen = await mount(<TaskBoardsHarness />, at);
+
+  await expect(screen.getByTestId(ids.noFeatureOpen)).toHaveAccessibleName(
+    'Open the No Feature board',
+  );
+});
+
+test('TaskBoardsPage_WhenATitleIsLong_ShouldWrapBesideItsTypeIcon', async ({ mount, page }) => {
+  const title = 'A long Feature title that has to wrap '.repeat(5).trim();
+  await stubTaskBoards(page, { ...boards, features: [featureRow({ title })] });
+  const screen = await mount(<TaskBoardsHarness />, at);
+
+  const row = screen.getByTestId(ids.row);
+  const icon = (await row.getByTestId(componentTestIds.typeIcon).boundingBox())!;
+  const text = (await row.getByTestId(ids.rowTitle).boundingBox())!;
+  // More than one line, the first of them level with the icon and to its right.
+  expect(text.height).toBeGreaterThan(icon.height * 2);
+  expect(text.x).toBeGreaterThanOrEqual(icon.x + icon.width);
+  expect(Math.abs(text.y - icon.y)).toBeLessThan(icon.height / 2);
+});
+
 test('TaskBoardsPage_WhenInTokens_ShouldShowTheTotalAndWhatIsLeft', async ({ mount, page }) => {
   const tokens = { total: 1240000, left: 610000, unestimated: 0 };
   const noPoints = { pointsDone: null, pointsInProgress: null, pointsTotal: null };
