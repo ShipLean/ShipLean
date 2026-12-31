@@ -71,7 +71,7 @@ export function FeatureDemoPanel({ project, itemKey }: { project: ProjectDto; it
       >
         <FeatureDemoBand demo={demo} projectId={project.id} itemKey={itemKey} />
         {demo.video !== null && (
-          <div className="grid grid-cols-[minmax(0,1fr)_300px] grid-rows-[auto_1fr] items-start gap-x-4 gap-y-3 touch:grid-cols-[minmax(0,1fr)] touch:grid-rows-none">
+          <div className="grid grid-cols-[minmax(0,1fr)_360px] grid-rows-[auto_1fr] items-start gap-x-4 gap-y-3 touch:grid-cols-[minmax(0,1fr)] touch:grid-rows-none">
             <div className="grid min-w-0 gap-2">
               <DemoPlayer
                 video={demo.video}

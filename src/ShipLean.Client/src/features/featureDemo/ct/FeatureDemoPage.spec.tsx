@@ -375,10 +375,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await mount(<FeatureDemoPageHarness />, hooks);
       await expect(page.getByTestId(demo.demoChapter)).toHaveCount(dto.chapters.length);
       // The file itself isn't served here, so the frame's insides are covered.
-      await expect(page).toHaveScreenshot(`feature-demo-page-${name}-${scheme}.png`, {
-        fullPage: true,
-        mask: [page.getByTestId(demo.demoVideo)],
-      });
+      await expect(page.getByTestId(pagesTestIds.featureDemoPage)).toHaveScreenshot(
+        `feature-demo-page-${name}-${scheme}.png`,
+        { mask: [page.getByTestId(demo.demoVideo)], maskColor: '#0d1420' },
+      );
     });
   }
 }

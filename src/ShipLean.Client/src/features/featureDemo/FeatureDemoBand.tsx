@@ -25,9 +25,10 @@ export function FeatureDemoBand({
       status={status}
       look={FEATURE_DEMO_LOOKS[status]}
       headline={band.headline}
-      detail={unsaid}
-      detailIsReason={unsaid !== null}
+      detail={null}
+      detailIsReason={false}
       labels={band.detail === null ? [] : [band.detail]}
+      reason={unsaid}
       run={demo.run}
       said={null}
       working={status === 'working'}

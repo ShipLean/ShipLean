@@ -15,6 +15,8 @@ export interface DemoStatusBandProps {
   // The detail says why Create is off.
   detailIsReason: boolean;
   labels: string[];
+  // Why Create is off, on a line after the labels, when the detail is not the place for it.
+  reason?: string | null;
   run: SprintDemoRunDto | null;
   // The agent's words as a block of their own.
   said: SprintDemoAgentSaidDto | null;

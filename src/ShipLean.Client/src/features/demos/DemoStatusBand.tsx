@@ -25,6 +25,7 @@ export function DemoStatusBand({
   detail,
   detailIsReason,
   labels,
+  reason = null,
   run,
   said,
   working,
@@ -85,6 +86,14 @@ export function DemoStatusBand({
                 )}
               </Link>
             )}
+          </span>
+        )}
+        {reason !== null && (
+          <span
+            data-testid={ids.demoCreateReason}
+            className="text-ink-muted touch:order-2 touch:col-span-2"
+          >
+            {reason}
           </span>
         )}
         {said !== null && (

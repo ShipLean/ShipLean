@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { stubShell } from '../../../pages/screenshots/shellStub';
 import { demosTestIds as demo } from '../../demos/testIds';
+import { pagesTestIds } from '../../pages/testIds';
 import { featureDemoTestIds as ids } from '../testIds';
 import { FeatureDemoPageHarness } from './FeatureDemoPageHarness';
 import { DEMO_READS, featureDemos } from './featureDemos';
@@ -33,9 +34,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await top(demo.demoScript),
     ];
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    await expect(page).toHaveScreenshot(`feature-demo-page-phone-${scheme}.png`, {
-      fullPage: true,
-      mask: [page.getByTestId(demo.demoVideo)],
-    });
+    await expect(page.getByTestId(pagesTestIds.featureDemoPage)).toHaveScreenshot(
+      `feature-demo-page-phone-${scheme}.png`,
+      { mask: [page.getByTestId(demo.demoVideo)], maskColor: '#0d1420' },
+    );
   });
 }
