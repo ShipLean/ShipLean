@@ -36,7 +36,7 @@ Moving to another prompt with unsaved edits in the editor asks first.
 | Retro | Run retro (`retro`) | `planning_guide` part `retro` | the conductor |
 | Retro | Analyse retros (`retroAnalysis`) | `planning_guide` part `retro_analysis` | the agent running an aggregate retro analysis |
 | Sprint demo | Sprint demo video (`sprintDemo`) | `create_sprint_demo` (the caller gets its own sections) and the demo session ShipLean starts (untagged text only) | the demo agent |
-| Feature demo | Feature demo video (`featureDemo`) | `create_feature_demo` and the demo session ShipLean starts | the demo agent |
+| Feature demo | Feature demo video (`featureDemo`) | `create_feature_demo` (the caller gets its own sections) and the demo session ShipLean starts (untagged text only) | the demo agent |
 
 Two things stay built-in, and the page lists them as such: the 14 inserted parts of the sprint demo (they depend on where the agent runs), and the server instructions (sent when the agent connects, before it picks a project).
 

@@ -3,7 +3,7 @@
     "key": "SHIP-101",
     "title": "Reporting",
     "url": "/p/SHIP/items/SHIP-101",
-    "finishedOn": "2026-10-21"
+    "finishedOn": "2026-10-24"
   },
   "project": {
     "key": "SHIP",
@@ -25,16 +25,54 @@
         {
           "key": "SHIP-111",
           "type": "story",
-          "title": "One-step payment",
+          "title": "Monthly spend report",
           "state": "Done",
           "points": 3,
-          "summary": "Checkout takes one step instead of three.",
+          "summary": "The month's spend is on one page.",
           "criteria": [
-            "A shopper can pay without leaving the page"
+            "A finance lead can open last month's report"
           ],
           "tasks": [
             {
-              "title": "Build the payment step",
+              "title": "Query the month's spend",
+              "state": "Done"
+            },
+            {
+              "title": "Build the report page",
+              "state": "Done"
+            }
+          ]
+        },
+        {
+          "key": "SHIP-112",
+          "type": "story",
+          "title": "Filter the report by team",
+          "state": "Done",
+          "points": 2,
+          "summary": "The report narrows to one team.",
+          "criteria": [
+            "Picking a team changes the totals"
+          ],
+          "tasks": [
+            {
+              "title": "Add the team filter",
+              "state": "Done"
+            }
+          ]
+        },
+        {
+          "key": "SHIP-113",
+          "type": "story",
+          "title": "Totals for each cost code",
+          "state": "Done",
+          "points": 3,
+          "summary": "Each cost code has its own total.",
+          "criteria": [
+            "The cost code totals add up to the month's total"
+          ],
+          "tasks": [
+            {
+              "title": "Group the totals by cost code",
               "state": "Done"
             }
           ]
@@ -43,7 +81,7 @@
       "plan": {
         "waves": 2,
         "stories": 3,
-        "tasks": 9,
+        "tasks": 4,
         "reviewRounds": 2,
         "pullRequests": [
           "https://github.com/example/shop/pull/12"
@@ -85,14 +123,14 @@
               "durationLabel": "1.3 days"
             },
             {
-              "label": null,
+              "label": "2",
               "storyKeys": [
                 "SHIP-113"
               ],
               "start": "2026-10-22T09:00:00+00:00",
-              "end": null,
-              "hours": null,
-              "durationLabel": "still open"
+              "end": "2026-10-24T17:00:00+00:00",
+              "hours": 56,
+              "durationLabel": "2.3 days"
             }
           ],
           "timelinePath": "/p/SHIP/items/SHIP-101/timeline"
@@ -120,12 +158,12 @@
         "notInPlan": [
           {
             "theme": null,
-            "text": "The payment provider changed its sandbox."
+            "text": "Finance asked for cost code totals in a second currency."
           }
         ]
       },
       "attachmentNames": [
-        "checkout-flow.png"
+        "report-layout.png"
       ],
       "pullRequests": [
         "https://github.com/example/shop/pull/12"
@@ -188,7 +226,7 @@
     {
       "key": "SHIP-150",
       "title": "Scheduled reports",
-      "state": "Done",
+      "state": "New",
       "url": "/p/SHIP/items/SHIP-150",
       "goal": "Send a report on a schedule",
       "why": null,
@@ -210,23 +248,18 @@
   "retro": {
     "wentWell": [
       {
-        "theme": "Planning",
-        "text": "Small slices merged quickly."
+        "theme": "Communication",
+        "text": "Finance tried each report as soon as it was up."
       }
     ],
-    "wentBadly": [
-      {
-        "theme": "Testing",
-        "text": "A flaky screenshot cost a review round."
-      }
-    ],
+    "wentBadly": [],
     "improve": [],
     "notInPlan": []
   },
   "actionItems": [
     {
       "key": "SHIP-130",
-      "title": "Pin screenshots to the CI image",
+      "title": "Ask for the merge when the pull request is ready",
       "state": "New"
     }
   ],
