@@ -20,7 +20,7 @@ test('MockupRow_WhenFeatureHasADemo_ShouldLinkToItsPage', async ({ mount, page }
   const before = page.url();
   const tab = page.context().waitForEvent('page');
   await link.click({ button: 'middle' });
-  expect((await tab).url()).toContain('/p/SHIP/items/SHIP-105/demo');
+  await expect(await tab).toHaveURL(/\/p\/SHIP\/items\/SHIP-105\/demo$/);
   expect(page.url()).toBe(before);
   await expect(page.getByTestId(ids.mockupsPage)).toBeVisible();
 

@@ -191,7 +191,7 @@ test('MockupViewer_WhenFeatureHasADemo_ShouldOfferWatchDemo', async ({ mount, pa
   const before = page.url();
   const tab = page.context().waitForEvent('page');
   await button.click({ button: 'middle' });
-  expect((await tab).url()).toContain('/p/SHIP/items/SHIP-104/demo');
+  await expect(await tab).toHaveURL(/\/p\/SHIP\/items\/SHIP-104\/demo$/);
   expect(page.url()).toBe(before);
 
   await button.click();
