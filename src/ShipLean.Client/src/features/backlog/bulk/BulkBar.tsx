@@ -5,6 +5,7 @@ import { BULK_MAX_ROWS } from '@shiplean/core/api/backlogWrites';
 import type { BacklogRowDto, BacklogViewDto } from '@shiplean/core/api/views';
 import { useProjectSprints, useProjectStates } from '../../workItem/workItemApi';
 import { parentTypesOf } from '../../workItem/form/ParentField';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { useListCommand } from '../commands/listCommands';
@@ -64,6 +65,7 @@ export function BulkBar({ mode, projectId, view }: BulkBarProps) {
   const [moving, setMoving] = useState(false);
   const { touch } = useTouchShell();
   const unit = useEstimateUnit(projectId);
+  const sprintsOn = useSprintsEnabled();
 
   const rows = useMemo(() => allRows(view), [view]);
   const selected = selection.selectedRows(rows);
@@ -71,8 +73,10 @@ export function BulkBar({ mode, projectId, view }: BulkBarProps) {
   const tooMany = count > BULK_MAX_ROWS;
 
   // Planning moves into its own sections; the list has none, so a sprint holds what the shown rows put in it.
-  const targets: MoveTarget[] =
-    mode === 'planning'
+  // Without sprints there is nowhere to move to but the top or the bottom.
+  const targets: MoveTarget[] = !sprintsOn
+    ? []
+    : mode === 'planning'
       ? (view?.sections ?? []).flatMap((section) =>
           section.sprint === null || section.sprint.status === 'past'
             ? []
