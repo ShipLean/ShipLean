@@ -3,7 +3,13 @@ import { designOnShell as designShell } from '../../features/design/ct/designShe
 import { designTestIds as ids } from '../../features/design/testIds';
 import { touchTestIds } from '../../touch/testIds';
 import { okShotSystem, tokensShotSystem } from './fixtures/designSystem';
-import { mockupFeatures, mockupsList } from './fixtures/design';
+import {
+  mockupFeatures,
+  mockupFrameBase,
+  mockupPageHtml,
+  mockupsList,
+  mockupViewerFeature,
+} from './fixtures/design';
 import { stubShell } from './shellStub';
 import { phonePageShots } from './shootPhone';
 import type { Page } from './shoot';
@@ -33,7 +39,66 @@ const arrangeSystem = (system: unknown) => async (page: Page) => {
   );
 };
 
+// The same list and an open mock-up once the first Feature's demo is delivered (mock-up feature-demo.html, sections 5, 7).
+const demoLink = { durationLabel: '4:12' };
+
+const json = (body: unknown) => ({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify(body),
+});
+
+const arrangeListWithDemo = async (page: Page) => {
+  await arrange(page);
+  await page.route('**/api/projects/p1/design/mockups', (route) =>
+    route.fulfill(
+      json({
+        ...mockupsList,
+        features: mockupsList.features.map((feature, index) =>
+          index === 0 ? { ...feature, demo: demoLink } : feature,
+        ),
+      }),
+    ),
+  );
+};
+
+const arrangeViewerWithDemo = async (page: Page) => {
+  await stubShell(page, designShell);
+  await page.route('**/api/projects/p1/design/mockups/SHIP-1132', (route) =>
+    route.fulfill(json({ ...mockupViewerFeature, demo: demoLink })),
+  );
+  await page.route('**/api/projects/p1/design/mockups/SHIP-1132/frame', (route) =>
+    route.fulfill(json({ baseUrl: mockupFrameBase })),
+  );
+  await page.route(`**${mockupFrameBase}**`, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: mockupPageHtml }),
+  );
+};
+
 phonePageShots([
+  {
+    name: 'design-mockups-demo',
+    route: '/p/SHIP/design/mockups',
+    shell: true,
+    arrange: arrangeListWithDemo,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.listRow)).toHaveCount(mockupFeatures.length);
+      await expect(page.getByTestId(ids.listRowDemo)).toBeVisible();
+    },
+  },
+  {
+    name: 'design-mockup-watch-demo',
+    route: '/p/SHIP/design/mockups/SHIP-1132',
+    shell: true,
+    arrange: arrangeViewerWithDemo,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.mockupWatchDemo)).toBeVisible();
+      await expect(
+        page.getByTestId(ids.mockupFrame).contentFrame().getByTestId('mock-ready'),
+      ).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    },
+  },
   {
     name: 'design',
     route: '/p/SHIP/design',

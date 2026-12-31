@@ -8,6 +8,7 @@ import {
   updateFilesPage,
 } from '../../features/prompts/ct/promptFilesVariants';
 import { withPrompt } from '../../features/prompts/ct/promptVariants';
+import { adminPage } from '../../features/prompts/ct/promptsData';
 import { promptsTestIds as ids } from '../../features/prompts/testIds';
 import { projectSettings } from './fixtures/workItemSettings';
 import fx from './fixtures/waysOfWorking.fixture.json' with { type: 'json' };
@@ -80,6 +81,14 @@ const fileToggle = (page: Page, name: string) =>
   page.getByTestId(ids.fileRow).filter({ hasText: name }).getByTestId(ids.fileToggle);
 
 pageShots([
+  // The Feature demo's prompt, the last stage (SHIP-810), from the contract's page: the sample data above predates it.
+  {
+    name: 'prompts-feature-demo',
+    route: `${ROUTE}?prompt=featureDemo`,
+    shell: true,
+    arrange: (p) => arrangeFiles(p, adminPage),
+    ready,
+  },
   {
     name: 'prompts-files-source',
     route: FILES_ROUTE,

@@ -24,8 +24,22 @@ import {
 import { stubSprintFigures } from './fixtures/sprints';
 import { projectSettings } from './fixtures/workItemSettings';
 import { workItemStates } from './fixtures/workItem';
-import { PEOPLE, SHELL_MEMBERS, SHELL_SPRINTS, stubShell } from './shellStub';
+import { PEOPLE, SHELL_MEMBERS, SHELL_PROJECT, SHELL_SPRINTS, stubShell } from './shellStub';
 import { pageShots, type Page } from './shoot';
+
+const SHELL_SUMMARY = {
+  id: SHELL_PROJECT.id,
+  key: SHELL_PROJECT.key,
+  name: SHELL_PROJECT.name,
+  role: SHELL_PROJECT.role,
+  memberCount: SHELL_PROJECT.memberCount,
+  isOnlyAdmin: false,
+  meetingsEnabled: false,
+  sprintsEnabled: true,
+  designEnabled: false,
+  designReviewEnabled: false,
+  ritualsEnabled: false,
+};
 
 // ---- The Demo tab: one shot per status (design/screens/sprint-demo*.png) ----
 
@@ -229,6 +243,25 @@ pageShots([
     },
     showYouTube,
   ),
+]);
+
+// ---- The Demos settings tab with sprints off (mock-up feature-demo.html, section 6) ----
+
+pageShots([
+  {
+    ...settingsShot('settings-demos-sprintless', settingsStates.off, async (page) => {
+      await panelsReady(page);
+      await expect(page.getByTestId(ids.demoSettingsSprintless)).toBeVisible();
+    }),
+    arrange: async (page) => {
+      await stubShell(page, { projects: [{ ...SHELL_SUMMARY, sprintsEnabled: false }] });
+      await page.route('**/api/projects/p1/settings', (route) =>
+        route.fulfill({ json: projectSettings }),
+      );
+      await stubDemoSettings(page, settingsStates.off);
+      await stubAssetContent(page);
+    },
+  },
 ]);
 
 // ---- The BAU item a demo runs as: a work item on no sprint, board or parent ----
