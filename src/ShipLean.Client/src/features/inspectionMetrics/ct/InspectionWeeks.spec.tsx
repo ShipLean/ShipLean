@@ -362,3 +362,42 @@ test('LeadTimeCutTable_WhenManyWeeks_ShouldKeepTheRowNamesInView', async ({ moun
   expect(await widthBeyond(page)).toBeLessThanOrEqual(0);
   expect((await name.boundingBox())!.x).toBeCloseTo(before, 0);
 });
+
+// 49 weeks at 1440 px are columns too narrow for a dashed box; 4 weeks are wide enough for it.
+for (const [name, view, hatched] of [
+  ['Narrow', stubManyWeeks(49), true],
+  ['Wide', stubWeeks(), false],
+] as const) {
+  test(`QualityChart_When${name}Weeks_ShouldTellFoundBeforeReleaseFromEverySeverity`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await stubProjects(page, false);
+    await routeInspectionMetrics(page, view);
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection?view=quality' },
+    });
+
+    const segments = page.getByTestId(ids.qualityChartSegment);
+    const found = segments.and(page.locator('[data-sev="foundBeforeRelease"]')).first();
+    await expect(found).toBeAttached();
+    const look = (element: Element) => {
+      const style = getComputedStyle(element);
+      return {
+        image: style.backgroundImage,
+        border: style.borderTopWidth === '0px' ? 'none' : style.borderTopStyle,
+      };
+    };
+    const mark = await found.evaluate(look);
+    expect(mark.image.includes('repeating-linear-gradient')).toBe(hatched);
+    expect(mark.border).toBe(hatched ? 'none' : 'dashed');
+    // The legend shows the mark the bars do, and no severity has stripes.
+    expect(await page.getByTestId(ids.qualityLegendFound).evaluate(look)).toEqual(mark);
+    const severities = await segments
+      .and(page.locator(':not([data-sev="foundBeforeRelease"])'))
+      .evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundImage));
+    expect(severities.length).toBeGreaterThan(0);
+    expect(new Set(severities)).toEqual(new Set(['none']));
+  });
+}

@@ -112,6 +112,7 @@ export const inspectionMetricsTestIds = {
   overviewQualityEmpty: 'inspection-metrics-overview-quality-empty',
   // QT5 append: one severity's part of a sprint's bar
   qualityChartSegment: 'inspection-metrics-quality-chart-segment',
+  qualityLegendFound: 'inspection-metrics-quality-legend-found',
   // Cost (CT0, SHIP-1398 CK4): the Cost view, the Overview tokens card and the menu item
   menuCost: 'inspection-metrics-menu-cost',
   cost: 'inspection-metrics-cost',

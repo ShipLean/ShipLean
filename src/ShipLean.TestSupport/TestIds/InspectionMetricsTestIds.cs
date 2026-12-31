@@ -122,6 +122,7 @@ public static class InspectionMetricsTestIds
     public const string OverviewQualityEmpty = "inspection-metrics-overview-quality-empty";
     // QT5 append: one severity's part of a sprint's bar
     public const string QualityChartSegment = "inspection-metrics-quality-chart-segment";
+    public const string QualityLegendFound = "inspection-metrics-quality-legend-found";
 
     // Cost (CT0, SHIP-1398 CK4): the Cost view, the Overview tokens card and the menu item
     public const string MenuCost = "inspection-metrics-menu-cost";

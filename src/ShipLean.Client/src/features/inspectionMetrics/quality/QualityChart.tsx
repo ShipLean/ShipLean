@@ -3,7 +3,14 @@ import { useWidth } from '../chart/useWidth';
 import { weekColumns } from '../chart/weekColumns';
 import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
-import { per100, SEVERITY_FILLS, SEVERITY_LABELS, SEVERITY_PARTS, severityCount } from './severity';
+import {
+  FOUND_HATCH,
+  per100,
+  SEVERITY_FILLS,
+  SEVERITY_LABELS,
+  SEVERITY_PARTS,
+  severityCount,
+} from './severity';
 
 /** The plot's height in px; each count is a share of it against the tallest bar (at least 4, so one bug isn't full height). */
 const PLOT = 160;
@@ -17,11 +24,11 @@ const total = (q: InspectionQualityStatsDto) => q.escaping + q.foundBeforeReleas
 const QUARTERS_NAMED_BY_DATE = 4;
 
 /**
- * Escaping bugs per period, stacked by the server's severity counts (sev 1 at the bottom), found-before-release bugs as a
- * dashed box on top. The count sits above each bar; the period's short name and its per-100-merged-PRs below. Narrow
- * weeks label only every few columns.
+ * The chart under its title and legend. Escaping bugs per period, stacked by the server's severity counts (sev 1 at the
+ * bottom), found-before-release bugs as a dashed box on top. The count sits above each bar; the period's short name and
+ * its per-100-merged-PRs below. Narrow weeks label only every few columns, and hatch the box, which the legend follows.
  */
-export function QualityChart({
+export function QualityChartPanel({
   periods,
   unit,
 }: {
@@ -45,7 +52,7 @@ export function QualityChart({
   const byQuarter =
     weeks?.compact === true &&
     new Set(shown.map((period) => period.quarter)).size > QUARTERS_NAMED_BY_DATE;
-  return (
+  const chart = (
     <div ref={ref}>
       <div
         data-testid={ids.qualityChart}
@@ -89,11 +96,12 @@ export function QualityChart({
                     data-testid={ids.qualityChartSegment}
                     data-sev="foundBeforeRelease"
                     className={`box-border block ${
-                      weeks?.dense
-                        ? 'bg-ink-muted opacity-40'
-                        : 'rounded-[2px] border border-dashed border-ink-muted'
+                      weeks?.dense ? '' : 'rounded-[2px] border border-dashed border-ink-muted'
                     }`}
-                    style={{ height: px(q.foundBeforeRelease) }}
+                    style={{
+                      height: px(q.foundBeforeRelease),
+                      background: weeks?.dense ? FOUND_HATCH : undefined,
+                    }}
                   />
                 )}
               </div>
@@ -127,9 +135,23 @@ export function QualityChart({
       </div>
     </div>
   );
+  return (
+    <section className="rounded-md border border-edge bg-panel">
+      <header className="flex flex-wrap items-baseline gap-2 border-b border-edge px-3 py-2">
+        <h3 className="m-0 text-[length:var(--text-md)] font-semibold">Escaping bugs by {unit}</h3>
+        <span className="text-[length:var(--text-sm)] text-ink-muted">
+          small number: per 100 merged PRs
+        </span>
+        <span className="ml-auto">
+          <QualityLegend hatched={weeks?.dense ?? false} />
+        </span>
+      </header>
+      <div className="p-3">{chart}</div>
+    </section>
+  );
 }
 
-export function QualityLegend() {
+function QualityLegend({ hatched }: { hatched: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-3 text-[length:var(--text-xs)] text-ink-muted">
       {SEVERITY_PARTS.map((part) => (
@@ -145,7 +167,11 @@ export function QualityLegend() {
       <span className="inline-flex items-center gap-1">
         <i
           aria-hidden="true"
-          className="box-border inline-block size-2.5 rounded-[2px] border border-dashed border-ink-muted"
+          data-testid={ids.qualityLegendFound}
+          className={`box-border inline-block size-2.5 rounded-[2px] ${
+            hatched ? '' : 'border border-dashed border-ink-muted'
+          }`}
+          style={{ background: hatched ? FOUND_HATCH : undefined }}
         />
         Found before release
       </span>

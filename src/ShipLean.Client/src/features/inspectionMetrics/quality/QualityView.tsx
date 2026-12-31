@@ -6,7 +6,7 @@ import { hasNoWeeks, rangeOptions, unitOf, viewColumn } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { QualityBugs } from './QualityBugs';
 import { QualityCards } from './QualityCards';
-import { QualityChart, QualityLegend } from './QualityChart';
+import { QualityChartPanel } from './QualityChart';
 import { QualityRows } from './QualityRows';
 
 /**
@@ -76,22 +76,7 @@ export const QualityView: ComponentType<InspectionViewProps> = ({
       </div>
 
       <QualityCards headline={view.headline} range={view.quality} unit={unit} />
-      <section className="rounded-md border border-edge bg-panel">
-        <header className="flex flex-wrap items-baseline gap-2 border-b border-edge px-3 py-2">
-          <h3 className="m-0 text-[length:var(--text-md)] font-semibold">
-            Escaping bugs by {unit}
-          </h3>
-          <span className="text-[length:var(--text-sm)] text-ink-muted">
-            small number: per 100 merged PRs
-          </span>
-          <span className="ml-auto">
-            <QualityLegend />
-          </span>
-        </header>
-        <div className="p-3">
-          <QualityChart periods={view.periods} unit={unit} />
-        </div>
-      </section>
+      <QualityChartPanel periods={view.periods} unit={unit} />
       <QualityRows periods={view.periods} quarters={view.quarters} unit={unit} />
       <QualityBugs projectKey={project.key} bugs={view.bugs} periods={view.periods} unit={unit} />
       <aside className="grid gap-4 text-[length:var(--text-sm)] grid-cols-3 text-ink-muted touch:grid-cols-1">
