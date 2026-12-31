@@ -160,6 +160,9 @@ test('UpdateTab_WhenApplied_ShouldSaveTheMergedText', async ({ mount, page }) =>
       text: guideOf(adminPage).update!.mergedText,
       note: 'Applied the 20 Nov built-in change',
       source: 'builtInUpdate',
+      files: [],
+      basedOn: guideOf(adminPage).inUseRef,
+      builtIn: guideOf(adminPage).builtInRef,
     });
 });
 

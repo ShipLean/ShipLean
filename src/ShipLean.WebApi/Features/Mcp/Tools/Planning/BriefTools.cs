@@ -50,7 +50,7 @@ internal sealed class BriefTools(ItemResolver items, IPlanReads plans, IAttachme
         else if (tree.Stories.FirstOrDefault(story => story.Id == itemId) is { } story)
         {
             var lead = await prompts.ResolveAsync(new PromptRequest(resolved.ProjectId, PromptKey.Lead, ItemKey: story.Key), cancellationToken);
-            result = new BriefResult(projectKey, openUrl, resolved.Key, "story", Prefix(prefix, WithAsks(asksMarkdown, BriefMarkdown.ForStory(tree, story, lead.Text))), null, null, [], []);
+            result = new BriefResult(projectKey, openUrl, resolved.Key, "story", Prefix(prefix, WithAsks(asksMarkdown, lead.WithFiles(BriefMarkdown.ForStory(tree, story, lead.Text)))), null, null, [], []);
         }
         else
         {
@@ -128,7 +128,8 @@ internal sealed class BriefTools(ItemResolver items, IPlanReads plans, IAttachme
         var task = tree.Stories.SelectMany(story => story.Tasks).First(candidate => candidate.Id == taskId);
         var brief = await prompts.ResolveAsync(new PromptRequest(projectId, PromptKey.Brief, ItemKey: key), cancellationToken);
         var report = await prompts.ResolveAsync(new PromptRequest(projectId, PromptKey.Report, ItemKey: key), cancellationToken);
-        var markdown = BriefMarkdown.ForTask(tree, task, await CommonBriefAsync(tree.Feature.Id, cancellationToken), report.Text, brief.Text);
+        // The report's files go in with the report, so they follow it inside the brief; the brief's follow the brief.
+        var markdown = brief.WithFiles(BriefMarkdown.ForTask(tree, task, await CommonBriefAsync(tree.Feature.Id, cancellationToken), report.WithFiles(report.Text), brief.Text));
         var (commits, open) = await ItemCodeReads.ReadAsync(taskCommits, codeComments, WorkItemTypeId.Task, taskId, cancellationToken);
         var header = BriefMarkdown.OpenCodeComments(open) is { } section ? WithAsks(asksMarkdown, section) : asksMarkdown;
         return new BriefResult(projectKey, openUrl, key, "task", Prefix(prefix, WithAsks(header, markdown)), null, null, commits, open);

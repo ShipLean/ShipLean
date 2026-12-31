@@ -1,9 +1,12 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import page from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompts-page.json';
+import filledPage from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompts-page-files.json';
 import history from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-history.json';
 import assembled from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-assembled.json';
 import saved from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-saved.json';
 import {
+  PROMPT_FILE_CHANGES,
+  PROMPT_FILE_NEEDS_YOU,
   PROMPT_KEYS,
   PROMPT_LAYER_KINDS,
   PROMPT_STAGES,
@@ -73,6 +76,19 @@ test('prompts_ShouldRoundTripEachFixture', () => {
   expect(saved.key).toBe('brief');
 });
 
+// The file shapes and their enum values, which the empty lists of prompts-page.json leave out.
+test('prompts_ShouldRoundTripTheFilledFileFixture', () => {
+  const [prompt] = typed<PromptsPageDto>()(filledPage).stages.flatMap((stage) => stage.prompts);
+
+  expect(prompt!.yourFileChanges.map((change) => change.change).sort()).toEqual([
+    ...PROMPT_FILE_CHANGES,
+  ]);
+  expect(prompt!.update?.fileChanges.map((change) => change.needsYou)).toEqual([
+    null,
+    ...PROMPT_FILE_NEEDS_YOU,
+  ]);
+});
+
 // D19: the server sends the day alone; each surface writes its own copy around it.
 test('prompts_ShouldCarryDayOnlyBuiltInLabels', () => {
   const prompts = (page as PromptsPageDto).stages.flatMap((stage) => stage.prompts);
@@ -82,6 +98,10 @@ test('prompts_ShouldCarryDayOnlyBuiltInLabels', () => {
   expect(guide.update?.baseLabel).toBe('10 Nov');
   expect(guide.update?.changedLabel).toBe('20 Nov');
   expect(history.baseLabel).toBe('10 Nov');
+});
+
+test('prompts_ShouldListTheFilesLayerAfterTheAgentSections', () => {
+  expect(PROMPT_LAYER_KINDS.indexOf('files')).toBe(PROMPT_LAYER_KINDS.indexOf('agentSections') + 1);
 });
 
 test('prompts_ShouldEncodeThePromptKeyInUrls', async () => {
@@ -135,4 +155,18 @@ test('savePromptVersion_ShouldPostTheTextNoteAndSource', async () => {
     method: 'POST',
     body: { text: 'T', note: 'N', source: 'builtInUpdate' },
   });
+});
+
+test('savePromptVersion_WhenGivenFilesAndItsBase_ShouldPostThem', async () => {
+  const fetchStub = stubFetch(ok(saved));
+  const body = {
+    text: 'T',
+    note: 'N',
+    source: 'editor',
+    files: [{ name: 'stage.py', text: 'FPS = 30\n' }],
+    basedOn: 'v3',
+    builtIn: 'built-in@1a2b3c4d',
+  } as const;
+  await savePromptVersion('p/1', 'brief', { ...body, files: [...body.files] });
+  expect(sent(fetchStub).body).toEqual(body);
 });

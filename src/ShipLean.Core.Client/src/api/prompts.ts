@@ -41,10 +41,72 @@ export const PROMPT_LAYER_KINDS = [
   'serverInstructions',
   'prompt',
   'agentSections',
+  'files',
   'waysOfWorking',
   'clientNotes',
 ] as const;
 export type PromptLayerKind = (typeof PROMPT_LAYER_KINDS)[number];
+
+/** A file of a prompt, as a save sends it. */
+export interface PromptFile {
+  name: string;
+  text: string;
+}
+
+/** `bytes` is the text's UTF-8 size and `sizeLabel` how it reads ("12.3 KB"). */
+export interface PromptFileDto {
+  name: string;
+  text: string;
+  bytes: number;
+  sizeLabel: string;
+}
+
+export const PROMPT_FILE_CHANGES = ['added', 'changed', 'removed'] as const;
+export type PromptFileChange = (typeof PROMPT_FILE_CHANGES)[number];
+
+export const PROMPT_FILE_NEEDS_YOU = ['bothChanged', 'youRemoved', 'builtInRemoved'] as const;
+export type PromptFileNeedsYou = (typeof PROMPT_FILE_NEEDS_YOU)[number];
+
+/** `added` and `removed` count lines. */
+export interface PromptFileChangeDto {
+  name: string;
+  change: PromptFileChange;
+  patch: string;
+  added: number;
+  removed: number;
+}
+
+export interface PromptFileUpdateDto extends PromptFileChangeDto {
+  /** Null when it applies cleanly. */
+  needsYou: PromptFileNeedsYou | null;
+}
+
+export const PROMPT_WARNING_KINDS = [
+  'placeholderMissing',
+  'placeholderUnknown',
+  'unknownTag',
+  'placeholderInFile',
+] as const;
+export type PromptWarningKind = (typeof PROMPT_WARNING_KINDS)[number];
+
+export interface PromptWarningDto {
+  kind: PromptWarningKind;
+  message: string;
+  placeholder: string | null;
+  tag: string | null;
+  line: number | null;
+  file: string | null;
+}
+
+export interface PromptSavePreviewDto {
+  key: PromptKey;
+  inUseVersion: number | null;
+  nextVersion: number;
+  patch: string;
+  bytes: number;
+  warnings: PromptWarningDto[];
+  fileChanges: PromptFileChangeDto[];
+}
 
 /** The version in use, else the newest. */
 export interface PromptCustomDto {
@@ -57,14 +119,24 @@ export interface PromptCustomDto {
   baseLabel: string;
   /** The built-in this version started from, for the editor's live diff. */
   baseText: string;
+  files: PromptFileDto[];
+  /** The files of the built-in this version started from. */
+  baseFiles: PromptFileDto[];
 }
 
 export interface PromptUpdateDto {
   changedLabel: string;
   baseLabel: string;
   patch: string;
+  /** True only when the text and every file apply cleanly and there is no `mergedProblem`. */
   appliesCleanly: boolean;
   mergedText: string;
+  /** Every file the built-in changed, and any other that needs you. */
+  fileChanges: PromptFileUpdateDto[];
+  mergedFiles: PromptFileDto[];
+  textAppliesCleanly: boolean;
+  /** Why the merged result can't be saved. */
+  mergedProblem: string | null;
 }
 
 export interface PromptDto {
@@ -84,8 +156,13 @@ export interface PromptDto {
   yourChangesPatch: string | null;
   /** Only when the status is builtInUpdated. */
   update: PromptUpdateDto | null;
-  /** AgentSections.Check errors in the text in use; above 0 every agent gets only untagged text. */
+  /** AgentSections.Check errors in the text in use and its .md files; where there is one, agents get only untagged text. */
   sectionErrors: number;
+  builtInFiles: PromptFileDto[];
+  yourFileChanges: PromptFileChangeDto[];
+  /** The names of the version in use and of the current built-in ("v4", "built-in@1a2b3c4d"). */
+  inUseRef: string;
+  builtInRef: string;
 }
 
 export interface PromptStageDto {
@@ -110,6 +187,9 @@ export interface PromptRulesDto {
   maxNoteLength: number;
   noteRequired: boolean;
   maxTextBytes: number;
+  maxFiles: number;
+  maxFileBytes: number;
+  maxFileNameLength: number;
 }
 
 export interface PromptsPageDto {
@@ -132,6 +212,9 @@ export interface PromptVersionDto {
   text: string;
   /** The agent that saved the version over MCP ("Claude Code (claude.ai)"); null for a web save. */
   agent: string | null;
+  files: PromptFileDto[];
+  /** "stage.py added, scenes.md added, 2 more", or "no files". */
+  filesLabel: string;
 }
 
 /** Newest first. */
@@ -161,6 +244,12 @@ export interface PromptSaveDto {
   text: string;
   note: string;
   source: PromptVersionSource;
+  /** Null or left out keeps the files of the version in use. */
+  files?: PromptFile[] | null;
+  /** The `inUseRef` the page showed. */
+  basedOn?: string | null;
+  /** The `builtInRef` an update was reviewed against. */
+  builtIn?: string | null;
 }
 
 export interface PromptSavedDto {

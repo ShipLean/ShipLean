@@ -174,9 +174,12 @@ public static class PromptsTestIds
     public const string UpdateDiffHeader = "prompts-update-diff-header";
     // editor (SHIP-2302)
     public const string CheckPlaceholderWarning = "prompts-check-placeholder-warning";
+    public const string CheckPlaceholderMore = "prompts-check-placeholder-more";
     public const string EditorStartedFrom = "prompts-editor-started-from";
     public const string EditorBody = "prompts-editor-body";
     public const string EditorFooter = "prompts-editor-footer";
+    // the Keep button of a prompt file that needs you
+    public const string FileKeep = "prompts-file-keep";
     // header search results menu (SHIP-2294)
     public const string SearchResultName = "prompts-search-result-name";
     public const string SearchResultStage = "prompts-search-result-stage";
@@ -200,4 +203,34 @@ public static class PromptsTestIds
     public const string AssembledFootnote = "prompts-assembled-footnote";
     public const string DiffSign = "prompts-diff-sign";
     public const string DiffGapText = "prompts-diff-gap-text";
+    // files
+    public const string FilesSection = "prompts-files-section";
+    public const string FilesCount = "prompts-files-count";
+    public const string FileRow = "prompts-file-row";
+    public const string FileToggle = "prompts-file-toggle";
+    public const string FileName = "prompts-file-name";
+    public const string FileLanguage = "prompts-file-language";
+    public const string FileSize = "prompts-file-size";
+    public const string FileBody = "prompts-file-body";
+    public const string FileCopy = "prompts-file-copy";
+    public const string FilesAdd = "prompts-files-add";
+    public const string FileNameInput = "prompts-file-name-input";
+    public const string FileNameError = "prompts-file-name-error";
+    public const string FileRemove = "prompts-file-remove";
+    public const string FileTextEditor = "prompts-file-text-editor";
+    public const string FileTextEditorText = "prompts-file-text-editor-text";
+    public const string FileSourceLoading = "prompts-file-source-loading";
+    public const string FileBlankWarning = "prompts-file-blank-warning";
+    public const string FileSizeMeter = "prompts-file-size-meter";
+    public const string FileSizeOver = "prompts-file-size-over";
+    public const string FileChangeRow = "prompts-file-change-row";
+    public const string FileChangeName = "prompts-file-change-name";
+    public const string FileChangeKind = "prompts-file-change-kind";
+    public const string FileChangeDiff = "prompts-file-change-diff";
+    public const string FileNeedsYouChip = "prompts-file-needs-you-chip";
+    public const string HistoryFiles = "prompts-history-files";
+    public const string AssembledFiles = "prompts-assembled-files";
+    public const string UpdateProblem = "prompts-update-problem";
+    public const string FileUpdatePutBack = "prompts-file-update-put-back";
+    public const string FilesLoadError = "prompts-files-load-error";
 }

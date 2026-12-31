@@ -15,6 +15,9 @@ public partial class SprintDemoPromptCommandsTests
 {
     private static readonly string Template = new BuiltInPrompts().Text(PromptKey.SprintDemo);
 
+    // The files hold commands too. A session that gets their text inside the prompt reads them after the main text.
+    private static readonly string FileTexts = string.Concat(new BuiltInPrompts().Files(PromptKey.SprintDemo).Select(file => "\n\n" + file.Text));
+
     private const string UploadUrl = "https://sl.example/api/uploads/demo?token=UPLOADSENTINEL";
     private const string LogoUrl = "https://sl.example/api/downloads/demo-logo?token=LOGOSENTINEL";
 
@@ -58,10 +61,10 @@ public partial class SprintDemoPromptCommandsTests
     // The three session renders and one with assets: with an environment, with none, with a project logo (whose fetch is a curl command), and with a voice, music and an image.
     private static IEnumerable<TestCaseData> Sessions()
     {
-        yield return new TestCaseData(Render()).SetName("{m}_WithAnEnvironment");
-        yield return new TestCaseData(Render("  ")).SetName("{m}_WithNoEnvironment");
-        yield return new TestCaseData(Render(brand: ProjectBrand)).SetName("{m}_WithAProjectLogo");
-        yield return new TestCaseData(Render(assets: Assets)).SetName("{m}_WithAVoiceMusicAndAnImage");
+        yield return new TestCaseData(Render() + FileTexts).SetName("{m}_WithAnEnvironment");
+        yield return new TestCaseData(Render("  ") + FileTexts).SetName("{m}_WithNoEnvironment");
+        yield return new TestCaseData(Render(brand: ProjectBrand) + FileTexts).SetName("{m}_WithAProjectLogo");
+        yield return new TestCaseData(Render(assets: Assets) + FileTexts).SetName("{m}_WithAVoiceMusicAndAnImage");
     }
 
     // Mutation: put $FF back in one step-11 command, or a pip install line in step 6.

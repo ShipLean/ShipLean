@@ -45,8 +45,10 @@ export function EditorChecks(props: {
   text: string;
   prompt: PromptDto;
   onChange: (text: string) => void;
+  /** With files the list is short, to leave room for their sizes under it. */
+  hasFiles?: boolean;
 }) {
-  const { text, prompt, onChange } = props;
+  const { text, prompt, onChange, hasFiles = false } = props;
   const { canSave, problems } = checkPrompt(text, prompt);
   const missing = problems
     .filter((p) => p.kind === 'placeholderMissing')
@@ -57,6 +59,11 @@ export function EditorChecks(props: {
     (p) => p.kind === 'unclosed' || p.kind === 'nested' || p.kind === 'strayClose',
   );
   const counts = countSections(text);
+  // The short list keeps every missing one, or else the first.
+  const listed = hasFiles
+    ? prompt.placeholders.filter((p, i) => (missing.length > 0 ? missing.includes(p) : i === 0))
+    : prompt.placeholders;
+  const unlisted = prompt.placeholders.length - listed.length;
   return (
     <aside
       data-testid={ids.checks}
@@ -71,7 +78,7 @@ export function EditorChecks(props: {
           <span className="text-ink-muted">This prompt has none.</span>
         ) : (
           <div className="grid gap-1">
-            {prompt.placeholders.map((placeholder) => {
+            {listed.map((placeholder) => {
               const isMissing = missing.includes(placeholder);
               return (
                 <div
@@ -105,6 +112,11 @@ export function EditorChecks(props: {
             })}
           </div>
         )}
+        {unlisted > 0 ? (
+          <p data-testid={ids.checkPlaceholderMore} className="m-0 mt-1 text-ink-muted">
+            and {unlisted} more, all in the text
+          </p>
+        ) : null}
         {missing.length > 0 ? (
           <p data-testid={ids.checkPlaceholderWarning} className={WARNING}>
             Without{' '}

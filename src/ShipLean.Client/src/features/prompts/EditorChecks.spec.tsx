@@ -132,3 +132,40 @@ test('EditorChecks_WarningsShouldBeAmberAndErrorsRed', async ({ mount, page }) =
   await expect(component.getByTestId(ids.checkUnclosedTag)).toHaveCSS('color', danger);
   await expect(component.getByTestId(ids.checkProblem)).toHaveCSS('color', danger);
 });
+
+test('EditorChecks_WhenThePromptHasFiles_ShouldShortenThePlaceholderList', async ({ mount }) => {
+  const component = await mount(
+    <EditorChecks text={full} prompt={brief} hasFiles onChange={() => undefined} />,
+  );
+  const rows = component.getByTestId(ids.checkPlaceholderRow);
+  const more = component.getByTestId(ids.checkPlaceholderMore);
+  await expect(rows).toHaveCount(1);
+  await expect(more).toHaveText(`and ${brief.placeholders.length - 1} more, all in the text`);
+
+  // Every missing one is listed, however short the list is.
+  await component.update(
+    <EditorChecks text="nothing" prompt={brief} hasFiles onChange={() => undefined} />,
+  );
+  await expect(component.getByTestId(ids.checkPlaceholderMissing)).toHaveText(brief.placeholders);
+  await expect(more).toHaveCount(0);
+
+  await component.update(<EditorChecks text={full} prompt={brief} onChange={() => undefined} />);
+  await expect(rows).toHaveCount(brief.placeholders.length);
+  await expect(more).toHaveCount(0);
+});
+
+test('EditorChecks_WhenSomePlaceholdersAreMissing_ShouldNameThemAndCountTheRest', async ({
+  mount,
+}) => {
+  const missing = [brief.placeholders[1]!, brief.placeholders[2]!];
+  const text = brief.placeholders.filter((p) => !missing.includes(p)).join('\n');
+  const component = await mount(
+    <EditorChecks text={text} prompt={brief} hasFiles onChange={() => undefined} />,
+  );
+
+  await expect(component.getByTestId(ids.checkPlaceholderMissing)).toHaveText(missing);
+  await expect(component.getByTestId(ids.checkPlaceholderRow)).toHaveCount(missing.length);
+  await expect(component.getByTestId(ids.checkPlaceholderMore)).toHaveText(
+    `and ${brief.placeholders.length - missing.length} more, all in the text`,
+  );
+});

@@ -110,8 +110,10 @@ public sealed class DesignBatchCommands(
             promptText = DesignBatchPrompt.PromptText(new DesignBatchPromptInput(
                 name, design.Version, request.Message, items,
                 $"{issuer}/api/downloads/{Uri.EscapeDataString(download.Token)}", $"{issuer}/api/uploads/design?token={Uri.EscapeDataString(upload.Token)}"));
-            var guide = await prompts.ResolveAsync(new PromptRequest(projectId, PromptKey.Design, PromptAgents.Other, design.ItemKey, currentUser.Id), cancellationToken);
-            startText = DesignBatchPrompt.StartText(guide.Text, promptText);
+            // A design session has no MCP tools, so it gets the text of the guide's files.
+            var guide = await prompts.ResolveAsync(
+                new PromptRequest(projectId, PromptKey.Design, PromptAgents.Other, design.ItemKey, currentUser.Id, InlineFiles: true), cancellationToken);
+            startText = DesignBatchPrompt.StartText(guide.WithFiles(guide.Text), promptText);
             await transaction.CommitAsync(cancellationToken);
         }
 

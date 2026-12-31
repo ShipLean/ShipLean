@@ -89,11 +89,31 @@ public class BuiltInPromptsTests
     }
 
     [Test]
+    public void Files_WhenSprintDemo_ShouldBeTheFiveEmbeddedFilesInOrder()
+    {
+        var files = _prompts.Files(PromptKey.SprintDemo);
+
+        files.Select(file => file.Name).ShouldBe(["recording-clips.md", "phone-frames.md", "slides-and-branding.md", "code-and-diagrams.md", "audio-and-assembly.md"]);
+        foreach (var file in files)
+        {
+            using var stream = typeof(SprintDemoPrompt).Assembly.GetManifestResourceStream("sprint-demo/" + file.Name)!;
+            using var reader = new StreamReader(stream);
+            file.Text.ShouldBe(reader.ReadToEnd());
+        }
+    }
+
+    [Test]
+    public void Files_WhenNotSprintDemo_ShouldBeEmpty()
+    {
+        _prompts.All.Where(facts => facts.Key != PromptKey.SprintDemo).SelectMany(facts => _prompts.Files(facts.Key)).ShouldBeEmpty();
+    }
+
+    [Test]
     public void Hash_ShouldBeSha256OfTheText()
     {
         foreach (var facts in _prompts.All)
         {
-            _prompts.Hash(facts.Key).ShouldBe(PromptHash.Of(_prompts.Text(facts.Key)));
+            _prompts.Hash(facts.Key).ShouldBe(PromptHash.Of(_prompts.Text(facts.Key), _prompts.Files(facts.Key)));
         }
     }
 

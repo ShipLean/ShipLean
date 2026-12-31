@@ -59,4 +59,16 @@ public class PromptWarningsTests
             PromptWarnings.Of(builtIns.Text(key), builtIns.Facts(key).Placeholders).ShouldBeEmpty(key.ToString());
         }
     }
+
+    [Test]
+    public void Of_WhenAFileHasABlank_ShouldWarnOncePerFile()
+    {
+        var warnings = PromptWarnings.Of("{{task_key}} {{task_brief}}", Placeholders, [new PromptFile("a.md", "{{task_key}} and {{task_key}}")]);
+
+        warnings.ShouldBe([
+            new PromptWarningDto(
+                PromptWarningKind.PlaceholderInFile, "a.md: ShipLean doesn't fill in {{task_key}} in a file. Keep it in the prompt's text.",
+                "{{task_key}}", null, null, "a.md"),
+        ]);
+    }
 }
