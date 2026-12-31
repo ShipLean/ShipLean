@@ -118,6 +118,11 @@ public static class DesignReviewTestIds
     public const string FeatureDesignReview = "design-review-feature-design-review";
     public const string FeatureDesignVersion = "design-review-feature-design-version";
     public const string FeatureDesignToAnswer = "design-review-feature-design-to-answer";
+    public const string FeatureDesignFold = "design-review-feature-design-fold";
+    public const string FeatureDesignCount = "design-review-feature-design-count";
+    public const string FeatureDesignNames = "design-review-feature-design-names";
+    public const string FeatureDesignEntryComments = "design-review-feature-design-entry-comments";
+    public const string FeatureDesignEntryToAnswer = "design-review-feature-design-entry-to-answer";
     public const string ListDesignChip = "design-review-list-design-chip";
     public const string ListDesignToAnswer = "design-review-list-design-to-answer";
     public const string SettingsAgentLine = "design-review-settings-agent-line";
