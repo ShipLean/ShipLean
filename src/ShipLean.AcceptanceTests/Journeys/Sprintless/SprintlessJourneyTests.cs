@@ -43,7 +43,7 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
         new(Links.WorkItem(Project, "SHIP-172"), WorkItemTestIds.Key, "SHIP-172", true),
         new(Links.WorkItem(Project, "SHIP-101"), WorkItemTestIds.Key, "SHIP-101", false),
         new(Links.WorkItem(Project, "SHIP-89"), WorkItemTestIds.Key, "SHIP-89", true),
-        new(Links.Board(Project, "stories"), BoardTestIds.Card, "Pay with saved card", true),
+        new(Links.Board(Project, "stories"), BoardTestIds.Card, "Pay with saved card", true) { Opens = BoardTestIds.FilterToggle },
         new(Links.Board(Project, "features"), BoardTestIds.Card, "Checkout v2", false),
         new(Links.Board(Project, "epics"), BoardTestIds.Card, "Checkout conversion", false),
         new(Links.TaskBoards(Project), TaskBoardsTestIds.Row, "Checkout v2", false),
@@ -241,6 +241,12 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
         await Page.GotoAsync(screen.Path);
         await Expect(Page.GetByTestId(screen.Ready).First).ToBeVisibleAsync();
         await Expect(Page.GetByTestId(AppTestIds.ShellMain)).Not.ToContainTextAsync("Loading");
+        if (screen.Opens is { } opens)
+        {
+            await Page.GetByTestId(opens).ClickAsync();
+            await Expect(Page.GetByTestId(BoardTestIds.FilterKeyword)).ToBeVisibleAsync();
+        }
+
         return new Words(await PageWords.OfContentAsync(Page), await PageWords.OfWindowAsync(Page));
     }
 
@@ -281,7 +287,11 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
         return new SprintData(sprints, assignments);
     }
 
-    private sealed record Screen(string Path, string Ready, string Marker, bool SaysSprintWhenOn, params string[] Records);
+    private sealed record Screen(string Path, string Ready, string Marker, bool SaysSprintWhenOn, params string[] Records)
+    {
+        // The test id of a filter button to press first, so its controls are read too.
+        public string? Opens { get; init; }
+    }
 
     private sealed record Words(string[] Content, string[] Window);
 
