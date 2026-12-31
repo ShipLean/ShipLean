@@ -180,6 +180,8 @@ export interface ProjectCreate {
   workingDays: number[];
   /** Null = no Sprint 1. */
   firstSprint: SprintCreate | null;
+  /** False = the project plans without sprints, and `firstSprint` must be null. Null (or left out) is on. */
+  sprintsEnabled?: boolean | null;
 }
 
 export interface KeyCheckDto {

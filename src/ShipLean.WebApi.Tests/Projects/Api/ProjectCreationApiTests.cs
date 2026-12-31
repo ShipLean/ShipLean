@@ -212,6 +212,50 @@ public class ProjectCreationApiTests : ApiFixture
         (await connection.QuerySingleAsync<(string Name, string Goal)>("SELECT name, goal FROM sprint WHERE project_id = @id", new { id = created.Id })).ShouldBe(("Sprint 1", "Start"));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task CreateProject_WhenSprintsOff_ShouldMakeNoSprint(bool copied)
+    {
+        var created = await CreateAsync(Request(NextKey(), copied ? SeedIds.Projects.Ship : null) with { SprintsEnabled = false });
+
+        await using var connection = await OpenDatabaseAsync();
+        (await connection.ExecuteScalarAsync<bool>("SELECT sprints_enabled FROM project WHERE id = @id", new { id = created.Id })).ShouldBeFalse();
+        (await connection.ExecuteScalarAsync<int>("SELECT count(*)::int FROM sprint WHERE project_id = @id", new { id = created.Id })).ShouldBe(0);
+    }
+
+    // Sent as raw JSON: a client from before the field leaves it out altogether.
+    [TestCase("QZA", "")]
+    [TestCase("QZB", ", \"sprintsEnabled\": null")]
+    [TestCase("QZC", ", \"sprintsEnabled\": true")]
+    public async Task CreateProject_WhenSprintsNotGiven_ShouldHaveSprintsOn(string key, string field)
+    {
+        var body = $$"""
+            { "name": "Created {{key}}", "key": "{{key}}", "copyFromProjectId": null, "memberEmails": [], "workingDays": [1, 2, 3],
+              "firstSprint": { "name": "Sprint 1", "startDate": "2026-10-26", "endDate": "2026-11-08", "goal": "" }{{field}} }
+            """;
+
+        using var response = await Api.PostJsonAsync("api/projects", JsonDocument.Parse(body).RootElement);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var created = await response.ReadAsync<ProjectDto>();
+        await using var connection = await OpenDatabaseAsync();
+        (await connection.ExecuteScalarAsync<bool>("SELECT sprints_enabled FROM project WHERE id = @id", new { id = created.Id })).ShouldBeTrue();
+        (await connection.ExecuteScalarAsync<int>("SELECT count(*)::int FROM sprint WHERE project_id = @id", new { id = created.Id })).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task CreateProject_WhenSprintsOffAndFirstSprintGiven_ShouldBeRefused()
+    {
+        var key = NextKey();
+        var sprint = new SprintCreate("Sprint 1", new DateOnly(2026, 10, 26), new DateOnly(2026, 11, 8), "");
+
+        using var response = await Api.PostJsonAsync("api/projects", Request(key, sprint: sprint) with { SprintsEnabled = false });
+
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest)).Code.ShouldBe(ApiErrorCodes.Validation);
+        await using var connection = await OpenDatabaseAsync();
+        (await connection.ExecuteScalarAsync<int>("SELECT count(*)::int FROM project WHERE key = @key", new { key })).ShouldBe(0);
+    }
+
     [Test]
     public async Task Create_WhenSprintOneInvalid_ShouldLeaveNoProject()
     {

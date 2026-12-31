@@ -21,6 +21,10 @@ public sealed partial class InMemoryProjectFactory(InMemoryPlanning world, ICurr
             {
                 throw ApiException.Validation("Pick at least one working day.");
             }
+            if (create.SprintsEnabled == false && create.FirstSprint is not null)
+            {
+                throw ApiException.Validation("A project without sprints can't have a first sprint.");
+            }
             if (world.Projects.Any(p => p.Key == create.Key))
             {
                 throw ApiException.Conflict("That key is already taken.");

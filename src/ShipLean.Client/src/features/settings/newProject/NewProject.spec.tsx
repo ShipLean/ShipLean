@@ -270,6 +270,45 @@ test('NewProject_WhenSprintOff_ShouldSendNoSprintAndNeedNoDates', async ({ mount
   expect(created[0].firstSprint).toBeNull();
 });
 
+test('NewProject_WhenSprintsUnticked_ShouldHideTheFirstSprintAndCreateWithoutSprints', async ({
+  mount,
+  page,
+}) => {
+  const { created } = await stub(page);
+  const view = await mount(<NewProject />);
+  await view.getByTestId(ids.newProjectName).fill('Customer Support Hub');
+  await expect(view.getByTestId(ids.newProjectSprintsEnabled)).toBeChecked();
+  await expect(view.getByTestId(ids.newProjectSprintStart)).toHaveValue('2026-10-26');
+
+  await view.getByTestId(ids.newProjectSprintsEnabled).uncheck();
+
+  await expect(view.getByTestId(ids.newProjectSprintToggle)).toHaveCount(0);
+  await expect(view.getByTestId(ids.newProjectSprintStart)).toHaveCount(0);
+  await expect(view.getByTestId(ids.newProjectSprintEnd)).toHaveCount(0);
+  await expect(view.getByTestId(ids.newProjectCreate)).toBeEnabled();
+  await view.getByTestId(ids.newProjectCreate).click();
+  await expect.poll(() => created.length).toBe(1);
+  expect(created[0]).toMatchObject({ sprintsEnabled: false, firstSprint: null });
+});
+
+test('NewProject_WhenSprintsTickedAgain_ShouldCreateTheFirstSprintAsBefore', async ({
+  mount,
+  page,
+}) => {
+  const { created } = await stub(page);
+  const view = await mount(<NewProject />);
+  await view.getByTestId(ids.newProjectName).fill('Customer Support Hub');
+  await view.getByTestId(ids.newProjectSprintsEnabled).uncheck();
+
+  await view.getByTestId(ids.newProjectSprintsEnabled).check();
+
+  await expect(view.getByTestId(ids.newProjectSprintStart)).toHaveValue('2026-10-26');
+  await view.getByTestId(ids.newProjectCreate).click();
+  await expect.poll(() => created.length).toBe(1);
+  expect(created[0]).not.toHaveProperty('sprintsEnabled');
+  expect(created[0].firstSprint).toMatchObject({ name: 'Sprint 1' });
+});
+
 test('NewProject_WhenLastWorkingDayRemoved_ShouldBlockCreate', async ({ mount, page }) => {
   await stub(page);
   const view = await mount(<NewProject />);

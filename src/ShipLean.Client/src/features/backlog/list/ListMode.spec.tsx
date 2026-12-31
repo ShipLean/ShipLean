@@ -9,6 +9,7 @@ import {
   review,
   ROWS,
 } from '../ct/fixtures';
+import { ListOnProjectRouteHarness } from '../ct/ListOnProjectRouteHarness';
 import { stubBacklog } from '../ct/stubApi';
 import { backlogTestIds as ids } from '../testIds';
 import { ListMode } from './ListMode';
@@ -223,6 +224,24 @@ test('List_WhenProjectEmptyAndHasASprint_ShouldNotSayThereAreNoSprints', async (
   await expect(page.getByTestId(ids.emptyImport)).toBeVisible();
   await expect(page.getByTestId(ids.emptySprint)).toHaveCount(0);
   await expect(page.getByTestId(ids.empty)).not.toContainText('No sprints yet');
+});
+
+test('List_WhenProjectEmptyAndSprintsOff_ShouldNotAskForASprint', async ({ mount, page }) => {
+  await stubBacklog(page, backlogView([]));
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/projects', async (route) => {
+    await held;
+    return route.fulfill({ json: [{ id: 'p1', key: 'SHIP', sprintsEnabled: false }] });
+  });
+  await mount(<ListOnProjectRouteHarness project={EMPTY_PROJECT} />, route);
+  // Until the project is known sprints count as on: the line showing proves the empty sprint list has loaded.
+  await expect(page.getByTestId(ids.emptySprint)).toBeVisible();
+
+  release();
+
+  await expect(page.getByTestId(ids.emptySprint)).toHaveCount(0);
+  await expect(page.getByTestId(ids.empty)).toBeVisible();
 });
 
 test('List_WhenNoRowsButProjectHasItems_ShouldNotShowFirstRun', async ({ mount, page }) => {

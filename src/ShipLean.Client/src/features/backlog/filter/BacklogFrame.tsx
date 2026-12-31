@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { columnLabel } from '../../../components/estimate/columnLabel';
 import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { BACKLOG_COLUMNS, type BacklogColumnId } from '../backlogApi';
 import { ReorderConflict } from '../drag/ReorderConflict';
 import type { useReorder } from '../drag/useReorder';
@@ -65,6 +66,7 @@ export function BacklogFrame({
   const counted = shownRows ?? state.rows;
   const narrowedList = filtering || state.filtering;
   const unit = useEstimateUnit(project.id);
+  const sprintsOn = useSprintsEnabled();
   const columnOptions = BACKLOG_COLUMNS.map((c) => ({
     ...c,
     label: columnLabel(c.id, c.label, unit),
@@ -163,7 +165,7 @@ export function BacklogFrame({
         <EmptyBacklog
           projectKey={project.key}
           onCreate={() => state.setAdding(true)}
-          noSprints={lists.sprints?.length === 0}
+          noSprints={sprintsOn && lists.sprints?.length === 0}
         />
       ) : (
         children(columns)
