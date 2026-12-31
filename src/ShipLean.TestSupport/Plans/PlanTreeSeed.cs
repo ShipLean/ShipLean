@@ -8,7 +8,7 @@ using ShipLean.Contracts.WorkItems;
 
 namespace ShipLean.TestSupport.Plans;
 
-// Seeds a plan fixture the way capture_plan lands it: one tree through IWorkItemTreeWriter (the Feature with its branch: tag
+// Seeds a plan fixture the way capture_plan lands it: one tree through IWorkItemTreeWriter (the Feature with its shared branch
 // and the fixture's goal in the Goal field and its description as the description, the stories in the fixture's order, their tasks with the
 // task brief as description), then common-brief.md, and PLAN.md when the fixture has plan markdown, attached to the Feature.
 public static class PlanTreeSeed
@@ -22,7 +22,10 @@ public static class PlanTreeSeed
         using var scope = services.CreateScope();
         var feature = new WorkItemTreeCreate.Node(
             WorkItemTypeId.Feature, plan.Feature.Title,
-            Changes(plan.Feature.Description, plan.FeatureTags) with { Goal = new FieldSet<string>(plan.Feature.Goal) },
+            new WorkItemChanges
+            {
+                Description = new FieldSet<string>(plan.Feature.Description), Goal = new FieldSet<string>(plan.Feature.Goal), SharedBranch = new FieldSet<string?>(plan.SharedBranch),
+            },
             [.. plan.Stories.Select(story => new WorkItemTreeCreate.Node(
                 WorkItemTypeId.Story, story.Title, Changes(story.Description, story.Tags),
                 [.. story.Tasks.Select(task => new WorkItemTreeCreate.Node(WorkItemTypeId.Task, task.Title, Changes(task.Brief, task.Tags), []))]))]);

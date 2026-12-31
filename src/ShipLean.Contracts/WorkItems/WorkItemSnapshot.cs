@@ -50,4 +50,5 @@ public sealed record WorkItemSnapshot(
     Guid? HealthSetBy = null,
     string? HealthSetAgent = null,
     bool FoundBeforeRelease = false,
-    long? EstimateTokens = null);
+    long? EstimateTokens = null,
+    string? SharedBranch = null);

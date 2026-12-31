@@ -30,6 +30,7 @@ public static class WorkItemFieldDiff
         Add(changes, "statusLine", before.StatusLine, after.StatusLine);
         Add(changes, "statusVerifiedAt", before.StatusVerifiedAt, after.StatusVerifiedAt, instant: labels.Instant);
         Add(changes, "health", before.Health, after.Health, named: WorkItemFieldView.HealthLabel);
+        Add(changes, "sharedBranch", before.SharedBranch, after.SharedBranch);
         Add(changes, "links", before.Links, after.Links);
         return changes;
     }

@@ -524,6 +524,16 @@ export const FIELD_IDS = [
     ],
   },
   {
+    id: 'sharedBranch',
+    label: 'Shared branch',
+    kind: 'text',
+    appliesTo: ['feature'],
+    nullable: true,
+    usedIn: ['history'],
+    ops: [],
+    values: null,
+  },
+  {
     id: 'links',
     label: 'Links',
     kind: 'links',

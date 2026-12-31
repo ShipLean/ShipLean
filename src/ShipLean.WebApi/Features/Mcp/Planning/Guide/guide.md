@@ -37,7 +37,7 @@ ShipLean holds progress for a plan run. Do not write amendments, notes for later
 | The retro | A Markdown run retro attached to the Feature with `attach_markdown`, and the structured retrospectives logged with `log_retrospective` |
 | A merge request | A pull request (PR) |
 
-The Feature carries the shared branch (as a tag) and has the common brief (read by every agent before its own brief) and the plan document attached, all done by `capture_plan`.
+The Feature has the shared branch in a field of its own (never as a tag; change it with `refine_work_item`), and the common brief (read by every agent before its own brief) and the plan document attached, all done by `capture_plan`.
 
 ## The four constraints
 
