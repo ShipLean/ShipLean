@@ -34,10 +34,10 @@ public sealed class TaskBoardViews(IProjectAccess access, NoFeatureWork work, IT
                count(*) FILTER (WHERE w.type = 'feature')::int AS featuresUnder,
                count(*) FILTER (WHERE w.type = ANY(@storyTypes))::int AS storiesTotal,
                count(*) FILTER (WHERE w.type = ANY(@storyTypes) AND {TreeSql.Closed})::int AS storiesClosed,
-               count(*) FILTER (WHERE w.type = ANY(@storyTypes) AND s.category IN ('inProgress', 'resolved'))::int AS storiesInProgress,
+               count(*) FILTER (WHERE w.type = ANY(@storyTypes) AND {TreeSql.InProgress})::int AS storiesInProgress,
                sum(w.story_points) FILTER (WHERE w.type = ANY(@storyTypes)) AS pointsTotal,
                sum(w.story_points) FILTER (WHERE w.type = ANY(@storyTypes) AND {TreeSql.Closed}) AS pointsDone,
-               sum(w.story_points) FILTER (WHERE w.type = ANY(@storyTypes) AND s.category IN ('inProgress', 'resolved')) AS pointsInProgress
+               sum(w.story_points) FILTER (WHERE w.type = ANY(@storyTypes) AND {TreeSql.InProgress}) AS pointsInProgress
         FROM tree t JOIN work_item w ON w.id = t.id
         JOIN state s ON s.id = w.state_id
         WHERE {TreeSql.Live}

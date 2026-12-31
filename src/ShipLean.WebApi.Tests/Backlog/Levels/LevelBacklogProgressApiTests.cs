@@ -24,16 +24,17 @@ public class LevelBacklogProgressApiTests : ApiFixture
         await Item(project, "story", "Active").WithParent(nested).WithStateNamed("Active").InsertAsync(connection);
         await Item(project, "bug", "Resolved").WithParent(feature).WithStateNamed("Resolved").InsertAsync(connection);
         await Item(project, "story", "Under a removed Feature").WithParent(removed).WithStateNamed("Active").InsertAsync(connection);
+        await Item(project, "action", "Active action item").WithParent(feature).WithStateNamed("Active").InsertAsync(connection);
         await Item(project, "story", "Done").WithParent(feature).WithStateNamed("Closed").InsertAsync(connection);
         await Item(project, "story", "Removed story").WithParent(feature).WithStateNamed("Removed").InsertAsync(connection);
 
         var backlog = await Api.GetBacklogAsync($"api/projects/{project}/backlogs/features");
         var list = await Api.GetAsync<TaskBoardsDto>($"api/projects/{project}/task-boards");
 
-        var bar = backlog.Rows.Single(row => row.Id == feature).Rollups.Where(r => r.Type is WorkItemTypeId.Story or WorkItemTypeId.Bug).ToList();
+        var bar = backlog.Rows.Single(row => row.Id == feature).Rollups.Where(r => WorkItemTypeRules.IsStoryLevel(r.Type)).ToList();
         var listed = list.Features.ShouldHaveSingleItem();
         var counts = (Done: bar.Sum(r => r.Closed), InProgress: bar.Sum(r => r.InProgress), Total: bar.Sum(r => r.Open + r.Closed));
-        counts.ShouldBe((1, 3, 5));
+        counts.ShouldBe((1, 4, 6));
         counts.ShouldBe((listed.StoriesClosed, listed.StoriesInProgress, listed.StoriesTotal));
     }
 
