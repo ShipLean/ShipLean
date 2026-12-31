@@ -237,6 +237,7 @@ test('FieldsPane_WhenSprintsOff_ShouldNotOfferSprintAndSayASavedOneIsIgnored', a
 
   await expect(page.getByTestId(ids.fieldsExtraRow)).toContainText('ignored while sprints are off');
   await expect(page.getByTestId(ids.fieldsPreview).getByTestId(cardIds.cardExtra)).toHaveCount(0);
+  await expect(page.getByTestId(ids.fieldsPane)).toContainText('has nobody assigned.');
   await page.getByTestId(ids.fieldsExtraRemove).click();
   await expect(page.getByTestId(ids.fieldsExtraRow)).toHaveCount(0);
   await expect(page.getByTestId(ids.fieldsAdd).locator('option[value="priority"]')).toHaveCount(1);
