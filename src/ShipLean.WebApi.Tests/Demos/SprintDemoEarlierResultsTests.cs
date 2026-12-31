@@ -189,12 +189,25 @@ public class SprintDemoEarlierResultsTests : ApiFixture
     public async Task EarlierResults_WhenTheMeasureIsLong_ShouldCutItAndSetTruncated()
     {
         await using var world = await WorldWithThreeSprintsBackAsync();
-        await world.FinishedAsync("Long", At(1, 28), description: "## Why\n\n- **Measure:** " + new string('m', 700), goal: new string('g', 700));
+        await world.FinishedAsync("Long", At(1, 28), description: "## Why\n\n- **Measure:** " + new string('m', 700), goal: "Ship it");
 
         var data = await world.ReadAsync();
 
         var feature = data.EarlierResults.ShouldNotBeNull().Features.ShouldHaveSingleItem();
         feature.Measure.ShouldBe(new string('m', 600));
+        feature.Goal.ShouldBe("Ship it");
+        data.Truncated.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task EarlierResults_WhenTheGoalIsLong_ShouldCutItAndSetTruncated()
+    {
+        await using var world = await WorldWithThreeSprintsBackAsync();
+        await world.FinishedAsync("Long", At(1, 28), goal: new string('g', 700));
+
+        var data = await world.ReadAsync();
+
+        var feature = data.EarlierResults.ShouldNotBeNull().Features.ShouldHaveSingleItem();
         feature.Goal.ShouldBe(new string('g', 600));
         data.Truncated.ShouldBeTrue();
     }

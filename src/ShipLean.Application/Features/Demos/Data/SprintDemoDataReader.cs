@@ -13,8 +13,8 @@ using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Application.Features.Demos.Data;
 
-// K7: what a sprint demo needs to know, per Feature, so the agent needn't call get_work_item. The SQL is SprintDemoDataSql's and reads no
-// failure log, root cause, comment body or author. Anything cut to a limit sets Truncated.
+// K7: what a sprint demo needs to know, per Feature, so the agent needn't call get_work_item. The SQL is SprintDemoDataSql's and
+// SprintDemoEarlierResults's, and reads no failure log, root cause, comment body or author. Anything cut to a limit sets Truncated.
 public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFeatureReads backlog, IFeatureTimelineReads timelines, IFeatureDelays featureDelays, ITokenEstimates estimates) : ISprintDemoData
 {
     internal const int MaxWhyLength = 4096;
