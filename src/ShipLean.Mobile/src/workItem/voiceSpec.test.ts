@@ -574,3 +574,17 @@ describe('work item voice spec', () => {
     });
   });
 });
+
+describe('work item voice without sprints', () => {
+  it('names no sprint in what it offers', () => {
+    const spec = workItemVoiceSpec(context({ sprintsOn: false }));
+    const edit = spec.actions.find((a) => a.name === 'edit_fields')!;
+
+    expect(edit.webOnly).toBe(
+      'Title, description, criteria, points or links: on the web item page',
+    );
+    for (const a of spec.actions)
+      expect(`${a.description} ${a.webOnly ?? ''}`).not.toMatch(/sprint/i);
+    expect(workItemVoiceSpec(context()).actions).toBe(WORK_ITEM_ACTIONS);
+  });
+});

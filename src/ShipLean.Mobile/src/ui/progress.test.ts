@@ -32,6 +32,25 @@ describe('progress', () => {
       total: 9,
       current: 3,
       other: 2,
+      inProgress: 0,
     });
+  });
+
+  it('countStoryLevelUnder adds the work in progress of story-level types', () => {
+    const started: RollupCountDto[] = [
+      { type: 'story', open: 5, closed: 0, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 2 },
+      { type: 'bug', open: 1, closed: 0, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 1 },
+      { type: 'feature', open: 4, closed: 0, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 4 },
+    ];
+
+    expect(countStoryLevelUnder(started).inProgress).toBe(3);
+  });
+
+  it('countStoryLevelUnder counts none in progress when an older server sends no count', () => {
+    const old = JSON.parse(
+      '[{"type":"story","open":5,"closed":1,"inCurrentSprint":0,"inOtherSprint":0}]',
+    ) as RollupCountDto[];
+
+    expect(countStoryLevelUnder(old).inProgress).toBe(0);
   });
 });

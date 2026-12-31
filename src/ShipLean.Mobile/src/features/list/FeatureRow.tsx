@@ -31,6 +31,7 @@ export interface FeatureRowProps {
   onToggle: () => void;
   // Set for 3 s on a row whose rank changed since the last read.
   highlight: RankMove | null;
+  sprintsOn?: boolean;
 }
 
 // One Feature (feature-board.html .frow): key, health, Needs you, title, status line with who and how old, progress and
@@ -42,6 +43,7 @@ export function FeatureRow({
   expanded,
   onToggle,
   highlight,
+  sprintsOn = true,
 }: FeatureRowProps) {
   const theme = useTheme();
   const { colors } = theme;
@@ -159,7 +161,7 @@ export function FeatureRow({
           }}
         >
           <View style={{ flex: 1 }}>
-            {counts.total > 0 ? <ProgressBar rollups={row.rollups} /> : null}
+            {counts.total > 0 ? <ProgressBar rollups={row.rollups} sprintsOn={sprintsOn} /> : null}
           </View>
           <Text
             testID={featureRollupId(row.key)}

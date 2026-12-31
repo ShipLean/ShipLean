@@ -560,3 +560,44 @@ describe('Backlog tab', () => {
     expect(screen.getByTestId(backlogIds.chipNeedsMe)).toBeSelected();
   });
 });
+
+describe('Backlog progress and the sprints setting', () => {
+  it('BacklogRow_WhenSprintsOff_ShouldShowWorkInProgressAndNoSprintSegment', async () => {
+    const rollups = [
+      {
+        type: 'story' as const,
+        open: 4,
+        closed: 1,
+        inCurrentSprint: 2,
+        inOtherSprint: 1,
+        inProgress: 2,
+      },
+    ];
+    makeApi(
+      {
+        features: [
+          aBacklogRow({ key: 'SHIP-707', type: { id: 'feature', name: 'Feature' }, rollups }),
+        ],
+      },
+      { 'GET /api/projects': [aProject({ sprintsEnabled: false })] },
+    );
+    // signedInApi's list is replaced after the backlog's table.
+    await renderBacklog();
+
+    expect(await screen.findByTestId(primitiveIds.progressStarted)).toBeOnTheScreen();
+    expect(screen.queryByTestId(primitiveIds.progressCurrent)).toBeNull();
+    expect(screen.queryByTestId(primitiveIds.progressOther)).toBeNull();
+  });
+});
+
+describe('Backlog voice and the sprints setting', () => {
+  it('BacklogScreen_WhenSprintsOff_ShouldNotOfferSprintPlanning', async () => {
+    makeApi({}, { 'GET /api/projects': [aProject({ sprintsEnabled: false })] });
+    await renderBacklog();
+
+    await waitFor(() => {
+      const spec = mockVoice.mock.calls.at(-1)![0] as { actions: { name: string }[] };
+      expect(spec.actions.map((a) => a.name)).not.toContain('plan_sprint');
+    });
+  });
+});

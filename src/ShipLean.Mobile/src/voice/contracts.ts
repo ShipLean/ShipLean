@@ -105,7 +105,8 @@ export type ViewIntent =
   | { kind: 'answer'; content: AnswerSheetContent }
   | { kind: 'screen'; command: string; args: Record<string, unknown> };
 
-export type NoValidActionReason = 'noSuchState' | 'notAllowed' | 'invalidArgs' | 'none';
+export type NoValidActionReason =
+  'noSuchState' | 'notAllowed' | 'invalidArgs' | 'none' | 'sprintsOff';
 
 // The kind decides the detail. Which failure a spoken call gets is decided only in resolve.ts; the one failure that
 // isn't about a call, the speech engine failing to start or stop, is raised by the hold (machine.ts startHold).

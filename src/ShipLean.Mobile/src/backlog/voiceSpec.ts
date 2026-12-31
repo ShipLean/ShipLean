@@ -22,6 +22,8 @@ import { answerFor, type AskTopic } from './voiceAnswers';
 import { blockedLine, matchItem, plannedKeys } from './voiceMatch';
 
 export interface BacklogVoiceContext {
+  // Off for a project without sprints: sprint planning is then not offered.
+  sprintsOn?: boolean;
   projectId: string;
   level: BacklogLevel;
   // The visible rows.
@@ -398,7 +400,10 @@ export function backlogVoiceSpec(ctx: BacklogVoiceContext): ScreenVoiceSpec<Back
 
   return {
     screen: 'backlog',
-    actions: BACKLOG_ACTIONS,
+    actions:
+      ctx.sprintsOn === false
+        ? BACKLOG_ACTIONS.filter((a) => a.name !== 'plan_sprint')
+        : BACKLOG_ACTIONS,
     context: () => ({
       // The keys the correction sheets read: the items on screen in display order, the states the screen can set
       // (none: the phone Backlog sets no state) and the focused item (none: the list has no focus).

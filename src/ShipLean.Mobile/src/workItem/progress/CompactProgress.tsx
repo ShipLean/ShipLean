@@ -11,10 +11,15 @@ import { blockedOnBoard } from './taskCounts';
 export interface CompactProgressProps {
   item: WorkItemDto;
   projectId: string;
+  sprintsOn?: boolean;
 }
 
 // The header's progress line, from the item's own roll-ups: "1 of 6 stories done · tasks 7/15 · 1 blocked". An Epic reads no board.
-export const CompactProgress: FC<CompactProgressProps> = ({ item, projectId }) => {
+export const CompactProgress: FC<CompactProgressProps> = ({
+  item,
+  projectId,
+  sprintsOn = true,
+}) => {
   const theme = useTheme();
   return (
     <View
@@ -25,7 +30,7 @@ export const CompactProgress: FC<CompactProgressProps> = ({ item, projectId }) =
         gap: theme.space[2],
       }}
     >
-      <ProgressBar rollups={item.rollups} />
+      <ProgressBar rollups={item.rollups} sprintsOn={sprintsOn} />
       {item.type.id === 'feature' ? (
         <FeatureCounts item={item} projectId={projectId} />
       ) : (
@@ -36,7 +41,7 @@ export const CompactProgress: FC<CompactProgressProps> = ({ item, projectId }) =
 };
 
 // The counts come from two reads, and each fails on its own: with no board the whole line is hidden.
-function FeatureCounts({ item, projectId }: CompactProgressProps) {
+function FeatureCounts({ item, projectId }: Omit<CompactProgressProps, 'sprintsOn'>) {
   const board = useFeatureBoardQuery(projectId, item.key);
   if (board.data === undefined) return null;
   const { tasksClosed, tasksTotal } = board.data.header;

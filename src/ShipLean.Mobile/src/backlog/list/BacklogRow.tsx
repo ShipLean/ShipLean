@@ -35,6 +35,8 @@ export interface BacklogRowProps {
   onOpen: (row: BacklogRowDto) => void;
   // Shows the row's asks inline in place of its progress and task lines (the Needs me filter).
   showAsks?: boolean;
+  // Off for a project without sprints.
+  sprintsOn?: boolean;
 }
 
 // app.css .move-btn: 36 square, reaching 44 with hitSlop.
@@ -42,7 +44,15 @@ const MOVE_BUTTON = 36;
 
 // One backlog item in rank order (backlog.html .row): rank, title, type and key, state, health, the needs marker, then
 // a Feature's or Epic's progress, or a Story's owner, tasks and Feature.
-export function BacklogRow({ row, level, highlight, onMove, onOpen, showAsks }: BacklogRowProps) {
+export function BacklogRow({
+  row,
+  level,
+  highlight,
+  onMove,
+  onOpen,
+  showAsks,
+  sprintsOn = true,
+}: BacklogRowProps) {
   const theme = useTheme();
   const { colors } = theme;
   const needs = row.needsYou;
@@ -151,7 +161,7 @@ export function BacklogRow({ row, level, highlight, onMove, onOpen, showAsks }: 
           ) : level === 'stories' ? (
             <StoryLines row={row} />
           ) : (
-            <Progress row={row} level={level} />
+            <Progress row={row} level={level} sprintsOn={sprintsOn} />
           )}
         </View>
       </Pressable>
@@ -183,7 +193,15 @@ export function BacklogRow({ row, level, highlight, onMove, onOpen, showAsks }: 
 }
 
 // A Feature's or Epic's progress: the bar, and how many of its Stories (or Features) are done.
-function Progress({ row, level }: { row: BacklogRowDto; level: BacklogLevel }) {
+function Progress({
+  row,
+  level,
+  sprintsOn,
+}: {
+  row: BacklogRowDto;
+  level: BacklogLevel;
+  sprintsOn: boolean;
+}) {
   const theme = useTheme();
   const counts =
     level === 'epics' ? countUnder(row.rollups, 'feature') : countStoryLevelUnder(row.rollups);
@@ -192,7 +210,7 @@ function Progress({ row, level }: { row: BacklogRowDto; level: BacklogLevel }) {
     // app.css .prog-line: the bar fills the row, the count sits after it.
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[2] }}>
       <View style={{ flex: 1 }}>
-        <ProgressBar rollups={row.rollups} />
+        <ProgressBar rollups={row.rollups} sprintsOn={sprintsOn} />
       </View>
       <Text
         testID={backlogDoneId(row.key)}
