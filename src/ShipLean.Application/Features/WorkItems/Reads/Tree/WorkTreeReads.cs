@@ -77,14 +77,15 @@ public sealed class WorkTreeReads(NpgsqlDataSource dataSource, ICriteriaEvaluato
 
     public async Task<IReadOnlyList<WorkTreeItemDto>> ReadyAsync(Guid projectId, Guid? sprintId, WorkItemTypeId? type, Guid? parentId, CancellationToken cancellationToken = default)
     {
-        var sql =
+        const string sql =
             $"""
             {TreeSql.DescendantsCte}
             SELECT {TreeSql.ItemColumns}, coalesce(t.depth, 0) AS depth
             FROM work_item w
             {TreeSql.ItemJoins}
             LEFT JOIN tree t ON t.id = w.id
-            WHERE w.project_id = @projectId AND w.sprint_id IS NOT DISTINCT FROM @sprintId::uuid AND w.assigned_to IS NULL AND s.category = 'proposed'
+            WHERE w.project_id = @projectId AND (@sprintId::uuid IS NULL OR w.sprint_id = @sprintId) AND w.assigned_to IS NULL AND s.category = 'proposed'
+              AND {WorkItemTypeRules.NotHiddenSql}
               AND (@type::text IS NULL OR w.type = @type) AND (@parentId::uuid IS NULL OR t.id IS NOT NULL)
             ORDER BY {TreeSql.StackOrder}
             """;
