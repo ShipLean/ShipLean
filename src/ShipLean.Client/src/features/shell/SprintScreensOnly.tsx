@@ -9,9 +9,10 @@ import { useSprintsSetting } from './useSprintsEnabled';
 const hasUnsavedForm = () => hasDirtyForm('page') || hasDirtyForm('modal');
 
 // The layout route over the sprint screens. A project without sprints goes to Task boards, keeping an item open in the
-// modal. While the projects load, the remembered setting decides, and with none nothing is drawn, so such a project never
-// shows a sprint screen first. A screen already shown when sprints are turned off stays while a form on it has unsaved
-// changes (redirecting would drop them), and goes once the forms are clean.
+// modal. While the projects load, a screen remembered as on is drawn; otherwise nothing is, so such a project never shows
+// a sprint screen first, and a remembered off never loses the address of a project whose sprints are back on. A screen
+// already shown when sprints are turned off stays while a form on it has unsaved changes (redirecting would drop them),
+// and goes once the forms are clean.
 export function SprintScreensOnly() {
   const { key } = useShellProject();
   const setting = useSprintsSetting();
@@ -25,6 +26,7 @@ export function SprintScreensOnly() {
   // Loaded without the project (not a member, or the read failed): the screen says so itself.
   if (key === undefined || setting === undefined) return loading ? null : <Outlet />;
   if (setting || (unsaved && shownAt === pathname)) return <Outlet />;
+  if (loading) return null;
   const item = new URLSearchParams(search).get('item') ?? undefined;
   return <Navigate replace to={routePath('taskBoards', { key }, { item })} />;
 }

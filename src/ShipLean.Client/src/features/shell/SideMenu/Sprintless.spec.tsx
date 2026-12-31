@@ -296,16 +296,21 @@ test('SideMenu_WhenSprintsRememberedOff_ShouldShowTaskBoardsWhileProjectsLoad', 
   await expect(page.getByTestId(ids.navLevel)).toHaveCount(0);
 });
 
-test('SprintRoute_WhenSprintsRememberedOff_ShouldRedirectWhileProjectsLoad', async ({
+test('SprintRoute_WhenRememberedOffButListSaysOn_ShouldOpenTheSprintScreen', async ({
   mount,
   page,
 }) => {
-  await stubSprintless(page);
-  await holdProjects(page);
+  await stubShell(page);
+  await stubProject(page);
+  const answer = await holdProjects(page);
   await remember(page, 'off');
   await mount(<AppRoutes />, at('/p/SHIP/sprints'));
+  // The menu has drawn from what is remembered, so the route has had its chance to redirect.
+  await expect(page.getByTestId(ids.navTaskBoards)).toBeVisible();
+  await expect(page.getByTestId(pagesTestIds.taskBoardsPage)).toHaveCount(0);
 
-  await expect(page.getByTestId(pagesTestIds.taskBoardsPage)).toBeVisible();
+  answer();
+  await expect(page.getByTestId(pagesTestIds.sprintsPage)).toBeVisible();
 });
 
 test('SprintRoute_WhenSprintsRememberedOn_ShouldOpenWhileProjectsLoad', async ({ mount, page }) => {

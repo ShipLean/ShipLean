@@ -50,7 +50,7 @@ A project can have sprints turned off in its settings. Its side menu then has Ta
 
 The sprint screens (`sprints` and everything under `/p/:key/sprints/:sprintId/`) redirect to Task boards, keeping an item open in the modal (`features/shell/SprintScreensOnly.tsx`). The redirect replaces the address, so Back skips the sprint screen. If sprints are turned off while a sprint screen is open and a form on it has unsaved changes, the screen stays until the changes are saved, discarded or closed.
 
-The browser remembers each project's setting in local storage, so the menu and the redirect don't wait for the project list on the next page load. The list wins when it arrives.
+The browser remembers each project's setting in local storage, so the menu and the sprint screens don't wait for the project list on the next page load. The redirect does wait for it. The list wins when it arrives.
 
 ## Pages
 
