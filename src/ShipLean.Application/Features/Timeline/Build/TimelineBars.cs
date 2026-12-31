@@ -103,6 +103,10 @@ public static class TimelineBars
         return (building, gaps, blocked);
     }
 
+    // When work on the Feature started: the start the execution runs from. Null when no task ever started.
+    public static DateTimeOffset? StartedAt(TimelineFacts facts)
+        => FirstStart([.. Traces(facts).Traces.Where(t => t.Trace is not null).Select(t => (t.Task, Trace: t.Trace!))]).Trace?.Start;
+
     // Removed stories and bugs are left out with their tasks; so are removed tasks.
     private static (List<TimelineStoryFact> Parents, List<(TimelineTaskFact Task, TaskTrace? Trace)> Traces) Traces(TimelineFacts facts)
     {
