@@ -34,6 +34,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await top(demo.demoScript),
     ];
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    // Tall enough that nothing scrolls while the shot is taken, or the video's mask lands beside it.
+    await page.setViewportSize({ width: 390, height: 1400 });
     await expect(page.getByTestId(pagesTestIds.featureDemoPage)).toHaveScreenshot(
       `feature-demo-page-phone-${scheme}.png`,
       { mask: [page.getByTestId(demo.demoVideo)], maskColor: '#0d1420' },
