@@ -325,6 +325,69 @@ public class TimelineBarsTests
         SplitOf(f).ShouldBe((231, 0, 0, 0));
     }
 
+    // SHIP-2838's shape: a task approved but never moved out of Active, and the merge hours after the last work. Mutation: run a task
+    // that is still Active to the finish.
+    [Test]
+    public void Split_WhenAnApprovedTaskIsLeftActive_ShouldCountTheWaitForTheMerge()
+    {
+        var f = LeftActive();
+        f.WithReview("SHIP-2", T0.AddHours(11), ReviewVerdict.ChangesRequested, Tom).WithReview("SHIP-2", T0.AddHours(12), ReviewVerdict.Approved, Tom);
+
+        SplitOf(f).ShouldBe((5, 12, 0, 1));
+        Build(f).Bars.Single(b => b.Key == "SHIP-2").State.ShouldBe(TimelineBarState.InFlight);
+    }
+
+    [Test]
+    public void Split_WhenAnApprovedTaskLeftActiveHasALaterCommit_ShouldBuildToTheCommit()
+    {
+        var f = LeftActive();
+        f.WithReview("SHIP-2", T0.AddHours(12), ReviewVerdict.Approved, Tom).WithCommit("SHIP-2", T0.AddHours(16));
+
+        SplitOf(f).ShouldBe((7, 10, 0, 1));
+    }
+
+    // Work went on after the approval, or there never was one, so the task is open until the finish.
+    [TestCase("no review")]
+    [TestCase("changes requested after it")]
+    [TestCase("reopened after it")]
+    [TestCase("blocked after it")]
+    public void Split_WhenATaskLeftActiveIsNotApprovedAsItStands_ShouldBuildToTheFinish(string what)
+    {
+        var f = LeftActive();
+        if (what != "no review")
+        {
+            f.WithReview("SHIP-2", T0.AddHours(11), ReviewVerdict.Approved, Tom);
+        }
+
+        switch (what)
+        {
+            case "changes requested after it":
+                f.WithReview("SHIP-2", T0.AddHours(12), ReviewVerdict.ChangesRequested, Tom);
+                break;
+            case "reopened after it":
+                Resolved(f, "SHIP-2", 12);
+                Active(f, "SHIP-2", 13);
+                break;
+            case "blocked after it":
+                f.WithBlockedTag("SHIP-2", T0.AddHours(12), true);
+                break;
+        }
+
+        SplitOf(f).ShouldBe((18, 0, 0, 0));
+    }
+
+    // SHIP-2 starts at 9 and never leaves Active; SHIP-3 is worked on from 10 to 14; the merge is at 26 and the finish at 27.
+    private static TimelineFactsBuilder LeftActive()
+    {
+        var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed).WithTask("SHIP-3", "SHIP-1");
+        Active(f, "SHIP-2", 9);
+        Active(f, "SHIP-3", 10);
+        Resolved(f, "SHIP-3", 14);
+        f.WithMerge(T0.AddHours(26));
+        f.WithMove("SHIP-99", T0.AddHours(27), "Done", StateCategory.Completed);
+        return f;
+    }
+
     [Test]
     public void Build_WhenStoryAllNotStarted_ShouldHaveNullBracket()
     {
