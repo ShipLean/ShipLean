@@ -67,12 +67,12 @@ export function useTouchCardDrag(
       mark(null);
       const to = dropTargetOf(target);
       if (!to) return;
-      const beforeItemId = beforeItemIdAt(
-        moves.grouping,
-        moves.view,
-        cardKeyAt(point.x, point.y),
-        card.id,
-      );
+      const cardKey = cardKeyAt(point.x, point.y);
+      // Off every card, a lane that hides some says which comes first of them.
+      const beforeItemId =
+        cardKey === null
+          ? (target?.dataset.beforeItemId ?? null)
+          : beforeItemIdAt(moves.grouping, moves.view, cardKey, card.id);
       moves.drop(card, rowId, { ...to, beforeItemId }, 'touch-drag');
     },
     onTapWithoutMove: onActions,

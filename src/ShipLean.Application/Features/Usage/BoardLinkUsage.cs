@@ -5,12 +5,12 @@ using ShipLean.Contracts.Usage;
 
 namespace ShipLean.Application.Features.Usage;
 
-// A link from an Epic or Feature page to its board was clicked. The caller must be a member of the project (which also
+// A link to a board, on an Epic or Feature page or on the Task boards page, was clicked. The caller must be a member of the project (which also
 // stamps the usage scope); then the event is tracked. Nothing here waits on delivery, and the event carries no key.
 [RegisterPerRequest]
 public sealed class BoardLinkUsage(IProjectAccess access, ICurrentUser currentUser, IUsageEvents events, TimeProvider time)
 {
-    private static readonly HashSet<string> Origins = new(StringComparer.Ordinal) { "epicFields", "featureFields", "featureStories" };
+    private static readonly HashSet<string> Origins = new(StringComparer.Ordinal) { "epicFields", "featureFields", "featureStories", "taskBoards" };
 
     public async Task OpenedAsync(Guid projectId, BoardOpenedFromItemDto opened, CancellationToken cancellationToken)
     {
@@ -18,7 +18,7 @@ public sealed class BoardLinkUsage(IProjectAccess access, ICurrentUser currentUs
         await access.RequireAsync(projectId, ProjectRole.Member, cancellationToken);
         if (!Origins.Contains(opened.From))
         {
-            throw ApiException.Validation("From must be epicFields, featureFields or featureStories.", "from");
+            throw ApiException.Validation("From must be epicFields, featureFields, featureStories or taskBoards.", "from");
         }
         events.Track(new UsageEvent(
             UsageEventNames.BoardOpenedFromItem,

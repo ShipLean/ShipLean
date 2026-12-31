@@ -7,6 +7,7 @@ import type { TaskboardScope } from '../taskboardScope';
 import { taskboardTestIds as ids } from '../testIds';
 import { AddTaskBox } from './AddTaskBox';
 import { CollapsedCell } from './CollapsedCell';
+import { drawsFirstOnly } from './useFirstCards';
 import { StoryRowHeader } from './StoryRowHeader';
 import { UnparentedHeader } from './UnparentedHeader';
 import { TaskCell } from './TaskCell';
@@ -76,6 +77,7 @@ export function StoryRow({
         />
       ) : (
         <UnparentedHeader
+          loose={scope.kind === 'noFeature'}
           projectId={projectId}
           count={row.cells.reduce((n, c) => n + c.tasks.length, 0)}
           collapsed={collapsed}
@@ -83,9 +85,8 @@ export function StoryRow({
         />
       )}
       {columns.map((column, index) => {
-        const cards = (row.cells.find((c) => c.stateId === column.state.id)?.tasks ?? []).filter(
-          (card) => passesFaces(card, faces),
-        );
+        const inCell = row.cells.find((c) => c.stateId === column.state.id)?.tasks ?? [];
+        const cards = inCell.filter((card) => passesFaces(card, faces));
         if (collapsed) return <CollapsedCell key={column.state.id} count={cards.length} />;
         return (
           <TaskCell
@@ -95,6 +96,7 @@ export function StoryRow({
             cards={cards}
             view={view}
             showParent={false}
+            longCell={drawsFirstOnly(scope, row, column.state) ? inCell : undefined}
           >
             {index === 0 ? (
               <AddTaskBox projectId={projectId} scope={scope} parentId={row.parent?.id ?? null} />

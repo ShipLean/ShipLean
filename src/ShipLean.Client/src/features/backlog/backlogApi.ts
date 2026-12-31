@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { api } from '@shiplean/core/api/client';
 import type { WorkItemCreate, WriteResult } from '@shiplean/core/api/workItems';
 import type { BacklogViewDto } from '@shiplean/core/api/views';
-import { registerInvalidation } from '../../realtime';
+import { refetchOnEvents } from '../../queries/refetchOnEvents';
 import { fetchPreference, preferenceKey } from '../../queries/shared';
 import type { BacklogMode, Level } from '../../routes';
 import { backlogKey, backlogRootKey } from '../../queries/backlogKeys';
@@ -57,26 +57,10 @@ const BACKLOG_EVENTS = [
 export function useBacklog(query: BacklogQuery) {
   const queryClient = useQueryClient();
   const { projectId } = query;
-  useEffect(() => {
-    // At most one refetch in flight and one queued: a bulk move by a teammate is many events, and they cost two reads.
-    let inFlight = false;
-    let queued = false;
-    const refetch = () => {
-      if (inFlight) {
-        queued = true;
-        return;
-      }
-      inFlight = true;
-      void queryClient.invalidateQueries({ queryKey: backlogRootKey(projectId) }).finally(() => {
-        inFlight = false;
-        if (!queued) return;
-        queued = false;
-        refetch();
-      });
-    };
-    const unregister = BACKLOG_EVENTS.map((type) => registerInvalidation(type, refetch));
-    return () => unregister.forEach((off) => off());
-  }, [projectId, queryClient]);
+  useEffect(
+    () => refetchOnEvents(queryClient, BACKLOG_EVENTS, backlogRootKey(projectId)),
+    [projectId, queryClient],
+  );
   return useQuery({
     queryKey: backlogKey(projectId, query.level, query.mode, query.filter, query.includeCompleted),
     queryFn: () => fetchBacklog(query),

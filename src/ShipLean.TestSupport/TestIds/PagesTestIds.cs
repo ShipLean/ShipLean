@@ -73,6 +73,7 @@ public static class PagesTestIds
     public const string SlotRetroSearchFilters = "slot-retroSearchFilters";
     public const string SlotRetroChangesImpact = "slot-retroChangesImpact";
     public const string SlotFeatureBoard = "slot-featureBoard";
+    public const string SlotNoFeatureBoard = "slot-noFeatureBoard";
     public const string SlotFeatureTimeline = "slot-featureTimeline";
     public const string SlotTaskboard = "slot-taskboard";
     public const string SlotTaskboardSettings = "slot-taskboardSettings";

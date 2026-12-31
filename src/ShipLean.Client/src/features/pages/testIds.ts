@@ -70,6 +70,7 @@ export const pagesTestIds = {
   slotRetroSearchFilters: 'slot-retroSearchFilters',
   slotRetroChangesImpact: 'slot-retroChangesImpact',
   slotFeatureBoard: 'slot-featureBoard',
+  slotNoFeatureBoard: 'slot-noFeatureBoard',
   slotFeatureTimeline: 'slot-featureTimeline',
   slotTaskboard: 'slot-taskboard',
   slotTaskboardSettings: 'slot-taskboardSettings',
