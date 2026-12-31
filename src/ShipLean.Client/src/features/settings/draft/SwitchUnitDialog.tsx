@@ -9,7 +9,15 @@ import { settingsTestIds } from '../testIds';
 
 const text = 'm-0 text-[length:var(--text-sm)] text-ink';
 
-function TokenConsequences({ counts, failed }: { counts?: EstimateSwitchDto; failed: boolean }) {
+function TokenConsequences({
+  counts,
+  failed,
+  sprintsOn,
+}: {
+  counts?: EstimateSwitchDto;
+  failed: boolean;
+  sprintsOn: boolean;
+}) {
   const tagged = counts?.taggedTasks ?? 0;
   const pointed = counts?.pointedItems ?? 0;
   return (
@@ -35,7 +43,8 @@ function TokenConsequences({ counts, failed }: { counts?: EstimateSwitchDto; fai
             story points. They are hidden, not deleted.
           </li>
         ) : null}
-        <li>Capacity, velocity, burndown and forecast are hidden.</li>
+        {/* With sprints off these are hidden already. */}
+        {sprintsOn ? <li>Capacity, velocity, burndown and forecast are hidden.</li> : null}
       </ul>
       <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">
         You can switch back to points.
@@ -54,11 +63,13 @@ function TokenConsequences({ counts, failed }: { counts?: EstimateSwitchDto; fai
 export function SwitchUnitDialog({
   projectId,
   to,
+  sprintsOn,
   onCancel,
   onConfirm,
 }: {
   projectId: string;
   to: EstimateUnit;
+  sprintsOn: boolean;
   onCancel(): void;
   onConfirm(): void;
 }) {
@@ -109,7 +120,7 @@ export function SwitchUnitDialog({
         ) : counting ? (
           <p className={text}>Counting what will change…</p>
         ) : (
-          <TokenConsequences counts={counts.data} failed={counts.isError} />
+          <TokenConsequences counts={counts.data} failed={counts.isError} sprintsOn={sprintsOn} />
         )}
       </div>
     </Dialog>

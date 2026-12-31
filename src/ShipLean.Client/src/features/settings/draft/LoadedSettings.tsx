@@ -241,6 +241,7 @@ export function LoadedSettings({
             <SwitchUnitDialog
               projectId={project.id}
               to={unitSwitch}
+              sprintsOn={draft.sprintsEnabled}
               onCancel={() => setAsking(false)}
               onConfirm={() => {
                 setAsking(false);
