@@ -31,10 +31,10 @@ public sealed class DemoRunStarter(
     AttachmentLimits limits,
     TimeProvider time) : IDemoRunStarter
 {
-    private readonly DemoRunSteps steps = new(dataSource, workItems, prompts, fileSettings, brandSource, assetSource, transfers, limits);
+    private readonly DemoRunSteps _steps = new(dataSource, workItems, prompts, fileSettings, brandSource, assetSource, transfers, limits);
 
     public async Task<Guid> GetOrCreateItemAsync(Guid projectId, Guid sprintId, string sprintName, CancellationToken cancellationToken)
-        => await steps.GetOrCreateItemAsync(
+        => await _steps.GetOrCreateItemAsync(
             projectId,
             $"{sprintName} demo",
             "ShipLean sprint demo",
@@ -50,13 +50,13 @@ public sealed class DemoRunStarter(
     public async Task<AgentStartOutcome> StartSessionAsync(DemoRunRequest request, CancellationToken cancellationToken)
     {
         var data = await sprintData.ReadAsync(request.SprintId, cancellationToken);
-        var inputs = await steps.ReadInputsAsync(request.ProjectId, request.BaseUrl, cancellationToken);
+        var inputs = await _steps.ReadInputsAsync(request.ProjectId, request.BaseUrl, cancellationToken);
         var outcome = await sessions.StartWinnerAsync(
             request.ItemId, request.UserId, null,
             async (transaction, token) =>
             {
                 // After the starter's guards, so a blocked start records no serving. The serving is on its own connection.
-                var template = await steps.ResolveTemplateAsync(LinkOf(request), PromptKey.SprintDemo, DemoPromptChannel.Session, token);
+                var template = await _steps.ResolveTemplateAsync(LinkOf(request), PromptKey.SprintDemo, DemoPromptChannel.Session, token);
                 return (await DecideAsync(transaction, request, data, inputs, token)).Finish(prompt, data, DemoPromptChannel.Session, template).Instructions;
             },
             cancellationToken, AgentSessionMode.Demo);
@@ -71,11 +71,11 @@ public sealed class DemoRunStarter(
     public async Task<SprintDemoHandover> HandOverAsync(DemoRunRequest request, CancellationToken cancellationToken)
     {
         var data = await sprintData.ReadAsync(request.SprintId, cancellationToken);
-        var inputs = await steps.ReadInputsAsync(request.ProjectId, request.BaseUrl, cancellationToken);
-        var decision = await steps.HandOverAsync(
+        var inputs = await _steps.ReadInputsAsync(request.ProjectId, request.BaseUrl, cancellationToken);
+        var decision = await _steps.HandOverAsync(
             request.ItemId, transaction => DecideAsync(transaction, request, data, inputs, cancellationToken), cancellationToken);
         // Nothing is stored with the handover's text, so it is resolved after the commit: a demo that rolls back leaves no serving behind.
-        var template = await steps.ResolveTemplateAsync(LinkOf(request), PromptKey.SprintDemo, DemoPromptChannel.Handover, cancellationToken);
+        var template = await _steps.ResolveTemplateAsync(LinkOf(request), PromptKey.SprintDemo, DemoPromptChannel.Handover, cancellationToken);
         var decided = decision.Finish(prompt, data, DemoPromptChannel.Handover, template);
         await events.PublishAsync(new SprintDemoChanged(request.ProjectId, request.SprintId));
         return decided;
@@ -98,7 +98,7 @@ public sealed class DemoRunStarter(
     private async Task<Decision> DecideAsync(
         DbTransaction transaction, DemoRunRequest request, SprintDemoData data, DemoRunInputs inputs, CancellationToken cancellationToken)
     {
-        var grant = await steps.DecideAsync(
+        var grant = await _steps.DecideAsync(
             transaction, LinkOf(request), "sprint-demo.mp4", inputs,
             expiresAt => transaction.Connection!.ExecuteAsync(new CommandDefinition(
                 """

@@ -26,7 +26,7 @@ public sealed class DemoRunSteps(
     ITransferTokens transfers,
     AttachmentLimits limits)
 {
-    public const string LiveSessionMessage = FeatureDemoEligibility.LiveSessionMessage;
+    public const string LiveSessionMessage = "An agent session is already making this demo.";
 
     private static readonly TimeSpan LinkLifetime = TimeSpan.FromHours(24);
 

@@ -11,7 +11,7 @@ public static class FeatureDemoEligibility
 
     public const string NotFinishedMessage = "Finish this Feature to make its demo.";
 
-    public const string LiveSessionMessage = "An agent session is already making this demo.";
+    public const string LiveSessionMessage = DemoRunSteps.LiveSessionMessage;
 
     public const string NoAnalysisMessage =
         "This Feature has no retro analysis saved since it was finished, so its demo cannot be made yet. Run the analysis first: call planning_guide with part retro_analysis, "

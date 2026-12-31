@@ -97,13 +97,14 @@ public class FeatureDemoRunsTests : McpFixture
             new { id = Guid.NewGuid(), feature.ProjectId, feature.FeatureId, userId = SeedIds.Users.Joel, createdAt });
 
     // What record_retro_analysis does on apply: the real writer stores the analysis and then releases.
-    private async Task SaveThroughTheWriterAsync(Guid projectId, Guid? featureId, Guid? sprintId = null)
+    private async Task SaveThroughTheWriterAsync(Guid projectId, Guid? featureId, Guid? sprintId = null, Guid? userId = null)
     {
-        Host.ActAs(SeedIds.Users.Joel);
+        var writer = userId ?? SeedIds.Users.Joel;
+        Host.ActAs(writer);
         using var scope = Host.Services.CreateScope();
         var request = new RecordRetroAnalysisRequest(new DecideScope(featureId, sprintId, null, null), false, "test-model", null, [], [], [], "Test analysis.");
         var outcome = await scope.ServiceProvider.GetRequiredService<IRetroAnalysisWriter>()
-            .ApplyAsync(projectId, request, new RetroActor(SeedIds.Users.Joel, "Test agent"), CancellationToken.None);
+            .ApplyAsync(projectId, request, new RetroActor(writer, "Test agent"), CancellationToken.None);
         outcome.AnalysisId.ShouldNotBeNull();
     }
 
@@ -304,6 +305,10 @@ public class FeatureDemoRunsTests : McpFixture
         var refused = await Should.ThrowAsync<ApiException>(() => ForAgentAsync(feature.FeatureId, SeedIds.Users.Kai));
 
         refused.Code.ShouldBe(ApiErrorCodes.NotFound);
+        // An id that doesn't exist gets the same answer, so a stranger can't tell the two apart.
+        var unknown = await Should.ThrowAsync<ApiException>(() => ForAgentAsync(Guid.NewGuid(), SeedIds.Users.Kai));
+        unknown.Code.ShouldBe(refused.Code);
+        unknown.Message.ShouldBe(refused.Message);
         (await ItemsAsync(database, feature.ProjectId)).ShouldBe(0);
     }
 
@@ -370,6 +375,23 @@ public class FeatureDemoRunsTests : McpFixture
         var row = (await RowAsync(database, feature.FeatureId)).ShouldNotBeNull();
         row.ShouldBe(new DemoRow(row.ItemId, SeedIds.Users.Joel, "button", true, false, null, true));
         (await AgentDispatchArrange.SessionsAsync(database, row.ItemId!.Value)).ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task SaveAnalysis_WhenSomeoneElseSavesIt_ShouldStartTheDemoAsThePersonWhoAsked()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var feature = await ArrangeAsync(database);
+        await database.ExecuteAsync(
+            "INSERT INTO project_member (id, project_id, user_id, role) VALUES (@id, @ProjectId, @Priya, 'member')",
+            new { id = Guid.NewGuid(), feature.ProjectId, SeedIds.Users.Priya });
+        await PressAsync(feature);
+
+        await SaveThroughTheWriterAsync(feature.ProjectId, feature.FeatureId, userId: SeedIds.Users.Priya);
+
+        var row = (await RowAsync(database, feature.FeatureId)).ShouldNotBeNull();
+        row.RequestedBy.ShouldBe(SeedIds.Users.Joel);
+        (await AgentDispatchArrange.SessionsAsync(database, row.ItemId.ShouldNotBeNull())).ShouldHaveSingleItem().CreatedBy.ShouldBe(SeedIds.Users.Joel);
     }
 
     [Test]

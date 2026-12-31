@@ -133,11 +133,10 @@ public sealed class FeatureDemoRuns(
 
     private async Task<FeatureFacts> RequireFeatureAsync(Guid featureId, CancellationToken cancellationToken)
     {
+        await access.RequireAsync(ProjectItem.WorkItem, featureId, ProjectRole.Member, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var feature = await connection.QuerySingleOrDefaultAsync<FeatureFacts>(new CommandDefinition(Read, new { featureId }, cancellationToken: cancellationToken))
+        return await connection.QuerySingleOrDefaultAsync<FeatureFacts>(new CommandDefinition(Read, new { featureId }, cancellationToken: cancellationToken))
             ?? throw ApiException.NotFound("Feature not found.");
-        await access.RequireAsync(feature.ProjectId, ProjectRole.Member, cancellationToken);
-        return feature;
     }
 
     private async Task<string?> BaseUrlAsync(CancellationToken cancellationToken)
