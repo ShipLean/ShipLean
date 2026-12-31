@@ -29,7 +29,7 @@ internal sealed class BacklogMoveTools(
     private const int MaxItems = 25;
 
     [McpServerTool(Name = "move_to_sprint"), McpScope(McpScopes.Plan)]
-    [Description("Move one or a few work items (up to 25) into a sprint, or back to the backlog with sprint \"backlog\". Their place in the backlog order is kept. Send each item's expected_revision from get_work_item to be told if someone changed it meanwhile; a changed item stops the whole move, nothing is moved, and you get the conflict to decide on.")]
+    [Description("Move one or a few work items (up to 25) into a sprint, or back to the backlog with sprint \"backlog\". Their place in the backlog order is kept. Send each item's expected_revision from get_work_item to be told if someone changed it meanwhile; a changed item stops the whole move, nothing is moved, and you get the conflict to decide on. Refused with sprints_disabled when the project has sprints off.")]
     public async Task<CallToolResult> MoveToSprint(
         [Description("The items to move, 1 to 25.")] IReadOnlyList<MoveItem> items_to_move,
         [Description("current, next, a sprint's name, or backlog to take them out of every sprint.")] string sprint,

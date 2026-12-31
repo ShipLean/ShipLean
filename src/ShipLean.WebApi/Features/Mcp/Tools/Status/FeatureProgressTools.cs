@@ -7,6 +7,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 using ShipLean.WebApi.Features.Mcp.Contracts;
@@ -21,17 +22,19 @@ internal sealed class FeatureProgressTools(
     FeatureProgressReads reads,
     IWorkTreeReads tree,
     ITokenEstimates estimates,
-    IAgentAddresses addresses)
+    IAgentAddresses addresses,
+    ISprintsGate gate)
 {
     private const int MaxOpenChildren = 100;
 
     [McpServerTool(Name = "feature_progress"), McpScope(McpScopes.Read)]
-    [Description("How a feature or epic is going: how many stories, bugs, tasks and nested features under it are open and closed, the points done against the total, and the open ones (tasks included, listed with their story as parent) with their state and the sprint they are in, plus the Feature board link for a feature. The same numbers the Features board shows. A token project reports the item's estimate and, per type, the token total and what is left instead of points. Use it for 'how is the Payments epic going?'.")]
+    [Description("How a feature or epic is going: how many stories, bugs, tasks and nested features under it are open and closed, the points done against the total, and the open ones (tasks included, listed with their story as parent) with their state and, in a project with sprints on, the sprint they are in, plus the Feature board link for a feature. The same numbers the Features board shows. A token project reports the item's estimate and, per type, the token total and what is left instead of points. Use it for 'how is the Payments epic going?'.")]
     public async Task<CallToolResult> FeatureProgress(
         [Description("The key of the epic or feature, such as SHIP-12.")] string item,
         CancellationToken cancellationToken = default)
     {
         var resolved = await items.ResolveAsync(item, ProjectRole.Member, cancellationToken: cancellationToken);
+        var sprintsOn = await gate.IsEnabledAsync(resolved.ProjectId, cancellationToken);
         var head = await reads.HeadAsync(resolved.Id, cancellationToken);
         var rollups = await tree.RollupsAsync(resolved.ProjectId, [resolved.Id], null, cancellationToken);
         var descendants = await tree.DescendantsAsync(resolved.ProjectId, resolved.Id, null, cancellationToken);
@@ -58,7 +61,7 @@ internal sealed class FeatureProgressTools(
         keys[resolved.Id] = resolved.Key;
         var openChildren = open
             .Take(MaxOpenChildren)
-            .Select(d => new FeatureProgressResult.OpenChild(d.Key, d.Title, Word(d.Type.Id), d.ParentId is { } p && keys.TryGetValue(p, out var parentKey) ? parentKey : null, d.State.Name, d.Sprint?.Name, d.Assignee?.Name, shown is null ? d.Points : null, McpEstimate.From(shown?[d.Id])))
+            .Select(d => new FeatureProgressResult.OpenChild(d.Key, d.Title, Word(d.Type.Id), d.ParentId is { } p && keys.TryGetValue(p, out var parentKey) ? parentKey : null, d.State.Name, sprintsOn ? d.Sprint?.Name : null, d.Assignee?.Name, shown is null ? d.Points : null, McpEstimate.From(shown?[d.Id])))
             .ToList();
 
         var result = new FeatureProgressResult(

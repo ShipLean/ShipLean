@@ -42,6 +42,14 @@ public sealed class SprintDemoStates(NpgsqlDataSource dataSource, IProjectAccess
             new { projectId }, cancellationToken: cancellationToken));
     }
 
+    public async Task<bool> WaitsForAnalysisAsync(Guid sprintId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM sprint WHERE id = @sprintId AND archived_at IS NULL AND demo_waits_for_analysis)",
+            new { sprintId }, cancellationToken: cancellationToken));
+    }
+
     private sealed record StatusRow(
         Guid ProjectId,
         string? RolloverStatus,

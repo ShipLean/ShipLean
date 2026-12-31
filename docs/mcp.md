@@ -90,7 +90,7 @@ Every tool, one line each. The scope is the one the call needs ([Scopes](#scopes
 | Tool | Scope | Does |
 |---|---|---|
 | `search` | read | Finds work items, sprints and projects by words, type, state, assignee, sprint, tag or parent. |
-| `list_projects` | read | Lists the projects you are in, with your role and the running sprint. |
+| `list_projects` | read | Lists the projects you are in, with your role and the running sprint ([none with sprints off](#sprints-off)). |
 | `get_work_item` | read | One item by key: fields, parents, children, links, attachments, recent comments, decisions, questions (each with its `options`), commits and open code comments. An attachment sent with `publish_video` has `youtube`, unless it had no channel to go to: `state` (`pending`, `published`, `failed` or `deleted`), `url`, `privacy`, `failure`, `warning` and `deleted` (when it was deleted from YouTube and by whom; a deleted video has only this and `state`). `state_lock` is `{agent, phase, since, session}` while an automation's agent holds the state (`since` in UTC, `session` null until the agent has one), else null. Each of its `agent_sessions` has `state_locked`, and `automation_result` (`ok`, `text`) once its automation has finished. |
 | `whats_changed_since` | read | Edits and comments since you last looked, grouped by item, with a cursor for next time. |
 | `create_feature` | write | Creates a Feature when an idea first comes up. |
@@ -120,7 +120,7 @@ Every tool, one line each. The scope is the one the call needs ([Scopes](#scopes
 | `report_task` | write | Hands in a task's report, with its commits and answers to code comments. |
 | `log_review` | write | Logs one review of a task: verdict, who and when. |
 | `add_commits` | write | Puts commits on a Task or Bug for review ([task-changes.md](task-changes.md)). |
-| `find_work_to_pick_up` | read | Lists work nobody has taken in a sprint, top first. |
+| `find_work_to_pick_up` | read | Lists work nobody has taken, top first: in a sprint, or in the backlog with [sprints off](#sprints-off). |
 | `pick_up` | write | Assigns an item to the person and starts it. |
 | `hand_back` | write | Unassigns an item and returns it to its first not-started state, with a note. |
 | `review_backlog` | read | Flags what is unestimated, has no acceptance criteria or has no parent at the top of a backlog level. |
@@ -223,6 +223,23 @@ Agents on REST, not MCP, follow the same rule: progress, reports, decisions and 
 - sizes in UTF-8 bytes: a brief up to 10 KB, the common brief up to 64 KB, `plan_markdown` up to 200 KB, and descriptions within the Markdown render limit. A plan still has to fit in one `/mcp` body.
 
 **Markers** (`PlanMarkers`): comments start `Report · `, `Review · ` or `Retro · `, and links are titled `commit <sha7> <subject>` or `PR <title or url>`. A reviewer records each review round as a `Review · ` comment, and a lead closes its story with `update_progress` once every task has passed review and CI is green, which is what moves the plan on to the next wave.
+
+## Sprints off
+
+A project can have sprints turned off (`project_settings`, section `general`, `sprints_enabled`). Items keep the sprint they were on and the agent tools stop using it. With sprints on, nothing below applies.
+
+| Tool | With sprints off |
+|---|---|
+| `plan_sprint`, `create_sprint`, `end_sprint`, `move_to_sprint`, `sprint_status`, `sprint_review`, `create_sprint_demo` | Refused with `sprints_disabled`. `create_sprint_demo`'s message names `create_feature_demo`, the one for a project without sprints. |
+| `capture_work` | An item that names a sprint is refused with `sprints_disabled`, in the preview too. Leave `sprint` out, or give `none`. |
+| `break_down` | The children get no sprint, whatever the parent has. |
+| `find_work_to_pick_up` | Lists unassigned, unstarted stories, bugs and tasks in backlog order, whatever sprint they were on. Epics, Features and items in a Triage state are left out. Action items are listed only when `type` is `action`: no person has approved a new one yet. At most the first 25 are listed; `more` says how many are left (absent when none), so narrow with `type` or `parent`. `type` and `parent` work as always. `sprint` in the result is null and `open_url` is the Task boards page. |
+| `search`, `list_retrospectives` | A `sprint` argument is refused with `sprints_disabled`. Leave it out. |
+| `export_retro_points`, `record_retro_analysis`, `decide_retro_actions` | A `sprint` scope is refused with `sprints_disabled`, the apply of a `decide_retro_actions` plan previewed before included. Use `feature`, or `from` with `to`. The one exception is a sprint whose demo still waits for its analysis: it is accepted, so the last sprint's automatic demo works as with sprints on. |
+| `get_work_item`, `search`, `feature_progress` | No item names its sprint. `get_work_item`'s history still shows past sprint changes. Search also returns no sprints of the project ([search.md](search.md)). |
+| `list_projects` | No `current_sprint`; for one project, `open_url` is its Task boards page. |
+
+A non-member gets `not_found`, never `sprints_disabled`. A started agent session's brief names no sprint.
 
 ## Estimates
 

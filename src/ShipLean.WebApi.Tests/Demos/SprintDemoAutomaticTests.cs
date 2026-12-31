@@ -343,6 +343,36 @@ public class SprintDemoAutomaticTests : McpFixture
         (await UsableAsync(DemoRunArrange.TokenIn(await DemoRunCalls.DeliveredBodyAsync(database, itemId)))).ShouldBeTrue();
     }
 
+    // D10: the last sprint's automatic demo works as with sprints on, so the retro tools still take that one sprint.
+    [Test]
+    [CancelAfter(120_000)]
+    public async Task SprintsOff_WhenTheLastSprintsDemoWaits_ShouldReleaseItOnceTheAnalysisIsRecorded()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId, name, key) = await ArrangeAsync(database, automatic: true, analysed: false);
+        using var closed = await Api.ActingAs(TestUser.Joel).PostJsonAsync($"api/sprints/{sprintId}/rollover", new RolloverRequest([]));
+        closed.StatusCode.ShouldBe(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync());
+        await _runs.WaitAsync(sprintId);
+        (await RequestOfAsync(database, sprintId)).Message.ShouldBe(SprintDemoGate.WaitingMessage);
+        // An analysis counts from the close on: moved back, so a host clock that steps back can't put the analysis before it.
+        await database.ExecuteAsync("UPDATE sprint SET closed_at = closed_at - interval '1 minute' WHERE id = @sprintId", new { sprintId });
+        await database.ExecuteAsync("UPDATE project SET sprints_enabled = false WHERE id = @projectId", new { projectId });
+        var agent = await TokenAsync(TestUser.Joel, ReadWritePlan);
+        var scope = $$"""{"project":"{{key}}","sprint":"{{name}}","points":[],"embedding_model":"test-model","report_markdown":"# Report" """;
+
+        var export = await CallToolAsync(agent, "export_retro_points", $$"""{"project":"{{key}}","sprint":"{{name}}"}""");
+        export.IsToolError().ShouldBeFalse(export.Body);
+        var preview = await CallToolAsync(agent, "record_retro_analysis", scope + "}");
+        preview.IsToolError().ShouldBeFalse(preview.Body);
+        var applied = await CallToolAsync(agent, "record_retro_analysis", $$"""{{scope}},"plan":"{{preview.Structured().GetProperty("plan").GetString()}}"}""");
+        applied.IsToolError().ShouldBeFalse(applied.Body);
+
+        (await RequestOfAsync(database, sprintId)).Message.ShouldBeNull();
+        var itemId = (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldNotBeNull();
+        (await AgentDispatchArrange.SessionsAsync(database, itemId)).ShouldHaveSingleItem();
+        (await database.ExecuteScalarAsync<bool>("SELECT demo_waits_for_analysis FROM sprint WHERE id = @sprintId", new { sprintId })).ShouldBeFalse();
+    }
+
     [Test]
     [CancelAfter(120_000)]
     public async Task EndSprintTool_WhenApplied_ShouldStartTheDemo()

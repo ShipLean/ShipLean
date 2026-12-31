@@ -3,15 +3,17 @@ using ShipLean.Application.Features.Mcp.Planning.Lessons;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Retros.Decide;
+using ShipLean.Contracts.Sprints;
 using ShipLean.WebApi.Features.Mcp.Resolve;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Retros.Analysis;
 
 // The scope arguments the retro tools share (decide_retro_actions, export_retro_points, record_retro_analysis): exactly one of a Feature's key, a sprint, or a date range.
+// With sprints off a sprint scope is refused, except a sprint whose demo waits for its analysis: the last sprint's automatic demo works as with sprints on.
 internal static class RetroScopeArgs
 {
     public static async Task<DecideScope> RequireOneAsync(
-        ItemResolver items, SprintResolver sprints, FeatureKind features, Guid projectId, string? feature, string? sprint, string? from, string? to, CancellationToken cancellationToken)
+        ItemResolver items, SprintResolver sprints, ISprintsGate gate, FeatureKind features, Guid projectId, string? feature, string? sprint, string? from, string? to, CancellationToken cancellationToken)
     {
         var hasFeature = !string.IsNullOrWhiteSpace(feature);
         var hasSprint = !string.IsNullOrWhiteSpace(sprint);
@@ -40,12 +42,39 @@ internal static class RetroScopeArgs
 
         if (hasSprint)
         {
-            return new DecideScope(null, (await sprints.ResolveAsync(projectId, sprint!, cancellationToken: cancellationToken)).Id, null, null);
+            return new DecideScope(null, await SprintAsync(sprints, gate, projectId, sprint!, cancellationToken), null, null);
         }
 
         var start = Day(from!, "from");
         var end = Day(to!, "to");
         return start > end ? throw ApiException.Validation("`from` is after `to`.", "from") : new DecideScope(null, null, start, end);
+    }
+
+    // Throws sprints_disabled for a sprint the retro tools may not take. For a sprint id that did not come through RequireOneAsync, such as a sealed plan's.
+    public static async Task RequireSprintAsync(SprintResolver sprints, ISprintsGate gate, Guid projectId, Guid sprintId, CancellationToken cancellationToken)
+    {
+        if (!await gate.IsEnabledAsync(projectId, cancellationToken) && !await sprints.DemoWaitsForAnalysisAsync(sprintId, cancellationToken))
+        {
+            throw ApiException.SprintsDisabled();
+        }
+    }
+
+    private static async Task<Guid> SprintAsync(SprintResolver sprints, ISprintsGate gate, Guid projectId, string sprint, CancellationToken cancellationToken)
+    {
+        var sprintsOn = await gate.IsEnabledAsync(projectId, cancellationToken);
+        Guid sprintId;
+        try
+        {
+            sprintId = (await sprints.ResolveAsync(projectId, sprint, cancellationToken: cancellationToken)).Id;
+        }
+        catch (ApiException) when (!sprintsOn)
+        {
+            // With sprints off a name that finds no sprint gets the same answer as one that does.
+            throw ApiException.SprintsDisabled();
+        }
+
+        await RequireSprintAsync(sprints, gate, projectId, sprintId, cancellationToken);
+        return sprintId;
     }
 
     private static DateOnly Day(string text, string field)

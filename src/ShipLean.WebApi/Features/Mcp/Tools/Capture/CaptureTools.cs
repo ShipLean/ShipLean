@@ -104,7 +104,7 @@ internal sealed class CaptureTools(
     }
 
     [McpServerTool(Name = "break_down"), McpScope(McpScopes.Write), McpPayload]
-    [Description("Split a story, bug or action item into child tasks, or a feature into stories (or an epic into features), from a list of titles with optional points, description (Markdown) and tags. Up to 100 children, created together. They take the parent's sprint; the parent's state is left alone. When the children are already in a file or are over about 20 KB, upload a JSON object holding them, like {\"children\": [...]}, with create_payload_upload (curl -T) and pass payload instead of children.")]
+    [Description("Split a story, bug or action item into child tasks, or a feature into stories (or an epic into features), from a list of titles with optional points, description (Markdown) and tags. Up to 100 children, created together. They take the parent's sprint, or none in a project with sprints off; the parent's state is left alone. When the children are already in a file or are over about 20 KB, upload a JSON object holding them, like {\"children\": [...]}, with create_payload_upload (curl -T) and pass payload instead of children.")]
     public async Task<CallToolResult> BreakDown(
         [Description("The parent's key, such as SHIP-12.")] string parent,
         [Description("The children, 1 to 100.")] IReadOnlyList<BreakDownChild>? children = null,

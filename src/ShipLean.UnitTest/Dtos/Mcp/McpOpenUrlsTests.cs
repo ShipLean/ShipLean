@@ -31,6 +31,7 @@ public class McpOpenUrlsTests
             ["taskboard"] = McpOpenUrls.Taskboard(Base, "SHIP", Sprint),
             ["sprintDemo"] = McpOpenUrls.SprintDemo(Base, "SHIP", Sprint),
             ["featureBoard"] = McpOpenUrls.FeatureBoard(Base, "SHIP", "SHIP-141"),
+            ["taskBoards"] = McpOpenUrls.TaskBoards(Base, "SHIP"),
             ["featureDemo"] = McpOpenUrls.FeatureDemo(Base, "SHIP", "SHIP-141"),
             ["inspectionMetrics"] = McpOpenUrls.InspectionMetrics(Base, "SHIP"),
             ["waysOfWorking"] = McpOpenUrls.Prompts(Base, "SHIP"),
