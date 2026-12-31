@@ -54,6 +54,7 @@ Every event carries these (a key is left out when its value is null). The consta
 | `user_id` | the user (for an agent, the user it acts for) |
 | `agent_id`, `agent_name`, `agent_host`, `agent_verified` | agent actors only; name and host are client-supplied and cut to 64 characters |
 | `project_id`, `project_key`, `project_count` | see above |
+| `sprints_enabled` | `true` or `false`: whether the event's project has sprints on. On every event with a `project_id`, from every surface; left out when there is no project or the setting could not be read. It is read when the event is delivered and cached for 30 s (`SprintsSettingLookup`). The events that record a settings change (`sprints.setting_changed`, `project.settings_changed`, `project_settings.mcp_update_called`) read it again, so they carry the new value. On `project.created` it is how the project started |
 | `outcome`, `error_code` | `ok` / `error` / `cancelled`; the `ApiException` code on error |
 | `duration_ms`, `source` | `source` is `tool:<name>`, `api:<Controller>.<Action>`, `screen` or `system:<Class>` |
 | `shiplean_version`, `instance_host` | this build and this instance |
@@ -467,6 +468,15 @@ What to compare:
 - **Refused moves:** events with `error_code` `state_locked` against all events of the same names on the same `surface`. The names are `work_item.moved`, `work_item.updated` and `work_item.removed` on `web` and `app`, and `work_item.progress_updated`, `work_item.updated`, `task.picked_up`, `task.handed_back`, `task.reported` and `work_item.status_set` on `mcp`. Some of these events change no state, so the share of real moves is higher. The web app turns state controls off on a locked item, so expect few refusals there.
 - **Agent starts per move:** `agent_session.opened` with `source` `system:AgentTrigger` against `work_item.moved` plus `work_item.updated` from people. The events carry no item id, so this is per move, not per item.
 - **Valid next state:** `automation.finished` with `moved`, `sameState` or `moveRefused`, against all `automation.finished` except `notStarted`. A `closed` run does not say what the agent named.
+
+### Sprintless mode, weekly
+
+Why: a project that turns sprints off should keep its work moving. Read each number per week, Monday to Sunday, never alone.
+
+- **Does work still move?** `outcome` `ok` events named `work_item.moved`, `work_item.updated`, `work_item.progress_updated`, `task.picked_up`, `task.handed_back` or `task.reported`, per distinct `user_id` seen on that project that week. Compare one `project_id` in the 4 weeks after it turned sprints off with its own 4 weeks before (`sprints.setting_changed` with `enabled` `false` dates the switch), and with projects with `sprints_enabled` `true` over the same weeks. This is a stand-in for task state changes: the events carry no item type, and some of them change no state. Events from before this property was released don't have it, so a missing value doesn't mean sprints were on.
+- **Do teams stay?** Projects that send `sprints.setting_changed` with `enabled` `false` against those that send `true` again within 4 weeks. For new projects, `project.created` with `sprints_enabled` `false` against all `project.created`.
+- **Is Task boards the way in?** `board.opened_from_item` with `sprints_enabled` `false`: `from` `taskBoards` against `featureFields` and `featureStories`.
+- **Does work hide without a Feature?** `work_item.moved` with `sprints_enabled` `false`: `board` `no_feature_board` against `feature_board`.
 
 ### Description ticket links, weekly
 
