@@ -7,6 +7,7 @@ import { BoardSettingsDialog } from '../BoardSettingsDialog';
 import { BOARD_ID, boardSettingsDto, emptySettings, PROJECT_ID } from '../ct/boardSettingsFixtures';
 import { styleRule } from '../ct/stubBoard';
 import { boardSettingsTestIds as ids } from '../testIds';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 const setting = (
   type: CardFieldSettingJson['type'],
@@ -202,4 +203,26 @@ test('FieldsPane_WhenParentAndStateListed_ShouldMarkThemAndLeaveTheParentLineOnT
   await page.getByTestId(ids.fieldsExtraRemove).first().click();
 
   await expect(page.getByTestId(cardIds.cardParent)).toBeVisible();
+});
+
+test('FieldsPane_WhenSprintsOffAndARuleIsOnlyAboutTheSprint_ShouldNotApplyIt', async ({
+  mount,
+  page,
+}) => {
+  const dto = boardSettingsDto({
+    settings: {
+      ...emptySettings(),
+      cardFields: [setting('story', [])],
+      styleRules: [
+        styleRule('backlog', 'Backlog', { field: 'sprint', op: 'isEmpty', value: null }),
+        styleRule('mid', 'Mid', { field: 'priority', op: '=', value: 2 }),
+      ],
+    },
+  });
+  await stub(page, dto);
+  await stubSprintsOff(page);
+  await mountFields(mount);
+
+  const card = page.getByTestId(ids.fieldsPreview).getByTestId(cardIds.card);
+  await expect(card).toHaveAttribute('data-rule', 'mid');
 });

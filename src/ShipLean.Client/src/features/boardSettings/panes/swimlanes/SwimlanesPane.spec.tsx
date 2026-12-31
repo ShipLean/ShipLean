@@ -3,6 +3,7 @@ import type { BoardLevel, BoardSettingsDto, BoardSettingsPut } from '@shiplean/c
 import type { SwimlaneJson } from '@shiplean/core/api/persisted';
 import { criteriaTestIds } from '../../../criteria/testIds';
 import { settingsDialogTestIds as dialogIds } from '../../../settingsDialog/testIds';
+import { stubSprintsOff } from '../../../shell/shellFixtures';
 import { BoardSettingsDialog } from '../../BoardSettingsDialog';
 import {
   BOARD_ID,
@@ -35,10 +36,11 @@ interface Routable {
 async function stubBoard(
   page: Routable,
   level: BoardLevel = 'stories',
+  swimlanes: SwimlaneJson[] = lanes,
 ): Promise<BoardSettingsPut[]> {
   const dto: BoardSettingsDto = boardSettingsDto({
     level,
-    settings: { ...emptySettings(), swimlanes: lanes },
+    settings: { ...emptySettings(), swimlanes },
   });
   const puts: BoardSettingsPut[] = [];
   await page.route(`**/api/projects/${PROJECT_ID}/boards`, (route) =>
@@ -130,6 +132,28 @@ test('SwimlanesPane_WhenCriteriaCannotTakeDrops_ShouldSayCardsCannotBeDroppedIn'
   await expect(page.getByTestId(ids.laneNoDrops)).toContainText(
     "Cards can't be dropped into this lane",
   );
+});
+
+test('SwimlanesPane_WhenSprintsOffAndALaneIsOnSprintAndPriority_ShouldNotWarnAboutDrops', async ({
+  mount,
+  page,
+}) => {
+  const mixed: SwimlaneJson = {
+    ...lanes[0],
+    criteria: {
+      match: 'all',
+      clauses: [
+        { field: 'sprint', op: 'in', value: [] },
+        { field: 'priority', op: '=', value: 1 },
+      ],
+    },
+  };
+  await stubBoard(page, 'stories', [mixed, ...lanes.slice(1)]);
+  await stubSprintsOff(page);
+  await mountLanes(mount);
+
+  await expect(page.getByTestId(ids.laneRow)).toHaveCount(3);
+  await expect(page.getByTestId(ids.laneNoDrops)).toHaveCount(0);
 });
 
 test('SwimlanesPane_WhenCriteriaLaneHasNoClauses_ShouldSayCardsCannotBeDroppedInOrDraggedOut', async ({

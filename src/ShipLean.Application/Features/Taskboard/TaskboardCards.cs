@@ -2,10 +2,12 @@ using ShipLean.Contracts;
 using Agoda.IoC.Core;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Criteria;
 using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Views;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
@@ -15,7 +17,7 @@ namespace ShipLean.Application.Features.Taskboard;
 
 // Turns tree rows into the cards of the Taskboard: tag colours, the first matching style rule and the extra fields, all from the Taskboard's own settings.
 [RegisterPerRequest]
-public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluator criteria, TimeProvider time, IViewerZone viewerZone, ITokenEstimates estimates, IStateLockReads stateLocks)
+public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluator criteria, TimeProvider time, IViewerZone viewerZone, ITokenEstimates estimates, IStateLockReads stateLocks, ISprintsGate sprints)
 {
     // Fields a card shows on its own lines; an extra field naming one of these is left out.
     private static readonly HashSet<string> OnTheCard = [FieldIds.State, FieldIds.Parent, FieldIds.Assignee, FieldIds.Points, FieldIds.Tags];
@@ -32,8 +34,9 @@ public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluat
         // Read first, so that no connection is held while they open their own.
         var tokens = await estimates.ForAsync(projectId, ids, cancellationToken);
         var locks = await stateLocks.ForItemsAsync([.. rows.Where(row => TransitionStates.BoardLevel(row.Type.Id) is not null).Select(row => row.Id)], cancellationToken);
+        var sprintsOn = await sprints.IsEnabledAsync(projectId, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var styles = await StylesAsync(connection, ids, settings.StyleRules, cancellationToken);
+        var styles = await StylesAsync(connection, ids, settings.StyleRules, sprintsOn, cancellationToken);
         var wantsExtras = settings.CardFields.Any(field => field.ExtraFields.Count > 0);
         var extras = wantsExtras ? await ExtrasAsync(connection, ids, cancellationToken) : new Dictionary<Guid, TaskboardCardExtras>();
         return rows.ToDictionary(row => row.Id, row => Card(row, rollups, settings, styles, extras, tokens?[row.Id]) with { StateLock = locks.GetValueOrDefault(row.Id) });
@@ -81,12 +84,12 @@ public sealed class TaskboardCards(NpgsqlDataSource dataSource, ICriteriaEvaluat
         => definition.Values?.FirstOrDefault(o => o.Value.TryGetInt32(out var number) && number == value)?.Label ?? value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     // The first enabled rule that matches each card, by the same criteria SQL the backlog filters use.
-    private async Task<Dictionary<Guid, string>> StylesAsync(NpgsqlConnection connection, Guid[] ids, IReadOnlyList<StyleRuleJson> rules, CancellationToken cancellationToken)
+    private async Task<Dictionary<Guid, string>> StylesAsync(NpgsqlConnection connection, Guid[] ids, IReadOnlyList<StyleRuleJson> rules, bool sprintsOn, CancellationToken cancellationToken)
     {
         var styles = new Dictionary<Guid, string>();
-        foreach (var rule in rules.Where(r => r.Enabled))
+        foreach (var rule in rules.Where(r => r.Enabled && !SprintClauses.RuleIsOff(r.Criteria, sprintsOn)))
         {
-            var sql = criteria.ToSql(rule.Criteria, "w");
+            var sql = criteria.ToSql(rule.Criteria, "w", sprintsOn);
             var parameters = new DynamicParameters(new { ids });
             foreach (var (name, value) in sql.Parameters)
             {

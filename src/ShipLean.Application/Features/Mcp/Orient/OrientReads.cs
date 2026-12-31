@@ -6,6 +6,7 @@ using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Core;
 using ShipLean.Core.Sprints;
 
@@ -13,7 +14,7 @@ namespace ShipLean.Application.Features.Mcp.Orient;
 
 // The SQL behind the Orient tools. Access is the caller's job: every project or item id passed in was resolved through
 // the MCP resolvers first. Rolled-up and change reads are not repeated here (IWorkTreeReads, IWorkItemChanges).
-public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser currentUser, ICriteriaEvaluator criteria, TimeProvider clock)
+public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser currentUser, ICriteriaEvaluator criteria, ISprintsGate sprints, TimeProvider clock)
 {
     public const int SearchCap = 25;
 
@@ -119,7 +120,8 @@ public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser curren
         }
         if (clauses.Count > 0)
         {
-            var fragment = criteria.ToSql(new CriteriaJson(CriteriaMatch.All, clauses), "w");
+            var sprintsOn = await sprints.IsEnabledAsync(filter.ProjectId, cancellationToken);
+            var fragment = criteria.ToSql(new CriteriaJson(CriteriaMatch.All, clauses), "w", sprintsOn);
             foreach (var (name, value) in fragment.Parameters)
             {
                 parameters.Add(name, value);

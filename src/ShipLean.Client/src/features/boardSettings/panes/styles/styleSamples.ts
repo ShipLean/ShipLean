@@ -7,7 +7,7 @@ import type {
 } from '@shiplean/core/api/persisted';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import type { CardDto } from '@shiplean/core/api/views';
-import { fieldValuesOf, matches, type FieldValues } from '../../../../criteria/matches';
+import { fieldValuesOf, ruleMatches, type FieldValues } from '../../../../criteria/matches';
 import { checkCriteria } from '../../../../criteria/validate';
 import {
   inTokens,
@@ -111,8 +111,10 @@ const plain = (type: WorkItemTypeId): CardFieldSettingJson => ({
 });
 
 /** A rule with a half-typed clause (a refused value) matches nothing, as the server would not accept it. */
-const holds = (rule: StyleRuleJson, values: FieldValues, me: string) =>
-  rule.enabled && checkCriteria(rule.criteria).length === 0 && matches(rule.criteria, values, me);
+const holds = (rule: StyleRuleJson, values: FieldValues, me: string, sprintsOn: boolean) =>
+  rule.enabled &&
+  checkCriteria(rule.criteria).length === 0 &&
+  ruleMatches(rule.criteria, values, me, sprintsOn);
 
 /** The first enabled valid rule the card satisfies styles it, and the tag colours tint its tags: the card as the board would draw it. */
 export function styledOutcome(
@@ -120,13 +122,14 @@ export function styledOutcome(
   hidden: FieldValues,
   settings: BoardSettingsJson,
   me: string,
+  sprintsOn = true,
 ): SampleOutcome {
   const tinted: CardDto = {
     ...card,
     tags: card.tags.map((t) => ({ ...t, colour: colourOfTag(settings.tagColours, t.name) })),
   };
   const values = { ...fieldValuesOf(tinted), ...hidden };
-  const matched = settings.styleRules.filter((rule) => holds(rule, values, me));
+  const matched = settings.styleRules.filter((rule) => holds(rule, values, me, sprintsOn));
   return { card: { ...tinted, styleRuleId: matched[0]?.id ?? null }, matched };
 }
 
@@ -136,6 +139,7 @@ export function sampleOutcomes(
   level: BoardLevel,
   viewer: Viewer,
   unit: EstimateUnit = 'points',
+  sprintsOn = true,
 ): SampleOutcome[] {
   return SAMPLES.map((sample, index) => {
     const type = TYPES_OF_LEVEL[level][index];
@@ -163,6 +167,7 @@ export function sampleOutcomes(
       sampleRuleValues(type, sample.priority, sample.points),
       settings,
       viewer.id,
+      sprintsOn,
     );
   });
 }

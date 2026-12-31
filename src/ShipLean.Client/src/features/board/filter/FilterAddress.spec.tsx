@@ -8,6 +8,7 @@ import { LocationProbe } from '../ct/LocationProbe';
 import { TOM, column, featuresBoard, storiesBoard } from '../ct/fixtures';
 import { stubBoard } from '../ct/stubApi';
 import { boardTestIds as ids } from '../testIds';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 type Page = Parameters<Parameters<typeof test>[2]>[0]['page'];
 
@@ -425,4 +426,14 @@ test('Board_WhenTheBoardFailsWithNoFilter_ShouldNotOfferToClear', async ({ mount
   await mount(<BoardHarness />, at(''));
   await expect(page.getByTestId(ids.loadFailed)).toBeVisible();
   await expect(page.getByTestId(ids.loadFailedClear)).toHaveCount(0);
+});
+
+test('Board_WhenSprintsOffAndTheAddressHasASprint_ShouldNotFilterByIt', async ({ mount, page }) => {
+  const server = await stubBoard(page, storiesBoard());
+  // After the board's stubs, which answer every preference: the later route wins.
+  await stubSprintsOff(page);
+  await mount(<BoardHarness />, at('?q=login&sprint=sprint-24'));
+
+  await expect.poll(() => server.reads.at(-1)).toBe('?q=login');
+  await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter (1)');
 });
