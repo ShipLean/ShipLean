@@ -7,6 +7,7 @@ import { feature, stubFeature } from '../../feature/ct/stubFeature';
 import { featureTestIds } from '../../feature/testIds';
 import { WorkItemFormHarness } from '../../workItem/ct/WorkItemFormHarness';
 import { stubShell } from '../../../pages/screenshots/shellStub';
+import { shellProjects, stubSprintsOff } from '../../shell/shellFixtures';
 import { realtimeTestIds } from '../../realtime/testIds';
 import { stubHub } from '../../retros/ct/retroFixtures';
 import { FeatureDemoSection } from '../FeatureDemoSection';
@@ -18,6 +19,8 @@ import { FeatureDemoSectionHarness } from './FeatureDemoSectionHarness';
 const item = { ...feature, key: featureDemos.ready.featureKey };
 const section = <FeatureDemoSection item={item} projectKey="SHIP" />;
 const demoUrl = `/p/SHIP/items/${item.key}/demo`;
+const onItsPage = { hooksConfig: { route: `/p/SHIP/items/${item.key}` } };
+const failedRead = { status: 500, json: { error: 'No.', code: 'internal_error' } };
 
 test('FeatureDemoSection_WhenFinishedWithNoDemo_ShouldOfferCreate', async ({ mount, page }) => {
   let posts = 0;
@@ -151,15 +154,40 @@ for (const [name, dto] of [
   });
 }
 
-test('FeatureDemoSection_WhenTheReadFails_ShouldSaySoInOneLine', async ({ mount, page }) => {
-  await page.route(DEMO_READS, (route) =>
-    route.fulfill({ status: 500, json: { error: 'No.', code: 'internal_error' } }),
-  );
-  await mount(section);
+test('FeatureDemoSection_WhenTheReadFailsWithSprintsOff_ShouldSaySoInOneLine', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  await stubSprintsOff(page);
+  await page.route(DEMO_READS, (route) => route.fulfill(failedRead));
+  await mount(<FeatureDemoSectionHarness item={item} projectKey="SHIP" />, onItsPage);
 
-  await expect(page.getByTestId(ids.featureDemoSectionFailed)).toHaveText(
+  await expect(page.getByTestId(ids.featureDemoSectionFailed)).toContainText(
     'The demo could not be loaded.',
   );
+});
+
+test('FeatureDemoSection_WhenTheReadFailsWithSprintsOn_ShouldDrawNothing', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  // The browser remembers sprints off and the list, held back, then says on: the failure is there to be taken away.
+  await page.evaluate(() => localStorage.setItem('shiplean.sprints.SHIP', 'off'));
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/projects', async (route) => {
+    await held;
+    await route.fulfill({ json: [{ ...shellProjects[0], sprintsEnabled: true }] });
+  });
+  await page.route(DEMO_READS, (route) => route.fulfill(failedRead));
+  await mount(<FeatureDemoSectionHarness item={item} projectKey="SHIP" />, onItsPage);
+  await expect(page.getByTestId(ids.featureDemoSectionFailed)).toBeVisible();
+
+  release();
+
+  await expect(page.getByTestId(ids.featureDemoSection)).toHaveCount(0);
 });
 
 test('FeatureDemoSection_WhenItsFeatureHasADemoEvent_ShouldReadAgain', async ({ mount, page }) => {
@@ -171,7 +199,7 @@ test('FeatureDemoSection_WhenItsFeatureHasADemoEvent_ShouldReadAgain', async ({ 
     return route.fulfill({ json: current });
   });
   const hub = await stubHub(page);
-  await mount(<FeatureDemoSectionHarness item={item} projectKey="SHIP" />);
+  await mount(<FeatureDemoSectionHarness item={item} projectKey="SHIP" />, onItsPage);
   const note = page.getByTestId(ids.featureDemoSectionNote);
   await expect(note).toHaveText(featureDemos.working.band.headline);
   await expect(page.getByTestId(realtimeTestIds.liveDot)).toHaveAttribute('data-state', 'live');

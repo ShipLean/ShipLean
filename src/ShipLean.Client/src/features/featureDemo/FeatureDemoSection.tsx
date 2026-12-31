@@ -3,6 +3,7 @@ import type { FeatureDemoDto } from '@shiplean/core/api/featureDemos';
 import { Chip } from '../../components/Chip';
 import { showToast } from '../../components/toastStore';
 import { routePath } from '../../routes';
+import { useSprintsEnabled } from '../shell/useSprintsEnabled';
 import { createButton } from './createButton';
 import { useCreateFeatureDemo, useFeatureDemo, useFeatureDemoRealtime } from './featureDemoApi';
 import { FEATURE_DEMO_LOOKS } from './featureDemoLooks';
@@ -29,9 +30,11 @@ export function FeatureDemoSection({ item, projectKey }: FeatureDemoSectionProps
   const query = useFeatureDemo(item.projectId, item.key, item.state.id);
   useFeatureDemoRealtime(item.projectId, item.key, item.id);
   const create = useCreateFeatureDemo(item.projectId, item.key);
+  const sprintsEnabled = useSprintsEnabled();
   const demo = query.data;
   if (demo === undefined) {
-    return query.isError ? (
+    // With sprints on the server may well say to show nothing, so a failed read draws nothing either.
+    return query.isError && !sprintsEnabled ? (
       <section data-testid={ids.featureDemoSection} className={sectionClass}>
         <h2 className="m-0 text-[length:var(--text-md)] font-semibold">Demo</h2>
         <p data-testid={ids.featureDemoSectionFailed} className={`m-0 ${mutedClass}`}>
