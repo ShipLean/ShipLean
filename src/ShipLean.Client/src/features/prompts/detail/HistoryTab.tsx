@@ -36,6 +36,12 @@ export function HistoryTab(props: {
 
   const { versions, baseLabel } = history.data;
   const anyInUse = versions.some((v) => v.inUse);
+  // A prompt that never had files says nothing about them.
+  // A label that names a change counts too: the version that removed the last file holds none.
+  // 'no files' is the server's own label for no change (PromptFileDiff.Label); keep the two the same.
+  const hasFiles =
+    prompt.builtInFiles.length > 0 ||
+    versions.some((v) => v.files.length > 0 || !['', 'no files'].includes(v.filesLabel));
   const confirm = (number: number) => {
     use.mutate(number, { onSettled: () => setConfirming(null) });
   };
@@ -125,7 +131,17 @@ export function HistoryTab(props: {
                 }
               >
                 <td>v{v.number}</td>
-                <td data-testid={ids.historyVersionNote}>{v.note}</td>
+                <td>
+                  <span data-testid={ids.historyVersionNote}>{v.note}</span>
+                  {hasFiles && v.filesLabel !== '' ? (
+                    <span
+                      data-testid={ids.historyFiles}
+                      className="block text-ink-muted [overflow-wrap:anywhere]"
+                    >
+                      {v.filesLabel}
+                    </span>
+                  ) : null}
+                </td>
                 <td>
                   {v.by}
                   {v.agent ? (

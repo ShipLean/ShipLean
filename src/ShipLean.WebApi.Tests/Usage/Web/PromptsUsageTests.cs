@@ -93,12 +93,22 @@ public class PromptsUsageTests : ApiFixture
         tracked.Name.ShouldBe(UsageEventNames.PromptSaved);
         tracked.ProjectId.ShouldBe(SeedIds.Projects.Ship);
         tracked.Properties.GetValueOrDefault(UsageProps.Prompt).ShouldBe("guide");
+        tracked.Properties.GetValueOrDefault(UsageProps.HasFiles).ShouldBe(false);
+    }
+
+    [Test]
+    public async Task SaveVersion_WhenItHasFiles_ShouldSayTheSavedPromptHasThem()
+    {
+        await PostAsync("prompts/lead/versions", new { text = "Mine.", note = "A change.", source = "editor", files = new[] { new PromptFile("a.md", "A.") } });
+
+        Only("api:ProjectPrompts.SaveVersion").Properties.GetValueOrDefault(UsageProps.HasFiles).ShouldBe(true);
     }
 
     [Test]
     public async Task SaveVersion_WhenFromABuiltInUpdate_ShouldTrackUpdateApplied()
     {
-        await PostAsync("prompts/codeReviewer/versions", new { text = "Merged.", note = "Applied the update.", source = "builtInUpdate" });
+        var builtIn = PromptVersionRef.OfBuiltIn(Host.Services.GetRequiredService<IBuiltInPrompts>().Hash(PromptKey.CodeReviewer)).ToString();
+        await PostAsync("prompts/codeReviewer/versions", new { text = "Merged.", note = "Applied the update.", source = "builtInUpdate", basedOn = builtIn, builtIn });
 
         var tracked = Only("api:ProjectPrompts.SaveVersion");
         tracked.Name.ShouldBe(UsageEventNames.PromptUpdateApplied);

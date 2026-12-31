@@ -36,7 +36,7 @@ internal sealed class CapturePlanTools(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("The whole plan document, in Markdown, attached to the feature.")] string? plan_markdown = null,
         [Description("The plan a preview returned. Send it with the same arguments as the preview to create exactly what was previewed; changed arguments are refused.")] string? plan = null,
-        [Description("The repository the plan works in, as `git remote get-url origin` prints it. Needed when a brief quotes a file in a ```quote path=<repo path>``` block, a UI task names a design/ mock-up or a task lists owned_files: the preview checks each quote, design/ path and owned file against the shared branch, or main before the branch exists. Not needed for mock-ups attached to the Feature.")] string? repo = null,
+        [Description("The repository the plan works in, as `git remote get-url origin` prints it. Needed when a brief quotes a file in a ```quote path=<repo path>``` block or a task lists owned_files: the preview checks each quote and owned file against the shared branch, or main before the branch exists. Not needed for mock-ups: they are attached to the Feature.")] string? repo = null,
         [Description(McpPayloadTargets.ArgumentDescription)] string? payload = null,
         CancellationToken cancellationToken = default)
     {
@@ -110,7 +110,7 @@ internal sealed class CapturePlanTools(
             findings = [.. findings, .. PointsLeftOut(input)];
         }
 
-        findings = [.. findings, .. await codeChecks.CheckAsync(input, target, cancellationToken)];
+        findings = [.. findings, .. await codeChecks.CheckAsync(input, resolved.Id, target, cancellationToken)];
         ThrowOnErrors(findings);
 
         var sorted = CapturePlanMapper.Sort(input);

@@ -9,6 +9,13 @@ public interface IProjectSettings
     // Throws ApiException.NotFound (unknown project).
     Task<ProjectSettingsDto> GetAsync(Guid projectId, CancellationToken cancellationToken = default);
 
+    // The General section's UI source folders on their own, for capture_plan, which asks for no more than one connection.
+    // Throws ApiException.NotFound (unknown project).
+    Task<IReadOnlyList<string>> UiSourceFoldersAsync(Guid projectId, CancellationToken cancellationToken = default);
+
+    // The folders as a save writes them. Throws ApiException.Validation for what a save would refuse.
+    IReadOnlyList<string> AsSavedFolders(IReadOnlyList<string> folders);
+
     // What switching to tokens would act on: the items whose ctx: tag becomes their estimate, and those whose points are hidden.
     Task<EstimateSwitchDto> EstimateSwitchAsync(Guid projectId, CancellationToken cancellationToken = default);
 

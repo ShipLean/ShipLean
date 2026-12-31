@@ -15,5 +15,8 @@ public interface IBuiltInPrompts
 
     string Text(PromptKey key);
 
+    // The files the built-in comes with; none for most.
+    IReadOnlyList<PromptFile> Files(PromptKey key);
+
     string Hash(PromptKey key);
 }

@@ -120,6 +120,7 @@ const saved = (): ProjectSettingsDto => ({
     holidayCountry: null,
     agentConnections: [],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
+    uiSourceFolders: [],
     meetingsEnabled: false,
     sprintsEnabled: true,
     designEnabled: false,

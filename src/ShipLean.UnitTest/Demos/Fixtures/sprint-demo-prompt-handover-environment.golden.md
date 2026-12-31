@@ -6,13 +6,13 @@ Work through the numbered steps in order. Commands are meant to be pasted. Every
 
 ## 1. What to make
 
-One video: an intro, then one chapter per Feature in the data, then an **Other work** chapter when `otherWork` has items, then a short **Also this sprint** section to close. There is no closing round of measures: each Feature's measure ends its own chapter.
+One video: an intro, then one chapter per Feature in the data, then an **Other work** chapter when `otherWork` has items, then one chapter on how earlier Features are doing when `earlierResults` isn't null and the analytics outcome isn't `notSetUp` (below), then a short **Also this sprint** section to close. There is no closing round of this sprint's measures: each Feature's measure ends its own chapter.
 
 - **Intro:** the sprint name and goal, the dates and the presenters (step 2). Mention `otherWork` in one line: how many stories and bugs have no Feature. The slides and narration use the real sprint data, so never say the data is made up. When the demo has walkthrough clips, say in one line that they come from a separate local copy with sample data. The title slide says the presenters are synthetic voices.
-- **Each Feature**, in this order: why, a before and after for each of its capabilities (below), a walkthrough clip, the implementation, how the agents built it (below), its measure. A Feature's retro points go in the sprint-wide retro themes (step 4), not in its own chapter.
+- **Each Feature**, in this order: why, a before and after for each of its capabilities (below), a walkthrough clip, the implementation, how the agents built it (below), its measure. After the measure, say in one sentence that its results come in the demo two sprints after the Feature is finished. Leave that sentence out when `measure` is null, the analytics outcome is `notSetUp`, or the Feature is also in `earlierResults`. A Feature's chapter shows no results and never says "no results yet" or "not read". A Feature's retro points go in the sprint-wide retro themes (step 4), not in its own chapter.
 - **Showing what happened takes most of the time.** In each Feature's chapter, the before and after and the walkthrough clip take more than half of its running time; aim for about two thirds. Keep the why, the implementation and how the agents built it to a slide or two each. A Feature with nothing to show gets a short chapter, not a padded one.
 - **A Feature with more than one item in its `stories` opens with its own title slide**: the Feature's title and key, alone on the slide, before its why.
-- **Other work:** for `otherWork`, after the Features and before Also this sprint. Group it by theme: a theme that changed something a user can see gets one before and after, and everything else is covered in one or two spoken lines in all, never one line per item.
+- **Other work:** for `otherWork`, after the Features and before the chapter on how earlier Features are doing and Also this sprint. Group it by theme: a theme that changed something a user can see gets one before and after, and everything else is covered in one or two spoken lines in all, never one line per item.
 - **Also this sprint:** the retro themes of the whole sprint (step 4), then the `actionItems`, then one line from `delaySummary`: "`explained` of `total` big delays have a cause and a proposed change", and `waitingHours` as a % of `buildHours`. Never call the other delays unknown: some have a cause and no change yet. When `previous` isn't null, name its `sprint` and give its waiting %. When it is null, compare with nothing. With `total` 0, say there were no big delays. With `buildHours` 0, leave out the %.
 - **Say Features by name, not by key.** Say a short name a listener knows ("backups"), never "SHIP 707". The key can be on the slide. In a list of Features, speak only the big ones and let the slide carry the rest. Speaking a key is fine for one specific task or story.
 
@@ -61,13 +61,21 @@ People can only push back on what they can see. Never say "we have limits", "it 
 - Put them on a **"Choices to question"** slide near the end of the Feature's chapter, at most 6 lines, as `name: value, why`. The narration says each choice on the slide by name, with its value and unit, then asks whether those values are right.
 - If you can't find a value, say it isn't known. Never round a number into a vague word.
 
+### How earlier Features are doing
+
+`earlierResults` lists the Features finished two sprints before this one, and its `sprint` names that sprint. Give them one chapter, titled "How earlier Features are doing", after Other work and before Also this sprint. Ann reads it. A Feature listed only here gets no chapter of its own, and no before and after, clip or "Choices to question" slide. One that is also in `features` keeps its chapter for this sprint's work, and its results still go only here. Leave the chapter out when the analytics outcome is `notSetUp` (step 3).
+
+- **One slide for each Feature with numbers,** about 20 seconds: what it was, in one sentence from its `title` and `goal`; its `measure`; a small chart over the dates and beside the comparison that step 3 gives, with the date range; and one sentence on what the numbers say. When they are too few to tell, that sentence says "too few to tell". It is a measure slide, so it needs no screenshot. No events since `numbersFrom` but some in the comparison is a result: give it its own slide.
+- **One shared slide for the rest,** at the end of the chapter: the Features with a failed read, no measure, or no matching events since `numbersFrom` and none in the comparison. Each gets one line: its short name, its measure, and "no results yet" or "not read". A Feature with no measure has "No measure is recorded" on its line instead. Shorten each measure to a few words. This slide may have more than 6 lines, up to 12; past 12, carry on with a second slide like it. It needs no screenshot.
+- **When `earlierResults` is null,** leave the chapter out and say in one sentence of the intro that there are no earlier results to show. The analytics check in step 5 still runs, and `chapters.json` still gets `analytics`.
+
 ## 2. Presenters
 
 Three named presenters, all synthetic voices.
 
 | Presenter | Pocket TTS voice | Usually says |
 |---|---|---|
-| Ann | `anna` | the intro, each Feature's why and its measure |
+| Ann | `anna` | the intro, each Feature's why and its measure, how earlier Features are doing |
 | Keith | `stuart_bell` | before and after, the clip, the implementation, Other work |
 | Becky | `cosette` | how the agents built it, Also this sprint and its retro themes |
 
@@ -75,13 +83,17 @@ Each presenter introduces themselves once, the first time they speak ("I'm Keith
 
 ## 3. Be honest
 
-Narrate the why and the stated measure. A Feature with no `why` gets the sentence "This feature has no recorded why" and nothing invented. A measure marked `(to confirm)` is said to be to confirm. A Feature whose `measure` is null gets "No measure is recorded" in its own section.
+Narrate the why and the stated measure. A Feature in `features` with no `why` gets the sentence "This feature has no recorded why" and nothing invented. A measure marked `(to confirm)` is said to be to confirm. A Feature whose `measure` is null gets "No measure is recorded" in its own section, or on its line of the shared slide when it is in `earlierResults`.
 
-**Measure results only from the analytics.** If step 5 gives a way to read the project's analytics, read the events the measure names and show what they say: always over time (per day or week since the work shipped) and against something to compare with (the same events before it shipped, or the page or feature next to it), never a bare count. Show the numbers on a small chart slide and give the date range. Step 5's check gives one outcome, and this rule wins over any other wording in the environment steps:
+**Measure results only from the analytics.** Results go only in the chapter on how earlier Features are doing (step 1). If step 5 gives a way to read the project's analytics, read the events that each measure in `earlierResults` names and show what they say: always over time (per day or week from `numbersFrom` to `numbersTo`, or to today when that is earlier) and against something to compare with, never a bare count.
 
-- **`read`:** the analytics answered. If they hold no matching events, say "no results yet" in one sentence and never guess. If the first read worked and a later read for one measure fails, that measure's slide shows the stated measure and "not read", the outcome stays `read`, and your closing comment names the measure.
-- **`unreachable`:** every try failed. The intro says once, "We could not read the analytics for this demo." Each Feature's measure slide shows the stated measure and the words "not read". Never say "no results yet".
-- **`notSetUp`:** the environment steps give no way to read them. The intro says once, "This project has no analytics set up for demos." Each measure slide shows the stated measure only, with no result line.
+Use the comparison the measure names. When the Feature is an alternative to something that already exists, show the two side by side over the same days, as well as over time. When the measure names no comparison and the Feature is not an alternative, compare with the same number of days before `finishedOn`. If the events of such a Feature clearly began long before `finishedOn`, it was in use before it was closed and has no true before: say so and show the events over time only. These dates and comparisons win over any others in the environment steps.
+
+Step 5's check gives one outcome, and this rule wins over any other wording in the environment steps:
+
+- **`read`:** the analytics answered. If they hold no matching events, neither since `numbersFrom` nor in the comparison, say "no results yet" in one sentence and never guess. If the first read worked and a later read for one measure fails, that Feature's line on the shared slide shows the stated measure and "not read", the outcome stays `read`, and your closing comment names the measure.
+- **`unreachable`:** every try failed. The intro says once, "We could not read the analytics for this demo." The chapter on how earlier Features are doing shows each Feature's measure and the words "not read". Never say "no results yet".
+- **`notSetUp`:** the environment steps give no way to read them. The intro says once, "This project has no analytics set up for demos." Leave out the chapter on how earlier Features are doing, and promise no Feature its results.
 
 **Never make up data.** No invented numbers, names, dates, quotes, before states, results or stories, on a slide or in the narration. Everything comes from the data above, an item you read, or the project's code. The one exception is the sample data you add to the local copy (step 5): it may be invented, because it only appears in clips and screenshots, and it is never narrated as the sprint's work.
 
@@ -149,7 +161,7 @@ for i in $(seq 60); do docker exec demo-BAU-7 pg_isready -q -h 127.0.0.1 -U post
 docker exec demo-BAU-7 demo-image-check
 ```
 
-If the folder is not a git checkout, leave out the `GITDIR` mount. Everything the demo runs goes through `docker exec demo-BAU-7 <command>`: `demo-python`, `ffmpeg`, `ffprobe`, the demo-start scripts and the project's start commands. Wherever a command in this prompt starts with `demo-python`, `python3`, `ffmpeg` or `ffprobe`, put `docker exec -w "$PWD" demo-BAU-7` in front of it, so it runs in your working folder. Your working folder is mounted at the same path inside, so file names mean the same on both sides. No port is published: every call to the local copy from your shell goes through `docker exec demo-BAU-7 curl ...`, and Playwright inside the container reaches it at `localhost`. Claude Code itself, the Read and Write tools and the upload `curl` stay on this machine; the container is only the toolbox and the box the local copy runs in. Use `docker exec -i` when a command reads standard input.
+If the folder is not a git checkout, leave out the `GITDIR` mount. Everything the demo runs goes through `docker exec demo-BAU-7 <command>`: `demo-python`, `ffmpeg`, `ffprobe`, the demo-start scripts and the project's start commands. Wherever a command in this prompt or its files starts with `demo-python`, `python3`, `ffmpeg` or `ffprobe`, put `docker exec -w "$PWD" demo-BAU-7` in front of it, so it runs in your working folder. Your working folder is mounted at the same path inside, so file names mean the same on both sides. No port is published: every call to the local copy from your shell goes through `docker exec demo-BAU-7 curl ...`, and Playwright inside the container reaches it at `localhost`. Claude Code itself, the Read and Write tools and the upload `curl` stay on this machine; the container is only the toolbox and the box the local copy runs in. Use `docker exec -i` when a command reads standard input.
 
 **Remove the container at the end, also when anything fails.** Run `docker rm -f demo-BAU-7` as your last step, and before you stop on an error. The `sprint-demo-cache` volume keeps the package caches between demos and holds no credentials; leave it.
 
@@ -177,7 +189,7 @@ The extra index installs the CPU build of torch. Without it, Linux pulls the CUD
 
 `$FF` has libx264, aac, loudnorm and overlay, and **no ffprobe**. Read an audio duration with `soundfile` (`soundfile.info(path).duration`) and a video duration by parsing the `Duration:` line of `$FF -hide_banner -i file.mp4 2>&1` (the command exits non-zero without an output; that is fine). The commands above install Playwright for Python and its Chromium; another Playwright you already have works as well. `$FF` is a shell variable: set it again in every new shell. If neither `uv` nor `python3 -m venv` works, that is a tool you can't have: comment and stop.
 
-Whenever a command in this prompt starts with `ffmpeg`, use `$FF` in its place, never an `ffmpeg` that happens to be on your PATH. The narration script reads the model and voices from the `hf` folder inside the folder `DEMO_TOOLS` names, so set it in every new shell before you run Python:
+Whenever a command in this prompt or its files starts with `ffmpeg`, use `$FF` in its place, never an `ffmpeg` that happens to be on your PATH. The narration script reads the model and voices from the `hf` folder inside the folder `DEMO_TOOLS` names, so set it in every new shell before you run Python:
 
 ```bash
 export DEMO_TOOLS="$HOME/.local/demo-tools"
@@ -215,21 +227,10 @@ Every line read out and every line on a slide follows these rules, from the unsl
 
 Write the narration before anything else: one text per segment, a WAV per segment, and `durations.json` (segment id to seconds), so timing follows speech. Then level every WAV to the same loudness, because the voices differ.
 
+The script is in `audio-and-assembly.md`. Before you make the audio, read it. Its `D =` line is this one:
+
 ```python
-import json, os, soundfile as sf
 D = os.environ["DEMO_TOOLS"]
-os.environ.setdefault("HF_HOME", D + "/hf")
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
-from pocket_tts import TTSModel
-m = TTSModel.load_model()  # load once: it is slow
-voices = {v: m.get_state_for_audio_prompt(v) for v in ("anna", "stuart_bell", "cosette")}
-segments = [{"id": "s01", "voice": "anna", "text": "Hello, I'm Ann."}]  # all of them
-durations = {}
-for s in segments:
-    audio = m.generate_audio(voices[s["voice"]], s["text"])   # 1-D torch tensor
-    sf.write(s["id"] + ".wav", audio.numpy(), m.sample_rate)
-    durations[s["id"]] = audio.shape[0] / m.sample_rate
-json.dump(durations, open("durations.json", "w"))
 ```
 
 **With Docker:**
@@ -246,72 +247,23 @@ for f in s*.wav; do $FF -hide_banner -v error -y -i "$f" -af loudnorm=I=-16:TP=-
 
 ## 8. The clip
 
-For each Feature, and for Other work, record one walkthrough with Playwright (`recordVideo`, 1280x720, or phone size for a mobile change, below) against the local instance from step 5, scripted from the Feature's page and its stories (and their criteria, if any). Sign in before you start recording:
+For each Feature, and for Other work, record one walkthrough.
 
-- An init script draws a visible cursor. Slow every action down. Zoom only at key moments.
-- Each segment acts, then waits out its narration (from `durations.json`), and writes its start time to `marks.json`, in seconds since the recording page was created. That number is the `-ss` of its clip segment in step 11.
-- **Wait until the app answers before you act** (a known search returns results). Never act on a blank page.
+Before you record, read `recording-clips.md`. Before you take a screenshot or make a slide, read `slides-and-branding.md`.
+
 - **The clip shows the local copy, not the data above.** The copy holds the standard seed, so a clip can lack what the data lists or hold more. Narrate only what the clip shows. Never say that the local copy has none of something unless you looked at that page in the project you recorded. Names of people shown in the app are sample seed data: never read them out.
-- Use `data-testid` locators. Opening an item can lay its page over the one underneath, so scope each locator to the part you mean.
-- **Let people see each screen.** Hold every screen still for about 10 seconds while it is talked about, longer than the narration if need be. If a page scrolls, scroll slowly down and back up. Never flick through screens.
-- Changed screens: record the before on the before copy (step 5), at the same size and on the same device as the after. Only if no copy can show it, say so in one sentence and skip it. Record a capability's or bug's before and after as consecutive segments.
-
-```js
-// Pass this string to context.addInitScript (any language) before any page loads. It runs itself: a bare function would only be defined.
-(() => {
-  const dot = document.createElement('div');
-  dot.style.cssText = 'position:fixed;z-index:2147483647;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#e8451e;border:2px solid #fff;pointer-events:none;transition:transform .1s';
-  const attach = () => document.documentElement.appendChild(dot);
-  document.documentElement ? attach() : addEventListener('DOMContentLoaded', attach);
-  const at = p => { dot.style.left = p.clientX + 'px'; dot.style.top = p.clientY + 'px'; };
-  const press = scale => () => { dot.style.transform = scale; };
-  addEventListener('mousemove', at, true);
-  addEventListener('mousedown', press('scale(.6)'), true);
-  addEventListener('mouseup', press(''), true);
-  addEventListener('touchstart', e => { at(e.touches[0]); press('scale(.6)')(); }, true);
-  addEventListener('touchend', press(''), true);
-})();
-```
-
-Move the mouse in steps (`page.mouse.move(x, y, { steps: 20 })`).
 
 ### Mobile changes are shown on a phone
 
 A capability is a **mobile change** when its Feature or stories are about the phone or touch layout, a mobile app or small screens: its title, summary, criteria or tags say so. Show it at phone size inside a phone frame, **never in a desktop or tablet window**, and never by narrowing a desktop window.
 
-- **Record it at phone size:** a context of its own with `viewport` 390x844, `deviceScaleFactor` 2, `isMobile` and `hasTouch` on, and `recordVideo` at 390x844. Act with taps (`page.tap`), and scroll as a thumb would.
-- **Show it in the phone frame** from step 9, at the right of a 1280x720 slide, with the capability's name and points at the left. Render two PNGs with Playwright: `phone-slide.png`, the slide with the points and an empty space for the phone; and `phone-bezel.png`, 1280x720 and transparent except the phone's body, with the screen cut out. Measure where the screen sits in pixels and write those numbers into the command.
-- **A mobile clip segment** puts the recording into the screen and the bezel over it (here the screen is 300x650 at 820,35):
-
-```bash
-ffmpeg -hide_banner -v error -y -loop 1 -framerate 30 -i phone-slide.png -ss START -i rec-phone.webm -i s03-n.wav -i phone-bezel.png -i logo.png \
-  -filter_complex "[1:v]scale=300:650,fps=30,tpad=stop_mode=clone:stop_duration=10[clip];[0:v][clip]overlay=820:35[a1];[a1][3:v]overlay=0:0[a2];[a2][4:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[2:a]apad=pad_dur=0.6[a]" \
-  -map "[v]" -map "[a]" -t 4.2 -r 30 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s03.mp4
-```
+When a Feature or Other work has a mobile change, read `phone-frames.md`.
 
 ## 9. Slides
 
-Write the slides as HTML that uses the tokens below, with Inter (`@fontsource-variable/inter`, or the system font), and screenshot each at 1280x720 with Playwright. **Not Marp**: it hangs on stdin. Dense but legible: at most 6 lines a slide.
-
-**Points on the left, the feature on the right.** On every slide about a Feature, a capability or a bug, the right half is a screenshot, from the local copy, of the page that work changed.
-
-- **A mobile change** (step 8) is screenshotted at phone size (390x844, `deviceScaleFactor` 2, `isMobile`) and sits in a **phone frame**: a dark rounded body with a thin bezel and a notch.
-- **Anything else** is screenshotted at 1280x800 and sits in a **desktop browser frame**: a title bar with three dots and an address bar showing the page's path.
-- Draw both frames in HTML and CSS, with nothing loaded from the web.
-- **A little artistic licence is fine.** The frame may run slightly off the right or bottom edge, or tilt by a few degrees, as long as the part that matters stays on screen and clear of the logo in the bottom-right corner.
-- With no local copy (slides alone), or no page that shows the change, leave the picture out and let the points take the full width. Never draw a made-up screen.
-- **Never show an empty frame.** Every frame on a slide holds a real screenshot that shows the screen it is about: not blank, not a loading spinner, not the sign-in page. Open each slide PNG and look at it. If a screenshot can't be had, drop that frame rather than show it empty.
+Before you take a screenshot or make a slide, read `slides-and-branding.md`. When you explain how three or more parts connect, draw a small diagram instead of saying it. When a slide has code or a diagram, read `code-and-diagrams.md`.
 
 **Before and after side by side.** When a capability has both a before and an after screen, put them on one slide next to each other, so the change is easy to see: the before on the left and the after on the right, each labelled ("Before", "After") above its frame, in the same frame and at the same scale (two phones for a mobile change). The points shrink to one short line under each frame. This slide follows the before and after clips, and stays up while Keith says what changed.
-- Title, intro, handover, closing, retro and measure slides need no picture.
-
-### Code
-
-Code is shown in colour, in a window, never as plain monospace. Render it in Python with Pygments (its `highlight` function with `HtmlFormatter(style="monokai", noclasses=True)` and the lexer for the language) and put the HTML in a dark window: rounded corners, a title bar with three dots and the file or tool name, 18 to 22 px text, at most about 14 lines. Trim long lines and responses with `…` rather than shrinking the font. If Pygments isn't installed, colour it by hand with `<span style="color:…">` for keywords, strings, numbers and comments.
-
-### Diagrams
-
-When you explain how parts connect (a webhook goes to a job, then to a comment), draw a small diagram instead of saying it: three to six boxes with short labels and arrows between them, left to right, in HTML and CSS or inline SVG on the slide, in the tokens' colours. Use one when there are three or more parts and an order or direction; never for a list. Draw only parts the data or the code names.
 
 ## 10. Branding
 
@@ -330,41 +282,11 @@ Put a logo on a page **only through `<img src="logo-file">`** with a local file,
 :root { --color-bg: #e8eef7; }
 ```
 
-Slides use only `--color-bg`, `--color-surface`, `--color-text`, `--color-muted`, `--color-accent`, `--color-accent-fg` and `--font-sans`, through `var(--name)`. If the file's `@import` of a web font fails, carry on with the system font.
-
-Render the logo, unchanged, to a transparent PNG at a fixed height of 40 px with Playwright (a page holding only the `<img>`, `omitBackground: true` on the screenshot). Don't recolour or stretch it. Overlay it bottom right on **every** frame, slides and clips alike, with ffmpeg `overlay` (below).
+How to use the logo and the tokens is in `slides-and-branding.md`.
 
 ## 11. Assembly
 
-Build one MP4 segment per narration segment, so slides and clips join the same way. Each has the segment's levelled WAV, padded with a short pause; `-t` is the segment's duration plus 0.6 s, and at least 10 s for a clip segment that shows a screen (step 8).
-
-```bash
-# A slide segment (slide.png is the 1280x720 screenshot, logo.png the 40 px logo):
-ffmpeg -hide_banner -v error -y -loop 1 -framerate 30 -i slide.png -i s01-n.wav -i logo.png \
-  -filter_complex "[0:v]scale=1280:720[bg];[bg][2:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[1:a]apad=pad_dur=0.6[a]" \
-  -map "[v]" -map "[a]" -t 3.6 -r 30 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s01.mp4
-
-# A clip segment (rec.webm is the recording; START is the segment's mark in seconds):
-ffmpeg -hide_banner -v error -y -ss START -i rec.webm -i s02-n.wav -i logo.png \
-  -filter_complex "[0:v]scale=1280:720,fps=30,tpad=stop_mode=clone:stop_duration=10[bg];[bg][2:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[1:a]apad=pad_dur=0.6[a]" \
-  -map "[v]" -map "[a]" -t 2.6 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s02.mp4
-```
-
-Join them in order, with the chapters as ffmetadata. `list.txt` has one `file 'seg-s01.mp4'` line per segment. `meta.txt` starts `;FFMETADATA1` and has one `[CHAPTER]` per chapter, milliseconds:
-
-```
-;FFMETADATA1
-[CHAPTER]
-TIMEBASE=1/1000
-START=0
-END=3600
-title=Intro
-```
-
-```bash
-ffmpeg -hide_banner -v error -y -f concat -safe 0 -i list.txt -i meta.txt -map 0:v -map 0:a -map_metadata 1 \
-  -c copy -pix_fmt yuv420p -movflags +faststart demo.mp4
-```
+The segment and join commands are in `audio-and-assembly.md`. Before you build the first segment, read it. For mobile clip segments, read `phone-frames.md`.
 
 If `demo.mp4` is over 200 MB, raise `-crf` on the segments (28, then 32) and join again. Output is H.264 and AAC, `yuv420p`, 720p, `+faststart`.
 
@@ -374,12 +296,12 @@ Write `chapters.json` with the same chapters:
 { "durationSeconds": 142.6, "analytics": "read", "chapters": [ { "title": "Intro", "startSeconds": 0 }, { "title": "A Feature's title", "startSeconds": 15.2, "featureKey": "KEY-1" } ] }
 ```
 
-`analytics` is the outcome from step 5: `read`, `unreachable` or `notSetUp`. The first chapter starts at 0, starts ascend strictly, each is below `durationSeconds`, titles are 1 to 200 characters, and a Feature's chapter carries its `featureKey`. The Other work chapter has no `featureKey`, and there are no chapters per story or bug. `script.md` holds every narrated line under its chapter, with the presenter's name on each. Inside a chapter, each capability or bug with its own lines gets a heading naming it, followed by a line listing the story and bug keys it covers.
+`analytics` is the outcome from step 5: `read`, `unreachable` or `notSetUp`. The first chapter starts at 0, starts ascend strictly, each is below `durationSeconds`, titles are 1 to 200 characters, and a Feature's chapter carries its `featureKey`. The Other work chapter has no `featureKey`, and there are no chapters per story or bug. The chapter on how earlier Features are doing has no `featureKey` either. `script.md` holds every narrated line under its chapter, with the presenter's name on each. Inside a chapter, each capability or bug with its own lines gets a heading naming it, followed by a line listing the story and bug keys it covers.
 
 ## 12. Check before you upload
 
 - The duration of `demo.mp4` matches `durationSeconds`.
-- `analytics` in `chapters.json` matches what the video says. When it is `unreachable`, the intro says so once, every measure slide says "not read", and "no results yet" appears nowhere. When it is `notSetUp`, the intro says so once and no measure slide has a result line.
+- `analytics` in `chapters.json` matches what the video says. When it is `unreachable`, the intro says so once, the chapter on how earlier Features are doing, when there is one, says "not read" beside each measure, and "no results yet" appears nowhere. When it is `notSetUp`, the intro says so once, that chapter is left out and no Feature is promised results.
 - Extract a frame per chapter and look at it: `ffmpeg -hide_banner -v error -y -ss SECONDS -i demo.mp4 -frames:v 1 frame-N.png`. The logo is on each, bottom right.
 - Extract a frame from the middle of every clip segment and read it next to that segment's narration. What the voice says is there is on the screen, and what it says is missing is not.
 - No clip, frame or slide shows an empty page of the app (step 5), unless the empty page is what the Feature changed.
@@ -412,6 +334,6 @@ Then `comment` on `BAU-7` with the duration, the size, anything you left out, an
 ## Data
 
 ```json
-{"sprint":{"name":"Sprint 24","goal":"Coupons v2","startDate":"2026-10-20","endDate":"2026-11-02","closed":true},"project":{"key":"KEY","name":"Shop","repoUrl":"https://example.com/shop","baseBranch":"main","environment":"Run the app with make dev."},"features":[{"key":"KEY-1","title":"Checkout v2","state":"Done","url":"/p/KEY/items/KEY-1","goal":"One-step checkout","why":"Shoppers drop out.","measure":"Completion rate (to confirm)","stories":[{"key":"KEY-11","type":"story","title":"One-step payment","state":"Done","points":3,"summary":"A short summary.","criteria":["Criterion 0ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],"tasks":[{"title":"Task 0tttttttttttttttttttttttttttttttttt","state":"Done"}]}],"plan":{"waves":2,"stories":3,"tasks":9,"reviewRounds":2,"pullRequests":[],"timing":null},"retro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"attachmentNames":[],"pullRequests":[],"storiesOmitted":0,"delays":[]}],"otherWork":[],"sprintRetro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"actionItems":[{"key":"KEY-9","title":"Tidy the fixtures","state":"Open"}],"truncated":false,"delaySummary":{"total":0,"explained":0,"waitingHours":0,"buildHours":0,"previous":null}}
+{"sprint":{"name":"Sprint 24","goal":"Coupons v2","startDate":"2026-10-20","endDate":"2026-11-02","closed":true},"project":{"key":"KEY","name":"Shop","repoUrl":"https://example.com/shop","baseBranch":"main","environment":"Run the app with make dev."},"features":[{"key":"KEY-1","title":"Checkout v2","state":"Done","url":"/p/KEY/items/KEY-1","goal":"One-step checkout","why":"Shoppers drop out.","measure":"Completion rate (to confirm)","stories":[{"key":"KEY-11","type":"story","title":"One-step payment","state":"Done","points":3,"summary":"A short summary.","criteria":["Criterion 0ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],"tasks":[{"title":"Task 0tttttttttttttttttttttttttttttttttt","state":"Done"}]}],"plan":{"waves":2,"stories":3,"tasks":9,"reviewRounds":2,"pullRequests":[],"timing":null},"retro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"attachmentNames":[],"pullRequests":[],"storiesOmitted":0,"delays":[]}],"otherWork":[],"sprintRetro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"actionItems":[{"key":"KEY-9","title":"Tidy the fixtures","state":"Open"}],"truncated":false,"delaySummary":{"total":0,"explained":0,"waitingHours":0,"buildHours":0,"previous":null},"earlierResults":null}
 ```
 

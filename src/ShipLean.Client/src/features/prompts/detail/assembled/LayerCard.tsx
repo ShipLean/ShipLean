@@ -40,14 +40,16 @@ function chipOf(layer: PromptLayerDto, prompt: PromptDto, owned: boolean) {
 }
 
 // One layer of what the agent gets: a numbered circle, title, one-line note and a chip.
-export function LayerCard(props: { layer: PromptLayerDto; prompt: PromptDto }) {
-  const { layer, prompt } = props;
+export function LayerCard(props: { layer: PromptLayerDto; prompt: PromptDto; hasFiles: boolean }) {
+  const { layer, prompt, hasFiles } = props;
   const owned = !layer.planned && isOwnedLayer(layer.kind);
   const testId = layer.planned
     ? ids.assembledLayerPlanned
     : layer.kind === 'prompt'
       ? ids.assembledLayerThis
-      : ids.assembledLayer;
+      : layer.kind === 'files'
+        ? ids.assembledFiles
+        : ids.assembledLayer;
   const border = layer.planned
     ? 'border-dashed border-edge'
     : owned
@@ -67,7 +69,7 @@ export function LayerCard(props: { layer: PromptLayerDto; prompt: PromptDto }) {
           owned ? 'bg-signal text-signal-ink' : 'bg-sunken text-ink-muted'
         }`}
       >
-        {layerNumber(layer.kind)}
+        {layerNumber(layer.kind, hasFiles)}
       </span>
       <span className="grid min-w-0">
         <strong>{layer.title}</strong>

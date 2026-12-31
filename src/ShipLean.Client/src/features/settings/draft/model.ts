@@ -35,6 +35,8 @@ export interface SettingsDraft {
   repoUrl: string;
   /** Empty means the default, main. */
   repoBaseBranch: string;
+  /** One folder per line, as typed. */
+  uiSourceFolders: string;
   /** ISO code of the country whose public holidays the project skips; empty for None. */
   holidayCountry: string;
   /** Severity 1 (critical) to 4 (low) to its weight, as typed; each must be a whole number of at least 1. */
@@ -96,6 +98,8 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
     agentConnectionId: settings.general.agentConnectionId ?? '',
     repoUrl: settings.general.repoUrl ?? '',
     repoBaseBranch: settings.general.repoBaseBranch ?? '',
+    // A server from before this field, met during a rolling deploy, sends none.
+    uiSourceFolders: (settings.general.uiSourceFolders ?? []).join('\n'),
     holidayCountry: settings.general.holidayCountry ?? '',
     bugSeverityWeights: {
       '1': String(settings.general.bugSeverityWeights['1']),
@@ -273,6 +277,10 @@ export function toPut(
       designEnabled: draft.designEnabled,
       designReviewEnabled: draft.designReviewEnabled,
       ritualsEnabled: draft.ritualsEnabled,
+      uiSourceFolders: draft.uiSourceFolders
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line !== ''),
     },
     members: draft.members.filter((m) => !m.removed).map((m) => ({ email: m.email, role: m.role })),
     sprints: {
@@ -320,6 +328,7 @@ export function rebase(
     agentConnectionId: mine('agentConnectionId'),
     repoUrl: mine('repoUrl'),
     repoBaseBranch: mine('repoBaseBranch'),
+    uiSourceFolders: mine('uiSourceFolders'),
     holidayCountry: mine('holidayCountry'),
     bugSeverityWeights: mine('bugSeverityWeights'),
     meetingsEnabled: mine('meetingsEnabled'),
@@ -356,6 +365,9 @@ export function changesBetween(
   if (base.repoUrl !== draft.repoUrl) changes.push({ tab: 'general', label: 'Repository' });
   if (base.repoBaseBranch !== draft.repoBaseBranch) {
     changes.push({ tab: 'general', label: 'Base branch' });
+  }
+  if (base.uiSourceFolders !== draft.uiSourceFolders) {
+    changes.push({ tab: 'general', label: 'UI source folders' });
   }
   if (base.holidayCountry !== draft.holidayCountry) {
     changes.push({ tab: 'general', label: 'Public holidays' });

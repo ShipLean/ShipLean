@@ -1,0 +1,65 @@
+{
+  "valid": [
+    "recording-clips.md",
+    "stage.py",
+    "a.b",
+    "A1_2-3.tar.gz",
+    "notes..md",
+    "Recording.MD",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.md"
+  ],
+  "invalid": [
+    {
+      "name": "",
+      "why": "empty"
+    },
+    {
+      "name": ".env",
+      "why": "starts with a dot"
+    },
+    {
+      "name": "-notes.md",
+      "why": "starts with a hyphen"
+    },
+    {
+      "name": "_notes.md",
+      "why": "starts with an underscore"
+    },
+    {
+      "name": "notes",
+      "why": "no extension"
+    },
+    {
+      "name": "notes.",
+      "why": "empty extension"
+    },
+    {
+      "name": "notes.m-d",
+      "why": "a hyphen in the extension"
+    },
+    {
+      "name": "my notes.md",
+      "why": "a space"
+    },
+    {
+      "name": "docs/notes.md",
+      "why": "a slash"
+    },
+    {
+      "name": "..\\notes.md",
+      "why": "a backslash"
+    },
+    {
+      "name": "café.md",
+      "why": "a letter outside A to Z"
+    },
+    {
+      "name": "stage.py\n",
+      "why": "a line end after the name"
+    },
+    {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.md",
+      "why": "81 characters"
+    }
+  ]
+}

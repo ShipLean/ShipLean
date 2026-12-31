@@ -31,6 +31,11 @@ public sealed partial class ProjectSettingsService(
         return new ProjectSettingsDto(project.General(await ReadAgentOptionsAsync(connection, project.AgentConnectionId, cancellationToken)), [.. members.Select(m => m.ToDto())], project.Forecast, await SettingsStatesAsync(projectId, cancellationToken));
     }
 
+    public async Task<IReadOnlyList<string>> UiSourceFoldersAsync(Guid projectId, CancellationToken cancellationToken = default)
+        => (await ReadProjectAsync(projectId, cancellationToken)).UiSourceFolders;
+
+    public IReadOnlyList<string> AsSavedFolders(IReadOnlyList<string> folders) => ProjectAgentRules.UiSourceFolders(folders);
+
     // A meeting's one state (Recorded) is not a setting: it can't be renamed, added to or removed, and the States tab has no Meeting tab.
     // BAU stays listed, its tab is on the page.
     private async Task<IReadOnlyList<StateDto>> SettingsStatesAsync(Guid projectId, CancellationToken cancellationToken)

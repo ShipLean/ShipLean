@@ -36,6 +36,7 @@ const saved = (): ProjectSettingsDto => ({
     holidayCountry: null,
     agentConnections: [{ id: 'c-1', name: 'Home relay', archived: false }],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
+    uiSourceFolders: [],
     meetingsEnabled: false,
     sprintsEnabled: true,
     designEnabled: false,
@@ -248,11 +249,36 @@ test('Draft_WhenAgentFieldsEdited_ShouldSendThemWithGeneral', async ({ mount, pa
     repoBaseBranch: null,
     holidayCountry: null,
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
+    uiSourceFolders: [],
     meetingsEnabled: false,
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
   });
+});
+
+test('Draft_WhenUiSourceFoldersTyped_ShouldMarkGeneralAndSendOnePerLine', async ({
+  mount,
+  page,
+}) => {
+  const puts = await stub(page);
+  const view = await mount(<SettingsDraftHarness role="admin" />, {
+    hooksConfig: { route: '/p/SHIP/settings/general' },
+  });
+  await view.getByTestId(ids.generalUiSourceFolders).fill(' web/src \n\nmobile/src\n');
+  await view.getByTestId(ids.save).click();
+
+  await expect(view.getByTestId(ids.unsaved)).toHaveCount(0);
+  expect(puts[0].general.uiSourceFolders).toEqual(['web/src', 'mobile/src']);
+});
+
+test('Draft_WhenReadOnly_ShouldDisableTheUiSourceFolders', async ({ mount, page }) => {
+  await stub(page);
+  const view = await mount(<SettingsDraftHarness role="member" />, {
+    hooksConfig: { route: '/p/SHIP/settings/general' },
+  });
+
+  await expect(view.getByTestId(ids.generalUiSourceFolders)).toBeDisabled();
 });
 
 test('Draft_WhenNoWorkingDay_ShouldJumpToTheFieldWithoutSaving', async ({ mount, page }) => {

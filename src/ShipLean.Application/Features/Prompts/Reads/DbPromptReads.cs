@@ -1,9 +1,12 @@
+using System.Text;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Prompts.Files;
 using ShipLean.Application.Features.Prompts.Sections;
 using ShipLean.Application.Features.Prompts.Updates;
 using ShipLean.Application.Features.Prompts.Writes;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Prompts;
 using ShipLean.Core;
 
@@ -14,7 +17,8 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
     private const string VersionColumns =
         """
         v.prompt, v.id, v.number, v.text, v.base_hash AS BaseHash, b.text AS BaseText, b.first_seen_at AS BaseFirstSeen, v.note, v.source,
-        COALESCE(u.name, 'ShipLean') AS "By", v.created_at AS CreatedAt, v.agent_name AS AgentName
+        COALESCE(u.name, 'ShipLean') AS "By", v.created_at AS CreatedAt, v.agent_name AS AgentName,
+        v.files::text AS Files, b.files::text AS BaseFiles
         """;
 
     private const string VersionJoins =
@@ -66,8 +70,15 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
         var inUse = rows.InUseId;
         var zone = viewerZone.Zone;
         var versions = rows.Versions
-            .Select(v => new PromptVersionDto(v.Number, v.Note, v.By ?? "ShipLean", Label(v.CreatedAt, zone), v.Id == inUse,
-                Enum.GetValues<PromptVersionSource>().First(s => PromptKeys.ToWire(s) == v.Source), v.Text, v.AgentName))
+            .Select((v, index) =>
+            {
+                var files = PromptFileRules.FromJson(v.Files);
+                // Newest first, so the next row is the version numbered one lower; the oldest is compared with the built-in it started from.
+                var before = PromptFileRules.FromJson(index + 1 < rows.Versions.Count ? rows.Versions[index + 1].Files : v.BaseFiles);
+                return new PromptVersionDto(v.Number, v.Note, v.By ?? "ShipLean", Label(v.CreatedAt, zone), v.Id == inUse,
+                    Enum.GetValues<PromptVersionSource>().First(s => PromptKeys.ToWire(s) == v.Source), v.Text, v.AgentName, FileDtos(files),
+                    PromptFileDiff.Label(before, files));
+            })
             .ToList();
         var oldest = rows.Versions.LastOrDefault();
         return new PromptHistoryDto(key, versions, oldest is null ? null : BaseLabel(oldest.BaseFirstSeen, zone));
@@ -92,12 +103,39 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
             var own = SectionLines(untagged, forAgent);
             layers.Add(new PromptLayerDto(PromptLayerKind.AgentSections, "Agent-specific sections", own, false, SectionNote(text, agent, label)));
         }
+        var files = inUse is null ? PromptFileRules.Normalised(builtIns.Files(key)) : PromptFileRules.FromJson(inUse.Files);
+        var filesBlock = string.Empty;
+        if (files.Count > 0)
+        {
+            var version = inUse is null ? PromptVersionRef.OfBuiltIn(builtIns.Hash(key)) : PromptVersionRef.OfVersion(inUse.Number);
+            (filesBlock, var note) = key switch
+            {
+                // Their agents have no tools, so they always get the text itself.
+                PromptKey.IssueProposal or PromptKey.Design => (PromptFilesBlock.Inline(files, agent), "The files\u2019 text goes with the prompt."),
+                PromptKey.SprintDemo => (await FileListAsync(projectId, key, version, files, cancellationToken),
+                    "Your own agent gets this list. A demo ShipLean starts gets the files\u2019 text until its relay can open them."),
+                _ => (await FileListAsync(projectId, key, version, files, cancellationToken),
+                    "Only this list goes with the prompt. The agent opens each file by its name."),
+            };
+            layers.Add(new PromptLayerDto(PromptLayerKind.Files, $"Files, {files.Count}", filesBlock, false, note));
+        }
         if (key is PromptKey.Work or PromptKey.Guide or PromptKey.Brief or PromptKey.Lead)
         {
             layers.Add(new PromptLayerDto(PromptLayerKind.WaysOfWorking, "Ways of working", null, true, "Added after the prompt once the project has them."));
         }
         layers.Add(new PromptLayerDto(PromptLayerKind.ClientNotes, "Notes for the connecting agent", null, true, "Per-client notes, added last."));
-        return new PromptAssembledDto(key, agent, layers, forAgent);
+        var received = new ResolvedPrompt(key, forAgent, inUse?.Number, agent, builtIns.Hash(key), filesBlock).WithFiles(forAgent);
+        return new PromptAssembledDto(key, agent, layers, received);
+    }
+
+    // The list an agent with the prompt_file tool gets, as the page shows it: no item, and no agent in it.
+    private async Task<string> FileListAsync(
+        Guid projectId, PromptKey key, PromptVersionRef version, IReadOnlyList<PromptFile> files, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var projectKey = await connection.QuerySingleAsync<string>(new CommandDefinition(
+            "SELECT key FROM project WHERE id = @projectId", new { projectId }, cancellationToken: cancellationToken));
+        return PromptFilesBlock.List(projectKey, key, version, null, null, files);
     }
 
     // "`get_brief` on a task. ShipLean fills in 3 placeholders." The layer note is plain text, so the facts' backticks go.
@@ -151,31 +189,67 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
         var currentHash = builtIns.Hash(facts.Key);
         var inUse = pointer?.InUseVersionId is { } id ? versions.FirstOrDefault(v => v.Id == id) : null;
         var shown = inUse ?? versions.FirstOrDefault();
+        var builtInRef = PromptVersionRef.OfBuiltIn(currentHash).ToString();
+        var inUseRef = inUse is null ? builtInRef : PromptVersionRef.OfVersion(inUse.Number).ToString();
+        var currentFiles = PromptFileRules.Normalised(builtIns.Files(facts.Key));
+        IReadOnlyList<PromptFileChangeDto> yourFileChanges = [];
+        // The parts every return shares.
+        PromptDto Build(PromptStatus status, PromptCustomDto? custom, string? patch, PromptUpdateDto? update, int errors)
+            => new(facts.Key, facts.File, facts.Name, facts.WhenRuns, facts.ServedBy, facts.ReadBy, facts.Note, facts.Placeholders, facts.InsertedParts,
+                status, currentText, currentHash, custom, patch, update, errors, FileDtos(currentFiles), yourFileChanges, inUseRef, builtInRef);
         if (shown is null)
         {
-            return Build(facts, PromptStatus.BuiltIn, currentText, currentHash, null, null, null, 0);
+            return Build(PromptStatus.BuiltIn, null, null, null, 0);
         }
+        var files = PromptFileRules.FromJson(shown.Files);
+        var baseFiles = PromptFileRules.FromJson(shown.BaseFiles);
+        yourFileChanges = PromptFileDiff.Changes(baseFiles, files);
         var custom = new PromptCustomDto(shown.Number, shown.Text, inUse is not null, shown.By ?? "ShipLean", Label(shown.CreatedAt, zone), shown.Note,
-            BaseLabel(shown.BaseFirstSeen, zone), shown.BaseText);
+            BaseLabel(shown.BaseFirstSeen, zone), shown.BaseText,
+            FileDtos(files), FileDtos(baseFiles));
         var patch = PromptDiff.Patch(shown.BaseText, shown.Text);
-        var errors = AgentSections.Check(shown.Text).Count;
+        var errors = AgentSections.Check(shown.Text).Count
+            + files.Where(file => file.Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase)).Sum(file => AgentSections.Check(file.Text).Count);
         if (inUse is null)
         {
-            return Build(facts, PromptStatus.UsingBuiltIn, currentText, currentHash, custom, patch, null, errors);
+            return Build(PromptStatus.UsingBuiltIn, custom, patch, null, errors);
         }
         if (inUse.BaseHash == currentHash || pointer?.KeptBuiltInHash == currentHash)
         {
-            return Build(facts, PromptStatus.Custom, currentText, currentHash, custom, patch, null, errors);
+            return Build(PromptStatus.Custom, custom, patch, null, errors);
         }
         var changedAt = builtInRows[(PromptKeys.ToWire(facts.Key), currentHash)].FirstSeenAt;
         var merge = PromptMerge.Merge(inUse.BaseText, inUse.Text, currentText);
+        // In use, so the shown version's files are the ones to merge.
+        var fileMerge = PromptFileMerge.Merge(baseFiles, files, currentFiles);
+        // A clean text merge can still be refused by the save. A conflicted one is the person's to edit.
+        var problem = (merge.Clean ? TextProblem(merge.Text) : null) ?? fileMerge.Problem;
         var update = new PromptUpdateDto(Day(changedAt, zone), BaseLabel(inUse.BaseFirstSeen, zone),
-            PromptDiff.Patch(inUse.BaseText, currentText), merge.Clean, merge.Text);
-        return Build(facts, PromptStatus.BuiltInUpdated, currentText, currentHash, custom, patch, update, errors);
+            PromptDiff.Patch(inUse.BaseText, currentText), merge.Clean && fileMerge.Clean && problem is null, merge.Text,
+            fileMerge.FileChanges, FileDtos(fileMerge.Files), merge.Clean, problem);
+        return Build(PromptStatus.BuiltInUpdated, custom, patch, update, errors);
     }
 
-    private static PromptDto Build(PromptFacts f, PromptStatus status, string text, string hash, PromptCustomDto? custom, string? patch, PromptUpdateDto? update, int errors)
-        => new(f.Key, f.File, f.Name, f.WhenRuns, f.ServedBy, f.ReadBy, f.Note, f.Placeholders, f.InsertedParts, status, text, hash, custom, patch, update, errors);
+    // Why a save would refuse this text, or null.
+    private static string? TextProblem(string text)
+    {
+        try
+        {
+            PromptTextRules.Text(text);
+            return null;
+        }
+        catch (ApiException refused)
+        {
+            return refused.Message;
+        }
+    }
+
+    private static IReadOnlyList<PromptFileDto> FileDtos(IReadOnlyList<PromptFile> files)
+        => [.. files.Select(file =>
+        {
+            var bytes = Encoding.UTF8.GetByteCount(file.Text);
+            return new PromptFileDto(file.Name, file.Text, bytes, PromptFileSize.Label(bytes));
+        })];
 
     private async Task<(List<PromptVersionRow> Versions, Guid? InUseId)> ProjectVersionsAsync(Guid projectId, PromptKey key, CancellationToken cancellationToken)
     {

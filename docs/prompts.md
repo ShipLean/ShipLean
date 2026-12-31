@@ -47,16 +47,59 @@ Two things stay built-in, and the page lists them as such: the 14 inserted parts
 - **History** lists every version, newest first. **Use vN** puts an earlier one back in use.
 - Nothing is deleted. Versions stay forever; Use built-in and Use vN only move the pointer to the one in use.
 
+## Files
+
+A prompt can have files next to its text, such as Markdown notes or a script. The text tells the agent to open one by its name. The agent then reads it at the step that needs it, not at the start. The built-in Sprint demo video prompt has five ([sprint-demos.md](sprint-demos.md#what-is-in-which-file)). The other built-ins have none.
+
+Project admins edit the files under the prompt's text in Ways of working, one at a time: **+ Add file**, rename, edit and Remove. Members read them. One save covers the text and the files, so **Use vN** and **Use built-in** bring back that version's files too.
+
+A prompt with no files is served exactly as its text.
+
+### Writing the text
+
+The agent gets the text, then a `## Files` section that ShipLean adds. So the text only has to say when to read which file.
+
+- Name the file at the step that needs it, by its exact name: "Before you record, read `recording-clips.md`."
+- Write "read", not the name of a tool. Some agents open the file with `prompt_file`, others get its text inside the prompt, and "read" is true for both.
+- For a script, say what to do with it: "Save the text of `stage.py` as a file."
+- Keep in the main text what every run needs, such as the final checks. An agent that never opens a file never sees its rules.
+
+`## Files` takes one of two forms:
+
+- **A list.** Each file's name and size, and the project, prompt, version (and item) to pass to `prompt_file` ([mcp.md](mcp.md#planning)). It tells the agent to stop if the tool is missing or fails. The version is the one served, so a save made while the agent works does not change its files.
+- **The text.** Each file under its name, in a code fence. This is for agents that have no `prompt_file` tool.
+
+| Who is served | `## Files` holds |
+|---|---|
+| `planning_guide`, `get_brief`, `create_sprint_demo` | the list |
+| A demo session ShipLean starts | the text, until `SHIPLEAN_DEMO_PROMPT_FILE_TOOL` is `true` ([configuration.md](configuration.md)), then the list |
+| The issue intake round and design review sessions | the text |
+
+Demo, design and issue sessions that get the text get all of every file in their prompt. Very large files (about 490 KB together) can make such a session too big for agent-relay to accept.
+
+### Limits
+
+- At most 20 files on a prompt, each at most 64 KB (65,536 UTF-8 bytes).
+- A name is at most 80 characters. It starts with a letter or a number, uses letters, numbers, `.`, `-` and `_`, and has an extension, such as `stage.py`.
+- Names are unique in a prompt, ignoring case.
+- A file may not be empty or hold a NUL character.
+
+### What a file can't do
+
+- **Blanks are not filled.** ShipLean fills `{{name}}` placeholders in the main text only. The editor warns about one in a file. Keep it in the main text.
+- **Agent sections** work in `.md` files only, with the same rules as in the text. In any other file a tag is part of the file.
+- **Copy Markdown** on a prompt's page copies the main text only, not its files.
+
 ## Over MCP
 
-An agent working for a project can read the prompts and, for an admin, change them. The tools are `prompts`, `save_prompt` and `use_prompt_version`. The full arguments are in [mcp.md](mcp.md).
+An agent working for a project can read the prompts and, for an admin, change them. The tools are `prompts`, `save_prompt` and `use_prompt_version`, and `prompt_file` opens a file of a prompt the agent was given. The full arguments are in [mcp.md](mcp.md).
 
 - **Who.** Any project member can read with `prompts`. Only a project admin can call `save_prompt` or `use_prompt_version`. Anyone else is refused before anything is read or written.
-- **Read first.** `prompts` lists every prompt, or returns one prompt with its versions and the text of the version in use (or of the version asked for). It shows which version is in use.
-- **`based_on`.** A save names the version the agent read as in use: a number, or `built-in`. The agent sends the full new text and a change note, not a diff.
-- **Preview, then apply.** The first call writes nothing. It returns the next version number, a patch against the text in use, the size and any warnings, with a plan. The second call repeats the same arguments and adds the plan, and then it saves. The apply call must resend the same `prompt`, `text`, `note` and `based_on` as the preview. If any of them changed, the save is refused and the agent previews again. A change only in line endings (CRLF or LF) does not count as a change, because the save normalises line endings the same way.
-- **Same checks as the browser.** The note is optional (an empty note is stored as empty) and at most 200 characters. The text may not be empty or over 64 KB, and a broken agent section is an error. The checks run in that order, then `based_on`, then "Nothing changed".
-- **Warnings.** A missing placeholder, an unknown placeholder and a tag that is close to a known one (such as `<cludecode>`) are warnings. They say so, and the version still saves, as it does in the editor.
+- **Read first.** `prompts` lists every prompt, or returns one prompt with its versions, the text of the version in use (or of the version asked for) and the names and sizes of its files. Pass `file` to read one of them. It shows which version is in use.
+- **`based_on`.** A save names the version the agent read as in use: a number, or `built-in`. The agent sends a change note and only what changes: the full new text, the full text of each file to add or replace, and the names of files to remove. It never sends a diff. Every file it does not name is kept.
+- **Preview, then apply.** The first call writes nothing. It returns the next version number, a patch against the text in use and one for each changed file, the size and any warnings, with a plan. The second call repeats the same arguments and adds the plan, and then it saves. The apply call must resend the same `prompt`, `text`, `files`, `remove_files`, `note` and `based_on` as the preview. If any of them changed, the save is refused and the agent previews again. A change only in line endings (CRLF or LF) does not count as a change, because the save normalises line endings the same way.
+- **Same checks as the browser.** The note is optional (an empty note is stored as empty) and at most 200 characters. The text may not be empty or over 64 KB, a broken agent section is an error, and files have the [limits above](#limits).
+- **Warnings.** A missing placeholder, an unknown placeholder, a placeholder in a file and a tag that is close to a known one (such as `<cludecode>`) are warnings. They say so, and the version still saves, as it does in the editor.
 - **Stale refusal.** If the version in use is no longer the one in `based_on`, the save is refused with the version now in use. The agent reads the prompt again and saves again. The check runs at the preview and again under the lock when the save is applied, so a save that races another is refused too.
 - **Use a version.** `use_prompt_version` puts a saved version, or the built-in, in use. Nothing is deleted.
 - **History.** A save from an agent is a version like any other, with source MCP and the agent's name. History shows both.
@@ -99,13 +142,25 @@ The editor checks them. If a placeholder is missing, it warns and offers **Put b
 
 ## Built-in updates
 
-Every version records the hash of the built-in it started from (`prompt_built_in`, filled at startup by `PromptBuiltInSnapshotter`). When ShipLean ships a new built-in, the custom version stays in use and the prompt shows **Built-in updated**. The admin sees only what changed in the built-in, as a patch, and chooses:
+Every version records the hash of the built-in (its text and files) it started from (`prompt_built_in`, filled at startup by `PromptBuiltInSnapshotter`). When ShipLean ships a new built-in, the custom version stays in use and the prompt shows **Built-in updated**. The admin sees only what changed in the built-in, as a patch, and chooses:
 
 - **Apply** saves a new version with the change merged in (source `builtInUpdate`). It is offered only when the change applies cleanly.
 - **Apply and edit** opens the merged text in the editor. When the merge has conflicts, this is the only way to take the change.
 - **Keep mine** (the button reads "Keep mine as it is") declines the change. `POST …/update/keep` records the hash, so the flag clears until the next built-in change.
 
 The page says **Applies cleanly** when the merge needs no help. Otherwise the merged text carries conflict markers (`<<<<<<< yours`, `=======`, `>>>>>>> built-in`) to resolve in the editor.
+
+Files are merged one by one, matched by name ignoring case. A file only one side changed takes that change. The page shows each file the built-in changed, and marks it **Applies cleanly** or **Needs you**:
+
+| Needs you because | In the editor |
+|---|---|
+| You and the built-in both changed the file | resolve the conflict markers |
+| You removed it and the built-in changed it | it is put back: choose Keep or Remove |
+| The built-in removed it and you changed it | yours is kept: choose Keep or Remove |
+
+**Apply** is offered only when the text and every file apply cleanly and the merged result can be saved. When it can't (more than 20 files, say), the page says why.
+
+A version saved before the built-in had files has none. Applying the update adds them.
 
 ## Issue proposal
 
@@ -118,18 +173,29 @@ The Proposal instructions box under Integrations moved here. Existing text was m
 1. Server instructions.
 2. The prompt in use, untagged text.
 3. The agent's own sections. There is no such layer for `other`.
-4. Ways of working (SHIP-568). Planned, not built. Shown only for Work, Planning and breakdown, Task brief and Lead brief.
-5. Client notes (SHIP-246). Planned, not built.
+4. Files, when the prompt has any: the `## Files` list. For Issue proposal and Design guide, whose agents have no tools, the files' text.
+5. Ways of working (SHIP-568). Planned, not built. Shown only for Work, Planning and breakdown, Task brief and Lead brief.
+6. Client notes (SHIP-246). Planned, not built.
 
 ## Runs
 
-Each time ShipLean serves a prompt, it writes a `prompt_serving` row: project, prompt, version (null for the built-in), the built-in hash, agent, the client name and which signal gave it, the item key, the person and the time. Inspection shows, on a run's header, the prompts served to the run's items to the same agent as the run, from 5 minutes before the run started to its end (newest 20). It is not a link from one session to one serving, so two runs of the same item by the same agent at the same time share a list.
+Each time ShipLean serves a prompt, it writes a `prompt_serving` row: project, prompt, version (null for the built-in), the built-in hash, agent, the client name and which signal gave it, the item key, the person and the time. Each `prompt_file` call that names a project writes one too, with the file's name. Inspection shows, on a run's header, the prompts served to the run's items to the same agent as the run, from 5 minutes before the run started to its end (newest 20). It is not a link from one session to one serving, so two runs of the same item by the same agent at the same time share a list. Opened files are listed too, such as `sprint-demo-prompt.md custom v4 › stage.py`: one line a file, the newest 40. Files put inside a prompt are not opened, so they have no line.
 
 ## For developers
 
-- `IBuiltInPrompts` (`ShipLean.Contracts.Prompts`, class `BuiltInPrompts` in `src/ShipLean.WebApi/Features/Prompts`) is the only reader of the built-in files. A guard test (`BuiltInPromptReadsTests`) enforces it.
-- Everything that gives an agent a prompt goes through `IPromptResolver`. Four call sites: `GuideTools` (`planning_guide`), `BriefTools` (`get_brief`), `RoundJobWorker` (the intake round) and `DemoRunStarter` (the sprint demo).
+- `IBuiltInPrompts` (`ShipLean.Contracts.Prompts`, class `BuiltInPrompts` in `src/ShipLean.WebApi/Features/Prompts`) is the only reader of the built-in prompts and their files (`Files(key)`). A guard test (`BuiltInPromptReadsTests`) enforces it.
+- Everything that gives an agent a prompt goes through `IPromptResolver`. Five places serve one, and each serves the files too: it calls `ResolvedPrompt.WithFiles` after it has filled the blanks, so nothing in a file is filled in. `PromptRequest.InlineFiles` picks the text over the list.
+
+  | Place | Serves | Files |
+  |---|---|---|
+  | `GuideTools` | `planning_guide` | list |
+  | `BriefTools` | `get_brief` | list |
+  | `RoundJobWorker` | the intake round | text |
+  | `DesignBatchCommands` | a design review session | text |
+  | `DemoRunStarter` | the sprint demo | list for `create_sprint_demo`; text for a session ShipLean starts while the setting is off |
+
+- `PromptFilesBlock` writes the `## Files` section. `prompt_file` is `PromptFileTools`, which reads through `IPromptFileReads`.
 - `IConnectedAgent` (`RequestConnectedAgent`) is the one place that names the agent. Resolution off a request takes the person from `PromptRequest.UserId`.
 - Routes (`ProjectPromptsController`, `api/projects/{id}/prompts`): `GET` (page), `GET {prompt}/history`, `GET {prompt}/assembled?agent=`, `POST {prompt}/versions`, `POST {prompt}/use-built-in`, `POST {prompt}/versions/{number}/use`, `POST {prompt}/update/keep`. Reading routes need a member, writing routes an admin. The page's usage posts are `POST api/projects/{id}/usage/prompts-opened`, `…/prompts-search-picked` and `…/prompt-customize-opened` in `ProjectUsageController`.
-- Tables (`db/migrations/202611211200_prompts_versions.sql`): `prompt_built_in`, `prompt_version`, `project_prompt`, `prompt_serving`.
-- Analytics: `prompts.opened`, `prompt.customize_opened`, `prompt.saved`, `prompt.update_applied`, `prompt.update_kept`, `prompt.built_in_used`, `prompt.version_restored`. How to read them each week is in [analytics.md](analytics.md#prompts-weekly).
+- Tables (`db/migrations/202611211200_prompts_versions.sql`): `prompt_built_in`, `prompt_version`, `project_prompt`, `prompt_serving`. `202612310900_prompts_files.sql` adds `files` to the first two and `file` to `prompt_serving`.
+- Analytics: `prompts.opened`, `prompt.file_opened`, `prompt.customize_opened`, `prompt.saved`, `prompt.update_applied`, `prompt.update_kept`, `prompt.built_in_used`, `prompt.version_restored`. How to read them each week is in [analytics.md](analytics.md#prompts-weekly).

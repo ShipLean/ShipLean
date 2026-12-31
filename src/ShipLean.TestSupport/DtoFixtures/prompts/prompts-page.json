@@ -26,11 +26,17 @@
             "atLabel": "15 Nov",
             "note": "Moved from Integrations › Proposal instructions",
             "baseLabel": "10 Nov",
-            "baseText": "# issueProposal\n\nShort built-in text for issueProposal.\nSecond line.\n"
+            "baseText": "# issueProposal\n\nShort built-in text for issueProposal.\nSecond line.\n",
+            "files": [],
+            "baseFiles": []
           },
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         }
       ]
     },
@@ -55,7 +61,11 @@
           "custom": null,
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         }
       ]
     },
@@ -85,7 +95,9 @@
             "atLabel": "12 Nov",
             "note": "Add our own line",
             "baseLabel": "10 Nov",
-            "baseText": "# guide\n\nShort built-in text for guide.\nSecond line.\n"
+            "baseText": "# guide\n\nShort built-in text for guide.\nSecond line.\n",
+            "files": [],
+            "baseFiles": []
           },
           "yourChangesPatch": "@@ -3,7 +3,7 @@ line 2\n line 3\n line 4\n line 5\n-line 6\n+line six, reworded\n line 7\n line 8\n line 9\n",
           "update": {
@@ -93,9 +105,17 @@
             "baseLabel": "10 Nov",
             "patch": "@@ -1,6 +1,6 @@\n line 1\n line 2\n-line 3\n+line three, reworded\n line 4\n line 5\n line 6\n@@ -24,7 +24,7 @@ line 23\n line 24\n line 25\n line 26\n-line 27\n+line twenty-seven, reworded\n line 28\n line 29\n line 30\n",
             "appliesCleanly": true,
-            "mergedText": "# guide\n\nShort built-in text for guide, now updated.\nOur own line.\n"
+            "mergedText": "# guide\n\nShort built-in text for guide, now updated.\nOur own line.\n",
+            "fileChanges": [],
+            "mergedFiles": [],
+            "textAppliesCleanly": true,
+            "mergedProblem": null
           },
-          "sectionErrors": 1
+          "sectionErrors": 1,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         },
         {
           "key": "planReviewer",
@@ -113,7 +133,11 @@
           "custom": null,
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         }
       ]
     },
@@ -146,7 +170,11 @@
           "custom": null,
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         },
         {
           "key": "brief",
@@ -176,11 +204,17 @@
             "atLabel": "18 Nov",
             "note": "Reword the second line",
             "baseLabel": "10 Nov",
-            "baseText": "# brief\n\nShort built-in text for brief.\nSecond line.\n"
+            "baseText": "# brief\n\nShort built-in text for brief.\nSecond line.\n",
+            "files": [],
+            "baseFiles": []
           },
           "yourChangesPatch": "@@ -3,7 +3,7 @@ line 2\n line 3\n line 4\n line 5\n-line 6\n+line six, reworded\n line 7\n line 8\n line 9\n",
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         },
         {
           "key": "report",
@@ -198,7 +232,11 @@
           "custom": null,
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         }
       ]
     },
@@ -223,7 +261,11 @@
           "custom": null,
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         },
         {
           "key": "fix",
@@ -241,7 +283,11 @@
           "custom": null,
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         }
       ]
     },
@@ -266,7 +312,11 @@
           "custom": null,
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         },
         {
           "key": "retroAnalysis",
@@ -284,7 +334,11 @@
           "custom": null,
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         }
       ]
     },
@@ -312,9 +366,9 @@
             "{{logo_block}}",
             "{{tokens_css}}",
             "{{assets_block}}",
-            "{{ffmpeg}}",
             "{{max_video_mb}}",
             "{{music_block}}",
+            "{{ffmpeg}}",
             "{{curl_command}}",
             "{{upload_expires}}",
             "{{return_block}}",
@@ -335,7 +389,11 @@
           "custom": null,
           "yourChangesPatch": null,
           "update": null,
-          "sectionErrors": 0
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
         }
       ]
     }
@@ -377,6 +435,9 @@
   "rules": {
     "maxNoteLength": 200,
     "noteRequired": false,
-    "maxTextBytes": 65536
+    "maxTextBytes": 65536,
+    "maxFiles": 20,
+    "maxFileBytes": 65536,
+    "maxFileNameLength": 80
   }
 }

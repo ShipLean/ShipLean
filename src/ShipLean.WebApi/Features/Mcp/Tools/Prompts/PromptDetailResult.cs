@@ -3,7 +3,12 @@ using ShipLean.Contracts.Mcp;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Prompts;
 
-// prompts with `prompt`: one prompt, the text of one version (TextOf: "v3" or "built-in") and its versions, newest first.
+// A file by its name and UTF-8 size.
+internal sealed record PromptFileLine([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("bytes")] int Bytes);
+
+// prompts with `prompt`: one prompt, the text of one version (TextOf: "v3" or "built-in"), the names of its files and the prompt's
+// versions, newest first. With `file`, OpenedFile names it, Text is that file's text and TextOf says so
+// ("notes.md of v1").
 internal sealed record PromptDetailResult(
     string? Project,
     string OpenUrl,
@@ -20,4 +25,6 @@ internal sealed record PromptDetailResult(
     [property: JsonPropertyName("text_of")] string TextOf,
     [property: JsonPropertyName("text")] string Text,
     [property: JsonPropertyName("versions")] IReadOnlyList<PromptVersionLine> Versions,
-    [property: JsonPropertyName("can_edit")] bool CanEdit) : McpResult(Project, OpenUrl);
+    [property: JsonPropertyName("can_edit")] bool CanEdit,
+    [property: JsonPropertyName("files")] IReadOnlyList<PromptFileLine> Files,
+    [property: JsonPropertyName("opened_file")] string? OpenedFile) : McpResult(Project, OpenUrl);

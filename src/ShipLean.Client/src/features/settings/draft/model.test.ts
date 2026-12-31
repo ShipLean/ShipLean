@@ -35,6 +35,7 @@ const saved: ProjectSettingsDto = {
     holidayCountry: null,
     agentConnections: [],
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
+    uiSourceFolders: [],
     meetingsEnabled: false,
     sprintsEnabled: true,
     designEnabled: false,
@@ -147,6 +148,30 @@ describe('settings draft model', () => {
     });
     expect(changesBetween(toDraft(saved), draft, saved.states).map((c) => c.label)).toEqual([
       'Bug severity weights',
+    ]);
+  });
+
+  it('toDraft_WhenTheServerSendsNoUiSourceFolders_ShouldHoldNone', () => {
+    const general = { ...saved.general, uiSourceFolders: undefined as unknown as string[] };
+
+    expect(toDraft({ ...saved, general }).uiSourceFolders).toBe('');
+  });
+
+  it('toDraft_WhenUiSourceFoldersSaved_ShouldShowOnePerLineAndSendThemBack', () => {
+    const settings = {
+      ...saved,
+      general: { ...saved.general, uiSourceFolders: ['web/src', 'mobile/src'] },
+    };
+    const base = toDraft(settings);
+    expect(base.uiSourceFolders).toBe('web/src\nmobile/src');
+
+    const draft = { ...base, uiSourceFolders: ' \n' };
+    const result = parse(draft, settings.states);
+    if ('errors' in result) throw new Error('draft should parse');
+
+    expect(toPut(draft, result.parsed, 'points').general.uiSourceFolders).toEqual([]);
+    expect(changesBetween(base, draft, settings.states).map((c) => c.label)).toEqual([
+      'UI source folders',
     ]);
   });
 

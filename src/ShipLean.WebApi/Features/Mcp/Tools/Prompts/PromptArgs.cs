@@ -17,7 +17,8 @@ internal static class PromptArgs
             ? key
             : throw ApiException.Validation($"There is no prompt \"{prompt}\". Use one of: {ValidKeys}.", "prompt");
 
-    // A version number (1 or more), or null for built-in. Accepts a JSON number, the string built-in, or a string holding a number.
+    // A version number (1 or more), or null for built-in. Accepts a JSON number, the string built-in, or a string holding a number, with or without the
+    // v the tools write it with (v3).
     public static int? Version(JsonElement? value, string field)
     {
         var invalid = ApiException.Validation($"{field} must be a version number such as 3, or {BuiltIn}.", field);
@@ -32,7 +33,8 @@ internal static class PromptArgs
                     return null;
                 }
 
-                return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) && parsed > 0 ? parsed : throw invalid;
+                var digits = text is ['v' or 'V', .. var rest] ? rest : text;
+                return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) && parsed > 0 ? parsed : throw invalid;
             default:
                 throw invalid;
         }

@@ -13,8 +13,8 @@ using ShipLean.Contracts.WorkItems.Estimates;
 
 namespace ShipLean.Application.Features.Demos.Data;
 
-// K7: what a sprint demo needs to know, per Feature, so the agent needn't call get_work_item. The SQL is SprintDemoDataSql's and reads no
-// failure log, root cause, comment body or author. Anything cut to a limit sets Truncated.
+// K7: what a sprint demo needs to know, per Feature, so the agent needn't call get_work_item. The SQL is SprintDemoDataSql's and
+// SprintDemoEarlierResults's, and reads no failure log, root cause, comment body or author. Anything cut to a limit sets Truncated.
 public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFeatureReads backlog, IFeatureTimelineReads timelines, IFeatureDelays featureDelays, ITokenEstimates estimates) : ISprintDemoData
 {
     internal const int MaxWhyLength = 4096;
@@ -52,6 +52,8 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
         var points = (await connection.QueryAsync<PointRow>(new CommandDefinition(
             SprintDemoDataSql.RetroPoints, new { sprintId, textLength = MaxPointTextLength }, cancellationToken: cancellationToken))).ToList();
         var actions = await connection.QueryAsync<ActionRow>(new CommandDefinition(SprintDemoDataSql.Actions, new { sprintId }, cancellationToken: cancellationToken));
+        var (earlierResults, earlierResultsCut) = await SprintDemoEarlierResults.ReadAsync(connection, sprintId, cancellationToken);
+        truncation.Mark(earlierResultsCut);
 
         // Released first: the estimates, the timelines and the delays each take a connection of their own. Dapper opens this one again
         // for the few reads after them.
@@ -92,7 +94,7 @@ public sealed class SprintDemoDataReader(NpgsqlDataSource dataSource, ISprintFea
             Retro(points.Where(point => point.FeatureId is null || !shown.Contains(point.FeatureId.Value)).ToList(), truncation, int.MaxValue),
             [.. actions.Select(action => new SprintDemoActionLine(action.Key, action.Title, action.State))],
             truncation.Happened)
-        { DelaySummary = summary });
+        { DelaySummary = summary, EarlierResults = earlierResults });
     }
 
     // Each Feature's big delays, with the cause the sprint's analysis gave the same Feature and kind.

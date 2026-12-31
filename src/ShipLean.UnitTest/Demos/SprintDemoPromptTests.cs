@@ -4,7 +4,9 @@ using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Features.Demos.Prompt;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Demos.Assets;
+using ShipLean.Contracts.Prompts;
 using ShipLean.TestSupport;
+using ShipLean.WebApi.Features.Prompts;
 
 namespace ShipLean.UnitTest.Demos;
 
@@ -27,7 +29,11 @@ public class SprintDemoPromptTests
         [("intro_block", "intro"), ("tools_block", "tools"), ("models_block", "models"), ("level_block", "level"), ("ffmpeg", "ffmpeg"), ("return_block", "return")];
 
     private static string ChannelSource(string channel)
-        => ChannelParts.Aggregate(Template, (text, part) => text.Replace("{{" + part.Placeholder + "}}", Block($"sprint-demo-{part.Part}-{channel}.md"), StringComparison.Ordinal));
+        => ChannelParts.Aggregate(Template, (text, part) => text.Replace("{{" + part.Placeholder + "}}", Block($"sprint-demo-{part.Part}-{channel}.md"), StringComparison.Ordinal))
+           + FileTexts;
+
+    // The prompt's files, as a session that gets their text inside the prompt reads them: after the main text, with nothing filled in.
+    private static string FileTexts => string.Concat(new BuiltInPrompts().Files(PromptKey.SprintDemo).Select(file => "\n\n" + file.Text));
 
     // A rule that lives in the shared template reaches both channels; each such pin runs once per channel on that channel's source.
     private static string Block(string file) => File.ReadAllText(Path.Combine(Path.GetDirectoryName(TemplatePath)!, file)).TrimEnd('\n');
@@ -84,7 +90,7 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldEndEachFeatureWithItsMeasureAndNotRepeatThemAtTheClose(string channel)
     {
-        ChannelSource(channel).ShouldContain("There is no closing round of measures: each Feature's measure ends its own chapter.");
+        ChannelSource(channel).ShouldContain("There is no closing round of this sprint's measures: each Feature's measure ends its own chapter.");
         ChannelSource(channel).ShouldNotContain("**What we'll measure**");
     }
 
@@ -259,8 +265,8 @@ public class SprintDemoPromptTests
     public void Prompt_ShouldTakeMeasureResultsOnlyFromTheAnalytics(string channel)
     {
         ChannelSource(channel).ShouldContain("**Measure results only from the analytics.**");
-        ChannelSource(channel).ShouldContain("always over time (per day or week since the work shipped) and against something to compare with");
-        ChannelSource(channel).ShouldContain("say \"no results yet\" in one sentence and never guess.");
+        ChannelSource(channel).ShouldContain("always over time (per day or week from `numbersFrom` to `numbersTo`, or to today when that is earlier) and against something to compare with, never a bare count.");
+        ChannelSource(channel).ShouldContain("If they hold no matching events, neither since `numbersFrom` nor in the comparison, say \"no results yet\" in one sentence and never guess.");
     }
 
     // SHIP-2990: the analytics are checked first, with retries, and "could not read them" is never told as "no results yet".
@@ -272,11 +278,11 @@ public class SprintDemoPromptTests
 
         var rule = Section(source, "## 3. Be honest", "## 4. ");
         rule.ShouldContain("- **`unreachable`:** every try failed. The intro says once, \"We could not read the analytics for this demo.\" "
-                           + "Each Feature's measure slide shows the stated measure and the words \"not read\". Never say \"no results yet\".");
-        rule.ShouldContain("The intro says once, \"This project has no analytics set up for demos.\" Each measure slide shows the stated measure only, with no result line.");
+                           + "The chapter on how earlier Features are doing shows each Feature's measure and the words \"not read\". Never say \"no results yet\".");
+        rule.ShouldContain("The intro says once, \"This project has no analytics set up for demos.\" Leave out the chapter on how earlier Features are doing, and promise no Feature its results.");
         rule.ShouldContain("this rule wins over any other wording in the environment steps");
         source.ShouldNotContain("If there is no way to read them, or the events aren't there yet");
-        Section(source, "## 12. ", "## 13. ").ShouldContain("When it is `unreachable`, the intro says so once, every measure slide says \"not read\", and \"no results yet\" appears nowhere.");
+        Section(source, "## 12. ", "## 13. ").ShouldContain("When it is `unreachable`, the intro says so once, the chapter on how earlier Features are doing, when there is one, says \"not read\" beside each measure, and \"no results yet\" appears nowhere.");
     }
 
     [TestCase("handover")]
@@ -328,7 +334,7 @@ public class SprintDemoPromptTests
     public void Prompt_WhenALaterReadForOneMeasureFails_ShouldSayNotReadAndKeepTheOutcome(string channel)
     {
         Section(ChannelSource(channel), "## 3. Be honest", "## 4. ").ShouldContain(
-            "If the first read worked and a later read for one measure fails, that measure's slide shows the stated measure and \"not read\", "
+            "If the first read worked and a later read for one measure fails, that Feature's line on the shared slide shows the stated measure and \"not read\", "
             + "the outcome stays `read`, and your closing comment names the measure.");
         Block($"sprint-demo-return-{channel}.md").ShouldContain("If the outcome is `read` but a later read for one measure failed, name that measure and say it was not read.");
     }
@@ -346,7 +352,92 @@ public class SprintDemoPromptTests
     public void Prompt_WhenAnalyticsAreNotSetUp_ShouldCheckTheIntroAndTheMeasureSlides(string channel)
     {
         Section(ChannelSource(channel), "## 12. ", "## 13. ").ShouldContain(
-            "When it is `notSetUp`, the intro says so once and no measure slide has a result line.");
+            "When it is `notSetUp`, the intro says so once, that chapter is left out and no Feature is promised results.");
+    }
+
+    // SHIP-3099: a Feature's own chapter promises its results; they come in one chapter, two sprints after it was finished.
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAFeatureEnds_ShouldSayWhenItsResultsCome(string channel)
+    {
+        var make = Section(ChannelSource(channel), "## 1. What to make", "## 2. ");
+
+        make.ShouldContain("its measure. After the measure, say in one sentence that its results come in the demo two sprints after the Feature is finished.");
+        make.ShouldContain("Leave that sentence out when `measure` is null, the analytics outcome is `notSetUp`, or the Feature is also in `earlierResults`.");
+        make.ShouldContain("A Feature's chapter shows no results and never says \"no results yet\" or \"not read\".");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenThereAreEarlierResults_ShouldGiveThemOneChapterBeforeAlsoThisSprint(string channel)
+    {
+        var source = ChannelSource(channel);
+
+        var chapter = Section(source, "### How earlier Features are doing", "## 2. ");
+        chapter.ShouldContain("Give them one chapter, titled \"How earlier Features are doing\", after Other work and before Also this sprint. Ann reads it.");
+        chapter.ShouldContain("**One slide for each Feature with numbers,** about 20 seconds");
+        chapter.ShouldContain("A Feature listed only here gets no chapter of its own");
+        chapter.ShouldContain("One that is also in `features` keeps its chapter for this sprint's work, and its results still go only here.");
+        source.ShouldContain("The chapter on how earlier Features are doing has no `featureKey` either.");
+        Section(source, "## 2. Presenters", "## 3. ").ShouldContain("each Feature's why and its measure, how earlier Features are doing |");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAFeatureIsAnAlternative_ShouldCompareSideBySideAndOverTime(string channel)
+    {
+        var rule = Section(ChannelSource(channel), "## 3. Be honest", "## 4. ");
+
+        rule.ShouldContain("Use the comparison the measure names.");
+        rule.ShouldContain("When the Feature is an alternative to something that already exists, show the two side by side over the same days, as well as over time.");
+        rule.ShouldContain("compare with the same number of days before `finishedOn`.");
+        rule.ShouldContain("If the events of such a Feature clearly began long before `finishedOn`, it was in use before it was closed and has no true before: say so and show the events over time only.");
+        rule.ShouldContain("These dates and comparisons win over any others in the environment steps.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAFeatureHasNoNumbers_ShouldPutItOnTheSharedSlide(string channel)
+    {
+        var chapter = Section(ChannelSource(channel), "### How earlier Features are doing", "## 2. ");
+
+        chapter.ShouldContain("**One shared slide for the rest,** at the end of the chapter: the Features with a failed read, no measure, or no matching events since `numbersFrom` and none in the comparison.");
+        chapter.ShouldContain("No events since `numbersFrom` but some in the comparison is a result: give it its own slide.");
+        chapter.ShouldContain("Shorten each measure to a few words. This slide may have more than 6 lines, up to 12; past 12, carry on with a second slide like it. It needs no screenshot.");
+        chapter.ShouldContain("Each gets one line: its short name, its measure, and \"no results yet\" or \"not read\".");
+        chapter.ShouldContain("A Feature with no measure has \"No measure is recorded\" on its line instead.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenThereAreNoEarlierResults_ShouldLeaveTheChapterOutAndSaySo(string channel)
+    {
+        var chapter = Section(ChannelSource(channel), "### How earlier Features are doing", "## 2. ");
+
+        chapter.ShouldContain("**When `earlierResults` is null,** leave the chapter out and say in one sentence of the intro that there are no earlier results to show.");
+        chapter.ShouldContain("The analytics check in step 5 still runs, and `chapters.json` still gets `analytics`.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAnalyticsAreNotSetUp_ShouldLeaveTheResultsChapterOut(string channel)
+    {
+        var source = ChannelSource(channel);
+
+        Section(source, "## 1. What to make", "## 2. ").ShouldContain("Leave the chapter out when the analytics outcome is `notSetUp` (step 3).");
+        Section(source, "## 3. Be honest", "## 4. ").ShouldContain("Leave out the chapter on how earlier Features are doing, and promise no Feature its results.");
+    }
+
+    [TestCase("data", "earlierResults")]
+    [TestCase("results", "sprint", "numbersFrom", "numbersTo")]
+    [TestCase("feature", "title", "goal", "measure", "finishedOn")]
+    public void Prompt_WhenItNamesAnEarlierResultsField_ShouldMatchTheData(string level, params string[] fields)
+    {
+        var data = JsonSerializer.SerializeToElement(Data("Run the app with make dev.") with { EarlierResults = Earlier() }, JsonSerializerOptions.Web);
+        var results = data.GetProperty("earlierResults");
+        var holder = level switch { "data" => data, "results" => results, _ => results.GetProperty("features")[0] };
+
+        fields.Where(f => !holder.TryGetProperty(f, out _) || !Template.Contains($"`{f}`", StringComparison.Ordinal)).ShouldBeEmpty();
     }
 
     // The text from one marker up to the next one after it.
@@ -363,7 +454,7 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldNotInventAMissingWhy(string channel)
     {
-        ChannelSource(channel).ShouldContain("This feature has no recorded why");
+        ChannelSource(channel).ShouldContain("A Feature in `features` with no `why` gets the sentence \"This feature has no recorded why\"");
     }
 
     [TestCase("handover")]
@@ -963,10 +1054,23 @@ public class SprintDemoPromptTests
         ("other work", d => d with { OtherWork = [Story("KEY-3", Hostile, 0, 0)] }, d => d.OtherWork[0].Summary),
         ("sprint retro point", d => d with { SprintRetro = new SprintDemoRetroData([], [], [new SprintDemoRetroPoint(Hostile, Hostile)], []) }, d => d.SprintRetro.Improve[0].Text),
         ("action item", d => d with { ActionItems = [new SprintDemoActionLine("KEY-9", Hostile, "Open")] }, d => d.ActionItems[0].Title),
+        ("earlier sprint name", d => d with { EarlierResults = Earlier() with { Sprint = Hostile } }, d => d.EarlierResults!.Sprint),
+        ("earlier feature key", d => PutEarlier(d, f => f with { Key = Hostile }), d => d.EarlierResults!.Features[0].Key),
+        ("earlier feature title", d => PutEarlier(d, f => f with { Title = Hostile }), d => d.EarlierResults!.Features[0].Title),
+        ("earlier feature url", d => PutEarlier(d, f => f with { Url = Hostile }), d => d.EarlierResults!.Features[0].Url),
+        ("earlier feature goal", d => PutEarlier(d, f => f with { Goal = Hostile }), d => d.EarlierResults!.Features[0].Goal),
+        ("earlier feature measure", d => PutEarlier(d, f => f with { Measure = Hostile }), d => d.EarlierResults!.Features[0].Measure),
     ];
 
     private static SprintDemoData PutFeature(SprintDemoData data, Func<SprintDemoFeatureData, SprintDemoFeatureData> change)
         => data with { Features = [change(data.Features[0])] };
+
+    private static SprintDemoResults Earlier()
+        => new("Sprint 22", new DateOnly(2026, 10, 6), new DateOnly(2026, 11, 2),
+            [new SprintDemoResultsFeature("KEY-7", "Saved carts", "/p/KEY/items/KEY-7", "Keep a cart", "Carts kept", new DateOnly(2026, 10, 1))]);
+
+    private static SprintDemoData PutEarlier(SprintDemoData data, Func<SprintDemoResultsFeature, SprintDemoResultsFeature> change)
+        => data with { EarlierResults = Earlier() with { Features = [change(Earlier().Features[0])] } };
 
     private static IEnumerable<TestCaseData> DataFieldCases() => DataFields.Select(f => new TestCaseData(f.Name).SetName($"Render_WhenDataHoldsBraces_{f.Name.Replace(' ', '_')}_ShouldNotExpandOrKeepThem"));
 
@@ -1245,8 +1349,9 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldPutOtherWorkInItsOwnChapterBeforeAlsoThisSprint(string channel)
     {
-        ChannelSource(channel).ShouldContain("then an **Other work** chapter when `otherWork` has items, then a short **Also this sprint** section");
-        ChannelSource(channel).ShouldContain("**Other work:** for `otherWork`, after the Features and before Also this sprint.");
+        ChannelSource(channel).ShouldContain("then an **Other work** chapter when `otherWork` has items, then one chapter on how earlier Features are doing when `earlierResults` isn't null "
+                                             + "and the analytics outcome isn't `notSetUp` (below), then a short **Also this sprint** section to close.");
+        ChannelSource(channel).ShouldContain("**Other work:** for `otherWork`, after the Features and before the chapter on how earlier Features are doing and Also this sprint.");
     }
 
     [TestCase("handover")]
@@ -1319,7 +1424,7 @@ public class SprintDemoPromptTests
     }
 
     // C4: the session channel (a ShipLean-started agent-relay session) carries every rule the handover channel does, in the same words.
-    private static string Session(SprintDemoData? data = null, DemoBrand? brand = null) => Render(data, brand, DemoPromptChannel.Session);
+    private static string Session(SprintDemoData? data = null, DemoBrand? brand = null) => Render(data, brand, DemoPromptChannel.Session) + FileTexts;
 
     [TestCase("Upload once, with this command")]
     [TestCase("and works once. On a 400 answer, fix the part it names and retry the same link.")]
@@ -1476,6 +1581,7 @@ public class SprintDemoPromptTests
         text.ShouldContain("A note may name a presenter by name or by Pocket TTS voice: Ann or `anna`, Keith or `stuart_bell`, Becky or `cosette`, as in the table in step 2.");
         text.ShouldContain("Replace PRESENTER with that presenter's Pocket TTS voice from the table in step 2 (`anna`, `stuart_bell` or `cosette`), never the presenter's name, and VOICE_FILE with the file name in that voice's own command above.");
         text.ShouldContain("| Keith | `stuart_bell` |");
+        text.ShouldContain("After the `voices = …` line of the narration script, add one `try` block for each voice you use:");
         text.ShouldContain("- **Narrator voice** (voice). For stuart_bell.\n```bash\ncurl --fail -sS -o asset-1.safetensors '" + AssetsBase + "/api/downloads/demo-asset?token=" + TokenOf(1) + "'\n```");
         text.ShouldContain("voices[\"PRESENTER\"] = m.get_state_for_audio_prompt(\"VOICE_FILE\")");
         text.ShouldContain("If a file does not download or does not load, keep the built-in voice and say so in your closing comment.");
@@ -1597,6 +1703,7 @@ public class SprintDemoPromptTests
     {
         var text = RenderWith(Linked(Music), channel);
 
+        text.ShouldContain("Join the segments into `voice.mp4` instead of `demo.mp4`, with the join command of step 11.");
         var ffmpeg = Block($"sprint-demo-ffmpeg-{channel.ToString().ToLowerInvariant()}.md");
         text.ShouldContain($"```bash\n{ffmpeg} -hide_banner -v error -y -i voice.mp4 -stream_loop -1 -i TRACK \\\n  -filter_complex \"[1:a]loudnorm=I=-36:TP=-6,");
         text.ShouldContain($"movflags +faststart demo.mp4\n{ffmpeg} -hide_banner -nostats -i voice.mp4 -map 0:a -af ebur128 -f null -\n{ffmpeg} -hide_banner -nostats -i demo.mp4 -map 0:a -af ebur128 -f null -\n```");

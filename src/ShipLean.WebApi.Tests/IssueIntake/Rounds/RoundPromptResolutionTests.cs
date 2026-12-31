@@ -47,7 +47,7 @@ public class RoundPromptResolutionTests : ApiFixture
         var (arranged, itemKey, _) = await RunRoundAsync();
 
         var call = _calls.All.ShouldHaveSingleItem();
-        call.Request.ShouldBe(new PromptRequest(arranged.Project.Id, PromptKey.IssueProposal, PromptAgents.Other, itemKey, SeedIds.Users.Joel));
+        call.Request.ShouldBe(new PromptRequest(arranged.Project.Id, PromptKey.IssueProposal, PromptAgents.Other, itemKey, SeedIds.Users.Joel, InlineFiles: true));
         call.Agent.ShouldBe(PromptAgents.Other);
     }
 

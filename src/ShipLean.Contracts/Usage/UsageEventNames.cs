@@ -169,6 +169,7 @@ public static class UsageEventNames
     public const string PromptsMcpRead = "prompts.mcp_read";
     public const string PromptMcpSaveCalled = "prompt.mcp_save_called";
     public const string PromptMcpVersionUsed = "prompt.mcp_version_used";
+    public const string PromptFileOpened = "prompt.file_opened";
 
     // Project settings over MCP: the tools project_settings, update_project_settings and check_youtube_channel. An applied change also self-emits
     // the event the settings page counts (project.settings_changed, project_youtube.changed and the like) with surface mcp.
@@ -274,6 +275,12 @@ public static class UsageEventNames
     public const string RitualRunAnswered = "ritual.run_answered";
     public const string RitualRunStopped = "ritual.run_stopped";
     public const string RitualsSettingChanged = "rituals.setting_changed";
+
+    // The UI source folders in a project's General settings were changed (property count: how many folders it now has).
+    public const string UiSourceFoldersSettingChanged = "project.ui_source_folders_changed";
+
+    // update_progress closed a Story and looked for tasks without an approved review (property count: how many there were, 0 included).
+    public const string StoryReviewChecked = "story.review_checked";
 
     // The unit a project estimates in was changed in its settings (property to: points or tokens).
     public const string SprintsSettingChanged = "sprints.setting_changed";

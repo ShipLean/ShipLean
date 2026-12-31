@@ -1,5 +1,6 @@
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Prompts.Writes;
 using ShipLean.Contracts.Prompts;
 
 namespace ShipLean.WebApi.Features.Prompts;
@@ -18,11 +19,12 @@ public sealed class PromptBuiltInSnapshotter(NpgsqlDataSource dataSource, IBuilt
         {
             stored += await connection.ExecuteAsync(new CommandDefinition(
                 """
-                INSERT INTO prompt_built_in (prompt, hash, text, first_seen_at)
-                VALUES (@prompt, @hash, @text, @now)
+                INSERT INTO prompt_built_in (prompt, hash, text, files, first_seen_at)
+                VALUES (@prompt, @hash, @text, @files::jsonb, @now)
                 ON CONFLICT DO NOTHING
                 """,
-                new { prompt = PromptKeys.ToWire(key), hash = builtIns.Hash(key), text = builtIns.Text(key).Replace("\r\n", "\n", StringComparison.Ordinal), now },
+                new { prompt = PromptKeys.ToWire(key), hash = builtIns.Hash(key), text = builtIns.Text(key).Replace("\r\n", "\n", StringComparison.Ordinal),
+                    files = PromptFileRules.ToJson(PromptFileRules.Normalised(builtIns.Files(key))), now },
                 cancellationToken: cancellationToken));
         }
         logger.LogInformation("Prompt built-ins snapshot: {Stored} new of {Total}", stored, Enum.GetValues<PromptKey>().Length);

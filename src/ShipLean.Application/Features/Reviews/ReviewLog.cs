@@ -56,4 +56,18 @@ public sealed class ReviewLog(NpgsqlDataSource dataSource, ICurrentUser currentU
         await transaction.CommitAsync(cancellationToken);
         return new LoggedReview(id, input.Verdict, at, round);
     }
+
+    public async Task<IReadOnlyList<Guid>> NotApprovedAsync(IReadOnlyList<Guid> taskIds, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var approved = (await connection.QueryAsync<Guid>(new CommandDefinition(
+            """
+            SELECT work_item_id
+            FROM (SELECT DISTINCT ON (work_item_id) work_item_id, verdict FROM review_event
+                  WHERE work_item_id = ANY(@taskIds) ORDER BY work_item_id, at DESC, id DESC) newest
+            WHERE verdict = 'approved'
+            """,
+            new { taskIds = taskIds.ToArray() }, cancellationToken: cancellationToken))).ToHashSet();
+        return [.. taskIds.Where(id => !approved.Contains(id))];
+    }
 }

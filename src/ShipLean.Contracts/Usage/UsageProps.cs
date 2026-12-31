@@ -78,6 +78,9 @@ public static class UsageProps
     // Which built-in prompt (its camelCase key) a prompts.* event is about.
     public const string Prompt = "prompt";
 
+    // Whether the version saved on the web has files, on prompt.saved: true or false.
+    public const string HasFiles = "has_files";
+
     // The mode of the agent session that finished (implement, propose, demo, design or ritual), on agent_session.finished, so a
     // ritual's runs compare with sessions on work items.
     public const string AgentMode = "agent_mode";
