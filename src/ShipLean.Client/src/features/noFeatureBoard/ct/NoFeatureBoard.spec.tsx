@@ -8,7 +8,16 @@ import { PROJECT } from '../../taskboard/ct/fixtures';
 import { taskboardTestIds as ids } from '../../taskboard/testIds';
 import { pagesTestIds } from '../../pages/testIds';
 import { noFeatureBoardTestIds as boardIds } from '../testIds';
-import { ACTIVE_ID, BOARD, BUG_ID, CLOSED_ID, NEW_ID, longBoard } from './fixtures';
+import {
+  ACTIVE_ID,
+  BOARD,
+  BUG_ID,
+  CLOSED_ID,
+  NEW_ID,
+  closedLoose,
+  longBoard,
+  withTaskUnder,
+} from './fixtures';
 import { stubNoFeatureBoard } from './stubNoFeatureBoard';
 
 const route = { hooksConfig: { route: '/p/SHIP/task-boards/none' } };
@@ -218,10 +227,147 @@ test('NoFeatureBoard_WhenHundredsOfClosedRows_ShouldStartThemClosedAndStillMoveA
   await stubSprintsOff(page);
   await mount(slot, route);
 
+  await page.getByTestId(boardIds.closedFold).click();
   await expect(page.getByTestId(ids.row)).toHaveCount(302);
   await expect(page.locator(`[data-testid="${ids.row}"][data-collapsed="true"]`)).toHaveCount(300);
   // The loose row is last and very tall here: the drop is on the card at the top of its Active cell.
   await drag(page, card(page, 'SHIP-182'), card(page, 'SHIP-183'));
   await expect.poll(() => server.noFeatureMoves.length).toBe(1);
   expect(server.noFeatureMoves[0]).toMatchObject({ stateId: ACTIVE_ID, row: null });
+});
+
+const looseClosed = (page: Page) => cell(page, 'unparented', CLOSED_ID);
+
+test('NoFeatureBoard_WhenStoriesAreClosed_ShouldFoldThemBehindOneLine', async ({ mount, page }) => {
+  // The first closed bug has a task in Active: the column count has it while its row is folded away.
+  await stubNoFeatureBoard(page, withTaskUnder(longBoard(300), 1));
+  await stubSprintsOff(page);
+  await mount(slot, route);
+
+  const line = page.getByTestId(boardIds.closedFold);
+  await expect(line).toHaveText('Show 300 closed stories and bugs');
+  await expect(line).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId(ids.row)).toHaveCount(2);
+  await expect(page.getByTestId(ids.columnCount)).toHaveText(['1', '2', '0', '300']);
+  await expect(page.getByTestId(boardIds.stories)).toHaveText('0 of 1 stories and bugs closed');
+
+  await line.click();
+  await expect(line).toHaveText('Hide 300 closed stories and bugs');
+  await expect(page.getByTestId(ids.row)).toHaveCount(302);
+  // The open row stays above the line, the loose row below the closed ones.
+  await expect(page.getByTestId(ids.row).first()).toHaveAttribute('data-row', BUG_ID);
+  await expect(page.getByTestId(ids.row).last()).toHaveAttribute('data-row', 'unparented');
+
+  await line.click();
+  await expect(page.getByTestId(ids.row)).toHaveCount(2);
+});
+
+test('NoFeatureBoard_WhenNothingIsClosed_ShouldHaveNoFoldLine', async ({ mount, page }) => {
+  await stubNoFeatureBoard(page, BOARD);
+  await stubSprintsOff(page);
+  await mount(slot, route);
+
+  await expect(page.getByTestId(ids.row)).toHaveCount(2);
+  await expect(page.getByTestId(boardIds.closedFold)).toHaveCount(0);
+  await expect(page.getByTestId(ids.showAll)).toHaveCount(0);
+});
+
+test('NoFeatureBoard_WhenAClosedLooseCellIsLong_ShouldDrawTheFirstFifty', async ({
+  mount,
+  page,
+}) => {
+  await stubNoFeatureBoard(page, longBoard(300));
+  await stubSprintsOff(page);
+  await mount(slot, route);
+
+  await expect(looseClosed(page).getByTestId(ids.card)).toHaveCount(50);
+  await expect(page.getByTestId(ids.showAll)).toHaveText('Show all 300');
+  await expect(page.getByTestId(ids.columnCount).last()).toHaveText('300');
+  await expect(
+    page.locator(`[data-testid="${ids.row}"][data-row="unparented"]`).getByTestId(ids.rowCount),
+  ).toHaveText('302 tasks');
+
+  await page.getByTestId(ids.showAll).click();
+  await expect(looseClosed(page).getByTestId(ids.card)).toHaveCount(300);
+  await expect(page.getByTestId(ids.showAll)).toHaveCount(0);
+});
+
+test('NoFeatureBoard_WhenDroppedBelowTheDrawnCards_ShouldGoBeforeTheFirstHidden', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 7000 });
+  const view = longBoard(60);
+  const server = await stubNoFeatureBoard(page, view, { holdLaterReads: true });
+  await stubSprintsOff(page);
+  await mount(slot, route);
+
+  await drag(page, card(page, 'SHIP-182'), page.getByTestId(ids.showAll));
+
+  await expect.poll(() => server.noFeatureMoves.length).toBe(1);
+  expect(server.noFeatureMoves[0]).toMatchObject({
+    stateId: CLOSED_ID,
+    row: null,
+    beforeItemId: closedLoose(view)[50].id,
+  });
+  // It stays on screen, after the 50 that were drawn.
+  await expect(looseClosed(page).getByTestId(ids.card)).toHaveCount(51);
+  await expect(looseClosed(page).getByTestId(ids.card).last()).toHaveAttribute(
+    'data-key',
+    'SHIP-182',
+  );
+});
+
+test('NoFeatureBoard_WhenACardOfALongCellIsDroppedOnItself_ShouldSendNothing', async ({
+  mount,
+  page,
+}) => {
+  const view = longBoard(60);
+  const server = await stubNoFeatureBoard(page, view, { holdLaterReads: true });
+  await stubSprintsOff(page);
+  await mount(slot, route);
+
+  const first = card(page, closedLoose(view)[0].key);
+  await first.scrollIntoViewIfNeeded();
+  const box = (await first.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 8, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  // A real move after it: it is the only one sent.
+  await drag(page, card(page, 'SHIP-182'), card(page, 'SHIP-183'));
+
+  await expect.poll(() => server.noFeatureMoves.length).toBe(1);
+  expect(server.noFeatureMoves[0]).toMatchObject({ stateId: ACTIVE_ID });
+});
+
+test('NoFeatureBoard_WhenArrowedUpFromTheLooseRow_ShouldSkipTheFoldedRows', async ({
+  mount,
+  page,
+}) => {
+  const server = await stubNoFeatureBoard(page, longBoard(3), { holdLaterReads: true });
+  await stubSprintsOff(page);
+  await mount(slot, route);
+
+  await card(page, 'SHIP-182').focus();
+  await page.keyboard.press('Alt+ArrowUp');
+
+  await expect.poll(() => server.noFeatureMoves.length).toBe(1);
+  expect(server.noFeatureMoves[0]).toMatchObject({ row: { target: BUG_ID } });
+});
+
+test('NoFeatureBoard_WhenTheLooseRowIsTall_ShouldKeepItsTitleAndToggleAtTheTop', async ({
+  mount,
+  page,
+}) => {
+  await stubNoFeatureBoard(page, longBoard(300));
+  await stubSprintsOff(page);
+  await mount(slot, route);
+
+  const row = page.locator(`[data-testid="${ids.row}"][data-row="unparented"]`);
+  const top = (await row.boundingBox())!;
+  expect(top.height).toBeGreaterThan(1000);
+  for (const part of [row.getByTestId(ids.rowTitle), row.getByTestId(ids.rowToggle)]) {
+    expect((await part.boundingBox())!.y - top.y).toBeLessThan(60);
+  }
 });

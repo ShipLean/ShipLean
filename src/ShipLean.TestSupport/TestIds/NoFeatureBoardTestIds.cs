@@ -12,4 +12,5 @@ public static class NoFeatureBoardTestIds
     public const string Tokens = "no-feature-board-tokens";
     public const string Bar = "no-feature-board-bar";
     public const string LooseTasks = "no-feature-board-loose-tasks";
+    public const string ClosedFold = "no-feature-board-closed-fold";
 }

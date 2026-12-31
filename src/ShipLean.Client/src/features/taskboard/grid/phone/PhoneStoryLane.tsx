@@ -4,6 +4,7 @@ import { AddTaskBox } from '../../rows/AddTaskBox';
 import { ALL_FIELDS } from '../../rows/StoryRow';
 import { StoryRowHeader } from '../../rows/StoryRowHeader';
 import { TaskCell } from '../../rows/TaskCell';
+import { drawsFirstOnly } from '../../rows/useFirstCards';
 import { UnparentedHeader } from '../../rows/UnparentedHeader';
 import type { TaskboardGridView } from '../../taskboardGridView';
 import type { TaskboardScope } from '../../taskboardScope';
@@ -37,6 +38,7 @@ export function PhoneStoryLane({
 }) {
   const { row, rowId, tasks, hidden } = lane;
   const parent = row.parent;
+  const column = view.columns.find((c) => c.state.id === stateId);
   const resolved = view.parentStates
     .find((s) => s.type === parent?.type.id)
     ?.states.find((state) => state.category === 'resolved');
@@ -81,6 +83,11 @@ export function PhoneStoryLane({
           cards={tasks}
           view={view}
           showParent={false}
+          longCell={
+            column && drawsFirstOnly(scope, row, column.state)
+              ? (row.cells.find((c) => c.stateId === stateId)?.tasks ?? [])
+              : undefined
+          }
           empty={
             hidden > 0 ? (
               <span

@@ -9,4 +9,5 @@ export const noFeatureBoardTestIds = {
   tokens: 'no-feature-board-tokens',
   bar: 'no-feature-board-bar',
   looseTasks: 'no-feature-board-loose-tasks',
+  closedFold: 'no-feature-board-closed-fold',
 } as const;

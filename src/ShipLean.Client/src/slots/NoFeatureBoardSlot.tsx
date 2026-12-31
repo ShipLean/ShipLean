@@ -1,10 +1,13 @@
+import { useMemo, useState } from 'react';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import type { NoFeatureBoardViewDto } from '@shiplean/core/api/views';
 import { ApiRequestError } from '@shiplean/core/api/client';
+import { ClosedFoldLine } from '../features/noFeatureBoard/ClosedFoldLine';
 import { useNoFeatureBoard } from '../features/noFeatureBoard/noFeatureBoardApi';
 import { NoFeatureBoardHeader } from '../features/noFeatureBoard/NoFeatureBoardHeader';
 import { noFeatureBoardTestIds as boardIds } from '../features/noFeatureBoard/testIds';
 import { pagesTestIds } from '../features/pages/testIds';
+import { useSprintsEnabled } from '../features/shell/useSprintsEnabled';
 import { AddStoryBox } from '../features/taskboard/grid/AddStoryBox';
 import { faceCounts } from '../features/taskboard/grid/faceFilter';
 import { StickyBarFrame } from '../features/taskboard/grid/StickyBarFrame';
@@ -64,12 +67,25 @@ function LoadedBoard({
   const setState = useSetParentState(project.id, scope);
   const openCardSettings = useOpenCardSettings();
   const page = useBoardPageState(view);
+  const sprintsOn = useSprintsEnabled();
+  const [closedOpen, setClosedOpen] = useState(false);
+  const closed = view.rows.filter((row) => row.parent?.state.category === 'completed').length;
+  // Folded rows are not on screen, so Alt + an arrow must not send a card into one.
+  const onScreen = useMemo(
+    () =>
+      closedOpen
+        ? view
+        : { ...view, rows: view.rows.filter((row) => row.parent?.state.category !== 'completed') },
+    [view, closedOpen],
+  );
   const more: SheetAction[] = [
     ...page.collapseActions,
     {
       id: 'card-settings',
       label: 'Card settings',
-      hint: 'Shared with the Feature boards',
+      hint: sprintsOn
+        ? 'Shared with the Feature boards and sprint Taskboards'
+        : 'Shared with the Feature boards',
       trailing: 'chevron',
       group: '',
       onSelect: openCardSettings,
@@ -113,7 +129,7 @@ function LoadedBoard({
           <TaskboardDnd
             projectId={project.id}
             scope={scope}
-            view={view}
+            view={onScreen}
             grouping={grouping}
             me={page.me}
             onLanded={page.onLanded}
@@ -133,6 +149,16 @@ function LoadedBoard({
                 setState.mutate({ id, key, revision, stateId })
               }
               label="No Feature board"
+              closedFold={{
+                open: closedOpen,
+                line: (
+                  <ClosedFoldLine
+                    count={closed}
+                    open={closedOpen}
+                    onToggle={() => setClosedOpen(!closedOpen)}
+                  />
+                ),
+              }}
             />
           </TaskboardDnd>
         )}
