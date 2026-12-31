@@ -254,9 +254,17 @@ pageShots([
       await expect(page.getByTestId(ids.demoSettingsSprintless)).toBeVisible();
     }),
     arrange: async (page) => {
-      await stubShell(page, { projects: [{ ...SHELL_SUMMARY, sprintsEnabled: false }] });
+      await stubShell(page, {
+        projects: [{ ...SHELL_SUMMARY, sprintsEnabled: false }],
+      });
+      // The settings frame's tabs go by the settings' own switch.
       await page.route('**/api/projects/p1/settings', (route) =>
-        route.fulfill({ json: projectSettings }),
+        route.fulfill({
+          json: {
+            ...projectSettings,
+            general: { ...projectSettings.general, sprintsEnabled: false },
+          },
+        }),
       );
       await stubDemoSettings(page, settingsStates.off);
       await stubAssetContent(page);
