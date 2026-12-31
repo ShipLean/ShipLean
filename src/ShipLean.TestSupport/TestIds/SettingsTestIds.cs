@@ -168,6 +168,7 @@ public static class SettingsTestIds
     public const string NewProjectMemberAdd = "settings-newproject-member-add";
     public const string NewProjectMemberRemove = "settings-newproject-member-remove";
     public const string NewProjectMemberError = "settings-newproject-member-error";
+    public const string NewProjectSprintsEnabled = "settings-newproject-sprints-enabled";
     public const string NewProjectSprintToggle = "settings-newproject-sprint-toggle";
     public const string NewProjectSprintStart = "settings-newproject-sprint-start";
     public const string NewProjectSprintEnd = "settings-newproject-sprint-end";

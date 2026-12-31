@@ -5,6 +5,8 @@ import type { QuickSearchRow } from '../../types';
 export interface ActionContext {
   /** The project the shell shows; the project actions are left out without one. */
   projectKey: string | undefined;
+  /** Whether that project plans in sprints; without them there is no Sprints screen to go to. */
+  sprintsOn: boolean;
   /** The saved theme. */
   theme: Theme;
   prefersDark: boolean;
@@ -51,8 +53,8 @@ export function buildActions(context: ActionContext, query = ''): ActionRow[] {
       create('action'),
       goTo('go-backlogs', '☰', 'Go to Backlogs', 'storiesBacklog'),
       goTo('go-boards', '▦', 'Go to Boards', 'storiesBoard'),
-      goTo('go-sprints', '◷', 'Go to Sprints', 'sprints'),
     );
+    if (context.sprintsOn) rows.push(goTo('go-sprints', '◷', 'Go to Sprints', 'sprints'));
   }
   const dark = isDarkTheme(context.theme, context.prefersDark);
   rows.push({

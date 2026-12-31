@@ -20,6 +20,13 @@ export const sprintsRoutes: readonly RouteId[] = [
   'sprintRetro',
   'sprintDemo',
 ];
+// The section a project without sprints has in place of Sprints. The Feature board, under Backlogs otherwise, belongs
+// to it there.
+export const taskBoardsRoutes: readonly RouteId[] = [
+  'taskBoards',
+  'noFeatureBoard',
+  'featureBoard',
+];
 export const retrosRoutes: readonly RouteId[] = [
   'retros',
   'retroFeatures',

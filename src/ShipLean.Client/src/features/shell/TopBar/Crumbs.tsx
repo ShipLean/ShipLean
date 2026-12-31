@@ -8,6 +8,7 @@ import { getRitual } from '@shiplean/core/api/rituals';
 import { ritualKeys } from '../../rituals/ritualQueries';
 import { attachmentMarkdownKey, fetchAttachmentMarkdown } from '../../feature/featureApi';
 import { shellTestIds as ids } from '../testIds';
+import { useSprintsEnabled } from '../useSprintsEnabled';
 
 // At touch widths the trail stays on one line; when it doesn't fit it is cut from the left (aligned to the end, so the
 // overflow is on the left) behind a 20px fade, so the screen's name always shows (SHIP-713).
@@ -55,6 +56,8 @@ export function Crumbs() {
   const key = useParams().key;
   const route = matchRoute(pathname, search);
   const { touch } = useTouchShell();
+  // Without sprints the Feature board is one of the task boards, not a page of the backlog.
+  const onTaskBoard = !useSprintsEnabled() && route?.id === 'featureBoard';
   // Every sprint tab names its sprint ("Sprint 24"), as the design does (SHIP-1626 D1: phone and desktop); until the
   // sprints load the crumb says "Sprint". The project and its sprints are the queries the page itself makes, so this
   // reads the cache.
@@ -108,6 +111,7 @@ export function Crumbs() {
     ? crumbTrail(route.id, route.params as never, route.query)
     : [key ?? 'ShipLean'];
   const trail = routeTrail.map((crumb, index) => {
+    if (index === 1 && onTaskBoard) return 'Task boards';
     if (index === 2 && sprintName !== undefined) return sprintName;
     if (index === routeTrail.length - 1 && fileName !== undefined) return fileName;
     if (index === routeTrail.length - 1 && ritualName !== undefined) return ritualName;
