@@ -41,6 +41,8 @@ export function DemoSettingsForm({
   const automaticLocked = locked || (!ready && !automatic);
   const blocked = (
     <span data-testid={ids.demoSettingsAutomaticBlocked} className="text-alert">
+      {/* With sprints off the reason stops only the button, so the line says that: the text below still saves. */}
+      {sprintsOn ? null : "Create demo can't start an agent yet. "}
       {settings.agentCheck.message}{' '}
       <Link
         className="text-signal"

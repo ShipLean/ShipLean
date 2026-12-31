@@ -124,12 +124,29 @@ test('DemoSettings_WhenSaveIsRefused_ShouldSayWhy', async ({ mount, page }) => {
   await mount(<AppRoutes />, demoSettingsRoute);
 
   const why = page.getByTestId(ids.demoSettingsAutomaticBlocked);
-  await expect(why).toContainText(blocked.message);
+  await expect(why).toHaveText(
+    `Create demo can't start an agent yet. ${blocked.message} Open General settings`,
+  );
   await expect(why.getByRole('link')).toHaveAttribute('href', '/p/SHIP/settings/general');
   await page.getByTestId(ids.demoSettingsSave).click();
 
   await expect(page.getByTestId(componentTestIds.toast)).toContainText(refusal);
   expect(puts.map((put) => put.automatic)).toEqual([true]);
+});
+
+test('DemoSettings_WhenSprintsOnAndAgentNotReady_ShouldSayOnlyTheReason', async ({
+  mount,
+  page,
+}) => {
+  await stubDemoSettingsPage(page, {
+    sprintsEnabled: true,
+    settings: { ...demoSettings, agentCheck: blocked },
+  });
+  await mount(<AppRoutes />, demoSettingsRoute);
+
+  await expect(page.getByTestId(ids.demoSettingsAutomaticBlocked)).toHaveText(
+    `${blocked.message} Open General settings`,
+  );
 });
 
 test('DemoSettings_WhenSprintsOn_ShouldBeUnchanged', async ({ mount, page }) => {
