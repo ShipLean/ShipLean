@@ -191,5 +191,28 @@
       "waitingHours": 31,
       "buildHours": 90
     }
+  },
+  "earlierResults": {
+    "sprint": "Sprint 22",
+    "numbersFrom": "2026-10-06",
+    "numbersTo": "2026-11-02",
+    "features": [
+      {
+        "key": "SHIP-90",
+        "title": "Saved carts",
+        "url": "/p/SHIP/items/SHIP-90",
+        "goal": "A shopper finds the cart again on another device",
+        "measure": "Share of carts opened again within a week",
+        "finishedOn": "2026-10-02"
+      },
+      {
+        "key": "SHIP-95",
+        "title": "Order history export",
+        "url": "/p/SHIP/items/SHIP-95",
+        "goal": "",
+        "measure": null,
+        "finishedOn": "2026-10-05"
+      }
+    ]
   }
 }

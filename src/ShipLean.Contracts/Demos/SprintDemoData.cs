@@ -10,4 +10,7 @@ public sealed record SprintDemoData(
     bool Truncated)
 {
     public SprintDemoDelaySummary DelaySummary { get; init; } = new(0, 0, 0, 0, null);
+
+    // Null when there is no sprint two before this one, or nothing was finished in it.
+    public SprintDemoResults? EarlierResults { get; init; }
 }
