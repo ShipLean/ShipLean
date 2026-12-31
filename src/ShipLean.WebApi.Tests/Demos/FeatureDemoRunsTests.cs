@@ -538,12 +538,11 @@ public class FeatureDemoRunsTests : McpFixture
         await using var database = await OpenDatabaseAsync();
         var feature = await ArrangeAsync(database);
 
-        using var cancelled = new CancellationTokenSource();
-        await cancelled.CancelAsync();
         using var scope = Host.Services.CreateScope();
         var gate = scope.ServiceProvider.GetRequiredService<IFeatureDemoGate>();
 
-        await Should.NotThrowAsync(() => gate.ReleaseAsync(feature.ProjectId, feature.FeatureId, cancelled.Token));
+        // A project that does not exist: reading its sprints setting throws.
+        await Should.NotThrowAsync(() => gate.ReleaseAsync(Guid.NewGuid(), feature.FeatureId, CancellationToken.None));
     }
 
     [Test]
