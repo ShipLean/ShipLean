@@ -56,7 +56,7 @@ public static class UsageProps
     // ritual.run_started when the run was skipped or blocked: the reason in camelCase (stillRunning, noConnection and so on).
     public const string Reason = "reason";
 
-    // Where a Feature timeline was opened from, on timeline.opened: "feature" (Open timeline on the Feature page) or "link". On board.tag_filtered, where a tag filter started: "menu" (the Tags menu) or "card" (a click on a card's tag). On board.opened_from_item, where the link was: "epicFields", "featureFields" or "featureStories".
+    // Where a Feature timeline was opened from, on timeline.opened: "feature" (Open timeline on the Feature page) or "link". On board.tag_filtered, where a tag filter started: "menu" (the Tags menu) or "card" (a click on a card's tag). On board.opened_from_item, where the link was: "epicFields", "featureFields", "featureStories" or "taskBoards" (a row of the Task boards page).
     public const string From = "from";
 
     // Where a time zone came from, on profile.time_zone_set: "browser" (the first-load capture) or "profile". Not "source":

@@ -22,6 +22,7 @@ public class BoardLinkUsageTests : ApiFixture
     [TestCase("epicFields")]
     [TestCase("featureFields")]
     [TestCase("featureStories")]
+    [TestCase("taskBoards")]
     public async Task BoardOpenedFromItem_WhenMember_ShouldTrackWhereTheLinkWas(string from)
     {
         using var response = await Api.PostJsonAsync(Route(SeedIds.Projects.Ship), new BoardOpenedFromItemDto(from));
