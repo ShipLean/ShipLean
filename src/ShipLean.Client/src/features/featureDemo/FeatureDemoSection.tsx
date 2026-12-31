@@ -27,7 +27,7 @@ function note(demo: FeatureDemoDto): string {
  */
 export function FeatureDemoSection({ item, projectKey }: FeatureDemoSectionProps) {
   const query = useFeatureDemo(item.projectId, item.key, item.state.id);
-  useFeatureDemoRealtime(item.projectId, item.key);
+  useFeatureDemoRealtime(item.projectId, item.key, item.id);
   const create = useCreateFeatureDemo(item.projectId, item.key);
   const demo = query.data;
   if (demo === undefined) {

@@ -8,7 +8,7 @@ import {
   retryFeatureDemoYouTube,
   type FeatureDemoDto,
 } from '@shiplean/core/api/featureDemos';
-import { registerInvalidation } from '../../realtime';
+import { refetchOnEvents } from '../../queries/refetchOnEvents';
 import { demosRootKey } from '../demos/demosApi';
 
 const featureDemoKey = (projectId: string, itemKey: string) =>
@@ -26,30 +26,47 @@ export function useFeatureDemo(projectId: string, itemKey: string, stateId: stri
   });
 }
 
-// featureDemoChanged names the Feature by id, which the demo's read doesn't carry: any Feature's event reads again.
-// The header's facts and the covered list come from work items, and while there is a run its agent session and
-// attachments show too. An invalidate during the first read joins that read, so it is cancelled first.
-export function useFeatureDemoRealtime(projectId: string, itemKey: string) {
+// The covered list and the header's facts come from work items. The section shows none of them, and reads again when
+// its Feature changes state through the state id in its key.
+const PAGE_EVENTS = [
+  'featureDemoChanged',
+  'workItemCreated',
+  'workItemUpdated',
+  'workItemMoved',
+  'workItemRemoved',
+  'agentSessionChanged',
+  'attachmentsChanged',
+] as const;
+const SECTION_EVENTS = ['featureDemoChanged', 'agentSessionChanged', 'attachmentsChanged'] as const;
+
+/**
+ * Reads the demo again on the project's events. The Demo section passes its Feature's id; the page has none to pass,
+ * as the demo's read doesn't carry it, so any Feature's featureDemoChanged reads the page again.
+ */
+export function useFeatureDemoRealtime(projectId: string, itemKey: string, sectionItemId?: string) {
   const queryClient = useQueryClient();
   useEffect(() => {
     const queryKey = featureDemoKey(projectId, itemKey);
-    const refetch = () =>
-      void queryClient
-        .cancelQueries({ queryKey })
-        .then(() => queryClient.invalidateQueries({ queryKey }));
-    const whileRunning = () => {
-      const reads = queryClient.getQueriesData<FeatureDemoDto>({ queryKey });
-      if (reads.some(([, demo]) => demo?.run != null)) refetch();
-    };
-    const unregister = [
-      registerInvalidation('featureDemoChanged', refetch),
-      registerInvalidation('workItemUpdated', refetch),
-      registerInvalidation('workItemMoved', refetch),
-      registerInvalidation('agentSessionChanged', whileRunning),
-      registerInvalidation('attachmentsChanged', whileRunning),
-    ];
-    return () => unregister.forEach((off) => off());
-  }, [projectId, itemKey, queryClient]);
+    // A run's agent session and upload show only while it is under way; `run` stays set long after that.
+    const underWay = () =>
+      queryClient
+        .getQueriesData<FeatureDemoDto>({ queryKey })
+        .some(([, demo]) => demo?.status === 'requested' || demo?.status === 'working');
+    return refetchOnEvents(
+      queryClient,
+      sectionItemId === undefined ? PAGE_EVENTS : SECTION_EVENTS,
+      queryKey,
+      (event) => {
+        if (event.type === 'agentSessionChanged' || event.type === 'attachmentsChanged') {
+          return underWay();
+        }
+        if (event.type === 'featureDemoChanged' && sectionItemId !== undefined) {
+          return event.featureId === sectionItemId;
+        }
+        return true;
+      },
+    );
+  }, [projectId, itemKey, sectionItemId, queryClient]);
 }
 
 function useFeatureDemoWrite(

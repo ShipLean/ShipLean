@@ -6,9 +6,13 @@ import { stubSide } from '../../workItem/ct/stubSide';
 import { feature, stubFeature } from '../../feature/ct/stubFeature';
 import { featureTestIds } from '../../feature/testIds';
 import { WorkItemFormHarness } from '../../workItem/ct/WorkItemFormHarness';
+import { stubShell } from '../../../pages/screenshots/shellStub';
+import { realtimeTestIds } from '../../realtime/testIds';
+import { stubHub } from '../../retros/ct/retroFixtures';
 import { FeatureDemoSection } from '../FeatureDemoSection';
 import { featureDemoTestIds as ids } from '../testIds';
 import { DEMO_READS, featureDemos } from './featureDemos';
+import { FeatureDemoSectionHarness } from './FeatureDemoSectionHarness';
 
 // The Feature the fixtures answer for.
 const item = { ...feature, key: featureDemos.ready.featureKey };
@@ -156,6 +160,31 @@ test('FeatureDemoSection_WhenTheReadFails_ShouldSaySoInOneLine', async ({ mount,
   await expect(page.getByTestId(ids.featureDemoSectionFailed)).toHaveText(
     'The demo could not be loaded.',
   );
+});
+
+test('FeatureDemoSection_WhenItsFeatureHasADemoEvent_ShouldReadAgain', async ({ mount, page }) => {
+  await stubShell(page);
+  let current = featureDemos.working;
+  let reads = 0;
+  await page.route(DEMO_READS, (route) => {
+    reads += 1;
+    return route.fulfill({ json: current });
+  });
+  const hub = await stubHub(page);
+  await mount(<FeatureDemoSectionHarness item={item} projectKey="SHIP" />);
+  const note = page.getByTestId(ids.featureDemoSectionNote);
+  await expect(note).toHaveText(featureDemos.working.band.headline);
+  await expect(page.getByTestId(realtimeTestIds.liveDot)).toHaveAttribute('data-state', 'live');
+  const before = reads;
+  current = featureDemos.ready;
+  const push = (event: object) => hub.push({ projectId: 'p1', clientId: null, ...event });
+
+  await push({ type: 'workItemUpdated', workItemId: item.id });
+  await push({ type: 'featureDemoChanged', featureId: 'another-feature' });
+  await push({ type: 'featureDemoChanged', featureId: item.id });
+
+  await expect(note).toHaveText('A short video of what this Feature changed.');
+  expect(reads).toBe(before + 1);
 });
 
 test('FeatureForm_WhenDrawn_ShouldHaveTheDemoSectionUnderTimeline', async ({ mount, page }) => {
