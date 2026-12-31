@@ -6,8 +6,8 @@ import { DemoChapters } from '../DemoChapters';
 import { DemoFeatures } from '../DemoFeatures';
 import { DemoPlayer } from '../DemoPlayer';
 import { DemoScript } from '../DemoScript';
-import { DemoYouTubeNotice } from '../DemoYouTubeNotice';
 import { newPlayerHandle } from '../playerHandle';
+import { SprintDemoYouTubeNotice } from '../SprintDemoYouTubeNotice';
 
 // The ready state as the Demo tab lays it out (the player and its notice, the side lists, the script), with the
 // real 8-second fixture the CT bundle serves in place of the fixture JSON's attachment url.
@@ -21,15 +21,20 @@ export function DemoPlayerHarness({ demo }: { demo: SprintDemoDto }) {
     <div className="grid max-w-[1280px] gap-3 p-4">
       <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-4">
         <div className="grid min-w-0 gap-2">
-          <DemoPlayer demo={played} player={player} />
-          <DemoYouTubeNotice demo={played} player={player} />
+          <DemoPlayer
+            video={played.video}
+            youTube={played.youTube}
+            title={played.sprintName}
+            player={player}
+          />
+          <SprintDemoYouTubeNotice demo={played} player={player} />
         </div>
         <div className="grid min-w-0 gap-3">
-          <DemoChapters demo={played} player={player} />
+          <DemoChapters chapters={played.chapters} player={player} />
           <DemoFeatures demo={played} player={player} />
         </div>
       </div>
-      <DemoScript demo={played} player={player} />
+      <DemoScript scriptHtml={played.scriptHtml} />
       <ToastHost />
     </div>
   );

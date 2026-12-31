@@ -7,10 +7,10 @@ import { DemoChapters } from './DemoChapters';
 import { DemoFeatures } from './DemoFeatures';
 import { DemoPlayer } from './DemoPlayer';
 import { DemoScript } from './DemoScript';
-import { DemoStatusBand } from './DemoStatusBand';
-import { DemoYouTubeNotice } from './DemoYouTubeNotice';
 import { useSprintDemo, useSprintDemoRealtime } from './demosApi';
 import { newPlayerHandle } from './playerHandle';
+import { SprintDemoStatusBand } from './SprintDemoStatusBand';
+import { SprintDemoYouTubeNotice } from './SprintDemoYouTubeNotice';
 import { demosTestIds as ids } from './testIds';
 
 /**
@@ -78,24 +78,28 @@ export function SprintDemoPanel({ project, sprint }: { project: ProjectDto; spri
               />
             </div>
           )}
-          <DemoStatusBand demo={demo} player={player} tokens={!points} />
+          <SprintDemoStatusBand demo={demo} player={player} tokens={!points} />
           {demo.video !== null && (
             <>
               <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-4 touch:grid-cols-[minmax(0,1fr)]">
                 <div className="grid min-w-0 gap-2">
                   <DemoPlayer
-                    demo={demo}
+                    video={demo.video}
+                    youTube={demo.youTube}
+                    title={demo.sprintName}
                     player={player}
-                    notice={touch ? <DemoYouTubeNotice demo={demo} player={player} /> : undefined}
+                    notice={
+                      touch ? <SprintDemoYouTubeNotice demo={demo} player={player} /> : undefined
+                    }
                   />
-                  {!touch && <DemoYouTubeNotice demo={demo} player={player} />}
+                  {!touch && <SprintDemoYouTubeNotice demo={demo} player={player} />}
                 </div>
                 <div className="grid min-w-0 gap-3">
-                  <DemoChapters demo={demo} player={player} />
+                  <DemoChapters chapters={demo.chapters} player={player} />
                   <DemoFeatures demo={demo} player={player} />
                 </div>
               </div>
-              <DemoScript demo={demo} player={player} />
+              <DemoScript scriptHtml={demo.scriptHtml} />
             </>
           )}
         </>
