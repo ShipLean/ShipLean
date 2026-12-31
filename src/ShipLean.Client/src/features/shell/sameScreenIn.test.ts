@@ -107,3 +107,29 @@ test('sameScreenIn_WhenRitualRoute_ShouldFallBackToTheRitualsList', () => {
     '/p/PAY/rituals/new?starter=backlogTidy',
   );
 });
+
+test('sameScreenIn_WhenTaskBoardsAndTargetHasSprints_ShouldOpenItsSprints', () => {
+  for (const path of ['/p/SHIP/task-boards', '/p/SHIP/task-boards/none']) {
+    expect(sameScreenIn(matchRoute(path), 'PAY', true)).toBe('/p/PAY/sprints');
+  }
+});
+
+test('sameScreenIn_WhenTaskBoardsAndTargetHasNoSprints_ShouldStayThere', () => {
+  expect(sameScreenIn(matchRoute('/p/SHIP/task-boards'), 'PAY', false)).toBe('/p/PAY/task-boards');
+  expect(sameScreenIn(matchRoute('/p/SHIP/task-boards/none'), 'PAY', false)).toBe(
+    '/p/PAY/task-boards/none',
+  );
+});
+
+test('sameScreenIn_WhenSprintRouteAndTargetHasNoSprints_ShouldOpenItsTaskBoards', () => {
+  for (const path of [
+    '/p/SHIP/sprints',
+    '/p/SHIP/sprints/abc/backlog',
+    '/p/SHIP/sprints/abc/taskboard',
+    '/p/SHIP/sprints/abc/capacity',
+    '/p/SHIP/sprints/abc/retro',
+    '/p/SHIP/sprints/abc/demo',
+  ]) {
+    expect(sameScreenIn(matchRoute(path), 'PAY', false)).toBe('/p/PAY/task-boards');
+  }
+});

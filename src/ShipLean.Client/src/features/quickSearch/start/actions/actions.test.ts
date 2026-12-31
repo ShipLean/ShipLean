@@ -3,6 +3,7 @@ import { buildActions, type ActionContext } from './actions';
 
 const context = (over: Partial<ActionContext> = {}): ActionContext => ({
   projectKey: 'SHIP',
+  sprintsOn: true,
   theme: 'light',
   prefersDark: false,
   navigate: vi.fn(),
@@ -49,6 +50,20 @@ describe('buildActions', () => {
     ]);
     rows.find((r) => r.id === 'toggle-theme')?.run();
     expect(toggleTheme).toHaveBeenCalledTimes(1);
+  });
+
+  it('QuickSearch_WhenSprintsOff_ShouldOfferNoSprints', () => {
+    const rows = buildActions(context({ sprintsOn: false }));
+    expect(rows.map((r) => r.id)).toEqual([
+      'create-epic',
+      'create-feature',
+      'create-story',
+      'create-bug',
+      'create-action',
+      'go-backlogs',
+      'go-boards',
+      'toggle-theme',
+    ]);
   });
 
   it('buildActions_WhenNoProject_ShouldOfferOnlyToggleTheme', () => {

@@ -6,6 +6,7 @@ export const shellTestIds = {
   navBoards: 'shell-nav-boards',
   navLevel: 'shell-nav-level',
   navSprints: 'shell-nav-sprints',
+  navTaskBoards: 'shell-nav-task-boards',
   navCurrentSprint: 'shell-nav-current-sprint',
   navAllSprints: 'shell-nav-all-sprints',
   navRetrospectives: 'shell-nav-retrospectives',
