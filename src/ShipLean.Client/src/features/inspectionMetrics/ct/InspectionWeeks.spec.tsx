@@ -401,3 +401,31 @@ for (const [name, view, hatched] of [
     expect(new Set(severities)).toEqual(new Set(['none']));
   });
 }
+
+// Last quarter, when measured work began in this one: weeks exist, none of them in the range.
+for (const [view, card, gone] of [
+  ['quality', ids.qualityCard, [ids.qualityChart, ids.qualityPeriodRows, ids.qualityBugRows]],
+  ['cost', ids.costCardPerTask, [ids.costChart, ids.costPeriodRows, ids.costMostTokensRows]],
+] as const) {
+  test(`Inspection_WhenTheRangeHasNoWeeks_${view}_ShouldSaySo`, async ({ mount, page }) => {
+    await stubProjects(page, false);
+    const weeks = stubWeeks();
+    await routeInspectionMetrics(page, {
+      ...stubNoWeeks(),
+      range: 'lastQuarter',
+      headline: weeks.headline,
+    });
+    await mount(<AppRoutes />, {
+      hooksConfig: {
+        fullWindow: true,
+        route: `/p/SHIP/inspection?view=${view}&range=lastQuarter`,
+      },
+    });
+
+    await expect(page.getByTestId(ids.noWeeksInRange)).toHaveText('No weeks in this range');
+    await expect(page.getByTestId(ids.rangePicker)).toBeVisible();
+    await expect(page.getByTestId(card).first()).toBeVisible();
+    for (const testId of gone) await expect(page.getByTestId(testId)).toHaveCount(0);
+    await expect(page.getByText('No bugs were filed')).toHaveCount(0);
+  });
+}

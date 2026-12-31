@@ -13,6 +13,7 @@ public static class InspectionMetricsTestIds
     public const string ErrorRetry = "inspection-metrics-error-retry";
     public const string Empty = "inspection-metrics-empty";
     public const string NoWork = "inspection-metrics-no-work";
+    public const string NoWeeksInRange = "inspection-metrics-no-weeks-in-range";
     public const string ViewTabs = "inspection-metrics-view-tabs";
     public const string ViewTab = "inspection-metrics-view-tab";
     public const string RangePicker = "inspection-metrics-range-picker";

@@ -11,6 +11,7 @@ export const inspectionMetricsTestIds = {
   errorRetry: 'inspection-metrics-error-retry',
   empty: 'inspection-metrics-empty',
   noWork: 'inspection-metrics-no-work',
+  noWeeksInRange: 'inspection-metrics-no-weeks-in-range',
   viewTabs: 'inspection-metrics-view-tabs',
   viewTab: 'inspection-metrics-view-tab',
   rangePicker: 'inspection-metrics-range-picker',

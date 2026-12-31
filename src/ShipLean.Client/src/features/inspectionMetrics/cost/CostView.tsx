@@ -2,7 +2,8 @@ import type { ComponentType } from 'react';
 import { postInspectionMetricsTaskOpened } from '@shiplean/core/api/usageApi';
 import type { InspectionViewProps } from '../InspectionViewProps';
 import { NoFinishedWork } from '../NoFinishedWork';
-import { hasNoWeeks, rangeOptions, unitOf, viewColumn } from '../periodWords';
+import { NoWeeksInRange } from '../NoWeeksInRange';
+import { hasNoWeeks, hasNoWeeksInRange, rangeOptions, unitOf, viewColumn } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { CostCards } from './CostCards';
 import { CostChart } from './CostChart';
@@ -98,31 +99,42 @@ export const CostView: ComponentType<InspectionViewProps> = ({
       </div>
 
       <CostCards cost={cost} headline={view.headline} unit={unit} />
-      <section className="rounded-md border border-edge bg-panel">
-        <header className="flex flex-wrap items-baseline gap-2 border-b border-edge px-3 py-2">
-          <h3 className="m-0 text-[length:var(--text-md)] font-semibold">
-            Tokens per task by {unit}
-          </h3>
-          <span className="text-[length:var(--text-sm)] text-ink-muted">
-            the mean over tasks with agent runs
-          </span>
-        </header>
-        <div className="p-3">
-          <CostChart periods={view.periods} costs={cost.periods} unit={unit} />
-        </div>
-      </section>
-      <CostRows periods={view.periods} costs={cost.periods} quarters={cost.quarters} unit={unit} />
-      <div className="grid grid-cols-2 gap-3 touch:grid-cols-1">
-        <CostMostTokens
-          projectKey={project.key}
-          tasks={cost.mostTokens}
-          onOpen={() => {
-            // The usage call never blocks or fails the page.
-            postInspectionMetricsTaskOpened(project.id, 'mostTokens').catch(() => undefined);
-          }}
-        />
-        <CostByFeature features={cost.byFeature} />
-      </div>
+      {hasNoWeeksInRange(view) ? (
+        <NoWeeksInRange />
+      ) : (
+        <>
+          <section className="rounded-md border border-edge bg-panel">
+            <header className="flex flex-wrap items-baseline gap-2 border-b border-edge px-3 py-2">
+              <h3 className="m-0 text-[length:var(--text-md)] font-semibold">
+                Tokens per task by {unit}
+              </h3>
+              <span className="text-[length:var(--text-sm)] text-ink-muted">
+                the mean over tasks with agent runs
+              </span>
+            </header>
+            <div className="p-3">
+              <CostChart periods={view.periods} costs={cost.periods} unit={unit} />
+            </div>
+          </section>
+          <CostRows
+            periods={view.periods}
+            costs={cost.periods}
+            quarters={cost.quarters}
+            unit={unit}
+          />
+          <div className="grid grid-cols-2 gap-3 touch:grid-cols-1">
+            <CostMostTokens
+              projectKey={project.key}
+              tasks={cost.mostTokens}
+              onOpen={() => {
+                // The usage call never blocks or fails the page.
+                postInspectionMetricsTaskOpened(project.id, 'mostTokens').catch(() => undefined);
+              }}
+            />
+            <CostByFeature features={cost.byFeature} />
+          </div>
+        </>
+      )}
     </section>
   );
 };

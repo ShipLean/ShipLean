@@ -39,3 +39,7 @@ export const rangeOptions = (unit: PeriodUnit): readonly (readonly [InspectionRa
  */
 export const hasNoWeeks = (view: Pick<InspectionMetricsViewDto, 'cadence' | 'headline'>) =>
   view.cadence === 'weeks' && view.headline.finished === null && view.headline.soFar === null;
+
+/** A range can hold no week in a project that has some: last quarter, when measured work began in this one. */
+export const hasNoWeeksInRange = (view: Pick<InspectionMetricsViewDto, 'cadence' | 'periods'>) =>
+  view.cadence === 'weeks' && view.periods.length === 0;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasNoWeeks, quarterSpan, rangeOptions, unitOf } from './periodWords';
+import { hasNoWeeks, hasNoWeeksInRange, quarterSpan, rangeOptions, unitOf } from './periodWords';
 
 const none = { finished: null, soFar: null, quarterToDate: null, lastQuarter: null };
 
@@ -23,5 +23,10 @@ describe('periodWords', () => {
   it('hasNoWeeks_WhenSprintsHaveNoHeadline_ShouldStayFalse', () => {
     expect(hasNoWeeks({ cadence: 'weeks', headline: none })).toBe(true);
     expect(hasNoWeeks({ cadence: 'sprints', headline: none })).toBe(false);
+  });
+
+  it('hasNoWeeksInRange_WhenSprintsShowNone_ShouldStayFalse', () => {
+    expect(hasNoWeeksInRange({ cadence: 'weeks', periods: [] })).toBe(true);
+    expect(hasNoWeeksInRange({ cadence: 'sprints', periods: [] })).toBe(false);
   });
 });

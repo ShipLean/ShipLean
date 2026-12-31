@@ -2,7 +2,8 @@ import type { ComponentType } from 'react';
 import { OVERLINE } from '../overview/overviewStyles';
 import type { InspectionViewProps } from '../InspectionViewProps';
 import { NoFinishedWork } from '../NoFinishedWork';
-import { hasNoWeeks, rangeOptions, unitOf, viewColumn } from '../periodWords';
+import { NoWeeksInRange } from '../NoWeeksInRange';
+import { hasNoWeeks, hasNoWeeksInRange, rangeOptions, unitOf, viewColumn } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { QualityBugs } from './QualityBugs';
 import { QualityCards } from './QualityCards';
@@ -76,9 +77,20 @@ export const QualityView: ComponentType<InspectionViewProps> = ({
       </div>
 
       <QualityCards headline={view.headline} range={view.quality} unit={unit} />
-      <QualityChartPanel periods={view.periods} unit={unit} />
-      <QualityRows periods={view.periods} quarters={view.quarters} unit={unit} />
-      <QualityBugs projectKey={project.key} bugs={view.bugs} periods={view.periods} unit={unit} />
+      {hasNoWeeksInRange(view) ? (
+        <NoWeeksInRange />
+      ) : (
+        <>
+          <QualityChartPanel periods={view.periods} unit={unit} />
+          <QualityRows periods={view.periods} quarters={view.quarters} unit={unit} />
+          <QualityBugs
+            projectKey={project.key}
+            bugs={view.bugs}
+            periods={view.periods}
+            unit={unit}
+          />
+        </>
+      )}
       <aside className="grid gap-4 text-[length:var(--text-sm)] grid-cols-3 text-ink-muted touch:grid-cols-1">
         <section className="grid gap-1.5">
           <span className={OVERLINE}>Found before release</span>
