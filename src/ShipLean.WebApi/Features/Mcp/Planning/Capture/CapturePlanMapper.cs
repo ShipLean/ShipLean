@@ -7,7 +7,8 @@ using ShipLean.WebApi.Features.Mcp.Tools.Planning;
 namespace ShipLean.WebApi.Features.Mcp.Planning.Capture;
 
 // A plan's arguments as the tree to write. The shape rules have passed by now, so waves parse and titles are there.
-// Tag placement is PlanTags': the Feature the branch:, a story its wave: and lane:, a task those plus its own model: and ctx:.
+// Tag placement is PlanTags': a story its wave: and lane:, a task those plus its own model: and ctx:. The Feature gets no tag:
+// the shared branch is a field of its own.
 // A task's size is its estimate in a token project (no ctx: tag, and no points) and its ctx: tag in a points project.
 public static class CapturePlanMapper
 {
@@ -25,8 +26,9 @@ public static class CapturePlanMapper
     public static WorkItemTreeCreate.Node NewFeature(CapturePlanInput input, IReadOnlyList<PlannedStory> stories, EstimateUnit unit)
         => new(
             WorkItemTypeId.Feature, input.Feature!.Title!,
-            Changes(input.Feature.Description, PlanTags.Format(new PlanTaskTags(Branch: input.SharedBranch))) with
+            Changes(input.Feature.Description, []) with
             {
+                SharedBranch = new FieldSet<string?>(input.SharedBranch),
                 Goal = input.Feature.Goal is { } goal ? new FieldSet<string>(goal) : null,
             },
             Stories(stories, unit));

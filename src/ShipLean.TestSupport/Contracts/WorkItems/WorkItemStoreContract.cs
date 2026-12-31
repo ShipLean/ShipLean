@@ -679,6 +679,27 @@ public abstract class WorkItemStoreContract
     }
 
     [Test]
+    public async Task Patch_WhenSharedBranchSet_ShouldStoreItUntilItIsCleared()
+    {
+        var store = CreateStore(new PassThroughWorkItemRules(), Actor);
+        var project = await ArrangeProjectAsync();
+        var feature = await CreateAsync(store, project, WorkItemTypeId.Feature, "Feature");
+        var story = await CreateAsync(store, project, WorkItemTypeId.Story, "Story");
+
+        var set = Written(await store.PatchAsync(feature.Id, new WorkItemPatch(1, new WorkItemChanges { SharedBranch = new("feat/12-board") }), WriteOptions.User));
+        Written(await store.PatchAsync(feature.Id, new WorkItemPatch(2, new WorkItemChanges { Title = new("Renamed") }), WriteOptions.User));
+
+        set.Changes.Select(c => c.Field).ShouldBe(["sharedBranch"]);
+        (await store.GetAsync(feature.Id)).SharedBranch.ShouldBe("feat/12-board");
+        Written(await store.PatchAsync(feature.Id, new WorkItemPatch(3, new WorkItemChanges { SharedBranch = new(" ") }), WriteOptions.User));
+        (await store.GetAsync(feature.Id)).SharedBranch.ShouldBeNull();
+        var notAFeature = await Should.ThrowAsync<ApiException>(() => store.PatchAsync(story.Id, new WorkItemPatch(1, new WorkItemChanges { SharedBranch = new("feat/12-board") }), WriteOptions.User));
+        notAFeature.Field.ShouldBe("sharedBranch");
+        var notPlain = await Should.ThrowAsync<ApiException>(() => store.PatchAsync(feature.Id, new WorkItemPatch(4, new WorkItemChanges { SharedBranch = new("feat/a b") }), WriteOptions.User));
+        notPlain.Field.ShouldBe("sharedBranch");
+    }
+
+    [Test]
     public async Task Patch_WhenStoryGetsGoal_ShouldBeValidation()
     {
         var store = CreateStore(new PassThroughWorkItemRules(), Actor);

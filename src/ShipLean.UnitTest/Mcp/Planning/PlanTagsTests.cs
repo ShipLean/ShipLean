@@ -13,8 +13,8 @@ public class PlanTagsTests
         .Select(parts => WaveLabel.Parse(string.Join('.', parts)));
 
     private static readonly Gen<PlanTaskTags> AnyTags =
-        Gen.Select(Waves.Null(), Words.Null(), Words.Null(), Gen.Int[0, 500].Nullable(), Words.Null(), Gen.Bool)
-            .Select(t => new PlanTaskTags(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6));
+        Gen.Select(Waves.Null(), Words.Null(), Words.Null(), Gen.Int[0, 500].Nullable(), Gen.Bool)
+            .Select(t => new PlanTaskTags(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5));
 
     [Test]
     public void PlanTags_FormatThenParse_ShouldRoundTrip()
@@ -25,9 +25,9 @@ public class PlanTagsTests
     [Test]
     public void Format_WhenEverythingSet_ShouldWriteEachTagInOrder()
     {
-        var tags = new PlanTaskTags(WaveLabel.Parse("0.1"), "F", "strong", 55, "feat/2-feature-editor", Orphan: true);
+        var tags = new PlanTaskTags(WaveLabel.Parse("0.1"), "F", "strong", 55, Orphan: true);
 
-        PlanTags.Format(tags).ShouldBe(["wave:0.1", "lane:F", "model:strong", "ctx:55k", "branch:feat/2-feature-editor", "orphan"]);
+        PlanTags.Format(tags).ShouldBe(["wave:0.1", "lane:F", "model:strong", "ctx:55k", "orphan"]);
     }
 
     [Test]
@@ -42,7 +42,7 @@ public class PlanTagsTests
     [TestCase("lane:F", true)]
     [TestCase("model:fast", true)]
     [TestCase("ctx:40k", true)]
-    [TestCase("branch:feat/x", true)]
+    [TestCase("branch:feat/x", false)]
     [TestCase("orphan", true)]
     [TestCase("agent", false)]
     [TestCase("orphaned", false)]

@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using ShipLean.Application.Plans;
 
 namespace ShipLean.TestSupport.Plans;
 
@@ -17,9 +16,6 @@ public sealed class PlanFixture(
     public PlanFixtureFeature Feature { get; } = feature;
 
     public string SharedBranch { get; } = sharedBranch;
-
-    // The tags capture_plan writes on the Feature: branch: from the shared branch.
-    public PlanTaskTags FeatureTags => new(Branch: SharedBranch);
 
     public string CommonBrief { get; } = commonBrief;
 

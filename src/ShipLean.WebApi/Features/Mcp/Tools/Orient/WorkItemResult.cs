@@ -6,7 +6,7 @@ using ShipLean.WebApi.Features.Mcp.Tools.Feature;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Orient;
 
-// Goal, Status, Verified, Slug and Started are a Feature's and are left out of the JSON for any other type (Started is the day, as the app labels it).
+// Goal, Status, Verified, Slug, Started and SharedBranch are a Feature's and are left out of the JSON for any other type (Started is the day, as the app labels it).
 // commits and open_code_comments are a Task's or Bug's; both are empty for any other type.
 // found_before_release is a Bug's (SHIP-1398 QK2) and is left out of the JSON for any other type.
 // meetings are the meetings linked to the item (title, date, summary; never a transcript): an empty list when none, and left out of
@@ -53,7 +53,8 @@ public sealed record WorkItemResult(
     [property: JsonPropertyName("meetings")] IReadOnlyList<MeetingLine>? Meetings = null,
     [property: JsonPropertyName("queued_commits")] IReadOnlyList<QueuedCommitLine>? QueuedCommits = null,
     [property: JsonPropertyName("state_lock"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] WorkItemResult.StateLockView? StateLock = null,
-    [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null) : McpResult(Project, OpenUrl)
+    [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null,
+    [property: JsonPropertyName("shared_branch")] string? SharedBranch = null) : McpResult(Project, OpenUrl)
 {
     public sealed record Criterion(
         [property: JsonPropertyName("text")] string Text,

@@ -38,6 +38,9 @@ public sealed record WorkItemChanges
 
     public FieldSet<string>? StatusLine { get; init; }
 
+    // Feature only. The git branch its plan's agents push to; null or blank clears it.
+    public FieldSet<string?>? SharedBranch { get; init; }
+
     public bool ConfirmStatus { get; init; }
 
     // Feature only. { "value": null } clears the health.
