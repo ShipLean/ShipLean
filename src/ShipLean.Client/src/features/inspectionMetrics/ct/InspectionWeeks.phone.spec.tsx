@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { AppRoutes } from '../../../AppRoutes';
+import { retrosTestIds } from '../../retros/testIds';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { stubProjects } from './inspectionPage';
 import { routeInspectionMetrics, stubManyWeeks, stubWeeks } from './stubInspectionMetrics';
@@ -72,4 +73,33 @@ test('LeadTimeRule_WhenWeeksOnAPhone_ShouldKeepItsLabelsApart', async ({ mount, 
   expect(
     await page.getByTestId(ids.page).evaluate((e) => e.scrollWidth - e.clientWidth),
   ).toBeLessThanOrEqual(0);
+});
+
+test('LeadTimeCutTable_WhenALongTitleOnAPhone_ShouldStillShowAWeek', async ({ mount, page }) => {
+  const title = 'Checkout rebuild with saved cards, wallets and local taxes';
+  await stubProjects(page, false);
+  const view = stubManyWeeks(13);
+  await routeInspectionMetrics(page, {
+    ...view,
+    cuts: view.cuts!.map((row) => ({ ...row, label: title })),
+  });
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection?view=leadtime&cut=feature' },
+  });
+
+  const row = page.getByTestId(ids.cutRow).first();
+  const name = row.getByTestId(ids.cutName);
+  await expect(name).toBeVisible();
+  const panel = (await page.getByTestId(ids.cutTable).boundingBox())!;
+  const cell = (await row.locator('td').first().boundingBox())!;
+  expect(cell.width).toBeLessThanOrEqual(panel.width * 0.4 + 1);
+  const week = (await row.getByTestId(ids.cutCell).first().boundingBox())!;
+  expect(week.x).toBeGreaterThanOrEqual(cell.x + cell.width - 1);
+  expect(week.x + week.width).toBeLessThanOrEqual(panel.x + panel.width);
+  expect(
+    await name.evaluate((e) => [getComputedStyle(e).textOverflow, e.scrollWidth > e.clientWidth]),
+  ).toEqual(['ellipsis', true]);
+  await expect(name).toHaveAttribute('tabindex', '0');
+  await name.focus();
+  await expect(page.getByTestId(retrosTestIds.retroTipBubble)).toContainText(title);
 });

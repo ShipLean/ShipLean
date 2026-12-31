@@ -59,6 +59,7 @@ public static class InspectionMetricsTestIds
     public const string CutTable = "inspection-metrics-cut-table";
     public const string CutRow = "inspection-metrics-cut-row";
     public const string CutCell = "inspection-metrics-cut-cell";
+    public const string CutName = "inspection-metrics-cut-name";
     public const string LeftOut = "inspection-metrics-left-out";
     public const string LeftOutRow = "inspection-metrics-left-out-row";
 

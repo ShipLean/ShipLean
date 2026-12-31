@@ -53,6 +53,7 @@ export const inspectionMetricsTestIds = {
   cutTable: 'inspection-metrics-cut-table',
   cutRow: 'inspection-metrics-cut-row',
   cutCell: 'inspection-metrics-cut-cell',
+  cutName: 'inspection-metrics-cut-name',
   leftOut: 'inspection-metrics-left-out',
   leftOutRow: 'inspection-metrics-left-out-row',
   // One sprint

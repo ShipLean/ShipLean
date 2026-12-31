@@ -3,6 +3,7 @@ import type {
   InspectionPeriodDto,
   LeadTimeStatsDto,
 } from '@shiplean/core/api/views';
+import { Tip } from '../../retros/insights/tips/Tip';
 import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 
@@ -39,6 +40,32 @@ function HeatCell({ stats, max }: { stats: LeadTimeStatsDto; max: number }) {
   );
 }
 
+const AgentBadge = () => (
+  <span className="shrink-0 rounded-sm border border-edge bg-sunken px-1 text-[length:var(--text-2xs)] text-ink-muted">
+    Agent
+  </span>
+);
+
+/**
+ * A pinned row's name: at most 40% of the panel (the cell's padding included), so weeks stay in view beside it on a
+ * phone. A cut name is whole in its tooltip, on hover and on focus.
+ */
+function CappedName({ cut, row }: { cut: 'feature' | 'who'; row: InspectionCutRowDto }) {
+  return (
+    <span className="flex max-w-[calc(40cqw-1.5rem)] items-center gap-1.5">
+      <Tip
+        data-testid={ids.cutName}
+        tip={cut === 'feature' ? `${row.key} ${row.label}` : row.label}
+        className="min-w-0 truncate"
+      >
+        {cut === 'feature' && <span className="mr-1.5 text-ink-muted">{row.key}</span>}
+        {row.label}
+      </Tip>
+      {cut === 'who' && row.agent && <AgentBadge />}
+    </span>
+  );
+}
+
 /** More columns than this don't fit a desktop page. */
 const MANY_WEEKS = 12;
 
@@ -64,7 +91,7 @@ export function LeadTimeCutTable({ cut, rows, periods, unit }: LeadTimeCutTableP
           {cut === 'who' ? '. Agents are listed by connection, people by name' : ''}
         </span>
       </header>
-      <div className="overflow-x-auto">
+      <div className={`overflow-x-auto ${pinned !== '' ? '[container-type:inline-size]' : ''}`}>
         <table className="w-full border-collapse">
           <thead className="text-[length:var(--text-sm)] text-ink-muted">
             <tr className="border-b border-edge">
@@ -98,7 +125,9 @@ export function LeadTimeCutTable({ cut, rows, periods, unit }: LeadTimeCutTableP
                 className="border-b border-edge"
               >
                 <td className={`${cell} text-[length:var(--text-sm)] ${pinned}`}>
-                  {cut === 'feature' ? (
+                  {pinned !== '' ? (
+                    <CappedName cut={cut} row={row} />
+                  ) : cut === 'feature' ? (
                     <>
                       <span className="mr-1.5 text-ink-muted">{row.key}</span>
                       {row.label}
@@ -106,11 +135,7 @@ export function LeadTimeCutTable({ cut, rows, periods, unit }: LeadTimeCutTableP
                   ) : (
                     <span className="inline-flex items-center gap-1.5">
                       {row.label}
-                      {row.agent && (
-                        <span className="rounded-sm border border-edge bg-sunken px-1 text-[length:var(--text-2xs)] text-ink-muted">
-                          Agent
-                        </span>
-                      )}
+                      {row.agent && <AgentBadge />}
                     </span>
                   )}
                 </td>
