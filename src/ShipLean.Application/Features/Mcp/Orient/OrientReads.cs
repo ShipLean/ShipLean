@@ -51,7 +51,7 @@ public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser curren
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var item = await connection.QuerySingleOrDefaultAsync<NameRow>(new CommandDefinition(
             """
-            SELECT p.key AS projectKey, s.name AS stateName, u.name AS assignee, sp.name AS sprint
+            SELECT p.key AS projectKey, s.name AS stateName, u.name AS assignee, CASE WHEN p.sprints_enabled THEN sp.name END AS sprint
             FROM work_item w
             JOIN project p ON p.id = w.project_id
             JOIN state s ON s.id = w.state_id
@@ -139,9 +139,10 @@ public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser curren
             : "NULL::text AS attachmentFile, false AS attachmentOnly";
         var sql =
             $"""
-            SELECT w.id, w.key, w.title, w.type, s.name AS state, u.name AS assignee, sp.name AS sprint, w.story_points AS points,
+            SELECT w.id, w.key, w.title, w.type, s.name AS state, u.name AS assignee, CASE WHEN pr.sprints_enabled THEN sp.name END AS sprint, w.story_points AS points,
                    p.key AS parent, w.tags AS tags, w.changed_at AS changedAt, {matchColumns}
             FROM work_item w
+            JOIN project pr ON pr.id = w.project_id
             JOIN state s ON s.id = w.state_id
             LEFT JOIN app_user u ON u.id = w.assigned_to
             LEFT JOIN sprint sp ON sp.id = w.sprint_id

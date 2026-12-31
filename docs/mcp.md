@@ -236,6 +236,7 @@ A project can have sprints turned off (`project_settings`, section `general`, `s
 | `find_work_to_pick_up` | Lists unassigned, unstarted stories, bugs and tasks in backlog order, whatever sprint they were on. Epics, Features and items in a Triage state are left out. Action items are listed only when `type` is `action`: no person has approved a new one yet. At most the first 25 are listed; `more` says how many are left (absent when none), so narrow with `type` or `parent`. `type` and `parent` work as always. `sprint` in the result is null and `open_url` is the Task boards page. |
 | `search`, `list_retrospectives` | A `sprint` argument is refused with `sprints_disabled`. Leave it out. |
 | `export_retro_points`, `record_retro_analysis`, `decide_retro_actions` | A `sprint` scope is refused with `sprints_disabled`, the apply of a `decide_retro_actions` plan previewed before included. Use `feature`, or `from` with `to`. The one exception is a sprint whose demo still waits for its analysis: it is accepted, so the last sprint's automatic demo works as with sprints on. |
+| `get_work_item`, `search`, `feature_progress` | No item names its sprint. `get_work_item`'s history still shows past sprint changes. Search also returns no sprints of the project ([search.md](search.md)). |
 | `list_projects` | No `current_sprint`; for one project, `open_url` is its Task boards page. |
 
 A non-member gets `not_found`, never `sprints_disabled`. A started agent session's brief names no sprint.

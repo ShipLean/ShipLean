@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Dapper;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Search;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
@@ -207,6 +209,51 @@ public class SprintsOffAgentReadTests : SprintFixture
         var reply = await ToolAsync(tool, """{"project":"PART","sprint":"current"}""");
 
         ErrorCode(reply).ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    // get_work_item's history is the record of what changed, the item's past sprint moves included.
+    private static string WithoutHistory(JsonElement reply)
+    {
+        var node = JsonNode.Parse(reply.GetRawText())!.AsObject();
+        node.Remove("history");
+        return node.ToJsonString();
+    }
+
+    [Test]
+    public async Task AgentReads_WhenSprintsOff_ShouldNameNoSprintOnAnItem()
+    {
+        const string sprintName = "Left behind";
+        var planned = await AddSprintAsync(sprintName, 30, 43);
+        var feature = await AddAsync("feature", "Halyard feature");
+        var story = await AddAsync("story", "Halyard story", feature, planned);
+        var featureKey = await KeyOfAsync(feature);
+        var storyKey = await KeyOfAsync(story);
+        (string Tool, string Arguments)[] calls =
+        [
+            ("get_work_item", $$"""{"key":"{{storyKey}}"}"""),
+            ("search", """{"project":"EMPT","type":"story"}"""),
+            ("search", """{"project":"EMPT","words":"halyard"}"""),
+            ("feature_progress", $$"""{"item":"{{featureKey}}"}"""),
+        ];
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            await new SearchDocBuilder(SeedIds.Projects.Empt, SearchSourceKind.Item, story, SearchField.Title, "Halyard story").WithWorkItem(story).InsertAsync(connection);
+        }
+
+        var on = new List<string>();
+        foreach (var (tool, arguments) in calls)
+        {
+            on.Add(WithoutHistory(await ReadAsync(tool, arguments)));
+        }
+        await SetSprintsAsync(false);
+        var off = new List<string>();
+        foreach (var (tool, arguments) in calls)
+        {
+            off.Add(WithoutHistory(await ReadAsync(tool, arguments)));
+        }
+
+        on.ShouldAllBe(reply => reply.Contains(sprintName));
+        off.ShouldAllBe(reply => reply.Contains(storyKey) && !reply.Contains(sprintName));
     }
 
     [Test]
