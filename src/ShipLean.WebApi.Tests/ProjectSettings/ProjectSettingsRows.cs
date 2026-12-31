@@ -11,6 +11,7 @@ public sealed class ProjectSettingsRows : IAccessSweepRows
     public IEnumerable<AccessSweepRow> Rows =>
     [
         new("GET", "api/projects/{id:guid}/settings", ProjectRole.Member),
+        new("GET", "api/projects/{id:guid}/settings/sprints-to-close", ProjectRole.Member),
         new("PUT", "api/projects/{id:guid}/settings", ProjectRole.Admin, Body: "{}"),
         new("POST", "api/projects/{id:guid}/leave", ProjectRole.Member),
     ];
