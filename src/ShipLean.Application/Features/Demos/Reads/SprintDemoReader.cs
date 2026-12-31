@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Markdown;
@@ -12,7 +10,6 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Sprints;
-using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Demos.Reads;
 
@@ -34,21 +31,19 @@ public sealed class SprintDemoReader(
 {
     private const string LiveSessionMessage = "An agent session is already making this demo.";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
     public async Task<SprintDemoDto> GetAsync(Guid sprintId, CancellationToken cancellationToken = default)
     {
         var now = time.GetUtcNow();
         SprintDemoRow row;
         SprintDemoSessionRow? session;
-        IReadOnlyDictionary<Guid, FileRow> files;
+        IReadOnlyDictionary<Guid, DemoFileRow> files;
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
             row = await connection.QuerySingleOrDefaultAsync<SprintDemoRow>(new CommandDefinition(
                 $"SELECT {SprintDemoRow.Columns} {SprintDemoRow.From} WHERE s.id = @sprintId", new { sprintId }, cancellationToken: cancellationToken))
                 ?? throw ApiException.NotFound("That sprint was not found.");
             session = row.DemoWorkItemId is { } itemId ? await SprintDemoLatestSession.ReadAsync(connection, itemId, cancellationToken) : null;
-            files = await FilesAsync(connection, row, cancellationToken);
+            files = await DemoReplyParts.FilesAsync(connection, row, cancellationToken);
         }
 
         var live = session is { Live: true };
@@ -59,22 +54,23 @@ public sealed class SprintDemoReader(
             session?.Message);
         var (status, message) = SprintDemoStatusRule.Decide(facts, now);
 
-        var chaptersFile = await ChaptersFileAsync(row, files, cancellationToken);
-        IReadOnlyList<DemoChapterJson> chapters = chaptersFile?.Chapters?.Where(c => c is not null).ToList() ?? [];
+        var parts = new DemoReplyParts(attachments, renderer, viewerZone.Zone, now);
+        var chaptersFile = await parts.ChaptersFileAsync(row, files, cancellationToken);
+        var chapters = DemoReplyParts.ChaptersOf(chaptersFile);
         // Not while a remake is working or has failed over an old video: the warning is about the demo the tab calls ready.
         var analyticsUnreadable = status == SprintDemoStatus.Ready && chaptersFile?.Analytics == DemoAnalytics.Unreachable;
-        var video = VideoOf(row, files, now);
+        var video = parts.Video(row, files);
         return new SprintDemoDto(
             row.Id,
             row.Name,
             status,
             message,
-            RunOf(row, session, now),
+            parts.Run(row, session, sayJustNow: false),
             video,
-            [.. chapters.Select(c => new SprintDemoChapterDto(c.Title, c.StartSeconds, SprintDemoLabels.Duration(c.StartSeconds), c.FeatureKey))],
+            DemoReplyParts.ChapterDtos(chapters),
             await FeaturesAsync(row, chapters, cancellationToken),
-            await ScriptAsync(row, files, cancellationToken),
-            YouTubeOf(row, now),
+            await parts.ScriptAsync(row, files, cancellationToken),
+            parts.YouTube(row),
             await ActionsAsync(row, live, cancellationToken),
             await NumbersAsync(row.Id, cancellationToken),
             SprintDemoStatusRule.Said(facts, now),
@@ -86,123 +82,6 @@ public sealed class SprintDemoReader(
         var figures = await metrics.GetSprintAsync(sprintId, cancellationToken);
         var features = await sprintFeatures.FeaturesAsync(sprintId, cancellationToken);
         return new SprintDemoNumbersDto(figures.Committed, figures.Completed, features.Count);
-    }
-
-    // Only live files of the demo's own item: a pointer to an archived file, or to another item's, reads as no file.
-    private static async Task<IReadOnlyDictionary<Guid, FileRow>> FilesAsync(NpgsqlConnection connection, SprintDemoRow row, CancellationToken cancellationToken)
-    {
-        Guid[] ids = [.. new[] { row.VideoAttachmentId, row.ScriptAttachmentId, row.ChaptersAttachmentId }.OfType<Guid>()];
-        if (row.DemoWorkItemId is not { } itemId || ids.Length == 0)
-        {
-            return new Dictionary<Guid, FileRow>();
-        }
-
-        return (await connection.QueryAsync<FileRow>(new CommandDefinition(
-            "SELECT id, name, size_bytes AS sizeBytes FROM attachment WHERE id = ANY(@ids) AND work_item_id = @itemId AND archived_at IS NULL",
-            new { ids, itemId }, cancellationToken: cancellationToken))).ToDictionary(f => f.Id);
-    }
-
-    private SprintDemoRunDto? RunOf(SprintDemoRow row, SprintDemoSessionRow? session, DateTimeOffset now)
-    {
-        // The three come from one join, so they are set together.
-        if (row is not { ItemKey: { } key, ItemTitle: { } title, ItemType: { } type })
-        {
-            return null;
-        }
-
-        var state = session is null ? null : SessionStateOf(session);
-        var requested = row.RequestedAt is { } at ? $"Requested {DisplayDate.DayAt(at, now, viewerZone.Zone)}" : "Not requested yet";
-        var requestedBy = row.RequestedAt is not null && row.RequestedByName is { } name ? $"{requested} by {name}" : null;
-        return new SprintDemoRunDto(
-            key,
-            $"/p/{row.ProjectKey}/items/{key}",
-            state,
-            requested,
-            ExpiryLabel(row.UploadExpiresAt, now),
-            title,
-            Enum.Parse<WorkItemTypeId>(type, ignoreCase: true),
-            requestedBy);
-    }
-
-    private static string SessionStateOf(SprintDemoSessionRow session) => session.Live ? session.State : "ended";
-
-    private string? ExpiryLabel(DateTimeOffset? expires, DateTimeOffset now)
-    {
-        if (expires is not { } at)
-        {
-            return null;
-        }
-
-        return at <= now ? $"Link expired {DisplayDate.DayAt(at, now, viewerZone.Zone)}" : $"Link valid until {DisplayDate.DayAt(at, now, viewerZone.Zone)}";
-    }
-
-    private SprintDemoVideoDto? VideoOf(SprintDemoRow row, IReadOnlyDictionary<Guid, FileRow> files, DateTimeOffset now)
-    {
-        if (row.VideoAttachmentId is not { } id || !files.TryGetValue(id, out var file))
-        {
-            return null;
-        }
-
-        var duration = row.DurationSeconds ?? 0m;
-        return new SprintDemoVideoDto(
-            id,
-            $"/api/attachments/{id}/content",
-            file.Name,
-            file.SizeBytes,
-            duration,
-            SprintDemoLabels.Duration(duration),
-            row.DeliveredAt is { } delivered ? $"Delivered {DisplayDate.DayAt(delivered, now, viewerZone.Zone)}" : string.Empty);
-    }
-
-    // A missing, archived or unreadable chapters file is no chapters and no analytics value, not an error.
-    private async Task<DemoChaptersJson?> ChaptersFileAsync(SprintDemoRow row, IReadOnlyDictionary<Guid, FileRow> files, CancellationToken cancellationToken)
-    {
-        var text = await ReadTextAsync(row.ChaptersAttachmentId, files, cancellationToken);
-        if (text is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<DemoChaptersJson>(text, Json);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private async Task<string?> ScriptAsync(SprintDemoRow row, IReadOnlyDictionary<Guid, FileRow> files, CancellationToken cancellationToken)
-    {
-        var text = await ReadTextAsync(row.ScriptAttachmentId, files, cancellationToken);
-        return text is null ? null : renderer.RenderFile(text).Html;
-    }
-
-    private async Task<string?> ReadTextAsync(Guid? id, IReadOnlyDictionary<Guid, FileRow> files, CancellationToken cancellationToken)
-    {
-        if (id is not { } attachmentId || !files.ContainsKey(attachmentId))
-        {
-            return null;
-        }
-
-        try
-        {
-            var (_, content) = await attachments.OpenAsync(attachmentId, cancellationToken);
-            await using (content.Content)
-            {
-                using var reader = new StreamReader(content.Content, new UTF8Encoding(false, true));
-                return await reader.ReadToEndAsync(cancellationToken);
-            }
-        }
-        catch (ApiException failure) when (failure.Code == ApiErrorCodes.NotFound)
-        {
-            return null;
-        }
-        catch (DecoderFallbackException)
-        {
-            return null;
-        }
     }
 
     // The distinct feature keys of the chapters in chapter order, joined to the project's items in one query; an item in a removed state is left out.
@@ -226,37 +105,10 @@ public sealed class SprintDemoReader(
             f.Key, f.Title, new StateRef(f.StateId, f.StateName, Enum.Parse<StateCategory>(f.StateCategory, ignoreCase: true)), $"/p/{row.ProjectKey}/items/{f.Key}"))];
     }
 
-    private SprintDemoYouTubeDto YouTubeOf(SprintDemoRow row, DateTimeOffset now)
-    {
-        var state = Enum.Parse<YouTubeDemoState>(row.YouTubeState, ignoreCase: true);
-        // No watch or embed address, so the page plays the kept file.
-        if (state == YouTubeDemoState.Deleted)
-        {
-            var deleted = $"{DisplayDate.DayAt(row.YouTubeDeletedAt!.Value, now, viewerZone.Zone)} by {row.YouTubeDeletedByName}";
-            return new SprintDemoYouTubeDto(state, null, null, null, null, deleted);
-        }
-
-        if (state != YouTubeDemoState.Published || string.IsNullOrEmpty(row.YouTubeVideoId))
-        {
-            return new SprintDemoYouTubeDto(state, null, null, null, state == YouTubeDemoState.Failed ? row.YouTubeFailure : null);
-        }
-
-        var privacy = row.YouTubePrivacy is null ? (YouTubeVisibility?)null : Enum.Parse<YouTubeVisibility>(row.YouTubePrivacy, ignoreCase: true);
-        var id = Uri.EscapeDataString(row.YouTubeVideoId);
-        return new SprintDemoYouTubeDto(
-            state,
-            $"https://www.youtube.com/watch?v={id}",
-            privacy == YouTubeVisibility.Private ? null : $"https://www.youtube-nocookie.com/embed/{id}",
-            privacy,
-            null);
-    }
-
     private async Task<SprintDemoActionsDto> ActionsAsync(SprintDemoRow row, bool live, CancellationToken cancellationToken)
     {
         var retry = row.YouTubeState == "failed" && row.VideoAttachmentId is not null;
-        var warning = (await agentSettings.GetAsync(row.ProjectId, cancellationToken)).ConnectionId is { } connectionId
-            ? await warnings.ForConnectionAsync(connectionId, cancellationToken)
-            : null;
+        var warning = await DemoReplyParts.ConnectionWarningAsync(agentSettings, warnings, row.ProjectId, cancellationToken);
         if (!row.Closed)
         {
             return new SprintDemoActionsDto(false, SprintDemoStatusRule.CloseFirst, retry, warning);
@@ -271,8 +123,6 @@ public sealed class SprintDemoReader(
             ? new SprintDemoActionsDto(false, AgentStartMessages.For(block), retry, warning)
             : new SprintDemoActionsDto(true, null, retry, warning);
     }
-
-    private sealed record FileRow(Guid Id, string Name, long SizeBytes);
 
     private sealed record FeatureRow(string Key, string Title, Guid StateId, string StateName, string StateCategory);
 }
