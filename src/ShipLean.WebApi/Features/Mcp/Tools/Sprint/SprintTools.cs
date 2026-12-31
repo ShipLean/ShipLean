@@ -39,6 +39,7 @@ internal sealed class SprintTools(
     PlanEnvelope envelope,
     IAgentAddresses addresses,
     ITokenEstimates estimates,
+    ISprintsGate gate,
     TimeProvider clock)
 {
     private const string PlanKind = "plan_sprint";
@@ -58,6 +59,7 @@ internal sealed class SprintTools(
     {
         var resolved = await projects.ResolveAsync(project, forWrite: true, cancellationToken);
         await access.RequireAsync(resolved.Id, ProjectRole.Member, cancellationToken);
+        await gate.RequireEnabledAsync(resolved.Id, cancellationToken);
 
         var inTokens = await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens;
         if (inTokens && points_limit is not null)
@@ -147,6 +149,7 @@ internal sealed class SprintTools(
     {
         var resolved = await projects.ResolveAsync(project, forWrite: true, cancellationToken);
         await access.RequireAsync(resolved.Id, ProjectRole.Member, cancellationToken);
+        await gate.RequireEnabledAsync(resolved.Id, cancellationToken);
 
         EndSprintPlan? sealedPlan = null;
         Guid sprintId;
@@ -248,6 +251,7 @@ internal sealed class SprintTools(
     {
         var resolved = await projects.ResolveAsync(project, forWrite: true, cancellationToken);
         await access.RequireAsync(resolved.Id, ProjectRole.Member, cancellationToken);
+        await gate.RequireEnabledAsync(resolved.Id, cancellationToken);
 
         var last = await planReads.LastAsync(resolved.Id, cancellationToken);
         var start = ParseDay(start_date, "start_date") ?? (last is null ? SprintLabels.Today(clock) : last.EndDate.AddDays(1));

@@ -42,6 +42,23 @@ internal static class WorkItemChecks
         }
     }
 
+    // With sprints off an item's sprint can be cleared or left as it is, never set. Not part of ValidateAsync: an import still brings sprints in.
+    // Read on the write's own connection, not through ISprintsGate, which opens another one.
+    public static async Task CheckSprintAssignmentAsync(WriteScope scope, WorkItemSnapshot? before, ProposedChange after, CancellationToken cancellationToken)
+    {
+        if (after.SprintId is null || after.SprintId == before?.SprintId)
+        {
+            return;
+        }
+
+        var enabled = await scope.Connection.QuerySingleAsync<bool>(new CommandDefinition(
+            "SELECT sprints_enabled FROM project WHERE id = @projectId", new { projectId = after.ProjectId }, scope.Transaction, cancellationToken: cancellationToken));
+        if (!enabled)
+        {
+            throw ApiException.SprintsDisabled("Sprints are turned off for this project. A project admin can turn them on in Settings.");
+        }
+    }
+
     // Returns the parent's type (null without a parent), which the row stores beside parent_id.
     public static async Task<WorkItemTypeId?> ValidateAsync(WriteScope scope, ProposedChange change, CancellationToken cancellationToken)
     {

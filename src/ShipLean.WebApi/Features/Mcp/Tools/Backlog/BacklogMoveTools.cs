@@ -6,6 +6,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Resolve;
@@ -22,7 +23,8 @@ internal sealed class BacklogMoveTools(
     SprintResolver sprints,
     IWorkItemStore store,
     BacklogReads reads,
-    IAgentAddresses addresses)
+    IAgentAddresses addresses,
+    ISprintsGate gate)
 {
     private const int MaxItems = 25;
 
@@ -38,6 +40,7 @@ internal sealed class BacklogMoveTools(
         var firstKey = items_to_move?.FirstOrDefault()?.Item?.Trim();
         var projectKey = project ?? (firstKey is { } k && k.Contains('-') ? k[..k.LastIndexOf('-')] : null);
         var resolvedProject = await projects.ResolveAsync(projectKey, forWrite: true, cancellationToken);
+        await gate.RequireEnabledAsync(resolvedProject.Id, cancellationToken);
         if (items_to_move is null || items_to_move.Count == 0 || items_to_move.Count > MaxItems)
         {
             throw ApiException.Validation($"Pass 1 to {MaxItems} items.", "items_to_move");

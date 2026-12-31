@@ -5,6 +5,7 @@ using ShipLean.Application.Markdown;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
@@ -18,7 +19,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Capture;
 
 [McpServerToolType]
 internal sealed class CaptureTools(
-    ProjectResolver projects, ItemResolver itemResolver, IProjectAccess access, IWorkItemStore store, PlanEnvelope envelope, CaptureSupport support, PlanRecheck recheck, ITokenEstimates estimates)
+    ProjectResolver projects, ItemResolver itemResolver, IProjectAccess access, IWorkItemStore store, PlanEnvelope envelope, CaptureSupport support, PlanRecheck recheck, ITokenEstimates estimates, ISprintsGate sprintsGate)
 {
     private const string PlanKind = "capture_work";
 
@@ -136,8 +137,10 @@ internal sealed class CaptureTools(
             _ => throw ApiException.Validation($"{resolved.Key} is a {CaptureSupport.TypeName(snapshot.Type)}; only an epic, feature, story, bug or action item can be broken down.", "parent"),
         };
 
+        // A parent's old sprint is not handed down once sprints are off: the store would refuse the children.
+        var sprintId = await sprintsGate.IsEnabledAsync(snapshot.ProjectId, cancellationToken) ? snapshot.SprintId : null;
         var planned = children
-            .Select((c, i) => new PlannedItem(childType, c.Title!.Trim(), c.Description, [], null, null, c.Points, [.. c.Tags ?? []], null, resolved.Id, resolved.Key, snapshot.SprintId, null,
+            .Select((c, i) => new PlannedItem(childType, c.Title!.Trim(), c.Description, [], null, null, c.Points, [.. c.Tags ?? []], null, resolved.Id, resolved.Key, sprintId, null,
                 EstimateTokens: EstimateArgument.Tokens(c.Estimate, $"children[{i}].estimate")))
             .ToList();
         return await CreateAsync(await support.ProjectOfAsync(resolved, cancellationToken), planned, cancellationToken);

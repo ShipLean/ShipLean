@@ -29,6 +29,7 @@ internal sealed class BacklogReviewTools(
     BacklogReads reads,
     IAgentAddresses addresses,
     ITokenEstimates estimates,
+    ISprintsGate gate,
     TimeProvider clock)
 {
     private const int MaxTop = 100;
@@ -91,6 +92,7 @@ internal sealed class BacklogReviewTools(
         CancellationToken cancellationToken = default)
     {
         var resolved = await projects.ResolveAsync(project, forWrite: false, cancellationToken);
+        await gate.RequireEnabledAsync(resolved.Id, cancellationToken);
         if (velocity_sprints is < 1 or > 12)
         {
             throw ApiException.Validation("velocity_sprints must be between 1 and 12.", "velocity_sprints");
