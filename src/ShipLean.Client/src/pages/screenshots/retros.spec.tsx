@@ -1,6 +1,6 @@
 import { expect } from '@playwright/experimental-ct-react';
 import { retrosTestIds as ids } from '../../features/retros/testIds';
-import { retroSearch, stubRetros } from '../../features/retros/ct/retroFixtures';
+import { insightsWeeks, retroSearch, stubRetros } from '../../features/retros/ct/retroFixtures';
 import { retroSharedTestIds } from '../../features/retroShared/testIds';
 import { pageShots, type Page } from './shoot';
 import { stubShell, stubSprintsOff } from './shellStub';
@@ -147,10 +147,24 @@ pageShots([
   insightsView('impact', ids.retroImpactCard),
 ]);
 
-// Sprints off (SHIP-810): no sprint Retro tab, Insights by week only, and Search over retros that name no sprint.
+// Sprints off (SHIP-810): no sprint Retro tab, Insights by week only, and Search over retros that name no sprint. That is
+// a project that never had sprints: one that turned them off keeps the Sprint column for its old retros (SHIP-3147).
 async function arrangeSprintless(page: Page) {
   await arrange(page);
   await stubSprintsOff(page);
+  await page.route(/\/api\/projects\/[^/]+\/retros\/insights(\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        ...insightsWeeks,
+        range: 'w6',
+        // The pinned sample speaks of a sprint, which this project has none of.
+        keepsWorking: insightsWeeks.keepsWorking.map((row) => ({
+          ...row,
+          latest: row.latest?.replace(' this sprint', '') ?? null,
+        })),
+      },
+    }),
+  );
   await page.route(/\/api\/projects\/[^/]+\/retros(\?|$)/, (route) =>
     route.fulfill({
       json: {

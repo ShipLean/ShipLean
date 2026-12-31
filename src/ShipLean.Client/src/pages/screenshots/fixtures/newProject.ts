@@ -30,5 +30,7 @@ export async function fillNewProject(page: Page, sprints: boolean) {
   // The last thing on the form, so that the box and what it adds are both on screen.
   const last = sprints ? page.getByTestId(ids.newProjectSprintEnd) : box;
   await last.evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  // No focus ring in either picture: the name has it after typing, the box after unticking.
+  await page.getByTestId(ids.newProjectName).blur();
   await box.blur();
 }
