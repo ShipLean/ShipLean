@@ -1,3 +1,5 @@
+using ShipLean.Contracts.Usage;
+
 namespace ShipLean.Contracts.Analytics;
 
 // The standard property keys of every AnalyticsEvent. The dispatcher and both sinks use these constants, never literals.
@@ -13,6 +15,7 @@ public static class AnalyticsProps
     public const string ProjectId = "project_id";
     public const string ProjectKey = "project_key";
     public const string ProjectCount = "project_count";
+    public const string SprintsEnabled = UsageProps.SprintsEnabled;
     public const string Outcome = "outcome";
     public const string ErrorCode = "error_code";
     public const string DurationMs = "duration_ms";
