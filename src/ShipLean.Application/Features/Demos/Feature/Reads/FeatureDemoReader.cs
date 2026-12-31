@@ -154,6 +154,7 @@ public sealed class FeatureDemoReader(
         }
 
         var timeline = await timelines.ReadUtcAsync(row.ProjectId, row.Id, cancellationToken);
-        return timeline.Gaps.FirstOrDefault(gap => gap.From == KeyDatePoint.ExecutionStarted && !gap.SoFar)?.Label;
+        // A Feature can be finished before its first task starts: that gap is negative and says nothing about how long the work took.
+        return timeline.Gaps.FirstOrDefault(gap => gap.From == KeyDatePoint.ExecutionStarted && !gap.SoFar) is { Days: >= 0 } built ? built.Label : null;
     }
 }

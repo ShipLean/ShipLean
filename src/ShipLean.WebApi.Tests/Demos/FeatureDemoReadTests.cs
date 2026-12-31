@@ -360,8 +360,9 @@ public class FeatureDemoReadTests : ApiFixture
         (demo.Closed, demo.Total).ShouldBe((4, 5));
     }
 
-    [Test]
-    public async Task Demo_WhenWorkStartedBeforeTheFinish_ShouldSayHowLongItTook()
+    [TestCase(-16, "16 days")]
+    [TestCase(2, null)]
+    public async Task Demo_WhenFinished_ShouldSayHowLongItTookUnlessTheWorkStartedAfter(int startedAfterDays, string? expected)
     {
         await using var database = await OpenDatabaseAsync();
         var feature = await ArrangeAsync(database);
@@ -377,11 +378,11 @@ public class FeatureDemoReadTests : ApiFixture
         }
 
         await MoveAsync(feature.FeatureId, "feature", "completed", 2, Finished);
-        await MoveAsync(task, "task", "inProgress", 2, Finished.AddDays(-16));
+        await MoveAsync(task, "task", "inProgress", 2, Finished.AddDays(startedAfterDays));
         var demo = await ReadAsync(feature);
 
         (unstarted.FinishedLabel, unstarted.BuiltInLabel).ShouldBe(("21 Oct 2020", null));
-        demo.BuiltInLabel.ShouldBe("16 days");
+        demo.BuiltInLabel.ShouldBe(expected);
     }
 
     [Test]

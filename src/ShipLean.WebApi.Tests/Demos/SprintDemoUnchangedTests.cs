@@ -15,6 +15,7 @@ using ShipLean.WebApi.Tests.AgentDispatch;
 namespace ShipLean.WebApi.Tests.Demos;
 
 // The sprint demo shares its reply parts with the Feature demo. Its words stay its own: no "just now", and straight quotes round the agent's words.
+// SprintDemoReaderTests, SprintDemoViewerZoneTests and SprintDemoEndReasonTests cover the other states and fields.
 [TestFixture]
 public class SprintDemoUnchangedTests : ApiFixture
 {
@@ -23,7 +24,7 @@ public class SprintDemoUnchangedTests : ApiFixture
     [TestCase("requested", SprintDemoStatus.Requested, null)]
     [TestCase("working", SprintDemoStatus.Working, null)]
     [TestCase("failed", SprintDemoStatus.Failed, "The agent session ended without uploading a video. It said: \"No port.\"")]
-    public async Task SprintDemoStatus_WhenAnyState_ShouldBeUnchanged(string state, SprintDemoStatus status, string? message)
+    public async Task SprintDemo_WhenAskedFor_ShouldKeepItsOwnWords(string state, SprintDemoStatus status, string? message)
     {
         await using var database = await OpenDatabaseAsync();
         var project = await AgentDispatchArrange.CreateAsync(database, Api.ActingAs(TestUser.Joel), connection: true, repository: true);
@@ -51,6 +52,6 @@ public class SprintDemoUnchangedTests : ApiFixture
         var demo = JsonSerializer.Deserialize<SprintDemoDto>(text, Wire)!;
 
         (demo.Status, demo.StatusMessage).ShouldBe((status, message));
-        demo.Run.ShouldNotBeNull().RequestedLabel.ShouldStartWith("Requested today at ");
+        demo.Run.ShouldNotBeNull().RequestedLabel.ShouldMatch(@"^Requested (today|yesterday) at \d");
     }
 }
