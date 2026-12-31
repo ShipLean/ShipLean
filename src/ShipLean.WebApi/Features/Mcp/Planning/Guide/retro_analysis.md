@@ -11,7 +11,7 @@ Run it only when asked, or when the plan says to. Nothing prompts you when a spr
 Pick one scope, the same way `decide_retro_actions` does:
 
 - a project over a date range: `from` and `to` (yyyy-MM-dd, UTC, inclusive, by the day a point was logged), with `project` when the user is in more than one;
-- a sprint: `sprint` as current, next or its name;
+- a sprint: `sprint` as current, next or its name (not in a project with sprints off: use a Feature or a date range there);
 - a Feature: `feature`, which covers the Feature's retro and those of its stories and bugs.
 
 Give the same scope to every call below. Points that are already actioned or marked not needed are left out of the run. Points an earlier analysis marked noise, folded or oneOff are left out too, unless you pass `exclude_covered` as false.

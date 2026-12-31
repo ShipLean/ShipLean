@@ -10,6 +10,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Search;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.WebApi.Features.Mcp.Contracts;
@@ -25,6 +26,7 @@ internal sealed class SearchTool(
     StateResolver states,
     MemberResolver members,
     SprintResolver sprints,
+    ISprintsGate gate,
     ItemResolver items,
     OrientReads reads,
     IAgentAddresses addresses,
@@ -43,7 +45,7 @@ internal sealed class SearchTool(
         [Description("Work item type: epic, feature, story, bug, action or task.")] string? type = null,
         [Description("A state name, like \"In progress\" (with words, needs project or parent).")] string? state = null,
         [Description("A person: me, a name or an email (with words, needs project or parent).")] string? assignee = null,
-        [Description("A sprint: current, next or its name (with words, needs project or parent).")] string? sprint = null,
+        [Description("A sprint: current, next or its name (with words, needs project or parent). Refused with sprints_disabled in a project with sprints off.")] string? sprint = null,
         [Description("A tag.")] string? tag = null,
         [Description("The key of the parent item, like SHIP-12. It implies its project.")] string? parent = null,
         [Description("Include items in a completed state when searching by words (default true).")] bool include_closed = true,
@@ -103,7 +105,7 @@ internal sealed class SearchTool(
             }
             if (!string.IsNullOrWhiteSpace(sprint))
             {
-                clauses.Add(CriteriaClauses.Of(FieldIds.Sprint, CriteriaOp.Equal, (await sprints.ResolveAsync(id, sprint, "sprint", cancellationToken)).Id.ToString()));
+                clauses.Add(CriteriaClauses.Of(FieldIds.Sprint, CriteriaOp.Equal, (await SprintIdAsync(id, sprint, cancellationToken)).ToString()));
             }
             if (parentItem is not null)
             {
@@ -168,7 +170,7 @@ internal sealed class SearchTool(
             wantedType,
             hasState && typedState is null ? state : null,
             string.IsNullOrWhiteSpace(assignee) ? null : (await members.ResolveAsync(resolved.Id, assignee, "assignee", cancellationToken)).Id,
-            string.IsNullOrWhiteSpace(sprint) ? null : (await sprints.ResolveAsync(resolved.Id, sprint, "sprint", cancellationToken)).Id,
+            string.IsNullOrWhiteSpace(sprint) ? null : await SprintIdAsync(resolved.Id, sprint, cancellationToken),
             string.IsNullOrWhiteSpace(tag) ? null : tag,
             parentItem?.Id,
             typedState?.Id);
@@ -186,6 +188,13 @@ internal sealed class SearchTool(
                 Estimate: McpEstimate.From(sums?[h.Id])))],
             page.More || page.Hits.Count > shown.Count);
         return OrientReply.Of(result, $"{result.Matches.Count} match{(result.Matches.Count == 1 ? string.Empty : "es")} in {resolved.Key}{(result.More ? ", more beyond these" : string.Empty)}.");
+    }
+
+    // A named sprint is refused when sprints are off. The caller has checked access to the project.
+    private async Task<Guid> SprintIdAsync(Guid projectId, string sprint, CancellationToken cancellationToken)
+    {
+        await gate.RequireEnabledAsync(projectId, cancellationToken);
+        return (await sprints.ResolveAsync(projectId, sprint, "sprint", cancellationToken)).Id;
     }
 
     // With a type the state is that type's state; without one the name matches the states of every type.

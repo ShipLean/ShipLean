@@ -48,7 +48,7 @@ internal sealed class SprintTools(
     private const int DefaultLengthDays = 14;
 
     [McpServerTool(Name = "plan_sprint"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
-    [Description("Fill a sprint from the top of the backlog. Without `plan` it only proposes: the unplanned stories and bugs, in stack order, that fit the sprint's room (the team's entered capacity, else the velocity; items already in the sprint count against it), and a plan. Call again with that plan to move exactly those items in. Going over capacity warns and never blocks. A sprint with no capacity and no velocity (a first sprint) gets no cut line: pass points_limit to get one. A project that estimates in tokens has no capacity, velocity or cut line, and refuses points_limit: without `keys` the top of the stack is listed; with `keys` exactly those are previewed, with token totals, and a plan moves them.")]
+    [Description("Fill a sprint from the top of the backlog. Without `plan` it only proposes: the unplanned stories and bugs, in stack order, that fit the sprint's room (the team's entered capacity, else the velocity; items already in the sprint count against it), and a plan. Call again with that plan to move exactly those items in. Going over capacity warns and never blocks. A sprint with no capacity and no velocity (a first sprint) gets no cut line: pass points_limit to get one. A project that estimates in tokens has no capacity, velocity or cut line, and refuses points_limit: without `keys` the top of the stack is listed; with `keys` exactly those are previewed, with token totals, and a plan moves them. Refused with sprints_disabled when the project has sprints off.")]
     public async Task<CallToolResult> PlanSprint(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("next, current or a sprint name. Defaults to next.")] string? sprint = null,
@@ -138,7 +138,7 @@ internal sealed class SprintTools(
     }
 
     [McpServerTool(Name = "end_sprint"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
-    [Description("Close a sprint: the Close sprint button as a tool. Without `plan` it previews which unfinished stories and bugs move to the next sprint (or the backlog) and returns a plan; call again with that plan to move them. The roll-over then shows as decided for everyone. A sprint can be closed from its end day on; while it is still running (its end date is after today) pass end_today: true, which moves its end date to today first. An earlier sprint that has already ended is named by `sprint`. A token project gets token totals instead of points.")]
+    [Description("Close a sprint: the Close sprint button as a tool. Without `plan` it previews which unfinished stories and bugs move to the next sprint (or the backlog) and returns a plan; call again with that plan to move them. The roll-over then shows as decided for everyone. A sprint can be closed from its end day on; while it is still running (its end date is after today) pass end_today: true, which moves its end date to today first. An earlier sprint that has already ended is named by `sprint`. A token project gets token totals instead of points. Refused with sprints_disabled when the project has sprints off.")]
     public async Task<CallToolResult> EndSprint(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("current (the sprint running today) or a sprint name. Defaults to current.")] string? sprint = null,
@@ -240,7 +240,7 @@ internal sealed class SprintTools(
     }
 
     [McpServerTool(Name = "create_sprint"), McpScope(McpScopes.Plan)]
-    [Description("Create the next sprint. The name follows the project's naming convention ('2026 Q4 Sprint 3', or the last sprint's number plus one), it starts the day after the last one ends and runs for the same length; each can be given instead. The goal is optional.")]
+    [Description("Create the next sprint. The name follows the project's naming convention ('2026 Q4 Sprint 3', or the last sprint's number plus one), it starts the day after the last one ends and runs for the same length; each can be given instead. The goal is optional. Refused with sprints_disabled when the project has sprints off.")]
     public async Task<CallToolResult> CreateSprint(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("The sprint's name. Defaults to the next name under the project's naming convention.")] string? name = null,

@@ -24,6 +24,10 @@ ShipLean is the record from the moment something might become work until it is d
 
 States are named by category (Proposed, In Progress, Completed, Removed), so this works with the default workflow (New / Active / Resolved / Closed / Removed) and with any project's own workflow. Until Idea / Blocked / Parked / Done states exist, a parked idea stays Proposed with a status line starting `Parked:`.
 
+## Projects without sprints
+
+A project can have sprints turned off (`project_settings`, section `general`, says in `sprints_enabled`). Work from the Feature there: its plan and its task board say what is next, and `find_work_to_pick_up` lists the backlog's unstarted work (give the Feature as `parent`). Don't name a sprint or call the sprint tools; they are refused with `sprints_disabled`.
+
 ## Retrospectives
 
 When you stop work on an item (done or not), call `log_retrospective` on it (on its story, bug, action item or Feature, not a task) with what went well, what went badly (each with a `root_cause`), what can be improved, what the plan did not foresee, and your raw `failure_log`. Read `list_retrospectives` first, and set `theme` on each point: pick a name from the list, or give a new one. When a Feature's last story closes, the conductor compiles the Feature's retrospective with `compiled_from`, as a blameless site reliability engineer.
@@ -39,7 +43,7 @@ Keep four blocks in the description (plain Markdown):
 3. **Next** — the very next step for whoever picks this up.
 4. **Open questions** — ask each with `ask` on the Feature (add up to 6 `options` for a pick-one question); the owner answers on the item, and the next session reads the answer with `get_work_item`. Never wait for it.
 
-A new Feature's description opens with a `## Why` section of four bullets: Problem, Who, We believe and Measure (a measure not yet agreed says "to confirm"). `create_sprint_demo` narrates it.
+A new Feature's description opens with a `## Why` section of four bullets: Problem, Who, We believe and Measure (a measure not yet agreed says "to confirm"). `create_sprint_demo` narrates it; create_feature_demo is the one for a project without sprints.
 
 Update the body as you learn; attachments hold the long form.
 

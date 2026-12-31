@@ -37,7 +37,7 @@ public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser curren
             JOIN project_member m ON m.project_id = p.id AND m.user_id = @me AND m.archived_at IS NULL
             LEFT JOIN LATERAL (
                 SELECT s.id, s.name, s.start_date, s.end_date FROM sprint s
-                WHERE s.project_id = p.id AND {CurrentSprintSql.Where}
+                WHERE s.project_id = p.id AND p.sprints_enabled AND {CurrentSprintSql.Where}
                 ORDER BY s.start_date LIMIT 1) sp ON true
             WHERE @projectId::uuid IS NULL OR p.id = @projectId
             ORDER BY p.key

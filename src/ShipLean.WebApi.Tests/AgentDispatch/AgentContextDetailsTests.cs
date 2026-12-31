@@ -146,6 +146,25 @@ public class AgentContextDetailsTests : ApiFixture
         attachments.Sum(a => Encoding.UTF8.GetByteCount(a.Value)).ShouldBeLessThanOrEqualTo(200 * 1024);
     }
 
+    [Test]
+    public async Task AgentBrief_WhenSprintsOff_ShouldHaveNoSprint()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var arranged = await AgentDispatchArrange.CreateAsync(database, Api);
+        var item = await arranged.CreateItemAsync(Api);
+        var sprintId = Guid.NewGuid();
+        await database.ExecuteAsync(
+            "INSERT INTO sprint (id, project_id, name, start_date, end_date) VALUES (@sprintId, @project, 'Hidden sprint', '2026-10-26', '2026-11-08')",
+            new { sprintId, project = arranged.Project.Id });
+        await database.ExecuteAsync("UPDATE work_item SET sprint_id = @sprintId WHERE id = @id", new { id = item.Id, sprintId });
+        await database.ExecuteAsync("UPDATE project SET sprints_enabled = false WHERE id = @id", new { id = arranged.Project.Id });
+
+        var document = await StartAndParseAsync(database, item.Id);
+
+        document.Descendants("sprint").ShouldBeEmpty();
+        document.ToString().ShouldNotContain("Hidden sprint");
+    }
+
     [TestCase("attachments/never-stored", TestName = "Start_WhenAMarkdownBlobIsMissing_ShouldStartAndListEverythingAsLinks")]
     [TestCase("../climbs-out", TestName = "Start_WhenTheBlobStoreThrows_ShouldStartAndListEverythingAsLinks")]
     public async Task Start_WhenABlobCannotBeRead(string storageRef)
