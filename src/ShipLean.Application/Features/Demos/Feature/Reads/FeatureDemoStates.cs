@@ -11,7 +11,7 @@ namespace ShipLean.Application.Features.Demos.Feature.Reads;
 // Status-only reads over the same rows and rule as FeatureDemoReader, without opening the video, script and chapters files.
 public sealed class FeatureDemoStates(IProjectAccess access, NpgsqlDataSource dataSource, ISprintsGate sprints, TimeProvider time) : IFeatureDemoStates
 {
-    private const string Finished = "w.project_id = @projectId AND w.type = 'feature' AND st.category = 'completed' AND (NOT @withoutDemo OR d.video_attachment_id IS NULL)";
+    private const string Finished = "w.project_id = @projectId AND w.type = 'feature' AND st.category = 'completed' AND (NOT @withoutDemo OR v.id IS NULL)";
 
     public async Task<FeatureDemoStatus> StatusAsync(Guid featureId, CancellationToken cancellationToken = default)
     {

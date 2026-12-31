@@ -11,6 +11,7 @@ using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Videos;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Demos;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.WebApi.Tests.Demos;
 using ShipLean.WebApi.Tests.ProjectSettings.Api;
@@ -106,6 +107,34 @@ public class PublishedVideoDeletesTests : ApiFixture
         (await ReplacedRowAsync(replacedRow)).ShouldBe(new Row("deleted", SeedIds.Users.Joel, "Claude (unverified)"));
         var current = await database.ExecuteScalarAsync<string>("SELECT demo_youtube_state FROM sprint WHERE id = @sprintId", new { sprintId });
         current.ShouldBe("published");
+    }
+
+    [Test]
+    public async Task Delete_WhenTheFeatureDemoWasRemadeMeanwhile_ShouldMarkTheReplacedVideoAndTellOpenPages()
+    {
+        var arranged = await ArrangeAsync();
+        var (oldId, newId) = (await OnYouTubeAsync(), await OnYouTubeAsync());
+        await using var database = await OpenDatabaseAsync();
+        var feature = await FeatureDemoRows.ReadyAsync(database, await FeatureDemoRows.FinishedFeatureAsync(database, arranged.ProjectId));
+        await database.ExecuteAsync(
+            "UPDATE feature_demo SET youtube_state = 'published', youtube_video_id = @oldId, youtube_privacy = 'unlisted', youtube_attempted_at = now() WHERE feature_id = @FeatureId",
+            new { oldId, feature.FeatureId });
+        var picked = await PickAsync(feature.ItemId!.Value, oldId);
+        await FeatureDemoRows.ReplacedVideoAsync(database, feature, oldId);
+        await database.ExecuteAsync("UPDATE feature_demo SET youtube_video_id = @newId WHERE feature_id = @FeatureId", new { newId, feature.FeatureId });
+        var heard = Channel.CreateUnbounded<ProjectEvent>();
+        using var subscription = Host.Services.GetRequiredService<IProjectEvents>()
+            .Subscribe(arranged.ProjectId, projectEvent => heard.Writer.WriteAsync(projectEvent).AsTask());
+
+        var gone = await DeleteAsync(picked);
+
+        gone.ShouldBeFalse();
+        var states = await database.QuerySingleAsync<(string Current, string Replaced)>(
+            "SELECT d.youtube_state, r.youtube_state FROM feature_demo d JOIN feature_demo_replaced_video r ON r.feature_id = d.feature_id WHERE d.feature_id = @FeatureId",
+            new { feature.FeatureId });
+        states.ShouldBe(("published", "deleted"));
+        using var limit = new CancellationTokenSource(Wait);
+        (await heard.Reader.ReadAsync(limit.Token)).ShouldBe(new FeatureDemoChanged(arranged.ProjectId, feature.FeatureId));
     }
 
     [Test]

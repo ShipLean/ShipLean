@@ -16,6 +16,7 @@ using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Events;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Demos;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Logging;
@@ -56,6 +57,7 @@ public class YouTubePublishTests : ApiFixture
         _settings.Client = new YouTubeClientSettings("client-id", "client-secret");
         await using var database = await OpenDatabaseAsync();
         await database.ExecuteAsync("UPDATE sprint SET demo_youtube_state = 'none' WHERE demo_youtube_state = 'pending'");
+        await database.ExecuteAsync("UPDATE feature_demo SET youtube_state = 'none' WHERE youtube_state = 'pending'");
     }
 
     private DemoYouTubePublisher Publisher() => ActivatorUtilities.CreateInstance<DemoYouTubePublisher>(Host.Services);
@@ -385,6 +387,122 @@ public class YouTubePublishTests : ApiFixture
         {
             // Another sprint's event.
         }
+    }
+
+    // A delivered Feature demo pending a forward, in a project of its own with a connected channel: the sprint arranged above, turned into one.
+    private async Task<(Arranged Sprint, FeatureDemoArranged Feature)> ArrangeFeatureAsync()
+    {
+        var sprint = await ArrangeAsync(state: "none");
+        await using var database = await OpenDatabaseAsync();
+        var feature = await FeatureDemoRows.ReadyAsync(database, await FeatureDemoRows.FinishedFeatureAsync(database, sprint.ProjectId));
+        var videoId = await AddFileAsync(feature.ItemId!.Value, "feature-demo.mp4", "video/mp4", sprint.Video);
+        await database.ExecuteAsync(
+            "UPDATE feature_demo SET video_attachment_id = @videoId, youtube_state = 'pending' WHERE feature_id = @FeatureId", new { videoId, feature.FeatureId });
+        return (sprint, feature);
+    }
+
+    private async Task<Stored> FeatureStoredAsync(Guid featureId)
+    {
+        await using var database = await OpenDatabaseAsync();
+        return await database.QuerySingleAsync<Stored>(
+            """
+            SELECT youtube_state AS State, youtube_video_id AS VideoId, youtube_privacy AS Privacy, youtube_failure AS Failure, youtube_attempted_at AS AttemptedAt
+            FROM feature_demo WHERE feature_id = @featureId
+            """,
+            new { featureId });
+    }
+
+    [Test]
+    public async Task Publish_WhenFeatureAndSprintDemosWait_ShouldSendEachOnce()
+    {
+        var sprint = await ArrangeAsync();
+        var (_, feature) = await ArrangeFeatureAsync();
+        var changed = Channel.CreateUnbounded<Guid>();
+        using var subscription = Host.Services.GetRequiredService<IProjectEvents>().Subscribe(feature.ProjectId, e =>
+        {
+            if (e is FeatureDemoChanged demo)
+            {
+                changed.Writer.TryWrite(demo.FeatureId);
+            }
+
+            return Task.CompletedTask;
+        });
+
+        var first = await Publisher().PublishDueAsync();
+        var second = await Publisher().PublishDueAsync();
+
+        (first, second, Fake.Uploads.Count).ShouldBe((2, 0, 2));
+        await using var database = await OpenDatabaseAsync();
+        var name = await database.ExecuteScalarAsync<string>("SELECT name FROM project WHERE id = @ProjectId", new { feature.ProjectId });
+        Fake.Uploads.Select(u => u.Upload.Title).ShouldContain($"{name}: Guest checkout demo");
+        var row = await FeatureStoredAsync(feature.FeatureId);
+        (row.State, row.Privacy).ShouldBe(("published", "unlisted"));
+        row.VideoId.ShouldNotBeNullOrEmpty();
+        (await StoredAsync(sprint.SprintId)).State.ShouldBe("published");
+        await ShouldArriveAsync(changed.Reader, feature.FeatureId);
+    }
+
+    [Test]
+    public async Task Publish_WhenTheFeatureIsRemoved_ShouldLeaveItsDemoWaiting()
+    {
+        var (_, feature) = await ArrangeFeatureAsync();
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync(
+                """
+                UPDATE work_item w SET state_id = (
+                    SELECT s.id FROM state s WHERE s.project_id = w.project_id AND s.type = 'feature' AND s.category = 'removed' LIMIT 1)
+                WHERE w.id = @FeatureId
+                """,
+                new { feature.FeatureId });
+        }
+
+        await Publisher().PublishDueAsync();
+
+        Fake.Uploads.ShouldBeEmpty();
+        (await FeatureStoredAsync(feature.FeatureId)).State.ShouldBe("pending");
+    }
+
+    [Test]
+    public async Task Publish_WhenAFeatureDemoIsRemadeMidSend_ShouldNotRecordTheOldOutcome()
+    {
+        var gate = new GatedYouTubeClient();
+        _client = gate;
+        var (sprint, feature) = await ArrangeFeatureAsync();
+
+        var running = Publisher().PublishDueAsync();
+        await gate.FirstUploadReached;
+        await using (var database = await OpenDatabaseAsync())
+        {
+            var remade = await AddFileAsync(feature.ItemId!.Value, "remade.mp4", "video/mp4", sprint.Video);
+            // attempted_at keeps this pass from claiming the new video.
+            await database.ExecuteAsync(
+                "UPDATE feature_demo SET video_attachment_id = @remade, youtube_attempted_at = now() WHERE feature_id = @FeatureId", new { remade, feature.FeatureId });
+        }
+
+        gate.Open();
+        await running;
+
+        var row = await FeatureStoredAsync(feature.FeatureId);
+        (row.State, row.VideoId).ShouldBe(("pending", null));
+    }
+
+    [Test]
+    public async Task Publish_WhenTheHostStopsMidSend_ShouldGiveAFeatureDemoBack()
+    {
+        var gate = new GatedYouTubeClient();
+        _client = gate;
+        var (_, feature) = await ArrangeFeatureAsync();
+        using var stopping = new CancellationTokenSource();
+
+        var running = Publisher().PublishDueAsync(stopping.Token);
+        await gate.FirstUploadReached;
+        await stopping.CancelAsync();
+        gate.Open();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => running);
+        var row = await FeatureStoredAsync(feature.FeatureId);
+        (row.State, row.AttemptedAt).ShouldBe(("pending", null));
     }
 
     [Test]

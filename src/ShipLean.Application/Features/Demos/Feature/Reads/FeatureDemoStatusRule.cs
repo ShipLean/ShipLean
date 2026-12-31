@@ -27,7 +27,8 @@ internal static class FeatureDemoStatusRule
         return SprintDemoStatusRule.Decide(Facts(row, session), now).Status switch
         {
             SprintDemoStatus.Blocked => FeatureDemoStatus.Blocked,
-            SprintDemoStatus.Ready => FeatureDemoStatus.Ready,
+            // Its video file has been removed since the delivery, so there is no demo to call ready.
+            SprintDemoStatus.Ready => row.HasVideo ? FeatureDemoStatus.Ready : FeatureDemoStatus.None,
             SprintDemoStatus.Failed => FeatureDemoStatus.Failed,
             _ => FeatureDemoStatus.Requested,
         };
