@@ -60,28 +60,31 @@ export function CostChart({
           >
             {stats.kept ? (
               <>
-                {labelled(index) && (
+                {labelled(index) && !weeks?.dense && (
                   <b className="mb-1 text-[length:var(--text-xs)] tabular-nums">
                     {stats.tokensPerTaskLabel}
                   </b>
                 )}
                 <span
-                  className={`block w-full max-w-10 rounded-t-[3px] border ${
-                    period.inProgress ? 'border-dashed' : ''
+                  className={`block w-full max-w-10 ${
+                    weeks?.dense
+                      ? ''
+                      : `rounded-t-[3px] border ${period.inProgress ? 'border-dashed' : ''}`
                   }`}
                   style={{
                     borderColor: 'var(--type-feature)',
                     height: ((stats.tokensPerTask ?? 0) / max) * PLOT,
-                    background: period.inProgress
-                      ? undefined
-                      : 'color-mix(in srgb, var(--type-feature) 45%, transparent)',
+                    background:
+                      period.inProgress && !weeks?.dense
+                        ? undefined
+                        : 'color-mix(in srgb, var(--type-feature) 45%, transparent)',
                   }}
                 />
               </>
             ) : (
               <span
                 data-testid={ids.costNotKept}
-                hidden={!labelled(index)}
+                hidden={!labelled(index) || weeks?.dense}
                 title="Before the store kept agent runs"
                 className="mb-1 text-[length:var(--text-xs)] text-ink-muted"
               >

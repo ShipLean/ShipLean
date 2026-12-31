@@ -3,7 +3,7 @@ import { postInspectionMetricsTaskOpened } from '@shiplean/core/api/usageApi';
 import { LeadTimeChart } from '../chart/LeadTimeChart';
 import type { InspectionViewProps } from '../InspectionViewProps';
 import { NoFinishedWork } from '../NoFinishedWork';
-import { hasNoWeeks, unitOf } from '../periodWords';
+import { hasNoWeeks, unitOf, viewColumn } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { LeadTimeCutTable } from './LeadTimeCutTable';
 import { LeadTimeRows } from './LeadTimeRows';
@@ -31,7 +31,7 @@ export const LeadTimeView: ComponentType<InspectionViewProps> = ({
   };
 
   return (
-    <section data-testid={ids.leadTime} className="grid gap-3">
+    <section data-testid={ids.leadTime} className={viewColumn(unit)}>
       <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="m-0 text-[length:var(--text-lg)] font-semibold">Lead time</h2>
         <span className="text-[length:var(--text-sm)] text-ink-muted">

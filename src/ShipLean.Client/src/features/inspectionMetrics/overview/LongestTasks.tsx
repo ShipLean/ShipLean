@@ -44,7 +44,11 @@ export function LongestTasks({
   const first = periods.at(0);
   const last = periods.at(-1);
   return (
-    <section data-testid={ids.overviewLongest} className="panel overflow-hidden">
+    <section
+      data-testid={ids.overviewLongest}
+      // A week's name makes this table wider than a narrow window, where it scrolls.
+      className={`panel ${unit === 'week' ? 'overflow-x-auto' : 'overflow-hidden'}`}
+    >
       <header className="flex flex-wrap items-baseline gap-2 border-b border-edge px-4 py-2.5">
         <h2 className={PANEL_HEAD}>Longest tasks</h2>
         {first === undefined || last === undefined ? null : (
@@ -101,7 +105,7 @@ export function LongestTasks({
               </td>
               <td className="px-3 py-2">{task.featureTitle ?? '—'}</td>
               <td className="px-3 py-2">{task.who}</td>
-              <td className="px-3 py-2">
+              <td className={`px-3 py-2 ${unit === 'week' ? 'whitespace-nowrap' : ''}`}>
                 {/* A week's short name has no year, so a range of years needs the whole name. */}
                 {periods.find((p) => p.id === task.periodId)?.[
                   unit === 'week' ? 'name' : 'shortName'

@@ -17,7 +17,7 @@ export interface WeekColumns {
 
 /** Under this width the newest label is pushed in from the edge, so the others need that much more room. */
 const PUSHED_COLUMN = 36;
-const PUSH = 16;
+const PUSH = 24;
 
 /** `room` is the px between two labels' centres that keeps them apart. */
 export function weekColumns(count: number, width: number, room: number): WeekColumns {

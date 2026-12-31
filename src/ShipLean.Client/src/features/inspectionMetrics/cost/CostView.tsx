@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { postInspectionMetricsTaskOpened } from '@shiplean/core/api/usageApi';
 import type { InspectionViewProps } from '../InspectionViewProps';
 import { NoFinishedWork } from '../NoFinishedWork';
-import { hasNoWeeks, rangeOptions, unitOf } from '../periodWords';
+import { hasNoWeeks, rangeOptions, unitOf, viewColumn } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { CostCards } from './CostCards';
 import { CostChart } from './CostChart';
@@ -64,7 +64,7 @@ export const CostView: ComponentType<InspectionViewProps> = ({
   }
 
   return (
-    <section data-testid={ids.cost} className="grid gap-3">
+    <section data-testid={ids.cost} className={viewColumn(unit)}>
       {head}
       <div className="grid gap-1 rounded-panel border border-edge border-l-[3px] border-l-signal bg-panel px-4 py-3 text-[length:var(--text-sm)]">
         <b>Tokens only in v1</b>

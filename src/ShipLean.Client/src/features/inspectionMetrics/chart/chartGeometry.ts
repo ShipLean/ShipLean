@@ -21,6 +21,8 @@ const LABEL_ROOM = 44;
 const QUARTER_ROOM = 52;
 const LABEL_EDGE = 18;
 const QUARTER_EDGE = 46;
+/** Dots this much smaller where hundreds of weeks would merge them into bands. */
+const DENSE_DOT = 0.5;
 
 const TICKS: readonly { hours: number; label: string }[] = [
   { hours: 0, label: '0' },
@@ -99,6 +101,8 @@ export interface LeadTimeLayout {
   quarters: ChartQuarter[];
   /** Columns too narrow for "12 tasks · so far" or for a dot's label (weeks only). */
   compact: boolean;
+  /** Columns too narrow for a value or an outline: solid bars, small dots, numbers in the tooltips (weeks only). */
+  dense: boolean;
 }
 
 export function isOverAxis(hours: number): boolean {
@@ -129,12 +133,14 @@ export function leadTimeLayout(
     dots: [],
     quarters: [],
     compact: false,
+    dense: false,
   };
   if (layout.empty) return layout;
 
   const column = (width - LEFT) / periods.length;
   const fit = weeks ? weekColumns(periods.length, width - LEFT, LABEL_ROOM) : null;
   layout.compact = fit?.compact ?? false;
+  layout.dense = fit?.dense ?? false;
   const barWidth = fit?.dense ? Math.max(1, column * 0.8) : Math.min(MAX_BAR_WIDTH, column * 0.5);
   const cap = fit?.dense ? 0 : 3;
   let quarterLabelX = -QUARTER_ROOM;
@@ -182,7 +188,7 @@ export function leadTimeLayout(
         periodId: period.id,
         cx: cx + jitter,
         cy: over ? TOP + 2 : y(dot.leadHours),
-        r: over ? OVER_DOT_RADIUS : DOT_RADIUS,
+        r: (over ? OVER_DOT_RADIUS : DOT_RADIUS) * (fit?.dense ? DENSE_DOT : 1),
         over,
         longest: dot.longest,
         leadLabel: dot.leadLabel,

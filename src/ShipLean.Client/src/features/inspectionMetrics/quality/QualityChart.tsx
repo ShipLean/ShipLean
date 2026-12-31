@@ -68,7 +68,7 @@ export function QualityChart({
               title={`${period.name}: ${q.escaping} escaping, ${q.foundBeforeRelease} found before release`}
               className={`flex flex-1 flex-col justify-end ${side(index)} ${column}`}
             >
-              {labelled(index) && (
+              {labelled(index) && !weeks?.dense && (
                 <b className="mb-1 text-[length:var(--text-xs)] tabular-nums">{q.escaping}</b>
               )}
               <div className="flex w-full max-w-10 flex-col-reverse">
@@ -79,7 +79,7 @@ export function QualityChart({
                       key={part}
                       data-testid={ids.qualityChartSegment}
                       data-sev={part}
-                      className="block rounded-[2px] border-t border-panel"
+                      className={`block ${weeks?.dense ? '' : 'rounded-[2px] border-t border-panel'}`}
                       style={{ height: px(n), background: SEVERITY_FILLS[part] }}
                     />
                   );
@@ -88,7 +88,11 @@ export function QualityChart({
                   <span
                     data-testid={ids.qualityChartSegment}
                     data-sev="foundBeforeRelease"
-                    className="box-border block rounded-[2px] border border-dashed border-ink-muted"
+                    className={`box-border block ${
+                      weeks?.dense
+                        ? 'bg-ink-muted opacity-40'
+                        : 'rounded-[2px] border border-dashed border-ink-muted'
+                    }`}
                     style={{ height: px(q.foundBeforeRelease) }}
                   />
                 )}

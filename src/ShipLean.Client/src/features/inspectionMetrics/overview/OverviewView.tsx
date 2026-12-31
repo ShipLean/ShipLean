@@ -3,7 +3,7 @@ import { postInspectionMetricsTaskOpened } from '@shiplean/core/api/usageApi';
 import { LeadTimeChart } from '../chart/LeadTimeChart';
 import type { InspectionViewProps } from '../InspectionViewProps';
 import { OverviewQualityCard } from '../quality/OverviewQualityCard';
-import { hasNoWeeks, unitOf } from '../periodWords';
+import { hasNoWeeks, unitOf, viewColumn } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { CoverageBanner } from './CoverageBanner';
 import { LeadTimeCard } from './LeadTimeCard';
@@ -72,7 +72,7 @@ export const OverviewView: ComponentType<InspectionViewProps> = ({
 
   if (finished === null || !anyTask) {
     return (
-      <section data-testid={ids.overview} className="grid gap-3">
+      <section data-testid={ids.overview} className={viewColumn(unit)}>
         {jsonLink}
         <OverviewEmpty
           unit={unit}
@@ -86,7 +86,7 @@ export const OverviewView: ComponentType<InspectionViewProps> = ({
   }
 
   return (
-    <section data-testid={ids.overview} className="grid gap-3">
+    <section data-testid={ids.overview} className={viewColumn(unit)}>
       {jsonLink}
       <CoverageBanner coverage={view.coverage} unit={unit} />
       <div className="flex flex-wrap gap-3">

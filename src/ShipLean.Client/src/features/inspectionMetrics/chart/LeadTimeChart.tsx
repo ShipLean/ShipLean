@@ -87,7 +87,8 @@ export function LeadTimeChart({
                   x1={quarter.x - 4}
                   x2={quarter.x - 4}
                   y1={top - 6}
-                  y2={height - 4}
+                  // Dense weeks have their names under other columns, where a divider would cross them.
+                  y2={layout.dense ? layout.baseY : height - 4}
                   style={{ stroke: 'var(--color-muted)', strokeDasharray: '2 3' }}
                 />
               )}
@@ -119,7 +120,19 @@ export function LeadTimeChart({
                 height={height - top - 4}
                 style={{ fill: 'transparent' }}
               />
-              {bar.top !== null && (
+              {bar.top !== null && layout.dense && (
+                <rect
+                  x={bar.x}
+                  y={bar.top}
+                  width={bar.width}
+                  height={bar.bottom - bar.top}
+                  style={{
+                    fill: 'color-mix(in srgb, var(--chart-completed) 55%, transparent)',
+                    fillOpacity: bar.inProgress ? 0.4 : 1,
+                  }}
+                />
+              )}
+              {bar.top !== null && !layout.dense && (
                 <>
                   <rect
                     x={bar.x}
@@ -199,7 +212,8 @@ export function LeadTimeChart({
           {layout.bars.map(
             (bar) =>
               bar.top !== null &&
-              bar.labelled && (
+              bar.labelled &&
+              !layout.dense && (
                 <text
                   key={bar.periodId}
                   x={bar.labelX}

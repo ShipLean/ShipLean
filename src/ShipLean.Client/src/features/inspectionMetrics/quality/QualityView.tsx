@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { OVERLINE } from '../overview/overviewStyles';
 import type { InspectionViewProps } from '../InspectionViewProps';
 import { NoFinishedWork } from '../NoFinishedWork';
-import { hasNoWeeks, rangeOptions, unitOf } from '../periodWords';
+import { hasNoWeeks, rangeOptions, unitOf, viewColumn } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { QualityBugs } from './QualityBugs';
 import { QualityCards } from './QualityCards';
@@ -51,7 +51,7 @@ export const QualityView: ComponentType<InspectionViewProps> = ({
   }
 
   return (
-    <section data-testid={ids.quality} className="grid gap-3">
+    <section data-testid={ids.quality} className={viewColumn(unit)}>
       {head}
       <div className="flex flex-wrap items-center gap-3">
         <select

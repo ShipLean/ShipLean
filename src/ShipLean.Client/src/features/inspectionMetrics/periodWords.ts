@@ -13,6 +13,13 @@ export const quarterSpan = (unit: PeriodUnit, count: number) =>
     ? 'the 1 week in the quarter'
     : `all ${count} ${unit}s in the quarter`;
 
+/**
+ * A view's one column. Weeks can make a table hundreds of columns wide, or a narrow window can't take its cells: the
+ * column stays the window's width, so charts draw to it and tables scroll on their own.
+ */
+export const viewColumn = (unit: PeriodUnit) =>
+  unit === 'week' ? 'grid grid-cols-[minmax(0,1fr)] gap-3' : 'grid gap-3';
+
 /** The heading of a column that names a period. */
 export const columnOf = (unit: PeriodUnit) => (unit === 'week' ? 'Week' : 'Sprint');
 

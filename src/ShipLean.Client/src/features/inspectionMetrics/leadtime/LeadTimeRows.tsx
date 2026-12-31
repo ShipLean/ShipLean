@@ -60,111 +60,117 @@ export function LeadTimeRows({ periods, quarters, unit, onPeriod }: LeadTimeRows
           <SplitLegend />
         </span>
       </header>
-      <table data-testid={ids.periodRows} className="w-full border-collapse">
-        <thead className="text-left text-[length:var(--text-sm)] text-ink-muted">
-          <tr className="border-b border-edge">
-            <th className={`${cell} font-medium`}>{columnOf(unit)}</th>
-            <th className={`${cell} font-medium`}>Dates</th>
-            <th className={`${num} font-medium`}>Tasks</th>
-            <th className={`${cell} font-medium`}>Mean lead time</th>
-            <th className={`${num} font-medium`}>Active</th>
-            <th className={`${num} font-medium`}>Blocked</th>
-            <th className={`${num} font-medium`}>Rework</th>
-            <th className={`${cell} font-medium`}>vs previous</th>
-            <th
-              className={`${num} font-medium`}
-              title="Tasks with no commit time, whose lead time ends at Resolved"
-            >
-              Ended at Resolved
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {periods.map((period, i) => {
-            const next = periods[i + 1];
-            const quarter =
-              next === undefined || next.quarter !== period.quarter
-                ? quarters.find((q) => q.quarter === period.quarter)
-                : undefined;
-            const stats = period.leadTime;
-            return (
-              <Fragment key={period.id}>
-                <tr
-                  data-testid={ids.periodRow}
-                  data-period-id={period.id}
-                  data-in-progress={period.inProgress || undefined}
-                  className="cursor-pointer border-b border-edge hover:bg-sunken"
-                  onClick={() => onPeriod(period.id)}
-                >
-                  <td className={cell}>
-                    <button
-                      type="button"
-                      className="font-semibold text-ink"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onPeriod(period.id);
-                      }}
-                    >
-                      {period.name}
-                    </button>
-                    {period.inProgress && (
-                      <span className="text-[length:var(--text-xs)] text-ink-muted"> · so far</span>
-                    )}
-                  </td>
-                  <td className={`${cell} text-[length:var(--text-sm)] text-ink-muted`}>
-                    {period.datesLabel}
-                  </td>
-                  <td className={num}>{stats.tasks}</td>
-                  <MeanCell stats={stats} max={max} />
-                  <Parts stats={stats} />
-                  <td className={cell}>
-                    <ChangeChip pct={stats.changePctVsPrevious} unit={unit} />
-                  </td>
-                  <td className={`${num} text-[length:var(--text-sm)]`}>
-                    {stats.endedAtResolved > 0 ? (
-                      <span
-                        className="font-semibold text-caution"
-                        title="No commit time: lead time ends at the first move to Resolved"
-                      >
-                        {stats.endedAtResolved}
-                      </span>
-                    ) : (
-                      <span className="text-ink-muted">0</span>
-                    )}
-                  </td>
-                </tr>
-                {quarter !== undefined && (
+      {/* Weeks keep the view the window's width, so a wide table scrolls here. */}
+      <div className={unit === 'week' ? 'overflow-x-auto' : undefined}>
+        <table data-testid={ids.periodRows} className="w-full border-collapse">
+          <thead className="text-left text-[length:var(--text-sm)] text-ink-muted">
+            <tr className="border-b border-edge">
+              <th className={`${cell} font-medium`}>{columnOf(unit)}</th>
+              <th className={`${cell} font-medium`}>Dates</th>
+              <th className={`${num} font-medium`}>Tasks</th>
+              <th className={`${cell} font-medium`}>Mean lead time</th>
+              <th className={`${num} font-medium`}>Active</th>
+              <th className={`${num} font-medium`}>Blocked</th>
+              <th className={`${num} font-medium`}>Rework</th>
+              <th className={`${cell} font-medium`}>vs previous</th>
+              <th
+                className={`${num} font-medium`}
+                title="Tasks with no commit time, whose lead time ends at Resolved"
+              >
+                Ended at Resolved
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {periods.map((period, i) => {
+              const next = periods[i + 1];
+              const quarter =
+                next === undefined || next.quarter !== period.quarter
+                  ? quarters.find((q) => q.quarter === period.quarter)
+                  : undefined;
+              const stats = period.leadTime;
+              return (
+                <Fragment key={period.id}>
                   <tr
-                    data-testid={ids.quarterRow}
-                    data-quarter={quarter.quarter}
-                    data-to-date={quarter.toDate || undefined}
-                    className="border-b border-edge bg-sunken font-semibold"
+                    data-testid={ids.periodRow}
+                    data-period-id={period.id}
+                    data-in-progress={period.inProgress || undefined}
+                    className="cursor-pointer border-b border-edge hover:bg-sunken"
+                    onClick={() => onPeriod(period.id)}
                   >
                     <td className={cell}>
-                      {quarter.quarter}
-                      {quarter.toDate && (
-                        <span className="font-normal text-ink-muted italic"> to date</span>
+                      <button
+                        type="button"
+                        className="font-semibold text-ink"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onPeriod(period.id);
+                        }}
+                      >
+                        {period.name}
+                      </button>
+                      {period.inProgress && (
+                        <span className="text-[length:var(--text-xs)] text-ink-muted">
+                          {' '}
+                          · so far
+                        </span>
                       )}
                     </td>
-                    <td
-                      className={`${cell} text-[length:var(--text-sm)] font-normal text-ink-muted`}
-                    >
-                      {quarterSpan(unit, quarter.periodIds.length)}
+                    <td className={`${cell} text-[length:var(--text-sm)] text-ink-muted`}>
+                      {period.datesLabel}
                     </td>
-                    <td className={num}>{quarter.leadTime.tasks}</td>
-                    <MeanCell stats={quarter.leadTime} max={max} />
-                    <Parts stats={quarter.leadTime} />
-                    <td className={cell} />
+                    <td className={num}>{stats.tasks}</td>
+                    <MeanCell stats={stats} max={max} />
+                    <Parts stats={stats} />
+                    <td className={cell}>
+                      <ChangeChip pct={stats.changePctVsPrevious} unit={unit} />
+                    </td>
                     <td className={`${num} text-[length:var(--text-sm)]`}>
-                      {quarter.leadTime.endedAtResolved}
+                      {stats.endedAtResolved > 0 ? (
+                        <span
+                          className="font-semibold text-caution"
+                          title="No commit time: lead time ends at the first move to Resolved"
+                        >
+                          {stats.endedAtResolved}
+                        </span>
+                      ) : (
+                        <span className="text-ink-muted">0</span>
+                      )}
                     </td>
                   </tr>
-                )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
+                  {quarter !== undefined && (
+                    <tr
+                      data-testid={ids.quarterRow}
+                      data-quarter={quarter.quarter}
+                      data-to-date={quarter.toDate || undefined}
+                      className="border-b border-edge bg-sunken font-semibold"
+                    >
+                      <td className={cell}>
+                        {quarter.quarter}
+                        {quarter.toDate && (
+                          <span className="font-normal text-ink-muted italic"> to date</span>
+                        )}
+                      </td>
+                      <td
+                        className={`${cell} text-[length:var(--text-sm)] font-normal text-ink-muted`}
+                      >
+                        {quarterSpan(unit, quarter.periodIds.length)}
+                      </td>
+                      <td className={num}>{quarter.leadTime.tasks}</td>
+                      <MeanCell stats={quarter.leadTime} max={max} />
+                      <Parts stats={quarter.leadTime} />
+                      <td className={cell} />
+                      <td className={`${num} text-[length:var(--text-sm)]`}>
+                        {quarter.leadTime.endedAtResolved}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

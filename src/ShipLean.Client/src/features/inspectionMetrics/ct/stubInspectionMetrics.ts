@@ -204,7 +204,14 @@ export function stubWeeks(patch: Partial<InspectionMetricsViewDto> = {}): Inspec
   for (const [name, short, day] of weeks) {
     json = json.replaceAll(`"${name}"`, `"Week of ${day}"`).replaceAll(`"${short}"`, `"${day}"`);
   }
-  return { ...(JSON.parse(json) as InspectionMetricsViewDto), cadence: 'weeks', ...patch };
+  const view = JSON.parse(json) as InspectionMetricsViewDto;
+  const dates = ['14 Sep – 20 Sep', '28 Sep – 4 Oct', '5 Oct – 11 Oct', '12 Oct – 18 Oct'];
+  return {
+    ...view,
+    cadence: 'weeks',
+    periods: view.periods.map((period, i) => ({ ...period, datesLabel: dates[i] })),
+    ...patch,
+  };
 }
 
 /** A project of weeks with no work ended yet: no week at all, while its bugs read 0. */
