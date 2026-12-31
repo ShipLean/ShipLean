@@ -3,7 +3,9 @@ import type {
   InspectionHeadlinePeriodDto,
   InspectionPeriodDto,
 } from '@shiplean/core/api/views';
+import { inSentence, type PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
+import { barGap } from './barGap';
 import { OVERLINE } from './overviewStyles';
 
 /** A change under this many percent reads as the same (C2's ChangeChip). */
@@ -12,9 +14,11 @@ const SAME_PCT = 3;
 /** The change against the sprint before; down is better, for lead time and for escaping bugs alike. */
 export function ChangeChip({
   change,
+  unit,
   testId = ids.overviewLeadCardChange,
 }: {
   change: number;
+  unit: PeriodUnit;
   testId?: string;
 }) {
   const same = Math.abs(change) < SAME_PCT;
@@ -27,7 +31,7 @@ export function ChangeChip({
   return (
     <span
       data-testid={testId}
-      title="Against the sprint before"
+      title={`Against the ${unit} before`}
       className={`rounded-full px-2 py-0.5 text-[length:var(--text-xs)] font-semibold text-ink ${same ? 'bg-sunken' : ''}`}
       style={{ background }}
     >
@@ -46,11 +50,13 @@ export function LeadTimeCard({
   headline,
   finished,
   periods,
+  unit,
   onOpen,
 }: {
   headline: InspectionHeadlineDto;
   finished: InspectionHeadlinePeriodDto;
   periods: readonly InspectionPeriodDto[];
+  unit: PeriodUnit;
   onOpen(): void;
 }) {
   const change = finished.leadTime.changePctVsPrevious;
@@ -66,17 +72,17 @@ export function LeadTimeCard({
       <div className="flex items-center gap-2">
         <span className={OVERLINE}>Velocity · lead time per task</span>
         <span className="flex-1" />
-        {change === null ? null : <ChangeChip change={change} />}
+        {change === null ? null : <ChangeChip change={change} unit={unit} />}
       </div>
       <div className="flex items-baseline gap-2">
         <b data-testid={ids.overviewLeadCardValue} className="text-[28px] leading-none font-bold">
           {finished.leadTime.meanLabel ?? '—'}
         </b>
         <span className="text-ink-muted">
-          mean, {finished.name} · {tasks(finished.leadTime.tasks)}
+          mean, {inSentence(unit, finished.name)} · {tasks(finished.leadTime.tasks)}
         </span>
       </div>
-      <div aria-hidden="true" className="flex h-10 items-end gap-1">
+      <div aria-hidden="true" className={`flex h-10 items-end ${barGap(periods.length, unit)}`}>
         {periods.map((period) => (
           <span
             key={period.id}

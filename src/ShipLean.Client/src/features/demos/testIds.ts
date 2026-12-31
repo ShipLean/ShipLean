@@ -26,6 +26,7 @@ export const demosTestIds = {
   demoSettingsAutomaticBlocked: 'demo-settings-automatic-blocked',
   demoSettingsEnvironment: 'demo-settings-environment',
   demoSettingsSave: 'demo-settings-save',
+  demoSettingsSprintless: 'demo-settings-sprintless',
   demoBrandPanel: 'demo-brand-panel',
   demoLogoPreview: 'demo-logo-preview',
   demoLogoDefault: 'demo-logo-default',

@@ -233,6 +233,7 @@ A project can have sprints turned off (`project_settings`, section `general`, `s
 | Tool | With sprints off |
 |---|---|
 | `plan_sprint`, `create_sprint`, `end_sprint`, `move_to_sprint`, `sprint_status`, `sprint_review`, `create_sprint_demo` | Refused with `sprints_disabled`. `create_sprint_demo`'s message names `create_feature_demo`, the one for a project without sprints. |
+| `update_project_settings` | A change to `demos.automatic` is refused with `sprints_disabled`, in the preview and in the apply of a plan previewed before: no sprint closes, so use a ritual or `create_feature_demo`. The stored value given back is not a change. The rest of `demos` saves as usual. |
 | `capture_work` | An item that names a sprint is refused with `sprints_disabled`, in the preview too. Leave `sprint` out, or give `none`. |
 | `break_down` | The children get no sprint, whatever the parent has. |
 | `find_work_to_pick_up` | Lists unassigned, unstarted stories, bugs and tasks in backlog order, whatever sprint they were on. Epics, Features and items in a Triage state are left out. Action items are listed only when `type` is `action`: no person has approved a new one yet. At most the first 25 are listed; `more` says how many are left (absent when none), so narrow with `type` or `parent`. `type` and `parent` work as always. `sprint` in the result is null and `open_url` is the Task boards page. |

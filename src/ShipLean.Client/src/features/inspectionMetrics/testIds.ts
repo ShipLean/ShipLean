@@ -10,6 +10,8 @@ export const inspectionMetricsTestIds = {
   error: 'inspection-metrics-error',
   errorRetry: 'inspection-metrics-error-retry',
   empty: 'inspection-metrics-empty',
+  noWork: 'inspection-metrics-no-work',
+  noWeeksInRange: 'inspection-metrics-no-weeks-in-range',
   viewTabs: 'inspection-metrics-view-tabs',
   viewTab: 'inspection-metrics-view-tab',
   rangePicker: 'inspection-metrics-range-picker',
@@ -36,10 +38,12 @@ export const inspectionMetricsTestIds = {
   chartDot: 'inspection-metrics-chart-dot',
   chartDotLabel: 'inspection-metrics-chart-dot-label',
   chartSoFar: 'inspection-metrics-chart-so-far',
+  chartAxisName: 'inspection-metrics-chart-axis-name',
   chartEmpty: 'inspection-metrics-chart-empty',
   // Lead time
   leadTime: 'inspection-metrics-lead-time',
   leadTimeRule: 'inspection-metrics-lead-time-rule',
+  leadTimeRuleDrawing: 'inspection-metrics-lead-time-rule-drawing',
   longest: 'inspection-metrics-longest',
   longestRow: 'inspection-metrics-longest-row',
   periodRows: 'inspection-metrics-period-rows',
@@ -50,6 +54,7 @@ export const inspectionMetricsTestIds = {
   cutTable: 'inspection-metrics-cut-table',
   cutRow: 'inspection-metrics-cut-row',
   cutCell: 'inspection-metrics-cut-cell',
+  cutName: 'inspection-metrics-cut-name',
   leftOut: 'inspection-metrics-left-out',
   leftOutRow: 'inspection-metrics-left-out-row',
   // One sprint
@@ -109,6 +114,7 @@ export const inspectionMetricsTestIds = {
   overviewQualityEmpty: 'inspection-metrics-overview-quality-empty',
   // QT5 append: one severity's part of a sprint's bar
   qualityChartSegment: 'inspection-metrics-quality-chart-segment',
+  qualityLegendFound: 'inspection-metrics-quality-legend-found',
   // Cost (CT0, SHIP-1398 CK4): the Cost view, the Overview tokens card and the menu item
   menuCost: 'inspection-metrics-menu-cost',
   cost: 'inspection-metrics-cost',

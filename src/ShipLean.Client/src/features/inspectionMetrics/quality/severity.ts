@@ -21,6 +21,13 @@ export const SEVERITY_LABELS: Record<SeverityPart, string> = {
   unset: 'No severity',
 };
 
+/**
+ * Found-before-release bugs where a column is too narrow for their dashed box: stripes, which no severity fill has, so a
+ * grey bar can't read as "No severity".
+ */
+export const FOUND_HATCH =
+  'repeating-linear-gradient(135deg, var(--color-muted) 0 2px, transparent 2px 4px)';
+
 /** The server's count for one part. */
 export const severityCount = (counts: InspectionSeverityCountsDto, part: SeverityPart): number =>
   counts[part];

@@ -2,6 +2,8 @@ import type { ComponentType } from 'react';
 import { postInspectionMetricsTaskOpened } from '@shiplean/core/api/usageApi';
 import { LeadTimeChart } from '../chart/LeadTimeChart';
 import type { InspectionViewProps } from '../InspectionViewProps';
+import { NoFinishedWork } from '../NoFinishedWork';
+import { hasNoWeeks, unitOf, viewColumn } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { LeadTimeCutTable } from './LeadTimeCutTable';
 import { LeadTimeRows } from './LeadTimeRows';
@@ -18,7 +20,7 @@ export const LeadTimeView: ComponentType<InspectionViewProps> = ({
   query,
   onQueryChange,
 }) => {
-  const unit = view.cadence === 'weeks' ? 'week' : 'sprint';
+  const unit = unitOf(view);
   const openPeriod = (periodId: string) =>
     onQueryChange({ view: 'period', period: periodId, select: null, tab: 'tasks' });
   const openTask = (taskKey: string) => {
@@ -29,7 +31,7 @@ export const LeadTimeView: ComponentType<InspectionViewProps> = ({
   };
 
   return (
-    <section data-testid={ids.leadTime} className="grid gap-3">
+    <section data-testid={ids.leadTime} className={viewColumn(unit)}>
       <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="m-0 text-[length:var(--text-lg)] font-semibold">Lead time</h2>
         <span className="text-[length:var(--text-sm)] text-ink-muted">
@@ -44,34 +46,41 @@ export const LeadTimeView: ComponentType<InspectionViewProps> = ({
         onRange={(range) => onQueryChange({ range })}
         onCut={(cut) => onQueryChange({ cut })}
       />
-      <LeadTimeRule />
-      <section className="rounded-md border border-edge bg-panel">
-        <header className="flex flex-wrap items-baseline gap-2 border-b border-edge px-3 py-2">
-          <h3 className="m-0 text-[length:var(--text-md)] font-semibold">
-            Mean lead time and every task
-          </h3>
-          <span className="text-[length:var(--text-sm)] text-ink-muted">
-            click a {unit} to see its tasks
-          </span>
-        </header>
-        <div className="p-3">
-          <LeadTimeChart
-            periods={view.periods}
-            height={230}
-            onPeriod={openPeriod}
-            onDot={openTask}
-          />
-        </div>
-      </section>
-      {view.cut === 'none' || view.cuts === null ? (
-        <LeadTimeRows
-          periods={view.periods}
-          quarters={view.quarters}
-          unit={unit}
-          onPeriod={openPeriod}
-        />
+      <LeadTimeRule unit={unit} />
+      {hasNoWeeks(view) ? (
+        <NoFinishedWork />
       ) : (
-        <LeadTimeCutTable cut={view.cut} rows={view.cuts} periods={view.periods} unit={unit} />
+        <>
+          <section className="rounded-md border border-edge bg-panel">
+            <header className="flex flex-wrap items-baseline gap-2 border-b border-edge px-3 py-2">
+              <h3 className="m-0 text-[length:var(--text-md)] font-semibold">
+                Mean lead time and every task
+              </h3>
+              <span className="text-[length:var(--text-sm)] text-ink-muted">
+                click a {unit} to see its tasks
+              </span>
+            </header>
+            <div className="p-3">
+              <LeadTimeChart
+                periods={view.periods}
+                height={230}
+                unit={unit}
+                onPeriod={openPeriod}
+                onDot={openTask}
+              />
+            </div>
+          </section>
+          {view.cut === 'none' || view.cuts === null ? (
+            <LeadTimeRows
+              periods={view.periods}
+              quarters={view.quarters}
+              unit={unit}
+              onPeriod={openPeriod}
+            />
+          ) : (
+            <LeadTimeCutTable cut={view.cut} rows={view.cuts} periods={view.periods} unit={unit} />
+          )}
+        </>
       )}
       {view.leftOut.length > 0 && <LeftOutTasks tasks={view.leftOut} />}
     </section>

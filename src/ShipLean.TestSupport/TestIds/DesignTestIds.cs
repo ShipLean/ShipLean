@@ -17,6 +17,7 @@ public static class DesignTestIds
     public const string ListRowMeta = "design-list-row-meta";
     public const string ListRowFilm = "design-list-row-film";
     public const string ListRowMore = "design-list-row-more";
+    public const string ListRowDemo = "design-list-row-demo";
     public const string ListEmpty = "design-list-empty";
     public const string ListFooter = "design-list-footer";
     public const string MockupHeader = "design-mockup-header";
@@ -30,6 +31,7 @@ public static class DesignTestIds
     public const string MockupOpenTab = "design-mockup-open-tab";
     public const string MockupDownload = "design-mockup-download";
     public const string MockupOpenItem = "design-mockup-open-item";
+    public const string MockupWatchDemo = "design-mockup-watch-demo";
     public const string MockupNote = "design-mockup-note";
     public const string MockupFrame = "design-mockup-frame";
     public const string MockupFrameError = "design-mockup-frame-error";
