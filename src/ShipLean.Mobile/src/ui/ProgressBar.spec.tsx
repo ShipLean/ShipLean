@@ -45,6 +45,7 @@ describe.each(['light', 'dark'] as const)('ProgressBar (%s)', (scheme) => {
       width: '10%',
       backgroundColor: colors.progressOtherSprint,
     });
+    expect(screen.getByTestId(primitiveIds.progressBar).props.accessibilityLabel).toBeUndefined();
   });
 
   it('shows only the track when there is no story-level work', async () => {
@@ -91,5 +92,8 @@ describe.each(['light', 'dark'] as const)('ProgressBar (%s)', (scheme) => {
     expect(screen.getByTestId(primitiveIds.progressBar)).toHaveStyle({
       backgroundColor: theme.colors.surface2,
     });
+    expect(
+      screen.getByLabelText('2 done and 4 in progress of 10 stories and bugs'),
+    ).toBeOnTheScreen();
   });
 });

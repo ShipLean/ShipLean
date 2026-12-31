@@ -645,4 +645,35 @@ describe('retro voice without sprints', () => {
 
     expect(action).toMatchObject({ kind: 'addPoint', key: 'SHIP-906', sprintId: null });
   });
+
+  const said = (ctx: RetroVoiceContext, note: string) =>
+    run(ctx, `Retro note: ${note}`, [['add_point', { note: 'x', category: 'improve' }]], note);
+
+  it.each(['ship 906 needs a smaller model', 'ship nine oh six needs a smaller model'])(
+    'finds the item in %j as the engine writes it, and keeps the words',
+    (note) => {
+      const { action } = only(said(off(), note));
+
+      expect(action).toMatchObject({ kind: 'addPoint', key: 'SHIP-906', sprintId: null });
+      expect(action).toMatchObject({ text: note });
+    },
+  );
+
+  it.each(['ship 906 needs a smaller model', 'ship nine oh six needs a smaller model'])(
+    'leaves %j about the sprint with sprints on',
+    (note) => {
+      const { action } = only(said(context(), note));
+
+      expect(action).toMatchObject({ key: null, sprintId: retro.sprint.id, text: note });
+    },
+  );
+
+  it.each(['906 needs a smaller model', 'we ship 3 times a week'])(
+    'still refuses %j, which names no item',
+    (note) => {
+      expect(failed(said(off(), note))).toMatchObject({
+        detail: { action: 'add_point', reason: 'sprintsOff' },
+      });
+    },
+  );
 });

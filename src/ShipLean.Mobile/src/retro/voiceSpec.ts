@@ -18,6 +18,7 @@ import type {
 import { copyNoteSpan, matchKey, matchPerson, unmatched } from '../voice/resolve';
 import type { RetroAction } from './actions';
 import { aboutOf } from './add/about';
+import { spokenKeyIn } from './add/spokenKeyIn';
 import { seedTitle } from './decide/actionTitle';
 import { retroExecutor } from './executor';
 import { CATEGORY_LABELS, type RetroView, type RetroViewArgs } from './notes/notesModel';
@@ -231,7 +232,12 @@ export function retroVoiceSpec(ctx: RetroVoiceContext): ScreenVoiceSpec<RetroAct
     if (typeof text !== 'string') return { ok: false, failure: text };
     const picked = call.args.category;
     if (!isCategory(picked)) return refuse(call.action, 'invalidArgs');
-    const about = aboutOf(text, ctx.projectKey, ctx.sprint?.id ?? null);
+    const written = aboutOf(text, ctx.projectKey, ctx.sprint?.id ?? null);
+    // Without sprints the item is the only thing a point can be about, so its key is also read as it is said.
+    const about =
+      sprintsOn || written.key !== null
+        ? written
+        : { ...written, key: spokenKeyIn(text, ctx.projectKey) };
     // A point about neither an item nor a known sprint cannot be sent, so it is never previewed.
     if (about.key === null && about.sprintId === null)
       return refuse(call.action, sprintsOn ? 'invalidArgs' : 'sprintsOff');

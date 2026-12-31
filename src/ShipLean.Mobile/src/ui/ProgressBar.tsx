@@ -32,6 +32,13 @@ export function ProgressBar({ rollups, sprintsOn = true }: ProgressBarProps) {
       testID={primitiveIds.progressBar}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: total, now: closed }}
+      // Without sprints no legend says how much is in progress, so the bar says it, in the web's words.
+      accessible={sprintsOn ? undefined : true}
+      accessibilityLabel={
+        sprintsOn
+          ? undefined
+          : `${closed} done and ${inProgress} in progress of ${total} stories and bugs`
+      }
       style={{
         flexDirection: 'row',
         height: layout.progress,

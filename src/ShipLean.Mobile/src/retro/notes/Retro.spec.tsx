@@ -1,3 +1,4 @@
+import { projectsKey } from '@shiplean/core/api/projects';
 import type { RetroActionRefDto, RetroPointDto, SprintRetroDto } from '@shiplean/core/api/retros';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { UNDO } from '../../actions/undo';
@@ -6,7 +7,13 @@ import { RetroProvider } from '../../shell/providers/retro';
 import { aPending, fakeRunner, type FakeRunner } from '../../test-support/actions';
 import { aMe, aProject, aSprint } from '../../test-support/builders';
 import { apiError } from '../../test-support/fakeApi';
-import { aRetroPoint, designInsights, designRetro, retroApi } from '../../test-support/retro';
+import {
+  aRetroPoint,
+  aSprintRetro,
+  designInsights,
+  designRetro,
+  retroApi,
+} from '../../test-support/retro';
 import { signedInApi } from '../../test-support/signedInApi';
 import { renderWithVoice } from '../../test-support/voiceUi';
 import type { ScreenVoiceSpec } from '../../voice/contracts';
@@ -669,4 +676,82 @@ describe('Retro tab and the sprints setting', () => {
     const spec = mockVoice.mock.calls.at(-1)![0] as ScreenVoiceSpec<RetroAction>;
     expect(spec.actions.map((a) => a.name)).not.toContain('support');
   });
+});
+
+describe('Retro tab while the sprints setting changes', () => {
+  // The tab over a list whose answer the test flips; reread() is the next read of that list.
+  async function open() {
+    let sprintsEnabled = true;
+    const retro = { ...designRetro(), cards: aSprintRetro().cards };
+    const api = makeApi(retro, {
+      'GET /api/projects': () => [aProject({ sprintsEnabled })],
+    });
+    api.install();
+    const { queryClient, runner } = await renderRetro();
+    await screen.findByTestId(retroIds.tiles);
+    const reread = async (next: boolean) => {
+      sprintsEnabled = next;
+      await act(() => queryClient.invalidateQueries({ queryKey: projectsKey }));
+    };
+    return { runner, reread };
+  }
+
+  const sent = (runner: FakeRunner) =>
+    act(() =>
+      runner.setPending([aPending({ batchId: runner.dispatched[0].batchId, state: 'sent' })]),
+    );
+
+  const featuresOnly = async () => {
+    expect(await screen.findByTestId(retroIds.features)).toBeOnTheScreen();
+    expect(screen.queryByTestId(optionId(retroIds.segment, 'notes'))).toBeNull();
+  };
+
+  it('RetroTab_WhenSprintsChangeWhileOpen_ShouldFollowBothWays', async () => {
+    const { reread } = await open();
+
+    await reread(false);
+    await featuresOnly();
+
+    await reread(true);
+    expect(await screen.findByTestId(retroIds.tiles)).toBeOnTheScreen();
+    expect(screen.getByTestId(optionId(retroIds.segment, 'toDecide'))).toBeOnTheScreen();
+  });
+
+  it('RetroTab_WhenSprintsGoOffWhileAddingAPoint_ShouldKeepTheSheetUntilItIsSaved', async () => {
+    const { runner, reread } = await open();
+    await fireEvent.press(screen.getByTestId(retroIds.addPoint));
+    await fireEvent.changeText(screen.getByTestId(retroIds.addText), 'Builds were slow.');
+
+    await reread(false);
+    expect(screen.getByTestId(retroIds.addText)).toHaveDisplayValue('Builds were slow.');
+
+    await fireEvent.press(screen.getByTestId(retroIds.addSubmit));
+    expect(runner.dispatched[0].batch[0]).toMatchObject({
+      kind: 'addPoint',
+      key: null,
+      sprintId: expect.any(String),
+      text: 'Builds were slow.',
+    });
+    await sent(runner);
+    await featuresOnly();
+  });
+
+  it.each(['notes', 'toDecide'])(
+    'RetroTab_WhenSprintsGoOffWhileDecidingFrom_%s_ShouldKeepTheSheetUntilItIsClosed',
+    async (from) => {
+      const { reread } = await open();
+      if (from === 'toDecide') {
+        await fireEvent.press(screen.getByTestId(optionId(retroIds.segment, 'toDecide')));
+        await screen.findByTestId(retroIds.toDecide);
+      }
+      await fireEvent.press((await screen.findAllByTestId(/^retro-point-.*-add-action$/))[0]);
+      await fireEvent.changeText(screen.getByTestId(retroIds.decideTitle), 'Cache the build');
+
+      await reread(false);
+      expect(screen.getByTestId(retroIds.decideTitle)).toHaveDisplayValue('Cache the build');
+
+      await fireEvent.press(screen.getByTestId(primitiveIds.sheetBackdrop));
+      await featuresOnly();
+    },
+  );
 });
