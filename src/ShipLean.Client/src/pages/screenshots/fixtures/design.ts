@@ -126,6 +126,13 @@ export const mockupViewerFeature: FeatureMockupsDto = {
   demo: null,
 };
 
+/** The same mock-up once its Feature is finished, which is when a Feature demo can be made. */
+export const shippedViewerFeature: FeatureMockupsDto = {
+  ...mockupViewerFeature,
+  state: states.shipped as FeatureMockupsDto['state'],
+  label: 'shipped',
+};
+
 export const mockupFrameBase = '/api/mockups/tok/';
 
 export const mockupPageHtml = `<!doctype html><html><body style="margin:0;font:14px system-ui;background:#faf7f2;color:#2a2018">

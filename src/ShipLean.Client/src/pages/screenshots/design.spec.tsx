@@ -8,11 +8,12 @@ import {
   mockupPageHtml,
   mockupsList,
   mockupViewerFeature,
+  shippedViewerFeature,
 } from './fixtures/design';
 import { designSystemNoManifest } from '../../features/design/ct/designSystemFixture';
 import { okShotSystem, staleShotSystem, tokensShotSystem } from './fixtures/designSystem';
 import { projectSettings } from './fixtures/workItemSettings';
-import { stubShell } from './shellStub';
+import { stubShell, stubSprintsOff } from './shellStub';
 import { pageShots, type Page } from './shoot';
 
 // Design › Mock-ups and the Design switch in Settings (design/screens/design-mockups, design-mockup, design-settings).
@@ -49,7 +50,57 @@ const stubSystem = (system: unknown) => async (page: Page) => {
   await page.route('**/api/projects/p1/design/system', (route) => route.fulfill(json(system)));
 };
 
+// The same list and viewer once a shipped Feature's demo is delivered, with sprints off (mock-up feature-demo.html,
+// section 5).
+const demoLink = { durationLabel: '4:12' };
+
+const stubListWithDemo = async (page: Page) => {
+  await stubList(page);
+  await stubSprintsOff(page, { designEnabled: true });
+  await page.route('**/api/projects/p1/design/mockups', (route) =>
+    route.fulfill(
+      json({
+        ...mockupsList,
+        features: mockupsList.features.map((feature) =>
+          feature.key === 'SHIP-562' ? { ...feature, demo: demoLink } : feature,
+        ),
+      }),
+    ),
+  );
+};
+
+const stubViewerWithDemo = async (page: Page) => {
+  await stubViewer(page);
+  await stubSprintsOff(page, { designEnabled: true });
+  await page.route('**/api/projects/p1/design/mockups/SHIP-1132', (route) =>
+    route.fulfill(json({ ...shippedViewerFeature, demo: demoLink })),
+  );
+};
+
 pageShots([
+  {
+    name: 'design-mockups-demo',
+    route: '/p/SHIP/design/mockups',
+    shell: true,
+    arrange: stubListWithDemo,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.listRow)).toHaveCount(mockupFeatures.length);
+      await expect(page.getByTestId(ids.listRowFilm).first()).toBeVisible();
+      await expect(page.getByTestId(ids.listRowDemo)).toBeVisible();
+    },
+  },
+  {
+    name: 'design-mockup-watch-demo',
+    route: '/p/SHIP/design/mockups/SHIP-1132',
+    shell: true,
+    arrange: stubViewerWithDemo,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.mockupWatchDemo)).toBeVisible();
+      await expect(
+        page.getByTestId(ids.mockupFrame).contentFrame().getByTestId('mock-ready'),
+      ).toBeVisible();
+    },
+  },
   {
     name: 'design',
     route: '/p/SHIP/design',
