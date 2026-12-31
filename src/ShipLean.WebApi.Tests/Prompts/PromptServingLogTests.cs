@@ -61,6 +61,14 @@ public class PromptServingLogTests : ApiFixture
     }
 
     [Test]
+    public async Task Serving_WhenRecordedForFeatureDemo_ShouldBeAccepted()
+    {
+        await ResolveAsync(new PromptRequest(SeedIds.Projects.Ship, PromptKey.FeatureDemo, ItemKey: "SHIP-24"));
+
+        (await RowAsync("SHIP-24")).Prompt.ShouldBe("featureDemo");
+    }
+
+    [Test]
     public async Task ServingLog_WhenOffARequest_ShouldRecordANullUser()
     {
         Host.ActAs(null);

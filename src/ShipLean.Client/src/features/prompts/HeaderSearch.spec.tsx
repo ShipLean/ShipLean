@@ -28,7 +28,7 @@ test('HeaderSearch_WhenTyped_ShouldListHitsWithStageFileStatusAndLine', async ({
 
   await expect(page.getByTestId(ids.searchResults)).toBeVisible();
   // Every prompt but guide, whose custom text in use has no second line.
-  await expect(page.getByTestId(ids.searchResult)).toHaveCount(11);
+  await expect(page.getByTestId(ids.searchResult)).toHaveCount(12);
   const brief = hit(page, 'brief');
   await expect(brief.getByTestId(ids.searchResultName)).toHaveText('Task brief');
   await expect(brief.getByTestId(ids.searchResultStage)).toHaveText('4 · Build · brief.md');
@@ -41,7 +41,7 @@ test('HeaderSearch_WhenTyped_ShouldListHitsWithStageFileStatusAndLine', async ({
   await expect(work.getByTestId(ids.searchResultLine)).toHaveText('Second line.');
   await expect(work.getByTestId(ids.searchMatch)).toHaveText('Second line');
   await expect(page.getByTestId(ids.searchFoot)).toHaveText(
-    '11 of 12 prompts · Enter opens the first',
+    '12 of 13 prompts · Enter opens the first',
   );
   await expect(brief.getByTestId(ids.searchResultLine)).toHaveText(
     'Second line, reworded by the team.',
@@ -106,7 +106,7 @@ test('HeaderSearch_WhenArrowedToTheEighthHit_ShouldScrollItIntoView', async ({ m
   const input = page.getByTestId(ids.searchInput);
 
   await input.fill('second line');
-  await expect(page.getByTestId(ids.searchResult)).toHaveCount(11);
+  await expect(page.getByTestId(ids.searchResult)).toHaveCount(12);
   const eighth = page.getByTestId(ids.searchResult).nth(7);
   await expect(eighth).not.toBeInViewport();
   for (let i = 0; i < 7; i++) await input.press('ArrowDown');

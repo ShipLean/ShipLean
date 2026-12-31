@@ -11,6 +11,8 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
 {
     private const string SprintDemoResource = "sprint-demo/sprint-demo-prompt.md";
 
+    private const string FeatureDemoResource = "sprint-demo/feature-demo-prompt.md";
+
     private static readonly IReadOnlyList<string> None = [];
 
     // The demo prompt's files, in the order an agent gets to them.
@@ -26,6 +28,7 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
         new(PromptStage.Review, "Review", "Each task’s commits are reviewed, then fixed."),
         new(PromptStage.Retro, "Retro", "The plan run ends and the conductor writes up what happened."),
         new(PromptStage.SprintDemo, "Sprint demo", "The sprint closes and someone asks for a demo video."),
+        new(PromptStage.FeatureDemo, "Feature demo", "A Feature is finished and someone asks for its demo video."),
     ];
 
     private static readonly IReadOnlyList<PromptBuiltInOnlyDto> BuiltInOnlyRows =
@@ -76,8 +79,11 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
             "`planning_guide` part `retro_analysis`", "The agent running an aggregate retro analysis", null, None, None),
         new(PromptKey.SprintDemo, PromptStage.SprintDemo, "sprint-demo-prompt.md", "Sprint demo video",
             "When a sprint closes and a demo is requested, this is the whole recipe for the narrated video: chapters, narration, recording, upload.",
-            "`create_sprint_demo`", "The demo agent (handover or agent-relay session)", null, SprintDemoPlaceholders(),
+            "`create_sprint_demo`", "The demo agent (handover or agent-relay session)", null, PlaceholdersOf(SprintDemoResource),
             ["intro", "tools", "models", "level", "ffmpeg", "return", "start"]),
+        new(PromptKey.FeatureDemo, PromptStage.FeatureDemo, "feature-demo-prompt.md", "Feature demo video",
+            "When a Feature is finished and someone asks for its demo, this is the recipe for the narrated video of what that Feature changed.",
+            "`create_feature_demo`", "The demo agent (handover or agent-relay session)", null, PlaceholdersOf(FeatureDemoResource), None),
     ];
 
     private static readonly ConcurrentDictionary<PromptKey, string> Texts = new();
@@ -119,11 +125,10 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
         PromptKey.Fix => PlanGuide.Read(PlanGuidePart.Fix),
         PromptKey.Retro => PlanGuide.Read(PlanGuidePart.Retro),
         PromptKey.RetroAnalysis => PlanGuide.Read(PlanGuidePart.RetroAnalysis),
-        PromptKey.SprintDemo => ReadSprintDemo(),
+        PromptKey.SprintDemo => ReadEmbedded(SprintDemoResource),
+        PromptKey.FeatureDemo => ReadEmbedded(FeatureDemoResource),
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Unknown prompt."),
     };
-
-    private static string ReadSprintDemo() => ReadEmbedded(SprintDemoResource);
 
     private static IReadOnlyList<PromptFile> ReadSprintDemoFiles()
         => [.. SprintDemoFileNames.Select(name => new PromptFile(name, ReadEmbedded("sprint-demo/" + name).ReplaceLineEndings("\n")))];
@@ -137,8 +142,8 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
     }
 
     // Every {{token}} of the template in first-appearance order: removing one drops an inserted part or a value, so the editor warns on each.
-    private static IReadOnlyList<string> SprintDemoPlaceholders()
-        => PlaceholderToken().Matches(ReadSprintDemo()).Select(match => match.Value).Distinct(StringComparer.Ordinal).ToList();
+    private static IReadOnlyList<string> PlaceholdersOf(string resource)
+        => PlaceholderToken().Matches(ReadEmbedded(resource)).Select(match => match.Value).Distinct(StringComparer.Ordinal).ToList();
 
     [GeneratedRegex(@"\{\{[a-z_]+\}\}")]
     private static partial Regex PlaceholderToken();

@@ -26,7 +26,7 @@ public class PromptReadsTests : ApiFixture
 
     private static readonly PromptKey[] StageOrder =
         [PromptKey.IssueProposal, PromptKey.Work, PromptKey.Design, PromptKey.Guide, PromptKey.PlanReviewer, PromptKey.Lead, PromptKey.Brief, PromptKey.Report,
-         PromptKey.CodeReviewer, PromptKey.Fix, PromptKey.Retro, PromptKey.RetroAnalysis, PromptKey.SprintDemo];
+         PromptKey.CodeReviewer, PromptKey.Fix, PromptKey.Retro, PromptKey.RetroAnalysis, PromptKey.SprintDemo, PromptKey.FeatureDemo];
 
     private readonly BuiltInPrompts _builtIns = new();
 
@@ -88,7 +88,7 @@ public class PromptReadsTests : ApiFixture
     private Task<Guid> SeedAsync(PromptVersionBuilder builder) => builder.InsertAsync(ConnectionString);
 
     [Test]
-    public async Task Page_WhenNoCustom_ShouldListThirteenPromptsInStageOrder()
+    public async Task Page_WhenNoCustom_ShouldListFourteenPromptsInStageOrder()
     {
         var page = await PageAsync(SeedIds.Projects.Empt);
 

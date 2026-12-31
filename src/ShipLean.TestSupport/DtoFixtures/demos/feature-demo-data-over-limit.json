@@ -1,0 +1,1042 @@
+{
+  "feature": {
+    "key": "SHIP-101",
+    "title": "Reporting",
+    "url": "/p/SHIP/items/SHIP-101",
+    "finishedOn": "2026-10-24"
+  },
+  "project": {
+    "key": "SHIP",
+    "name": "ShipLean",
+    "repoUrl": "https://github.com/example/shop",
+    "baseBranch": "main",
+    "environment": "Run the app with make dev."
+  },
+  "parts": [
+    {
+      "key": "SHIP-101",
+      "title": "Reporting",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-101",
+      "goal": "A finance lead gets the numbers without asking an engineer",
+      "why": "Finance asks for the same report by hand every week.",
+      "measure": "Report requests to engineers per week (to confirm)",
+      "stories": [
+        {
+          "key": "SHIP-111",
+          "type": "story",
+          "title": "Monthly spend report",
+          "state": "Done",
+          "points": 3,
+          "summary": "The month's spend is on one page.",
+          "criteria": [
+            "A finance lead can open last month's report"
+          ],
+          "tasks": [
+            {
+              "title": "Query the month's spend",
+              "state": "Done"
+            },
+            {
+              "title": "Build the report page",
+              "state": "Done"
+            }
+          ]
+        },
+        {
+          "key": "SHIP-112",
+          "type": "story",
+          "title": "Filter the report by team",
+          "state": "Done",
+          "points": 2,
+          "summary": "The report narrows to one team.",
+          "criteria": [
+            "Picking a team changes the totals"
+          ],
+          "tasks": [
+            {
+              "title": "Add the team filter",
+              "state": "Done"
+            }
+          ]
+        },
+        {
+          "key": "SHIP-113",
+          "type": "story",
+          "title": "Totals for each cost code",
+          "state": "Done",
+          "points": 3,
+          "summary": "Each cost code has its own total.",
+          "criteria": [
+            "The cost code totals add up to the month's total"
+          ],
+          "tasks": [
+            {
+              "title": "Group the totals by cost code",
+              "state": "Done"
+            }
+          ]
+        }
+      ],
+      "plan": {
+        "waves": 2,
+        "stories": 3,
+        "tasks": 4,
+        "reviewRounds": 2,
+        "pullRequests": [
+          "https://github.com/example/shop/pull/12"
+        ],
+        "timing": {
+          "execution": {
+            "start": "2026-10-20T09:00:00+00:00",
+            "end": "2026-10-24T17:00:00+00:00",
+            "calendarDays": 4.3,
+            "split": {
+              "building": {
+                "hours": 70,
+                "label": "2.9 days"
+              },
+              "waitingForMerge": {
+                "hours": 30,
+                "label": "1.3 days"
+              },
+              "betweenTasks": {
+                "hours": 4,
+                "label": "4 h"
+              },
+              "leftOpen": {
+                "hours": 0,
+                "label": "0 min"
+              }
+            }
+          },
+          "waves": [
+            {
+              "label": "1",
+              "storyKeys": [
+                "SHIP-111",
+                "SHIP-112"
+              ],
+              "start": "2026-10-20T09:00:00+00:00",
+              "end": "2026-10-21T15:00:00+00:00",
+              "hours": 30,
+              "durationLabel": "1.3 days"
+            },
+            {
+              "label": "2",
+              "storyKeys": [
+                "SHIP-113"
+              ],
+              "start": "2026-10-22T09:00:00+00:00",
+              "end": "2026-10-24T17:00:00+00:00",
+              "hours": 56,
+              "durationLabel": "2.3 days"
+            }
+          ],
+          "timelinePath": "/p/SHIP/items/SHIP-101/timeline"
+        }
+      },
+      "retro": {
+        "wentWell": [
+          {
+            "theme": "Planning",
+            "text": "Small slices merged quickly."
+          }
+        ],
+        "wentBadly": [
+          {
+            "theme": "Testing",
+            "text": "A flaky screenshot cost a review round."
+          }
+        ],
+        "improve": [
+          {
+            "theme": "Testing",
+            "text": "Pin screenshots to the CI image."
+          }
+        ],
+        "notInPlan": [
+          {
+            "theme": null,
+            "text": "Finance asked for cost code totals in a second currency."
+          }
+        ]
+      },
+      "attachmentNames": [
+        "report-layout.png"
+      ],
+      "pullRequests": [
+        "https://github.com/example/shop/pull/12"
+      ],
+      "storiesOmitted": 0,
+      "delays": [
+        {
+          "kind": "waitingForMerge",
+          "hours": 30,
+          "label": "1.3 days",
+          "shareOfBuild": 0.29,
+          "evidence": [
+            "https://github.com/example/shop/pull/12 waited 1.3 days"
+          ],
+          "cause": "Nobody was asked to merge.",
+          "proposedChange": "Ask for the merge when the pull request is ready.",
+          "actionKey": "SHIP-130"
+        }
+      ]
+    },
+    {
+      "key": "SHIP-161",
+      "title": "Report 1",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-161",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-162",
+      "title": "Report 2",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-162",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-163",
+      "title": "Report 3",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-163",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-164",
+      "title": "Report 4",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-164",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-165",
+      "title": "Report 5",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-165",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-166",
+      "title": "Report 6",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-166",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-167",
+      "title": "Report 7",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-167",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-168",
+      "title": "Report 8",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-168",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-169",
+      "title": "Report 9",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-169",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-170",
+      "title": "Report 10",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-170",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-171",
+      "title": "Report 11",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-171",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-172",
+      "title": "Report 12",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-172",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-173",
+      "title": "Report 13",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-173",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-174",
+      "title": "Report 14",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-174",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-175",
+      "title": "Report 15",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-175",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-176",
+      "title": "Report 16",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-176",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-177",
+      "title": "Report 17",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-177",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-178",
+      "title": "Report 18",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-178",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-179",
+      "title": "Report 19",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-179",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-180",
+      "title": "Report 20",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-180",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-181",
+      "title": "Report 21",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-181",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-182",
+      "title": "Report 22",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-182",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-183",
+      "title": "Report 23",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-183",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-184",
+      "title": "Report 24",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-184",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-185",
+      "title": "Report 25",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-185",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-186",
+      "title": "Report 26",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-186",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-187",
+      "title": "Report 27",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-187",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-188",
+      "title": "Report 28",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-188",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-189",
+      "title": "Report 29",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-189",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-190",
+      "title": "Report 30",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-190",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-191",
+      "title": "Report 31",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-191",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-192",
+      "title": "Report 32",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-192",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-193",
+      "title": "Report 33",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-193",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-194",
+      "title": "Report 34",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-194",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-195",
+      "title": "Report 35",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-195",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-196",
+      "title": "Report 36",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-196",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-197",
+      "title": "Report 37",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-197",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-198",
+      "title": "Report 38",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-198",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-199",
+      "title": "Report 39",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-199",
+      "goal": "",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    }
+  ],
+  "retro": {
+    "wentWell": [
+      {
+        "theme": "Communication",
+        "text": "Finance tried each report as soon as it was up."
+      }
+    ],
+    "wentBadly": [],
+    "improve": [],
+    "notInPlan": []
+  },
+  "actionItems": [
+    {
+      "key": "SHIP-130",
+      "title": "Ask for the merge when the pull request is ready",
+      "state": "New"
+    }
+  ],
+  "delaySummary": {
+    "total": 1,
+    "explained": 1,
+    "waitingHours": 34,
+    "buildHours": 104
+  },
+  "omittedFeatures": [
+    {
+      "key": "SHIP-200",
+      "title": "Report 40"
+    },
+    {
+      "key": "SHIP-201",
+      "title": "Report 41"
+    }
+  ],
+  "truncated": true
+}
