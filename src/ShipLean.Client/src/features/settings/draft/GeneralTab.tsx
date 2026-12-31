@@ -84,6 +84,7 @@ export function GeneralTab({
       />
       <EstimatesPanel
         unit={draft.estimateUnit}
+        sprintsOn={draft.sprintsEnabled}
         readOnly={readOnly}
         onPick={(unit) => setDraft((d) => pickUnit(d, unit, saved.sprints))}
       />

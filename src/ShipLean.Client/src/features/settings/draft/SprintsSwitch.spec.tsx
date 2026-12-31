@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import { sprintsTestIds } from '../../sprints/testIds';
 import { settingsTestIds as ids } from '../testIds';
 import { SettingsDraftHarness } from './ct/SettingsDraftHarness';
-import { running, stubSprintsSwitch } from './ct/sprintsSwitchStubs';
+import { ended, running, stubSprintsSwitch } from './ct/sprintsSwitchStubs';
 
 // The sprints switch in Settings > General, and the stop for a sprint that has to be closed first.
 const general = { hooksConfig: { route: '/p/SHIP/settings/general' } };
@@ -40,7 +40,7 @@ test('SprintsSwitch_WhenTheOldestSprintHasEnded_ShouldNameItAsUnfinished', async
   page,
 }) => {
   await stubSprintsSwitch(page, {
-    toClose: [{ id: 's-22', name: 'Sprint 22', status: 'past', rolloverStatus: null }, running],
+    toClose: [ended, running],
   });
   const view = await mount(<SettingsDraftHarness role="admin" />, general);
   await view.getByTestId(ids.sprintsEnabled).uncheck();
@@ -72,6 +72,45 @@ test('SprintsSwitch_WhenTheSprintIsClosedFromTheStop_ShouldLetTheSaveThrough', a
     velocityOverride: 21.5,
     sprintNaming: 'yearQuarterNumber',
   });
+});
+
+test('SprintsSwitch_WhenTwoSprintsBlock_ShouldCloseThemOldestFirstAndSave', async ({
+  mount,
+  page,
+}) => {
+  const puts = await stubSprintsSwitch(page, { toClose: [ended, running] });
+  const view = await mount(<SettingsDraftHarness role="admin" />, general);
+  await view.getByTestId(ids.sprintsEnabled).uncheck();
+  const close = view.getByTestId(ids.sprintStopClose);
+
+  await expect(close).toHaveText('Close Sprint 22…');
+  await close.click();
+  await page.getByTestId(sprintsTestIds.endApply).click();
+
+  await expect(close).toHaveText('Close Sprint 24…');
+  await close.click();
+  await page.getByTestId(sprintsTestIds.endApply).click();
+
+  await expect(view.getByTestId(ids.sprintStop)).toHaveCount(0);
+  await view.getByTestId(ids.save).click();
+
+  await expect(view.getByTestId(ids.tabSprints)).toHaveCount(0);
+  expect(puts.map((p) => p.general.sprintsEnabled)).toEqual([false]);
+});
+
+test('SprintsSwitch_WhenSprintsAreUnticked_ShouldDropSprintWordsFromEstimates', async ({
+  mount,
+  page,
+}) => {
+  await stubSprintsSwitch(page);
+  const view = await mount(<SettingsDraftHarness role="admin" />, general);
+  const estimates = view.getByTestId(ids.estimatesPanel);
+  await expect(estimates).toContainText('With velocity, capacity and burndown.');
+
+  await view.getByTestId(ids.sprintsEnabled).uncheck();
+
+  await expect(estimates).toContainText('Stories and bugs are sized in points.');
+  await expect(estimates).not.toContainText(/velocity|capacity|burndown|sprint/i);
 });
 
 test('SettingsPage_WhenSaveIsRefused_ShouldSayWhy', async ({ mount, page }) => {

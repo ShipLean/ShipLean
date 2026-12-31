@@ -11,8 +11,9 @@ export const running: SprintToCloseDto = {
   id: 's-24',
   name: 'Sprint 24',
   status: 'current',
-  rolloverStatus: null,
 };
+
+export const ended: SprintToCloseDto = { id: 's-22', name: 'Sprint 22', status: 'past' };
 
 const settings = (sprintsEnabled: boolean): ProjectSettingsDto => ({
   general: {
@@ -64,13 +65,15 @@ export async function stubSprintsSwitch(
 ) {
   const puts: ProjectSettingsPut[] = [];
   let left = toClose;
+  // A read after a save answers with what was saved, as the server does.
+  let savedOn = sprintsEnabled;
   await page.route('**/api/holidays/countries', (route) => route.fulfill({ json: [] }));
   await page.route(`**/api/projects/${PROJECT_ID}/settings/sprints-to-close`, (route) =>
     route.fulfill({ json: left }),
   );
   await page.route(`**/api/projects/${PROJECT_ID}/settings`, async (route) => {
     if (route.request().method() === 'GET') {
-      await route.fulfill({ json: settings(sprintsEnabled) });
+      await route.fulfill({ json: settings(savedOn) });
       return;
     }
     puts.push(route.request().postDataJSON() as ProjectSettingsPut);
@@ -82,13 +85,16 @@ export async function stubSprintsSwitch(
       });
       return;
     }
-    await route.fulfill({ json: settings(puts[puts.length - 1].general.sprintsEnabled !== false) });
+    savedOn = puts[puts.length - 1].general.sprintsEnabled !== false;
+    await route.fulfill({ json: settings(savedOn) });
   });
   await page.route('**/api/sprints/*/rollover', async (route) => {
-    if (route.request().method() === 'POST') left = left.slice(1);
+    const id = new URL(route.request().url()).pathname.split('/').at(-2);
+    const sprint = toClose.find((s) => s.id === id) ?? running;
+    if (route.request().method() === 'POST') left = left.filter((s) => s.id !== id);
     await route.fulfill({
       json: {
-        sprint: { ...running, startDate: '2026-10-01', endDate: '2026-10-14' },
+        sprint: { ...sprint, rolloverStatus: null, startDate: '2026-10-01', endDate: '2026-10-14' },
         status: 'pending',
         items: [],
         nextSprint: null,

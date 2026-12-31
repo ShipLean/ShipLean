@@ -14,9 +14,9 @@ test('Index_WhenTheProjectEstimatesInTokens_ShouldSaySprintLengthAndNaming', asy
   await stubEstimates(page, { unit: 'tokens' });
   const view = await mount(<EstimateUnitHarness />, route(''));
 
-  await expect(view.getByTestId(ids.settingsIndexRow).filter({ hasText: 'Sprint' })).toContainText(
-    'Sprint length and naming',
-  );
+  await expect(
+    view.getByTestId(ids.settingsIndexRow).filter({ hasText: 'Sprint length' }),
+  ).toContainText('Sprint length and naming');
 });
 
 test('Index_WhenTheProjectEstimatesInPoints_ShouldStillNameTheVelocitySettings', async ({
@@ -26,9 +26,9 @@ test('Index_WhenTheProjectEstimatesInPoints_ShouldStillNameTheVelocitySettings',
   await stubEstimates(page);
   const view = await mount(<EstimateUnitHarness />, route(''));
 
-  await expect(view.getByTestId(ids.settingsIndexRow).filter({ hasText: 'Sprint' })).toContainText(
-    'Sprint length, velocity window and override',
-  );
+  await expect(
+    view.getByTestId(ids.settingsIndexRow).filter({ hasText: 'Sprint length' }),
+  ).toContainText('Sprint length, velocity window and override');
 });
 
 test('Estimates_WhenSwitchedOnAPhone_ShouldAskFullScreenAndSave', async ({ mount, page }) => {

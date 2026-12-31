@@ -10,7 +10,7 @@ import { settingsTestIds as ids } from '../../testIds';
 
 // What each pane holds, as the phone design's index says it (SHIP-1809 P1).
 const HOLDS: Record<ProjectSettingsTab, (projectName: string) => string> = {
-  general: () => 'Name, description, working days',
+  general: () => 'Name, description, working days, sprints and estimates',
   states: () => "Each type's states, their order and category",
   members: (projectName) => `Who is in ${projectName}, and their role`,
   sprints: () => 'Sprint length, velocity window and override',
