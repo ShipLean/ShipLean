@@ -12,8 +12,9 @@ const head = 'border-b border-edge px-2.5 py-1.5 text-left font-medium text-ink-
 /** One row per point. The clicked point (else the open retro's first row) is the selected one. */
 export function SearchRows({ query, search, pointId, select, change }: RetrosSearchSlotProps) {
   const { touch } = useTouchShell();
-  // A retro's sprint is a record and stays; a project without sprints that never had one gets no empty column.
-  const sprintColumn = useSprintsEnabled() || search.sprints.length > 0;
+  // A retro's sprint is a record and stays. Without sprints the column is there only when a row names one, so it is never
+  // empty (search.sprints also lists planned sprints, which nobody can see then).
+  const sprintColumn = useSprintsEnabled() || search.rows.some((row) => row.sprint);
   const selectedRow = highlightedRow(search, pointId);
   const logMatches = new Set(search.logMatchPointIds);
   if (touch) {

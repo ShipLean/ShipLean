@@ -5,8 +5,10 @@ import { stubShell } from '../../pages/screenshots/shellStub';
 import { RetroActionDialogProvider } from '../retroShared/actionDialog/RetroActionDialogProvider';
 import { retroSharedTestIds as shared } from '../retroShared/testIds';
 import { shellProjects, stubSprintsOff } from '../shell/shellFixtures';
+import { shellTestIds as shell } from '../shell/testIds';
 import { ActionWhy } from './actionItem/ActionWhy';
 import { InsightsAddressHarness } from './ct/InsightsAddressHarness';
+import { SearchAddressHarness } from './ct/SearchAddressHarness';
 import { retroActionDetail, retroSearch, stubRetros } from './ct/retroFixtures';
 import { insightsProject } from './insights/ct/insightsProject';
 import { retrosTestIds as ids } from './testIds';
@@ -163,6 +165,65 @@ test('RetroSearch_WhenSprintsOffAndThereNeverWasASprint_ShouldHaveNoSprintColumn
   await expect(page.getByTestId(ids.retrosRows).locator('th')).toHaveCount(5);
   await expect(page.getByTestId(ids.retrosRow).first().locator('td')).toHaveCount(5);
 });
+
+test('RetroSearch_WhenSprintsOffAndTheOnlySprintIsPlanned_ShouldHaveNoSprintColumn', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  await stubRetros(page);
+  await stubSprintsOff(page);
+  await answerSearch(page, {
+    ...retroSearch,
+    sprints: [{ ...sprint, status: 'planned' }],
+    rows: retroSearch.rows.map((row) => ({ ...row, sprint: null })),
+    selected: { ...retroSearch.selected, sprint: null },
+  });
+  await mount(<AppRoutes />, open('/p/SHIP/retros'));
+
+  await expect(page.getByTestId(ids.retrosRow).first()).toBeVisible();
+  await expect(page.getByTestId(ids.retrosRows).locator('th')).toHaveCount(5);
+  await expect(page.getByTestId(ids.retrosRow).first().locator('td')).toHaveCount(5);
+});
+
+test('RetroSearch_WhenSprintsOffAndAnotherFilterChanges_ShouldKeepTheSprintInTheAddress', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  const stub = await stubRetros(page);
+  await stubSprintsOff(page);
+  await mount(<SearchAddressHarness project={insightsProject} />, {
+    hooksConfig: { route: `/p/SHIP/retros?sprint=${sprint.id}&noSprint=true` },
+  });
+  await expect(page.getByTestId(ids.retrosFilterSprint)).toHaveCount(0);
+
+  await page.getByTestId(ids.retrosFilterCategory).selectOption('improve');
+
+  await expect(page.getByTestId('test-address')).toHaveText(
+    `?sprint=${sprint.id}&category=improve&noSprint=true`,
+  );
+  await expect.poll(() => stub.reads('/retros').at(-1)?.query).toBe('category=improve');
+});
+
+for (const sprintsOn of [true, false]) {
+  const range = sprintsOn ? '6' : 'w6';
+  const side = sprintsOn ? 'On' : 'Off';
+  test(`RecurringCount_WhenSprints${side}_ShouldShareTheReadOfInsights`, async ({
+    mount,
+    page,
+  }) => {
+    await stubShell(page);
+    const stub = await stubRetros(page);
+    if (!sprintsOn) await stubSprintsOff(page);
+    await mount(<AppRoutes />, open(insights));
+
+    await expect(page.getByTestId(shell.navRetrosInsightsCount)).toBeVisible();
+    await expect(page.getByTestId(ids.retroInsightsRange)).toHaveValue(range);
+    const asked = stub.reads('/retros/insights').map((call) => call.query);
+    expect([...new Set(asked)]).toEqual([`range=${range}`]);
+  });
+}
 
 for (const sprintsOn of [false, true]) {
   const side = sprintsOn ? 'On' : 'Off';

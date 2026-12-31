@@ -54,9 +54,10 @@ public static class RetrosTestIds
     // Search
     public const string RetrosSearchPanel = "retros-search-panel";
     public const string RetrosSearchBox = "retros-search-box";
+    // Without sprints: the sprint a retro was written in, as plain text (rows, the open retro, a quoted point)
+    public const string RetroSprintName = "retro-sprint-name";
     // Search: filters
     public const string RetrosFilterSprint = "retros-filter-sprint";
-    public const string RetroSprintName = "retro-sprint-name";
     public const string RetrosFilterCategory = "retros-filter-category";
     public const string RetrosFilterTheme = "retros-filter-theme";
     public const string RetrosFilterLevel = "retros-filter-level";
