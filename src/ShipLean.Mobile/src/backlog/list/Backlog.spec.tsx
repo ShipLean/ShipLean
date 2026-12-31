@@ -589,3 +589,15 @@ describe('Backlog progress and the sprints setting', () => {
     expect(screen.queryByTestId(primitiveIds.progressOther)).toBeNull();
   });
 });
+
+describe('Backlog voice and the sprints setting', () => {
+  it('BacklogScreen_WhenSprintsOff_ShouldNotOfferSprintPlanning', async () => {
+    makeApi({}, { 'GET /api/projects': [aProject({ sprintsEnabled: false })] });
+    await renderBacklog();
+
+    await waitFor(() => {
+      const spec = mockVoice.mock.calls.at(-1)![0] as { actions: { name: string }[] };
+      expect(spec.actions.map((a) => a.name)).not.toContain('plan_sprint');
+    });
+  });
+});

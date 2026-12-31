@@ -123,6 +123,7 @@ function Loaded({ item, projectId, projectKey }: LoadedProps) {
 
   useScreenVoice(
     workItemVoiceSpec({
+      sprintsOn,
       item,
       asks: asks.data ?? null,
       states: states.data ?? [],

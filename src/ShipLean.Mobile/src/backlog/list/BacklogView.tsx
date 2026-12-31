@@ -113,6 +113,7 @@ export function BacklogView(props: BacklogViewProps) {
 
   useScreenVoice(
     backlogVoiceSpec({
+      sprintsOn,
       projectId: projectId ?? '',
       level,
       rows: visible,

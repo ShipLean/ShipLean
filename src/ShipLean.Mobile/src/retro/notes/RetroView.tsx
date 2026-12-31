@@ -5,7 +5,7 @@ import { projectsKey } from '@shiplean/core/api/projects';
 import { projectKeyOfItem } from '@shiplean/core/projectKeyOfItem';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { usePending } from '../../actions/ActionRunnerProvider';
 import { UNDO } from '../../actions/undo';
@@ -26,7 +26,6 @@ import { ToDecideView } from '../decide/ToDecideView';
 import { RetroFeaturesView } from '../features/RetroFeaturesView';
 import { useLastTouchedPoint, useShownRetroSprint } from '../lastTouched';
 import {
-  useInvalidateRetro,
   useRetroInsightsQuery,
   useRetroMembersQuery,
   useSprintRetroQuery,
@@ -34,6 +33,7 @@ import {
 } from '../queries';
 import { useRetroActions } from '../RetroActions';
 import { retroIds } from '../testIds';
+import { useReadRetroWhenSent } from '../useReadRetroWhenSent';
 import { retroVoiceSpec } from '../voiceSpec';
 import { CategoryTiles } from './CategoryTiles';
 import {
@@ -48,6 +48,7 @@ import {
   withMySupport,
 } from './notesModel';
 import { PointCard } from './PointCard';
+import { SprintlessRetroTab } from './SprintlessRetroTab';
 import { ThemeGroupHeading } from './ThemeGroup';
 
 // app.css .scroll padding-bottom.
@@ -62,7 +63,7 @@ export interface RetroViewProps {
 // The Retro tab: the project, then its sprint's retro.
 export function RetroView({ projectKey }: RetroViewProps) {
   const router = useRouter();
-  const { project, error } = useProject(projectKey);
+  const { project, sprintsOn, error } = useProject(projectKey);
   const queryClient = useQueryClient();
   if (project === undefined) {
     return (
@@ -86,6 +87,15 @@ export function RetroView({ projectKey }: RetroViewProps) {
       </>
     );
   }
+  if (!sprintsOn) {
+    return (
+      <SprintlessRetroTab
+        projectKey={projectKey}
+        projectId={project.id}
+        projectName={project.name}
+      />
+    );
+  }
   return <RetroTab projectKey={projectKey} projectId={project.id} projectName={project.name} />;
 }
 
@@ -101,7 +111,7 @@ function RetroTab({ projectKey, projectId, projectName }: RetroTabProps) {
   const router = useRouter();
   const { dispatch } = useRetroActions();
   const touched = useLastTouchedPoint();
-  const invalidate = useInvalidateRetro();
+  useReadRetroWhenSent(projectId);
 
   // P-R2: the current sprint, or the ended one while the current one has no point.
   const sprints = useSprintsQuery(projectId);
@@ -131,20 +141,6 @@ function RetroTab({ projectKey, projectId, projectName }: RetroTabProps) {
   const category = view?.category ?? 'wentWell';
   const [deciding, setDeciding] = useState<RetroPointDto | null>(null);
   const [adding, setAdding] = useState(false);
-
-  // A point sent, or settled by a retry: read the retro again.
-  const sentIds = useRef<Set<string> | null>(null);
-  useEffect(() => {
-    const sent = pending.filter((p) => p.state === 'sent').map((p) => p.id);
-    if (sentIds.current === null) {
-      sentIds.current = new Set(sent);
-      return;
-    }
-    const seen = sentIds.current;
-    const fresh = sent.filter((id) => !seen.has(id));
-    for (const id of fresh) seen.add(id);
-    if (fresh.length > 0) void invalidate(projectId);
-  }, [pending, invalidate, projectId]);
 
   const columns = useMemo(() => (retro === undefined ? [] : orderedColumns(retro)), [retro]);
   const column = columns.find((c) => c.category === category);

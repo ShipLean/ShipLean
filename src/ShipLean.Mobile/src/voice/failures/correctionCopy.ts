@@ -66,6 +66,7 @@ const REASONS: Record<Exclude<NoValidActionReason, 'noSuchState'>, string> = {
   notAllowed: "You can't make that change here",
   invalidArgs: "That command isn't complete",
   none: "That isn't something this screen can do",
+  sprintsOff: 'Sprints are off here. Name an item by its key to add a point to it.',
 };
 
 // An action that can't be taken (voice D8): a state that doesn't exist offers the type's states.

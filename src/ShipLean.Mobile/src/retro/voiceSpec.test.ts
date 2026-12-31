@@ -602,3 +602,47 @@ describe('retro voice spec', () => {
     });
   });
 });
+
+describe('retro voice without sprints', () => {
+  const off = () => context({ sprintsOn: false, sprint: null, points: [], lastTouchedId: null });
+
+  it('offers only what a project without sprints can do', () => {
+    const spec = retroVoiceSpec(off());
+
+    expect(spec.actions.map((a) => a.name)).toEqual([
+      'add_point',
+      'show',
+      'add_point_in',
+      'rename_theme',
+    ]);
+    const show = spec.actions.find((a) => a.name === 'show')!;
+    expect(show.description).toBe('Show the Features.');
+    expect(show.args.properties).toEqual({ view: { type: 'string', enum: ['features'] } });
+    expect(spec.hotwords()).not.toContain('plus one');
+    expect(retroVoiceSpec(context()).actions).toBe(RETRO_ACTIONS);
+  });
+
+  it('says sprints are off for a point that names no item', () => {
+    const note = 'the build took 40 minutes';
+    const result = run(
+      off(),
+      `Retro note: ${note}`,
+      [['add_point', { note: 'x', category: 'wentBadly' }]],
+      note,
+    );
+
+    expect(failed(result)).toEqual({
+      kind: 'noValidAction',
+      detail: { action: 'add_point', reason: 'sprintsOff' },
+    });
+  });
+
+  it('still adds a point about a named item', () => {
+    const note = 'SHIP-906 needs a smaller model';
+    const { action } = only(
+      run(off(), `Retro note: ${note}`, [['add_point', { note: 'x', category: 'improve' }]], note),
+    );
+
+    expect(action).toMatchObject({ kind: 'addPoint', key: 'SHIP-906', sprintId: null });
+  });
+});

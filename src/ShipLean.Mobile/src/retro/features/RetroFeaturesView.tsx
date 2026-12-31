@@ -42,17 +42,19 @@ import {
 
 export interface RetroFeaturesViewProps {
   projectId: string;
+  // Off for a project without sprints: the themes are then counted by week.
+  sprintsOn?: boolean;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-// retro.html state `features`: recurring themes over the last six sprints as heat strips, then the Features with
+// retro.html state `features`: recurring themes over the last six sprints (six weeks without sprints) as heat strips, then the Features with
 // retros. Read only: a tap opens the item. Each read fails, retries and is empty on its own.
-export function RetroFeaturesView({ projectId }: RetroFeaturesViewProps) {
+export function RetroFeaturesView({ projectId, sprintsOn = true }: RetroFeaturesViewProps) {
   const theme = useTheme();
   const router = useRouter();
   const { key: projectKey } = useLocalSearchParams<{ key: string }>();
-  const insights = useRetroInsightsQuery(projectId, '6');
+  const insights = useRetroInsightsQuery(projectId, sprintsOn ? '6' : 'w6');
   const features = useRetroFeaturesQuery(projectId);
   const open = (itemKey: string) => router.push(links.item(projectKey, itemKey));
   const refreshing =
@@ -92,7 +94,7 @@ export function RetroFeaturesView({ projectId }: RetroFeaturesViewProps) {
         ) : insights.data === undefined ? (
           <Skeleton rows={3} />
         ) : (
-          <RecurringList insights={insights.data} onOpen={open} />
+          <RecurringList insights={insights.data} onOpen={open} sprintsOn={sprintsOn} />
         )}
       </View>
       <SectionHeading title="Features with retros" />
@@ -164,15 +166,19 @@ function SectionHeading({
 function RecurringList({
   insights,
   onOpen,
+  sprintsOn,
 }: {
   insights: RetroInsightsDto;
   onOpen: (key: string) => void;
+  sprintsOn: boolean;
 }) {
   const themes = recurringThemes(insights);
   if (themes.length === 0) {
     return (
       <View testID={retroFeaturesIds.recurringEmpty}>
-        <EmptyState title="No recurring themes in the last six sprints." />
+        <EmptyState
+          title={`No recurring themes in the last six ${sprintsOn ? 'sprints' : 'weeks'}.`}
+        />
       </View>
     );
   }
@@ -187,7 +193,7 @@ function RecurringList({
   );
 }
 
-// retro.html .heat-card: the name, one cell per sprint shaded by count, the first and last column labels, then the
+// retro.html .heat-card: the name, one cell per column (sprint or week) shaded by count, the first and last column labels, then the
 // action items.
 function HeatCard({
   insights,

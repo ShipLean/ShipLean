@@ -25,6 +25,8 @@ import { retroAnswer, type RetroAskTopic } from './voiceAnswers';
 import { isThat, matchPoint } from './voiceMatch';
 
 export type RetroVoiceContext = {
+  // Off for a project without sprints: the tab then shows the Features alone.
+  sprintsOn?: boolean;
   sprint: { id: string; name: string } | null;
   category: RetroCategory | null;
   points: RetroPointDto[];
@@ -132,6 +134,24 @@ export const RETRO_ACTIONS: VoiceActionSpec[] = [
   },
 ];
 
+// Without sprints there are no points on screen to decide and no sprint to add one to, so voice offers only a point
+// about a named item, the Features and the web Insights.
+const SPRINTLESS_NAMES = ['add_point', 'add_point_in', 'show', 'rename_theme'];
+export const SPRINTLESS_RETRO_ACTIONS: VoiceActionSpec[] = RETRO_ACTIONS.filter((a) =>
+  SPRINTLESS_NAMES.includes(a.name),
+).map((a) =>
+  a.name === 'show'
+    ? {
+        name: a.name,
+        description: 'Show the Features.',
+        args: {
+          properties: { view: { type: 'string', enum: ['features'] } },
+          required: ['view'],
+        },
+      }
+    : a,
+);
+
 type Outcome =
   | { ok: true; actions: RetroAction[]; view: ViewIntent | null }
   | { ok: false; failure: VoiceFailure };
@@ -139,12 +159,16 @@ type Outcome =
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const isCategory = (v: unknown): v is RetroCategory => RETRO_CATEGORIES.some((c) => c === v);
 
-const refuse = (action: string, reason: 'notAllowed' | 'invalidArgs' | 'none'): Outcome => ({
+const refuse = (
+  action: string,
+  reason: 'notAllowed' | 'invalidArgs' | 'none' | 'sprintsOff',
+): Outcome => ({
   ok: false,
   failure: { kind: 'noValidAction', detail: { action, reason } },
 });
 
 export function retroVoiceSpec(ctx: RetroVoiceContext): ScreenVoiceSpec<RetroAction> {
+  const sprintsOn = ctx.sprintsOn !== false;
   const people = ctx.members.map((m) => m.user);
   const touched = ctx.points.find((p) => p.id === ctx.lastTouchedId) ?? null;
   const candidates = ctx.points
@@ -209,7 +233,8 @@ export function retroVoiceSpec(ctx: RetroVoiceContext): ScreenVoiceSpec<RetroAct
     if (!isCategory(picked)) return refuse(call.action, 'invalidArgs');
     const about = aboutOf(text, ctx.projectKey, ctx.sprint?.id ?? null);
     // A point about neither an item nor a known sprint cannot be sent, so it is never previewed.
-    if (about.key === null && about.sprintId === null) return refuse(call.action, 'invalidArgs');
+    if (about.key === null && about.sprintId === null)
+      return refuse(call.action, sprintsOn ? 'invalidArgs' : 'sprintsOff');
     return {
       ok: true,
       view: null,
@@ -409,7 +434,7 @@ export function retroVoiceSpec(ctx: RetroVoiceContext): ScreenVoiceSpec<RetroAct
 
   return {
     screen: 'retro',
-    actions: RETRO_ACTIONS,
+    actions: sprintsOn ? RETRO_ACTIONS : SPRINTLESS_RETRO_ACTIONS,
     context: () => ({
       // The keys the correction sheets read: the points on screen in order, no states, the point last touched.
       rows: ctx.points.map((p) => ({ key: p.workItem?.key ?? '', title: p.text })),
@@ -431,10 +456,7 @@ export function retroVoiceSpec(ctx: RetroVoiceContext): ScreenVoiceSpec<RetroAct
     }),
     hotwords: () => [
       ...RETRO_CATEGORIES.map((c) => CATEGORY_LABELS[c]),
-      'plus one',
-      'not needed',
-      'merge',
-      'keep apart',
+      ...(sprintsOn ? ['plus one', 'not needed', 'merge', 'keep apart'] : []),
       ...ctx.openActions.map((x) => x.key),
       ...people.map((p) => p.name),
     ],

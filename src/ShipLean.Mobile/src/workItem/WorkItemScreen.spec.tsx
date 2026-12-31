@@ -23,6 +23,18 @@ jest.mock('expo-router', () => ({
 }));
 const mockPush = jest.fn();
 
+const mockSpec = jest.fn();
+jest.mock('./voiceSpec', () => {
+  const actual = jest.requireActual('./voiceSpec');
+  return {
+    ...actual,
+    workItemVoiceSpec: (ctx: unknown) => {
+      mockSpec(ctx);
+      return actual.workItemVoiceSpec(ctx);
+    },
+  };
+});
+
 const projectId = aProject().id;
 const BY_KEY = (key: string) => `GET /api/projects/${projectId}/work-items/by-key/${key}`;
 
@@ -513,5 +525,6 @@ describe('Work item screen progress and the sprints setting', () => {
     // The header's bar and the card's.
     expect(screen.getAllByTestId(primitiveIds.progressStarted)).toHaveLength(2);
     expect(screen.queryByTestId(primitiveIds.progressCurrent)).toBeNull();
+    expect(mockSpec.mock.calls.at(-1)![0]).toMatchObject({ sprintsOn: false });
   });
 });

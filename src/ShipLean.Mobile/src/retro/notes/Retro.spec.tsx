@@ -6,7 +6,7 @@ import { RetroProvider } from '../../shell/providers/retro';
 import { aPending, fakeRunner, type FakeRunner } from '../../test-support/actions';
 import { aMe, aProject, aSprint } from '../../test-support/builders';
 import { apiError } from '../../test-support/fakeApi';
-import { aRetroPoint, designRetro, retroApi } from '../../test-support/retro';
+import { aRetroPoint, designInsights, designRetro, retroApi } from '../../test-support/retro';
 import { signedInApi } from '../../test-support/signedInApi';
 import { renderWithVoice } from '../../test-support/voiceUi';
 import type { ScreenVoiceSpec } from '../../voice/contracts';
@@ -630,5 +630,43 @@ describe('Retro tab', () => {
       pathname: '/p/[key]/items/[itemKey]',
       params: { key: 'SHOP', itemKey: 'SHOP-7' },
     });
+  });
+});
+
+describe('Retro tab and the sprints setting', () => {
+  const off = { 'GET /api/projects': [aProject({ sprintsEnabled: false })] };
+  const INSIGHTS = `GET /api/projects/${PROJECT.id}/retros/insights`;
+
+  it('RetroTab_WhenSprintsOffWithNoRecurringTheme_ShouldSayWeeks', async () => {
+    const api = makeApi(designRetro(), {
+      ...off,
+      [INSIGHTS]: { ...designInsights(), themes: [] },
+    });
+    api.install();
+    await renderRetro();
+
+    expect(await screen.findByText('No recurring themes in the last six weeks.')).toBeOnTheScreen();
+  });
+
+  it('RetroTab_WhenSprintsOff_ShouldShowOnlyFeatures', async () => {
+    const api = makeApi(designRetro(), off);
+    api.install();
+    await renderRetro();
+
+    expect(await screen.findByTestId(retroIds.features)).toBeOnTheScreen();
+    expect(screen.getByTestId(optionId(retroIds.segment, 'features'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(optionId(retroIds.segment, 'notes'))).toBeNull();
+    expect(screen.queryByTestId(optionId(retroIds.segment, 'toDecide'))).toBeNull();
+    expect(screen.queryByTestId(retroIds.addPoint)).toBeNull();
+    // The themes are counted by week, and no sprint is read.
+    await waitFor(() => expect(api.callsTo(INSIGHTS)).not.toHaveLength(0));
+    expect(api.callsTo(INSIGHTS).map((c) => c.url.slice(c.url.indexOf('?')))).toEqual([
+      '?range=w6',
+    ]);
+    expect(api.callsTo(`GET /api/projects/${PROJECT.id}/sprints`)).toHaveLength(0);
+    expect(api.callsTo(retroRoute(designRetro()))).toHaveLength(0);
+    // Voice is offered what the tab shows.
+    const spec = mockVoice.mock.calls.at(-1)![0] as ScreenVoiceSpec<RetroAction>;
+    expect(spec.actions.map((a) => a.name)).not.toContain('support');
   });
 });
