@@ -37,6 +37,7 @@ export const mockups = (screens: number, pages: number): FeatureMockupsDto => ({
   })),
   screens: Array.from({ length: screens }, (_, i) => screen(i)),
   lastAddedLabel: '17 Dec',
+  demo: null,
 });
 
 /** Answers the Feature's mock-ups read; `body` null answers design_disabled. Returns the number of reads. */

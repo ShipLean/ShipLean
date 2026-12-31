@@ -3,6 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Application.Features.Demos.Assets;
 using ShipLean.Application.Features.Demos.Brand;
 using ShipLean.Application.Features.Demos.Data;
+using ShipLean.Application.Features.Demos.Feature;
+using ShipLean.Application.Features.Demos.Feature.Reads;
+using ShipLean.Application.Features.Demos.Feature.Runs;
+using ShipLean.Application.Features.Demos.Feature.YouTube;
 using ShipLean.Application.Features.Demos.Prompt;
 using ShipLean.Application.Features.Demos.Reads;
 using ShipLean.Application.Features.Demos.Runs;
@@ -42,6 +46,13 @@ public sealed class DemosServices : IServiceModule
         services.AddScoped<IDemoAssetForms, DemoAssetForms>();
         services.AddScoped<IDemoAssetFiles, DemoAssetFiles>();
         services.AddScoped<IDemoAssetTransfers, DemoAssetTransfers>();
+        services.AddScoped<IFeatureDemoKeys, FeatureDemoKeys>();
+        services.AddScoped<IFeatureDemoReader, FeatureDemoReader>();
+        // Singleton: stateless over singletons, as ISprintDemoStates is, so singleton MCP tools can take it.
+        services.AddSingleton<IFeatureDemoStates, FeatureDemoStates>();
+        services.AddScoped<IFeatureDemoRuns, FeatureDemoRuns>();
+        services.AddScoped<IFeatureDemoGate, FeatureDemoGate>();
+        services.AddScoped<IFeatureDemoYouTubeRetry, FeatureDemoYouTubeRetry>();
         services.AddHostedService<SprintDemoAutomaticSubscriber>();
     }
 }

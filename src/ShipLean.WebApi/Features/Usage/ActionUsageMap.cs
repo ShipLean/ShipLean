@@ -113,6 +113,9 @@ public static class ActionUsageMap
         Add(ActionUsage.Untracked("A read: the Profile page's screen view already counts it."), "Profile.TimeZones");
         Add(ActionUsage.Track(UsageEventNames.SprintDemoCreated), "SprintDemo.Create");
         Add(ActionUsage.Track(UsageEventNames.SprintDemoYouTubeRetried), "SprintDemo.RetryYouTube");
+        Add(ActionUsage.Track(UsageEventNames.FeatureDemoCreated), "FeatureDemo.Create");
+        Add(ActionUsage.Track(UsageEventNames.FeatureDemoYouTubeRetried), "FeatureDemo.RetryYouTube");
+        Add(ActionUsage.Untracked("A read: the Demo page's screen view counts it."), "FeatureDemo.Get");
         Add(ActionUsage.Track(UsageEventNames.ItemVideoYouTubeRetried), "AttachmentYouTube.Retry");
         Add(ActionUsage.Track(UsageEventNames.ProjectDemoSettingsChanged), "ProjectDemoSettings.Put");
         Add(ActionUsage.Track(UsageEventNames.IssueIntakeSettingsChanged), "IssueIntakeSettings.Put");

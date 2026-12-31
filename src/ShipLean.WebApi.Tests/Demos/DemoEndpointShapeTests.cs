@@ -299,7 +299,7 @@ public class DemoEndpointShapeTests : ApiFixture
     [Test]
     public async Task Upload_WhenAccepted_ShouldMatchThePinnedShape()
     {
-        var uploaded = new DemoUploadedDto("Sprint 22", Guid.Parse("00000000-0000-4000-8000-0000000000a1"), 50841, 3, "https://shiplean.example/p/SHIP/items/SHIP-9");
+        var uploaded = new DemoUploadedDto("Sprint 22", null, null, Guid.Parse("00000000-0000-4000-8000-0000000000a1"), 50841, 3, "https://shiplean.example/p/SHIP/items/SHIP-9");
         _fakes.Uploads.Upload.Returns(uploaded);
 
         using var response = await SendFileAsync(HttpMethod.Post, "api/uploads/demo?token=live-token");

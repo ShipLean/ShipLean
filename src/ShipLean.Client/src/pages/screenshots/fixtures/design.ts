@@ -58,6 +58,7 @@ const feature = (
   designCount: 0,
   designs: null,
   lastAddedLabel,
+  demo: null,
   // The server sends the first eight; the row's +N counts the rest.
   screens: screens(Math.min(screenCount, 8), width, height),
 });
@@ -122,6 +123,7 @@ export const mockupViewerFeature: FeatureMockupsDto = {
   ],
   screens: screens(6, 195, 390),
   lastAddedLabel: 'Thu 10 Dec',
+  demo: null,
 };
 
 export const mockupFrameBase = '/api/mockups/tok/';

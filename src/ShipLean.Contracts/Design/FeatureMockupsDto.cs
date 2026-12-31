@@ -1,3 +1,4 @@
+using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Refs;
 
 namespace ShipLean.Contracts.Design;
@@ -12,4 +13,5 @@ public sealed record FeatureMockupsDto(
     MockupLabel Label,
     IReadOnlyList<MockupPageDto> Pages,
     IReadOnlyList<MockupScreenDto> Screens,
-    string? LastAddedLabel);
+    string? LastAddedLabel,
+    FeatureDemoLinkDto? Demo = null);

@@ -29,6 +29,7 @@ export const PROJECT_EVENT_TYPES = [
   'designReviewChanged',
   'ritualChanged',
   'stateLockChanged',
+  'featureDemoChanged',
 ] as const;
 export type ProjectEventType = (typeof PROJECT_EVENT_TYPES)[number];
 
@@ -123,6 +124,10 @@ export interface SprintDemoChanged extends ProjectEventBase<'sprintDemoChanged'>
   sprintId: string;
 }
 
+export interface FeatureDemoChanged extends ProjectEventBase<'featureDemoChanged'> {
+  featureId: string;
+}
+
 export interface CommentsChanged extends ProjectEventBase<'commentsChanged'> {
   workItemId: string;
 }
@@ -195,4 +200,5 @@ export type ProjectEvent =
   | CodeCommentsChanged
   | DesignReviewChanged
   | RitualChanged
-  | StateLockChanged;
+  | StateLockChanged
+  | FeatureDemoChanged;

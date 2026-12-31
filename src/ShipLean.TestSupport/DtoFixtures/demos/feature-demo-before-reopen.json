@@ -1,0 +1,181 @@
+{
+  "featureKey": "SHIP-99",
+  "featureTitle": "Guest checkout",
+  "state": {
+    "id": "00000003-0000-4000-8000-000000000001",
+    "name": "Active",
+    "category": "inProgress"
+  },
+  "show": true,
+  "status": "ready",
+  "band": {
+    "headline": "This demo is from before the Feature was reopened.",
+    "detail": "Delivered 22 Oct. Finish the Feature again to remake it."
+  },
+  "run": {
+    "itemKey": "SHIP-200",
+    "itemUrl": "/p/SHIP/items/SHIP-200",
+    "sessionState": "ended",
+    "requestedLabel": "Requested 22 Oct at 09:52",
+    "uploadExpiresLabel": null,
+    "itemTitle": "Guest checkout demo",
+    "itemType": "bau",
+    "requestedByLabel": "Requested 22 Oct at 09:52 by Priya Shah"
+  },
+  "video": {
+    "attachmentId": "00000005-0000-4000-8000-0000000000f1",
+    "contentUrl": "/api/attachments/00000005-0000-4000-8000-0000000000f1/content",
+    "name": "feature-demo.mp4",
+    "sizeBytes": 18874368,
+    "durationSeconds": 252,
+    "durationLabel": "4:12",
+    "deliveredLabel": "Delivered 22 Oct"
+  },
+  "chapters": [
+    {
+      "title": "Introduction",
+      "startSeconds": 0,
+      "startLabel": "0:00",
+      "featureKey": null
+    },
+    {
+      "title": "Why we built it",
+      "startSeconds": 14,
+      "startLabel": "0:14",
+      "featureKey": null
+    },
+    {
+      "title": "Before and after: pay without an account",
+      "startSeconds": 43,
+      "startLabel": "0:43",
+      "featureKey": null
+    },
+    {
+      "title": "Walkthrough",
+      "startSeconds": 88,
+      "startLabel": "1:28",
+      "featureKey": null
+    },
+    {
+      "title": "How it works",
+      "startSeconds": 151,
+      "startLabel": "2:31",
+      "featureKey": null
+    },
+    {
+      "title": "How the agents built it",
+      "startSeconds": 178,
+      "startLabel": "2:58",
+      "featureKey": null
+    },
+    {
+      "title": "What we learned",
+      "startSeconds": 206,
+      "startLabel": "3:26",
+      "featureKey": null
+    },
+    {
+      "title": "The measure",
+      "startSeconds": 231,
+      "startLabel": "3:51",
+      "featureKey": null
+    }
+  ],
+  "scriptHtml": "<h2>Before and after: pay without an account</h2><p><strong>Keith:</strong> Before this, checkout asked every new customer for a password. Now it asks for an email address, and the next step is payment.</p>",
+  "youTube": {
+    "state": "none",
+    "watchUrl": null,
+    "embedUrl": null,
+    "privacy": null,
+    "failureMessage": null,
+    "deletedLabel": null
+  },
+  "actions": {
+    "canCreate": false,
+    "createLabel": "Remake demo",
+    "createBlockedMessage": "Finish this Feature to make its demo.",
+    "createWarning": null,
+    "canRetryYouTube": false
+  },
+  "agentSaid": null,
+  "analyticsWarning": null,
+  "finishedLabel": null,
+  "builtInLabel": null,
+  "closed": 5,
+  "total": 6,
+  "fromBeforeReopen": true,
+  "covered": [
+    {
+      "key": "SHIP-131",
+      "title": "Pay with only an email address",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-131",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-132",
+      "title": "Receipt by email for guests",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-132",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-134",
+      "title": "Turn a guest order into an account afterwards",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-134",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-137",
+      "title": "Guest basket lost after signing in",
+      "type": "bug",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000001",
+        "name": "Active",
+        "category": "inProgress"
+      },
+      "url": "/p/SHIP/items/SHIP-137",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-138",
+      "title": "Guest orders in the back office",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-138",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-139",
+      "title": "Wrong VAT for guests outside the EU",
+      "type": "bug",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-139",
+      "featureKey": "SHIP-99"
+    }
+  ]
+}
