@@ -164,6 +164,7 @@ export const settingsTestIds = {
   newProjectMemberAdd: 'settings-newproject-member-add',
   newProjectMemberRemove: 'settings-newproject-member-remove',
   newProjectMemberError: 'settings-newproject-member-error',
+  newProjectSprintsEnabled: 'settings-newproject-sprints-enabled',
   newProjectSprintToggle: 'settings-newproject-sprint-toggle',
   newProjectSprintStart: 'settings-newproject-sprint-start',
   newProjectSprintEnd: 'settings-newproject-sprint-end',

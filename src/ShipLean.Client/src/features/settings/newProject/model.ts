@@ -16,6 +16,9 @@ export interface NewProjectForm {
   copyFromId: string | null;
   members: NewProjectMember[];
   workingDays: number[];
+  /** Plan in sprints. Off, the project is created without them and `sprint` counts for nothing. */
+  sprintsEnabled: boolean;
+  /** Create the first sprint. */
   sprint: boolean;
   /** yyyy-MM-dd, exactly as the date input holds it: the browser never reads it as a date. Used once the person has edited a date. */
   start: string;
@@ -32,6 +35,7 @@ export const emptyForm: NewProjectForm = {
   copyFromId: null,
   members: [],
   workingDays: [1, 2, 3, 4, 5],
+  sprintsEnabled: true,
   sprint: true,
   start: '',
   end: '',
@@ -57,6 +61,8 @@ export const keyHasLength = (key: string) => key.length >= 2 && key.length <= 4;
 export const keyHasOnlyLetters = (key: string) => /^[A-Z]+$/.test(key);
 export const keyIsWellFormed = (key: string) => keyHasLength(key) && keyHasOnlyLetters(key);
 
+export const makesFirstSprint = (form: NewProjectForm) => form.sprintsEnabled && form.sprint;
+
 /** The first reason Create is not yet possible, or null. The key's availability is the server's answer. */
 export function blocker(
   form: NewProjectForm,
@@ -66,9 +72,10 @@ export function blocker(
   if (form.name.trim() === '') return 'Give the project a name';
   if (!keyAvailable) return 'Fix the key to continue';
   if (form.workingDays.length === 0) return 'Pick at least one working day';
-  if (form.sprint && (sprintName === undefined || form.start === '' || form.end === ''))
+  if (makesFirstSprint(form) && (sprintName === undefined || form.start === '' || form.end === ''))
     return 'Pick the dates of the first sprint';
-  if (form.sprint && form.end < form.start) return 'The first sprint cannot end before it starts';
+  if (makesFirstSprint(form) && form.end < form.start)
+    return 'The first sprint cannot end before it starts';
   if (form.from === 'copy' && form.copyFromId === null) return 'Pick a project to copy';
   return null;
 }
@@ -90,8 +97,10 @@ export function toCreate(form: NewProjectForm, sprintName: string | undefined): 
     memberEmails: form.members.map((m) => m.email),
     workingDays: form.workingDays,
     firstSprint:
-      form.sprint && sprintName !== undefined
+      makesFirstSprint(form) && sprintName !== undefined
         ? { name: sprintName, startDate: form.start, endDate: form.end, goal: '' }
         : null,
+    // Left out while ticked: the server's default is on.
+    ...(form.sprintsEnabled ? {} : { sprintsEnabled: false }),
   };
 }
