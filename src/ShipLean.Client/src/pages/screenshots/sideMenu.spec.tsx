@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { AppRoutes } from '../../AppRoutes';
 import { shellTestIds as ids } from '../../features/shell/testIds';
-import { stubShell } from './shellStub';
+import { stubTaskBoards, boards } from '../../features/taskBoards/ct/fixtures';
+import { stubShell, stubSprintsOff } from './shellStub';
 
 // The side menu once Epics, Features and Stories live under Backlogs and Boards. Whole-page shots still cover the
 // headers those tabs left; these crop the menu itself. At 900px and below the menu sits in the touch drawer, whose shot
@@ -42,4 +43,31 @@ for (const shot of SHOTS) {
       await expect(menu).toHaveScreenshot(`${shot.name}.${theme}.png`, { animations: 'disabled' });
     });
   }
+}
+
+// Sprints off (SHIP-810): Task boards stands where Sprints was.
+for (const theme of THEMES) {
+  test(`SideMenu_WhenSprintsOff_ShouldMatchItsScreenshot_side-menu-sprintless_${theme}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await stubShell(page);
+    await stubSprintsOff(page);
+    await stubTaskBoards(page, boards);
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: '/p/SHIP/task-boards' },
+    });
+
+    const menu = page.getByTestId(ids.sideMenu);
+    await expect(menu.getByTestId(ids.projectButton)).toContainText('Storefront');
+    await expect(menu.getByTestId(ids.userButton)).toContainText('Priya Shah');
+    await expect(menu).toContainText('Task boards');
+    await expect(menu).not.toContainText('Sprint');
+
+    await expect(menu).toHaveScreenshot(`side-menu-sprintless.${theme}.png`, {
+      animations: 'disabled',
+    });
+  });
 }

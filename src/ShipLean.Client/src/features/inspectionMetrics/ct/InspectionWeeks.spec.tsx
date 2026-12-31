@@ -3,29 +3,21 @@ import type { Page } from 'playwright';
 import type { InspectionMetricsViewDto } from '@shiplean/core/api/views';
 import { AppRoutes } from '../../../AppRoutes';
 import { inspectionMetricsTestIds as ids } from '../testIds';
-import { saidBy, stubProjects } from './inspectionPage';
+import {
+  answerFor,
+  PERIOD,
+  saidBy,
+  SCREENS,
+  speaksOfSprints,
+  stubProjects,
+} from './inspectionPage';
 import {
   routeInspectionMetrics,
-  stubCut,
   stubLowCoverage,
   stubManyWeeks,
   stubNoWeeks,
   stubWeeks,
 } from './stubInspectionMetrics';
-
-const PERIOD = '00000004-0000-4000-8001-000000000023';
-
-/** Every address of the section, and the root each draws. */
-const SCREENS = [
-  ['view=overview', ids.overview],
-  ['view=leadtime', ids.leadTime],
-  ['view=leadtime&cut=feature', ids.cutTable],
-  [`view=period&p=${PERIOD}`, ids.periodHeader],
-  [`view=period&p=${PERIOD}&tab=features`, ids.featureRows],
-  ['view=quality', ids.qualityPeriodRows],
-  ['view=cost', ids.costPeriodRows],
-  ['view=json', ids.jsonBody],
-] as const;
 
 /** Mounts the page once per screen and gives what each said. */
 async function everyScreen(
@@ -44,31 +36,18 @@ async function everyScreen(
   return said;
 }
 
-const answerFor = (query: string, view: InspectionMetricsViewDto): InspectionMetricsViewDto => {
-  if (query.includes('tab=features'))
-    return { ...view, periodDetail: { ...view.periodDetail!, selected: null } };
-  return view;
-};
-
-const speaksOfSprints = (lines: readonly string[]) => lines.filter((line) => /sprint/i.test(line));
-
 test('Inspection_WhenCadenceIsWeeks_ShouldSayNoSprint', async ({ mount, page }) => {
   test.slow();
   await page.setViewportSize({ width: 1440, height: 900 });
   await stubProjects(page, false);
-  const fixtureCuts = stubCut('feature').cuts;
   const said = await everyScreen(
     page,
     (query) =>
       mount(<AppRoutes />, {
         hooksConfig: { fullWindow: true, route: `/p/SHIP/inspection?${query}` },
       }),
-    (query) => {
-      const view = stubWeeks({ coverage: { tasks: 5, withCommitTime: 1, percent: 20 } });
-      return query.includes('cut=feature')
-        ? { ...view, cut: 'feature', cuts: fixtureCuts }
-        : answerFor(query, view);
-    },
+    (query) =>
+      answerFor(query, stubWeeks({ coverage: { tasks: 5, withCommitTime: 1, percent: 20 } })),
   );
 
   for (const [query, lines] of said) {
@@ -101,19 +80,13 @@ test('Inspection_WhenCadenceIsSprints_ShouldBeUnchanged', async ({ mount, page }
   await page.setViewportSize({ width: 1440, height: 900 });
   // The words follow the reply, not the setting: sprints are what this one counts.
   await stubProjects(page, false);
-  const cuts = stubCut('feature').cuts;
   const said = await everyScreen(
     page,
     (query) =>
       mount(<AppRoutes />, {
         hooksConfig: { fullWindow: true, route: `/p/SHIP/inspection?${query}` },
       }),
-    (query) => {
-      const view = stubLowCoverage();
-      return query.includes('cut=feature')
-        ? { ...view, cut: 'feature', cuts }
-        : answerFor(query, view);
-    },
+    (query) => answerFor(query, stubLowCoverage()),
   );
 
   // The same collector finds the sprint words, so its silence about weeks means something.

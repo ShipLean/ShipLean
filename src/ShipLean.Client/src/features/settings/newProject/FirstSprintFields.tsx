@@ -14,7 +14,7 @@ export function FirstSprintFields({ form, patch }: FormProps) {
         Create the first sprint
       </label>
       {form.sprint ? (
-        <div className="flex items-center gap-2 text-[length:var(--text-sm)] text-ink-muted">
+        <div className="flex items-center gap-2 text-[length:var(--text-sm)] text-ink-muted touch:grid touch:grid-cols-[auto_max-content] touch:justify-start">
           <label htmlFor="settings-newproject-start">Starts</label>
           <input
             id="settings-newproject-start"

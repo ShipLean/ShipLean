@@ -46,7 +46,9 @@ export function HolidaysPanel({ draft, setDraft, readOnly, errors }: TabProps) {
           </span>
         ) : (
           <span className="font-normal text-ink-muted">
-            Sprint capacity skips this country's public holidays.
+            {draft.sprintsEnabled
+              ? "Sprint capacity skips this country's public holidays."
+              : 'Only sprint capacity uses this. It is kept for when sprints are back on.'}
           </span>
         )}
       </label>
