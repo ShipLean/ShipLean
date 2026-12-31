@@ -217,6 +217,7 @@ public static class UsageEventNames
     public const string FeatureDemoHeldForAnalysis = "feature_demo.held_for_analysis";
     public const string FeatureDemoDelivered = "feature_demo.delivered";
     public const string FeatureDemoYouTubeRetried = "feature_demo.youtube_retried";
+    public const string FeatureDemosListed = "feature_demo.listed";
 
     // Videos published from a work item (publish_video). publish_called counts every call, preview and apply; youtube_sent is the publisher's system
     // event, one per send, Ok or Error, so sends compare with calls and with sprint_demo.created over the same weeks.
