@@ -328,7 +328,11 @@ public class FeatureDemoRunsTests : McpFixture
         handover.PageUrl.ShouldStartWith(BaseUrl);
         handover.PageUrl.ShouldEndWith($"/items/{feature.FeatureKey}/demo");
         handover.ItemUrl.ShouldEndWith($"/items/{handover.ItemKey}");
-        handover.Instructions.ShouldBe($"Upload to {handover.UploadUrl}");
+        // The stub renders only the link; the built-in's file list follows it.
+        var instructions = handover.Instructions.Split("\n\n## Files\n\n");
+        instructions.Length.ShouldBe(2);
+        instructions[0].ShouldBe($"Upload to {handover.UploadUrl}");
+        instructions[1].ShouldContain("prompt `featureDemo`");
         (await UsableAsync(DemoRunArrange.TokenIn(handover.UploadUrl))).ShouldBeTrue();
         (await SessionsAsync(database, feature.ProjectId)).ShouldBe(0);
     }

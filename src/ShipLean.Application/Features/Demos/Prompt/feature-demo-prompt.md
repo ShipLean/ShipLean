@@ -36,7 +36,6 @@ When `omittedFeatures` has entries, the video has no chapter for them: name ever
 - **Showing what happened takes most of the time.** The before and after and the walkthrough clip take more than half of the running time of a part's sections; aim for about two thirds. Keep why, how it works and how the agents built it to a slide or two each. A Feature with nothing to show gets a short chapter, not a padded one.
 - **Say Features by name, not by key.** Say a short name a listener knows ("backups"), never "KEY 707". The key can be on the slide. In a list of Features, speak only the big ones and let the slide carry the rest. Speaking a key is fine for one specific task or story.
 
-
 **The data is enough: work from it.** If you open an item anyway, its comments, reports and any failure log are raw working material and never go in the script, a chapter, a slide or the narration.
 
 ### Pick the level that shows impact
@@ -45,7 +44,7 @@ Demo outcomes, not tickets. For each Feature, work out what someone who uses the
 
 - **Find the capabilities.** From the Feature's goal, group its `stories` into what a user can now see or do that they couldn't before. Most Features are **one** capability: one before and after for the whole Feature. A large Feature may have two to four; never give each story its own before and after just because it is a story.
 - **What the stories change sets the level, not how many there are.**
-- **Leave scaffolding out.** A story that sets up later work and changes nothing a user can see (skeleton or placeholder UI, contracts, DTOs, migrations, plumbing, refactors, tests, docs, flags) is not demoed and not narrated on its own. At most, the implementation says in one sentence that the groundwork was laid. A Feature that is only scaffolding gets a short chapter: what is in place now and what it makes possible, with no before and after and no clip.
+- **Leave scaffolding out.** A story that sets up later work and changes nothing a user can see (skeleton or placeholder UI, contracts, DTOs, migrations, plumbing, refactors, tests, docs, flags) is not demoed and not narrated on its own. At most, How it works says in one sentence that the groundwork was laid. A Feature that is only scaffolding gets a short chapter: what is in place now and what it makes possible, with no before and after and no clip.
 - **Each capability gets one before and after**, the before then the after back to back, about 15 to 30 seconds a pair. Name it by what it does for the user, not by story keys.
 - **Before and after compare what a user experienced, not the code.** A changed screen always gets its before: what a user saw or had to do on the same screen, device or task before this Feature, even if nothing was built for it. A new phone layout's before is the old desktop layout on a phone; a new setting's before is the work people did without it. Never say "there is no before" because the code is new. A new screen gets one plain sentence that it is new: no before clip, nothing invented. Only if the before copy (step 5) can't show a before, describe it in one sentence.
 
