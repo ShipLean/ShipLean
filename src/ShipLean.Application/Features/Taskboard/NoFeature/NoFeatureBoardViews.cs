@@ -35,7 +35,8 @@ public sealed class NoFeatureBoardViews(
 
         var states = TaskboardGrid.TaskStates(board);
         var taskCards = taskRows.Select(row => byId[row.Id]).ToList();
-        var rows = parents.Select(parent => TaskboardGrid.Row(parent, taskCards.Where(t => t.Parent?.Id == parent.Id).ToList(), states, byId)).ToList();
+        var tasksByParent = taskCards.Where(t => t.Parent is not null).ToLookup(t => t.Parent!.Id);
+        var rows = parents.Select(parent => TaskboardGrid.Row(parent, tasksByParent[parent.Id].ToList(), states, byId)).ToList();
         rows.Add(new TaskboardRowDto(null, false, TaskboardGrid.Cells(taskCards.Where(t => t.Parent is null).ToList(), states)));
 
         return new NoFeatureBoardViewDto(
