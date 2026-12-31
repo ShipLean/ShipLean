@@ -10,6 +10,7 @@ export const inspectionMetricsTestIds = {
   error: 'inspection-metrics-error',
   errorRetry: 'inspection-metrics-error-retry',
   empty: 'inspection-metrics-empty',
+  noWork: 'inspection-metrics-no-work',
   viewTabs: 'inspection-metrics-view-tabs',
   viewTab: 'inspection-metrics-view-tab',
   rangePicker: 'inspection-metrics-range-picker',
@@ -36,6 +37,7 @@ export const inspectionMetricsTestIds = {
   chartDot: 'inspection-metrics-chart-dot',
   chartDotLabel: 'inspection-metrics-chart-dot-label',
   chartSoFar: 'inspection-metrics-chart-so-far',
+  chartAxisName: 'inspection-metrics-chart-axis-name',
   chartEmpty: 'inspection-metrics-chart-empty',
   // Lead time
   leadTime: 'inspection-metrics-lead-time',

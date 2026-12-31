@@ -5,6 +5,7 @@ import type {
   InspectionPeriodDto,
   InspectionQuarterCostDto,
 } from '@shiplean/core/api/views';
+import { columnOf, type PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 
 const cell = 'px-3 py-2 whitespace-nowrap';
@@ -50,7 +51,7 @@ export function CostRows({
   periods: readonly InspectionPeriodDto[];
   costs: readonly InspectionPeriodCostDto[];
   quarters: readonly InspectionQuarterCostDto[];
-  unit: string;
+  unit: PeriodUnit;
 }) {
   const shown = periods.flatMap((period) => {
     const cost = costs.find((c) => c.periodId === period.id);
@@ -68,7 +69,7 @@ export function CostRows({
         <table data-testid={ids.costPeriodRows} className="w-full border-collapse">
           <thead className="text-left text-[length:var(--text-sm)] text-ink-muted">
             <tr className="border-b border-edge">
-              <th className={`${cell} font-medium`}>{unit === 'week' ? 'Week' : 'Sprint'}</th>
+              <th className={`${cell} font-medium`}>{columnOf(unit)}</th>
               <th className={`${cell} font-medium`}>Dates</th>
               <th className={`${num} font-medium`}>Tasks</th>
               <th className={`${num} font-medium`}>With runs</th>

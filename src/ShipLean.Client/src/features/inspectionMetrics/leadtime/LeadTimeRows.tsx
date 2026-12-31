@@ -4,6 +4,7 @@ import type {
   InspectionQuarterDto,
   LeadTimeStatsDto,
 } from '@shiplean/core/api/views';
+import { columnOf, quarterSpan, type PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { ChangeChip } from './ChangeChip';
 import { SplitBar, SplitLegend } from './SplitBar';
@@ -11,8 +12,7 @@ import { SplitBar, SplitLegend } from './SplitBar';
 export interface LeadTimeRowsProps {
   periods: readonly InspectionPeriodDto[];
   quarters: readonly InspectionQuarterDto[];
-  /** "sprint" or "week". */
-  unit: string;
+  unit: PeriodUnit;
   onPeriod(periodId: string): void;
 }
 
@@ -63,7 +63,7 @@ export function LeadTimeRows({ periods, quarters, unit, onPeriod }: LeadTimeRows
       <table data-testid={ids.periodRows} className="w-full border-collapse">
         <thead className="text-left text-[length:var(--text-sm)] text-ink-muted">
           <tr className="border-b border-edge">
-            <th className={`${cell} font-medium`}>{unit === 'week' ? 'Week' : 'Sprint'}</th>
+            <th className={`${cell} font-medium`}>{columnOf(unit)}</th>
             <th className={`${cell} font-medium`}>Dates</th>
             <th className={`${num} font-medium`}>Tasks</th>
             <th className={`${cell} font-medium`}>Mean lead time</th>
@@ -149,7 +149,7 @@ export function LeadTimeRows({ periods, quarters, unit, onPeriod }: LeadTimeRows
                     <td
                       className={`${cell} text-[length:var(--text-sm)] font-normal text-ink-muted`}
                     >
-                      all {quarter.periodIds.length} {unit}s in the quarter
+                      {quarterSpan(unit, quarter.periodIds.length)}
                     </td>
                     <td className={num}>{quarter.leadTime.tasks}</td>
                     <MeanCell stats={quarter.leadTime} max={max} />

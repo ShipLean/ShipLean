@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, type ComponentType } from 'react';
+import { useCallback, useEffect, type ComponentType } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiRequestError } from '@shiplean/core/api/client';
 import {
@@ -24,6 +24,7 @@ import { PeriodView } from '../features/inspectionMetrics/period/PeriodView';
 import { CostView } from '../features/inspectionMetrics/cost/CostView';
 import { QualityView } from '../features/inspectionMetrics/quality/QualityView';
 import { inspectionMetricsTestIds as ids } from '../features/inspectionMetrics/testIds';
+import { useStalePeriod } from '../features/inspectionMetrics/useStalePeriod';
 import { inspectionMetricsSlots } from './inspectionMetricsSlots';
 import { routePath } from '../routes';
 import { pageRouteIds } from './pageRouteIds';
@@ -78,6 +79,19 @@ function InspectionMetricsScreen({
     postInspectionMetricsViewed(project.id, query.view).catch(() => undefined);
   }, [project.id, query.view]);
 
+  // The server's validation error for a period: an old or edited address. Retrying can't help.
+  const refused =
+    metrics.error instanceof ApiRequestError && metrics.error.code === 'validation'
+      ? (apiQuery.period ?? null)
+      : null;
+  const dropPeriod = useCallback(() => {
+    const next = new URLSearchParams(params);
+    next.delete('p');
+    next.delete('select');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
+  const stale = useStalePeriod(refused, dropPeriod);
+
   const view = metrics.data;
   let body;
   if (view !== undefined) {
@@ -87,12 +101,8 @@ function InspectionMetricsScreen({
       const View = VIEWS[name];
       return props === undefined ? null : <View key={name} {...props} />;
     });
-  } else if (
-    metrics.error instanceof ApiRequestError &&
-    metrics.error.code === 'validation' &&
-    apiQuery.period !== undefined
-  ) {
-    // A sprint id the project doesn't have (an old or edited address): retrying can't help, so offer Lead time.
+  } else if (refused !== null && !stale.wait) {
+    // A sprint id the project doesn't have: offer Lead time.
     const leadTime = queryToSearch({ ...query, view: 'leadtime', period: null, select: null });
     body = (
       <section data-testid={ids.error} className="grid justify-items-start gap-2 p-6">
@@ -112,7 +122,7 @@ function InspectionMetricsScreen({
         </Link>
       </section>
     );
-  } else if (metrics.isError) {
+  } else if (metrics.isError && !stale.wait) {
     body = (
       <section data-testid={ids.error} className="grid justify-items-start gap-2 p-6">
         <h2 className="text-[length:var(--text-lg)] font-semibold">Could not load Inspection</h2>

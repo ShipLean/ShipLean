@@ -5,6 +5,8 @@ import {
 } from '@shiplean/core/api/usageApi';
 import type { InspectionViewProps } from '../InspectionViewProps';
 import { OVERLINE } from '../overview/overviewStyles';
+import { NoFinishedWork } from '../NoFinishedWork';
+import { hasNoWeeks, unitOf } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { PeriodFeatures } from './PeriodFeatures';
 import { PeriodHeader } from './PeriodHeader';
@@ -41,8 +43,19 @@ export const PeriodView: ComponentType<InspectionViewProps> = ({
     );
   }, [project.id, periodId, inProgress]);
 
-  const unit = view.cadence === 'weeks' ? 'week' : 'sprint';
+  const unit = unitOf(view);
   const back = () => onQueryChange({ view: 'leadtime', period: null, select: null, tab: 'tasks' });
+
+  if (detail === null && hasNoWeeks(view)) {
+    return (
+      <section data-testid={ids.period} className="grid justify-items-start gap-2">
+        <button type="button" data-testid={ids.periodBack} className="btn-ghost" onClick={back}>
+          ← Lead time
+        </button>
+        <NoFinishedWork />
+      </section>
+    );
+  }
 
   if (detail === null) {
     const finished = view.headline.finished;
@@ -73,6 +86,7 @@ export const PeriodView: ComponentType<InspectionViewProps> = ({
     <section data-testid={ids.period} data-period-id={detail.periodId} className="grid gap-3">
       <PeriodHeader
         detail={detail}
+        unit={unit}
         onBack={back}
         onPeriod={(id) => onQueryChange({ period: id, select: null })}
       />
@@ -104,6 +118,7 @@ export const PeriodView: ComponentType<InspectionViewProps> = ({
               tasks={detail.tasks}
               selected={detail.selected?.task.key ?? null}
               inProgress={detail.inProgress}
+              unit={unit}
               onSelect={(key) => onQueryChange({ select: key })}
             />
           ) : (

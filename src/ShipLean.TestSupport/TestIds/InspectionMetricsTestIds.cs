@@ -12,6 +12,7 @@ public static class InspectionMetricsTestIds
     public const string Error = "inspection-metrics-error";
     public const string ErrorRetry = "inspection-metrics-error-retry";
     public const string Empty = "inspection-metrics-empty";
+    public const string NoWork = "inspection-metrics-no-work";
     public const string ViewTabs = "inspection-metrics-view-tabs";
     public const string ViewTab = "inspection-metrics-view-tab";
     public const string RangePicker = "inspection-metrics-range-picker";
@@ -41,6 +42,7 @@ public static class InspectionMetricsTestIds
     public const string ChartDot = "inspection-metrics-chart-dot";
     public const string ChartDotLabel = "inspection-metrics-chart-dot-label";
     public const string ChartSoFar = "inspection-metrics-chart-so-far";
+    public const string ChartAxisName = "inspection-metrics-chart-axis-name";
     public const string ChartEmpty = "inspection-metrics-chart-empty";
 
     // Lead time

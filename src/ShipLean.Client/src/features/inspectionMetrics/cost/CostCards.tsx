@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { InspectionCostDto, InspectionHeadlineDto } from '@shiplean/core/api/views';
 import { ChangeChip } from '../overview/LeadTimeCard';
 import { OVERLINE } from '../overview/overviewStyles';
+import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 
 function Card({
@@ -50,13 +51,15 @@ const prs = (n: number | null) =>
 export function CostCards({
   cost,
   headline,
+  unit,
 }: {
   cost: InspectionCostDto;
   headline: InspectionHeadlineDto;
+  unit: PeriodUnit;
 }) {
   const last = cost.headline.finished;
   const { quarterToDate, lastQuarter } = cost.headline;
-  const name = headline.finished?.name ?? 'no finished sprint yet';
+  const name = headline.finished?.name ?? `no finished ${unit} yet`;
   const change = last?.changePctVsPrevious ?? null;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
@@ -65,7 +68,7 @@ export function CostCards({
         title="Tokens per task"
         value={last?.tokensPerTaskLabel ?? '—'}
         of={`mean, ${name}`}
-        chip={change === null ? null : <ChangeChip change={change} />}
+        chip={change === null ? null : <ChangeChip change={change} unit={unit} />}
       >
         {headline.quarterToDate !== null && quarterToDate !== null && (
           <span>

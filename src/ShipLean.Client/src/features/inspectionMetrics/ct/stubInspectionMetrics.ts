@@ -185,3 +185,98 @@ export async function routeInspectionMetrics(
   });
   return seen;
 }
+
+/** A week's id as the server makes it: its day number, then zeros. */
+export const weekId = (day: number) =>
+  `${day.toString(16).padStart(8, '0')}-0000-0000-0000-000000000000`;
+
+/** The pinned view model as a project with sprints off gets it: its four periods are weeks, the last one still running. */
+export function stubWeeks(patch: Partial<InspectionMetricsViewDto> = {}): InspectionMetricsViewDto {
+  let json = JSON.stringify(stubView());
+  const weeks = [
+    ['Sprint 21', 'S21', '14 Sep'],
+    ['Sprint 22', 'S22', '28 Sep'],
+    ['Sprint 23', 'S23', '5 Oct'],
+    ['Sprint 24', 'S24', '12 Oct'],
+  ] as const;
+  // The fixture's one task and bug title that speak of sprints are a team's own words; a weeks project has its own.
+  json = json.replaceAll('Sprint name cut off', 'Page name cut off');
+  for (const [name, short, day] of weeks) {
+    json = json.replaceAll(`"${name}"`, `"Week of ${day}"`).replaceAll(`"${short}"`, `"${day}"`);
+  }
+  return { ...(JSON.parse(json) as InspectionMetricsViewDto), cadence: 'weeks', ...patch };
+}
+
+/** A project of weeks with no work ended yet: no week at all, while its bugs read 0. */
+export function stubNoWeeks(): InspectionMetricsViewDto {
+  const view = stubWeeks();
+  return {
+    ...view,
+    coverage: { tasks: 0, withCommitTime: 0, percent: null },
+    headline: { finished: null, soFar: null, quarterToDate: null, lastQuarter: null },
+    periods: [],
+    quarters: [],
+    longest: [],
+    leftOut: [],
+    bugs: [],
+    periodDetail: null,
+    cost:
+      view.cost === null
+        ? null
+        : {
+            ...view.cost,
+            periods: [],
+            quarters: [],
+            headline: { finished: null, soFar: null, quarterToDate: null, lastQuarter: null },
+            mostTokens: [],
+            byFeature: [],
+          },
+  };
+}
+
+/**
+ * `count` weeks, oldest first, as range=all sends them: each repeats one of the pinned weeks' numbers under its own id,
+ * name and quarter. The labels are made up here; the page never works out a date.
+ */
+export function stubManyWeeks(count: number): InspectionMetricsViewDto {
+  const view = stubWeeks();
+  const costs = view.cost?.periods ?? [];
+  const periods = Array.from({ length: count }, (_, i) => {
+    const day = `${(i % 28) + 1} Sep`;
+    const fromNow = count - 1 - i;
+    return {
+      ...view.periods[i % 3],
+      id: weekId(730000 + i * 7),
+      name: `Week of ${day} ${2016 + Math.floor(i / 52)}`,
+      shortName: day,
+      quarter: `Q${(Math.floor((i % 52) / 13) % 4) + 1} ${2016 + Math.floor(i / 52)}`,
+      inProgress: fromNow === 0,
+      dots: view.periods[i % 3].dots.map((dot) => ({ ...dot, taskKey: `${dot.taskKey}-${i}` })),
+    };
+  });
+  const quarters = [...new Set(periods.map((p) => p.quarter))].map((quarter) => ({
+    ...view.quarters[0],
+    quarter,
+    toDate: quarter === periods[count - 1].quarter,
+    periodIds: periods.filter((p) => p.quarter === quarter).map((p) => p.id),
+  }));
+  const rows = (view.cuts ?? fixture.cuts ?? []).map((row) => ({
+    ...row,
+    cells: periods.map((_, i) => row.cells[i % row.cells.length]),
+  }));
+  return {
+    ...view,
+    range: 'all',
+    cut: 'feature',
+    cuts: rows,
+    periods,
+    quarters,
+    cost:
+      view.cost === null
+        ? null
+        : {
+            ...view.cost,
+            periods: periods.map((p, i) => ({ ...costs[i % costs.length], periodId: p.id })),
+          },
+  };
+}

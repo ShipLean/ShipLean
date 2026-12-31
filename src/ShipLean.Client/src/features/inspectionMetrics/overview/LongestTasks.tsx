@@ -1,5 +1,6 @@
 import type { InspectionPeriodDto, InspectionTaskDto } from '@shiplean/core/api/views';
 import { TypeIcon } from '../../../components/TypeIcon';
+import { columnOf, type PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { PANEL_HEAD, PANEL_NOTE } from './overviewStyles';
 
@@ -36,7 +37,7 @@ export function LongestTasks({
 }: {
   tasks: readonly InspectionTaskDto[];
   periods: readonly InspectionPeriodDto[];
-  unit: 'sprint' | 'week';
+  unit: PeriodUnit;
   onTask(task: InspectionTaskDto): void;
 }) {
   const max = Math.max(...tasks.map((t) => t.leadHours), 1);
@@ -69,7 +70,7 @@ export function LongestTasks({
             <th className="px-3 py-2 font-medium">Task</th>
             <th className="px-3 py-2 font-medium">Feature</th>
             <th className="px-3 py-2 font-medium">Who</th>
-            <th className="px-3 py-2 font-medium">{unit === 'week' ? 'Week' : 'Sprint'}</th>
+            <th className="px-3 py-2 font-medium">{columnOf(unit)}</th>
             <th className="w-[34%] px-3 py-2 font-medium">Lead time</th>
           </tr>
         </thead>
@@ -101,7 +102,10 @@ export function LongestTasks({
               <td className="px-3 py-2">{task.featureTitle ?? '—'}</td>
               <td className="px-3 py-2">{task.who}</td>
               <td className="px-3 py-2">
-                {periods.find((p) => p.id === task.periodId)?.shortName ?? '—'}
+                {/* A week's short name has no year, so a range of years needs the whole name. */}
+                {periods.find((p) => p.id === task.periodId)?.[
+                  unit === 'week' ? 'name' : 'shortName'
+                ] ?? '—'}
               </td>
               <td className="px-3 py-2">
                 <div className="flex items-center gap-2">

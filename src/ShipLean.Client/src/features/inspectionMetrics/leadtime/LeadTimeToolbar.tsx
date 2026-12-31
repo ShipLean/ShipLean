@@ -4,24 +4,17 @@ import type {
   InspectionRange,
 } from '@shiplean/core/api/views';
 import { LOW_COVERAGE_PERCENT } from '../coverage';
+import { rangeOptions, type PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 
 export interface LeadTimeToolbarProps {
   range: InspectionRange;
   cut: InspectionCut;
   coverage: InspectionCoverageDto;
-  /** "sprint" or "week". */
-  unit: string;
+  unit: PeriodUnit;
   onRange(range: InspectionRange): void;
   onCut(cut: InspectionCut): void;
 }
-
-const RANGES = (unit: string): readonly (readonly [InspectionRange, string])[] => [
-  ['last6', `Last 6 ${unit}s`],
-  ['quarter', 'This quarter'],
-  ['lastQuarter', 'Last quarter'],
-  ['all', `All ${unit}s`],
-];
 
 const CUTS: readonly (readonly [InspectionCut, string])[] = [
   ['none', 'All tasks'],
@@ -46,11 +39,11 @@ export function LeadTimeToolbar({
         className="field w-auto"
         value={range}
         onChange={(event) => {
-          const picked = RANGES(unit).find(([value]) => value === event.target.value);
+          const picked = rangeOptions(unit).find(([value]) => value === event.target.value);
           if (picked !== undefined) onRange(picked[0]);
         }}
       >
-        {RANGES(unit).map(([value, label]) => (
+        {rangeOptions(unit).map(([value, label]) => (
           <option key={value} data-testid={ids.rangeOption} value={value}>
             {label}
           </option>

@@ -3,14 +3,14 @@ import type {
   InspectionPeriodDto,
   LeadTimeStatsDto,
 } from '@shiplean/core/api/views';
+import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 
 export interface LeadTimeCutTableProps {
   cut: 'feature' | 'who';
   rows: readonly InspectionCutRowDto[];
   periods: readonly InspectionPeriodDto[];
-  /** "sprint" or "week". */
-  unit: string;
+  unit: PeriodUnit;
 }
 
 const cell = 'px-3 py-2 whitespace-nowrap';
@@ -39,9 +39,16 @@ function HeatCell({ stats, max }: { stats: LeadTimeStatsDto; max: number }) {
   );
 }
 
+/** More columns than this don't fit a desktop page. */
+const MANY_WEEKS = 12;
+
 /** Mean lead time per period for each Feature, or for each person and agent, as a heat table. */
 export function LeadTimeCutTable({ cut, rows, periods, unit }: LeadTimeCutTableProps) {
   const max = Math.max(0, ...rows.flatMap((row) => row.cells.map((c) => c.meanHours ?? 0)));
+  // Many weeks scroll sideways: the row's name stays put, and each new quarter says which it is, since a week's short
+  // name has no year.
+  const weeks = unit === 'week';
+  const pinned = weeks && periods.length > MANY_WEEKS ? 'sticky left-0 z-10 bg-panel' : '';
   return (
     <section
       data-testid={ids.cutTable}
@@ -61,12 +68,21 @@ export function LeadTimeCutTable({ cut, rows, periods, unit }: LeadTimeCutTableP
         <table className="w-full border-collapse">
           <thead className="text-[length:var(--text-sm)] text-ink-muted">
             <tr className="border-b border-edge">
-              <th className={`${cell} text-left font-medium`}>
+              <th className={`${cell} text-left font-medium ${pinned}`}>
                 {cut === 'feature' ? 'Feature' : 'Who'}
               </th>
-              {periods.map((period) => (
-                <th key={period.id} className={`${cell} text-center font-medium`}>
+              {periods.map((period, i) => (
+                <th
+                  key={period.id}
+                  title={weeks ? period.name : undefined}
+                  className={`${cell} text-center font-medium`}
+                >
                   {period.shortName}
+                  {pinned !== '' && periods[i - 1]?.quarter !== period.quarter && (
+                    <small className="block text-[length:var(--text-2xs)] font-normal">
+                      {period.quarter}
+                    </small>
+                  )}
                 </th>
               ))}
               <th className={`${num} font-medium`}>Tasks</th>
@@ -81,7 +97,7 @@ export function LeadTimeCutTable({ cut, rows, periods, unit }: LeadTimeCutTableP
                 data-key={row.key}
                 className="border-b border-edge"
               >
-                <td className={`${cell} text-[length:var(--text-sm)]`}>
+                <td className={`${cell} text-[length:var(--text-sm)] ${pinned}`}>
                   {cut === 'feature' ? (
                     <>
                       <span className="mr-1.5 text-ink-muted">{row.key}</span>

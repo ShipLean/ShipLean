@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { hasNoWeeks, quarterSpan, rangeOptions, unitOf } from './periodWords';
+
+const none = { finished: null, soFar: null, quarterToDate: null, lastQuarter: null };
+
+describe('periodWords', () => {
+  it('unitOf_WhenCadenceIsWeeks_ShouldSayWeek', () => {
+    expect(unitOf({ cadence: 'weeks' })).toBe('week');
+    expect(rangeOptions('week').map(([, label]) => label)).toEqual([
+      'Last 6 weeks',
+      'This quarter',
+      'Last quarter',
+      'All weeks',
+    ]);
+  });
+
+  it('quarterSpan_WhenOneSprint_ShouldKeepItsWords', () => {
+    expect(quarterSpan('sprint', 1)).toBe('all 1 sprints in the quarter');
+    expect(quarterSpan('week', 1)).toBe('the 1 week in the quarter');
+    expect(quarterSpan('week', 13)).toBe('all 13 weeks in the quarter');
+  });
+
+  it('hasNoWeeks_WhenSprintsHaveNoHeadline_ShouldStayFalse', () => {
+    expect(hasNoWeeks({ cadence: 'weeks', headline: none })).toBe(true);
+    expect(hasNoWeeks({ cadence: 'sprints', headline: none })).toBe(false);
+  });
+});

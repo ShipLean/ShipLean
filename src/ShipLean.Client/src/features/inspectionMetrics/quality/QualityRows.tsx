@@ -4,6 +4,7 @@ import type {
   InspectionQualityStatsDto,
   InspectionQuarterDto,
 } from '@shiplean/core/api/views';
+import { columnOf, quarterSpan, type PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { per100, SEVERITY_PARTS, severityCount } from './severity';
 
@@ -43,7 +44,7 @@ export function QualityRows({
 }: {
   periods: readonly InspectionPeriodDto[];
   quarters: readonly InspectionQuarterDto[];
-  unit: string;
+  unit: PeriodUnit;
 }) {
   return (
     <section className="rounded-md border border-edge bg-panel">
@@ -57,7 +58,7 @@ export function QualityRows({
         <table data-testid={ids.qualityPeriodRows} className="w-full border-collapse">
           <thead className="text-left text-[length:var(--text-sm)] text-ink-muted">
             <tr className="border-b border-edge">
-              <th className={`${cell} font-medium`}>{unit === 'week' ? 'Week' : 'Sprint'}</th>
+              <th className={`${cell} font-medium`}>{columnOf(unit)}</th>
               <th className={`${cell} font-medium`}>Dates</th>
               <th className={`${num} font-medium`}>Escaping</th>
               <th className={`${num} font-medium`}>Sev 1</th>
@@ -116,7 +117,7 @@ export function QualityRows({
                       <td
                         className={`${cell} text-[length:var(--text-sm)] font-normal text-ink-muted`}
                       >
-                        all {quarter.periodIds.length} {unit}s in the quarter
+                        {quarterSpan(unit, quarter.periodIds.length)}
                       </td>
                       <Counts q={quarter.quality} />
                     </tr>

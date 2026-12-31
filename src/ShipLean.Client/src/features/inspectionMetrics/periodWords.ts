@@ -1,0 +1,34 @@
+import type { InspectionMetricsViewDto, InspectionRange } from '@shiplean/core/api/views';
+
+// The words Inspection uses for a period. They follow the reply's cadence, never the project setting, so the page says what
+// its numbers are.
+export type PeriodUnit = 'sprint' | 'week';
+
+export const unitOf = (view: Pick<InspectionMetricsViewDto, 'cadence'>): PeriodUnit =>
+  view.cadence === 'weeks' ? 'week' : 'sprint';
+
+/** What a quarter's roll-up row covers. A quarter has many sprints, but a new one can have a single week. */
+export const quarterSpan = (unit: PeriodUnit, count: number) =>
+  unit === 'week' && count === 1
+    ? 'the 1 week in the quarter'
+    : `all ${count} ${unit}s in the quarter`;
+
+/** The heading of a column that names a period. */
+export const columnOf = (unit: PeriodUnit) => (unit === 'week' ? 'Week' : 'Sprint');
+
+/** What a running period says after its name or dates: a week is "so far", a sprint "still running" in its header. */
+export const runningOf = (unit: PeriodUnit) => (unit === 'week' ? 'so far' : 'still running');
+
+export const rangeOptions = (unit: PeriodUnit): readonly (readonly [InspectionRange, string])[] => [
+  ['last6', `Last 6 ${unit}s`],
+  ['quarter', 'This quarter'],
+  ['lastQuarter', 'Last quarter'],
+  ['all', `All ${unit}s`],
+];
+
+/**
+ * Weeks start at the first measured work, so a project with none has no week at all, finished or running. Its quality then
+ * reads 0, which is not "no bugs". A project with sprints off and work outside the range still has a headline week.
+ */
+export const hasNoWeeks = (view: Pick<InspectionMetricsViewDto, 'cadence' | 'headline'>) =>
+  view.cadence === 'weeks' && view.headline.finished === null && view.headline.soFar === null;
