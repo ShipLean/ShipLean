@@ -3,6 +3,7 @@ import type { RetroInsightsDto } from '@shiplean/core/api/retros';
 import { retroInsights, stubRetros } from '../ct/retroFixtures';
 import { retrosTestIds as ids } from '../testIds';
 import { ActionsImpactHarness } from './touch/ct/ActionsImpactHarness';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 // Retrospectives › Insights, Action items and Changes & impact, at 900px and below (SHIP-731, L731c). Regenerate the
 // baselines with scripts/update-page-shots.sh src/features/retros/insights/ActionsImpact.phone.spec.tsx.
@@ -300,3 +301,17 @@ for (const theme of THEMES) {
     });
   });
 }
+
+test('ActionItemsPhone_WhenSprintsOff_ShouldShowNoSprintAndNoPullButton', async ({
+  mount,
+  page,
+}) => {
+  await stubRetros(page);
+  await stubSprints(page);
+  await stubSprintsOff(page);
+  await mount(<ActionsImpactHarness view="actions" insights={retroInsights} />, route('actions'));
+
+  await expect(page.getByTestId(ids.retroActionCard)).toHaveCount(retroInsights.actionItems.length);
+  await expect(page.getByTestId(ids.retroActionPull)).toHaveCount(0);
+  await expect(page.getByTestId(ids.retroActionCardSprint)).toHaveCount(0);
+});

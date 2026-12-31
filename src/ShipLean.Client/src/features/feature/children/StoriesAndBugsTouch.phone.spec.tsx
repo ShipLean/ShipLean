@@ -6,6 +6,7 @@ import { stubSide } from '../../workItem/ct/stubSide';
 import { WorkItemFormHarness } from '../../workItem/ct/WorkItemFormHarness';
 import { feature, stubFeature } from '../ct/stubFeature';
 import { featureTestIds as ids } from '../testIds';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 // Stories and bugs rows on the CT phone project (390×844): key, sprint and state dot on the line under the title.
 
@@ -45,4 +46,16 @@ test('FeatureChildren_Rows_ShouldShowSprintAndStateDot', async ({ mount, page })
   await expect(screen.getByTestId(ids.childRow).nth(1).getByTestId(ids.childSprint)).toHaveText(
     'Backlog',
   );
+});
+
+test('FeatureChildren_WhenSprintsOff_ShouldShowNoSprint', async ({ mount, page }) => {
+  await stubApi(page, feature);
+  await stubSide(page, priya, [], []);
+  await stubComments(page, priya, []);
+  await stubFeature(page);
+  await stubSprintsOff(page);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+
+  await expect(screen.getByTestId(ids.childRow)).toHaveCount(feature.children.length);
+  await expect(screen.getByTestId(ids.childSprint)).toHaveCount(0);
 });

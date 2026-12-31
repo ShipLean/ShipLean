@@ -3,9 +3,11 @@ import { createPortal } from 'react-dom';
 import type { CriteriaJson } from '@shiplean/core/api/persisted';
 import { CriteriaChips } from '../../../criteria/CriteriaChips';
 import type { PickLists } from '../../../criteria/valueOptions';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { ToolbarChipsHost } from '../toolbar/touchSlots';
 import { backlogTestIds as ids } from '../testIds';
 import { FilterChips } from './FilterChips';
+import { countedClauses } from './filterParam';
 
 // The toolbar's filter: the Filter button (with its clause count) and the active clauses as chips, each removable.
 export function FilterButton({
@@ -21,15 +23,19 @@ export function FilterButton({
   onRemoveClause: (index: number) => void;
   lists: PickLists;
 }) {
-  const count = criteria.clauses.length;
+  // A clause that is ignored has no chip and no count. It stays in the panel, which says why.
+  const counted = countedClauses(criteria, useSprintsEnabled());
+  const shown = { ...criteria, clauses: counted };
+  const remove = (index: number) => onRemoveClause(criteria.clauses.indexOf(counted[index]));
+  const count = counted.length;
   // Under the touch toolbar the chips go to the row below the buttons, not into the one row.
   const touchSlot = useContext(ToolbarChipsHost);
   let chips = null;
   if (count > 0) {
-    if (!touchSlot) chips = <CriteriaChips value={criteria} onRemove={onRemoveClause} {...lists} />;
+    if (!touchSlot) chips = <CriteriaChips value={shown} onRemove={remove} {...lists} />;
     else if (touchSlot.host)
       chips = createPortal(
-        <FilterChips criteria={criteria} onRemoveClause={onRemoveClause} lists={lists} />,
+        <FilterChips criteria={shown} onRemoveClause={remove} lists={lists} />,
         touchSlot.host,
       );
   }

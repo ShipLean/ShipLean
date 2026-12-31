@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { RetroActionDialogDto, RetroPointDto } from '@shiplean/core/api/retros';
 import { componentTestIds } from '../../../components/testIds';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 import { actionDialog, stubRetros } from '../../retros/ct/retroFixtures';
 import { retroSharedTestIds as ids } from '../testIds';
 import { RetroActionDialogHarness } from './ct/RetroActionDialogHarness';
@@ -272,3 +273,33 @@ test('long list keeps Save in view', async ({ mount, page }) => {
     await page.keyboard.press('Escape');
   }
 });
+
+for (const sprintsOn of [true, false]) {
+  test(`RetroActionDialog_WhenSprints${sprintsOn ? 'On' : 'Off'}_ShouldSayWhereTheNewItemStarts`, async ({
+    mount,
+    page,
+  }) => {
+    const stub = await stubRetros(page);
+    if (!sprintsOn) await stubSprintsOff(page);
+    await mount(<RetroActionDialogHarness />);
+    await open(page);
+    const dialog = page.getByTestId(ids.retroActionDialog);
+    const note = sprintsOn
+      ? 'Starts in New with no sprint. Pulling it into a sprint is the approval.'
+      : 'Starts in New.';
+    await expect(dialog.getByText(note, { exact: true })).toBeVisible();
+
+    await page.getByTestId(ids.retroActionSave).click();
+
+    await expect(page.getByTestId(componentTestIds.toast)).toContainText(
+      sprintsOn ? /covers \d+ points?\. In New, no sprint\./ : /covers \d+ points?\. In New\./,
+    );
+    expect(Object.keys(stub.writes()[0].body as object).sort()).toEqual([
+      'fixType',
+      'pointIds',
+      'themeId',
+      'themeName',
+      'title',
+    ]);
+  });
+}

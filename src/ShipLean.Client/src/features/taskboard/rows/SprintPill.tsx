@@ -1,8 +1,10 @@
 import type { SprintRef } from '@shiplean/core/api/refs';
 import { taskboardTestIds as ids } from '../testIds';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 
-/** Where a story or bug sits on a Feature board: its sprint (the current one tinted), or a dashed Backlog when it has none. */
+/** Where a story or bug sits on a Feature board: its sprint (the current one tinted), or a dashed Backlog when it has none. Nothing while sprints are off. */
 export function SprintPill({ sprint }: { sprint: SprintRef | null }) {
+  if (!useSprintsEnabled()) return null;
   if (sprint === null) {
     return (
       <span

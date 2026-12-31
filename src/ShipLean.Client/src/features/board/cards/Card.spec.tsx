@@ -6,6 +6,7 @@ import { Card } from './Card';
 import { itemPeekTestIds } from '../../itemPeek/testIds';
 import { LocationProbe } from '../ct/LocationProbe';
 import { card, PROJECT, SETTINGS, TOM } from '../ct/fixtures';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 const route = { hooksConfig: { route: '/p/SHIP/boards/stories' } };
 const withBugs = {
@@ -600,5 +601,33 @@ for (const [name, tagsShown, setting, expected] of [
     );
     await expect(page.getByTestId(ids.card)).toBeVisible();
     await expect(page.getByTestId(ids.cardTag)).toHaveCount(expected);
+  });
+}
+
+for (const off of [true, false]) {
+  test(`Card_WhenSprints${off ? 'Off_ShouldLeaveTheSprintOut' : 'On_ShouldShowTheSprint'}`, async ({
+    mount,
+    page,
+  }) => {
+    if (off) await stubSprintsOff(page);
+    const withSprint = card({
+      key: 'SHIP-9',
+      extraFields: [
+        { fieldId: 'priority', label: 'Priority', text: '1' },
+        { fieldId: 'sprint', label: 'Sprint', text: 'Sprint 24' },
+      ],
+    });
+    await mount(
+      <Card
+        card={withSprint}
+        projectKey="SHIP"
+        level="stories"
+        compact={false}
+        settings={SETTINGS}
+        inDone={false}
+      />,
+      route,
+    );
+    await expect(page.getByTestId(ids.cardExtra)).toHaveCount(off ? 1 : 2);
   });
 }

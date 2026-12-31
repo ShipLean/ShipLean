@@ -10,6 +10,7 @@ import { routePath } from '../../routes';
 import { SprintPill } from '../taskboard/rows/SprintPill';
 import { sectionDomId, type FeatureBoardSectionLayout } from './featureBoardLayout';
 import { featureBoardTestIds as ids } from './testIds';
+import { useSprintsEnabled } from '../shell/useSprintsEnabled';
 
 /** The Feature's identity and the roll-up for its tree, counted from the rows the board shows. */
 export function FeatureBoardHeader({
@@ -23,6 +24,7 @@ export function FeatureBoardHeader({
   sections: FeatureBoardSectionLayout[];
 }) {
   const { tokens } = header;
+  const sprintsOn = useSprintsEnabled();
   // Tokens left is not a share of work done, so a token project's bar counts closed tasks and sits
   // beside their count.
   const [done, total] =
@@ -129,15 +131,17 @@ export function FeatureBoardHeader({
             </span>
           </span>
         </span>
-        <span
-          data-testid={ids.sprints}
-          className="inline-flex flex-wrap items-center gap-1 touch:w-full touch:[&>*]:min-h-[var(--touch-target)]"
-        >
-          {header.sprints.map((sprint) => (
-            <SprintPill key={sprint.id} sprint={sprint} />
-          ))}
-          {header.anyInBacklog ? <SprintPill sprint={null} /> : null}
-        </span>
+        {sprintsOn ? (
+          <span
+            data-testid={ids.sprints}
+            className="inline-flex flex-wrap items-center gap-1 touch:w-full touch:[&>*]:min-h-[var(--touch-target)]"
+          >
+            {header.sprints.map((sprint) => (
+              <SprintPill key={sprint.id} sprint={sprint} />
+            ))}
+            {header.anyInBacklog ? <SprintPill sprint={null} /> : null}
+          </span>
+        ) : null}
       </div>
       {sections.length > 0 ? (
         <div data-testid={ids.jump} className="flex flex-wrap items-center gap-1.5">

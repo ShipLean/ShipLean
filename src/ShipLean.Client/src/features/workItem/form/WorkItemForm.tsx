@@ -41,6 +41,7 @@ import { FormHeader } from './FormHeader';
 import { ReproSection } from './ReproSection';
 import { StateLockContext } from './StateField';
 import { useUnsavedGuard } from './useUnsavedGuard';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 
 export const STALE_MESSAGE =
   'Someone else saved this item first. Your changes are still here; they were not saved.';
@@ -104,6 +105,12 @@ export function WorkItemForm({
     setDraft(draftOf(item));
   }
   useUnsavedGuard(dirty);
+  // With sprints off there is no Sprint field, and the server refuses a write that sets one: a sprint picked before they
+  // were turned off goes back to the stored one.
+  const sprintsOn = useSprintsEnabled();
+  if (!sprintsOn && changed.includes('sprint')) {
+    setDraft((was) => ({ ...was, sprint: baseDraft.sprint }));
+  }
   // The live item's lock, not the base's: a lock comes and goes without a new revision.
   const lock = item.stateLock ?? null;
   const [refused, setRefused] = useState<string | null>(null);

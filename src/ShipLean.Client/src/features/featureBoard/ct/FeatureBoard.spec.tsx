@@ -16,6 +16,7 @@ import {
   PARENT_VIEW,
 } from './fixtures';
 import { stubFeatureBoard } from './stubFeatureBoard';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 const route = { hooksConfig: { route: `/p/SHIP/items/${FEATURE_KEY}/board` } };
 const slot = <FeatureBoardSlot project={PROJECT} itemKey={FEATURE_KEY} />;
@@ -317,4 +318,14 @@ test('FeatureBoard_WhenAStoryIsLocked_ShouldShowTheLock', async ({ mount, page }
   // A collapsed row has no picker, and still says who holds the state.
   await header.getByTestId(ids.rowToggle).click();
   await expect(lock).toBeVisible();
+});
+
+test('FeatureBoard_WhenSprintsOff_ShouldShowNoSprint', async ({ mount, page }) => {
+  await stubFeatureBoard(page, FEATURE_VIEW);
+  await stubSprintsOff(page);
+  await mount(slot, route);
+
+  await expect(page.getByTestId(ids.row)).toHaveCount(2);
+  await expect(page.getByTestId(boardIds.sprints)).toHaveCount(0);
+  await expect(page.getByTestId(ids.rowSprint)).toHaveCount(0);
 });

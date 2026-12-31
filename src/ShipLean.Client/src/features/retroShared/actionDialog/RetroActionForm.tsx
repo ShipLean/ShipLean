@@ -3,6 +3,7 @@ import type { RetroActionDialogDto, RetroFixType } from '@shiplean/core/api/retr
 import { Dialog } from '../../../components/Dialog';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { useTouchShell } from '../../../touch/useTouchShell';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { retroSharedTestIds as ids } from '../testIds';
 import { commonestTheme } from './commonestTheme';
 import { ExistingActionField } from './ExistingActionField';
@@ -35,6 +36,7 @@ export function RetroActionForm({
   const { projectId } = useRetroActionDialog();
   const { touch } = useTouchShell();
   const save = useSaveRetroAction(projectId);
+  const sprintsOn = useSprintsEnabled();
   const [mode, setMode] = useState<ActionMode>(request.existingWorkItemId ? 'existing' : 'new');
   const [title, setTitle] = useState(() =>
     (dialog.selected[0]?.text ?? '').slice(0, TITLE_SEED_LENGTH),
@@ -83,8 +85,10 @@ export function RetroActionForm({
     }
   };
 
-  const startsNote =
-    mode === 'new' ? 'Starts in New with no sprint. Pulling it into a sprint is the approval.' : '';
+  const newNote = sprintsOn
+    ? 'Starts in New with no sprint. Pulling it into a sprint is the approval.'
+    : 'Starts in New.';
+  const startsNote = mode === 'new' ? newNote : '';
   const toggleModes = <ModeToggle mode={mode} onChange={setMode} />;
   const fields = (
     <>

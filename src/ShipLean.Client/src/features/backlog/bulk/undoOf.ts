@@ -22,6 +22,7 @@ function oldValuesOf(
   row: BacklogRowDto,
   changes: WorkItemChanges | null,
   held: WorkItemDto | undefined,
+  sprintsOff: boolean,
 ): WorkItemChanges | null {
   if (changes === null) return null;
   const sprint = held ? held.sprint : row.sprint;
@@ -30,7 +31,8 @@ function oldValuesOf(
   const parent = held ? held.parent : row.parent;
   const tags = held ? held.tags : row.tags.map((tag) => tag.name);
   const old: Partial<WorkItemChanges> = {};
-  if (changes.sprint) old.sprint = { value: sprint?.id ?? null };
+  // The server refuses a write that sets a sprint while sprints are off, and with it the whole undo.
+  if (changes.sprint && !sprintsOff) old.sprint = { value: sprint?.id ?? null };
   if (changes.points) old.points = { value: points };
   // The row's own estimate, never a sum: null where it had none. A held row without `tokens` leaves the teammate's
   // number unknown, so it is not put back: null would clear it.
@@ -55,14 +57,15 @@ export function isUndoPlan(plan: BulkPlan): boolean {
  * stale and is left alone. `written` may hold rows from several sends of the same plan (the run, then Include it
  * anyway); the placements are built once, from the original order. Section by section, each run of rows that moved
  * together goes back as one block: just above the next row of its section that did not move, or last when there is
- * none. `held` has the rows Include it anyway sent, as they stood just before: their old values come from there.
+ * none. With `sprintsOff` no sprint goes back, so a row whose sprint was all that changed is left out. `held` has the rows Include it anyway sent, as they stood just before: their old values come from there.
  */
 export function undoOf(
   viewBefore: BacklogViewDto | undefined,
   outcome: BulkOutcome,
   held: ReadonlyMap<string, WorkItemDto> = new Map(),
+  sprintsOff = false,
 ): BulkPlan {
-  const plan = buildUndo(viewBefore, outcome, held);
+  const plan = buildUndo(viewBefore, outcome, held, sprintsOff);
   undoPlans.add(plan);
   return plan;
 }
@@ -71,6 +74,7 @@ function buildUndo(
   viewBefore: BacklogViewDto | undefined,
   outcome: BulkOutcome,
   held: ReadonlyMap<string, WorkItemDto>,
+  sprintsOff: boolean,
 ): BulkPlan {
   const label = (count: number) => `${count} restored`;
   if (viewBefore === undefined) return { items: [], label, undoable: false, pinRevisions: true };
@@ -105,7 +109,7 @@ function buildUndo(
               ? { slot: 'last', beforeItemId: null }
               : { slot: 'before', beforeItemId: anchor };
         }
-        const changes = oldValuesOf(row, item.changes, held.get(row.id));
+        const changes = oldValuesOf(row, item.changes, held.get(row.id), sprintsOff);
         if (changes === null && placement === null) return [];
         return [{ row: { ...row, revision }, changes, placement }];
       });

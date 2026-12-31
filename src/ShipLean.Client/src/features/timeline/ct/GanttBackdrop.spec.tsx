@@ -6,6 +6,7 @@ import { DEFAULT_TIMELINE_OPTIONS, type TimelineOptions } from '../TimelineOptio
 import { ROW_HEIGHT, rowY } from '../chart/timelineGeometry';
 import { timelineTestIds as ids } from '../testIds';
 import { FINISHED_TIMELINE, RUNNING_TIMELINE } from './stubFeatureTimeline';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 const mountChart = (
   mount: Parameters<Parameters<typeof test>[2]>[0]['mount'],
@@ -95,4 +96,20 @@ test('GanttBackdrop_WhenEmptySpaceInSelectedRowClicked_ShouldClearSelection', as
   const box = (await band.boundingBox())!;
   await page.mouse.click(box.x + box.width - 3, box.y + box.height / 2);
   await expect(band).toHaveCount(0);
+});
+
+test('Timeline_WhenSprintsOff_ShouldShowNoSprintBands', async ({ mount, page }) => {
+  expect(FINISHED_TIMELINE.scale.sprints.length).toBeGreaterThan(0);
+  await stubSprintsOff(page);
+  await mountChart(mount, FINISHED_TIMELINE);
+
+  await expect(page.getByTestId(ids.chartDayLabel).first()).toBeVisible();
+  await expect(page.getByTestId(ids.chartSprintBand)).toHaveCount(0);
+});
+
+test('Timeline_WhenSprintsOn_ShouldShowSprintBands', async ({ mount, page }) => {
+  await mountChart(mount, FINISHED_TIMELINE);
+  await expect(page.getByTestId(ids.chartSprintBand)).toHaveCount(
+    FINISHED_TIMELINE.scale.sprints.length,
+  );
 });
