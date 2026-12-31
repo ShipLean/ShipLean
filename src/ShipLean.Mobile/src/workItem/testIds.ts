@@ -40,8 +40,9 @@ export const goalDetailsId = 'wi-goal';
 export const acceptanceCriteriaId = 'wi-criteria';
 export const progressCountsId = 'wi-progress-counts';
 export const progressBlockedId = 'wi-progress-blocked';
-export const progressLegendId = (part: 'done' | 'current' | 'other' | 'notPlanned') =>
-  `wi-progress-legend-${part}`;
+export const progressLegendId = (
+  part: 'done' | 'current' | 'other' | 'notPlanned' | 'inProgress' | 'notStarted',
+) => `wi-progress-legend-${part}`;
 export const progressTallyId = (row: 'stories' | 'tasks') => `wi-progress-tally-${row}`;
 export const progressErrorId = 'wi-progress-error';
 export const progressRetryId = 'wi-progress-retry';

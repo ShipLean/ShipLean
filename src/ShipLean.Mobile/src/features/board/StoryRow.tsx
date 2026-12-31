@@ -19,13 +19,15 @@ export interface StoryRowProps {
   view: FeatureBoardViewDto;
   row: FeatureBoardRowDto;
   onOpen: (key: string) => void;
+  // Off for a project without sprints: the row then has no sprint chip.
+  sprintsOn?: boolean;
 }
 
 const percent = (part: number, total: number): `${number}%` => `${(part / total) * 100}%`;
 
 // One story or bug of the board (feature-board.html .srow): type, key, sprint, Needs you and owner, the title, and its
 // tasks as one bar and a count. There are no task cards. A tap opens the item.
-export function StoryRow({ view, row, onOpen }: StoryRowProps) {
+export function StoryRow({ view, row, onOpen, sprintsOn = true }: StoryRowProps) {
   const theme = useTheme();
   const { colors } = theme;
   const story = row.parent;
@@ -58,29 +60,31 @@ export function StoryRow({ view, row, onOpen }: StoryRowProps) {
           {story.type.name}
         </Text>
         <Text style={{ ...small, fontFamily: theme.font.mono }}>{story.key}</Text>
-        <View
-          testID={featureBoardSprintId(story.key)}
-          style={{
-            height: 20,
-            paddingHorizontal: 7,
-            borderRadius: 10,
-            justifyContent: 'center',
-            backgroundColor: row.sprint === null ? 'transparent' : colors.accentSoft,
-            borderWidth: row.sprint === null ? 1 : 0,
-            borderStyle: 'dashed',
-            borderColor: colors.border,
-          }}
-        >
-          <Text
+        {sprintsOn ? (
+          <View
+            testID={featureBoardSprintId(story.key)}
             style={{
-              fontSize: theme.font.size.xs,
-              fontWeight: theme.font.weight.semibold,
-              color: row.sprint === null ? colors.muted : colors.text,
+              height: 20,
+              paddingHorizontal: 7,
+              borderRadius: 10,
+              justifyContent: 'center',
+              backgroundColor: row.sprint === null ? 'transparent' : colors.accentSoft,
+              borderWidth: row.sprint === null ? 1 : 0,
+              borderStyle: 'dashed',
+              borderColor: colors.border,
             }}
           >
-            {row.sprint === null ? 'Backlog' : row.sprint.name}
-          </Text>
-        </View>
+            <Text
+              style={{
+                fontSize: theme.font.size.xs,
+                fontWeight: theme.font.weight.semibold,
+                color: row.sprint === null ? colors.muted : colors.text,
+              }}
+            >
+              {row.sprint === null ? 'Backlog' : row.sprint.name}
+            </Text>
+          </View>
+        ) : null}
         <View style={{ flex: 1 }} />
         <NeedsPill needs={row.needsYou} />
         {story.assignee === null ? null : (

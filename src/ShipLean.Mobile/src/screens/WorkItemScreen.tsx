@@ -112,6 +112,7 @@ interface LoadedProps {
 
 function Loaded({ item, projectId, projectKey }: LoadedProps) {
   const theme = useTheme();
+  const { sprintsOn } = useProject(projectKey);
   const invalidate = useInvalidateWorkItem();
   const [refreshing, setRefreshing] = useState(false);
   const actions = useInboxActions();
@@ -153,7 +154,9 @@ function Loaded({ item, projectId, projectKey }: LoadedProps) {
         contentContainerStyle={{ paddingBottom: theme.space[5] }}
       >
         <WorkItemHeader item={item} projectKey={projectKey} />
-        {feature ? <CompactProgress item={item} projectId={projectId} /> : null}
+        {feature ? (
+          <CompactProgress item={item} projectId={projectId} sprintsOn={sprintsOn} />
+        ) : null}
         <ItemActionsRow item={item} projectKey={projectKey} />
         {feature ? (
           <StatusLine
@@ -179,7 +182,9 @@ function Loaded({ item, projectId, projectKey }: LoadedProps) {
           />
         ) : null}
         <NeedsYouSection item={item} projectKey={projectKey} />
-        {feature ? <ProgressSection item={item} projectId={projectId} /> : null}
+        {feature ? (
+          <ProgressSection item={item} projectId={projectId} sprintsOn={sprintsOn} />
+        ) : null}
         {feature ? <GoalDetails item={item} /> : null}
         {story ? <StoryTasks item={item} projectId={projectId} /> : null}
         {story ? <AcceptanceCriteria item={item} /> : null}
