@@ -193,7 +193,9 @@ public class CapturePlanTests : McpFixture
             ranks.OrderBy(r => r.Order, StringComparer.Ordinal).Select(r => r.Key).ShouldBe(keys);
         }
 
-        (await SnapshotAsync(applied.GetProperty("feature").GetString()!)).Tags.ShouldBe([PlanTags.Branch + fixture.SharedBranch]);
+        var feature = await SnapshotAsync(applied.GetProperty("feature").GetString()!);
+        feature.SharedBranch.ShouldBe(fixture.SharedBranch);
+        feature.Tags.ShouldBeEmpty();
         foreach (var story in stories)
         {
             var planned = fixture.Stories.Single(s => s.Title == story.GetProperty("title").GetString());
@@ -229,7 +231,7 @@ public class CapturePlanTests : McpFixture
     [Test]
     public async Task CapturePlan_ExistingFeature_ShouldReplaceAttachmentsAndWriteGoal()
     {
-        var key = await CreateWithDescriptionAsync(WorkItemTypeId.Feature, "Bare feature", "Old goal", "Old description.", "branch:feat/old", "keep-me");
+        var key = await CreateWithDescriptionAsync(WorkItemTypeId.Feature, "Bare feature", "Old goal", "Old description.", "keep-me", "and-me");
         using (var scope = Host.Services.CreateScope())
         {
             await using var old = new MemoryStream("Old brief."u8.ToArray());
@@ -252,8 +254,8 @@ public class CapturePlanTests : McpFixture
         feature.Goal.ShouldBe("New goal.");
         feature.Title.ShouldBe("Bare feature");
         feature.Description.ShouldBe("Old description.");
-        feature.Tags.Where(t => t.StartsWith(PlanTags.Branch, StringComparison.Ordinal)).ShouldBe(["branch:feat/new"]);
-        feature.Tags.ShouldContain("keep-me");
+        feature.SharedBranch.ShouldBe("feat/new");
+        feature.Tags.ShouldBe(["keep-me", "and-me"]);
         var files = await AttachmentsAsync(key);
         files.Select(f => f.Name).Order().ShouldBe([PlanFiles.CommonBrief, PlanFiles.Plan]);
         files.Single(f => f.Name == PlanFiles.CommonBrief).ReplacedCount.ShouldBe(1);
@@ -489,7 +491,7 @@ public class CapturePlanTests : McpFixture
         replies.Count(r => !r.IsToolError()).ShouldBe(1, string.Join(" | ", replies.Select(r => r.Body)));
         var winner = replies[0].IsToolError() ? "feat/second" : "feat/first";
         var feature = await SnapshotAsync(key);
-        PlanTags.Parse(feature.Tags).Branch.ShouldBe(winner);
+        feature.SharedBranch.ShouldBe(winner);
         feature.Description.ShouldBe($"Plan on {winner}.");
     }
 

@@ -1,3 +1,4 @@
+using ShipLean.Application.Plans;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Screens;
@@ -42,6 +43,27 @@ public static class FeatureFieldRules
         if (statusLine.Length > StatusLineMaxLength || statusLine.AsSpan().ContainsAny('\r', '\n'))
         {
             throw ApiException.Validation($"The status is one line of at most {StatusLineMaxLength:N0} characters.", "statusLine");
+        }
+    }
+
+    public static string? BranchOrNull(string? branch) => string.IsNullOrWhiteSpace(branch) ? null : branch.Trim();
+
+    // Briefs put the branch in git commands, so it has to be a plain name.
+    public static void CheckSharedBranch(WorkItemTypeId type, string? branch)
+    {
+        if (branch is null)
+        {
+            return;
+        }
+
+        if (type != WorkItemTypeId.Feature)
+        {
+            throw ApiException.Validation("Only a Feature has a shared branch.", "sharedBranch");
+        }
+
+        if (!GitBranchName.IsPlain(branch))
+        {
+            throw ApiException.Validation($"The shared branch is not a plain git branch name: {GitBranchName.Rule}.", "sharedBranch");
         }
     }
 

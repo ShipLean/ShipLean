@@ -88,6 +88,7 @@ internal static class WorkItemChecks
         }
 
         FeatureFieldRules.Check(change.Type, change.Goal, change.StatusLine, change.StatusVerifiedAt, change.Health);
+        FeatureFieldRules.CheckSharedBranch(change.Type, change.SharedBranch);
         await CheckStateAsync(scope, change, cancellationToken);
         if (change.AssigneeId is { } assignee && !await ExistsAsync(scope, "SELECT EXISTS (SELECT 1 FROM app_user WHERE id = @id)", assignee, change.ProjectId, cancellationToken))
         {

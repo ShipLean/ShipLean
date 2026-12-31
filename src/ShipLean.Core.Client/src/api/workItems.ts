@@ -205,6 +205,8 @@ export interface WorkItemChanges {
   /** Feature only. Writing statusLine (even unchanged) or confirmStatus stamps the status as verified now. */
   goal?: FieldSet<string> | null;
   statusLine?: FieldSet<string> | null;
+  /** Feature only. The git branch its plan's agents push to; `{ value: null }` clears it. */
+  sharedBranch?: FieldSet<string | null> | null;
   confirmStatus?: boolean;
   /** Feature only. `{ value: null }` clears the health. */
   health?: FieldSet<FeatureHealth | null> | null;

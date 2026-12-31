@@ -3,20 +3,19 @@ using System.Text.RegularExpressions;
 
 namespace ShipLean.Application.Plans;
 
-// The plan's tags on work items: wave:<w>, lane:<l>, model:<m>, ctx:<n>k, branch:<name> and orphan. The only place that
+// The plan's tags on work items: wave:<w>, lane:<l>, model:<m>, ctx:<n>k and orphan. The only place that
 // writes or reads them; every other tag on the item is the person's and is left alone.
-// Placement: a Feature carries branch:. A story carries wave: and lane: (when it has one). A task carries its story's wave:
-// and lane:, plus its own model: and ctx:, and orphan when it is one.
+// Placement: a Feature carries none (its shared branch is a field). A story carries wave: and lane: (when it has one). A task
+// carries its story's wave: and lane:, plus its own model: and ctx:, and orphan when it is one.
 public static partial class PlanTags
 {
     public const string Wave = "wave:";
     public const string Lane = "lane:";
     public const string Model = "model:";
     public const string Context = "ctx:";
-    public const string Branch = "branch:";
     public const string Orphan = "orphan";
 
-    // The tags for what is set, in a fixed order: wave, lane, model, ctx, branch, orphan.
+    // The tags for what is set, in a fixed order: wave, lane, model, ctx, orphan.
     public static IReadOnlyList<string> Format(PlanTaskTags tags)
     {
         var formatted = new List<string>();
@@ -35,10 +34,6 @@ public static partial class PlanTags
         if (tags.ContextK is { } contextK)
         {
             formatted.Add(Context + contextK.ToString(CultureInfo.InvariantCulture) + "k");
-        }
-        if (!string.IsNullOrWhiteSpace(tags.Branch))
-        {
-            formatted.Add(Branch + tags.Branch);
         }
         if (tags.Orphan)
         {
@@ -69,10 +64,6 @@ public static partial class PlanTags
             {
                 parsed = parsed with { ContextK = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) };
             }
-            else if (parsed.Branch is null && Value(tag, Branch) is { } branch)
-            {
-                parsed = parsed with { Branch = branch };
-            }
             else if (tag == Orphan)
             {
                 parsed = parsed with { Orphan = true };
@@ -83,7 +74,7 @@ public static partial class PlanTags
 
     // True for a tag this class writes, so a writer can replace the plan's tags and keep the person's.
     public static bool IsPlanTag(string tag)
-        => tag == Orphan || new[] { Wave, Lane, Model, Context, Branch }.Any(prefix => tag.StartsWith(prefix, StringComparison.Ordinal));
+        => tag == Orphan || new[] { Wave, Lane, Model, Context }.Any(prefix => tag.StartsWith(prefix, StringComparison.Ordinal));
 
     private static string? Value(string tag, string prefix)
         => tag.StartsWith(prefix, StringComparison.Ordinal) && tag.Length > prefix.Length && !string.IsNullOrWhiteSpace(tag[prefix.Length..])

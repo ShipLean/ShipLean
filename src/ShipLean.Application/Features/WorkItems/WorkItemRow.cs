@@ -53,7 +53,8 @@ internal sealed record WorkItemRow(
     DateTimeOffset? HealthSetAt,
     Guid? HealthSetBy,
     string? HealthSetAgent,
-    bool FoundBeforeRelease)
+    bool FoundBeforeRelease,
+    string? SharedBranch)
 {
     public const string Select =
         """
@@ -69,7 +70,7 @@ internal sealed record WorkItemRow(
                w.status_verified_by AS statusVerifiedBy, w.status_verified_agent AS statusVerifiedAgent, w.status_verified_via AS statusVerifiedVia,
                w.slug, to_char(w.started_on, 'YYYY-MM-DD') AS startedOnText,
                w.health, w.health_set_at AS healthSetAt, w.health_set_by AS healthSetBy, w.health_set_agent AS healthSetAgent,
-               w.found_before_release AS foundBeforeRelease
+               w.found_before_release AS foundBeforeRelease, w.shared_branch AS sharedBranch
         FROM work_item w
         """;
 
@@ -88,5 +89,5 @@ internal sealed record WorkItemRow(
         SprintId, Priority, WorkItemPoints.Normalise(Points), BacklogOrder, ParentId, ParentType is null ? null : WorkItemTypes.Parse(ParentType),
         Tags, ColumnId, ColumnDone, LaneId, ColumnOrder, Original, Revision, CreatedBy, CreatedAt, ChangedBy, ChangedAt, StateChangedAt, links,
         Goal, StatusLine, StatusVerifiedAt, StatusVerifiedBy, StatusVerifiedAgent, StatusVerifiedVia, Slug, StartedOn,
-        HealthValue, HealthSetAt, HealthSetBy, HealthSetAgent, FoundBeforeRelease, EstimateTokens);
+        HealthValue, HealthSetAt, HealthSetBy, HealthSetAgent, FoundBeforeRelease, EstimateTokens, SharedBranch);
 }

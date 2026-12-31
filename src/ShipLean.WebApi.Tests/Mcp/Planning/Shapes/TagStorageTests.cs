@@ -19,8 +19,8 @@ public class TagStorageTests : McpFixture
         await using var connection = await OpenDatabaseAsync();
         var story = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("story").WithTitle("Tagged by a plan").InsertAsync(connection);
         var key = await connection.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @story", new { story });
-        var planned = new PlanTaskTags(WaveLabel.Parse("0.1"), "F", "strong", 55, "feat/2-feature-editor", Orphan: true);
-        string[] tags = ["agent", .. PlanTags.Format(planned)];
+        var planned = new PlanTaskTags(WaveLabel.Parse("0.1"), "F", "strong", 55, Orphan: true);
+        string[] tags = ["agent", "team:web/checkout", .. PlanTags.Format(planned)];
         var token = await TokenAsync(TestUser.Joel, ReadWrite);
 
         var reply = await CallToolAsync(token, "refine_work_item", $$"""{"item":"{{key}}","tags":{{System.Text.Json.JsonSerializer.Serialize(tags)}}}""");

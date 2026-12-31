@@ -15,7 +15,7 @@ internal static class InMemoryChanges
         item.StateId, item.AssigneeId, item.SprintId, item.Priority, item.Points, item.ParentId, item.Tags,
         item.ColumnId, item.ColumnDone, item.LaneId, item.ColumnOrder, item.BacklogOrder,
         item.Goal, item.StatusLine, item.StatusVerifiedAt, Health: item.Health, HealthSetAt: item.HealthSetAt,
-        FoundBeforeRelease: item.FoundBeforeRelease, EstimateTokens: item.EstimateTokens);
+        FoundBeforeRelease: item.FoundBeforeRelease, EstimateTokens: item.EstimateTokens, SharedBranch: item.SharedBranch);
 
     public static ProposedChange Apply(ProposedChange change, WorkItemChanges? changes, DateTimeOffset at)
     {
@@ -43,6 +43,7 @@ internal static class InMemoryChanges
             Goal = changes.Goal is { } goal ? goal.Value ?? "" : change.Goal,
             StatusLine = changes.StatusLine is { } statusLine ? statusLine.Value ?? "" : change.StatusLine,
             StatusVerifiedAt = changes.StatusLine is not null || changes.ConfirmStatus ? at : change.StatusVerifiedAt,
+            SharedBranch = changes.SharedBranch is { } branch ? FeatureFieldRules.BranchOrNull(branch.Value) : change.SharedBranch,
             Health = changes.Health is { } health ? health.Value : change.Health,
             HealthSetAt = changes.Health switch
             {
@@ -66,6 +67,7 @@ internal static class InMemoryChanges
         }
 
         FeatureFieldRules.Check(change.Type, change.Goal, change.StatusLine, change.StatusVerifiedAt, change.Health);
+        FeatureFieldRules.CheckSharedBranch(change.Type, change.SharedBranch);
         if (string.IsNullOrWhiteSpace(change.Title))
         {
             throw ApiException.Validation("A work item needs a title.");

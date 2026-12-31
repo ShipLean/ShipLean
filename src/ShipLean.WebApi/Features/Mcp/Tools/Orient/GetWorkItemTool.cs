@@ -138,7 +138,8 @@ internal sealed class GetWorkItemTool(
             meetings,
             await ItemCodeReads.QueuedAsync(taskCommits, snapshot.Type, item.Id, cancellationToken),
             StateLockOf(locks.GetValueOrDefault(item.Id)),
-            McpEstimate.From(tokens?[item.Id]));
+            McpEstimate.From(tokens?[item.Id]),
+            snapshot.SharedBranch);
         return OrientReply.Of(result, $"{result.Key} {result.Title}: {result.State}, revision {result.Revision}, {result.Children.Count} children, {result.Attachments.Count} attachments, {result.Comments.Count} recent comments{AsksSuffix(itemAsks)}.");
     }
 
