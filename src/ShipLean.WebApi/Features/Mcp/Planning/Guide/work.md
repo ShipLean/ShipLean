@@ -26,7 +26,7 @@ States are named by category (Proposed, In Progress, Completed, Removed), so thi
 
 ## Projects without sprints
 
-A project can have sprints turned off (`project_settings`, section `general`, says in `sprints_enabled`). Work from the Feature there: its plan and its task board say what is next, and `find_work_to_pick_up` lists the backlog's unstarted work (give the Feature as `parent`). Don't name a sprint or call the sprint tools; they are refused with `sprints_disabled`.
+A project can have sprints turned off (`project_settings`, section `general`, says in `sprints_enabled`). Work from the Feature there: its plan and its task board say what is next, and `find_work_to_pick_up` lists the backlog's unstarted work (give the Feature as `parent`). Don't name a sprint or call the sprint tools; they are refused with sprints_disabled.
 
 ## Retrospectives
 

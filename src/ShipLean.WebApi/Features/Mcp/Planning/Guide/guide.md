@@ -24,7 +24,7 @@ ShipLean holds progress for a plan run. Do not write amendments, notes for later
 - Fix rounds: comments on the task.
 - Facts that differ per machine (paths, SDK location, concurrency caps): say so in a `comment` so the next host re-checks them instead of trusting them.
 
-In a project with sprints turned off, work from the Feature: its plan and its task board say what is next. Don't name a sprint or call the sprint tools; they are refused with `sprints_disabled`.
+In a project with sprints turned off, work from the Feature: its plan and its task board say what is next. Don't name a sprint or call the sprint tools; they are refused with sprints_disabled.
 
 ## How a plan is stored
 
