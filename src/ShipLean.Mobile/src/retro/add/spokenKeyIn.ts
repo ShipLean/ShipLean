@@ -22,6 +22,22 @@ const POINTING_WORDS = new Set([
 
 const SPANS = ['day', 'week', 'month', 'sprint', 'release', 'quarter', 'year'];
 
+const isSingleDigitWord = (text: string): boolean =>
+  [
+    'oh',
+    'o',
+    'zero',
+    'one',
+    'two',
+    'three',
+    'four',
+    'five',
+    'six',
+    'seven',
+    'eight',
+    'nine',
+  ].includes(text);
+
 // After the number these make it an amount: "ship 100 percent", "ship 200 times".
 const COUNTED = new Set([
   ...SPANS.map((s) => `${s}s`),
@@ -86,11 +102,12 @@ function numberAt(words: Word[], from: number): string[] {
   return run;
 }
 
-// "906 2" and "nine oh six oh" may or may not be one number.
-function isUnclear(run: string[]): boolean {
+// "906 2", "nine oh six oh" and "nine oh six one test" may or may not be one number. "ninety one" is one.
+function isUnclear(run: string[], next: string): boolean {
   if (run.length > 1 && run.some((w) => /\d/.test(w))) return true;
-  const last = run.at(-1);
-  return last === 'oh' || last === 'o';
+  const [before, last] = [run.at(-2) ?? '', run.at(-1)];
+  if (last === 'oh' || last === 'o') return true;
+  return next !== '' && last === 'one' && isSingleDigitWord(before);
 }
 
 function isAmount(next: string, afterNext: string): boolean {
@@ -116,7 +133,7 @@ export function spokenKeyIn(note: string, projectKey: string): string | null {
     const end = from + run.length - 1;
     const clauseEnds = words[end].ends;
     const next = clauseEnds ? '' : (words[end + 1]?.text ?? '');
-    if (isUnclear(run)) continue;
+    if (isUnclear(run, next)) continue;
     const said = readSpokenKey(`${key} ${run.join(' ')}`);
     if (said === null) continue;
     if (dashed) return said;
