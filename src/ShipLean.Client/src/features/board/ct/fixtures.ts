@@ -214,7 +214,7 @@ export function storiesBoard(overrides: Partial<BoardWithoutTags> = {}): BoardVi
 export function featuresBoard(): BoardViewDto {
   const base = storiesBoard({ level: 'features' });
   const stories = (open: number, closed: number) => [
-    { type: 'story' as const, open, closed, inCurrentSprint: 0, inOtherSprint: 0 },
+    { type: 'story' as const, open, closed, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
   ];
   return withTags({
     ...base,
@@ -262,8 +262,8 @@ export function rollupBoard(overrides: Partial<BoardWithoutTags> = {}): BoardVie
     title: 'Payout reports',
     type: { id: 'feature', name: 'Feature' },
     rollups: [
-      { type: 'story', open: 2, closed: 1, inCurrentSprint: 0, inOtherSprint: 0 },
-      { type: 'bug', open: 1, closed: 0, inCurrentSprint: 0, inOtherSprint: 0 },
+      { type: 'story', open: 2, closed: 1, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
+      { type: 'bug', open: 1, closed: 0, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
     ],
   });
   return storiesBoard({

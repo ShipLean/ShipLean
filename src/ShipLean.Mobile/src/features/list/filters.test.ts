@@ -99,10 +99,10 @@ describe('features filters', () => {
   it('words the roll-ups and who wrote the status line', () => {
     expect(
       rollupText([
-        { type: 'story', open: 7, closed: 2, inCurrentSprint: 0, inOtherSprint: 0 },
-        { type: 'bug', open: 0, closed: 1, inCurrentSprint: 0, inOtherSprint: 0 },
-        { type: 'task', open: 4, closed: 4, inCurrentSprint: 0, inOtherSprint: 0 },
-        { type: 'action', open: 0, closed: 0, inCurrentSprint: 0, inOtherSprint: 0 },
+        { type: 'story', open: 7, closed: 2, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
+        { type: 'bug', open: 0, closed: 1, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
+        { type: 'task', open: 4, closed: 4, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
+        { type: 'action', open: 0, closed: 0, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
       ]),
     ).toBe('2/9 stories · 1/1 bug');
     const row = designOverview().groups[0]!.rows[0]!;
@@ -119,9 +119,9 @@ describe('features filters', () => {
   it('words the roll-ups as S 2/9 · B 0/1', () => {
     expect(
       rollupLabel([
-        { type: 'story', open: 7, closed: 2, inCurrentSprint: 0, inOtherSprint: 0 },
-        { type: 'bug', open: 1, closed: 0, inCurrentSprint: 0, inOtherSprint: 0 },
-        { type: 'task', open: 4, closed: 4, inCurrentSprint: 0, inOtherSprint: 0 },
+        { type: 'story', open: 7, closed: 2, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
+        { type: 'bug', open: 1, closed: 0, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
+        { type: 'task', open: 4, closed: 4, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
       ]),
     ).toBe('S 2/9 · B 0/1');
     expect(rollupLabel([])).toBe('');

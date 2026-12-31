@@ -51,6 +51,7 @@ const roll = (type: 'story' | 'bug' | 'feature', closed: number, total: number) 
   closed,
   inCurrentSprint: 0,
   inOtherSprint: 0,
+  inProgress: 0,
 });
 
 const epicRef = (n: number, title: string) => ({

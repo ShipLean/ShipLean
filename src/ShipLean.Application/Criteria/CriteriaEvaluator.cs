@@ -27,13 +27,13 @@ public sealed partial class CriteriaEvaluator(ICurrentUser currentUser) : ICrite
         return criteria.Clauses.Select((clause, index) => CriteriaClauseCheck.Check(index, clause)).OfType<CriteriaValidationError>().ToList();
     }
 
-    public bool Matches(CriteriaJson criteria, IFieldValues item)
+    public bool Matches(CriteriaJson criteria, IFieldValues item, bool sprintsOn = true)
     {
         Require(criteria);
         return CriteriaMatcher.Matches(criteria, item, Me(criteria));
     }
 
-    public CriteriaSql ToSql(CriteriaJson criteria, string alias)
+    public CriteriaSql ToSql(CriteriaJson criteria, string alias, bool sprintsOn = true)
     {
         Require(criteria);
         if (!AliasPattern().IsMatch(alias))

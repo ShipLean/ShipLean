@@ -10,7 +10,7 @@ const target = (columnId: string) => ({
   beforeItemId: null,
 });
 const rollups = (open: number, closed = 1): RollupCountDto[] => [
-  { type: 'story', open, closed, inCurrentSprint: 0, inOtherSprint: 0 },
+  { type: 'story', open, closed, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
 ];
 
 function boardWith(held: ReturnType<typeof card>, columnId = 'col-prog'): BoardViewDto {

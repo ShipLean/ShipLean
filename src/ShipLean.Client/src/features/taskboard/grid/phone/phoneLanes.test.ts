@@ -21,7 +21,16 @@ const card = (key: string, state: StateRef, assignee: string | null = null): Car
 const row = (key: string, state: StateRef, tasks: CardDto[], closed = 0): TaskboardRowDto => ({
   parent: {
     ...card(key, state),
-    rollups: [{ type: 'task', open: tasks.length, closed, inCurrentSprint: 0, inOtherSprint: 0 }],
+    rollups: [
+      {
+        type: 'task',
+        open: tasks.length,
+        closed,
+        inCurrentSprint: 0,
+        inOtherSprint: 0,
+        inProgress: 0,
+      },
+    ],
   },
   offerResolve: false,
   cells: [NEW, ACTIVE].map((s) => ({

@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Dapper;
 using ShipLean.Application.Criteria;
+using ShipLean.Application.Features.Sprints;
 using ShipLean.Application.Features.WorkItems.Reads.Tree;
+using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.TestSupport.Builders;
@@ -26,7 +28,7 @@ public abstract class WorkTreeReadsTestBase
     {
         _arrangement = await PostgresWorkItemStoreArrangement.CreateAsync();
         _dataSource = Npgsql.NpgsqlDataSource.Create(Application.Database.DatabaseServices.PinUtc(_arrangement.Database.ConnectionString));
-        Reads = new WorkTreeReads(_dataSource, Evaluator, TimeProvider.System);
+        Reads = new WorkTreeReads(_dataSource, Evaluator, new SprintsGate(_dataSource), TimeProvider.System);
     }
 
     [OneTimeTearDown]
@@ -34,6 +36,16 @@ public abstract class WorkTreeReadsTestBase
     {
         await _dataSource.DisposeAsync();
         await _arrangement.DisposeAsync();
+    }
+
+    // The tree reads over the same database with another evaluator.
+    protected WorkTreeReads ReadsWith(ICriteriaEvaluator evaluator)
+        => new(_dataSource, evaluator, new SprintsGate(_dataSource), TimeProvider.System);
+
+    protected async Task SetSprintsEnabledAsync(ArrangedProject project, bool enabled)
+    {
+        await using var connection = await _arrangement.Database.OpenAsync();
+        await connection.ExecuteAsync("UPDATE project SET sprints_enabled = @enabled WHERE id = @id", new { enabled, id = project.ProjectId });
     }
 
     protected Task<ArrangedProject> ArrangeProjectAsync() => _arrangement.ArrangeProjectAsync();

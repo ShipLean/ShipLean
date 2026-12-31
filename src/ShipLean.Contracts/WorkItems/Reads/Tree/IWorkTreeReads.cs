@@ -28,6 +28,7 @@ public interface IWorkTreeReads
     Task<IReadOnlyList<StackRowDto>> StackAsync(Guid projectId, StackLevel level, CriteriaJson? filter, bool includeCompleted, CancellationToken cancellationToken = default);
 
     // Items in the sprint that nobody is assigned to and whose state is in the Proposed category, in stack order. The parent
-    // filter matches at any depth: an Epic finds the stories under its Features, a Feature the tasks under its stories.
-    Task<IReadOnlyList<WorkTreeItemDto>> ReadyAsync(Guid projectId, Guid sprintId, WorkItemTypeId? type, Guid? parentId, CancellationToken cancellationToken = default);
+    // filter matches at any depth: an Epic finds the stories under its Features, a Feature the tasks under its stories. A null
+    // sprint asks for the unscheduled ones instead (in no sprint), in backlog order.
+    Task<IReadOnlyList<WorkTreeItemDto>> ReadyAsync(Guid projectId, Guid? sprintId, WorkItemTypeId? type, Guid? parentId, CancellationToken cancellationToken = default);
 }

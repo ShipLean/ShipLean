@@ -115,6 +115,22 @@ public abstract class CriteriaEvaluatorContract
         Evaluator.Matches(criteria, item).ShouldBeFalse();
     }
 
+    // The default lives on each signature (a call takes the one of the type it is made through), so both are checked.
+    [Test]
+    public void Matches_WhenSprintsParameterIsLeftOut_ShouldBehaveAsToday()
+    {
+        var sprint = Guid.NewGuid().ToString();
+        var criteria = Criteria(FieldIds.Sprint, CriteriaOp.Equal, sprint);
+        var item = new JsonFieldValues(JsonSerializer.SerializeToElement(new Dictionary<string, string> { [FieldIds.Sprint] = sprint }));
+
+        Evaluator.Matches(criteria, item).ShouldBeTrue();
+        foreach (var type in new[] { typeof(ICriteriaEvaluator), Evaluator.GetType() })
+        {
+            type.GetMethod(nameof(ICriteriaEvaluator.Matches))!.GetParameters()[2].DefaultValue.ShouldBe(true, type.Name);
+            type.GetMethod(nameof(ICriteriaEvaluator.ToSql))!.GetParameters()[2].DefaultValue.ShouldBe(true, type.Name);
+        }
+    }
+
     [Test]
     public void Sql_WhenValueGiven_ShouldBeParameterised()
     {

@@ -43,7 +43,8 @@
         "open": 3,
         "closed": 0,
         "inCurrentSprint": 0,
-        "inOtherSprint": 0
+        "inOtherSprint": 0,
+        "inProgress": 0
       }
     ],
     "offerDone": false,

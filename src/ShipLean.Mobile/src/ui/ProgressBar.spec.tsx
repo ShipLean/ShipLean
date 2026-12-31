@@ -10,9 +10,23 @@ describe.each(['light', 'dark'] as const)('ProgressBar (%s)', (scheme) => {
     await renderScreen(
       <ProgressBar
         rollups={[
-          { type: 'story', open: 6, closed: 2, inCurrentSprint: 3, inOtherSprint: 1 },
-          { type: 'bug', open: 2, closed: 0, inCurrentSprint: 1, inOtherSprint: 0 },
-          { type: 'feature', open: 5, closed: 5, inCurrentSprint: 5, inOtherSprint: 5 },
+          {
+            type: 'story',
+            open: 6,
+            closed: 2,
+            inCurrentSprint: 3,
+            inOtherSprint: 1,
+            inProgress: 0,
+          },
+          { type: 'bug', open: 2, closed: 0, inCurrentSprint: 1, inOtherSprint: 0, inProgress: 0 },
+          {
+            type: 'feature',
+            open: 5,
+            closed: 5,
+            inCurrentSprint: 5,
+            inOtherSprint: 5,
+            inProgress: 0,
+          },
         ]}
       />,
       { scheme },
