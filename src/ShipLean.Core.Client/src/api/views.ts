@@ -236,6 +236,48 @@ export interface FeatureBoardViewDto {
   annotations: CardAnnotationsJson;
 }
 
+/** One unfinished Feature not under another. The counts cover the Features under it and are of stories and bugs; points are theirs, null when none of them has any. */
+export interface TaskBoardFeatureDto {
+  key: string;
+  title: string;
+  state: StateRef;
+  featuresUnder: number;
+  storiesClosed: number;
+  storiesTotal: number;
+  pointsDone: number | null;
+  pointsInProgress: number | null;
+  pointsTotal: number | null;
+}
+
+/** The work with no Feature: parentless stories and bugs (counts and points) and looseTasks, the tasks with no parent. No action items. */
+export interface NoFeatureSummaryDto {
+  storiesClosed: number;
+  storiesTotal: number;
+  pointsDone: number | null;
+  pointsInProgress: number | null;
+  pointsTotal: number | null;
+  looseTasks: number;
+}
+
+/** GET of the Task boards list. */
+export interface TaskBoardsDto {
+  features: TaskBoardFeatureDto[];
+  noFeature: NoFeatureSummaryDto;
+}
+
+/** GET of the No Feature board: the Taskboard over the parentless work. The row with a null parent holds the parentless tasks. */
+export interface NoFeatureBoardViewDto {
+  boardId: string;
+  summary: NoFeatureSummaryDto;
+  columns: TaskboardColumnDto[];
+  rows: TaskboardRowDto[];
+  peopleRows: TaskboardPersonRowDto[];
+  parentStates: BoardTypeStatesDto[];
+  styleRules: StyleRuleJson[];
+  cardFields: CardFieldSettingJson[];
+  annotations: CardAnnotationsJson;
+}
+
 /** type and state are null on the noParentGroup row. Group rollups and childPoints count the filtered children. */
 export interface BacklogRowDto {
   kind: BacklogRowKind;

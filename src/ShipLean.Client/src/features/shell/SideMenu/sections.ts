@@ -9,6 +9,7 @@ export const backlogsRoutes: readonly RouteId[] = [
   'workItemAttachment',
   'featureBoard',
   'featureTimeline',
+  'featureDemo',
 ];
 export const boardsRoutes: readonly RouteId[] = ['storiesBoard', 'featuresBoard', 'epicsBoard'];
 export const sprintsRoutes: readonly RouteId[] = [

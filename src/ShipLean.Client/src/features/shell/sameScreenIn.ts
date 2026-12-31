@@ -7,7 +7,7 @@ import {
 } from '../../routes';
 
 // Where picking a project goes: the screen you are on, in that project (same route id, same query). A sprint's pages
-// fall back to All sprints (the sprint is another project's), a meeting to the Meetings list, a ritual to the Rituals list, a mock-up viewer to Design › Mock-ups, a work item, its attachment or its Feature board to the Stories backlog, and
+// fall back to All sprints (the sprint is another project's), a meeting to the Meetings list, a ritual to the Rituals list, a mock-up viewer to Design › Mock-ups, a work item, its attachment, its Feature board, timeline or demo to the Stories backlog, and
 // anything that is not a project screen (an install-level page, an unknown address) to the Stories backlog too.
 export function sameScreenIn(route: MatchedRoute | undefined, key: string): string {
   if (route === undefined || isInstanceLevel(route.id)) return routePath('storiesBacklog', { key });
@@ -50,6 +50,7 @@ export function sameScreenIn(route: MatchedRoute | undefined, key: string): stri
     case 'workItemAttachment':
     case 'featureBoard':
     case 'featureTimeline':
+    case 'featureDemo':
       return routePath('storiesBacklog', { key });
     default:
       // The open item belongs to the old project, so it is dropped.

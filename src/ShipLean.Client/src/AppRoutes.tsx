@@ -9,6 +9,9 @@ import { BacklogPage } from './pages/BacklogPage';
 import { BoardPage } from './pages/BoardPage';
 import { CapacityPage } from './pages/CapacityPage';
 import { FeatureBoardPage } from './pages/FeatureBoardPage';
+import { FeatureDemoPage } from './pages/FeatureDemoPage';
+import { NoFeatureBoardPage } from './pages/NoFeatureBoardPage';
+import { TaskBoardsPage } from './pages/TaskBoardsPage';
 import { FeatureTimelinePage } from './pages/FeatureTimelinePage';
 import { ImportPage } from './pages/ImportPage';
 import { InspectionMetricsPage } from './pages/InspectionMetricsPage';
@@ -81,6 +84,9 @@ export function AppRoutes() {
           />
           <Route path={routePattern('featureBoard')} element={<FeatureBoardPage />} />
           <Route path={routePattern('featureTimeline')} element={<FeatureTimelinePage />} />
+          <Route path={routePattern('featureDemo')} element={<FeatureDemoPage />} />
+          <Route path={routePattern('taskBoards')} element={<TaskBoardsPage />} />
+          <Route path={routePattern('noFeatureBoard')} element={<NoFeatureBoardPage />} />
           <Route path={routePattern('storiesBoard')} element={<BoardPage level="stories" />} />
           <Route path={routePattern('featuresBoard')} element={<BoardPage level="features" />} />
           <Route path={routePattern('epicsBoard')} element={<BoardPage level="epics" />} />

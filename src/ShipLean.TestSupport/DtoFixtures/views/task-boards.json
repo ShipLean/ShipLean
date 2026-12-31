@@ -1,0 +1,72 @@
+{
+  "features": [
+    {
+      "key": "SHIP-101",
+      "title": "Checkout v2",
+      "state": {
+        "id": "00000003-0000-4000-8001-000000000202",
+        "name": "Active",
+        "category": "inProgress"
+      },
+      "featuresUnder": 0,
+      "storiesClosed": 4,
+      "storiesTotal": 8,
+      "pointsDone": 13,
+      "pointsInProgress": 5,
+      "pointsTotal": 26
+    },
+    {
+      "key": "SHIP-102",
+      "title": "Mobile sign-in",
+      "state": {
+        "id": "00000003-0000-4000-8001-000000000202",
+        "name": "Active",
+        "category": "inProgress"
+      },
+      "featuresUnder": 0,
+      "storiesClosed": 1,
+      "storiesTotal": 4,
+      "pointsDone": 3,
+      "pointsInProgress": 8,
+      "pointsTotal": 19
+    },
+    {
+      "key": "SHIP-103",
+      "title": "Reporting",
+      "state": {
+        "id": "00000003-0000-4000-8001-000000000202",
+        "name": "Active",
+        "category": "inProgress"
+      },
+      "featuresUnder": 1,
+      "storiesClosed": 1,
+      "storiesTotal": 5,
+      "pointsDone": 2,
+      "pointsInProgress": 5,
+      "pointsTotal": 28
+    },
+    {
+      "key": "SHIP-104",
+      "title": "Ops hygiene",
+      "state": {
+        "id": "00000003-0000-4000-8001-000000000201",
+        "name": "New",
+        "category": "proposed"
+      },
+      "featuresUnder": 0,
+      "storiesClosed": 0,
+      "storiesTotal": 0,
+      "pointsDone": null,
+      "pointsInProgress": null,
+      "pointsTotal": null
+    }
+  ],
+  "noFeature": {
+    "storiesClosed": 0,
+    "storiesTotal": 1,
+    "pointsDone": 0,
+    "pointsInProgress": 0,
+    "pointsTotal": 2,
+    "looseTasks": 2
+  }
+}
