@@ -113,12 +113,13 @@ test('DemoSettings_WhenRememberedOffButTheListSaysOn_ShouldSaveTheTickedBox', as
   await expect.poll(() => puts.map((put) => put.automatic)).toEqual([true]);
 });
 
-// The server checks the stored automatic setting on every save, drawn or not.
+// With sprints off the server skips the agent check, so the refusal left is about the environment text.
 test('DemoSettings_WhenSaveIsRefused_ShouldSayWhy', async ({ mount, page }) => {
+  const refusal = 'The environment text can be at most 4000 characters.';
   const puts = await stubDemoSettingsPage(page, {
     sprintsEnabled: false,
     settings: { ...demoSettings, automatic: true, agentCheck: blocked },
-    refusal: blocked.message,
+    refusal,
   });
   await mount(<AppRoutes />, demoSettingsRoute);
 
@@ -127,7 +128,7 @@ test('DemoSettings_WhenSaveIsRefused_ShouldSayWhy', async ({ mount, page }) => {
   await expect(why.getByRole('link')).toHaveAttribute('href', '/p/SHIP/settings/general');
   await page.getByTestId(ids.demoSettingsSave).click();
 
-  await expect(page.getByTestId(componentTestIds.toast)).toContainText(blocked.message);
+  await expect(page.getByTestId(componentTestIds.toast)).toContainText(refusal);
   expect(puts.map((put) => put.automatic)).toEqual([true]);
 });
 
@@ -160,6 +161,27 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByTestId(ids.demoSettingsSprintless)).toBeVisible();
     await expect(page.getByTestId(ids.demoSettingsPanel)).toHaveScreenshot(
       `settings-demos-sprintless.${theme}.png`,
+      { animations: 'disabled' },
+    );
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`DemoSettings_WhenSprintsOffAndAgentNotReady_ShouldMatchItsScreenshot_${theme}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await stubDemoSettingsPage(page, {
+      sprintsEnabled: false,
+      settings: { ...demoSettings, agentCheck: blocked },
+    });
+    await mount(<AppRoutes />, demoSettingsRoute);
+
+    await expect(page.getByTestId(ids.demoSettingsSprintless)).toBeVisible();
+    await expect(page.getByTestId(ids.demoSettingsAutomaticBlocked)).toBeVisible();
+    await expect(page.getByTestId(ids.demoSettingsPanel)).toHaveScreenshot(
+      `settings-demos-sprintless-blocked.${theme}.png`,
       { animations: 'disabled' },
     );
   });

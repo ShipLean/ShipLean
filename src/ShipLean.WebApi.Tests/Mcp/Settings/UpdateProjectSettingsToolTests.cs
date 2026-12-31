@@ -15,6 +15,8 @@ namespace ShipLean.WebApi.Tests.Mcp.Settings;
 public class UpdateProjectSettingsToolTests : SettingsToolFixture
 {
     private const string Tool = "update_project_settings";
+    private const string SprintsOffAutomatic =
+        "Sprints are turned off for this project, so no sprint closes and demos.automatic can't be changed. Leave it out. To make demos on a schedule, use a ritual, or create_feature_demo with a Feature's key to make one now.";
 
     private static string[] Fields(JsonElement result) => [.. result.GetProperty("changes").EnumerateArray().Select(c => c.GetProperty("field").GetString()!)];
 
@@ -274,6 +276,63 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
     public async Task Demos_WhenEnvironmentTooLong_ShouldRefuseThePreview()
     {
         Error(await CallAsync(Tool, await ProjectAsync(), $$$"""{"demos":{"environment":"{{{new string('x', 4001)}}}"}}""")).Field.ShouldBe("environment");
+    }
+
+    private async Task SetDemosAsync(ArrangedProject project, bool automatic, bool sprintsEnabled)
+    {
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync(
+            """
+            UPDATE project SET sprints_enabled = @sprintsEnabled WHERE id = @id;
+            INSERT INTO project_demo_settings (project_id, automatic) VALUES (@id, @automatic)
+            ON CONFLICT (project_id) DO UPDATE SET automatic = @automatic
+            """,
+            new { id = project.Id, automatic, sprintsEnabled });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Demos_WhenSprintsOffAndAutomaticChanges_ShouldRefuseThePreviewAndWriteNothing(bool stored)
+    {
+        var project = await ProjectAsync();
+        var arguments = $$$"""{"demos":{"automatic":{{{(stored ? "false" : "true")}}},"environment":"docker compose up"}}""";
+        await SetDemosAsync(project, stored, sprintsEnabled: false);
+        var before = await StoredAsync(project);
+
+        var preview = Error(await CallAsync(Tool, project, arguments));
+
+        preview.ShouldBe((ApiErrorCodes.SprintsDisabled, (string?)null, SprintsOffAutomatic));
+        (await StoredAsync(project)).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task Demos_WhenSprintsAreTurnedOffAfterThePreview_ShouldRefuseTheApply()
+    {
+        var project = await ProjectAsync();
+        const string arguments = """{"demos":{"automatic":false}}""";
+        await SetDemosAsync(project, automatic: true, sprintsEnabled: true);
+        var plan = await PlanAsync(Tool, project, arguments);
+        await SetDemosAsync(project, automatic: true, sprintsEnabled: false);
+        var before = await StoredAsync(project);
+
+        Error(await CallAsync(Tool, project, arguments, plan: plan)).ShouldBe((ApiErrorCodes.SprintsDisabled, (string?)null, SprintsOffAutomatic));
+        (await StoredAsync(project)).ShouldBe(before);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Demos_WhenSprintsOffAndAutomaticAsStored_ShouldSaveTheEnvironment(bool stored)
+    {
+        var project = await ProjectAsync();
+        await SetDemosAsync(project, stored, sprintsEnabled: false);
+
+        var applied = await PreviewAndApplyAsync(
+            project, $$$"""{"demos":{"automatic":{{{(stored ? "true" : "false")}}},"environment":"docker compose up"}}""");
+
+        Fields(applied).ShouldBe(["environment"]);
+        var demos = await SettingsAsync(project, "demos");
+        demos.GetProperty("automatic").GetBoolean().ShouldBe(stored);
+        demos.GetProperty("environment").GetString().ShouldBe("docker compose up");
     }
 
     [Test]

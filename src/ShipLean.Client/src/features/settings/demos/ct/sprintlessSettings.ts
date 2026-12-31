@@ -40,7 +40,7 @@ export async function stubDemoSettingsPage(
       ? route.fulfill({ json: { ...settings, automatic: put.automatic } })
       : route.fulfill({
           status: 400,
-          json: { error: options.refusal, code: 'validation', field: 'automatic' },
+          json: { error: options.refusal, code: 'validation', field: 'environment' },
         });
   });
   return puts;

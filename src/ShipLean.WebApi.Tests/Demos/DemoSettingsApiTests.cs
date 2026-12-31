@@ -48,6 +48,22 @@ public class DemoSettingsApiTests : ApiFixture
         return project;
     }
 
+    private async Task SetSprintsAsync(ArrangedProject project, bool enabled)
+    {
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync("UPDATE project SET sprints_enabled = @enabled WHERE id = @id", new { id = project.Id, enabled });
+    }
+
+    // Automatic on, saved while the agent was ready; the connection is taken away afterwards.
+    private async Task<ArrangedProject> ArrangeAutomaticWithoutConnectionAsync()
+    {
+        var project = await ArrangeAsync();
+        await ReadOkAsync(await PutAsync(project, true, "Env"));
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync("UPDATE project SET agent_connection_id = NULL WHERE id = @id", new { id = project.Id });
+        return project;
+    }
+
     private static string Route(ArrangedProject project) => $"api/projects/{project.Id}/demo-settings";
 
     private async Task<ProjectDemoSettingsDto> GetAsync(ArrangedProject project, ApiClient? api = null)
@@ -227,5 +243,70 @@ public class DemoSettingsApiTests : ApiFixture
 
         settings.Automatic.ShouldBeTrue();
         settings.AgentCheck.ShouldBe(new DemoAgentCheckDto(false, AgentStartBlock.NoConnection, NoConnection));
+    }
+
+    [Test]
+    public async Task Put_WhenSprintsOffStoredOnAndNoConnection_ShouldSaveTheTextAndKeepAutomatic()
+    {
+        var project = await ArrangeAutomaticWithoutConnectionAsync();
+        await SetSprintsAsync(project, false);
+
+        var saved = await ReadOkAsync(await PutAsync(project, true, "New text"));
+
+        saved.Automatic.ShouldBeTrue();
+        saved.AgentCheck.Ready.ShouldBeFalse();
+        (await StoredAsync(project)).ShouldBe((true, "New text"));
+    }
+
+    [Test]
+    public async Task Put_WhenSprintsOffAndAStaleFalseIsSent_ShouldKeepAutomaticOn()
+    {
+        var project = await ArrangeAsync();
+        await ReadOkAsync(await PutAsync(project, true, "Env"));
+        await SetSprintsAsync(project, false);
+
+        var saved = await ReadOkAsync(await PutAsync(project, false, "New text"));
+
+        saved.Automatic.ShouldBeTrue();
+        (await StoredAsync(project)).ShouldBe((true, "New text"));
+    }
+
+    [Test]
+    public async Task Put_WhenSprintsOffAndNoRow_ShouldStoreAutomaticOff()
+    {
+        var project = await ArrangeAsync(connection: false);
+        await SetSprintsAsync(project, false);
+
+        var saved = await ReadOkAsync(await PutAsync(project, true, "First text"));
+
+        saved.Automatic.ShouldBeFalse();
+        (await StoredAsync(project)).ShouldBe((false, "First text"));
+    }
+
+    [Test]
+    public async Task Put_WhenSprintsOffAndEnvironmentTooLong_ShouldBeValidation()
+    {
+        var project = await ArrangeAsync();
+        await SetSprintsAsync(project, false);
+
+        using var refused = await PutAsync(project, false, new string('e', 4001));
+
+        (await ApiClient.ReadApiErrorAsync(refused, HttpStatusCode.BadRequest)).Field.ShouldBe("environment");
+        (await StoredAsync(project)).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Put_WhenSprintsAreTurnedBackOn_ShouldApplyTheStoredValueAgain()
+    {
+        var project = await ArrangeAutomaticWithoutConnectionAsync();
+        await SetSprintsAsync(project, false);
+        await ReadOkAsync(await PutAsync(project, false, "Saved without sprints"));
+        await SetSprintsAsync(project, true);
+
+        (await GetAsync(project)).Automatic.ShouldBeTrue();
+        using var refused = await PutAsync(project, true, "Refused text");
+        (await ApiClient.ReadApiErrorAsync(refused, HttpStatusCode.BadRequest)).Field.ShouldBe("automatic");
+        (await ReadOkAsync(await PutAsync(project, false, "Turned off"))).Automatic.ShouldBeFalse();
+        (await StoredAsync(project)).ShouldBe((false, "Turned off"));
     }
 }

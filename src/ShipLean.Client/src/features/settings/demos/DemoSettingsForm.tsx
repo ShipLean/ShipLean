@@ -17,7 +17,8 @@ const textarea =
 
 /**
  * The Demos panel: Automatic and the environment text, with a Save of its own. With sprints off no sprint closes, so
- * Automatic isn't drawn and Save sends back what the server last gave for it.
+ * Automatic isn't drawn. Save still has to send it: it sends what the server last gave, and the server keeps the stored
+ * value either way.
  */
 export function DemoSettingsForm({
   project,
