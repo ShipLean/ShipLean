@@ -42,9 +42,34 @@ public class SprintsOffAgentReadTests : SprintFixture
     [SetUp]
     public Task SprintsOn() => SetSprintsAsync(true);
 
+    // Takes the items other tests left in EMPT out of the ready work, so a test can compare the whole list.
+    private async Task ParkReadyWorkAsync()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync(
+            "UPDATE work_item SET assigned_to = @user WHERE project_id = @project AND assigned_to IS NULL",
+            new { user = SeedIds.Users.Joel, project = SeedIds.Projects.Empt });
+    }
+
+    private async Task MoveToTriageAsync(Guid item)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync(
+            """
+            WITH triage AS (
+                INSERT INTO state (id, project_id, type, name, category, sort_order, is_intake)
+                SELECT gen_random_uuid(), project_id, type, 'Triage ' || left(gen_random_uuid()::text, 8), 'proposed', 1000, true FROM work_item WHERE id = @item
+                RETURNING id
+            )
+            UPDATE work_item SET state_id = (SELECT id FROM triage) WHERE id = @item
+            """,
+            new { item });
+    }
+
     [Test]
     public async Task FindWork_WhenSprintsOff_ShouldListBacklogReadyWork()
     {
+        await ParkReadyWorkAsync();
         var planned = await AddSprintAsync("Hidden planned", 30, 43);
         var epic = await AddAsync("epic", "Backlog epic");
         var feature = await AddAsync("feature", "Backlog feature", epic);
@@ -56,18 +81,52 @@ public class SprintsOffAgentReadTests : SprintFixture
         await SetSprintsAsync(false);
 
         var all = await ReadAsync("find_work_to_pick_up", """{"project":"EMPT"}""");
+        var actions = await ReadAsync("find_work_to_pick_up", """{"project":"EMPT","type":"action"}""");
         var bugs = await ReadAsync("find_work_to_pick_up", """{"project":"EMPT","type":"bug"}""");
         var epics = await ReadAsync("find_work_to_pick_up", """{"project":"EMPT","type":"epic"}""");
         var under = await ReadAsync("find_work_to_pick_up", $$"""{"project":"EMPT","parent":"{{await KeyOfAsync(feature)}}"}""");
 
-        string[] expected = [await KeyOfAsync(story), await KeyOfAsync(bug), await KeyOfAsync(action), await KeyOfAsync(task), await KeyOfAsync(hidden)];
-        string[] left = [await KeyOfAsync(epic), await KeyOfAsync(feature)];
-        Keys(all).Where(key => expected.Contains(key) || left.Contains(key)).ShouldBe(expected);
+        Keys(all).ShouldBe([await KeyOfAsync(story), await KeyOfAsync(bug), await KeyOfAsync(task), await KeyOfAsync(hidden)]);
+        all.TryGetProperty("more", out _).ShouldBeFalse();
+        Keys(actions).ShouldBe([await KeyOfAsync(action)]);
         Keys(bugs).ShouldBe([await KeyOfAsync(bug)]);
         Keys(epics).ShouldBeEmpty();
         Keys(under).ShouldBe([await KeyOfAsync(story), await KeyOfAsync(task)]);
         all.GetProperty("sprint").ValueKind.ShouldBe(JsonValueKind.Null);
         all.GetProperty("open_url").GetString()!.ShouldEndWith("/p/EMPT/task-boards");
+    }
+
+    [Test]
+    public async Task FindWork_WhenSprintsOffAndItemIsInTriage_ShouldLeaveItOut()
+    {
+        await ParkReadyWorkAsync();
+        var story = await AddAsync("story", "Accepted story");
+        await MoveToTriageAsync(await AddAsync("story", "Waiting for a person"));
+        await SetSprintsAsync(false);
+
+        var all = await ReadAsync("find_work_to_pick_up", """{"project":"EMPT"}""");
+
+        Keys(all).ShouldBe([await KeyOfAsync(story)]);
+    }
+
+    [Test]
+    public async Task FindWork_WhenSprintsOffAndMoreThan25AreReady_ShouldListTheFirst25AndCountTheRest()
+    {
+        await ParkReadyWorkAsync();
+        await AddAsync("action", "Unapproved action");
+        await MoveToTriageAsync(await AddAsync("story", "Waiting for a person"));
+        var stories = new List<string>();
+        for (var i = 1; i <= 27; i++)
+        {
+            stories.Add(await KeyOfAsync(await AddAsync("story", $"Capped story {i}")));
+        }
+        await SetSprintsAsync(false);
+
+        var reply = await ToolAsync("find_work_to_pick_up", """{"project":"EMPT"}""");
+
+        Keys(reply.Structured()).ShouldBe(stories.Take(25));
+        reply.Structured().GetProperty("more").GetInt32().ShouldBe(2);
+        reply.Body.ShouldContain("2 more are ready after these: narrow with type or parent.");
     }
 
     [TestCase("current")]

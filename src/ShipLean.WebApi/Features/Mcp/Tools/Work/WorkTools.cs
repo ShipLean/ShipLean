@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using ShipLean.Application.Features.Backlog.Shared;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
@@ -42,10 +43,14 @@ internal sealed class WorkTools(
     ITokenEstimates estimates,
     IReviewLog reviews,
     IUsageEvents usage,
-    TimeProvider clock)
+    TimeProvider clock,
+    BacklogTriage triage)
 {
+    // The most find_work_to_pick_up lists in a project with sprints off, where the whole backlog is ready work.
+    private const int BacklogCap = 25;
+
     [McpServerTool(Name = "find_work_to_pick_up"), McpScope(McpScopes.Read)]
-    [Description("List work nobody has taken yet, top of the stack first. Only unassigned items that have not been started. In a project with sprints on it lists one sprint: the current sprint unless you name one. In a project with sprints off it lists the backlog's stories, bugs, action items and tasks, with no sprint, and naming a sprint is refused with sprints_disabled. Optionally only one type (epic, feature, story, bug, action, task) or only what sits under a parent item such as a story or feature.")]
+    [Description("List work nobody has taken yet, top of the stack first. Only unassigned items that have not been started. In a project with sprints on it lists one sprint: the current sprint unless you name one. In a project with sprints off it lists the first 25 of the backlog's stories, bugs and tasks, with no sprint, and says how many more there are; items waiting in Triage are left out, action items are listed only when type is action (no person has approved a new one yet), and naming a sprint is refused with sprints_disabled. Optionally only one type (epic, feature, story, bug, action, task) or only what sits under a parent item such as a story or feature.")]
     public async Task<CallToolResult> FindWorkToPickUp(
         [Description("Project key such as SHIP. Leave out for the person's most recent project.")] string? project = null,
         [Description("current, next or a sprint name. Defaults to current. Leave out in a project with sprints off.")] string? sprint = null,
@@ -69,16 +74,33 @@ internal sealed class WorkTools(
         }
 
         var found = await tree.ReadyAsync(resolvedProject.Id, resolvedSprint?.Id, wantedType, parentId, cancellationToken);
-        // Epics and Features are never in a sprint, so without one they are left out here: the same types are offered either way.
-        var ready = sprintsOn ? found : [.. found.Where(i => i.Type.Id is not (WorkItemTypeId.Epic or WorkItemTypeId.Feature))];
+        var offered = sprintsOn ? found : await FromBacklogAsync(resolvedProject.Id, found, wantedType, cancellationToken);
+        var ready = sprintsOn ? offered : [.. offered.Take(BacklogCap)];
+        var more = offered.Count - ready.Count;
         var tokens = await estimates.ForAsync(resolvedProject.Id, [.. ready.Select(i => i.Id)], cancellationToken);
         var baseUrl = await BaseUrlAsync(cancellationToken);
         var result = new FindWorkResult(
             resolvedProject.Key,
             resolvedSprint is null ? McpOpenUrls.TaskBoards(baseUrl, resolvedProject.Key) : McpOpenUrls.Taskboard(baseUrl, resolvedProject.Key, resolvedSprint.Id),
             resolvedSprint?.Name,
-            [.. ready.Select(i => new ReadyItem(i.Key, i.Title, i.Type.Name, i.State.Name, tokens is null ? i.Points : null, McpOpenUrls.WorkItem(baseUrl, resolvedProject.Key, i.Key), McpEstimate.From(tokens?[i.Id])))]);
-        return WorkReply.Of(result, $"{result.Items.Count} ready in {result.Sprint ?? result.Project}: {string.Join(", ", result.Items.Select(i => i.Key))}.");
+            [.. ready.Select(i => new ReadyItem(i.Key, i.Title, i.Type.Name, i.State.Name, tokens is null ? i.Points : null, McpOpenUrls.WorkItem(baseUrl, resolvedProject.Key, i.Key), McpEstimate.From(tokens?[i.Id])))],
+            more > 0 ? more : null);
+        var verb = more == 1 ? "is" : "are";
+        var rest = more > 0 ? $" {more} more {verb} ready after these: narrow with type or parent." : string.Empty;
+        return WorkReply.Of(result, $"{result.Items.Count} ready in {result.Sprint ?? result.Project}: {string.Join(", ", result.Items.Select(i => i.Key))}.{rest}");
+    }
+
+    // What a project with sprints off offers of its unstarted work. Epics and Features are never in a sprint, so the same types are offered
+    // either way. Items in Triage wait for a person, as in the backlogs. A new action item is not approved yet, so it has to be asked for.
+    private async Task<IReadOnlyList<WorkTreeItemDto>> FromBacklogAsync(Guid projectId, IReadOnlyList<WorkTreeItemDto> found, WorkItemTypeId? wantedType, CancellationToken cancellationToken)
+    {
+        string[] types = [.. Enum.GetValues<WorkItemTypeId>().Select(t => t.ToString().ToLowerInvariant())];
+        var waiting = await triage.ReadAsync(projectId, types, null, cancellationToken);
+        return
+        [
+            .. found.Where(i => !waiting.Hidden.Contains(i.State.Id) && i.Type.Id is not (WorkItemTypeId.Epic or WorkItemTypeId.Feature)
+                && (i.Type.Id != WorkItemTypeId.Action || wantedType == WorkItemTypeId.Action)),
+        ];
     }
 
     [McpServerTool(Name = "pick_up"), McpScope(McpScopes.Write)]
