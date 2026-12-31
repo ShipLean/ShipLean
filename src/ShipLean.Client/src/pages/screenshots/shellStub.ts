@@ -4,6 +4,9 @@ import type { SprintDto } from '@shiplean/core/api/sprints';
 import { meDto } from '../../features/auth/authFixtures';
 import { stubImages } from './fixtures/images';
 import type { Page } from './shoot';
+import demoNoneJson from '../../../../ShipLean.TestSupport/DtoFixtures/demos/feature-demo-none.json' with { type: 'json' };
+
+const HIDDEN_DEMO = { ...demoNoneJson, show: false };
 
 // The design's sample data (design/screens/shared.js): people, and Storefront (key SHIP, id p1 as the feature fixtures
 // have it) with Sprints 21–26, Sprint 24 current.
@@ -145,6 +148,8 @@ export async function stubShell(page: Page, overrides: ShellOverrides = {}) {
         : route.fulfill({ status: 204 });
     }
     if (path === '/api/auth/instance') return json({ name: overrides.instanceName ?? 'Larkspur' });
+    // The Feature page's Demo section draws nothing for a project with sprints on and no video.
+    if (/\/work-items\/by-key\/[^/]+\/demo$/.test(path)) return json(HIDDEN_DEMO);
     return json({ error: `Unstubbed ${path}`, code: 'internal_error' }, 500);
   });
   // Profile photos and link-card images as PNGs, so avatars never draw the broken-image glyph. After the catch-all, so

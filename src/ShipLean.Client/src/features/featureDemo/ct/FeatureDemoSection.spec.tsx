@@ -1,0 +1,193 @@
+import { expect, test } from '@playwright/experimental-ct-react';
+import { priya } from '../../workItem/ct/fixtures';
+import { stubApi } from '../../workItem/ct/stubApi';
+import { stubComments } from '../../workItem/ct/stubDetails';
+import { stubSide } from '../../workItem/ct/stubSide';
+import { feature, stubFeature } from '../../feature/ct/stubFeature';
+import { featureTestIds } from '../../feature/testIds';
+import { WorkItemFormHarness } from '../../workItem/ct/WorkItemFormHarness';
+import { FeatureDemoSection } from '../FeatureDemoSection';
+import { featureDemoTestIds as ids } from '../testIds';
+import { DEMO_READS, featureDemos } from './featureDemos';
+
+const section = <FeatureDemoSection item={feature} projectKey="SHIP" />;
+const demoUrl = `/p/SHIP/items/${feature.key}/demo`;
+
+test('FeatureDemoSection_WhenFinishedWithNoDemo_ShouldOfferCreate', async ({ mount, page }) => {
+  let posts = 0;
+  await page.route(DEMO_READS, (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: featureDemos.none });
+    posts += 1;
+    return route.fulfill({ json: featureDemos.working });
+  });
+  await mount(section);
+
+  await expect(page.getByTestId(ids.featureDemoSectionNote)).toHaveText(
+    'No demo yet. An agent can record a short video of what this Feature changed.',
+  );
+  await expect(page.getByTestId(ids.featureDemoSectionOpen)).toHaveCount(0);
+  const create = page.getByTestId(ids.featureDemoSectionCreate);
+  await expect(create).toHaveText('Create demo');
+
+  await create.click();
+
+  await expect(page.getByTestId(ids.featureDemoSectionNote)).toHaveText(
+    'An agent is making the demo.',
+  );
+  await expect(create).toHaveCount(0);
+  await expect(page.getByTestId(ids.featureDemoSectionOpen)).toHaveAttribute('href', demoUrl);
+  expect(posts).toBe(1);
+});
+
+test('FeatureDemoSection_WhenNotFinished_ShouldSayFinishItFirst', async ({ mount, page }) => {
+  await page.route(DEMO_READS, (route) => route.fulfill({ json: featureDemos.notFinished }));
+  await mount(section);
+
+  await expect(page.getByTestId(ids.featureDemoSectionNote)).toHaveText(
+    'Finish this Feature to make its demo.',
+  );
+  await expect(page.getByTestId(ids.featureDemoSectionCreate)).toHaveCount(0);
+  await expect(page.getByTestId(ids.featureDemoSectionOpen)).toHaveCount(0);
+});
+
+test('FeatureDemoSection_WhenShowIsFalse_ShouldDrawNothing', async ({ mount, page }) => {
+  let show = true;
+  await page.route(DEMO_READS, (route) => route.fulfill({ json: { ...featureDemos.ready, show } }));
+  const component = await mount(section);
+  await expect(page.getByTestId(ids.featureDemoSection)).toBeVisible();
+  show = false;
+
+  // A new state on the live item reads the demo again.
+  await component.update(
+    <FeatureDemoSection
+      item={{ ...feature, state: { ...feature.state, id: 'another-state' } }}
+      projectKey="SHIP"
+    />,
+  );
+
+  await expect(page.getByTestId(ids.featureDemoSection)).toHaveCount(0);
+});
+
+test('FeatureDemoSection_WhenTheFeatureIsFinished_ShouldReadAgain', async ({ mount, page }) => {
+  let current = featureDemos.notFinished;
+  await page.route(DEMO_READS, (route) => route.fulfill({ json: current }));
+  const component = await mount(section);
+  await expect(page.getByTestId(ids.featureDemoSectionNote)).toHaveText(
+    'Finish this Feature to make its demo.',
+  );
+  current = featureDemos.none;
+
+  await component.update(
+    <FeatureDemoSection
+      item={{ ...feature, state: { ...feature.state, id: 'another-state' } }}
+      projectKey="SHIP"
+    />,
+  );
+
+  await expect(page.getByTestId(ids.featureDemoSectionCreate)).toBeEnabled();
+});
+
+test('FeatureDemoSection_WhenCreateIsRefusedForTheProject_ShouldDrawItOffWithTheReason', async ({
+  mount,
+  page,
+}) => {
+  await page.route(DEMO_READS, (route) => route.fulfill({ json: featureDemos.noConnection }));
+  await mount(section);
+
+  await expect(page.getByTestId(ids.featureDemoSectionCreate)).toBeDisabled();
+  await expect(page.getByTestId(ids.featureDemoSectionReason)).toHaveText(
+    featureDemos.noConnection.actions.createBlockedMessage!,
+  );
+});
+
+for (const [name, dto] of [
+  ['Waiting', featureDemos.waiting],
+  ['BeingMade', featureDemos.working],
+  ['Requested', featureDemos.requested],
+  ['Failed', featureDemos.failed],
+] as const) {
+  test(`FeatureDemoSection_When${name}_ShouldSaySoInOneLineAndLink`, async ({ mount, page }) => {
+    await page.route(DEMO_READS, (route) => route.fulfill({ json: dto }));
+    await mount(section);
+
+    await expect(page.getByTestId(ids.featureDemoSectionNote)).toHaveText(dto.band.headline);
+    await expect(page.getByTestId(ids.featureDemoSectionOpen)).toHaveAttribute('href', demoUrl);
+    await expect(page.getByTestId(ids.featureDemoSectionCreate)).toHaveCount(0);
+    await expect(page.getByTestId(ids.featureDemoSectionFacts)).toHaveCount(0);
+  });
+}
+
+test('FeatureDemoSection_WhenThereIsAVideo_ShouldShowItsFacts', async ({ mount, page }) => {
+  await page.route(DEMO_READS, (route) => route.fulfill({ json: featureDemos.ready }));
+  await mount(section);
+
+  const facts = page.getByTestId(ids.featureDemoSectionFacts);
+  await expect(facts).toContainText('Ready');
+  await expect(facts).toContainText('4:12 · 8 chapters');
+  await expect(facts).toContainText('Delivered today at 10:40');
+  await expect(facts).not.toContainText(featureDemos.ready.band.headline);
+  await expect(page.getByTestId(ids.featureDemoSectionOpen)).toHaveAttribute('href', demoUrl);
+});
+
+for (const [name, dto] of [
+  ['Remaking', featureDemos.remaking],
+  ['FromBeforeReopen', featureDemos.beforeReopen],
+] as const) {
+  test(`FeatureDemoSection_When${name}_ShouldKeepTheFactsAndSayWhy`, async ({ mount, page }) => {
+    await page.route(DEMO_READS, (route) => route.fulfill({ json: dto }));
+    await mount(section);
+
+    const facts = page.getByTestId(ids.featureDemoSectionFacts);
+    await expect(facts).toContainText('chapters');
+    await expect(facts).toContainText(dto.band.headline);
+  });
+}
+
+test('FeatureDemoSection_WhenTheReadFails_ShouldSaySoInOneLine', async ({ mount, page }) => {
+  await page.route(DEMO_READS, (route) =>
+    route.fulfill({ status: 500, json: { error: 'No.', code: 'internal_error' } }),
+  );
+  await mount(section);
+
+  await expect(page.getByTestId(ids.featureDemoSectionFailed)).toHaveText(
+    'The demo could not be loaded.',
+  );
+});
+
+test('FeatureForm_WhenDrawn_ShouldHaveTheDemoSectionUnderTimeline', async ({ mount, page }) => {
+  await stubApi(page, feature);
+  await stubSide(page, priya, [], []);
+  await stubComments(page, priya, []);
+  await stubFeature(page);
+  await page.route(DEMO_READS, (route) => route.fulfill({ json: featureDemos.none }));
+  await mount(<WorkItemFormHarness itemKey="SHIP-100" />, {
+    hooksConfig: { route: '/p/SHIP/items/SHIP-100' },
+  });
+  const demoSection = page.getByTestId(ids.featureDemoSection);
+  await expect(demoSection).toBeVisible();
+
+  const timeline = await page.getByTestId(featureTestIds.featureTimelineSection).boundingBox();
+  const demo = await demoSection.boundingBox();
+  expect(demo!.y).toBeGreaterThan(timeline!.y + timeline!.height);
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  for (const [name, dto] of [
+    ['ready', featureDemos.ready],
+    ['none', featureDemos.none],
+    ['not-finished', featureDemos.notFinished],
+    ['remaking', featureDemos.remaking],
+  ] as const) {
+    test(`FeatureDemoSection_WhenRendered_ShouldMatchItsScreenshot_${name}_${scheme}`, async ({
+      mount,
+      page,
+    }) => {
+      await page.route(DEMO_READS, (route) => route.fulfill({ json: dto }));
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const component = await mount(section);
+      await expect(page.getByTestId(ids.featureDemoSection)).toBeVisible();
+      await expect(component).toHaveScreenshot(`feature-demo-section-${name}-${scheme}.png`);
+    });
+  }
+}

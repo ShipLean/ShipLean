@@ -1,6 +1,7 @@
 import featureFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/workItems/work-item.feature.json' with { type: 'json' };
 import linkCardsFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/links/link-cards.json' with { type: 'json' };
 import markdownViewFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/attachments/attachment-markdown.json' with { type: 'json' };
+import demoNoneFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/demos/feature-demo-none.json' with { type: 'json' };
 import renderedFixture from '../../../../../ShipLean.TestSupport/DtoFixtures/markdown/rendered-images.json' with { type: 'json' };
 import { stubFeatureTimeline } from '../../timeline/ct/stubFeatureTimeline';
 import type { ApiError } from '@shiplean/core/api/client';
@@ -118,6 +119,10 @@ export async function stubFeature(page: Page, options: FeatureStubOptions = {}) 
   await stubFeatureTimeline(page as unknown as Parameters<typeof stubFeatureTimeline>[0], {
     fixture: 'finished',
   });
+  // Sprints are on for this project and there is no video, so the Demo section draws nothing.
+  await page.route('**/api/projects/*/work-items/by-key/*/demo', (route) =>
+    route.fulfill(json({ ...demoNoneFixture, show: false })),
+  );
   await page.route('**/api/work-items/*/link-cards', (route) =>
     route.request().method() === 'GET'
       ? handle('linkCards', () => ({ status: 200, body: cards }))(route)
