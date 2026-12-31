@@ -19,6 +19,9 @@ With sprints off for a project, the server groups lead time, quality and cost by
 - A week belongs to the calendar quarter its **Sunday** falls in. The range picker's last 6 (the default) counts weeks.
 - A week's name is *Week of 12 Oct* (with the year when its Monday is in another year), its short name *12 Oct*. Its id is made
   from its Monday, so it is the same on every read and can be linked to.
+- The page takes its words from the reply's `cadence`. An address that still names a period the project no longer has (a
+  sprint after turning sprints off, a week after turning them on, or a week outside the list) loses the id and opens without it.
+- A long range labels only every few weeks on its charts; each bar's tooltip has its numbers.
 - Turning sprints back on brings the sprints back. Nothing is stored.
 
 ## What it shows
