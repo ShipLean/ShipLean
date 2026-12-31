@@ -18,6 +18,7 @@ import { useBacklogAdd, useDuplicateCheck } from '../bulk/useBacklogAdd';
 import { useSelection } from '../selection/useSelection';
 import { backlogTestIds as ids } from '../testIds';
 import { estimateFields, parsePaste, pointsError, type PasteRow as Row } from './pasteParse';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { defaultPlace, placeContext, placeOptions, placeRequest } from './pastePlace';
 import { PasteRow } from './PasteRow';
 
@@ -67,6 +68,7 @@ export function PasteReview({
   const check = useDuplicateCheck(projectId);
   const selection = useSelection();
   const queryClient = useQueryClient();
+  const sprintsOn = useSprintsEnabled();
   // The rows and sprints come from the backlog already read; opening the review asks for nothing.
   const [where] = useState(() => {
     const newest = queryClient
@@ -78,6 +80,7 @@ export function PasteReview({
       newest?.state.data as BacklogViewDto | undefined,
       selection.focusedId,
       selection.orderedIds,
+      sprintsOn,
     );
   });
   const [place, setPlace] = useState(() => defaultPlace(where));

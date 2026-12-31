@@ -29,9 +29,12 @@ export function placeContext(
   view: BacklogViewDto | undefined,
   focusedId: string | null,
   order: readonly string[],
+  sprintsOn = true,
 ): PlaceContext {
-  const rows = view === undefined ? [] : [...view.rows, ...view.sections.flatMap((s) => s.rows)];
-  const refs = view === undefined ? [] : view.sections.map((s) => s.sprint);
+  const read = view === undefined ? [] : [...view.rows, ...view.sections.flatMap((s) => s.rows)];
+  // Without sprints a row is in none, whatever it says: a write that sets a sprint is refused.
+  const rows = sprintsOn ? read : read.map((row) => ({ ...row, sprint: null }));
+  const refs = view === undefined || !sprintsOn ? [] : view.sections.map((s) => s.sprint);
   const seen = new Map<string, SprintRef>();
   for (const ref of [...refs, ...rows.map((row) => row.sprint)])
     if (ref !== null && ref.status === 'future' && !seen.has(ref.id)) seen.set(ref.id, ref);

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { routePath, type BacklogMode, type Level } from '../../../routes';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { backlogTestIds as ids } from '../testIds';
 
 const labels: Record<BacklogMode, string> = { list: 'List', planning: 'Planning', tree: 'Tree' };
@@ -22,6 +23,8 @@ export function ModeSwitch({
   modes: readonly BacklogMode[];
 }) {
   const navigate = useNavigate();
+  const sprintsOn = useSprintsEnabled();
+  const offered = modes.filter((option) => sprintsOn || option !== 'planning');
   return (
     <div
       role="group"
@@ -29,7 +32,7 @@ export function ModeSwitch({
       data-testid={ids.modeSwitch}
       className="inline-flex touch:flex-none overflow-hidden rounded-control border border-edge"
     >
-      {modes.map((option) => (
+      {offered.map((option) => (
         <button
           key={option}
           type="button"
