@@ -8,4 +8,7 @@ public interface ISprintDemoStates
 
     // The project's most recently closed live sprint (rollover decided) that has never had a demo video delivered; null when there is none.
     Task<Guid?> NewestClosedWithoutVideoAsync(Guid projectId, CancellationToken cancellationToken = default);
+
+    // True while the live sprint's demo is held until its retro analysis is saved.
+    Task<bool> WaitsForAnalysisAsync(Guid sprintId, CancellationToken cancellationToken = default);
 }
