@@ -168,7 +168,16 @@ describe.each(['light', 'dark'] as const)('Backlog tab (%s)', (scheme) => {
         aBacklogRow({
           key: 'SHIP-707',
           type: { id: 'feature', name: 'Feature' },
-          rollups: [{ type: 'story', open: 5, closed: 9, inCurrentSprint: 3, inOtherSprint: 0 }],
+          rollups: [
+            {
+              type: 'story',
+              open: 5,
+              closed: 9,
+              inCurrentSprint: 3,
+              inOtherSprint: 0,
+              inProgress: 0,
+            },
+          ],
         }),
       ],
     });
@@ -506,7 +515,14 @@ describe('Backlog tab', () => {
     const epic = {
       ...anEpic('SHIP-3', 'Mobile'),
       rollups: [
-        { type: 'feature' as const, open: 3, closed: 2, inCurrentSprint: 0, inOtherSprint: 0 },
+        {
+          type: 'feature' as const,
+          open: 3,
+          closed: 2,
+          inCurrentSprint: 0,
+          inOtherSprint: 0,
+          inProgress: 0,
+        },
       ],
     };
     makeApi({ epics: [epic] });

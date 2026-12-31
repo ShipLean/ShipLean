@@ -99,7 +99,7 @@ export function anOverview(
 }
 
 const taskRollup = (open: number, closed: number) => [
-  { type: 'story' as const, open, closed, inCurrentSprint: open, inOtherSprint: 0 },
+  { type: 'story' as const, open, closed, inCurrentSprint: open, inOtherSprint: 0, inProgress: 0 },
 ];
 
 const verified = (atLabel: string, stale: boolean, by: string) => ({

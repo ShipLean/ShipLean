@@ -25,7 +25,9 @@ const boardRoute = (key: string) =>
 const aFeature = (over: Partial<WorkItemDto> = {}) =>
   aFeatureItem({
     projectId,
-    rollups: [{ type: 'story', open: 5, closed: 1, inCurrentSprint: 2, inOtherSprint: 0 }],
+    rollups: [
+      { type: 'story', open: 5, closed: 1, inCurrentSprint: 2, inOtherSprint: 0, inProgress: 0 },
+    ],
     ...over,
   });
 
@@ -70,7 +72,9 @@ const aStory = (feature: WorkItemDto, over: Partial<WorkItemDto> = {}) =>
   aStoryItem({
     projectId,
     parent: { id: feature.id, key: feature.key, type: feature.type, title: feature.title },
-    rollups: [{ type: 'task', open: 4, closed: 3, inCurrentSprint: 4, inOtherSprint: 0 }],
+    rollups: [
+      { type: 'task', open: 4, closed: 3, inCurrentSprint: 4, inOtherSprint: 0, inProgress: 0 },
+    ],
     ...over,
   });
 
@@ -192,7 +196,9 @@ describe.each(['light', 'dark'] as const)('Work item progress (%s)', (scheme) =>
     const epic = aFeature({
       key: 'SHIP-900',
       type: { id: 'epic', name: 'Epic' },
-      rollups: [{ type: 'story', open: 3, closed: 1, inCurrentSprint: 1, inOtherSprint: 1 }],
+      rollups: [
+        { type: 'story', open: 3, closed: 1, inCurrentSprint: 1, inOtherSprint: 1, inProgress: 0 },
+      ],
     });
     const api = workItemApi({}, { projectId, items: [epic] });
     await open(

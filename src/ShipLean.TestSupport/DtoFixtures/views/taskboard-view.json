@@ -81,7 +81,8 @@
             "open": 3,
             "closed": 0,
             "inCurrentSprint": 0,
-            "inOtherSprint": 0
+            "inOtherSprint": 0,
+            "inProgress": 0
           }
         ],
         "offerDone": false,
@@ -280,7 +281,8 @@
             "open": 0,
             "closed": 1,
             "inCurrentSprint": 0,
-            "inOtherSprint": 0
+            "inOtherSprint": 0,
+            "inProgress": 0
           }
         ],
         "offerDone": false,
@@ -394,7 +396,8 @@
             "open": 0,
             "closed": 2,
             "inCurrentSprint": 0,
-            "inOtherSprint": 0
+            "inOtherSprint": 0,
+            "inProgress": 0
           }
         ],
         "offerDone": false,
@@ -564,7 +567,8 @@
             "open": 2,
             "closed": 2,
             "inCurrentSprint": 0,
-            "inOtherSprint": 0
+            "inOtherSprint": 0,
+            "inProgress": 0
           }
         ],
         "offerDone": false,
@@ -805,7 +809,8 @@
             "open": 0,
             "closed": 1,
             "inCurrentSprint": 0,
-            "inOtherSprint": 0
+            "inOtherSprint": 0,
+            "inProgress": 0
           }
         ],
         "offerDone": false,

@@ -20,7 +20,7 @@ public sealed class InMemoryCriteriaEvaluator(ICurrentUser currentUser) : ICrite
         return criteria.Clauses.Select((clause, index) => CriteriaClauseCheck.Check(index, clause)).OfType<CriteriaValidationError>().ToList();
     }
 
-    public bool Matches(CriteriaJson criteria, IFieldValues item)
+    public bool Matches(CriteriaJson criteria, IFieldValues item, bool sprintsOn = true)
     {
         var errors = Validate(criteria);
         if (errors.Count > 0)
@@ -37,7 +37,7 @@ public sealed class InMemoryCriteriaEvaluator(ICurrentUser currentUser) : ICrite
             : criteria.Clauses.Any(c => ClauseMatches(c, item));
     }
 
-    public CriteriaSql ToSql(CriteriaJson criteria, string alias)
+    public CriteriaSql ToSql(CriteriaJson criteria, string alias, bool sprintsOn = true)
         => throw new NotSupportedException("The in-memory evaluator does not write SQL.");
 
     private bool ClauseMatches(CriteriaClause clause, IFieldValues item)

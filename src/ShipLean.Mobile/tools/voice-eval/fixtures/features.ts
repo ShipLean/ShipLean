@@ -43,6 +43,7 @@ export const FEATURES: FeaturesVoiceContext = {
           closed: 2,
           inCurrentSprint: 7,
           inOtherSprint: 0,
+          inProgress: 0,
         },
       ],
       needsYou: {
@@ -95,6 +96,7 @@ export const FEATURES: FeaturesVoiceContext = {
           closed: 1,
           inCurrentSprint: 6,
           inOtherSprint: 0,
+          inProgress: 0,
         },
       ],
       needsYou: {
@@ -139,6 +141,7 @@ export const FEATURES: FeaturesVoiceContext = {
           closed: 18,
           inCurrentSprint: 6,
           inOtherSprint: 0,
+          inProgress: 0,
         },
       ],
       needsYou: null,
@@ -187,6 +190,7 @@ export const FEATURES: FeaturesVoiceContext = {
           closed: 4,
           inCurrentSprint: 0,
           inOtherSprint: 0,
+          inProgress: 0,
         },
       ],
       needsYou: {
@@ -253,6 +257,7 @@ export const FEATURES: FeaturesVoiceContext = {
           closed: 2,
           inCurrentSprint: 7,
           inOtherSprint: 0,
+          inProgress: 0,
         },
       ],
       needsYou: {
@@ -305,6 +310,7 @@ export const FEATURES: FeaturesVoiceContext = {
           closed: 1,
           inCurrentSprint: 6,
           inOtherSprint: 0,
+          inProgress: 0,
         },
       ],
       needsYou: {
@@ -349,6 +355,7 @@ export const FEATURES: FeaturesVoiceContext = {
           closed: 18,
           inCurrentSprint: 6,
           inOtherSprint: 0,
+          inProgress: 0,
         },
       ],
       needsYou: null,
@@ -397,6 +404,7 @@ export const FEATURES: FeaturesVoiceContext = {
           closed: 4,
           inCurrentSprint: 0,
           inOtherSprint: 0,
+          inProgress: 0,
         },
       ],
       needsYou: {

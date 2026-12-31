@@ -168,7 +168,14 @@ const tokenTree = treeView(
           title: LONG_GROUP,
           state: { id: 'f-active', name: 'Active', category: 'inProgress' as const },
           rollups: [
-            { type: 'story' as const, open: 2, closed: 0, inCurrentSprint: 0, inOtherSprint: 0 },
+            {
+              type: 'story' as const,
+              open: 2,
+              closed: 0,
+              inCurrentSprint: 0,
+              inOtherSprint: 0,
+              inProgress: 0,
+            },
           ],
         }
       : row,

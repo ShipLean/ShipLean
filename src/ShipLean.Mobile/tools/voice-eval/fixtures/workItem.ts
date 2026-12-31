@@ -137,6 +137,7 @@ export const WORK_ITEM: WorkItemVoiceContext = {
         closed: 2,
         inCurrentSprint: 5,
         inOtherSprint: 2,
+        inProgress: 0,
       },
     ],
     needsYou: {

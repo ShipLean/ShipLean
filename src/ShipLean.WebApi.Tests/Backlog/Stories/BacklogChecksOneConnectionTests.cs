@@ -3,6 +3,7 @@ using Npgsql;
 using ShipLean.Application.Criteria;
 using ShipLean.Application.Database;
 using ShipLean.Application.Features.Mcp.Backlog;
+using ShipLean.Application.Features.Sprints;
 using ShipLean.Application.Features.WorkItems.Reads.Estimates;
 using ShipLean.Application.Features.WorkItems.Reads.Tree;
 using ShipLean.LocalEnvironment.Database;
@@ -53,7 +54,7 @@ public class BacklogChecksOneConnectionTests
         {
             await connection.ExecuteAsync("UPDATE project SET estimate_unit = @unit WHERE id = @id", new { unit, id = SeedIds.Projects.Ship });
         }
-        var reads = new WorkTreeReads(_single, new CriteriaEvaluator(new SettableCurrentUser()), TimeProvider.System);
+        var reads = new WorkTreeReads(_single, new CriteriaEvaluator(new SettableCurrentUser()), new SprintsGate(_single), TimeProvider.System);
         var checks = new BacklogChecks(reads, TimeProvider.System, new TokenEstimates(_single));
 
         var review = await checks.ReviewAsync(SeedIds.Projects.Ship);

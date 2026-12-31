@@ -40,7 +40,9 @@ export function aFeatureItem(overrides: Partial<WorkItemDto> = {}): WorkItemDto 
     statusLine:
       'Parakeet runs at 1.4x real time on the S22; the 4 GB phone fallback is still open.',
     health: 'atRisk',
-    rollups: [{ type: 'story', open: 7, closed: 2, inCurrentSprint: 5, inOtherSprint: 2 }],
+    rollups: [
+      { type: 'story', open: 7, closed: 2, inCurrentSprint: 5, inOtherSprint: 2, inProgress: 0 },
+    ],
     needsYou: { questions: 1, decisions: 1, onChildren: false },
     ...overrides,
   });
@@ -55,7 +57,9 @@ export function aStoryItem(overrides: Partial<WorkItemDto> = {}): WorkItemDto {
     title: 'Pick the speech model per RAM tier',
     health: null,
     healthSet: null,
-    rollups: [{ type: 'task', open: 2, closed: 3, inCurrentSprint: 2, inOtherSprint: 0 }],
+    rollups: [
+      { type: 'task', open: 2, closed: 3, inCurrentSprint: 2, inOtherSprint: 0, inProgress: 0 },
+    ],
     needsYou: null,
     ...overrides,
   });
