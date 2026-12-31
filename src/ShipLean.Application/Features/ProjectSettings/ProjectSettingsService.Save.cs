@@ -13,8 +13,10 @@ using ShipLean.Contracts.Holidays;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Usage;
 using ShipLean.Contracts.WorkItems;
+using ShipLean.Core;
 
 namespace ShipLean.Application.Features.ProjectSettings;
 
@@ -54,6 +56,7 @@ public sealed partial class ProjectSettingsService
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await RefuseRepoChangeWhileIntakeOnAsync(transaction, projectId, ready.Change.General.RepoUrl, cancellationToken);
+        await RefuseTurningSprintsOffAsync(transaction, projectId, ready.Change.General.SprintsEnabled, cancellationToken);
         var (inserts, others) = InTwoSteps(ready.Change.States);
         await states.ApplyAsync(projectId, inserts, transaction, cancellationToken);
         await states.ApplyAsync(projectId, others, transaction, cancellationToken);
@@ -207,6 +210,7 @@ public sealed partial class ProjectSettingsService
             async (transaction, token) =>
             {
                 await RefuseRepoChangeWhileIntakeOnAsync(transaction, projectId, general.RepoUrl, token);
+                await RefuseTurningSprintsOffAsync(transaction, projectId, general.SprintsEnabled, token);
                 await WriteProjectAsync(transaction, projectId, general, sprints, token);
                 if (recomputeCapacity)
                 {
@@ -275,6 +279,50 @@ public sealed partial class ProjectSettingsService
         if (repository is not null && !string.Equals(GitHubRepositoryName.FromRepoUrl(wanted), repository, StringComparison.OrdinalIgnoreCase))
         {
             throw ApiException.IntakeOn("Turn GitHub issue intake off before changing the repository.");
+        }
+    }
+
+    // Started sprints nobody has closed that are still running by their dates, or still hold what closing them would ask
+    // about. Not the current sprint rule: closing sets the end date to today, so that rule still matches a sprint closed today.
+    private const string SprintsToCloseSql =
+        """
+        SELECT s.id, s.name, s.end_date >= @today AS running
+        FROM sprint s
+        WHERE s.project_id = @projectId AND s.archived_at IS NULL AND s.start_date <= @today AND s.rollover_status IS DISTINCT FROM 'decided'
+          AND (s.end_date >= @today OR EXISTS (
+                SELECT 1 FROM work_item w JOIN state st ON st.id = w.state_id
+                WHERE w.sprint_id = s.id AND w.type = ANY(@storyLevel) AND st.category NOT IN ('completed', 'removed')))
+        ORDER BY s.start_date, s.name
+        """;
+
+    private sealed record SprintToCloseRow(Guid Id, string Name, bool Running);
+
+    // Oldest first, the order to close them in.
+    public async Task<IReadOnlyList<SprintToCloseDto>> SprintsToCloseAsync(Guid projectId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return [.. (await SprintRowsToCloseAsync(connection, null, projectId, cancellationToken)).Select(r => new SprintToCloseDto(
+            r.Id, r.Name, r.Running ? SprintStatus.Current : SprintStatus.Past))];
+    }
+
+    private Task<IEnumerable<SprintToCloseRow>> SprintRowsToCloseAsync(DbConnection connection, DbTransaction? transaction, Guid projectId, CancellationToken cancellationToken)
+        => connection.QueryAsync<SprintToCloseRow>(new CommandDefinition(
+            SprintsToCloseSql, new { projectId, today = SprintLabels.Today(clock), storyLevel = WorkItemTypeRules.StoryLevelDb }, transaction, cancellationToken: cancellationToken));
+
+    // Only the switch from on to off is checked: a project that already has sprints off saves whatever its sprints hold.
+    // Inside the write transaction, after the project-row lock the repo check takes.
+    private async Task RefuseTurningSprintsOffAsync(DbTransaction transaction, Guid projectId, bool? wanted, CancellationToken cancellationToken)
+    {
+        if (wanted != false || !await transaction.Connection!.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT sprints_enabled FROM project WHERE id = @projectId", new { projectId }, transaction, cancellationToken: cancellationToken)))
+        {
+            return;
+        }
+
+        if ((await SprintRowsToCloseAsync(transaction.Connection!, transaction, projectId, cancellationToken)).FirstOrDefault() is { } oldest)
+        {
+            var why = oldest.Running ? "is still running" : "still has unfinished work";
+            throw ApiException.Conflict($"{oldest.Name} {why}. Close it, then turn sprints off.", "sprintsEnabled");
         }
     }
 

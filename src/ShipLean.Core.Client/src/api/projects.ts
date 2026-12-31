@@ -2,7 +2,7 @@
 // omitted: absent values are null.
 import type { EstimateUnit } from './estimates';
 import { api } from './client';
-import type { StateCategory, UserRef, WorkItemTypeId } from './refs';
+import type { SprintStatus, StateCategory, UserRef, WorkItemTypeId } from './refs';
 import type { SprintCreate } from './sprints';
 import type { UserStatus } from './users';
 
@@ -115,6 +115,16 @@ export interface ProjectForecastSettings {
   sprintNaming?: SprintNaming;
   /** Always present on a read; a save that leaves it out keeps the saved value. */
   estimateUnit?: EstimateUnit;
+}
+
+/**
+ * A sprint to close before sprints can be turned off: started, not closed, and still running by its dates or holding
+ * unfinished items (C#: SprintToCloseDto).
+ */
+export interface SprintToCloseDto {
+  id: string;
+  name: string;
+  status: SprintStatus;
 }
 
 export interface ProjectSettingsDto {

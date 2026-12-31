@@ -145,18 +145,18 @@ pageShots([
   // The panel with Tokens picked and not yet saved, then what Save asks. The dialog covers the panel, so two shots.
   {
     name: 'token-estimates-panel',
-    route: '/p/SHIP/settings/sprints',
+    route: '/p/SHIP/settings/general',
     shell: true,
     arrange: stubTokenEstimatesPanel,
     ready: (page) => expect(page.getByTestId(settingsTestIds.estimatesPanel)).toBeVisible(),
     act: async (page) => {
       await page.getByTestId(settingsTestIds.estimateTokens).check();
-      await expect(page.getByTestId(settingsTestIds.velocityHidden)).toBeVisible();
+      await expect(page.getByTestId(settingsTestIds.estimateTokens)).toBeChecked();
     },
   },
   {
     name: 'token-estimates-dialog',
-    route: '/p/SHIP/settings/sprints',
+    route: '/p/SHIP/settings/general',
     shell: true,
     arrange: stubTokenEstimatesPanel,
     ready: (page) => expect(page.getByTestId(settingsTestIds.estimatesPanel)).toBeVisible(),

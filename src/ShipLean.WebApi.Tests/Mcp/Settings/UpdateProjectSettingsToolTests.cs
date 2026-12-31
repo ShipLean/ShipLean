@@ -371,6 +371,30 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
     }
 
     [Test]
+    public async Task UpdateProjectSettings_WhenASprintHasToBeClosed_ShouldRefuseSprintsOffAndWriteNothing()
+    {
+        var project = await ProjectAsync();
+        const string arguments = """{"general":{"name":"Renamed","sprints_enabled":false}}""";
+        var plan = await PlanAsync(Tool, project, arguments);
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync(
+                "INSERT INTO sprint (id, project_id, name, start_date, end_date) VALUES (gen_random_uuid(), @Id, 'Sprint 2', current_date - 3, current_date + 3)",
+                new { project.Id });
+        }
+
+        var before = await StoredAsync(project);
+
+        var preview = Error(await CallAsync(Tool, project, arguments));
+        var apply = Error(await CallAsync(Tool, project, arguments, plan: plan));
+
+        var refused = (ApiErrorCodes.Conflict, (string?)"sprintsEnabled", "Sprint 2 is still running. Close it, then turn sprints off.");
+        preview.ShouldBe(refused);
+        apply.ShouldBe(refused);
+        (await StoredAsync(project)).ShouldBe(before);
+    }
+
+    [Test]
     public async Task UpdateProjectSettings_WhenDesignEnabledGiven_ShouldSaveIt()
     {
         var project = await ProjectAsync();

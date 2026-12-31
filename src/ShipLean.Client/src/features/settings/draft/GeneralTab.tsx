@@ -1,10 +1,17 @@
-import type { AgentConnectionOption, ProjectDto } from '@shiplean/core/api/projects';
+import type {
+  AgentConnectionOption,
+  ProjectDto,
+  ProjectSettingsDto,
+} from '@shiplean/core/api/projects';
 import { settingsTestIds } from '../testIds';
 import { DesignPanel } from './DesignPanel';
+import { EstimatesPanel } from './EstimatesPanel';
 import { HolidaysPanel } from './HolidaysPanel';
 import { FieldErrorText } from './FieldErrorText';
+import { pickUnit } from './model';
 import { Panel } from './Panel';
 import { SeverityWeightsPanel } from './SeverityWeightsPanel';
+import { SprintsSwitchPanel } from './SprintsSwitchPanel';
 import type { TabProps } from './tabProps';
 import { WorkingDays } from './WorkingDays';
 
@@ -13,9 +20,14 @@ const input =
 
 export function GeneralTab({
   project,
+  saved,
   agentConnections,
   ...tab
-}: TabProps & { project: ProjectDto; agentConnections: AgentConnectionOption[] }) {
+}: TabProps & {
+  project: ProjectDto;
+  saved: ProjectSettingsDto;
+  agentConnections: AgentConnectionOption[];
+}) {
   const { draft, setDraft, readOnly, errors } = tab;
   return (
     <>
@@ -65,6 +77,17 @@ export function GeneralTab({
           </span>
         </div>
       </Panel>
+      <SprintsSwitchPanel
+        project={project}
+        savedOn={saved.general.sprintsEnabled !== false}
+        {...tab}
+      />
+      <EstimatesPanel
+        unit={draft.estimateUnit}
+        sprintsOn={draft.sprintsEnabled}
+        readOnly={readOnly}
+        onPick={(unit) => setDraft((d) => pickUnit(d, unit, saved.sprints))}
+      />
       <Panel title="Agent">
         <label className="grid gap-1 text-[length:var(--text-sm)] font-medium text-ink">
           Agent connection

@@ -66,6 +66,9 @@ public static class SettingsTestIds
     public const string VelocityWindow = "settings-velocity-window";
     public const string VelocityOverride = "settings-velocity-override";
     public const string VelocityClear = "settings-velocity-clear";
+    public const string SprintsEnabled = "settings-sprints-enabled";
+    public const string SprintStop = "settings-sprint-stop";
+    public const string SprintStopClose = "settings-sprint-stop-close";
     public const string EstimatesPanel = "settings-estimates-panel";
     public const string EstimatePoints = "settings-estimate-points";
     public const string EstimateTokens = "settings-estimate-tokens";

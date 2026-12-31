@@ -20,6 +20,15 @@ public sealed class ProjectSettingsController(ProjectSettingsService settings, I
         return await settings.GetAsync(id, cancellationToken);
     }
 
+    [HttpGet("settings/sprints-to-close")]
+    [ProducesResponseType<IReadOnlyList<SprintToCloseDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    public async Task<IReadOnlyList<SprintToCloseDto>> SprintsToClose(Guid id, CancellationToken cancellationToken)
+    {
+        await access.RequireAsync(id, ProjectRole.Member, cancellationToken);
+        return await settings.SprintsToCloseAsync(id, cancellationToken);
+    }
+
     [HttpPut("settings")]
     [ProducesResponseType<ProjectSettingsDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]

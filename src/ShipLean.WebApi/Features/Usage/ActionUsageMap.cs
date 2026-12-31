@@ -307,6 +307,7 @@ public static class ActionUsageMap
             "Projects.States",
             "EstimateSwitch.Get",
             "ProjectSettings.Get",
+            "ProjectSettings.SprintsToClose",
             "ProjectSprints.Next",
             "ProjectVelocity.Get",
             "ProjectWorkItems.List",

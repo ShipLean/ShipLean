@@ -406,7 +406,7 @@ describe('settings draft model', () => {
     const base = toDraft(inUnit('points'));
     const draft = { ...base, estimateUnit: 'tokens' as const };
     expect(changesBetween(base, draft, saved.states)).toEqual([
-      { tab: 'sprints', label: 'Estimates' },
+      { tab: 'general', label: 'Estimates' },
     ]);
     expect(putOf(base, draft).estimateUnit).toBe('tokens');
   });
@@ -454,5 +454,44 @@ describe('settings draft model', () => {
     });
     // In points the fields are on screen, so what was typed stays.
     expect(pickUnit(invalid, 'points', stored)).toMatchObject({ velocityWindow: '0' });
+  });
+
+  it('sprintsEnabled_WhenUnticked_ShouldBeAChangeAndBeSentWithTheHiddenValuesUnchanged', () => {
+    const base = toDraft(saved);
+    const draft = { ...base, sprintsEnabled: false };
+    expect(changesBetween(base, draft, saved.states)).toEqual([
+      { tab: 'general', label: 'Sprints' },
+    ]);
+    const result = parse(draft, saved.states);
+    if ('errors' in result) throw new Error('draft should parse');
+    const put = toPut(draft, result.parsed, 'points');
+    expect(put.general.sprintsEnabled).toBe(false);
+    expect(put.sprints).toEqual(saved.sprints);
+  });
+
+  it('rebase_WhenTeammateTurnedSprintsOff_ShouldTakeTheirHiddenValues', () => {
+    const base = toDraft(saved);
+    const draft = {
+      ...base,
+      velocityWindow: '0',
+      velocityOverride: '9',
+      sprintNaming: 'yearQuarterNumber' as const,
+    };
+    const off = { ...saved, general: { ...saved.general, sprintsEnabled: false } };
+    const next = rebase(off, base, draft, saved.states).draft;
+    expect(next.sprintsEnabled).toBe(false);
+    expect([next.velocityWindow, next.velocityOverride, next.sprintNaming]).toEqual([
+      '3',
+      '',
+      'number',
+    ]);
+    expect(rebase(saved, base, draft, saved.states).draft.velocityWindow).toBe('0');
+  });
+
+  it('rebase_WhenIUntickedSprints_ShouldKeepMyUntick', () => {
+    const base = toDraft(saved);
+    const latest = { ...saved, general: { ...saved.general, name: 'Theirs' } };
+    const next = rebase(latest, base, { ...base, sprintsEnabled: false }, saved.states);
+    expect(next.draft.sprintsEnabled).toBe(false);
   });
 });

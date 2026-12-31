@@ -1,7 +1,11 @@
 import { api, sendForm } from '@shiplean/core/api/client';
 import type { MeDto } from '@shiplean/core/api/me';
 import type { HolidayCountryDto } from '@shiplean/core/api/holidays';
-import type { ProjectSettingsDto, ProjectSettingsPut } from '@shiplean/core/api/projects';
+import type {
+  ProjectSettingsDto,
+  ProjectSettingsPut,
+  SprintToCloseDto,
+} from '@shiplean/core/api/projects';
 import type { UserRef } from '@shiplean/core/api/refs';
 
 /** Keyed under the project like the rest of its data; a save sets it to the document the server returned. */
@@ -10,6 +14,15 @@ export const projectSettingsKey = (projectId: string) =>
 
 export const fetchProjectSettings = (projectId: string) =>
   api.get<ProjectSettingsDto>(`/api/projects/${encodeURIComponent(projectId)}/settings`);
+
+/** The sprints to close before sprints can be turned off, oldest first. */
+export const sprintsToCloseKey = (projectId: string) =>
+  ['projects', projectId, 'sprintsToClose'] as const;
+
+export const fetchSprintsToClose = (projectId: string) =>
+  api.get<SprintToCloseDto[]>(
+    `/api/projects/${encodeURIComponent(projectId)}/settings/sprints-to-close`,
+  );
 
 /** Every country the holiday feed has listed, by name; an empty list when the server has no holiday data. */
 export const holidayCountriesKey = ['holidays', 'countries'] as const;
