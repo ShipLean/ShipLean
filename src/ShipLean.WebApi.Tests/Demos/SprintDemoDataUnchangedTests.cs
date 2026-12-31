@@ -22,7 +22,7 @@ using ShipLean.WebApi.Tests.Retros;
 namespace ShipLean.WebApi.Tests.Demos;
 
 // The sprint demo's data over one busy sprint, against what the reader gave before its part builder was shared with the Feature demo:
-// whole, and trimmed to a small budget. A change to the pinned file is a change to what sprint demos are filmed from.
+// whole, and trimmed to a few small budgets. A change to the pinned file is a change to what sprint demos are filmed from.
 [TestFixture]
 public class SprintDemoDataUnchangedTests
 {
@@ -50,6 +50,12 @@ public class SprintDemoDataUnchangedTests
         {
             ["whole"] = JsonSerializer.SerializeToNode(data, Json),
             ["trimmed"] = JsonSerializer.SerializeToNode(SprintDemoDataBudget.Apply(data, maxBytes: 2800), Json),
+            // Both Features fully trimmed, down to losing Why and Measure.
+            ["trimmedTo2300"] = JsonSerializer.SerializeToNode(SprintDemoDataBudget.Apply(data, maxBytes: 2300), Json),
+            // Stories back, with some of the timing, retro and attachments still cut.
+            ["trimmedTo3400"] = JsonSerializer.SerializeToNode(SprintDemoDataBudget.Apply(data, maxBytes: 3400), Json),
+            // Every Feature whole, with the other work and the sprint retro cut.
+            ["trimmedTo4500"] = JsonSerializer.SerializeToNode(SprintDemoDataBudget.Apply(data, maxBytes: 4500), Json),
         }.ToJsonString(Json);
 
         var pinned = await File.ReadAllTextAsync(Path.Combine(RepoPaths.Root, "src", "ShipLean.TestSupport", "DtoFixtures", "demos", "sprint-demo-data-pinned.json"));
