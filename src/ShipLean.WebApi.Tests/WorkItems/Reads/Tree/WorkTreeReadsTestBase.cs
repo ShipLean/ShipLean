@@ -59,6 +59,17 @@ public abstract class WorkTreeReadsTestBase
         return await builder.InsertAsync(connection);
     }
 
+    // A state the arranged project doesn't have, such as a Resolved one.
+    protected async Task<Guid> AddStateAsync(ArrangedProject project, string type, string name, string category)
+    {
+        var id = Guid.NewGuid();
+        await using var connection = await _arrangement.Database.OpenAsync();
+        await connection.ExecuteAsync(
+            "INSERT INTO state (id, project_id, type, name, category, sort_order) VALUES (@id, @projectId, @type, @name, @category, 100)",
+            new { id, projectId = project.ProjectId, type, name, category });
+        return id;
+    }
+
     protected async Task<Guid> AddSprintAsync(ArrangedProject project, string name)
     {
         var id = Guid.NewGuid();

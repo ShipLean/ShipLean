@@ -9,6 +9,8 @@ import { ListMode } from '../list/ListMode';
 import { LevelHarness } from '../ct/LevelHarness';
 import { PROJECT } from '../ct/fixtures';
 import { stubLevel } from '../ct/stubLevels';
+import { componentTestIds } from '../../../components/testIds';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 import { backlogTestIds as ids } from '../testIds';
 
 // The Features and Epics backlogs on a phone (SHIP-716 D1, D8). Runs in the CT phone project.
@@ -199,6 +201,18 @@ test('LevelRow_ProgressBar_ShouldBeWiderThanZero', async ({ mount, page }) => {
   await mount(<LevelHarness project={PROJECT} level="features" />, features);
 
   const bar = rowOf(page, 'SHIP-101').getByTestId(ids.levelProgressBar);
+  const box = await bar.boundingBox();
+  expect(box!.width).toBeGreaterThan(40);
+});
+
+// Catches: the wrapper round the shared bar without `flex-1 min-w-0` (the bar collapses in the touch row).
+test('LevelRow_WhenSprintsOff_ShouldShowTheSharedBarWiderThanZero', async ({ mount, page }) => {
+  await stubLevel(page, levelView('features', FEATURE_ROWS));
+  await stubSprintsOff(page);
+  await mount(<LevelHarness project={PROJECT} level="features" />, features);
+
+  const bar = rowOf(page, 'SHIP-101').getByTestId(componentTestIds.splitBar);
+  await expect(bar).toHaveAttribute('data-done', '50');
   const box = await bar.boundingBox();
   expect(box!.width).toBeGreaterThan(40);
 });

@@ -44,7 +44,7 @@ public class WorkItemExtrasApiTests : ApiFixture
 
         foreach (var item in new[] { byKey, byId })
         {
-            item.Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Story, 1, 1, 0, 0)]);
+            item.Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Story, 1, 1, 0, 0, 0)]);
             item.NeedsYou.ShouldBe(new NeedsYouDto(2, 1, true));
         }
     }
@@ -63,7 +63,7 @@ public class WorkItemExtrasApiTests : ApiFixture
         var withoutTasks = await Api.GetAsync<WorkItemDto>($"{ByKey}/{keys[bare]}");
         var taskItem = await Api.GetAsync<WorkItemDto>($"{ByKey}/{keys[task]}");
 
-        item.Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Task, 1, 1, 0, 0)]);
+        item.Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Task, 1, 1, 0, 0, 0)]);
         item.NeedsYou.ShouldBeNull();
         withoutTasks.Rollups.ShouldBeEmpty();
         taskItem.Rollups.ShouldBeEmpty();
@@ -85,7 +85,7 @@ public class WorkItemExtrasApiTests : ApiFixture
         var applied = await extras.ApplyAsync(read with { Rollups = [], NeedsYou = null }, CancellationToken.None);
 
         applied.NeedsYou.ShouldBeNull();
-        applied.Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Story, 1, 0, 0, 0)]);
+        applied.Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Story, 1, 0, 0, 0, 0)]);
         counts.Calls.ShouldBeEmpty();
     }
 

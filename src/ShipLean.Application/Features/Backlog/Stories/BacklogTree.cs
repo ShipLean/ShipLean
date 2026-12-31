@@ -172,7 +172,8 @@ public static class BacklogTree
 
     private static List<RollupCountDto> OrphanRollups(IEnumerable<StackRowDto> orphans) =>
         [.. orphans.GroupBy(s => s.Type.Id).OrderBy(g => g.Key)
-            .Select(g => new RollupCountDto(g.Key, g.Count(s => s.State.Category != StateCategory.Completed), g.Count(s => s.State.Category == StateCategory.Completed), 0, 0))];
+            .Select(g => new RollupCountDto(g.Key, g.Count(s => s.State.Category != StateCategory.Completed), g.Count(s => s.State.Category == StateCategory.Completed), 0, 0,
+                g.Count(s => s.State.Category is StateCategory.InProgress or StateCategory.Resolved)))];
 
     private static decimal? OrphanPoints(IEnumerable<StackRowDto> orphans) =>
         SumOrNull(orphans.Select(s => s.Points));

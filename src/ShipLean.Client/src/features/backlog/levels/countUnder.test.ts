@@ -20,13 +20,13 @@ test('countUnder_WhenTypeHasNoEntry_ShouldCountNone', () => {
   expect(countUnder(row, 'task').total).toBe(0);
 });
 
-test('countStoryLevelUnder sums current and other sprint counts over story-level types', () => {
+test('countStoryLevelUnder sums current sprint, other sprint and in progress over story-level types', () => {
   const planned = itemRow({
     key: 'SHIP-101',
     rollups: [
-      { type: 'story', open: 5, closed: 2, inCurrentSprint: 2, inOtherSprint: 1, inProgress: 0 },
-      { type: 'bug', open: 2, closed: 0, inCurrentSprint: 1, inOtherSprint: 1, inProgress: 0 },
-      { type: 'feature', open: 1, closed: 0, inCurrentSprint: 4, inOtherSprint: 4, inProgress: 0 },
+      { type: 'story', open: 5, closed: 2, inCurrentSprint: 2, inOtherSprint: 1, inProgress: 3 },
+      { type: 'bug', open: 2, closed: 0, inCurrentSprint: 1, inOtherSprint: 1, inProgress: 1 },
+      { type: 'feature', open: 1, closed: 0, inCurrentSprint: 4, inOtherSprint: 4, inProgress: 1 },
     ],
   });
 
@@ -36,5 +36,6 @@ test('countStoryLevelUnder sums current and other sprint counts over story-level
     total: 9,
     current: 3,
     other: 2,
+    inProgress: 4,
   });
 });
