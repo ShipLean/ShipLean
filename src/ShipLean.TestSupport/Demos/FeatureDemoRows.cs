@@ -28,35 +28,24 @@ public static class FeatureDemoRows
     public static async Task<FeatureDemoArranged> RequestedAsync(
         NpgsqlConnection connection, FeatureDemoArranged feature, string via = "button", Guid? requestedBy = null, DateTimeOffset? requestedAt = null)
     {
-        var demo = await WithItemAsync(connection, feature);
         var at = (requestedAt ?? Now()).ToUniversalTime();
-        await connection.ExecuteAsync(
-            """
-            INSERT INTO feature_demo (feature_id, work_item_id, project_id, requested_by, requested_via, requested_at, upload_expires_at)
-            VALUES (@featureId, @itemId, @projectId, @by, @via, @at, @expires)
-            ON CONFLICT (feature_id) DO UPDATE SET work_item_id = @itemId, requested_by = @by, requested_via = @via, requested_at = @at,
-                upload_expires_at = @expires, blocked_message = NULL, waits_for_analysis = false
-            """,
-            new { featureId = demo.FeatureId, itemId = demo.ItemId, projectId = demo.ProjectId, by = requestedBy ?? SeedIds.Users.Joel, via, at, expires = at.AddDays(1) });
-        return demo;
+        return await WriteRequestAsync(connection, await WithItemAsync(connection, feature), via, requestedBy, at, at.AddDays(1));
     }
 
-    // Asked for before there was an analysis. No upload link yet.
+    // Asked for before there was an analysis. No upload link yet, and no hidden item unless an earlier demo made one.
     public static async Task<FeatureDemoArranged> WaitingAsync(NpgsqlConnection connection, FeatureDemoArranged feature, string message)
     {
-        var demo = await RequestedAsync(connection, feature);
+        var demo = await WriteRequestAsync(connection, feature, "button", null, Now(), uploadExpiresAt: null);
         await connection.ExecuteAsync(
-            "UPDATE feature_demo SET waits_for_analysis = true, blocked_message = @message, upload_expires_at = NULL WHERE feature_id = @id",
-            new { message, id = demo.FeatureId });
+            "UPDATE feature_demo SET waits_for_analysis = true, blocked_message = @message WHERE feature_id = @id", new { message, id = demo.FeatureId });
         return demo;
     }
 
-    // Released and refused, such as when the requester has left.
+    // Released and refused, such as when the requester has left. No hidden item unless an earlier demo made one.
     public static async Task<FeatureDemoArranged> BlockedAsync(NpgsqlConnection connection, FeatureDemoArranged feature, string message)
     {
-        var demo = await RequestedAsync(connection, feature);
-        await connection.ExecuteAsync(
-            "UPDATE feature_demo SET blocked_message = @message, upload_expires_at = NULL WHERE feature_id = @id", new { message, id = demo.FeatureId });
+        var demo = await WriteRequestAsync(connection, feature, "button", null, Now(), uploadExpiresAt: null);
+        await connection.ExecuteAsync("UPDATE feature_demo SET blocked_message = @message WHERE feature_id = @id", new { message, id = demo.FeatureId });
         return demo;
     }
 
@@ -68,11 +57,19 @@ public static class FeatureDemoRows
         return demo;
     }
 
-    // The session ended and no video came.
+    // The session ended and no video came. The request is later than any video already delivered, so an older video doesn't count for it.
     public static async Task<FeatureDemoArranged> FailedAsync(NpgsqlConnection connection, FeatureDemoArranged feature, string state = "completed")
     {
-        var demo = await RequestedAsync(connection, feature, requestedAt: Now().AddMinutes(-5));
-        await SessionAsync(connection, demo, state);
+        var delivered = await connection.QuerySingleOrDefaultAsync<DateTime?>(
+            "SELECT delivered_at FROM feature_demo WHERE feature_id = @id", new { id = feature.FeatureId });
+        var at = Now().AddMinutes(-5);
+        if (delivered is { } last && new DateTimeOffset(last, TimeSpan.Zero) >= at)
+        {
+            at = new DateTimeOffset(last, TimeSpan.Zero).AddMilliseconds(1);
+        }
+
+        var demo = await RequestedAsync(connection, feature, requestedAt: at);
+        await SessionAsync(connection, demo, state, at);
         return demo;
     }
 
@@ -106,6 +103,25 @@ public static class FeatureDemoRows
 
     private static DateTimeOffset Now() => TimeProvider.System.GetUtcNow();
 
+    // The request's own columns. A row already there keeps its video, and its hidden item when the arranged Feature doesn't carry one.
+    private static async Task<FeatureDemoArranged> WriteRequestAsync(
+        NpgsqlConnection connection, FeatureDemoArranged feature, string via, Guid? requestedBy, DateTimeOffset requestedAt, DateTimeOffset? uploadExpiresAt)
+    {
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO feature_demo (feature_id, work_item_id, project_id, requested_by, requested_via, requested_at, upload_expires_at)
+            VALUES (@featureId, @itemId, @projectId, @by, @via, @at, @expires)
+            ON CONFLICT (feature_id) DO UPDATE SET work_item_id = COALESCE(@itemId, feature_demo.work_item_id), requested_by = @by, requested_via = @via,
+                requested_at = @at, upload_expires_at = @expires, blocked_message = NULL, waits_for_analysis = false
+            """,
+            new
+            {
+                featureId = feature.FeatureId, itemId = feature.ItemId, projectId = feature.ProjectId, by = requestedBy ?? SeedIds.Users.Joel, via,
+                at = requestedAt.ToUniversalTime(), expires = uploadExpiresAt?.ToUniversalTime(),
+            });
+        return feature;
+    }
+
     private static async Task<FeatureDemoArranged> WithItemAsync(NpgsqlConnection connection, FeatureDemoArranged feature)
     {
         if (feature.ItemId is not null)
@@ -118,10 +134,10 @@ public static class FeatureDemoRows
         return feature with { ItemId = itemId };
     }
 
-    private static async Task SessionAsync(NpgsqlConnection connection, FeatureDemoArranged demo, string state)
+    private static async Task SessionAsync(NpgsqlConnection connection, FeatureDemoArranged demo, string state, DateTimeOffset? at = null)
     {
         var connectionId = await AgentSessionSeeds.InsertConnectionAsync(connection);
-        await new AgentSessionSeeds(demo.ItemId, connectionId).WithState(state).InsertAsync(connection);
+        await new AgentSessionSeeds(demo.ItemId, connectionId).WithState(state).WithCreatedAt(at ?? Now()).InsertAsync(connection);
     }
 
     private static async Task<Guid> FileAsync(NpgsqlConnection connection, FeatureDemoArranged demo, string name, string contentType)

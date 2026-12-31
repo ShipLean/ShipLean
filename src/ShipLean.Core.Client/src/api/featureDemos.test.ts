@@ -11,6 +11,7 @@ import requestedDemo from '../../../ShipLean.TestSupport/DtoFixtures/demos/featu
 import requesterLeftDemo from '../../../ShipLean.TestSupport/DtoFixtures/demos/feature-demo-requester-left.json';
 import remakeFailedDemo from '../../../ShipLean.TestSupport/DtoFixtures/demos/feature-demo-remake-failed.json';
 import readyDemo from '../../../ShipLean.TestSupport/DtoFixtures/demos/feature-demo-ready.json';
+import nestedDemo from '../../../ShipLean.TestSupport/DtoFixtures/demos/feature-demo-nested.json';
 import {
   createFeatureDemo,
   FEATURE_DEMO_STATUSES,
@@ -61,9 +62,10 @@ test('FeatureDemoDto_WhenSerialised_ShouldMatchEachFixture', () => {
     typed<FeatureDemoDto>()(requesterLeftDemo),
     typed<FeatureDemoDto>()(remakeFailedDemo),
     typed<FeatureDemoDto>()(readyDemo),
+    typed<FeatureDemoDto>()(nestedDemo),
   ];
 
-  expect(demos).toHaveLength(12);
+  expect(demos).toHaveLength(13);
   for (const demo of demos) {
     expect(FEATURE_DEMO_STATUSES).toContain(demo.status);
     expect(demo.covered).toHaveLength(demo.total);

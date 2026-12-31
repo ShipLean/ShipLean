@@ -25,7 +25,7 @@ public sealed class FeatureDemoReader(IProjectAccess access, NpgsqlDataSource da
 
         var category = Enum.Parse<StateCategory>(row.Category, ignoreCase: true);
         var completed = category == StateCategory.Completed;
-        var blocked = FeatureDemoEligibility.ForButton(new FeatureDemoEligibilityFacts(row.SprintsEnabled, completed, false, true, true, true));
+        var blocked = FeatureDemoEligibility.ForButton(new FeatureDemoEligibilityFacts(row.SprintsEnabled, completed, false, null, true, true));
         var band = completed
             ? new FeatureDemoBandDto($"Make a demo of {row.Title}.", "An agent starts a copy of the project with sample data, films what this Feature changed and uploads the video here.")
             : new FeatureDemoBandDto(FeatureDemoEligibility.NotFinishedMessage, "A demo is a short video of what the Feature changed.");

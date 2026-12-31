@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ShipLean.Application.Features.Demos.Feature;
 using ShipLean.Application.Features.Demos.Feature.Runs;
+using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Demos;
 using ShipLean.TestSupport;
 using ShipLean.UnitTest.Dtos.Projects;
@@ -14,7 +15,7 @@ public class FeatureDemoDtoTests
 {
     private static readonly string[] States =
     [
-        "not-finished", "none", "waiting", "working", "failed", "before-reopen", "no-connection", "remaking", "requested", "requester-left", "remake-failed", "ready",
+        "not-finished", "none", "waiting", "working", "failed", "before-reopen", "no-connection", "remaking", "requested", "requester-left", "remake-failed", "ready", "nested",
     ];
 
     private static readonly JsonSerializerOptions Options = ApiJson.CreateOptions();
@@ -58,7 +59,7 @@ public class FeatureDemoDtoTests
 
         messages.ShouldBe(
         [
-            FeatureDemoEligibility.NotFinishedMessage, FeatureDemoEligibility.LiveSessionMessage, FeatureDemoEligibility.NoAgentMessage,
+            FeatureDemoEligibility.NotFinishedMessage, FeatureDemoEligibility.LiveSessionMessage, AgentStartMessages.For(AgentStartBlock.NoConnection),
             FeatureDemoGate.WaitingMessage, FeatureDemoGate.RequesterLeftMessage,
         ]);
     }

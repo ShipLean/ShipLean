@@ -1,6 +1,7 @@
 using System.Net;
 using ShipLean.Application.Features.Demos.Feature;
 using ShipLean.Application.Features.Demos.Runs;
+using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Errors;
 
 namespace ShipLean.UnitTest.Demos;
@@ -8,8 +9,8 @@ namespace ShipLean.UnitTest.Demos;
 [TestFixture]
 public class FeatureDemoEligibilityTests
 {
-    // Sprints off, finished, nothing live, an agent, a base URL and an analysis: nothing blocks.
-    private static readonly FeatureDemoEligibilityFacts Allowed = new(false, true, false, true, true, true);
+    // Sprints off, finished, nothing live, an agent that can start, a base URL and an analysis: nothing blocks.
+    private static readonly FeatureDemoEligibilityFacts Allowed = new(false, true, false, null, true, true);
 
     private static IEnumerable<TestCaseData> ButtonBlocks()
     {
@@ -20,8 +21,17 @@ public class FeatureDemoEligibilityTests
         yield return new TestCaseData(Allowed with { LiveSession = true }, "An agent session is already making this demo.", HttpStatusCode.Conflict, "conflict")
             .SetArgDisplayNames("live session");
         yield return new TestCaseData(
-            Allowed with { HasAgentConnection = false }, "This project has no agent connection. Choose one in the project's General settings.", HttpStatusCode.BadRequest, "validation")
+            Allowed with { AgentBlock = AgentStartBlock.NoConnection },
+            "This project has no agent connection. Choose one in the project's General settings.", HttpStatusCode.BadRequest, "validation")
             .SetArgDisplayNames("no agent");
+        yield return new TestCaseData(
+            Allowed with { AgentBlock = AgentStartBlock.NoRepository },
+            "This project has no repository. Add its URL in the project's General settings.", HttpStatusCode.BadRequest, "validation")
+            .SetArgDisplayNames("no repository");
+        yield return new TestCaseData(
+            Allowed with { AgentBlock = AgentStartBlock.AtCapacity },
+            "This agent connection is at its limit of running sessions for the project. Try again when one has finished.", HttpStatusCode.BadRequest, "validation")
+            .SetArgDisplayNames("at capacity");
         yield return new TestCaseData(Allowed with { HasBaseUrl = false }, SprintDemoAutomaticRun.BaseUrlMessage, HttpStatusCode.BadRequest, "validation")
             .SetArgDisplayNames("no base URL");
         yield return new TestCaseData(
@@ -30,10 +40,10 @@ public class FeatureDemoEligibilityTests
         yield return new TestCaseData(Allowed with { Completed = false, LiveSession = true }, "Finish this Feature to make its demo.", HttpStatusCode.BadRequest, "validation")
             .SetArgDisplayNames("not finished and live session");
         yield return new TestCaseData(
-            Allowed with { LiveSession = true, HasAgentConnection = false }, "An agent session is already making this demo.", HttpStatusCode.Conflict, "conflict")
+            Allowed with { LiveSession = true, AgentBlock = AgentStartBlock.NoConnection }, "An agent session is already making this demo.", HttpStatusCode.Conflict, "conflict")
             .SetArgDisplayNames("live session and no agent");
         yield return new TestCaseData(
-            Allowed with { HasAgentConnection = false, HasBaseUrl = false },
+            Allowed with { AgentBlock = AgentStartBlock.NoConnection, HasBaseUrl = false },
             "This project has no agent connection. Choose one in the project's General settings.", HttpStatusCode.BadRequest, "validation")
             .SetArgDisplayNames("no agent and no base URL");
     }
@@ -61,13 +71,13 @@ public class FeatureDemoEligibilityTests
     }
 
     [Test]
-    public void Eligibility_WhenHandedToAnAgent_ShouldSkipTheAgentConnectionAndNeedTheAnalysis()
+    public void Eligibility_WhenHandedToAnAgent_ShouldSkipTheAgentStartAndNeedTheAnalysis()
     {
-        var without = Allowed with { HasAgentConnection = false };
+        var blocked = Enum.GetValues<AgentStartBlock>().Select(kind => Allowed with { AgentBlock = kind }).ToList();
 
-        var block = FeatureDemoEligibility.ForAgent(without with { HasAnalysis = false });
+        var block = FeatureDemoEligibility.ForAgent(blocked[0] with { HasAnalysis = false });
 
-        FeatureDemoEligibility.ForAgent(without).ShouldBeNull();
+        blocked.Select(FeatureDemoEligibility.ForAgent).ShouldAllBe(refusal => refusal == null);
         block.ShouldNotBeNull();
         (block.Message, block.Code).ShouldBe((FeatureDemoEligibility.NoAnalysisMessage, ApiErrorCodes.Conflict));
     }

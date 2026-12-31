@@ -1,0 +1,163 @@
+{
+  "featureKey": "SHIP-60",
+  "featureTitle": "Reporting",
+  "state": {
+    "id": "00000003-0000-4000-8000-000000000003",
+    "name": "Closed",
+    "category": "completed"
+  },
+  "show": true,
+  "status": "ready",
+  "band": {
+    "headline": "The demo for Reporting is ready.",
+    "detail": "Delivered today at 10:40"
+  },
+  "run": {
+    "itemKey": "SHIP-200",
+    "itemUrl": "/p/SHIP/items/SHIP-200",
+    "sessionState": "ended",
+    "requestedLabel": "Requested today at 10:15",
+    "uploadExpiresLabel": null,
+    "itemTitle": "Reporting demo",
+    "itemType": "bau",
+    "requestedByLabel": "Requested today at 10:15 by Priya Shah"
+  },
+  "video": {
+    "attachmentId": "00000005-0000-4000-8000-0000000000f1",
+    "contentUrl": "/api/attachments/00000005-0000-4000-8000-0000000000f1/content",
+    "name": "feature-demo.mp4",
+    "sizeBytes": 18874368,
+    "durationSeconds": 230,
+    "durationLabel": "3:50",
+    "deliveredLabel": "Delivered today at 10:40"
+  },
+  "chapters": [
+    {
+      "title": "Introduction",
+      "startSeconds": 0,
+      "startLabel": "0:00",
+      "featureKey": null
+    },
+    {
+      "title": "Reporting",
+      "startSeconds": 20,
+      "startLabel": "0:20",
+      "featureKey": "SHIP-60"
+    },
+    {
+      "title": "CSV export",
+      "startSeconds": 105,
+      "startLabel": "1:45",
+      "featureKey": "SHIP-61"
+    },
+    {
+      "title": "Scheduled reports",
+      "startSeconds": 180,
+      "startLabel": "3:00",
+      "featureKey": "SHIP-62"
+    },
+    {
+      "title": "What we learned",
+      "startSeconds": 195,
+      "startLabel": "3:15",
+      "featureKey": null
+    }
+  ],
+  "scriptHtml": "<h2>Scheduled reports</h2><p><strong>Keith:</strong> Nothing here is finished yet, so there is nothing to show.</p>",
+  "youTube": {
+    "state": "none",
+    "watchUrl": null,
+    "embedUrl": null,
+    "privacy": null,
+    "failureMessage": null,
+    "deletedLabel": null
+  },
+  "actions": {
+    "canCreate": true,
+    "createLabel": "Remake demo",
+    "createBlockedMessage": null,
+    "createWarning": null,
+    "canRetryYouTube": false
+  },
+  "agentSaid": null,
+  "analyticsWarning": null,
+  "finishedLabel": "21 Oct",
+  "builtInLabel": "16 days",
+  "closed": 5,
+  "total": 6,
+  "fromBeforeReopen": false,
+  "covered": [
+    {
+      "key": "SHIP-63",
+      "title": "Sales report by week",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-63",
+      "featureKey": "SHIP-60"
+    },
+    {
+      "key": "SHIP-64",
+      "title": "Filter a report by country",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-64",
+      "featureKey": "SHIP-60"
+    },
+    {
+      "key": "SHIP-65",
+      "title": "Totals are off by one day",
+      "type": "bug",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-65",
+      "featureKey": "SHIP-60"
+    },
+    {
+      "key": "SHIP-66",
+      "title": "Export a report as CSV",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-66",
+      "featureKey": "SHIP-61"
+    },
+    {
+      "key": "SHIP-67",
+      "title": "CSV export drops accented letters",
+      "type": "bug",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-67",
+      "featureKey": "SHIP-61"
+    },
+    {
+      "key": "SHIP-68",
+      "title": "Send a report every Monday",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000001",
+        "name": "Active",
+        "category": "inProgress"
+      },
+      "url": "/p/SHIP/items/SHIP-68",
+      "featureKey": "SHIP-62"
+    }
+  ]
+}

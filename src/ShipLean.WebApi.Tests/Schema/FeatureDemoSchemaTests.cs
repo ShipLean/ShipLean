@@ -55,7 +55,41 @@ public class FeatureDemoSchemaTests
         var rows = await connection.QueryAsync<(Guid Id, bool Item, bool Waits, bool Video)>(
             "SELECT feature_id, work_item_id IS NOT NULL, waits_for_analysis, video_attachment_id IS NOT NULL FROM feature_demo WHERE feature_id = ANY(@ids)", new { ids });
 
+        // Waiting (1) and blocked (2) have no hidden item yet; only the last has a video.
         rows.ShouldBe(
-            [.. ids.Select((id, at) => (id, true, at == 1, at == 5))], ignoreOrder: true);
+            [.. ids.Select((id, at) => (id, at is not (1 or 2), at == 1, at == 5))], ignoreOrder: true);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task FeatureDemoRows_WhenAskedAgainAfterAVideo_ShouldKeepTheHiddenItem(bool waiting)
+    {
+        await using var connection = await _database.OpenAsync();
+        var ready = await FeatureDemoRows.ReadyAsync(connection, await FeatureDemoRows.FinishedFeatureAsync(connection, SeedIds.Projects.Ship));
+
+        var again = waiting
+            ? await FeatureDemoRows.WaitingAsync(connection, ready, "Waiting.")
+            : await FeatureDemoRows.BlockedAsync(connection, ready, "Blocked.");
+
+        var item = await connection.QuerySingleAsync<Guid?>("SELECT work_item_id FROM feature_demo WHERE feature_id = @id", new { id = again.FeatureId });
+        item.ShouldBe(ready.ItemId);
+    }
+
+    [Test]
+    public async Task FeatureDemoRows_WhenARemakeFails_ShouldAskAfterTheDeliveredVideo()
+    {
+        await using var connection = await _database.OpenAsync();
+        var ready = await FeatureDemoRows.ReadyAsync(connection, await FeatureDemoRows.FinishedFeatureAsync(connection, SeedIds.Projects.Ship));
+
+        var failed = await FeatureDemoRows.FailedAsync(connection, ready);
+
+        var times = await connection.QuerySingleAsync<(DateTime Delivered, DateTime Requested, DateTime Ended)>(
+            """
+            SELECT d.delivered_at, d.requested_at, s.ended_at FROM feature_demo d JOIN agent_session s ON s.work_item_id = d.work_item_id
+            WHERE d.feature_id = @id
+            """,
+            new { id = failed.FeatureId });
+        times.Requested.ShouldBeGreaterThan(times.Delivered);
+        times.Ended.ShouldBeGreaterThanOrEqualTo(times.Requested);
     }
 }
