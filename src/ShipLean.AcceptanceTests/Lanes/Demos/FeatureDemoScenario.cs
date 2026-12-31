@@ -105,6 +105,20 @@ public abstract class FeatureDemoScenario : SeededAcceptanceTest
         return world;
     }
 
+    // A screen mock-up on the Feature, a picture of one pixel: it puts the Feature on Design > Mock-ups.
+    protected async Task AddMockupAsync(DemoItem feature)
+    {
+        var form = Page.Context.APIRequest.CreateFormData();
+        form.Set("file", new FilePayload
+        {
+            Name = "checkout.png", MimeType = "image/png",
+            Buffer = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="),
+        });
+        var response = await Page.Context.APIRequest.PostAsync(
+            $"/api/work-items/{feature.Id}/attachments?screenMockup=true", new() { Headers = ClientHeaders, Multipart = form });
+        response.Ok.ShouldBeTrue(await response.TextAsync());
+    }
+
     protected static string DemoPath(DemoWorld world) => $"/api/projects/{world.ProjectId}/work-items/by-key/{world.Top.Key}/demo";
 
     protected async Task<DemoItem> CreateAsync(Guid projectId, string type, string title, Guid? parentId = null)
@@ -266,7 +280,7 @@ public abstract class FeatureDemoScenario : SeededAcceptanceTest
             {
                 ["key"] = general["key"]!.DeepClone(), ["name"] = general["name"]!.DeepClone(), ["description"] = general["description"]!.DeepClone(),
                 ["workingDays"] = general["workingDays"]!.DeepClone(), ["holidayCountry"] = general["holidayCountry"]?.DeepClone(),
-                ["agentConnectionId"] = connectionId, ["repoUrl"] = "https://github.com/ShipLean/ShipLean.git", ["repoBaseBranch"] = "main",
+                ["designEnabled"] = true, ["agentConnectionId"] = connectionId, ["repoUrl"] = "https://github.com/ShipLean/ShipLean.git", ["repoBaseBranch"] = "main",
             },
             ["members"] = new JsonArray([.. project["members"]!.AsArray().Select(m => (JsonNode)new JsonObject { ["email"] = m!["email"]!.DeepClone(), ["role"] = m["role"]!.DeepClone() })]),
             ["sprints"] = project["sprints"]?.DeepClone(),

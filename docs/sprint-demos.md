@@ -170,6 +170,10 @@ Once an agent has the upload link, its video still arrives if the Feature is reo
 
 With sprints turned back on, demos already made still play, and new ones are made from sprints again. The Demo page's **Remake demo** button is then off and says why.
 
+### Where to find it
+
+The Feature's Demo section opens the Demo page. In a project with Design on, a Feature that has mock-ups also links to its video from Design › Mock-ups: **Demo**, with the video's length, on the Feature's row, and **Watch demo** on the open mock-up. A Feature with a demo and no mock-ups is not listed there.
+
 ### Who can watch it
 
 Project members watch it in ShipLean. If the project has a YouTube channel, the video is also sent there, and the channel's visibility decides who can watch it on YouTube.
@@ -193,7 +197,7 @@ BAU means **Business As Usual**: background work that just gets done and is neve
 
 Project settings › **Demos** has its own Save; it isn't part of the page's draft. Project admins change it, members see it read-only.
 
-- **Automatic demos.** Starts a demo when the sprint is closed. It can't be turned on until the project has an agent connection and a repository (a 400 on `automatic` with the reason), and the instance needs a `base_url`, because nobody is making a request to borrow an origin from. If the check fails later while the setting is on, the setting stays and the sprint's Demo tab shows the reason as Blocked. The box can then be turned off, not on. With sprints off no sprint closes: the box isn't drawn, a save keeps the stored value whatever it sends (off when there is none), the check above doesn't run, and `update_project_settings` refuses a change to it with `sprints_disabled`. The stored value applies again when sprints are turned back on.
+- **Automatic demos.** Starts a demo when the sprint is closed. It can't be turned on until the project has an agent connection and a repository (a 400 on `automatic` with the reason), and the instance needs a `base_url`, because nobody is making a request to borrow an origin from. If the check fails later while the setting is on, the setting stays and the sprint's Demo tab shows the reason as Blocked. The box can then be turned off, not on. With sprints off no sprint closes: the box isn't drawn, the panel says instead that a finished Feature shows Create demo and links to Rituals for a schedule, a save keeps the stored value whatever it sends (off when there is none), the check above doesn't run, and `update_project_settings` refuses a change to it with `sprints_disabled`. The stored value applies again when sprints are turned back on.
 - **How an agent starts the environment**, up to 4,000 characters. Free text that goes into the prompt as the agent's instructions for starting a local seeded copy. It is never run against production.
 - **Demo brand**, next section.
 - **YouTube**, [below](#youtube).

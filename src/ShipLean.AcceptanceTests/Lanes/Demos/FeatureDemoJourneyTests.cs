@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ShipLean.AcceptanceTests.Harness;
 using ShipLean.AcceptanceTests.Pages.Demos;
+using ShipLean.AcceptanceTests.Pages.Design;
 using ShipLean.AcceptanceTests.Pages.Realtime;
 using ShipLean.AcceptanceTests.Pages.WorkItem;
 using ShipLean.TestSupport.TestIds;
@@ -75,6 +77,19 @@ public class FeatureDemoJourneyTests : FeatureDemoScenario
         await item.OpenAsync(world.ProjectKey, world.Top.Key);
         await Expect(demo.SectionFacts).ToContainTextAsync("0:08 · 2 chapters");
         await Expect(demo.SectionCreate).ToHaveCountAsync(0);
+
+        // The other way in: a Feature with a mock-up has a row on Design > Mock-ups, and the row and the open mock-up both lead to the demo.
+        await AddMockupAsync(world.Top);
+        await Page.GotoAsync(DesignShell.MockupsPath(world.ProjectKey));
+        await Expect(demo.MockupRowDemo).ToHaveTextAsync(new Regex(@"Demo\s*0:08"));
+        await demo.MockupRowDemo.ClickAsync();
+        await Expect(Page).ToHaveURLAsync(BaseUrl + Links.FeatureDemo(world.ProjectKey, world.Top.Key));
+        await Expect(demo.Video).ToHaveCountAsync(1);
+
+        await Page.GotoAsync(DesignShell.MockupPath(world.ProjectKey, world.Top.Key));
+        await demo.MockupWatchDemo.ClickAsync();
+        await Expect(Page).ToHaveURLAsync(BaseUrl + Links.FeatureDemo(world.ProjectKey, world.Top.Key));
+        await Expect(demo.Video).ToHaveCountAsync(1);
     }
 
     [Test]

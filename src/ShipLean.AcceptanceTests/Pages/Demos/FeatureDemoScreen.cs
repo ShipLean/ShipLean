@@ -40,6 +40,11 @@ public sealed class FeatureDemoScreen(IPage page)
 
     public ILocator Script => page.GetByTestId(DemosTestIds.DemoScript);
 
+    // The ways to the Demo page from Design > Mock-ups: on the Feature's row, and on its open mock-up.
+    public ILocator MockupRowDemo => page.GetByTestId(DesignTestIds.ListRowDemo);
+
+    public ILocator MockupWatchDemo => page.GetByTestId(DesignTestIds.MockupWatchDemo);
+
     public async Task OpenAsync(string projectKey, string featureKey)
     {
         await page.GotoAsync(Links.FeatureDemo(projectKey, featureKey));
