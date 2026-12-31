@@ -237,6 +237,50 @@ public class FeatureDemoDataReaderTests : ApiFixture
         data.ActionItems.Select(action => action.Title).ShouldBe(["Say who is next", "Pin the image", "Ask for the merge"]);
         data.DelaySummary.ShouldBe(new FeatureDemoDelaySummary(1, 1, 32, 46));
         data.Parts[0].Plan.ShouldNotBeNull().Timing.ShouldNotBeNull().Waves.Select(wave => wave.Label).ShouldBe(["1", "2"]);
+
+        // The analysis can send its action item to another project: the delay keeps its cause and names no item.
+        await world.Connection.ExecuteAsync("UPDATE retro_analysis_delay SET action_work_item_id = @foreign WHERE analysis_id = @newest", new { foreign, newest });
+
+        var sentAway = await ReadAsync(root);
+
+        var unnamed = sentAway.Parts[0].Delays.ShouldHaveSingleItem();
+        unnamed.Cause.ShouldBe("Nobody picked it up.");
+        unnamed.ActionKey.ShouldBeNull();
+        sentAway.ActionItems.Select(action => action.Title).ShouldBe(["Pin the image", "Ask for the merge"]);
+    }
+
+    [Test]
+    public async Task Read_WhenFeaturesUnderItHaveTheirOwnAnalyses_ShouldTakeEachPartsCausesFromItsOwn()
+    {
+        await using var world = await WorldAsync();
+        var root = await world.ItemAsync("feature", "Root", state: "Closed");
+        var analysed = await world.ItemAsync("feature", "Analysed", parent: root, state: "Closed");
+        var unanalysed = await world.ItemAsync("feature", "Not analysed", parent: root, state: "Closed");
+        foreach (var feature in new[] { root, analysed, unanalysed })
+        {
+            await DelayedAsync(world, feature);
+        }
+        var shared = await world.ItemAsync("action", "Say who is next");
+        var own = await world.ItemAsync("action", "Pin the image");
+        var stale = await world.ItemAsync("action", "From an older analysis");
+        var older = await world.AnalysisAsync(T0.AddDays(10), featureId: analysed);
+        await world.DelayAsync(older, analysed, "betweenTasks", "An older cause.", "An older change.", stale);
+        var newest = await world.AnalysisAsync(T0.AddDays(11), featureId: analysed);
+        await world.DelayAsync(newest, analysed, "betweenTasks", "Its own cause.", "Its own change.", own);
+        await world.DelayAsync(newest, analysed, "blocked", "Another wait.", "Unblock sooner.", shared);
+        var ofRoot = await world.AnalysisAsync(T0.AddDays(12), featureId: root);
+        await world.DelayAsync(ofRoot, root, "betweenTasks", "The root's cause.", "The root's change.", shared);
+        // The demo Feature's analysis says nothing for the Features under it.
+        await world.DelayAsync(ofRoot, unanalysed, "betweenTasks", "Said from above.", "No change.");
+
+        var data = await ReadAsync(root);
+
+        data.Parts.Select(part => part.Title).ShouldBe(["Root", "Analysed", "Not analysed"]);
+        var delays = data.Parts.Select(part => part.Delays.ShouldHaveSingleItem()).ToList();
+        delays.Select(delay => delay.Cause).ShouldBe(["The root's cause.", "Its own cause.", null]);
+        delays.Select(delay => delay.ActionKey).ShouldBe([await world.KeyAsync(shared), await world.KeyAsync(own), null]);
+        data.ActionItems.Select(action => action.Title).ShouldBe(["Say who is next", "Pin the image"]);
+        data.DelaySummary.ShouldNotBeNull().Explained.ShouldBe(2);
     }
 
     [Test]
@@ -269,6 +313,8 @@ public class FeatureDemoDataReaderTests : ApiFixture
         data.Parts.ShouldAllBe(part => part.Stories.Count + part.StoriesOmitted == 60);
         data.Parts.Sum(part => part.StoriesOmitted).ShouldBeGreaterThan(10 * parents.Count);
         data.Parts.SelectMany(part => part.Stories).ShouldNotBeEmpty();
+        // The points of no part come last, whole or not at all: with stories cut for size there is no room to give them back.
+        data.Retro.WentWell.ShouldBeEmpty();
     }
 
     [Test]
@@ -384,6 +430,20 @@ public class FeatureDemoDataReaderTests : ApiFixture
             ORDER BY i.type
             """,
             new { under = under.ToArray(), project = world.Project.Id, prefix = world.Project.Key + "-" });
+    }
+
+    // Two stories in two waves whose tasks were worked 32 hours apart: one big delay between tasks.
+    private static async Task DelayedAsync(DemoDataWorld world, Guid feature)
+    {
+        var story = await world.ItemAsync("story", "First", parent: feature, state: "Closed", tags: ["wave:1"]);
+        var later = await world.ItemAsync("story", "Second", parent: feature, state: "Closed", tags: ["wave:2"]);
+        var build = await world.ItemAsync("task", "Build", parent: story);
+        var check = await world.ItemAsync("task", "Check", parent: later);
+        await world.CreatedAtAsync(T0.AddHours(-1), story, later, build, check);
+        await world.MoveAsync(build, 2, T0, "Active");
+        await world.MoveAsync(build, 3, T0.AddHours(4), "Resolved");
+        await world.MoveAsync(check, 2, T0.AddHours(36), "Active");
+        await world.MoveAsync(check, 3, T0.AddHours(46), "Resolved");
     }
 
     private static async Task<Guid> PointAsync(DemoDataWorld world, Guid itemId, string text)

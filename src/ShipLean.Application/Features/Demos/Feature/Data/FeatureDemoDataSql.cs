@@ -44,7 +44,7 @@ internal static class FeatureDemoDataSql
         ORDER BY rt.created_at, rt.id, p.position, p.id
         """;
 
-    // The Feature's own analysis: its newest unarchived one of Feature scope. Not one of a Feature under it.
+    // The demo Feature's own analysis: its newest unarchived one of Feature scope. Not one of a Feature under it.
     private const string NewestAnalysis =
         """
          (SELECT a.id FROM retro_analysis a
@@ -52,9 +52,19 @@ internal static class FeatureDemoDataSql
          ORDER BY a.created_at DESC, a.id DESC LIMIT 1)
         """;
 
-    public const string DelayCauses = SprintDemoDataSql.DelayCausesOfAnalysis + NewestAnalysis;
+    // For each part, the delays of its own Feature as that Feature's newest unarchived analysis of Feature scope has them.
+    private const string PartDelays =
+        """
+         JOIN (SELECT DISTINCT ON (a.feature_id) a.id, a.feature_id FROM retro_analysis a
+               WHERE a.feature_id = ANY(@partIds) AND a.scope_kind = 'feature' AND a.archived_at IS NULL
+               ORDER BY a.feature_id, a.created_at DESC, a.id DESC) newest ON newest.id = d.analysis_id AND newest.feature_id = d.feature_id
+        """;
 
-    // The action items the Feature's analysis raised or added to, and those linked to the points of its retros. No sprint is needed.
+    // An analysis can send its action items to another project: such an item gives no key, as it is not in ActionItems either.
+    public const string DelayCauses = SprintDemoDataSql.DelayCausesSelect + " AND w.project_id = @projectId\n" + PartDelays;
+
+    // The action items the Feature's analysis raised or added to, those of the delays each part takes its causes from, and those linked
+    // to the points of its retros. No sprint is needed.
     // An action item of another project stays out: the video is for this project's members.
     public const string Actions =
         """
@@ -64,8 +74,8 @@ internal static class FeatureDemoDataSql
         WHERE w.project_id = @projectId AND w.id IN (
             SELECT ap.work_item_id FROM retro_action_point ap WHERE ap.point_id = ANY(@pointIds) AND ap.archived_at IS NULL
             UNION
-            SELECT d.action_work_item_id FROM retro_analysis_delay d WHERE d.analysis_id =
-        """ + NewestAnalysis +
+            SELECT d.action_work_item_id FROM retro_analysis_delay d
+        """ + PartDelays +
         """
 
             UNION

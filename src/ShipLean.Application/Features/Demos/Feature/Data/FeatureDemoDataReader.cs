@@ -42,12 +42,12 @@ public sealed class FeatureDemoDataReader(NpgsqlDataSource dataSource, IFeatureT
         var points = (await connection.QueryAsync<TreePointRow>(new CommandDefinition(
             FeatureDemoDataSql.RetroPoints, new { projectId, roots = new[] { featureId }, textLength = SprintDemoDataReader.MaxPointTextLength }, cancellationToken: cancellationToken))).ToList();
         var actions = (await connection.QueryAsync<SprintDemoActionLine>(new CommandDefinition(
-            FeatureDemoDataSql.Actions, new { projectId, featureId, pointIds = points.Select(point => point.PointId).ToArray() }, cancellationToken: cancellationToken))).ToList();
+            FeatureDemoDataSql.Actions, new { projectId, featureId, partIds, pointIds = points.Select(point => point.PointId).ToArray() }, cancellationToken: cancellationToken))).ToList();
         var placed = points.Select(point => new DemoParts.PointRow(PartOf(point, featureId, listed, partIds), point.Category, point.Text, point.Theme)).ToList();
 
         var read = await DemoParts.ReadAsync(
             new DemoParts.DemoPartSources(timelines, featureDelays, estimates), connection,
-            new DemoParts.DemoPartRequest(projectId, project.Key, featureRows, stories, placed, FeatureDemoDataSql.DelayCauses, new { featureId }),
+            new DemoParts.DemoPartRequest(projectId, project.Key, featureRows, stories, placed, FeatureDemoDataSql.DelayCauses, new { projectId, partIds }),
             truncation, cancellationToken);
 
         var delays = read.Parts.SelectMany(part => part.Delays).ToList();
