@@ -1,6 +1,7 @@
 import type { BoardLevel } from '@shiplean/core/api/boards';
 import type { BoardSettingsJson, CardFieldSettingJson } from '@shiplean/core/api/persisted';
 import { useRouteEstimateUnit } from '../../../../criteria/estimateUnit';
+import { useSprintsEnabled } from '../../../shell/useSprintsEnabled';
 import { boardSettingsTestIds as ids } from '../../testIds';
 import { BoardCardPreview } from './BoardCardPreview';
 import { styledOutcome } from '../styles/styleSamples';
@@ -17,11 +18,13 @@ export function CardPreview({
   level: BoardLevel;
 }) {
   const unit = useRouteEstimateUnit();
+  const sprintsOn = useSprintsEnabled();
   const { card } = styledOutcome(
     previewCard(setting, unit),
     sampleRuleValues(setting.type, 2),
     draft,
     '',
+    sprintsOn,
   );
   return (
     <aside className="grid content-start gap-2">

@@ -127,3 +127,12 @@ describe('filterAddress', () => {
     expect(sameScreenIn(route, 'PAY')).toBe('/p/PAY/boards/stories');
   });
 });
+
+describe('filterAddress with sprints off', () => {
+  const params = () => new URLSearchParams('q=login&sprint=sprint-24');
+
+  it('readFilter_WhenSprintsOff_ShouldDropTheSprint', () => {
+    expect(readFilter(params(), 'stories', false)).toEqual({ q: 'login' });
+    expect(readFilter(params(), 'stories', true)).toEqual({ q: 'login', sprint: 'sprint-24' });
+  });
+});

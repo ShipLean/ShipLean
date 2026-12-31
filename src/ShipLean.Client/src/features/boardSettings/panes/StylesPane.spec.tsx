@@ -6,6 +6,7 @@ import { BoardSettingsDialog } from '../BoardSettingsDialog';
 import { boardSettingsDto, emptySettings, PROJECT_ID } from '../ct/boardSettingsFixtures';
 import { boardSettingsTestIds as ids } from '../testIds';
 import { styleRule, stubBoard } from '../ct/stubBoard';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 const blocked = styleRule('blocked', 'Blocked', {
   field: 'tags',
@@ -167,4 +168,17 @@ test('StylesPane_WhenOnDesktop_ShouldKeepTheWordedReorderHint', async ({ mount, 
 
   await expect(page.getByTestId(ids.stylesPane)).toContainText('Drag the grip to reorder.');
   await expect(page.getByTestId(ids.stylesPane)).not.toContainText('Drag ⠿');
+});
+
+test('StylesPane_WhenSprintsOffAndARuleIsOnlyAboutTheSprint_ShouldNotPreviewIt', async ({
+  mount,
+  page,
+}) => {
+  const backlog = styleRule('backlog', 'Backlog', { field: 'sprint', op: 'isEmpty', value: null });
+  await stubBoard(page, board([backlog, blocked]));
+  await stubSprintsOff(page);
+  await mountStyles(mount);
+
+  const card = page.getByTestId(cardIds.card).filter({ hasText: 'KEY-129' });
+  await expect(card).toHaveAttribute('data-rule', 'blocked');
 });

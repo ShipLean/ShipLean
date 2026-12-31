@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Level } from '../../../routes';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import type { BoardFilterQuery } from '../boardApi';
 import { readFilter, writeFilter } from './filterAddress';
 
@@ -13,7 +14,11 @@ export function useBoardFilter(
 ): readonly [BoardFilterQuery, (filter: BoardFilterQuery) => void] {
   const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
-  const filter = useMemo(() => readFilter(new URLSearchParams(search), level), [search, level]);
+  const sprintsOn = useSprintsEnabled();
+  const filter = useMemo(
+    () => readFilter(new URLSearchParams(search), level, sprintsOn),
+    [search, level, sprintsOn],
+  );
   const setFilter = useCallback(
     (next: BoardFilterQuery) => {
       const rest = writeFilter(new URLSearchParams(search), next).toString();
