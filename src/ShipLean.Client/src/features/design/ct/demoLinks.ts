@@ -23,6 +23,8 @@ const withPictures = (feature: DesignMockupFeatureDto): DesignMockupFeatureDto =
 });
 
 const listDto = list as DesignMockupsDto;
+// The fixture's finished Feature has no pictures; the row is shot with the first row's, as the mock-up draws it.
+const pictures = listDto.features[0]!.screens;
 
 export const mockupsRoute = {
   hooksConfig: { fullWindow: true, route: '/p/SHIP/design/mockups' },
@@ -31,7 +33,14 @@ export const mockupsRoute = {
 export async function stubDemoList(page: Page) {
   await stubShell(page, designOnShell);
   await page.route('**/api/projects/p1/design/mockups', (route) =>
-    route.fulfill({ json: { ...listDto, features: listDto.features.map(withPictures) } }),
+    route.fulfill({
+      json: {
+        ...listDto,
+        features: listDto.features.map((feature) =>
+          withPictures({ ...feature, screens: pictures, screenCount: pictures.length }),
+        ),
+      },
+    }),
   );
 }
 
