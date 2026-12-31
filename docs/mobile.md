@@ -15,7 +15,7 @@ phone tests work is in [`docs/testing.md` › Phone tests](testing.md#phone-test
 
 ## Projects without sprints
 
-On the web at phone width, **Task boards** is a list of panels, one per unfinished Feature and one for work with no Feature, and each opens its board. The route sweep covers it, the No Feature board and a Feature's Demo page.
+On the web at phone width, **Task boards** is a list of panels, one per Feature on the list and one for work with no Feature, and each opens its board. The route sweep covers it, the No Feature board and a Feature's Demo page.
 
 The phone app follows the setting too. It hides sprint chips and sprint progress, a progress bar shows done and in progress, and the Retro tab has only Features. It has no Feature demo screens.
 

@@ -19,7 +19,7 @@
 - **Inspection**: lead time per task, escaped bugs, and agent runs with tokens per task ([Inspection](inspection-metrics.md)).
 - **Ways of working**: the prompts that tell agents how to plan, brief, review and report, which a project admin can change and roll back ([Prompts](prompts.md)).
 - **Sprint demos**: an agent makes a narrated video of what a sprint finished and the sprint's Demo tab plays it ([Sprint demos](sprint-demos.md)).
-- **Feature demos**: with sprints off, a finished Feature can have a narrated video too. Someone presses **Create demo** on the Feature, or an agent asks for one; none starts by itself.
+- **Feature demos**: with sprints off, a finished Feature can have a narrated video too. Someone presses **Create demo** on the Feature, or an agent asks for one, which a [ritual](rituals.md#demos-of-finished-features-on-a-schedule) can do on a schedule. ShipLean starts none by itself.
 - **Search**: lexical, with optional semantic ranking ([Search](search.md)).
 - **Backups**: scheduled, encrypted backups to your own S3 bucket ([Backups](backups.md)).
 - **Phone app**: a native phone app, alongside the mobile web layout ([Mobile](mobile.md), [Releasing the phone app](mobile-release.md)).
@@ -32,11 +32,12 @@ A **project** owns a team, a backlog, boards and sprints; access is checked per 
 
 A setting on each project, on by default. With it off:
 
-- **Task boards** takes the place of **Sprints** in the side menu. It lists the unfinished Features, each with its Feature board, and a **No Feature** board for stories, bugs and tasks that have no Feature. Closed work on that board is folded away.
+- **Task boards** takes the place of **Sprints** in the side menu. It lists the unfinished Features, each with its Feature board. A Feature under another unfinished one is on that one's board, and one in Triage isn't listed. A **No Feature** board holds the stories, bugs and tasks that have no Feature. Closed stories and bugs on that board are folded behind one line.
 - The Epics, Features and Stories boards stay. The Stories board has no Sprint filter, and action items move there. They aren't on the No Feature board.
 - Sprint planning, the Sprint field and filters, capacity, velocity, burndown and the forecast are hidden. Nothing forecasts in their place.
 - Progress bars on Features and Epics show work done, in progress and not started.
-- Retrospectives has no sprint Retro tab, and Insights and Inspection count by week.
+- A sprint's Retro tab is hidden with its other pages. Search has no sprint filters, and Insights and Inspection count by week.
+- Swimlanes and card styles that use Sprint are kept, and their Sprint part is ignored until sprints are back on. One that uses only Sprint matches nothing.
 - Agents can't use the sprint tools ([MCP](mcp.md#sprints-off)).
 
 A sprint that is running, or that has ended with unfinished work, has to be closed before the setting can be saved, and you choose where its unfinished work goes as you always do. Planned sprints are kept and hidden. The sprint pages are hidden too, so you can't watch a sprint's demo until sprints are back on.
