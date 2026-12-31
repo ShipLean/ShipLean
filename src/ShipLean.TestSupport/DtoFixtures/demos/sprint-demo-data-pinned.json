@@ -1,0 +1,1142 @@
+{
+  "whole": {
+    "sprint": {
+      "name": "Sprint 4",
+      "goal": "Ship it",
+      "startDate": "2026-02-16",
+      "endDate": "2026-03-01",
+      "closed": true
+    },
+    "project": {
+      "key": "PIN",
+      "name": "Project PIN",
+      "repoUrl": "https://github.com/example/shop",
+      "baseBranch": "main",
+      "environment": ""
+    },
+    "features": [
+      {
+        "key": "PIN-3",
+        "title": "Checkout",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-3",
+        "goal": "One step",
+        "why": "Shoppers drop out.\n\n- **Measure (to confirm):** Completion rate.",
+        "measure": "Completion rate. (to confirm)",
+        "stories": [
+          {
+            "key": "PIN-4",
+            "type": "story",
+            "title": "Pay",
+            "state": "New",
+            "points": 3.00,
+            "summary": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+            "criteria": [
+              "Pay on the page",
+              "See a receipt"
+            ],
+            "tasks": [
+              {
+                "title": "Build the step",
+                "state": "Resolved"
+              }
+            ]
+          },
+          {
+            "key": "PIN-5",
+            "type": "story",
+            "title": "Refund",
+            "state": "New",
+            "points": 2.00,
+            "summary": null,
+            "criteria": [],
+            "tasks": [
+              {
+                "title": "Test the step",
+                "state": "Resolved"
+              }
+            ]
+          },
+          {
+            "key": "PIN-6",
+            "type": "bug",
+            "title": "Totals are off",
+            "state": "New",
+            "points": null,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          }
+        ],
+        "plan": {
+          "waves": 2,
+          "stories": 2,
+          "tasks": 2,
+          "reviewRounds": 1,
+          "pullRequests": [
+            "https://github.com/example/shop/pull/12"
+          ],
+          "timing": {
+            "execution": {
+              "start": "2026-02-17T09:00:00\u002B00:00",
+              "end": null,
+              "calendarDays": 30,
+              "split": {
+                "building": {
+                  "hours": 14,
+                  "label": "14 h"
+                },
+                "waitingForMerge": {
+                  "hours": 0,
+                  "label": "0 min"
+                },
+                "betweenTasks": {
+                  "hours": 32,
+                  "label": "1.3 days"
+                },
+                "leftOpen": {
+                  "hours": 674,
+                  "label": "28.1 days"
+                }
+              }
+            },
+            "waves": [
+              {
+                "label": "1",
+                "storyKeys": [
+                  "PIN-4"
+                ],
+                "start": "2026-02-17T09:00:00\u002B00:00",
+                "end": "2026-02-17T13:00:00\u002B00:00",
+                "hours": 4,
+                "durationLabel": "4 h"
+              },
+              {
+                "label": "2",
+                "storyKeys": [
+                  "PIN-5"
+                ],
+                "start": "2026-02-18T21:00:00\u002B00:00",
+                "end": "2026-02-19T07:00:00\u002B00:00",
+                "hours": 10,
+                "durationLabel": "10 h"
+              }
+            ],
+            "timelinePath": "/p/PIN/items/PIN-3/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [
+            {
+              "theme": null,
+              "text": "Small slices merged quickly."
+            }
+          ],
+          "wentBadly": [
+            {
+              "theme": null,
+              "text": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+            }
+          ],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [
+          "layout.png"
+        ],
+        "pullRequests": [
+          "https://github.com/example/shop/pull/12"
+        ],
+        "storiesOmitted": 0,
+        "delays": [
+          {
+            "kind": "betweenTasks",
+            "hours": 32,
+            "label": "1.3 days",
+            "shareOfBuild": 0.7,
+            "evidence": [
+              "Build the step, Test the step waited 1.3 days"
+            ],
+            "cause": "Nobody picked it up.",
+            "proposedChange": "Say who is next.",
+            "actionKey": "PIN-12"
+          }
+        ]
+      },
+      {
+        "key": "PIN-9",
+        "title": "Coupons",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-9",
+        "goal": "",
+        "why": null,
+        "measure": null,
+        "stories": [
+          {
+            "key": "PIN-10",
+            "type": "story",
+            "title": "Coupon box",
+            "state": "New",
+            "points": null,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          }
+        ],
+        "plan": {
+          "waves": 1,
+          "stories": 1,
+          "tasks": 0,
+          "reviewRounds": 0,
+          "pullRequests": [],
+          "timing": {
+            "execution": {
+              "start": null,
+              "end": null,
+              "calendarDays": null,
+              "split": null
+            },
+            "waves": [
+              {
+                "label": null,
+                "storyKeys": [
+                  "PIN-10"
+                ],
+                "start": null,
+                "end": null,
+                "hours": null,
+                "durationLabel": null
+              }
+            ],
+            "timelinePath": "/p/PIN/items/PIN-9/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [],
+          "wentBadly": [],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [],
+        "pullRequests": [],
+        "storiesOmitted": 0,
+        "delays": []
+      }
+    ],
+    "otherWork": [
+      {
+        "key": "PIN-11",
+        "type": "story",
+        "title": "Loose story",
+        "state": "New",
+        "points": 1.00,
+        "summary": null,
+        "criteria": [],
+        "tasks": []
+      }
+    ],
+    "sprintRetro": {
+      "wentWell": [],
+      "wentBadly": [],
+      "improve": [
+        {
+          "theme": null,
+          "text": "Pin the image."
+        }
+      ],
+      "notInPlan": []
+    },
+    "actionItems": [
+      {
+        "key": "PIN-12",
+        "title": "Ask for the merge",
+        "state": "New"
+      }
+    ],
+    "truncated": true,
+    "delaySummary": {
+      "total": 1,
+      "explained": 1,
+      "waitingHours": 32,
+      "buildHours": 46,
+      "previous": {
+        "sprint": "Sprint 3",
+        "total": 1,
+        "explained": 1,
+        "waitingHours": 0,
+        "buildHours": 0
+      }
+    },
+    "earlierResults": {
+      "sprint": "Sprint 2",
+      "numbersFrom": "2026-02-02",
+      "numbersTo": "2026-03-01",
+      "features": [
+        {
+          "key": "PIN-1",
+          "title": "Finished long ago",
+          "url": "/p/PIN/items/PIN-1",
+          "goal": "Old goal",
+          "measure": "Old numbers.",
+          "finishedOn": "2026-01-20"
+        }
+      ]
+    }
+  },
+  "trimmed": {
+    "sprint": {
+      "name": "Sprint 4",
+      "goal": "Ship it",
+      "startDate": "2026-02-16",
+      "endDate": "2026-03-01",
+      "closed": true
+    },
+    "project": {
+      "key": "PIN",
+      "name": "Project PIN",
+      "repoUrl": "https://github.com/example/shop",
+      "baseBranch": "main",
+      "environment": ""
+    },
+    "features": [
+      {
+        "key": "PIN-3",
+        "title": "Checkout",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-3",
+        "goal": "One step",
+        "why": "Shoppers drop out.\n\n- **Measure (to confirm):** Completion rate.",
+        "measure": "Completion rate. (to confirm)",
+        "stories": [
+          {
+            "key": "PIN-4",
+            "type": "story",
+            "title": "Pay",
+            "state": "New",
+            "points": 3.00,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          },
+          {
+            "key": "PIN-5",
+            "type": "story",
+            "title": "Refund",
+            "state": "New",
+            "points": 2.00,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          },
+          {
+            "key": "PIN-6",
+            "type": "bug",
+            "title": "Totals are off",
+            "state": "New",
+            "points": null,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          }
+        ],
+        "plan": {
+          "waves": 2,
+          "stories": 2,
+          "tasks": 2,
+          "reviewRounds": 1,
+          "pullRequests": [
+            "https://github.com/example/shop/pull/12"
+          ],
+          "timing": {
+            "execution": {
+              "start": "2026-02-17T09:00:00\u002B00:00",
+              "end": null,
+              "calendarDays": 30,
+              "split": {
+                "building": {
+                  "hours": 14,
+                  "label": "14 h"
+                },
+                "waitingForMerge": {
+                  "hours": 0,
+                  "label": "0 min"
+                },
+                "betweenTasks": {
+                  "hours": 32,
+                  "label": "1.3 days"
+                },
+                "leftOpen": {
+                  "hours": 674,
+                  "label": "28.1 days"
+                }
+              }
+            },
+            "waves": [],
+            "timelinePath": "/p/PIN/items/PIN-3/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [],
+          "wentBadly": [],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [],
+        "pullRequests": [],
+        "storiesOmitted": 0,
+        "delays": [
+          {
+            "kind": "betweenTasks",
+            "hours": 32,
+            "label": "1.3 days",
+            "shareOfBuild": 0.7,
+            "evidence": [
+              "Build the step, Test the step waited 1.3 days"
+            ],
+            "cause": "Nobody picked it up.",
+            "proposedChange": "Say who is next.",
+            "actionKey": "PIN-12"
+          }
+        ]
+      },
+      {
+        "key": "PIN-9",
+        "title": "Coupons",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-9",
+        "goal": "",
+        "why": null,
+        "measure": null,
+        "stories": [],
+        "plan": {
+          "waves": 1,
+          "stories": 1,
+          "tasks": 0,
+          "reviewRounds": 0,
+          "pullRequests": [],
+          "timing": {
+            "execution": {
+              "start": null,
+              "end": null,
+              "calendarDays": null,
+              "split": null
+            },
+            "waves": [],
+            "timelinePath": "/p/PIN/items/PIN-9/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [],
+          "wentBadly": [],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [],
+        "pullRequests": [],
+        "storiesOmitted": 1,
+        "delays": []
+      }
+    ],
+    "otherWork": [],
+    "sprintRetro": {
+      "wentWell": [],
+      "wentBadly": [],
+      "improve": [],
+      "notInPlan": []
+    },
+    "actionItems": [
+      {
+        "key": "PIN-12",
+        "title": "Ask for the merge",
+        "state": "New"
+      }
+    ],
+    "truncated": true,
+    "delaySummary": {
+      "total": 1,
+      "explained": 1,
+      "waitingHours": 32,
+      "buildHours": 46,
+      "previous": {
+        "sprint": "Sprint 3",
+        "total": 1,
+        "explained": 1,
+        "waitingHours": 0,
+        "buildHours": 0
+      }
+    },
+    "earlierResults": {
+      "sprint": "Sprint 2",
+      "numbersFrom": "2026-02-02",
+      "numbersTo": "2026-03-01",
+      "features": [
+        {
+          "key": "PIN-1",
+          "title": "Finished long ago",
+          "url": "/p/PIN/items/PIN-1",
+          "goal": "Old goal",
+          "measure": "Old numbers.",
+          "finishedOn": "2026-01-20"
+        }
+      ]
+    }
+  },
+  "trimmedTo2300": {
+    "sprint": {
+      "name": "Sprint 4",
+      "goal": "Ship it",
+      "startDate": "2026-02-16",
+      "endDate": "2026-03-01",
+      "closed": true
+    },
+    "project": {
+      "key": "PIN",
+      "name": "Project PIN",
+      "repoUrl": "https://github.com/example/shop",
+      "baseBranch": "main",
+      "environment": ""
+    },
+    "features": [
+      {
+        "key": "PIN-3",
+        "title": "Checkout",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-3",
+        "goal": "One step",
+        "why": null,
+        "measure": null,
+        "stories": [],
+        "plan": {
+          "waves": 2,
+          "stories": 2,
+          "tasks": 2,
+          "reviewRounds": 1,
+          "pullRequests": [
+            "https://github.com/example/shop/pull/12"
+          ],
+          "timing": {
+            "execution": {
+              "start": "2026-02-17T09:00:00\u002B00:00",
+              "end": null,
+              "calendarDays": 30,
+              "split": {
+                "building": {
+                  "hours": 14,
+                  "label": "14 h"
+                },
+                "waitingForMerge": {
+                  "hours": 0,
+                  "label": "0 min"
+                },
+                "betweenTasks": {
+                  "hours": 32,
+                  "label": "1.3 days"
+                },
+                "leftOpen": {
+                  "hours": 674,
+                  "label": "28.1 days"
+                }
+              }
+            },
+            "waves": [],
+            "timelinePath": "/p/PIN/items/PIN-3/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [],
+          "wentBadly": [],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [],
+        "pullRequests": [],
+        "storiesOmitted": 3,
+        "delays": [
+          {
+            "kind": "betweenTasks",
+            "hours": 32,
+            "label": "1.3 days",
+            "shareOfBuild": 0.7,
+            "evidence": [
+              "Build the step, Test the step waited 1.3 days"
+            ],
+            "cause": "Nobody picked it up.",
+            "proposedChange": "Say who is next.",
+            "actionKey": "PIN-12"
+          }
+        ]
+      },
+      {
+        "key": "PIN-9",
+        "title": "Coupons",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-9",
+        "goal": "",
+        "why": null,
+        "measure": null,
+        "stories": [],
+        "plan": {
+          "waves": 1,
+          "stories": 1,
+          "tasks": 0,
+          "reviewRounds": 0,
+          "pullRequests": [],
+          "timing": {
+            "execution": {
+              "start": null,
+              "end": null,
+              "calendarDays": null,
+              "split": null
+            },
+            "waves": [],
+            "timelinePath": "/p/PIN/items/PIN-9/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [],
+          "wentBadly": [],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [],
+        "pullRequests": [],
+        "storiesOmitted": 1,
+        "delays": []
+      }
+    ],
+    "otherWork": [],
+    "sprintRetro": {
+      "wentWell": [],
+      "wentBadly": [],
+      "improve": [],
+      "notInPlan": []
+    },
+    "actionItems": [
+      {
+        "key": "PIN-12",
+        "title": "Ask for the merge",
+        "state": "New"
+      }
+    ],
+    "truncated": true,
+    "delaySummary": {
+      "total": 1,
+      "explained": 1,
+      "waitingHours": 32,
+      "buildHours": 46,
+      "previous": {
+        "sprint": "Sprint 3",
+        "total": 1,
+        "explained": 1,
+        "waitingHours": 0,
+        "buildHours": 0
+      }
+    },
+    "earlierResults": {
+      "sprint": "Sprint 2",
+      "numbersFrom": "2026-02-02",
+      "numbersTo": "2026-03-01",
+      "features": [
+        {
+          "key": "PIN-1",
+          "title": "Finished long ago",
+          "url": "/p/PIN/items/PIN-1",
+          "goal": "Old goal",
+          "measure": "Old numbers.",
+          "finishedOn": "2026-01-20"
+        }
+      ]
+    }
+  },
+  "trimmedTo3400": {
+    "sprint": {
+      "name": "Sprint 4",
+      "goal": "Ship it",
+      "startDate": "2026-02-16",
+      "endDate": "2026-03-01",
+      "closed": true
+    },
+    "project": {
+      "key": "PIN",
+      "name": "Project PIN",
+      "repoUrl": "https://github.com/example/shop",
+      "baseBranch": "main",
+      "environment": ""
+    },
+    "features": [
+      {
+        "key": "PIN-3",
+        "title": "Checkout",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-3",
+        "goal": "One step",
+        "why": "Shoppers drop out.\n\n- **Measure (to confirm):** Completion rate.",
+        "measure": "Completion rate. (to confirm)",
+        "stories": [
+          {
+            "key": "PIN-4",
+            "type": "story",
+            "title": "Pay",
+            "state": "New",
+            "points": 3.00,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          },
+          {
+            "key": "PIN-5",
+            "type": "story",
+            "title": "Refund",
+            "state": "New",
+            "points": 2.00,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          },
+          {
+            "key": "PIN-6",
+            "type": "bug",
+            "title": "Totals are off",
+            "state": "New",
+            "points": null,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          }
+        ],
+        "plan": {
+          "waves": 2,
+          "stories": 2,
+          "tasks": 2,
+          "reviewRounds": 1,
+          "pullRequests": [
+            "https://github.com/example/shop/pull/12"
+          ],
+          "timing": {
+            "execution": {
+              "start": "2026-02-17T09:00:00\u002B00:00",
+              "end": null,
+              "calendarDays": 30,
+              "split": {
+                "building": {
+                  "hours": 14,
+                  "label": "14 h"
+                },
+                "waitingForMerge": {
+                  "hours": 0,
+                  "label": "0 min"
+                },
+                "betweenTasks": {
+                  "hours": 32,
+                  "label": "1.3 days"
+                },
+                "leftOpen": {
+                  "hours": 674,
+                  "label": "28.1 days"
+                }
+              }
+            },
+            "waves": [],
+            "timelinePath": "/p/PIN/items/PIN-3/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [
+            {
+              "theme": null,
+              "text": "Small slices merged quickly."
+            }
+          ],
+          "wentBadly": [
+            {
+              "theme": null,
+              "text": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+            }
+          ],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [
+          "layout.png"
+        ],
+        "pullRequests": [
+          "https://github.com/example/shop/pull/12"
+        ],
+        "storiesOmitted": 0,
+        "delays": [
+          {
+            "kind": "betweenTasks",
+            "hours": 32,
+            "label": "1.3 days",
+            "shareOfBuild": 0.7,
+            "evidence": [
+              "Build the step, Test the step waited 1.3 days"
+            ],
+            "cause": "Nobody picked it up.",
+            "proposedChange": "Say who is next.",
+            "actionKey": "PIN-12"
+          }
+        ]
+      },
+      {
+        "key": "PIN-9",
+        "title": "Coupons",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-9",
+        "goal": "",
+        "why": null,
+        "measure": null,
+        "stories": [
+          {
+            "key": "PIN-10",
+            "type": "story",
+            "title": "Coupon box",
+            "state": "New",
+            "points": null,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          }
+        ],
+        "plan": {
+          "waves": 1,
+          "stories": 1,
+          "tasks": 0,
+          "reviewRounds": 0,
+          "pullRequests": [],
+          "timing": {
+            "execution": {
+              "start": null,
+              "end": null,
+              "calendarDays": null,
+              "split": null
+            },
+            "waves": [],
+            "timelinePath": "/p/PIN/items/PIN-9/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [],
+          "wentBadly": [],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [],
+        "pullRequests": [],
+        "storiesOmitted": 0,
+        "delays": []
+      }
+    ],
+    "otherWork": [],
+    "sprintRetro": {
+      "wentWell": [],
+      "wentBadly": [],
+      "improve": [],
+      "notInPlan": []
+    },
+    "actionItems": [
+      {
+        "key": "PIN-12",
+        "title": "Ask for the merge",
+        "state": "New"
+      }
+    ],
+    "truncated": true,
+    "delaySummary": {
+      "total": 1,
+      "explained": 1,
+      "waitingHours": 32,
+      "buildHours": 46,
+      "previous": {
+        "sprint": "Sprint 3",
+        "total": 1,
+        "explained": 1,
+        "waitingHours": 0,
+        "buildHours": 0
+      }
+    },
+    "earlierResults": {
+      "sprint": "Sprint 2",
+      "numbersFrom": "2026-02-02",
+      "numbersTo": "2026-03-01",
+      "features": [
+        {
+          "key": "PIN-1",
+          "title": "Finished long ago",
+          "url": "/p/PIN/items/PIN-1",
+          "goal": "Old goal",
+          "measure": "Old numbers.",
+          "finishedOn": "2026-01-20"
+        }
+      ]
+    }
+  },
+  "trimmedTo4500": {
+    "sprint": {
+      "name": "Sprint 4",
+      "goal": "Ship it",
+      "startDate": "2026-02-16",
+      "endDate": "2026-03-01",
+      "closed": true
+    },
+    "project": {
+      "key": "PIN",
+      "name": "Project PIN",
+      "repoUrl": "https://github.com/example/shop",
+      "baseBranch": "main",
+      "environment": ""
+    },
+    "features": [
+      {
+        "key": "PIN-3",
+        "title": "Checkout",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-3",
+        "goal": "One step",
+        "why": "Shoppers drop out.\n\n- **Measure (to confirm):** Completion rate.",
+        "measure": "Completion rate. (to confirm)",
+        "stories": [
+          {
+            "key": "PIN-4",
+            "type": "story",
+            "title": "Pay",
+            "state": "New",
+            "points": 3.00,
+            "summary": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+            "criteria": [
+              "Pay on the page",
+              "See a receipt"
+            ],
+            "tasks": [
+              {
+                "title": "Build the step",
+                "state": "Resolved"
+              }
+            ]
+          },
+          {
+            "key": "PIN-5",
+            "type": "story",
+            "title": "Refund",
+            "state": "New",
+            "points": 2.00,
+            "summary": null,
+            "criteria": [],
+            "tasks": [
+              {
+                "title": "Test the step",
+                "state": "Resolved"
+              }
+            ]
+          },
+          {
+            "key": "PIN-6",
+            "type": "bug",
+            "title": "Totals are off",
+            "state": "New",
+            "points": null,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          }
+        ],
+        "plan": {
+          "waves": 2,
+          "stories": 2,
+          "tasks": 2,
+          "reviewRounds": 1,
+          "pullRequests": [
+            "https://github.com/example/shop/pull/12"
+          ],
+          "timing": {
+            "execution": {
+              "start": "2026-02-17T09:00:00\u002B00:00",
+              "end": null,
+              "calendarDays": 30,
+              "split": {
+                "building": {
+                  "hours": 14,
+                  "label": "14 h"
+                },
+                "waitingForMerge": {
+                  "hours": 0,
+                  "label": "0 min"
+                },
+                "betweenTasks": {
+                  "hours": 32,
+                  "label": "1.3 days"
+                },
+                "leftOpen": {
+                  "hours": 674,
+                  "label": "28.1 days"
+                }
+              }
+            },
+            "waves": [
+              {
+                "label": "1",
+                "storyKeys": [
+                  "PIN-4"
+                ],
+                "start": "2026-02-17T09:00:00\u002B00:00",
+                "end": "2026-02-17T13:00:00\u002B00:00",
+                "hours": 4,
+                "durationLabel": "4 h"
+              },
+              {
+                "label": "2",
+                "storyKeys": [
+                  "PIN-5"
+                ],
+                "start": "2026-02-18T21:00:00\u002B00:00",
+                "end": "2026-02-19T07:00:00\u002B00:00",
+                "hours": 10,
+                "durationLabel": "10 h"
+              }
+            ],
+            "timelinePath": "/p/PIN/items/PIN-3/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [
+            {
+              "theme": null,
+              "text": "Small slices merged quickly."
+            }
+          ],
+          "wentBadly": [
+            {
+              "theme": null,
+              "text": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+            }
+          ],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [
+          "layout.png"
+        ],
+        "pullRequests": [
+          "https://github.com/example/shop/pull/12"
+        ],
+        "storiesOmitted": 0,
+        "delays": [
+          {
+            "kind": "betweenTasks",
+            "hours": 32,
+            "label": "1.3 days",
+            "shareOfBuild": 0.7,
+            "evidence": [
+              "Build the step, Test the step waited 1.3 days"
+            ],
+            "cause": "Nobody picked it up.",
+            "proposedChange": "Say who is next.",
+            "actionKey": "PIN-12"
+          }
+        ]
+      },
+      {
+        "key": "PIN-9",
+        "title": "Coupons",
+        "state": "New",
+        "url": "/p/PIN/items/PIN-9",
+        "goal": "",
+        "why": null,
+        "measure": null,
+        "stories": [
+          {
+            "key": "PIN-10",
+            "type": "story",
+            "title": "Coupon box",
+            "state": "New",
+            "points": null,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          }
+        ],
+        "plan": {
+          "waves": 1,
+          "stories": 1,
+          "tasks": 0,
+          "reviewRounds": 0,
+          "pullRequests": [],
+          "timing": {
+            "execution": {
+              "start": null,
+              "end": null,
+              "calendarDays": null,
+              "split": null
+            },
+            "waves": [
+              {
+                "label": null,
+                "storyKeys": [
+                  "PIN-10"
+                ],
+                "start": null,
+                "end": null,
+                "hours": null,
+                "durationLabel": null
+              }
+            ],
+            "timelinePath": "/p/PIN/items/PIN-9/timeline"
+          }
+        },
+        "retro": {
+          "wentWell": [],
+          "wentBadly": [],
+          "improve": [],
+          "notInPlan": []
+        },
+        "attachmentNames": [],
+        "pullRequests": [],
+        "storiesOmitted": 0,
+        "delays": []
+      }
+    ],
+    "otherWork": [],
+    "sprintRetro": {
+      "wentWell": [],
+      "wentBadly": [],
+      "improve": [],
+      "notInPlan": []
+    },
+    "actionItems": [
+      {
+        "key": "PIN-12",
+        "title": "Ask for the merge",
+        "state": "New"
+      }
+    ],
+    "truncated": true,
+    "delaySummary": {
+      "total": 1,
+      "explained": 1,
+      "waitingHours": 32,
+      "buildHours": 46,
+      "previous": {
+        "sprint": "Sprint 3",
+        "total": 1,
+        "explained": 1,
+        "waitingHours": 0,
+        "buildHours": 0
+      }
+    },
+    "earlierResults": {
+      "sprint": "Sprint 2",
+      "numbersFrom": "2026-02-02",
+      "numbersTo": "2026-03-01",
+      "features": [
+        {
+          "key": "PIN-1",
+          "title": "Finished long ago",
+          "url": "/p/PIN/items/PIN-1",
+          "goal": "Old goal",
+          "measure": "Old numbers.",
+          "finishedOn": "2026-01-20"
+        }
+      ]
+    }
+  }
+}
