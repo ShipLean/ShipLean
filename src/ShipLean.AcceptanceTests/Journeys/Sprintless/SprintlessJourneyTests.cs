@@ -22,37 +22,54 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
 {
     private const string Project = "SHIP";
 
-    // Text a person wrote that has the word in it: an item, a meeting, its summary and a retro point.
+    // Text a person wrote that has the word in it: an item, a meeting's summary and a retro point.
     private static readonly string[] WrittenByPeople =
     [
         "Export sprint report to CSV",
-        "Sprint planning",
         "Checkout v2 goes into the sprint once Contoso sends the sandbox keys; mobile sign-in waits for the next sprint.",
         "Agree the sign-in decision before the sprint starts, so Mobile sign-in is not blocked mid-sprint.",
     ];
 
-    // The screens checked for sprint wording. Marker is something of the screen's own that the words read from it must
-    // hold. SaysSprintWhenOn marks the screens whose content names sprints while they are on. Records are the lines
-    // that keep a past sprint's name on purpose.
+    // What a work item's page draws last when it has no comments and no files: each comes from a read of its own.
+    private static readonly string[] EmptyItem =
+        [WorkItemTestIds.Key, WorkItemTestIds.CommentsEmpty, WorkItemTestIds.AttachmentsEmpty];
+
+    // The screens checked for sprint wording. Ready lists ids that show only once the screen's reads are in, one for
+    // each read that brings words. Marker is something of the screen's own that the words read from it must hold.
+    // SaysSprintWhenOn marks the screens whose content names sprints while they are on. Records are the lines that keep
+    // a past sprint's name on purpose.
     private static readonly Screen[] Screens =
     [
-        new(Links.Backlog(Project, "stories"), BacklogTestIds.Row, "Pay with saved card", true),
-        new(Links.Backlog(Project, "features"), BacklogTestIds.Row, "Checkout v2", true),
-        new(Links.Backlog(Project, "epics"), BacklogTestIds.Row, "Checkout conversion", true),
-        new(Links.WorkItem(Project, "SHIP-141"), WorkItemTestIds.Key, "SHIP-141", true),
-        new(Links.WorkItem(Project, "SHIP-172"), WorkItemTestIds.Key, "SHIP-172", true),
-        new(Links.WorkItem(Project, "SHIP-101"), WorkItemTestIds.Key, "SHIP-101", false),
-        new(Links.WorkItem(Project, "SHIP-89"), WorkItemTestIds.Key, "SHIP-89", true),
-        new(Links.Board(Project, "stories"), BoardTestIds.Card, "Pay with saved card", true) { Opens = BoardTestIds.FilterToggle },
-        new(Links.Board(Project, "features"), BoardTestIds.Card, "Checkout v2", false),
-        new(Links.Board(Project, "epics"), BoardTestIds.Card, "Checkout conversion", false),
-        new(Links.TaskBoards(Project), TaskBoardsTestIds.Row, "Checkout v2", false),
-        new(Links.FeatureBoard(Project, "SHIP-101"), TaskboardTestIds.Card, "SHIP-172", true),
-        new($"{Links.TaskBoards(Project)}/none", TaskboardTestIds.Card, "SHIP-182", false),
-        new(Links.Retros(Project), RetrosTestIds.RetrosSearchPanel, "Mobile sign-in", true, "Sprint", "Sprint 24"),
-        new(Links.RetroFeatures(Project), RetrosTestIds.RetroFeaturesPanel, "Features with retros", false),
-        new(Links.RetroItem(Project, "SHIP-101"), RetrosTestIds.RetroItemChildRow, "SHIP-101", true),
-        new(Links.RetroInsights(Project), RetrosTestIds.RetroInsightsRange, "Recurring themes", true),
+        new(Links.Backlog(Project, "stories"), [BacklogTestIds.Row], "Pay with saved card", true),
+        new(Links.Backlog(Project, "features"), [BacklogTestIds.Row], "Checkout v2", true),
+        new(Links.Backlog(Project, "epics"), [BacklogTestIds.Row], "Checkout conversion", true),
+        new(Links.WorkItem(Project, "SHIP-141"), EmptyItem, "SHIP-141", true),
+        new(Links.WorkItem(Project, "SHIP-172"), [.. EmptyItem, TaskChangesTestIds.SectionEmpty], "SHIP-172", true),
+        new(
+            Links.WorkItem(Project, "SHIP-101"),
+            [
+                WorkItemTestIds.Key, FeatureTestIds.LinkCard, FeatureTestIds.LinkMeeting, FeatureTestIds.RailItem,
+                FeatureTestIds.LogEmpty, TimelineTestIds.KeyDates,
+            ],
+            "SHIP-101",
+            false)
+        {
+            // The Demo section is there only without sprints.
+            ReadyWhenOff = [FeatureDemoTestIds.FeatureDemoSectionNote],
+            // The meeting linked to this Feature. The same words anywhere else would be the app's own.
+            AlsoWritten = ["Sprint planning"],
+        },
+        new(Links.WorkItem(Project, "SHIP-89"), EmptyItem, "SHIP-89", true),
+        new(Links.Board(Project, "stories"), [BoardTestIds.Card], "Pay with saved card", true) { Opens = BoardTestIds.FilterToggle },
+        new(Links.Board(Project, "features"), [BoardTestIds.Card], "Checkout v2", false),
+        new(Links.Board(Project, "epics"), [BoardTestIds.Card], "Checkout conversion", false),
+        new(Links.TaskBoards(Project), [TaskBoardsTestIds.Row], "Checkout v2", false),
+        new(Links.FeatureBoard(Project, "SHIP-101"), [TaskboardTestIds.Card], "SHIP-172", true),
+        new($"{Links.TaskBoards(Project)}/none", [TaskboardTestIds.Card], "SHIP-182", false),
+        new(Links.Retros(Project), [RetrosTestIds.RetrosSearchPanel], "Mobile sign-in", true, "Sprint", "Sprint 24"),
+        new(Links.RetroFeatures(Project), [RetrosTestIds.RetroFeaturesPanel], "Features with retros", false),
+        new(Links.RetroItem(Project, "SHIP-101"), [RetrosTestIds.RetroItemChildRow], "SHIP-101", true),
+        new(Links.RetroInsights(Project), [RetrosTestIds.RetroRecurringTable], "Recurring themes", true),
     ];
 
     private TestUser _user = TestUser.Joel;
@@ -68,7 +85,7 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
 
         foreach (var screen in Screens)
         {
-            var words = await ReadAsync(screen);
+            var words = await ReadAsync(screen, sprintsOn: true);
             words.Content.ShouldContain(line => line.Contains(screen.Marker), screen.Path);
             if (screen.SaysSprintWhenOn && SprintWording(words.Content, screen).Count == 0)
             {
@@ -178,7 +195,7 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
 
         foreach (var screen in Screens)
         {
-            var words = await ReadAsync(screen);
+            var words = await ReadAsync(screen, sprintsOn: false);
             words.Content.ShouldContain(line => line.Contains(screen.Marker), screen.Path);
             worded.AddRange(SprintWording(words.Window, screen).Select(line => $"{screen.Path}: {line}"));
         }
@@ -236,10 +253,15 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
         await SignInAsync();
     }
 
-    private async Task<Words> ReadAsync(Screen screen)
+    private async Task<Words> ReadAsync(Screen screen, bool sprintsOn)
     {
         await Page.GotoAsync(screen.Path);
-        await Expect(Page.GetByTestId(screen.Ready).First).ToBeVisibleAsync();
+        // The side menu draws the project's own entries once the project list is in.
+        await Expect(Page.GetByTestId(ShellTestIds.ProjectButton)).ToContainTextAsync("Storefront");
+        foreach (var testId in sprintsOn ? screen.Ready : screen.Ready.Concat(screen.ReadyWhenOff))
+        {
+            await Expect(Page.GetByTestId(testId).First).ToBeVisibleAsync();
+        }
         await Expect(Page.GetByTestId(AppTestIds.ShellMain)).Not.ToContainTextAsync("Loading");
         if (screen.Opens is { } opens)
         {
@@ -254,31 +276,35 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
     private static List<string> SprintWording(IEnumerable<string> lines, Screen screen) =>
         lines
             .Where(line => !screen.Records.Contains(line))
-            .Select(line => WrittenByPeople.Aggregate(line, (rest, written) => rest.Replace(written, "")))
+            .Select(line => WrittenByPeople.Concat(screen.AlsoWritten).Aggregate(line, (rest, written) => rest.Replace(written, "")))
             .Where(line => Regex.IsMatch(line, "sprint", RegexOptions.IgnoreCase))
             .Distinct()
             .ToList();
 
-    // Every sprint as it is saved, and which sprint each work item is in.
+    // Every sprint of the project as it is saved, and which sprint each of its work items is in.
     private async Task<SprintData> ReadSprintDataAsync()
     {
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         var sprints = new List<string>();
         await using (var command = new NpgsqlCommand(
-            "SELECT concat_ws('|', id, name, start_date, end_date, goal, rollover_status, archived_at) FROM sprint ORDER BY id",
+            "SELECT concat_ws('|', id, name, start_date, end_date, goal, rollover_status, archived_at) FROM sprint "
+            + "WHERE project_id = @projectId ORDER BY id",
             connection))
-        await using (var reader = await command.ExecuteReaderAsync())
         {
+            command.Parameters.AddWithValue("projectId", SeedIds.Projects.Ship);
+            await using var reader = await command.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
                 sprints.Add(reader.GetString(0));
             }
         }
         var assignments = new SortedDictionary<string, Guid>(StringComparer.Ordinal);
-        await using (var command = new NpgsqlCommand("SELECT key, sprint_id FROM work_item WHERE sprint_id IS NOT NULL", connection))
-        await using (var reader = await command.ExecuteReaderAsync())
+        await using (var command = new NpgsqlCommand(
+            "SELECT key, sprint_id FROM work_item WHERE project_id = @projectId AND sprint_id IS NOT NULL", connection))
         {
+            command.Parameters.AddWithValue("projectId", SeedIds.Projects.Ship);
+            await using var reader = await command.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
                 assignments.Add(reader.GetString(0), reader.GetGuid(1));
@@ -287,8 +313,14 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
         return new SprintData(sprints, assignments);
     }
 
-    private sealed record Screen(string Path, string Ready, string Marker, bool SaysSprintWhenOn, params string[] Records)
+    private sealed record Screen(string Path, IReadOnlyList<string> Ready, string Marker, bool SaysSprintWhenOn, params string[] Records)
     {
+        // Ids waited for only while sprints are off.
+        public IReadOnlyList<string> ReadyWhenOff { get; init; } = [];
+
+        // Text a person wrote with the word in it that only this screen shows.
+        public IReadOnlyList<string> AlsoWritten { get; init; } = [];
+
         // The test id of a filter button to press first, so its controls are read too.
         public string? Opens { get; init; }
     }
