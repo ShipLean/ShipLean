@@ -8,6 +8,8 @@ import {
   SPRINT_EPIC_ROWS,
   SPRINT_FEATURE_ROWS,
 } from '../ct/levelFixtures';
+import { componentTestIds } from '../../../components/testIds';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 import { LevelHarness } from '../ct/LevelHarness';
 import { LevelSlotHarness } from '../ct/LevelSlotHarness';
 import { PROJECT } from '../ct/fixtures';
@@ -143,6 +145,63 @@ test('Levels_WhenEpicsLoaded_ShouldShowSprintBandsOverStoriesUnderFeatures', asy
   await expect(epic.getByTestId(ids.levelProgressText)).toHaveText('2 / 8 done');
   await expect(epic.getByTestId(ids.levelProgressCurrent)).toHaveAttribute('style', /width: 25%/);
   await expect(epic.getByTestId(ids.levelProgressOther)).toHaveAttribute('style', /width: 25%/);
+});
+
+// 8 story-level items: 2 done, 3 in progress, 3 not started. The sprint counts are there to show they are not drawn.
+const STARTED_ROWS = [
+  {
+    ...SPRINT_FEATURE_ROWS[0],
+    rollups: [
+      { ...SPRINT_FEATURE_ROWS[0].rollups[0], inProgress: 2 },
+      { ...SPRINT_FEATURE_ROWS[0].rollups[1], inProgress: 1 },
+    ],
+  },
+];
+
+test('LevelProgress_WhenSprintsOff_ShouldShowThreeSegments', async ({ mount, page }) => {
+  await stubLevel(page, levelView('features', STARTED_ROWS));
+  await stubSprintsOff(page);
+  await mount(<LevelHarness project={PROJECT} level="features" />, features);
+
+  const feature = row(page, 'SHIP-120');
+  const split = feature.getByTestId(componentTestIds.splitBar);
+  await expect(split).toHaveAttribute('data-done', '25');
+  await expect(split).toHaveAttribute('data-in-progress', '38');
+  await expect(split).toHaveAttribute(
+    'aria-label',
+    '2 done and 3 in progress of 8 stories and bugs',
+  );
+  await expect(feature.getByTestId(ids.levelProgressBar)).toHaveAttribute(
+    'title',
+    '2 done · 3 in progress · 3 not started',
+  );
+  await expect(feature.getByTestId(ids.levelProgressText)).toHaveText('2 / 8 done');
+  await expect(feature.getByTestId(ids.levelProgressCurrent)).toHaveCount(0);
+  await expect(feature.getByTestId(ids.levelProgressOther)).toHaveCount(0);
+  const track = await split.boundingBox();
+  expect(track!.width).toBeGreaterThan(40);
+  expect(track!.width).toBeLessThanOrEqual(140);
+});
+
+test('LevelProgress_WhenSprintsOn_ShouldBeUnchanged', async ({ mount, page }) => {
+  await stubLevel(page, levelView('features', STARTED_ROWS));
+  await mount(<LevelHarness project={PROJECT} level="features" />, features);
+
+  const feature = row(page, 'SHIP-120');
+  await expect(feature.getByTestId(ids.levelProgressBar)).toHaveAttribute(
+    'title',
+    '2 done · 2 in current sprint · 1 in another sprint · 3 not in a sprint',
+  );
+  await expect(feature.getByTestId(ids.levelProgressDone)).toHaveAttribute('style', /width: 25%/);
+  await expect(feature.getByTestId(ids.levelProgressCurrent)).toHaveAttribute(
+    'style',
+    /width: 25%/,
+  );
+  await expect(feature.getByTestId(ids.levelProgressOther)).toHaveAttribute(
+    'style',
+    /width: 12.5%/,
+  );
+  await expect(feature.getByTestId(componentTestIds.splitBar)).toHaveCount(0);
 });
 
 test('Levels_WhenColumnsSaved_ShouldHideThemPerLevelAndKeepKeyAndTitle', async ({

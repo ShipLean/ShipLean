@@ -70,6 +70,7 @@ public static class LevelBacklogTree
     {
         var under = layout.SkipWhile(x => x.Row is not null).Skip(1).Where(x => x.Matches).Select(x => x.Row!).ToList();
         var open = under.Count(f => f.State.Category != StateCategory.Completed);
-        return BacklogRows.NoParent([new RollupCountDto(WorkItemTypeId.Feature, open, under.Count - open, 0, 0)], null);
+        var started = under.Count(f => f.State.Category is StateCategory.InProgress or StateCategory.Resolved);
+        return BacklogRows.NoParent([new RollupCountDto(WorkItemTypeId.Feature, open, under.Count - open, 0, 0, started)], null);
     }
 }

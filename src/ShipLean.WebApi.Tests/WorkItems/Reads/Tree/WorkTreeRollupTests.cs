@@ -25,12 +25,12 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
 
         rollups.ShouldBe(
         [
-            new WorkTreeRollupDto(outer, WorkItemTypeId.Feature, 1, 0, null, null, 1, 0, 0),
-            new WorkTreeRollupDto(outer, WorkItemTypeId.Story, 2, 1, 7m, 15m, 0, 0, 0),
-            new WorkTreeRollupDto(outer, WorkItemTypeId.Bug, 1, 0, null, null, 1, 0, 0),
+            new WorkTreeRollupDto(outer, WorkItemTypeId.Feature, 1, 0, null, null, 1, 0, 0, 0),
+            new WorkTreeRollupDto(outer, WorkItemTypeId.Story, 2, 1, 7m, 15m, 0, 0, 0, 0),
+            new WorkTreeRollupDto(outer, WorkItemTypeId.Bug, 1, 0, null, null, 1, 0, 0, 0),
         ], ignoreOrder: true);
         (await Reads.RollupsAsync(project.ProjectId, [epic], null)).Single(r => r.Type == WorkItemTypeId.Story).ShouldBe(
-            new WorkTreeRollupDto(epic, WorkItemTypeId.Story, 2, 1, 7m, 15m, 0, 0, 0));
+            new WorkTreeRollupDto(epic, WorkItemTypeId.Story, 2, 1, 7m, 15m, 0, 0, 0, 0));
     }
 
     [Test]
@@ -44,7 +44,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
 
         var rollups = await Reads.RollupsAsync(project.ProjectId, [feature], Where(FieldIds.Tags, CriteriaOp.Contains, "keep"));
 
-        rollups.ShouldBe([new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 1, 1, 3m, 8m, 0, 0, 0)]);
+        rollups.ShouldBe([new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 1, 1, 3m, 8m, 0, 0, 0, 0)]);
     }
 
     [Test]
@@ -57,7 +57,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
 
         var rollups = await Reads.RollupsAsync(project.ProjectId, [feature], null);
 
-        rollups.ShouldBe([new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 1, 1, null, null, 2, 0, 0)]);
+        rollups.ShouldBe([new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 1, 1, null, null, 2, 0, 0, 0)]);
     }
 
     [Test]
@@ -70,7 +70,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
 
         var rollups = await Reads.RollupsAsync(project.ProjectId, [feature], null);
 
-        rollups.ShouldBe([new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 1, 1, null, 5m, 1, 0, 0)]);
+        rollups.ShouldBe([new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 1, 1, null, 5m, 1, 0, 0, 0)]);
     }
 
     [Test]
@@ -83,7 +83,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
 
         var rollups = await Reads.RollupsAsync(project.ProjectId, [epic], null);
 
-        rollups.ShouldBe([new WorkTreeRollupDto(epic, WorkItemTypeId.Story, 1, 0, 3m, 3m, 0, 0, 0)]);
+        rollups.ShouldBe([new WorkTreeRollupDto(epic, WorkItemTypeId.Story, 1, 0, 3m, 3m, 0, 0, 0, 0)]);
     }
 
     [Test]
@@ -96,7 +96,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
 
         var rollups = await Reads.RollupsAsync(project.ProjectId, [one], null);
 
-        rollups.ShouldBe([new WorkTreeRollupDto(one, WorkItemTypeId.Feature, 1, 0, null, null, 1, 0, 0)]);
+        rollups.ShouldBe([new WorkTreeRollupDto(one, WorkItemTypeId.Feature, 1, 0, null, null, 1, 0, 0, 0)]);
     }
 
     [Test]
@@ -106,7 +106,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
         var sprint = await AddSprintAsync(project, "Running", -3, 3);
         await AddAsync(project, "story", b => b.WithParent(feature).WithSprint(sprint));
 
-        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 2, 0, null, null, 2, 1, 0));
+        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 2, 0, null, null, 2, 1, 0, 0));
     }
 
     [Test]
@@ -118,7 +118,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
         await AddAsync(project, "story", b => b.WithParent(feature).WithSprint(undecided));
         await AddAsync(project, "story", b => b.WithParent(feature).WithSprint(pending));
 
-        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 3, 0, null, null, 3, 2, 0));
+        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 3, 0, null, null, 3, 2, 0, 0));
     }
 
     [Test]
@@ -128,7 +128,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
         var decided = await AddSprintAsync(project, "Ended, decided", -20, -7, rolloverStatus: "decided");
         await AddAsync(project, "story", b => b.WithParent(feature).WithSprint(decided));
 
-        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 2, 0, null, null, 2, 0, 1));
+        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 2, 0, null, null, 2, 0, 1, 0));
     }
 
     [Test]
@@ -138,7 +138,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
         var future = await AddSprintAsync(project, "Next", 4, 17);
         await AddAsync(project, "story", b => b.WithParent(feature).WithSprint(future));
 
-        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 2, 0, null, null, 2, 0, 1));
+        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 2, 0, null, null, 2, 0, 1, 0));
     }
 
     [Test]
@@ -150,7 +150,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
         await AddAsync(project, "story", b => b.WithParent(feature).WithSprint(archivedCurrent));
         await AddAsync(project, "story", b => b.WithParent(feature).WithSprint(archivedFuture));
 
-        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 3, 0, null, null, 3, 0, 0));
+        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 3, 0, null, null, 3, 0, 0, 0));
     }
 
     [Test]
@@ -162,7 +162,7 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
         await AddAsync(project, "story", b => b.WithParent(feature).WithSprint(sprint).WithState(Closed(project, "story")));
         await AddAsync(project, "story", b => b.WithParent(feature).WithSprint(future).WithState(Closed(project, "story")));
 
-        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 1, 2, null, null, 3, 0, 0));
+        (await StoryRollupAsync(project, feature)).ShouldBe(new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 1, 2, null, null, 3, 0, 0, 0));
     }
 
     // A Feature in a project of its own with one open story in no sprint, so every case also shows that no sprint is neither.
@@ -176,6 +176,27 @@ public class WorkTreeRollupTests : WorkTreeReadsTestBase
 
     private async Task<WorkTreeRollupDto> StoryRollupAsync(ArrangedProject project, Guid feature) =>
         (await Reads.RollupsAsync(project.ProjectId, [feature], null)).Single(r => r.Type == WorkItemTypeId.Story);
+
+    [Test]
+    public async Task Rollups_WhenAChildIsStarted_ShouldCountItInProgress()
+    {
+        var project = await ArrangeProjectAsync();
+        var feature = await AddAsync(project, "feature");
+        await AddAsync(project, "story", b => b.WithParent(feature));
+        await AddAsync(project, "story", b => b.WithParent(feature).WithState(Active(project, "story")));
+        await AddAsync(project, "story", b => b.WithParent(feature).WithState(Closed(project, "story")));
+        await AddAsync(project, "story", b => b.WithParent(feature).WithState(Removed(project, "story")));
+        var resolved = await AddStateAsync(project, "bug", "Resolved", "resolved");
+        await AddAsync(project, "bug", b => b.WithParent(feature).WithState(resolved));
+
+        var rollups = await Reads.RollupsAsync(project.ProjectId, [feature], null);
+
+        rollups.ShouldBe(
+        [
+            new WorkTreeRollupDto(feature, WorkItemTypeId.Story, 2, 1, null, null, 3, 0, 0, 1),
+            new WorkTreeRollupDto(feature, WorkItemTypeId.Bug, 1, 0, null, null, 1, 0, 0, 1),
+        ], ignoreOrder: true);
+    }
 
     [Test]
     public async Task Rollup_WhenProjectIsForeign_ShouldReturnNothing()

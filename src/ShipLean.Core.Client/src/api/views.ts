@@ -33,7 +33,7 @@ export interface RollupCountDto {
   closed: number;
   inCurrentSprint: number;
   inOtherSprint: number;
-  /** The open ones that are started. TODO: always 0 until the progress bars work counts it. */
+  /** The open ones that are started: state category inProgress or resolved. The rest of open is not started. */
   inProgress: number;
 }
 
