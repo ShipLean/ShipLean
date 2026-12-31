@@ -42,7 +42,7 @@ public sealed class FeatureSettingsPlans(IProjectIssueIntake intake, IDemoSettin
         if (input.Automatic is { } automatic && automatic != before.Automatic && !await sprints.IsEnabledAsync(projectId, cancellationToken))
         {
             throw ApiException.SprintsDisabled(
-                "Sprints are turned off for this project, so no sprint closes and demos.automatic can't be changed. Leave it out. To make demos on a schedule, use a ritual, or create_feature_demo with a Feature's key to make one now.");
+                "Sprints are turned off for this project, so no sprint closes and demos.automatic can't be changed. Leave it out. To make demos on a schedule, use a ritual. To make one now, call create_feature_demo with a Feature's key.");
         }
 
         var put = new ProjectDemoSettingsPut(input.Automatic ?? before.Automatic, input.Environment ?? before.Environment);

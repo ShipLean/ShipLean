@@ -54,7 +54,8 @@ public sealed class DemoSettings(
     {
         await CheckAsync(projectId, settings, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        // The sprints switch is read by the statement that writes, so a switch at the same moment can't come between them.
+        // The statement that writes reads the sprints switch itself. The check above read it separately: sprints turned on in between can
+        // store a flag nobody checked, and the automatic run then says why it can't start.
         await connection.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO project_demo_settings (project_id, automatic, environment, updated_by, updated_at)

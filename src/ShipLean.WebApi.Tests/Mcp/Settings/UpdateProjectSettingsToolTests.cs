@@ -16,7 +16,7 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
 {
     private const string Tool = "update_project_settings";
     private const string SprintsOffAutomatic =
-        "Sprints are turned off for this project, so no sprint closes and demos.automatic can't be changed. Leave it out. To make demos on a schedule, use a ritual, or create_feature_demo with a Feature's key to make one now.";
+        "Sprints are turned off for this project, so no sprint closes and demos.automatic can't be changed. Leave it out. To make demos on a schedule, use a ritual. To make one now, call create_feature_demo with a Feature's key.";
 
     private static string[] Fields(JsonElement result) => [.. result.GetProperty("changes").EnumerateArray().Select(c => c.GetProperty("field").GetString()!)];
 
