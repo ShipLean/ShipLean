@@ -1,9 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
-using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;

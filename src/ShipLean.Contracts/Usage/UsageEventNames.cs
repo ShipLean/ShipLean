@@ -276,6 +276,9 @@ public static class UsageEventNames
     public const string RitualRunStopped = "ritual.run_stopped";
     public const string RitualsSettingChanged = "rituals.setting_changed";
 
+    // The project's sprints switch was turned on or off (property enabled).
+    public const string SprintsSettingChanged = "sprints.setting_changed";
+
     // The UI source folders in a project's General settings were changed (property count: how many folders it now has).
     public const string UiSourceFoldersSettingChanged = "project.ui_source_folders_changed";
 
@@ -283,7 +286,6 @@ public static class UsageEventNames
     public const string StoryReviewChecked = "story.review_checked";
 
     // The unit a project estimates in was changed in its settings (property to: points or tokens).
-    public const string SprintsSettingChanged = "sprints.setting_changed";
     public const string EstimateUnitSettingChanged = "estimate_unit.setting_changed";
 
     // The tool create_ritual, preview and apply. An applied create also self-emits ritual.saved with surface mcp.
