@@ -3,6 +3,8 @@ import { AppRoutes } from '../../../AppRoutes';
 import { projectDto } from '../../../pages/pagesFixtures';
 import { routePath, type RouteId } from '../../../routes';
 import { pagesTestIds } from '../../pages/testIds';
+import { RouteHistoryHarness } from '../../../pages/ct/RouteHistoryHarness';
+import { routeHistoryIds } from '../../../pages/ct/routeHistoryIds';
 import { quickSearchTestIds } from '../../quickSearch/testIds';
 import { realtimeTestIds } from '../../realtime/testIds';
 import { stubHub } from '../../retros/ct/retroFixtures';
@@ -152,6 +154,27 @@ for (const id of SPRINT_SCREENS) {
     await expect(page.getByTestId(ids.crumb)).toHaveText(['SHIP', 'Task boards']);
   });
 }
+
+// A link to a sprint screen can carry an item open over it; and Back must not land on the screen that redirected.
+test('SprintRoute_WhenSprintsOff_ShouldReplaceTheAddressAndKeepTheOpenItem', async ({
+  mount,
+  page,
+}) => {
+  await stubSprintless(page);
+  // Never answered: the item modal stays loading over the page instead of closing on an item it cannot read.
+  await page.route('**/work-items/by-key/SHIP-5*', () => {});
+  await mount(
+    <RouteHistoryHarness to="/p/SHIP/sprints/sprint-24/taskboard?item=SHIP-5" />,
+    at(backlog),
+  );
+  await expect(page.getByTestId(ids.navTaskBoards)).toBeVisible();
+  await page.getByTestId(routeHistoryIds.go).click();
+
+  const location = page.getByTestId(routeHistoryIds.location);
+  await expect(location).toHaveText('/p/SHIP/task-boards?item=SHIP-5');
+  await page.getByTestId(routeHistoryIds.back).dispatchEvent('click');
+  await expect(location).toHaveText(backlog);
+});
 
 test('SprintRoute_WhenProjectsStillLoading_ShouldShowNoSprintScreen', async ({ mount, page }) => {
   await stubSprintless(page);
