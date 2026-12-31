@@ -73,7 +73,8 @@ export function SprintStop({
       {closing === undefined ? null : (
         <CloseSprint
           project={project}
-          sprint={closing}
+          // Listed because nobody has closed it.
+          sprint={{ ...closing, rolloverStatus: null }}
           open
           onClose={() => {
             setClosing(undefined);

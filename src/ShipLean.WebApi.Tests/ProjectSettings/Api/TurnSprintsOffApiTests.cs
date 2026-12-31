@@ -138,6 +138,35 @@ public class TurnSprintsOffApiTests : ApiFixture
         (await LoadAsync(project)).General.SprintsEnabled.ShouldBeFalse();
     }
 
+    [Test]
+    public async Task SaveGeneral_WhenSprintsTurnedOffAndOnAgain_ShouldKeepSprintsAndForecast()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var project = await ArrangeAsync(connection);
+        var future = await SprintAsync(connection, project, "Sprint 3", 1, 10);
+        var arranged = await LoadAsync(project);
+        using var configured = await PutAsync(project, arranged with { Sprints = new ProjectForecastSettings(5, 21.5m, SprintNaming.YearQuarterNumber) }, true);
+        configured.StatusCode.ShouldBe(HttpStatusCode.OK, await configured.Content.ReadAsStringAsync());
+        using var capacity = await Api.PutJsonAsync(
+            $"api/sprints/{future}/capacity", new SprintCapacityPut([new MemberCapacityPut(SeedIds.Users.Joel, 3.5m, "Away Friday")], 30));
+        capacity.StatusCode.ShouldBe(HttpStatusCode.OK, await capacity.Content.ReadAsStringAsync());
+        var before = await ForecastAsync(project, future);
+
+        using var off = await PutAsync(project, await LoadAsync(project), false);
+        off.StatusCode.ShouldBe(HttpStatusCode.OK, await off.Content.ReadAsStringAsync());
+        (await LoadAsync(project)).General.SprintsEnabled.ShouldBeFalse();
+        using var on = await PutAsync(project, await LoadAsync(project), true);
+        on.StatusCode.ShouldBe(HttpStatusCode.OK, await on.Content.ReadAsStringAsync());
+
+        (await ForecastAsync(project, future)).ShouldBe(before);
+    }
+
+    // The saved settings, the next sprint's name and dates (naming and length), and a sprint's dates and capacity.
+    private async Task<(ProjectForecastSettings Settings, SprintCreate Next, string Capacity)> ForecastAsync(ArrangedProject project, Guid sprintId)
+        => ((await LoadAsync(project)).Sprints,
+            await Api.GetAsync<SprintCreate>($"api/projects/{project.Id}/sprints/next"),
+            (await Api.GetAsync<JsonElement>($"api/sprints/{sprintId}/capacity")).GetRawText());
+
     private static Task<ArrangedProject> ArrangeAsync(NpgsqlConnection connection)
         => ArrangedProject.CreateAsync(connection, (SeedIds.Users.Joel, ProjectRole.Admin));
 

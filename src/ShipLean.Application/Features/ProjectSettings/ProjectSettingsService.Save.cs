@@ -286,7 +286,7 @@ public sealed partial class ProjectSettingsService
     // about. Not the current sprint rule: closing sets the end date to today, so that rule still matches a sprint closed today.
     private const string SprintsToCloseSql =
         """
-        SELECT s.id, s.name, s.end_date >= @today AS running, s.rollover_status AS rolloverStatus
+        SELECT s.id, s.name, s.end_date >= @today AS running
         FROM sprint s
         WHERE s.project_id = @projectId AND s.archived_at IS NULL AND s.start_date <= @today AND s.rollover_status IS DISTINCT FROM 'decided'
           AND (s.end_date >= @today OR EXISTS (
@@ -295,15 +295,14 @@ public sealed partial class ProjectSettingsService
         ORDER BY s.start_date, s.name
         """;
 
-    private sealed record SprintToCloseRow(Guid Id, string Name, bool Running, string? RolloverStatus);
+    private sealed record SprintToCloseRow(Guid Id, string Name, bool Running);
 
     // Oldest first, the order to close them in.
     public async Task<IReadOnlyList<SprintToCloseDto>> SprintsToCloseAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         return [.. (await SprintRowsToCloseAsync(connection, null, projectId, cancellationToken)).Select(r => new SprintToCloseDto(
-            r.Id, r.Name, r.Running ? SprintStatus.Current : SprintStatus.Past,
-            r.RolloverStatus is null ? null : Enum.Parse<RolloverStatus>(r.RolloverStatus, ignoreCase: true)))];
+            r.Id, r.Name, r.Running ? SprintStatus.Current : SprintStatus.Past))];
     }
 
     private Task<IEnumerable<SprintToCloseRow>> SprintRowsToCloseAsync(DbConnection connection, DbTransaction? transaction, Guid projectId, CancellationToken cancellationToken)

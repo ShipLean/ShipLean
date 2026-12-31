@@ -3,7 +3,7 @@
 import type { EstimateUnit } from './estimates';
 import { api } from './client';
 import type { SprintStatus, StateCategory, UserRef, WorkItemTypeId } from './refs';
-import type { RolloverStatus, SprintCreate } from './sprints';
+import type { SprintCreate } from './sprints';
 import type { UserStatus } from './users';
 
 export const PROJECT_ROLES = ['member', 'admin'] as const;
@@ -125,7 +125,6 @@ export interface SprintToCloseDto {
   id: string;
   name: string;
   status: SprintStatus;
-  rolloverStatus: RolloverStatus | null;
 }
 
 export interface ProjectSettingsDto {
