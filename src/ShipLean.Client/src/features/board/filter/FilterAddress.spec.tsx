@@ -320,11 +320,12 @@ test('Board_WhenTheAddressDropsAKeywordTheBoxSent_ShouldNotBringItBack', async (
   await page.getByTestId(ids.filterKeyword).pressSequentially('abc');
   await page.clock.fastForward(1000);
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=abc`);
+  await expect.poll(() => server.reads.at(-1)).toBe('?q=abc');
   await page.getByTestId('go-bare').click();
   await page.clock.fastForward(2000);
   await expect(page.getByTestId(ids.filterKeyword)).toHaveValue('');
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(PATH);
-  expect(server.reads.at(-1)).toBe('');
+  await expect.poll(() => server.reads.at(-1)).toBe('');
 });
 
 for (const [level, board, words] of [
