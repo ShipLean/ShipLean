@@ -7,6 +7,8 @@ export const featureDemoTestIds = {
   featureDemoSectionCreate: 'feature-demo-section-create',
   featureDemoSectionReason: 'feature-demo-section-reason',
   featureDemoSectionFailed: 'feature-demo-section-failed',
+  featureDemoSectionRetry: 'feature-demo-section-retry',
+  featureDemoSectionLoading: 'feature-demo-section-loading',
   // The Demo page
   featureDemoPanel: 'feature-demo-panel',
   featureDemoTitle: 'feature-demo-title',

@@ -18,17 +18,14 @@ export function FeatureDemoBand({
   const create = useCreateFeatureDemo(projectId, itemKey);
   const { band, actions, status } = demo;
   const { canPress, reason } = createButton(demo);
-  // The reason gets a line of its own only when the headline and detail haven't already said it.
-  const unsaid = reason !== band.headline && reason !== band.detail ? reason : null;
   return (
     <DemoStatusBand
       status={status}
       look={FEATURE_DEMO_LOOKS[status]}
       headline={band.headline}
       detail={null}
-      detailIsReason={false}
       labels={band.detail === null ? [] : [band.detail]}
-      reason={unsaid}
+      reason={reason}
       run={demo.run}
       said={null}
       working={status === 'working'}

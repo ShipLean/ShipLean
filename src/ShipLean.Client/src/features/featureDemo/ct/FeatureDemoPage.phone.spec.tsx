@@ -42,3 +42,15 @@ for (const scheme of ['light', 'dark'] as const) {
     );
   });
 }
+
+test('FeatureDemoPage_WhenOnAPhoneAndUnfinished_ShouldLeaveOutTheFactsLine', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  await page.route(DEMO_READS, (route) => route.fulfill({ json: featureDemos.notFinished }));
+  await mount(<FeatureDemoPageHarness />, hooks);
+  await expect(page.getByTestId(ids.featureDemoTitle)).toBeVisible();
+
+  await expect(page.getByTestId(ids.featureDemoFacts)).toHaveCount(0);
+});

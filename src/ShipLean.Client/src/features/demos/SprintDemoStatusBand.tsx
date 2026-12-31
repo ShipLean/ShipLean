@@ -2,7 +2,6 @@ import type { SprintDemoDto, SprintDemoStatus } from '@shiplean/core/api/demos';
 import { showToast } from '../../components/toastStore';
 import { useTouchShell } from '../../touch/useTouchShell';
 import { useCreateSprintDemo } from './demosApi';
-import type { DemoProps } from './DemoProps';
 import { DemoStatusBand } from './DemoStatusBand';
 import type { DemoBandLook } from './DemoStatusBandProps';
 
@@ -73,7 +72,7 @@ function createLabel(status: SprintDemoStatus): string {
 }
 
 /** The sprint Demo tab's status band: the sprint's wording, and its Create demo. */
-export function SprintDemoStatusBand({ demo, tokens }: DemoProps & { tokens: boolean }) {
+export function SprintDemoStatusBand({ demo, tokens }: { demo: SprintDemoDto; tokens: boolean }) {
   const { touch } = useTouchShell();
   const create = useCreateSprintDemo(demo.sprintId);
   const look = LOOKS[demo.status];
@@ -94,8 +93,8 @@ export function SprintDemoStatusBand({ demo, tokens }: DemoProps & { tokens: boo
       look={look}
       headline={said !== null ? said.message : headline(demo)}
       detail={note}
-      detailIsReason={blocked}
       labels={labels}
+      reason={blocked ? actions.createBlockedMessage : null}
       run={run}
       said={said}
       working={demo.status === 'working'}

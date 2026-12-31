@@ -78,7 +78,7 @@ export function SprintDemoPanel({ project, sprint }: { project: ProjectDto; spri
               />
             </div>
           )}
-          <SprintDemoStatusBand demo={demo} player={player} tokens={!points} />
+          <SprintDemoStatusBand demo={demo} tokens={!points} />
           {demo.video !== null && (
             <>
               <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-4 touch:grid-cols-[minmax(0,1fr)]">
@@ -88,11 +88,9 @@ export function SprintDemoPanel({ project, sprint }: { project: ProjectDto; spri
                     youTube={demo.youTube}
                     title={demo.sprintName}
                     player={player}
-                    notice={
-                      touch ? <SprintDemoYouTubeNotice demo={demo} player={player} /> : undefined
-                    }
+                    notice={touch ? <SprintDemoYouTubeNotice demo={demo} /> : undefined}
                   />
-                  {!touch && <SprintDemoYouTubeNotice demo={demo} player={player} />}
+                  {!touch && <SprintDemoYouTubeNotice demo={demo} />}
                 </div>
                 <div className="grid min-w-0 gap-3">
                   <DemoChapters chapters={demo.chapters} player={player} />

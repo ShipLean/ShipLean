@@ -184,6 +184,17 @@ test('FeatureDemoPage_WhenReopened_ShouldSayWhyRemakeIsOff', async ({ mount, pag
   await expect(page.getByTestId(ids.featureDemoFacts)).toHaveText('5 of 6 stories and bugs closed');
 });
 
+test('FeatureDemoPage_WhenTheProjectHasNoAgent_ShouldMarkTheDetailAsTheReason', async ({
+  mount,
+  page,
+}) => {
+  await stubShell(page);
+  await page.route(DEMO_READS, (route) => route.fulfill({ json: featureDemos.noConnection }));
+  await mount(<FeatureDemoPageHarness />, hooks);
+
+  await expect(page.getByTestId(demo.demoCreateReason)).toHaveText(NO_AGENT);
+});
+
 test('FeatureDemoPage_WhenReady_ShouldShowTheHeaderFactsAndTheVideoParts', async ({
   mount,
   page,
@@ -202,6 +213,11 @@ test('FeatureDemoPage_WhenReady_ShouldShowTheHeaderFactsAndTheVideoParts', async
   await expect(page.getByTestId(demo.demoScript)).toBeVisible();
   await expect(page.getByTestId(ids.featureDemoCoveredItem)).toHaveCount(6);
   await expect(page.getByTestId(ids.featureDemoCoveredGroup)).toHaveCount(0);
+  // Only the key is drawn as the link, so its name carries the title too.
+  const [first] = featureDemos.ready.covered;
+  await expect(
+    page.getByTestId(ids.featureDemoCoveredItem).first().getByRole('link'),
+  ).toHaveAccessibleName(`${first.key} ${first.title}`);
 });
 
 test('FeatureDemoPage_WhenFeaturesAreUnderIt_ShouldGroupWhatIsCovered', async ({ mount, page }) => {
@@ -283,11 +299,14 @@ test('FeatureDemoPage_WhenRemaking_ShouldKeepPlayingTheOldVideo', async ({ mount
   const video = page.getByTestId(demo.demoVideo);
   const old = featureDemos.ready.video!.contentUrl;
   await expect(video).toHaveAttribute('src', old);
+  // Marked by hand: a player mounted anew would be another element, without the mark.
+  await video.evaluate((element) => element.setAttribute('data-kept', 'yes'));
 
   await page.getByTestId(demo.demoCreate).click();
 
   await expect(page.getByTestId(demo.demoStatusMessage)).toHaveText(MAKING);
   await expect(video).toHaveAttribute('src', old);
+  await expect(video).toHaveAttribute('data-kept', 'yes');
   await expect(page.getByTestId(demo.demoCreate)).toHaveCount(0);
   await expect(page.getByTestId(demo.demoCreateBlocked)).toHaveCount(0);
 });

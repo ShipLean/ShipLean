@@ -38,6 +38,7 @@ export function FeatureDemoCovered({
               <Link
                 to={item.url}
                 state={{ backTo: pathname, backLabel: 'Demo' }}
+                aria-label={`${item.key} ${item.title}`}
                 className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] font-normal whitespace-nowrap text-signal hover:underline touch:inline-flex touch:min-h-[var(--touch-target)] touch:items-center"
               >
                 {item.key}

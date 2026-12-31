@@ -12,11 +12,10 @@ export interface DemoStatusBandProps {
   look: DemoBandLook;
   headline: string;
   detail: string | null;
-  // The detail says why Create is off.
-  detailIsReason: boolean;
   labels: string[];
-  // Why Create is off, on a line after the labels, when the detail is not the place for it.
-  reason?: string | null;
+  // Why Create is off. The detail or the labels are marked when they already say it; otherwise it gets a line after them,
+  // unless the headline says it.
+  reason: string | null;
   run: SprintDemoRunDto | null;
   // The agent's words as a block of their own.
   said: SprintDemoAgentSaidDto | null;

@@ -23,9 +23,8 @@ export function DemoStatusBand({
   look,
   headline,
   detail,
-  detailIsReason,
   labels,
-  reason = null,
+  reason,
   run,
   said,
   working,
@@ -36,6 +35,9 @@ export function DemoStatusBand({
 }: DemoStatusBandProps) {
   const { touch } = useTouchShell();
   const { pathname } = useLocation();
+  const labelLine = labels.join(' · ');
+  const reasonTestId = (line: string) => (line === reason ? ids.demoCreateReason : undefined);
+  const unsaid = reason !== null && ![headline, detail, labelLine].includes(reason) ? reason : null;
   return (
     <div
       data-testid={ids.demoStatusBand}
@@ -52,7 +54,7 @@ export function DemoStatusBand({
         </b>
         {detail !== null && (
           <span
-            data-testid={detailIsReason ? ids.demoCreateReason : undefined}
+            data-testid={reasonTestId(detail)}
             className="text-ink-muted touch:order-2 touch:col-span-2"
           >
             {detail}
@@ -61,7 +63,12 @@ export function DemoStatusBand({
         {(labels.length > 0 || run !== null) && (
           <span className="flex flex-wrap items-center gap-x-2 text-ink-muted touch:contents">
             {labels.length > 0 && (
-              <span className="touch:order-2 touch:col-span-2">{labels.join(' · ')}</span>
+              <span
+                data-testid={reasonTestId(labelLine)}
+                className="touch:order-2 touch:col-span-2"
+              >
+                {labelLine}
+              </span>
             )}
             {run !== null && (
               <Link
@@ -88,12 +95,12 @@ export function DemoStatusBand({
             )}
           </span>
         )}
-        {reason !== null && (
+        {unsaid !== null && (
           <span
             data-testid={ids.demoCreateReason}
             className="text-ink-muted touch:order-2 touch:col-span-2"
           >
-            {reason}
+            {unsaid}
           </span>
         )}
         {said !== null && (
@@ -135,7 +142,7 @@ export function DemoStatusBand({
           </button>
         )
       )}
-      <DemoCreateWarning actions={{ createWarning }} />
+      <DemoCreateWarning warning={createWarning} />
       {analyticsWarning !== null && (
         <p
           data-testid={ids.demoAnalyticsWarning}

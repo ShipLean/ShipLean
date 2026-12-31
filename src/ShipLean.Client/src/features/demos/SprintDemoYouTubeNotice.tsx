@@ -1,10 +1,10 @@
+import type { SprintDemoDto } from '@shiplean/core/api/demos';
 import { showToast } from '../../components/toastStore';
 import { useRetryYouTube } from './demosApi';
-import type { DemoProps } from './DemoProps';
 import { DemoYouTubeNotice } from './DemoYouTubeNotice';
 
 /** The sprint's YouTube notice, with its Retry. */
-export function SprintDemoYouTubeNotice({ demo }: DemoProps) {
+export function SprintDemoYouTubeNotice({ demo }: { demo: SprintDemoDto }) {
   const retry = useRetryYouTube(demo.sprintId);
   return (
     <DemoYouTubeNotice

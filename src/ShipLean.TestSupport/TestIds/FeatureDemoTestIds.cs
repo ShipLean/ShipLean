@@ -10,6 +10,8 @@ public static class FeatureDemoTestIds
     public const string FeatureDemoSectionCreate = "feature-demo-section-create";
     public const string FeatureDemoSectionReason = "feature-demo-section-reason";
     public const string FeatureDemoSectionFailed = "feature-demo-section-failed";
+    public const string FeatureDemoSectionRetry = "feature-demo-section-retry";
+    public const string FeatureDemoSectionLoading = "feature-demo-section-loading";
 
     // The Demo page
     public const string FeatureDemoPanel = "feature-demo-panel";

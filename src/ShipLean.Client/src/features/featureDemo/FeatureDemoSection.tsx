@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import type { FeatureDemoDto } from '@shiplean/core/api/featureDemos';
 import { Chip } from '../../components/Chip';
@@ -12,6 +13,8 @@ import { featureDemoTestIds as ids } from './testIds';
 
 const sectionClass = 'grid max-w-[920px] gap-2 rounded-md border border-edge bg-panel px-3 py-3';
 const mutedClass = 'text-[length:var(--text-xs)] text-ink-muted [overflow-wrap:anywhere]';
+const smallActionClass =
+  'inline-flex items-center gap-1 rounded-sm border border-edge px-2 py-0.5 text-[length:var(--text-xs)] text-ink no-underline hover:border-signal hover:text-signal touch:min-h-[var(--touch-target)] touch:w-full touch:justify-center';
 
 // The line beside the heading. With no video it is the whole section.
 function note(demo: FeatureDemoDto): string {
@@ -32,16 +35,37 @@ export function FeatureDemoSection({ item, projectKey }: FeatureDemoSectionProps
   const create = useCreateFeatureDemo(item.projectId, item.key);
   const sprintsEnabled = useSprintsEnabled();
   const demo = query.data;
+  const reasonId = useId();
   if (demo === undefined) {
-    // With sprints on the server may well say to show nothing, so a failed read draws nothing either.
-    return query.isError && !sprintsEnabled ? (
+    // With sprints on the server may well say to show nothing, so nothing is drawn until it has answered. With them off
+    // the section is always shown: it holds its place while it loads, and says so when it can't.
+    if (sprintsEnabled) return null;
+    return (
       <section data-testid={ids.featureDemoSection} className={sectionClass}>
         <h2 className="m-0 text-[length:var(--text-md)] font-semibold">Demo</h2>
-        <p data-testid={ids.featureDemoSectionFailed} className={`m-0 ${mutedClass}`}>
-          The demo could not be loaded.
-        </p>
+        {query.isError ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p data-testid={ids.featureDemoSectionFailed} className={`m-0 ${mutedClass}`}>
+              The demo could not be loaded.
+            </p>
+            <button
+              type="button"
+              data-testid={ids.featureDemoSectionRetry}
+              onClick={() => void query.refetch()}
+              className={`bg-panel ${smallActionClass}`}
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <div
+            data-testid={ids.featureDemoSectionLoading}
+            aria-label="Loading the demo"
+            className="h-10 animate-pulse rounded bg-edge"
+          />
+        )}
       </section>
-    ) : null;
+    );
   }
   if (!demo.show) return null;
 
@@ -61,7 +85,7 @@ export function FeatureDemoSection({ item, projectKey }: FeatureDemoSectionProps
           <Link
             data-testid={ids.featureDemoSectionOpen}
             to={routePath('featureDemo', { key: projectKey, itemKey: item.key })}
-            className="inline-flex items-center gap-1 rounded-sm border border-edge px-2 py-0.5 text-[length:var(--text-xs)] text-ink no-underline hover:border-signal hover:text-signal touch:min-h-[var(--touch-target)] touch:w-full touch:justify-center"
+            className={smallActionClass}
           >
             <span aria-hidden="true">⤢</span>
             Open demo
@@ -73,6 +97,7 @@ export function FeatureDemoSection({ item, projectKey }: FeatureDemoSectionProps
             data-testid={ids.featureDemoSectionCreate}
             disabled={!button.canPress || create.isPending}
             aria-busy={create.isPending}
+            aria-describedby={button.reason === null ? undefined : reasonId}
             onClick={() =>
               create.mutate(undefined, {
                 onError: (failure) => showToast(failure.message, { tone: 'danger' }),
@@ -85,7 +110,7 @@ export function FeatureDemoSection({ item, projectKey }: FeatureDemoSectionProps
         )}
       </div>
       {button !== null && button.reason !== null && (
-        <p data-testid={ids.featureDemoSectionReason} className={`m-0 ${mutedClass}`}>
+        <p id={reasonId} data-testid={ids.featureDemoSectionReason} className={`m-0 ${mutedClass}`}>
           {button.reason}
         </p>
       )}

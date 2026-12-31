@@ -109,6 +109,9 @@ test('FeatureDemoSection_WhenCreateIsRefusedForTheProject_ShouldDrawItOffWithThe
   await expect(page.getByTestId(ids.featureDemoSectionReason)).toHaveText(
     featureDemos.noConnection.actions.createBlockedMessage!,
   );
+  await expect(page.getByTestId(ids.featureDemoSectionCreate)).toHaveAccessibleDescription(
+    featureDemos.noConnection.actions.createBlockedMessage!,
+  );
 });
 
 for (const [name, dto] of [
@@ -167,6 +170,50 @@ test('FeatureDemoSection_WhenTheReadFailsWithSprintsOff_ShouldSaySoInOneLine', a
     'The demo could not be loaded.',
   );
 });
+
+test('FeatureDemoSection_WhenRetryIsPressed_ShouldReadAgain', async ({ mount, page }) => {
+  await stubShell(page);
+  await stubSprintsOff(page);
+  let failing = true;
+  await page.route(DEMO_READS, (route) =>
+    route.fulfill(failing ? failedRead : { json: featureDemos.ready }),
+  );
+  await mount(<FeatureDemoSectionHarness item={item} projectKey="SHIP" />, onItsPage);
+  await expect(page.getByTestId(ids.featureDemoSectionFailed)).toBeVisible();
+  failing = false;
+
+  await page.getByTestId(ids.featureDemoSectionRetry).click();
+
+  await expect(page.getByTestId(ids.featureDemoSectionFacts)).toBeVisible();
+});
+
+for (const sprints of ['off', 'on'] as const) {
+  test(`FeatureDemoSection_WhileLoadingWithSprints${sprints === 'off' ? 'Off_ShouldHoldItsPlace' : 'On_ShouldDrawNothing'}`, async ({
+    mount,
+    page,
+  }) => {
+    await stubShell(page);
+    if (sprints === 'off') await stubSprintsOff(page);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(DEMO_READS, async (route) => {
+      await held;
+      await route.fulfill({ json: featureDemos.ready });
+    });
+    const asked = page.waitForRequest(DEMO_READS);
+    await mount(<FeatureDemoSectionHarness item={item} projectKey="SHIP" />, onItsPage);
+    await asked;
+    await expect(page.getByTestId(realtimeTestIds.liveDot)).toBeVisible();
+
+    await expect(page.getByTestId(ids.featureDemoSectionLoading)).toHaveCount(
+      sprints === 'off' ? 1 : 0,
+    );
+    await expect(page.getByTestId(ids.featureDemoSection)).toHaveCount(sprints === 'off' ? 1 : 0);
+    release();
+    await expect(page.getByTestId(ids.featureDemoSectionFacts)).toBeVisible();
+    await expect(page.getByTestId(ids.featureDemoSectionLoading)).toHaveCount(0);
+  });
+}
 
 test('FeatureDemoSection_WhenTheReadFailsWithSprintsOn_ShouldDrawNothing', async ({
   mount,

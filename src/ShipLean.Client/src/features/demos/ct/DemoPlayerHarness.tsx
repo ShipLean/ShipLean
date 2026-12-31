@@ -27,7 +27,7 @@ export function DemoPlayerHarness({ demo }: { demo: SprintDemoDto }) {
             title={played.sprintName}
             player={player}
           />
-          <SprintDemoYouTubeNotice demo={played} player={player} />
+          <SprintDemoYouTubeNotice demo={played} />
         </div>
         <div className="grid min-w-0 gap-3">
           <DemoChapters chapters={played.chapters} player={player} />

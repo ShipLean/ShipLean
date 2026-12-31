@@ -27,12 +27,14 @@ export function FeatureDemoHeader({ demo }: { demo: FeatureDemoDto }) {
             {demo.featureTitle}
           </h1>
         </div>
-        <p
-          data-testid={ids.featureDemoFacts}
-          className="m-0 text-[length:var(--text-sm)] text-ink-muted"
-        >
-          {facts.join(' · ')}
-        </p>
+        {facts.length > 0 && (
+          <p
+            data-testid={ids.featureDemoFacts}
+            className="m-0 text-[length:var(--text-sm)] text-ink-muted"
+          >
+            {facts.join(' · ')}
+          </p>
+        )}
       </header>
     );
   }
