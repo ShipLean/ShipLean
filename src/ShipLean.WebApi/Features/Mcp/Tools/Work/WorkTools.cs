@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using ShipLean.Application.Features.Backlog.Shared;
+using ShipLean.Application.Features.Mcp.Orient;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
@@ -44,7 +44,7 @@ internal sealed class WorkTools(
     IReviewLog reviews,
     IUsageEvents usage,
     TimeProvider clock,
-    BacklogTriage triage)
+    OrientReads orient)
 {
     // The most find_work_to_pick_up lists in a project with sprints off, where the whole backlog is ready work.
     private const int BacklogCap = 25;
@@ -94,11 +94,10 @@ internal sealed class WorkTools(
     // either way. Items in Triage wait for a person, as in the backlogs. A new action item is not approved yet, so it has to be asked for.
     private async Task<IReadOnlyList<WorkTreeItemDto>> FromBacklogAsync(Guid projectId, IReadOnlyList<WorkTreeItemDto> found, WorkItemTypeId? wantedType, CancellationToken cancellationToken)
     {
-        string[] types = [.. Enum.GetValues<WorkItemTypeId>().Select(t => t.ToString().ToLowerInvariant())];
-        var waiting = await triage.ReadAsync(projectId, types, null, cancellationToken);
+        var triage = await orient.IntakeStateIdsAsync(projectId, cancellationToken);
         return
         [
-            .. found.Where(i => !waiting.Hidden.Contains(i.State.Id) && i.Type.Id is not (WorkItemTypeId.Epic or WorkItemTypeId.Feature)
+            .. found.Where(i => !triage.Contains(i.State.Id) && i.Type.Id is not (WorkItemTypeId.Epic or WorkItemTypeId.Feature)
                 && (i.Type.Id != WorkItemTypeId.Action || wantedType == WorkItemTypeId.Action)),
         ];
     }

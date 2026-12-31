@@ -46,6 +46,14 @@ public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser curren
         return [.. rows.Select(r => r.ToSummary())];
     }
 
+    // The project's intake (Triage) states. What waits in one has not been accepted by a person, so it is not offered as work.
+    public async Task<IReadOnlyList<Guid>> IntakeStateIdsAsync(Guid projectId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return [.. await connection.QueryAsync<Guid>(new CommandDefinition(
+            "SELECT id FROM state WHERE project_id = @projectId AND is_intake", new { projectId }, cancellationToken: cancellationToken))];
+    }
+
     public async Task<ItemNames> NamesAsync(Guid itemId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
