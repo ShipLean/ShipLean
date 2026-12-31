@@ -26,8 +26,8 @@ function note(demo: FeatureDemoDto): string {
 }
 
 /**
- * The Feature page's Demo section: the video's facts and a way into the Demo page, or Create demo. Draws nothing until
- * the demo is read, and nothing when the server says not to show it.
+ * The Feature page's Demo section: the video's facts and a way into the Demo page, or Create demo. With sprints on it
+ * draws nothing until the demo is read; it draws nothing when the server says not to show it.
  */
 export function FeatureDemoSection({ item, projectKey }: FeatureDemoSectionProps) {
   const query = useFeatureDemo(item.projectId, item.key, item.state.id);
