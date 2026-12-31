@@ -325,7 +325,8 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `sprint_demo.delivered` |  | system: `DemoDelivery`, one per delivered demo. `analytics` says whether the demo could read the project's analytics: `read`, `unreachable`, `notSetUp` or `notReported`. Read the share of deliveries per sprint with `read`, among those not `notSetUp`, next to `sprint_demo.created` over the same weeks |
 | `sprint_demo.held_for_analysis` |  | system: SprintDemoGate, once when a demo asked for at close or with the button starts to wait for the sprint's retro analysis. Read it per week next to `sprint_demo.created` |
 | `sprint_demo.youtube_retried` |  | `SprintDemo.RetryYouTube` |
-| `feature_demo.created` |  | `FeatureDemo.Create`. Read it per week next to `sprint_demo.created`, and per Feature finished in the same weeks by projects with sprints off |
+| `feature_demo.created` | `create_feature_demo` | `FeatureDemo.Create`. Read it per week next to `sprint_demo.created`, and per Feature finished in the same weeks by projects with sprints off |
+| `feature_demo.listed` | `list_feature_demos` | none. Read it per week next to `feature_demo.created`: whether agents that look for Features without a demo go on to make one |
 | `feature_demo.held_for_analysis` |  | system: once when a Feature's demo starts to wait for its retro analysis. Read it per week next to `feature_demo.created` |
 | `feature_demo.delivered` |  | system: `DemoDelivery`, one per delivered Feature demo, with `analytics` as on `sprint_demo.delivered`. Read deliveries per week next to `feature_demo.created` over the same weeks |
 | `feature_demo.youtube_retried` |  | `FeatureDemo.RetryYouTube`. Read it per week next to `feature_demo.delivered` |

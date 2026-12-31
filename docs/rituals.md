@@ -174,6 +174,26 @@ A ritual runs with nobody watching, so the prompt has to make sense alone.
 
   Any other final message is the closing message. Ask only when a wrong guess costs more than the wait, because every later run is skipped until someone answers. Tell the agent what to do instead when it can decide alone: "If you can't tell, compare with the latest release and say so."
 
+## Demos of finished Features, on a schedule
+
+A project with sprints off can make a demo video of each finished Feature. None starts by itself: a person presses **Create demo** on the Feature, or a ritual asks for them. For example, weekly:
+
+````markdown
+Make the demo videos that are missing in project SHIP.
+
+1. Call list_feature_demos with project SHIP and without_demo true. Skip any Feature whose demo status is requested, working or blocked, and name the blocked ones at the end.
+2. Take the newest of the rest, at most one. If there is none, say so and stop.
+3. Call create_feature_demo with its key. If it refuses because there is no retro analysis, run one as the refusal says, save it, and call create_feature_demo again.
+4. Follow the instructions it returns, all of them, and upload the video.
+
+End with the Feature's key and the link to its demo page, or why there is no video.
+````
+
+Two things to set up first:
+
+- By default agent-relay gives a ritual's agent no access to ShipLean, so it can call neither tool. See [ShipLean items from a run](#shiplean-items-from-a-run).
+- The ritual's own agent films the video. `create_feature_demo` starts no other agent, so the host it runs on needs what the instructions ask for: the project's code, a way to run the app, and the tools to record and narrate it.
+
 ## Where to look
 
 - Events the page publishes: `ritualChanged` in [events.md](events.md).

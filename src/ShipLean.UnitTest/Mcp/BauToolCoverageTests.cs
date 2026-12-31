@@ -70,6 +70,9 @@ public class BauToolCoverageTests
         ["add_meeting"] = Kind.NoItems,
         ["create_sprint_demo"] = Kind.NoItems,
         ["list_projects"] = Kind.NoItems,
+        ["create_feature_demo"] = Kind.ByKeyOnly,
+        // Lists finished Features only; a Feature is never a bau item or a meeting.
+        ["list_feature_demos"] = Kind.ListsItems,
         // Names no project and no item: it lists commit links and sets their times, instance admins only.
         ["backfill_commit_times"] = Kind.NoItems,
         ["planning_guide"] = Kind.NoItems,
