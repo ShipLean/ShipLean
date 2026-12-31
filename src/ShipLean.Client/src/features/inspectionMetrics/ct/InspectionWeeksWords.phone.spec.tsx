@@ -2,40 +2,11 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import type { InspectionMetricsViewDto } from '@shiplean/core/api/views';
 import { AppRoutes } from '../../../AppRoutes';
-import { inspectionMetricsTestIds as ids } from '../testIds';
-import { saidBy, stubProjects } from './inspectionPage';
-import {
-  routeInspectionMetrics,
-  stubCut,
-  stubLowCoverage,
-  stubWeeks,
-} from './stubInspectionMetrics';
+import { answerFor, saidBy, SCREENS, speaksOfSprints, stubProjects } from './inspectionPage';
+import { routeInspectionMetrics, stubLowCoverage, stubWeeks } from './stubInspectionMetrics';
 
 // The touch layout of every Inspection address for a project of weeks (InspectionWeeks.spec has the desktop one): what
 // it says, and that it stays the phone's width.
-
-const PERIOD = '00000004-0000-4000-8001-000000000023';
-
-const SCREENS = [
-  ['view=overview', ids.overview],
-  ['view=leadtime', ids.leadTime],
-  ['view=leadtime&cut=feature', ids.cutTable],
-  [`view=period&p=${PERIOD}`, ids.periodHeader],
-  [`view=period&p=${PERIOD}&tab=features`, ids.featureRows],
-  ['view=quality', ids.qualityPeriodRows],
-  ['view=cost', ids.costPeriodRows],
-  ['view=json', ids.jsonBody],
-] as const;
-
-const answer = (query: string, view: InspectionMetricsViewDto): InspectionMetricsViewDto => {
-  if (query.includes('cut=feature'))
-    return { ...view, cut: 'feature', cuts: stubCut('feature').cuts };
-  if (query.includes('tab=features'))
-    return { ...view, periodDetail: { ...view.periodDetail!, selected: null } };
-  return view;
-};
-
-const speaksOfSprints = (lines: readonly string[]) => lines.filter((line) => /sprint/i.test(line));
 
 /** How far the document and the shell's main region, which scrolls by itself, reach past their own width. */
 const sideways = (page: Page) =>
@@ -54,7 +25,7 @@ test('Inspection_WhenWeeksOnAPhone_ShouldSayNoSprintAndNotScrollSideways', async
   test.slow();
   await stubProjects(page, false);
   const visit = async (query: string, root: string, view: InspectionMetricsViewDto) => {
-    await routeInspectionMetrics(page, answer(query, view));
+    await routeInspectionMetrics(page, answerFor(query, view));
     const component = await mount(<AppRoutes />, {
       hooksConfig: { fullWindow: true, route: `/p/SHIP/inspection?${query}` },
     });
