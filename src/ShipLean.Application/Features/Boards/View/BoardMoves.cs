@@ -4,6 +4,7 @@ using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Projects;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Usage;
 using ShipLean.Contracts.Views;
 using ShipLean.Contracts.WorkItems;
@@ -14,7 +15,7 @@ namespace ShipLean.Application.Features.Boards.View;
 // writes the lane implies (a criteria lane's values, the default when leaving one, or the Epic a Feature joins), so they
 // share the one revision.
 [RegisterPerRequest]
-public sealed class BoardMoves(BoardReads reads, BoardLaneLayouts laneLayouts, ICriteriaEvaluator evaluator, ICurrentUser currentUser, IWorkItemStore store, IUsageScope scope)
+public sealed class BoardMoves(BoardReads reads, BoardLaneLayouts laneLayouts, ICriteriaEvaluator evaluator, ICurrentUser currentUser, IWorkItemStore store, IUsageScope scope, ISprintsGate sprints)
 {
     // The caller (BoardViews) has checked access to the board.
     public async Task<WriteOutcome> MoveAsync(BoardSettingsDto board, BoardMoveRequest request, CancellationToken cancellationToken)
@@ -36,7 +37,8 @@ public sealed class BoardMoves(BoardReads reads, BoardLaneLayouts laneLayouts, I
 
         var epics = new EpicLookup(await reads.HierarchyAsync(board.ProjectId, cancellationToken));
         var unit = card.Tokens is null ? EstimateUnit.Points : EstimateUnit.Tokens;
-        var layout = await laneLayouts.BuildAsync(board, epics, unit, cancellationToken);
+        var sprintsOn = await sprints.IsEnabledAsync(board.ProjectId, cancellationToken);
+        var layout = await laneLayouts.BuildAsync(board, epics, unit, sprintsOn, cancellationToken);
         var (laneId, set) = Lane(board.Level, layout, epics, card, unit, request.LaneId);
         var target = new MoveTarget(request.ExpectedRevision, request.ColumnId, request.Done, laneId, request.BeforeItemId, set is null ? null : KeepHidden(set, card));
         return await store.MoveAsync(card.Id, target, WriteOptions.User, cancellationToken);

@@ -41,10 +41,10 @@ public sealed class BoardViewBuilder(
         var rows = cards.Where(r => columnIds.Contains(r.ColumnId!)).ToList();
         var epics = new EpicLookup(await reads.HierarchyAsync(board.ProjectId, cancellationToken));
         var unit = inTokens ? EstimateUnit.Tokens : EstimateUnit.Points;
-        var layout = await layouts.BuildAsync(board, epics, unit, cancellationToken);
+        var sprintsOn = await sprints.IsEnabledAsync(board.ProjectId, cancellationToken);
+        var layout = await layouts.BuildAsync(board, epics, unit, sprintsOn, cancellationToken);
         var rollups = (await tree.RollupsAsync(board.ProjectId, rows.Select(r => r.Id).ToList(), null, cancellationToken)).ToLookup(r => r.ParentId);
         var states = (await reads.StatesAsync([.. settings.Columns.SelectMany(c => c.StateMappings).Select(m => m.StateId).Distinct()], cancellationToken)).ToDictionary(s => s.Id);
-        var sprintsOn = await sprints.IsEnabledAsync(board.ProjectId, cancellationToken);
         var filter = BoardFilter.From(query, sprintsOn);
         var lastColumn = settings.Columns[^1].Id;
         var locks = await stateLocks.ForItemsAsync(

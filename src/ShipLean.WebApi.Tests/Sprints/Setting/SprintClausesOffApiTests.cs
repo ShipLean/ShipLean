@@ -74,6 +74,27 @@ public class SprintClausesOffApiTests : ApiFixture
     }
 
     [Test]
+    public async Task SwimlaneText_WhenSprintsOff_ShouldDescribeOnlyTheAppliedClauses()
+    {
+        var sprint = SprintIs(SeedIds.Sprints.Sprint24);
+        const string priority = """{"field":"priority","op":"=","value":1}""";
+        await LanesAsync($"{Lane("lane-mixed", "all", sprint, priority)},{Lane("lane-sprint", "all", sprint)}");
+        async Task<(string? Mixed, string? Only)> TextsAsync()
+        {
+            var board = await Api.BoardAsync(SeedIds.Boards.ShipStories);
+            return (board.Lane("lane-mixed").CriteriaText, board.Lane("lane-sprint").CriteriaText);
+        }
+
+        await SprintsAsync(enabled: true);
+        var on = await TextsAsync();
+        await SprintsAsync(enabled: false);
+        var off = await TextsAsync();
+
+        on.ShouldBe(("Sprint = Sprint 24 and Priority = 1", "Sprint = Sprint 24"));
+        off.ShouldBe(("Priority = 1", null));
+    }
+
+    [Test]
     public async Task StyleRule_WhenOnlySprintClauses_ShouldMatchNothing()
     {
         await StylesAsync(
