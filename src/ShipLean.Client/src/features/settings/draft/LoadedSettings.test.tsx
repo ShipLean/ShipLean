@@ -14,8 +14,9 @@ import { componentTestIds } from '../../../components/testIds';
 import { settingsTestIds as ids } from '../testIds';
 
 const puts: ProjectSettingsPut[] = [];
-vi.mock('../settingsApi', () => ({
-  projectSettingsKey: (id: string) => ['projects', id, 'settings'],
+vi.mock('../settingsApi', async (original) => ({
+  ...(await original<typeof import('../settingsApi')>()),
+  fetchHolidayCountries: () => Promise.resolve([]),
   saveProjectSettings: (_id: string, put: ProjectSettingsPut) => {
     puts.push(put);
     return Promise.resolve(settings('tokens', 5));
@@ -83,7 +84,8 @@ function open() {
   const client = new QueryClient();
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
-  const render = (loaded: ProjectSettingsDto) =>
+  // The Estimates choice is on General, the velocity fields on Sprints & forecast.
+  const render = (loaded: ProjectSettingsDto, tab: 'general' | 'sprints' = 'general') =>
     act(async () =>
       root.render(
         <QueryClientProvider client={client}>
@@ -91,7 +93,7 @@ function open() {
             <LoadedSettings
               project={project}
               settings={loaded}
-              tab="sprints"
+              tab={tab}
               states={null}
               integrations={null}
               demos={null}
@@ -129,13 +131,15 @@ test('dialog_WhenATeammateMadeTheSameSwitch_ShouldNotComeBackByItself', async ()
 
 test('pickTokens_WhenAVelocityCannotBeSaved_ShouldPutBackTheLoadedSettingsValue', async () => {
   const page = open();
-  await page.render(settings('points'));
+  const loaded = settings('points');
+  await page.render(loaded, 'sprints');
   const input = page.find<HTMLInputElement>(ids.velocityWindow)!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '0');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
+  await page.render(loaded);
   await page.click(ids.estimateTokens);
   await page.click(ids.save);
   // The counts answer on a later tick, and Switch waits for them.

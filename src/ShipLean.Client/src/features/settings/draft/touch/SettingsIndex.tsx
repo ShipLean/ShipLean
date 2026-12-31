@@ -31,6 +31,7 @@ export function SettingsIndex({
   dirty,
   errored,
   estimateUnit,
+  sprintsOn,
 }: {
   projectKey: string;
   projectName: string;
@@ -39,6 +40,8 @@ export function SettingsIndex({
   errored: ReadonlySet<ProjectSettingsTab>;
   /** The saved unit: a token project's sprints page has no velocity settings to name. */
   estimateUnit: EstimateUnit;
+  /** Off takes the Sprints & forecast pane out. */
+  sprintsOn: boolean;
 }) {
   return (
     <section data-testid={ids.settingsIndex} aria-label="Settings sections" className="grid gap-2">
@@ -46,50 +49,52 @@ export function SettingsIndex({
         {projectName} · changes apply to everyone in the project
       </p>
       <nav className="overflow-hidden rounded-panel border border-edge bg-panel">
-        {projectSettingsTabs.map((tab) => (
-          <Link
-            key={tab}
-            to={routePath('projectSettings', { key: projectKey, tab })}
-            data-testid={ids.settingsIndexRow}
-            className="flex min-h-[var(--touch-target)] items-center gap-3 border-b border-edge px-3 py-2.5"
-          >
-            <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="flex items-center gap-2 text-[length:var(--text-md)] font-semibold text-ink">
-                {projectSettingsTabLabels[tab]}
-                {errored.has(tab) ? (
-                  <span
-                    data-testid={ids.tabError}
-                    aria-label="Has errors"
-                    className="size-[7px] rounded-full bg-alert"
-                  />
-                ) : null}
-                {dirty.has(tab) ? (
-                  <span
-                    data-testid={ids.tabDirty}
-                    aria-label="Unsaved changes"
-                    className="size-[7px] rounded-full bg-caution"
-                  />
-                ) : null}
+        {projectSettingsTabs
+          .filter((tab) => sprintsOn || tab !== 'sprints')
+          .map((tab) => (
+            <Link
+              key={tab}
+              to={routePath('projectSettings', { key: projectKey, tab })}
+              data-testid={ids.settingsIndexRow}
+              className="flex min-h-[var(--touch-target)] items-center gap-3 border-b border-edge px-3 py-2.5"
+            >
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="flex items-center gap-2 text-[length:var(--text-md)] font-semibold text-ink">
+                  {projectSettingsTabLabels[tab]}
+                  {errored.has(tab) ? (
+                    <span
+                      data-testid={ids.tabError}
+                      aria-label="Has errors"
+                      className="size-[7px] rounded-full bg-alert"
+                    />
+                  ) : null}
+                  {dirty.has(tab) ? (
+                    <span
+                      data-testid={ids.tabDirty}
+                      aria-label="Unsaved changes"
+                      className="size-[7px] rounded-full bg-caution"
+                    />
+                  ) : null}
+                </span>
+                <span className="text-[length:var(--text-sm)] text-ink-muted">
+                  {tab === 'sprints' && estimateUnit === 'tokens'
+                    ? 'Sprint length and naming'
+                    : HOLDS[tab](projectName)}
+                </span>
               </span>
-              <span className="text-[length:var(--text-sm)] text-ink-muted">
-                {tab === 'sprints' && estimateUnit === 'tokens'
-                  ? 'Sprint length and estimates'
-                  : HOLDS[tab](projectName)}
+              {tab === 'members' ? (
+                <span
+                  data-testid={ids.settingsIndexCount}
+                  className="text-[length:var(--text-sm)] text-ink-muted"
+                >
+                  {memberCount}
+                </span>
+              ) : null}
+              <span aria-hidden="true" className="text-ink-muted">
+                ›
               </span>
-            </span>
-            {tab === 'members' ? (
-              <span
-                data-testid={ids.settingsIndexCount}
-                className="text-[length:var(--text-sm)] text-ink-muted"
-              >
-                {memberCount}
-              </span>
-            ) : null}
-            <span aria-hidden="true" className="text-ink-muted">
-              ›
-            </span>
-          </Link>
-        ))}
+            </Link>
+          ))}
         <p className="m-0 bg-sunken px-3 py-2.5 text-[length:var(--text-sm)] text-ink-muted">
           Only project admins can change these settings. Members see them read-only.
         </p>

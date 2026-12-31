@@ -7,7 +7,7 @@ import { stubEstimates } from './ct/estimateStubs';
 
 const route = (path: string) => ({ hooksConfig: { route: `/p/SHIP/settings${path}` } });
 
-test('Index_WhenTheProjectEstimatesInTokens_ShouldSaySprintLengthAndEstimates', async ({
+test('Index_WhenTheProjectEstimatesInTokens_ShouldSaySprintLengthAndNaming', async ({
   mount,
   page,
 }) => {
@@ -15,7 +15,7 @@ test('Index_WhenTheProjectEstimatesInTokens_ShouldSaySprintLengthAndEstimates', 
   const view = await mount(<EstimateUnitHarness />, route(''));
 
   await expect(view.getByTestId(ids.settingsIndexRow).filter({ hasText: 'Sprint' })).toContainText(
-    'Sprint length and estimates',
+    'Sprint length and naming',
   );
 });
 
@@ -33,9 +33,8 @@ test('Index_WhenTheProjectEstimatesInPoints_ShouldStillNameTheVelocitySettings',
 
 test('Estimates_WhenSwitchedOnAPhone_ShouldAskFullScreenAndSave', async ({ mount, page }) => {
   const { puts } = await stubEstimates(page);
-  const view = await mount(<EstimateUnitHarness />, route('/sprints'));
+  const view = await mount(<EstimateUnitHarness />, route('/general'));
   await view.getByTestId(ids.estimateTokens).check();
-  await expect(view.getByTestId(ids.velocityHidden)).toBeVisible();
   await view.getByTestId(touchTestIds.saveBarSave).click();
 
   const dialog = page.getByTestId(componentTestIds.dialog);
@@ -53,7 +52,7 @@ test('Estimates_WhileSwitchingOnAPhone_ShouldDisableTheChoiceAndDiscard', async 
   page,
 }) => {
   const { release } = await stubEstimates(page, { hold: true });
-  const view = await mount(<EstimateUnitHarness />, route('/sprints'));
+  const view = await mount(<EstimateUnitHarness />, route('/general'));
   await view.getByTestId(ids.estimateTokens).check();
   await view.getByTestId(touchTestIds.saveBarSave).click();
   await page.getByTestId(ids.unitDialogConfirm).click();

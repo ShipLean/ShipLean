@@ -1,0 +1,105 @@
+import type {
+  ProjectSettingsDto,
+  ProjectSettingsPut,
+  SprintToCloseDto,
+} from '@shiplean/core/api/projects';
+import { WORK_ITEM_TYPE_IDS } from '@shiplean/core/api/refs';
+import type { Page } from '../../../../pages/screenshots/shoot';
+import { PROJECT_ID } from './projectDto';
+
+export const running: SprintToCloseDto = {
+  id: 's-24',
+  name: 'Sprint 24',
+  status: 'current',
+  rolloverStatus: null,
+};
+
+const settings = (sprintsEnabled: boolean): ProjectSettingsDto => ({
+  general: {
+    key: 'SHIP',
+    name: 'Storefront',
+    description: 'Shop',
+    workingDays: [1, 2, 3, 4, 5],
+    agentConnectionId: null,
+    repoUrl: null,
+    repoBaseBranch: null,
+    holidayCountry: null,
+    agentConnections: [],
+    bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
+    uiSourceFolders: [],
+    meetingsEnabled: false,
+    sprintsEnabled,
+    designEnabled: false,
+    designReviewEnabled: false,
+    ritualsEnabled: false,
+  },
+  members: [],
+  sprints: {
+    velocityWindow: 5,
+    velocityOverride: 21.5,
+    sprintNaming: 'yearQuarterNumber',
+    estimateUnit: 'points',
+  },
+  states: WORK_ITEM_TYPE_IDS.flatMap((type) => [
+    { id: `${type}-new`, type, name: 'New', category: 'proposed' as const, order: 1, itemCount: 0 },
+    {
+      id: `${type}-done`,
+      type,
+      name: 'Done',
+      category: 'completed' as const,
+      order: 2,
+      itemCount: 0,
+    },
+  ]),
+});
+
+/** The settings and the sprints to close. Closing through the dialog takes the first one off `toClose`. */
+export async function stubSprintsSwitch(
+  page: Page,
+  {
+    sprintsEnabled = true,
+    toClose = [],
+    refusal,
+  }: { sprintsEnabled?: boolean; toClose?: SprintToCloseDto[]; refusal?: string } = {},
+) {
+  const puts: ProjectSettingsPut[] = [];
+  let left = toClose;
+  await page.route('**/api/holidays/countries', (route) => route.fulfill({ json: [] }));
+  await page.route(`**/api/projects/${PROJECT_ID}/settings/sprints-to-close`, (route) =>
+    route.fulfill({ json: left }),
+  );
+  await page.route(`**/api/projects/${PROJECT_ID}/settings`, async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ json: settings(sprintsEnabled) });
+      return;
+    }
+    puts.push(route.request().postDataJSON() as ProjectSettingsPut);
+    if (refusal !== undefined) {
+      left = [running];
+      await route.fulfill({
+        status: 409,
+        json: { error: refusal, code: 'conflict', field: 'sprintsEnabled' },
+      });
+      return;
+    }
+    await route.fulfill({ json: settings(puts[puts.length - 1].general.sprintsEnabled !== false) });
+  });
+  await page.route('**/api/sprints/*/rollover', async (route) => {
+    if (route.request().method() === 'POST') left = left.slice(1);
+    await route.fulfill({
+      json: {
+        sprint: { ...running, startDate: '2026-10-01', endDate: '2026-10-14' },
+        status: 'pending',
+        items: [],
+        nextSprint: null,
+        nextSprintCapacity: null,
+        nextSprintPoints: 0,
+        endsEarly: true,
+      },
+    });
+  });
+  await page.route('**/api/sprints/*/metrics', (route) =>
+    route.fulfill({ json: { committed: 0, completed: 0 } }),
+  );
+  return puts;
+}

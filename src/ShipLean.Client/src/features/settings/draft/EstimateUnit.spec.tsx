@@ -4,14 +4,12 @@ import { settingsTestIds as ids } from '../testIds';
 import { EstimateUnitHarness } from './ct/EstimateUnitHarness';
 import { stubEstimates } from './ct/estimateStubs';
 
+const general = { hooksConfig: { route: '/p/SHIP/settings/general' } };
 const sprints = { hooksConfig: { route: '/p/SHIP/settings/sprints' } };
 
-test('Estimates_WhenOpenedInPoints_ShouldShowTheTwoChoicesAboveVelocity', async ({
-  mount,
-  page,
-}) => {
+test('Estimates_WhenOpenedInPoints_ShouldShowTheTwoChoicesOnGeneral', async ({ mount, page }) => {
   await stubEstimates(page);
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   const panel = view.getByTestId(ids.estimatesPanel);
 
   await expect(panel).toContainText('Story points');
@@ -21,9 +19,9 @@ test('Estimates_WhenOpenedInPoints_ShouldShowTheTwoChoicesAboveVelocity', async 
     'Task estimates add up to Stories, Features and Epics. Sprints have no capacity or velocity.',
   );
   await expect(view.getByTestId(ids.estimatePoints)).toBeChecked();
-  const above = (await panel.boundingBox())!;
-  const below = (await view.getByTestId(ids.sprintsPanel).boundingBox())!;
-  expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+  await view.getByTestId(ids.tabSprints).click();
+  await expect(view.getByTestId(ids.sprintsPanel)).toBeVisible();
+  await expect(view.getByTestId(ids.estimatesPanel)).toHaveCount(0);
 });
 
 test('Estimates_WhenTokensPicked_ShouldHideVelocityAndSaveItsValuesUnchanged', async ({
@@ -31,8 +29,9 @@ test('Estimates_WhenTokensPicked_ShouldHideVelocityAndSaveItsValuesUnchanged', a
   page,
 }) => {
   const { puts } = await stubEstimates(page);
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await view.getByTestId(ids.estimateTokens).check();
+  await view.getByTestId(ids.tabSprints).click();
 
   await expect(view.getByTestId(ids.velocityHidden)).toHaveText(
     'Velocity settings are hidden while estimates are in tokens.',
@@ -54,7 +53,7 @@ test('Estimates_WhenTokensPicked_ShouldHideVelocityAndSaveItsValuesUnchanged', a
 
 test('Estimates_WhenSavingToTokens_ShouldAskWithTheCounts', async ({ mount, page }) => {
   const { puts } = await stubEstimates(page);
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await view.getByTestId(ids.estimateTokens).check();
   await view.getByTestId(ids.save).click();
 
@@ -80,7 +79,7 @@ test('Estimates_WhenOneItemHasATag_ShouldSayItInTheSingularAndLeaveOutTheZero', 
   page,
 }) => {
   await stubEstimates(page, { counts: { taggedTasks: 1, pointedItems: 0 } });
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await view.getByTestId(ids.estimateTokens).check();
   await view.getByTestId(ids.save).click();
 
@@ -92,7 +91,7 @@ test('Estimates_WhenOneItemHasATag_ShouldSayItInTheSingularAndLeaveOutTheZero', 
 
 test('Estimates_WhenNoItemHasATag_ShouldLeaveTheTagSentencesOut', async ({ mount, page }) => {
   await stubEstimates(page, { counts: { taggedTasks: 0, pointedItems: 1 } });
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await view.getByTestId(ids.estimateTokens).check();
   await view.getByTestId(ids.save).click();
 
@@ -105,7 +104,7 @@ test('Estimates_WhenNoItemHasATag_ShouldLeaveTheTagSentencesOut', async ({ mount
 
 test('Estimates_WhenSavingToPoints_ShouldAskAndSwitch', async ({ mount, page }) => {
   const { puts } = await stubEstimates(page, { unit: 'tokens' });
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await view.getByTestId(ids.estimatePoints).check();
   await view.getByTestId(ids.save).click();
 
@@ -123,7 +122,7 @@ test('Estimates_WhenSavingToPoints_ShouldAskAndSwitch', async ({ mount, page }) 
 
 test('Estimates_WhenCancelled_ShouldKeepTheDraftAndSaveNothing', async ({ mount, page }) => {
   const { puts } = await stubEstimates(page);
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await view.getByTestId(ids.estimateTokens).check();
   await view.getByTestId(ids.save).click();
   await page.getByTestId(ids.unitDialogCancel).click();
@@ -136,7 +135,7 @@ test('Estimates_WhenCancelled_ShouldKeepTheDraftAndSaveNothing', async ({ mount,
 
 test('Estimates_WhenTheCountsCannotBeRead_ShouldSaySoAndStillSwitch', async ({ mount, page }) => {
   const { puts } = await stubEstimates(page, { counts: null });
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await view.getByTestId(ids.estimateTokens).check();
   await view.getByTestId(ids.save).click();
 
@@ -151,7 +150,7 @@ test('Estimates_WhenTheCountsCannotBeRead_ShouldSaySoAndStillSwitch', async ({ m
 
 test('Estimates_WhenSaved_ShouldReadTheProjectsListAgain', async ({ mount, page }) => {
   await stubEstimates(page);
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await expect(view.getByTestId('harness-unit')).toHaveText('points');
   await view.getByTestId(ids.estimateTokens).check();
   await view.getByTestId(ids.save).click();
@@ -176,7 +175,7 @@ test('Estimates_WhenTheUnitWasNotChanged_ShouldSaveWithoutAskingOrSendingIt', as
 
 test('Estimates_WhileSwitching_ShouldShowSavingAndRefuseASecondSave', async ({ mount, page }) => {
   const { puts, release } = await stubEstimates(page, { hold: true });
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await view.getByTestId(ids.estimateTokens).check();
   await view.getByTestId(ids.save).click();
   await page.getByTestId(ids.unitDialogConfirm).click();
@@ -194,7 +193,7 @@ test('Estimates_WhileSwitching_ShouldShowSavingAndRefuseASecondSave', async ({ m
 
 test('Estimates_WhenMember_ShouldShowTheChoiceDisabled', async ({ mount, page }) => {
   await stubEstimates(page, { unit: 'tokens' });
-  const view = await mount(<EstimateUnitHarness role="member" />, sprints);
+  const view = await mount(<EstimateUnitHarness role="member" />, general);
 
   await expect(view.getByTestId(ids.estimateTokens)).toBeChecked();
   await expect(view.getByTestId(ids.estimateTokens)).toBeDisabled();
@@ -206,13 +205,13 @@ test('Estimates_WhileSwitching_ShouldDisableTheDraftSayItIsSavingAndKeepFocus', 
   page,
 }) => {
   const { release } = await stubEstimates(page, { hold: true });
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await view.getByTestId(ids.estimateTokens).check();
   await view.getByTestId(ids.save).click();
   await page.getByTestId(ids.unitDialogConfirm).click();
 
   await expect(view.getByTestId(ids.estimatePoints)).toBeDisabled();
-  await expect(view.getByTestId(ids.sprintNaming)).toBeDisabled();
+  await expect(view.getByTestId(ids.generalName)).toBeDisabled();
   await expect(view.getByRole('status')).toHaveText('Saving…');
   await expect(view.getByRole('main')).toBeFocused();
   release();
@@ -223,7 +222,7 @@ test('Estimates_WhileSwitching_ShouldDisableTheDraftSayItIsSavingAndKeepFocus', 
 
 test('Estimates_ShouldNameTheChoiceAndAnnounceTheCounts', async ({ mount, page }) => {
   await stubEstimates(page);
-  const view = await mount(<EstimateUnitHarness />, sprints);
+  const view = await mount(<EstimateUnitHarness />, general);
   await expect(view.getByRole('radiogroup', { name: 'Estimates' }).getByRole('radio')).toHaveCount(
     2,
   );

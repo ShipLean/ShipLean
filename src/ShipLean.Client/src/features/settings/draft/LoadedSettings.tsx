@@ -1,5 +1,5 @@
 import { createContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import type { ProjectDto, ProjectSettingsDto } from '@shiplean/core/api/projects';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import { routePath, type ProjectSettingsTab } from '../../../routes';
@@ -133,6 +133,8 @@ export function LoadedSettings({
   );
   const errored = new Set<DraftTab>(errors.map((e) => e.tab));
   const tabProps = { draft, setDraft, readOnly, errors };
+  // The saved setting, not the draft: the tab goes when the change is saved.
+  const sprintsOn = settings.general.sprintsEnabled !== false;
 
   return (
     <div className="flex h-full min-h-0 flex-col touch:h-auto">
@@ -150,7 +152,13 @@ export function LoadedSettings({
       )}
       <div className="grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)] touch:grid-cols-[minmax(0,1fr)]">
         {touch || tab === undefined ? null : (
-          <TabList projectKey={project.key} active={tab} dirty={dirty} errored={errored} />
+          <TabList
+            projectKey={project.key}
+            active={tab}
+            dirty={dirty}
+            errored={errored}
+            sprintsOn={sprintsOn}
+          />
         )}
         <main
           ref={main}
@@ -186,21 +194,27 @@ export function LoadedSettings({
               dirty={dirty}
               errored={errored}
               estimateUnit={settings.sprints.estimateUnit ?? 'points'}
+              sprintsOn={sprintsOn}
             />
           )}
+          {tab === 'sprints' && !sprintsOn ? (
+            <Navigate
+              to={routePath('projectSettings', { key: project.key, tab: 'general' })}
+              replace
+            />
+          ) : null}
           {/* A save takes seconds and replaces the draft, so nothing in it can be edited meanwhile. */}
           <fieldset disabled={saving} className="contents">
             {tab === 'general' && (
               <GeneralTab
                 project={project}
+                saved={settings}
                 agentConnections={settings.general.agentConnections}
                 {...tabProps}
               />
             )}
             {tab === 'members' && <MembersTab {...tabProps} changedMembers={changedMembers} />}
-            {tab === 'sprints' && (
-              <SprintsTab project={project} saved={settings.sprints} {...tabProps} />
-            )}
+            {tab === 'sprints' && sprintsOn && <SprintsTab project={project} {...tabProps} />}
             {tab === 'rituals' && (
               <RitualsSettings project={project} saved={settings.general} {...tabProps} />
             )}

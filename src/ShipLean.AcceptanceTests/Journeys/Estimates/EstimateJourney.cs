@@ -12,10 +12,10 @@ public abstract class EstimateJourney : SeededAcceptanceTest
 
     protected Task SwitchToTokensAsync() => SwitchAsync(SettingsTestIds.EstimateTokens);
 
-    // Picks the unit on the Sprints settings tab, saves and answers the question. `beforeConfirm` reads the open dialog.
+    // Picks the unit on the General settings tab, saves and answers the question. `beforeConfirm` reads the open dialog.
     protected async Task SwitchAsync(string unitOption, Func<Task>? beforeConfirm = null)
     {
-        await Page.GotoAsync(Links.ProjectSettings("SHIP", "sprints"));
+        await Page.GotoAsync(Links.ProjectSettings("SHIP", "general"));
         await Page.GetByTestId(unitOption).CheckAsync();
         await Page.GetByTestId(SettingsTestIds.Save).ClickAsync();
         var confirm = Page.GetByTestId(SettingsTestIds.UnitDialogConfirm);

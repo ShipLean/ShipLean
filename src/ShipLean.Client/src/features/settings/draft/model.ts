@@ -45,6 +45,7 @@ export interface SettingsDraft {
   designEnabled: boolean;
   designReviewEnabled: boolean;
   ritualsEnabled: boolean;
+  sprintsEnabled: boolean;
   members: DraftMember[];
   velocityWindow: string;
   velocityOverride: string;
@@ -111,6 +112,8 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
     designEnabled: settings.general.designEnabled,
     designReviewEnabled: settings.general.designReviewEnabled,
     ritualsEnabled: settings.general.ritualsEnabled,
+    // A server from before this field, met during a rolling deploy, sends none.
+    sprintsEnabled: settings.general.sprintsEnabled !== false,
     members: settings.members.map((m) => ({
       email: m.email,
       user: m.user,
@@ -277,6 +280,7 @@ export function toPut(
       designEnabled: draft.designEnabled,
       designReviewEnabled: draft.designReviewEnabled,
       ritualsEnabled: draft.ritualsEnabled,
+      sprintsEnabled: draft.sprintsEnabled,
       uiSourceFolders: draft.uiSourceFolders
         .split('\n')
         .map((line) => line.trim())
@@ -335,9 +339,11 @@ export function rebase(
     designEnabled: mine('designEnabled'),
     designReviewEnabled: mine('designReviewEnabled'),
     ritualsEnabled: mine('ritualsEnabled'),
-    velocityWindow: mine('velocityWindow'),
-    velocityOverride: mine('velocityOverride'),
-    sprintNaming: mine('sprintNaming'),
+    sprintsEnabled: mine('sprintsEnabled'),
+    // With sprints saved as off the Sprints & forecast tab is gone, so its values go back as they were saved.
+    velocityWindow: next.sprintsEnabled ? mine('velocityWindow') : next.velocityWindow,
+    velocityOverride: next.sprintsEnabled ? mine('velocityOverride') : next.velocityOverride,
+    sprintNaming: next.sprintsEnabled ? mine('sprintNaming') : next.sprintNaming,
     estimateUnit: mine('estimateUnit'),
     members,
     states: rebaseStates(latest.states, baseStates, draft.states),
@@ -384,6 +390,9 @@ export function changesBetween(
   if (base.designReviewEnabled !== draft.designReviewEnabled) {
     changes.push({ tab: 'general', label: 'Design review' });
   }
+  if (base.sprintsEnabled !== draft.sprintsEnabled) {
+    changes.push({ tab: 'general', label: 'Sprints' });
+  }
   if (base.ritualsEnabled !== draft.ritualsEnabled) {
     changes.push({ tab: 'rituals', label: 'Rituals' });
   }
@@ -408,7 +417,7 @@ export function changesBetween(
     changes.push({ tab: 'sprints', label: 'Sprint naming' });
   }
   if (base.estimateUnit !== draft.estimateUnit) {
-    changes.push({ tab: 'sprints', label: 'Estimates' });
+    changes.push({ tab: 'general', label: 'Estimates' });
   }
   const { add, update, reorder, remove } = draft.states;
   for (const state of add) changes.push({ tab: 'states', label: `Add state ${state.name}` });

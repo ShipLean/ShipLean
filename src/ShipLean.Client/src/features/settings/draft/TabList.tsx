@@ -30,11 +30,14 @@ export function TabList({
   active,
   dirty,
   errored,
+  sprintsOn,
 }: {
   projectKey: string;
   active: ProjectSettingsTab;
   dirty: ReadonlySet<ProjectSettingsTab>;
   errored: ReadonlySet<ProjectSettingsTab>;
+  /** Off takes the Sprints & forecast tab out. */
+  sprintsOn: boolean;
 }) {
   return (
     <nav
@@ -42,7 +45,7 @@ export function TabList({
       data-testid={settingsTestIds.tabRow}
       className="flex flex-col gap-0.5 border-r border-edge bg-panel p-2"
     >
-      {ORDER.map((tab) => (
+      {ORDER.filter((tab) => sprintsOn || tab !== 'sprints').map((tab) => (
         <Link
           key={tab}
           to={routePath('projectSettings', { key: projectKey, tab })}

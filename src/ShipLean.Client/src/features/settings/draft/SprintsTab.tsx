@@ -1,14 +1,8 @@
 import { Link } from 'react-router-dom';
-import type {
-  ProjectDto,
-  ProjectForecastSettings,
-  SprintNaming,
-} from '@shiplean/core/api/projects';
+import type { ProjectDto, SprintNaming } from '@shiplean/core/api/projects';
 import { routePath } from '../../../routes';
 import { settingsTestIds } from '../testIds';
-import { EstimatesPanel } from './EstimatesPanel';
 import { FieldErrorText } from './FieldErrorText';
-import { pickUnit } from './model';
 import { Panel } from './Panel';
 import type { TabProps } from './tabProps';
 
@@ -17,12 +11,11 @@ const input =
 
 export function SprintsTab({
   project,
-  saved,
   draft,
   setDraft,
   readOnly,
   errors,
-}: TabProps & { project: ProjectDto; saved: ProjectForecastSettings }) {
+}: TabProps & { project: ProjectDto }) {
   return (
     <>
       <Panel title="Sprints">
@@ -65,11 +58,6 @@ export function SprintsTab({
           All sprints
         </Link>
       </Panel>
-      <EstimatesPanel
-        unit={draft.estimateUnit}
-        readOnly={readOnly}
-        onPick={(unit) => setDraft((d) => pickUnit(d, unit, saved))}
-      />
       {draft.estimateUnit === 'tokens' ? (
         <p
           className="m-0 mb-4 px-4 text-[length:var(--text-sm)] text-ink-muted touch:mb-3"
