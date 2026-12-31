@@ -87,14 +87,19 @@ public class SprintsOffWriteTests : SprintFixture
         reply.ResultText().ShouldContain("create_feature_demo with a Feature's key");
     }
 
-    [TestCase("POST", "api/projects/PROJECT/sprints", """{"name":"Refused","startDate":"2090-01-01","endDate":"2090-01-14","goal":""}""")]
-    [TestCase("PATCH", "api/sprints/SPRINT", """{"goal":"Refused"}""")]
-    [TestCase("DELETE", "api/sprints/SPRINT", null)]
-    [TestCase("PUT", "api/sprints/SPRINT/capacity", """{"members":[]}""")]
-    [TestCase("POST", "api/sprints/SPRINT/rollover", """{"moves":[]}""")]
-    [TestCase("PUT", "api/projects/PROJECT/forecast", """{"velocityOverride":7}""")]
-    [TestCase("POST", "api/sprints/SPRINT/demo", null)]
-    [TestCase("POST", "api/sprints/SPRINT/demo/youtube/retry", null)]
+    private static readonly TestCaseData[] _sprintWriteRoutes =
+    [
+        new("POST", "api/projects/PROJECT/sprints", """{"name":"Refused","startDate":"2090-01-01","endDate":"2090-01-14","goal":""}"""),
+        new("PATCH", "api/sprints/SPRINT", """{"goal":"Refused"}"""),
+        new("DELETE", "api/sprints/SPRINT", null),
+        new("PUT", "api/sprints/SPRINT/capacity", """{"members":[]}"""),
+        new("POST", "api/sprints/SPRINT/rollover", """{"moves":[]}"""),
+        new("PUT", "api/projects/PROJECT/forecast", """{"velocityOverride":7}"""),
+        new("POST", "api/sprints/SPRINT/demo", null),
+        new("POST", "api/sprints/SPRINT/demo/youtube/retry", null),
+    ];
+
+    [TestCaseSource(nameof(_sprintWriteRoutes))]
     public async Task SprintHttpWrites_WhenSprintsOff_ShouldRefuseWithSprintsDisabled(string method, string path, string? body)
     {
         var sprint = await AddSprintAsync($"Http {Guid.NewGuid():N}", -10, -1);
@@ -118,15 +123,58 @@ public class SprintsOffWriteTests : SprintFixture
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    [TestCase("POST", "api/projects/PROJECT/sprints", """{"name":"Refused","startDate":"2091-01-01","endDate":"2091-01-14","goal":""}""")]
-    [TestCase("PUT", "api/projects/PROJECT/forecast", """{"velocityOverride":7}""")]
-    public async Task SprintHttpWrites_WhenNotAMember_ShouldBeNotFound(string method, string path, string body)
+    [TestCaseSource(nameof(_sprintWriteRoutes))]
+    public async Task SprintHttpWrites_WhenNotAMember_ShouldBeNotFound(string method, string path, string? body)
     {
+        var sprint = Guid.NewGuid();
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            await connection.ExecuteAsync(
+                "INSERT INTO sprint (id, project_id, name, start_date, end_date) VALUES (@sprint, @project, @name, @start, @end)",
+                new { sprint, project = SeedIds.Projects.Part, name = $"Theirs {sprint:N}", start = Today.AddDays(-10), end = Today.AddDays(-1) });
+        }
         await SetSprintsAsync(SeedIds.Projects.Part, false);
 
-        using var response = await SendAsync(method, path.Replace("PROJECT", $"{SeedIds.Projects.Part}", StringComparison.Ordinal), body);
+        using var response = await SendAsync(method, path.Replace("PROJECT", $"{SeedIds.Projects.Part}", StringComparison.Ordinal).Replace("SPRINT", $"{sprint}", StringComparison.Ordinal), body);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    [Test]
+    public async Task MoveToSprint_WhenSprintsOffAndMovingToTheBacklog_ShouldSayTheItemNeedsNoMove()
+    {
+        var story = await AddStoryAsync("Nowhere to move", 3);
+        await SetSprintsAsync(SeedIds.Projects.Empt, false);
+
+        var reply = await ToolAsync("move_to_sprint", $$"""{"items_to_move":[{"item":"{{await KeyOfAsync(story)}}"}],"sprint":"backlog"}""");
+
+        ErrorCode(reply).ShouldBe(ApiErrorCodes.SprintsDisabled);
+        reply.ResultText().ShouldContain("needs no move");
+    }
+
+    // "current" with no sprint running would otherwise answer not_found, and a named sprint would preview and only fail on apply.
+    [TestCase("Named for capture")]
+    [TestCase("current")]
+    public async Task CaptureWork_WhenSprintsOffAndAPreviewNamesASprint_ShouldBeRefused(string sprint)
+    {
+        var name = sprint == "current" ? "Not named by the preview" : sprint;
+        await AddSprintAsync(name, 500, 505);
+        await SetSprintsAsync(SeedIds.Projects.Empt, false);
+
+        var reply = await ToolAsync("capture_work", $$"""{"project":"EMPT","items":[{"type":"story","title":"No sprint"},{"type":"story","title":"Planned","sprint":"{{sprint}}"}]}""");
+
+        ErrorCode(reply).ShouldBe(ApiErrorCodes.SprintsDisabled);
+    }
+
+    [TestCase("")]
+    [TestCase(",\"sprint\":\"none\"")]
+    public async Task CaptureWork_WhenSprintsOffAndNoSprintIsNamed_ShouldCreateTheItem(string sprint)
+    {
+        await SetSprintsAsync(SeedIds.Projects.Empt, false);
+
+        var reply = await ToolAsync("capture_work", $$"""{"project":"EMPT","items":[{"type":"story","title":"Captured with sprints off"{{sprint}}}]}""");
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
     }
 
     [Test]

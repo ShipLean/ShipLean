@@ -54,6 +54,12 @@ internal sealed class CaptureTools(
             throw ApiException.Validation($"Capture at most {CaptureSupport.MaxItems} items at a time; you passed {items.Count}.", "items");
         }
 
+        // Refused before the sprints are looked up, so that "current" with none running and a preview both say why.
+        if (items.Any(CaptureSupport.NamesSprint))
+        {
+            await sprintsGate.RequireEnabledAsync(resolved.Id, cancellationToken);
+        }
+
         var planned = new List<PlannedItem>(items.Count);
         for (var i = 0; i < items.Count; i++)
         {

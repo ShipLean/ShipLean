@@ -7,7 +7,8 @@ using ShipLean.Core.Sprints;
 namespace ShipLean.Application.Features.WorkItems.Rules;
 
 // A story or bug with no sprint that a person moves from a Proposed state into an In Progress state goes into the sprint running today (UTC),
-// when there is one and the project has sprints on (a planned sprint can reach its start date after they are turned off). A write with no person behind it (a webhook) and the bulk moves of a settings save or rollover don't count as starting work.
+// when there is one and the project has sprints on (a planned sprint can reach its start date after they are turned off).
+// A write with no person behind it (a webhook) and the bulk moves of a settings save or rollover don't count as starting work.
 internal static class SprintRule
 {
     public static async Task<ProposedChange> ApplyAsync(

@@ -1,7 +1,7 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
 using ShipLean.Application.Features.WorkItems;
 using ShipLean.Application.Features.WorkItems.Rules;
-using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
@@ -11,7 +11,7 @@ using static ShipLean.TestSupport.Contracts.WorkItems.WorkItemContractSupport;
 
 namespace ShipLean.WebApi.Tests.WorkItems.Rules;
 
-// A project with sprints off never gives an item a sprint it didn't have, except through an import.
+// What only the Postgres store does about sprints off; WorkItemSprintContract has what both stores do.
 [TestFixture]
 public class SprintsOffSprintAssignmentTests : PostgresWorkItemStoreTestBase
 {
@@ -28,64 +28,8 @@ public class SprintsOffSprintAssignmentTests : PostgresWorkItemStoreTestBase
         return id;
     }
 
-    private static readonly DateTimeOffset _importedAt = new(2026, 9, 28, 17, 45, 0, TimeSpan.Zero);
-
-    private static ImportedWorkItem ImportedInto(ArrangedProject project, Guid sprintId, DateTimeOffset changedAt) => new(
-        new OriginalSystemDto("jira", "PLATFORM-1", "https://jira.example.com/browse/PLATFORM-1"), 7000, WorkItemTypeId.Bug, "Imported", "", [], "", null,
-        project.StateId(WorkItemTypeId.Bug, StateCategory.Proposed), null, sprintId, 2, null, null, [], [], SeedIds.Users.Sam, _importedAt, SeedIds.Users.Sam, changedAt, _importedAt,
-        [new ImportedRevision(SeedIds.Users.Sam, changedAt, [])]);
-
     private Task TurnSprintsOffAsync(ArrangedProject project)
         => ExecuteAsync("UPDATE project SET sprints_enabled = false WHERE id = @projectId", new { projectId = project.ProjectId });
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task UpdateItem_WhenSprintsOffAndSprintSet_ShouldBeRefused(bool hasAnOldSprint)
-    {
-        var store = RealStore();
-        var project = await Arrangement.ArrangeProjectAsync();
-        var old = await ArrangeSprintAsync(project, "Old", -20, -10);
-        var other = await ArrangeSprintAsync(project, "Other", 4, 10);
-        var item = await CreateAsync(store, project, WorkItemTypeId.Story, "Item", changes: hasAnOldSprint ? new WorkItemChanges { Sprint = new(old) } : null);
-        await TurnSprintsOffAsync(project);
-
-        var refusal = await Should.ThrowAsync<ApiException>(() => PatchAsync(store, item.Id, 1, new WorkItemChanges { Sprint = new(other) }));
-
-        refusal.Code.ShouldBe(ApiErrorCodes.SprintsDisabled);
-        (await store.GetAsync(item.Id)).SprintId.ShouldBe(hasAnOldSprint ? old : null);
-    }
-
-    [Test]
-    public async Task CreateItem_WhenSprintsOffAndSprintGiven_ShouldBeRefused()
-    {
-        var store = RealStore();
-        var project = await Arrangement.ArrangeProjectAsync();
-        var sprint = await ArrangeSprintAsync(project, "Current", -3, 3);
-        await TurnSprintsOffAsync(project);
-
-        var refusal = await Should.ThrowAsync<ApiException>(
-            () => CreateAsync(store, project, WorkItemTypeId.Story, "Item", changes: new WorkItemChanges { Sprint = new(sprint) }));
-
-        refusal.Code.ShouldBe(ApiErrorCodes.SprintsDisabled);
-    }
-
-    [Test]
-    public async Task UpdateItem_WhenSprintsOffAndItemHasAnOldSprint_ShouldSaveTheTitle()
-    {
-        var store = RealStore();
-        var project = await Arrangement.ArrangeProjectAsync();
-        var old = await ArrangeSprintAsync(project, "Old", -20, -10);
-        var item = await CreateAsync(store, project, WorkItemTypeId.Story, "Item", changes: new WorkItemChanges { Sprint = new(old) });
-        await TurnSprintsOffAsync(project);
-
-        await PatchAsync(store, item.Id, 1, new WorkItemChanges { Title = new("Renamed"), Sprint = new(old) });
-        var kept = await store.GetAsync(item.Id);
-        await PatchAsync(store, item.Id, 2, new WorkItemChanges { Sprint = new(null) });
-
-        kept.Title.ShouldBe("Renamed");
-        kept.SprintId.ShouldBe(old);
-        (await store.GetAsync(item.Id)).SprintId.ShouldBeNull();
-    }
 
     [Test]
     public async Task StartStory_WhenSprintsOffAndAPlannedSprintHasBegun_ShouldStaySprintless()
@@ -103,19 +47,37 @@ public class SprintsOffSprintAssignmentTests : PostgresWorkItemStoreTestBase
     }
 
     [Test]
-    public async Task Import_WhenSprintsOff_ShouldBringSprintsIn()
+    public async Task PatchMany_WhenSeveralItemsGetASprint_ShouldReadTheSettingOnce()
     {
         var store = RealStore();
         var project = await Arrangement.ArrangeProjectAsync();
-        var first = await ArrangeSprintAsync(project, "First", -20, -10);
-        var second = await ArrangeSprintAsync(project, "Second", -9, -1);
-        await TurnSprintsOffAsync(project);
+        var sprint = await ArrangeSprintAsync(project, "Current", -3, 3);
+        var items = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            items.Add((await CreateAsync(store, project, WorkItemTypeId.Story, $"Story {i}")).Id);
+        }
 
-        var imported = await store.ImportAsync(project.ProjectId, project.ImportJobId, ImportedInto(project, first, _importedAt), CancellationToken.None);
-        var onFirstRun = (await store.GetAsync(imported.Id)).SprintId;
-        await store.ImportAsync(project.ProjectId, project.ImportJobId, ImportedInto(project, second, _importedAt.AddDays(1)), CancellationToken.None);
+        using var test = new Activity("sprint-setting-test").Start();
+        var reads = 0;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Npgsql",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = activity =>
+            {
+                if (activity.TraceId == test.TraceId && activity.Tags.Any(t => t.Key is "db.statement" or "db.query.text" && t.Value!.Contains("sprints_enabled", StringComparison.Ordinal)))
+                {
+                    Interlocked.Increment(ref reads);
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
 
-        onFirstRun.ShouldBe(first);
-        (await store.GetAsync(imported.Id)).SprintId.ShouldBe(second);
+        var outcome = await store.PatchManyAsync(
+            [.. items.Select(id => (id, new WorkItemPatch(1, new WorkItemChanges { Sprint = new(sprint) })))], WriteOptions.User with { Bulk = true });
+
+        outcome.Written.ShouldNotBeNull().Count.ShouldBe(3);
+        reads.ShouldBe(1);
     }
 }
