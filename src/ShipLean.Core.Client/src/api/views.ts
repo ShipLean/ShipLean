@@ -236,27 +236,33 @@ export interface FeatureBoardViewDto {
   annotations: CardAnnotationsJson;
 }
 
-/** One unfinished Feature not under another. The counts cover the Features under it and are of stories and bugs; points are theirs, null when none of them has any. */
+/** One unfinished Feature with no unfinished Feature above it; a Removed parent counts as no parent. The counts cover the Features under it and are of stories and bugs, in progress being category inProgress or resolved; points are theirs, null when none of them has any. */
 export interface TaskBoardFeatureDto {
   key: string;
   title: string;
   state: StateRef;
   featuresUnder: number;
   storiesClosed: number;
+  storiesInProgress: number;
   storiesTotal: number;
   pointsDone: number | null;
   pointsInProgress: number | null;
   pointsTotal: number | null;
+  /** Filled in a token project, where the points are null. */
+  tokens?: TokenTotalDto | null;
 }
 
-/** The work with no Feature: parentless stories and bugs (counts and points) and looseTasks, the tasks with no parent. No action items. */
+/** The work with no Feature: parentless stories and bugs (counts, points and tokens) and looseTasks, the tasks with no parent. A Removed parent counts as no parent. In progress is category inProgress or resolved. No action items. */
 export interface NoFeatureSummaryDto {
   storiesClosed: number;
+  storiesInProgress: number;
   storiesTotal: number;
   pointsDone: number | null;
   pointsInProgress: number | null;
   pointsTotal: number | null;
   looseTasks: number;
+  /** Filled in a token project, where the points are null. */
+  tokens?: TokenTotalDto | null;
 }
 
 /** GET of the Task boards list. */
@@ -265,7 +271,7 @@ export interface TaskBoardsDto {
   noFeature: NoFeatureSummaryDto;
 }
 
-/** GET of the No Feature board: the Taskboard over the parentless work. The row with a null parent holds the parentless tasks. */
+/** GET of the No Feature board: the Taskboard over the parentless work. The row with a null parent holds the parentless tasks; it is always there and last, even when empty. */
 export interface NoFeatureBoardViewDto {
   boardId: string;
   summary: NoFeatureSummaryDto;

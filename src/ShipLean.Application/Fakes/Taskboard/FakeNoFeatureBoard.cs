@@ -16,13 +16,22 @@ public sealed class FakeNoFeatureBoard(IProjectAccess access)
     {
         await access.RequireAsync(projectId, ProjectRole.Member, cancellationToken);
         var state = new StateRef(new Guid("0fa4e000-0000-7000-8000-000000000002"), "New", StateCategory.Proposed);
-        var task = new CardDto(
-            new Guid("0fa4e000-0000-7000-8000-000000000003"), "SHIP-182", new TypeRef(WorkItemTypeId.Task, "Task"), "Rotate staging TLS certificates",
-            state, null, null, null, false, null, [], [], false, null, [], 1, null);
-        IReadOnlyList<TaskboardCellDto> cells = [new TaskboardCellDto(state.Id, [task])];
+        CardDto Card(int number, string key, WorkItemTypeId type, string typeName, string title, decimal? points) => new(
+            new Guid($"0fa4e000-0000-7000-8000-{number:d12}"), key, new TypeRef(type, typeName), title, state, null, points, null, false, null, [], [],
+            false, null, [], 1, null);
+        IReadOnlyList<TaskboardCellDto> tasks =
+        [
+            new TaskboardCellDto(state.Id,
+            [
+                Card(3, "SHIP-182", WorkItemTypeId.Task, "Task", "Rotate staging TLS certificates", null),
+                Card(5, "SHIP-183", WorkItemTypeId.Task, "Task", "Update the on-call runbook", null),
+            ]),
+        ];
+        var bug = Card(6, "SHIP-190", WorkItemTypeId.Bug, "Bug", "Favicon missing on receipts", 2);
         return new NoFeatureBoardViewDto(
-            new Guid("0fa4e000-0000-7000-8000-000000000004"), FakeTaskBoards.NoFeature, [new TaskboardColumnDto(state, 1)],
-            [new TaskboardRowDto(null, false, cells)], [new TaskboardPersonRowDto(null, 1, cells)], [], [], [], new CardAnnotationsJson(true, false, false, false));
+            new Guid("0fa4e000-0000-7000-8000-000000000004"), FakeTaskBoards.NoFeature, [new TaskboardColumnDto(state, 2)],
+            [new TaskboardRowDto(bug, false, [new TaskboardCellDto(state.Id, [])]), new TaskboardRowDto(null, false, tasks)],
+            [new TaskboardPersonRowDto(null, 2, tasks)], [], [], [], new CardAnnotationsJson(true, false, false, false));
     }
 
     // Answers success and writes nothing. A loose task stays parentless, so the reply names no parent.

@@ -5,7 +5,8 @@ namespace ShipLean.Contracts.Views;
 
 // GET of the No Feature board: the project's Taskboard (columns, people rows, parent states and settings, as for
 // TaskboardViewDto) over the work NoFeatureSummaryDto counts. Rows are the parentless stories and bugs with their tasks,
-// and the row with a null Parent holds the parentless tasks. Closed rows are not limited. No sections.
+// and the row with a null Parent holds the parentless tasks. That row is always there and last, even when empty. Closed
+// rows are not limited. No sections.
 public sealed record NoFeatureBoardViewDto(
     Guid BoardId,
     NoFeatureSummaryDto Summary,

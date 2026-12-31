@@ -9,10 +9,11 @@ namespace ShipLean.UnitTest.Dtos.Views;
 [TestFixture]
 public class TaskBoardsDtoTests
 {
-    [Test]
-    public void TaskBoardsDto_WhenSerialised_ShouldMatchTheFixture()
+    [TestCase("task-boards.json")]
+    [TestCase("task-boards-tokens.json")]
+    public void TaskBoardsDto_WhenSerialised_ShouldMatchTheFixture(string file)
     {
-        BoardDtoFixture.SurvivesRoundTrip<TaskBoardsDto>(BoardDtoFixture.Read("views", "task-boards.json")).ShouldBeTrue();
+        BoardDtoFixture.SurvivesRoundTrip<TaskBoardsDto>(BoardDtoFixture.Read("views", file)).ShouldBeTrue();
     }
 
     [Test]

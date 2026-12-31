@@ -10,10 +10,12 @@
       },
       "featuresUnder": 0,
       "storiesClosed": 4,
+      "storiesInProgress": 2,
       "storiesTotal": 8,
       "pointsDone": 13,
       "pointsInProgress": 5,
-      "pointsTotal": 26
+      "pointsTotal": 26,
+      "tokens": null
     },
     {
       "key": "SHIP-102",
@@ -25,10 +27,12 @@
       },
       "featuresUnder": 0,
       "storiesClosed": 1,
+      "storiesInProgress": 2,
       "storiesTotal": 4,
       "pointsDone": 3,
       "pointsInProgress": 8,
-      "pointsTotal": 19
+      "pointsTotal": 19,
+      "tokens": null
     },
     {
       "key": "SHIP-103",
@@ -40,10 +44,12 @@
       },
       "featuresUnder": 1,
       "storiesClosed": 1,
+      "storiesInProgress": 1,
       "storiesTotal": 5,
       "pointsDone": 2,
       "pointsInProgress": 5,
-      "pointsTotal": 28
+      "pointsTotal": 28,
+      "tokens": null
     },
     {
       "key": "SHIP-104",
@@ -55,18 +61,22 @@
       },
       "featuresUnder": 0,
       "storiesClosed": 0,
+      "storiesInProgress": 0,
       "storiesTotal": 0,
       "pointsDone": null,
       "pointsInProgress": null,
-      "pointsTotal": null
+      "pointsTotal": null,
+      "tokens": null
     }
   ],
   "noFeature": {
     "storiesClosed": 0,
+    "storiesInProgress": 0,
     "storiesTotal": 1,
     "pointsDone": 0,
     "pointsInProgress": 0,
     "pointsTotal": 2,
-    "looseTasks": 2
+    "looseTasks": 2,
+    "tokens": null
   }
 }

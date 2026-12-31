@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import tokenBoards from '../../../ShipLean.TestSupport/DtoFixtures/views/task-boards-tokens.json';
 import boards from '../../../ShipLean.TestSupport/DtoFixtures/views/task-boards.json';
 import { getTaskBoards, taskBoardsKeys } from './taskBoards';
 import type { TaskBoardsDto } from './views';
@@ -46,4 +47,16 @@ test('TaskBoardsDto_WhenSerialised_ShouldMatchTheFixture', async () => {
   expect([init.method, url]).toEqual(['GET', '/api/projects/p%2F1/task-boards']);
   expect(list.noFeature.looseTasks).toBe(2);
   expect(taskBoardsKeys.list('p')).toEqual(['projects', 'p', 'task-boards']);
+});
+
+test('TaskBoardsDto_WhenATokenProject_ShouldMatchTheFixture', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(typed<TaskBoardsDto>()(tokenBoards)))),
+  );
+
+  const list = await getTaskBoards('p');
+
+  expect([list.features[0]?.pointsTotal, list.features[0]?.tokens?.left]).toEqual([null, 610000]);
+  expect(list.noFeature.tokens?.total).toBe(180000);
 });

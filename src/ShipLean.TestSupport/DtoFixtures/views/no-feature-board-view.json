@@ -2,11 +2,13 @@
   "boardId": "00000007-0000-4000-8001-000000000004",
   "summary": {
     "storiesClosed": 0,
+    "storiesInProgress": 0,
     "storiesTotal": 1,
     "pointsDone": 0,
     "pointsInProgress": 0,
     "pointsTotal": 2,
-    "looseTasks": 2
+    "looseTasks": 2,
+    "tokens": null
   },
   "columns": [
     {
