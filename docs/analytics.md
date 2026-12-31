@@ -242,7 +242,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `work_item.status_set` | `set_status` |  |
 | `work_item.status_confirmed` |  | `WorkItemStatus.Confirm` |
 | `work_item.progress_updated` | `update_progress` |  |
-| `work_item.moved` |  | `BoardView.Move`, `FeatureBoard.Move`, `Taskboard.Move`; `method` (`MoveMethods`) when the request sends one: `drag`, `touch-drag`, `keyboard`, `sheet` or `pick-up`. A request without one records no `method`; an unknown one is a validation error (field `method`) and moves nothing |
+| `work_item.moved` |  | `BoardView.Move`, `FeatureBoard.Move`, `NoFeatureBoard.Move`, `Taskboard.Move`; `method` (`MoveMethods`) when the request sends one: `drag`, `touch-drag`, `keyboard`, `sheet` or `pick-up`. A request without one records no `method`; an unknown one is a validation error (field `method`) and moves nothing |
 | `work_item.moved_to_sprint` | `move_to_sprint` |  |
 | `work_item.reordered` | `reorder` | `WorkItems.Reorder` |
 | `work_item.removed` |  | `WorkItems.Remove` |
