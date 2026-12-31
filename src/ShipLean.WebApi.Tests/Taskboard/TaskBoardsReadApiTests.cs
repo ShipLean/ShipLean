@@ -111,6 +111,75 @@ public class TaskBoardsReadApiTests : ApiFixture
         await ShouldMatchBoardAsync(project, row);
     }
 
+    [Test]
+    public async Task TaskBoards_WhenNoStoryHasPoints_ShouldGiveNullPointsAndCountTheStories()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var project = await ProjectAsync("TBNP");
+        var feature = await Feature(project, "No points").InsertAsync(connection);
+        WorkItemBuilder Story(string title) => new WorkItemBuilder(project).WithType("story").WithTitle(title).WithParent(feature);
+        await Story("Done").WithStateNamed("Closed").InsertAsync(connection);
+        await Story("Started").WithStateNamed("Active").InsertAsync(connection);
+        await Story("Not started").InsertAsync(connection);
+
+        var list = await ReadAsync(project);
+
+        var row = list.Features.ShouldHaveSingleItem();
+        (row.StoriesClosed, row.StoriesInProgress, row.StoriesTotal).ShouldBe((1, 1, 3));
+        (row.PointsDone, row.PointsInProgress, row.PointsTotal).ShouldBe((null, null, null));
+        await ShouldMatchBoardAsync(project, row);
+    }
+
+    [Test]
+    public async Task TaskBoards_WhenAFeatureIsUnderATriageFeature_ShouldListIt()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var project = await ProjectAsync("TBUT");
+        await TriageStateAsync(connection, project, "feature");
+        var triage = await Feature(project, "In Triage").WithStateNamed("Triage").InsertAsync(connection);
+        var under = await Feature(project, "Under Triage").WithParent(triage).InsertAsync(connection);
+        await new WorkItemBuilder(project).WithType("story").WithTitle("Story").WithParent(under).InsertAsync(connection);
+
+        var list = await ReadAsync(project);
+
+        var row = list.Features.ShouldHaveSingleItem();
+        (row.Title, row.StoriesTotal).ShouldBe(("Under Triage", 1));
+        await ShouldMatchBoardAsync(project, row);
+    }
+
+    [Test]
+    public async Task TaskBoards_WhenATriageFeatureIsUnderAListedOne_ShouldCountItThere()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var project = await ProjectAsync("TBTU");
+        await TriageStateAsync(connection, project, "feature");
+        var root = await Feature(project, "Root").InsertAsync(connection);
+        var triage = await Feature(project, "In Triage").WithParent(root).WithStateNamed("Triage").InsertAsync(connection);
+        await new WorkItemBuilder(project).WithType("story").WithTitle("Story").WithParent(triage).InsertAsync(connection);
+
+        var list = await ReadAsync(project);
+
+        var row = list.Features.ShouldHaveSingleItem();
+        (row.Title, row.FeaturesUnder, row.StoriesTotal).ShouldBe(("Root", 1, 1));
+        await ShouldMatchBoardAsync(project, row);
+    }
+
+    [Test]
+    public async Task TaskBoards_WhenAFeatureIsUnderAnEpic_ShouldListIt()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var project = await ProjectAsync("TBEP");
+        var epic = await new WorkItemBuilder(project).WithType("epic").WithTitle("Epic").InsertAsync(connection);
+        var feature = await Feature(project, "Under an Epic").WithParent(epic).InsertAsync(connection);
+        await new WorkItemBuilder(project).WithType("story").WithTitle("Story").WithParent(feature).InsertAsync(connection);
+
+        var list = await ReadAsync(project);
+
+        var row = list.Features.ShouldHaveSingleItem();
+        (row.Title, row.FeaturesUnder, row.StoriesTotal).ShouldBe(("Under an Epic", 0, 1));
+        await ShouldMatchBoardAsync(project, row);
+    }
+
     // The list reads every Feature at once: a few hundred of them, each with its own story.
     [Test]
     public async Task TaskBoards_WhenThereAreHundredsOfFeatures_ShouldGiveEachItsOwnNumbers()
