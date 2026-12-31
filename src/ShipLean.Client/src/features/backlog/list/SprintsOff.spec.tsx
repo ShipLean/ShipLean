@@ -89,7 +89,8 @@ test('Columns_WhenSprintsOff_ShouldOfferNoSprintAndKeepItsSavedChoice', async ({
     page.locator(`[data-testid="${ids.columnOption}"][data-column="sprint"]`),
   ).toHaveCount(0);
 
-  await page.locator(`[data-testid="${ids.columnOption}"][data-column="tags"]`).uncheck();
+  // click, not uncheck: the box follows the preference cache, which tells React a tick after the click.
+  await page.locator(`[data-testid="${ids.columnOption}"][data-column="tags"]`).click();
   await expect.poll(() => server.puts.length).toBe(1);
   expect(server.puts[0]).toEqual({ hiddenColumns: { stories: ['sprint', 'tags'] } });
 });
