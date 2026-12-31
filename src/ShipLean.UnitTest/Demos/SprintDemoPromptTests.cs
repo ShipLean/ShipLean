@@ -90,7 +90,7 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldEndEachFeatureWithItsMeasureAndNotRepeatThemAtTheClose(string channel)
     {
-        ChannelSource(channel).ShouldContain("There is no closing round of measures: each Feature's measure ends its own chapter.");
+        ChannelSource(channel).ShouldContain("There is no closing round of this sprint's measures: each Feature's measure ends its own chapter.");
         ChannelSource(channel).ShouldNotContain("**What we'll measure**");
     }
 
@@ -265,7 +265,7 @@ public class SprintDemoPromptTests
     public void Prompt_ShouldTakeMeasureResultsOnlyFromTheAnalytics(string channel)
     {
         ChannelSource(channel).ShouldContain("**Measure results only from the analytics.**");
-        ChannelSource(channel).ShouldContain("always over time (per day or week since the work shipped) and against something to compare with");
+        ChannelSource(channel).ShouldContain("always over time (per day or week from `numbersFrom` to `numbersTo`, or to today when that is earlier) and against something to compare with, never a bare count.");
         ChannelSource(channel).ShouldContain("say \"no results yet\" in one sentence and never guess.");
     }
 
@@ -278,11 +278,11 @@ public class SprintDemoPromptTests
 
         var rule = Section(source, "## 3. Be honest", "## 4. ");
         rule.ShouldContain("- **`unreachable`:** every try failed. The intro says once, \"We could not read the analytics for this demo.\" "
-                           + "Each Feature's measure slide shows the stated measure and the words \"not read\". Never say \"no results yet\".");
-        rule.ShouldContain("The intro says once, \"This project has no analytics set up for demos.\" Each measure slide shows the stated measure only, with no result line.");
+                           + "The chapter on how earlier Features are doing shows each Feature's measure and the words \"not read\". Never say \"no results yet\".");
+        rule.ShouldContain("The intro says once, \"This project has no analytics set up for demos.\" Leave out the chapter on how earlier Features are doing, and promise no Feature its results.");
         rule.ShouldContain("this rule wins over any other wording in the environment steps");
         source.ShouldNotContain("If there is no way to read them, or the events aren't there yet");
-        Section(source, "## 12. ", "## 13. ").ShouldContain("When it is `unreachable`, the intro says so once, every measure slide says \"not read\", and \"no results yet\" appears nowhere.");
+        Section(source, "## 12. ", "## 13. ").ShouldContain("When it is `unreachable`, the intro says so once, the chapter on how earlier Features are doing says \"not read\" beside each measure, and \"no results yet\" appears nowhere.");
     }
 
     [TestCase("handover")]
@@ -334,7 +334,7 @@ public class SprintDemoPromptTests
     public void Prompt_WhenALaterReadForOneMeasureFails_ShouldSayNotReadAndKeepTheOutcome(string channel)
     {
         Section(ChannelSource(channel), "## 3. Be honest", "## 4. ").ShouldContain(
-            "If the first read worked and a later read for one measure fails, that measure's slide shows the stated measure and \"not read\", "
+            "If the first read worked and a later read for one measure fails, that Feature's line on the shared slide shows the stated measure and \"not read\", "
             + "the outcome stays `read`, and your closing comment names the measure.");
         Block($"sprint-demo-return-{channel}.md").ShouldContain("If the outcome is `read` but a later read for one measure failed, name that measure and say it was not read.");
     }
@@ -352,7 +352,88 @@ public class SprintDemoPromptTests
     public void Prompt_WhenAnalyticsAreNotSetUp_ShouldCheckTheIntroAndTheMeasureSlides(string channel)
     {
         Section(ChannelSource(channel), "## 12. ", "## 13. ").ShouldContain(
-            "When it is `notSetUp`, the intro says so once and no measure slide has a result line.");
+            "When it is `notSetUp`, the intro says so once, that chapter is left out and no Feature is promised results.");
+    }
+
+    // SHIP-3099: a Feature's own chapter promises its results; they come in one chapter, two sprints after it was finished.
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAFeatureEnds_ShouldSayWhenItsResultsCome(string channel)
+    {
+        var make = Section(ChannelSource(channel), "## 1. What to make", "## 2. ");
+
+        make.ShouldContain("its measure. After the measure, say in one sentence that its results come in the demo two sprints after the Feature is finished.");
+        make.ShouldContain("Leave that sentence out when `measure` is null or the analytics outcome is `notSetUp`.");
+        make.ShouldContain("A Feature's chapter shows no results and never says \"no results yet\" or \"not read\".");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenThereAreEarlierResults_ShouldGiveThemOneChapterBeforeAlsoThisSprint(string channel)
+    {
+        var source = ChannelSource(channel);
+
+        var chapter = Section(source, "### How earlier Features are doing", "## 2. ");
+        chapter.ShouldContain("Give them one chapter, titled \"How earlier Features are doing\", after Other work and before Also this sprint. Ann reads it.");
+        chapter.ShouldContain("**One slide for each Feature with numbers,** about 20 seconds");
+        source.ShouldContain("The chapter on how earlier Features are doing has no `featureKey` either.");
+        Section(source, "## 2. Presenters", "## 3. ").ShouldContain("each Feature's why and its measure, how earlier Features are doing |");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAFeatureIsAnAlternative_ShouldCompareSideBySideAndOverTime(string channel)
+    {
+        var rule = Section(ChannelSource(channel), "## 3. Be honest", "## 4. ");
+
+        rule.ShouldContain("Use the comparison the measure names.");
+        rule.ShouldContain("When the Feature is an alternative to something that already exists, show the two side by side over the same days, as well as over time.");
+        rule.ShouldContain("compare with the same number of days before `finishedOn`.");
+        rule.ShouldContain("say so and show the events over time only.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAFeatureHasNoNumbers_ShouldPutItOnTheSharedSlide(string channel)
+    {
+        var chapter = Section(ChannelSource(channel), "### How earlier Features are doing", "## 2. ");
+
+        chapter.ShouldContain("**One shared slide for the rest,** at the end of the chapter: the Features with no matching events, a failed read or no measure.");
+        chapter.ShouldContain("Each gets one line: its short name, its measure, and \"no results yet\" or \"not read\".");
+        chapter.ShouldContain("A Feature with no measure has \"No measure is recorded\" on its line instead.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenThereAreNoEarlierResults_ShouldLeaveTheChapterOutAndSaySo(string channel)
+    {
+        var chapter = Section(ChannelSource(channel), "### How earlier Features are doing", "## 2. ");
+
+        chapter.ShouldContain("**When `earlierResults` is null,** leave the chapter out and say in one sentence of the intro that there are no earlier results to show.");
+        chapter.ShouldContain("The analytics check in step 5 still runs, and `chapters.json` still gets `analytics`.");
+    }
+
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_WhenAnalyticsAreNotSetUp_ShouldLeaveTheResultsChapterOut(string channel)
+    {
+        var source = ChannelSource(channel);
+
+        Section(source, "## 1. What to make", "## 2. ").ShouldContain("Leave the chapter out when the analytics outcome is `notSetUp` (step 3).");
+        Section(source, "## 3. Be honest", "## 4. ").ShouldContain("Leave out the chapter on how earlier Features are doing, and promise no Feature its results.");
+    }
+
+    [TestCase("earlierResults")]
+    [TestCase("sprint", "numbersFrom", "numbersTo")]
+    [TestCase("title", "goal", "measure", "finishedOn")]
+    public void Prompt_WhenItNamesAnEarlierResultsField_ShouldMatchTheData(params string[] fields)
+    {
+        var data = JsonSerializer.SerializeToElement(Data("Run the app with make dev.") with { EarlierResults = Earlier() }, JsonSerializerOptions.Web);
+        var results = data.GetProperty("earlierResults");
+        var feature = results.GetProperty("features")[0];
+
+        fields.Where(f => !(data.TryGetProperty(f, out _) || results.TryGetProperty(f, out _) || feature.TryGetProperty(f, out _))
+                          || !Template.Contains($"`{f}`", StringComparison.Ordinal)).ShouldBeEmpty();
     }
 
     // The text from one marker up to the next one after it.
@@ -969,10 +1050,23 @@ public class SprintDemoPromptTests
         ("other work", d => d with { OtherWork = [Story("KEY-3", Hostile, 0, 0)] }, d => d.OtherWork[0].Summary),
         ("sprint retro point", d => d with { SprintRetro = new SprintDemoRetroData([], [], [new SprintDemoRetroPoint(Hostile, Hostile)], []) }, d => d.SprintRetro.Improve[0].Text),
         ("action item", d => d with { ActionItems = [new SprintDemoActionLine("KEY-9", Hostile, "Open")] }, d => d.ActionItems[0].Title),
+        ("earlier sprint name", d => d with { EarlierResults = Earlier() with { Sprint = Hostile } }, d => d.EarlierResults!.Sprint),
+        ("earlier feature key", d => PutEarlier(d, f => f with { Key = Hostile }), d => d.EarlierResults!.Features[0].Key),
+        ("earlier feature title", d => PutEarlier(d, f => f with { Title = Hostile }), d => d.EarlierResults!.Features[0].Title),
+        ("earlier feature url", d => PutEarlier(d, f => f with { Url = Hostile }), d => d.EarlierResults!.Features[0].Url),
+        ("earlier feature goal", d => PutEarlier(d, f => f with { Goal = Hostile }), d => d.EarlierResults!.Features[0].Goal),
+        ("earlier feature measure", d => PutEarlier(d, f => f with { Measure = Hostile }), d => d.EarlierResults!.Features[0].Measure),
     ];
 
     private static SprintDemoData PutFeature(SprintDemoData data, Func<SprintDemoFeatureData, SprintDemoFeatureData> change)
         => data with { Features = [change(data.Features[0])] };
+
+    private static SprintDemoResults Earlier()
+        => new("Sprint 22", new DateOnly(2026, 10, 6), new DateOnly(2026, 11, 2),
+            [new SprintDemoResultsFeature("KEY-7", "Saved carts", "/p/KEY/items/KEY-7", "Keep a cart", "Carts kept", new DateOnly(2026, 10, 1))]);
+
+    private static SprintDemoData PutEarlier(SprintDemoData data, Func<SprintDemoResultsFeature, SprintDemoResultsFeature> change)
+        => data with { EarlierResults = Earlier() with { Features = [change(Earlier().Features[0])] } };
 
     private static IEnumerable<TestCaseData> DataFieldCases() => DataFields.Select(f => new TestCaseData(f.Name).SetName($"Render_WhenDataHoldsBraces_{f.Name.Replace(' ', '_')}_ShouldNotExpandOrKeepThem"));
 
@@ -1251,8 +1345,8 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldPutOtherWorkInItsOwnChapterBeforeAlsoThisSprint(string channel)
     {
-        ChannelSource(channel).ShouldContain("then an **Other work** chapter when `otherWork` has items, then a short **Also this sprint** section");
-        ChannelSource(channel).ShouldContain("**Other work:** for `otherWork`, after the Features and before Also this sprint.");
+        ChannelSource(channel).ShouldContain("then an **Other work** chapter when `otherWork` has items, then one chapter on how earlier Features are doing");
+        ChannelSource(channel).ShouldContain("**Other work:** for `otherWork`, after the Features and before the chapter on how earlier Features are doing and Also this sprint.");
     }
 
     [TestCase("handover")]
