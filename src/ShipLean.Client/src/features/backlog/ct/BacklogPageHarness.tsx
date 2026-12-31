@@ -1,4 +1,4 @@
-import { useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { BacklogSlots } from '../../../pages/BacklogSlots';
 
@@ -7,12 +7,17 @@ function Address() {
   return <output data-testid="harness-address">{pathname + search}</output>;
 }
 
-// CT-only: the Stories backlog page's slots, with the address they are open at.
+// CT-only: the Stories backlog page's slots on their route, with the address they are open at.
 export function BacklogPageHarness({ project }: { project: ProjectDto }) {
   return (
     <>
       <Address />
-      <BacklogSlots project={project} level="stories" />
+      <Routes>
+        <Route
+          path="/p/:key/backlogs/stories"
+          element={<BacklogSlots project={project} level="stories" />}
+        />
+      </Routes>
     </>
   );
 }

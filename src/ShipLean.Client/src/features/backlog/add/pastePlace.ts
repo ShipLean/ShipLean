@@ -29,7 +29,7 @@ export function placeContext(
   view: BacklogViewDto | undefined,
   focusedId: string | null,
   order: readonly string[],
-  sprintsOn = true,
+  sprintsOn: boolean,
 ): PlaceContext {
   const read = view === undefined ? [] : [...view.rows, ...view.sections.flatMap((s) => s.rows)];
   // Without sprints a row is in none, whatever it says: a write that sets a sprint is refused.
