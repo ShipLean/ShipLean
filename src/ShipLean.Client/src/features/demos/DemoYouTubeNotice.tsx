@@ -1,7 +1,5 @@
 import { Chip } from '../../components/Chip';
-import { showToast } from '../../components/toastStore';
-import { useRetryYouTube } from './demosApi';
-import type { DemoProps } from './DemoProps';
+import type { DemoYouTubeNoticeProps } from './DemoYouTubeNoticeProps';
 import { demosTestIds as ids } from './testIds';
 
 /**
@@ -9,9 +7,12 @@ import { demosTestIds as ids } from './testIds';
  * that it was deleted there, when and by whom. The file plays above each way. Nothing when YouTube isn't in play or is
  * published. On a phone the player places it between itself and the facts (SHIP-1810 P3).
  */
-export function DemoYouTubeNotice({ demo }: DemoProps) {
-  const retry = useRetryYouTube(demo.sprintId);
-  const { youTube, actions } = demo;
+export function DemoYouTubeNotice({
+  youTube,
+  canRetry,
+  retrying,
+  onRetry,
+}: DemoYouTubeNoticeProps) {
   if (youTube.state === 'pending') {
     return (
       <div
@@ -48,16 +49,12 @@ export function DemoYouTubeNotice({ demo }: DemoProps) {
       <span className="min-w-60 flex-1 touch:min-w-0">
         {youTube.failureMessage} The file is safe here and plays above.
       </span>
-      {actions.canRetryYouTube && (
+      {canRetry && (
         <button
           type="button"
           data-testid={ids.demoYoutubeRetry}
-          disabled={retry.isPending}
-          onClick={() =>
-            retry.mutate(undefined, {
-              onError: (failure) => showToast(failure.message, { tone: 'danger' }),
-            })
-          }
+          disabled={retrying}
+          onClick={onRetry}
           className="inline-flex h-7 items-center rounded-control border border-edge bg-panel px-3 font-medium hover:bg-sunken disabled:opacity-50 touch:h-[var(--touch-target)] touch:w-full touch:justify-center"
         >
           Retry upload

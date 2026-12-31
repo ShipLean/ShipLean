@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { DemoProps } from './DemoProps';
+import type { SprintDemoChapterDto } from '@shiplean/core/api/demos';
+import type { DemoPlayerHandle } from './DemoPlayerHandle';
 import { subscribeTime } from './playerHandle';
 import { demosTestIds as ids } from './testIds';
 
@@ -10,8 +11,13 @@ function currentIndex(starts: number[], seconds: number): number {
 }
 
 /** The chapter list. A click moves the player and plays; the chapter the player is in is marked. */
-export function DemoChapters({ demo, player }: DemoProps) {
-  const { chapters } = demo;
+export function DemoChapters({
+  chapters,
+  player,
+}: {
+  chapters: SprintDemoChapterDto[];
+  player: DemoPlayerHandle;
+}) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => subscribeTime(player, setSeconds), [player]);
   const current = currentIndex(
