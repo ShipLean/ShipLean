@@ -53,6 +53,7 @@ export const retrosTestIds = {
   retrosSearchBox: 'retros-search-box',
   // Search: filters
   retrosFilterSprint: 'retros-filter-sprint',
+  retroSprintName: 'retro-sprint-name',
   retrosFilterCategory: 'retros-filter-category',
   retrosFilterTheme: 'retros-filter-theme',
   retrosFilterLevel: 'retros-filter-level',

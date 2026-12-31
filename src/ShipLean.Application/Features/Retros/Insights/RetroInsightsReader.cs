@@ -7,20 +7,21 @@ using ShipLean.Application.Features.Retros.Store;
 using ShipLean.Application.Sprints;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Retros;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Retros.Insights;
 
 // Retrospectives > Insights, in sprint mode (ranges 3, 6, all: one column per sprint) or week mode (ranges w6, w12: one column per week,
-// by the day each point was logged). Merge proposals waiting for an answer are the same in both. The series is every ended sprint (or, in
+// by the day each point was logged). Without sprints every answer is in weeks: 6 unless 12 are asked for. Merge proposals waiting for an answer are the same in both. The series is every ended sprint (or, in
 // week mode, every week) plus the current one, oldest first. Counts, statuses and verdicts are all worked out over that whole series, so
 // the range only changes which trailing columns are shown. "After" counts only
 // sprints that have ended (RetroRules.Verdict), so the current sprint's column is shown but never judged. A range of N shows N
 // columns including the current sprint. ClosedAt is -1 when the action closed before the first shown sprint. An action closed
 // before every live sprint of the project has no sprint to be placed in, so it gets no impact row (and no verdict).
 public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvider clock, IRetroCards cards, IRetroMergeProposals mergeProposals,
-    IServiceScopeFactory scopes) : IRetroInsightsReader
+    IServiceScopeFactory scopes, ISprintsGate sprintsGate) : IRetroInsightsReader
 {
     private const int ShortRange = 3;
     private const int LongRange = 6;
@@ -29,6 +30,12 @@ public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvide
 
     public async Task<RetroInsightsDto> GetAsync(Guid projectId, RetroRange range, CancellationToken cancellationToken = default)
     {
+        // Without sprints a sprint range is answered in weeks rather than refused, so an old page, or the address of one, still loads.
+        if (range is not (RetroRange.Weeks6 or RetroRange.Weeks12) && !await sprintsGate.IsEnabledAsync(projectId, cancellationToken))
+        {
+            range = RetroRange.Weeks6;
+        }
+
         var today = SprintLabels.Today(clock);
         // Read and released first: everything below that reads the database opens a connection of its own.
         var (sprints, themes, points, actions, completed) = await LoadAsync(projectId, today, cancellationToken);

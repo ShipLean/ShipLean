@@ -13,6 +13,7 @@ export function SearchRow({
   point,
   q,
   logOnly,
+  sprintColumn,
   selected,
   onSelect,
 }: {
@@ -20,6 +21,7 @@ export function SearchRow({
   q: string | undefined;
   /** The row matched only through its retro's raw failure log. */
   logOnly: boolean;
+  sprintColumn: boolean;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -83,9 +85,11 @@ export function SearchRow({
           <span className="text-[length:var(--text-sm)] text-ink-muted">Sprint</span>
         )}
       </td>
-      <td className={`${cell} ${oneLine} text-[length:var(--text-sm)]`} title={sprint?.name}>
-        {sprint ? shortSprintName(sprint.name) : null}
-      </td>
+      {sprintColumn ? (
+        <td className={`${cell} ${oneLine} text-[length:var(--text-sm)]`} title={sprint?.name}>
+          {sprint ? shortSprintName(sprint.name) : null}
+        </td>
+      ) : null}
       <td
         className={cell}
         title={author.agentName ? `${author.user.name} · ${author.agentName}` : author.user.name}
