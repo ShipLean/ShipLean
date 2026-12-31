@@ -21,18 +21,25 @@ public class TaskBoardsApiTests : ApiFixture
     }
 
     [Test]
-    public async Task NoFeatureArrangement_WhenInserted_ShouldHoldOneOfEachCaseWithoutAFeature()
+    public async Task NoFeatureArrangement_WhenInserted_ShouldHoldEachCaseWithoutAFeature()
     {
         await using var connection = await OpenDatabaseAsync();
 
+        // A Removed parent counts as no parent.
         var parentless = await connection.QueryAsync<string>(
             """
             SELECT w.type || ':' || s.category FROM work_item w JOIN state s ON s.id = w.state_id
-            WHERE w.project_id = @ProjectId AND w.parent_id IS NULL AND w.type <> 'feature'
+            LEFT JOIN work_item parent ON parent.id = w.parent_id LEFT JOIN state ps ON ps.id = parent.state_id
+            WHERE w.project_id = @ProjectId AND w.type <> 'feature' AND (w.parent_id IS NULL OR ps.category = 'removed')
             """,
             new { _work.ProjectId });
 
-        parentless.ShouldBe(["story:inProgress", "bug:completed", "task:proposed", "story:removed", "action:proposed"], ignoreOrder: true);
+        parentless.ShouldBe(
+            [
+                "story:inProgress", "bug:completed", "bug:resolved", "story:proposed", "task:proposed", "task:proposed",
+                "story:removed", "action:proposed",
+            ],
+            ignoreOrder: true);
     }
 
     [Test]

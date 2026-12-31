@@ -8,16 +8,32 @@ using ShipLean.TestSupport.Fixtures;
 
 namespace ShipLean.WebApi.Tests.Taskboard;
 
-// A project of its own, so nothing else in it is without a Feature, holding one of each case the Task boards list and the
-// No Feature board must agree on: a story under a Feature, a parentless story with a task under it that has points, a
-// parentless bug, a loose task still on an old sprint, a Removed story and an action item. Only Joel is a member.
-// Summary is what both reads answer for it.
+// A project of its own, so nothing else in it is without a Feature, holding the cases the Task boards list and the No
+// Feature board must agree on. Summary is what both reads answer for it. Only Joel is a member.
+//
+// Counted, as stories and bugs (4 in total, 17 points):
+//   Story        parentless, Active, 5 points: in progress.
+//   Bug          parentless, Closed, 2 points: closed.
+//   ResolvedBug  parentless, Resolved, 4 points: in progress, because in progress is category InProgress or Resolved.
+//   StoryUnderRemovedFeature  New, 6 points: not started. A Removed parent counts as no parent.
+// Counted, as loose tasks (2):
+//   LooseTask    parentless; its old sprint doesn't matter.
+//   TaskUnderRemovedStory     a Removed parent counts as no parent.
+// Not counted:
+//   Feature and StoryUnderFeature (3 points): the story has a Feature, so it is on that Feature's board.
+//   StoryTask (1 point): a task under a parentless story is on the board in that story's row; it isn't loose, and a task's
+//     points never count.
+//   TaskOfStoryUnderRemovedFeature (7 points): the same, as its story is now one of the parentless ones.
+//   RemovedFeature: a Feature is never a story or bug, and Removed is not unfinished, so it is on no list either.
+//   RemovedStory (13 points): Removed.
+//   ActionItem: action items are on neither read.
+// The schema allows no task directly under a Feature, so the task "under a Removed Feature" sits under its story.
 public sealed record NoFeatureArrangement(
-    Guid ProjectId, Guid Feature, Guid StoryUnderFeature, Guid Story, Guid StoryTask, Guid Bug, Guid LooseTask, Guid OldSprint,
-    Guid RemovedStory, Guid ActionItem)
+    Guid ProjectId, Guid Feature, Guid StoryUnderFeature, Guid Story, Guid StoryTask, Guid Bug, Guid ResolvedBug, Guid LooseTask,
+    Guid OldSprint, Guid RemovedFeature, Guid StoryUnderRemovedFeature, Guid TaskOfStoryUnderRemovedFeature, Guid RemovedStory,
+    Guid TaskUnderRemovedStory, Guid ActionItem)
 {
-    // Stories and bugs: the parentless story (Active, 5 points) and bug (Closed, 2 points). The task's points never count.
-    public static NoFeatureSummaryDto Summary { get; } = new(1, 2, 2, 5, 7, 1);
+    public static NoFeatureSummaryDto Summary { get; } = new(1, 2, 4, 2, 9, 17, 2);
 
     public static async Task<NoFeatureArrangement> InsertAsync(ApiClient api, NpgsqlConnection connection, string key)
     {
@@ -35,9 +51,16 @@ public sealed record NoFeatureArrangement(
         var story = await Item("story", "Loose story").WithStateNamed("Active").WithPoints(5).InsertAsync(connection);
         var storyTask = await Item("task", "Task of the loose story").WithParent(story).WithPoints(1).InsertAsync(connection);
         var bug = await Item("bug", "Loose bug").WithStateNamed("Closed").WithPoints(2).InsertAsync(connection);
+        var resolved = await Item("bug", "Resolved loose bug").WithStateNamed("Resolved").WithPoints(4).InsertAsync(connection);
         var loose = await Item("task", "Loose task").WithSprint(sprint).WithPoints(8).InsertAsync(connection);
         var removed = await Item("story", "Removed story").WithStateNamed("Removed").WithPoints(13).InsertAsync(connection);
+        var removedTask = await Item("task", "Task of the removed story").WithParent(removed).InsertAsync(connection);
+        var removedFeature = await Item("feature", "Removed feature").WithStateNamed("Removed").InsertAsync(connection);
+        var orphan = await Item("story", "Under a removed Feature").WithParent(removedFeature).WithPoints(6).InsertAsync(connection);
+        var orphanTask = await Item("task", "Task under a removed Feature's story").WithParent(orphan).WithPoints(7).InsertAsync(connection);
         var action = await Item("action", "Action item").InsertAsync(connection);
-        return new NoFeatureArrangement(project, feature, under, story, storyTask, bug, loose, sprint, removed, action);
+        return new NoFeatureArrangement(
+            project, feature, under, story, storyTask, bug, resolved, loose, sprint, removedFeature, orphan, orphanTask, removed,
+            removedTask, action);
     }
 }
