@@ -126,6 +126,10 @@ public static class UsageProps
     public const string AutomationOutcome = "automation_outcome";
     public const string ChainDepth = "chain_depth";
 
+    // bool: whether the event's project has sprints on. The dispatcher stamps it on every event with a project; project.created
+    // sets it itself, to say how the project started.
+    public const string SprintsEnabled = "sprints_enabled";
+
     public static readonly IReadOnlySet<string> All = typeof(UsageProps)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.IsLiteral)

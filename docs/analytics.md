@@ -54,6 +54,7 @@ Every event carries these (a key is left out when its value is null). The consta
 | `user_id` | the user (for an agent, the user it acts for) |
 | `agent_id`, `agent_name`, `agent_host`, `agent_verified` | agent actors only; name and host are client-supplied and cut to 64 characters |
 | `project_id`, `project_key`, `project_count` | see above |
+| `sprints_enabled` | `true` or `false`: whether the event's project has sprints on. On every event with a `project_id`, from every surface; left out when there is no project or the setting could not be read. It is read when the event is delivered and cached for 30 s (`SprintsSettingLookup`). A read that fails or takes more than 2 s uses the last value read, and leaves the property out when there is none. The events that record a settings change (`sprints.setting_changed`, `project.settings_changed`, `project_settings.mcp_update_called`) read it again, so they carry the new value. On `project.created` it is how the project started |
 | `outcome`, `error_code` | `ok` / `error` / `cancelled`; the `ApiException` code on error |
 | `duration_ms`, `source` | `source` is `tool:<name>`, `api:<Controller>.<Action>`, `screen` or `system:<Class>` |
 | `shiplean_version`, `instance_host` | this build and this instance |
@@ -227,7 +228,7 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `automation.finished` |  | system: AutomationSettler, AutomationStarter, AutomationSweeper (properties `automation_outcome`, `chain_depth`), see [State lock, weekly](#state-lock-weekly) |
 | `agent_session.viewed` | `get_agent_session` |  |
 | `agent_session.run_log_uploaded` |  | the agent-log upload route (`POST api/uploads/agent-log`) |
-| `project.created` |  | self-emitted: ProjectCreation.Create |
+| `project.created` |  | self-emitted: ProjectCreation.Create; property `sprints_enabled` (bool): whether the project started with sprints on |
 | `project.joined` |  | self-emitted: Instance.Join |
 | `project.left` |  | `ProjectSettings.Leave` |
 | `project.settings_changed` |  | `ProjectSettings.Put` |
@@ -467,6 +468,51 @@ What to compare:
 - **Refused moves:** events with `error_code` `state_locked` against all events of the same names on the same `surface`. The names are `work_item.moved`, `work_item.updated` and `work_item.removed` on `web` and `app`, and `work_item.progress_updated`, `work_item.updated`, `task.picked_up`, `task.handed_back`, `task.reported` and `work_item.status_set` on `mcp`. Some of these events change no state, so the share of real moves is higher. The web app turns state controls off on a locked item, so expect few refusals there.
 - **Agent starts per move:** `agent_session.opened` with `source` `system:AgentTrigger` against `work_item.moved` plus `work_item.updated` from people. The events carry no item id, so this is per move, not per item.
 - **Valid next state:** `automation.finished` with `moved`, `sameState` or `moveRefused`, against all `automation.finished` except `notStarted`. A `closed` run does not say what the agent named.
+
+### Sprintless mode, weekly
+
+Why: a project that turns sprints off should keep its work moving. Read each number per week, Monday to Sunday, never alone.
+
+- **Does work still move?** Count the `outcome` `ok` events named `work_item.moved`, `work_item.progress_updated`, `task.picked_up`, `task.handed_back` or `task.reported` on one project in a week. Divide by the distinct `user_id`s on those events. Compare the project in the 4 weeks after it turned sprints off with its own 4 weeks before (`sprints.setting_changed` with `enabled` `false` dates the switch). Compare it also with projects that have `sprints_enabled` `true` over the same weeks. Leave out of that group any project that switched during those weeks. Events from before this property was released don't have it, so a missing value doesn't mean sprints were on.
+- **What that number misses.** `work_item.updated` is left out: moving an item into or out of a sprint is one of those events, and nobody can do that with sprints off. The number therefore misses state changes made on the item page. It also misses those made by automations and by merged pull requests. The events carry no item type, and some of the counted events change no state.
+- **In Umami.** Open Events, pick one week from Monday to Sunday, and filter Path to contain `/p/<project key>/`. Filter the property `outcome` to `ok`. Add up the five event names. For the members, list the values of the `user_id` property for each of the five and count each person once. Don't use Visitors as the member count: an agent is its own visitor, apart from its user.
+- **In PostHog.** Run this as a SQL insight, with the project's id:
+
+  ```sql
+  SELECT toMonday(timestamp) AS week,
+         count() AS events,
+         count(DISTINCT properties.user_id) AS members
+  FROM events
+  WHERE event IN ('work_item.moved', 'work_item.progress_updated', 'task.picked_up', 'task.handed_back', 'task.reported')
+    AND properties.outcome = 'ok'
+    AND properties.project_id = '<project id>'
+  GROUP BY week
+  ORDER BY week
+  ```
+
+- **The exact count.** The database has every task state change in the `revision` table, with its time and person. The item gives the type and the project. This query counts them per project per week, in UTC:
+
+  ```sql
+  SELECT p.key AS project,
+         date_trunc('week', r.changed_at AT TIME ZONE 'UTC')::date AS week,
+         count(*) AS state_changes,
+         count(DISTINCT r.changed_by) AS people
+  FROM revision r
+  JOIN work_item w ON w.id = r.work_item_id
+  JOIN project p ON p.id = w.project_id
+  WHERE w.type = 'task'
+    AND r.rev > 1
+    AND NOT r.bulk
+    AND r.original_system IS NULL
+    AND r.changes @> '[{"field": "state"}]'
+  GROUP BY p.key, week
+  ORDER BY p.key, week;
+  ```
+
+  It leaves out new items, imported history and bulk writes, such as removing a state in Project settings or saving many backlog rows at once. A merged pull request's change has no person: it is in `state_changes` and not in `people`.
+- **Do teams stay?** Projects that send `sprints.setting_changed` with `enabled` `false` against those that send `true` again within 4 weeks. For new projects, `project.created` with `sprints_enabled` `false` against all `project.created`.
+- **Is Task boards the way in?** `board.opened_from_item` with `sprints_enabled` `false`: `from` `taskBoards` against `featureFields` and `featureStories`.
+- **Does work hide without a Feature?** `work_item.moved` with `sprints_enabled` `false`: `board` `no_feature_board` against `feature_board`.
 
 ### Description ticket links, weekly
 

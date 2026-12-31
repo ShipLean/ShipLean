@@ -20,6 +20,14 @@ internal sealed class LookupCache<TKey, TValue>(TimeProvider time, TimeSpan life
         return false;
     }
 
+    // What was last set, expired or not: for a caller whose read failed.
+    public bool TryGetLast(TKey key, out TValue value)
+    {
+        var found = _entries.TryGetValue(key, out var entry);
+        value = found ? entry.Value : default!;
+        return found;
+    }
+
     public void Set(TKey key, TValue value)
     {
         if (_entries.Count >= maxEntries)

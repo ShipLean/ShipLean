@@ -25,7 +25,8 @@ public sealed class ProjectCreationController(IProjectFactory factory, ProjectCr
         var started = time.GetTimestamp();
         await gate.RequireAsync(create, cancellationToken);
         var project = await factory.CreateAsync(create, cancellationToken);
-        SelfEmittedUsage.TrackOk(events, scope, time, started, UsageEventNames.ProjectCreated, currentUser.Id, "api:ProjectCreation.Create", project.Id);
+        SelfEmittedUsage.TrackOk(events, scope, time, started, UsageEventNames.ProjectCreated, currentUser.Id, "api:ProjectCreation.Create", project.Id,
+            new Dictionary<string, object> { [UsageProps.SprintsEnabled] = create.SprintsEnabled ?? true });
         return project;
     }
 
