@@ -39,7 +39,7 @@ export function UpdateBanner(props: {
               type="button"
               data-testid={ids.updateBannerKeep}
               disabled={keep.isPending}
-              className="inline-flex h-(--control-height) items-center rounded-control px-2 text-[length:var(--text-sm)] font-medium text-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal touch:min-h-(--touch-target)"
+              className="btn"
               onClick={() => {
                 setKeepError(null);
                 keep.mutateAsync().catch((error: unknown) => {
