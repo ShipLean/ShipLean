@@ -55,8 +55,8 @@ public class PromptSnapshotTests : ApiFixture
         var withFiles = await connection.QueryAsync<string>("SELECT prompt FROM prompt_built_in WHERE files <> '[]' ORDER BY prompt");
 
         PromptFileRules.FromJson(stored).ShouldBe([new PromptFile("shipped.md", "One.\nTwo.")]);
-        // The demo prompt ships with files of its own; no other built-in does.
-        withFiles.ShouldBe(["retro", "sprintDemo"]);
+        // The two demo prompts ship with files of their own; retro's are this fixture's.
+        withFiles.ShouldBe(["featureDemo", "retro", "sprintDemo"]);
     }
 
     [Test]

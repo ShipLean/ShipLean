@@ -15,7 +15,7 @@ using ShipLean.WebApi.Tests.ProjectSettings.Api;
 namespace ShipLean.WebApi.Tests.Prompts;
 
 // What the prompts page, its history and "What the agent gets" say about a prompt's files and its update. The built-ins of Brief, Retro,
-// IssueProposal, Design and SprintDemo come with one file; those of Lead, Fix and Report have a changed text and none.
+// IssueProposal, Design and the two demos come with one file; those of Lead, Fix and Report have a changed text and none.
 [TestFixture]
 public class PromptFileReadsTests : ApiFixture
 {
@@ -39,7 +39,7 @@ public class PromptFileReadsTests : ApiFixture
                 [PromptKey.Fix] = OldText + "d\n",
                 [PromptKey.Report] = OldText + "d\n",
             },
-            new[] { PromptKey.Brief, PromptKey.Retro, PromptKey.IssueProposal, PromptKey.Design, PromptKey.SprintDemo }
+            new[] { PromptKey.Brief, PromptKey.Retro, PromptKey.IssueProposal, PromptKey.Design, PromptKey.SprintDemo, PromptKey.FeatureDemo }
                 .ToDictionary(key => key, IReadOnlyList<PromptFile> (_) => [Shipped])));
     };
 
@@ -290,16 +290,17 @@ public class PromptFileReadsTests : ApiFixture
         assembled.Text.ShouldEndWith($"\n\n{inline}");
     }
 
-    [Test]
-    public async Task Assembled_WhenItIsTheDemoPrompt_ShouldListTheFilesAndSayWhoGetsTheirText()
+    [TestCase("sprintDemo", PromptKey.SprintDemo)]
+    [TestCase("featureDemo", PromptKey.FeatureDemo)]
+    public async Task Assembled_WhenItIsTheDemoPrompt_ShouldListTheFilesAndSayWhoGetsTheirText(string wire, PromptKey key)
     {
         var project = await ArrangeProjectAsync();
 
-        var assembled = await AssembledAsync(project, "sprintDemo");
+        var assembled = await AssembledAsync(project, wire);
 
         var layer = assembled.Layers.Single(layer => layer.Kind == PromptLayerKind.Files);
         layer.Note.ShouldBe(DemoNote);
-        layer.Text!.ShouldContain($"version `{PromptVersionRef.OfBuiltIn(PromptHash.Of(new BuiltInPrompts().Text(PromptKey.SprintDemo), [Shipped]))}`");
+        layer.Text!.ShouldContain($"version `{PromptVersionRef.OfBuiltIn(PromptHash.Of(new BuiltInPrompts().Text(key), [Shipped]))}`");
         layer.Text!.ShouldContain("- `shipped.md` (0 KB)");
         assembled.Text.ShouldEndWith($"\n\n{layer.Text}");
     }
