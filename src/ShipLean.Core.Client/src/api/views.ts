@@ -254,7 +254,7 @@ export interface TaskBoardFeatureDto {
   tokens?: TokenTotalDto | null;
 }
 
-/** The work with no Feature: parentless stories and bugs (counts, points and tokens) and looseTasks, the tasks with no parent. A Removed parent counts as no parent. In progress is category inProgress or resolved. No action items. */
+/** The work with no Feature: stories and bugs with no live Feature above them at any depth (counts, points and tokens) and looseTasks, the tasks with no parent or a Removed one. Nothing Removed or in an intake (Triage) state, and no action items. In progress is category inProgress or resolved. */
 export interface NoFeatureSummaryDto {
   storiesClosed: number;
   storiesInProgress: number;

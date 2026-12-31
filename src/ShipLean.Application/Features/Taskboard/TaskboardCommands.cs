@@ -86,29 +86,39 @@ public sealed class TaskboardCommands(IProjectAccess access, IWorkItemStore stor
     {
         await access.RequireAsync(projectId, ProjectRole.Member, cancellationToken);
         MoveMethods.Record(scope, request.Method);
-        var items = await noFeature.ReadAsync(projectId, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var task = await connection.QuerySingleOrDefaultAsync<TaskboardMoveRecord>(new CommandDefinition(
             """
-            SELECT w.project_id AS projectId, w.type, CASE WHEN w.id = ANY(@loose) THEN NULL ELSE w.parent_id END AS parentId, s.category AS stateCategory
+            SELECT w.project_id AS projectId, w.type, w.parent_id AS parentId, s.category AS stateCategory
             FROM work_item w JOIN state s ON s.id = w.state_id
             WHERE w.id = @id AND w.project_id = @projectId AND w.type = 'task' AND s.category <> 'removed'
-              AND (w.id = ANY(@loose) OR w.parent_id = ANY(@stories))
             """,
-            new { id = request.TaskId, projectId, loose = items.LooseTaskIds.ToArray(), stories = items.StoryIds.ToArray() }, cancellationToken: cancellationToken))
+            new { id = request.TaskId, projectId }, cancellationToken: cancellationToken))
             ?? throw ApiException.NotFound("Task not found.");
+        // The task is on the board as a loose task itself, or under one of the board's stories and bugs.
+        var onBoard = (await noFeature.ItemsAsync(projectId, task.ParentId is { } above ? [request.TaskId, above] : [request.TaskId], cancellationToken))
+            .Select(item => item.Id)
+            .ToHashSet();
+        if (onBoard.Contains(request.TaskId))
+        {
+            task = task with { ParentId = null };
+        }
+        else if (task.ParentId is not { } parent || !onBoard.Contains(parent))
+        {
+            throw ApiException.NotFound("Task not found.");
+        }
 
-        return await WriteAsync(connection, projectId, task, request, null, (grouping, target) => CheckNoFeatureRowAsync(connection, grouping, target, projectId, items, cancellationToken), cancellationToken);
+        return await WriteAsync(connection, projectId, task, request, null, (grouping, target) => CheckNoFeatureRowAsync(connection, grouping, target, projectId, cancellationToken), cancellationToken);
     }
 
     // A row target is a story or bug of the board, or a member of the project.
-    private static async Task CheckNoFeatureRowAsync(NpgsqlConnection connection, TaskboardGrouping grouping, Guid target, Guid projectId, NoFeatureItems items, CancellationToken cancellationToken)
+    private async Task CheckNoFeatureRowAsync(NpgsqlConnection connection, TaskboardGrouping grouping, Guid target, Guid projectId, CancellationToken cancellationToken)
     {
         if (grouping == TaskboardGrouping.People)
         {
             await CheckMemberAsync(connection, target, projectId, cancellationToken);
         }
-        else if (!items.StoryIds.Contains(target))
+        else if (!(await noFeature.ItemsAsync(projectId, [target], cancellationToken)).Any(item => item.Type != "task"))
         {
             throw ApiException.NotFound("Story or bug not found.");
         }

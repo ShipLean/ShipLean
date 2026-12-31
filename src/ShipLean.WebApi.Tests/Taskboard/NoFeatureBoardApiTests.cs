@@ -75,6 +75,59 @@ public class NoFeatureBoardApiTests : ApiFixture
     }
 
     [Test]
+    public async Task NoFeatureBoard_WhenItemIsInTriage_ShouldNotShowItOrMoveItsTask()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var work = await ArrangeAsync(connection, "NBR");
+        var active = await TaskStateAsync(connection, work, "inProgress");
+
+        var view = await ViewAsync(work);
+        using var move = await PostMoveAsync(Api, work, new(work.TriageTask, 1, active, null, null));
+
+        view.Summary.ShouldBe(NoFeatureArrangement.Summary);
+        var rows = view.Rows.Select(r => r.Parent?.Id).ToList();
+        rows.ShouldContain(work.Story);
+        rows.ShouldNotContain(work.TriageStory);
+        rows.ShouldNotContain(work.TriageBug);
+        view.Rows.SelectMany(Tasks).Select(t => t.Id).ShouldNotContain(work.TriageTask);
+        (await ApiClient.ReadApiErrorAsync(move, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    [Test]
+    public async Task NoFeatureBoard_WhenALiveFeatureIsAboveARemovedOne_ShouldLeaveItsStoryToThatFeaturesBoard()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var work = await ArrangeAsync(connection, "NBS");
+        var active = await TaskStateAsync(connection, work, "inProgress");
+
+        var view = await ViewAsync(work);
+        var featureView = await FeatureViewAsync(connection, work);
+        using var move = await PostMoveAsync(Api, work, new(work.NestedTask, 1, active, null, null));
+
+        view.Summary.ShouldBe(NoFeatureArrangement.Summary);
+        view.Rows.Select(r => r.Parent?.Id).ShouldNotContain(work.NestedStory);
+        featureView.Rows.Select(r => r.Parent.Id).ShouldContain(work.NestedStory);
+        (await ApiClient.ReadApiErrorAsync(move, HttpStatusCode.NotFound)).Code.ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    [Test]
+    public async Task NoFeatureBoard_WhenRemovedStoryHasALiveFeature_ShouldKeepItsTaskLoose()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var work = await ArrangeAsync(connection, "NBT");
+        var removed = await new WorkItemBuilder(work.ProjectId).WithType("story").WithParent(work.Feature).WithStateNamed("Removed").InsertAsync(connection);
+        var task = await new WorkItemBuilder(work.ProjectId).WithType("task").WithParent(removed).InsertAsync(connection);
+
+        var view = await ViewAsync(work);
+        var featureView = await FeatureViewAsync(connection, work);
+
+        Tasks(view.Rows[^1]).Select(t => t.Id).ShouldContain(task);
+        var onFeatureBoard = featureView.Rows.SelectMany(r => r.Cells).SelectMany(c => c.Tasks).Select(t => t.Id).ToList();
+        onFeatureBoard.ShouldContain(work.NestedTask);
+        onFeatureBoard.ShouldNotContain(task);
+    }
+
+    [Test]
     public async Task NoFeatureBoard_WhenNothingIsLoose_ShouldKeepAnEmptyLooseRow()
     {
         await using var connection = await OpenDatabaseAsync();
@@ -207,13 +260,38 @@ public class NoFeatureBoardApiTests : ApiFixture
         var work = await ArrangeAsync(connection, "NBM");
         var active = await TaskStateAsync(connection, work, "inProgress");
 
-        foreach (var row in new TaskboardMoveRow[] { new(TaskboardGrouping.Stories, work.StoryUnderFeature), new(TaskboardGrouping.Stories, work.ActionItem), new(TaskboardGrouping.People, SeedIds.Users.Priya) })
+        foreach (var row in new TaskboardMoveRow[] { new(TaskboardGrouping.Stories, work.StoryUnderFeature), new(TaskboardGrouping.Stories, work.ActionItem), new(TaskboardGrouping.Stories, work.TaskUnderRemovedStory), new(TaskboardGrouping.Stories, work.TriageStory), new(TaskboardGrouping.People, SeedIds.Users.Priya) })
         {
             using var response = await PostMoveAsync(Api, work, new(work.LooseTask, 1, active, row, null));
             response.StatusCode.ShouldBe(HttpStatusCode.NotFound, row.ToString());
         }
 
         (await connection.ExecuteScalarAsync<int>("SELECT revision FROM work_item WHERE id = @LooseTask", work)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task MoveTask_WhenStartedWhileASprintRuns_ShouldWriteNoSprint()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var work = await ArrangeAsync(connection, "NBU");
+        var running = Guid.NewGuid();
+        await connection.ExecuteAsync(
+            "INSERT INTO sprint (id, project_id, name, start_date, end_date) VALUES (@running, @ProjectId, 'Running', CURRENT_DATE - 3, CURRENT_DATE + 3)",
+            new { running, work.ProjectId });
+        var active = await TaskStateAsync(connection, work, "inProgress");
+        // The sprint does take a story that is started, so it is running.
+        var story = await CreateAsync(work, WorkItemTypeId.Story, null);
+        var storyActive = await connection.ExecuteScalarAsync<Guid>(
+            "SELECT id FROM state WHERE project_id = @ProjectId AND type = 'story' AND name = 'Active'", new { work.ProjectId });
+        using var started = await Api.PatchJsonAsync($"api/work-items/{story}", new { expectedRevision = 1, changes = new { state = new { value = storyActive } } });
+        started.StatusCode.ShouldBe(HttpStatusCode.OK, await started.Content.ReadAsStringAsync());
+        (await SprintOfAsync(connection, story)).ShouldBe(running);
+
+        await MoveAsync(work, new(work.TaskUnderRemovedStory, 1, active, null, null));
+        await MoveAsync(work, new(work.StoryTask, 1, active, null, null));
+
+        (await SprintOfAsync(connection, work.TaskUnderRemovedStory)).ShouldBeNull();
+        (await SprintOfAsync(connection, work.StoryTask)).ShouldBeNull();
     }
 
     [Test]
@@ -298,6 +376,12 @@ public class NoFeatureBoardApiTests : ApiFixture
 
     private Task<NoFeatureBoardViewDto> ViewAsync(NoFeatureArrangement work)
         => Api.GetAsync<NoFeatureBoardViewDto>($"api/projects/{work.ProjectId}/no-feature-board");
+
+    private async Task<FeatureBoardViewDto> FeatureViewAsync(NpgsqlConnection connection, NoFeatureArrangement work)
+    {
+        var key = await connection.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE id = @Feature", work);
+        return await Api.GetAsync<FeatureBoardViewDto>($"api/projects/{work.ProjectId}/work-items/by-key/{key}/feature-board");
+    }
 
     private static List<CardDto> Tasks(TaskboardRowDto row) => [.. row.Cells.SelectMany(c => c.Tasks)];
 
