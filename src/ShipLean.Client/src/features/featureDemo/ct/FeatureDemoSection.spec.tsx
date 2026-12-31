@@ -10,8 +10,10 @@ import { FeatureDemoSection } from '../FeatureDemoSection';
 import { featureDemoTestIds as ids } from '../testIds';
 import { DEMO_READS, featureDemos } from './featureDemos';
 
-const section = <FeatureDemoSection item={feature} projectKey="SHIP" />;
-const demoUrl = `/p/SHIP/items/${feature.key}/demo`;
+// The Feature the fixtures answer for.
+const item = { ...feature, key: featureDemos.ready.featureKey };
+const section = <FeatureDemoSection item={item} projectKey="SHIP" />;
+const demoUrl = `/p/SHIP/items/${item.key}/demo`;
 
 test('FeatureDemoSection_WhenFinishedWithNoDemo_ShouldOfferCreate', async ({ mount, page }) => {
   let posts = 0;
@@ -56,14 +58,16 @@ test('FeatureDemoSection_WhenShowIsFalse_ShouldDrawNothing', async ({ mount, pag
   const component = await mount(section);
   await expect(page.getByTestId(ids.featureDemoSection)).toBeVisible();
   show = false;
+  const answered = page.waitForResponse(DEMO_READS);
 
-  // A new state on the live item reads the demo again.
+  // A new state on the live item reads the demo again, with the old answer on screen meanwhile.
   await component.update(
     <FeatureDemoSection
-      item={{ ...feature, state: { ...feature.state, id: 'another-state' } }}
+      item={{ ...item, state: { ...item.state, id: 'another-state' } }}
       projectKey="SHIP"
     />,
   );
+  await answered;
 
   await expect(page.getByTestId(ids.featureDemoSection)).toHaveCount(0);
 });
@@ -79,7 +83,7 @@ test('FeatureDemoSection_WhenTheFeatureIsFinished_ShouldReadAgain', async ({ mou
 
   await component.update(
     <FeatureDemoSection
-      item={{ ...feature, state: { ...feature.state, id: 'another-state' } }}
+      item={{ ...item, state: { ...item.state, id: 'another-state' } }}
       projectKey="SHIP"
     />,
   );
