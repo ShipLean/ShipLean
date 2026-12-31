@@ -29,11 +29,33 @@ public static class SprintDemoDataBudget
             return data;
         }
 
-        var original = data.Features;
+        var (features, size, whole) = FitFeatures(
+            data.Features, fitted => data with { Features = fitted, OtherWork = [], SprintRetro = NoRetro, Truncated = true }, maxBytes);
+        var shrunk = data with { Features = features, OtherWork = [], SprintRetro = NoRetro, Truncated = true };
+
+        var otherWork = data.OtherWork;
+        var retro = data.SprintRetro;
+        var otherSize = Size(otherWork) - Size(shrunk.OtherWork);
+        var retroSize = Size(retro) - Size(NoRetro);
+        var withOther = whole && size + otherSize <= maxBytes;
+        size += withOther ? otherSize : 0;
+        var withRetro = withOther && size + retroSize <= maxBytes;
+        return shrunk with
+        {
+            Features = features,
+            OtherWork = withOther ? otherWork : [],
+            SprintRetro = withRetro ? retro : NoRetro,
+        };
+    }
+
+    // The level by level trimming, which the Feature demo shares. shell puts the trimmed Features into the whole data with everything
+    // that is cut after them left out: its size is what the Features are given back against. Size is the shell's with them.
+    public static (List<SprintDemoFeatureData> Features, int Size, bool Whole) FitFeatures<T>(
+        IReadOnlyList<SprintDemoFeatureData> original, Func<IReadOnlyList<SprintDemoFeatureData>, T> shell, int maxBytes)
+    {
         var features = original.Select(feature => Trim(feature, TrimLevels)).ToList();
         var sizes = features.Select(Size).ToArray();
-        var shrunk = data with { Features = features, OtherWork = [], SprintRetro = NoRetro, Truncated = true };
-        var size = Size(shrunk);
+        var size = Size(shell(features));
         var stuck = new bool[features.Count];
         for (var level = TrimLevels - 1; level >= 0; level--)
         {
@@ -58,20 +80,7 @@ public static class SprintDemoDataBudget
             }
         }
 
-        var whole = !stuck.Any(isStuck => isStuck);
-        var otherWork = data.OtherWork;
-        var retro = data.SprintRetro;
-        var otherSize = Size(otherWork) - Size(shrunk.OtherWork);
-        var retroSize = Size(retro) - Size(NoRetro);
-        var withOther = whole && size + otherSize <= maxBytes;
-        size += withOther ? otherSize : 0;
-        var withRetro = withOther && size + retroSize <= maxBytes;
-        return shrunk with
-        {
-            Features = features,
-            OtherWork = withOther ? otherWork : [],
-            SprintRetro = withRetro ? retro : NoRetro,
-        };
+        return (features, size, !stuck.Any(isStuck => isStuck));
     }
 
     public static int Size<T>(T value) => Encoding.UTF8.GetByteCount(JsonSerializer.Serialize(value));

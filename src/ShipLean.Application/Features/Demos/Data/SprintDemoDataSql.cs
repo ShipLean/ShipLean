@@ -130,20 +130,24 @@ internal static class SprintDemoDataSql
         ORDER BY a.created_at DESC, a.id DESC LIMIT 1
         """;
 
-    // What the sprint's analysis says about each delay. An unexplained one with an answered question takes the answer as its cause.
-    public const string DelayCauses =
+    // What an analysis says about each delay, for the analysis the following sub-query picks. An unexplained one with an answered
+    // question takes the answer as its cause.
+    public const string DelayCausesOfAnalysis =
         """
         SELECT d.feature_id AS FeatureId, d.kind AS Kind, COALESCE(d.cause, c.body) AS Cause, d.proposed_change AS ProposedChange, w.key AS ActionKey
-        FROM sprint sp
-        JOIN retro_analysis_delay d ON d.analysis_id = (
-        SELECT a.id
-        """ + FromNewestAnalysis +
-        """
-        )
+        FROM retro_analysis_delay d
         LEFT JOIN question q ON q.id = d.question_id AND q.state = 'answered'
         LEFT JOIN comment c ON c.id = q.answer_comment_id AND c.archived_at IS NULL
         LEFT JOIN (work_item w JOIN state s ON s.id = w.state_id AND s.category <> 'removed') ON w.id = d.action_work_item_id
-        WHERE sp.id = @sprintId
+        WHERE d.analysis_id =
+        """;
+
+    public const string DelayCauses =
+        DelayCausesOfAnalysis +
+        """
+         (SELECT a.id FROM retro_analysis a
+         WHERE a.sprint_id = @sprintId AND a.scope_kind = 'sprint' AND a.archived_at IS NULL
+         ORDER BY a.created_at DESC, a.id DESC LIMIT 1)
         """;
 
     // The last closed sprint before this one whose analysis looked for delays, with the counts of the delays it stored. An analysis
