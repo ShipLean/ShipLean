@@ -70,7 +70,10 @@ public class TaskBoardsApiTests : ApiFixture
     public async Task MoveOnNoFeatureBoard_WhenNotAMember_ShouldBeNotFound()
     {
         var url = $"api/projects/{_work.ProjectId}/no-feature-board/moves";
-        var move = new TaskboardMoveRequest(_work.LooseTask, 1, Guid.NewGuid(), null, null);
+        await using var connection = await OpenDatabaseAsync();
+        var column = await connection.ExecuteScalarAsync<Guid>(
+            "SELECT state_id FROM work_item WHERE id = @LooseTask", _work);
+        var move = new TaskboardMoveRequest(_work.LooseTask, 1, column, null, null);
         using var member = await Api.PostJsonAsync(url, move);
         member.StatusCode.ShouldBe(HttpStatusCode.OK);
 

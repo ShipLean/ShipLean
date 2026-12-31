@@ -15,8 +15,19 @@ public sealed class TaskboardTasks(NpgsqlDataSource dataSource, TimeProvider tim
     public Task<IReadOnlyList<StackRowDto>> ForSprintAsync(Guid projectId, Guid sprintId, IReadOnlyCollection<Guid> parentIds, CancellationToken cancellationToken)
         => ForParentsAsync(projectId, parentIds, sprintId, cancellationToken);
 
+    // The No Feature board's tasks: those under its stories and bugs, and its loose tasks, whatever sprint they are on. A
+    // loose task comes back without a parent, also when it still has a Removed one.
+    public async Task<IReadOnlyList<StackRowDto>> ForNoFeatureAsync(Guid projectId, IReadOnlyCollection<Guid> parentIds, IReadOnlySet<Guid> looseIds, CancellationToken cancellationToken)
+    {
+        var rows = await QueryAsync(projectId, parentIds, looseIds, null, cancellationToken);
+        return [.. rows.Select(row => looseIds.Contains(row.Id) ? row with { Parent = null } : row)];
+    }
+
     // The live tasks under the parents; with a sprint, also the unparented tasks scheduled into it.
-    public async Task<IReadOnlyList<StackRowDto>> ForParentsAsync(Guid projectId, IReadOnlyCollection<Guid> parentIds, Guid? sprintId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<StackRowDto>> ForParentsAsync(Guid projectId, IReadOnlyCollection<Guid> parentIds, Guid? sprintId, CancellationToken cancellationToken)
+        => QueryAsync(projectId, parentIds, [], sprintId, cancellationToken);
+
+    private async Task<IReadOnlyList<StackRowDto>> QueryAsync(Guid projectId, IReadOnlyCollection<Guid> parentIds, IReadOnlyCollection<Guid> taskIds, Guid? sprintId, CancellationToken cancellationToken)
     {
         var sql =
             $"""
@@ -33,11 +44,11 @@ public sealed class TaskboardTasks(NpgsqlDataSource dataSource, TimeProvider tim
             LEFT JOIN app_user u ON u.id = w.assigned_to
             LEFT JOIN work_item p ON p.id = w.parent_id AND p.project_id = w.project_id
             WHERE w.project_id = @projectId AND w.type = 'task' AND s.category <> 'removed'
-              AND (w.parent_id = ANY(@parentIds) OR (@sprintId::uuid IS NOT NULL AND w.parent_id IS NULL AND w.sprint_id = @sprintId))
+              AND (w.parent_id = ANY(@parentIds) OR w.id = ANY(@taskIds) OR (@sprintId::uuid IS NOT NULL AND w.parent_id IS NULL AND w.sprint_id = @sprintId))
             ORDER BY w.column_order NULLS LAST, w.id
             """;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var rows = await connection.QueryAsync<TaskboardTaskRow>(new CommandDefinition(sql, new { projectId, sprintId, parentIds = parentIds.ToArray() }, cancellationToken: cancellationToken));
+        var rows = await connection.QueryAsync<TaskboardTaskRow>(new CommandDefinition(sql, new { projectId, sprintId, parentIds = parentIds.ToArray(), taskIds = taskIds.ToArray() }, cancellationToken: cancellationToken));
         var today = SprintLabels.Today(time);
         return [.. rows.Select(row => row.ToRow(today))];
     }

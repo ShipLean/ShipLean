@@ -1,6 +1,7 @@
 using Agoda.IoC.Core;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Taskboard.NoFeature;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
@@ -17,7 +18,7 @@ namespace ShipLean.Application.Features.Taskboard;
 // The task, the row target and the prior state are read on a connection of their own, outside the store's transaction and lock, so
 // a concurrent change can make them stale. OfferResolve is a hint (the GET is the source of truth) and may be stale for the same reason.
 [RegisterPerRequest]
-public sealed class TaskboardCommands(IProjectAccess access, IWorkItemStore store, IWorkTreeReads tree, NpgsqlDataSource dataSource, IUsageScope scope)
+public sealed class TaskboardCommands(IProjectAccess access, IWorkItemStore store, IWorkTreeReads tree, NpgsqlDataSource dataSource, IUsageScope scope, NoFeatureWork noFeature)
 {
     public async Task<TaskboardMoveOutcome> MoveAsync(Guid sprintId, TaskboardMoveRequest request, CancellationToken cancellationToken)
     {
@@ -77,6 +78,50 @@ public sealed class TaskboardCommands(IProjectAccess access, IWorkItemStore stor
         }
 
         return await WriteAsync(connection, projectId, task, request, null, (grouping, target) => CheckFeatureRowAsync(connection, grouping, target, projectId, inTree, cancellationToken), cancellationToken);
+    }
+
+    // The No Feature board's drop: the same write, scoped to the work with no Feature (NoFeatureWork). No sprint is written,
+    // and a task dropped on the loose row has no parent.
+    public async Task<TaskboardMoveOutcome> MoveInNoFeatureAsync(Guid projectId, TaskboardMoveRequest request, CancellationToken cancellationToken)
+    {
+        await access.RequireAsync(projectId, ProjectRole.Member, cancellationToken);
+        MoveMethods.Record(scope, request.Method);
+        var items = await noFeature.ReadAsync(projectId, cancellationToken);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var task = await connection.QuerySingleOrDefaultAsync<TaskboardMoveRecord>(new CommandDefinition(
+            """
+            SELECT w.project_id AS projectId, w.type, CASE WHEN w.id = ANY(@loose) THEN NULL ELSE w.parent_id END AS parentId, s.category AS stateCategory
+            FROM work_item w JOIN state s ON s.id = w.state_id
+            WHERE w.id = @id AND w.project_id = @projectId AND w.type = 'task' AND s.category <> 'removed'
+              AND (w.id = ANY(@loose) OR w.parent_id = ANY(@stories))
+            """,
+            new { id = request.TaskId, projectId, loose = items.LooseTaskIds.ToArray(), stories = items.StoryIds.ToArray() }, cancellationToken: cancellationToken))
+            ?? throw ApiException.NotFound("Task not found.");
+
+        return await WriteAsync(connection, projectId, task, request, null, (grouping, target) => CheckNoFeatureRowAsync(connection, grouping, target, projectId, items, cancellationToken), cancellationToken);
+    }
+
+    // A row target is a story or bug of the board, or a member of the project.
+    private static async Task CheckNoFeatureRowAsync(NpgsqlConnection connection, TaskboardGrouping grouping, Guid target, Guid projectId, NoFeatureItems items, CancellationToken cancellationToken)
+    {
+        if (grouping == TaskboardGrouping.People)
+        {
+            await CheckMemberAsync(connection, target, projectId, cancellationToken);
+        }
+        else if (!items.StoryIds.Contains(target))
+        {
+            throw ApiException.NotFound("Story or bug not found.");
+        }
+    }
+
+    private static async Task CheckMemberAsync(NpgsqlConnection connection, Guid userId, Guid projectId, CancellationToken cancellationToken)
+    {
+        if (!await connection.QuerySingleAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM project_member WHERE project_id = @projectId AND user_id = @userId AND archived_at IS NULL)",
+            new { userId, projectId }, cancellationToken: cancellationToken)))
+        {
+            throw ApiException.NotFound("Member not found.");
+        }
     }
 
     // The shared write: state, then parent or assignee, in one revision. unparentedSprint is the sprint a drop on the Unparented row takes (the sprint scope only).
