@@ -217,6 +217,16 @@ public class FeatureDemoDataReaderTests : ApiFixture
             INSERT INTO retro_action_point (work_item_id, point_id, position) VALUES (@fromPoint, @point, 0);
             """,
             new { fromPoint, world.Project.Id, point });
+        // An action item of another project over the same point stays out.
+        var other = new DemoDataWorld(world.Connection, await ArrangedProject.CreateAsync(world.Connection, (Joel, ProjectRole.Member)));
+        var foreign = await other.ItemAsync("action", "Of another project");
+        var second = await PointAsync(world, story, "Another point.");
+        await world.Connection.ExecuteAsync(
+            """
+            INSERT INTO retro_action (work_item_id, project_id) VALUES (@foreign, @Id);
+            INSERT INTO retro_action_point (work_item_id, point_id, position) VALUES (@foreign, @second, 0);
+            """,
+            new { foreign, other.Project.Id, second });
 
         var data = await ReadAsync(root);
 
