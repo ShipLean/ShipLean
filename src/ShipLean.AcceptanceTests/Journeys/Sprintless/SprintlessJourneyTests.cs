@@ -3,6 +3,7 @@ using Npgsql;
 using ShipLean.AcceptanceTests.Harness;
 using ShipLean.AcceptanceTests.Pages.Board;
 using ShipLean.AcceptanceTests.Pages.FeatureBoard;
+using ShipLean.AcceptanceTests.Pages.InspectionMetrics;
 using ShipLean.AcceptanceTests.Pages.Settings;
 using ShipLean.AcceptanceTests.Pages.Shell;
 using ShipLean.AcceptanceTests.Pages.Sprints;
@@ -70,6 +71,11 @@ public class SprintlessJourneyTests : SeededAcceptanceTest
         new(Links.RetroFeatures(Project), [RetrosTestIds.RetroFeaturesPanel], "Features with retros", false),
         new(Links.RetroItem(Project, "SHIP-101"), [RetrosTestIds.RetroItemChildRow], "SHIP-101", true),
         new(Links.RetroInsights(Project), [RetrosTestIds.RetroRecurringTable], "Recurring themes", true),
+        new(InspectionMetricsPage.Path(Project), [InspectionMetricsTestIds.Overview], "Inspection", true),
+        new(InspectionMetricsPage.Path(Project, "leadtime"), [InspectionMetricsTestIds.LeadTime, InspectionMetricsTestIds.PeriodRow], "Inspection", true),
+        new(InspectionMetricsPage.Path(Project, "quality"), [InspectionMetricsTestIds.Quality], "Inspection", true),
+        // No task of the seed has agent runs, so Cost has little to read: InspectionWeeks.spec.tsx reads it with numbers in it.
+        new(InspectionMetricsPage.Path(Project, "cost"), [InspectionMetricsTestIds.Cost], "Inspection", false),
     ];
 
     private TestUser _user = TestUser.Joel;
