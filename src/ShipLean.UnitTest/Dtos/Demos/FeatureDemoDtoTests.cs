@@ -26,7 +26,9 @@ public class FeatureDemoDtoTests
     public void Fixtures_WhenListed_ShouldAllBeChecked()
     {
         var files = Directory.GetFiles(Path.Combine(RepoPaths.Root, "src", "ShipLean.TestSupport", "DtoFixtures", "demos"), "feature-demo-*.json")
-            .Select(path => Path.GetFileNameWithoutExtension(path)["feature-demo-".Length..]);
+            .Select(path => Path.GetFileNameWithoutExtension(path)["feature-demo-".Length..])
+            // The filming data (FeatureDemoData) is another type, checked by FeatureDemoDataTests.
+            .Where(state => state is not ("data" or "data-over-limit"));
 
         files.ShouldBe(States, ignoreOrder: true);
     }
