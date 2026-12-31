@@ -25,7 +25,6 @@ public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvide
 {
     private const int ShortRange = 3;
     private const int LongRange = 6;
-    private const int WeeksShort = 6;
     private const int WeeksLong = 12;
 
     public async Task<RetroInsightsDto> GetAsync(Guid projectId, RetroRange range, CancellationToken cancellationToken = default)
@@ -42,7 +41,7 @@ public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvide
 
         var weekMode = range is RetroRange.Weeks6 or RetroRange.Weeks12;
         var recurrence = weekMode ? RetroRecurrence.Weeks : RetroRecurrence.Sprints;
-        Guid? Slot(InsightPointRow point) => weekMode ? RetroWeeks.IdOf(RetroWeeks.MondayOf(DateOnly.FromDateTime(point.CreatedAt.ToUniversalTime()))) : point.SprintId;
+        Guid? Slot(InsightPointRow point) => weekMode ? RetroWeeks.SlotOf(point.CreatedAt) : point.SprintId;
 
         var themeRefs = themes.ToDictionary(theme => theme.Id, theme => new RetroThemeRefDto(theme.Id, theme.Name, Enum.Parse<RetroTone>(theme.Tone, ignoreCase: true)));
         var completions = completed.ToDictionary(completion => completion.ItemId);
@@ -51,7 +50,7 @@ public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvide
             .Select(action => new RetroSeriesClosed(action.WorkItemId, action.ThemeId!.Value, completions[action.WorkItemId].CompletedAt))
             .ToList();
 
-        var series = weekMode ? WeekSeries(points, closedActions, range, today, clock) : SprintSeries(sprints);
+        var series = weekMode ? WeekColumns(points, closedActions, range, today, clock) : SprintSeries(sprints);
         var shown = weekMode ? [.. series.TakeLast(WeekCount(range))] : SprintShown(series, range);
         var offset = series.Count - shown.Count;
         var seriesStart = series.ToDictionary(column => column.Id, column => column.Start);
@@ -214,25 +213,17 @@ public sealed class RetroInsightsReader(NpgsqlDataSource dataSource, TimeProvide
                 new RetroInsightColumnDto(sprint.Id.ToString(), sprint.Name, RetroInsightColumnKind.Sprint, sprint.Phase == SprintPhase.Current),
                 sprint.ToRef()))];
 
-    private static int WeekCount(RetroRange range) => range == RetroRange.Weeks6 ? WeeksShort : WeeksLong;
+    private static int WeekCount(RetroRange range) => range == RetroRange.Weeks6 ? RetroWeeks.Short : WeeksLong;
 
-    // From the week of the earliest point or closed action to this week, and at least as long as the range.
-    private static List<InsightColumn> WeekSeries(List<InsightPointRow> points, List<RetroSeriesClosed> closed, RetroRange range, DateOnly today, TimeProvider clock)
+    private static List<InsightColumn> WeekColumns(List<InsightPointRow> points, List<RetroSeriesClosed> closed, RetroRange range, DateOnly today, TimeProvider clock)
     {
         var thisMonday = RetroWeeks.MondayOf(today);
-        var days = points.Select(point => DateOnly.FromDateTime(point.CreatedAt.ToUniversalTime())).Concat(closed.Select(action => DateOnly.FromDateTime(action.CompletedAt.UtcDateTime))).ToList();
-        var floor = thisMonday.AddDays(-7 * (WeekCount(range) - 1));
-        var first = days.Count == 0 ? floor : new[] { RetroWeeks.MondayOf(days.Min()), floor }.Min();
-        var result = new List<InsightColumn>();
-        for (var monday = first; monday <= thisMonday; monday = monday.AddDays(7))
+        return [.. RetroWeeks.Series([.. points.Select(point => point.CreatedAt)], closed, WeekCount(range), today).Select(week =>
         {
-            var sunday = monday.AddDays(6);
             // A week column is a calendar week (Monday to Sunday) shared by every viewer, so its label is of the UTC calendar day, not of an instant in the viewer's zone.
-            var label = DisplayDate.ShortDay(new DateTimeOffset(monday.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), clock.GetUtcNow(), TimeZoneInfo.Utc);
-            result.Add(new InsightColumn(new RetroSeriesSprint(RetroWeeks.IdOf(monday), monday, sunday, sunday < today), new RetroInsightColumnDto(monday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), label, RetroInsightColumnKind.Week, monday == thisMonday), null));
-        }
-
-        return result;
+            var label = DisplayDate.ShortDay(new DateTimeOffset(week.Start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), clock.GetUtcNow(), TimeZoneInfo.Utc);
+            return new InsightColumn(week, new RetroInsightColumnDto(week.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), label, RetroInsightColumnKind.Week, week.Start == thisMonday), null);
+        })];
     }
 
     // N columns including the current sprint, so the current one takes a slot from the ended sprints.
