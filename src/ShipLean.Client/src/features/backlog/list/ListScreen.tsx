@@ -32,6 +32,7 @@ import { useSelectMoreActions } from '../touch/selectMoreActions';
 import { NewItemRow } from './NewItemRow';
 import { TouchRowList } from '../touch/TouchRowList';
 import { useTouchReorder } from '../touch/useTouchReorder';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { ListDnd } from './ListDnd';
 import { ListTable } from './ListTable';
@@ -53,9 +54,14 @@ export function ListScreen({ project, state }: { project: ProjectDto; state: Bac
   const items = useMemo(() => state.rows.filter((row) => row.kind === 'item'), [state.rows]);
   const queued = useMemo(() => (touch ? items : queue.apply(items)), [touch, queue, items]);
   const searched = useMemo(() => search.apply(queued), [search, queued]);
+  const sprintsOn = useSprintsEnabled();
+  // Without sprints there is no Sprint column, so a list sorted by it is back in rank order.
   const shown = useMemo(
-    () => BACKLOG_COLUMNS.filter((c) => !state.view.hidden.includes(c.id)).map((c) => c.id),
-    [state.view.hidden],
+    () =>
+      BACKLOG_COLUMNS.filter(
+        (c) => (sprintsOn || c.id !== 'sprint') && !state.view.hidden.includes(c.id),
+      ).map((c) => c.id),
+    [sprintsOn, state.view.hidden],
   );
   const sort = useColumnSort(project.id, 'storiesBacklog', searched, shown);
   const rows = sort.rows;

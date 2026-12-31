@@ -115,9 +115,27 @@ public class BuiltInPromptsTests
     }
 
     [Test]
-    public void Files_WhenNotSprintDemo_ShouldBeEmpty()
+    public void Files_WhenFeatureDemo_ShouldBeTheSprintDemosFiles()
     {
-        _prompts.All.Where(facts => facts.Key != PromptKey.SprintDemo).SelectMany(facts => _prompts.Files(facts.Key)).ShouldBeEmpty();
+        _prompts.Files(PromptKey.FeatureDemo).ShouldNotBeEmpty();
+        _prompts.Files(PromptKey.FeatureDemo).ShouldBe(_prompts.Files(PromptKey.SprintDemo));
+    }
+
+    [Test]
+    public void Placeholders_WhenFeatureDemo_ShouldBeTheTemplatesBlanks()
+    {
+        var facts = _prompts.Facts(PromptKey.FeatureDemo);
+        var text = _prompts.Text(PromptKey.FeatureDemo);
+
+        facts.Placeholders.ShouldContain("{{feature_data_json}}");
+        facts.Placeholders.ShouldBe(Regex.Matches(text, @"\{\{[a-z_]+\}\}").Select(match => match.Value).Distinct().ToList());
+        facts.InsertedParts.ShouldBe(["intro", "tools", "models", "level", "ffmpeg", "return", "start"]);
+    }
+
+    [Test]
+    public void Files_WhenNotADemo_ShouldBeEmpty()
+    {
+        _prompts.All.Where(facts => facts.Key is not (PromptKey.SprintDemo or PromptKey.FeatureDemo)).SelectMany(facts => _prompts.Files(facts.Key)).ShouldBeEmpty();
     }
 
     [Test]

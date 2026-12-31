@@ -95,7 +95,12 @@ export function BacklogFrame({
       onNewItem={() => state.setAdding(true)}
       includeCompleted={state.includeCompleted}
       onIncludeCompletedChange={state.setIncludeCompleted}
-      columns={{ options: columnOptions, hidden: view.hidden, onChange: view.setHidden }}
+      columns={{
+        // Without sprints there is no Sprint column. The saved choice stays for when they come back.
+        options: columnOptions.filter((c) => sprintsOn || c.id !== 'sprint'),
+        hidden: view.hidden,
+        onChange: view.setHidden,
+      }}
       filter={() => (
         <FilterButton
           criteria={criteria}
@@ -130,7 +135,9 @@ export function BacklogFrame({
   }
 
   const firstRun = rowCount === 0 && project.nextItemNumber === 1 && !state.adding && !filtering;
-  const columns = BACKLOG_COLUMNS.filter((c) => !view.hidden.includes(c.id)).map((c) => c.id);
+  const columns = BACKLOG_COLUMNS.filter(
+    (c) => (sprintsOn || c.id !== 'sprint') && !view.hidden.includes(c.id),
+  ).map((c) => c.id);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {toolbar}

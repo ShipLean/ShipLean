@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMatch } from 'react-router-dom';
 import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { useProjectByKey } from '../../../realtime/useProjectByKey';
 import { Dialog } from '../../../components/Dialog';
 import { backlogTestIds as ids } from '../testIds';
@@ -33,7 +34,10 @@ function Keys({ onClose }: { onClose: () => void }) {
   // The screens that mount the dialog don't all have the project at hand, so it is read from the address.
   const key = useMatch('/p/:key/*')?.params.key;
   const unit = useEstimateUnit(useProjectByKey(key).data?.id ?? '');
-  const keys = keysFor(unit === 'tokens' ? 'Start typing an estimate' : 'Start typing points');
+  const sprintsOn = useSprintsEnabled();
+  const keys = keysFor(
+    unit === 'tokens' ? 'Start typing an estimate' : 'Start typing points',
+  ).filter((entry) => sprintsOn || entry.keys.join() !== 'M,1');
   return (
     <Dialog
       title="Keyboard, on the list"

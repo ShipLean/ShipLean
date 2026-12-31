@@ -3,6 +3,7 @@ import { showToast } from '../../../components/toastStore';
 import { useAppearanceSave } from '../../settings/profile/account/useAppearanceSave';
 import { useMe } from '../../shell/useShellQueries';
 import { useShellProject } from '../../shell/useShellProject';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import type { QuickSearchResults } from '../types';
 import { buildActions, isDarkTheme } from './actions/actions';
 
@@ -10,6 +11,7 @@ import { buildActions, isDarkTheme } from './actions/actions';
 export function useActionSource(query: string): QuickSearchResults {
   const navigate = useNavigate();
   const projectKey = useShellProject().key;
+  const sprintsOn = useSprintsEnabled();
   const savedTheme = useMe().data?.theme;
   const theme = savedTheme ?? 'os';
   const { save } = useAppearanceSave({
@@ -20,6 +22,7 @@ export function useActionSource(query: string): QuickSearchResults {
   const rows = buildActions(
     {
       projectKey,
+      sprintsOn,
       theme,
       prefersDark,
       navigate,

@@ -3,6 +3,7 @@ import { stubShell } from '../../../pages/screenshots/shellStub';
 import { touchTestIds as touch } from '../../../touch/testIds';
 import { inspectionMetricsTestIds } from '../../inspectionMetrics/testIds';
 import { ShellHarness } from '../ct/ShellHarness';
+import { stubSprintsOff } from '../shellFixtures';
 import { shellTestIds as ids } from '../testIds';
 
 // The drawer's body on the phone project (SHIP-713): the side menu with every section's sub-pages, the user menu opening
@@ -120,4 +121,16 @@ test('ProjectPickerSheet_WhenOpened_ShouldNotFocusSearch', async ({ mount, page 
   await sheet.getByTestId(touch.sheetClose).tap();
   await expect(sheet).toHaveCount(0);
   await expect(drawer).toBeVisible();
+});
+
+test('TouchDrawer_WhenSprintsOff_ShouldListTaskBoardsAndNoSprints', async ({ mount, page }) => {
+  await stubShell(page);
+  await stubSprintsOff(page);
+  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await page.getByTestId(touch.topBarMenu).tap();
+  const drawer = page.getByTestId(touch.drawer);
+
+  await expect(drawer.getByTestId(ids.navTaskBoards)).toBeVisible();
+  await expect(drawer.getByTestId(ids.navSprints)).toHaveCount(0);
+  await expect(drawer.getByTestId(ids.navAllSprints)).toHaveCount(0);
 });
