@@ -38,6 +38,11 @@ for (const level of ['stories', 'features', 'epics'] as const) {
     const first = page.getByTestId(ids.field).first();
     await first.selectOption('sprint');
     await page.getByTestId(ids.op).selectOption('isEmpty');
+    const button = page.getByTestId(backlogTestIds.filterButton);
+    await expect(button).toHaveText('Filter (1)');
+    await expect(page.getByTestId(ids.chips)).toContainText('Sprint');
+    const banner = page.getByTestId(backlogTestIds.dragOffBanner);
+    if (level === 'stories') await expect(banner).toBeVisible();
 
     sprintsEnabled = false;
     // Coming back to the tab reads the projects again, as after an admin's change.
@@ -47,9 +52,22 @@ for (const level of ['stories', 'features', 'epics'] as const) {
     await expect(first).toHaveValue('sprint');
     await expect(page.getByTestId(ids.error)).toHaveCount(0);
     await expect(page.getByTestId(backlogTestIds.filterError)).toHaveCount(0);
+    // An ignored clause is no filter: no count, no chip, and rows can be moved.
+    await expect(button).toHaveText('Filter');
+    await expect(page.getByTestId(ids.chips)).toHaveCount(0);
+    await expect(banner).toHaveCount(0);
     await page.getByTestId(ids.add).click();
     const added = page.getByTestId(ids.field).nth(1);
     await expect(added.locator('option[value="priority"]')).toHaveCount(1);
     await expect(added.locator('option[value="sprint"]')).toHaveCount(0);
+
+    // Beside another clause, only that one is counted, and its chip removes it and not the Sprint one.
+    await expect(button).toHaveText('Filter (1)');
+    const chips = page.getByTestId(ids.chips);
+    await expect(chips).not.toContainText('Sprint');
+    await chips.getByRole('button').click();
+    await expect(button).toHaveText('Filter');
+    await expect(page.getByTestId(ids.field)).toHaveCount(1);
+    await expect(first).toHaveValue('sprint');
   });
 }

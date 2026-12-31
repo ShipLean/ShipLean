@@ -27,6 +27,9 @@ const touchStripClass =
 const touchTokenClass =
   'touch:[&>[data-field=estimateTokens]]:col-span-2 touch:[&>[data-field=sprint]]:col-span-2 touch:[&>[data-field=features]]:col-span-2';
 
+// With no Sprint tile beside it, Story points takes a whole row. An Epic's stays beside its Features tile.
+const touchNoSprintClass = 'touch:[&>[data-field=points]]:col-span-2';
+
 // State, Assignee, Sprint, Story points (the Estimate in a token project), Priority, Parent and Tags across the full width. At 900px and below they are
 // always open as a two-column grid of tiles (SHIP-714 D5); Priority, Parent and Tags take a whole row. An Epic also has
 // Features, a link to the Features board filtered to it.
@@ -47,11 +50,16 @@ export function FieldsStrip({
   const isChanged = (field: DraftField) => changed.includes(field);
   const tokens = item.tokens;
   const sprintsOn = useSprintsEnabled();
+  const widePoints = !sprintsOn && item.type.id !== 'epic';
   return (
     <div
       data-testid={ids.fields}
       aria-label="Fields"
-      className={touch ? `${touchStripClass} ${tokens ? touchTokenClass : ''}` : stripClass}
+      className={
+        touch
+          ? `${touchStripClass} ${tokens ? touchTokenClass : ''} ${widePoints ? touchNoSprintClass : ''}`
+          : stripClass
+      }
     >
       <StateField
         projectId={item.projectId}
