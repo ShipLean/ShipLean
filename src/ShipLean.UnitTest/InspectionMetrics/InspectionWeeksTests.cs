@@ -1,3 +1,4 @@
+using System.Globalization;
 using ShipLean.Application.Features.InspectionMetrics.Periods;
 using ShipLean.Contracts.Views.InspectionMetrics;
 
@@ -34,6 +35,23 @@ public class InspectionWeeksTests
         var weeks = InspectionWeeks.Since(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 5));
 
         weeks.Select(w => (w.Name, w.ShortName)).ShouldBe([("Week of 29 Dec 2025", "29 Dec"), ("Week of 5 Jan", "5 Jan")]);
+    }
+
+    // Ten years before Wednesday 18 Nov 2026 is Friday 18 Nov 2016, so the earliest week starts on Monday 21 Nov 2016.
+    // Mutation: remove the limit from Since, or start at the week holding it.
+    [TestCase("0001-01-01", "2016-11-21", false)]
+    [TestCase("1970-01-01", "2016-11-21", false)]
+    [TestCase("2016-11-20", "2016-11-21", false)]
+    [TestCase("2016-11-21", "2016-11-21", true)]
+    [TestCase("2016-11-28", "2016-11-28", true)]
+    public void Since_WhenFirstIsAroundTenYearsBack_ShouldGoNoFurtherThanTheLimit(string first, string firstMonday, bool inAWeek)
+    {
+        var day = DateOnly.Parse(first, CultureInfo.InvariantCulture);
+
+        var weeks = InspectionWeeks.Since(day, new DateOnly(2026, 11, 18));
+
+        weeks[0].StartDate.ShouldBe(DateOnly.Parse(firstMonday, CultureInfo.InvariantCulture));
+        (InspectionPeriods.SprintOf(weeks, day) is not null).ShouldBe(inAWeek);
     }
 
     // A commit can be dated a day ahead: on a Sunday that is next week, which has no period yet.

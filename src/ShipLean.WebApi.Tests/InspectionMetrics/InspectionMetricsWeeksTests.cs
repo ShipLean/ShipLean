@@ -28,7 +28,7 @@ public abstract class InspectionMetricsWeeksScenario : ApiFixture
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
-    private readonly FakeTimeProvider _clock = new(Utc(11, 18, 0, 0));
+    private FakeTimeProvider? _clock;
     private readonly FakeTaskTokenTotals _tokens = new();
     private int _sha;
 
@@ -42,6 +42,13 @@ public abstract class InspectionMetricsWeeksScenario : ApiFixture
 
     protected abstract bool SprintsEnabled { get; }
 
+    // The reader's time zone and the instant they read at.
+    protected virtual string ViewerTimeZone => "Pacific/Auckland";
+
+    protected virtual DateTimeOffset Now => Utc(11, 18, 0, 0);
+
+    private FakeTimeProvider Clock => _clock ??= new FakeTimeProvider(Now);
+
     protected override IReadOnlyDictionary<string, string?> HostSettings => new Dictionary<string, string?>
     {
         ["SHIPLEAN_INSPECTION"] = "on",
@@ -52,7 +59,7 @@ public abstract class InspectionMetricsWeeksScenario : ApiFixture
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
-        services.AddSingleton<TimeProvider>(_clock);
+        services.AddSingleton<TimeProvider>(Clock);
         services.RemoveAll<ITaskTokenTotals>();
         services.AddSingleton<ITaskTokenTotals>(_tokens);
     };
@@ -62,7 +69,7 @@ public abstract class InspectionMetricsWeeksScenario : ApiFixture
     {
         await using (var connection = await OpenDatabaseAsync())
         {
-            await connection.ExecuteAsync("UPDATE app_user SET time_zone = 'Pacific/Auckland' WHERE id = @id", new { id = SeedIds.Users.Joel });
+            await connection.ExecuteAsync("UPDATE app_user SET time_zone = @ViewerTimeZone WHERE id = @id", new { ViewerTimeZone, id = SeedIds.Users.Joel });
             await connection.ExecuteAsync("UPDATE project SET sprints_enabled = @SprintsEnabled WHERE id = @Empt", new { SprintsEnabled, Empt });
             await connection.ExecuteAsync(
                 "INSERT INTO sprint (id, project_id, name, start_date, end_date) VALUES (@SprintId, @Empt, 'Sprint 1', '2026-10-26', '2026-11-06')",
@@ -70,6 +77,11 @@ public abstract class InspectionMetricsWeeksScenario : ApiFixture
         }
         using var put = await Api.PutJsonAsync("api/inspection/projects/EMPT/settings", new InspectionProjectSettingsDto(true, false, null, null, "tempoLoki"));
         put.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ArrangeTasksAsync();
+    }
+
+    protected virtual async Task ArrangeTasksAsync()
+    {
         var active = SeedIds.States.Empt.TaskActive;
         var resolved = SeedIds.States.Empt.TaskResolved;
 
@@ -116,7 +128,7 @@ public abstract class InspectionMetricsWeeksScenario : ApiFixture
 
     protected async Task<InspectionMetricsViewDto> GetAsync(string query) => JsonSerializer.Deserialize<InspectionMetricsViewDto>(await ReadAsync(query), Wire)!;
 
-    private async Task<(Guid Id, string Key)> ItemAsync(string type, DateTimeOffset at)
+    protected async Task<(Guid Id, string Key)> ItemAsync(string type, DateTimeOffset at)
     {
         await using var connection = await OpenDatabaseAsync();
         var id = await new WorkItemBuilder(Empt).WithType(type).WithCreatedAt(at).WithCreatedBy(SeedIds.Users.Joel).InsertAsync(connection);
@@ -124,7 +136,7 @@ public abstract class InspectionMetricsWeeksScenario : ApiFixture
         return (id, await connection.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE id = @id", new { id }) ?? throw new InvalidOperationException());
     }
 
-    private async Task MoveAsync(Guid id, int rev, DateTimeOffset at, Guid state)
+    protected async Task MoveAsync(Guid id, int rev, DateTimeOffset at, Guid state)
     {
         await using var connection = await OpenDatabaseAsync();
         await new RevisionBuilder(id).WithRev(rev).WithChangedAt(at).WithChangedBy(SeedIds.Users.Joel)
@@ -132,7 +144,7 @@ public abstract class InspectionMetricsWeeksScenario : ApiFixture
         await connection.ExecuteAsync("UPDATE work_item SET state_id = @state, revision = @rev WHERE id = @id", new { id, state, rev });
     }
 
-    private async Task CommitAsync(Guid id, DateTimeOffset at)
+    protected async Task CommitAsync(Guid id, DateTimeOffset at)
     {
         var sha = $"{++_sha:x7}e1e1e1";
         await using var connection = await OpenDatabaseAsync();
@@ -147,7 +159,7 @@ public class InspectionMetricsWeeksTests : InspectionMetricsWeeksScenario
 {
     protected override bool SprintsEnabled => false;
 
-    // Mutation: in InspectionView, take the first measured day or the task's week from UTC (or remove 6 days from a week's end).
+    // Mutation: in InspectionMetricsView, take the first measured day or the task's week from UTC (or remove 6 days from a week's end).
     [Test]
     public async Task LeadTime_WhenSprintsOffAndTaskEndsSunday_ShouldCountInThatWeek()
     {

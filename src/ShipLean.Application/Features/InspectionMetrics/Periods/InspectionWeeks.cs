@@ -9,12 +9,19 @@ namespace ShipLean.Application.Features.InspectionMetrics.Periods;
 // between them, so the weekend grace never applies to a past instant.
 public static class InspectionWeeks
 {
+    // How far back weeks go. The first day comes from stored commit times, which can be any past instant.
+    private const int MaxYears = 10;
+
     // Every week from the one holding first to the one holding today, the empty ones included, oldest first; none when first is
-    // after today's week.
+    // after today's week. No week starts earlier than MaxYears before today, so a day before that is in no week.
     public static IReadOnlyList<InspectionSprint> Since(DateOnly first, DateOnly today)
     {
         var weeks = new List<InspectionSprint>();
-        for (var monday = InspectionWeek.MondayOf(first); monday <= InspectionWeek.MondayOf(today); monday = monday.AddDays(7))
+        var limit = today.AddYears(-MaxYears);
+        // The first Monday on or after the limit.
+        var earliest = InspectionWeek.MondayOf(limit.AddDays(6));
+        var start = InspectionWeek.MondayOf(first);
+        for (var monday = start < earliest ? earliest : start; monday <= InspectionWeek.MondayOf(today); monday = monday.AddDays(7))
         {
             var day = DisplayDate.DayMonth(monday);
             var name = monday.Year == today.Year ? $"Week of {day}" : $"Week of {day} {monday.Year.ToString(CultureInfo.InvariantCulture)}";

@@ -14,6 +14,7 @@ With sprints off for a project, the server groups lead time, quality and cost by
   just before midnight on Sunday counts in that week and one that ends just after counts in the next. There is no weekend grace.
 - The weeks start at the week of the project's **first measured work** (the earliest end of a task's lead time) and run to this
   week. A week with nothing in it is still there, with 0 tasks. With no measured work there are no weeks.
+- Weeks go back at most **10 years** from today. Work that ended before that is in no week.
 - This week is not finished: it is marked *so far*, and the headline's finished period is the week before it, empty or not.
 - A week belongs to the calendar quarter its **Sunday** falls in. The range picker's last 6 (the default) counts weeks.
 - A week's name is *Week of 12 Oct* (with the year when its Monday is in another year), its short name *12 Oct*. Its id is made
