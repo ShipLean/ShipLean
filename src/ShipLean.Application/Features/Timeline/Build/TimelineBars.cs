@@ -141,6 +141,25 @@ public static class TimelineBars
         return lastCommit <= trace.End ? lastCommit : null;
     }
 
+    // SHIP-3305: an agent can leave an approved task in Active. Its work ended at the approval, or at its last commit when that is
+    // later, so the wait after it still counts as a wait. Only when the newest review approved the task as it stands: it hasn't moved
+    // or been blocked since. Null for any other task.
+    private static DateTimeOffset? ApprovedEnd(TimelineFacts facts, TimelineTaskFact task, TaskTrace trace, DateTimeOffset? lastCommit)
+    {
+        if (trace.State != TimelineBarState.InFlight)
+        {
+            return null;
+        }
+
+        var newest = facts.Reviews.Where(r => r.ItemKey == task.Key).MaxBy(r => r.At);
+        if (newest is not { Verdict: ReviewVerdict.Approved } || newest.At < trace.Periods[^1].From)
+        {
+            return null;
+        }
+
+        return lastCommit > newest.At ? lastCommit : newest.At;
+    }
+
     // A finished story's never-started tasks are leftovers, not work to come.
     private static bool IsFinished(TimelineStoryFact story) => story.StateCategory is StateCategory.Resolved or StateCategory.Completed;
 
@@ -155,7 +174,8 @@ public static class TimelineBars
                 continue;
             }
 
-            var end = WorkEnd(trace, LastCommit(facts, task.Key));
+            var lastCommit = LastCommit(facts, task.Key);
+            var end = WorkEnd(trace, lastCommit) ?? ApprovedEnd(facts, task, trace, lastCommit);
             if ((trace.Start ?? end) is { } from)
             {
                 work.Add((from, end ?? stop, task.Key));
