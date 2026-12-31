@@ -7,6 +7,10 @@ export type PeriodUnit = 'sprint' | 'week';
 export const unitOf = (view: Pick<InspectionMetricsViewDto, 'cadence'>): PeriodUnit =>
   view.cadence === 'weeks' ? 'week' : 'sprint';
 
+/** A period's name inside a sentence: "in the week of 5 Oct". A sprint's name is its own. */
+export const inSentence = (unit: PeriodUnit, name: string) =>
+  unit === 'week' ? `the ${name.charAt(0).toLowerCase()}${name.slice(1)}` : name;
+
 /** What a quarter's roll-up row covers. A quarter has many sprints, but a new one can have a single week. */
 export const quarterSpan = (unit: PeriodUnit, count: number) =>
   unit === 'week' && count === 1

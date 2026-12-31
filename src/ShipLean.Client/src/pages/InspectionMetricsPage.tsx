@@ -107,9 +107,9 @@ function InspectionMetricsScreen({
     body = (
       <section data-testid={ids.error} className="grid justify-items-start gap-2 p-6">
         <h2 className="text-[length:var(--text-lg)] font-semibold">
-          This sprint is not in the project
+          This {stale.missing} is not in the project
         </h2>
-        <p className="text-ink-muted">The address names a sprint Inspection can't show.</p>
+        <p className="text-ink-muted">The address names a {stale.missing} Inspection can't show.</p>
         <Link
           data-testid={ids.periodBack}
           to={routePath(

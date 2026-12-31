@@ -31,3 +31,14 @@ export function weekColumns(count: number, width: number, room: number): WeekCol
     labelled: (index) => (count - 1 - index) % step === 0,
   };
 }
+
+/** More quarters than this and a week's day and month could be any year's, so the axis names the quarter instead. */
+const QUARTERS_NAMED_BY_DATE = 4;
+
+/** Whether an axis of weeks names quarters rather than each week's day and month. */
+export const namesByQuarter = (
+  weeks: WeekColumns | null,
+  periods: readonly { quarter: string }[],
+) =>
+  weeks?.compact === true &&
+  new Set(periods.map((period) => period.quarter)).size > QUARTERS_NAMED_BY_DATE;

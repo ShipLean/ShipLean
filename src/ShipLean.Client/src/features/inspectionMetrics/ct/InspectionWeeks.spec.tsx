@@ -164,7 +164,7 @@ test('PeriodView_WhenNoWeekIsChosen_ShouldOfferTheLastFinishedOne', async ({ mou
   });
 
   await expect(page.getByTestId(ids.period)).toContainText('No week chosen');
-  await expect(page.getByTestId(ids.period)).toContainText('Open Week of 5 Oct');
+  await expect(page.getByTestId(ids.period)).toContainText('Open the week of 5 Oct');
 });
 
 for (const [view, root] of [
@@ -214,7 +214,7 @@ test('Inspection_WhenTheLastFinishedWeekHasNoTasks_ShouldShowDashes', async ({ m
 
   await expect(page.getByTestId(ids.overviewLeadCardValue)).toHaveText('—');
   await expect(page.getByTestId(ids.overviewLeadCard)).toContainText(
-    'mean, Week of 5 Oct · 0 tasks',
+    'mean, the week of 5 Oct · 0 tasks',
   );
   await expect(page.getByTestId(ids.overviewLeadCardChange)).toHaveCount(0);
 });
@@ -402,6 +402,26 @@ for (const [name, view, hatched] of [
   });
 }
 
+test('Inspection_WhenCadenceIsWeeks_ShouldNameAWeekInASentence', async ({ mount, page }) => {
+  await stubProjects(page, false);
+  await routeInspectionMetrics(page, stubWeeks());
+  const component = await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection' },
+  });
+
+  await expect(page.getByTestId(ids.overviewLeadCard)).toContainText('mean, the week of 5 Oct');
+  await expect(page.getByTestId(ids.overviewQualityCard)).toContainText('in the week of 5 Oct');
+  await expect(page.getByTestId(ids.overviewTokensCard)).toContainText('mean, the week of 5 Oct');
+  await component.unmount();
+
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection?view=cost' },
+  });
+  await expect(page.getByTestId(ids.costCardPerTask)).toContainText('mean, the week of 5 Oct');
+  await expect(page.getByTestId(ids.costCardPerMergedPr)).toContainText('in the week of 5 Oct');
+  await expect(page.getByTestId(ids.costCardWithRuns)).toContainText('in the week of 5 Oct');
+});
+
 // Last quarter, when measured work began in this one: weeks exist, none of them in the range.
 for (const [view, card, gone] of [
   ['quality', ids.qualityCard, [ids.qualityChart, ids.qualityPeriodRows, ids.qualityBugRows]],
@@ -427,5 +447,52 @@ for (const [view, card, gone] of [
     await expect(page.getByTestId(card).first()).toBeVisible();
     for (const testId of gone) await expect(page.getByTestId(testId)).toHaveCount(0);
     await expect(page.getByText('No bugs were filed')).toHaveCount(0);
+  });
+}
+
+for (const [name, view, stop] of [
+  ['Narrow', stubManyWeeks(60), '-1'],
+  ['Wide', stubWeeks(), '0'],
+] as const) {
+  test(`LeadTimeChart_When${name}Weeks_ShouldSetItsDotsTabStops`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await stubProjects(page, false);
+    await routeInspectionMetrics(page, view);
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection?view=leadtime' },
+    });
+
+    await expect(page.getByTestId(ids.chartDot).first()).toBeAttached();
+    const stops = await page
+      .getByTestId(ids.chartDot)
+      .evaluateAll((dots) => dots.map((dot) => dot.getAttribute('tabindex')));
+    expect(new Set(stops)).toEqual(new Set([stop]));
+    await expect(page.getByTestId(ids.chartBar).first()).toHaveAttribute('tabindex', '0');
+  });
+}
+
+// At 1440 px these counts put a labelled week's centre within a few px of the chart's left edge.
+for (const count of [90, 400, 520]) {
+  test(`CostChart_When${count}Weeks_ShouldKeepItsFirstLabelInside`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await stubProjects(page, false);
+    await routeInspectionMetrics(page, stubManyWeeks(count));
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection?view=cost&range=all' },
+    });
+
+    const chart = page.getByTestId(ids.costChart);
+    await expect(chart).toBeVisible();
+    const names = await boxesOf(page.getByTestId(ids.chartAxisName));
+    expect(names.length).toBeGreaterThan(3);
+    // The label's whole column of text: its two lines are centred on each other.
+    const lefts = await page
+      .getByTestId(ids.chartAxisName)
+      .evaluateAll((all) =>
+        all.flatMap((e) =>
+          [...e.parentElement!.children].map((line) => line.getBoundingClientRect().left),
+        ),
+      );
+    expect(Math.min(...lefts)).toBeGreaterThanOrEqual((await chart.boundingBox())!.x - 0.5);
   });
 }

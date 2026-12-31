@@ -1,5 +1,5 @@
 import type { InspectionMetricsViewDto } from '@shiplean/core/api/views';
-import { unitOf } from '../periodWords';
+import { inSentence, unitOf } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { barGap } from './barGap';
 import { ChangeChip } from './LeadTimeCard';
@@ -47,8 +47,8 @@ export function TokensCard({ view, onOpen }: { view: InspectionMetricsViewDto; o
           {last.tokensPerTaskLabel}
         </b>
         <span className="text-ink-muted">
-          mean, {finished.name} · {last.tasksWithRuns} {last.tasksWithRuns === 1 ? 'task' : 'tasks'}{' '}
-          with agent runs
+          mean, {inSentence(unitOf(view), finished.name)} · {last.tasksWithRuns}{' '}
+          {last.tasksWithRuns === 1 ? 'task' : 'tasks'} with agent runs
         </span>
       </div>
       <div

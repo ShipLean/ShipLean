@@ -2,7 +2,7 @@ import type { InspectionMetricsViewDto } from '@shiplean/core/api/views';
 import { barGap } from '../overview/barGap';
 import { ChangeChip } from '../overview/LeadTimeCard';
 import { OVERLINE } from '../overview/overviewStyles';
-import { unitOf } from '../periodWords';
+import { inSentence, unitOf } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { per100 } from './severity';
 
@@ -45,7 +45,7 @@ export function OverviewQualityCard({
           {last.escaping}
         </b>
         <span className="text-ink-muted">
-          in {finished.name} · {per100(last.per100Prs)} per 100 merged PRs
+          in {inSentence(unitOf(view), finished.name)} · {per100(last.per100Prs)} per 100 merged PRs
         </span>
         {last.changePctVsPrevious === null ? null : (
           <ChangeChip

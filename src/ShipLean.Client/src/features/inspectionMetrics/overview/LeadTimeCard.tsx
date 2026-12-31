@@ -3,7 +3,7 @@ import type {
   InspectionHeadlinePeriodDto,
   InspectionPeriodDto,
 } from '@shiplean/core/api/views';
-import type { PeriodUnit } from '../periodWords';
+import { inSentence, type PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { barGap } from './barGap';
 import { OVERLINE } from './overviewStyles';
@@ -79,7 +79,7 @@ export function LeadTimeCard({
           {finished.leadTime.meanLabel ?? '—'}
         </b>
         <span className="text-ink-muted">
-          mean, {finished.name} · {tasks(finished.leadTime.tasks)}
+          mean, {inSentence(unit, finished.name)} · {tasks(finished.leadTime.tasks)}
         </span>
       </div>
       <div aria-hidden="true" className={`flex h-10 items-end ${barGap(periods.length, unit)}`}>

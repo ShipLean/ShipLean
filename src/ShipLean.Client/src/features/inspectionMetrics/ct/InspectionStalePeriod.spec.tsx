@@ -90,3 +90,22 @@ test('InspectionMetricsPage_WhenTheListIsStillLoading_ShouldWaitAndThenDecideByI
   await expect(page.getByTestId(ids.error)).toContainText('This sprint is not in the project');
   expect(reads).toHaveLength(1);
 });
+
+test('InspectionMetricsPage_WhenTheProjectListFails_ShouldNotCallThePeriodASprint', async ({
+  mount,
+  page,
+}) => {
+  await stubProjects(page, false);
+  await page.route('**/api/projects', (route) =>
+    route.fulfill({ status: 500, json: { error: 'x', code: 'internal_error' } }),
+  );
+  await refusePeriods(page, true);
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: `/p/SHIP/inspection?view=period&p=${WEEK}` },
+  });
+
+  await expect(page.getByTestId(ids.error)).toContainText('This period is not in the project', {
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId(ids.error)).not.toContainText('sprint');
+});

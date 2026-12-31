@@ -190,7 +190,8 @@ export function LeadTimeChart({
               data-key={dot.taskKey}
               data-over={dot.over || undefined}
               role="button"
-              tabIndex={0}
+              // Years of weeks would be thousands of stops; a week's bar opens the table that lists its tasks.
+              tabIndex={layout.dense ? -1 : 0}
               aria-label={dotTitle(dot)}
               cx={dot.cx}
               cy={dot.cy}

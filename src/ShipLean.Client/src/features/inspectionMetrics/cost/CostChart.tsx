@@ -1,6 +1,6 @@
 import type { InspectionPeriodCostDto, InspectionPeriodDto } from '@shiplean/core/api/views';
 import { useWidth } from '../chart/useWidth';
-import { weekColumns } from '../chart/weekColumns';
+import { namesByQuarter, weekColumns } from '../chart/weekColumns';
 import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 
@@ -8,8 +8,6 @@ import { inspectionMetricsTestIds as ids } from '../testIds';
 const PLOT = 160;
 /** The room a week's label needs: "12 with runs". */
 const LABEL_ROOM = 72;
-/** More quarters than this and a week's day and month could be any year's, so the axis names the quarter instead. */
-const QUARTERS_NAMED_BY_DATE = 4;
 
 /**
  * Mean tokens per task per period (design costChart): one bar each, the server's label above it, the period's short name
@@ -34,13 +32,18 @@ export function CostChart({
   const weeks = unit === 'week' ? weekColumns(rows.length, width, LABEL_ROOM) : null;
   const gap = weeks?.dense ? 'gap-0' : 'gap-2';
   const column = weeks === null ? '' : 'min-w-0 whitespace-nowrap';
-  const labelled = (index: number) => weeks === null || weeks.labelled(index);
+  // A label centred closer to the left edge than half its room would stick out of the panel; the newest ends at the edge.
+  const labelled = (index: number) =>
+    weeks === null ||
+    (weeks.labelled(index) &&
+      (index === rows.length - 1 || (index + 0.5) * weeks.column >= LABEL_ROOM / 2));
   // The newest label ends at the chart's edge instead of spilling over it.
   const side = (index: number) =>
     weeks?.compact && index === rows.length - 1 ? 'items-end' : 'items-center';
-  const byQuarter =
-    weeks?.compact === true &&
-    new Set(rows.map((r) => r.period.quarter)).size > QUARTERS_NAMED_BY_DATE;
+  const byQuarter = namesByQuarter(
+    weeks,
+    rows.map((r) => r.period),
+  );
   return (
     <div ref={ref}>
       <div

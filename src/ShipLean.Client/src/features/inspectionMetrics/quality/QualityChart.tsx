@@ -1,6 +1,6 @@
 import type { InspectionPeriodDto, InspectionQualityStatsDto } from '@shiplean/core/api/views';
 import { useWidth } from '../chart/useWidth';
-import { weekColumns } from '../chart/weekColumns';
+import { namesByQuarter, weekColumns } from '../chart/weekColumns';
 import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import {
@@ -19,9 +19,6 @@ const MIN_SCALE = 4;
 const LABEL_ROOM = 48;
 
 const total = (q: InspectionQualityStatsDto) => q.escaping + q.foundBeforeRelease;
-
-/** More quarters than this and a week's day and month could be any year's, so the axis names the quarter instead. */
-const QUARTERS_NAMED_BY_DATE = 4;
 
 /**
  * The chart under its title and legend. Escaping bugs per period, stacked by the server's severity counts (sev 1 at the
@@ -49,9 +46,7 @@ export function QualityChartPanel({
   // The newest label ends at the chart's edge instead of spilling over it.
   const side = (index: number) =>
     weeks?.compact && index === shown.length - 1 ? 'items-end' : 'items-center';
-  const byQuarter =
-    weeks?.compact === true &&
-    new Set(shown.map((period) => period.quarter)).size > QUARTERS_NAMED_BY_DATE;
+  const byQuarter = namesByQuarter(weeks, shown);
   const chart = (
     <div ref={ref}>
       <div

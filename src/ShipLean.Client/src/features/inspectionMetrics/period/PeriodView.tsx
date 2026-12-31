@@ -6,7 +6,7 @@ import {
 import type { InspectionViewProps } from '../InspectionViewProps';
 import { OVERLINE } from '../overview/overviewStyles';
 import { NoFinishedWork } from '../NoFinishedWork';
-import { hasNoWeeks, unitOf } from '../periodWords';
+import { hasNoWeeks, inSentence, unitOf } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { PeriodFeatures } from './PeriodFeatures';
 import { PeriodHeader } from './PeriodHeader';
@@ -73,7 +73,7 @@ export const PeriodView: ComponentType<InspectionViewProps> = ({
               className="btn-ghost"
               onClick={() => onQueryChange({ period: finished.periodId, select: null })}
             >
-              Open {finished.name}
+              Open {inSentence(unit, finished.name)}
             </button>
           )}
         </div>

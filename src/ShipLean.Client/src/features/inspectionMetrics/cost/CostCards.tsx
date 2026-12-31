@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { InspectionCostDto, InspectionHeadlineDto } from '@shiplean/core/api/views';
 import { ChangeChip } from '../overview/LeadTimeCard';
 import { OVERLINE } from '../overview/overviewStyles';
-import type { PeriodUnit } from '../periodWords';
+import { inSentence, type PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 
 function Card({
@@ -59,7 +59,10 @@ export function CostCards({
 }) {
   const last = cost.headline.finished;
   const { quarterToDate, lastQuarter } = cost.headline;
-  const name = headline.finished?.name ?? `no finished ${unit} yet`;
+  const name =
+    headline.finished === null
+      ? `no finished ${unit} yet`
+      : inSentence(unit, headline.finished.name);
   const change = last?.changePctVsPrevious ?? null;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
