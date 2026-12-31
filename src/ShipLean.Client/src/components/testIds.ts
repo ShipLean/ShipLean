@@ -38,4 +38,5 @@ export const componentTestIds = {
   previewCardBody: 'preview-card-body',
   dialogSubtitle: 'dialog-subtitle',
   dialogTitle: 'dialog-title',
+  splitBar: 'split-bar',
 } as const;

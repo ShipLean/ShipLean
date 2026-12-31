@@ -41,4 +41,5 @@ public static class ComponentTestIds
     public const string PreviewCardBody = "preview-card-body";
     public const string DialogSubtitle = "dialog-subtitle";
     public const string DialogTitle = "dialog-title";
+    public const string SplitBar = "split-bar";
 }
