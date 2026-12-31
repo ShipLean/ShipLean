@@ -11,6 +11,7 @@ import { ActionRow } from './actions/ActionRow';
 import { nextSprintOf } from './actions/nextSprint';
 import type { RetroInsightsSlotProps } from './InsightsSlotProps';
 import { ActionItemCard } from './touch/ActionItemCard';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 
 const HEAD = 'px-3 py-2 text-left text-[length:var(--text-xs)] font-semibold text-ink-muted';
 
@@ -23,11 +24,12 @@ const openFirst = (rows: readonly RetroActionRowDto[]) => [
   ...rows.filter((r) => !isOpen(r)),
 ];
 
-/** Action items: every action item raised from a retro, with its sprint (or a button to pull it into the next one) and its impact. */
+/** Action items: every action item raised from a retro, with its sprint (or a button to pull it into the next one; neither while sprints are off) and its impact. */
 export function ActionItemsTable({ project, insights }: RetroInsightsSlotProps) {
   const { touch } = useTouchShell();
   const sprints = useProjectSprints(project.id);
   const unit = useEstimateUnit(project.id);
+  const sprintsOn = useSprintsEnabled();
   const next = sprints.data ? nextSprintOf(sprints.data) : undefined;
   const { actionItems } = insights;
   const done = actionItems.filter((r) => r.action.state.category === 'completed').length;
@@ -39,8 +41,9 @@ export function ActionItemsTable({ project, insights }: RetroInsightsSlotProps) 
       <p className="m-0 text-[length:var(--text-sm)] text-ink-muted">
         <TypeIcon type="action" /> <b>Action item</b> is a work item type at the same level as
         stories and bugs. It sits in the Stories backlog,{' '}
-        {unit === 'tokens' ? 'carries an estimate' : 'carries points'} and is pulled into a sprint
-        like any story; it also links to the theme it addresses.
+        {unit === 'tokens' ? 'carries an estimate' : 'carries points'} and{' '}
+        {sprintsOn ? 'is pulled into a sprint' : 'moves on the Stories board'} like any story; it
+        also links to the theme it addresses.
       </p>
       <section
         data-testid={ids.retroActionsSection}
@@ -76,6 +79,7 @@ export function ActionItemsTable({ project, insights }: RetroInsightsSlotProps) 
                   projectId={project.id}
                   row={row}
                   next={next}
+                  sprintsOn={sprintsOn}
                   mode={insights.mode}
                   recurring={row.theme ? recurring.has(row.theme.id) : false}
                 />
@@ -93,7 +97,7 @@ export function ActionItemsTable({ project, insights }: RetroInsightsSlotProps) 
                   <th className={HEAD}>Theme</th>
                   <th className={HEAD}>Raised</th>
                   <th className={HEAD}>State</th>
-                  <th className={HEAD}>Sprint</th>
+                  {sprintsOn ? <th className={HEAD}>Sprint</th> : null}
                   <th className={`${HEAD} text-right`}>{columnLabel('points', 'Pts', unit)}</th>
                   <th className={HEAD}>Owner</th>
                   <th className={HEAD}>Impact</th>
@@ -106,6 +110,7 @@ export function ActionItemsTable({ project, insights }: RetroInsightsSlotProps) 
                     projectId={project.id}
                     row={row}
                     next={next}
+                    sprintsOn={sprintsOn}
                     mode={insights.mode}
                     recurring={row.theme ? recurring.has(row.theme.id) : false}
                   />

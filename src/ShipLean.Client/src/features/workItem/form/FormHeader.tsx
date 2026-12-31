@@ -8,6 +8,7 @@ import { useTouchShell } from '../../../touch/useTouchShell';
 import { workItemTestIds as ids } from '../testIds';
 import { changedFieldNames } from '../touch/changedFieldNames';
 import type { DraftField } from './draft';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 
 const buttonClass =
   'inline-flex h-7 items-center rounded-control border px-3 text-[length:var(--text-sm)] font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:cursor-default disabled:opacity-50';
@@ -39,7 +40,7 @@ export function FormHeader({
   const inModal = useInItemPeek();
   const who = (name: string | undefined) => name ?? 'Jira import';
   const { touch } = useTouchShell();
-  const back = backTarget(item, projectKey, useLocation().state);
+  const back = backTarget(item, projectKey, useLocation().state, useSprintsEnabled());
   const names = changedFieldNames(changed);
   return (
     <section
@@ -157,12 +158,13 @@ export function FormHeader({
 }
 
 // Where Back goes. The link that opened the item can say (state backTo and backLabel, as the Demo tab's link to its BAU
-// item does). A BAU item is on no backlog, so without that it goes to the sprints page; a Feature to the Features
-// backlog; everything else to Stories.
+// item does). A BAU item is on no backlog, so without that it goes to the sprints page (not while sprints are off); a
+// Feature to the Features backlog; everything else to Stories.
 function backTarget(
   item: WorkItemDto,
   projectKey: string,
   state: unknown,
+  sprintsOn: boolean,
 ): { to: string; label: string } {
   const from = (state ?? {}) as { backTo?: unknown; backLabel?: unknown };
   if (
@@ -172,7 +174,7 @@ function backTarget(
   ) {
     return { to: from.backTo, label: from.backLabel };
   }
-  if (item.type.id === 'bau')
+  if (item.type.id === 'bau' && sprintsOn)
     return { to: routePath('sprints', { key: projectKey }), label: 'Sprints' };
   if (item.type.id === 'feature')
     return { to: routePath('featuresBacklog', { key: projectKey }), label: 'Features backlog' };

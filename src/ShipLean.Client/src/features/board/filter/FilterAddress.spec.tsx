@@ -438,3 +438,35 @@ test('Board_WhenSprintsOffAndTheAddressHasASprint_ShouldNotFilterByIt', async ({
   await expect.poll(() => server.reads.at(-1)).toBe('?q=login');
   await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter (1)');
 });
+
+test('BoardFilter_WhenSprintsOff_ShouldOfferNoSprint', async ({ mount, page }) => {
+  await stubBoard(page, storiesBoard());
+  await stubSprintsOff(page);
+  await mount(<BoardHarness />, at(''));
+
+  await page.getByTestId(ids.filterToggle).click();
+
+  await expect(page.getByTestId(ids.filterKeyword)).toBeVisible();
+  await expect(page.getByTestId(ids.filterSprint)).toHaveCount(0);
+});
+
+test('StoriesBoard_WhenSprintsOffAndAddressHasASprint_ShouldShowEveryStoryAndDropItFromTheAddress', async ({
+  mount,
+  page,
+}) => {
+  const server = await stubBoard(page, storiesBoard());
+  await stubSprintsOff(page);
+  await mount(
+    <>
+      <BoardHarness />
+      <LocationProbe />
+    </>,
+    at('?sprint=sprint-24&item=SHIP-1'),
+  );
+
+  await expect(page.getByTestId(ids.locationProbe)).not.toContainText('sprint=');
+  await expect(page.getByTestId(ids.locationProbe)).toContainText('item=SHIP-1');
+  await expect.poll(() => server.reads.at(-1)).toBe('');
+  await expect(page.getByTestId(ids.card).first()).toBeVisible();
+  await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter');
+});

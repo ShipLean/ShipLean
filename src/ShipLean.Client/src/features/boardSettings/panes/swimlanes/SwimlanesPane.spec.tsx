@@ -237,3 +237,17 @@ test('SwimlanesPane_WhenOnDesktop_ShouldKeepTheWordedReorderHint', async ({ moun
   await expect(page.getByTestId(ids.swimlanesPane)).toContainText('Drag the grip to reorder.');
   await expect(page.getByTestId(ids.swimlanesPane)).not.toContainText('Drag ⠿');
 });
+
+test('SwimlanesPane_WhenSprintsOffAndALaneTakesNoDrops_ShouldNotNameSprint', async ({
+  mount,
+  page,
+}) => {
+  await stubBoard(page);
+  await stubSprintsOff(page);
+  await mountLanes(mount);
+
+  await page.getByTestId(criteriaTestIds.add).click();
+
+  await expect(page.getByTestId(ids.laneNoDrops)).toContainText('points or assignee, so');
+  await expect(page.getByTestId(ids.laneNoDrops)).not.toContainText('sprint');
+});

@@ -15,6 +15,7 @@ import { SprintField } from './SprintField';
 import { StateField } from './StateField';
 import { TagsField } from './TagsField';
 import { isStoryLevel } from '@shiplean/core/api/workItemTypes';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 
 // Above 900px a row of cells (work-item.html .fields); at touch a two-column grid of tiles, packed so an Epic's Features
 // tile fills the space beside Story points (an Epic has no Sprint).
@@ -45,6 +46,7 @@ export function FieldsStrip({
   const { touch } = useTouchShell();
   const isChanged = (field: DraftField) => changed.includes(field);
   const tokens = item.tokens;
+  const sprintsOn = useSprintsEnabled();
   return (
     <div
       data-testid={ids.fields}
@@ -64,7 +66,7 @@ export function FieldsStrip({
         changed={isChanged('assignee')}
         onChange={(assignee) => onChange({ assignee })}
       />
-      {isStoryLevel(item.type.id) || item.type.id === 'task' ? (
+      {sprintsOn && (isStoryLevel(item.type.id) || item.type.id === 'task') ? (
         <SprintField
           projectId={item.projectId}
           value={draft.sprint}

@@ -14,6 +14,7 @@ import { hiddenEstimateField, useRouteEstimateUnit } from './estimateUnit';
 import { CRITERIA_FIELDS, criteriaField } from './fieldDefinition';
 import { checkClause } from './validate';
 import type { PickLists } from './valueOptions';
+import { useSprintsEnabled } from '../features/shell/useSprintsEnabled';
 
 const MATCHES: readonly { id: CriteriaMatch; label: string; testId: string }[] = [
   { id: 'all', label: 'All', testId: criteriaTestIds.matchAll },
@@ -64,9 +65,13 @@ export function CriteriaBuilder({
   }
   const lists: PickLists = { users, states, sprints };
   const unit = useRouteEstimateUnit();
-  const hidden = hiddenEstimateField(unit);
-  const offered = fields.filter((field) => field !== hidden);
-  const hiddenNote = `Hidden while estimates are in ${unit}.`;
+  const sprintsOn = useSprintsEnabled();
+  // Fields no clause can be newly put on, each with what a clause already on it says.
+  const hidden = new Map<string, string>([
+    [hiddenEstimateField(unit), `Hidden while estimates are in ${unit}.`],
+  ]);
+  if (!sprintsOn) hidden.set('sprint', 'Ignored while sprints are off.');
+  const offered = fields.filter((field) => !hidden.has(field));
   const replaceClause = (index: number, clause: CriteriaClause) =>
     onChange({ ...value, clauses: value.clauses.map((c, i) => (i === index ? clause : c)) });
   const removeClause = (index: number) => {
@@ -116,9 +121,11 @@ export function CriteriaBuilder({
           layout={layout}
           fields={offered}
           unlistedName={
-            clause.field === hidden ? (criteriaField(hidden)?.label ?? hidden) : clause.field
+            hidden.has(clause.field)
+              ? (criteriaField(clause.field)?.label ?? clause.field)
+              : clause.field
           }
-          note={clause.field === hidden ? hiddenNote : undefined}
+          note={hidden.get(clause.field)}
           lists={lists}
           errors={errorsOf(index)}
           onChange={(next) => replaceClause(index, next)}

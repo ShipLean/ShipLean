@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Level } from '../../../routes';
 import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
@@ -7,7 +7,8 @@ import { readFilter, writeFilter } from './filterAddress';
 
 /**
  * The board's filter, kept in the page's address. A change replaces the history entry (Back leaves the board) and
- * keeps its `state`: an open item's modal counts its depth there. Other parameters of the address stay.
+ * keeps its `state`: an open item's modal counts its depth there. Other parameters of the address stay. While sprints
+ * are off, a sprint in the Stories board's address is taken out of it.
  */
 export function useBoardFilter(
   level: Level,
@@ -19,6 +20,13 @@ export function useBoardFilter(
     () => readFilter(new URLSearchParams(search), level, sprintsOn),
     [search, level, sprintsOn],
   );
+  useEffect(() => {
+    const rest = new URLSearchParams(search);
+    if (sprintsOn || level !== 'stories' || !rest.has('sprint')) return;
+    rest.delete('sprint');
+    const query = rest.toString();
+    void navigate({ pathname, search: query === '' ? '' : `?${query}` }, { replace: true, state });
+  }, [level, navigate, pathname, search, sprintsOn, state]);
   const setFilter = useCallback(
     (next: BoardFilterQuery) => {
       const rest = writeFilter(new URLSearchParams(search), next).toString();

@@ -226,3 +226,19 @@ test('FieldsPane_WhenSprintsOffAndARuleIsOnlyAboutTheSprint_ShouldNotApplyIt', a
   const card = page.getByTestId(ids.fieldsPreview).getByTestId(cardIds.card);
   await expect(card).toHaveAttribute('data-rule', 'mid');
 });
+
+test('FieldsPane_WhenSprintsOff_ShouldNotOfferSprintAndSayASavedOneIsIgnored', async ({
+  mount,
+  page,
+}) => {
+  await stub(page, board([setting('story', ['sprint'], { showEmptyFields: true })]));
+  await stubSprintsOff(page);
+  await mountFields(mount);
+
+  await expect(page.getByTestId(ids.fieldsExtraRow)).toContainText('ignored while sprints are off');
+  await expect(page.getByTestId(ids.fieldsPreview).getByTestId(cardIds.cardExtra)).toHaveCount(0);
+  await page.getByTestId(ids.fieldsExtraRemove).click();
+  await expect(page.getByTestId(ids.fieldsExtraRow)).toHaveCount(0);
+  await expect(page.getByTestId(ids.fieldsAdd).locator('option[value="priority"]')).toHaveCount(1);
+  await expect(page.getByTestId(ids.fieldsAdd).locator('option[value="sprint"]')).toHaveCount(0);
+});

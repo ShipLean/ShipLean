@@ -3,6 +3,7 @@ import { retroItem } from '../ct/retroFixtures';
 import { itemPeekTestIds } from '../../itemPeek/testIds';
 import { retrosTestIds as ids } from '../testIds';
 import { ItemRail } from './ItemRail';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 const mountOptions = { hooksConfig: { route: '/p/SHIP/retros/items/SHIP-180' } };
 
@@ -54,4 +55,26 @@ test('ItemRail_WhenAnActionItemIsInAnotherProject_ShouldLinkToThatProject', asyn
   await expect(
     page.getByTestId(ids.retroItemRailActions).getByTestId(itemPeekTestIds.link),
   ).toHaveAttribute('href', '/p/SHOP/items/SHOP-9');
+});
+
+test('ItemRail_WhenSprintsOff_ShouldSayNothingOfAMissingSprint', async ({ mount, page }) => {
+  await stubSprintsOff(page);
+  const [first, ...rest] = retroItem.cards;
+  const item = {
+    ...retroItem,
+    cards: [
+      { ...first!, sprint: { id: 'sp24', name: 'Sprint 24', status: 'current' as const } },
+      ...rest.map((card) => ({ ...card, sprint: null })),
+      { ...first!, id: 'no-sprint', sprint: null },
+    ],
+  };
+  await mount(<ItemRail projectKey="SHIP" item={item} />, mountOptions);
+
+  const actions = page.getByTestId(ids.retroItemRailActions);
+  await expect(actions).toContainText('Each starts in New.');
+  await expect(actions.locator('[data-planned]')).toHaveCount(0);
+  const writers = page.getByTestId(ids.retroItemRailWriters);
+  // The sprint a retro was written in is a record, and stays.
+  await expect(writers).toContainText('Sprint 24');
+  await expect(writers).not.toContainText('No sprint');
 });

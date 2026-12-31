@@ -12,6 +12,7 @@ import { SprintFilter } from './SprintFilter';
 import { TagsFilter } from './tags/TagsFilter';
 import { toggled } from './filterQuery';
 import { useEpicOptions } from './useEpicOptions';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 
 // A control with its label above it in the Filter sheet; as it is in the bar, it stands alone.
 function Labelled({ label, children }: { label: string | null; children: ReactNode }) {
@@ -25,7 +26,7 @@ function Labelled({ label, children }: { label: string | null; children: ReactNo
 }
 
 // The filter's controls, shared by the bar (desktop) and the Filter sheet (touch). Stories: keyword, people (or
-// Unassigned), sprint. Features: keyword, owner (or No owner), Epic, Health. Epics: keyword, owner. `labelled` puts a label
+// Unassigned), sprint (not while sprints are off). Features: keyword, owner (or No owner), Epic, Health. Epics: keyword, owner. `labelled` puts a label
 // over each control, `keywordClass` sizes the keyword box, `onKeywordDraft` hears every keystroke.
 export function BoardFilterFields({
   projectId,
@@ -52,6 +53,7 @@ export function BoardFilterFields({
   const members = useProjectMembers(projectId).data ?? [];
   const sprints = useProjectSprints(projectId).data ?? [];
   const epics = useEpicOptions(projectId, level === 'features');
+  const sprintsOn = useSprintsEnabled();
   const people = members.map((member) => member.user);
   const label = (text: string) => (labelled ? text : null);
   return (
@@ -84,13 +86,15 @@ export function BoardFilterFields({
               onToggle={(id) => onChange({ ...filter, assignee: toggled(filter.assignee, id) })}
             />
           </Labelled>
-          <Labelled label={label('Sprint')}>
-            <SprintFilter
-              sprints={sprints}
-              value={filter.sprint}
-              onChange={(sprint) => onChange({ ...filter, sprint })}
-            />
-          </Labelled>
+          {sprintsOn ? (
+            <Labelled label={label('Sprint')}>
+              <SprintFilter
+                sprints={sprints}
+                value={filter.sprint}
+                onChange={(sprint) => onChange({ ...filter, sprint })}
+              />
+            </Labelled>
+          ) : null}
         </>
       ) : (
         <>

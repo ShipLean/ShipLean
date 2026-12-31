@@ -7,6 +7,7 @@ import { stubApi } from '../ct/stubApi';
 import { WorkItemFormHarness } from '../ct/WorkItemFormHarness';
 import { workItemTestIds as ids } from '../testIds';
 import { STALE_MESSAGE } from './WorkItemForm';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 // A description whose table is wider than the main column at any viewport.
 const wideTableHtml = `<table><tbody><tr>${Array.from(
@@ -644,4 +645,58 @@ test('FieldsStrip_WhenNotAnEpic_ShouldHaveNoFeaturesBoardLink', async ({ mount, 
 
   await expect(screen.getByTestId(ids.points)).toBeVisible();
   await expect(screen.getByTestId(ids.featuresBoardLink)).toHaveCount(0);
+});
+
+test('WorkItemForm_WhenSprintsOff_ShouldHaveNoSprintField', async ({ mount, page }) => {
+  const api = await stubApi(page, story);
+  await stubSprintsOff(page);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+  await expect(screen.getByTestId(ids.title)).toHaveValue('Pay with saved card');
+  await expect(screen.getByTestId(ids.sprint)).toHaveCount(0);
+
+  // The item keeps the sprint it has: a save doesn't name one.
+  await screen.getByTestId(ids.points).fill('8');
+  await screen.getByTestId(ids.save).click();
+
+  await expect(screen.getByTestId(ids.saveState)).toHaveText('Saved · revision 8');
+  expect(api.patches).toHaveLength(1);
+  expect(api.patches[0].changes.sprint).toBeNull();
+});
+
+test('WorkItemForm_WhenSprintsTurnedOffWithASprintPicked_ShouldNotSendIt', async ({
+  mount,
+  page,
+}) => {
+  const api = await stubApi(page, story);
+  let sprintsEnabled = true;
+  await page.route('**/api/projects', (route) =>
+    route.fulfill({ json: [{ id: 'p1', key: 'SHIP', name: 'Shipping', sprintsEnabled }] }),
+  );
+  // The harness has no /p/:key route, so the current project is the most recent one.
+  await page.route('**/api/me/preferences/recentProjects', (route) =>
+    route.fulfill({ json: { key: 'recentProjects', json: ['p1'] } }),
+  );
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+  await screen.getByTestId(ids.sprint).selectOption('');
+  await expect(screen.getByTestId(ids.saveState)).toHaveText('Unsaved: Sprint');
+
+  sprintsEnabled = false;
+  // Coming back to the tab reads the projects again, as after an admin's change.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+
+  await expect(screen.getByTestId(ids.sprint)).toHaveCount(0);
+  await expect(screen.getByTestId(ids.saveState)).toHaveText('Saved · revision 7');
+  await screen.getByTestId(ids.points).fill('8');
+  await screen.getByTestId(ids.save).click();
+  await expect(screen.getByTestId(ids.saveState)).toHaveText('Saved · revision 8');
+  expect(api.patches[0].changes.sprint).toBeNull();
+});
+
+test('Form_WhenBauAndSprintsOff_ShouldNotGoBackToSprints', async ({ mount, page }) => {
+  await stubApi(page, { ...story, type: { id: 'bau', name: 'BAU' }, parent: null });
+  await stubSprintsOff(page);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route('SHIP-141'));
+
+  await expect(screen.getByTestId(ids.back)).toHaveText('← Back to Stories backlog');
+  await expect(screen.getByTestId(ids.back)).toHaveAttribute('href', '/p/SHIP/backlogs/stories');
 });

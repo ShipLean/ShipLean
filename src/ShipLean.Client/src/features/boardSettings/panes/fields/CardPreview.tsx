@@ -40,9 +40,9 @@ export function CardPreview({
         />
       </div>
       <p className="m-0 text-[length:var(--text-xs)] text-ink-muted">
-        {card.key} has no sprint and nobody assigned. Turn on Show empty fields to see the empty
-        extra fields; the {unit === 'tokens' ? 'estimate' : 'points'} and the assignee always show,
-        as on the board. Style rules and tag colours apply too.
+        {card.key} has {sprintsOn ? 'no sprint and ' : ''}nobody assigned. Turn on Show empty fields
+        to see the empty extra fields; the {unit === 'tokens' ? 'estimate' : 'points'} and the
+        assignee always show, as on the board. Style rules and tag colours apply too.
       </p>
     </aside>
   );

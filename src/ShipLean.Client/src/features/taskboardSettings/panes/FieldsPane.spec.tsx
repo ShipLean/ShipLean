@@ -10,6 +10,7 @@ import {
 } from '../../boardSettings/ct/boardSettingsFixtures';
 import { TaskboardSettingsDialog } from '../TaskboardSettingsDialog';
 import { taskboardSettingsTestIds as ids } from '../testIds';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 const setting = (
   type: CardFieldSettingJson['type'],
@@ -185,4 +186,19 @@ test('TaskboardSettings_WhenOverLimit_ShouldSayHowManyToRemove', async ({ mount,
   await mount(dialog);
 
   await expect(page.getByTestId(ids.fieldsOverLimit)).toContainText('remove 1.');
+});
+
+test('TaskboardSettings_WhenSprintsOff_ShouldNotOfferSprintAndSayASavedOneIsIgnored', async ({
+  mount,
+  page,
+}) => {
+  await stub(page, board([setting('story', ['sprint'])]));
+  await stubSprintsOff(page);
+  await mount(dialog);
+
+  await expect(page.getByTestId(ids.fieldsExtraRow)).toContainText('ignored while sprints are off');
+  await page.getByTestId(ids.fieldsExtraRemove).click();
+  await expect(page.getByTestId(ids.fieldsExtraRow)).toHaveCount(0);
+  await expect(page.getByTestId(ids.fieldsAdd).locator('option[value="priority"]')).toHaveCount(1);
+  await expect(page.getByTestId(ids.fieldsAdd).locator('option[value="sprint"]')).toHaveCount(0);
 });

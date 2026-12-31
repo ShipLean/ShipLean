@@ -6,12 +6,14 @@ import { Avatar } from '../../../components/Avatar';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { featureTestIds as ids } from '../testIds';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 
-// One story or bug: type icon, key, title (opens it), sprint or Backlog (touch only), state and assignee; in a token project its estimate, which
+// One story or bug: type icon, key, title (opens it), sprint or Backlog (touch only, not while sprints are off), state and assignee; in a token project its estimate, which
 // on a phone sits at the end of the title line, above the assignee. Each is its own work item.
 export function ChildRow({ child, projectKey }: { child: ChildSummaryDto; projectKey: string }) {
   const { touch } = useTouchShell();
   const { tokens } = child;
+  const sprintsOn = useSprintsEnabled();
   return (
     <li
       data-testid={ids.childRow}
@@ -25,7 +27,7 @@ export function ChildRow({ child, projectKey }: { child: ChildSummaryDto; projec
       >
         {child.key}
       </span>
-      {touch ? (
+      {touch && sprintsOn ? (
         <span
           data-testid={ids.childSprint}
           className="min-w-0 max-w-[40%] truncate text-ink-muted touch:order-2"
