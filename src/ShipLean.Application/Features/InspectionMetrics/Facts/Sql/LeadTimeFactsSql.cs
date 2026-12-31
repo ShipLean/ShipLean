@@ -65,6 +65,29 @@ internal static class LeadTimeFactsSql
         ORDER BY l.key
         """;
 
+    // The earliest end of any live task, as TaskLeadTimeMeasure ends one: its latest commit time, or with none its first move to
+    // Resolved or Completed at or after its first In-progress move (any such move when it has none).
+    public const string FirstEnd =
+        $$"""
+        SELECT min(coalesce(committed.at, resolved.at)) AS at
+        FROM work_item t
+        JOIN state s ON s.id = t.state_id
+        CROSS JOIN LATERAL (SELECT max(k.committed_at) AS at FROM ({{CommitRows}}) k WHERE k.work_item_id = t.id) committed
+        CROSS JOIN LATERAL (
+            SELECT min(m.changed_at) AS at
+            FROM revision m
+            CROSS JOIN LATERAL jsonb_array_elements(m.changes) AS c(value)
+            JOIN state ms ON ms.id::text = (c.value -> 'to') #>> '{}'
+            WHERE m.work_item_id = t.id AND c.value ->> 'field' = @stateField AND ms.category IN (@resolved, @completed)
+              AND m.changed_at >= coalesce((
+                  SELECT min(p.changed_at)
+                  FROM revision p
+                  CROSS JOIN LATERAL jsonb_array_elements(p.changes) AS pc(value)
+                  JOIN state ps ON ps.id::text = (pc.value -> 'to') #>> '{}'
+                  WHERE p.work_item_id = t.id AND pc.value ->> 'field' = @stateField AND ps.category = @inProgress), '-infinity')) resolved
+        WHERE t.project_id = @projectId AND t.type = 'task' AND s.category <> @removed
+        """;
+
     // Every state move, revision 1 included, with the target state's name and category.
     public const string Moves =
         """

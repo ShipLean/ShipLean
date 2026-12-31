@@ -1,6 +1,9 @@
 using System.Globalization;
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.InspectionMetrics.Facts.Sql;
+using ShipLean.Application.Plans;
+using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Views.InspectionMetrics;
 
 namespace ShipLean.Application.Features.InspectionMetrics.Periods;
@@ -27,7 +30,29 @@ public sealed class InspectionSprintsReader(NpgsqlDataSource dataSource)
         return new InspectionSprints(project, [.. rows.Select(row => new InspectionSprint(row.Id, row.Name, ParseDay(row.StartDate), ParseDay(row.EndDate)))]);
     }
 
+    // When the project's first measured work ended (LeadTimeFactsSql.FirstEnd); null with none. Weeks start in its week.
+    public async Task<DateTimeOffset?> ReadFirstEndAsync(Guid projectId, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        var row = await connection.QuerySingleAsync<FirstEndRow>(new CommandDefinition(
+            LeadTimeFactsSql.FirstEnd,
+            new
+            {
+                projectId,
+                stateField = FieldIds.State,
+                inProgress = "inProgress",
+                resolved = "resolved",
+                completed = "completed",
+                removed = "removed",
+                commitPrefix = PlanMarkers.CommitPrefix,
+            },
+            cancellationToken: ct));
+        return row.At;
+    }
+
     private static DateOnly ParseDay(string day) => DateOnly.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private sealed record FirstEndRow(DateTimeOffset? At);
 
     private sealed record SprintRow(Guid Id, string Name, string StartDate, string EndDate);
 }

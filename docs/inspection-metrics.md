@@ -5,6 +5,21 @@ last commit, per sprint, how many bugs escaped, and how many agent tokens a task
 look, not what caused a change.* The design and its decisions are in `design/ship-1398-inspection.md`; the code is named
 `InspectionMetrics` (`Features/InspectionMetrics`, `features/inspectionMetrics`) because `Inspection` belongs to agent runs.
 
+## Sprints off: weeks
+
+With sprints off for a project, the server groups lead time, quality and cost by **week** instead, and the reply's `cadence` is
+`weeks`. Everything this page says about a sprint holds for a week, with these differences:
+
+- A week runs **Monday to Sunday** in the viewer's time zone. A task counts in the week its lead time ended, so one that ends
+  just before midnight on Sunday counts in that week and one that ends just after counts in the next. There is no weekend grace.
+- The weeks start at the week of the project's **first measured work** (the earliest end of a task's lead time) and run to this
+  week. A week with nothing in it is still there, with 0 tasks. With no measured work there are no weeks.
+- This week is not finished: it is marked *so far*, and the headline's finished period is the week before it, empty or not.
+- A week belongs to the calendar quarter its **Sunday** falls in. The range picker's last 6 (the default) counts weeks.
+- A week's name is *Week of 12 Oct* (with the year when its Monday is in another year), its short name *12 Oct*. Its id is made
+  from its Monday, so it is the same on every read and can be linked to.
+- Turning sprints back on brings the sprints back. Nothing is stored.
+
 ## What it shows
 
 | View | `?view=` | What is on it |
@@ -96,6 +111,7 @@ times once: see [Backfilling commit times](runbooks/backfill-commit-times.md).
 
 - `GET api/projects/{projectId}/inspection-metrics?range=&cut=&period=&select=` returns `InspectionMetricsViewDto`
   (`ShipLean.Contracts/Views/InspectionMetrics`). An unknown range, cut or period is a validation error; a non-member gets
-  `not_found`.
+  `not_found`. With sprints off a `period` is a week's id, and a sprint's id is a validation error like any other.
 - The `inspection_metrics` MCP tool (`project`, `range`, `cut`, `period`) returns the same view in snake_case, plus `open_url`.
+  With sprints off it refuses a sprint id as `period` with `sprints_disabled`.
 - The page posts `usage/inspection-metrics-viewed`, `-period-opened` and `-task-opened` (see [analytics](analytics.md)).

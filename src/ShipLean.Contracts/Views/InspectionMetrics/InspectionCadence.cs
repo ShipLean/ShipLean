@@ -1,6 +1,6 @@
 namespace ShipLean.Contracts.Views.InspectionMetrics;
 
-// What a period is. Sprints today; weeks once a project can turn sprints off (design D3, a future setting).
+// What a period is: the project's sprints, or weeks (InspectionWeek) while it has sprints off.
 public enum InspectionCadence
 {
     Sprints,
