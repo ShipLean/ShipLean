@@ -9,3 +9,7 @@ export function stripCounts(screenCount: number, pageCount: number): string {
     .filter((part) => part !== null)
     .join(' and ');
 }
+
+/** "3 open comments", or "No open comments". */
+export const openComments = (count: number) =>
+  count === 0 ? 'No open comments' : plural(count, 'open comment');

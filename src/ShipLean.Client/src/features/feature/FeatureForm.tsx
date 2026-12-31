@@ -8,6 +8,7 @@ import { GoalSection } from './goal/GoalSection';
 import { FeatureHistory } from './history/FeatureHistory';
 import { FeatureLinksSection } from './links/FeatureLinksSection';
 import { FeatureLog } from './log/FeatureLog';
+import { FeatureDesignsSection } from './mockups/FeatureDesignsSection';
 import { FeatureMockupsStrip } from './mockups/FeatureMockupsStrip';
 import { StatusBand } from './statusBand/StatusBand';
 import { FeatureFieldsStrip } from './strip/FeatureFieldsStrip';
@@ -15,7 +16,7 @@ import { featureTestIds as ids } from './testIds';
 import { FeatureTimelineSection } from '../timeline/FeatureTimelineSection';
 
 // The Feature's layout (feature.html): the header, the field strip and the status band across the full width, then the
-// main column (Goal, Description, Links, Stories and bugs, Agent, Log) beside the rail (Attachments, History), all inside the
+// main column (Goal, Decisions, Designs to review, Description, Mock-ups, Links, Stories and bugs, Agent, Log) beside the rail (Attachments, History), all inside the
 // drop zone. At 900px and below it is one column, the rail after the main column (SHIP-714 D10); the header the form
 // hands in carries the section chips. The work item form owns the draft and Save and hands in its header, banners and
 // Description.
@@ -49,6 +50,7 @@ export function FeatureForm({
           >
             <GoalSection {...region} />
             <DecisionsSection item={{ ...region.item, projectKey: region.projectKey }} />
+            <FeatureDesignsSection {...region} />
             {description}
             <FeatureMockupsStrip {...region} />
             <FeatureLinksSection {...region} />
