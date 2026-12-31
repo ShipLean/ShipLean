@@ -28,7 +28,7 @@ public class TaskBoardsApiTests : ApiFixture
         // A Removed parent counts as no parent.
         var parentless = await connection.QueryAsync<string>(
             """
-            SELECT w.type || ':' || s.category FROM work_item w JOIN state s ON s.id = w.state_id
+            SELECT w.type || ':' || s.category || CASE WHEN s.is_intake THEN ':intake' ELSE '' END FROM work_item w JOIN state s ON s.id = w.state_id
             LEFT JOIN work_item parent ON parent.id = w.parent_id LEFT JOIN state ps ON ps.id = parent.state_id
             WHERE w.project_id = @ProjectId AND w.type <> 'feature' AND (w.parent_id IS NULL OR ps.category = 'removed')
             """,
@@ -38,6 +38,8 @@ public class TaskBoardsApiTests : ApiFixture
             [
                 "story:inProgress", "bug:completed", "bug:resolved", "story:proposed", "task:proposed", "task:proposed",
                 "story:removed", "action:proposed",
+                // Under the Removed Feature under a live one; then the two in Triage.
+                "story:proposed", "story:proposed:intake", "bug:proposed:intake",
             ],
             ignoreOrder: true);
     }
@@ -70,7 +72,10 @@ public class TaskBoardsApiTests : ApiFixture
     public async Task MoveOnNoFeatureBoard_WhenNotAMember_ShouldBeNotFound()
     {
         var url = $"api/projects/{_work.ProjectId}/no-feature-board/moves";
-        var move = new TaskboardMoveRequest(_work.LooseTask, 1, Guid.NewGuid(), null, null);
+        await using var connection = await OpenDatabaseAsync();
+        var column = await connection.ExecuteScalarAsync<Guid>(
+            "SELECT state_id FROM work_item WHERE id = @LooseTask", _work);
+        var move = new TaskboardMoveRequest(_work.LooseTask, 1, column, null, null);
         using var member = await Api.PostJsonAsync(url, move);
         member.StatusCode.ShouldBe(HttpStatusCode.OK);
 

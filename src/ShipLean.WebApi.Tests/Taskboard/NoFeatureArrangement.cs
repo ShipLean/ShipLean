@@ -27,11 +27,15 @@ namespace ShipLean.WebApi.Tests.Taskboard;
 //   RemovedFeature: a Feature is never a story or bug, and Removed is not unfinished, so it is on no list either.
 //   RemovedStory (13 points): Removed.
 //   ActionItem: action items are on neither read.
+//   NestedRemovedFeature, under Feature, and NestedStory (11 points) with NestedTask: a live Feature is above the story, so it
+//     is on that Feature's board, though its own parent is Removed.
+//   TriageStory (14 points) with TriageTask, and TriageBug: parentless, but in an intake state.
 // The schema allows no task directly under a Feature, so the task "under a Removed Feature" sits under its story.
 public sealed record NoFeatureArrangement(
     Guid ProjectId, Guid Feature, Guid StoryUnderFeature, Guid Story, Guid StoryTask, Guid Bug, Guid ResolvedBug, Guid LooseTask,
     Guid OldSprint, Guid RemovedFeature, Guid StoryUnderRemovedFeature, Guid TaskOfStoryUnderRemovedFeature, Guid RemovedStory,
-    Guid TaskUnderRemovedStory, Guid ActionItem)
+    Guid TaskUnderRemovedStory, Guid ActionItem, Guid NestedRemovedFeature, Guid NestedStory, Guid NestedTask, Guid TriageStory,
+    Guid TriageTask, Guid TriageBug)
 {
     public static NoFeatureSummaryDto Summary { get; } = new(1, 2, 4, 2, 9, 17, 2);
 
@@ -59,8 +63,21 @@ public sealed record NoFeatureArrangement(
         var orphan = await Item("story", "Under a removed Feature").WithParent(removedFeature).WithPoints(6).InsertAsync(connection);
         var orphanTask = await Item("task", "Task under a removed Feature's story").WithParent(orphan).WithPoints(7).InsertAsync(connection);
         var action = await Item("action", "Action item").InsertAsync(connection);
+        var nestedRemoved = await Item("feature", "Removed feature under a live one").WithParent(feature).WithStateNamed("Removed").InsertAsync(connection);
+        var nested = await Item("story", "Under it").WithParent(nestedRemoved).WithPoints(11).InsertAsync(connection);
+        var nestedTask = await Item("task", "Task under it").WithParent(nested).InsertAsync(connection);
+        // Sorted last, so that an item arranged without a state doesn't start in Triage.
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO state (id, project_id, type, name, category, sort_order, is_intake)
+            SELECT gen_random_uuid(), @project, type, 'Triage', 'proposed', 100, true FROM unnest(ARRAY['story', 'bug']) AS type
+            """,
+            new { project });
+        var triageStory = await Item("story", "Story in Triage").WithStateNamed("Triage").WithPoints(14).InsertAsync(connection);
+        var triageTask = await Item("task", "Task of the story in Triage").WithParent(triageStory).InsertAsync(connection);
+        var triageBug = await Item("bug", "Bug in Triage").WithStateNamed("Triage").InsertAsync(connection);
         return new NoFeatureArrangement(
             project, feature, under, story, storyTask, bug, resolved, loose, sprint, removedFeature, orphan, orphanTask, removed,
-            removedTask, action);
+            removedTask, action, nestedRemoved, nested, nestedTask, triageStory, triageTask, triageBug);
     }
 }
