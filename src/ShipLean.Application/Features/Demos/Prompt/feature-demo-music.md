@@ -1,4 +1,4 @@
-Music. Add music only when a music file listed in step 10 has a note that says it suits demo videos or Feature demos. Otherwise skip this part. Use one track. Join the segments into `voice.mp4` instead of `demo.mp4`, with the join command of step 11. Then mix the track under it. TRACK is the file name in the curl command of the track you chose, so look it up there and never guess its number. END is the length of `voice.mp4` in seconds, minus 3. A track shorter than the video loops.
+Music. Add music only when a music file listed in step 10 has a note that says it suits demos, whichever kind of demo the note names. Otherwise skip this part. Use one track. Join the segments into `voice.mp4` instead of `demo.mp4`, with the join command of step 11. Then mix the track under it. TRACK is the file name in the curl command of the track you chose, so look it up there and never guess its number. END is the length of `voice.mp4` in seconds, minus 3. A track shorter than the video loops.
 
 ```bash
 {{ffmpeg}} -hide_banner -v error -y -i voice.mp4 -stream_loop -1 -i TRACK \

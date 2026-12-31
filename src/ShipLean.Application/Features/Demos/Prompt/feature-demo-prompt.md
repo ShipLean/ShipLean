@@ -29,6 +29,7 @@ Aim for about 4 minutes for one part, and longer when there are more. That is a 
 **A part's `stories` holds its closed stories and bugs.**
 
 - Empty with `storiesOmitted` 0: nothing was closed under that Feature. With more than one part, give it a short chapter that says it has no closed stories or bugs of its own, with its `why` and `measure` when it has them. The Feature may not have been started.
+- A part that isn't finished (step 3) gets no results, and its chapter says that the Feature is still being worked on.
 - `storiesOmitted` above 0: that many stories were left out to keep the data small. Say so in one sentence, and never say that nothing was done.
 
 When `omittedFeatures` has entries, the video has no chapter for them: name every one in the introduction, by title, with the keys on the slide. When `truncated` is true, say in the introduction that the data was summarised.
@@ -96,14 +97,26 @@ Each presenter introduces themselves once, the first time they speak ("I'm Keith
 
 Narrate the why and the stated measure as they are written. A measure marked `(to confirm)` is said to be to confirm.
 
-**Measure results only from the analytics.** If step 5 gives a way to read the project's analytics, read the events that each part's `measure` names and show what they say in that part's measure: always over time (per day or week from `finishedOn` to today) and against something to compare with, never a bare count. When the events are too few to tell, say "too few to tell".
+**Measure results only from the analytics.** If step 5 gives a way to read the project's analytics, read the events that each finished part's `measure` names and show what they say in that part's measure, as below.
 
-Use the comparison the measure names. When the Feature is an alternative to something that already exists, show the two side by side over the same days, as well as over time. When the measure names no comparison and the Feature is not an alternative, compare with the same number of days before `finishedOn`. If the events of such a Feature clearly began long before `finishedOn`, it was in use before it was closed and has no true before: say so and show the events over time only. These dates and comparisons win over any others in the environment steps.
+**A part that isn't finished gets no results.** A part is finished when its `state` is the same as `parts[0].state`. For a part in any other state, don't read its events. Give its measure alone and say that the Feature is still being worked on.
 
-Step 5's check gives one outcome, and this rule wins over any other wording in the environment steps:
+**Count full days only, in UTC.** `feature.finishedOn` is a UTC date. The data gives no other finish date, so use it for every finished part. Counting starts the day after `finishedOn` and ends yesterday. Neither `finishedOn` nor today counts. So the number of full days is today's date minus `finishedOn`, minus 1. With `finishedOn` 2026-10-24, on 2026-11-01 there are 7 full days.
 
-- **`read`:** the analytics answered. If they hold no matching events, neither since `finishedOn` nor in the comparison, say "no results yet" in one sentence and never guess. If the first read worked and a later read for one measure fails, give the stated measure and "not read", the outcome stays `read`, and your closing comment names the measure.
-- **`unreachable`:** every try failed. The introduction says once, "We could not read the analytics for this demo." Each measure is given with the words "not read". Never say "no results yet".
+**Too early to tell.** Each measure needs 7 full days, or the period it names when that is longer. "Within 30 days" and "in the first month" name a period: count a week as 7 days, a month as 30 and a quarter as 90. A measure to be judged by a date needs every day up to and including that date. "Per week" says how to count, not how long to wait. With fewer full days than the measure needs, it is too early to tell. Then:
+
+- Show the numbers from before as the starting point: the measure's events, and those of what it is compared with, over as many days before `finishedOn` as the measure needs. When there are none, show no numbers.
+- Say what will be measured, and the day it can be judged: `finishedOn` plus the days the measure needs, plus 1.
+- Say "it is too early to tell". Show no numbers from `finishedOn` or later. Draw no conclusion, no trend and no fall to zero.
+
+**With enough full days, show the results** over time (per day, or per whole week) and against something to compare with, never a bare count. The comparison before is always the same number of full days: with 12 full days since `finishedOn`, compare the 12 days before it. When the events are too few to tell, say "too few to tell". Nothing since the finish is not a fall to zero: say "no results yet", show the numbers from before as the starting point when there are any, and draw no conclusion, no trend and no fall to zero.
+
+Use the comparison the measure names. When the Feature is an alternative to something that already exists, show the two side by side over the same full days, as well as over time. When the measure names no comparison and the Feature is not an alternative, compare with the days before `finishedOn`. If the events of such a Feature clearly began long before `finishedOn`, it was in use before it was closed and has no true before: say so and show the events over time only. These dates and comparisons win over any others in the environment steps.
+
+Step 5's check gives one outcome, and this rule wins over any other wording in the environment steps. **When no part has a `measure`, the introduction says nothing about the analytics.**
+
+- **`read`:** the analytics answered. Follow the rules above for results, "too early to tell" and "no results yet", and never guess. If the first read worked and a later read for one measure fails, give the stated measure and "not read", the outcome stays `read`, and your closing comment names the measure.
+- **`unreachable`:** every try failed. The introduction says once, "We could not read the analytics for this demo." Each measure of a finished part is given with the words "not read". Never say "no results yet" or "too early to tell".
 - **`notSetUp`:** the environment steps give no way to read them. The introduction says once, "This project has no analytics set up for demos." Each measure is given alone, and promise no results.
 
 **Never make up data.** No invented numbers, names, dates, quotes, before states, results or stories, on a slide or in the narration. Everything comes from the data above, an item you read, or the project's code. The one exception is the sample data you add to the local copy (step 5): it may be invented, because it only appears in clips and screenshots, and it is never narrated as the Feature's work. Quote the `plan` numbers as what the plan recorded, and don't reconcile them with the stories listed.
@@ -239,12 +252,16 @@ Write `chapters.json` with the same chapters:
 { "durationSeconds": 242.6, "analytics": "read", "chapters": [ { "title": "Introduction", "startSeconds": 0 }, { "title": "Why we built it", "startSeconds": 14.2, "featureKey": "KEY-1" } ] }
 ```
 
-`analytics` is the outcome from step 5: `read`, `unreachable` or `notSetUp`. The first chapter starts at 0, starts ascend strictly, each is below `durationSeconds`, and titles are 1 to 200 characters. A `featureKey` is `feature.key` or the `key` of a part, never a story's or a bug's: the upload refuses a key that isn't an item of the project. With one part, every chapter but Introduction carries `feature.key`. With more than one, each part's chapter carries that part's `key`, and Introduction and What we learned carry none. `script.md` holds every narrated line under its chapter, with the presenter's name on each. Inside a chapter, each capability or bug with its own lines gets a heading naming it, followed by a line listing the story and bug keys it covers.
+`analytics` is the outcome from step 5: `read`, `unreachable` or `notSetUp`. The first chapter starts at 0, starts ascend strictly, each is below `durationSeconds`, and titles are 1 to 200 characters. A `featureKey` is `feature.key` or the `key` of a part, never a story's or a bug's: the upload refuses a key that isn't an item of the project. With one part, no chapter carries a `featureKey`. With more than one, each part's chapter carries that part's `key`, and Introduction and What we learned carry none. `script.md` holds every narrated line under its chapter, with the presenter's name on each. Inside a chapter, each capability or bug with its own lines gets a heading naming it, followed by a line listing the story and bug keys it covers.
 
 ## 12. Check before you upload
 
 - The duration of `demo.mp4` matches `durationSeconds`.
-- `analytics` in `chapters.json` matches what the video says. When it is `unreachable`, the introduction says so once, each measure says "not read", and "no results yet" appears nowhere. When it is `notSetUp`, the introduction says so once and no results are promised.
+- `analytics` in `chapters.json` matches what the video says. When it is `unreachable`, each measure of a finished part says "not read", and "no results yet" appears nowhere. When it is `notSetUp`, no results are promised. In both cases the introduction says so once, unless no part has a `measure`.
+- A measure that is too early to tell (step 3) has only the numbers from before. The video says what will be measured and the day it can be judged, and draws no conclusion, no trend and no fall to zero.
+- No slide or line shows or says a fall to zero because there are no events since the finish.
+- A part that isn't finished has no results, and the video says that the Feature is still being worked on.
+- With one part, no chapter in `chapters.json` has a `featureKey`.
 - Extract a frame per chapter and look at it: `{{ffmpeg}} -hide_banner -v error -y -ss SECONDS -i demo.mp4 -frames:v 1 frame-N.png`. The logo is on each, bottom right.
 - Extract a frame from the middle of every clip segment and read it next to that segment's narration. What the voice says is there is on the screen, and what it says is missing is not.
 - No clip, frame or slide shows an empty page of the app (step 5), unless the empty page is what the Feature changed.
@@ -270,6 +287,8 @@ Upload once, with this command (the order of the parts matters):
 ```
 
 The link is valid until {{upload_expires}} and works once. On a 400 answer, fix the part it names and retry the same link. **Never write the upload link, or the logo link, in a comment, an activity, a slide or the script.**
+
+Below, "the Demo tab" and "the tab" mean this Feature's Demo page.
 
 {{return_block}}
 

@@ -108,7 +108,7 @@ public partial class FeatureDemoPromptTests
             text.ShouldContain("Run the app with make dev.");
         }
 
-        Render(Fixture(), channel, Assets).ShouldContain("a note that says it suits demo videos or Feature demos.");
+        Render(Fixture(), channel, Assets).ShouldContain("a note that says it suits demos, whichever kind of demo the note names.");
     }
 
     [Test]
@@ -120,6 +120,88 @@ public partial class FeatureDemoPromptTests
 
         text.ShouldContain("Leave it out when the part's `measure` is null. Never invent a measure.");
         DataOf(text).Parts.ShouldAllBe(part => part.Measure == null);
+    }
+
+    // A demo starts soon after its Feature finishes, so these sentences decide what most demos say about results.
+    [TestCase("A part is finished when its `state` is the same as `parts[0].state`.")]
+    [TestCase("Give its measure alone and say that the Feature is still being worked on.")]
+    [TestCase("Counting starts the day after `finishedOn` and ends yesterday.")]
+    [TestCase("So the number of full days is today's date minus `finishedOn`, minus 1.")]
+    [TestCase("Each measure needs 7 full days, or the period it names when that is longer.")]
+    [TestCase("With fewer full days than the measure needs, it is too early to tell.")]
+    [TestCase("Show the numbers from before as the starting point:")]
+    [TestCase("Say what will be measured, and the day it can be judged: `finishedOn` plus the days the measure needs, plus 1.")]
+    [TestCase("Show no numbers from `finishedOn` or later. Draw no conclusion, no trend and no fall to zero.")]
+    [TestCase("The comparison before is always the same number of full days")]
+    [TestCase("Nothing since the finish is not a fall to zero")]
+    [TestCase("A measure that is too early to tell (step 3) has only the numbers from before.")]
+    [TestCase("**When no part has a `measure`, the introduction says nothing about the analytics.**")]
+    [TestCase("With one part, no chapter carries a `featureKey`.")]
+    [TestCase("Below, \"the Demo tab\" and \"the tab\" mean this Feature's Demo page.")]
+    public void Render_ShouldGiveTheRule(string sentence)
+    {
+        Render(OneFeature()).ShouldContain(sentence);
+    }
+
+    [Test]
+    public void Template_ShouldNameOnlyFieldsTheDataHas()
+    {
+        MissingFields(Template).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Template_WhenItNamesAMadeUpField_ShouldBeFound()
+    {
+        var made = Template + " `madeUpField` `parts[0].finishedOn` `plan.timing.madeUp`";
+
+        MissingFields(made).ShouldBe(["madeUpField", "parts[0].finishedOn", "plan.timing.madeUp"]);
+    }
+
+    // Backquoted words shaped like a field name that are not one: voices, outcomes, commands, file and chapters.json names.
+    private static readonly string[] NotDataFields =
+        ["analytics", "anna", "cosette", "curl", "notSetUp", "page.request", "read", "stuart_bell", "unreachable", "yuv420p", "durationSeconds", "featureKey"];
+
+    // The names the text gives in backquotes that the serialized data does not hold. A dotted name is a path, from the data or from a part.
+    private static List<string> MissingFields(string text)
+    {
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in new[] { "feature-demo-data.json", "feature-demo-data-over-limit.json" })
+        {
+            Collect(JsonDocument.Parse(DataFence().Match(Render(Fixture(file))).Groups[1].Value).RootElement, string.Empty, paths);
+        }
+
+        return FieldName().Matches(text).Select(match => match.Groups[1].Value)
+            .Where(name => !NotDataFields.Contains(name) && !FileName().IsMatch(name))
+            .Where(name => !paths.Any(path => path == name || path.EndsWith("." + name, StringComparison.Ordinal)))
+            .Distinct().ToList();
+    }
+
+    // Every property path: a list's items are under both "parts" and "parts[0]".
+    private static void Collect(JsonElement element, string path, HashSet<string> paths)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                var next = path.Length == 0 ? property.Name : $"{path}.{property.Name}";
+                paths.Add(next);
+                Collect(property.Value, next, paths);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            var first = true;
+            foreach (var item in element.EnumerateArray())
+            {
+                Collect(item, path, paths);
+                if (first)
+                {
+                    paths.Add($"{path}[0]");
+                    Collect(item, $"{path}[0]", paths);
+                    first = false;
+                }
+            }
+        }
     }
 
     [Test]
@@ -167,7 +249,7 @@ public partial class FeatureDemoPromptTests
     }
 
     [TestCase("sprint-demo-tools-handover.md", "feature-demo-tools-handover.md", "sprint-demo-cache", "feature-demo-cache")]
-    [TestCase("sprint-demo-music.md", "feature-demo-music.md", "it suits sprint demos.", "it suits demo videos or Feature demos.")]
+    [TestCase("sprint-demo-music.md", "feature-demo-music.md", "it suits sprint demos.", "it suits demos, whichever kind of demo the note names.")]
     public void CopiedPart_ShouldDifferFromTheSprintOneOnlyWhereItNamesASprint(string sprint, string feature, string from, string to)
     {
         var source = File.ReadAllText(Path.Combine(PromptDirectory, sprint));
@@ -208,6 +290,12 @@ public partial class FeatureDemoPromptTests
     }
 
     private static List<string> Commands(string text) => BashFence().Matches(text).Select(match => match.Groups[1].Value).ToList();
+
+    [GeneratedRegex(@"`([a-z][A-Za-z0-9_]*(?:\[0\])?(?:\.[A-Za-z0-9_]+(?:\[0\])?)*)`")]
+    private static partial Regex FieldName();
+
+    [GeneratedRegex(@"\.(md|json|mp4|py|css|svg|png|wav)$")]
+    private static partial Regex FileName();
 
     [GeneratedRegex("\n## Data\n\n```+json\n(.*?)\n```+\n", RegexOptions.Singleline)]
     private static partial Regex DataFence();
