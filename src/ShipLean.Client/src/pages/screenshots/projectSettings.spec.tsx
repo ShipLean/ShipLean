@@ -38,7 +38,9 @@ pageShots([
 async function arrangeSprints(page: Page, sprintsEnabled: boolean) {
   await stubShell(page);
   if (!sprintsEnabled) await stubSprintsOff(page);
-  await page.route('**/api/holidays/countries', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/holidays/countries', (route) =>
+    route.fulfill({ json: [{ code: 'AU', name: 'Australia' }] }),
+  );
   await page.route('**/api/projects/p1/settings/sprints-to-close', (route) =>
     route.fulfill({ json: [{ id: 'sprint-24', name: 'Sprint 24', status: 'current' }] }),
   );
@@ -76,6 +78,17 @@ pageShots([
       await toPanel(page);
       await expect(page.getByTestId(ids.tabSprints)).toHaveCount(0);
       await expect(page.getByTestId(ids.sprintsEnabled)).not.toBeChecked();
+    },
+  },
+  {
+    // Further down, what Working days and Public holidays say without sprints.
+    name: 'project-settings-sprints-off-days',
+    route: '/p/SHIP/settings/general',
+    shell: true,
+    arrange: (page) => arrangeSprints(page, false),
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.holidaysPanel)).toContainText('Australia');
+      await page.getByTestId(ids.holidaysPanel).scrollIntoViewIfNeeded();
     },
   },
 ]);
