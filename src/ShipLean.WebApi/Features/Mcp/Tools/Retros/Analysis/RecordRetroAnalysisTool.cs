@@ -8,6 +8,7 @@ using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Retros;
 using ShipLean.Contracts.Retros.Analysis;
 using ShipLean.Contracts.Retros.Decide;
+using ShipLean.Contracts.Sprints;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Payloads;
 using ShipLean.WebApi.Features.Mcp.Plan;
@@ -22,7 +23,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Retros.Analysis;
 [McpServerToolType]
 internal sealed class RecordRetroAnalysisTool(
     ItemResolver items, ProjectResolver projects, SprintResolver sprints, IProjectAccess access, CaptureSupport support, FeatureKind features, PlanEnvelope envelope,
-    IRetroAnalysisWriter writer, ICurrentUser user, ICurrentAgent agent)
+    IRetroAnalysisWriter writer, ICurrentUser user, ICurrentAgent agent, ISprintsGate gate)
 {
     private const string PlanKind = "record_retro_analysis";
     private const string ArgumentsChanged = "The arguments changed since the preview. Send the same arguments as the preview, or preview again.";
@@ -32,7 +33,7 @@ internal sealed class RecordRetroAnalysisTool(
     public async Task<CallToolResult> RecordRetroAnalysis(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("Scope: a Feature's key. Its own retro plus its stories' and bugs'.")] string? feature = null,
-        [Description("Scope: current, next or a sprint name.")] string? sprint = null,
+        [Description("Scope: current, next or a sprint name. Refused with sprints_disabled in a project with sprints off, unless that sprint's demo waits for its analysis.")] string? sprint = null,
         [Description("Scope: the first day of a date range (yyyy-MM-dd, UTC, inclusive). Give with `to`.")] string? from = null,
         [Description("Scope: the last day of a date range (yyyy-MM-dd, UTC, inclusive). Give with `from`.")] string? to = null,
         [Description("The covered rule you exported with, so the funnel counts the same points. Default true.")] bool? exclude_covered = null,
@@ -65,7 +66,7 @@ internal sealed class RecordRetroAnalysisTool(
             Points = points, Patterns = patterns, Fixes = fixes, ReportMarkdown = report_markdown, ActionsProject = actions_project, Delays = delays,
         };
         var sealedPlan = plan is null ? null : envelope.Open<RetroAnalysisSeal>(PlanKind, plan, resolved.Id);
-        var scope = await RetroScopeArgs.RequireOneAsync(items, sprints, features, resolved.Id, feature, sprint, from, to, cancellationToken);
+        var scope = await RetroScopeArgs.RequireOneAsync(items, sprints, gate, features, resolved.Id, feature, sprint, from, to, cancellationToken);
         var existing = new List<Guid?>();
         for (var index = 0; index < (fixes?.Count ?? 0); index++)
         {

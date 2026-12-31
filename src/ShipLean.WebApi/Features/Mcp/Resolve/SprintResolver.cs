@@ -42,6 +42,15 @@ public sealed class SprintResolver(NpgsqlDataSource dataSource, IProjectAccess a
         return match with { Exact = exact };
     }
 
+    // True while the sprint's demo is held until its retro analysis is saved.
+    public async Task<bool> DemoWaitsForAnalysisAsync(Guid sprintId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM sprint WHERE id = @sprintId AND archived_at IS NULL AND demo_waits_for_analysis)",
+            new { sprintId }, cancellationToken: cancellationToken));
+    }
+
     // The default of create_sprint_demo: the project's most recently closed sprint (rollover decided) that has never had a demo
     // video delivered, else the running one. A sprint that already has its video is skipped, so the default never requests a demo
     // that exists; naming a sprint (ResolveAsync) still reaches any sprint.

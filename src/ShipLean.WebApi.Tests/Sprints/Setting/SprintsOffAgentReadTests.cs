@@ -153,6 +153,33 @@ public class SprintsOffAgentReadTests : SprintFixture
         ErrorCode(reply).ShouldBe(ApiErrorCodes.SprintsDisabled);
     }
 
+    [TestCase("export_retro_points", "")]
+    [TestCase("decide_retro_actions", "")]
+    [TestCase("record_retro_analysis", ""","points":[]""")]
+    public async Task RetroTools_WhenSprintsOffAndAnExistingSprintIsNamed_ShouldRefuse(string tool, string more)
+    {
+        var name = $"Retro {Guid.NewGuid():N}"[..14];
+        await AddSprintAsync(name, -20, -7);
+        await SetSprintsAsync(false);
+
+        var reply = await ToolAsync(tool, $$"""{"project":"EMPT","sprint":"{{name}}"{{more}}}""");
+
+        ErrorCode(reply).ShouldBe(ApiErrorCodes.SprintsDisabled);
+    }
+
+    [Test]
+    public async Task DecideRetroActions_WhenSprintsAreTurnedOffAfterThePreview_ShouldRefuseTheApply()
+    {
+        var name = $"Retro {Guid.NewGuid():N}"[..14];
+        await AddSprintAsync(name, -20, -7);
+        var preview = await ReadAsync("decide_retro_actions", $$"""{"project":"EMPT","sprint":"{{name}}"}""");
+        await SetSprintsAsync(false);
+
+        var reply = await ToolAsync("decide_retro_actions", $$"""{"project":"EMPT","plan":"{{preview.GetProperty("plan").GetString()}}"}""");
+
+        ErrorCode(reply).ShouldBe(ApiErrorCodes.SprintsDisabled);
+    }
+
     [TestCase("search", """{"project":"EMPT","type":"story"}""")]
     [TestCase("search", """{"project":"EMPT","words":"anything"}""")]
     [TestCase("list_retrospectives", """{"project":"EMPT"}""")]

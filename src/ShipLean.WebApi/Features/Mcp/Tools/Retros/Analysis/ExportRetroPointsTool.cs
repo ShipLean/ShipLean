@@ -26,7 +26,7 @@ internal sealed class ExportRetroPointsTool(ItemResolver items, ProjectResolver 
     public async Task<CallToolResult> ExportRetroPoints(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("Scope: a Feature's key. Its own retro plus its stories' and bugs'.")] string? feature = null,
-        [Description("Scope: current, next or a sprint name. Refused with sprints_disabled in a project with sprints off.")] string? sprint = null,
+        [Description("Scope: current, next or a sprint name. Refused with sprints_disabled in a project with sprints off, unless that sprint's demo waits for its analysis.")] string? sprint = null,
         [Description("Scope: the first day of a date range (yyyy-MM-dd, UTC, inclusive, by the day a point was logged). Give with `to`.")] string? from = null,
         [Description("Scope: the last day of a date range (yyyy-MM-dd, UTC, inclusive). Give with `from`.")] string? to = null,
         [Description("false leaves went-well points out. Default true.")] bool? include_went_well = null,
@@ -38,12 +38,7 @@ internal sealed class ExportRetroPointsTool(ItemResolver items, ProjectResolver 
     {
         var resolved = await projects.ResolveAsync(project, forWrite: false, cancellationToken);
         await access.RequireAsync(resolved.Id, ProjectRole.Member, cancellationToken);
-        if (!string.IsNullOrWhiteSpace(sprint))
-        {
-            await gate.RequireEnabledAsync(resolved.Id, cancellationToken);
-        }
-
-        var scope = await RetroScopeArgs.RequireOneAsync(items, sprints, features, resolved.Id, feature, sprint, from, to, cancellationToken);
+        var scope = await RetroScopeArgs.RequireOneAsync(items, sprints, gate, features, resolved.Id, feature, sprint, from, to, cancellationToken);
         if (limit is < 1 or > MaxLimit)
         {
             throw ApiException.Validation($"limit is 1 to {MaxLimit}.", "limit");

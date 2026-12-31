@@ -7,6 +7,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Retros;
 using ShipLean.Contracts.Retros.Decide;
+using ShipLean.Contracts.Sprints;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Plan;
 using ShipLean.WebApi.Features.Mcp.Resolve;
@@ -19,7 +20,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Retros;
 // Decides a scope's undecided retro points in one go: action items, Not needed, themes, merge proposals. Without `plan` it only previews and
 // returns a plan; with the plan it applies exactly what the plan holds. Applying needs shiplean:plan; a preview needs only shiplean:read.
 [McpServerToolType]
-internal sealed class DecideRetroActionsTools(ItemResolver items, ProjectResolver projects, SprintResolver sprints, IProjectAccess access, CaptureSupport support, FeatureKind features, PlanEnvelope envelope, IRetroDecidePlanner planner, ICurrentUser user, ICurrentAgent agent)
+internal sealed class DecideRetroActionsTools(ItemResolver items, ProjectResolver projects, SprintResolver sprints, IProjectAccess access, CaptureSupport support, FeatureKind features, PlanEnvelope envelope, IRetroDecidePlanner planner, ICurrentUser user, ICurrentAgent agent, ISprintsGate gate)
 {
     private const string PlanKind = "decide_retro_actions";
 
@@ -28,7 +29,7 @@ internal sealed class DecideRetroActionsTools(ItemResolver items, ProjectResolve
     public async Task<CallToolResult> DecideRetroActions(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("Scope: a Feature's key. Its own retro plus its stories' and bugs'.")] string? feature = null,
-        [Description("Scope: current, next or a sprint name.")] string? sprint = null,
+        [Description("Scope: current, next or a sprint name. Refused with sprints_disabled in a project with sprints off, unless that sprint's demo waits for its analysis.")] string? sprint = null,
         [Description("Scope: the first day of a date range (yyyy-MM-dd, UTC, inclusive). Give with `to`.")] string? from = null,
         [Description("Scope: the last day of a date range (yyyy-MM-dd, UTC, inclusive). Give with `from`.")] string? to = null,
         [Description("Action items to create, or to add points to when `existing` names an open action.")] IReadOnlyList<DecideActionInput>? actions = null,
@@ -45,12 +46,18 @@ internal sealed class DecideRetroActionsTools(ItemResolver items, ProjectResolve
         var actor = new RetroActor(user.Id, AgentStamp.Of(agent));
         if (plan is not null)
         {
-            var applied = await planner.ApplyAsync(resolved.Id, envelope.Open<DecidePlan>(PlanKind, plan, resolved.Id), actor, cancellationToken);
+            var sealedPlan = envelope.Open<DecidePlan>(PlanKind, plan, resolved.Id);
+            if (sealedPlan.Scope.SprintId is { } sprintId)
+            {
+                await RetroScopeArgs.RequireSprintAsync(sprints, gate, resolved.Id, sprintId, cancellationToken);
+            }
+
+            var applied = await planner.ApplyAsync(resolved.Id, sealedPlan, actor, cancellationToken);
             var done = Result(resolved.Key, openUrl, true, applied, null, null);
             return PlanningReply.Of(done, $"Applied: {applied.Created.Count} action items created, {applied.WouldAdd.Count} added to, {applied.WouldMarkNotNeeded.Count} marked Not needed, {applied.Skipped.Count} skipped, {applied.LeftUndecided} points still undecided.");
         }
 
-        var scope = await RetroScopeArgs.RequireOneAsync(items, sprints, features, resolved.Id, feature, sprint, from, to, cancellationToken);
+        var scope = await RetroScopeArgs.RequireOneAsync(items, sprints, gate, features, resolved.Id, feature, sprint, from, to, cancellationToken);
         RequireFields(actions, not_needed, themes, merges);
 
         var request = new DecidePlan(
