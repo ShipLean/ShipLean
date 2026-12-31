@@ -59,10 +59,9 @@ export function CostCards({
 }) {
   const last = cost.headline.finished;
   const { quarterToDate, lastQuarter } = cost.headline;
-  const name =
-    headline.finished === null
-      ? `no finished ${unit} yet`
-      : inSentence(unit, headline.finished.name);
+  // `title` stands alone on a card with no numbers; `name` is the same inside a sentence.
+  const title = headline.finished?.name ?? `no finished ${unit} yet`;
+  const name = headline.finished === null ? title : inSentence(unit, title);
   const change = last?.changePctVsPrevious ?? null;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
@@ -90,7 +89,7 @@ export function CostCards({
         testId={ids.costCardPerMergedPr}
         title="Tokens per merged PR"
         value={last?.tokensPerMergedPrLabel ?? '—'}
-        of={last === null ? name : `${prs(last.mergedPrs)} in ${name}`}
+        of={last === null ? title : `${prs(last.mergedPrs)} in ${name}`}
       >
         {last !== null && (
           <span>
@@ -102,7 +101,7 @@ export function CostCards({
         testId={ids.costCardWithRuns}
         title="Tasks with agent runs"
         value={last?.tasksWithRunsPct == null ? '—' : `${last.tasksWithRunsPct}%`}
-        of={last === null ? name : `${last.tasksWithRuns} of ${last.tasks} in ${name}`}
+        of={last === null ? title : `${last.tasksWithRuns} of ${last.tasks} in ${name}`}
       >
         <span>The rest were done without an agent</span>
       </Card>
