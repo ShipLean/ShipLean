@@ -7,17 +7,27 @@ import {
 } from '../../routes';
 
 // Where picking a project goes: the screen you are on, in that project (same route id, same query). A sprint's pages
-// fall back to All sprints (the sprint is another project's), a meeting to the Meetings list, a ritual to the Rituals list, a mock-up viewer to Design › Mock-ups, a work item, its attachment, its Feature board, timeline or demo to the Stories backlog, and
-// anything that is not a project screen (an install-level page, an unknown address) to the Stories backlog too.
-export function sameScreenIn(route: MatchedRoute | undefined, key: string): string {
+// fall back to All sprints (the sprint is another project's), a meeting to the Meetings list, a ritual to the Rituals
+// list, a mock-up viewer to Design › Mock-ups, a work item, its attachment, its Feature board, timeline or demo to the
+// Stories backlog, and anything that is not a project screen (an install-level page, an unknown address) to the Stories
+// backlog too. Sprint screens and the task boards stand in for each other: the one the picked project has is opened.
+export function sameScreenIn(
+  route: MatchedRoute | undefined,
+  key: string,
+  sprintsOn = true,
+): string {
   if (route === undefined || isInstanceLevel(route.id)) return routePath('storiesBacklog', { key });
   switch (route.id) {
+    case 'sprints':
     case 'sprintBacklog':
     case 'taskboard':
     case 'capacity':
     case 'sprintRetro':
     case 'sprintDemo':
-      return routePath('sprints', { key });
+      return routePath(sprintsOn ? 'sprints' : 'taskBoards', { key });
+    case 'taskBoards':
+    case 'noFeatureBoard':
+      return routePath(sprintsOn ? 'sprints' : route.id, { key });
     case 'retros':
       // Its filters and the open retro name the old project's sprints, themes and retros.
       return routePath('retros', { key });

@@ -41,6 +41,8 @@ async function sprintsEnabledFor(sprintsEnabled?: boolean) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 test('UseSprintsEnabled_WhileProjectIsLoading_ShouldSayOn', async () => {
@@ -53,4 +55,41 @@ test('UseSprintsEnabled_WhenProjectHasSprintsOff_ShouldSayOff', async () => {
 
 test('UseSprintsEnabled_WhenProjectHasSprintsOn_ShouldSayOn', async () => {
   expect(await sprintsEnabledFor(true)).toBe(true);
+});
+
+const stored = 'shiplean.sprints.SHIP';
+
+test('UseSprintsEnabled_WhileLoadingWithSprintsRememberedOff_ShouldSayOff', async () => {
+  localStorage.setItem(stored, 'off');
+  expect(await sprintsEnabledFor()).toBe(false);
+});
+
+test('UseSprintsEnabled_WhileLoadingWithSprintsRememberedOn_ShouldSayOn', async () => {
+  localStorage.setItem(stored, 'on');
+  expect(await sprintsEnabledFor()).toBe(true);
+});
+
+test('UseSprintsEnabled_WhenListDiffersFromMemory_ShouldFollowTheListAndRememberIt', async () => {
+  localStorage.setItem(stored, 'off');
+  expect(await sprintsEnabledFor(true)).toBe(true);
+  expect(localStorage.getItem(stored)).toBe('on');
+  expect(await sprintsEnabledFor(false)).toBe(false);
+  expect(localStorage.getItem(stored)).toBe('off');
+});
+
+test('UseSprintsEnabled_WhenStorageHoldsJunk_ShouldSayOn', async () => {
+  localStorage.setItem(stored, '{"off":');
+  expect(await sprintsEnabledFor()).toBe(true);
+});
+
+test('UseSprintsEnabled_WhenStorageIsBlocked_ShouldStillAnswer', async () => {
+  const blocked = () => {
+    throw new DOMException('blocked', 'SecurityError');
+  };
+  const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+  expect(await sprintsEnabledFor()).toBe(true);
+  expect(await sprintsEnabledFor(false)).toBe(false);
+  expect(read).toHaveBeenCalled();
+  expect(write).toHaveBeenCalled();
 });

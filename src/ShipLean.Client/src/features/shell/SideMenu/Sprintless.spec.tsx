@@ -259,3 +259,102 @@ test('QuickSearch_WhenSprintsOff_ShouldOfferNoGoToSprintsAction', async ({ mount
   await expect(option.filter({ hasText: 'Go to Sprints' })).toHaveCount(0);
   await expect(page.getByTestId(harness.location)).toHaveText(backlog);
 });
+
+// The two things the helpers below need of a Playwright page, beyond what the stubs use.
+interface HeldPage {
+  route(url: string, handler: (route: { fallback(): Promise<void> }) => Promise<void>): unknown;
+}
+interface ScriptedPage {
+  evaluate(script: (value: string) => void, value: string): Promise<unknown>;
+}
+
+// The list is held, so only what this browser remembers can answer.
+async function holdProjects(page: HeldPage) {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/projects', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  return () => answer();
+}
+
+const remember = (page: ScriptedPage, value: string) =>
+  page.evaluate((stored: string) => localStorage.setItem('shiplean.sprints.SHIP', stored), value);
+
+test('SideMenu_WhenSprintsRememberedOff_ShouldShowTaskBoardsWhileProjectsLoad', async ({
+  mount,
+  page,
+}) => {
+  await stubSprintless(page);
+  await holdProjects(page);
+  await remember(page, 'off');
+  await mount(<ShellHarness />, at('/p/SHIP/items/SHIP-101/board'));
+
+  await expect(page.getByTestId(ids.navTaskBoards)).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId(ids.navSprints)).toHaveCount(0);
+  await expect(page.getByTestId(ids.navLevel)).toHaveCount(0);
+});
+
+test('SprintRoute_WhenSprintsRememberedOff_ShouldRedirectWhileProjectsLoad', async ({
+  mount,
+  page,
+}) => {
+  await stubSprintless(page);
+  await holdProjects(page);
+  await remember(page, 'off');
+  await mount(<AppRoutes />, at('/p/SHIP/sprints'));
+
+  await expect(page.getByTestId(pagesTestIds.taskBoardsPage)).toBeVisible();
+});
+
+test('SprintRoute_WhenSprintsRememberedOn_ShouldOpenWhileProjectsLoad', async ({ mount, page }) => {
+  await stubShell(page);
+  await stubProject(page);
+  await holdProjects(page);
+  await remember(page, 'on');
+  await mount(<AppRoutes />, at('/p/SHIP/sprints'));
+
+  await expect(page.getByTestId(pagesTestIds.sprintsPage)).toBeVisible();
+});
+
+test('SprintRoute_WhenRememberedOnButListSaysOff_ShouldRedirect', async ({ mount, page }) => {
+  await stubSprintless(page);
+  const answer = await holdProjects(page);
+  await remember(page, 'on');
+  await mount(<AppRoutes />, at('/p/SHIP/sprints'));
+  await expect(page.getByTestId(pagesTestIds.sprintsPage)).toBeVisible();
+
+  answer();
+  await expect(page.getByTestId(pagesTestIds.taskBoardsPage)).toBeVisible();
+  await expect(page.getByTestId(pagesTestIds.sprintsPage)).toHaveCount(0);
+});
+
+const SWITCHES = [
+  [false, '/p/SHIP/task-boards', '/p/PAY/sprints'],
+  [true, '/p/SHIP/sprints/sprint-24/taskboard', '/p/PAY/task-boards'],
+] as const;
+
+for (const [fromOn, from, to] of SWITCHES) {
+  test(`ProjectPicker_WhenPickedProjectDiffersOnSprints_ShouldOpenItsOwnScreen_${from}`, async ({
+    mount,
+    page,
+  }) => {
+    await stubShell(page);
+    await page.route('**/api/projects', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { ...shellProjects[0], sprintsEnabled: fromOn },
+          { ...shellProjects[1], sprintsEnabled: !fromOn },
+        ]),
+      }),
+    );
+    await mount(<ShellHarness />, at(from));
+    await page.getByTestId(ids.projectButton).click();
+    await page.getByTestId(ids.pickerOption).filter({ hasText: 'Payments' }).click();
+
+    await expect(page.getByTestId(harness.location)).toHaveText(to);
+  });
+}
