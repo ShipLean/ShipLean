@@ -468,13 +468,49 @@ public class FeatureDemoReadTests : ApiFixture
         all.Rows.ShouldBe(
         [
             new FeatureDemoListRowDto(
-                withVideo.FeatureKey, "Has a video", Finished.AddDays(2), FeatureDemoStatus.Ready, "4:12",
+                withVideo.FeatureKey, "Has a video", Finished.AddDays(2), FeatureDemoStatus.Ready, false, "4:12",
                 $"/p/{withVideo.FeatureKey.Split('-')[0]}/items/{withVideo.FeatureKey}/demo"),
             new FeatureDemoListRowDto(
-                failed.FeatureKey, "Failed", Finished.AddDays(1), FeatureDemoStatus.Failed, null,
+                failed.FeatureKey, "Failed", Finished.AddDays(1), FeatureDemoStatus.Failed, false, null,
                 $"/p/{failed.FeatureKey.Split('-')[0]}/items/{failed.FeatureKey}/demo"),
         ]);
         without.Total.ShouldBe(2);
         without.Rows.Select(r => r.Key).ShouldBe([failed.FeatureKey, older.FeatureKey]);
+    }
+
+    [TestCase("waiting", FeatureDemoStatus.Blocked, true)]
+    [TestCase("waiting behind an older video", FeatureDemoStatus.Ready, true)]
+    [TestCase("could not start", FeatureDemoStatus.Blocked, false)]
+    [TestCase("waiting with sprints back on", FeatureDemoStatus.Blocked, false)]
+    public async Task FinishedList_WhenADemoIsHeld_ShouldSayWhetherItWaitsForTheAnalysis(string held, FeatureDemoStatus status, bool waits)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var feature = await ArrangeAsync(database);
+        switch (held)
+        {
+            case "waiting":
+                await FeatureDemoRows.WaitingAsync(database, feature, FeatureDemoGate.WaitingMessage);
+                break;
+            case "waiting behind an older video":
+                var old = await FeatureDemoRows.ReadyAsync(database, feature, Delivered);
+                await FeatureDemoRows.WaitingAsync(database, old, FeatureDemoGate.WaitingMessage);
+                // What a delivery through the older link leaves behind: the video is newer than the request, and the request still waits.
+                await database.ExecuteAsync(
+                    "UPDATE feature_demo SET delivered_at = @at, blocked_message = NULL WHERE feature_id = @FeatureId",
+                    new { at = TimeProvider.System.GetUtcNow(), feature.FeatureId });
+                break;
+            case "could not start":
+                await FeatureDemoRows.BlockedAsync(database, feature, FeatureDemoGate.FailedMessage);
+                break;
+            case "waiting with sprints back on":
+                await FeatureDemoRows.WaitingAsync(database, feature, FeatureDemoGate.WaitingMessage);
+                await database.ExecuteAsync("UPDATE project SET sprints_enabled = true WHERE id = @ProjectId", new { feature.ProjectId });
+                break;
+        }
+
+        var list = await StatesAsync(states => states.FinishedAsync(feature.ProjectId, false, 10));
+
+        var row = list.Rows.ShouldHaveSingleItem();
+        (row.Status, row.WaitsForAnalysis).ShouldBe((status, waits));
     }
 }

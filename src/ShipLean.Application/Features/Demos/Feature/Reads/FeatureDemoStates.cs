@@ -43,6 +43,8 @@ public sealed class FeatureDemoStates(IProjectAccess access, NpgsqlDataSource da
                 row.Title,
                 row.StateChangedAt,
                 await StatusOfAsync(connection, row, sprintsEnabled, cancellationToken),
+                // With sprints on, a waiting request will not start, so it isn't waiting for anything.
+                row.WaitsForAnalysis && !sprintsEnabled,
                 row.HasVideo ? SprintDemoLabels.Duration(row.DurationSeconds ?? 0m) : null,
                 PageUrl(row.ProjectKey, row.Key)));
         }

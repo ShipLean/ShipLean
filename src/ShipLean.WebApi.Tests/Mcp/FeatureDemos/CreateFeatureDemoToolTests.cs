@@ -97,6 +97,18 @@ public class CreateFeatureDemoToolTests : FeatureDemoToolFixture
     }
 
     [Test]
+    public async Task CreateFeatureDemo_WhenItemIsAnEpic_ShouldSayAn()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (feature, _) = await ArrangeAsync(database);
+        var epic = await ItemKeyAsync(database, feature.ProjectId, "epic");
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWrite), Tool, $$"""{"feature":"{{epic}}"}""");
+
+        reply.Structured().GetProperty("error").GetProperty("message").GetString().ShouldBe($"{epic} is an Epic, not a Feature. Give the key of a Feature.");
+    }
+
+    [Test]
     public async Task CreateFeatureDemo_WhenItemIsAHiddenItem_ShouldNotRepeatItsKey()
     {
         await using var database = await OpenDatabaseAsync();

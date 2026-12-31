@@ -28,7 +28,7 @@ internal sealed class FeatureDemoTools(
     private const int MaxLimit = 50;
 
     [McpServerTool(Name = "create_feature_demo"), McpScope(McpScopes.Write)]
-    [Description("Make a narrated demo video of a finished Feature yourself. Returns the instructions to follow as Markdown (read them all and do what they say), and a one-use upload link with the curl command that sends the finished video, its chapters and its script. The instructions can be very long, and end with files to open with prompt_file. First, the Feature must be in a completed state, its project must have sprints off, and a retro analysis of the Feature must be saved since it was finished. Without the analysis this fails with a conflict: run it with planning_guide, part retro_analysis, with this Feature as the scope, save it, then call this again. This starts no agent run: the Create demo button on the Feature does that, through the project's agent integration. Fails when the demo already has a live session. The upload link is valid for 24 hours and works once: never write it in a comment, slide or script. A new call revokes the old link. list_feature_demos shows which finished Features have no demo.")]
+    [Description("Make a narrated demo video of a finished Feature yourself. Returns the instructions to follow as Markdown (read them all and do what they say), and a one-use upload link with the curl command that sends the finished video, its chapters and its script. The instructions can be very long, and end with files to open with prompt_file. First, the Feature must be in a completed state, its project must have sprints off, and a retro analysis of the Feature must be saved since it was finished. Without the analysis this fails with a conflict: run it with planning_guide, part retro_analysis, with this Feature as the scope, save it, then call this again. If someone already asked for this demo and it waits for the analysis, saving the analysis starts it by itself: your next call then answers that an agent session is already making this demo, and you stop there. This starts no agent run: the Create demo button on the Feature does that, through the project's agent integration. Fails when the demo already has a live session. The upload link is valid for 24 hours and works once: never write it in a comment, slide or script. A new call revokes the old link, even when another agent is filming with it. list_feature_demos shows which finished Features have no demo.")]
     public async Task<CallToolResult> CreateFeatureDemo(
         [Description("The key of the finished Feature, such as SHIP-12.")] string feature,
         CancellationToken cancellationToken = default)
@@ -59,7 +59,7 @@ internal sealed class FeatureDemoTools(
     }
 
     [McpServerTool(Name = "list_feature_demos"), McpScope(McpScopes.Read)]
-    [Description("List a project's finished Features, newest first, with each one's demo status, to find those that still need a demo video. Each has its key, title, finished time (UTC), demo status, video length and a link to its demo page. The status is none (no demo asked for), requested (asked for, and waiting for the retro analysis or for an agent), working (an agent is making it), blocked (it could not start), failed (no video came back) or ready (it has a video). Don't ask again for one that is requested or working. total counts every match, also those past the limit. To make a demo yourself, call create_feature_demo with the Feature's key: that needs sprints off, while this list works either way.")]
+    [Description("List a project's finished Features, newest first, to find those that still need a demo video. Each has its key, title, finished time (UTC), demo status, waits_for_analysis, video length and a link to its demo page. The demo status is one of these. none: there is no video, and no demo is on its way. requested: a demo is asked for and the upload link is out, but no new video has come back. It stays requested while an agent films after create_feature_demo. working: an agent session is making it. blocked: it waits for the Feature's retro analysis (waits_for_analysis is true), or it could not start (waits_for_analysis is false). failed: the upload link expired, or the agent session ended, and no new video came back. ready: it has a video. waits_for_analysis can be true here too: a newer demo waits for the analysis, and the older video is still shown. A video length means there is a video, whatever the status. What to do: leave requested and working alone. For blocked or failed, call create_feature_demo with the Feature's key. If it refuses because there is no retro analysis, run one (planning_guide, part retro_analysis, with the Feature as the scope), save it, and call create_feature_demo again. If the demo was waiting, saving the analysis starts it by itself, and that second call answers that an agent session is already making this demo: stop there. total counts every match, also those past the limit. create_feature_demo needs sprints off, while this list works either way.")]
     public async Task<CallToolResult> ListFeatureDemos(
         [Description("The project key, such as SHIP. Left out, your most recent project.")] string? project = null,
         [Description("true to list only the Features that have no demo video, including those where one is requested or being made. Default false.")] bool without_demo = false,
@@ -79,6 +79,7 @@ internal sealed class FeatureDemoTools(
                 row.Title,
                 row.FinishedAt.ToUniversalTime(),
                 JsonNamingPolicy.CamelCase.ConvertName(row.Status.ToString()),
+                row.WaitsForAnalysis,
                 row.DurationLabel,
                 McpOpenUrls.FeatureDemo(baseUrl, resolved.Key, row.Key)))]);
         var which = without_demo ? "finished Features with no demo video" : "finished Features";
@@ -94,6 +95,7 @@ internal sealed class FeatureDemoTools(
         }
 
         var named = WorkItemTypeRules.IsHidden(type) ? "That item" : item.Key;
-        throw ApiException.Validation($"{named} is a {WorkItemTypeRules.Name(type)}, not a Feature. Give the key of a Feature.", "feature");
+        var article = type is WorkItemTypeId.Epic or WorkItemTypeId.Action ? "an" : "a";
+        throw ApiException.Validation($"{named} is {article} {WorkItemTypeRules.Name(type)}, not a Feature. Give the key of a Feature.", "feature");
     }
 }

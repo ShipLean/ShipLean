@@ -1,11 +1,14 @@
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Application.Fakes.Blobs;
+using ShipLean.Application.Features.Demos.Feature.Runs;
 using ShipLean.Contracts.Blobs;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Demos;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.TestSupport.Usage;
 using ShipLean.WebApi.Tests.Mcp.Transport;
 
 namespace ShipLean.WebApi.Tests.Mcp.FeatureDemos;
@@ -71,8 +74,26 @@ public class ListFeatureDemosToolTests : FeatureDemoToolFixture
         row.GetProperty("title").GetString().ShouldBe("Guest checkout");
         row.GetProperty("finished_at").GetString()!.ShouldEndWith("+00:00");
         row.GetProperty("demo_status").GetString().ShouldBe("ready");
+        row.GetProperty("waits_for_analysis").GetBoolean().ShouldBeFalse();
+        var tracked = ((RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>()).Events
+            .Where(e => e.Name == UsageEventNames.FeatureDemosListed && e.ProjectId == feature.ProjectId);
+        tracked.ShouldHaveSingleItem();
         row.GetProperty("length").GetString().ShouldNotBeNullOrWhiteSpace();
         row.GetProperty("demo_url").GetString().ShouldBe($"{BaseUrl}/p/{projectKey}/items/{feature.FeatureKey}/demo");
+    }
+
+    [Test]
+    public async Task ListFeatureDemos_WhenADemoWaitsForItsAnalysis_ShouldSayBlockedAndWaiting()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (feature, projectKey) = await ArrangeAsync(database);
+        await FeatureDemoRows.WaitingAsync(database, feature, FeatureDemoGate.WaitingMessage);
+
+        var reply = await ListAsync($$"""{"project":"{{projectKey}}","without_demo":true}""");
+
+        var row = reply.Structured().GetProperty("features").EnumerateArray().ShouldHaveSingleItem();
+        row.GetProperty("demo_status").GetString().ShouldBe("blocked");
+        row.GetProperty("waits_for_analysis").GetBoolean().ShouldBeTrue();
     }
 
     [Test]
