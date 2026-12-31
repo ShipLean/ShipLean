@@ -2,6 +2,7 @@ using System.Data.Common;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Demos.Assets;
+using ShipLean.Application.Features.Demos.Feature;
 using ShipLean.Application.Features.Demos.Prompt;
 using ShipLean.Application.Storage;
 using ShipLean.Contracts.Agents;
@@ -25,7 +26,7 @@ public sealed class DemoRunSteps(
     ITransferTokens transfers,
     AttachmentLimits limits)
 {
-    public const string LiveSessionMessage = "An agent session is already making this demo.";
+    public const string LiveSessionMessage = FeatureDemoEligibility.LiveSessionMessage;
 
     private static readonly TimeSpan LinkLifetime = TimeSpan.FromHours(24);
 

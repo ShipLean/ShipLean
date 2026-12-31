@@ -43,7 +43,8 @@ public sealed class FeatureDemoRuns(
             requested_at = excluded.requested_at, waits_for_analysis = true, blocked_message = excluded.blocked_message
         """;
 
-    private const string Waits = "SELECT EXISTS (SELECT 1 FROM feature_demo WHERE feature_id = @featureId AND waits_for_analysis)";
+    // Writes only when the demo wasn't waiting, so two presses at once count one hold.
+    private const string StartWaiting = Hold + " WHERE NOT feature_demo.waits_for_analysis";
 
     public async Task<FeatureDemoDto> CreateFromButtonAsync(Guid featureId, CancellationToken cancellationToken = default)
     {
@@ -107,10 +108,12 @@ public sealed class FeatureDemoRuns(
         bool waited;
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
-            waited = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(Waits, new { featureId }, cancellationToken: cancellationToken));
-            await connection.ExecuteAsync(new CommandDefinition(
-                Hold, new { featureId, projectId, userId = currentUser.Id, now = time.GetUtcNow(), message = FeatureDemoGate.WaitingMessage },
-                cancellationToken: cancellationToken));
+            var request = new { featureId, projectId, userId = currentUser.Id, now = time.GetUtcNow(), message = FeatureDemoGate.WaitingMessage };
+            waited = await connection.ExecuteAsync(new CommandDefinition(StartWaiting, request, cancellationToken: cancellationToken)) == 0;
+            if (waited)
+            {
+                await connection.ExecuteAsync(new CommandDefinition(Hold, request, cancellationToken: cancellationToken));
+            }
         }
 
         if (!waited)
