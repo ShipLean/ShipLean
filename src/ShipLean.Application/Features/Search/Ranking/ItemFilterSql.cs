@@ -32,9 +32,11 @@ internal static class ItemFilterSql
 
         if (query.Criteria is not null)
         {
-            var sql = criteria.ToSql(query.Criteria, Alias);
-            filters += $" AND ({sql.Where})";
-            foreach (var (name, value) in sql.Parameters)
+            // Searched projects can differ in their sprints setting, so each row takes the fragment for its own project.
+            var on = criteria.ToSql(query.Criteria, Alias, sprintsOn: true);
+            var off = criteria.ToSql(query.Criteria, Alias, sprintsOn: false);
+            filters += $" AND CASE WHEN (SELECT setting.sprints_enabled FROM project setting WHERE setting.id = {Alias}.project_id) THEN {on.Where} ELSE {off.Where} END";
+            foreach (var (name, value) in on.Parameters.Concat(off.Parameters))
             {
                 parameters.Add(name, value);
             }

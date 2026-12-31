@@ -27,14 +27,15 @@ public sealed class InMemoryCriteriaEvaluator(ICurrentUser currentUser) : ICrite
         {
             throw ApiException.Validation(errors[0].Message);
         }
-        var unsupported = criteria.Clauses.FirstOrDefault(c => c.Op is not (CriteriaOp.Equal or CriteriaOp.NotEqual or CriteriaOp.In or CriteriaOp.IsEmpty or CriteriaOp.IsNotEmpty));
+        var applied = SprintClauses.Applied(criteria, sprintsOn);
+        var unsupported = applied.Clauses.FirstOrDefault(c => c.Op is not (CriteriaOp.Equal or CriteriaOp.NotEqual or CriteriaOp.In or CriteriaOp.IsEmpty or CriteriaOp.IsNotEmpty));
         if (unsupported is not null)
         {
             throw new NotSupportedException($"The in-memory evaluator does not match {unsupported.Op}.");
         }
-        return criteria.Match == CriteriaMatch.All
-            ? criteria.Clauses.All(c => ClauseMatches(c, item))
-            : criteria.Clauses.Any(c => ClauseMatches(c, item));
+        return applied.Match == CriteriaMatch.All || applied.Clauses.Count == 0
+            ? applied.Clauses.All(c => ClauseMatches(c, item))
+            : applied.Clauses.Any(c => ClauseMatches(c, item));
     }
 
     public CriteriaSql ToSql(CriteriaJson criteria, string alias, bool sprintsOn = true)
