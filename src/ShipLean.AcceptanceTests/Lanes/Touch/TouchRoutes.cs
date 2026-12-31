@@ -35,7 +35,7 @@ public static class TouchRoutes
         // The shells' page wrappers until the pages fill them, which then name a ready id each.
         ["featureDemo"] = new(_ => $"{Links.WorkItem(Project, "SHIP-101")}/demo", [PagesTestIds.FeatureDemoPage]),
         ["taskBoards"] = new(_ => $"/p/{Project}/task-boards", [PagesTestIds.TaskBoardsPage]),
-        ["noFeatureBoard"] = new(_ => $"/p/{Project}/task-boards/none", [PagesTestIds.NoFeatureBoardPage]),
+        ["noFeatureBoard"] = new(_ => $"/p/{Project}/task-boards/none", [TaskboardTestIds.Card]),
         ["storiesBoard"] = new(_ => Links.Board(Project, "stories"), [BoardTestIds.Card]),
         ["featuresBoard"] = new(_ => Links.Board(Project, "features"), [BoardTestIds.Card]),
         ["epicsBoard"] = new(_ => Links.Board(Project, "epics"), [BoardTestIds.Card]),

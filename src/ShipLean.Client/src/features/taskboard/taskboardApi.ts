@@ -76,9 +76,19 @@ export const TASKBOARD_EVENTS = [
 
 /** The Taskboard read model, refetched on the project's work item, sprint, state and board settings events. */
 export function useTaskboard(projectId: string, sprintId: string) {
-  const queryClient = useQueryClient();
   const scope = useMemo<TaskboardScope>(() => ({ kind: 'sprint', sprintId }), [sprintId]);
+  useTaskboardRefetch(projectId, scope);
+  return useQuery({
+    queryKey: taskboardKey(projectId, scope),
+    queryFn: () => api.get<TaskboardViewDto>(taskboardPath(sprintId)),
+  });
+}
+
+/** Refetches a board's view on the project's events. `scope` is undefined while the board does not know it yet. */
+export function useTaskboardRefetch(projectId: string, scope: TaskboardScope | undefined) {
+  const queryClient = useQueryClient();
   useEffect(() => {
+    if (!scope) return;
     const refetch = () => {
       // A refetch now would show the board without the move still on its way: the last move to settle refetches.
       if (queryClient.isMutating({ mutationKey: taskboardMoveKey(projectId, scope) }) > 0) return;
@@ -87,10 +97,6 @@ export function useTaskboard(projectId: string, sprintId: string) {
     const unregister = TASKBOARD_EVENTS.map((type) => registerInvalidation(type, refetch));
     return () => unregister.forEach((off) => off());
   }, [projectId, scope, queryClient]);
-  return useQuery({
-    queryKey: taskboardKey(projectId, scope),
-    queryFn: () => api.get<TaskboardViewDto>(taskboardPath(sprintId)),
-  });
 }
 
 /** Creates a work item on a board: a task under its row's story or bug, or a story or bug put in the sprint (sprint scope), under the Feature (Feature scope) or nowhere (no Feature). Only the sprint's board puts anything in a sprint. */

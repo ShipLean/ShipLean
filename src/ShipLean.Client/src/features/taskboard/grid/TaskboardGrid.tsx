@@ -6,6 +6,7 @@ import { StoryRow } from '../rows/StoryRow';
 import type { TaskboardGrouping } from '../taskboardApi';
 import type { TaskboardGridView } from '../taskboardGridView';
 import type { TaskboardScope } from '../taskboardScope';
+import type { ClosedFold } from './closedFold';
 import { taskboardTestIds as ids } from '../testIds';
 import { passesFaces, UNASSIGNED_FACE } from './faceFilter';
 import { gridColumns, gridMinWidth } from './gridColumns';
@@ -26,6 +27,7 @@ export function TaskboardGrid({
   onToggle,
   onSetState,
   label = 'Taskboard',
+  closedFold,
 }: {
   projectKey: string;
   projectId: string;
@@ -41,6 +43,8 @@ export function TaskboardGrid({
   onSetState: (parentId: string, key: string, revision: number, stateId: string) => void;
   /** The grid's accessible name; a page with several grids gives each its own. */
   label?: string;
+  /** Folds the closed stories and bugs behind one line. The column counts still count them. */
+  closedFold?: ClosedFold;
 }) {
   const { touch } = useTouchShell();
   if (touch) {
@@ -58,6 +62,7 @@ export function TaskboardGrid({
         onToggle={onToggle}
         onSetState={onSetState}
         label={label}
+        closedFold={closedFold}
       />
     );
   }
@@ -68,6 +73,7 @@ export function TaskboardGrid({
       .filter((cell) => cell.stateId === stateId)
       .flatMap((cell) => cell.tasks)
       .filter((card) => passesFaces(card, faces)).length;
+  const firstClosed = rows.findIndex((row) => row.parent?.state.category === 'completed');
   return (
     <>
       <div
@@ -97,10 +103,10 @@ export function TaskboardGrid({
           ))}
         </div>
         {grouping === 'stories'
-          ? rows.map((row) => {
+          ? rows.flatMap((row, index) => {
               const completed = row.parent?.state.category === 'completed';
               const id = row.parent?.id ?? 'unparented';
-              return (
+              const node = (
                 <StoryRow
                   key={id}
                   projectKey={projectKey}
@@ -119,6 +125,18 @@ export function TaskboardGrid({
                   }
                 />
               );
+              if (!closedFold) return [node];
+              const shown = completed && !closedFold.open ? [] : [node];
+              return index === firstClosed
+                ? [
+                    <div key="closed-fold" role="row" className="border-t border-edge">
+                      <div role="gridcell" className="px-2 py-1">
+                        {closedFold.line}
+                      </div>
+                    </div>,
+                    ...shown,
+                  ]
+                : shown;
             })
           : view.peopleRows
               .filter((row) => faces.size === 0 || faces.has(row.person?.id ?? UNASSIGNED_FACE))

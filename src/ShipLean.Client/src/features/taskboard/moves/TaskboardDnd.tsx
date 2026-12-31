@@ -51,6 +51,8 @@ interface DropData {
   rowId: string;
   stateId: string;
   cardId?: string;
+  /** On a cell that draws only its first cards: the first it hides, so a drop below the drawn ones lands there. */
+  beforeItemId?: string;
 }
 
 /** Drag and drop, Alt + arrows and Pick up for the cards inside it; the page wraps its grids in it once, so a card can move between them. A move shows at once and is sent to the scope's moves endpoint. */
@@ -176,7 +178,13 @@ export function TaskboardDnd({
       {
         stateId: to.stateId,
         rowId: to.rowId,
-        beforeItemId: to.kind === 'card' && to.cardId !== from.card.id ? (to.cardId ?? null) : null,
+        // A card dropped on itself goes above nothing; only a drop on the cell takes the cell's own answer.
+        beforeItemId:
+          to.kind === 'cell'
+            ? (to.beforeItemId ?? null)
+            : to.cardId !== from.card.id
+              ? (to.cardId ?? null)
+              : null,
       },
       'drag',
     );

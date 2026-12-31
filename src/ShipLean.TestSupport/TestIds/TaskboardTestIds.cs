@@ -77,6 +77,7 @@ public static class TaskboardTestIds
     public const string AssigneeOption = "taskboard-task-assignee-option";
     public const string Address = "taskboard-address";
     public const string AddTask = "taskboard-add-task";
+    public const string ShowAll = "taskboard-show-all";
     public const string TaskBox = "taskboard-task-box";
     public const string TaskTitle = "taskboard-task-title";
     public const string TaskError = "taskboard-task-error";
