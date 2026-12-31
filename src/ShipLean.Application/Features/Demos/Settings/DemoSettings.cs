@@ -5,13 +5,15 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Demos.Assets;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Sprints;
 
 namespace ShipLean.Application.Features.Demos.Settings;
 
 // A project's demo settings (K16): the stored automatic flag and environment, the live agent check, and the brand and YouTube parts from their own services.
 // Automatic can't be turned on while the agent check fails; when the check fails later with automatic already on, the flag stays and the automatic run says why.
+// With sprints off no sprint closes: a save keeps the stored flag, whatever it was sent, and the agent check doesn't run.
 public sealed class DemoSettings(
-    NpgsqlDataSource dataSource, IAgentSessionStarter sessions, IDemoBrand brand, IYouTubeConnections youTube, IDemoAssets assets, ICurrentUser currentUser) : IDemoSettings
+    NpgsqlDataSource dataSource, IAgentSessionStarter sessions, IDemoBrand brand, IYouTubeConnections youTube, IDemoAssets assets, ISprintsGate sprints, ICurrentUser currentUser) : IDemoSettings
 {
     public const int MaxEnvironmentLength = 4000;
     private const string ReadyMessage = "Ready to make demos.";
@@ -41,7 +43,8 @@ public sealed class DemoSettings(
         }
 
         // A connection that is momentarily full (AtCapacity) does not refuse the save: its limit only blocks a start, and a demo run that meets it ends like any refused start.
-        if (settings.Automatic && await sessions.PlanProjectAsync(projectId, null, cancellationToken) is { } block and not AgentStartBlock.AtCapacity)
+        if (settings.Automatic && await sprints.IsEnabledAsync(projectId, cancellationToken)
+            && await sessions.PlanProjectAsync(projectId, null, cancellationToken) is { } block and not AgentStartBlock.AtCapacity)
         {
             throw ApiException.Validation(AgentStartMessages.For(block), "automatic");
         }
@@ -51,12 +54,15 @@ public sealed class DemoSettings(
     {
         await CheckAsync(projectId, settings, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        // The statement that writes reads the sprints switch itself. The check above read it separately: sprints turned on in between can
+        // store a flag nobody checked, and the automatic run then says why it can't start.
         await connection.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO project_demo_settings (project_id, automatic, environment, updated_by, updated_at)
-            VALUES (@projectId, @automatic, @environment, @userId, now())
+            SELECT id, sprints_enabled AND @automatic, @environment, @userId, now() FROM project WHERE id = @projectId
             ON CONFLICT (project_id) DO UPDATE
-            SET automatic = @automatic, environment = @environment, updated_by = @userId, updated_at = now()
+            SET automatic = CASE WHEN (SELECT sprints_enabled FROM project WHERE id = @projectId) THEN @automatic ELSE project_demo_settings.automatic END,
+                environment = @environment, updated_by = @userId, updated_at = now()
             """,
             new { projectId, automatic = settings.Automatic, environment = settings.Environment ?? string.Empty, userId = currentUser.Id }, cancellationToken: cancellationToken));
         return await GetAsync(projectId, cancellationToken);
