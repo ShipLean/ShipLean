@@ -66,3 +66,23 @@ test('SprintScreen_WhenFormsAreClean_ShouldRedirectAtOnce', async ({ mount, page
   await expect(page.getByTestId(ids.location)).toHaveText(taskBoards);
   await expect(page.getByTestId(ids.page)).toHaveCount(0);
 });
+
+test('SprintScreen_WhenNeverShownWithSprintsOn_ShouldRedirectDespiteADirtyForm', async ({
+  mount,
+  page,
+}) => {
+  const turnOff = await stubSetting(page);
+  turnOff();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/projects', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await mount(<SprintGuardHarness outsideForm />, at);
+  await page.getByTestId(ids.input).fill('typed');
+
+  answer();
+  await expect(page.getByTestId(ids.location)).toHaveText(taskBoards);
+  await expect(page.getByTestId(ids.page)).toHaveCount(0);
+});

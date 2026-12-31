@@ -64,10 +64,18 @@ function Setting() {
   );
 }
 
-export function SprintGuardHarness({ modal = false }: { modal?: boolean }) {
+// `outsideForm` is a form that is not on a sprint screen, so it says nothing about one.
+export function SprintGuardHarness({
+  modal = false,
+  outsideForm = false,
+}: {
+  modal?: boolean;
+  outsideForm?: boolean;
+}) {
   return (
     <>
       <Setting />
+      {outsideForm ? <Form /> : null}
       <Routes>
         <Route element={<SprintScreensOnly />}>
           <Route path="/p/:key/sprints" element={<SprintScreen modal={modal} />} />
