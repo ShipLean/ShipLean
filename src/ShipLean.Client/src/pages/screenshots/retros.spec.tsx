@@ -3,7 +3,7 @@ import { retrosTestIds as ids } from '../../features/retros/testIds';
 import { retroSearch, stubRetros } from '../../features/retros/ct/retroFixtures';
 import { retroSharedTestIds } from '../../features/retroShared/testIds';
 import { pageShots, type Page } from './shoot';
-import { stubShell } from './shellStub';
+import { stubShell, stubSprintsOff } from './shellStub';
 
 // Retrospectives: the sprint Retro tab (both views), Search and the three Insights views, from the pinned fixtures.
 async function arrange(page: Page) {
@@ -145,4 +145,43 @@ pageShots([
   insightsView('themes', ids.retroRecurringRow),
   insightsView('actions', ids.retroActionRow),
   insightsView('impact', ids.retroImpactCard),
+]);
+
+// Sprints off (SHIP-810): no sprint Retro tab, Insights by week only, and Search over retros that name no sprint.
+async function arrangeSprintless(page: Page) {
+  await arrange(page);
+  await stubSprintsOff(page);
+  await page.route(/\/api\/projects\/[^/]+\/retros(\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        ...retroSearch,
+        rows: retroSearch.rows.map((row) => ({ ...row, sprint: null })),
+        selected: { ...retroSearch.selected, sprint: null },
+        sprints: [],
+      },
+    }),
+  );
+}
+
+pageShots([
+  {
+    name: 'retro-insights-sprintless',
+    route: '/p/SHIP/retros/insights',
+    shell: true,
+    arrange: arrangeSprintless,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.retroRecurringRow).first()).toBeVisible();
+      await expect(page.getByTestId(ids.retroInsightsRange)).toHaveValue('w6');
+    },
+  },
+  {
+    name: 'retros-search-sprintless',
+    route: `/p/SHIP/retros?q=screenshot&selected=${retroSearch.rows[0].retroId}`,
+    shell: true,
+    arrange: arrangeSprintless,
+    ready: async (page) => {
+      await expect(page.getByTestId(ids.retrosRow).first()).toBeVisible();
+      await expect(page.getByTestId(ids.retrosSelected)).toBeVisible();
+    },
+  },
 ]);
