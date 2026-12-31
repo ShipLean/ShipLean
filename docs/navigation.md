@@ -18,6 +18,9 @@ The address of every screen is in `src/ShipLean.Client/src/routes.ts` (ids, path
 | Project | `workItemAttachment` | `/p/:key/items/:itemKey/attachments/:attachmentId` | |
 | Project | `featureBoard` | `/p/:key/items/:itemKey/board` | `?settings=` |
 | Project | `featureTimeline` | `/p/:key/items/:itemKey/timeline` | `group`, `zoom`, `deps`, `cp`, `select`, `view`, `from` |
+| Project | `featureDemo` | `/p/:key/items/:itemKey/demo` | |
+| Project | `taskBoards` | `/p/:key/task-boards` | |
+| Project | `noFeatureBoard` | `/p/:key/task-boards/none` | `?settings=` |
 | Project | `storiesBoard`, `featuresBoard`, `epicsBoard` | `/p/:key/boards/{stories,features,epics}` | `settings` |
 | Project | `sprints` | `/p/:key/sprints` | |
 | Project | `sprintBacklog`, `capacity`, `sprintRetro`, `sprintDemo` | `/p/:key/sprints/:sprintId/{backlog,capacity,retro,demo}` | `sprintRetro` takes `decide` (open), `point`, `view` (category, item) and `writtenBy` (all, agents, people) |

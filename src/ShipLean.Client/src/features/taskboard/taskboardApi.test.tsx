@@ -115,10 +115,33 @@ test('useTaskboard_WhenAMoveIsInFlight_ShouldNotRefetchOnATeammatesEvent', async
 
 const sprintScope = { kind: 'sprint', sprintId } as const;
 const featureScope = { kind: 'feature', featureId: 'f1' } as const;
+const noFeatureScope = { kind: 'noFeature', projectId } as const;
+type Scope = typeof sprintScope | typeof featureScope | typeof noFeatureScope;
 
 test('taskboardMovesPath_ShouldFollowTheScope', () => {
   expect(taskboardMovesPath(sprintScope)).toBe('/api/sprints/s24/taskboard/moves');
   expect(taskboardMovesPath(featureScope)).toBe('/api/work-items/f1/feature-board/moves');
+});
+
+test('TaskboardMovesPath_WhenNoFeature_ShouldUseTheProjectRoute', () => {
+  expect(taskboardMovesPath(noFeatureScope)).toBe(
+    `/api/projects/${projectId}/no-feature-board/moves`,
+  );
+});
+
+test('taskboardKey_WhenNoFeature_ShouldBeItsOwnBoard', () => {
+  expect(taskboardKey(projectId, noFeatureScope)).toEqual([
+    'projects',
+    projectId,
+    'no-feature-board',
+    projectId,
+  ]);
+  expect(taskboardMoveKey(projectId, noFeatureScope)).toEqual([
+    'projects',
+    projectId,
+    'no-feature-board-move',
+    projectId,
+  ]);
 });
 
 test('taskboardKey_ShouldFollowTheScope', () => {
@@ -140,19 +163,13 @@ test('taskboardKey_ShouldFollowTheScope', () => {
 });
 
 type Create = ReturnType<typeof useCreateOnTaskboard>['mutate'];
-function Creator({
-  scope,
-  onReady,
-}: {
-  scope: typeof sprintScope | typeof featureScope;
-  onReady: (mutate: Create) => void;
-}) {
+function Creator({ scope, onReady }: { scope: Scope; onReady: (mutate: Create) => void }) {
   const { mutate } = useCreateOnTaskboard(projectId, scope);
   useEffect(() => onReady(mutate), [mutate, onReady]);
   return null;
 }
 
-async function bodiesFor(scope: typeof sprintScope | typeof featureScope) {
+async function bodiesFor(scope: Scope) {
   const post = vi.mocked(api.post);
   post.mockClear();
   let mutate: Create | null = null;
@@ -184,6 +201,13 @@ test('useCreateOnTaskboard_WhenFeatureScope_ShouldPutAStoryUnderTheFeatureWithNo
   expect(await bodiesFor(featureScope)).toMatchObject([
     { type: 'task', parentId: 'story-1', sprintId: null },
     { type: 'story', parentId: 'f1', sprintId: null },
+  ]);
+});
+
+test('useCreateOnTaskboard_WhenNoFeatureScope_ShouldGiveAStoryNoParentAndNoSprint', async () => {
+  expect(await bodiesFor(noFeatureScope)).toMatchObject([
+    { type: 'task', parentId: 'story-1', sprintId: null },
+    { type: 'story', parentId: null, sprintId: null },
   ]);
 });
 

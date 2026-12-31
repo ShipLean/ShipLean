@@ -10,5 +10,6 @@ public static class ScreenIds
         "sprints", "sprintBacklog", "taskboard", "capacity", "sprintRetro", "sprintDemo", "retros", "retroFeatures", "retroItem", "retroInsights", "jiraImport",
         "projectSettings", "authorize", "mobileSignIn", "taskChanges", "inspectionMetrics",
         "projectSettingsIndex", "waysOfWorking", "meetings", "meeting", "rituals", "ritualNew", "ritual", "ritualEdit", "designOverview", "designTokens", "designMockups", "designMockup",
+        "taskBoards", "noFeatureBoard", "featureDemo",
     };
 }

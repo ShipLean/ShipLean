@@ -1,0 +1,39 @@
+{
+  "features": [
+    {
+      "key": "SHIP-101",
+      "title": "Checkout v2",
+      "state": {
+        "id": "00000003-0000-4000-8001-000000000202",
+        "name": "Active",
+        "category": "inProgress"
+      },
+      "featuresUnder": 1,
+      "storiesClosed": 3,
+      "storiesInProgress": 2,
+      "storiesTotal": 9,
+      "pointsDone": null,
+      "pointsInProgress": null,
+      "pointsTotal": null,
+      "tokens": {
+        "total": 1240000,
+        "left": 610000,
+        "unestimated": 2
+      }
+    }
+  ],
+  "noFeature": {
+    "storiesClosed": 1,
+    "storiesInProgress": 1,
+    "storiesTotal": 3,
+    "pointsDone": null,
+    "pointsInProgress": null,
+    "pointsTotal": null,
+    "looseTasks": 2,
+    "tokens": {
+      "total": 180000,
+      "left": 95000,
+      "unestimated": 1
+    }
+  }
+}

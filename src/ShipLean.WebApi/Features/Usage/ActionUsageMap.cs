@@ -39,6 +39,7 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.WorkItemStatusConfirmed), "WorkItemStatus.Confirm");
         Add(ActionUsage.Track(UsageEventNames.WorkItemMoved, board: "board"), "BoardView.Move");
         Add(ActionUsage.Track(UsageEventNames.WorkItemMoved, board: "feature_board"), "FeatureBoard.Move");
+        Add(ActionUsage.Track(UsageEventNames.WorkItemMoved, board: "no_feature_board"), "NoFeatureBoard.Move");
         Add(ActionUsage.Track(UsageEventNames.WorkItemMoved, board: "taskboard"), "Taskboard.Move");
         Add(ActionUsage.Track(UsageEventNames.WorkItemReordered), "WorkItems.Reorder");
         Add(ActionUsage.Track(UsageEventNames.WorkItemRemoved), "WorkItems.Remove");
@@ -273,6 +274,8 @@ public static class ActionUsageMap
             "ConnectedAgents.List",
             "Consent.Get",
             "FeatureBoardRead.Get",
+            "NoFeatureBoardRead.Get",
+            "TaskBoards.Get",
             "FeatureTimeline.Get",
             "Holidays.Countries",
             "ImportJobs.Errors",

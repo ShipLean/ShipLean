@@ -91,6 +91,18 @@ const samples: {
     path: '/p/SHIP/items/SHIP-101/board?settings=fields',
     crumbs: ['SHIP', 'Backlogs', 'SHIP-101', 'Feature board', 'Settings'],
   },
+  featureDemo: {
+    params: { key: 'SHIP', itemKey: 'SHIP-99' },
+    path: '/p/SHIP/items/SHIP-99/demo',
+    crumbs: ['SHIP', 'Backlogs', 'SHIP-99', 'Demo'],
+  },
+  taskBoards: { params: project, path: '/p/SHIP/task-boards', crumbs: ['SHIP', 'Task boards'] },
+  noFeatureBoard: {
+    params: project,
+    query: { settings: 'fields' },
+    path: '/p/SHIP/task-boards/none?settings=fields',
+    crumbs: ['SHIP', 'Task boards', 'No Feature', 'Settings'],
+  },
   featureTimeline: {
     params: { key: 'SHIP', itemKey: 'SHIP-99' },
     query: {
