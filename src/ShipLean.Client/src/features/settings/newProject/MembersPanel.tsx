@@ -71,7 +71,7 @@ export function MembersPanel({ form, patch, myEmail }: MembersPanelProps) {
           aria-label="Email of the person to add"
           placeholder="Add a member by their full email"
           autoComplete="off"
-          className="h-7 rounded-control border border-edge bg-panel px-2 text-[length:var(--text-sm)] text-ink w-72"
+          className="h-7 rounded-control border border-edge bg-panel px-2 text-[length:var(--text-sm)] text-ink w-72 min-w-0 touch:w-full"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           onKeyDown={(e) => {

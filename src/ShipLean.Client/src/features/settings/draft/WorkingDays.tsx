@@ -52,8 +52,9 @@ export function WorkingDays({ draft, setDraft, readOnly, errors }: TabProps) {
       </div>
       <FieldErrorText errors={errors} field="workingDays" />
       <div className="mt-1 text-[length:var(--text-sm)] text-ink-muted">
-        Used for working days left in a sprint, the days on the burndown, and the start of a new
-        sprint.
+        {draft.sprintsEnabled
+          ? 'Used for working days left in a sprint, the days on the burndown, and the start of a new sprint.'
+          : 'Only sprints use these days. They are kept for when sprints are back on.'}
       </div>
     </div>
   );

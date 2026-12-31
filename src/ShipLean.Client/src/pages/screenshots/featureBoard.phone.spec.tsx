@@ -14,6 +14,7 @@ import {
   featureBoardReady,
 } from './fixtures/featureBoardStubs';
 import type { Page } from './shoot';
+import { stubSprintsOff } from './shellStub';
 import { phonePageShots } from './shootPhone';
 
 const chip = (page: Page, name: string) =>
@@ -172,6 +173,20 @@ phonePageShots([
       );
       await expect(band).toBeInViewport({ ratio: 0.9 });
     },
+  },
+]);
+
+// Sprints off (SHIP-810, mock-up sprintless-mode, 5).
+phonePageShots([
+  {
+    name: 'feature-board-sprintless',
+    route: FEATURE_BOARD_ROUTE,
+    shell: true,
+    arrange: async (p) => {
+      await arrangeFeatureBoard(p, FEATURE_BOARD_VIEW);
+      await stubSprintsOff(p);
+    },
+    ready: featureBoardReady,
   },
 ]);
 

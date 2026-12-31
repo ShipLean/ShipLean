@@ -74,6 +74,21 @@ test('Estimates_WhenSavingToTokens_ShouldAskWithTheCounts', async ({ mount, page
   expect(puts).toHaveLength(0);
 });
 
+test('Estimates_WhenSavingToTokensWithSprintsOff_ShouldNotMentionWhatIsAlreadyHidden', async ({
+  mount,
+  page,
+}) => {
+  await stubEstimates(page, { sprintsEnabled: false });
+  const view = await mount(<EstimateUnitHarness />, general);
+  await view.getByTestId(ids.estimateTokens).check();
+  await view.getByTestId(ids.save).click();
+
+  const dialog = page.getByTestId(componentTestIds.dialog);
+  await expect(page.getByTestId(ids.unitDialogPointed)).toBeVisible();
+  await expect(dialog).toContainText('You can switch back to points.');
+  await expect(dialog).not.toContainText(/capacity|velocity|burndown|forecast/i);
+});
+
 test('Estimates_WhenOneItemHasATag_ShouldSayItInTheSingularAndLeaveOutTheZero', async ({
   mount,
   page,
