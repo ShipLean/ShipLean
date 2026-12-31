@@ -1,8 +1,6 @@
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Demos.Reads;
-using ShipLean.Application.Features.Timeline.Build;
-using ShipLean.Application.Features.Timeline.Facts;
 using ShipLean.Application.Markdown;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
@@ -12,6 +10,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Sprints;
+using ShipLean.Contracts.Views.Timeline;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Demos.Feature.Reads;
@@ -28,7 +27,7 @@ public sealed class FeatureDemoReader(
     IAgentSessionStarter sessions,
     IProjectAgentSettings agentSettings,
     IAgentConnectionWarnings warnings,
-    ITimelineFactsReader timeline,
+    IFeatureTimelineReads timelines,
     TimeProvider time,
     IViewerZone viewerZone) : IFeatureDemoReader
 {
@@ -93,7 +92,7 @@ public sealed class FeatureDemoReader(
             // Not while a remake is working or has failed over an old video: the warning is about the demo the page calls ready.
             status == FeatureDemoStatus.Ready && chaptersFile?.Analytics == DemoAnalytics.Unreachable ? SprintDemoLabels.AnalyticsUnreadable : null,
             row.Completed ? DisplayDate.ShortDay(row.StateChangedAt, now, zone) : null,
-            await BuiltInAsync(row, now, cancellationToken),
+            await BuiltInAsync(row, cancellationToken),
             stories.Count(s => s.State.Category == StateCategory.Completed),
             stories.Count,
             row.FromBeforeReopen,
@@ -147,14 +146,14 @@ public sealed class FeatureDemoReader(
     }
 
     // The timeline's gap from work started to finished; null while unfinished, or when no task was ever started.
-    private async Task<string?> BuiltInAsync(FeatureDemoRow row, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<string?> BuiltInAsync(FeatureDemoRow row, CancellationToken cancellationToken)
     {
         if (!row.Completed)
         {
             return null;
         }
 
-        var facts = await timeline.ReadAsync(row.ProjectId, row.Id, now, cancellationToken);
-        return TimelineBars.StartedAt(facts) is { } started ? DisplayDate.Gap((row.StateChangedAt - started).TotalDays) : null;
+        var timeline = await timelines.ReadUtcAsync(row.ProjectId, row.Id, cancellationToken);
+        return timeline.Gaps.FirstOrDefault(gap => gap.From == KeyDatePoint.ExecutionStarted && !gap.SoFar)?.Label;
     }
 }

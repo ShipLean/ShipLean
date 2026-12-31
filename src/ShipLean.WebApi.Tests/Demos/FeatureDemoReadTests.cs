@@ -368,14 +368,69 @@ public class FeatureDemoReadTests : ApiFixture
         var story = await new WorkItemBuilder(feature.ProjectId).WithType("story").WithParent(feature.FeatureId).InsertAsync(database);
         var task = await new WorkItemBuilder(feature.ProjectId).WithType("task").WithParent(story).InsertAsync(database);
         var unstarted = await ReadAsync(feature);
-        var active = await database.QuerySingleAsync<Guid>(
-            "SELECT id FROM state WHERE project_id = @ProjectId AND type = 'task' AND category = 'inProgress' ORDER BY sort_order LIMIT 1", new { feature.ProjectId });
-        await new RevisionBuilder(task).WithChangedAt(Finished.AddDays(-16)).WithChanges($$"""[{"field":"state","from":null,"to":"{{active}}"}]""").InsertAsync(database);
+        async Task MoveAsync(Guid item, string type, string category, int revision, DateTimeOffset at)
+        {
+            var state = await database.QuerySingleAsync<Guid>(
+                "SELECT id FROM state WHERE project_id = @ProjectId AND type = @type AND category = @category ORDER BY sort_order LIMIT 1",
+                new { feature.ProjectId, type, category });
+            await new RevisionBuilder(item).WithRev(revision).WithChangedAt(at).WithChanges($$"""[{"field":"state","from":null,"to":"{{state}}"}]""").InsertAsync(database);
+        }
 
+        await MoveAsync(feature.FeatureId, "feature", "completed", 2, Finished);
+        await MoveAsync(task, "task", "inProgress", 2, Finished.AddDays(-16));
         var demo = await ReadAsync(feature);
 
         (unstarted.FinishedLabel, unstarted.BuiltInLabel).ShouldBe(("21 Oct 2020", null));
         demo.BuiltInLabel.ShouldBe("16 days");
+    }
+
+    [Test]
+    public async Task Demo_WhenAskedAndStarted_ShouldSayRequestedAndByWhom()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var feature = await ArrangeAsync(database);
+        await FeatureDemoRows.RequestedAsync(database, feature, requestedAt: TimeProvider.System.GetUtcNow());
+
+        var demo = await ReadAsync(feature);
+
+        demo.Status.ShouldBe(FeatureDemoStatus.Requested);
+        demo.Band.ShouldBe(new FeatureDemoBandDto("The demo is requested.", "Requested just now by Joel Dickson"));
+        demo.Run.ShouldNotBeNull().RequestedLabel.ShouldBe("Requested just now");
+    }
+
+    [Test]
+    public async Task Status_WhenReopenedWhileAnAgentWorks_ShouldSayWorking()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var feature = await ArrangeAsync(database);
+        await FeatureDemoRows.WorkingAsync(database, feature);
+        await ReopenAsync(database, feature.FeatureId);
+
+        var demo = await ReadAsync(feature);
+
+        demo.Status.ShouldBe(FeatureDemoStatus.Working);
+        demo.Actions.CanCreate.ShouldBeFalse();
+    }
+
+    // Past the chapter limit a Feature has no chapter, but its stories are still covered under its own name.
+    [Test]
+    public async Task Demo_WhenMoreFeaturesThanChapters_ShouldStillCoverEveryStory()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var feature = await ArrangeAsync(database);
+        var last = Guid.Empty;
+        for (var i = 0; i < FeatureDemoCoverage.MaxFeatures; i++)
+        {
+            last = await new WorkItemBuilder(feature.ProjectId).WithType("feature").WithParent(feature.FeatureId).WithBacklogOrder($"a{i:00}").InsertAsync(database);
+        }
+
+        await new WorkItemBuilder(feature.ProjectId).WithType("story").WithParent(last).WithTitle("In the last one").InsertAsync(database);
+        var lastKey = await database.QuerySingleAsync<string>("SELECT key FROM work_item WHERE id = @last", new { last });
+
+        var demo = await ReadAsync(feature);
+
+        demo.Covered.Count.ShouldBe(FeatureDemoCoverage.MaxFeatures + 1);
+        (demo.Covered[^1].Title, demo.Covered[^1].FeatureKey).ShouldBe(("In the last one", lastKey));
     }
 
     [Test]
