@@ -531,9 +531,9 @@ public class FeatureDemoRunsTests : McpFixture
         (await database.ExecuteScalarAsync<int>("SELECT count(*) FROM retro_analysis WHERE feature_id = @FeatureId", new { feature.FeatureId })).ShouldBe(1);
     }
 
-    // The claim itself fails: the release logs it and returns, so the save that called it is unharmed.
+    // A failure before the claim: the release logs it and returns, so the save that called it is unharmed.
     [Test]
-    public async Task Release_WhenTheDatabaseRefusesTheClaim_ShouldNotThrow()
+    public async Task Release_WhenItFailsBeforeTheClaim_ShouldNotThrow()
     {
         await using var database = await OpenDatabaseAsync();
         var feature = await ArrangeAsync(database);
