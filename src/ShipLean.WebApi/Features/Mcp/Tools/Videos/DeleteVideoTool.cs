@@ -37,7 +37,7 @@ internal sealed class DeleteVideoTool(
     private const string PlanKind = "delete_video";
 
     [McpServerTool(Name = "delete_video"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
-    [Description("Delete a video from the project's YouTube channel. YouTube can't undo it: the video's views, comments and link are lost. Only when the person you work for asks for this video to be deleted. It reaches only videos ShipLean published from this item: publish_video videos, a sprint demo (name the demo's own item) and the older video of a remade demo. Without `plan` it only previews and deletes nothing. Call again with the same arguments and the `plan` it returned to delete the video. Only a project admin can run it. A file attached to the item is not touched.")]
+    [Description("Delete a video from the project's YouTube channel. YouTube can't undo it: the video's views, comments and link are lost. Only when the person you work for asks for this video to be deleted. It reaches only videos ShipLean published from this item: publish_video videos, a sprint demo or a Feature demo (name the demo's own item) and the older video of a remade demo. Without `plan` it only previews and deletes nothing. Call again with the same arguments and the `plan` it returned to delete the video. Only a project admin can run it. A file attached to the item is not touched.")]
     public async Task<CallToolResult> DeleteVideo(
         [Description("The item's key, such as SHIP-12.")] string key,
         [Description("Which video: its YouTube link or id, or its file name. Leave it out when the item has only one published video.")] string? video = null,
@@ -90,7 +90,7 @@ internal sealed class DeleteVideoTool(
     {
         var properties = new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            [UsageProps.VideoKind] = video.Source == PublishedVideoSource.ItemVideo ? "itemVideo" : "sprintDemo",
+            [UsageProps.VideoKind] = VideoKinds.Of(video.Source),
         };
         const string source = "tool:delete_video";
         bool gone;
@@ -126,7 +126,8 @@ internal sealed class DeleteVideoTool(
         var which = video.Source switch
         {
             PublishedVideoSource.SprintDemo => "This is the sprint's current demo. ",
-            PublishedVideoSource.ReplacedSprintDemo => "This is an older video of the demo, replaced when it was remade. ",
+            PublishedVideoSource.FeatureDemo => "This is the Feature's current demo. ",
+            PublishedVideoSource.ReplacedSprintDemo or PublishedVideoSource.ReplacedFeatureDemo => "This is an older video of the demo, replaced when it was remade. ",
             _ => string.Empty,
         };
         return $"Preview: would delete \"{video.Title}\" ({video.Url}) from YouTube. {which}It is {watchers}. It was published on {DisplayDate.DayYear(video.PublishedAt, zone)}. "

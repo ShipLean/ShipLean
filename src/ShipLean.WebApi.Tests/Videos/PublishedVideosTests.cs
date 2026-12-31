@@ -9,6 +9,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Videos;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Demos;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.WebApi.Tests.Demos;
 using ShipLean.WebApi.Tests.ProjectSettings.Api;
@@ -122,6 +123,47 @@ public class PublishedVideosTests : ApiFixture
             new PublishedVideo(replacedRow, PublishedVideoSource.ReplacedSprintDemo, arranged.ProjectId, arranged.ItemId, sprintId, title, "sprint-demo.mp4",
                 old, YouTubeVisibility.Private, Earlier, false, "First channel", true),
         ]);
+    }
+
+    [Test]
+    public async Task PublishedVideos_WhenFeatureDemoWasReplaced_ShouldListBoth()
+    {
+        var arranged = await ArrangeAsync();
+        var (current, old) = (NewId(), NewId());
+        await using var database = await OpenDatabaseAsync();
+        var feature = await FeatureDemoRows.ReadyAsync(database, await FeatureDemoRows.FinishedFeatureAsync(database, arranged.ProjectId));
+        await database.ExecuteAsync(
+            "UPDATE feature_demo SET youtube_state = 'published', youtube_video_id = @current, youtube_privacy = 'public', youtube_attempted_at = @Later WHERE feature_id = @FeatureId",
+            new { current, Later, feature.FeatureId });
+        await FeatureDemoRows.ReplacedVideoAsync(database, feature, old);
+        await database.ExecuteAsync("UPDATE feature_demo_replaced_video SET published_at = @Earlier WHERE youtube_video_id = @old", new { Earlier, old });
+        var replacedRow = await database.ExecuteScalarAsync<Guid>("SELECT id FROM feature_demo_replaced_video WHERE youtube_video_id = @old", new { old });
+        var projectName = await database.ExecuteScalarAsync<string>("SELECT name FROM project WHERE id = @ProjectId", new { arranged.ProjectId });
+        var title = $"{projectName}: Guest checkout demo";
+
+        var videos = await ListAsync(feature.ItemId!.Value);
+
+        videos.ShouldBe(
+        [
+            new PublishedVideo(feature.FeatureId, PublishedVideoSource.FeatureDemo, arranged.ProjectId, feature.ItemId.Value, null, title, "feature-demo.mp4",
+                current, YouTubeVisibility.Public, Later, true, "First channel", true, feature.FeatureId),
+            new PublishedVideo(replacedRow, PublishedVideoSource.ReplacedFeatureDemo, arranged.ProjectId, feature.ItemId.Value, null, title, "feature-demo.mp4",
+                old, YouTubeVisibility.Unlisted, Earlier, false, "First channel", true, feature.FeatureId),
+        ]);
+    }
+
+    [Test]
+    public async Task Pick_WhenTheFeatureDemoIsStillBeingSent_ShouldSaySo()
+    {
+        var arranged = await ArrangeAsync();
+        await using var database = await OpenDatabaseAsync();
+        var feature = await FeatureDemoRows.ReadyAsync(database, await FeatureDemoRows.FinishedFeatureAsync(database, arranged.ProjectId));
+        await database.ExecuteAsync(
+            "UPDATE feature_demo SET youtube_state = 'pending', youtube_attempted_at = now() WHERE feature_id = @FeatureId", new { feature.FeatureId });
+
+        var refused = await Should.ThrowAsync<ApiException>(() => PickAsync(feature.ItemId!.Value, null));
+
+        refused.Code.ShouldBe("conflict");
     }
 
     [Test]

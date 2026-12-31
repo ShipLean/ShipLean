@@ -94,7 +94,7 @@ public class DemoDeliveryTests : ApiFixture
             TimeProvider.System, services.GetRequiredService<IProjectEvents>(), effective, new FixedViewerZone());
         var delivery = new DemoDelivery(
             store, services.GetRequiredService<ITransferTokens>(), services.GetRequiredService<IProjectEvents>(), effective,
-            services.GetRequiredService<IUsageEvents>(), TimeProvider.System);
+            services.GetRequiredService<IUsageEvents>(), TimeProvider.System, services.GetRequiredService<NpgsqlDataSource>());
         return await delivery.DeliverAsync(
             new DemoDeliveryParts(grant, token, chapters ?? Chapters(), script, new MemoryStream(Enumerable.Repeat(fill, videoBytes).ToArray())), CancellationToken.None);
     }
@@ -456,7 +456,7 @@ public class DemoDeliveryTests : ApiFixture
 
         var uploaded = await new DemoDelivery(
                 store, services.GetRequiredService<ITransferTokens>(), events, services.GetRequiredService<AttachmentLimits>(),
-                services.GetRequiredService<IUsageEvents>(), TimeProvider.System)
+                services.GetRequiredService<IUsageEvents>(), TimeProvider.System, services.GetRequiredService<NpgsqlDataSource>())
             .DeliverAsync(new DemoDeliveryParts(grant, token, Chapters(), "# Demo", new MemoryStream(new byte[100])), CancellationToken.None);
 
         events.Published.ShouldBe([new SprintDemoChanged(demo.ProjectId, demo.SprintId)]);

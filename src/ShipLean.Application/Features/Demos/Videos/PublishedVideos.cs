@@ -9,7 +9,7 @@ using ShipLean.Contracts.Videos;
 
 namespace ShipLean.Application.Features.Demos.Videos;
 
-// A work item's published videos, from the three places one is recorded. The channel a video went to is not stored on it: it is the project's channel row
+// A work item's published videos, from the five places one is recorded. The channel a video went to is not stored on it: it is the project's channel row
 // that was live when the video was published (rows are archived, never removed).
 public sealed class PublishedVideos(NpgsqlDataSource dataSource) : IPublishedVideos
 {
@@ -21,28 +21,39 @@ public sealed class PublishedVideos(NpgsqlDataSource dataSource) : IPublishedVid
         WITH video AS (
             SELECT v.id AS row_id, 'ItemVideo' AS source, w.project_id, v.work_item_id AS item_id, NULL::uuid AS sprint_id, v.title AS video_title,
                    NULL::text AS project_name, NULL::text AS sprint_name, v.youtube_video_id, v.youtube_privacy, v.youtube_attempted_at AS published_at,
-                   v.attachment_id
+                   v.attachment_id, NULL::uuid AS feature_id
             FROM item_video v JOIN work_item w ON w.id = v.work_item_id
             WHERE v.work_item_id = @itemId AND v.youtube_state = 'published'
             UNION ALL
             SELECT s.id, 'SprintDemo', s.project_id, s.demo_work_item_id, s.id, NULL, p.name, s.name, s.demo_youtube_video_id, s.demo_youtube_privacy,
-                   s.demo_youtube_attempted_at, s.demo_video_attachment_id
+                   s.demo_youtube_attempted_at, s.demo_video_attachment_id, NULL
             FROM sprint s JOIN project p ON p.id = s.project_id
             WHERE s.demo_work_item_id = @itemId AND s.demo_youtube_state = 'published'
             UNION ALL
             SELECT r.id, 'ReplacedSprintDemo', s.project_id, r.work_item_id, s.id, NULL, p.name, s.name, r.youtube_video_id, r.youtube_privacy,
-                   r.published_at, NULL
+                   r.published_at, NULL, NULL
             FROM sprint_demo_replaced_video r JOIN sprint s ON s.id = r.sprint_id JOIN project p ON p.id = s.project_id
+            WHERE r.work_item_id = @itemId AND r.youtube_state = 'published'
+            UNION ALL
+            SELECT d.feature_id, 'FeatureDemo', d.project_id, d.work_item_id, NULL, NULL, p.name, f.title, d.youtube_video_id, d.youtube_privacy,
+                   d.youtube_attempted_at, d.video_attachment_id, d.feature_id
+            FROM feature_demo d JOIN work_item f ON f.id = d.feature_id JOIN project p ON p.id = d.project_id
+            WHERE d.work_item_id = @itemId AND d.youtube_state = 'published'
+            UNION ALL
+            SELECT r.id, 'ReplacedFeatureDemo', f.project_id, r.work_item_id, NULL, NULL, p.name, f.title, r.youtube_video_id, r.youtube_privacy,
+                   r.published_at, NULL, r.feature_id
+            FROM feature_demo_replaced_video r JOIN work_item f ON f.id = r.feature_id JOIN project p ON p.id = f.project_id
             WHERE r.work_item_id = @itemId AND r.youtube_state = 'published'
         )
         SELECT video.row_id AS RowId, video.source AS Source, video.project_id AS ProjectId, video.item_id AS ItemId, video.sprint_id AS SprintId,
-               video.video_title AS Title, video.project_name AS ProjectName, video.sprint_name AS SprintName, video.youtube_video_id AS YouTubeVideoId,
+               video.video_title AS Title, video.project_name AS ProjectName, video.sprint_name AS DemoOf, video.youtube_video_id AS YouTubeVideoId,
                video.youtube_privacy AS Privacy, video.published_at AS PublishedAt,
                EXISTS (SELECT 1 FROM attachment a WHERE a.id = video.attachment_id AND a.archived_at IS NULL) AS FileKept,
                sent.channel_title AS ChannelTitle,
                EXISTS (SELECT 1 FROM project_youtube_channel live
                        WHERE live.project_id = video.project_id AND live.archived_at IS NULL AND live.status = 'connected'
-                         AND live.channel_id = sent.channel_id) AS OnConnectedChannel
+                         AND live.channel_id = sent.channel_id) AS OnConnectedChannel,
+               video.feature_id AS FeatureId
         FROM video
         LEFT JOIN LATERAL (
             SELECT c.channel_id, c.channel_title FROM project_youtube_channel c
@@ -56,11 +67,12 @@ public sealed class PublishedVideos(NpgsqlDataSource dataSource) : IPublishedVid
         """
         SELECT EXISTS (SELECT 1 FROM item_video WHERE work_item_id = @itemId AND youtube_state = 'pending')
             OR EXISTS (SELECT 1 FROM sprint WHERE demo_work_item_id = @itemId AND demo_youtube_state = 'pending')
+            OR EXISTS (SELECT 1 FROM feature_demo WHERE work_item_id = @itemId AND youtube_state = 'pending')
         """;
 
     private sealed record Row(
-        Guid RowId, string Source, Guid ProjectId, Guid ItemId, Guid? SprintId, string? Title, string? ProjectName, string? SprintName,
-        string YouTubeVideoId, string Privacy, DateTime PublishedAt, bool FileKept, string? ChannelTitle, bool OnConnectedChannel);
+        Guid RowId, string Source, Guid ProjectId, Guid ItemId, Guid? SprintId, string? Title, string? ProjectName, string? DemoOf,
+        string YouTubeVideoId, string Privacy, DateTime PublishedAt, bool FileKept, string? ChannelTitle, bool OnConnectedChannel, Guid? FeatureId);
 
     public async Task<IReadOnlyList<PublishedVideo>> ListAsync(Guid itemId, CancellationToken cancellationToken = default)
     {
@@ -142,11 +154,16 @@ public sealed class PublishedVideos(NpgsqlDataSource dataSource) : IPublishedVid
     {
         var source = Enum.Parse<PublishedVideoSource>(row.Source);
         var demo = source != PublishedVideoSource.ItemVideo;
-        var title = demo ? DemoYouTubeDescription.Title(row.ProjectName!, row.SprintName!) : row.Title!;
-        var fileName = demo ? DemoDelivery.VideoName : ItemVideoText.FileName(title);
+        var title = demo ? DemoYouTubeDescription.Title(row.ProjectName!, row.DemoOf!) : row.Title!;
+        var fileName = source switch
+        {
+            PublishedVideoSource.ItemVideo => ItemVideoText.FileName(title),
+            PublishedVideoSource.FeatureDemo or PublishedVideoSource.ReplacedFeatureDemo => DemoDelivery.FeatureVideoName,
+            _ => DemoDelivery.VideoName,
+        };
         return new PublishedVideo(
             row.RowId, source, row.ProjectId, row.ItemId, row.SprintId, title, fileName, row.YouTubeVideoId,
             Enum.Parse<YouTubeVisibility>(row.Privacy, ignoreCase: true), new DateTimeOffset(row.PublishedAt, TimeSpan.Zero), row.FileKept, row.ChannelTitle,
-            row.OnConnectedChannel);
+            row.OnConnectedChannel, row.FeatureId);
     }
 }
