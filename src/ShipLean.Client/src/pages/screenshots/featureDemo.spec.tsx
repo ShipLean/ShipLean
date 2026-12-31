@@ -22,8 +22,13 @@ const finished: WorkItemDto = {
   key: 'SHIP-99',
   title: 'Guest checkout',
   state: { id: 's-done', name: 'Done', category: 'completed' },
-  children: checkoutV2.children.map((child) => ({
-    ...child,
+  // The stories and bugs the Demo page covers, so both pages count the same.
+  children: featureDemos.ready.covered.map((covered) => ({
+    ...checkoutV2.children[0]!,
+    id: `c-${covered.key}`,
+    key: covered.key,
+    type: { id: covered.type, name: covered.type === 'bug' ? 'Bug' : 'User Story' },
+    title: covered.title,
     state: { id: 's-story-done', name: 'Done', category: 'completed' as const },
   })),
 };

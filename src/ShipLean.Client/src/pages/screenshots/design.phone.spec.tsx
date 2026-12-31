@@ -8,9 +8,9 @@ import {
   mockupFrameBase,
   mockupPageHtml,
   mockupsList,
-  mockupViewerFeature,
+  shippedViewerFeature,
 } from './fixtures/design';
-import { stubShell } from './shellStub';
+import { stubShell, stubSprintsOff } from './shellStub';
 import { phonePageShots } from './shootPhone';
 import type { Page } from './shoot';
 
@@ -39,7 +39,8 @@ const arrangeSystem = (system: unknown) => async (page: Page) => {
   );
 };
 
-// The same list and an open mock-up once the first Feature's demo is delivered (mock-up feature-demo.html, sections 5, 7).
+// The same list and an open mock-up once a shipped Feature's demo is delivered, with sprints off (mock-up
+// feature-demo.html, sections 5, 7).
 const demoLink = { durationLabel: '4:12' };
 
 const json = (body: unknown) => ({
@@ -50,12 +51,13 @@ const json = (body: unknown) => ({
 
 const arrangeListWithDemo = async (page: Page) => {
   await arrange(page);
+  await stubSprintsOff(page, { designEnabled: true });
   await page.route('**/api/projects/p1/design/mockups', (route) =>
     route.fulfill(
       json({
         ...mockupsList,
-        features: mockupsList.features.map((feature, index) =>
-          index === 0 ? { ...feature, demo: demoLink } : feature,
+        features: mockupsList.features.map((feature) =>
+          feature.key === 'SHIP-562' ? { ...feature, demo: demoLink } : feature,
         ),
       }),
     ),
@@ -64,8 +66,9 @@ const arrangeListWithDemo = async (page: Page) => {
 
 const arrangeViewerWithDemo = async (page: Page) => {
   await stubShell(page, designShell);
+  await stubSprintsOff(page, { designEnabled: true });
   await page.route('**/api/projects/p1/design/mockups/SHIP-1132', (route) =>
-    route.fulfill(json({ ...mockupViewerFeature, demo: demoLink })),
+    route.fulfill(json({ ...shippedViewerFeature, demo: demoLink })),
   );
   await page.route('**/api/projects/p1/design/mockups/SHIP-1132/frame', (route) =>
     route.fulfill(json({ baseUrl: mockupFrameBase })),
@@ -78,11 +81,13 @@ const arrangeViewerWithDemo = async (page: Page) => {
 phonePageShots([
   {
     name: 'design-mockups-demo',
-    route: '/p/SHIP/design/mockups',
+    route: '/p/SHIP/design/mockups?label=shipped',
     shell: true,
     arrange: arrangeListWithDemo,
     ready: async (page) => {
-      await expect(page.getByTestId(ids.listRow)).toHaveCount(mockupFeatures.length);
+      await expect(page.getByTestId(ids.listRow)).toHaveCount(
+        mockupFeatures.filter((feature) => feature.label === 'shipped').length,
+      );
       await expect(page.getByTestId(ids.listRowDemo)).toBeVisible();
     },
   },
