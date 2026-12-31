@@ -124,6 +124,18 @@
       "featureKey": "SHIP-60"
     },
     {
+      "key": "SHIP-61",
+      "title": "CSV export",
+      "type": "feature",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-61",
+      "featureKey": "SHIP-61"
+    },
+    {
       "key": "SHIP-66",
       "title": "Export a report as CSV",
       "type": "story",
@@ -146,6 +158,18 @@
       },
       "url": "/p/SHIP/items/SHIP-67",
       "featureKey": "SHIP-61"
+    },
+    {
+      "key": "SHIP-62",
+      "title": "Scheduled reports",
+      "type": "feature",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000001",
+        "name": "Active",
+        "category": "inProgress"
+      },
+      "url": "/p/SHIP/items/SHIP-62",
+      "featureKey": "SHIP-62"
     },
     {
       "key": "SHIP-68",

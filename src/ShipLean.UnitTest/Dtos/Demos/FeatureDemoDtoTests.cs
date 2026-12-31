@@ -46,7 +46,8 @@ public class FeatureDemoDtoTests
     {
         var demo = Read(state).Deserialize<FeatureDemoDto>(Options)!;
 
-        (demo.Total, demo.Closed).ShouldBe((demo.Covered.Count, demo.Covered.Count(item => item.State.Category == ShipLean.Contracts.Refs.StateCategory.Completed)));
+        var items = demo.Covered.Where(item => item.Type != ShipLean.Contracts.Refs.WorkItemTypeId.Feature).ToList();
+        (demo.Total, demo.Closed).ShouldBe((items.Count, items.Count(item => item.State.Category == ShipLean.Contracts.Refs.StateCategory.Completed)));
         demo.Total.ShouldBe(6);
     }
 

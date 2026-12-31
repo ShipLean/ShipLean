@@ -68,10 +68,9 @@ test('FeatureDemoDto_WhenSerialised_ShouldMatchEachFixture', () => {
   expect(demos).toHaveLength(13);
   for (const demo of demos) {
     expect(FEATURE_DEMO_STATUSES).toContain(demo.status);
-    expect(demo.covered).toHaveLength(demo.total);
-    expect(demo.covered.filter((item) => item.state.category === 'completed')).toHaveLength(
-      demo.closed,
-    );
+    const items = demo.covered.filter((item) => item.type !== 'feature');
+    expect(items).toHaveLength(demo.total);
+    expect(items.filter((item) => item.state.category === 'completed')).toHaveLength(demo.closed);
   }
 });
 

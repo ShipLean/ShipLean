@@ -42,7 +42,10 @@ export interface FeatureDemoActionsDto {
   canRetryYouTube: boolean;
 }
 
-/** One story or bug the demo covers; `featureKey` is the demo's Feature or one under it. */
+/**
+ * One story or bug the demo covers; `featureKey` is the demo's Feature or one under it. Each Feature under the demo's own is
+ * listed too, before its items, with its own key as `featureKey`. `closed` and `total` count only stories and bugs.
+ */
 export interface FeatureDemoCoveredDto {
   key: string;
   title: string;
