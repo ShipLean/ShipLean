@@ -4,7 +4,7 @@ ShipLean tells agents how to plan, brief, review and report through built-in Mar
 
 ## Where it is
 
-**Ways of working** is a side-menu item under Inspection, at `/p/:key/ways-of-working?prompt=<key>`; the old `/p/:key/settings/prompts` address redirects there. The prompts follow the workflow's stages (Intake, Shape, Plan, Build, Review, Retro, Sprint demo). One prompt is open at a time, full width. Each one shows when it runs, which tool serves it, who reads it, the placeholders ShipLean fills in, the Markdown source and a rendered view.
+**Ways of working** is a side-menu item under Inspection, at `/p/:key/ways-of-working?prompt=<key>`; the old `/p/:key/settings/prompts` address redirects there. The prompts follow the workflow's stages (Intake, Shape, Plan, Build, Review, Retro, Sprint demo, Feature demo). One prompt is open at a time, full width. Each one shows when it runs, which tool serves it, who reads it, the placeholders ShipLean fills in, the Markdown source and a rendered view.
 
 To find a prompt:
 
@@ -19,7 +19,7 @@ Moving to another prompt with unsaved edits in the editor asks first.
 - On a phone the page is readable. Editing is meant for a desktop.
 - The purple "N custom" pill in the page header is hidden at 0. It counts prompts that are Custom or Built-in updated, not ones that are Using built-in.
 
-## The 13 prompts
+## The 14 prompts
 
 | Stage | Prompt (key) | Served by | Read by |
 |---|---|---|---|
@@ -36,6 +36,7 @@ Moving to another prompt with unsaved edits in the editor asks first.
 | Retro | Run retro (`retro`) | `planning_guide` part `retro` | the conductor |
 | Retro | Analyse retros (`retroAnalysis`) | `planning_guide` part `retro_analysis` | the agent running an aggregate retro analysis |
 | Sprint demo | Sprint demo video (`sprintDemo`) | `create_sprint_demo` (the caller gets its own sections) and the demo session ShipLean starts (untagged text only) | the demo agent |
+| Feature demo | Feature demo video (`featureDemo`) | `create_feature_demo` and the demo session ShipLean starts | the demo agent |
 
 Two things stay built-in, and the page lists them as such: the 14 inserted parts of the sprint demo (they depend on where the agent runs), and the server instructions (sent when the agent connects, before it picks a project).
 

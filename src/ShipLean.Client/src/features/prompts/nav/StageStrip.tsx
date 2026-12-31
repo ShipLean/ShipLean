@@ -4,7 +4,7 @@ import { isCustomised } from '../header/filterPrompts';
 
 const customCount = (stage: PromptStageDto) => stage.prompts.filter(isCustomised);
 
-// The seven stages across the top, each with its prompt and custom counts, joined by chevrons; the stage of the open
+// The eight stages across the top, each with its prompt and custom counts, joined by chevrons; the stage of the open
 // prompt is shaded, and a click picks the stage. Under 900px StageSelect replaces it (D7), so nothing scrolls sideways.
 export function StageStrip({
   stages,

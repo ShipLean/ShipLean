@@ -396,6 +396,35 @@
           "builtInRef": ""
         }
       ]
+    },
+    {
+      "id": "featureDemo",
+      "name": "Feature demo",
+      "when": "A Feature is finished and someone asks for its demo video.",
+      "prompts": [
+        {
+          "key": "featureDemo",
+          "file": "feature-demo-prompt.md",
+          "name": "Feature demo video",
+          "whenRuns": "When a Feature is finished and someone asks for its demo, this is the recipe for the narrated video of what that Feature changed.",
+          "servedBy": "`create_feature_demo`",
+          "readBy": "The demo agent (handover or agent-relay session)",
+          "note": null,
+          "placeholders": [],
+          "insertedParts": [],
+          "status": "builtIn",
+          "builtInText": "# featureDemo\n\nShort built-in text for featureDemo.\nSecond line.\n",
+          "builtInHash": "cf92ce445d0c1a28dfcc419e169dce900e612873c3d100db6984ce30100e910a",
+          "custom": null,
+          "yourChangesPatch": null,
+          "update": null,
+          "sectionErrors": 0,
+          "builtInFiles": [],
+          "yourFileChanges": [],
+          "inUseRef": "",
+          "builtInRef": ""
+        }
+      ]
     }
   ],
   "customCount": 2,
