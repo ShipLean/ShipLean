@@ -44,15 +44,24 @@ public class UsageSprintsPropertyTests : ApiFixture
         return Host.Services.GetRequiredService<UsageEventMapper>().MapAsync(usageEvent, target, CancellationToken.None);
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Map_WhenProjectHasSprintsOff_ShouldSendTheProperty(bool sprintsEnabled)
+    [Test]
+    public async Task Map_WhenProjectHasSprintsOff_ShouldSendTheProperty()
     {
-        var projectId = await ArrangeAsync(sprintsEnabled);
+        var projectId = await ArrangeAsync(sprintsEnabled: false);
 
         var mapped = await MapAsync(projectId);
 
-        mapped.Properties[AnalyticsProps.SprintsEnabled].ShouldBe(sprintsEnabled);
+        mapped.Properties[AnalyticsProps.SprintsEnabled].ShouldBe(false);
+    }
+
+    [Test]
+    public async Task Map_WhenProjectHasSprintsOn_ShouldSendTheProperty()
+    {
+        var projectId = await ArrangeAsync(sprintsEnabled: true);
+
+        var mapped = await MapAsync(projectId);
+
+        mapped.Properties[AnalyticsProps.SprintsEnabled].ShouldBe(true);
     }
 
     [Test]
