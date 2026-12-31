@@ -15,9 +15,12 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
 
     private static readonly IReadOnlyList<string> None = [];
 
-    // The demo prompt's files, in the order an agent gets to them.
-    private static readonly IReadOnlyList<string> SprintDemoFileNames =
+    // The demo prompts' files, which the sprint and Feature demo share, in the order an agent gets to them.
+    private static readonly IReadOnlyList<string> DemoFileNames =
         ["recording-clips.md", "phone-frames.md", "slides-and-branding.md", "code-and-diagrams.md", "audio-and-assembly.md"];
+
+    // The parts both demo prompts insert for the channel they are served to.
+    private static readonly IReadOnlyList<string> DemoInsertedParts = ["intro", "tools", "models", "level", "ffmpeg", "return", "start"];
 
     private static readonly IReadOnlyList<PromptStageFacts> StageList =
     [
@@ -33,7 +36,7 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
 
     private static readonly IReadOnlyList<PromptBuiltInOnlyDto> BuiltInOnlyRows =
     [
-        new("Sprint demo inserted parts (14 files: tools, models, ffmpeg, level, start, intro and return, each for handover and session)",
+        new("Demo inserted parts (15 files: tools, models, ffmpeg, level, start, intro and return, each for handover and session, and the Feature demo’s own tools)",
             "They depend on where the agent runs, so they stay built-in."),
         new("Server instructions", "Sent when the agent connects, before it picks a project. Same for every project, so not editable here."),
     ];
@@ -80,15 +83,16 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
         new(PromptKey.SprintDemo, PromptStage.SprintDemo, "sprint-demo-prompt.md", "Sprint demo video",
             "When a sprint closes and a demo is requested, this is the whole recipe for the narrated video: chapters, narration, recording, upload.",
             "`create_sprint_demo`", "The demo agent (handover or agent-relay session)", null, PlaceholdersOf(SprintDemoResource),
-            ["intro", "tools", "models", "level", "ffmpeg", "return", "start"]),
+            DemoInsertedParts),
         new(PromptKey.FeatureDemo, PromptStage.FeatureDemo, "feature-demo-prompt.md", "Feature demo video",
             "When a Feature is finished and someone asks for its demo, this is the recipe for the narrated video of what that Feature changed.",
-            "`create_feature_demo`", "The demo agent (handover or agent-relay session)", null, PlaceholdersOf(FeatureDemoResource), None),
+            "`create_feature_demo`", "The demo agent (handover or agent-relay session)", null, PlaceholdersOf(FeatureDemoResource),
+            DemoInsertedParts),
     ];
 
     private static readonly ConcurrentDictionary<PromptKey, string> Texts = new();
     private static readonly ConcurrentDictionary<PromptKey, string> Hashes = new();
-    private static readonly Lazy<IReadOnlyList<PromptFile>> SprintDemoFiles = new(ReadSprintDemoFiles);
+    private static readonly Lazy<IReadOnlyList<PromptFile>> DemoFiles = new(ReadDemoFiles);
 
     public IReadOnlyList<PromptStageFacts> Stages => StageList;
 
@@ -102,7 +106,7 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
 
     public string Text(PromptKey key) => Texts.GetOrAdd(key, Load);
 
-    public IReadOnlyList<PromptFile> Files(PromptKey key) => key == PromptKey.SprintDemo ? SprintDemoFiles.Value : [];
+    public IReadOnlyList<PromptFile> Files(PromptKey key) => key is PromptKey.SprintDemo or PromptKey.FeatureDemo ? DemoFiles.Value : [];
 
     public string Hash(PromptKey key) => Hashes.GetOrAdd(key, k => PromptHash.Of(Text(k), Files(k)));
 
@@ -130,8 +134,8 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Unknown prompt."),
     };
 
-    private static IReadOnlyList<PromptFile> ReadSprintDemoFiles()
-        => [.. SprintDemoFileNames.Select(name => new PromptFile(name, ReadEmbedded("sprint-demo/" + name).ReplaceLineEndings("\n")))];
+    private static IReadOnlyList<PromptFile> ReadDemoFiles()
+        => [.. DemoFileNames.Select(name => new PromptFile(name, ReadEmbedded("sprint-demo/" + name).ReplaceLineEndings("\n")))];
 
     private static string ReadEmbedded(string resource)
     {
