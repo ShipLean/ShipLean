@@ -105,7 +105,7 @@ public class GuideRulesTests
 
         step9.ShouldContain("Fill in its Token estimates section.");
         // Before the step that decides what to do with the points, or the point is never decided.
-        Between(step9, "\n4. ", "\n5. ").ShouldContain("Log an `improve` point when `plan_status` shows `median_actual_over_estimate` over 1.5 or `tasks_compacted` over 0.");
+        Between(step9, "\n5. ", "\n6. ").ShouldContain("Log an `improve` point when `plan_status` shows `median_actual_over_estimate` over 1.5 or `tasks_compacted` over 0.");
     }
 
     [Test]

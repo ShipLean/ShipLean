@@ -32,6 +32,8 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
             DesignEnabled = input.DesignEnabled ?? before.DesignEnabled,
             DesignReviewEnabled = input.DesignReviewEnabled ?? before.DesignReviewEnabled,
             RitualsEnabled = input.RitualsEnabled ?? before.RitualsEnabled,
+            // As the save writes them, so the preview shows the folders that will be saved and a restated list is no change.
+            UiSourceFolders = input.UiSourceFolders is { } folders ? settings.AsSavedFolders(folders) : before.UiSourceFolders,
         };
         var changes = new SettingChanges();
         changes.Add("name", before.Name, after.Name);
@@ -44,6 +46,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
         changes.Add("rituals_enabled", before.RitualsEnabled, after.RitualsEnabled == true);
         changes.Add("bug_severity_weights", Weights(before.BugSeverityWeights), Weights(after.BugSeverityWeights));
         changes.Add("repo_url", before.RepoUrl, after.RepoUrl);
+        changes.Add("ui_source_folders", Folders(before.UiSourceFolders), Folders(after.UiSourceFolders));
         changes.Add("repo_base_branch", before.RepoBaseBranch ?? "main", after.RepoBaseBranch ?? "main");
         changes.Add("agent_connection", ConnectionName(before, before.AgentConnectionId), ConnectionName(before, after.AgentConnectionId));
         var capacity = changes.Lines.Any(line => line.Field is "working_days" or "holiday_country");
@@ -83,7 +86,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
 
     public static ProjectGeneralPut Kept(ProjectGeneralSettings general) => new(
         general.Name, general.Description, general.WorkingDays, general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry,
-        ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled);
+        ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.UiSourceFolders);
 
     // An item that already has an estimate keeps it and only loses the tag.
     private static string[] TagsNotes(int tagged) => tagged switch
@@ -92,6 +95,8 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
         1 => ["1 item has a ctx: tag. The tag is removed, and becomes the estimate if the item has none."],
         _ => [$"{tagged} items have a ctx: tag. The tags are removed, and become the estimate of each item that has none."],
     };
+
+    private static string? Folders(IReadOnlyList<string> folders) => folders.Count == 0 ? null : string.Join(", ", folders);
 
     // Left out keeps the value; empty clears it.
     private static string? Text(string? wanted, string? current)

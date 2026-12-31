@@ -54,6 +54,7 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
 
     // Mutation: ask for Member in place of Admin.
     [TestCase("""{"general":{"name":"Taken over"}}""")]
+    [TestCase("""{"general":{"ui_source_folders":["web/src"]}}""")]
     [TestCase("""{"sprints":{"velocity_window":5}}""")]
     [TestCase("""{"states":{"add":[{"type":"story","name":"Review","category":"in_progress"}]}}""")]
     [TestCase("""{"issue_intake":{"max_rounds":2}}""")]
@@ -102,6 +103,22 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
         general.GetProperty("bug_severity_weights").GetProperty("1").GetInt32().ShouldBe(9);
         general.GetProperty("bug_severity_weights").EnumerateObject().Count().ShouldBe(4);
         general.GetProperty("repo_url").GetString().ShouldBe("https://github.com/example/app.git");
+    }
+
+    [Test]
+    public async Task General_WhenUiSourceFoldersGiven_ShouldReplaceThenClearThem()
+    {
+        var project = await ProjectAsync();
+
+        var set = await PreviewAndApplyAsync(project, """{"general":{"ui_source_folders":["web/src/","mobile/src"]}}""");
+
+        Change(set, "ui_source_folders").ShouldBe(("none", "web/src, mobile/src"));
+        (await SettingsAsync(project, "general")).GetProperty("ui_source_folders").EnumerateArray().Select(f => f.GetString()).ShouldBe(["web/src", "mobile/src"]);
+
+        var cleared = await PreviewAndApplyAsync(project, """{"general":{"ui_source_folders":[]}}""");
+
+        Change(cleared, "ui_source_folders").ShouldBe(("web/src, mobile/src", "none"));
+        (await SettingsAsync(project, "general")).GetProperty("ui_source_folders").GetArrayLength().ShouldBe(0);
     }
 
     [Test]

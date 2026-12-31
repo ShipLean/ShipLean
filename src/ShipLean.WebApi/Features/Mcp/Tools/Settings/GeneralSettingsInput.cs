@@ -39,6 +39,9 @@ public sealed record GeneralSettingsInput
     [JsonPropertyName("repo_base_branch"), Description("The branch agents start from. Empty for main.")]
     public string? RepoBaseBranch { get; init; }
 
+    [JsonPropertyName("ui_source_folders"), Description("The folders of user interface code, each a path from the repository root, such as web/src; replaces the old list. Empty for none. A planned task whose brief names a path under one of them needs a mock-up.")]
+    public IReadOnlyList<string>? UiSourceFolders { get; init; }
+
     [JsonPropertyName("agent_connection"), Description("The name of the agent connection the project uses. Empty for none.")]
     public string? AgentConnection { get; init; }
 }

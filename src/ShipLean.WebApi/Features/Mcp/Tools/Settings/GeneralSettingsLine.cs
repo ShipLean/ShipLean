@@ -16,4 +16,5 @@ internal sealed record GeneralSettingsLine(
     [property: JsonPropertyName("repo_url")] string? RepoUrl,
     [property: JsonPropertyName("repo_base_branch")] string? RepoBaseBranch,
     [property: JsonPropertyName("agent_connection")] string? AgentConnection,
+    [property: JsonPropertyName("ui_source_folders")] IReadOnlyList<string> UiSourceFolders,
     [property: JsonPropertyName("agent_connections")] IReadOnlyList<string> AgentConnections);

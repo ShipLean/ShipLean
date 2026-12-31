@@ -356,6 +356,7 @@ public static class SettingsTestIds
     public const string GeneralAgentConnection = "settings-general-agent-connection";
     public const string GeneralRepoUrl = "settings-general-repo-url";
     public const string GeneralRepoBaseBranch = "settings-general-repo-base-branch";
+    public const string GeneralUiSourceFolders = "settings-general-ui-source-folders";
     // Profile, proxy mode
     public const string ProfileEmailSource = "settings-profile-email-source";
 

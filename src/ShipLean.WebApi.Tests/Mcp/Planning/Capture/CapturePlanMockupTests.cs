@@ -16,13 +16,13 @@ using ShipLean.WebApi.Tests.Mcp.Transport;
 namespace ShipLean.WebApi.Tests.Mcp.Planning.Capture;
 
 // capture_plan's mock-up check (PlanMockupCheck): the Feature Editor plan with its first task made a UI task (its brief names a
-// file under src/ShipLean.Client/src/), previewed against FakeCodeHost's acme/storefront, whose main has
-// design/screens/board.html. The plan's shared branch has no files in the fake, so every mock-up is read on main.
+// file under one of SHIP's UI source folders, web/src and src/app), previewed against FakeCodeHost's acme/storefront. Mock-ups
+// are files on the Feature, never paths in the repository.
 [TestFixture]
 public class CapturePlanMockupTests : McpFixture
 {
     private const string Repo = "git@github.com:acme/storefront.git";
-    private const string UiLine = "\n\nOwns src/ShipLean.Client/src/features/board/BoardPage.tsx.\n";
+    private const string UiLine = "\n\nOwns web/src/features/board/BoardPage.tsx.\n";
 
     protected override bool WithProbeTools => false;
 
@@ -33,7 +33,17 @@ public class CapturePlanMockupTests : McpFixture
     };
 
     [SetUp]
-    public void ActAsJoel() => Host.ActAs(SeedIds.Users.Joel);
+    public async Task ArrangeAsync()
+    {
+        Host.ActAs(SeedIds.Users.Joel);
+        await SetFoldersAsync("web/src", "src/app");
+    }
+
+    private async Task SetFoldersAsync(params string[] folders)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE project SET ui_source_folders = @folders WHERE id = @id", new { folders, id = SeedIds.Projects.Ship });
+    }
 
     // The Feature Editor plan with the text appended to its first task's brief, and that task's title.
     private static (JsonObject Arguments, string Task) PlanWithFirstBrief(string appended)
@@ -66,29 +76,59 @@ public class CapturePlanMockupTests : McpFixture
         message.ShouldContain("names no mock-up");
     }
 
-    [Test]
-    public async Task CapturePlan_UiTaskMockupNotOnSharedBranch_ShouldBeValidation()
+    [TestCase("Owns src/app/pages/Home.tsx.")]
+    [TestCase("Change `./web/src/App.tsx`.")]
+    [TestCase("Edit /src/app/routes.ts")]
+    public async Task CapturePlan_PathUnderAFolderFromTheSetting_ShouldAskForAMockup(string line)
     {
-        var (arguments, task) = PlanWithFirstBrief(UiLine + "Match design/screens/board.html and design/screens/board-empty.png.\n");
+        var (arguments, task) = PlanWithFirstBrief("\n\n" + line + "\n");
 
         var reply = await PreviewAsync(arguments);
 
-        reply.IsToolError().ShouldBeTrue();
-        Error(reply).GetProperty("field").GetString().ShouldBe("stories[0].tasks[0].brief");
-        var message = Error(reply).GetProperty("message").GetString()!;
-        message.ShouldContain($"Task \"{task}\" names design/screens/board-empty.png, which isn't in acme/storefront");
-        message.ShouldNotContain("board.html");
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        Error(reply).GetProperty("message").GetString()!.ShouldContain($"Task \"{task}\" changes UI");
     }
 
     [Test]
-    public async Task CapturePlan_UiTaskWithMockup_ShouldPreview()
+    public async Task CapturePlan_NoUiSourceFolders_ShouldNotCheckForMockups()
     {
-        var (arguments, _) = PlanWithFirstBrief(UiLine + "Match `design/screens/board.html`.\n");
+        await SetFoldersAsync();
+        var (arguments, _) = PlanWithFirstBrief(UiLine + "Mock-up: `missing.png`\n");
 
         var reply = await PreviewAsync(arguments);
 
         reply.IsToolError().ShouldBeFalse(reply.Body);
         reply.Structured().GetProperty("warnings").GetArrayLength().ShouldBe(0);
+    }
+
+    [TestCase("Owns src/application/Handler.cs.")]
+    [TestCase("Owns other/src/app/Home.tsx.")]
+    [TestCase("Owns my-web/src/App.tsx.")]
+    [TestCase("The src/app folder stays as it is.")]
+    public async Task CapturePlan_PathThatOnlyLooksLikeAFolder_ShouldPreview(string line)
+    {
+        var (arguments, _) = PlanWithFirstBrief("\n\n" + line + "\n");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("warnings").GetArrayLength().ShouldBe(0);
+    }
+
+    // A path under design/ in the repository is not a mock-up, even one that is there.
+    [TestCase("Match design/screens/board.html.")]
+    [TestCase("Mock-up: `design/screens/board.html`")]
+    public async Task CapturePlan_UiTaskNamingOnlyADesignPath_ShouldBeValidation(string line)
+    {
+        var (arguments, task) = PlanWithFirstBrief(UiLine + line + "\n");
+
+        var reply = await PreviewAsync(arguments);
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        var message = Error(reply).GetProperty("message").GetString()!;
+        message.ShouldContain($"Task \"{task}\" changes UI");
+        message.ShouldContain("names no mock-up");
+        message.ShouldNotContain("design/");
     }
 
     [Test]
@@ -102,18 +142,6 @@ public class CapturePlanMockupTests : McpFixture
         var warning = reply.Structured().GetProperty("warnings").EnumerateArray().Single();
         warning.GetProperty("field").GetString().ShouldBe("stories[0].tasks[0].brief");
         warning.GetProperty("message").GetString()!.ShouldContain($"Task \"{task}\"");
-    }
-
-    [Test]
-    public async Task CapturePlan_UiTaskMockupWithoutRepo_ShouldBeValidationOnRepo()
-    {
-        var (arguments, _) = PlanWithFirstBrief(UiLine + "Match design/screens/board.html.\n");
-        arguments.Remove("repo");
-
-        var reply = await PreviewAsync(arguments);
-
-        reply.IsToolError().ShouldBeTrue();
-        Error(reply).GetProperty("field").GetString().ShouldBe("repo");
     }
 
     // A Feature as the person would make it, and a file attached to it.
@@ -187,18 +215,6 @@ public class CapturePlanMockupTests : McpFixture
     // The address is refused as repo_unreadable: the instance has no connection for the host.
     private const string UnconfiguredHostRepo = "git.example.test/acme/ship";
 
-    private static string SecretRepo => $"github.com/{FakeCodeHost.Secret}";
-
-    // A plan whose first task names a design/ path, so reading it on the Secret repo answers Unreadable, and whose second task
-    // names the mock-up line.
-    private static (JsonObject Arguments, string SecondTask) PlanWithAnUnreadableReadThenFeatureFile(string key, string mockupLine)
-    {
-        var (arguments, _) = PlanOnFeature(key, "Mock-up: `design/screens/board.html`", SecretRepo);
-        var second = arguments["stories"]![0]!["tasks"]![1]!.AsObject();
-        second["brief"] = second["brief"]!.GetValue<string>() + UiLine + mockupLine + "\n";
-        return (arguments, second["title"]!.GetValue<string>());
-    }
-
     [Test]
     public async Task CapturePlan_MockupFileOnTheFeatureWhenTheAddressIsUnreadable_ShouldPreviewWithTheRepoWarning()
     {
@@ -225,35 +241,6 @@ public class CapturePlanMockupTests : McpFixture
 
         reply.IsToolError().ShouldBeTrue();
         Error(reply).GetProperty("message").GetString()!.ShouldContain($"Task \"{task}\" names the mock-up bord.png, which isn't attached to {key}.");
-    }
-
-    [Test]
-    public async Task CapturePlan_MockupFileOnTheFeatureAfterAnUnreadableRead_ShouldPreviewWithTheRepoWarning()
-    {
-        var key = await CreateFeatureAsync("Has a mock-up, read unreadable");
-        await AttachAsync(key, "board.png");
-        var (arguments, _) = PlanWithAnUnreadableReadThenFeatureFile(key, "Mock-up: `board.png`");
-
-        var reply = await PreviewAsync(arguments);
-
-        reply.IsToolError().ShouldBeFalse(reply.Body);
-        var warning = reply.Structured().GetProperty("warnings").EnumerateArray().Single();
-        warning.GetProperty("field").GetString().ShouldBe("repo");
-        warning.GetProperty("message").GetString()!.ShouldContain("repo_unreadable");
-    }
-
-    [Test]
-    public async Task CapturePlan_MissingMockupFileAfterAnUnreadableRead_ShouldBeValidationForTheLaterTask()
-    {
-        var key = await CreateFeatureAsync("Lacks a mock-up, read unreadable");
-        await AttachAsync(key, "board.png");
-        var (arguments, secondTask) = PlanWithAnUnreadableReadThenFeatureFile(key, "Mock-up: `bord.png`");
-
-        var reply = await PreviewAsync(arguments);
-
-        reply.IsToolError().ShouldBeTrue();
-        Error(reply).GetProperty("field").GetString().ShouldBe("stories[0].tasks[1].brief");
-        Error(reply).GetProperty("message").GetString()!.ShouldContain($"Task \"{secondTask}\" names the mock-up bord.png, which isn't attached to {key}.");
     }
 
     [TestCase("- Mock-up: `board.png`")]
@@ -354,27 +341,15 @@ public class CapturePlanMockupTests : McpFixture
     }
 
     [Test]
-    public async Task CapturePlan_MockupFileOnTheFeatureAndAMissingDesignPath_ShouldBeRefusedForThePathOnly()
+    public async Task CapturePlan_MockupFileOnTheFeatureAndADesignPathMentioned_ShouldPreview()
     {
-        var key = await CreateFeatureAsync("Has one of two");
+        var key = await CreateFeatureAsync("Mentions the design system");
         await AttachAsync(key, "board.png");
-        var (arguments, task) = PlanOnFeature(key, "Mock-up: `board.png`, `design/screens/board-empty.png`");
+        var (arguments, _) = PlanOnFeature(key, "Mock-up: `board.png`\n\nRead design/screens/not-there.html first.");
 
         var reply = await PreviewAsync(arguments);
 
-        reply.IsToolError().ShouldBeTrue();
-        var message = Error(reply).GetProperty("message").GetString()!;
-        message.ShouldContain($"Task \"{task}\" names design/screens/board-empty.png, which isn't in acme/storefront");
-        message.ShouldNotContain("names the mock-up");
-    }
-
-    [Test]
-    public async Task CapturePlan_UiTaskWithoutMockup_ShouldAskForTheMockupLineBeforeADesignPath()
-    {
-        var (arguments, _) = PlanWithFirstBrief(UiLine);
-
-        var message = Error(await PreviewAsync(arguments)).GetProperty("message").GetString()!;
-
-        message.IndexOf("Mock-up:", StringComparison.Ordinal).ShouldBeLessThan(message.IndexOf("design/", StringComparison.Ordinal));
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("warnings").GetArrayLength().ShouldBe(0);
     }
 }

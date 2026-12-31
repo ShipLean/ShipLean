@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ShipLean.Contracts;
@@ -7,6 +8,8 @@ using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Reviews;
+using ShipLean.Contracts.Usage;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
@@ -33,7 +36,10 @@ internal sealed class WorkTools(
     NoteWriter notes,
     ICurrentUser currentUser,
     AgentBaseUrl baseUrls,
-    ITokenEstimates estimates)
+    ITokenEstimates estimates,
+    IReviewLog reviews,
+    IUsageEvents usage,
+    TimeProvider clock)
 {
     [McpServerTool(Name = "find_work_to_pick_up"), McpScope(McpScopes.Read)]
     [Description("List work nobody has taken yet in a sprint (the current sprint unless you name one), top of the stack first. Only unassigned items that have not been started. Optionally only one type (epic, feature, story, bug, task) or only what sits under a parent item such as a story or feature.")]
@@ -107,7 +113,7 @@ internal sealed class WorkTools(
     }
 
     [McpServerTool(Name = "update_progress"), McpScope(McpScopes.Write)]
-    [Description("Report progress on any work item (a Story, Bug, action item, Task or Feature) in one call: move it to a state by name, add a note, add a link (a URL and a title) and adjust its points or estimate. Give at least one. This is the tool that closes a Story or Bug when its work is done: set state to its Completed state, such as Closed, and name the commits in the note. When this finishes the last open task of a story, the answer says so and offers the state to move the story to; it does not move the story itself, so call update_progress again on the story. While an automation's agent holds the item's state, a move is refused with state_locked and nothing is written.")]
+    [Description("Report progress on any work item (a Story, Bug, action item, Task or Feature) in one call: move it to a state by name, add a note, add a link (a URL and a title) and adjust its points or estimate. Give at least one. This is the tool that closes a Story or Bug when its work is done: set state to its Completed state, such as Closed, and name the commits in the note. When this finishes the last open task of a story, the answer says so and offers the state to move the story to; it does not move the story itself, so call update_progress again on the story. Closing a Story lists in unreviewed_tasks its tasks with no approved review as their newest one; the Story closes all the same. While an automation's agent holds the item's state, a move is refused with state_locked and nothing is written.")]
     public async Task<CallToolResult> UpdateProgress(
         [Description("The work item key, such as SHIP-123.")] string item,
         [Description("Move to this state, by name (for example In review or Closed). States differ per work item type.")] string? state = null,
@@ -155,6 +161,11 @@ internal sealed class WorkTools(
         var (lastTaskClosed, parentKey, moveParentTo) = changes.State is not null && target?.Category == StateCategory.Completed
             ? await ClosedLastTaskAsync(snapshot, allStates, cancellationToken)
             : (false, null, null);
+        // Only the call that closes it: a Story already in a Completed state is not warned about again.
+        var unreviewed = snapshot.Type == WorkItemTypeId.Story && changes.State is not null && target?.Category == StateCategory.Completed
+            && WorkStates.CategoryOf(allStates, snapshot.StateId) != StateCategory.Completed
+                ? await UnreviewedTasksAsync(snapshot, cancellationToken)
+                : [];
 
         var after = written is null ? snapshot : await store.GetAsync(resolved.Id, cancellationToken);
         var projectKey = ProjectKey(resolved.Key);
@@ -172,8 +183,9 @@ internal sealed class WorkTools(
             lastTaskClosed,
             parentKey,
             moveParentTo,
-            McpEstimate.From(shown?[snapshot.Id]));
-        return WorkReply.Of(result, $"{result.Key} is {result.State}." + (result.MoveParentTo is { } parentState ? $" That was the last open task: {result.ParentKey} can move to {parentState} (update_progress on {result.ParentKey})." : string.Empty));
+            McpEstimate.From(shown?[snapshot.Id]),
+            unreviewed);
+        return WorkReply.Of(result, $"{result.Key} is {result.State}." + (result.MoveParentTo is { } parentState ? $" That was the last open task: {result.ParentKey} can move to {parentState} (update_progress on {result.ParentKey})." : string.Empty) + ReviewWarning(unreviewed));
     }
 
     [McpServerTool(Name = "hand_back"), McpScope(McpScopes.Write)]
@@ -235,6 +247,33 @@ internal sealed class WorkTools(
             ? WorkStates.FirstOrDefault(allStates, parent.Type, StateCategory.Resolved)
             : null;
         return (true, parent.Key, offer?.Name);
+    }
+
+    // The keys of the closed Story's tasks, removed ones aside, whose newest logged review isn't approved, by number.
+    private async Task<IReadOnlyList<string>> UnreviewedTasksAsync(WorkItemSnapshot story, CancellationToken cancellationToken)
+    {
+        var tasks = (await tree.DescendantsAsync(story.ProjectId, story.Id, WorkItemTypeId.Task, cancellationToken))
+            .Where(t => t.State.Category != StateCategory.Removed)
+            .ToList();
+        var notApproved = tasks.Count == 0 ? [] : await reviews.NotApprovedAsync([.. tasks.Select(t => t.Id)], cancellationToken);
+        var keys = tasks.Where(t => notApproved.Contains(t.Id)).Select(t => t.Key)
+            .OrderBy(key => int.Parse(key[(key.LastIndexOf('-') + 1)..], CultureInfo.InvariantCulture))
+            .ToList();
+        usage.Track(new UsageEvent(
+            UsageEventNames.StoryReviewChecked, UsageSurface.Mcp, UsageActor.ForUser(currentUser.Id), story.ProjectId, 1, UsageOutcome.Ok, null, null,
+            "tool:update_progress", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Count] = keys.Count }));
+        return keys;
+    }
+
+    private static string ReviewWarning(IReadOnlyList<string> tasks)
+    {
+        if (tasks.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var named = tasks.Count == 1 ? tasks[0] : $"{string.Join(", ", tasks.SkipLast(1))} and {tasks[^1]}";
+        return $" No approved review is logged on {named}: log one with log_review, or say in a comment why there is none.";
     }
 
     private static string ProjectKey(string itemKey) => itemKey[..itemKey.LastIndexOf('-')];
