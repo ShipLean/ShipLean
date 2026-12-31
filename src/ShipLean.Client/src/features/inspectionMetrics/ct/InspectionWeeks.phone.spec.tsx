@@ -38,3 +38,38 @@ for (const [name, view] of [
     expect(soFar.x + soFar.width).toBeLessThanOrEqual(edge.x + edge.width + 0.5);
   });
 }
+
+test('LeadTimeRule_WhenWeeksOnAPhone_ShouldKeepItsLabelsApart', async ({ mount, page }) => {
+  await stubProjects(page, false);
+  await routeInspectionMetrics(page, stubWeeks());
+  await mount(<AppRoutes />, {
+    hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection?view=leadtime' },
+  });
+
+  const drawing = page.getByTestId(ids.leadTimeRuleDrawing);
+  await expect(drawing).toBeVisible();
+  const labels = await drawing.locator('span:not(:has(*))').evaluateAll((elements) =>
+    elements
+      .filter((e) => (e.textContent ?? '').trim() !== '')
+      .map((e) => {
+        const { left, right, top, bottom } = e.getBoundingClientRect();
+        return { text: e.textContent, left, right, top, bottom };
+      }),
+  );
+  // Five segments, four ticks and the bracket: the collector found them all.
+  expect(labels).toHaveLength(10);
+  const clashes = labels.flatMap((a, i) =>
+    labels
+      .slice(i + 1)
+      .filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+      .map((b) => `${a.text} / ${b.text}`),
+  );
+  expect(clashes).toEqual([]);
+  // It scrolls in its own box: the page stays the window's width.
+  expect(
+    await drawing.evaluate((e) => e.parentElement!.scrollWidth - e.parentElement!.clientWidth),
+  ).toBeGreaterThan(0);
+  expect(
+    await page.getByTestId(ids.page).evaluate((e) => e.scrollWidth - e.clientWidth),
+  ).toBeLessThanOrEqual(0);
+});

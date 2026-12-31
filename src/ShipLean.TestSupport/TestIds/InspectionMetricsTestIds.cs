@@ -48,6 +48,7 @@ public static class InspectionMetricsTestIds
     // Lead time
     public const string LeadTime = "inspection-metrics-lead-time";
     public const string LeadTimeRule = "inspection-metrics-lead-time-rule";
+    public const string LeadTimeRuleDrawing = "inspection-metrics-lead-time-rule-drawing";
     public const string Longest = "inspection-metrics-longest";
     public const string LongestRow = "inspection-metrics-longest-row";
     public const string PeriodRows = "inspection-metrics-period-rows";

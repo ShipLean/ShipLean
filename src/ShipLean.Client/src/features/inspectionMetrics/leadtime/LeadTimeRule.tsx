@@ -1,3 +1,4 @@
+import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { SPLIT_COLOURS } from './SplitBar';
 
@@ -29,7 +30,8 @@ const TICKS = [
 
 const shift = { start: '0%', middle: '-50%', end: '-100%' } as const;
 
-export function LeadTimeRule() {
+/** A window too narrow for the drawing's labels in weeks, whose page stays the window's width: it scrolls on its own. */
+export function LeadTimeRule({ unit }: { unit: PeriodUnit }) {
   return (
     <details
       data-testid={ids.leadTimeRule}
@@ -45,51 +47,56 @@ export function LeadTimeRule() {
         </span>
       </summary>
       <div className="px-4 pt-3 pb-3">
-        <div
-          role="img"
-          aria-label="Lead time runs from the first move to Active to the last commit; time after the last commit is not counted"
-          className="relative h-[74px] text-[length:var(--text-xs)] text-ink-muted"
-        >
-          {SEGMENTS.map((seg) => (
-            <span key={seg.from}>
-              <i
-                className="absolute top-[22px] block h-3 rounded-sm"
-                style={{
-                  left: `${seg.from}%`,
-                  width: `calc(${seg.to - seg.from}% - 1px)`,
-                  background: seg.fill,
-                }}
-              />
-              {seg.label !== '' && (
-                <span
-                  className="absolute top-[38px] -translate-x-1/2 whitespace-nowrap"
-                  style={{ left: `${(seg.from + seg.to) / 2}%` }}
-                >
-                  {seg.label}
-                </span>
-              )}
-            </span>
-          ))}
-          {TICKS.map((tick) => (
-            <span key={tick.at}>
-              <i
-                className="absolute top-4 block h-5 bg-ink"
-                style={{ left: `${tick.at}%`, width: tick.strong ? 2 : 1 }}
-              />
-              <span
-                className={`absolute top-0 whitespace-nowrap ${tick.strong ? 'font-semibold text-ink' : ''}`}
-                style={{ left: `${tick.at}%`, transform: `translateX(${shift[tick.align]})` }}
-              >
-                {tick.label}
+        <div className={unit === 'week' ? 'overflow-x-auto' : ''}>
+          <div
+            data-testid={ids.leadTimeRuleDrawing}
+            role="img"
+            aria-label="Lead time runs from the first move to Active to the last commit; time after the last commit is not counted"
+            className={`relative h-[74px] text-[length:var(--text-xs)] text-ink-muted ${
+              unit === 'week' ? 'min-w-[700px]' : ''
+            }`}
+          >
+            {SEGMENTS.map((seg) => (
+              <span key={seg.from}>
+                <i
+                  className="absolute top-[22px] block h-3 rounded-sm"
+                  style={{
+                    left: `${seg.from}%`,
+                    width: `calc(${seg.to - seg.from}% - 1px)`,
+                    background: seg.fill,
+                  }}
+                />
+                {seg.label !== '' && (
+                  <span
+                    className="absolute top-[38px] -translate-x-1/2 whitespace-nowrap"
+                    style={{ left: `${(seg.from + seg.to) / 2}%` }}
+                  >
+                    {seg.label}
+                  </span>
+                )}
               </span>
+            ))}
+            {TICKS.map((tick) => (
+              <span key={tick.at}>
+                <i
+                  className="absolute top-4 block h-5 bg-ink"
+                  style={{ left: `${tick.at}%`, width: tick.strong ? 2 : 1 }}
+                />
+                <span
+                  className={`absolute top-0 whitespace-nowrap ${tick.strong ? 'font-semibold text-ink' : ''}`}
+                  style={{ left: `${tick.at}%`, transform: `translateX(${shift[tick.align]})` }}
+                >
+                  {tick.label}
+                </span>
+              </span>
+            ))}
+            <i className="absolute top-[62px] left-0 block h-px w-[78%] bg-ink" />
+            <i className="absolute top-[57px] left-0 block h-2.5 w-px bg-ink" />
+            <i className="absolute top-[57px] left-[78%] block h-2.5 w-px bg-ink" />
+            <span className="absolute top-[54px] left-[39%] -translate-x-1/2 bg-panel px-1 font-semibold text-ink">
+              lead time
             </span>
-          ))}
-          <i className="absolute top-[62px] left-0 block h-px w-[78%] bg-ink" />
-          <i className="absolute top-[57px] left-0 block h-2.5 w-px bg-ink" />
-          <i className="absolute top-[57px] left-[78%] block h-2.5 w-px bg-ink" />
-          <span className="absolute top-[54px] left-[39%] -translate-x-1/2 bg-panel px-1 font-semibold text-ink">
-            lead time
-          </span>
+          </div>
         </div>
         <p className="m-0 mt-1 text-[length:var(--text-xs)] text-ink-muted">
           No commit time reported → the end is the first move to Resolved, and the task says{' '}

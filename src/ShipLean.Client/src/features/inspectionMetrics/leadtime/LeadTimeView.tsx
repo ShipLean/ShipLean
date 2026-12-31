@@ -46,7 +46,7 @@ export const LeadTimeView: ComponentType<InspectionViewProps> = ({
         onRange={(range) => onQueryChange({ range })}
         onCut={(cut) => onQueryChange({ cut })}
       />
-      <LeadTimeRule />
+      <LeadTimeRule unit={unit} />
       {hasNoWeeks(view) ? (
         <NoFinishedWork />
       ) : (

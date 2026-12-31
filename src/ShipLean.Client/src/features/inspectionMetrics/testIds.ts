@@ -42,6 +42,7 @@ export const inspectionMetricsTestIds = {
   // Lead time
   leadTime: 'inspection-metrics-lead-time',
   leadTimeRule: 'inspection-metrics-lead-time-rule',
+  leadTimeRuleDrawing: 'inspection-metrics-lead-time-rule-drawing',
   longest: 'inspection-metrics-longest',
   longestRow: 'inspection-metrics-longest-row',
   periodRows: 'inspection-metrics-period-rows',
