@@ -11,7 +11,7 @@ public sealed class SprintsGate(NpgsqlDataSource dataSource) : ISprintsGate
     {
         if (!await IsEnabledAsync(projectId, cancellationToken))
         {
-            throw ApiException.SprintsDisabled("Sprints are turned off for this project. A project admin can turn them on in Settings.");
+            throw ApiException.SprintsDisabled();
         }
     }
 

@@ -26,6 +26,7 @@ internal sealed class SprintStatusTools(
     IAgentAddresses addresses,
     ISprintDemoStates demoStates,
     ITokenEstimates estimates,
+    ISprintsGate gate,
     TimeProvider clock)
 {
     [McpServerTool(Name = "sprint_status"), McpScope(McpScopes.Read)]
@@ -36,6 +37,7 @@ internal sealed class SprintStatusTools(
         CancellationToken cancellationToken = default)
     {
         var resolvedProject = await projects.ResolveAsync(project, forWrite: false, cancellationToken);
+        await gate.RequireEnabledAsync(resolvedProject.Id, cancellationToken);
         var resolvedSprint = await sprints.ResolveAsync(resolvedProject.Id, sprint, cancellationToken: cancellationToken);
         var head = await reads.HeadAsync(resolvedSprint.Id, cancellationToken);
         var items = await reads.ItemsAsync(resolvedSprint.Id, cancellationToken);

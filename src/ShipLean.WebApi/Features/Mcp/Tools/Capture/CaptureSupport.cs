@@ -64,6 +64,10 @@ public sealed class CaptureSupport(ICurrentRequest request, AgentBaseUrl baseUrl
 
     public static string TypeName(WorkItemTypeId type) => type.ToString().ToLowerInvariant();
 
+    // Whether the item asks for a sprint: "none" and a blank value ask for no sprint.
+    public static bool NamesSprint(CaptureItem item)
+        => !string.IsNullOrWhiteSpace(item.Sprint) && !NameMatcher.Same(item.Sprint.Trim(), "none");
+
     public async Task<PlannedItem> PlanAsync(CaptureItem item, ResolvedProject project, int index, CancellationToken cancellationToken)
     {
         var at = $"items[{index}]";
@@ -76,9 +80,9 @@ public sealed class CaptureSupport(ICurrentRequest request, AgentBaseUrl baseUrl
         ResolvedItem? parent = string.IsNullOrWhiteSpace(item.Parent)
             ? null
             : await items.ResolveAsync(item.Parent, ProjectRole.Member, project.Id, $"{at}.parent", cancellationToken);
-        ResolvedSprint? sprint = string.IsNullOrWhiteSpace(item.Sprint) || NameMatcher.Same(item.Sprint.Trim(), "none")
-            ? null
-            : await sprints.ResolveAsync(project.Id, item.Sprint, $"{at}.sprint", cancellationToken);
+        ResolvedSprint? sprint = NamesSprint(item)
+            ? await sprints.ResolveAsync(project.Id, item.Sprint!, $"{at}.sprint", cancellationToken)
+            : null;
         return new PlannedItem(
             type, item.Title.Trim(), item.Description, [.. item.AcceptanceCriteria ?? []], item.ReproSteps, item.Severity, item.Points,
             [.. item.Tags ?? []], item.Priority, parent?.Id, parent?.Key, sprint?.Id, sprint?.Name, item.FoundBeforeRelease == true,

@@ -9,7 +9,7 @@ namespace ShipLean.WebApi.Features.Sprints.Crud;
 
 // The list is the shell's (GET api/projects/{id}/sprints); this adds the write.
 [Route("api/projects/{id:guid}/sprints")]
-public sealed class ProjectSprintsController(ISprintStore store, NextSprintDefaults defaults, IProjectAccess access) : ApiControllerBase
+public sealed class ProjectSprintsController(ISprintStore store, NextSprintDefaults defaults, IProjectAccess access, ISprintsGate sprints) : ApiControllerBase
 {
     [HttpGet("next")]
     [ProducesResponseType<SprintCreate>(StatusCodes.Status200OK)]
@@ -29,6 +29,7 @@ public sealed class ProjectSprintsController(ISprintStore store, NextSprintDefau
     public async Task<SprintDto> Create(Guid id, SprintCreate create, CancellationToken cancellationToken)
     {
         await access.RequireAsync(id, ProjectRole.Member, cancellationToken);
+        await sprints.RequireEnabledAsync(id, cancellationToken);
         return await store.CreateAsync(id, create, null, cancellationToken);
     }
 }
