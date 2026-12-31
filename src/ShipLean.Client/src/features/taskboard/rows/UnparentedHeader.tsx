@@ -45,7 +45,11 @@ export function UnparentedHeader({
     );
   }
   return (
-    <div data-testid={ids.rowHeader} className="grid gap-1 px-2 py-2">
+    // A loose row can be very tall: without content-start the grid spreads these lines down it.
+    <div
+      data-testid={ids.rowHeader}
+      className={`grid gap-1 px-2 py-2 ${loose ? 'content-start' : ''}`}
+    >
       <div className="flex items-center gap-2 text-[length:var(--text-xs)] text-ink-muted">
         <RowToggle collapsed={collapsed} onToggle={onToggle} label={toggleLabel} />
         <TypeIcon type="task" />
