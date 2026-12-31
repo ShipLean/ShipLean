@@ -18,7 +18,7 @@ public class FeatureDemoCoverageTests
         // "B" sorts before "a" in the backlog's ordinal order. 5 is Removed, its child 6 is not. 7 is under another Feature.
         FeatureDemoCandidate[] features =
         [
-            Feature(8, 1, "c"), Feature(2, 1, "a"), Feature(3, 1, "B"), Feature(4, 2, "a"), Feature(5, 1, "b", removed: true),
+            Feature(8, 1, "c"), Feature(2, 1, "a"), Feature(3, 1, "B"), Feature(4, 2, "z"), Feature(5, 1, "b", removed: true),
             Feature(6, 5, "a"), Feature(7, 9, "a"), Feature(9, null, "A"), Feature(1, 20, "z"),
         ];
 
