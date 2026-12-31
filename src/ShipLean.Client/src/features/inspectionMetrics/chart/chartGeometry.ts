@@ -1,4 +1,5 @@
 import type { InspectionPeriodDto } from '@shiplean/core/api/views';
+import { weekColumns } from './weekColumns';
 
 // The lead-time chart's layout (SHIP-1398 K12, design/screens/inspection.html leadChart): one bar per period at its
 // mean, one dot per task, on a y axis that tops out at 2 days. Works on hours; every value label is the server's.
@@ -14,6 +15,14 @@ const TOP = 16;
 const MAX_BAR_WIDTH = 46;
 const DOT_RADIUS = 2.6;
 const OVER_DOT_RADIUS = 3.6;
+// Weeks only: the room a column's label needs, the room between quarter labels, and how far the newest label and a
+// quarter label stay from the right edge.
+const LABEL_ROOM = 44;
+const QUARTER_ROOM = 52;
+const LABEL_EDGE = 18;
+const QUARTER_EDGE = 46;
+/** Dots this much smaller where hundreds of weeks would merge them into bands. */
+const DENSE_DOT = 0.5;
 
 const TICKS: readonly { hours: number; label: string }[] = [
   { hours: 0, label: '0' },
@@ -47,6 +56,11 @@ export interface ChartBar {
   /** The click area: the whole column of the period. */
   hitX: number;
   hitWidth: number;
+  /** Whether the column's labels are drawn, and where: every sprint, and every few weeks when they are narrow. */
+  labelled: boolean;
+  labelX: number;
+  /** How far the mean's line reaches past the bar on each side. */
+  cap: number;
 }
 
 export interface ChartDot {
@@ -66,6 +80,8 @@ export interface ChartDot {
 export interface ChartQuarter {
   x: number;
   label: string;
+  /** Whether the label is drawn; quarters too close to the one before have none. */
+  shown: boolean;
   /** A dashed divider where the quarter changes (not before the first period). */
   divider: boolean;
 }
@@ -83,6 +99,10 @@ export interface LeadTimeLayout {
   bars: ChartBar[];
   dots: ChartDot[];
   quarters: ChartQuarter[];
+  /** Columns too narrow for "12 tasks · so far" or for a dot's label (weeks only). */
+  compact: boolean;
+  /** Columns too narrow for a value or an outline: solid bars, small dots, numbers in the tooltips (weeks only). */
+  dense: boolean;
 }
 
 export function isOverAxis(hours: number): boolean {
@@ -93,6 +113,7 @@ export function leadTimeLayout(
   periods: readonly InspectionPeriodDto[],
   availableWidth: number,
   height: number = CHART_HEIGHT,
+  weeks = false,
 ): LeadTimeLayout {
   const width = Math.max(MIN_WIDTH, Math.round(availableWidth) || FALLBACK_WIDTH);
   const plot = height - TOP - BOTTOM;
@@ -111,21 +132,33 @@ export function leadTimeLayout(
     bars: [],
     dots: [],
     quarters: [],
+    compact: false,
+    dense: false,
   };
   if (layout.empty) return layout;
 
   const column = (width - LEFT) / periods.length;
-  const barWidth = Math.min(MAX_BAR_WIDTH, column * 0.5);
+  const fit = weeks ? weekColumns(periods.length, width - LEFT, LABEL_ROOM) : null;
+  layout.compact = fit?.compact ?? false;
+  layout.dense = fit?.dense ?? false;
+  const barWidth = fit?.dense ? Math.max(1, column * 0.8) : Math.min(MAX_BAR_WIDTH, column * 0.5);
+  const cap = fit?.dense ? 0 : 3;
+  let quarterLabelX = -QUARTER_ROOM;
   periods.forEach((period, i) => {
     const columnX = LEFT + column * i;
     const cx = columnX + column / 2;
     const previous = periods[i - 1];
-    if (previous === undefined || previous.quarter !== period.quarter)
+    if (previous === undefined || previous.quarter !== period.quarter) {
+      const x = fit === null ? columnX + 4 : Math.min(columnX + 4, width - QUARTER_EDGE);
+      const shown = fit === null || x >= quarterLabelX + QUARTER_ROOM;
+      if (shown) quarterLabelX = x;
       layout.quarters.push({
-        x: columnX + 4,
+        x,
         label: period.quarter,
-        divider: previous !== undefined,
+        shown,
+        divider: previous !== undefined && (shown || !fit?.dense),
       });
+    }
     const mean = period.leadTime.meanHours;
     layout.bars.push({
       periodId: period.id,
@@ -139,8 +172,11 @@ export function leadTimeLayout(
       bottom: baseY,
       meanLabel: period.leadTime.meanLabel,
       inProgress: period.inProgress,
-      hitX: columnX + 2,
-      hitWidth: column - 4,
+      hitX: fit?.dense ? columnX : columnX + 2,
+      hitWidth: fit?.dense ? column : column - 4,
+      labelled: fit === null || (fit.labelled(i) && cx >= LEFT + LABEL_EDGE),
+      labelX: fit === null ? cx : Math.min(cx, width - LABEL_EDGE),
+      cap,
     });
     period.dots.forEach((dot, j) => {
       // The same spread as the design: a fixed pseudo-random jitter so dots of one period don't sit on one line.
@@ -152,7 +188,7 @@ export function leadTimeLayout(
         periodId: period.id,
         cx: cx + jitter,
         cy: over ? TOP + 2 : y(dot.leadHours),
-        r: over ? OVER_DOT_RADIUS : DOT_RADIUS,
+        r: (over ? OVER_DOT_RADIUS : DOT_RADIUS) * (fit?.dense ? DENSE_DOT : 1),
         over,
         longest: dot.longest,
         leadLabel: dot.leadLabel,

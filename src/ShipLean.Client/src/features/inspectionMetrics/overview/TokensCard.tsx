@@ -1,5 +1,7 @@
 import type { InspectionMetricsViewDto } from '@shiplean/core/api/views';
+import { inSentence, unitOf } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
+import { barGap } from './barGap';
 import { ChangeChip } from './LeadTimeCard';
 import { OVERLINE } from './overviewStyles';
 
@@ -24,7 +26,7 @@ export function TokensCard({ view, onOpen }: { view: InspectionMetricsViewDto; o
           —
         </b>
         <span data-testid={ids.overviewTokensEmpty} className="text-ink-muted">
-          {cost.note ?? 'No finished sprint yet.'}
+          {cost.note ?? `No finished ${unitOf(view)} yet.`}
         </span>
       </button>
     );
@@ -37,7 +39,7 @@ export function TokensCard({ view, onOpen }: { view: InspectionMetricsViewDto; o
         <span className={OVERLINE}>Cost · tokens per task</span>
         <span className="flex-1" />
         {change === null ? null : (
-          <ChangeChip change={change} testId={ids.overviewTokensCardChange} />
+          <ChangeChip change={change} unit={unitOf(view)} testId={ids.overviewTokensCardChange} />
         )}
       </div>
       <div className="flex items-baseline gap-2">
@@ -45,11 +47,14 @@ export function TokensCard({ view, onOpen }: { view: InspectionMetricsViewDto; o
           {last.tokensPerTaskLabel}
         </b>
         <span className="text-ink-muted">
-          mean, {finished.name} · {last.tasksWithRuns} {last.tasksWithRuns === 1 ? 'task' : 'tasks'}{' '}
-          with agent runs
+          mean, {inSentence(unitOf(view), finished.name)} · {last.tasksWithRuns}{' '}
+          {last.tasksWithRuns === 1 ? 'task' : 'tasks'} with agent runs
         </span>
       </div>
-      <div aria-hidden="true" className="flex h-10 items-end gap-1">
+      <div
+        aria-hidden="true"
+        className={`flex h-10 items-end ${barGap(view.periods.length, unitOf(view))}`}
+      >
         {view.periods.map((period) => {
           const stats = cost.periods.find((p) => p.periodId === period.id)?.stats;
           return (

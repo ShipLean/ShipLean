@@ -1,13 +1,16 @@
 import type { InspectionPeriodDetailDto } from '@shiplean/core/api/views';
+import { runningOf, type PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 
 /** The sprint's head: back to Lead time, its name, dates and quarter, and the sprints either side. */
 export function PeriodHeader({
   detail,
+  unit,
   onBack,
   onPeriod,
 }: {
   detail: InspectionPeriodDetailDto;
+  unit: PeriodUnit;
   onBack(): void;
   onPeriod(periodId: string): void;
 }) {
@@ -24,7 +27,7 @@ export function PeriodHeader({
       <h2 className="m-0 text-[length:var(--text-lg)] font-semibold">{detail.name}</h2>
       <span className="text-[length:var(--text-sm)] text-ink-muted">
         {detail.datesLabel}
-        {detail.inProgress && ' · still running'}
+        {detail.inProgress && ` · ${runningOf(unit)}`}
       </span>
       <span
         data-testid={ids.periodQuarter}

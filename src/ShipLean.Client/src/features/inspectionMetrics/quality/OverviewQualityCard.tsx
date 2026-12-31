@@ -1,6 +1,8 @@
 import type { InspectionMetricsViewDto } from '@shiplean/core/api/views';
+import { barGap } from '../overview/barGap';
 import { ChangeChip } from '../overview/LeadTimeCard';
 import { OVERLINE } from '../overview/overviewStyles';
+import { inSentence, unitOf } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { per100 } from './severity';
 
@@ -43,16 +45,20 @@ export function OverviewQualityCard({
           {last.escaping}
         </b>
         <span className="text-ink-muted">
-          in {finished.name} · {per100(last.per100Prs)} per 100 merged PRs
+          in {inSentence(unitOf(view), finished.name)} · {per100(last.per100Prs)} per 100 merged PRs
         </span>
         {last.changePctVsPrevious === null ? null : (
-          <ChangeChip change={last.changePctVsPrevious} testId={ids.overviewQualityCardChange} />
+          <ChangeChip
+            change={last.changePctVsPrevious}
+            unit={unitOf(view)}
+            testId={ids.overviewQualityCardChange}
+          />
         )}
       </div>
       <div
         data-testid={ids.overviewQualityBySprint}
         aria-hidden="true"
-        className="flex h-10 items-end gap-1"
+        className={`flex h-10 items-end ${barGap(view.periods.length, unitOf(view))}`}
       >
         {view.periods.map((period) => (
           <span
