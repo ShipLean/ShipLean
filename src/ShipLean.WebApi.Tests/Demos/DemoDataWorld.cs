@@ -9,7 +9,7 @@ using ShipLean.WebApi.Tests.ProjectSettings.Api;
 namespace ShipLean.WebApi.Tests.Demos;
 
 // A project of its own with rows arranged straight into the database, for the demo data readers.
-internal sealed class DemoDataWorld(NpgsqlConnection connection, ArrangedProject project)
+internal class DemoDataWorld(NpgsqlConnection connection, ArrangedProject project)
 {
     private static readonly Guid Joel = SeedIds.Users.Joel;
 
