@@ -39,6 +39,7 @@ function feature(label: MockupLabel, extra: Partial<FeatureMockupsDto> = {}): Fe
     ],
     screens: [shot('home')],
     lastAddedLabel: '17 Dec',
+    demo: null,
     ...extra,
   };
 }

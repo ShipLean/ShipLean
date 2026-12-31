@@ -212,6 +212,12 @@ public static class UsageEventNames
     public const string SprintDemoDelivered = "sprint_demo.delivered";
     public const string SprintDemoYouTubeRetried = "sprint_demo.youtube_retried";
 
+    // A finished Feature's demo, the same four moments as a sprint's, so the two compare over the same weeks.
+    public const string FeatureDemoCreated = "feature_demo.created";
+    public const string FeatureDemoHeldForAnalysis = "feature_demo.held_for_analysis";
+    public const string FeatureDemoDelivered = "feature_demo.delivered";
+    public const string FeatureDemoYouTubeRetried = "feature_demo.youtube_retried";
+
     // Videos published from a work item (publish_video). publish_called counts every call, preview and apply; youtube_sent is the publisher's system
     // event, one per send, Ok or Error, so sends compare with calls and with sprint_demo.created over the same weeks.
     public const string ItemVideoPublishCalled = "item_video.publish_called";

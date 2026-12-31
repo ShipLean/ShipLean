@@ -45,7 +45,8 @@
           "openComments": 2,
           "toAnswer": 2
         }
-      ]
+      ],
+      "demo": null
     },
     {
       "id": "00000005-0000-4000-8001-000000000105",
@@ -62,7 +63,11 @@
       "designCount": 0,
       "lastAddedLabel": "Fri 11 Dec",
       "screens": [],
-      "designs": null
+      "designs": null,
+      "demo": {
+        "pageUrl": "/p/SHIP/items/SHIP-105/demo",
+        "durationLabel": "4:12"
+      }
     }
   ],
   "counts": {

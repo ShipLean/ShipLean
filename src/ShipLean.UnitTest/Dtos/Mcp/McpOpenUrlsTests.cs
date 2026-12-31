@@ -54,6 +54,12 @@ public class McpOpenUrlsTests
     }
 
     [Test]
+    public void OpenUrls_WhenFeatureDemo_ShouldBeItsPageAddress()
+    {
+        McpOpenUrls.FeatureDemo(Base, "SHIP", "SHIP-141").ShouldBe("https://planner.example.com/p/SHIP/items/SHIP-141/demo");
+    }
+
+    [Test]
     public void Prompts_WhenWireKey_ShouldPointAtWaysOfWorking()
     {
         McpOpenUrls.Prompts(Base, "SHIP").ShouldBe("https://planner.example.com/p/SHIP/ways-of-working");

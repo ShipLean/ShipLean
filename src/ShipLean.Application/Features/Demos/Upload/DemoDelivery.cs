@@ -46,7 +46,7 @@ public sealed class DemoDelivery(
             new Dictionary<string, object> { [UsageProps.Analytics] = parts.Chapters.Analytics ?? DemoAnalytics.NotReported }));
         await events.PublishAsync(new SprintDemoChanged(sprint.ProjectId, sprint.Id));
         return new DemoUploadedDto(
-            sprint.Name, video.Id, video.SizeBytes, parts.Chapters.Chapters.Count, McpOpenUrls.SprintDemo(sprint.BaseUrl, sprint.ProjectKey, sprint.Id));
+            sprint.Name, null, null, video.Id, video.SizeBytes, parts.Chapters.Chapters.Count, McpOpenUrls.SprintDemo(sprint.BaseUrl, sprint.ProjectKey, sprint.Id));
     }
 
     private Task<StagedAttachment> StageAsync(

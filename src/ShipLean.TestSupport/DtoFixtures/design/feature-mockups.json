@@ -52,7 +52,8 @@
         "dark": null
       }
     ],
-    "lastAddedLabel": "Mon 14 Dec"
+    "lastAddedLabel": "Mon 14 Dec",
+    "demo": null
   },
   "empty": {
     "id": "00000005-0000-4000-8001-000000000106",
@@ -66,6 +67,25 @@
     "label": "inProgress",
     "pages": [],
     "screens": [],
-    "lastAddedLabel": null
+    "lastAddedLabel": null,
+    "demo": null
+  },
+  "shipped": {
+    "id": "00000005-0000-4000-8001-000000000105",
+    "key": "SHIP-105",
+    "title": "Saved card picker",
+    "state": {
+      "id": "00000003-0000-4000-8001-000000000604",
+      "name": "Done",
+      "category": "completed"
+    },
+    "label": "shipped",
+    "pages": [],
+    "screens": [],
+    "lastAddedLabel": "Fri 11 Dec",
+    "demo": {
+      "pageUrl": "/p/SHIP/items/SHIP-105/demo",
+      "durationLabel": "4:12"
+    }
   }
 }

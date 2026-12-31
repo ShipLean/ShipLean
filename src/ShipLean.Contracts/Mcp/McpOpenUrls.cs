@@ -30,6 +30,10 @@ public static class McpOpenUrls
     public static string Taskboard(string baseUrl, string projectKey, Guid sprintId)
         => Join(baseUrl, $"/p/{Segment(projectKey)}/sprints/{sprintId}/taskboard");
 
+    // A Feature's demo page.
+    public static string FeatureDemo(string baseUrl, string projectKey, string itemKey)
+        => Join(baseUrl, $"/p/{Segment(projectKey)}/items/{Segment(itemKey)}/demo");
+
     // The sprint's demo screen.
     public static string SprintDemo(string baseUrl, string projectKey, Guid sprintId)
         => Join(baseUrl, $"/p/{Segment(projectKey)}/sprints/{sprintId}/demo");
