@@ -3,6 +3,7 @@ import type { DesignMockupFeatureDto } from '@shiplean/core/api/design';
 import { routePath } from '../../../routes';
 import { MockupLabelPill } from '../MockupLabelPill';
 import { MockupScreenImage } from '../MockupScreenImage';
+import { PlayMark } from '../PlayMark';
 import { designTestIds as ids } from '../testIds';
 import { DesignMarkIcon } from '../../designReview/DesignMarkIcon';
 import { designReviewTestIds } from '../../designReview/testIds';
@@ -55,6 +56,20 @@ export function MockupRow({
           <span aria-hidden="true">·</span>
           <span>last added {feature.lastAddedLabel}</span>
         </span>
+        {feature.demo ? (
+          <Link
+            data-testid={ids.listRowDemo}
+            to={routePath('featureDemo', { key: projectKey, itemKey: feature.key })}
+            aria-label={`Demo ${feature.demo.durationLabel}, ${feature.title}`}
+            className="inline-flex max-w-full flex-wrap items-center gap-1.5 self-start rounded-md border border-edge px-2.5 py-1 text-[length:var(--text-sm)] text-ink hover:bg-signal-soft touch:min-h-[var(--touch-target)]"
+          >
+            <span className="text-signal">
+              <PlayMark />
+            </span>
+            <span className="font-medium">Demo</span>
+            <span className="text-ink-muted">{feature.demo.durationLabel}</span>
+          </Link>
+        ) : null}
         {chips.length > 0 ? (
           <span
             data-testid={designReviewTestIds.listDesignBadge}

@@ -8,6 +8,7 @@ import { useFeatureMockups, useMockupFrame } from '../designQueries';
 import { isDesignDisabled } from '../designErrors';
 import { DesignOff } from '../DesignOff';
 import { MockupLabelPill } from '../MockupLabelPill';
+import { PlayMark } from '../PlayMark';
 import { designTestIds } from '../testIds';
 import { MockupFrameView } from './MockupFrameView';
 import { MockupNote } from './MockupNote';
@@ -111,6 +112,19 @@ export function MockupViewer({ project }: { project: ProjectDto }) {
           </a>
         )}
         {reviewing && <span ref={setToggleSlot} className="contents" />}
+        {data.demo && (
+          <Link
+            className="btn"
+            data-testid={designTestIds.mockupWatchDemo}
+            to={routePath('featureDemo', { key: project.key, itemKey: data.key })}
+            aria-label={`Watch demo, ${data.title}`}
+          >
+            <span className="text-signal">
+              <PlayMark />
+            </span>
+            Watch demo
+          </Link>
+        )}
         <Link className="btn" data-testid={designTestIds.mockupOpenItem} to={itemPath}>
           {`Open ${data.key}`}
         </Link>
