@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { showToast } from '../../../components/toastStore';
+import { useShellProject } from '../../shell/useShellProject';
 import { useSelection } from '../selection/useSelection';
 import { ChangedRows } from './ChangedRows';
 import { UndoToast } from './UndoToast';
@@ -46,11 +48,13 @@ interface PendingUndo {
  * agent holds, which can only be left, and Undo.
  * Undo is offered for the latest undoable run only, once, and is itself reported when a row changed since. Rows
  * written by Include it anyway join the pending Undo and start its nine seconds again. An Undo whose request failed is offered again.
+ * Once the loaded project list says sprints are off, Undo puts no sprint back, and says so when that leaves nothing.
  */
 export function BulkOutcomeHost({ projectId }: { projectId: string }) {
   void projectId;
   const runner = useBulkRunner();
   const selection = useSelection();
+  const sprintsOff = useShellProject().project?.sprintsEnabled === false;
   const { outcome } = runner;
   const [undo, setUndo] = useState<PendingUndo | null>(null);
 
@@ -93,7 +97,12 @@ export function BulkOutcomeHost({ projectId }: { projectId: string }) {
       source.source.viewBefore,
       { ...source.source, written: source.written },
       source.held,
+      sprintsOff,
     );
+    if (sprintsOff && plan.items.length === 0) {
+      showToast('Nothing to undo while sprints are off.');
+      return;
+    }
     const result = await runner.run(plan);
     if (result.failed) setUndo((current) => current ?? source);
   };
