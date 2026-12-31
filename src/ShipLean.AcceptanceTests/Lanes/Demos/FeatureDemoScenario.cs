@@ -47,8 +47,19 @@ public abstract class FeatureDemoScenario : SeededAcceptanceTest
             return _admin;
         }
 
-        _admin = await Page.Context.Browser!.NewContextAsync(new() { BaseURL = BaseUrl });
-        await SendAsync(_admin, "POST", "/api/auth/login", new { email = TestUser.Joel.Email, password = TestUser.Joel.Password });
+        // Kept only once signed in, so a failed login fails this test and the next one signs in afresh.
+        var admin = await Page.Context.Browser!.NewContextAsync(new() { BaseURL = BaseUrl });
+        try
+        {
+            await SendAsync(admin, "POST", "/api/auth/login", new { email = TestUser.Joel.Email, password = TestUser.Joel.Password });
+        }
+        catch
+        {
+            await admin.CloseAsync();
+            throw;
+        }
+
+        _admin = admin;
         return _admin;
     }
 

@@ -23,7 +23,8 @@ public class HiddenDemoItemJourneyTests : FeatureDemoScenario
         var hidden = await ScalarAsync<string>($"SELECT title FROM work_item WHERE id = '{itemId}'");
         hidden.ShouldBe($"{TopTitle} demo");
 
-        // It is open work in a board column, so no list leaves it out only for being closed or unplaced.
+        // It is open work, so no list leaves it out only for being closed. It is also put in a column of the Stories board, so that
+        // board can't leave it out only for being unplaced.
         await ExecuteAsync($"UPDATE work_item SET board_column_id = (SELECT board_column_id FROM work_item WHERE id = '{story.Id}') WHERE id = '{itemId}'");
         (await ScalarAsync<string>($"SELECT s.category FROM work_item w JOIN state s ON s.id = w.state_id WHERE w.id = '{itemId}'")).ShouldNotBe("completed");
 
@@ -34,8 +35,7 @@ public class HiddenDemoItemJourneyTests : FeatureDemoScenario
         }
 
         await ShouldShowOnlyAsync(Links.TaskBoards(key), TaskBoardsTestIds.RowTitle, "Saved cards", hidden);
-        var noFeature = $"{Links.TaskBoards(key)}/none";
-        await ShouldShowOnlyAsync(noFeature, TaskboardTestIds.RowTitle, "A story with no Feature", hidden);
+        await ShouldShowOnlyAsync(Links.NoFeatureBoard(key), TaskboardTestIds.RowTitle, "A story with no Feature", hidden);
         await Expect(Page.GetByTestId(TaskboardTestIds.Card).Filter(new() { HasText = "A task with no Feature" })).ToHaveCountAsync(1);
         await Expect(Page.GetByTestId(TaskboardTestIds.Card).Filter(new() { HasText = hidden })).ToHaveCountAsync(0);
 

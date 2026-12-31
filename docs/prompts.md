@@ -133,7 +133,7 @@ The match is self-reported. It picks sections and labels. It is never used for a
 
 ## Placeholders
 
-Three prompts carry placeholders that ShipLean fills when it serves them:
+Four prompts carry placeholders that ShipLean fills when it serves them:
 
 - Task brief: `{{common_brief}}`, `{{task_key}}`, `{{task_title}}`, `{{task_brief}}`, `{{shared_branch}}`, `{{report_template}}`.
 - Lead brief: `{{feature_key}}`, `{{story_key}}`, `{{wave}}`, `{{lane}}`, `{{tasks}}`, `{{contracts}}`, `{{shared_branch}}`.

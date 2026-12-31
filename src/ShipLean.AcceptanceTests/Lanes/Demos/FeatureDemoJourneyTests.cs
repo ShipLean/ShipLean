@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using ShipLean.AcceptanceTests.Harness;
 using ShipLean.AcceptanceTests.Pages.Demos;
 using ShipLean.AcceptanceTests.Pages.Realtime;
@@ -162,8 +163,18 @@ public class FeatureDemoJourneyTests : FeatureDemoScenario
         var demo = new FeatureDemoScreen(Page);
         await new WorkItemScreen(Page).OpenAsync(world.ProjectKey, world.Top.Key);
         await Expect(demo.SectionFacts).ToContainTextAsync("2 chapters");
-        await Expect(demo.SectionCreate).ToHaveCountAsync(0);
 
+        // A finished Feature with no video, the one under it, would offer Create with sprints off. Now it has no Demo section at all.
+        var childRead = await Page.RunAndWaitForApiAsync(
+            $"/api/projects/{world.ProjectId}/work-items/by-key/{world.Child.Key}/demo", "GET",
+            () => Page.GotoAsync(Links.WorkItem(world.ProjectKey, world.Child.Key)));
+        var child = JsonNode.Parse(await childRead.TextAsync())!;
+        child["show"]!.GetValue<bool>().ShouldBeFalse();
+        child["actions"]!["canCreate"]!.GetValue<bool>().ShouldBeFalse();
+        await Expect(demo.Section).ToHaveCountAsync(0);
+
+        // The Demo page of the Feature that has a video says why there can be no new one.
+        await new WorkItemScreen(Page).OpenAsync(world.ProjectKey, world.Top.Key);
         await demo.SectionOpen.ClickAsync();
         await Expect(demo.StatusBand).ToHaveAttributeAsync("data-status", "ready");
         await Expect(demo.CreateReason).ToHaveTextAsync("This project plans in sprints. Make a demo from a closed sprint.");

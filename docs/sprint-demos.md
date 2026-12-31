@@ -48,7 +48,7 @@ The prompt, as Markdown, plus a one-time upload link. There are two ways an agen
 - **ShipLean starts the agent** (Create demo, or Automatic demos). It starts a session on the demo's BAU item through the project's agent connection, and the prompt is the session's body. The upload link is built from the instance's `base_url` only, never from the request's Host header, which the caller chooses; with no `base_url`, Create demo refuses with "The instance has no base URL, so the demo's upload link cannot be made. Set it in the instance settings." and changes nothing. Through agent-relay this is a demo session with its own tool profile; see [Demos made through agent-relay](#demos-made-through-agent-relay).
 - **An agent asks** with the MCP tool `create_sprint_demo` ([mcp.md](mcp.md#feature-editor-tools)). It has no closed-sprint check and no agent check. It refuses when a live agent session is already making this demo, or when the sprint has no retro analysis yet. With no `sprint` it takes the most recently closed sprint that has never had a video delivered, else the current one; a named sprint is used whatever its demo state. `sprint_status` reads a sprint's `demo_status` without requesting anything. It fails, like `attach_file`, when the only host ShipLean knows is a cluster service name; set `base_url`.
 
-The task, presenters, honesty and environment text come from the **Sprint demo video** prompt and its files, which a project admin can customize in Ways of working ([prompts.md](prompts.md)). A Feature demo has its own prompt, **Feature demo video**, with the same five files. The 14 inserted parts (tools, models, ffmpeg, level, start, intro and return, for handover and session) cannot be customized: they depend on where the agent runs. A session ShipLean starts (not an agent's own `create_sprint_demo` call) gets the untagged text only.
+The task, presenters, honesty and environment text come from the **Sprint demo video** prompt and its files, which a project admin can customize in Ways of working ([prompts.md](prompts.md)). A Feature demo has its own prompt, **Feature demo video**, with the same five files. The 14 inserted parts (tools, models, ffmpeg, level, start, intro and return, for handover and session) cannot be customized: they depend on where the agent runs. A session ShipLean starts (not an agent's own `create_sprint_demo` or `create_feature_demo` call) gets the untagged text only.
 
 What the prompt holds, in order:
 
@@ -101,7 +101,7 @@ curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@
 ```
 
 - **`POST /api/uploads/demo?token=`**, `multipart/form-data`, three file parts **in this order**, so the small ones are checked before the large one is read.
-- **The link** is one-time, valid for 24 hours, and covers that one demo and nothing else. A retry (Create demo again, another `create_sprint_demo` or `create_feature_demo`) revokes the old link and issues a new one. The token is in the query string, not the path, because the path is logged by the error handler and by ASP.NET's request scope and the query string is not.
+- **The link** is one-time, valid for 24 hours, and covers that one demo and nothing else. A new `create_sprint_demo` or `create_feature_demo` call revokes the old link and issues a new one. Create demo does the same when it starts the agent; while a request waits for the analysis, the old link still works. The token is in the query string, not the path, because the path is logged by the error handler and by ASP.NET's request scope and the query string is not.
 - **`chapters`**, at most 1 MiB, JSON: `{ "durationSeconds": 142.6, "analytics": "read", "chapters": [ { "title": "Intro", "startSeconds": 0 }, { "title": "Checkout v2", "startSeconds": 15.2, "featureKey": "SHIP-101" } ] }`. `durationSeconds` above 0; 1 to 200 chapters; the first starts at 0; starts strictly ascending and each below the duration; titles 1 to 200 characters with no control characters; a `featureKey` must be a live item of the demo's project.
   - **`analytics`** is optional and says what happened when the agent checked the analytics. `read`: they answered, with or without matching events. `unreachable`: the environment text gives a way to read them and every try failed. `notSetUp`: the environment text gives no way to read them. Left out or `null`, it counts as not reported. Any other value is a 400: `The chapters' analytics must be "read", "unreachable" or "notSetUp".` The usage event `sprint_demo.delivered` records the value, or `notReported`.
 - **`script`**, Markdown, valid UTF-8, not blank, at most 100,000 characters (the limit of the Markdown renderer the Demo tab uses). A 30-minute script is about 30 KB.
@@ -141,9 +141,11 @@ A project with sprints off makes a video for a finished Feature. None starts by 
 
 Any project member can ask, once the project has sprints off and the Feature is in a completed state. There are three ways:
 
-- **Create demo** in the Feature's Demo section, or on its Demo page (`/p/{key}/items/{itemKey}/demo`). ShipLean starts an agent through the project's agent connection, so the button also needs a connection, a repository and the instance's `base_url`. It is off while an agent session is already making this demo.
+- **Create demo** in the Feature's Demo section, or on its Demo page (`/p/{key}/items/{itemKey}/demo`). ShipLean starts an agent through the project's agent connection, so the button also needs a connection, a repository and the instance's `base_url`. There is no button while an agent is making the demo, or while the demo waits for the analysis. When something else stops it, such as no agent connection, the button is off and the reason is shown.
 - **`create_feature_demo`** ([mcp.md](mcp.md#feature-editor-tools)), for an agent that makes the video itself. It gets the instructions and an upload link, and ShipLean starts no agent. It needs no agent connection.
 - **A ritual**, to ask on a schedule ([rituals.md](rituals.md#demos-of-finished-features-on-a-schedule)).
+
+The band on the Demo page shows where the demo is, and [the table in rituals.md](rituals.md#demos-of-finished-features-on-a-schedule) says what each status means.
 
 A session that ShipLean starts runs as [Demos made through agent-relay](#demos-made-through-agent-relay) describes. The project's environment text, logo, tokens, assets and YouTube channel are used for both kinds of demo.
 
@@ -156,13 +158,13 @@ A Feature demo needs a retro analysis of that Feature, saved since the Feature w
 
 ### What the video covers
 
-The Feature, then every Feature under it that isn't Removed, at any depth, in backlog order, with a chapter for each. A Feature under it with no closed stories or bugs gets a short chapter that says so. A video covers at most 40 Features and names the rest in its introduction. Work with no Feature is never in a Feature demo.
+A Feature with no Features under it gets a video about that Feature alone, with chapters such as Why we built it, Walkthrough and What we learned. With Features under it, the video has a chapter for the Feature, then one for every Feature under it that isn't Removed, at any depth, in backlog order. A Feature under it with no closed stories or bugs gets a short chapter that says so. A video covers at most 40 Features and names the rest in its introduction. Work with no Feature is never in a Feature demo.
 
 ### Remaking and reopening
 
-**Remake demo** asks again. The old video stays and plays until the new one arrives.
+**Remake demo**, on the Demo page, asks again. The old video stays and plays until the new one arrives.
 
-When the Feature is reopened, its video stays, and the Demo section and page say "This demo is from before the Feature was reopened." Finish the Feature again to remake it. The remake needs an analysis saved since that second finish.
+When the Feature is reopened, its video stays, and the Demo section and page say "This demo is from before the Feature was reopened." The text stays after the Feature is finished again, until a new request changes the status. Finish the Feature again to remake it. The remake needs an analysis saved since that second finish.
 
 Once an agent has the upload link, its video still arrives if the Feature is reopened or sprints are turned on meanwhile.
 
@@ -222,7 +224,7 @@ Three blocks hold every rule about assets. Each is empty when there is nothing f
 
 - **`{{voices_block}}`**, in step 7 after the sentence about writing the narration first. It lists the project's voices and a Python snippet for loading one. An agent uses a voice only for the presenter its note names. A note may name a presenter by name or by Pocket TTS voice: Ann or `anna`, Keith or `stuart_bell`, Becky or `cosette`, as in the table in step 2. The agent sets the voice under that presenter's Pocket TTS voice (`anna`, `stuart_bell` or `cosette`), never under the name. Every other presenter keeps the built-in voice, and so does any voice that doesn't download or load. The presenter keeps the name from step 2. Nothing in the video or the comments says whose voice it is, and a voice's source is never put in the prompt.
 - **`{{assets_block}}`**, in step 10 after the logo rules. It lists every other kind, with a `curl` command for each. The agent uses one only where its note says it fits, and lists the assets it used, with their sources, in its closing comment. The logo on every frame stays the project's logo from step 10.
-- **`{{music_block}}`**, in step 11 after the join. It is there only when a listed music asset has a note. The agent adds music only when that note says it suits sprint demos. It joins the segments into `voice.mp4`, then mixes one looped track at about -36 LUFS under voices at -16 LUFS, and checks that the mix is within 1 LU of `voice.mp4`. The sprint demo's text is `sprint-demo-music.md` and the Feature demo's is `feature-demo-music.md`, which takes a note that says the music suits demos of either kind. Each is the same for both channels. Neither is one of the channel parts.
+- **`{{music_block}}`**, in step 11 after the join. It is there only when a listed music asset has a note. The agent adds music only when that note says it suits sprint demos. It joins the segments into `voice.mp4`, then mixes one looped track at about -36 LUFS under voices at -16 LUFS, and checks that the mix is within 1 LU of `voice.mp4`. The sprint demo's text is `sprint-demo-music.md` and the Feature demo's is `feature-demo-music.md`, which accepts a note that says the music suits demos, whichever kind the note names. Each is the same for both channels. Neither is one of the channel parts.
 
 **What is listed.** Voices come first, then assets with a note, then the rest, each in the order of the Assets panel. The lists stop at 16 KB together. That is measured on the text the two blocks render for the chosen assets, in bytes, with links as long as real ones and the sentence that counts what is left, so a note in emoji or Thai counts for what it takes. Those that don't fit are counted, the prompt says how many are left out, and they get no link. A voice with no note, or whose file doesn't end in `.safetensors`, is left out and not counted. The files are numbered in the order they are listed, `asset-1`, `asset-2` and so on, and the agent finds a file's name in its own `curl` command.
 
