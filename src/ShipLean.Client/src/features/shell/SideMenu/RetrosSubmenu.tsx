@@ -1,7 +1,9 @@
 import { Chip } from '../../../components/Chip';
 import { routePath, type MatchedRoute } from '../../../routes';
+import { rangeOf } from '../../retros/insights/RangeSelect';
 import { useRetroInsights } from '../../retros/useRetroQueries';
 import { shellTestIds as ids } from '../testIds';
+import { useSprintsEnabled } from '../useSprintsEnabled';
 import { NavItem } from './NavItem';
 
 // Under Retrospectives: Search, Features, and Insights. While you are in Retrospectives (`counted`), Insights also says how
@@ -49,7 +51,8 @@ export function RetrosSubmenu({
 }
 
 function RecurringCount({ projectId }: { projectId: string }) {
-  const insights = useRetroInsights(projectId, '6');
+  // The range Insights opens on, so the two share one read and one cached answer.
+  const insights = useRetroInsights(projectId, rangeOf(null, useSprintsEnabled()));
   const recurring = insights.data?.themes.filter((theme) => theme.status === 'recurring').length;
   return recurring ? (
     <span className="ml-auto" data-testid={ids.navRetrosInsightsCount}>

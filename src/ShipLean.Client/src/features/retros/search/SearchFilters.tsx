@@ -1,6 +1,7 @@
 import { RETRO_CATEGORIES } from '@shiplean/core/api/retros';
 import type { RetroDecision } from '@shiplean/core/api/retros';
 import { retroCategoryLabels } from '../../retroShared/retroCategories';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { retrosTestIds as ids } from '../testIds';
 import { SearchBox } from './parts/SearchBox';
 import type { RetrosSearchSlotProps } from './SearchSlotProps';
@@ -22,26 +23,29 @@ export const decisions: { value: RetroDecision; label: string }[] = [
   { value: 'notNeeded', label: 'Not needed' },
 ];
 
-/** The search box, the sprint, category, theme, level, author and decision filters, No sprint, Unthemed, Recurring only, and Clear. Each writes its query parameter. */
+/** The search box, the sprint, category, theme, level, author and decision filters, No sprint, Unthemed, Recurring only, and Clear (no sprint ones without sprints). Each writes its query parameter. */
 export function SearchFilters({ query, search, change }: RetrosSearchSlotProps) {
+  const sprintsOn = useSprintsEnabled();
   const distinctRetros = new Set(search.rows.map((row) => row.retroId)).size;
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
       <SearchBox value={query.q ?? ''} onWrite={(q) => change({ q })} />
-      <select
-        data-testid={ids.retrosFilterSprint}
-        className="field"
-        aria-label="Sprint"
-        value={query.sprint ?? ''}
-        onChange={(event) => change({ sprint: event.target.value || undefined })}
-      >
-        <option value="">Any sprint</option>
-        {[...search.sprints].reverse().map((sprint) => (
-          <option key={sprint.id} value={sprint.id}>
-            {sprint.name}
-          </option>
-        ))}
-      </select>
+      {sprintsOn ? (
+        <select
+          data-testid={ids.retrosFilterSprint}
+          className="field"
+          aria-label="Sprint"
+          value={query.sprint ?? ''}
+          onChange={(event) => change({ sprint: event.target.value || undefined })}
+        >
+          <option value="">Any sprint</option>
+          {[...search.sprints].reverse().map((sprint) => (
+            <option key={sprint.id} value={sprint.id}>
+              {sprint.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
       <select
         data-testid={ids.retrosFilterCategory}
         className="field"
@@ -116,15 +120,17 @@ export function SearchFilters({ query, search, change }: RetrosSearchSlotProps) 
           </option>
         ))}
       </select>
-      <label className="inline-flex items-center gap-1.5 text-[length:var(--text-sm)]">
-        <input
-          data-testid={ids.retrosFilterNosprint}
-          type="checkbox"
-          checked={query.noSprint === true}
-          onChange={(event) => change({ noSprint: event.target.checked || undefined })}
-        />
-        No sprint
-      </label>
+      {sprintsOn ? (
+        <label className="inline-flex items-center gap-1.5 text-[length:var(--text-sm)]">
+          <input
+            data-testid={ids.retrosFilterNosprint}
+            type="checkbox"
+            checked={query.noSprint === true}
+            onChange={(event) => change({ noSprint: event.target.checked || undefined })}
+          />
+          No sprint
+        </label>
+      ) : null}
       <label className="inline-flex items-center gap-1.5 text-[length:var(--text-sm)]">
         <input
           data-testid={ids.retrosFilterUnthemed}

@@ -6,6 +6,7 @@ import { routePath } from '../../../../routes';
 import { ItemLink } from '../../../itemPeek/ItemLink';
 import { RetroBoard } from '../../../retroShared/board/RetroBoard';
 import { retroSharedTestIds as shared } from '../../../retroShared/testIds';
+import { useSprintsEnabled } from '../../../shell/useSprintsEnabled';
 import { FailureLog } from '../../sprint/views/byWorkItem/FailureLog';
 import { cardColumns } from '../../sprint/views/byWorkItem/cardColumns';
 import { retrosTestIds as ids } from '../../testIds';
@@ -36,6 +37,7 @@ export function OpenRetroView({
   const card = search.selected;
   const steps = useStepThroughResults(search, pointId);
   const body = useRef<HTMLDivElement>(null);
+  const sprintsOn = useSprintsEnabled();
   const highlightedId = highlighted?.id;
   // The outlined point comes into view whenever the open point changes.
   useEffect(() => {
@@ -112,7 +114,8 @@ export function OpenRetroView({
                 Open {item.key}
               </ItemLink>
             ) : null}
-            {card.sprint ? (
+            {/* Without sprints the subtitle still names the sprint; there is no sprint page to open. */}
+            {sprintsOn && card.sprint ? (
               <Link
                 className="btn-ghost"
                 to={routePath('sprintRetro', { key: project.key, sprintId: card.sprint.id })}

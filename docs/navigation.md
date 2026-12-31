@@ -24,10 +24,10 @@ The address of every screen is in `src/ShipLean.Client/src/routes.ts` (ids, path
 | Project | `storiesBoard`, `featuresBoard`, `epicsBoard` | `/p/:key/boards/{stories,features,epics}` | `settings` |
 | Project | `sprints` | `/p/:key/sprints` | |
 | Project | `sprintBacklog`, `capacity`, `sprintRetro`, `sprintDemo` | `/p/:key/sprints/:sprintId/{backlog,capacity,retro,demo}` | `sprintRetro` takes `decide` (open), `point`, `view` (category, item) and `writtenBy` (all, agents, people) |
-| Project | `retros` | `/p/:key/retros` | `q`, `sprint`, `category`, `theme`, `level`, `role`, `recurring`, `selected`, `noSprint`, `decision`, `unthemed` (the search filters and the open retro) |
+| Project | `retros` | `/p/:key/retros` | `q`, `sprint`, `category`, `theme`, `level`, `role`, `recurring`, `selected`, `noSprint`, `decision`, `unthemed` (the search filters and the open retro). With sprints off, `sprint` and `noSprint` stay in the address and are not used |
 | Project | `retroFeatures` | `/p/:key/retros/features` | `show` (open, waiting), `q` |
 | Project | `retroItem` | `/p/:key/retros/items/:itemKey` | `retro` (the open retro), `decide` (open), `point` (the point to highlight) |
-| Project | `retroInsights` | `/p/:key/retros/insights` | `view` (themes, actions, impact), `range` (6, 3, all, w6, w12) |
+| Project | `retroInsights` | `/p/:key/retros/insights` | `view` (themes, actions, impact), `range` (6, 3, all, w6, w12). With sprints off only w6 and w12 are offered, and 6, 3 and all are read as w6 |
 | Project | `designOverview` | `/p/:key/design` | `tier` (DS1 to DS4), `item`. The tier and checks of the repository's design system. Only when the project has Design on; otherwise the page shows "Design is off" |
 | Project | `designTokens` | `/p/:key/design/tokens` | `item`. Colours, logo and type of the design system. Same gate |
 | Project | `designMockups` | `/p/:key/design/mockups` | `label` (proposed, inProgress, shipped, dropped; all when absent). Only when the project has Design on (Settings › General); otherwise the page shows "Design is off" |

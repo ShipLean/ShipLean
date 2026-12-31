@@ -1,10 +1,11 @@
 import type { RetroRange } from '@shiplean/core/api/retrosApi';
 import { actionSheetRowClass } from '../../../../touch/ActionSheet';
 import { Sheet } from '../../../../touch/Sheet';
+import { useSprintsEnabled } from '../../../shell/useSprintsEnabled';
 import { retrosTestIds as ids } from '../../testIds';
-import { RANGE_GROUPS } from '../RangeSelect';
+import { rangeGroups } from '../RangeSelect';
 
-/** The Range sheet (D3): By sprint and By week; picking one applies it and closes the sheet. */
+/** The Range sheet (D3): By sprint and By week (By week only without sprints); picking one applies it and closes the sheet. */
 export function RangeSheet({
   range,
   onPick,
@@ -14,9 +15,10 @@ export function RangeSheet({
   onPick: (range: RetroRange) => void;
   onClose: () => void;
 }) {
+  const sprintsOn = useSprintsEnabled();
   return (
     <Sheet open title="Range" onClose={onClose}>
-      {RANGE_GROUPS.map((group) => (
+      {rangeGroups(sprintsOn).map((group) => (
         <div
           key={group.label}
           data-testid={ids.retroInsightsRangeGroup}
@@ -47,8 +49,10 @@ export function RangeSheet({
         </div>
       ))}
       <p className="m-0 pt-2 text-[length:var(--text-sm)] text-ink-muted">
-        By week counts each point in the week it was logged, so retros with no sprint land in a week
-        too. Recurring and the verdicts follow the range you pick.
+        {sprintsOn
+          ? 'By week counts each point in the week it was logged, so retros with no sprint land in a week too.'
+          : 'By week counts each point in the week it was logged.'}{' '}
+        Recurring and the verdicts follow the range you pick.
       </p>
     </Sheet>
   );

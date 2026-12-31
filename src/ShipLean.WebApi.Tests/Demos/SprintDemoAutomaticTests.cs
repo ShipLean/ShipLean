@@ -15,6 +15,7 @@ using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Sprints;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Logging;
 using ShipLean.WebApi.Tests.AgentDispatch;
@@ -371,6 +372,30 @@ public class SprintDemoAutomaticTests : McpFixture
         var itemId = (await DemoRunCalls.ItemOfAsync(database, sprintId)).ShouldNotBeNull();
         (await AgentDispatchArrange.SessionsAsync(database, itemId)).ShouldHaveSingleItem();
         (await database.ExecuteScalarAsync<bool>("SELECT demo_waits_for_analysis FROM sprint WHERE id = @sprintId", new { sprintId })).ShouldBeFalse();
+    }
+
+    // D30: a late retro on the closed sprint's work still carries that sprint, so the analysis the demo waits for reads it.
+    [Test]
+    [CancelAfter(120_000)]
+    public async Task SprintsOff_WhenALateRetroIsLoggedOnTheClosedSprintsWork_ShouldExportItWithThatSprint()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var (projectId, sprintId, name, key) = await ArrangeAsync(database, automatic: true, analysed: false);
+        var story = await RetroHistory.CreateAsync(database, new WorkItemBuilder(projectId).WithType("story").WithSprint(sprintId));
+        await RetroHistory.CompleteAsync(database, story, TimeProvider.System.GetUtcNow().AddDays(-1));
+        using var closed = await Api.ActingAs(TestUser.Joel).PostJsonAsync($"api/sprints/{sprintId}/rollover", new RolloverRequest([]));
+        closed.StatusCode.ShouldBe(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync());
+        await _runs.WaitAsync(sprintId);
+        await database.ExecuteAsync("UPDATE project SET sprints_enabled = false WHERE id = @projectId", new { projectId });
+        var agent = await TokenAsync(TestUser.Joel, ReadWritePlan);
+        var storyKey = await database.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE id = @story", new { story });
+
+        var logged = await CallToolAsync(agent, "log_retrospective", $$"""{"item":"{{storyKey}}","went_badly":[{"text":"Noted after the close"}]}""");
+        logged.IsToolError().ShouldBeFalse(logged.Body);
+        var export = await CallToolAsync(agent, "export_retro_points", $$"""{"project":"{{key}}","sprint":"{{name}}"}""");
+
+        export.IsToolError().ShouldBeFalse(export.Body);
+        export.Body.ShouldContain("Noted after the close");
     }
 
     [Test]

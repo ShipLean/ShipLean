@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RetroCategory, RetroPointDto } from '@shiplean/core/api/retros';
 import { showToast } from '../../../components/toastStore';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { useRetroActionDialog } from '../actionDialog/useRetroActionDialog';
 import { retroCategoryLabels } from '../retroCategories';
 import { retroSharedTestIds as ids } from '../testIds';
@@ -28,6 +29,7 @@ export function NoteEditor({
 }) {
   const { projectId } = useRetroActionDialog();
   const create = useCreatePoint(projectId);
+  const sprintsOn = useSprintsEnabled();
   const [text, setText] = useState('');
   const [cause, setCause] = useState('');
   const sprintOption =
@@ -88,7 +90,8 @@ export function NoteEditor({
           />
         </label>
       ) : null}
-      {add.kind === 'sprint' ? (
+      {/* Without sprints a choice of one, the sprint itself, is no choice and is not shown. */}
+      {add.kind === 'sprint' && (sprintsOn || add.about.length > 1) ? (
         <label className="grid gap-0.5 text-ink-muted">
           About
           <select
