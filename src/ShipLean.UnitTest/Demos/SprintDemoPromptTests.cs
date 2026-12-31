@@ -266,7 +266,7 @@ public class SprintDemoPromptTests
     {
         ChannelSource(channel).ShouldContain("**Measure results only from the analytics.**");
         ChannelSource(channel).ShouldContain("always over time (per day or week from `numbersFrom` to `numbersTo`, or to today when that is earlier) and against something to compare with, never a bare count.");
-        ChannelSource(channel).ShouldContain("say \"no results yet\" in one sentence and never guess.");
+        ChannelSource(channel).ShouldContain("If they hold no matching events, neither since `numbersFrom` nor in the comparison, say \"no results yet\" in one sentence and never guess.");
     }
 
     // SHIP-2990: the analytics are checked first, with retries, and "could not read them" is never told as "no results yet".
@@ -282,7 +282,7 @@ public class SprintDemoPromptTests
         rule.ShouldContain("The intro says once, \"This project has no analytics set up for demos.\" Leave out the chapter on how earlier Features are doing, and promise no Feature its results.");
         rule.ShouldContain("this rule wins over any other wording in the environment steps");
         source.ShouldNotContain("If there is no way to read them, or the events aren't there yet");
-        Section(source, "## 12. ", "## 13. ").ShouldContain("When it is `unreachable`, the intro says so once, the chapter on how earlier Features are doing says \"not read\" beside each measure, and \"no results yet\" appears nowhere.");
+        Section(source, "## 12. ", "## 13. ").ShouldContain("When it is `unreachable`, the intro says so once, the chapter on how earlier Features are doing, when there is one, says \"not read\" beside each measure, and \"no results yet\" appears nowhere.");
     }
 
     [TestCase("handover")]
@@ -363,7 +363,7 @@ public class SprintDemoPromptTests
         var make = Section(ChannelSource(channel), "## 1. What to make", "## 2. ");
 
         make.ShouldContain("its measure. After the measure, say in one sentence that its results come in the demo two sprints after the Feature is finished.");
-        make.ShouldContain("Leave that sentence out when `measure` is null or the analytics outcome is `notSetUp`.");
+        make.ShouldContain("Leave that sentence out when `measure` is null, the analytics outcome is `notSetUp`, or the Feature is also in `earlierResults`.");
         make.ShouldContain("A Feature's chapter shows no results and never says \"no results yet\" or \"not read\".");
     }
 
@@ -376,6 +376,8 @@ public class SprintDemoPromptTests
         var chapter = Section(source, "### How earlier Features are doing", "## 2. ");
         chapter.ShouldContain("Give them one chapter, titled \"How earlier Features are doing\", after Other work and before Also this sprint. Ann reads it.");
         chapter.ShouldContain("**One slide for each Feature with numbers,** about 20 seconds");
+        chapter.ShouldContain("A Feature listed only here gets no chapter of its own");
+        chapter.ShouldContain("One that is also in `features` keeps its chapter for this sprint's work, and its results still go only here.");
         source.ShouldContain("The chapter on how earlier Features are doing has no `featureKey` either.");
         Section(source, "## 2. Presenters", "## 3. ").ShouldContain("each Feature's why and its measure, how earlier Features are doing |");
     }
@@ -389,7 +391,8 @@ public class SprintDemoPromptTests
         rule.ShouldContain("Use the comparison the measure names.");
         rule.ShouldContain("When the Feature is an alternative to something that already exists, show the two side by side over the same days, as well as over time.");
         rule.ShouldContain("compare with the same number of days before `finishedOn`.");
-        rule.ShouldContain("say so and show the events over time only.");
+        rule.ShouldContain("If the events of such a Feature clearly began long before `finishedOn`, it was in use before it was closed and has no true before: say so and show the events over time only.");
+        rule.ShouldContain("These dates and comparisons win over any others in the environment steps.");
     }
 
     [TestCase("handover")]
@@ -398,7 +401,9 @@ public class SprintDemoPromptTests
     {
         var chapter = Section(ChannelSource(channel), "### How earlier Features are doing", "## 2. ");
 
-        chapter.ShouldContain("**One shared slide for the rest,** at the end of the chapter: the Features with no matching events, a failed read or no measure.");
+        chapter.ShouldContain("**One shared slide for the rest,** at the end of the chapter: the Features with a failed read, no measure, or no matching events since `numbersFrom` and none in the comparison.");
+        chapter.ShouldContain("No events since `numbersFrom` but some in the comparison is a result: give it its own slide.");
+        chapter.ShouldContain("Shorten each measure to a few words. This slide may have more than 6 lines, up to 12; past 12, carry on with a second slide like it. It needs no screenshot.");
         chapter.ShouldContain("Each gets one line: its short name, its measure, and \"no results yet\" or \"not read\".");
         chapter.ShouldContain("A Feature with no measure has \"No measure is recorded\" on its line instead.");
     }
@@ -423,17 +428,16 @@ public class SprintDemoPromptTests
         Section(source, "## 3. Be honest", "## 4. ").ShouldContain("Leave out the chapter on how earlier Features are doing, and promise no Feature its results.");
     }
 
-    [TestCase("earlierResults")]
-    [TestCase("sprint", "numbersFrom", "numbersTo")]
-    [TestCase("title", "goal", "measure", "finishedOn")]
-    public void Prompt_WhenItNamesAnEarlierResultsField_ShouldMatchTheData(params string[] fields)
+    [TestCase("data", "earlierResults")]
+    [TestCase("results", "sprint", "numbersFrom", "numbersTo")]
+    [TestCase("feature", "title", "goal", "measure", "finishedOn")]
+    public void Prompt_WhenItNamesAnEarlierResultsField_ShouldMatchTheData(string level, params string[] fields)
     {
         var data = JsonSerializer.SerializeToElement(Data("Run the app with make dev.") with { EarlierResults = Earlier() }, JsonSerializerOptions.Web);
         var results = data.GetProperty("earlierResults");
-        var feature = results.GetProperty("features")[0];
+        var holder = level switch { "data" => data, "results" => results, _ => results.GetProperty("features")[0] };
 
-        fields.Where(f => !(data.TryGetProperty(f, out _) || results.TryGetProperty(f, out _) || feature.TryGetProperty(f, out _))
-                          || !Template.Contains($"`{f}`", StringComparison.Ordinal)).ShouldBeEmpty();
+        fields.Where(f => !holder.TryGetProperty(f, out _) || !Template.Contains($"`{f}`", StringComparison.Ordinal)).ShouldBeEmpty();
     }
 
     // The text from one marker up to the next one after it.
@@ -450,7 +454,7 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldNotInventAMissingWhy(string channel)
     {
-        ChannelSource(channel).ShouldContain("This feature has no recorded why");
+        ChannelSource(channel).ShouldContain("A Feature in `features` with no `why` gets the sentence \"This feature has no recorded why\"");
     }
 
     [TestCase("handover")]
@@ -1345,7 +1349,8 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldPutOtherWorkInItsOwnChapterBeforeAlsoThisSprint(string channel)
     {
-        ChannelSource(channel).ShouldContain("then an **Other work** chapter when `otherWork` has items, then one chapter on how earlier Features are doing");
+        ChannelSource(channel).ShouldContain("then an **Other work** chapter when `otherWork` has items, then one chapter on how earlier Features are doing when `earlierResults` isn't null "
+                                             + "and the analytics outcome isn't `notSetUp` (below), then a short **Also this sprint** section to close.");
         ChannelSource(channel).ShouldContain("**Other work:** for `otherWork`, after the Features and before the chapter on how earlier Features are doing and Also this sprint.");
     }
 
