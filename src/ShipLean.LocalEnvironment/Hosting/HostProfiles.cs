@@ -11,6 +11,7 @@ using ShipLean.Application.Features.IssueIntake.Progress;
 using ShipLean.Application.Features.IssueIntake.Rounds;
 using ShipLean.Application.Features.Rituals.Scheduling;
 using ShipLean.Application.Features.Search.Index;
+using ShipLean.Application.Features.TaskChanges.Migration;
 using ShipLean.Application.Features.TaskChanges.Queue;
 using ShipLean.Application.Features.WorkItemDetails.Attachments;
 using ShipLean.Backups.Schedule;
@@ -25,10 +26,11 @@ public static class HostProfiles
     // (github_outbox stays queued), no issue rounds or proposals (issue_job stays queued; tests drive RoundJobWorker and
     // ProposalJobWorker), no commit queue loop in tests (they drive CommitQueueWorker), and no scheduled backups (Back up
     // now still runs: the backup worker stays). Tests drive ArchivedVideoSweeper themselves, and AutomationSweeper, so no
-    // background pass ends a run a test arranged.
+    // background pass ends a run a test arranged. They drive CommitCardMigration too: at startup it holds one connection while it
+    // waits for a second, which starves the rest of the startup in a test host whose pool has one.
     public static IReadOnlyList<Type> RemovedHostedServices(HostProfile profile) => profile switch
     {
-        HostProfile.Test => [typeof(SearchIndexHostedService), typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(CommitQueueService), typeof(DesignReadService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService), typeof(RitualSchedulerService), typeof(ArchivedVideoService), typeof(AutomationSweepService)],
+        HostProfile.Test => [typeof(SearchIndexHostedService), typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(CommitQueueService), typeof(CommitCardMigration), typeof(DesignReadService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService), typeof(RitualSchedulerService), typeof(ArchivedVideoService), typeof(AutomationSweepService)],
         HostProfile.Local => [typeof(HolidayRefreshService), typeof(AgentDeliveryService), typeof(AgentStaleService), typeof(DemoYouTubePublisher), typeof(ItemVideoYouTubePublisher), typeof(GitHubOutboxDeliveryService), typeof(RoundJobService), typeof(ProposalJobService), typeof(AcceptJobService), typeof(ProgressService), typeof(BackupScheduleService), typeof(RitualSchedulerService)],
         _ => throw new ArgumentOutOfRangeException(nameof(profile), profile, "Unknown host profile."),
     };

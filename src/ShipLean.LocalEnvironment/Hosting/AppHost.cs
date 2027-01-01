@@ -67,7 +67,7 @@ public sealed class AppHost : IAsyncDisposable
             builder.ConfigureTestServices(services =>
             {
                 var removed = HostProfiles.RemovedHostedServices(options.Profile);
-                foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType != null && removed.Contains(d.ImplementationType)).ToList())
+                foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IHostedService) && ImplementationOf(d) is { } type && removed.Contains(type)).ToList())
                 {
                     services.Remove(descriptor);
                 }
@@ -96,6 +96,10 @@ public sealed class AppHost : IAsyncDisposable
     public HttpClient CreateClient() => new() { BaseAddress = new Uri(BaseUrl) };
 
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
+
+    // A service added with a factory has no ImplementationType; the factory's own return type names it.
+    private static Type? ImplementationOf(ServiceDescriptor descriptor)
+        => descriptor.ImplementationType ?? descriptor.ImplementationFactory?.GetType().GenericTypeArguments[1];
 
     private static string Urls(AppHostOptions options)
     {

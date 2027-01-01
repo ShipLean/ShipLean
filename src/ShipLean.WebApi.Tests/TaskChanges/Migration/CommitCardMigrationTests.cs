@@ -1,5 +1,6 @@
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using ShipLean.Application.Features.TaskChanges.Migration;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts.Events;
@@ -13,7 +14,7 @@ using static ShipLean.TestSupport.TaskChanges.FakeCodeHost;
 
 namespace ShipLean.WebApi.Tests.TaskChanges.Migration;
 
-// The one-off job that moves commit link cards into work_item_commit, called directly (it also runs at startup, where it finds nothing).
+// The one-off job that moves commit link cards into work_item_commit, called directly (the test host doesn't run it at startup).
 [TestFixture]
 public class CommitCardMigrationTests : ApiFixture
 {
@@ -29,6 +30,13 @@ public class CommitCardMigrationTests : ApiFixture
         Host.Services.GetRequiredService<CommitCardMigration>().Pause = TimeSpan.Zero;
         await using var connection = await OpenDatabaseAsync();
         await connection.ExecuteAsync("UPDATE work_item_link SET archived_at = now() WHERE link_type = 'url' AND archived_at IS NULL");
+    }
+
+    // At startup it would hold a connection while it waits for a second, which fails the hosts whose pool has one.
+    [Test]
+    public void Host_WhenInTests_ShouldNotRunTheMigrationAtStartup()
+    {
+        Host.Services.GetServices<IHostedService>().OfType<CommitCardMigration>().ShouldBeEmpty();
     }
 
     [Test]
