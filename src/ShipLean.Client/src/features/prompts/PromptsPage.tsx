@@ -7,6 +7,7 @@ import {
   type PromptFileUpdateDto,
   type PromptKey,
   type PromptVersionSource,
+  type PromptWaitingDto,
 } from '@shiplean/core/api/prompts';
 import { promptsOpened } from '@shiplean/core/api/usageApi';
 import { Dialog } from '../../components/Dialog';
@@ -29,6 +30,10 @@ export interface EditorState {
   /** The files of a built-in update, for those that need the person. */
   updates: PromptFileUpdateDto[];
   source: PromptVersionSource;
+  /** The built-in change the editor's text has not taken in; set only for a plain edit. */
+  waiting: PromptWaitingDto | null;
+  /** The paused version the text started from while the built-in is in use. */
+  fromVersion: number | null;
 }
 
 const isPromptKey = (value: string | null): value is PromptKey =>

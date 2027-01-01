@@ -121,6 +121,11 @@ public static class PromptsTestIds
     public const string EditorLeaveDialog = "prompts-editor-leave-dialog";
     public const string EditorLeaveStay = "prompts-editor-leave-stay";
     public const string EditorLeaveDiscard = "prompts-editor-leave-discard";
+    public const string EditorTookIn = "prompts-editor-took-in";
+    public const string EditorTookInTick = "prompts-editor-took-in-tick";
+    public const string EditorTookInSee = "prompts-editor-took-in-see";
+    public const string EditorTookInChange = "prompts-editor-took-in-change";
+    public const string EditorTookInDiff = "prompts-editor-took-in-diff";
     // checks
     public const string Checks = "prompts-checks";
     public const string CheckPlaceholders = "prompts-check-placeholders";
