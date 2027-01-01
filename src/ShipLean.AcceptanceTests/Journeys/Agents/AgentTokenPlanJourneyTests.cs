@@ -142,7 +142,12 @@ public class AgentTokenPlanJourneyTests : SeededAcceptanceTest
     private static Dictionary<string, object?> Plan(string feature, params object[] stories) => new()
     {
         ["project"] = Project,
-        ["feature"] = new { title = feature, goal = "Plans are sized by what agents really use." },
+        ["feature"] = new
+        {
+            title = feature,
+            goal = "Plans are sized by what agents really use.",
+            measure = new { what = "Tasks that fit their size", today = "6 of 10", target = "9 of 10", by = "30 Nov 2026", source = "plan_status" },
+        },
         ["shared_branch"] = "feat/token-journey",
         ["common_brief"] = "Common.",
         ["stories"] = stories,

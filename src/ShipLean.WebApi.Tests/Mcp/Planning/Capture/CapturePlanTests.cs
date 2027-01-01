@@ -130,11 +130,18 @@ public class CapturePlanTests : McpFixture
     private async Task<string> CreateAsync(WorkItemTypeId type, string title, string goal = "", params string[] tags)
         => await CreateWithDescriptionAsync(type, title, goal, "", tags);
 
+    // A Feature comes with a measure, which capture_plan needs; CapturePlanMeasureTests covers the ones without.
     private async Task<string> CreateWithDescriptionAsync(WorkItemTypeId type, string title, string goal, string description, params string[] tags)
     {
         using var scope = Host.Services.CreateScope();
+        var changes = new WorkItemChanges
+        {
+            Tags = new FieldSet<IReadOnlyList<string>>(tags),
+            Description = new FieldSet<string>(description),
+            Measure = type == WorkItemTypeId.Feature ? new FieldSet<FeatureMeasure?>(new FeatureMeasure("Plans captured", "0 a week", "5 a week", "30 Nov 2026", "the work items table", null)) : null,
+        };
         var outcome = await scope.ServiceProvider.GetRequiredService<IWorkItemStore>().CreateAsync(
-            new WorkItemCreate(SeedIds.Projects.Ship, type, title, null, null, new WorkItemChanges { Tags = new FieldSet<IReadOnlyList<string>>(tags), Description = new FieldSet<string>(description) }) { Goal = goal },
+            new WorkItemCreate(SeedIds.Projects.Ship, type, title, null, null, changes) { Goal = goal },
             WriteOptions.User);
         return outcome.Written!.Key;
     }

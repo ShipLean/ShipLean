@@ -30,6 +30,7 @@ public static class CapturePlanMapper
             {
                 SharedBranch = new FieldSet<string?>(input.SharedBranch),
                 Goal = input.Feature.Goal is { } goal ? new FieldSet<string>(goal) : null,
+                Measure = input.Feature.Measure is { } measure ? new FieldSet<FeatureMeasure?>(measure.Over(null)) : null,
             },
             Stories(stories, unit));
 

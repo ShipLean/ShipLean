@@ -12,7 +12,7 @@ namespace ShipLean.WebApi.Features.Mcp.Planning.Capture;
 // Applies a previewed plan, at most once per preview. The tree and the claim on the plan id are one transaction; the
 // Feature patch and the attachments sit outside it, so the steps are ordered to be safe to retry:
 //  - a new Feature: the tree and the claim, then the attachments.
-//  - an existing Feature: the tree and the claim, then the patch (goal, description, shared branch), then the attachments. The
+//  - an existing Feature: the tree and the claim, then the patch (goal, description, measure, shared branch), then the attachments. The
 //    patch waits for the claim, so a plan the claim refuses (another plan won the Feature) never touches the Feature.
 // A plan id that is already claimed (a retry after a failure part-way, a lost response, a second call at once) writes no tree: it
 // finishes what is missing (the patch when the Feature lacks the plan's shared branch, the files the Feature lacks), so it never
@@ -71,12 +71,12 @@ public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore 
             story.Key, story.Title, story.Wave.Text, story.Lane, [.. story.Tasks.Select(task => new CapturedTask(task.Key, task.Title))]))], files);
     }
 
-    // The Feature read as it is now, after the tree: its shared branch replaced; goal and description only
-    // when given, never the title or the tags.
+    // The Feature read as it is now, after the tree: its shared branch replaced; goal, description and
+    // measure only when given (a stored result stays unless the plan sends one), never the title or the tags.
     private async Task PatchFeatureAsync(Guid featureId, CapturePlanInput input, CancellationToken cancellationToken)
     {
         var feature = await store.GetAsync(featureId, cancellationToken);
-        await stale.PatchAsync(feature.Id, feature.Key, FeatureChanges(input), feature.Revision, false, cancellationToken);
+        await stale.PatchAsync(feature.Id, feature.Key, FeatureChanges(input, feature.Measure), feature.Revision, false, cancellationToken);
     }
 
     // The patch the first apply may not have made. A second call at once can find the first one still patching: a conflict is
@@ -96,12 +96,13 @@ public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore 
         }
     }
 
-    private static WorkItemChanges FeatureChanges(CapturePlanInput input)
+    private static WorkItemChanges FeatureChanges(CapturePlanInput input, FeatureMeasure? stored)
         => new()
         {
             SharedBranch = new FieldSet<string?>(input.SharedBranch),
             Goal = input.Feature!.Goal is { } goal ? new FieldSet<string>(goal) : null,
             Description = input.Feature.Description is { } description ? new FieldSet<string>(description) : null,
+            Measure = input.Feature.Measure is { } measure ? new FieldSet<FeatureMeasure?>(measure.Over(stored)) : null,
         };
 
     private static IReadOnlyList<CapturedStory> Captured(IReadOnlyList<PlannedStory> stories, IReadOnlyList<WorkItemTreeOutcome.Node> written)

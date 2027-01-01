@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ShipLean.TestSupport.Plans;
 using ShipLean.WebApi.Features.Mcp.Planning;
 using ShipLean.WebApi.Features.Mcp.Tools.Planning;
@@ -171,7 +172,47 @@ public class PlanShapeRulesTests
     [Test]
     public void Rules_NewFeatureWithoutTitle_ShouldBeError()
     {
-        Only(Fixture() with { Feature = new CapturePlanFeature { Goal = "g" } }, PlanFindingSeverity.Error).ShouldBe("feature.title");
+        var plan = Fixture();
+        Only(plan with { Feature = new CapturePlanFeature { Goal = "g", Measure = plan.Feature!.Measure } }, PlanFindingSeverity.Error).ShouldBe("feature.title");
+    }
+
+    [Test]
+    public void Rules_NewFeatureWithoutMeasure_ShouldAskHowItIsMeasured()
+    {
+        var plan = Fixture();
+
+        var finding = Rules.Check(plan with { Feature = plan.Feature! with { Measure = null } }).ShouldHaveSingleItem();
+
+        finding.Severity.ShouldBe(PlanFindingSeverity.Error);
+        finding.Field.ShouldBe("feature.measure");
+        finding.Message.ShouldBe("How is this Feature measured? Give feature.measure: what, today, target, by and source. Pick one and go with it; the owner can change it. For work with no usage to count, use a check with a yes or no answer, such as \"the build takes under 5 minutes\".");
+    }
+
+    // Each part as sent, blanks included: the store trims before it checks, so the preview must too.
+    [TestCase("what", "  ", "feature.measure.what")]
+    [TestCase("today", "unknown", "feature.measure.today")]
+    [TestCase("target", "50 a week (to confirm)", "feature.measure.target")]
+    [TestCase("by", "TBC", "feature.measure.by")]
+    [TestCase("source", "", "feature.measure.source")]
+    public void Rules_MeasurePartNotDecided_ShouldNameThePart(string part, string text, string field)
+    {
+        var arguments = PlanFixture.FeatureEditor.Arguments();
+        arguments["feature"]!["measure"]![part] = text;
+        var plan = arguments.Deserialize<CapturePlanInput>()!;
+
+        Only(plan, PlanFindingSeverity.Error).ShouldBe(field);
+        Only(plan with { Feature = plan.Feature! with { Key = "SHIP-1" } }, PlanFindingSeverity.Error).ShouldBe(field);
+    }
+
+    [TestCase("""{"value":"62 a week","on":"soon"}""", "feature.measure.result.on")]
+    [TestCase("""{"value":"62 a week"}""", "feature.measure.result.on")]
+    [TestCase("""{"on":"2026-11-30"}""", "feature.measure.result.value")]
+    public void Rules_MeasureResultIncomplete_ShouldNameThePart(string result, string field)
+    {
+        var arguments = PlanFixture.FeatureEditor.Arguments();
+        arguments["feature"]!["measure"]!["result"] = JsonNode.Parse(result);
+
+        Only(arguments.Deserialize<CapturePlanInput>()!, PlanFindingSeverity.Error).ShouldBe(field);
     }
 
     [Test]

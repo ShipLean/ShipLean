@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using ShipLean.Application.Markdown;
 using ShipLean.Application.Plans;
 using ShipLean.Application.WorkItems;
+using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Refs;
 using ShipLean.Core;
 using ShipLean.WebApi.Features.Mcp.Tools.Planning;
 
@@ -24,6 +26,10 @@ public sealed partial class PlanShapeRules : IPlanShapeRules
     public const int MaxTitleLength = 255;
     public const int MaxTagValueLength = 64;
     public const int MaxBranchLength = GitBranchName.MaxLength;
+
+    // A new Feature sent without a measure breaks this here; an existing one in capture_plan, which knows whether it has one stored.
+    public static readonly PlanFinding MeasureMissing = Error("feature.measure",
+        "How is this Feature measured? Give feature.measure: what, today, target, by and source. Pick one and go with it; the owner can change it. For work with no usage to count, use a check with a yes or no answer, such as \"the build takes under 5 minutes\".");
 
     public IReadOnlyList<PlanFinding> Check(CapturePlanInput plan)
     {
@@ -115,6 +121,32 @@ public sealed partial class PlanShapeRules : IPlanShapeRules
         if (feature?.Goal is { Length: > FeatureFieldRules.GoalMaxLength })
         {
             findings.Add(Error("feature.goal", $"The goal is {feature.Goal.Length:N0} characters; at most {FeatureFieldRules.GoalMaxLength:N0}."));
+        }
+        if (feature is not null)
+        {
+            CheckMeasure(feature, findings);
+        }
+    }
+
+    // The store's own rule on the measure as the store would save it, so the preview refuses what the apply would.
+    private static void CheckMeasure(CapturePlanFeature feature, List<PlanFinding> findings)
+    {
+        if (feature.Measure is null)
+        {
+            if (string.IsNullOrWhiteSpace(feature.Key))
+            {
+                findings.Add(MeasureMissing);
+            }
+            return;
+        }
+
+        try
+        {
+            FeatureFieldRules.CheckMeasure(WorkItemTypeId.Feature, FeatureFieldRules.MeasureOrNull(feature.Measure.Over(null)));
+        }
+        catch (ApiException refused) when (refused.Code == ApiErrorCodes.Validation)
+        {
+            findings.Add(Error($"feature.{refused.Field}", refused.Message));
         }
     }
 

@@ -87,6 +87,8 @@ internal sealed class CapturePlanTools(
                     throw ApiException.Validation(ArgumentsChanged, "plan");
                 }
 
+                // The Feature's measure can be cleared after the preview.
+                ThrowOnErrors([.. MeasureMissing(feature, existing)]);
                 done = await writer.ApplyAsync(sealedPlan.PlanId, resolved.Id, input, existing, cancellationToken);
             }
 
@@ -95,7 +97,7 @@ internal sealed class CapturePlanTools(
         }
 
         var target = await targets.ResolveAsync(feature, resolved.Id, cancellationToken);
-        var findings = rules.Check(input);
+        IReadOnlyList<PlanFinding> findings = [.. rules.Check(input), .. MeasureMissing(feature, target)];
         var inTokens = await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens;
         if (inTokens)
         {
@@ -124,6 +126,10 @@ internal sealed class CapturePlanTools(
             envelope.Seal(PlanKind, resolved.Id, new CapturePlanSeal(CapturePlanDigest.Of(input), target?.Id, Guid.NewGuid())), (int)PlanEnvelope.Lifetime.TotalMinutes);
         return PlanningReply.Of(preview, $"Preview of the plan for {resolved.Key}; nothing is created yet. Call capture_plan again with the same arguments and the `plan` value from the JSON below to create it.");
     }
+
+    // An existing Feature needs a measure too: its own or the plan's. The shape rules ask a new one for it.
+    private static IEnumerable<PlanFinding> MeasureMissing(CapturePlanFeature feature, CapturePlanTarget? existing)
+        => existing is { HasMeasure: false } && feature.Measure is null ? [PlanShapeRules.MeasureMissing] : [];
 
     // What the tasks' sizes add up to, as an estimate that is a sum. The rules have passed, so every task has a size.
     private static McpEstimate Total(IReadOnlyList<CapturePlanTask> tasks)
