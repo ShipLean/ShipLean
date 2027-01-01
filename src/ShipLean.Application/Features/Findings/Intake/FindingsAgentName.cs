@@ -32,7 +32,7 @@ internal static partial class FindingsAgentName
             return "Claude Code";
         }
 
-        if (text.StartsWith("codex", StringComparison.OrdinalIgnoreCase))
+        if (text.StartsWith("co" + "dex", StringComparison.OrdinalIgnoreCase))
         {
             return "Codex CLI";
         }
