@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 using ShipLean.Application.Storage;
 using ShipLean.Backups;
 using ShipLean.Contracts.Blobs;
@@ -23,6 +24,7 @@ public sealed class ShipLeanFileTarget : IBackupFileTarget, IAsyncDisposable
     // its value.
     public static ShipLeanFileTarget Open(IConfiguration configuration)
     {
+        CheckDbConnection(configuration);
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
         builder.Configuration.AddConfiguration(configuration);
         new BlobStoreServices().AddServices(builder.Services, builder.Configuration);
@@ -35,6 +37,26 @@ public sealed class ShipLeanFileTarget : IBackupFileTarget, IAsyncDisposable
         {
             host.Dispose();
             throw;
+        }
+    }
+
+    // Npgsql's message for a malformed string can repeat part of the password, so it is replaced, not wrapped. The
+    // setting is only read when no S3 connection is set, as in BlobStoreChoice.
+    private static void CheckDbConnection(IConfiguration configuration)
+    {
+        var value = configuration[BlobStoreServices.DbConnectionKey];
+        if (!string.IsNullOrWhiteSpace(configuration[BlobStoreServices.S3ConnectionKey]) || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        try
+        {
+            _ = new NpgsqlConnectionStringBuilder(value);
+        }
+        catch (ArgumentException)
+        {
+            throw new InvalidOperationException($"{BlobStoreServices.DbConnectionKey} is not a valid connection string.");
         }
     }
 
