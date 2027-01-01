@@ -6,7 +6,7 @@ using ShipLean.Contracts;
 
 namespace ShipLean.Application.Features.Backups.Modules;
 
-// The backup schedule's cron parser and checks.
+// The cron parser and checks for Rituals. Backups use the backup package's.
 public sealed class CronScheduleServices : IServiceModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
