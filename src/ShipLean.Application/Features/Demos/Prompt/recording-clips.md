@@ -6,15 +6,15 @@ Write it before you start a local copy. One row for each new or changed screen, 
 
 | Feature | Changed a screen | Screen | Frame | Data it needs | File |
 |---|---|---|---|---|---|
-| KEY-1 Live polls | yes | New: a rating question on the big screen | window | a live poll, 30 answers coming in | `clip-1a.webm` |
-| KEY-1 Live polls | yes | New: the rating question guests answer | phone | the same poll | `clip-1b.webm` |
+| KEY-1 Live polls | yes | New: a rating question on the big screen | window | a live poll, 30 answers coming in | `clips/KEY-1/clip-1a.webm` |
+| KEY-1 Live polls | yes | New: the rating question guests answer | phone | the same poll | `clips/KEY-1/clip-1b.webm` |
 | KEY-2 Webhooks | no | | | | |
-| KEY-3 Offline mode | yes | Changed: the start page | phone | a saved deck | `shot-3a.png`, a test baseline. Clip: ran the start script twice, "port 5130 is in use" |
+| KEY-3 Offline mode | yes | Changed: the start page | phone | a saved deck | `clips/KEY-3/shot-3a.png`, a test baseline. Clip: ran the start script twice, "port 5130 is in use" |
 
 - **Look for screens in the code** of the Feature's pull requests, as well as in its stories. A Feature with a screen and an API changed a screen. So did one whose screen you can't run here, such as a phone app: write "yes", and show it in a picture.
 - **One row for each screen, never one for a group.** Six new question types are six rows, or twelve when guests and the room see different screens.
 - **The frame is the one the screen is used in,** so one Feature can have both.
-- **File** names the clip or the picture that shows the screen. A picture also needs where it comes from, what you tried for a clip and the error. "Hard to set up" is not a reason, and neither is time. With no local copy at all, the reason is why there is none.
+- **File** is the path of the clip or the picture that shows the screen, in a folder for its Feature. A picture also needs where it comes from, what you tried for a clip and the error. "Hard to set up" is not a reason, and neither is time. With no local copy at all, the reason is why there is none.
 - **Use the project's own tools first.** If the repository or the steps for the local copy have a script that makes sample data or plays guests, run it before you write your own.
 - Keep the list up to date while you record. You compare it with the finished video before the upload.
 
@@ -48,22 +48,23 @@ Record each clip before you write its narration, with Playwright (`recordVideo`,
 
 - **An init script draws a visible cursor, and one pixel that never stops changing.** Keep the pixel: the recorder can leave out the time before a page first changes, and then every mark is seconds off. Slow every action down. Zoom only at key moments.
 - **Start only once the screen has drawn** and its first animation is over. Cut whatever comes before that from the clip.
-- **Each part of a clip does one thing, then holds the screen still** for about 12 seconds. The script writes its start time to `marks.json`, in seconds since the recording page was created. That number is the `-ss` of its clip segment in step 11. It writes the end time too, so that you know how long the part lasts. Nobody knows yet how long the narration is: a long hold can be cut, a short one only frozen.
-- **The video file is written when the context closes.** Close it, then save the video under the name in `screens.md`. The file can run on after the last part, so trust the marks and not its length.
+- **Each part of a clip does one thing, then holds the screen still** for about 12 seconds. The script writes its start time to the `marks.json` of its folder, in seconds since the recording page was created. That number is the `-ss` of its clip segment in step 11. It writes the end time too, so that you know how long the part lasts. Nobody knows yet how long the narration is: a long hold can be cut, a short one only frozen.
+- **The video file is written when the context closes.** Close it, then save the video under the path in `screens.md`. The file can run on after the last part, so trust the marks and not its length.
 - **Wait until the app answers before you act** (a known search returns results). Never act on a blank page.
 - Use `data-testid` locators. Opening an item can lay its page over the one underneath, so scope each locator to the part you mean.
 - **Let people see each screen.** Hold every screen still for about 10 seconds so that there is time to talk about it, longer when there is much to say. If a page scrolls, scroll slowly down and back up. Never flick through screens.
 - Changed screens: record the before on the before copy (step 5), at the same size and on the same device as the after. Only if no copy can show it, describe it in one sentence, without saying why there is no clip. Record a capability's or bug's before and after as consecutive segments.
 
 ```python
-import json, time
+import json, os, time
 from playwright.sync_api import sync_playwright
 
-def film(browser, url, file, ready, parts, phone=False):
+def film(browser, url, file, ready, parts, phone=False, signed_in="signed-in.json"):
+    folder = os.path.dirname(file)  # clips/KEY-1: everything for this Feature stays in it
     size = {"width": 390, "height": 844} if phone else {"width": 1280, "height": 720}
     touch = {"is_mobile": True, "has_touch": True, "device_scale_factor": 2} if phone else {}
-    context = browser.new_context(storage_state="signed-in.json", viewport=size, record_video_dir="raw", record_video_size=size, **touch)
-    context.add_init_script(path="cursor.js")
+    context = browser.new_context(storage_state=signed_in, viewport=size, record_video_dir=f"{folder}/raw", record_video_size=size, **touch)
+    context.add_init_script(path=f"{folder}/cursor.js")
     page = context.new_page()
     began = time.monotonic()
     page.goto(url)
@@ -78,17 +79,19 @@ def film(browser, url, file, ready, parts, phone=False):
         marks.append({"clip": file, "part": name, "start": round(start, 2), "end": round(end, 2)})
     context.close()  # only now is the video complete
     page.video.save_as(file)
-    return marks
+    path = f"{folder}/marks.json"  # keep the marks of the other clips, and replace this one's when you film it again
+    kept = [m for m in json.load(open(path)) if m["clip"] != file] if os.path.exists(path) else []
+    with open(path, "w") as out:
+        json.dump(kept + marks, out, indent=1)
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    marks = film(browser, "http://localhost:5130/polls/1", "clip-1a.webm", "poll-results",
-                 [("the empty chart", lambda page: None), ("answers come in", lambda page: page.get_by_test_id("start-poll").click())])
+    film(browser, "http://localhost:5130/polls/1", "clips/KEY-1/clip-1a.webm", "poll-results",
+         [("the empty chart", lambda page: None), ("answers come in", lambda page: page.get_by_test_id("start-poll").click())])
     browser.close()
-json.dump(marks, open("marks.json", "w"))
 ```
 
-`cursor.js` is this script:
+Film the clips of one folder one after the other. `cursor.js`, in the same folder, is this script:
 
 ```js
 // Give this to context.addInitScript (any language) before any page loads. It runs itself: a bare function would only be defined.
@@ -126,8 +129,8 @@ Move the mouse in steps (`page.mouse.move(x, y, { steps: 20 })`).
 Take a frame from the start and the end of each part, and put them on one contact sheet for the Feature. Number the frames in the order of `screens.md`. `tile=4x3` holds 12 frames: use more rows for more, because the rest is dropped:
 
 ```bash
-ffmpeg -hide_banner -v error -y -ss 2.5 -i clip-1a.webm -vf "scale=480:480:force_original_aspect_ratio=decrease,pad=480:480:(ow-iw)/2:(oh-ih)/2" -frames:v 1 frame-01.png
-ffmpeg -hide_banner -v error -y -framerate 1 -i frame-%02d.png -vf "tile=4x3:padding=8" -frames:v 1 contact-1.png
+ffmpeg -hide_banner -v error -y -ss 2.5 -i clips/KEY-1/clip-1a.webm -vf "scale=480:480:force_original_aspect_ratio=decrease,pad=480:480:(ow-iw)/2:(oh-ih)/2" -frames:v 1 clips/KEY-1/frame-01.png
+ffmpeg -hide_banner -v error -y -framerate 1 -i clips/KEY-1/frame-%02d.png -vf "tile=4x3:padding=8" -frames:v 1 clips/KEY-1/contact.png
 ```
 
 Open it. Film again when a page is empty, cut off, still loading, or not the screen its row names.

@@ -110,7 +110,7 @@ public static class DemoChaptersFile
 
         if (entry.Clips is not { } clips)
         {
-            throw FeaturesRefused($"{key}'s entry in the features list doesn't say clips: how many recordings of its screens running the video has.");
+            throw FeaturesRefused($"{key}'s entry in the features list doesn't say clips: how many of its new or changed screens a recording in the video shows working.");
         }
 
         if (clips < 0)
@@ -161,7 +161,7 @@ public static class DemoChaptersFile
         if ((long)clips + pictures.Value < screens)
         {
             throw FeaturesRefused(
-                $"{key} has {Count(screens.Value, "new or changed screen")}, but the video shows only {clips + pictures.Value}: {Count(clips, "clip")} and {Count(pictures.Value, "picture")}. {EveryScreenIsSeen}");
+                $"{key} has {Count(screens.Value, "new or changed screen")}, but the video shows only {clips + pictures.Value}: {clips} in a recording (clips) and {pictures.Value} in a picture (pictures). One recording of 3 screens counts 3 clips. {EveryScreenIsSeen}");
         }
     }
 

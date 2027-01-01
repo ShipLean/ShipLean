@@ -167,7 +167,7 @@ public partial class FeatureDemoPromptTests
     [TestCase("The biggest Feature is the part with the most clips, or else the most stories.")]
     [TestCase("With no `thumbnail.png`, take `-F thumbnail=@thumbnail.png` out of the command, or `curl` fails.")]
     [TestCase("`features` has one entry for each part, taken from `screens.md`; the upload is refused without it. With one part, it still has one entry, for `feature.key`.")]
-    [TestCase("`clips` counts the recordings of its new or changed screens working, never a before.")]
+    [TestCase("`clips` counts its new or changed screens that a recording shows working, never a before: one recording of 3 screens counts 3.")]
     public void Render_ShouldAskForWhatTheSprintDemoAsksFor(string sentence)
     {
         Render(OneFeature()).ShouldContain(sentence);

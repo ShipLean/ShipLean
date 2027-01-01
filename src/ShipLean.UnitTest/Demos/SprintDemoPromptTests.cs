@@ -770,7 +770,14 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldLogEachSegmentStartToMarks(string channel)
     {
-        ChannelSource(channel).ShouldContain("writes its start time to `marks.json`");
+        var source = ChannelSource(channel);
+        source.ShouldContain("writes its start time to the `marks.json` of its folder");
+
+        // Two subagents film side by side, and a clip is filmed again: neither may cost the marks of another clip.
+        source.ShouldContain("path = f\"{folder}/marks.json\"");
+        source.ShouldContain("if m[\"clip\"] != file");
+        source.ShouldContain("Every file it makes goes there, its scripts and frames too");
+        source.ShouldContain("And the paths of the Feature's `marks.json`");
     }
 
     [TestCase("handover")]

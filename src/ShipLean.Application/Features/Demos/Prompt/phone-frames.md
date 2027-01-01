@@ -15,7 +15,7 @@ ffmpeg -hide_banner -v error -y -loop 1 -framerate 30 -i phone-slide.png -ss STA
 
 ## A big screen and a phone together
 
-A screen in a room and the phone of a guest go side by side, as they are used. Record both at the same time, in two contexts, each with its own marks. Lay them out at 1920x1080 and scale that to the size of the other segments:
+A screen in a room and the phone of a guest go side by side, as they are used. Record both at the same time, in one script with two contexts, so that an answer on the phone is seen arriving on the big screen. `film()` in `recording-clips.md` films one page from start to end, so it can't do this as it is: open both pages first, note when each was created, then do each part on both and write its start and end for each recording. Lay them out at 1920x1080 and scale that to the size of the other segments:
 
 - **The big screen, at the left:** its 1280x720 recording at 74,200, in a window frame with a 40 px title bar above it.
 - **The phone, at the right:** its 390x844 recording at 1442,118, in a casing with a bezel of 14 px and a radius of 46 px, so the body is 418x872 at 1428,104.

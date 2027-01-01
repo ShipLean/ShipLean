@@ -21,7 +21,7 @@ json.dump(durations, open("durations.json", "w"))
 
 ## Assembly (step 11)
 
-Build one MP4 segment per narration segment, so slides and clips join the same way. Each has the segment's levelled WAV, padded with a short pause; `-t` is the segment's duration plus 0.6 s, and at least 10 s for a clip segment that shows a screen (step 7). The clip was filmed before the narration, so cut it to fit: START and LENGTH come from its part in `marks.json` (`start`, and `end` less `start`). With a longer segment the last frame stands still for up to 10 s, and the next part never starts early. With a shorter one the hold is cut.
+Build one MP4 segment per narration segment, so slides and clips join the same way. Each has the segment's levelled WAV, padded with a short pause; `-t` is the segment's duration plus 0.6 s, and at least 10 s for a clip segment that shows a screen (step 7). The clip was filmed before the narration, so cut it to fit: START and LENGTH come from its part in the `marks.json` of its Feature's folder (`start`, and `end` less `start`). With a longer segment the last frame stands still for up to 10 s, and the next part never starts early. With a shorter one the hold is cut.
 
 ```bash
 # A slide segment (slide.png is the 1280x720 screenshot, logo.png the 40 px logo):

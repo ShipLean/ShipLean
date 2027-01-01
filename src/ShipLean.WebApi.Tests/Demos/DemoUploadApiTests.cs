@@ -368,7 +368,7 @@ public class DemoUploadApiTests : ApiFixture
 
         var error = await ExpectValidationAsync(response);
         error.Field.ShouldBe("chapters");
-        error.Error.ShouldStartWith($"{_featureKey} has 6 new or changed screens, but the video shows only 1: 0 clips and 1 picture.");
+        error.Error.ShouldStartWith($"{_featureKey} has 6 new or changed screens, but the video shows only 1: 0 in a recording (clips) and 1 in a picture (pictures).");
         _delivery.Entered.ShouldBe(0);
         (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }

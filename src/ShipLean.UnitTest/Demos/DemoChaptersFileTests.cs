@@ -371,9 +371,9 @@ public class DemoChaptersFileTests
         error.Message.ShouldContain(FeaturesShape);
     }
 
-    [TestCase(6, 0, 0, "6 new or changed screens, but the video shows only 0: 0 clips and 0 pictures.")]
-    [TestCase(6, 4, 1, "6 new or changed screens, but the video shows only 5: 4 clips and 1 picture.")]
-    [TestCase(1, 0, 0, "1 new or changed screen, but the video shows only 0: 0 clips and 0 pictures.")]
+    [TestCase(6, 0, 0, "6 new or changed screens, but the video shows only 0: 0 in a recording (clips) and 0 in a picture (pictures). One recording of 3 screens counts 3 clips.")]
+    [TestCase(6, 4, 1, "6 new or changed screens, but the video shows only 5: 4 in a recording (clips) and 1 in a picture (pictures). One recording of 3 screens counts 3 clips.")]
+    [TestCase(1, 0, 0, "1 new or changed screen, but the video shows only 0: 0 in a recording (clips) and 0 in a picture (pictures). One recording of 3 screens counts 3 clips.")]
     public void Parse_WhenFewerScreensAreShownThanChanged_ShouldRefuseSayingHowToShowThem(int screens, int clips, int pictures, string numbers)
     {
         var error = Refused(WithFeatures(Entry($$""" "screensChanged":true,"screens":{{screens}},"clips":{{clips}},"pictures":{{pictures}} """)));

@@ -226,7 +226,7 @@ Every line read out and every line on a slide follows these rules, from the unsl
 
 ### The audio
 
-Make one text per segment, a WAV per segment, and `durations.json` (segment id to seconds). A line about a clip fits in the time its part of the clip lasts. When it needs longer, film that screen again and hold it longer. Then level every WAV to the same loudness, because the voices differ.{{voices_block}}
+Make one text per segment, a WAV per segment, and `durations.json` (segment id to seconds). A line about a clip fits in the time its part of the clip lasts. When it needs over 10 s more, film that screen again. Then level every WAV to the same loudness, because the voices differ.{{voices_block}}
 
 The script is in `audio-and-assembly.md`. Before you make the audio, read it. Its `D =` line is this one:
 
@@ -270,7 +270,7 @@ Write `chapters.json` with the same chapters. With two parts it looks like this:
 
 `analytics` is the outcome from step 5: `read`, `unreachable` or `notSetUp`. The first chapter starts at 0, starts ascend strictly, each is below `durationSeconds`, and titles are 1 to 200 characters. A `featureKey` is `feature.key` or the `key` of a part, never a story's or a bug's. With one part, no chapter carries a `featureKey`. With more than one, each part's chapter carries that part's `key`, and no other chapter carries one.
 
-`features` has one entry for each part, taken from `screens.md`; the upload is refused without it. With one part, it still has one entry, for `feature.key`. `screens` counts its rows in `screens.md`. `clips` counts the recordings of its new or changed screens working, never a before. A screenshot, a mock-up or a code slide is not a clip. `pictures` counts its screens shown only in a picture (step 7, 2 to 4). With `screensChanged` false, `screens` is 0. With it true, `clips` and `pictures` together are at least `screens`, or the upload is refused. With `screensChanged` true and 0 clips, `noClipsReason` is required: one line, at most 300 characters, with what you tried and the error, never "not enough time".
+`features` has one entry for each part, taken from `screens.md`; the upload is refused without it. With one part, it still has one entry, for `feature.key`. `screens` counts its rows in `screens.md`. `clips` counts its new or changed screens that a recording shows working, never a before: one recording of 3 screens counts 3. A picture is not a clip. `pictures` counts its screens shown only in a picture (step 7, 2 to 4). With `screensChanged` false, `screens` is 0. With it true, `clips` and `pictures` together are at least `screens`, or the upload is refused. With `screensChanged` true and 0 clips, `noClipsReason` is required: one line, at most 300 characters, with what you tried and the error, never "not enough time".
 
 `script.md` holds every narrated line under its chapter, with the presenter's name on each. Inside a chapter, each capability or bug with its own lines gets a heading naming it, followed by a line listing the story and bug keys it covers.
 
