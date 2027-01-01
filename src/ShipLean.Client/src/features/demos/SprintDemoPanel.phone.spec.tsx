@@ -320,7 +320,10 @@ test('SprintDemoPanel_WhenYouTubeRefusedTheThumbnailOnAPhone_ShouldWrapTheWarnin
   mount,
   page,
 }) => {
-  await stubDemo(page, thumbnailRefusedDemo);
+  await stubDemo(page, {
+    ...thumbnailRefusedDemo,
+    youTube: { ...thumbnailRefusedDemo.youTube, warning: `YouTube: ${'unbroken'.repeat(30)}` },
+  });
   await mount(view);
   const warning = page.getByTestId(ids.demoYoutubeWarning);
   await expect(warning).toBeVisible();
