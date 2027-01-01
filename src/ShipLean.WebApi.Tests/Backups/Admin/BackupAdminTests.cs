@@ -20,7 +20,7 @@ using ShipLean.TestSupport.Identity;
 
 namespace ShipLean.WebApi.Tests.Backups.Admin;
 
-// BackupAdmin and BackupConfigReader over the real backup_settings row and run log. Each test gets its own database
+// BackupAdmin and BackupConfigReader over the real backup_settings and backup_run rows. Each test gets its own database
 // and host, because the settings row and the run log are one per instance.
 [TestFixture]
 public class BackupAdminTests
@@ -271,20 +271,17 @@ public class BackupAdminTests
     public async Task Get_WhenLastRunFailed_ShouldBeFailing()
     {
         await SaveAsync(SaveBody());
-        var log = _host.Services.GetRequiredService<IBackupRunLog>();
-        var succeeded = await StartManualAsync(log);
-        await using (succeeded)
+        await using (var succeeded = await StartManualAsync())
         {
-            (await log.SucceedAsync(succeeded.Run.Id, new BackupOutcome("shiplean/database/one.dump.slbk", 10, 0, 0))).ShouldBeTrue();
+            (await succeeded.SucceedAsync()).ShouldBeTrue();
         }
         (await GetAsync())["health"]!.GetValue<string>().ShouldBe("ok");
         _clock.Advance(TimeSpan.FromMinutes(1));
-        var failed = await StartManualAsync(log);
-        await using (failed)
+        await using (var failed = await StartManualAsync())
         {
             (await GetAsync())["health"]!.GetValue<string>().ShouldBe("running");
             _clock.Advance(TimeSpan.FromSeconds(9));
-            (await log.FailAsync(failed.Run.Id, "The bucket refused the upload: Access Denied (403).")).ShouldBeTrue();
+            (await failed.FailAsync("The bucket refused the upload: Access Denied (403).")).ShouldBeTrue();
         }
 
         var settings = await GetAsync();
@@ -500,10 +497,9 @@ public class BackupAdminTests
     public async Task BackupRuns_WhenViewerIsInBangkok_ShouldDateARunByTheBangkokDay()
     {
         await SaveAsync(SaveBody());
-        var log = _host.Services.GetRequiredService<IBackupRunLog>();
-        await using (var run = await StartManualAsync(log))
+        await using (var run = await StartManualAsync())
         {
-            (await log.SucceedAsync(run.Run.Id, new BackupOutcome("shiplean/database/one.dump.slbk", 10, 0, 0))).ShouldBeTrue();
+            (await run.SucceedAsync()).ShouldBeTrue();
         }
         await using (var connection = await _database.OpenAsync())
         {
@@ -589,9 +585,5 @@ public class BackupAdminTests
 
     private Task<BackupConfig?> ReadConfigAsync() => _host.Services.GetRequiredService<IBackupConfigReader>().ReadAsync(CancellationToken.None);
 
-    private static async Task<BackupLease> StartManualAsync(IBackupRunLog log)
-    {
-        var started = await log.TryStartAsync(new BackupStart(BackupTriggerKind.Manual, SeedIds.Users.Joel, null, 1, "destination"));
-        return started.Lease ?? throw new InvalidOperationException($"The run was refused: {started.Refusal}.");
-    }
+    private Task<BackupRunRows> StartManualAsync() => BackupRunRows.StartManualAsync(_database.ConnectionString, _clock);
 }
