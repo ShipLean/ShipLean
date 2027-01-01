@@ -58,6 +58,7 @@ public class UsageEventNamesTests
     [Test]
     public void UiSourceFoldersName_ShouldBePinned()
     {
+        UsageEventNames.FindingsSettingChanged.ShouldBe("findings.setting_changed");
         UsageEventNames.UiSourceFoldersSettingChanged.ShouldBe("project.ui_source_folders_changed");
     }
 

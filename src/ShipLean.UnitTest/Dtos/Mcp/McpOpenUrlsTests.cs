@@ -34,6 +34,7 @@ public class McpOpenUrlsTests
             ["taskBoards"] = McpOpenUrls.TaskBoards(Base, "SHIP"),
             ["featureDemo"] = McpOpenUrls.FeatureDemo(Base, "SHIP", "SHIP-141"),
             ["inspectionMetrics"] = McpOpenUrls.InspectionMetrics(Base, "SHIP"),
+            ["findings"] = McpOpenUrls.Findings(Base, "SHIP"),
             ["waysOfWorking"] = McpOpenUrls.Prompts(Base, "SHIP"),
             ["rituals"] = McpOpenUrls.Rituals(Base, "SHIP"),
             ["ritual"] = McpOpenUrls.Ritual(Base, "SHIP", Ritual),

@@ -250,6 +250,7 @@ public static class ActionUsageMap
         Add(ActionUsage.Untracked("Anonymous, token-authenticated download of the project's logo for the agent making a demo; the demo's creation is counted by SprintDemo.Create."), "DemoLogoDownload.Download");
         Add(ActionUsage.Untracked("Anonymous, token-authenticated download of a demo asset's file: the download counts itself as project_demo.asset_downloaded, once, only without a Range header."), "DemoAssetDownload.Download");
         Add(ActionUsage.Untracked("Anonymous, one-time upload token: the link's issue is counted by the save tool's own event, project_demo.asset_mcp_save_called."), "DemoAssetUpload.Upload");
+        Add(ActionUsage.Untracked("Anonymous reports from other apps' libraries: they are the Findings data itself, not someone using ShipLean."), "FindingsCollector.Post");
         Add(ActionUsage.Untracked("Anonymous, signature-authenticated webhook: counted as a system event where it is handled."), "Webhooks.GitHub", "Webhooks.GitLab");
         Add(ActionUsage.Untracked("The item detail view loads the item by key (ProjectWorkItems.ByKey), which is the one that counts; tracking both would count a view twice."), "WorkItems.Get");
         Add(
@@ -277,6 +278,7 @@ public static class ActionUsageMap
             "NoFeatureBoardRead.Get",
             "TaskBoards.Get",
             "FeatureTimeline.Get",
+            "Findings.Get",
             "Holidays.Countries",
             "ImportJobs.Errors",
             "ImportJobs.Get",

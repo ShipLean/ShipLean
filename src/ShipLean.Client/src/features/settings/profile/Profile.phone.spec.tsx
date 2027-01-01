@@ -43,6 +43,7 @@ const projects: ProjectSummaryDto[] = [
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
   },
 ];
 

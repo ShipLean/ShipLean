@@ -33,6 +33,8 @@ const settings = (sprintsEnabled: boolean): ProjectSettingsDto => ({
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
+    findingsAppName: null,
   },
   members: [],
   sprints: {

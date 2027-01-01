@@ -78,6 +78,12 @@ public sealed record ProjectGeneralRequest(string? Key, string Name, string Desc
     // Null (or left out) keeps the saved sprints switch.
     public bool? SprintsEnabled { get; init; }
 
+    // Null (or left out) keeps the saved Findings switch.
+    public bool? FindingsEnabled { get; init; }
+
+    // Null (or left out, or blank) keeps the saved Findings app name.
+    public string? FindingsAppName { get; init; }
+
     // Null (or left out) keeps the saved UI source folders; an empty list clears them.
     public IReadOnlyList<string>? UiSourceFolders { get; init; }
 

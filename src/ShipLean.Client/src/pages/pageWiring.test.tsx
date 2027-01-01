@@ -16,6 +16,7 @@ import { boardSlots } from './boardSlots';
 import { capacitySlots } from './capacitySlots';
 import { importSlots } from './importSlots';
 import { inspectionMetricsSlots } from './inspectionMetricsSlots';
+import { findingsViewProps } from './findingsViewProps';
 import { instanceSettingsSlots } from './instanceSettingsSlots';
 import { backlogRouteIds, boardRouteIds, pageRouteIds } from './pageRouteIds';
 import { projectSettingsSlots } from './projectSettingsSlots';
@@ -332,6 +333,7 @@ test('pageRouteIds_ShouldNameTheScreenEachPageReports', () => {
     designMockups: 'designMockups',
     designMockup: 'designMockup',
     inspectionMetrics: 'inspectionMetrics',
+    findings: 'findings',
     waysOfWorking: 'waysOfWorking',
     importIntoProject: 'jiraImport',
     importWithoutProject: 'importStart',
@@ -440,4 +442,25 @@ test('meetingSlots_WhenGivenTheKey_ShouldPassProjectAndKeyToEverySlot', () => {
     expect(props).toEqual({ project, meetingKey: 'SHIP-2400' });
   }
   expect(pageRouteIds.meeting).toBe('meeting');
+});
+
+test.each([
+  ['', null],
+  ['installation=', null],
+  ['installation=a.example', 'a.example'],
+] as const)('findingsViewProps_WhenAddressIs_%s_ShouldPassTheInstallation', (search, expected) => {
+  const props = findingsViewProps(project, new URLSearchParams(search), vi.fn());
+  expect(props.project).toBe(project);
+  expect(props.installation).toBe(expected);
+});
+
+test.each([
+  ['b.example', 'installation=b.example&item=SHIP-1'],
+  [null, 'item=SHIP-1'],
+] as const)('findingsViewProps_WhenInstallationBecomes_%s_ShouldReplace_%s', (chosen, expected) => {
+  const setParams = vi.fn();
+  const params = new URLSearchParams('installation=a.example&item=SHIP-1');
+  findingsViewProps(project, params, setParams).onInstallation(chosen);
+  expect(setParams).toHaveBeenCalledExactlyOnceWith(expect.anything(), { replace: true });
+  expect(String(setParams.mock.calls[0][0])).toBe(expected);
 });

@@ -62,6 +62,14 @@ public class AllowedSweepTests : ApiFixture
         await InspectionSweepHost.TurnOnShipAsync(connection);
     }
 
+    // The Findings read answers findings_disabled (403) while the project has Findings off, and no seed project has it on.
+    [OneTimeSetUp]
+    public async Task TurnOnShipFindings()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await ProjectFindings.SetEnabledAsync(connection, SeedIds.Projects.Ship, "ShipLean");
+    }
+
     [OneTimeSetUp]
     public Task PutSeedAttachmentBlobs() => SeedAttachmentBlobs.PutAllAsync(Host.Services.GetRequiredService<IBlobStore>());
 

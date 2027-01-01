@@ -120,6 +120,7 @@ const summaryOf = (project: ProjectDto): ProjectSummaryDto => ({
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled: false,
+  findingsEnabled: false,
 });
 
 /** Turns sprints off for Storefront in the project list. Register it after `stubShell`, so that it wins. */

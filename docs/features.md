@@ -20,13 +20,14 @@
 - **Ways of working**: the prompts that tell agents how to plan, brief, review and report, which a project admin can change and roll back ([Prompts](prompts.md)).
 - **Sprint demos**: an agent makes a narrated video of what a sprint finished and the sprint's Demo tab plays it ([Sprint demos](sprint-demos.md)).
 - **Feature demos**: with sprints off, a finished Feature can have a narrated video too. Someone presses **Create demo** on the Feature, or an agent asks for one, which a [ritual](rituals.md#demos-of-finished-features-on-a-schedule) can do on a schedule. ShipLean starts none by itself.
+- **Findings**: counts of what people and agents use in the apps built with ShipLean, sent by two small libraries. Off until a project admin turns it on ([Findings](findings.md)).
 - **Search**: lexical, with optional semantic ranking ([Search](search.md)).
 - **Backups**: scheduled, encrypted backups to your own S3 bucket ([Backups](backups.md)).
 - **Phone app**: a native phone app, alongside the mobile web layout ([Mobile](mobile.md), [Releasing the phone app](mobile-release.md)).
 
 ## The work item model
 
-A **project** owns a team, a backlog, boards and sprints; access is checked per project, and instance admins get no implicit access. A **work item** is an Epic, Feature, Story, Bug or Task. Epics hold Features; Features hold Features, Stories and Bugs; Stories and Bugs hold Tasks. Every type has its own **states**, each in one **category** (Proposed, In Progress, Resolved, Completed or Removed), so boards map columns to states and the rest of the app reasons about categories. A project estimates in story points or in tokens ([Estimates](estimates.md)). Sprints are flat time boxes, with capacity per person in a points project. Nothing is hard-deleted: Removed is a state, everything else is archived. The full model, and the decisions behind it, are in [issue #1](https://github.com/joeldickson/ShipLean/issues/1).
+A **project** owns a team, a backlog, boards and sprints; access is checked per project, and instance admins get no implicit access. A **work item** is an Epic, Feature, Story, Bug or Task. Epics hold Features; Features hold Features, Stories and Bugs; Stories and Bugs hold Tasks. Every type has its own **states**, each in one **category** (Proposed, In Progress, Resolved, Completed or Removed), so boards map columns to states and the rest of the app reasons about categories. A project estimates in story points or in tokens ([Estimates](estimates.md)). Sprints are flat time boxes, with capacity per person in a points project. Nothing is hard-deleted: Removed is a state, everything else is archived. The one exception is [Findings](findings.md#retention): counts other apps sent are deleted when they are 13 months old. The full model, and the decisions behind it, are in [issue #1](https://github.com/joeldickson/ShipLean/issues/1).
 
 ## Sprintless mode
 

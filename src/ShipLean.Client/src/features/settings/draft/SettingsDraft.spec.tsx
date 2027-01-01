@@ -42,6 +42,8 @@ const saved = (): ProjectSettingsDto => ({
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
+    findingsAppName: null,
   },
   members: [
     { user: joel, email: 'joel@shiplean.local', role: 'admin', status: 'active' },
@@ -255,6 +257,8 @@ test('Draft_WhenAgentFieldsEdited_ShouldSendThemWithGeneral', async ({ mount, pa
     designReviewEnabled: false,
     ritualsEnabled: false,
     sprintsEnabled: true,
+    findingsEnabled: false,
+    findingsAppName: null,
   });
 });
 

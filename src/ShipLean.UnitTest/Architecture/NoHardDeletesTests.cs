@@ -14,6 +14,7 @@ public class NoHardDeletesTests
     {
         ["search_doc"] = "derived: rebuilt from items, comments, attachments, projects and sprints",
         ["blob"] = "bytes, not an entity: PostgresBlobStore.DeleteAsync removes an archived video's bytes (SHIP-2338); its attachment row stays",
+        ["finding"] = "counts from other apps, kept for 13 months and then deleted (SHIP-3260 D7, D13); not something a person made here",
     };
 
     private static readonly string[] TestProjectMarkers = [".Tests", "ShipLean.UnitTest", "ShipLean.AcceptanceTests", "ShipLean.TestSupport"];
@@ -27,6 +28,15 @@ public class NoHardDeletesTests
         var violations = Scan(ProductionFiles(), Exempt);
 
         violations.ShouldBeEmpty("Archive instead (archived_at / removed state); only the derived tables in Exempt may be deleted from.");
+    }
+
+    // The exemption above is by table, so this keeps it to the one statement that deletes by age.
+    [Test]
+    public void ProductionSql_WhenItDeletesFindings_ShouldOnlyBeTheRetentionSweeper()
+    {
+        var files = Scan(ProductionFiles(), []).Where(v => v.EndsWith(":finding", StringComparison.Ordinal)).Select(v => v[..v.IndexOf(':')]);
+
+        files.ShouldBe(["src/ShipLean.Application/Features/Findings/Retention/FindingsRetentionSweeper.cs"]);
     }
 
     [Test]
