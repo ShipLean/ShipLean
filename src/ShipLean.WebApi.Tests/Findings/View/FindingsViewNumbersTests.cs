@@ -10,44 +10,44 @@ namespace ShipLean.WebApi.Tests.Findings.View;
 [TestFixture]
 public class FindingsViewNumbersTests : FindingsViewFixture
 {
-    private const string Prod = "notes.example.com";
-    private const string Slides = "slides.example.org";
-    private const string Decks = "decks.example.com";
+    private const string Main = "notes.example.com";
+    private const string Second = "notes.example.org";
+    private const string Team = "team.example.net";
 
     [Test]
     public async Task FindingsView_WhenBothPeriodsHaveUses_ShouldAnswerTheSampleOfTheContract()
     {
-        await using var project = await ArrangeAsync("SlideWorks");
+        await using var project = await ArrangeAsync("Notes App");
         var rows = project.Rows;
-        // Older than a week, so that only decks.example.com is new.
-        await rows.AddInstallationAsync(Prod, DaysAgo(100));
-        await rows.AddInstallationAsync(Slides, DaysAgo(100));
-        await rows.AddInstallationAsync(Decks, DaysAgo(6));
+        // Older than a week, so that only team.example.net is new.
+        await rows.AddInstallationAsync(Main, DaysAgo(100));
+        await rows.AddInstallationAsync(Second, DaysAgo(100));
+        await rows.AddInstallationAsync(Team, DaysAgo(6));
         var now = DaysAgo(1);
         var before = DaysAgo(40);
 
-        // 84 active people: 1 to 47 made a deck, 45 to 84 edited notes, and the others are among those.
-        await rows.AddAsync("check_layout", now, 391, "mcp", Prod, people: 19, agent: "Claude Code");
-        await rows.AddAsync("check_layout", now, 21, "mcp", Prod, people: 19, agent: "Codex CLI");
-        await rows.AddAsync("notes.edited", now, 210, "web", Prod, people: 40, firstPerson: 45);
-        await rows.AddAsync("deck.created", now, 140, "web", Prod, people: 47);
-        await rows.AddAsync("create_deck", now, 96, "mcp", Slides, people: 14, agent: "Codex CLI");
-        await rows.AddAsync("deck.exported", now, 88, "web", Slides, people: 31);
+        // 84 active people: 1 to 47 made a note, 45 to 84 edited notes, and the others are among those.
+        await rows.AddAsync("check_note", now, 391, "mcp", Main, people: 19, agent: "Claude Code");
+        await rows.AddAsync("check_note", now, 21, "mcp", Main, people: 19, agent: "Codex CLI");
+        await rows.AddAsync("notes.edited", now, 210, "web", Main, people: 40, firstPerson: 45);
+        await rows.AddAsync("note.created", now, 140, "web", Main, people: 47);
+        await rows.AddAsync("create_note", now, 96, "mcp", Second, people: 14, agent: "Codex CLI");
+        await rows.AddAsync("note.exported", now, 88, "web", Second, people: 31);
         // One person for each call, so the 9 people of set_notes are the same 9 across its three agents.
-        await rows.AddAsync("set_notes", now, 15, "mcp", Prod, people: 9, agent: "Codex CLI");
-        await rows.AddAsync("set_notes", now, 40, "mcp", Prod, people: 9, agent: "Cursor");
-        await rows.AddAsync("set_notes", now, 6, "mcp", Prod, people: 9, agent: "Unknown");
-        await rows.AddAsync("poll.opened", now, 34, "web", Prod, people: 11);
-        await rows.AddAsync("open_poll", now, 6, "mcp", Decks, people: 3, agent: "Unknown");
+        await rows.AddAsync("set_notes", now, 15, "mcp", Main, people: 9, agent: "Codex CLI");
+        await rows.AddAsync("set_notes", now, 40, "mcp", Main, people: 9, agent: "Cursor");
+        await rows.AddAsync("set_notes", now, 6, "mcp", Main, people: 9, agent: "Unknown");
+        await rows.AddAsync("note.opened", now, 34, "web", Main, people: 11);
+        await rows.AddAsync("open_note", now, 6, "mcp", Team, people: 3, agent: "Unknown");
 
         // The 28 days before, by people and agents that the last 28 days don't count.
         foreach (var (name, source, uses) in new[]
         {
-            ("check_layout", "mcp", 301), ("notes.edited", "web", 205), ("deck.created", "web", 112), ("create_deck", "mcp", 78),
-            ("deck.exported", "web", 97), ("set_notes", "mcp", 60), ("poll.opened", "web", 14), ("open_poll", "mcp", 5),
+            ("check_note", "mcp", 301), ("notes.edited", "web", 205), ("note.created", "web", 112), ("create_note", "mcp", 78),
+            ("note.exported", "web", 97), ("set_notes", "mcp", 60), ("note.opened", "web", 14), ("open_note", "mcp", 5),
         })
         {
-            await rows.AddAsync(name, before, uses, source, Prod, people: 5, firstPerson: 900, agent: source == "mcp" ? "Cursor" : null);
+            await rows.AddAsync(name, before, uses, source, Main, people: 5, firstPerson: 900, agent: source == "mcp" ? "Cursor" : null);
         }
 
         var answer = JsonNode.Parse(await Client.GetStringAsync(Url(project)));
@@ -60,12 +60,12 @@ public class FindingsViewNumbersTests : FindingsViewFixture
     [Test]
     public async Task FindingsView_WhenNothingHasArrived_ShouldBeEmpty()
     {
-        await using var project = await ArrangeAsync("Notes App");
+        await using var project = await ArrangeAsync("Quiet App");
 
         var view = await ViewAsync(project);
 
         view.Empty.ShouldBeTrue();
-        view.AppName.ShouldBe("Notes App");
+        view.AppName.ShouldBe("Quiet App");
         view.Installations.ShouldBeEmpty();
         view.InstallationsLabel.ShouldBe("no installations");
         view.Names.ShouldBeEmpty();

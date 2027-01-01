@@ -55,7 +55,7 @@ public class FindingsLabelTests
     [TestCase(0, null, "no installations")]
     [TestCase(1, null, "1 installation")]
     [TestCase(3, null, "all 3 installations")]
-    [TestCase(3, "slides.example.org", "slides.example.org")]
+    [TestCase(3, "notes.example.org", "notes.example.org")]
     public void Installations_WhenCountedOrChosen_ShouldSayWhich(int count, string? chosen, string expected)
     {
         var label = FindingsLabels.Installations(count, chosen);
