@@ -48,7 +48,7 @@ export function TookInBox(props: {
         <div
           id={changeId}
           data-testid={ids.editorTookInChange}
-          className="max-h-[40vh] min-w-0 overflow-y-auto rounded-control border border-edge bg-panel"
+          className="max-h-[30vh] min-w-0 overflow-y-auto rounded-control border border-edge bg-panel"
         >
           {waiting.patch === '' ? null : (
             <ChangedPart
