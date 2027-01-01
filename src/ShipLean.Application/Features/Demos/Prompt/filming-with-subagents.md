@@ -4,15 +4,15 @@ You lead the demo: you prepare, look and write. Subagents film. Your context alr
 
 ## Before you start one
 
-1. Write `screens.md`, start the local copy and the before copy, and add the data that several Features share.
+1. Write `screens.md`, start the local copy and the before copy, and add the data that several Features share. Run a tool yourself when everybody films what it makes, such as a deck or a live session, and hand out the result: running it again can end the first one. When a tool lacks something a Feature needs, such as a new slide type, add it before you start anyone.
 2. Sign in once with Playwright on each copy and save it: `context.storage_state(path="signed-in.json")`, and `signed-in-before.json` for the before copy.
 3. If a subagent can't open the files of this prompt itself, save `recording-clips.md` and `phone-frames.md` to disk for it, word for word.
 
 ## Starting them
 
-- **One for each Feature that changed a screen,** with the `Agent` tool and a mid-size model (Sonnet, in Claude Code). Split a Feature with many screens over two. Other work with a new screen gets one too.
-- **In the foreground.** Wait for the answers: your run must not end while one still works.
-- **At most two at a time.** They share the local copy and the machine. Two that change the same data, the same live session or a setting run one after the other, never together. So do Features that need a before copy, because one before copy runs at a time. You switch it, check its merges and sign in again before you start the next one.
+- **One for each Feature that changed a screen,** with the `Agent` tool and a mid-size model (Sonnet, in Claude Code). Split a Feature with many screens over two. Other work gets one too, for its walkthrough and each of its new or changed screens.
+- **In the foreground.** If the tool can also run one in the background, turn that off. Wait for the answers: your run must not end while one still works.
+- **At most two at a time.** They share the local copy and the machine. Two that change the same data, the same live session or a setting run one after the other, never together. So do Features that need a before copy, because one before copy runs at a time. You switch it, check its merges and sign in again before you start the next one. When the steps give one before copy for all Features, there is nothing to switch, and those Features can go two at a time.
 
 ## What you give each one
 
@@ -22,7 +22,8 @@ A subagent knows only what its prompt says. Put in:
 - The folder the repository is checked out in, and the folder you run in. Every path below starts from that one.
 - Its rows of `screens.md`, with the frame and the data of each.
 - The addresses of the local copy and the before copy, the saved sign-in of each and how you signed in, and how commands run here (step 6), word for word.
-- The project's own tools for sample data or guests.
+- **The project's steps for the local copy, word for word** (step 5), without the ones that start and stop it. They hold the addresses it may open and the ones it must never open, how to sign in, and how to film. It films only the local copies, never production.
+- The project's own tools for sample data or guests, and what you already made with them.
 - The file to read first: `recording-clips.md`, and `phone-frames.md` when a row is a phone screen.
 - Its own folder, such as `clips/KEY-1/`. Every file it makes goes there, its scripts and frames too, because another subagent may be at work beside it. It writes nowhere else, and it doesn't stop or restart the local copy.
 - The job and the answer you want, as below.

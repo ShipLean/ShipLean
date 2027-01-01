@@ -679,7 +679,9 @@ public class SprintDemoPromptTests
         film.ShouldContain("Without subagents, film Feature by Feature yourself before you write anything else");
         Section(source, "## 12. ", "## 13. ").ShouldContain("have a fresh subagent check this (`filming-with-subagents.md`)");
         source.ShouldContain("**One for each Feature that changed a screen,** with the `Agent` tool and a mid-size model");
-        source.ShouldContain("**In the foreground.** Wait for the answers: your run must not end while one still works.");
+        source.ShouldContain("**In the foreground.** If the tool can also run one in the background, turn that off. Wait for the answers: your run must not end while one still works.");
+        source.ShouldContain("**The project's steps for the local copy, word for word**");
+        source.ShouldContain("It films only the local copies, never production.");
         source.ShouldContain("**At most two at a time.**");
         source.ShouldContain("Never give it the upload link");
         source.ShouldContain("**Its answer,** in at most 30 lines and without its log");

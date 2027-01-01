@@ -137,7 +137,7 @@ Open it. Film again when a page is empty, cut off, still loading, or not the scr
 
 ## When a clip fails: a picture of the real screen
 
-Only after you tried a clip. Take them in this order, with the numbers of step 7:
+Only after you tried a clip. A screen that the steps for the local copy say can't run here counts as tried, and what they say is the reason. Take them in this order, with the numbers of step 7:
 
 - **2. The running local copy.** Screenshot the page with its data in it: 390x844 with `deviceScaleFactor` 2 for a phone screen, 1280x800 for a window.
 - **3. The repository's own screenshots.** `git ls-files '*-snapshots/*.png'` lists the baselines of Playwright tests, and `git ls-files '*.png'` every picture. If you may not run `git`, list them with `glob` in Python. Search for the names of the screens and components in the Feature's pull requests. Open each one you find and take the one that shows the change. A picture of one component is fine.
