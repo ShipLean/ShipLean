@@ -772,7 +772,7 @@ public abstract class WorkItemStoreContract
             feature.Id, new WorkItemPatch(1, new WorkItemChanges { Measure = new(Measure with { Target = "tbc" }) }), WriteOptions.User));
 
         onStory.Message.ShouldBe("Only a Feature has a measure.");
-        placeholder.Field.ShouldBe("measure");
+        placeholder.Field.ShouldBe("measure.target");
         (await store.GetAsync(feature.Id)).Revision.ShouldBe(1);
     }
 

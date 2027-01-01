@@ -12,6 +12,10 @@ public class FeatureFieldRulesTests
 
     [TestCase("To confirm")]
     [TestCase("To confirm. Suggested: 5 a week")]
+    [TestCase("To confirm with sales")]
+    [TestCase("(to confirm)")]
+    [TestCase("6 a week (to confirm)")]
+    [TestCase("6 a week, to confirm.")]
     [TestCase("5 a week, TO BE CONFIRMED by Sam")]
     [TestCase("tbc")]
     [TestCase("(TBC).")]
@@ -35,6 +39,8 @@ public class FeatureFieldRulesTests
 
     [TestCase("Requests with status unknown")]
     [TestCase("Orders confirmed to customers")]
+    [TestCase("Time to confirm an order")]
+    [TestCase("Seconds to confirm a booking")]
     public void Measure_WhenPartOnlyMentionsAPlaceholderWord_ShouldAccept(string text)
     {
         Should.NotThrow(() => FeatureFieldRules.CheckMeasure(WorkItemTypeId.Feature, Decided with { What = text }));
@@ -46,9 +52,27 @@ public class FeatureFieldRulesTests
         Refusal(Decided with { By = null! }).ShouldBe("The measure needs its by.");
         Refusal(Decided with { What = new string('w', 301) }).ShouldBe("The measure's what is one line of at most 300 characters.");
         Refusal(Decided with { Source = new string('s', 201) }).ShouldBe("The measure's source is one line of at most 200 characters.");
-        Refusal(Decided with { Today = "two\nlines" }).ShouldBe("The measure's today is one line of at most 200 characters.");
+        foreach (var lineBreak in "\n\u2028\u2029")
+        {
+            Refusal(Decided with { Today = $"two{lineBreak}lines" }).ShouldBe("The measure's today is one line of at most 200 characters.");
+        }
+
         Refusal(Decided with { Result = new FeatureMeasureResult("4", default, null) }).ShouldBe("The measure's result needs the day it was read (on).");
         Should.NotThrow(() => FeatureFieldRules.CheckMeasure(WorkItemTypeId.Feature, Decided with { What = new string('w', 300), Source = new string('s', 200) }));
+    }
+
+    [Test]
+    public void Measure_WhenAPartIsRefused_ShouldNameThePartInTheField()
+    {
+        var day = new DateOnly(2027, 1, 20);
+
+        Error(Decided with { What = "tbc" }).Field.ShouldBe("measure.what");
+        Error(Decided with { Today = "" }).Field.ShouldBe("measure.today");
+        Error(Decided with { Target = new string('t', 201) }).Field.ShouldBe("measure.target");
+        Error(Decided with { By = "tbc" }).Field.ShouldBe("measure.by");
+        Error(Decided with { Source = "tbc" }).Field.ShouldBe("measure.source");
+        Error(Decided with { Result = new FeatureMeasureResult("tbc", day, null) }).Field.ShouldBe("measure.result.value");
+        Error(Decided with { Result = new FeatureMeasureResult("4", default, null) }).Field.ShouldBe("measure.result.on");
     }
 
     [Test]
@@ -60,6 +84,8 @@ public class FeatureFieldRulesTests
         error.Field.ShouldBe("measure");
     }
 
-    private static string Refusal(FeatureMeasure measure)
-        => Should.Throw<ApiException>(() => FeatureFieldRules.CheckMeasure(WorkItemTypeId.Feature, FeatureFieldRules.MeasureOrNull(measure))).Message;
+    private static string Refusal(FeatureMeasure measure) => Error(measure).Message;
+
+    private static ApiException Error(FeatureMeasure measure)
+        => Should.Throw<ApiException>(() => FeatureFieldRules.CheckMeasure(WorkItemTypeId.Feature, FeatureFieldRules.MeasureOrNull(measure)));
 }
