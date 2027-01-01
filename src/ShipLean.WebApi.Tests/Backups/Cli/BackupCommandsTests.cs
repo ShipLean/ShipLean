@@ -8,6 +8,7 @@ using ShipLean.Backups;
 using ShipLean.Backups.Crypto;
 using ShipLean.Contracts.Blobs;
 using ShipLean.LocalEnvironment.Database;
+using ShipLean.TestSupport.Storage;
 
 namespace ShipLean.WebApi.Tests.Backups.Cli;
 
@@ -60,6 +61,42 @@ public class BackupCommandsTests
     }
 
     [Test]
+    public async Task RestoreBlobs_WhenS3Store_ShouldResolveAndPut()
+    {
+        var connection = await S3Server.NewBucketAsync();
+        await EncryptedBlobAsync("in/a.slbk", "attachments/s3", "image/gif", "gifbytes");
+
+        // S3 wins over Postgres, so the other setting is not read, however it is written.
+        var run = await RunAsync(
+            ["restore-blobs", "--in", Path.Combine(_dir, "in")],
+            (BlobStoreServices.S3ConnectionKey, S3Server.ToSetting(connection)),
+            (BlobStoreServices.DbConnectionKey, "nonsense"));
+
+        run.Exit.ShouldBe(0, run.Error);
+        using var store = new S3BlobStore(connection);
+        await AssertBlobAsync(store, "attachments/s3", "image/gif", "gifbytes");
+    }
+
+    // A password with ';' and '=' that isn't quoted: its tail is read as a setting of its own.
+    [TestCase("Host=db;Password=Zebra;Quokka=Walrus")]
+    [TestCase("Host=db;Password=Zebra;Quokka")]
+    [TestCase("Host=db;Password=Zebra;Port=Quokka")]
+    public async Task RestoreBlobs_WhenDbConnectionMalformed_ShouldNameTheSettingAndNotItsValue(string value)
+    {
+        await EncryptedBlobAsync("in/a.slbk", "attachments/one", "text/plain", "x");
+
+        var run = await RunAsync(["restore-blobs", "--in", Path.Combine(_dir, "in")], (BlobStoreServices.DbConnectionKey, value));
+
+        run.Exit.ShouldBe(1);
+        run.Error.ShouldContain("SHIPLEAN_BLOB_DB_CONNECTION is not a valid connection string.");
+        var said = run.Output + run.Error;
+        said.ShouldNotContain("Zebra");
+        said.ShouldNotContain("Quokka");
+        said.ShouldNotContain("Walrus");
+        said.ShouldNotContain("port", Case.Insensitive);
+    }
+
+    [Test]
     public async Task RestoreBlobs_WhenStoreMisconfigured_ShouldExitOne()
     {
         await EncryptedBlobAsync("in/a.slbk", "attachments/one", "text/plain", "x");
@@ -104,7 +141,7 @@ public class BackupCommandsTests
         BackupCommands.Handles("restore-blobs").ShouldBeTrue();
     }
 
-    private async Task<CliRun> RunAsync(string[] args, (string Key, string Value)? extra = null)
+    private async Task<CliRun> RunAsync(string[] args, params (string Key, string Value)[] extra)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -112,7 +149,7 @@ public class BackupCommandsTests
             ["SHIPLEAN_BACKUP_TEMP"] = _dir,
             ["SHIPLEAN_BACKUP_PASSPHRASE"] = Passphrase,
         };
-        if (extra is { } pair)
+        foreach (var pair in extra)
         {
             settings[pair.Key] = pair.Value;
         }
