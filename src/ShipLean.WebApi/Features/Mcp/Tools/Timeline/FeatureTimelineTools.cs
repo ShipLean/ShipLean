@@ -52,7 +52,7 @@ internal sealed class FeatureTimelineTools(ItemResolver items, IFeatureTimeline 
             return $"{key} timeline: not started";
         }
 
-        var tasks = $"{key} timeline: {view.Bars.Count} tasks";
+        var tasks = $"{key} timeline: {view.Bars.Count} {(view.Bars.Count == 1 ? "task" : "tasks")}";
         if (view.Finished)
         {
             return $"{tasks}{Built(view.Execution)}, finished";

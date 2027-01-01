@@ -361,10 +361,11 @@ public class FeatureDemoReadTests : ApiFixture
     }
 
     // The last case is SW-1392's: 2 hours of work, closed a week later. Mutation: take the timeline's gap to the finish.
-    [TestCase(-16, null, "16 days")]
+    [TestCase(-16, null, null)]
+    [TestCase(-16, 16 * 24, "16 days")]
     [TestCase(2, null, null)]
     [TestCase(-7, 2, "2 h")]
-    public async Task Demo_WhenFinished_ShouldSayHowLongItTookUnlessTheWorkStartedAfter(int startedAfterDays, int? resolvedAfterHours, string? expected)
+    public async Task Demo_WhenFinished_ShouldSayHowLongItTookWhenTheEndOfTheWorkIsKnown(int startedAfterDays, int? resolvedAfterHours, string? expected)
     {
         await using var database = await OpenDatabaseAsync();
         var feature = await ArrangeAsync(database);

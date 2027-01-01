@@ -106,9 +106,9 @@ public class FeatureTimelineToolTestsRealRead : McpFixture
 
     // One task worked on for 2 hours in a Feature finished that many minutes after the task's start. Mutations: say "then open for"
     // after any finish; give a build time to a Feature finished before its work started.
-    [TestCase(7 * 24 * 60, "1 tasks over 2 h, then open for 6.9 days, finished")]
-    [TestCase(121, "1 tasks over 2 h, finished")]
-    [TestCase(-60, "1 tasks over 2 h, finished")]
+    [TestCase(7 * 24 * 60, "1 task over 2 h, then open for 6.9 days, finished")]
+    [TestCase(121, "1 task over 2 h, finished")]
+    [TestCase(-60, "1 task over 2 h, finished")]
     public async Task FeatureTimeline_WhenFinished_ShouldSummariseTheBuildTimeAndHowLongItStayedOpen(int finishedAfterMinutes, string expected)
     {
         var key = await FinishedFeatureAsync(finishedAfterMinutes, resolved: true);
@@ -125,7 +125,7 @@ public class FeatureTimelineToolTestsRealRead : McpFixture
 
         var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "feature_timeline", $$"""{"key":"{{key}}"}""");
 
-        reply.ResultText().ShouldBe($"{key} timeline: 1 tasks, finished");
+        reply.ResultText().ShouldBe($"{key} timeline: 1 task, finished");
     }
 
     private async Task<string> FinishedFeatureAsync(int finishedAfterMinutes, bool resolved)

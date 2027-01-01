@@ -173,8 +173,8 @@ public static class TimelineBars
     }
 
     // SHIP-3340: a finished Feature was built when its last work was done, the last task's end or the last merge, whichever is later. It may
-    // be closed long after that, or a pull request may merge after the close. When no task ended and nothing merged, the work went on
-    // to the finish, as in the split. Null while the Feature is open, when nothing started, and when it finished before its work started.
+    // be closed long after that, or a pull request may merge after the close. Null while the Feature is open, when nothing started, and when
+    // no task ended and nothing merged since the start: the day it was closed doesn't say when the work was done.
     private static DateTimeOffset? BuiltEnd(
         TimelineFacts facts, List<(TimelineTaskFact Task, TaskTrace Trace)> traced, DateTimeOffset? start, DateTimeOffset? finish)
     {
@@ -183,11 +183,10 @@ public static class TimelineBars
             return null;
         }
 
-        var lastWork = traced.Select(t => TaskEnd(facts, t.Task, t.Trace))
+        return traced.Select(t => TaskEnd(facts, t.Task, t.Trace))
             .Concat((facts.Merges ?? []).Select(merge => (DateTimeOffset?)merge.At))
             .Where(at => at >= start)
             .Max();
-        return lastWork ?? (finish >= start ? finish : null);
     }
 
     // A finished story's never-started tasks are leftovers, not work to come.
