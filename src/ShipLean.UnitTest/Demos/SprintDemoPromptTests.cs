@@ -719,6 +719,8 @@ public class SprintDemoPromptTests
     {
         var film = Section(ChannelSource(channel), "## 7. Film every screen", "## 8. ");
 
+        // One screen that nothing else can show must not cost the whole run.
+        ChannelSource(channel).ShouldContain("When the Feature has none, make one from the screen's own code");
         string[] order = ["1. **A clip of the screen working,**", "2. **A screenshot of the running local copy.**", "3. **The repository's own screenshot of that screen,**", "4. **The Feature's mock-up,** tagged \"Mock-up\"."];
         order.Select(source => film.IndexOf(source, StringComparison.Ordinal)).ShouldBeInOrder();
         film.ShouldContain(order[0]);

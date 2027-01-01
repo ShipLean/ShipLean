@@ -23,7 +23,7 @@ public static class DemoChaptersFile
     private const string EveryScreenIsSeen =
         "Every new or changed screen must be seen in the video, and a card, a diagram or text doesn't count. "
         + "Show each one with the first of these that works: a clip of the screen working with its data in it, a screenshot of the running local copy, "
-        + "the repository's own screenshot of that screen, such as a test baseline (git ls-files '*-snapshots/*.png'), or the Feature's mock-up, tagged \"Mock-up\". "
+        + "the repository's own screenshot of that screen, such as a test baseline (git ls-files '*-snapshots/*.png'), or the Feature's mock-up, tagged \"Mock-up\", or else one made from the screen's own code. "
         + "If the video leaves a screen out, put it in the video first: changing the numbers alone doesn't show it. Then send it again with the same link.";
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);

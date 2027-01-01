@@ -138,6 +138,6 @@ Only after you tried a clip. Take them in this order, with the numbers of step 7
 
 - **2. The running local copy.** Screenshot the page with its data in it: 390x844 with `deviceScaleFactor` 2 for a phone screen, 1280x800 for a window.
 - **3. The repository's own screenshots.** `git ls-files '*-snapshots/*.png'` lists the baselines of Playwright tests, and `git ls-files '*.png'` every picture. If you may not run `git`, list them with `glob` in Python. Search for the names of the screens and components in the Feature's pull requests. Open each one you find and take the one that shows the change. A picture of one component is fine.
-- **4. The mock-up** of the Feature that you can open, tagged "Mock-up" on the slide.
+- **4. The mock-up** of the Feature that you can open, tagged "Mock-up" on the slide. When the Feature has none, make one from the screen's own code: an HTML page with the markup of its component, the app's own stylesheet, icons and wording, and the data of its row. Screenshot it at the size of its frame. Draw only what the code draws, and never a screen whose code you haven't read.
 
-Each picture is large and alone on its slide, in the frame of its screen, for about 10 seconds. If all four fail for a screen, don't draw one, and don't leave it out of the count: the upload is refused. Say which screen it is and what failed for each of the four. The one who leads the demo then ends the run with that in the closing comment.
+Each picture is large and alone on its slide, in the frame of its screen, for about 10 seconds. The fourth always works, because a screen that shipped has code. So no screen is left out of the video, or of the count. The closing comment names each screen that is shown in a mock-up, and what failed before it.
