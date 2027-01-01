@@ -95,7 +95,7 @@ public class CollectorTests : ApiFixture
 
         using var response = await Client.SendAsync(request);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
+        (await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.RequestEntityTooLarge)).Error.ShouldBe("The body is over 65,536 bytes.");
         CollectorRequests.AllowedOrigin(response).ShouldBe("*");
         _intake.Batches.ShouldNotContain(batch => batch.App == app);
         // A refused size is the sender's doing: no error is logged for it. Only 500s and the like should page anyone.

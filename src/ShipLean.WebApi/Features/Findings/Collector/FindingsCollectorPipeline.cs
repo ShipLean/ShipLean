@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
+using Npgsql;
 using ShipLean.Contracts.Errors;
 using ShipLean.WebApi.Infrastructure;
 
@@ -61,20 +62,25 @@ public static class FindingsCollectorPipeline
             }
             catch (BadHttpRequestException e) when (!response.HasStarted)
             {
-                // A body that is too large or too slow. The sender's doing, so not logged.
-                await ApiErrorWriter.WriteAsync(response, e, context.RequestAborted);
+                // A body that is too large, too slow or cut short. The sender's doing, so not logged. No token: the sender may
+                // be gone by now, and without one the writer lets that pass.
+                await ApiErrorWriter.WriteAsync(response, e, CancellationToken.None);
             }
             catch (Exception e) when (e is not ApiException && !response.HasStarted)
             {
-                LogFailure(logger, e.GetType());
+                LogFailure(logger, e);
                 await ApiErrorWriter.WriteAsync(response, ApiException.Internal(), context.RequestAborted);
             }
         });
     }
 
-    // The type alone: the exception's message can quote what was sent (K3).
-    private static void LogFailure(ILogger logger, Type exception)
-        => logger.LogError("The findings collector failed with {ExceptionType}", exception.FullName);
+    // The type, and PostgreSQL's five-character code when it has one. Nothing else of the exception: its message and detail
+    // can quote what was sent (K3).
+    private static void LogFailure(ILogger logger, Exception exception)
+        => logger.LogError(
+            "The findings collector failed with {ExceptionType} {SqlState}",
+            exception.GetType().FullName,
+            (exception as PostgresException)?.SqlState);
 
     // As routing sees it: any case, with or without a closing slash.
     private static bool IsCollector(PathString path)
