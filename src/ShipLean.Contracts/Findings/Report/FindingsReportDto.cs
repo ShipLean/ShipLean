@@ -4,6 +4,7 @@ using ShipLean.Contracts.Mcp;
 namespace ShipLean.Contracts.Findings.Report;
 
 // The findings_report result. Together is null without names; ByTag is null without a tag to split by.
+// The tool fills project and open_url; what the reader puts there is ignored.
 public sealed record FindingsReportDto(
     string Project,
     [property: JsonPropertyName("app")] string App,

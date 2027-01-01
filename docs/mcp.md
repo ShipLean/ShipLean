@@ -381,6 +381,8 @@ Two read-only tools, for members of a project with Findings on; off, both answer
 | `findings_guide` | `project?`, `part?` (`web`, `mcp` or `setup`). Markdown, plus `names` (`source`, `name`): the names in use, at most 200, `web` before `mcp`. |
 | `findings_report` | `project?`, `days?` (28), `names?`, `installation?`, `by_tag?`. `app`, `days`, `installation`, `active_people`, `names` (`name`, `source`, `people`, `uses`, `uses_before`, `number_total`), `together`, `by_tag` and `open_url`. |
 
+`findings_report` limits: `days` is 1 to 180; `names` is 1 to 20 names; `by_tag` is a tag's name of 1 to 40 characters and needs `names`; `installation` is a host, lower case, with its port when it isn't 80 or 443 (`notes.example.com`, `localhost:5173`, an IPv6 address in square brackets).
+
 ## Agent session tools
 
 An agent asked why a run failed can answer from MCP alone. `get_work_item` lists the item's newest five sessions (`agent_sessions`: `id`, `connection`, `state`, `started`, `ended`, `end_reason`, `end_text`); `get_agent_session` reads one. Code: `src/ShipLean.WebApi/Features/Mcp/Tools/Agents` and `src/ShipLean.Application/Features/Mcp/Agents`.

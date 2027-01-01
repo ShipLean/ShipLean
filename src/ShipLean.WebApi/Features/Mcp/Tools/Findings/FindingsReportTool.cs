@@ -29,6 +29,7 @@ internal sealed class FindingsReportTool(ProjectResolver projects, IFindingsRepo
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
 
         var result = read with { Project = resolved.Key, OpenUrl = McpOpenUrls.Findings(issuer, resolved.Key) };
+        // TODO: a stand-in summary line; one that gives the listed names' uses, the period before and the people replaces it.
         return PlanningReply.Of(result, $"{resolved.Key} findings: {result.Names.Count} names over {result.Days} days.");
     }
 }
