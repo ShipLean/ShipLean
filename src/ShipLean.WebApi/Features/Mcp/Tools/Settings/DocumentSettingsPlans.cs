@@ -40,7 +40,10 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
         {
             FindingsEnabled = input.FindingsEnabled ?? before.FindingsEnabled,
             // As the save writes it, so the preview shows the name that turning Findings on will take.
-            FindingsAppName = settings.AsSavedFindingsName(input.FindingsAppName, before.FindingsAppName, input.FindingsEnabled ?? before.FindingsEnabled, after.Name),
+            // A blank project name gives none to take: the save's own check then answers, on the project's name.
+            FindingsAppName = string.IsNullOrWhiteSpace(after.Name)
+                ? before.FindingsAppName
+                : settings.AsSavedFindingsName(input.FindingsAppName, before.FindingsAppName, input.FindingsEnabled ?? before.FindingsEnabled, after.Name),
         };
         var changes = new SettingChanges();
         changes.Add("name", before.Name, after.Name);

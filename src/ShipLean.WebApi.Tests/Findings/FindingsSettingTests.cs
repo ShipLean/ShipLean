@@ -140,6 +140,32 @@ public class FindingsSettingTests : ApiFixture
     }
 
     [Test]
+    public async Task FindingsSetting_WhenTheNameWasTakenWhileOff_ShouldNeedANewNameToTurnOn()
+    {
+        var first = await ArrangeAsync();
+        var second = await ArrangeAsync();
+        var name = $"Lost {first.Key}";
+        await SaveAsync(first, true, name);
+        await SaveAsync(first, false, null);
+        await SaveAsync(second, true, name);
+
+        using (var response = await PutAsync(first, true, null))
+        {
+            var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+            (error.Code, error.Field, error.Error).ShouldBe((ApiErrorCodes.Validation, "findingsAppName", Taken));
+        }
+
+        await SaveAsync(first, null, null, "Renamed while off");
+        var off = await LoadAsync(first);
+        (off.Name, off.FindingsEnabled, off.FindingsAppName).ShouldBe(("Renamed while off", false, (string?)name));
+
+        await SaveAsync(first, true, $"New {first.Key}");
+
+        var on = await LoadAsync(first);
+        (on.FindingsEnabled, on.FindingsAppName).ShouldBe((true, (string?)$"New {first.Key}"));
+    }
+
+    [Test]
     public async Task FindingsSetting_WhenTurnedOffAndOnAgain_ShouldKeepTheName()
     {
         var project = await ArrangeAsync();
@@ -178,7 +204,18 @@ public class FindingsSettingTests : ApiFixture
         (await LoadAsync(project)).FindingsAppName.ShouldBe(start);
     }
 
-    [TestCase("a name that is sixty-one characters long, which is one too many")]
+    [Test]
+    public async Task FindingsSetting_WhenTheNameIsSixtyCharacters_ShouldSaveIt()
+    {
+        var project = await ArrangeAsync();
+        var name = project.Key.PadRight(60, 'a');
+
+        await SaveAsync(project, true, name);
+
+        (await LoadAsync(project)).FindingsAppName.ShouldBe(name);
+    }
+
+    [TestCase("a name that is exactly sixty-one characters long: one too big")]
     [TestCase("two\nlines")]
     public async Task FindingsSetting_WhenTheNameBreaksTheRules_ShouldRefuseOnFindingsAppName(string name)
     {

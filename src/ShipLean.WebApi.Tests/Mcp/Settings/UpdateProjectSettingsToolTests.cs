@@ -467,6 +467,18 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
     }
 
     [Test]
+    public async Task UpdateProjectSettings_WhenTheProjectNameIsBlankAndFindingsIsTurnedOn_ShouldRefuseTheProjectName()
+    {
+        var project = await ProjectAsync();
+        var before = await StoredAsync(project);
+
+        var preview = Error(await CallAsync(Tool, project, """{"general":{"name":"  ","findings_enabled":true}}"""));
+
+        preview.ShouldBe((ApiErrorCodes.Validation, (string?)null, "A project needs a name."));
+        (await StoredAsync(project)).ShouldBe(before);
+    }
+
+    [Test]
     public async Task UpdateProjectSettings_WhenASprintHasToBeClosed_ShouldRefuseSprintsOffAndWriteNothing()
     {
         var project = await ProjectAsync();
