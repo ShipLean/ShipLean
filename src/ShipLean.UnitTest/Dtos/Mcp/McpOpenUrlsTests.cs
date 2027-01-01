@@ -34,6 +34,7 @@ public class McpOpenUrlsTests
             ["taskBoards"] = McpOpenUrls.TaskBoards(Base, "SHIP"),
             ["featureDemo"] = McpOpenUrls.FeatureDemo(Base, "SHIP", "SHIP-141"),
             ["inspectionMetrics"] = McpOpenUrls.InspectionMetrics(Base, "SHIP"),
+            ["findings"] = McpOpenUrls.Findings(Base, "SHIP"),
             ["waysOfWorking"] = McpOpenUrls.Prompts(Base, "SHIP"),
             ["rituals"] = McpOpenUrls.Rituals(Base, "SHIP"),
             ["ritual"] = McpOpenUrls.Ritual(Base, "SHIP", Ritual),
@@ -59,13 +60,6 @@ public class McpOpenUrlsTests
     public void OpenUrls_WhenFeatureDemo_ShouldBeItsPageAddress()
     {
         McpOpenUrls.FeatureDemo(Base, "SHIP", "SHIP-141").ShouldBe("https://planner.example.com/p/SHIP/items/SHIP-141/demo");
-    }
-
-    // TODO: pinned here until routes.ts declares the page; then it joins the routes check above.
-    [Test]
-    public void OpenUrls_WhenFindings_ShouldBeThePageAddress()
-    {
-        McpOpenUrls.Findings(Base, "SHIP").ShouldBe("https://planner.example.com/p/SHIP/findings");
     }
 
     [Test]

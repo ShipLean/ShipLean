@@ -36,7 +36,7 @@ The address of every screen is in `src/ShipLean.Client/src/routes.ts` (ids, path
 | Project | `taskboard` | `/p/:key/sprints/:sprintId/taskboard` | `settings` |
 | Project | `jiraImport` | `/p/:key/import` | |
 | Project | `findings` | `/p/:key/findings` (side menu, between Inspection and Ways of working, only while the project has Findings on) | `installation` (the one installation shown, by its host; all when absent). Picking another project drops it |
-| Project | `waysOfWorking` | `/p/:key/ways-of-working` (side menu, under Inspection and above Jira import; `/p/:key/settings/prompts` redirects here, keeping `prompt`) | `prompt` (a prompt key, `guide`, `planReviewer`…): the prompt open, set by picking a stage or chip, default the first |
+| Project | `waysOfWorking` | `/p/:key/ways-of-working` (side menu, under Inspection, and Findings when it is on, and above Jira import; `/p/:key/settings/prompts` redirects here, keeping `prompt`) | `prompt` (a prompt key, `guide`, `planReviewer`…): the prompt open, set by picking a stage or chip, default the first |
 | Project | `rituals` | `/p/:key/rituals` (side menu, only while the project has Rituals on; the item carries the mark for runs that need an admin, see [rituals.md](rituals.md#the-mark-in-the-side-menu)) | |
 | Project | `ritualNew` | `/p/:key/rituals/new` | `starter` (the starter that fills the form) |
 | Project | `ritual` | `/p/:key/rituals/:ritualId` | `run` (the run open) |
