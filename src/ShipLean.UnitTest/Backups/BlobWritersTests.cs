@@ -23,7 +23,7 @@ public class BlobWritersTests
     {
         ["AttachmentMirror"] = "puts to the backup destination, not the blob store",
         ["BackupJob"] = "puts to the backup destination, not the blob store",
-        ["RestoreBlobsVerb"] = "writes keys back exactly as they were",
+        ["ShipLeanFileTarget"] = "writes keys back exactly as they were",
         ["StateProvisioner"] = "calls a non-blob PutAsync",
     };
 
