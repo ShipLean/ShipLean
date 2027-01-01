@@ -95,7 +95,7 @@ internal sealed class SavePromptTools(
         }
 
         var whole = await previews.MergeAsync(resolved.Id, key, text, sent, remove_files, expected, cancellationToken);
-        var preview = await previews.PreviewAsync(resolved.Id, key, whole.Text, note, expected, whole.Files, cancellationToken);
+        var preview = await previews.PreviewAsync(resolved.Id, key, whole.Text, note, expected, whole.Files, cancellationToken: cancellationToken);
         var lines = Lines(preview.Warnings);
         var changes = preview.FileChanges.Select(c => new PromptFileChangeLine(c.Name, PromptArgs.Wire(c.Change), c.Patch, c.Added, c.Removed)).ToList();
         var result = new SavePromptResult(

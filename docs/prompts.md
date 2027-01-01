@@ -147,7 +147,16 @@ Every version records the hash of the built-in (its text and files) it started f
 
 - **Apply** saves a new version with the change merged in (source `builtInUpdate`). It is offered only when the change applies cleanly.
 - **Apply and edit** opens the merged text in the editor. When the merge has conflicts, this is the only way to take the change.
-- **Keep mine** (the button reads "Keep mine as it is") declines the change. `POST …/update/keep` records the hash, so the flag clears until the next built-in change.
+- **Keep mine** (the button reads "Keep mine as it is") declines the change. `POST …/update/keep` records the hash, so the flag clears until the next built-in change. Later saves and **Use vN** don't bring it back.
+
+An update is **waiting** while the version in use did not start from the current built-in and nobody has kept the project's own text against it. Saving the prompt does not by itself deal with it:
+
+- **Ticked** ("I have taken in the ShipLean update"): the new version starts from the new built-in, as Apply does. The text may be unchanged, for a change that was already merged by hand.
+- **Unticked:** the new version keeps the old starting point, so the update stays waiting. This also holds after **Edit custom version**: the save keeps the starting point of the version the text came from.
+
+**Use vN** on a version that never took the update brings it back, unless that update was kept.
+
+A save names the ticked built-in as `tookInBuiltIn` (`built-in@<hash>`), and the version the text came from, while the built-in is in use, as `fromVersion`. A `tookInBuiltIn` of another form is a validation error, one that is no longer current is a conflict, and an unknown `fromVersion` is not found. `update/keep` checks a built-in it is given the same way.
 
 The page says **Applies cleanly** when the merge needs no help. Otherwise the merged text carries conflict markers (`<<<<<<< yours`, `=======`, `>>>>>>> built-in`) to resolve in the editor.
 

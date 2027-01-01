@@ -159,7 +159,9 @@ public class PromptMarkTests : ApiFixture
     public async Task Page_WhenPausedVersionIsBehind_ShouldSayWaiting()
     {
         var project = await ProjectAsync();
-        await new PromptVersionBuilder(project, PromptKey.Guide).WithBuiltInText(Older).InsertAsync(ConnectionString);
+        // The base was first seen some days before the built-in that replaced it, so the label can't be taken from the wrong one.
+        await new PromptVersionBuilder(project, PromptKey.Guide).WithBuiltInText("The built-in of a much earlier release.\n")
+            .WithCreatedAt(TimeProvider.System.GetUtcNow().AddDays(-10)).InsertAsync(ConnectionString);
         await new PromptVersionBuilder(project, PromptKey.Work).WithBuiltInText(Older)
             .WithKeptBuiltInHash(_released.Hash(PromptKey.Work)).InsertAsync(ConnectionString);
 
@@ -169,7 +171,7 @@ public class PromptMarkTests : ApiFixture
         paused.Status.ShouldBe(PromptStatus.UsingBuiltIn);
         var waiting = paused.Custom!.Waiting.ShouldNotBeNull();
         waiting.ChangedLabel.ShouldBe(TimeProvider.System.GetUtcNow().ToString("d MMM", CultureInfo.InvariantCulture));
-        waiting.Patch.ShouldContain("-The built-in of an earlier release.");
+        waiting.Patch.ShouldContain("-The built-in of a much earlier release.");
         kept.Custom!.Waiting.ShouldBeNull();
     }
 
@@ -180,7 +182,7 @@ public class PromptMarkTests : ApiFixture
         var current = _released.Files(PromptKey.SprintDemo);
         var changed = current[0].Name;
         PromptFile[] older = [current[0] with { Text = "An earlier file.\n" }, .. current.Skip(1)];
-        await new PromptVersionBuilder(project, PromptKey.SprintDemo).WithBuiltInFiles(older).WithFiles(older).InUse().InsertAsync(ConnectionString);
+        await new PromptVersionBuilder(project, PromptKey.SprintDemo).WithBuiltInFiles(older).WithFiles([.. older, new PromptFile("our-notes.md", "Our own file.\n")]).InUse().InsertAsync(ConnectionString);
 
         var prompt = await PromptAsync(project, PromptKey.SprintDemo);
 

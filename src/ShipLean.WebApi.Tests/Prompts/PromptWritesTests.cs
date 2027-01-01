@@ -339,6 +339,20 @@ public class PromptWritesTests : ApiFixture
     }
 
     [Test]
+    public async Task KeepMine_WhenSavedAfterwards_ShouldStayDealtWith()
+    {
+        var project = await ArrangeProjectAsync();
+        await SeedOldBaseAsync(project, PromptKey.Brief);
+        using var keep = await Api.PostJsonAsync($"api/projects/{project}/prompts/brief/update/keep");
+        keep.StatusCode.ShouldBe(HttpStatusCode.OK, await keep.Content.ReadAsStringAsync());
+
+        var saved = await SavedAsync(project, "brief", "Edited after keeping.");
+
+        saved.ShouldBe(new PromptSavedDto(PromptKey.Brief, PromptStatus.Custom, 2));
+        (await RowsAsync(project, "brief")).Kept.ShouldBe(PromptHash.Of(ChangedBrief));
+    }
+
+    [Test]
     public async Task KeepMine_WhenNoChangePending_ShouldBeConflict()
     {
         var project = await ArrangeProjectAsync();

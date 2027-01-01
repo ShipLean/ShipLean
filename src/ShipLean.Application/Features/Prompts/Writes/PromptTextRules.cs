@@ -1,5 +1,6 @@
 using System.Text;
 using ShipLean.Application.Features.Prompts.Sections;
+using ShipLean.Application.Features.Prompts.Updates;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Prompts;
 
@@ -111,6 +112,36 @@ internal static class PromptTextRules
             throw ApiException.Conflict($"The built-in changed since you {since}");
         }
     }
+
+    // Whether the save was ticked as having taken the built-in in; an unticked save names none.
+    public static bool TookIn(string? builtInRef, string currentRef)
+    {
+        if (builtInRef is null)
+        {
+            return false;
+        }
+
+        CurrentBuiltIn(builtInRef, currentRef, "tookInBuiltIn");
+        return true;
+    }
+
+    // The built-in a caller names: a built-in@ ref, and the current one.
+    public static void CurrentBuiltIn(string builtInRef, string currentRef, string field)
+    {
+        if (!PromptVersionRef.TryParse(builtInRef, out var parsed) || parsed.BuiltIn is null)
+        {
+            throw ApiException.Validation("Name the built-in as built-in@ and 8 characters, such as built-in@1a2b3c4d.", field);
+        }
+
+        if (builtInRef != currentRef)
+        {
+            throw ApiException.Conflict("The built-in changed since you read it. Read the prompt again, then retry.");
+        }
+    }
+
+    // A ticked save of a waiting version in use may change nothing: the update was already merged in by hand.
+    public static bool MayChangeNothing(bool ticked, string? inUseBaseHash, string? keptHash, string currentHash)
+        => ticked && inUseBaseHash is not null && PromptWaitingRule.IsBehind(inUseBaseHash, keptHash, currentHash);
 
     // A save with files changes nothing only when both the files (names, texts and order) and the text are those in use.
     public static void Changed(string text, IReadOnlyList<PromptFile> files, string inUse, IReadOnlyList<PromptFile> inUseFiles)

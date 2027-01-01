@@ -94,6 +94,7 @@ public class PromptsUsageTests : ApiFixture
         tracked.ProjectId.ShouldBe(SeedIds.Projects.Ship);
         tracked.Properties.GetValueOrDefault(UsageProps.Prompt).ShouldBe("guide");
         tracked.Properties.GetValueOrDefault(UsageProps.HasFiles).ShouldBe(false);
+        tracked.Properties.ContainsKey(UsageProps.TookIn).ShouldBeFalse();
     }
 
     [Test]
@@ -102,6 +103,20 @@ public class PromptsUsageTests : ApiFixture
         await PostAsync("prompts/lead/versions", new { text = "Mine.", note = "A change.", source = "editor", files = new[] { new PromptFile("a.md", "A.") } });
 
         Only("api:ProjectPrompts.SaveVersion").Properties.GetValueOrDefault(UsageProps.HasFiles).ShouldBe(true);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task SaveVersion_WhenAnUpdateWasWaiting_ShouldSayWhetherItWasTakenIn(bool ticked)
+    {
+        await new PromptVersionBuilder(SeedIds.Projects.Ship, PromptKey.Retro).WithBuiltInText("The old built-in.").InUse().InsertAsync(ConnectionString);
+        var builtIn = PromptVersionRef.OfBuiltIn(Host.Services.GetRequiredService<IBuiltInPrompts>().Hash(PromptKey.Retro)).ToString();
+
+        await PostAsync("prompts/retro/versions", new { text = "Edited.", note = "A change.", source = "editor", tookInBuiltIn = ticked ? builtIn : null });
+
+        var tracked = Only("api:ProjectPrompts.SaveVersion");
+        tracked.Name.ShouldBe(UsageEventNames.PromptSaved);
+        tracked.Properties.GetValueOrDefault(UsageProps.TookIn).ShouldBe(ticked);
     }
 
     [Test]

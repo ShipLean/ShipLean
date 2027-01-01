@@ -60,9 +60,12 @@ public sealed class ProjectPromptsController(
         var name = save.Source == PromptVersionSource.BuiltInUpdate ? UsageEventNames.PromptUpdateApplied : UsageEventNames.PromptSaved;
         var properties = new Dictionary<string, object> { [UsageProps.Prompt] = PromptKeys.ToWire(key) };
         // The save is committed by now, so a missing property must not fail it.
-        if (name == UsageEventNames.PromptSaved && scope.Properties.TryGetValue(UsageProps.HasFiles, out var hasFiles))
+        if (name == UsageEventNames.PromptSaved)
         {
-            properties[UsageProps.HasFiles] = hasFiles;
+            foreach (var added in scope.Properties.Where(p => p.Key is UsageProps.HasFiles or UsageProps.TookIn))
+            {
+                properties[added.Key] = added.Value;
+            }
         }
         SelfEmittedUsage.TrackOk(events, scope, time, started, name, currentUser.Id, "api:ProjectPrompts.SaveVersion", id, properties);
         return saved;
@@ -88,7 +91,7 @@ public sealed class ProjectPromptsController(
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ApiError>(StatusCodes.Status409Conflict)]
     public async Task<PromptSavedDto> KeepMine(Guid id, string prompt, CancellationToken cancellationToken)
-        => await writes.KeepMineAsync(id, await TrackedKeyAsync(id, prompt, cancellationToken), cancellationToken);
+        => await writes.KeepMineAsync(id, await TrackedKeyAsync(id, prompt, cancellationToken), cancellationToken: cancellationToken);
 
     // What the page showed (C4). A page from before saves named their base sends nothing, so nothing is checked.
     private static PromptBase? BaseOf(PromptSaveDto save)
