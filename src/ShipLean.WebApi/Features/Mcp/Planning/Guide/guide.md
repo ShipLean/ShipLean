@@ -12,6 +12,18 @@ Use this for every breakdown of a Feature or Epic into stories and tasks, whatev
 
 When you plan an existing Feature, read its attachments with `read_attachment` and its log with `get_work_item` first, then capture the plan under that Feature's key.
 
+## Start with the simplest thing that can possibly work
+
+Plan the smallest version that solves the problem, get it to the people who use it, then change it when a real problem shows up. Much of what passes for best practice was designed for slow releases and large organisations. Don't copy it by default. This covers process and delivery as much as code.
+
+- **Deliver continuously.** The default is a short-lived branch, a merge to main, and an automatic publish or deploy. A library that a few of your own applications use gets the same: merge, build, publish.
+- **Leave these out until something needs them:** develop and release branches, releases triggered by a tag, version numbers bumped by hand, approval gates, extra environments, and abstractions or settings with one use.
+- **Complexity needs a problem you have today.** Before a plan adds process, configuration or an abstraction, it names that problem. "We might need it later", "it's standard" and "it's best practice" are not problems. A library with many outside users who pin versions is one.
+- **Say what would change your mind.** When you leave something out that people may expect, write one line in the plan: what was left out, and what would make it worth adding.
+- **Simple is not careless.** Keep the tests, security and backups: automated tests are what make it safe to ship every merge. Take more care with what is hard to undo, such as deleting data or changing a public API.
+
+The project's own instructions win where they ask for more, such as a release process its customers or regulators require.
+
 ## Where state lives
 
 ShipLean holds progress for a plan run. Do not write amendments, notes for later waves, or reports to files on the person's machine.
