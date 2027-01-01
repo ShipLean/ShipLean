@@ -1,6 +1,7 @@
 using ShipLean.Application.Fakes.Estimates;
 using ShipLean.Application.Features.WorkItems;
 using ShipLean.Application.Markdown;
+using ShipLean.Application.WorkItems;
 using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
@@ -126,6 +127,7 @@ internal sealed class InMemoryDtoBuilder(
             item.StartedOn is { } started ? DisplayDate.ShortDay(DisplayDate.StartOfDay(started, viewerZone.Zone), time.GetUtcNow(), viewerZone.Zone) : null,
             item.Health,
             item.HealthSetAt is { } healthSet ? new HealthSetDto(healthSet, DisplayDate.Relative(healthSet, time.GetUtcNow(), viewerZone.Zone), UserOrNull(item.HealthSetBy), item.HealthSetAgent) : null,
+            FeatureMeasureView.Of(item.Measure, time.GetUtcNow(), viewerZone.Zone),
             Rollups(item, project),
             // TODO: count open asks for NeedsYou; the fake has no asks, so nothing waits on anyone.
             null,

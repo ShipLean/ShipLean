@@ -101,6 +101,32 @@ public class FeatureFieldsStoreTests : PostgresWorkItemStoreTestBase
     }
 
     [Test]
+    public async Task Schema_WhenAStoryHasAMeasure_ShouldRefuseIt()
+    {
+        var store = PassThroughStore();
+        var project = await Arrangement.ArrangeProjectAsync();
+        var story = await CreateAsync(store, project, WorkItemTypeId.Story, "Story");
+
+        var error = await Should.ThrowAsync<PostgresException>(() => ExecuteAsync("UPDATE work_item SET measure = '{}' WHERE id = @id", new { id = story.Id }));
+
+        error.ConstraintName.ShouldBe("ck_work_item_measure");
+    }
+
+    [Test]
+    public async Task Get_WhenFeatureHasAMeasure_ShouldLabelTheResultsDay()
+    {
+        var store = PassThroughStore();
+        var project = await Arrangement.ArrangeProjectAsync();
+        var feature = await CreateAsync(store, project, WorkItemTypeId.Feature, "Feature");
+        var measure = new FeatureMeasure("Demos watched", "2 a week", "5 a week", "31 Jan 2020", "the dashboard", new FeatureMeasureResult("6 a week", new DateOnly(2020, 1, 20), false));
+
+        WorkItemContractSupport.Written(await store.PatchAsync(feature.Id, new WorkItemPatch(1, new WorkItemChanges { Measure = new(measure) }), WriteOptions.User));
+
+        (await Arrangement.CreateReads().GetAsync(feature.Id)).Measure.ShouldBe(
+            new FeatureMeasureDto("Demos watched", "2 a week", "5 a week", "31 Jan 2020", "the dashboard", new FeatureMeasureResultDto("6 a week", new DateOnly(2020, 1, 20), "20 Jan 2020", false)));
+    }
+
+    [Test]
     public async Task Schema_WhenTwoFeaturesShareASlug_ShouldRefuseTheSecond()
     {
         var store = PassThroughStore();

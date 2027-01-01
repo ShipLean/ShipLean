@@ -129,6 +129,14 @@
   },
   "rollups": [],
   "needsYou": null,
+  "measure": {
+    "what": "Checkouts finished in two taps",
+    "today": "0 a week",
+    "target": "50 a week",
+    "by": "30 Nov 2026",
+    "source": "the checkout analytics dashboard",
+    "result": { "value": "62 a week", "on": "2026-11-20", "onLabel": "20 Nov", "met": true }
+  },
   "inspectionEnabled": false,
   "tokens": null,
   "stateLock": null

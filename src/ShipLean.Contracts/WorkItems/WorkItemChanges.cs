@@ -41,6 +41,9 @@ public sealed record WorkItemChanges
     // Feature only. The git branch its plan's agents push to; null or blank clears it.
     public FieldSet<string?>? SharedBranch { get; init; }
 
+    // Feature only. The whole measure is written at once; null clears it.
+    public FieldSet<FeatureMeasure?>? Measure { get; init; }
+
     public bool ConfirmStatus { get; init; }
 
     // Feature only. { "value": null } clears the health.

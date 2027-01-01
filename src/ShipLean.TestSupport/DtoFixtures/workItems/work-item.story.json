@@ -226,6 +226,7 @@
   "healthSet": null,
   "rollups": [],
   "needsYou": null,
+  "measure": null,
   "inspectionEnabled": false,
   "tokens": null,
   "stateLock": {

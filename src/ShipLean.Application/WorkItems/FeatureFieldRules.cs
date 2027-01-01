@@ -1,16 +1,23 @@
+using System.Text.RegularExpressions;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Screens;
+using ShipLean.Contracts.WorkItems;
 using ShipLean.Core;
 
 namespace ShipLean.Application.WorkItems;
 
 // What a Feature's own fields must satisfy. The Postgres store and the in-memory fake both call it, so they refuse the same writes.
-public static class FeatureFieldRules
+public static partial class FeatureFieldRules
 {
     public const int GoalMaxLength = 1000;
     public const int StatusLineMaxLength = 500;
+    public const int MeasureWhatMaxLength = 300;
+    public const int MeasurePartMaxLength = 200;
+
+    private const string Brackets = " ()[]{}<>";
+    private const string EndPunctuation = ".,;:!?…";
 
     // Goal, status line, the verified stamp and health belong to a Feature; the status is one line.
     public static void Check(WorkItemTypeId type, string goal, string statusLine, DateTimeOffset? statusVerifiedAt, FeatureHealth? health)
@@ -66,6 +73,77 @@ public static class FeatureFieldRules
             throw ApiException.Validation($"The shared branch is not a plain git branch name: {GitBranchName.Rule}.", "sharedBranch");
         }
     }
+
+    // Trimmed. A part the request left out arrives as null whatever the type says; it becomes "", which CheckMeasure refuses.
+    public static FeatureMeasure? MeasureOrNull(FeatureMeasure? measure)
+    {
+        if (measure is null)
+        {
+            return null;
+        }
+
+        var result = measure.Result is { } given ? given with { Value = Trimmed(given.Value) } : null;
+        return new FeatureMeasure(Trimmed(measure.What), Trimmed(measure.Today), Trimmed(measure.Target), Trimmed(measure.By), Trimmed(measure.Source), result);
+    }
+
+    // A measure is decided when it is written: every part is there, and none of them puts the decision off.
+    public static void CheckMeasure(WorkItemTypeId type, FeatureMeasure? measure)
+    {
+        if (measure is null)
+        {
+            return;
+        }
+
+        if (type != WorkItemTypeId.Feature)
+        {
+            throw MeasureError("Only a Feature has a measure.");
+        }
+
+        CheckMeasurePart("what", measure.What, MeasureWhatMaxLength);
+        CheckMeasurePart("today", measure.Today, MeasurePartMaxLength);
+        CheckMeasurePart("target", measure.Target, MeasurePartMaxLength);
+        CheckMeasurePart("by", measure.By, MeasurePartMaxLength);
+        CheckMeasurePart("source", measure.Source, MeasurePartMaxLength);
+        if (measure.Result is not { } result)
+        {
+            return;
+        }
+
+        CheckMeasurePart("result value", result.Value, MeasurePartMaxLength);
+        if (result.On == default)
+        {
+            throw MeasureError("The measure's result needs the day it was read (on).");
+        }
+    }
+
+    private static void CheckMeasurePart(string part, string text, int maxLength)
+    {
+        if (text.Length == 0)
+        {
+            throw MeasureError($"The measure needs its {part}.");
+        }
+
+        if (text.Length > maxLength || text.Any(char.IsControl))
+        {
+            throw MeasureError($"The measure's {part} is one line of at most {maxLength:N0} characters.");
+        }
+
+        if (IsPlaceholder(text))
+        {
+            throw MeasureError($"The measure's {part} can't be \"{text}\". Decide it now; the owner can change it later.");
+        }
+    }
+
+    private static bool IsPlaceholder(string text)
+        => ToConfirm().IsMatch(text)
+            || text.TrimStart([.. Brackets]).TrimEnd([.. Brackets, .. EndPunctuation]).ToUpperInvariant() is "TBC" or "TBD" or "UNKNOWN" or "N/A";
+
+    private static string Trimmed(string? text) => text?.Trim() ?? "";
+
+    private static ApiException MeasureError(string message) => ApiException.Validation(message, "measure");
+
+    [GeneratedRegex(@"\bto\s+(?:confirm|be\s+confirmed)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ToConfirm();
 
     // The slug and start day a create asks for. Uniqueness is the store's: it needs the project's other Features.
     public static void CheckNew(WorkItemTypeId type, string? slug, DateOnly? startedOn)
