@@ -465,19 +465,19 @@ public class TimelineBarsTests
         BuiltOf(f).ShouldBe((T0.AddHours(11), 2, "2 h"));
     }
 
-    // Nothing says when the work ended, so the build runs to the finish, as the split's building does. Mutation: give no build time.
+    // Nothing says when the work ended, and the close may come days later. Mutation: run the build to the finish.
     [Test]
-    public void Built_WhenNoTaskIsFinishedAndNothingMerged_ShouldEndAtTheFinish()
+    public void Built_WhenNoTaskIsFinishedAndNothingMergedSinceTheStart_ShouldBeNull()
     {
         var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed).WithMerge(T0.AddHours(8));
         Active(f, "SHIP-2", 9);
         f.WithMove("SHIP-99", T0.AddHours(14), "Done", StateCategory.Completed);
 
-        BuiltOf(f).ShouldBe((T0.AddHours(14), 5, "5 h"));
+        BuiltOf(f).ShouldBe((null, null, null));
         SplitOf(f).ShouldBe((5, 0, 0, 0));
     }
 
-    // Mutation: drop the check against the start, which makes the build time negative.
+    // Mutation: run the build to the finish, which makes the build time negative.
     [Test]
     public void Built_WhenTheOnlyTaskStartedAfterTheFinish_ShouldBeNull()
     {

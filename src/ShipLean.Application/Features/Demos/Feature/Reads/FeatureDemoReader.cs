@@ -147,8 +147,8 @@ public sealed class FeatureDemoReader(
         return row.FromBeforeReopen ? FeatureDemoBands.FinishedAgain(video?.DeliveredLabel) : FeatureDemoBands.Ready(row.Title, video?.DeliveredLabel);
     }
 
-    // The timeline's build time: to the last work done, not to the day the Feature was closed. Null while unfinished, or when no task was
-    // started before the finish.
+    // The timeline's build time: to the last work done, not to the day the Feature was closed. Null while unfinished, or when nothing
+    // says when the work ended.
     private async Task<string?> BuiltInAsync(FeatureDemoRow row, CancellationToken cancellationToken)
     {
         if (!row.Completed)
