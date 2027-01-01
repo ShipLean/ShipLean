@@ -41,6 +41,7 @@ export const editorTestIds = {
   editorFooter: 'prompts-editor-footer',
   editorTookIn: 'prompts-editor-took-in',
   editorTookInTick: 'prompts-editor-took-in-tick',
+  editorTookInSentence: 'prompts-editor-took-in-sentence',
   editorTookInSee: 'prompts-editor-took-in-see',
   editorTookInChange: 'prompts-editor-took-in-change',
   editorTookInDiff: 'prompts-editor-took-in-diff',

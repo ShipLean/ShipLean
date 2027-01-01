@@ -49,6 +49,26 @@ export const filesOnlyWaiting = (base: PromptsPageDto) =>
       },
     },
   }));
+/** guide waiting on a file the built-in has since added. */
+export const newFileWaiting = (base: PromptsPageDto) =>
+  withPrompt(filesOnlyWaiting(base), 'guide', (p) => ({
+    ...p,
+    custom: {
+      ...p.custom!,
+      waiting: {
+        ...p.custom!.waiting!,
+        fileChanges: [
+          {
+            name: 'results.md',
+            change: 'added',
+            patch: '@@ -0,0 +1 @@\n+new results\n',
+            added: 1,
+            removed: 0,
+          },
+        ],
+      },
+    },
+  }));
 export const conflicting = (base: PromptsPageDto) =>
   withPrompt(base, 'guide', (p) => ({
     ...p,
