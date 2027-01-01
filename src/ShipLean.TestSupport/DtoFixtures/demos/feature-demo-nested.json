@@ -29,7 +29,8 @@
     "sizeBytes": 18874368,
     "durationSeconds": 230,
     "durationLabel": "3:50",
-    "deliveredLabel": "Delivered today at 10:40"
+    "deliveredLabel": "Delivered today at 10:40",
+    "posterUrl": null
   },
   "chapters": [
     {
@@ -70,7 +71,8 @@
     "embedUrl": null,
     "privacy": null,
     "failureMessage": null,
-    "deletedLabel": null
+    "deletedLabel": null,
+    "warning": null
   },
   "actions": {
     "canCreate": true,
@@ -183,5 +185,6 @@
       "url": "/p/SHIP/items/SHIP-68",
       "featureKey": "SHIP-62"
     }
-  ]
+  ],
+  "notices": []
 }

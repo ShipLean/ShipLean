@@ -14,7 +14,8 @@
     "embedUrl": null,
     "privacy": null,
     "failureMessage": null,
-    "deletedLabel": null
+    "deletedLabel": null,
+    "warning": null
   },
   "actions": {
     "canCreate": true,
@@ -28,5 +29,6 @@
     "featuresMoved": 3
   },
   "agentSaid": null,
-  "analyticsWarning": null
+  "analyticsWarning": null,
+  "notices": []
 }

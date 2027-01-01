@@ -48,6 +48,8 @@ const settings: ProjectSettingsDto = {
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
+    findingsAppName: null,
   },
   members: [],
   sprints: { velocityWindow: 3, velocityOverride: null },

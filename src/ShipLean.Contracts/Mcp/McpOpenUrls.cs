@@ -50,6 +50,9 @@ public static class McpOpenUrls
     public static string InspectionMetrics(string baseUrl, string projectKey)
         => Join(baseUrl, $"/p/{Segment(projectKey)}/inspection");
 
+    public static string Findings(string baseUrl, string projectKey)
+        => Join(baseUrl, $"/p/{Segment(projectKey)}/findings");
+
     // Ways of working (the prompts page), with one prompt open when wireKey (its camelCase key, "guide") is given.
     public static string Prompts(string baseUrl, string projectKey, string? wireKey = null)
         => Join(baseUrl, $"/p/{Segment(projectKey)}/ways-of-working" + (wireKey is null ? "" : $"?prompt={Segment(wireKey)}"));

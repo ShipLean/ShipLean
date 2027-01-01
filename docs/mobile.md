@@ -27,8 +27,10 @@ The phone app does not show it yet. **Change state** stays on for a locked item.
 
 ## The rules (SHIP-805, as built, with its rule numbers)
 
-- **Rule 1:** **One breakpoint, 900px inclusive.** Nothing uses 899px or another width. The one exception is
-  Retrospectives › Features (SHIP-728 D5): the desktop table from 600px to 900px, a phone list under 600px (`phone:`).
+- **Rule 1:** **One breakpoint, 900px inclusive.** Nothing uses 899px or another width. The one other
+  breakpoint is the phone's, under 600px (`phone:` in CSS, the `phone` viewport in script), for what needs a narrower
+  form on a phone than on a tablet: for example Retrospectives › Features (SHIP-728 D5: the desktop table from 600px to
+  900px, a phone list under 600px) and Findings (the names as a list and the installations as a select).
 - **Rules 2–3:** **Navigation** is the drawer from the top bar's Menu; every sub-page is in it. The drawer is the only
   side sheet; anything else that slides in is a bottom sheet.
 - **Rule 4:** **Menus become bottom sheets; form dialogs go full screen.** The @mention list stays above the comment

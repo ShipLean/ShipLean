@@ -14,7 +14,7 @@ using ShipLean.Contracts.Usage;
 
 namespace ShipLean.Application.Features.Demos.Upload;
 
-// K8. The three files are staged (bytes first, no row, no connection held), then committed with their owner's pointers (a sprint's, or a Feature's
+// K8. The files (video, script, chapters, and the thumbnail when there is one) are staged (bytes first, no row, no connection held), then committed with their owner's pointers (a sprint's, or a Feature's
 // feature_demo row) in one transaction under the item lock, so the old files and pointers stay live unless all of it lands. A retry that revoked the
 // token before the commit wins: the hook refuses. Locks: the hidden item, then the owner's row.
 public sealed class DemoDelivery(
@@ -25,8 +25,10 @@ public sealed class DemoDelivery(
     public const string ScriptName = "sprint-demo-script.md";
     public const string ChaptersName = "sprint-demo-chapters.json";
     public const string FeatureVideoName = "feature-demo.mp4";
+    private const string SprintThumbnailStem = "sprint-demo-thumbnail";
     private const string FeatureScriptName = "feature-demo-script.md";
     private const string FeatureChaptersName = "feature-demo-chapters.json";
+    private const string FeatureThumbnailStem = "feature-demo-thumbnail";
 
     private static readonly JsonSerializerOptions ChapterOptions = new(JsonSerializerDefaults.Web);
 
@@ -34,10 +36,16 @@ public sealed class DemoDelivery(
 
     private sealed record FeatureRow(Guid Id, Guid ProjectId, string Key, string Title, string ProjectKey, string BaseUrl);
 
-    private sealed record FileNames(string Video, string Script, string Chapters, string Tool);
+    private sealed record FileNames(string Video, string Script, string Chapters, string ThumbnailStem, string Tool)
+    {
+        public string Thumbnail(string contentType) => $"{ThumbnailStem}.{(contentType == "image/png" ? "png" : "jpg")}";
+    }
+
+    // The new files of one delivery. ThumbnailId is null when it had none.
+    private sealed record LandedFiles(Guid ChaptersId, Guid ScriptId, Guid VideoId, Guid? ThumbnailId);
 
     // Repoints the demo's owner on the commit's transaction.
-    private delegate Task Point(DbTransaction transaction, Guid chaptersId, Guid scriptId, Guid videoId, CancellationToken cancellationToken);
+    private delegate Task Point(DbTransaction transaction, LandedFiles files, CancellationToken cancellationToken);
 
     public async Task<DemoUploadedDto> DeliverAsync(DemoDeliveryParts parts, CancellationToken cancellationToken = default)
         => await IsFeatureDemoAsync(parts.Grant.WorkItemId, cancellationToken)
@@ -48,8 +56,8 @@ public sealed class DemoDelivery(
     {
         SprintRow? sprint = null;
         var video = await LandAsync(
-            parts, new FileNames(VideoName, ScriptName, ChaptersName, "create_sprint_demo"),
-            async (transaction, chaptersId, scriptId, videoId, token) => sprint = await PointAsync(transaction, parts, chaptersId, scriptId, videoId, token),
+            parts, new FileNames(VideoName, ScriptName, ChaptersName, SprintThumbnailStem, "create_sprint_demo"),
+            async (transaction, files, token) => sprint = await PointAsync(transaction, parts, files, token),
             cancellationToken);
 
         Track(UsageEventNames.SprintDemoDelivered, sprint!.ProjectId, parts.Chapters);
@@ -63,8 +71,8 @@ public sealed class DemoDelivery(
     {
         FeatureRow? feature = null;
         var video = await LandAsync(
-            parts, new FileNames(FeatureVideoName, FeatureScriptName, FeatureChaptersName, "create_feature_demo"),
-            async (transaction, chaptersId, scriptId, videoId, token) => feature = await PointFeatureAsync(transaction, parts, chaptersId, scriptId, videoId, token),
+            parts, new FileNames(FeatureVideoName, FeatureScriptName, FeatureChaptersName, FeatureThumbnailStem, "create_feature_demo"),
+            async (transaction, files, token) => feature = await PointFeatureAsync(transaction, parts, files, token),
             cancellationToken);
 
         Track(UsageEventNames.FeatureDemoDelivered, feature!.ProjectId, parts.Chapters);
@@ -82,17 +90,20 @@ public sealed class DemoDelivery(
             "SELECT EXISTS (SELECT 1 FROM feature_demo WHERE work_item_id = @itemId)", new { itemId }, cancellationToken: cancellationToken));
     }
 
-    // Stages the three files and commits them with the owner's pointers. Returns the video.
+    // Stages the files and commits them with the owner's pointers. Returns the video.
     private async Task<StagedAttachment> LandAsync(DemoDeliveryParts parts, FileNames names, Point point, CancellationToken cancellationToken)
     {
         var grant = parts.Grant;
         var source = new AttachmentSource(grant.AgentStamp, names.Tool);
         var chapters = await StageAsync(grant, names.Chapters, "application/json", new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(parts.Chapters, ChapterOptions)), source, null, cancellationToken);
         var script = await StageAsync(grant, names.Script, "text/markdown", new MemoryStream(Encoding.UTF8.GetBytes(parts.Script)), source, null, cancellationToken);
+        var thumbnail = parts.Thumbnail is { } image
+            ? await StageAsync(grant, names.Thumbnail(image.ContentType), image.ContentType, new MemoryStream(image.Content.ToArray()), source, null, cancellationToken)
+            : null;
         var video = await StageAsync(grant, names.Video, "video/mp4", parts.Video, source, limits.MaxDemoBytes, cancellationToken);
 
         await attachments.CommitStagedAsync(
-            grant.WorkItemId, [chapters, script, video],
+            grant.WorkItemId, thumbnail is null ? [chapters, script, video] : [chapters, script, thumbnail, video],
             async (transaction, token) =>
             {
                 if (await tokens.IsRevokedAsync(parts.Token, transaction, token))
@@ -100,11 +111,25 @@ public sealed class DemoDelivery(
                     throw ApiException.NotFound("That upload link is not valid.");
                 }
 
-                await point(transaction, chapters.Id, script.Id, video.Id, token);
+                await point(transaction, new LandedFiles(chapters.Id, script.Id, video.Id, thumbnail?.Id), token);
             },
             cancellationToken);
         return video;
     }
+
+    // The other files keep their names, so the commit replaces them by name. A remake can come without a thumbnail or with the other image type, and then
+    // the old one is still live.
+    private const string ArchiveOldThumbnailSql =
+        """
+        UPDATE attachment a SET archived_at = now() FROM sprint s
+        WHERE s.demo_work_item_id = @itemId AND a.id = s.demo_thumbnail_attachment_id AND a.archived_at IS NULL
+        """;
+
+    private const string ArchiveOldFeatureThumbnailSql =
+        """
+        UPDATE attachment a SET archived_at = now() FROM feature_demo d
+        WHERE d.work_item_id = @itemId AND a.id = d.thumbnail_attachment_id AND a.archived_at IS NULL
+        """;
 
     private void Track(string eventName, Guid projectId, DemoChaptersJson chapters)
         => usage.Track(new UsageEvent(
@@ -135,15 +160,17 @@ public sealed class DemoDelivery(
     }
 
     // Runs on the commit's transaction, after the item row lock. Zero rows (the sprint no longer points at this item) throws, so every new row rolls back.
-    private static async Task<SprintRow> PointAsync(DbTransaction transaction, DemoDeliveryParts parts, Guid chaptersId, Guid scriptId, Guid videoId, CancellationToken cancellationToken)
+    private static async Task<SprintRow> PointAsync(DbTransaction transaction, DemoDeliveryParts parts, LandedFiles files, CancellationToken cancellationToken)
     {
         await KeepOldVideoAsync(transaction, parts.Grant.WorkItemId, cancellationToken);
+        await transaction.Connection!.ExecuteAsync(new CommandDefinition(ArchiveOldThumbnailSql, new { itemId = parts.Grant.WorkItemId }, transaction, cancellationToken: cancellationToken));
         var row = await transaction.Connection!.QuerySingleOrDefaultAsync<SprintRow>(new CommandDefinition(
             """
             UPDATE sprint s SET
                 demo_video_attachment_id = @videoId,
                 demo_script_attachment_id = @scriptId,
                 demo_chapters_attachment_id = @chaptersId,
+                demo_thumbnail_attachment_id = @thumbnailId,
                 demo_duration_seconds = @duration,
                 demo_delivered_at = now(),
                 demo_upload_expires_at = NULL,
@@ -153,6 +180,7 @@ public sealed class DemoDelivery(
                 demo_youtube_video_id = NULL,
                 demo_youtube_privacy = NULL,
                 demo_youtube_failure = NULL,
+                demo_youtube_warning = NULL,
                 demo_youtube_attempted_at = NULL,
                 demo_youtube_deleted_at = NULL,
                 demo_youtube_deleted_by = NULL,
@@ -162,7 +190,7 @@ public sealed class DemoDelivery(
                 (SELECT p.key FROM project p WHERE p.id = s.project_id) AS ProjectKey,
                 (SELECT i.base_url FROM instance_settings i LIMIT 1) AS BaseUrl
             """,
-            new { videoId, scriptId, chaptersId, duration = parts.Chapters.DurationSeconds, itemId = parts.Grant.WorkItemId }, transaction, cancellationToken: cancellationToken));
+            new { files.VideoId, files.ScriptId, files.ChaptersId, files.ThumbnailId, duration = parts.Chapters.DurationSeconds, itemId = parts.Grant.WorkItemId }, transaction, cancellationToken: cancellationToken));
         return row ?? throw new InvalidOperationException("No sprint points at this demo item, so the delivery can't move its pointers.");
     }
 
@@ -185,15 +213,17 @@ public sealed class DemoDelivery(
 
     // A request held for its analysis keeps waiting, but its message must not show over the new video. delivered_at is on the clock requested_at is on.
     private async Task<FeatureRow> PointFeatureAsync(
-        DbTransaction transaction, DemoDeliveryParts parts, Guid chaptersId, Guid scriptId, Guid videoId, CancellationToken cancellationToken)
+        DbTransaction transaction, DemoDeliveryParts parts, LandedFiles files, CancellationToken cancellationToken)
     {
         await KeepOldFeatureVideoAsync(transaction, parts.Grant.WorkItemId, cancellationToken);
+        await transaction.Connection!.ExecuteAsync(new CommandDefinition(ArchiveOldFeatureThumbnailSql, new { itemId = parts.Grant.WorkItemId }, transaction, cancellationToken: cancellationToken));
         var row = await transaction.Connection!.QuerySingleOrDefaultAsync<FeatureRow>(new CommandDefinition(
             """
             UPDATE feature_demo d SET
                 video_attachment_id = @videoId,
                 script_attachment_id = @scriptId,
                 chapters_attachment_id = @chaptersId,
+                thumbnail_attachment_id = @thumbnailId,
                 duration_seconds = @duration,
                 delivered_at = @now,
                 upload_expires_at = NULL,
@@ -204,6 +234,7 @@ public sealed class DemoDelivery(
                 youtube_video_id = NULL,
                 youtube_privacy = NULL,
                 youtube_failure = NULL,
+                youtube_warning = NULL,
                 youtube_attempted_at = NULL,
                 youtube_deleted_at = NULL,
                 youtube_deleted_by = NULL,
@@ -215,7 +246,7 @@ public sealed class DemoDelivery(
             """,
             new
             {
-                videoId, scriptId, chaptersId, duration = parts.Chapters.DurationSeconds, now = time.GetUtcNow(), itemId = parts.Grant.WorkItemId,
+                files.VideoId, files.ScriptId, files.ChaptersId, files.ThumbnailId, duration = parts.Chapters.DurationSeconds, now = time.GetUtcNow(), itemId = parts.Grant.WorkItemId,
             },
             transaction, cancellationToken: cancellationToken));
         return row ?? throw new InvalidOperationException("No Feature points at this demo item, so the delivery can't move its pointers.");

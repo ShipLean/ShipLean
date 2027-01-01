@@ -140,6 +140,7 @@ export const projectWithRituals = (ritualsEnabled: boolean, role: 'admin' | 'mem
       designEnabled: false,
       designReviewEnabled: false,
       ritualsEnabled,
+      findingsEnabled: false,
     },
   ] satisfies ProjectSummaryDto[];
 

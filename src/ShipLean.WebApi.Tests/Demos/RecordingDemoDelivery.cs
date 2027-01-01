@@ -11,7 +11,7 @@ internal sealed class RecordingDemoDelivery : IDemoDelivery
     private readonly ConcurrentQueue<Delivered> _calls = new();
     private int _entered;
 
-    public sealed record Delivered(Guid ItemId, string Token, DemoChaptersJson Chapters, string Script, byte[] Video);
+    public sealed record Delivered(Guid ItemId, string Token, DemoChaptersJson Chapters, string Script, byte[] Video, DemoThumbnail? Thumbnail);
 
     // Deliveries that read the whole video.
     public IReadOnlyList<Delivered> Calls => [.. _calls];
@@ -42,7 +42,7 @@ internal sealed class RecordingDemoDelivery : IDemoDelivery
 
         using var video = new MemoryStream();
         await parts.Video.CopyToAsync(video, cancellationToken);
-        _calls.Enqueue(new Delivered(parts.Grant.WorkItemId, parts.Token, parts.Chapters, parts.Script, video.ToArray()));
+        _calls.Enqueue(new Delivered(parts.Grant.WorkItemId, parts.Token, parts.Chapters, parts.Script, video.ToArray(), parts.Thumbnail));
         return new DemoUploadedDto("Sprint 23", null, null, Guid.NewGuid(), video.Length, parts.Chapters.Chapters.Count, "https://planner.example.com/open");
     }
 }

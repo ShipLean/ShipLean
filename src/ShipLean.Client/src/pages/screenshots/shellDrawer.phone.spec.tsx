@@ -31,6 +31,7 @@ const summary = (id: string, key: string, name: string, memberCount: number) => 
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled: false,
+  findingsEnabled: false,
 });
 
 const PROJECTS: ProjectSummaryDto[] = [

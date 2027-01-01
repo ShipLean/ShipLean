@@ -36,6 +36,15 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
             // As the save writes them, so the preview shows the folders that will be saved and a restated list is no change.
             UiSourceFolders = input.UiSourceFolders is { } folders ? settings.AsSavedFolders(folders) : before.UiSourceFolders,
         };
+        after = after with
+        {
+            FindingsEnabled = input.FindingsEnabled ?? before.FindingsEnabled,
+            // As the save writes it, so the preview shows the name that turning Findings on will take.
+            // A blank project name gives none to take: the save's own check then answers, on the project's name.
+            FindingsAppName = string.IsNullOrWhiteSpace(after.Name)
+                ? before.FindingsAppName
+                : settings.AsSavedFindingsName(input.FindingsAppName, before.FindingsAppName, input.FindingsEnabled ?? before.FindingsEnabled, after.Name),
+        };
         var changes = new SettingChanges();
         changes.Add("name", before.Name, after.Name);
         changes.Add("description", before.Description, after.Description);
@@ -46,6 +55,8 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
         changes.Add("design_review_enabled", before.DesignReviewEnabled, after.DesignReviewEnabled == true);
         changes.Add("rituals_enabled", before.RitualsEnabled, after.RitualsEnabled == true);
         changes.Add("sprints_enabled", before.SprintsEnabled, after.SprintsEnabled == true);
+        changes.Add("findings_enabled", before.FindingsEnabled, after.FindingsEnabled == true);
+        changes.Add("findings_app_name", before.FindingsAppName, after.FindingsAppName);
         changes.Add("bug_severity_weights", Weights(before.BugSeverityWeights), Weights(after.BugSeverityWeights));
         changes.Add("repo_url", before.RepoUrl, after.RepoUrl);
         changes.Add("ui_source_folders", Folders(before.UiSourceFolders), Folders(after.UiSourceFolders));
@@ -88,7 +99,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
 
     public static ProjectGeneralPut Kept(ProjectGeneralSettings general) => new(
         general.Name, general.Description, general.WorkingDays, general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry,
-        ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.SprintsEnabled, general.UiSourceFolders);
+        ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.SprintsEnabled, general.UiSourceFolders, general.FindingsEnabled, general.FindingsAppName);
 
     // An item that already has an estimate keeps it and only loses the tag.
     private static string[] TagsNotes(int tagged) => tagged switch

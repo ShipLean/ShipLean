@@ -34,6 +34,9 @@ export function sameScreenIn(
     case 'retroItem':
       // The item belongs to the old project; its Features list is the nearest screen.
       return routePath('retroFeatures', { key });
+    case 'findings':
+      // The installation is the old project's app's.
+      return routePath('findings', { key });
     case 'meeting':
       // The meeting belongs to the old project; its list is the nearest screen.
       return routePath('meetings', { key });

@@ -110,6 +110,9 @@ public class BauToolCoverageTests
         // Reads (and replies on) one design on one Feature by key; a Feature is never a bau item.
         ["design_review"] = Kind.ByKeyOnly,
         ["reply_to_design"] = Kind.ByKeyOnly,
+        // Count events from other apps, never work items.
+        ["findings_guide"] = Kind.NoItems,
+        ["findings_report"] = Kind.NoItems,
     };
 
     private static IReadOnlyList<string> ToolNames()

@@ -16,6 +16,10 @@ public interface IProjectSettings
     // The folders as a save writes them. Throws ApiException.Validation for what a save would refuse.
     IReadOnlyList<string> AsSavedFolders(IReadOnlyList<string> folders);
 
+    // The Findings app name a save writes: the wanted one trimmed, else the saved one, else (with Findings on) the project's own.
+    // Throws ApiException.Validation for what a save would refuse of the name itself.
+    string? AsSavedFindingsName(string? wanted, string? saved, bool enabled, string projectName);
+
     // What switching to tokens would act on: the items whose ctx: tag becomes their estimate, and those whose points are hidden.
     Task<EstimateSwitchDto> EstimateSwitchAsync(Guid projectId, CancellationToken cancellationToken = default);
 

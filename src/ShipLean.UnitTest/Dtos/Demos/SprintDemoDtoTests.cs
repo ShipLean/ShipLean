@@ -33,6 +33,12 @@ public class SprintDemoDtoTests
     }
 
     [Test]
+    public void SprintDemoDto_WhenSprintDemoReadyNoticesFixtureRoundTripped_ShouldMatchTheFixture()
+    {
+        Check<SprintDemoDto>("sprint-demo-ready-notices.json").ShouldBeTrue();
+    }
+
+    [Test]
     public void SprintDemoDto_WhenSprintDemoYoutubeUnlistedFixtureRoundTripped_ShouldMatchTheFixture()
     {
         Check<SprintDemoDto>("sprint-demo-youtube-unlisted.json").ShouldBeTrue();

@@ -20,6 +20,7 @@ export const summary = (sprintsEnabled: boolean): ProjectSummaryDto => ({
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled: false,
+  findingsEnabled: false,
 });
 
 export async function stubDemoSettingsPage(

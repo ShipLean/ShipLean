@@ -12,7 +12,8 @@ internal static class WorkItemProposals
         item.StateId, item.AssigneeId, item.SprintId, item.Priority, item.Points, item.ParentId, item.Tags,
         item.ColumnId, item.ColumnDone, item.LaneId, item.ColumnOrder, item.BacklogOrder,
         item.Goal, item.StatusLine, item.StatusVerifiedAt, Health: item.Health, HealthSetAt: item.HealthSetAt,
-        FoundBeforeRelease: item.FoundBeforeRelease, EstimateTokens: item.EstimateTokens, SharedBranch: item.SharedBranch);
+        FoundBeforeRelease: item.FoundBeforeRelease, EstimateTokens: item.EstimateTokens, SharedBranch: item.SharedBranch,
+        Measure: item.Measure);
 
     // A client may send null for a list (an explicit "addLinks": null): that is an empty list.
     public static WorkItemChanges? Clean(WorkItemChanges? changes)
@@ -47,6 +48,7 @@ internal static class WorkItemProposals
             StatusLine = changes.StatusLine is { } statusLine ? statusLine.Value ?? "" : change.StatusLine,
             StatusVerifiedAt = changes.StatusLine is not null || changes.ConfirmStatus ? at : change.StatusVerifiedAt,
             SharedBranch = changes.SharedBranch is { } branch ? FeatureFieldRules.BranchOrNull(branch.Value) : change.SharedBranch,
+            Measure = changes.Measure is { } measure ? FeatureFieldRules.MeasureOrNull(measure.Value) : change.Measure,
             Health = changes.Health is { } health ? health.Value : change.Health,
             HealthSetAt = changes.Health switch
             {
@@ -61,5 +63,5 @@ internal static class WorkItemProposals
         p.Title, p.Type, p.StateId, p.AssigneeId, p.Priority, p.Points, p.Tags, p.SprintId, p.ParentId, p.Severity,
         WorkItemFieldView.NullIfEmpty(p.Description), p.AcceptanceCriteria, WorkItemFieldView.NullIfEmpty(p.ReproSteps), [.. links.Select(l => l.Value)],
         WorkItemFieldView.NullIfEmpty(p.Goal), WorkItemFieldView.NullIfEmpty(p.StatusLine), WorkItemFieldView.Instant(p.StatusVerifiedAt),
-        WorkItemFieldView.HealthValue(p.Health), p.FoundBeforeRelease, p.EstimateTokens, p.SharedBranch);
+        WorkItemFieldView.HealthValue(p.Health), p.FoundBeforeRelease, p.EstimateTokens, p.SharedBranch, WorkItemFieldView.MeasureLine(p.Measure));
 }

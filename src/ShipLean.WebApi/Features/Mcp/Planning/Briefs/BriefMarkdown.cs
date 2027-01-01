@@ -3,6 +3,7 @@ using ShipLean.Application.Features.Mcp.Planning.Markers;
 using ShipLean.Application.Features.Mcp.Planning.Tree;
 using ShipLean.Application.Features.Mcp.Planning.Waves;
 using ShipLean.Application.Plans;
+using ShipLean.Application.WorkItems;
 using ShipLean.Contracts.Asks;
 using ShipLean.Contracts.Prompts;
 using ShipLean.Core;
@@ -63,7 +64,7 @@ public static class BriefMarkdown
             [PlanPlaceholders.SharedBranch] = tree.Feature.SharedBranch ?? NoBranch,
         });
 
-    // The feature's key, title and goal (when set), then each wave with a table of its stories.
+    // The feature's key, title, goal (when set) and measure, then each wave with a table of its stories.
     public static string ForFeature(PlanTree tree, IReadOnlyList<PlanWave> waves, WaveLabel? startable)
     {
         var feature = tree.Feature;
@@ -72,6 +73,7 @@ public static class BriefMarkdown
         {
             text.AppendLine().Append("Goal: ").AppendLine(feature.Goal);
         }
+        text.AppendLine().Append("Measure: ").AppendLine(feature.Measure is { } measure ? FeatureMeasureText.Line(measure) : "none yet. capture_plan needs one.");
         text.AppendLine().AppendLine(startable is null ? "Every wave is done." : $"Startable wave: {startable.Text}");
 
         foreach (var wave in waves)

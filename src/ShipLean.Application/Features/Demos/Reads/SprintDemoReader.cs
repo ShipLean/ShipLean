@@ -74,7 +74,9 @@ public sealed class SprintDemoReader(
             await ActionsAsync(row, live, cancellationToken),
             await NumbersAsync(row.Id, cancellationToken),
             SprintDemoStatusRule.Said(facts, now),
-            analyticsUnreadable ? SprintDemoLabels.AnalyticsUnreadable : null);
+            analyticsUnreadable ? SprintDemoLabels.AnalyticsUnreadable : null,
+            // TODO: filled from the chapters file's features and the thumbnail column once delivery stores the thumbnail.
+            []);
     }
 
     private async Task<SprintDemoNumbersDto> NumbersAsync(Guid sprintId, CancellationToken cancellationToken)

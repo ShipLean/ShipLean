@@ -33,6 +33,21 @@ public class SearchTextSourcesTests : ApiFixture
     }
 
     [Test]
+    public async Task Index_WhenFeatureHasMeasure_ShouldHaveItsLineInTheBody()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var feature = await new WorkItemBuilder(Project).WithType("feature").WithTitle("Two-tap checkout").InsertAsync(connection);
+        await ExecuteAsync(
+            "UPDATE work_item SET description = 'Sell more.', measure = @measure::jsonb WHERE id = @feature",
+            new { feature, measure = """{"what":"Quick checkouts","today":"0 a week","target":"50 a week","by":"30 Nov 2026","source":"the dashboard","result":null}""" });
+
+        await SyncAsync(SearchSourceKind.Item, feature);
+
+        var body = (await RowsAsync("item", feature)).Single(r => r.Field == "body");
+        body.Text.ShouldBe("Two-tap checkout\nSell more.\n\nQuick checkouts · today 0 a week · target 50 a week · by 30 Nov 2026 · from the dashboard");
+    }
+
+    [Test]
     public async Task Index_WhenCommentArchived_ShouldDropItsRows()
     {
         var item = await ArrangeItemAsync("Archived comment item");

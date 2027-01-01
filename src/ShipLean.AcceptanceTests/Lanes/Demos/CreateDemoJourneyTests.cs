@@ -302,7 +302,8 @@ public class CreateDemoJourneyTests : SeededAcceptanceTest
             chapters.Add(chapter);
         }
 
-        return new JsonObject { ["durationSeconds"] = 8, ["chapters"] = chapters }.ToJsonString();
+        var features = new JsonArray(new JsonObject { ["key"] = "SHIP-101", ["screensChanged"] = true, ["clips"] = 1 });
+        return new JsonObject { ["durationSeconds"] = 8, ["chapters"] = chapters, ["features"] = features }.ToJsonString();
     }
 
     private static MultipartFormDataContent Form(string chapters, string script, byte[] video) => new()

@@ -16,7 +16,7 @@ public sealed class FeatureDemoYouTubeRetry(NpgsqlDataSource dataSource, IFeatur
             var projectId = await connection.ExecuteScalarAsync<Guid?>(new CommandDefinition(
                 """
                 UPDATE feature_demo SET youtube_state = 'pending', youtube_failure = NULL, youtube_video_id = NULL,
-                                        youtube_privacy = NULL, youtube_attempted_at = NULL
+                                        youtube_privacy = NULL, youtube_warning = NULL, youtube_attempted_at = NULL
                 WHERE feature_id = @featureId AND youtube_state = 'failed' AND video_attachment_id IS NOT NULL
                 RETURNING project_id
                 """,

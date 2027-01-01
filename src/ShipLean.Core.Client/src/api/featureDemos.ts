@@ -2,6 +2,7 @@
 // Round-tripped by featureDemos.test.ts over TestSupport/DtoFixtures/demos. Labels are made by the server; the client formats nothing.
 import { api } from './client';
 import type {
+  DemoNoticeDto,
   SprintDemoAgentSaidDto,
   SprintDemoChapterDto,
   SprintDemoRunDto,
@@ -80,6 +81,8 @@ export interface FeatureDemoDto {
   total: number;
   fromBeforeReopen: boolean;
   covered: FeatureDemoCoveredDto[];
+  /** Empty when there is nothing to say. */
+  notices: DemoNoticeDto[];
 }
 
 const demoPath = (projectId: string, itemKey: string) =>

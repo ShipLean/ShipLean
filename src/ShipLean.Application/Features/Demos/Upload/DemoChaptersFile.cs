@@ -4,13 +4,20 @@ using ShipLean.Contracts.Errors;
 
 namespace ShipLean.Application.Features.Demos.Upload;
 
-// K8's chapters part: the rules a chapters.json must meet, as a pure parse. The live-item check on featureKey needs the database and is the upload's.
+// K8's chapters part: the rules a chapters.json must meet, as a pure parse. The checks that need the database are the upload's: that each key
+// is a live item, and that a Feature demo lists its own Feature. The keys of the features and of the chapters
+// come back trimmed and upper-cased.
 public static class DemoChaptersFile
 {
     public const int MaxBytes = 1024 * 1024;
     public const int MaxChapters = 200;
     public const int MaxTitleLength = 200;
+    public const int MaxReasonLength = 300;
     public const string Part = "chapters";
+
+    private const string FeaturesShape =
+        "\"features\": [{\"key\": \"SHIP-101\", \"screensChanged\": true, \"clips\": 2}, "
+        + "{\"key\": \"SHIP-102\", \"screensChanged\": true, \"clips\": 0, \"noClipsReason\": \"The phone app can't run here.\"}]";
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
@@ -23,7 +30,7 @@ public static class DemoChaptersFile
         }
         catch (JsonException)
         {
-            throw Invalid("The chapters part must be JSON like {\"durationSeconds\": 142.6, \"chapters\": [{\"title\": \"Intro\", \"startSeconds\": 0}]}.");
+            throw Invalid($"The chapters part must be JSON like {{\"durationSeconds\": 142.6, \"chapters\": [{{\"title\": \"Intro\", \"startSeconds\": 0}}], {FeaturesShape}}}.");
         }
 
         if (file is null || file.Chapters is null)
@@ -51,8 +58,71 @@ public static class DemoChaptersFile
             Check(file, i);
         }
 
-        return file;
+        return file with
+        {
+            Chapters = [.. file.Chapters.Select(c => c.FeatureKey is { } key ? c with { FeatureKey = KeyOf(key) } : c)],
+            Features = FeaturesOf(file),
+        };
     }
+
+    // A refusal of the features list. It shows the shape, so an agent with an older prompt can fix its file and send it again.
+    public static ApiException FeaturesRefused(string problem)
+        => Invalid($"{problem} chapters.json needs one entry for each Feature the video has a chapter about, like {FeaturesShape}.");
+
+    private static IReadOnlyList<DemoFeatureScreensJson> FeaturesOf(DemoChaptersJson file)
+    {
+        if (file.Features is not { } listed)
+        {
+            throw FeaturesRefused("The chapters part has no features list.");
+        }
+
+        List<DemoFeatureScreensJson> features = [.. listed.Select((entry, index) => Checked(entry, index + 1))];
+        if (features.GroupBy(f => f.Key).FirstOrDefault(same => same.Count() > 1) is { } repeated)
+        {
+            throw FeaturesRefused($"The features list has {repeated.Key} twice.");
+        }
+
+        var keys = features.Select(f => f.Key).ToHashSet();
+        return file.Chapters.Select(c => c.FeatureKey).OfType<string>().Select(KeyOf).FirstOrDefault(key => !keys.Contains(key)) is { } unlisted
+            ? throw FeaturesRefused($"A chapter names {unlisted}, which has no entry in the features list.")
+            : features;
+    }
+
+    private static DemoFeatureScreensJson Checked(DemoFeatureScreensJson? entry, int number)
+    {
+        if (entry is null || string.IsNullOrWhiteSpace(entry.Key))
+        {
+            throw FeaturesRefused($"Entry {number} of the features list has no key.");
+        }
+
+        var key = KeyOf(entry.Key);
+        if (entry.ScreensChanged is not { } screensChanged)
+        {
+            throw FeaturesRefused($"{key}'s entry in the features list doesn't say screensChanged: whether the Feature changed a screen.");
+        }
+
+        if (entry.Clips is not { } clips)
+        {
+            throw FeaturesRefused($"{key}'s entry in the features list doesn't say clips: how many recordings of its screens running the video has.");
+        }
+
+        if (clips < 0)
+        {
+            throw FeaturesRefused($"{key}'s clips can't be below 0.");
+        }
+
+        var reason = string.IsNullOrWhiteSpace(entry.NoClipsReason) ? null : entry.NoClipsReason.Trim();
+        if (reason is not null && (reason.Length > MaxReasonLength || reason.Any(char.IsControl)))
+        {
+            throw FeaturesRefused($"{key}'s noClipsReason must be one line of at most {MaxReasonLength} characters.");
+        }
+
+        return screensChanged && clips == 0 && reason is null
+            ? throw FeaturesRefused($"{key} changed a screen but the video has 0 clips of it, so its entry needs a noClipsReason.")
+            : new DemoFeatureScreensJson(key, screensChanged, clips, reason);
+    }
+
+    private static string KeyOf(string key) => key.Trim().ToUpperInvariant();
 
     private static void Check(DemoChaptersJson file, int index)
     {

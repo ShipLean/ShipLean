@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { stubShell } from '../../../pages/screenshots/shellStub';
 import { touchTestIds as touch } from '../../../touch/testIds';
+import { findingsTestIds } from '../../findings/testIds';
 import { inspectionMetricsTestIds } from '../../inspectionMetrics/testIds';
 import { ShellHarness } from '../ct/ShellHarness';
-import { stubSprintsOff } from '../shellFixtures';
+import { shellProjects, stubSprintsOff } from '../shellFixtures';
 import { shellTestIds as ids } from '../testIds';
 
 // The drawer's body on the phone project (SHIP-713): the side menu with every section's sub-pages, the user menu opening
@@ -133,4 +134,18 @@ test('TouchDrawer_WhenSprintsOff_ShouldListTaskBoardsAndNoSprints', async ({ mou
   await expect(drawer.getByTestId(ids.navTaskBoards)).toBeVisible();
   await expect(drawer.getByTestId(ids.navSprints)).toHaveCount(0);
   await expect(drawer.getByTestId(ids.navAllSprints)).toHaveCount(0);
+});
+
+test('TouchDrawer_WhenFindingsIsOn_ShouldShowFindings', async ({ mount, page }) => {
+  await stubShell(page, {
+    projects: shellProjects.map((p) => ({ ...p, findingsEnabled: true })),
+  });
+  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/findings' } });
+  await page.getByTestId(touch.topBarMenu).tap();
+
+  const item = page.getByTestId(touch.drawer).getByTestId(findingsTestIds.menuItem);
+  await expect(item).toHaveText('◎Findings');
+  await expect(item).toHaveAttribute('href', '/p/SHIP/findings');
+  await expect(item).toHaveAttribute('aria-current', 'page');
+  expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(32);
 });

@@ -429,6 +429,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
         HealthSetAt = p.HealthSetAt,
         FoundBeforeRelease = p.FoundBeforeRelease,
         SharedBranch = p.SharedBranch,
+        Measure = p.Measure,
         ColumnId = p.ColumnId,
         ColumnDone = p.ColumnDone,
         LaneId = p.LaneId,
@@ -441,7 +442,7 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
         p.Title, p.Type, p.StateId, p.AssigneeId, p.Priority, p.Points, p.Tags, p.SprintId, p.ParentId, p.Severity,
         WorkItemFieldView.NullIfEmpty(p.Description), p.AcceptanceCriteria, WorkItemFieldView.NullIfEmpty(p.ReproSteps), [.. links.Select(l => l.Value)],
         WorkItemFieldView.NullIfEmpty(p.Goal), WorkItemFieldView.NullIfEmpty(p.StatusLine), WorkItemFieldView.Instant(p.StatusVerifiedAt),
-        WorkItemFieldView.HealthValue(p.Health), p.FoundBeforeRelease, p.EstimateTokens, p.SharedBranch);
+        WorkItemFieldView.HealthValue(p.Health), p.FoundBeforeRelease, p.EstimateTokens, p.SharedBranch, WorkItemFieldView.MeasureLine(p.Measure));
 
     private WorkItemFieldLabels LabelsFor(InMemoryWorld world) => new(
         id => world.Projects.Values.SelectMany(p => p.States).FirstOrDefault(s => s.Id == id)?.Name,

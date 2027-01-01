@@ -96,7 +96,9 @@ public sealed class FeatureDemoReader(
             stories.Count(s => s.State.Category == StateCategory.Completed),
             stories.Count,
             row.FromBeforeReopen,
-            covered);
+            covered,
+            // TODO: filled from the chapters file's features and the thumbnail column once delivery stores the thumbnail.
+            []);
     }
 
     private static string CreateLabel(FeatureDemoStatus status, SprintDemoVideoDto? video)
@@ -145,7 +147,8 @@ public sealed class FeatureDemoReader(
         return row.FromBeforeReopen ? FeatureDemoBands.FinishedAgain(video?.DeliveredLabel) : FeatureDemoBands.Ready(row.Title, video?.DeliveredLabel);
     }
 
-    // The timeline's gap from work started to finished; null while unfinished, or when no task was ever started.
+    // The timeline's build time: to the last work done, not to the day the Feature was closed. Null while unfinished, or when nothing
+    // says when the work ended.
     private async Task<string?> BuiltInAsync(FeatureDemoRow row, CancellationToken cancellationToken)
     {
         if (!row.Completed)
@@ -154,7 +157,6 @@ public sealed class FeatureDemoReader(
         }
 
         var timeline = await timelines.ReadUtcAsync(row.ProjectId, row.Id, cancellationToken);
-        // A Feature can be finished before its first task starts: that gap is negative and says nothing about how long the work took.
-        return timeline.Gaps.FirstOrDefault(gap => gap.From == KeyDatePoint.ExecutionStarted && !gap.SoFar) is { Days: >= 0 } built ? built.Label : null;
+        return timeline.Execution.BuiltLabel;
     }
 }

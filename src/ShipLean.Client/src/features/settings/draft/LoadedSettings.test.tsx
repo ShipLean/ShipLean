@@ -58,6 +58,8 @@ function settings(estimateUnit: EstimateUnit, velocityWindow = 5): ProjectSettin
       designEnabled: false,
       designReviewEnabled: false,
       ritualsEnabled: false,
+      findingsEnabled: false,
+      findingsAppName: null,
     },
     members: [],
     sprints: { velocityWindow, velocityOverride: null, sprintNaming: 'number', estimateUnit },

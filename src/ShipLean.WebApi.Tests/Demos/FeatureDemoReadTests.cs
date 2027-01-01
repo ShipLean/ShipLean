@@ -360,9 +360,12 @@ public class FeatureDemoReadTests : ApiFixture
         (demo.Closed, demo.Total).ShouldBe((4, 5));
     }
 
-    [TestCase(-16, "16 days")]
-    [TestCase(2, null)]
-    public async Task Demo_WhenFinished_ShouldSayHowLongItTookUnlessTheWorkStartedAfter(int startedAfterDays, string? expected)
+    // The last case is SW-1392's: 2 hours of work, closed a week later. Mutation: take the timeline's gap to the finish.
+    [TestCase(-16, null, null)]
+    [TestCase(-16, 16 * 24, "16 days")]
+    [TestCase(2, null, null)]
+    [TestCase(-7, 2, "2 h")]
+    public async Task Demo_WhenFinished_ShouldSayHowLongItTookWhenTheEndOfTheWorkIsKnown(int startedAfterDays, int? resolvedAfterHours, string? expected)
     {
         await using var database = await OpenDatabaseAsync();
         var feature = await ArrangeAsync(database);
@@ -379,6 +382,11 @@ public class FeatureDemoReadTests : ApiFixture
 
         await MoveAsync(feature.FeatureId, "feature", "completed", 2, Finished);
         await MoveAsync(task, "task", "inProgress", 2, Finished.AddDays(startedAfterDays));
+        if (resolvedAfterHours is { } hours)
+        {
+            await MoveAsync(task, "task", "resolved", 3, Finished.AddDays(startedAfterDays).AddHours(hours));
+        }
+
         var demo = await ReadAsync(feature);
 
         (unstarted.FinishedLabel, unstarted.BuiltInLabel).ShouldBe(("21 Oct 2020", null));

@@ -33,6 +33,8 @@ export interface ProjectSummaryDto {
   ritualsEnabled: boolean;
   /** The project plans in sprints (C#: ProjectSummaryDto.SprintsEnabled). */
   sprintsEnabled: boolean;
+  /** Findings is turned on for the project (C#: ProjectSummaryDto.FindingsEnabled). */
+  findingsEnabled: boolean;
   estimateUnit?: EstimateUnit;
 }
 
@@ -103,6 +105,10 @@ export interface ProjectGeneralSettings {
   ritualsEnabled: boolean;
   /** The project's sprints switch. */
   sprintsEnabled: boolean;
+  /** The project's Findings switch. */
+  findingsEnabled: boolean;
+  /** The name the project's app sends with its findings; null until one is saved. */
+  findingsAppName: string | null;
 }
 
 /** How the project names the sprints it makes by default; changing it renames nothing. */
@@ -155,6 +161,10 @@ export interface ProjectGeneralPut {
   ritualsEnabled?: boolean | null;
   /** Null (or left out) keeps the saved switch. */
   sprintsEnabled?: boolean | null;
+  /** Null (or left out) keeps the saved switch. */
+  findingsEnabled?: boolean | null;
+  /** Null (or left out, or blank) keeps the saved name. */
+  findingsAppName?: string | null;
   /** Null (or left out) keeps the saved folders; an empty list clears them. */
   uiSourceFolders?: string[] | null;
 }

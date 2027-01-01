@@ -699,6 +699,83 @@ public abstract class WorkItemStoreContract
         notPlain.Field.ShouldBe("sharedBranch");
     }
 
+    private static readonly FeatureMeasure Measure = new("Demos watched", "2 a week", "5 a week", "31 Jan 2027", "the analytics dashboard", null);
+
+    [Test]
+    public async Task Patch_WhenMeasureSet_ShouldRoundTripEveryPart()
+    {
+        var store = CreateStore(new PassThroughWorkItemRules(), Actor);
+        var project = await ArrangeProjectAsync();
+        var feature = await CreateAsync(store, project, WorkItemTypeId.Feature, "Feature");
+        var measure = Measure with { Result = new FeatureMeasureResult("6 a week", new DateOnly(2027, 1, 20), true) };
+
+        var set = Written(await store.PatchAsync(
+            feature.Id, new WorkItemPatch(1, new WorkItemChanges { Measure = new(measure with { What = " Demos watched " }) }), WriteOptions.User));
+        Written(await store.PatchAsync(feature.Id, new WorkItemPatch(2, new WorkItemChanges { Title = new("Renamed") }), WriteOptions.User));
+
+        (await store.GetAsync(feature.Id)).Measure.ShouldBe(measure);
+        var change = set.Changes.ShouldHaveSingleItem();
+        change.Field.ShouldBe("measure");
+        change.To.GetString().ShouldBe(
+            "Demos watched · today 2 a week · target 5 a week · by 31 Jan 2027 · from the analytics dashboard · result 6 a week on 2027-01-20, met");
+    }
+
+    [Test]
+    public async Task Create_WhenMeasureGiven_ShouldStoreIt()
+    {
+        var store = CreateStore(new PassThroughWorkItemRules(), Actor);
+        var project = await ArrangeProjectAsync();
+
+        var created = Written(await store.CreateAsync(
+            new WorkItemCreate(project.ProjectId, WorkItemTypeId.Feature, "Feature", null, null, new WorkItemChanges { Measure = new(Measure) }), WriteOptions.User));
+
+        (await store.GetAsync(created.Id)).Measure.ShouldBe(Measure);
+    }
+
+    [Test]
+    public async Task Patch_WhenMeasureCleared_ShouldBeNull()
+    {
+        var store = CreateStore(new PassThroughWorkItemRules(), Actor);
+        var project = await ArrangeProjectAsync();
+        var feature = await CreateAsync(store, project, WorkItemTypeId.Feature, "Feature");
+        Written(await store.PatchAsync(feature.Id, new WorkItemPatch(1, new WorkItemChanges { Measure = new(Measure) }), WriteOptions.User));
+
+        Written(await store.PatchAsync(feature.Id, new WorkItemPatch(2, new WorkItemChanges { Measure = new(null) }), WriteOptions.User));
+
+        (await store.GetAsync(feature.Id)).Measure.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Patch_WhenResultAdded_ShouldKeepTheRest()
+    {
+        var store = CreateStore(new PassThroughWorkItemRules(), Actor);
+        var project = await ArrangeProjectAsync();
+        var feature = await CreateAsync(store, project, WorkItemTypeId.Feature, "Feature");
+        Written(await store.PatchAsync(feature.Id, new WorkItemPatch(1, new WorkItemChanges { Measure = new(Measure) }), WriteOptions.User));
+        var result = new FeatureMeasureResult("3 a week", new DateOnly(2027, 1, 20), null);
+
+        Written(await store.PatchAsync(feature.Id, new WorkItemPatch(2, new WorkItemChanges { Measure = new(Measure with { Result = result }) }), WriteOptions.User));
+
+        (await store.GetAsync(feature.Id)).Measure.ShouldBe(Measure with { Result = result });
+    }
+
+    [Test]
+    public async Task Patch_WhenMeasureIsRefused_ShouldWriteNothing()
+    {
+        var store = CreateStore(new PassThroughWorkItemRules(), Actor);
+        var project = await ArrangeProjectAsync();
+        var feature = await CreateAsync(store, project, WorkItemTypeId.Feature, "Feature");
+        var story = await CreateAsync(store, project, WorkItemTypeId.Story, "Story");
+
+        var onStory = await Should.ThrowAsync<ApiException>(() => store.PatchAsync(story.Id, new WorkItemPatch(1, new WorkItemChanges { Measure = new(Measure) }), WriteOptions.User));
+        var placeholder = await Should.ThrowAsync<ApiException>(() => store.PatchAsync(
+            feature.Id, new WorkItemPatch(1, new WorkItemChanges { Measure = new(Measure with { Target = "tbc" }) }), WriteOptions.User));
+
+        onStory.Message.ShouldBe("Only a Feature has a measure.");
+        placeholder.Field.ShouldBe("measure.target");
+        (await store.GetAsync(feature.Id)).Revision.ShouldBe(1);
+    }
+
     [Test]
     public async Task Patch_WhenStoryGetsGoal_ShouldBeValidation()
     {

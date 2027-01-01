@@ -39,12 +39,24 @@ internal static class DemoUploadArrange
         return bytes;
     }
 
-    public static MultipartFormDataContent Form(string chapters, string script, byte[] video, params string[] order)
+    // A PNG signature followed by zeros, to make an image of a size.
+    public static byte[] PngOfSize(int length)
+    {
+        var bytes = new byte[length];
+        new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(bytes, 0);
+        return bytes;
+    }
+
+    public static MultipartFormDataContent Form(string chapters, string script, byte[] video, params string[] order) => Form(chapters, script, video, [], order);
+
+    // The thumbnail is sent only where order names it.
+    public static MultipartFormDataContent Form(string chapters, string script, byte[] video, byte[] thumbnail, params string[] order)
     {
         var parts = new Dictionary<string, (byte[] Bytes, string File)>
         {
             ["chapters"] = (System.Text.Encoding.UTF8.GetBytes(chapters), "chapters.json"),
             ["script"] = (System.Text.Encoding.UTF8.GetBytes(script), "script.md"),
+            ["thumbnail"] = (thumbnail, "thumbnail.png"),
             ["video"] = (video, "demo.mp4"),
         };
         var form = new MultipartFormDataContent();

@@ -14,6 +14,7 @@ import { meetingsTestIds } from './features/meetings/testIds';
 import { ritualFixtures } from './features/rituals/fixtures';
 import { stubRituals } from './features/rituals/ct/stubRituals';
 import { ritualsTestIds } from './features/rituals/testIds';
+import { findingsTestIds } from './features/findings/testIds';
 import { inspectionMetricsTestIds } from './features/inspectionMetrics/testIds';
 import { pagesTestIds } from './features/pages/testIds';
 import { RouteHistoryHarness } from './pages/ct/RouteHistoryHarness';
@@ -113,6 +114,7 @@ const scaffolds: Record<RouteId, { path: string; testId: string }> = {
   designMockups: { path: '/p/SHIP/design/mockups', testId: designTestIds.mockupsPage },
   designMockup: { path: '/p/SHIP/design/mockups/SHIP-104', testId: designTestIds.mockupPage },
   inspectionMetrics: { path: '/p/SHIP/inspection', testId: inspectionMetricsTestIds.page },
+  findings: { path: '/p/SHIP/findings', testId: findingsTestIds.page },
   waysOfWorking: { path: '/p/SHIP/ways-of-working', testId: pagesTestIds.waysOfWorkingPage },
   jiraImport: { path: '/p/SHIP/import', testId: pagesTestIds.importPage },
   projectSettings: {

@@ -3,7 +3,7 @@ using ShipLean.Contracts.Demos;
 
 namespace ShipLean.WebApi.Tests.Demos;
 
-// The fake client with two calls that can be made to fail on their own, which the fake cannot do (its failures stop every call). Nothing else changes.
+// The fake client with calls that can be made to fail on their own, which the fake cannot do (its failures stop every call). Nothing else changes.
 internal sealed class FaultingYouTubeClient : IYouTubeClient
 {
     public FakeYouTubeClient Inner { get; } = new();
@@ -16,6 +16,9 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
 
     // Thrown by SetPrivacyAsync when set; the video's visibility then stays as it was.
     public Exception? SetPrivacyThrows { get; set; }
+
+    // Runs before SetThumbnailAsync when set; what it throws, SetThumbnailAsync throws, and the video then keeps the thumbnail it had.
+    public Action? BeforeThumbnail { get; set; }
 
     public string AuthorizationUrl(YouTubeClientSettings client, string redirectUri, string state) => Inner.AuthorizationUrl(client, redirectUri, state);
 
@@ -43,7 +46,11 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
             : Inner.SetPrivacyAsync(accessToken, videoId, visibility, cancellationToken);
 
     public Task SetThumbnailAsync(string accessToken, string videoId, Stream image, long length, string contentType, CancellationToken cancellationToken)
-        => Inner.SetThumbnailAsync(accessToken, videoId, image, length, contentType, cancellationToken);
+    {
+        BeforeThumbnail?.Invoke();
+        cancellationToken.ThrowIfCancellationRequested();
+        return Inner.SetThumbnailAsync(accessToken, videoId, image, length, contentType, cancellationToken);
+    }
 
     public Task AddToPlaylistAsync(string accessToken, string playlistId, string videoId, CancellationToken cancellationToken)
         => Inner.AddToPlaylistAsync(accessToken, playlistId, videoId, cancellationToken);

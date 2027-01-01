@@ -77,7 +77,9 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
             file.SizeBytes,
             duration,
             SprintDemoLabels.Duration(duration),
-            row.DeliveredAt is { } delivered ? $"Delivered {DisplayDate.DayAt(delivered, now, zone)}" : string.Empty);
+            row.DeliveredAt is { } delivered ? $"Delivered {DisplayDate.DayAt(delivered, now, zone)}" : string.Empty,
+            // TODO: the content address of the thumbnail column's attachment, once delivery stores the thumbnail.
+            null);
     }
 
     // A missing, archived or unreadable chapters file is no chapters and no analytics value, not an error.
@@ -110,6 +112,7 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
         return text is null ? null : renderer.RenderFile(text).Html;
     }
 
+    // TODO: Warning stays null until the YouTube warning column is written and read.
     public SprintDemoYouTubeDto YouTube(IDemoRow row)
     {
         var state = Enum.Parse<YouTubeDemoState>(row.YouTubeState, ignoreCase: true);

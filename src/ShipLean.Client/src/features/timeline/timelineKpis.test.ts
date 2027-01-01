@@ -7,7 +7,7 @@ describe('timelineKpis', () => {
   it('timelineKpis_Finished_ShouldCountLeadExecutionTasksAndReviews', () => {
     expect(timelineKpis(FINISHED_TIMELINE)).toEqual({
       leadDays: 64,
-      executionDays: 16,
+      execution: { value: '15.3', unit: 'days' },
       tasksStarted: 8,
       tasksTotal: 9,
       notStarted: 0,
@@ -20,7 +20,7 @@ describe('timelineKpis', () => {
   it('timelineKpis_Running_ShouldRunLeadToNowAndCountNotStartedTasks', () => {
     expect(timelineKpis(RUNNING_TIMELINE)).toEqual({
       leadDays: 33,
-      executionDays: 32.2,
+      execution: { value: '32.2', unit: 'days' },
       tasksStarted: 4,
       tasksTotal: 5,
       notStarted: 1,
@@ -35,7 +35,23 @@ describe('timelineKpis', () => {
       ...RUNNING_TIMELINE,
       execution: { start: null, end: null, calendarDays: null },
     } as FeatureTimelineViewDto;
-    expect(timelineKpis(view).executionDays).toBeNull();
+    expect(timelineKpis(view).execution).toBeNull();
+  });
+
+  it('timelineKpis_ClosedAWeekAfterTheWork_ShouldGiveTheBuildTime', () => {
+    const view: FeatureTimelineViewDto = {
+      ...FINISHED_TIMELINE,
+      execution: { ...FINISHED_TIMELINE.execution, calendarDays: 7.1, builtLabel: '2 h' },
+    };
+    expect(timelineKpis(view).execution).toEqual({ value: '2', unit: 'h' });
+  });
+
+  it('timelineKpis_FinishedWithNoBuildTime_ShouldGiveNullExecution', () => {
+    const view: FeatureTimelineViewDto = {
+      ...FINISHED_TIMELINE,
+      execution: { ...FINISHED_TIMELINE.execution, calendarDays: -1, builtLabel: null },
+    };
+    expect(timelineKpis(view).execution).toBeNull();
   });
 
   it('timelineKpis_NoGapDays_ShouldGiveNullLead', () => {
