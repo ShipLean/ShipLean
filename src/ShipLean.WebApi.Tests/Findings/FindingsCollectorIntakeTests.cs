@@ -50,19 +50,4 @@ public class FindingsCollectorIntakeTests : ApiFixture
 
         (await ApiClient.ReadApiErrorAsync(response, status)).Code.ShouldBe(code);
     }
-
-    private sealed class AnsweringIntake : IFindingsIntake
-    {
-        private readonly System.Collections.Concurrent.ConcurrentQueue<(FindingsBatchDto Batch, FindingsSender Sender)> _received = new();
-
-        public IReadOnlyCollection<FindingsBatchDto> Batches => [.. _received.Select(r => r.Batch)];
-
-        public IReadOnlyCollection<FindingsSender> Senders => [.. _received.Select(r => r.Sender)];
-
-        public Task<FindingsIntakeResult> StoreAsync(FindingsBatchDto batch, FindingsSender sender, CancellationToken cancellationToken)
-        {
-            _received.Enqueue((batch, sender));
-            return Task.FromResult(Enum.TryParse<FindingsIntakeResult>(batch.App, out var result) ? result : FindingsIntakeResult.Stored);
-        }
-    }
 }

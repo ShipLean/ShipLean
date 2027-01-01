@@ -18,8 +18,10 @@ public sealed class FindingsCollectorController(IFindingsIntake intake) : ApiCon
 {
     private const string NotABatch = "The body is not a findings batch.";
 
-    // The body is read by hand: a browser sends it as text/plain, so that it never causes a preflight.
+    // The body is read by hand: a browser sends it as text/plain, so that it never causes a preflight. StreamedUpload keeps
+    // MVC from reading it first when a sender calls it a form.
     [HttpPost]
+    [StreamedUpload]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]

@@ -47,7 +47,7 @@ public class FindingsViewTests : ApiFixture
     {
         var url = await ArrangeAsync(enabled: true);
 
-        using var response = await Api.GetAsync($"{url}?installation=");
+        using var response = await Api.GetAsync(url);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
