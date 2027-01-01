@@ -1,10 +1,10 @@
-# Audio and assembly (steps 7 and 11)
+# Audio and assembly (steps 8 and 11)
 
 ## The audio
 
 ```python
 import json, os, soundfile as sf
-D = ...  # the `D =` line in step 7
+D = ...  # the `D =` line in step 8
 os.environ.setdefault("HF_HOME", D + "/hf")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 from pocket_tts import TTSModel
@@ -21,7 +21,7 @@ json.dump(durations, open("durations.json", "w"))
 
 ## Assembly (step 11)
 
-Build one MP4 segment per narration segment, so slides and clips join the same way. Each has the segment's levelled WAV, padded with a short pause; `-t` is the segment's duration plus 0.6 s, and at least 10 s for a clip segment that shows a screen (step 8).
+Build one MP4 segment per narration segment, so slides and clips join the same way. Each has the segment's levelled WAV, padded with a short pause; `-t` is the segment's duration plus 0.6 s, and at least 10 s for a clip segment that shows a screen (step 7). The clip was filmed before the narration, so cut it to fit: START and LENGTH come from its part in `marks.json` (`start`, and `end` less `start`). With a longer segment the last frame stands still for up to 10 s, and the next part never starts early. With a shorter one the hold is cut.
 
 ```bash
 # A slide segment (slide.png is the 1280x720 screenshot, logo.png the 40 px logo):
@@ -29,8 +29,8 @@ ffmpeg -hide_banner -v error -y -loop 1 -framerate 30 -i slide.png -i s01-n.wav 
   -filter_complex "[0:v]scale=1280:720[bg];[bg][2:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[1:a]apad=pad_dur=0.6[a]" \
   -map "[v]" -map "[a]" -t 3.6 -r 30 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s01.mp4
 
-# A clip segment (rec.webm is the recording; START is the segment's mark in seconds):
-ffmpeg -hide_banner -v error -y -ss START -i rec.webm -i s02-n.wav -i logo.png \
+# A clip segment (rec.webm is the recording; START is the part's mark and LENGTH how long the part lasts, in seconds):
+ffmpeg -hide_banner -v error -y -ss START -t LENGTH -i rec.webm -i s02-n.wav -i logo.png \
   -filter_complex "[0:v]scale=1280:720,fps=30,tpad=stop_mode=clone:stop_duration=10[bg];[bg][2:v]overlay=W-w-24:H-h-24,format=yuv420p[v];[1:a]apad=pad_dur=0.6[a]" \
   -map "[v]" -map "[a]" -t 2.6 -c:v libx264 -crf 23 -c:a aac -ar 48000 -ac 2 seg-s02.mp4
 ```

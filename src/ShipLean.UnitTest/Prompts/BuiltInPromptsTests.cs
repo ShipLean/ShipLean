@@ -105,7 +105,7 @@ public class BuiltInPromptsTests
     {
         var files = _prompts.Files(PromptKey.SprintDemo);
 
-        files.Select(file => file.Name).ShouldBe(["recording-clips.md", "phone-frames.md", "slides-and-branding.md", "code-and-diagrams.md", "audio-and-assembly.md", "thumbnail.md"]);
+        files.Select(file => file.Name).ShouldBe(["recording-clips.md", "filming-with-subagents.md", "phone-frames.md", "slides-and-branding.md", "code-and-diagrams.md", "audio-and-assembly.md", "thumbnail.md"]);
         foreach (var file in files)
         {
             using var stream = typeof(SprintDemoPrompt).Assembly.GetManifestResourceStream("sprint-demo/" + file.Name)!;

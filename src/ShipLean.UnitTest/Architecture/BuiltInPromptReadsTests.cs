@@ -17,6 +17,7 @@ public class BuiltInPromptReadsTests
         new("sprint-demo/sprint-demo-prompt.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("sprint-demo/feature-demo-prompt.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("recording-clips.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
+        new("filming-with-subagents.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("phone-frames.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("slides-and-branding.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("code-and-diagrams.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),

@@ -17,7 +17,7 @@ public class DemoPromptFilesTests : ApiFixture
 {
     private const string Inlined = "The files this prompt names. Where a step says to read one, read it here.";
     private static readonly string[] Files =
-        ["recording-clips.md", "phone-frames.md", "slides-and-branding.md", "code-and-diagrams.md", "audio-and-assembly.md", "thumbnail.md"];
+        ["recording-clips.md", "filming-with-subagents.md", "phone-frames.md", "slides-and-branding.md", "code-and-diagrams.md", "audio-and-assembly.md", "thumbnail.md"];
 
     private bool _useTool;
 

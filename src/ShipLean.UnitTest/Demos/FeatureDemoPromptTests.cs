@@ -65,7 +65,7 @@ public partial class FeatureDemoPromptTests
         text.ShouldStartWith("# Make the demo video for Feature SHIP-101\n");
         text.ShouldContain("**One part:** eight chapters, in this order: Introduction, Why we built it, Before and after, Walkthrough, How it works, "
                            + "How the agents built it, What we learned, The measure.");
-        text.ShouldContain("Aim for about 4 minutes for one part, and longer when there are more. That is a guide, not a limit.");
+        text.ShouldContain("Aim for about 4 minutes for one part, and longer when there are more parts or many new screens. That is a guide, not a limit.");
         text.ShouldContain("**Leave a section out when the data has nothing for it.**");
         DataOf(text).Parts.Select(part => part.Key).ShouldBe(["SHIP-101"]);
     }
@@ -147,12 +147,15 @@ public partial class FeatureDemoPromptTests
     }
 
     // The six things Joel asked both demos for (SHIP-3322). The shared sections are held to the sprint prompt's words below.
-    [TestCase("**Write `screens.md` before the narration.**")]
-    [TestCase("**A Feature that changed a screen gets a clip of that screen working,**")]
-    [TestCase("Write the narration before you record or make a slide, from `screens.md`")]
+    [TestCase("**Then write `screens.md`, before you start a copy and before the narration.**")]
+    [TestCase("**Every new or changed screen is seen in the video.** A card, a list or a diagram never stands in for a screen.")]
+    [TestCase("Write no narration and make no slide or voice until every screen in `screens.md` has its file.")]
+    [TestCase("**Time follows size.** The Feature with the most new screens gets the most footage")]
+    [TestCase("every new screen is filmed before you write a word of narration (step 7), so a limit on time or turns can't cost you the screens.")]
+    [TestCase("When you can start subagents (the `Agent` tool), you don't film.")]
     [TestCase("Record every clip that `screens.md` names.")]
     [TestCase("**Compare `screens.md` with the finished video, row by row.**")]
-    [TestCase("Every new or changed screen has its own clip, or a reason with what you tried and the error.")]
+    [TestCase("A screen that only a card, a list or a line of text names is not shown: film it now.")]
     [TestCase("**Anything that belongs on a phone goes in a phone casing**, whether it is a recording, a screenshot or a mock-up")]
     [TestCase("`plan.timing.execution.builtLabel` with the day of `builtEnd`, with the unit as a word: \"Built in 2 hours on 17 December\"")]
     [TestCase("**The headline and the bars must agree.**")]
@@ -219,7 +222,7 @@ public partial class FeatureDemoPromptTests
     // Backquoted words shaped like a field name that are not one: voices, outcomes, commands, file and chapters.json names.
     private static readonly string[] NotDataFields =
         ["analytics", "anna", "cosette", "curl", "notSetUp", "page.request", "read", "stuart_bell", "unreachable", "yuv420p", "durationSeconds", "featureKey",
-         "features", "screensChanged", "clips", "noClipsReason"];
+         "features", "screensChanged", "screens", "clips", "pictures", "noClipsReason"];
 
     // The names the text gives in backquotes that the serialized data does not hold. A dotted name is a path, from the data or from a part.
     private static List<string> MissingFields(string text)
@@ -320,7 +323,7 @@ public partial class FeatureDemoPromptTests
 
     // The writing rules and the tool steps are the sprint demo's: a change to one is made to both.
     [TestCase("### Talk about the product, not the video", "### The audio")]
-    [TestCase("### Make the local copy look lived in", "## 6. Tools")]
+    [TestCase("### Give every screen the data it shows", "## 6. Tools")]
     [TestCase("### Show an API or a job as code", "### Be specific")]
     [TestCase("- **The headline is the build time:**", "- **Why each big delay happened**")]
     [TestCase("### The frame follows the screen", "## 9. Slides")]

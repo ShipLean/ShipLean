@@ -1,5 +1,11 @@
 # Code and diagrams (step 9)
 
+### The interface of an API or a job
+
+- **Read the interface from the code**, in the repository checkout you run in (or the project's repository in the data): the tool or endpoint name, its parameters with types and defaults, and what it returns.
+- **One slide per tool or endpoint**, as a coloured code block (step 9, Code): the signature, then an example call and a trimmed response, with the points about it on the left. Show only fields that exist in the code. Label an example you built from the code as an example; if the local copy runs, a real call to it with `curl` is better.
+- **Before and after:** what a caller had to do before, then the call now.
+
 ### Code
 
 Code is for work with no screen, one short slide after the clip, or a retro theme about code. It never stands in for a screen.
