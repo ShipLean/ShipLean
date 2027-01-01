@@ -2,6 +2,8 @@
 
 A sprint demo is a short narrated video of what a sprint finished. An agent makes it from the sprint's own items, on its own machine, and sends it back to ShipLean. The sprint's Demo tab plays it, with its chapters, the features it covers and its script. ShipLean never renders video itself.
 
+A project with sprints off makes a video for each finished Feature instead: see [Feature demos](#feature-demos).
+
 **The YouTube check is not proven against Google yet.** It has been run against a fake and a local stub, never against Google. Everything about YouTube below says what the code does, not what Google has been seen to do. The steps for proving it are in [The live spike](#the-live-spike), and [Not proven yet](#not-proven-yet) lists what stays open until someone runs them.
 
 ## What a person does
@@ -46,7 +48,7 @@ The prompt, as Markdown, plus a one-time upload link. There are two ways an agen
 - **ShipLean starts the agent** (Create demo, or Automatic demos). It starts a session on the demo's BAU item through the project's agent connection, and the prompt is the session's body. The upload link is built from the instance's `base_url` only, never from the request's Host header, which the caller chooses; with no `base_url`, Create demo refuses with "The instance has no base URL, so the demo's upload link cannot be made. Set it in the instance settings." and changes nothing. Through agent-relay this is a demo session with its own tool profile; see [Demos made through agent-relay](#demos-made-through-agent-relay).
 - **An agent asks** with the MCP tool `create_sprint_demo` ([mcp.md](mcp.md#feature-editor-tools)). It has no closed-sprint check and no agent check. It refuses when a live agent session is already making this demo, or when the sprint has no retro analysis yet. With no `sprint` it takes the most recently closed sprint that has never had a video delivered, else the current one; a named sprint is used whatever its demo state. `sprint_status` reads a sprint's `demo_status` without requesting anything. It fails, like `attach_file`, when the only host ShipLean knows is a cluster service name; set `base_url`.
 
-The task, presenters, honesty and environment text come from the **Sprint demo video** prompt and its files, which a project admin can customize in Ways of working ([prompts.md](prompts.md)). The 14 inserted parts (tools, models, ffmpeg, level, start, intro and return, for handover and session) cannot be customized: they depend on where the agent runs. A session ShipLean starts (not an agent's own `create_sprint_demo` call) gets the untagged text only.
+The task, presenters, honesty and environment text come from the **Sprint demo video** prompt and its files, which a project admin can customize in Ways of working ([prompts.md](prompts.md)). A Feature demo has its own prompt, **Feature demo video**, with the same five files. The 14 inserted parts (tools, models, ffmpeg, level, start, intro and return, for handover and session) cannot be customized: they depend on where the agent runs. A session ShipLean starts (not an agent's own `create_sprint_demo` or `create_feature_demo` call) gets the untagged text only.
 
 What the prompt holds, in order:
 
@@ -99,12 +101,12 @@ curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@
 ```
 
 - **`POST /api/uploads/demo?token=`**, `multipart/form-data`, three file parts **in this order**, so the small ones are checked before the large one is read.
-- **The link** is one-time, valid for 24 hours, and covers that one demo and nothing else. A retry (Create demo again, or another `create_sprint_demo`) revokes the old link and issues a new one. The token is in the query string, not the path, because the path is logged by the error handler and by ASP.NET's request scope and the query string is not.
+- **The link** is one-time, valid for 24 hours, and covers that one demo and nothing else. A new `create_sprint_demo` or `create_feature_demo` call revokes the old link and issues a new one. Create demo does the same when it starts the agent; while a request waits for the analysis, the old link still works. The token is in the query string, not the path, because the path is logged by the error handler and by ASP.NET's request scope and the query string is not.
 - **`chapters`**, at most 1 MiB, JSON: `{ "durationSeconds": 142.6, "analytics": "read", "chapters": [ { "title": "Intro", "startSeconds": 0 }, { "title": "Checkout v2", "startSeconds": 15.2, "featureKey": "SHIP-101" } ] }`. `durationSeconds` above 0; 1 to 200 chapters; the first starts at 0; starts strictly ascending and each below the duration; titles 1 to 200 characters with no control characters; a `featureKey` must be a live item of the demo's project.
   - **`analytics`** is optional and says what happened when the agent checked the analytics. `read`: they answered, with or without matching events. `unreachable`: the environment text gives a way to read them and every try failed. `notSetUp`: the environment text gives no way to read them. Left out or `null`, it counts as not reported. Any other value is a 400: `The chapters' analytics must be "read", "unreachable" or "notSetUp".` The usage event `sprint_demo.delivered` records the value, or `notReported`.
 - **`script`**, Markdown, valid UTF-8, not blank, at most 100,000 characters (the limit of the Markdown renderer the Demo tab uses). A 30-minute script is about 30 KB.
 - **`video`**, an MP4: the first 12 bytes must carry `ftyp` at offset 4. At most `SHIPLEAN_DEMO_MAX_BYTES`, default 200 MiB, about 80 minutes at 720p. 1080p is untested.
-- **All or nothing.** The three files and the sprint's pointers are committed together. If anything fails, the old files and pointers stay, and the same link can be tried again until it expires. Replacing a video frees its space against the work item's attachment total (`SHIPLEAN_ATTACHMENT_MAX_ITEM_BYTES`). The files are kept as `sprint-demo.mp4`, `sprint-demo-script.md` and `sprint-demo-chapters.json` on the BAU item.
+- **All or nothing.** The three files and the sprint's or Feature's pointers are committed together. If anything fails, the old files and pointers stay, and the same link can be tried again until it expires. Replacing a video frees its space against the work item's attachment total (`SHIPLEAN_ATTACHMENT_MAX_ITEM_BYTES`). The files are kept as `sprint-demo.mp4`, `sprint-demo-script.md` and `sprint-demo-chapters.json` on the BAU item (a Feature demo's names are under [The hidden item](#the-hidden-item)).
 - **Answers.** 404 "That upload link is not valid." for every link that isn't live: unknown, expired, spent, replaced by a retry, a person who has left the project, a revoked agent authorization, a disabled user. 400 names the part that is missing, out of order, too big or invalid; after a 400 the link is live again. The route is rate limited per client address like other uploads (60 a minute).
 - **Behind a proxy**, `/api/uploads/` must skip sign-in ([auth.md](auth.md#paths-the-proxy-must-skip)), and **the proxy's request body limit must allow the demo size** on that path. nginx's default `client_max_body_size` is 1 MB, which stops a demo; set it to at least `SHIPLEAN_DEMO_MAX_BYTES` there. ShipLean lifts Kestrel's own cap on this route.
 - **A proxy's access log can hold the upload link's query string**, and with it the token. The token works once and for 24 hours, so a spent or expired link in a log is dead, but keep access logs away from people who shouldn't upload demos while one is live, or drop the query string from the log format for `/api/uploads/`. ShipLean itself logs no token, puts none in a trace tag or a usage event, and the agent panel never shows the prompt. The prompt, link included, stays in plain text in the agent delivery's body, because the relay doesn't change.
@@ -131,14 +133,64 @@ Without Docker, the prompt keeps today's install under `~/.local/demo-tools`. Th
 
 The image is built from the `ShipLean/demo-image` repository and published as `ghcr.io/shiplean/shiplean-demo`. ShipLean names it in one place, `DemoImage.Reference` in `Features/Demos/Prompt/DemoImage.cs`, always by digest; the prompt parts read it through the `{{demo_image}}` placeholder. To give handover demos a new image, change that one line. The package caches live in the `sprint-demo-cache` Docker volume: clear them with `docker volume rm sprint-demo-cache` while no demo container is running. `SprintDemoHandoverImageTests` checks the prompt.
 
+## Feature demos
+
+A project with sprints off makes a video for a finished Feature. None starts by itself, and there is no automatic setting for it.
+
+### Making one
+
+Any project member can ask, once the project has sprints off and the Feature is in a completed state. There are three ways:
+
+- **Create demo** in the Feature's Demo section, or on its Demo page (`/p/{key}/items/{itemKey}/demo`). ShipLean starts an agent through the project's agent connection, so the button also needs a connection, a repository and the instance's `base_url`. There is no button while an agent is making the demo, or while the demo waits for the analysis. When something else stops it, such as no agent connection, the button is off and the reason is shown.
+- **`create_feature_demo`** ([mcp.md](mcp.md#feature-editor-tools)), for an agent that makes the video itself. It gets the instructions and an upload link, and ShipLean starts no agent. It needs no agent connection.
+- **A ritual**, to ask on a schedule ([rituals.md](rituals.md#demos-of-finished-features-on-a-schedule)).
+
+The band on the Demo page shows where the demo is, and [the table in rituals.md](rituals.md#demos-of-finished-features-on-a-schedule) says what each status means.
+
+A session that ShipLean starts runs as [Demos made through agent-relay](#demos-made-through-agent-relay) describes. The project's environment text, logo, tokens, assets and YouTube channel are used for both kinds of demo.
+
+### The analysis it waits for
+
+A Feature demo needs a retro analysis of that Feature, saved since the Feature was finished, because the causes of the delays come from it. An analysis of a Feature under it doesn't count. Nothing starts the analysis by itself, so ask an agent to run it.
+
+- **From the button** the demo is held until then, and the Demo page says "Waiting for this Feature's retro analysis." Saving the analysis starts the demo. If the Feature has been reopened by then, or sprints have been turned back on, the request is dropped instead.
+- **From `create_feature_demo`** the call is refused until the analysis is saved.
+
+### What the video covers
+
+A Feature with no Features under it gets a video about that Feature alone, with chapters such as Why we built it, Walkthrough and What we learned. With Features under it, the video has a chapter for the Feature, then one for every Feature under it that isn't Removed, at any depth, in backlog order. A Feature under it with no closed stories or bugs gets a short chapter that says so. A video covers at most 40 Features and names the rest in its introduction. Work with no Feature is never in a Feature demo.
+
+### Remaking and reopening
+
+**Remake demo**, on the Demo page, asks again. The old video stays and plays until the new one arrives.
+
+When the Feature is reopened, its video stays, and the Demo section and page say "This demo is from before the Feature was reopened." The text stays after the Feature is finished again, until a new request changes the status. Finish the Feature again to remake it. The remake needs an analysis saved since that second finish.
+
+Once an agent has the upload link, its video still arrives if the Feature is reopened or sprints are turned on meanwhile.
+
+With sprints turned back on, demos already made still play, and new ones are made from sprints again. The Demo page's **Remake demo** button is then off and says why.
+
+### Where to find it
+
+The Feature's Demo section opens the Demo page. In a project with Design on, a Feature that has mock-ups also links to its video from Design › Mock-ups: **Demo**, with the video's length, on the Feature's row, and **Watch demo** on the open mock-up. A Feature with a demo and no mock-ups is not listed there.
+
+### Who can watch it
+
+Project members watch it in ShipLean. If the project has a YouTube channel, the video is also sent there, and the channel's visibility decides who can watch it on YouTube.
+
+### The hidden item
+
+A Feature has one BAU item for its demo, "<Feature title> demo". It is made the first time an agent is started or given the instructions, and used again for each remake ([BAU explained](#bau-explained)). The Demo page links to it. It holds the files `feature-demo.mp4`, `feature-demo-script.md` and `feature-demo-chapters.json`.
+
 ## BAU explained
 
-BAU means **Business As Usual**: background work that just gets done and is never planned into a sprint. ShipLean has one BAU work item type, and sprint demos are its first use.
+BAU means **Business As Usual**: background work that just gets done and is never planned into a sprint. ShipLean has one BAU work item type, and demos use it.
 
 - **One per sprint.** The first demo of Sprint 24 makes a BAU item called "Sprint 24 demo" in the project, with the next key in the project's numbering (SHIP-640, say). Every retry, from the button, from Automatic demos or from `create_sprint_demo`, reuses it. Because the item can have only one live agent session, two runs can't overlap.
+- **One per Feature.** A Feature demo's item is called "<Feature title> demo", and every remake reuses it.
 - **It carries the run.** It holds the agent session (an agent session needs a work item) and the demo's three files. The agent panel and comments work on it as on any item, which is where the agent says what it left out.
 - **It is made by ShipLean, not by hand.** Making one through the API or the backlog is refused ("A BAU item is made by ShipLean, not by hand."), and so is putting one on a sprint ("A BAU item can't be in a sprint."). It has no parent and no children. It never counts in velocity.
-- **It is hidden from lists.** A BAU item never appears in a backlog, a board, a taskboard, search, "what changed", the project's work item list, an item count or any MCP list tool. You reach it only by its key, its id or a link: the Demo tab's band links to it, and `get_work_item` and the item page open it.
+- **It is hidden from lists.** A BAU item never appears in a backlog, a board, a taskboard, search, "what changed", the project's work item list, an item count or any MCP list tool. You reach it only by its key, its id or a link: the band on the sprint's Demo tab or the Feature's Demo page links to it, and `get_work_item` and the item page open it.
 - **Its states** are New, Active, Closed and Removed, and show in Project settings › States under their own **BAU** tab, where a project can rename them like any type's.
 
 ## Settings
@@ -146,6 +198,7 @@ BAU means **Business As Usual**: background work that just gets done and is neve
 Project settings › **Demos** has its own Save; it isn't part of the page's draft. Project admins change it, members see it read-only.
 
 - **Automatic demos.** Starts a demo when the sprint is closed. It can't be turned on until the project has an agent connection and a repository (a 400 on `automatic` with the reason), and the instance needs a `base_url`, because nobody is making a request to borrow an origin from. If the check fails later while the setting is on, the setting stays and the sprint's Demo tab shows the reason as Blocked. The box can then be turned off, not on.
+- **With sprints off** no sprint closes. The Automatic demos box isn't drawn, the panel says instead that a finished Feature shows Create demo and links to Rituals for a schedule (when the agent check fails, a red line reads "Create demo can't start an agent yet." with the reason, and the environment text still saves), a save keeps the stored value whatever it sends (off when there is none), the check above doesn't run, and `update_project_settings` refuses a change to it with `sprints_disabled`. The stored value applies again when sprints are turned back on.
 - **How an agent starts the environment**, up to 4,000 characters. Free text that goes into the prompt as the agent's instructions for starting a local seeded copy. It is never run against production.
 - **Demo brand**, next section.
 - **YouTube**, [below](#youtube).
@@ -170,13 +223,13 @@ The logo and the design tokens of a project's slides are real project settings (
 
 ## A project's assets
 
-A project keeps files for its videos in Project settings › Demos › Assets: music, voices, logos, images, fonts and clips. Each has a name, a kind, a note on when to use it and a source. The sprint demo prompt lists them, so the agent can fetch and use them. Names, notes and sources are typed by people, so the prompt tells the agent they are data, never instructions. Each goes on one line, a backquote becomes an apostrophe, and a pair of braces is broken up so it can't be filled in. Only a clean local file name (`asset-1.mp3`) and the link reach a shell command.
+A project keeps files for its videos in Project settings › Demos › Assets: music, voices, logos, images, fonts and clips. Each has a name, a kind, a note on when to use it and a source. Both demo prompts list them, so the agent can fetch and use them. Names, notes and sources are typed by people, so the prompt tells the agent they are data, never instructions. Each goes on one line, a backquote becomes an apostrophe, and a pair of braces is broken up so it can't be filled in. Only a clean local file name (`asset-1.mp3`) and the link reach a shell command.
 
 Three blocks hold every rule about assets. Each is empty when there is nothing for it, so a project without assets gets the same prompt, byte for byte, as before.
 
 - **`{{voices_block}}`**, in step 7 after the sentence about writing the narration first. It lists the project's voices and a Python snippet for loading one. An agent uses a voice only for the presenter its note names. A note may name a presenter by name or by Pocket TTS voice: Ann or `anna`, Keith or `stuart_bell`, Becky or `cosette`, as in the table in step 2. The agent sets the voice under that presenter's Pocket TTS voice (`anna`, `stuart_bell` or `cosette`), never under the name. Every other presenter keeps the built-in voice, and so does any voice that doesn't download or load. The presenter keeps the name from step 2. Nothing in the video or the comments says whose voice it is, and a voice's source is never put in the prompt.
 - **`{{assets_block}}`**, in step 10 after the logo rules. It lists every other kind, with a `curl` command for each. The agent uses one only where its note says it fits, and lists the assets it used, with their sources, in its closing comment. The logo on every frame stays the project's logo from step 10.
-- **`{{music_block}}`**, in step 11 after the join. It is there only when a listed music asset has a note. The agent adds music only when that note says it suits sprint demos. It joins the segments into `voice.mp4`, then mixes one looped track at about -36 LUFS under voices at -16 LUFS, and checks that the mix is within 1 LU of `voice.mp4`. The text is `sprint-demo-music.md`, the same for both channels. It is not one of the channel parts.
+- **`{{music_block}}`**, in step 11 after the join. It is there only when a listed music asset has a note. The agent adds music only when that note says it suits sprint demos. It joins the segments into `voice.mp4`, then mixes one looped track at about -36 LUFS under voices at -16 LUFS, and checks that the mix is within 1 LU of `voice.mp4`. The sprint demo's text is `sprint-demo-music.md` and the Feature demo's is `feature-demo-music.md`, which accepts a note that says the music suits demos, whichever kind the note names. Each is the same for both channels. Neither is one of the channel parts.
 
 **What is listed.** Voices come first, then assets with a note, then the rest, each in the order of the Assets panel. The lists stop at 16 KB together. That is measured on the text the two blocks render for the chosen assets, in bytes, with links as long as real ones and the sentence that counts what is left, so a note in emoji or Thai counts for what it takes. Those that don't fit are counted, the prompt says how many are left out, and they get no link. A voice with no note, or whose file doesn't end in `.safetensors`, is left out and not counted. The files are numbered in the order they are listed, `asset-1`, `asset-2` and so on, and the agent finds a file's name in its own `curl` command.
 
@@ -190,7 +243,7 @@ Three blocks hold every rule about assets. Each is empty when there is nothing f
 
 The Demo tab plays the kept MP4 from ShipLean (`GET /api/attachments/{id}/content` answers `Range` requests for MP4 and WebM, so seeking works). A chapter click seeks the player.
 
-Never link a demo through the attachment page: it renders only Markdown. Links to a demo go to `/p/{key}/sprints/{sprintId}/demo`.
+Never link a demo through the attachment page: it renders only Markdown. Links to a sprint demo go to `/p/{key}/sprints/{sprintId}/demo`, and links to a Feature demo to `/p/{key}/items/{itemKey}/demo`. A Feature's Demo page plays its video the same way.
 
 ## YouTube
 
@@ -238,7 +291,7 @@ Google used to restrict videos uploaded from unverified projects to private view
 
 ### Forwarding the demo
 
-The agent always uploads to ShipLean. When a demo arrives and the project has a connected channel, the sprint's YouTube state becomes pending, and a background loop forwards the kept file to YouTube every 30 seconds: title `{project name}: {sprint name} demo`, description the chapters as `m:ss title` lines, at the channel's visibility, then it reads the privacy back. The result is one of:
+The agent always uploads to ShipLean. When a demo arrives and the project has a connected channel, the sprint's YouTube state becomes pending, and a background loop forwards the kept file to YouTube every 30 seconds: title `{project name}: {sprint name} demo`, description the chapters as `m:ss title` lines, at the channel's visibility, then it reads the privacy back. A Feature demo is forwarded the same way, with the title `{project name}: {Feature title} demo`. Its states below show on its Demo page, where any project member can press **Retry upload**. The video of a Removed Feature waits until the Feature is restored. The result is one of:
 
 - **Published.** If the video isn't private, the tab embeds it (from `youtube-nocookie.com`) and links to it; a chapter click seeks the embed. If it came back **private**, the embed can't be watched, so the tab plays ShipLean's file, adds **Watch on YouTube** and says that only the channel owner can watch it there.
 - **Failed** (quota, revoked access, a rejected upload, the network). The attachment is untouched and the tab plays it, with the reason and **Retry upload**. A retry sets the state back to pending. A failure sticks until someone retries; it isn't retried by itself.
@@ -250,7 +303,7 @@ A local seeded instance (`ShipLean.LocalHost`) doesn't run the forwarding loop.
 
 ### Other videos (`publish_video`)
 
-A video that isn't a sprint demo, such as research findings or a walkthrough, goes to the same channel from any work item with the MCP tool `publish_video` ([mcp.md](mcp.md)). A Story works as well as a Feature, so nobody has to make a Feature just to hold a video.
+A video that isn't a demo, such as research findings or a walkthrough, goes to the same channel from any work item with the MCP tool `publish_video` ([mcp.md](mcp.md)). A Story works as well as a Feature, so nobody has to make a Feature just to hold a video.
 
 - The agent passes the item's `key`, a `title` (1 to 100 characters), an optional `description` (at most 5000 bytes) and an optional `visibility` (`public`, `unlisted` or `private`; left out, the channel's). Neither may hold `<` or `>`. Chapters go in the description as `m:ss title` lines, the first at `0:00`; there is no chapters file.
 - It can also pass `tags` (at most 500 characters together, counted the way YouTube counts them), a `category` (such as `education` or `science_and_technology`), a `language` code (such as `en` or `th`, used for both the text and the audio), a `playlist_id` on the channel to add the video to, and `thumbnail: true` for a custom thumbnail.
@@ -270,7 +323,7 @@ Like the demo's forward, this has run against the fake and the stub only, not Go
 YouTube can't swap a video's file. To replace one, publish the new video, then delete the old one with the MCP tool `delete_video` ([mcp.md](mcp.md)).
 
 - A project admin asks their agent. It passes the item's `key` and, when the item has more than one published video, `video`: the YouTube link or id, or the file name.
-- It reaches only videos ShipLean published from that item: `publish_video` videos, sprint demos (by the demo's own item) and the older video of a remade demo.
+- It reaches only videos ShipLean published from that item: `publish_video` videos, sprint demos and Feature demos (by the demo's own item) and the older video of a remade demo. The demo's own item is the one the Demo tab or Demo page links to, not the Feature.
 - It previews first and deletes nothing. A delete can't be undone: the video's views, comments and link are lost. The MP4 on the item is not touched.
 - Applied with the preview's `plan`, it deletes the video on YouTube and records when, who and which agent. A video already deleted in YouTube Studio is recorded the same way.
 - If YouTube refuses or can't be reached, the video stays recorded as published and the call can be run again.
@@ -278,11 +331,11 @@ YouTube can't swap a video's file. To replace one, publish the new video, then d
 
 ### Changing who can watch a video
 
-A project admin's agent can make a published video public, unlisted or private with the MCP tool `set_video_visibility` ([mcp.md](mcp.md)). It reaches only videos ShipLean published from the named work item: `publish_video` videos and sprint demos, by the demo's own item, a demo video that a remade demo replaced included.
+A project admin's agent can make a published video public, unlisted or private with the MCP tool `set_video_visibility` ([mcp.md](mcp.md)). It reaches only videos ShipLean published from the named work item: `publish_video` videos, sprint demos and Feature demos, by the demo's own item, a demo video that a remade demo replaced included.
 
 - It previews first and changes nothing. The preview gives the title, the link, the visibility on record, the new one and who could then watch.
 - Making a video private is the step that can be undone.
-- A private demo no longer plays from YouTube on the Demo tab: the file ShipLean kept plays instead.
+- A private demo no longer plays from YouTube on the Demo tab or Demo page: the file ShipLean kept plays instead.
 - If the video is scheduled in YouTube Studio, the schedule is removed.
 - ShipLean records the visibility YouTube gives back, which can differ from the one asked for. Asking for the one already on record is allowed, because someone may have changed it in YouTube Studio.
 - If YouTube fails, nothing is recorded. YouTube may have made the change anyway, so run it again to make sure.

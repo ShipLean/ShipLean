@@ -1,13 +1,15 @@
 import type { GanttBackdropProps } from './GanttBackdropProps';
 import { timelineTestIds as ids } from './testIds';
 import { AXIS_HEIGHT, ROW_HEIGHT, rowY } from './chart/timelineGeometry';
+import { useSprintsEnabled } from '../shell/useSprintsEnabled';
 
-/** Drawn first, under the marks: sprint band, day labels, weekends, row lines and the now line. */
+/** Drawn first, under the marks: sprint band (not while sprints are off), day labels, weekends, row lines and the now line. */
 export function GanttBackdrop({ rows, geometry, selected }: GanttBackdropProps) {
+  const bands = useSprintsEnabled() ? geometry.sprints : [];
   const selectedRow = selected === null ? -1 : rows.findIndex((row) => row.key === selected);
   return (
     <>
-      {geometry.sprints.map((band, i) => (
+      {bands.map((band, i) => (
         <g key={band.name} data-testid={ids.chartSprintBand}>
           <rect
             x={band.x}

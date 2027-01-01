@@ -7,6 +7,7 @@ import { EstimateMark } from '../../../components/estimate/EstimateMark';
 import { MoreButton } from '../../../touch/MoreButton';
 import type { SheetAction } from '../../../touch/ActionSheet';
 import { parentTypesOf } from '../../workItem/form/ParentField';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { useItemPeek } from '../../itemPeek/useItemPeek';
 import { moveToBacklogEdgePlan, moveToEdgePlan, moveToSprintPlan } from '../bulk/movePlan';
 import { setParentPlan } from '../bulk/setPlans';
@@ -112,6 +113,7 @@ function MoreActions({
   const selectMode = useTouchSelectMode();
   const selection = useSelection();
   const selectable = useContext(SelectionContext) !== null;
+  const sprintsOn = useSprintsEnabled();
   // Planning's top and bottom also take a row out of its sprint, as its bar does; the read holding the row says which.
   const planning = () => activeBacklogView(queryClient, row.id)?.mode === 'planning';
   const edge = (slot: 'first' | 'last') =>
@@ -136,14 +138,18 @@ function MoreActions({
           } satisfies SheetAction,
         ]
       : []),
-    {
-      id: 'sprint',
-      label: 'Sprint',
-      icon: sprintIcon,
-      detail: row.sprint?.name ?? 'Backlog',
-      trailing: 'chevron',
-      onSelect: () => setSub('sprint'),
-    },
+    ...(sprintsOn
+      ? [
+          {
+            id: 'sprint',
+            label: 'Sprint',
+            icon: sprintIcon,
+            detail: row.sprint?.name ?? 'Backlog',
+            trailing: 'chevron',
+            onSelect: () => setSub('sprint'),
+          } satisfies SheetAction,
+        ]
+      : []),
     {
       id: 'parent',
       label: 'Parent',

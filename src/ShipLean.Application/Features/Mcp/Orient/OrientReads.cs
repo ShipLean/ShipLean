@@ -6,6 +6,7 @@ using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Core;
 using ShipLean.Core.Sprints;
 
@@ -13,7 +14,7 @@ namespace ShipLean.Application.Features.Mcp.Orient;
 
 // The SQL behind the Orient tools. Access is the caller's job: every project or item id passed in was resolved through
 // the MCP resolvers first. Rolled-up and change reads are not repeated here (IWorkTreeReads, IWorkItemChanges).
-public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser currentUser, ICriteriaEvaluator criteria, TimeProvider clock)
+public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser currentUser, ICriteriaEvaluator criteria, ISprintsGate sprints, TimeProvider clock)
 {
     public const int SearchCap = 25;
 
@@ -37,7 +38,7 @@ public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser curren
             JOIN project_member m ON m.project_id = p.id AND m.user_id = @me AND m.archived_at IS NULL
             LEFT JOIN LATERAL (
                 SELECT s.id, s.name, s.start_date, s.end_date FROM sprint s
-                WHERE s.project_id = p.id AND {CurrentSprintSql.Where}
+                WHERE s.project_id = p.id AND p.sprints_enabled AND {CurrentSprintSql.Where}
                 ORDER BY s.start_date LIMIT 1) sp ON true
             WHERE @projectId::uuid IS NULL OR p.id = @projectId
             ORDER BY p.key
@@ -46,12 +47,20 @@ public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser curren
         return [.. rows.Select(r => r.ToSummary())];
     }
 
+    // The project's intake (Triage) states. What waits in one has not been accepted by a person, so it is not offered as work.
+    public async Task<IReadOnlyList<Guid>> IntakeStateIdsAsync(Guid projectId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return [.. await connection.QueryAsync<Guid>(new CommandDefinition(
+            "SELECT id FROM state WHERE project_id = @projectId AND is_intake", new { projectId }, cancellationToken: cancellationToken))];
+    }
+
     public async Task<ItemNames> NamesAsync(Guid itemId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var item = await connection.QuerySingleOrDefaultAsync<NameRow>(new CommandDefinition(
             """
-            SELECT p.key AS projectKey, s.name AS stateName, u.name AS assignee, sp.name AS sprint
+            SELECT p.key AS projectKey, s.name AS stateName, u.name AS assignee, CASE WHEN p.sprints_enabled THEN sp.name END AS sprint
             FROM work_item w
             JOIN project p ON p.id = w.project_id
             JOIN state s ON s.id = w.state_id
@@ -119,7 +128,8 @@ public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser curren
         }
         if (clauses.Count > 0)
         {
-            var fragment = criteria.ToSql(new CriteriaJson(CriteriaMatch.All, clauses), "w");
+            var sprintsOn = await sprints.IsEnabledAsync(filter.ProjectId, cancellationToken);
+            var fragment = criteria.ToSql(new CriteriaJson(CriteriaMatch.All, clauses), "w", sprintsOn);
             foreach (var (name, value) in fragment.Parameters)
             {
                 parameters.Add(name, value);
@@ -139,9 +149,10 @@ public sealed class OrientReads(NpgsqlDataSource dataSource, ICurrentUser curren
             : "NULL::text AS attachmentFile, false AS attachmentOnly";
         var sql =
             $"""
-            SELECT w.id, w.key, w.title, w.type, s.name AS state, u.name AS assignee, sp.name AS sprint, w.story_points AS points,
+            SELECT w.id, w.key, w.title, w.type, s.name AS state, u.name AS assignee, CASE WHEN pr.sprints_enabled THEN sp.name END AS sprint, w.story_points AS points,
                    p.key AS parent, w.tags AS tags, w.changed_at AS changedAt, {matchColumns}
             FROM work_item w
+            JOIN project pr ON pr.id = w.project_id
             JOIN state s ON s.id = w.state_id
             LEFT JOIN app_user u ON u.id = w.assigned_to
             LEFT JOIN sprint sp ON sp.id = w.sprint_id

@@ -33,6 +33,7 @@ export const MY_PROJECTS: ProjectSummaryDto[] = [
   memberCount: memberCount as number,
   isOnlyAdmin: false,
   meetingsEnabled: false,
+  sprintsEnabled: true,
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled: false,

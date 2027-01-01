@@ -1,0 +1,19 @@
+{
+  "written": {
+    "id": "00000005-0000-4000-8001-000000000182",
+    "key": "SHIP-182",
+    "revision": 2,
+    "changes": [
+      {
+        "field": "state",
+        "from": "00000003-0000-4000-8001-000000000501",
+        "to": "00000003-0000-4000-8001-000000000502",
+        "fromLabel": "New",
+        "toLabel": "Active"
+      }
+    ],
+    "notices": []
+  },
+  "parentId": null,
+  "offerResolve": false
+}

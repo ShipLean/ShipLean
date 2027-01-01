@@ -9,6 +9,9 @@ import { BacklogPage } from './pages/BacklogPage';
 import { BoardPage } from './pages/BoardPage';
 import { CapacityPage } from './pages/CapacityPage';
 import { FeatureBoardPage } from './pages/FeatureBoardPage';
+import { FeatureDemoPage } from './pages/FeatureDemoPage';
+import { NoFeatureBoardPage } from './pages/NoFeatureBoardPage';
+import { TaskBoardsPage } from './pages/TaskBoardsPage';
 import { FeatureTimelinePage } from './pages/FeatureTimelinePage';
 import { ImportPage } from './pages/ImportPage';
 import { InspectionMetricsPage } from './pages/InspectionMetricsPage';
@@ -40,6 +43,7 @@ import { AgentRunPage } from './pages/AgentRunPage';
 import { OldPromptsSettingsRedirect, WaysOfWorkingPage } from './pages/WaysOfWorkingPage';
 import { WorkItemPage } from './pages/WorkItemPage';
 import { oldPromptsSettingsPattern, routePattern } from './routes';
+import { SprintScreensOnly } from './features/shell/SprintScreensOnly';
 import { Shell } from './Shell';
 import { ImageViewerHost } from './touch/imageViewer';
 
@@ -81,15 +85,20 @@ export function AppRoutes() {
           />
           <Route path={routePattern('featureBoard')} element={<FeatureBoardPage />} />
           <Route path={routePattern('featureTimeline')} element={<FeatureTimelinePage />} />
+          <Route path={routePattern('featureDemo')} element={<FeatureDemoPage />} />
+          <Route path={routePattern('taskBoards')} element={<TaskBoardsPage />} />
+          <Route path={routePattern('noFeatureBoard')} element={<NoFeatureBoardPage />} />
           <Route path={routePattern('storiesBoard')} element={<BoardPage level="stories" />} />
           <Route path={routePattern('featuresBoard')} element={<BoardPage level="features" />} />
           <Route path={routePattern('epicsBoard')} element={<BoardPage level="epics" />} />
-          <Route path={routePattern('sprints')} element={<SprintsPage />} />
-          <Route path={routePattern('sprintBacklog')} element={<SprintBacklogPage />} />
-          <Route path={routePattern('taskboard')} element={<TaskboardPage />} />
-          <Route path={routePattern('capacity')} element={<CapacityPage />} />
-          <Route path={routePattern('sprintRetro')} element={<SprintRetroPage />} />
-          <Route path={routePattern('sprintDemo')} element={<SprintDemoPage />} />
+          <Route element={<SprintScreensOnly />}>
+            <Route path={routePattern('sprints')} element={<SprintsPage />} />
+            <Route path={routePattern('sprintBacklog')} element={<SprintBacklogPage />} />
+            <Route path={routePattern('taskboard')} element={<TaskboardPage />} />
+            <Route path={routePattern('capacity')} element={<CapacityPage />} />
+            <Route path={routePattern('sprintRetro')} element={<SprintRetroPage />} />
+            <Route path={routePattern('sprintDemo')} element={<SprintDemoPage />} />
+          </Route>
           <Route path={routePattern('retros')} element={<RetrosPage />} />
           <Route path={routePattern('retroFeatures')} element={<RetroFeaturesPage />} />
           <Route path={routePattern('retroItem')} element={<RetroItemPage />} />

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Agoda.IoC.Core;
+using ShipLean.Application.Criteria;
 using ShipLean.Contracts.Boards;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Projects;
@@ -11,10 +12,12 @@ namespace ShipLean.Application.Features.Boards.View;
 
 // Decides which lanes a board shows for the current user. Stories and Features show their stored swimlanes unless the user
 // turned them off ("off" or "none"). Features can instead show one lane per Epic ("epic"). Anything else is one lane.
+// While sprints are off a lane's criteria are the ones without sprint clauses, so matching, drops in and drops out never
+// read or write a card's sprint.
 [RegisterPerRequest]
 public sealed class BoardLaneLayouts(BoardReads reads)
 {
-    public async Task<LaneLayout> BuildAsync(BoardSettingsDto board, EpicLookup epics, EstimateUnit unit, CancellationToken cancellationToken)
+    public async Task<LaneLayout> BuildAsync(BoardSettingsDto board, EpicLookup epics, EstimateUnit unit, bool sprintsOn, CancellationToken cancellationToken)
     {
         var preference = await reads.LanePreferenceAsync(board.Id, cancellationToken);
         var stored = board.Settings.Swimlanes;
@@ -24,7 +27,7 @@ public sealed class BoardLaneLayouts(BoardReads reads)
             case BoardLevel.Features when preference == "epic":
                 return ByEpic(epics);
             case BoardLevel.Stories or BoardLevel.Features when !collapsed && stored.Count > 0:
-                return new LaneLayout(LaneMode.Stored, await StoredAsync(board, unit, cancellationToken));
+                return new LaneLayout(LaneMode.Stored, await StoredAsync(board, unit, sprintsOn, cancellationToken));
             default:
                 return new LaneLayout(LaneMode.Single, [Single(stored)]);
         }
@@ -42,7 +45,7 @@ public sealed class BoardLaneLayouts(BoardReads reads)
             : new LaneDef(lane.Id, lane.Name, lane.Colour, BoardLaneKind.Default, null, null, true, null);
     }
 
-    private async Task<IReadOnlyList<LaneDef>> StoredAsync(BoardSettingsDto board, EstimateUnit unit, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<LaneDef>> StoredAsync(BoardSettingsDto board, EstimateUnit unit, bool sprintsOn, CancellationToken cancellationToken)
     {
         var ids = board.Settings.Swimlanes
             .Where(l => l.Criteria is not null)
@@ -53,7 +56,7 @@ public sealed class BoardLaneLayouts(BoardReads reads)
             .Distinct()
             .ToList();
         var names = await reads.NamesAsync(board.ProjectId, ids, cancellationToken);
-        return [.. board.Settings.Swimlanes.Select(l => ToLane(l, names, unit))];
+        return [.. board.Settings.Swimlanes.Select(l => ToLane(l, names, unit, sprintsOn))];
     }
 
     private static IEnumerable<string?> Values(JsonElement value)
@@ -68,7 +71,7 @@ public sealed class BoardLaneLayouts(BoardReads reads)
 
     private static string? AsText(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private static LaneDef ToLane(SwimlaneJson lane, IReadOnlyDictionary<Guid, string> names, EstimateUnit unit)
+    private static LaneDef ToLane(SwimlaneJson lane, IReadOnlyDictionary<Guid, string> names, EstimateUnit unit, bool sprintsOn)
     {
         var kind = Enum.Parse<BoardLaneKind>(lane.Kind.ToString());
         if (lane.Kind != SwimlaneKind.Criteria || lane.Criteria is null)
@@ -77,7 +80,10 @@ public sealed class BoardLaneLayouts(BoardReads reads)
             return new LaneDef(lane.Id, lane.Name, lane.Colour, kind, null, null, lane.Kind != SwimlaneKind.Criteria, null);
         }
 
-        return new LaneDef(lane.Id, lane.Name, lane.Colour, kind, CriteriaWords.Describe(lane.Criteria, names), null, LaneWrites.CanDropInto(lane.Criteria, unit), lane.Criteria);
+        // A lane that held only sprint clauses is left with none, so it matches no card and takes no drops.
+        var applied = SprintClauses.Applied(lane.Criteria, sprintsOn);
+        var text = SprintClauses.RuleIsOff(lane.Criteria, sprintsOn) ? null : CriteriaWords.Describe(applied, names);
+        return new LaneDef(lane.Id, lane.Name, lane.Colour, kind, text, null, LaneWrites.CanDropInto(applied, unit), applied);
     }
 
     private static List<LaneDef> EpicLanes(EpicLookup epics)

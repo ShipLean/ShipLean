@@ -33,6 +33,19 @@ test('PromptsPage_WhenLoaded_ShouldShowTheShellAndSelectTheFirstPrompt', async (
   await expect(page.getByTestId(ids.tabSource)).toBeVisible();
 });
 
+test('PromptsPage_WhenOpened_ShouldListFeatureDemoAfterSprintDemo', async ({ mount, page }) => {
+  await listRoutes(page);
+  await mount(<PromptsHarness project={adminProject} />, at());
+
+  await expect(page.getByTestId(ids.stage)).toHaveCount(8);
+  await expect(page.getByTestId(ids.stage).nth(6)).toHaveAttribute('data-stage', 'sprintDemo');
+  await expect(page.getByTestId(ids.stage).nth(7)).toHaveAttribute('data-stage', 'featureDemo');
+  await stage(page, 'featureDemo').click();
+
+  await expect(page.getByTestId('harness-search')).toHaveText('prompt=featureDemo');
+  await expect(page.getByTestId(ids.detailName)).toHaveText('Feature demo video');
+});
+
 test('PromptsPage_WhenPromptInQuery_ShouldSelectIt', async ({ mount, page }) => {
   await page.route(PROMPTS_URL, (route) => route.fulfill({ json: adminPage }));
   await page.route(PROMPTS_OPENED_URL, (route) => route.fulfill({ status: 204 }));

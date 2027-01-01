@@ -53,7 +53,7 @@ internal sealed class AgentContextLoader(NpgsqlDataSource dataSource, Lazy<IBlob
         var item = await connection.QuerySingleOrDefaultAsync<AgentItemRow>(new CommandDefinition(
             """
             SELECT w.id, w.key, w.title, w.description, w.acceptance_criteria::text AS criteria, to_jsonb(w.tags)::text AS tags, p.id AS projectId, p.key AS projectKey, p.name AS projectName,
-                   w.type, s.name AS state, au.name AS assignee, sp.name AS sprint, w.story_points AS points, w.goal
+                   w.type, s.name AS state, au.name AS assignee, CASE WHEN p.sprints_enabled THEN sp.name END AS sprint, w.story_points AS points, w.goal
             FROM work_item w JOIN project p ON p.id = w.project_id JOIN state s ON s.id = w.state_id
             LEFT JOIN app_user au ON au.id = w.assigned_to LEFT JOIN sprint sp ON sp.id = w.sprint_id
             WHERE w.id = @workItemId

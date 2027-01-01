@@ -3,6 +3,7 @@ import { postInspectionMetricsTaskOpened } from '@shiplean/core/api/usageApi';
 import { LeadTimeChart } from '../chart/LeadTimeChart';
 import type { InspectionViewProps } from '../InspectionViewProps';
 import { OverviewQualityCard } from '../quality/OverviewQualityCard';
+import { hasNoWeeks, unitOf, viewColumn } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { CoverageBanner } from './CoverageBanner';
 import { LeadTimeCard } from './LeadTimeCard';
@@ -20,7 +21,7 @@ export const OverviewView: ComponentType<InspectionViewProps> = ({
   view,
   onQueryChange,
 }) => {
-  const unit = view.cadence === 'weeks' ? 'week' : 'sprint';
+  const unit = unitOf(view);
   const finished = view.headline.finished;
   const anyTask = view.periods.some((period) => period.leadTime.tasks > 0);
 
@@ -58,23 +59,34 @@ export const OverviewView: ComponentType<InspectionViewProps> = ({
         </span>
       </header>
       <div className="p-3">
-        <LeadTimeChart periods={view.periods} height={200} onPeriod={onPeriod} onDot={onDot} />
+        <LeadTimeChart
+          periods={view.periods}
+          height={200}
+          unit={unit}
+          onPeriod={onPeriod}
+          onDot={onDot}
+        />
       </div>
     </section>
   );
 
   if (finished === null || !anyTask) {
     return (
-      <section data-testid={ids.overview} className="grid gap-3">
+      <section data-testid={ids.overview} className={viewColumn(unit)}>
         {jsonLink}
-        <OverviewEmpty unit={unit} running={view.headline.soFar?.name ?? null} noTasks={!anyTask} />
+        <OverviewEmpty
+          unit={unit}
+          running={view.headline.soFar?.name ?? null}
+          noTasks={!anyTask}
+          noWeeks={hasNoWeeks(view)}
+        />
         {anyTask ? chart : null}
       </section>
     );
   }
 
   return (
-    <section data-testid={ids.overview} className="grid gap-3">
+    <section data-testid={ids.overview} className={viewColumn(unit)}>
       {jsonLink}
       <CoverageBanner coverage={view.coverage} unit={unit} />
       <div className="flex flex-wrap gap-3">
@@ -82,6 +94,7 @@ export const OverviewView: ComponentType<InspectionViewProps> = ({
           headline={view.headline}
           finished={finished}
           periods={view.periods}
+          unit={unit}
           onOpen={() => onQueryChange({ view: 'leadtime' })}
         />
         <OverviewQualityCard view={view} onOpen={() => onQueryChange({ view: 'quality' })} />

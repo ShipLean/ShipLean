@@ -7,7 +7,7 @@ using ShipLean.WebApi.Infrastructure;
 namespace ShipLean.WebApi.Features.Sprints.Rollover;
 
 [Route("api/sprints/{id:guid}/rollover")]
-public sealed class SprintRolloverController(ISprintStore store, IProjectAccess access) : ApiControllerBase
+public sealed class SprintRolloverController(ISprintStore store, IProjectAccess access, ISprintsGate sprints) : ApiControllerBase
 {
     [HttpGet]
     [ProducesResponseType<RolloverDto>(StatusCodes.Status200OK)]
@@ -25,7 +25,8 @@ public sealed class SprintRolloverController(ISprintStore store, IProjectAccess 
     [ProducesResponseType<ApiError>(StatusCodes.Status409Conflict)]
     public async Task<SprintDto> Apply(Guid id, RolloverRequest request, CancellationToken cancellationToken)
     {
-        await access.RequireAsync(ProjectItem.Sprint, id, ProjectRole.Member, cancellationToken);
+        var (projectId, _) = await access.RequireAsync(ProjectItem.Sprint, id, ProjectRole.Member, cancellationToken);
+        await sprints.RequireEnabledAsync(projectId, cancellationToken);
         return await store.RolloverAsync(id, request, cancellationToken);
     }
 }

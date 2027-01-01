@@ -38,6 +38,7 @@ const saved = (): ProjectSettingsDto => ({
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     uiSourceFolders: [],
     meetingsEnabled: false,
+    sprintsEnabled: true,
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
@@ -253,6 +254,7 @@ test('Draft_WhenAgentFieldsEdited_ShouldSendThemWithGeneral', async ({ mount, pa
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    sprintsEnabled: true,
   });
 });
 

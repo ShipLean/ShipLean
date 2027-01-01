@@ -62,6 +62,24 @@ public class ProgressReconcilerTests : ApiFixture
     }
 
     [Test]
+    public async Task Reconcile_WhenSprintsOff_ShouldNotAnnounceTheSprint()
+    {
+        var arranged = await ArrangeAsync();
+        var sprintId = await AddSprintAsync(arranged, "Sprint 4");
+        await SetSprintAsync(arranged.ItemId, sprintId);
+        await MoveAsync(arranged, "inProgress");
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync("UPDATE project SET sprints_enabled = false WHERE id = @id", new { id = arranged.Dispatch.Project.Id });
+        }
+
+        await Reconciler.ReconcileAsync(arranged.Issue.Id, CancellationToken.None);
+
+        var posted = (await OutboxAsync(arranged.Issue.Id)).ShouldHaveSingleItem();
+        posted.DedupeKey.ShouldBe(ProgressReconciler.DedupeKey(arranged.Issue.Id, ProgressReconciler.Started));
+    }
+
+    [Test]
     public async Task Reconcile_WhenRestartedAfterChange_ShouldStillPost()
     {
         var arranged = await ArrangeAsync();

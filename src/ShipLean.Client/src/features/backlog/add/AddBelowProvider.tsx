@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { BacklogViewDto } from '@shiplean/core/api/views';
-import { backlogRootKey } from '../../../queries/backlogKeys';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { useBacklogAdd } from '../bulk/useBacklogAdd';
 import { useSelection } from '../selection/useSelection';
+import { newestBacklogView } from './newestBacklogView';
 import { AddStoreContext, createAddStore } from './useAddChain';
 
 function Store({
@@ -19,18 +19,14 @@ function Store({
   const add = useBacklogAdd(projectId, projectKey);
   const queryClient = useQueryClient();
   const selection = useSelection();
+  const sprintsOn = useSprintsEnabled();
   // The store reads the newest of these when a queued write starts, so they are bound on every render.
   store.bind({
+    sprintsOn,
     add: add.mutateAsync,
     focus: selection.setFocused,
     // The backlog view read last, to place a row by the order and sprints it shows; opening the row asks for nothing.
-    view: () =>
-      queryClient
-        .getQueryCache()
-        .findAll({ queryKey: backlogRootKey(projectId) })
-        .filter((query) => query.state.data !== undefined)
-        .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0]?.state.data as
-        BacklogViewDto | undefined,
+    view: () => newestBacklogView(queryClient, projectId, sprintsOn),
   });
   return <AddStoreContext.Provider value={store}>{children}</AddStoreContext.Provider>;
 }

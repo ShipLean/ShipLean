@@ -228,7 +228,11 @@ export interface YouTubeDisconnectDto {
 
 /** The answer to the agent's upload (`POST /api/uploads/demo`). */
 export interface DemoUploadedDto {
-  sprintName: string;
+  /** Set for a sprint's demo. */
+  sprintName: string | null;
+  /** Sent only for a Feature's demo, with its title. */
+  featureKey?: string;
+  featureTitle?: string;
   videoAttachmentId: string;
   videoBytes: number;
   chapters: number;

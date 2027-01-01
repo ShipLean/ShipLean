@@ -10,6 +10,7 @@ import { RetroActionDialogProvider } from '../../retroShared/actionDialog/RetroA
 import { retroSharedTestIds } from '../../retroShared/testIds';
 import { ActionItemsTable } from './ActionItemsTable';
 import { RetroInsightsPanel } from './RetroInsightsPanel';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 const table = (insights: RetroInsightsDto) => (
   <RetroActionDialogProvider projectId={insightsProject.id}>
@@ -327,4 +328,20 @@ test('ActionItemsTable_WhenCreatedFromTheButton_ShouldPostOnePointAndRefetch', a
   expect(body.title).toBe('Name the test double');
   expect(body.pointIds).toEqual([offer.offered[0].id]);
   await expect.poll(() => stub.reads('/retros/insights').length).toBe(2);
+});
+
+test('ActionItemsTable_WhenSprintsOff_ShouldHaveNoSprintColumnOrPullButton', async ({
+  mount,
+  page,
+}) => {
+  await stubRetros(page);
+  await stubWorkItems(page);
+  await stubSprintsOff(page);
+  await mount(table(retroInsights), open);
+
+  const rows = page.getByTestId(ids.retroActionRow);
+  await expect(rows).toHaveCount(retroInsights.actionItems.length);
+  await expect(rows.locator('[data-cell="sprint"]')).toHaveCount(0);
+  await expect(page.getByTestId(ids.retroActionsTable).locator('th')).toHaveCount(9);
+  await expect(page.getByTestId(ids.retroActionPull)).toHaveCount(0);
 });

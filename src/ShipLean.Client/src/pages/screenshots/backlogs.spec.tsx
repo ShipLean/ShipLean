@@ -21,7 +21,7 @@ import { stubLevel } from '../../features/backlog/ct/stubLevels';
 import { backlogTestIds } from '../../features/backlog/testIds';
 import { shellTestIds } from '../../features/shell/testIds';
 import { pageShots } from './shoot';
-import { stubShell } from './shellStub';
+import { stubShell, stubSprintsOff } from './shellStub';
 
 const { rows: TREE_ROWS } = treeRows();
 
@@ -136,6 +136,24 @@ pageShots([
     act: async (page) => {
       await page.getByTestId(shellTestIds.userButton).click();
       await expect(page.getByTestId(shellTestIds.userMenu)).toBeVisible();
+    },
+  },
+]);
+
+// Sprints off (SHIP-810): one ranked list, with no Planning mode, pull line or sprint chip.
+pageShots([
+  {
+    name: 'backlog-sprintless',
+    route: '/p/SHIP/backlogs/stories',
+    shell: true,
+    arrange: async (page) => {
+      await stubShell(page);
+      await stubSprintsOff(page);
+      await stubBacklog(page, backlogView(ROWS));
+    },
+    ready: async (page) => {
+      await expect(page.getByTestId(backlogTestIds.row)).toHaveCount(ROWS.length);
+      await expect(page.getByTestId(shellTestIds.sideMenu)).toContainText('Task boards');
     },
   },
 ]);

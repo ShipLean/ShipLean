@@ -11,6 +11,7 @@ import {
   emptyForm,
   keyIsWellFormed,
   keyOf,
+  makesFirstSprint,
   toCreate,
   withSprintDefaults,
   type NewProjectForm,
@@ -34,7 +35,7 @@ export function NewProjectFormView({ me }: { me: MeDto }) {
   // Once the dates are typed (and make a range) the suggested name follows them.
   const range =
     typed.datesEdited && start !== '' && end !== '' && end >= start ? { start, end } : undefined;
-  const firstSprint = useFirstSprint(typed.workingDays, typed.sprint, range);
+  const firstSprint = useFirstSprint(typed.workingDays, makesFirstSprint(typed), range);
   const form = withSprintDefaults(typed, firstSprint.data);
   const patch = (change: Partial<NewProjectForm>) => setForm((f) => ({ ...f, ...change }));
   const sources = useCopySources().data ?? [];
@@ -54,7 +55,7 @@ export function NewProjectFormView({ me }: { me: MeDto }) {
   const available = keyIsWellFormed(key) && check?.available === true;
   // The sprint's name follows the typed dates: until the name for them has arrived Create would send the old one.
   const nameStale =
-    form.sprint &&
+    makesFirstSprint(form) &&
     typed.datesEdited &&
     (typed.start !== start || typed.end !== end || firstSprint.isFetching);
   const hint = blocker(form, available, firstSprint.data?.name);

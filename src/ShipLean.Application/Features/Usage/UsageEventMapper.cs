@@ -7,8 +7,16 @@ namespace ShipLean.Application.Features.Usage;
 // UsageEvent to AnalyticsEvent: the standard properties of the record, the person, and the event's extra properties. A standard
 // property whose value is null is left out; an extra property never replaces a standard one.
 [RegisterSingleton]
-public sealed class UsageEventMapper(ProjectKeyLookup projects, PersonLookup people)
+public sealed class UsageEventMapper(ProjectKeyLookup projects, PersonLookup people, SprintsSettingLookup sprints)
 {
+    // The events that can record a change of the sprints setting. All are tracked after the save, so each reads the new value.
+    private static readonly IReadOnlySet<string> SettingsChanges = new HashSet<string>(StringComparer.Ordinal)
+    {
+        UsageEventNames.SprintsSettingChanged,
+        UsageEventNames.ProjectSettingsChanged,
+        UsageEventNames.ProjectSettingsMcpUpdateCalled,
+    };
+
     public async Task<AnalyticsEvent> MapAsync(UsageEvent usageEvent, AnalyticsTarget target, CancellationToken cancellationToken)
     {
         var projectKey = usageEvent.ProjectId is { } projectId ? await projects.FindAsync(projectId, cancellationToken) : null;
@@ -17,10 +25,16 @@ public sealed class UsageEventMapper(ProjectKeyLookup projects, PersonLookup peo
         {
             person = await people.FindAsync(userId, cancellationToken);
         }
-        return Build(usageEvent, target, projectKey, person);
+        bool? sprintsEnabled = null;
+        // An event that already says (project.created: how the project started) keeps its own value.
+        if (usageEvent.ProjectId is { } id && !usageEvent.Properties.ContainsKey(UsageProps.SprintsEnabled))
+        {
+            sprintsEnabled = await sprints.FindAsync(id, SettingsChanges.Contains(usageEvent.Name), cancellationToken);
+        }
+        return Build(usageEvent, target, projectKey, person, sprintsEnabled);
     }
 
-    public static AnalyticsEvent Build(UsageEvent usageEvent, AnalyticsTarget target, string? projectKey, PersonLookup.Person? person)
+    public static AnalyticsEvent Build(UsageEvent usageEvent, AnalyticsTarget target, string? projectKey, PersonLookup.Person? person, bool? sprintsEnabled = null)
     {
         var actor = usageEvent.Actor;
         var isAgent = actor.Kind == UsageActorKind.Agent;
@@ -35,6 +49,7 @@ public sealed class UsageEventMapper(ProjectKeyLookup projects, PersonLookup peo
         Add(properties, AnalyticsProps.ProjectId, usageEvent.ProjectId?.ToString());
         Add(properties, AnalyticsProps.ProjectKey, projectKey);
         Add(properties, AnalyticsProps.ProjectCount, (long)usageEvent.ProjectCount);
+        Add(properties, AnalyticsProps.SprintsEnabled, sprintsEnabled);
         Add(properties, AnalyticsProps.Outcome, OutcomeWire(usageEvent.Outcome));
         Add(properties, AnalyticsProps.ErrorCode, usageEvent.ErrorCode);
         Add(properties, AnalyticsProps.DurationMs, usageEvent.DurationMs);

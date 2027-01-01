@@ -156,7 +156,8 @@ internal sealed class InMemoryDtoBuilder(
             .Select(i => (i.Type, project.States.First(s => s.Id == i.StateId).Category))
             .Where(x => x.Category != StateCategory.Removed && (item.Type == WorkItemTypeId.Story || x.Type != WorkItemTypeId.Task))
             .GroupBy(x => x.Type)
-            .Select(g => new RollupCountDto(g.Key, g.Count(x => x.Category != StateCategory.Completed), g.Count(x => x.Category == StateCategory.Completed), 0, 0))];
+            .Select(g => new RollupCountDto(g.Key, g.Count(x => x.Category != StateCategory.Completed), g.Count(x => x.Category == StateCategory.Completed), 0, 0,
+                g.Count(x => x.Category is StateCategory.InProgress or StateCategory.Resolved)))];
     }
 
     private static TypeRef TypeRef(WorkItemTypeId type) => new(type, TypeNames[type]);

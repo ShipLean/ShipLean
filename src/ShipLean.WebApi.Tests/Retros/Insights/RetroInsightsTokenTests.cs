@@ -5,6 +5,7 @@ using ShipLean.Application.Database;
 using ShipLean.Application.Features.Retros.Insights;
 using ShipLean.Application.Features.WorkItems.Reads.Estimates;
 using ShipLean.Contracts.Retros;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
@@ -63,7 +64,7 @@ public sealed class RetroInsightsTokenTests : ApiFixture
         var registrations = new ServiceCollection().AddScoped<ITokenEstimates>(_ => new TokenEstimates(single));
         await using var services = (ServiceProvider)new DefaultServiceProviderFactory().CreateServiceProvider(registrations);
         var reader = new RetroInsightsReader(single, TimeProvider.System, Host.Services.GetRequiredService<IRetroCards>(),
-            Host.Services.GetRequiredService<IRetroMergeProposals>(), services.GetRequiredService<IServiceScopeFactory>());
+            Host.Services.GetRequiredService<IRetroMergeProposals>(), services.GetRequiredService<IServiceScopeFactory>(), Host.Services.GetRequiredService<ISprintsGate>());
 
         var result = await reader.GetAsync(world.Project.Id, RetroRange.Last6, CancellationToken.None);
 

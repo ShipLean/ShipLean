@@ -28,11 +28,12 @@ public class BuiltInPromptsTests
     }
 
     [Test]
-    public void All_ShouldListThirteenPromptsInStageOrder()
+    public void All_ShouldListFourteenPromptsInStageOrder()
     {
         _prompts.All.Select(facts => facts.Key).ShouldBe(Enum.GetValues<PromptKey>());
         _prompts.All.Select(facts => facts.Stage).ShouldBe(_prompts.All.Select(facts => facts.Stage).Order());
         _prompts.Stages.Select(stage => stage.Id).ShouldBe(Enum.GetValues<PromptStage>());
+        _prompts.All.Count.ShouldBe(14);
         _prompts.BuiltInOnly.Count.ShouldBe(2);
     }
 
@@ -61,6 +62,17 @@ public class BuiltInPromptsTests
         using var reader = new StreamReader(stream);
 
         _prompts.Text(PromptKey.SprintDemo).ShouldBe(reader.ReadToEnd());
+    }
+
+    [Test]
+    public void Text_WhenFeatureDemo_ShouldEqualTheEmbeddedTemplate()
+    {
+        using var stream = typeof(SprintDemoPrompt).Assembly.GetManifestResourceStream("sprint-demo/feature-demo-prompt.md")!;
+        using var reader = new StreamReader(stream);
+
+        _prompts.Text(PromptKey.FeatureDemo).ShouldBe(reader.ReadToEnd());
+        _prompts.Facts(PromptKey.FeatureDemo).Stage.ShouldBe(PromptStage.FeatureDemo);
+        _prompts.Facts(PromptKey.FeatureDemo).File.ShouldBe("feature-demo-prompt.md");
     }
 
     [Test]
@@ -103,9 +115,27 @@ public class BuiltInPromptsTests
     }
 
     [Test]
-    public void Files_WhenNotSprintDemo_ShouldBeEmpty()
+    public void Files_WhenFeatureDemo_ShouldBeTheSprintDemosFiles()
     {
-        _prompts.All.Where(facts => facts.Key != PromptKey.SprintDemo).SelectMany(facts => _prompts.Files(facts.Key)).ShouldBeEmpty();
+        _prompts.Files(PromptKey.FeatureDemo).ShouldNotBeEmpty();
+        _prompts.Files(PromptKey.FeatureDemo).ShouldBe(_prompts.Files(PromptKey.SprintDemo));
+    }
+
+    [Test]
+    public void Placeholders_WhenFeatureDemo_ShouldBeTheTemplatesBlanks()
+    {
+        var facts = _prompts.Facts(PromptKey.FeatureDemo);
+        var text = _prompts.Text(PromptKey.FeatureDemo);
+
+        facts.Placeholders.ShouldContain("{{feature_data_json}}");
+        facts.Placeholders.ShouldBe(Regex.Matches(text, @"\{\{[a-z_]+\}\}").Select(match => match.Value).Distinct().ToList());
+        facts.InsertedParts.ShouldBe(["intro", "tools", "models", "level", "ffmpeg", "return", "start"]);
+    }
+
+    [Test]
+    public void Files_WhenNotADemo_ShouldBeEmpty()
+    {
+        _prompts.All.Where(facts => facts.Key is not (PromptKey.SprintDemo or PromptKey.FeatureDemo)).SelectMany(facts => _prompts.Files(facts.Key)).ShouldBeEmpty();
     }
 
     [Test]
@@ -120,7 +150,7 @@ public class BuiltInPromptsTests
     [Test]
     public void Facts_WhenTheyNameATool_ShouldWrapItInBackticks()
     {
-        string[] tools = ["planning_guide", "get_brief", "pick_up", "report_task", "capture_plan", "log_review", "log_retrospective", "set_status", "create_sprint_demo"];
+        string[] tools = ["planning_guide", "get_brief", "pick_up", "report_task", "capture_plan", "log_review", "log_retrospective", "set_status", "create_sprint_demo", "create_feature_demo"];
         var bare = new Regex($@"\b({string.Join('|', tools)})\b");
         var code = new Regex("`[^`]*`");
 

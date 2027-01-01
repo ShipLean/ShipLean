@@ -1,4 +1,5 @@
 using Agoda.IoC.Core;
+using ShipLean.Application.Criteria;
 using ShipLean.Application.Markdown;
 using ShipLean.Application.WorkItems.Estimates;
 using ShipLean.Application.WorkItems.History;
@@ -8,6 +9,7 @@ using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Views;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.Contracts.WorkItems.Estimates;
@@ -25,7 +27,8 @@ public sealed class BoardViewBuilder(
     ICriteriaEvaluator evaluator,
     MarkdownRenderer markdown,
     CardExtraFields extraFields,
-    IStateLockReads stateLocks)
+    IStateLockReads stateLocks,
+    ISprintsGate sprints)
 {
     // Done shows this many cards per lane, then "Show older" (decision 5).
     public const int DoneShown = 4;
@@ -38,10 +41,11 @@ public sealed class BoardViewBuilder(
         var rows = cards.Where(r => columnIds.Contains(r.ColumnId!)).ToList();
         var epics = new EpicLookup(await reads.HierarchyAsync(board.ProjectId, cancellationToken));
         var unit = inTokens ? EstimateUnit.Tokens : EstimateUnit.Points;
-        var layout = await layouts.BuildAsync(board, epics, unit, cancellationToken);
+        var sprintsOn = await sprints.IsEnabledAsync(board.ProjectId, cancellationToken);
+        var layout = await layouts.BuildAsync(board, epics, unit, sprintsOn, cancellationToken);
         var rollups = (await tree.RollupsAsync(board.ProjectId, rows.Select(r => r.Id).ToList(), null, cancellationToken)).ToLookup(r => r.ParentId);
         var states = (await reads.StatesAsync([.. settings.Columns.SelectMany(c => c.StateMappings).Select(m => m.StateId).Distinct()], cancellationToken)).ToDictionary(s => s.Id);
-        var filter = BoardFilter.From(query);
+        var filter = BoardFilter.From(query, sprintsOn);
         var lastColumn = settings.Columns[^1].Id;
         var locks = await stateLocks.ForItemsAsync(
             [.. rows.Where(r => TransitionStates.BoardLevel(Enum.Parse<WorkItemTypeId>(r.Type, ignoreCase: true)) is not null).Select(r => r.Id)], cancellationToken);
@@ -52,7 +56,7 @@ public sealed class BoardViewBuilder(
             return new PlacedCard(row, epicId, layout.LaneOf(row, epicId, evaluator).Id, filter.Shows(row, epicId));
         }).ToList();
         CardDto BuildCard(PlacedCard p) =>
-            Card(board, p.Row, p.EpicId, rollups[p.Row.Id].ToList(), p.Row.ColumnId == lastColumn) with { StateLock = locks.GetValueOrDefault(p.Row.Id) };
+            Card(board, p.Row, p.EpicId, rollups[p.Row.Id].ToList(), p.Row.ColumnId == lastColumn, sprintsOn) with { StateLock = locks.GetValueOrDefault(p.Row.Id) };
 
         var older = query.Older ?? [];
         var tags = BoardTags.Count(rows);
@@ -126,7 +130,7 @@ public sealed class BoardViewBuilder(
             : new BoardCellDto(columnId, false, [.. ordered.Take(DoneShown).Select(buildCard)], ordered.Count - DoneShown, cursor);
     }
 
-    private CardDto Card(BoardSettingsDto board, BoardCardRow row, Guid? epicId, List<WorkTreeRollupDto> below, bool inDone)
+    private CardDto Card(BoardSettingsDto board, BoardCardRow row, Guid? epicId, List<WorkTreeRollupDto> below, bool inDone, bool sprintsOn)
     {
         var type = Enum.Parse<WorkItemTypeId>(row.Type, ignoreCase: true);
         var aboveStories = board.Level != BoardLevel.Stories;
@@ -148,7 +152,7 @@ public sealed class BoardViewBuilder(
             [.. row.TagNames.Select(t => new CardTagDto(t, board.Settings.TagColours.FirstOrDefault(c => string.Equals(c.Tag, t, StringComparison.OrdinalIgnoreCase))?.Colour))],
             [.. shown.Select(RollupCountDto.From)],
             aboveStories && !inDone && shown.Count > 0 && shown.All(r => r.Open == 0),
-            board.Settings.StyleRules.FirstOrDefault(r => r.Enabled && evaluator.Matches(r.Criteria, values))?.Id,
+            board.Settings.StyleRules.FirstOrDefault(r => r.Enabled && !SprintClauses.RuleIsOff(r.Criteria, sprintsOn) && evaluator.Matches(r.Criteria, values, sprintsOn))?.Id,
             extraFields.For(row, type, board.Settings.CardFields),
             row.Revision,
             type == WorkItemTypeId.Feature ? WorkItemFieldView.ParseHealth(row.Health) : null,

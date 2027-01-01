@@ -6,6 +6,7 @@ import { TouchPager } from '../../../../touch/TouchPager';
 import type { TaskboardGrouping } from '../../taskboardApi';
 import type { TaskboardGridView } from '../../taskboardGridView';
 import type { TaskboardScope } from '../../taskboardScope';
+import type { ClosedFold } from '../closedFold';
 import { taskboardTestIds as ids } from '../../testIds';
 import { ClosedStoryLine } from './ClosedStoryLine';
 import { FeaturePeopleLanes, SprintPeopleLanes } from './PhonePeopleLanes';
@@ -47,6 +48,7 @@ export function TaskboardPhoneGrid({
   onToggle,
   onSetState,
   label,
+  closedFold,
 }: {
   projectKey: string;
   projectId: string;
@@ -60,6 +62,8 @@ export function TaskboardPhoneGrid({
   onToggle: (rowId: string, completed: boolean) => void;
   onSetState: (parentId: string, key: string, revision: number, stateId: string) => void;
   label: string;
+  /** Folds the closed stories and bugs of each page behind one line. */
+  closedFold?: ClosedFold;
 }) {
   const pulses = useTeammatePulses(projectId, scope, view);
   const pages = stateChips(
@@ -96,22 +100,32 @@ export function TaskboardPhoneGrid({
         }
       />
     );
+    const firstClosed = entries.findIndex((entry) => entry.kind === 'closed');
     return (
       <>
-        {entries.map((entry) =>
-          entry.kind === 'lane' ? (
-            laneFor(entry.lane, false)
-          ) : isCollapsed(entry.story.rowId, true) ? (
-            <ClosedStoryLine
-              key={entry.story.rowId}
-              projectKey={projectKey}
-              story={entry.story}
-              onToggle={() => onToggle(entry.story.rowId, true)}
-            />
+        {entries.map((entry, index) => {
+          const node =
+            entry.kind === 'lane' ? (
+              laneFor(entry.lane, false)
+            ) : closedFold && !closedFold.open ? null : isCollapsed(entry.story.rowId, true) ? (
+              <ClosedStoryLine
+                key={entry.story.rowId}
+                projectKey={projectKey}
+                story={entry.story}
+                onToggle={() => onToggle(entry.story.rowId, true)}
+              />
+            ) : (
+              laneFor(entry.story.lane, true)
+            );
+          return closedFold && index === firstClosed ? (
+            <Fragment key="closed-fold">
+              {closedFold.line}
+              {node}
+            </Fragment>
           ) : (
-            laneFor(entry.story.lane, true)
-          ),
-        )}
+            node
+          );
+        })}
       </>
     );
   };

@@ -4,6 +4,9 @@ import type { SprintDto } from '@shiplean/core/api/sprints';
 import { meDto } from '../../features/auth/authFixtures';
 import { stubImages } from './fixtures/images';
 import type { Page } from './shoot';
+import demoNoneJson from '../../../../ShipLean.TestSupport/DtoFixtures/demos/feature-demo-none.json' with { type: 'json' };
+
+const HIDDEN_DEMO = { ...demoNoneJson, show: false };
 
 // The design's sample data (design/screens/shared.js): people, and Storefront (key SHIP, id p1 as the feature fixtures
 // have it) with Sprints 21–26, Sprint 24 current.
@@ -105,24 +108,32 @@ export interface ShellOverrides {
   instanceName?: string;
 }
 
+const summaryOf = (project: ProjectDto): ProjectSummaryDto => ({
+  id: project.id,
+  key: project.key,
+  name: project.name,
+  role: project.role,
+  memberCount: project.memberCount,
+  isOnlyAdmin: false,
+  meetingsEnabled: false,
+  sprintsEnabled: true,
+  designEnabled: false,
+  designReviewEnabled: false,
+  ritualsEnabled: false,
+});
+
+/** Turns sprints off for Storefront in the project list. Register it after `stubShell`, so that it wins. */
+export async function stubSprintsOff(page: Page, over: Partial<ProjectSummaryDto> = {}) {
+  await page.route('**/api/projects', (route) =>
+    route.fulfill({ json: [{ ...summaryOf(SHELL_PROJECT), ...over, sprintsEnabled: false }] }),
+  );
+}
+
 // The shell's reads for project SHIP. Registered first, so a feature's own stubs, registered after it, answer their
 // routes (Playwright runs the last registered matching route first).
 export async function stubShell(page: Page, overrides: ShellOverrides = {}) {
   const project: ProjectDto = { ...SHELL_PROJECT, ...overrides.project };
-  const projects: ProjectSummaryDto[] = overrides.projects ?? [
-    {
-      id: project.id,
-      key: project.key,
-      name: project.name,
-      role: project.role,
-      memberCount: project.memberCount,
-      isOnlyAdmin: false,
-      meetingsEnabled: false,
-      designEnabled: false,
-      designReviewEnabled: false,
-      ritualsEnabled: false,
-    },
-  ];
+  const projects: ProjectSummaryDto[] = overrides.projects ?? [summaryOf(project)];
   const sprints = overrides.sprints ?? SHELL_SPRINTS;
   const members = overrides.members ?? SHELL_MEMBERS;
   const preferences = overrides.preferences ?? {};
@@ -144,6 +155,8 @@ export async function stubShell(page: Page, overrides: ShellOverrides = {}) {
         : route.fulfill({ status: 204 });
     }
     if (path === '/api/auth/instance') return json({ name: overrides.instanceName ?? 'Larkspur' });
+    // The Feature page's Demo section draws nothing for a project with sprints on and no video.
+    if (/\/work-items\/by-key\/[^/]+\/demo$/.test(path)) return json(HIDDEN_DEMO);
     return json({ error: `Unstubbed ${path}`, code: 'internal_error' }, 500);
   });
   // Profile photos and link-card images as PNGs, so avatars never draw the broken-image glyph. After the catch-all, so

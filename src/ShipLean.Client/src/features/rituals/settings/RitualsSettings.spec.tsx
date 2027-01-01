@@ -25,6 +25,7 @@ const summary = (ritualsEnabled: boolean): ProjectSummaryDto => ({
   memberCount: 5,
   isOnlyAdmin: false,
   meetingsEnabled: false,
+  sprintsEnabled: true,
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled,

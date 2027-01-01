@@ -76,7 +76,8 @@ export function useProjectPicker(onClose: () => void) {
   function pick(key: string) {
     onClose();
     if (key !== routeKey) {
-      navigate(sameScreenIn(matchRoute(pathname, locationSearch), key));
+      const sprintsOn = projects.find((p) => p.key === key)?.sprintsEnabled !== false;
+      navigate(sameScreenIn(matchRoute(pathname, locationSearch), key, sprintsOn));
     }
   }
 

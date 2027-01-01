@@ -14,5 +14,6 @@ public sealed class SprintStoreServices : IServiceModule
         services.AddScoped<ISprintStore, SprintStore>();
         services.AddScoped<ISprintCapacityRecompute, SprintCapacityRecompute>();
         services.AddScoped<IHolidaysChanged, SprintHolidaysChanged>();
+        services.AddSingleton<ISprintsGate, SprintsGate>();
     }
 }

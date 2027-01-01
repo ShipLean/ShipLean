@@ -1,5 +1,6 @@
 import { expect } from '@playwright/experimental-ct-react';
 import {
+  builtInFiles,
   builtInFilesShortPage,
   customFilesPage,
   customWithFiles,
@@ -8,6 +9,7 @@ import {
   updateFilesPage,
 } from '../../features/prompts/ct/promptFilesVariants';
 import { withPrompt } from '../../features/prompts/ct/promptVariants';
+import { adminPage } from '../../features/prompts/ct/promptsData';
 import { promptsTestIds as ids } from '../../features/prompts/testIds';
 import { projectSettings } from './fixtures/workItemSettings';
 import fx from './fixtures/waysOfWorking.fixture.json' with { type: 'json' };
@@ -79,7 +81,44 @@ async function toTop(page: Page, testId: string) {
 const fileToggle = (page: Page, name: string) =>
   page.getByTestId(ids.fileRow).filter({ hasText: name }).getByTestId(ids.fileToggle);
 
+// The contract's page has this prompt with a short text only. The server sends it with the names ShipLean fills in, the
+// parts it inserts and the files it shares with the sprint demo.
+const featureDemoPage = withPrompt(adminPage, 'featureDemo', (prompt) => ({
+  ...prompt,
+  placeholders: [
+    'feature_key',
+    'intro_block',
+    'environment_block',
+    'tools_block',
+    'voices_block',
+    'models_block',
+    'level_block',
+    'logo_block',
+    'tokens_css',
+    'assets_block',
+    'max_video_mb',
+    'music_block',
+    'ffmpeg',
+    'curl_command',
+    'upload_expires',
+    'return_block',
+    'feature_data_json',
+  ].map((name) => `{{${name}}}`),
+  insertedParts: ['intro', 'tools', 'models', 'level', 'ffmpeg', 'return', 'start'],
+  builtInFiles,
+  inUseRef: `built-in@${prompt.builtInHash.slice(0, 8)}`,
+  builtInRef: `built-in@${prompt.builtInHash.slice(0, 8)}`,
+}));
+
 pageShots([
+  // The Feature demo's prompt, the last stage (SHIP-810), which the sample data above predates.
+  {
+    name: 'prompts-feature-demo',
+    route: `${ROUTE}?prompt=featureDemo`,
+    shell: true,
+    arrange: (p) => arrangeFiles(p, featureDemoPage),
+    ready,
+  },
   {
     name: 'prompts-files-source',
     route: FILES_ROUTE,

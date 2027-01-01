@@ -129,7 +129,8 @@
       "open": 1,
       "closed": 0,
       "inCurrentSprint": 1,
-      "inOtherSprint": 0
+      "inOtherSprint": 0,
+      "inProgress": 0
     }
   ],
   "needsYou": {

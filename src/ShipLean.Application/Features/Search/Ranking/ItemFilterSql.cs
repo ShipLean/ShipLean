@@ -1,5 +1,6 @@
 using Dapper;
 using ShipLean.Contracts.Criteria;
+using ShipLean.Contracts.Persisted;
 
 namespace ShipLean.Application.Features.Search.Ranking;
 
@@ -32,14 +33,33 @@ internal static class ItemFilterSql
 
         if (query.Criteria is not null)
         {
-            var sql = criteria.ToSql(query.Criteria, Alias);
-            filters += $" AND ({sql.Where})";
-            foreach (var (name, value) in sql.Parameters)
-            {
-                parameters.Add(name, value);
-            }
+            filters += $" AND {CriteriaWhere(query.Criteria, criteria, parameters)}";
         }
 
         return filters;
+    }
+
+    // Searched projects can differ in their sprints setting, so a sprint clause makes each row take the fragment for its own
+    // project. The projects are listed once for the query: looking each row's up makes the planner loop over the matches.
+    private static string CriteriaWhere(CriteriaJson json, ICriteriaEvaluator criteria, DynamicParameters parameters)
+    {
+        var on = Add(criteria.ToSql(json, Alias, sprintsOn: true), parameters);
+        if (json.Clauses.All(c => c.Field != FieldIds.Sprint))
+        {
+            return $"({on})";
+        }
+
+        var off = Add(criteria.ToSql(json, Alias, sprintsOn: false), parameters);
+        return $"CASE WHEN {Alias}.project_id IN (SELECT id FROM project WHERE sprints_enabled) THEN {on} ELSE {off} END";
+    }
+
+    private static string Add(CriteriaSql sql, DynamicParameters parameters)
+    {
+        foreach (var (name, value) in sql.Parameters)
+        {
+            parameters.Add(name, value);
+        }
+
+        return sql.Where;
     }
 }

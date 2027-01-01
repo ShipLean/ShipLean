@@ -24,12 +24,16 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
     private readonly ConcurrentDictionary<Guid, SprintRef> _sprints = new();
     private readonly ConcurrentDictionary<Guid, EstimateUnit> _units = new();
     private InMemoryWorld _world = new();
+    private readonly ConcurrentDictionary<Guid, bool> _sprintsOff = new();
 
     // The running write's WriteOptions.Bulk: every write that runs the rules takes its stamp first, holding the gate.
     private bool _bulk;
 
     // Switches a project to token estimates; every project estimates in story points until then.
     public void UseTokens(Guid projectId) => _units[projectId] = EstimateUnit.Tokens;
+
+    // Turns a project's sprints off; every project has them on until then.
+    public void TurnSprintsOff(Guid projectId) => _sprintsOff[projectId] = true;
 
     public void AddUser(UserRef user) => _users[user.Id] = user;
 
@@ -349,6 +353,12 @@ public sealed partial class InMemoryWorkItemStore(IWorkItemRules rules, ICurrent
         }
 
         InMemoryChanges.Validate(proposed, world, _users, _sprints);
+        // An import runs no rules and still brings sprints in.
+        if (runRules && _sprintsOff.ContainsKey(proposed.ProjectId) && WorkItemChecks.SetsSprint(before, proposed))
+        {
+            throw ApiException.SprintsDisabled();
+        }
+
         var labels = LabelsFor(world);
         var beforeView = before is null ? WorkItemFieldView.Blank : ViewOf(InMemoryChanges.From(before), before.Links);
         var changes = WorkItemFieldDiff.Between(beforeView, ViewOf(proposed, links), labels)

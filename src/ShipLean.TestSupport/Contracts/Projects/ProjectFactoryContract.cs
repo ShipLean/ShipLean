@@ -52,6 +52,17 @@ public abstract class ProjectFactoryContract
     }
 
     [Test]
+    public async Task Create_WhenSprintsOffAndFirstSprintGiven_ShouldBeValidation()
+    {
+        var creator = await ArrangeUserAsync($"{Guid.NewGuid():N}@example.test");
+        var sprint = new SprintCreate("Sprint 1", new DateOnly(2026, 10, 26), new DateOnly(2026, 11, 8), "");
+
+        var error = await Should.ThrowAsync<ApiException>(() => CreateFactory(creator).CreateAsync(Create(NewKey(), sprint: sprint) with { SprintsEnabled = false }));
+
+        error.Code.ShouldBe(ApiErrorCodes.Validation);
+    }
+
+    [Test]
     public async Task Create_WhenKeyTaken_ShouldBeConflict()
     {
         var creator = await ArrangeUserAsync($"{Guid.NewGuid():N}@example.test");

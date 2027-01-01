@@ -5,6 +5,7 @@ import { useRouteEstimateUnit } from '../../../../criteria/estimateUnit';
 import type { PickLists } from '../../../../criteria/valueOptions';
 import { TouchDragGhost } from '../../../../touch/TouchDragGhost';
 import { useTouchShell } from '../../../../touch/useTouchShell';
+import { useSprintsEnabled } from '../../../shell/useSprintsEnabled';
 import { SWATCH_NAMES } from '../swatchNames';
 import { dropLineClass, type DropLineProps } from '../useDropLine';
 import { useRowTouchDrag } from '../useRowTouchDrag';
@@ -49,6 +50,7 @@ export function LaneRow({
 }) {
   const { touch } = useTouchShell();
   const unit = useRouteEstimateUnit();
+  const sprintsOn = useSprintsEnabled();
   const estimate = unit === 'tokens' ? 'estimate' : 'points';
   const drag = useRowTouchDrag({ onOver: onTouchOver, onDrop: onTouchDrop, onEnd: onTouchDragEnd });
   const isDefault = lane.kind === 'default';
@@ -186,10 +188,11 @@ export function LaneRow({
           />
         </div>
       )}
-      {acceptsDrops(lane, unit) ? null : (
+      {acceptsDrops(lane, unit, sprintsOn) ? null : (
         <p data-testid={ids.laneNoDrops} className="m-0 text-[length:var(--text-xs)] text-caution">
           Cards can't be dropped into this lane: it has no criteria, or they aren't all "=" on
-          priority, severity, {estimate}, assignee or sprint, so the board can't say what to set.
+          priority, severity, {estimate}
+          {sprintsOn ? ', assignee or sprint' : ' or assignee'}, so the board can't say what to set.
           Cards that match still land here, and a matching card can't be dragged out of it to
           another lane.
         </p>

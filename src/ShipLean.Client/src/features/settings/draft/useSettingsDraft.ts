@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ApiRequestError } from '@shiplean/core/api/client';
 import type { ProjectSettingsDto } from '@shiplean/core/api/projects';
 import { projectsKey } from '../../../queries/shared';
-import { projectSettingsKey, saveProjectSettings } from '../settingsApi';
+import { projectSettingsKey, saveProjectSettings, sprintsToCloseKey } from '../settingsApi';
 import {
   changesBetween,
   parse,
@@ -15,12 +15,8 @@ import {
   type FieldError,
 } from './model';
 
-function isRitualsEnabledRefusal(body: unknown): boolean {
-  return (
-    typeof body === 'object' &&
-    body !== null &&
-    (body as { field?: unknown }).field === 'ritualsEnabled'
-  );
+function isRefusalOf(body: unknown, field: string): boolean {
+  return typeof body === 'object' && body !== null && (body as { field?: unknown }).field === field;
 }
 
 export type SaveResult = { ok: true } | { ok: false; errors: FieldError[] };
@@ -111,7 +107,11 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
         void queryClient.invalidateQueries({ queryKey: projectsKey });
         return { ok: false, errors: [] };
       }
-      if (failure.code === 'validation' && isRitualsEnabledRefusal(failure.body)) {
+      // A sprint started since the box was unticked: the page reads again which ones to close.
+      if (isRefusalOf(failure.body, 'sprintsEnabled')) {
+        void queryClient.invalidateQueries({ queryKey: sprintsToCloseKey(projectId) });
+      }
+      if (failure.code === 'validation' && isRefusalOf(failure.body, 'ritualsEnabled')) {
         const refused: FieldError[] = [
           { tab: 'rituals', field: 'ritualsEnabled', message: failure.message },
         ];

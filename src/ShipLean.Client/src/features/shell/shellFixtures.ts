@@ -33,6 +33,7 @@ export function summary(key: string, name: string, memberCount = 3): ProjectSumm
     memberCount,
     isOnlyAdmin: false,
     meetingsEnabled: false,
+    sprintsEnabled: true,
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
@@ -132,4 +133,13 @@ export async function stubShell(page: StubbablePage, stubs: ShellStubs = {}) {
       ? route.fulfill({ status: 204 })
       : json(route, { key: 'recentProjects', json: recent });
   });
+}
+
+// For a screen mounted on its own that reads the project's sprints setting: the current project has sprints off.
+export async function stubSprintsOff(page: StubbablePage) {
+  const project = { ...summary('SHIP', 'Shipping'), sprintsEnabled: false };
+  await page.route('**/api/projects', (route) => json(route, [project]));
+  await page.route('**/api/me/preferences/recentProjects', (route) =>
+    json(route, { key: 'recentProjects', json: [project.id] }),
+  );
 }

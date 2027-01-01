@@ -7,5 +7,8 @@ namespace ShipLean.Application.Features.Demos.Runs;
 public sealed class DemoRunServices : IServiceModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
-        => services.AddScoped<IDemoRunStarter, DemoRunStarter>();
+    {
+        services.AddScoped<DemoRunSteps>();
+        services.AddScoped<IDemoRunStarter, DemoRunStarter>();
+    }
 }

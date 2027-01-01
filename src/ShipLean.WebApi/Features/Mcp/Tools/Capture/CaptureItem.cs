@@ -42,6 +42,6 @@ public sealed record CaptureItem
     [JsonPropertyName("parent"), Description("The key of the parent item, such as SHIP-12.")]
     public string? Parent { get; init; }
 
-    [JsonPropertyName("sprint"), Description("current, next, a sprint's name, or none.")]
+    [JsonPropertyName("sprint"), Description("current, next, a sprint's name, or none. In a project with sprints off, leave it out or give none: a sprint is refused with sprints_disabled.")]
     public string? Sprint { get; init; }
 }

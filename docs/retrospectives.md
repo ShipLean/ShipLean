@@ -108,6 +108,13 @@ The range picks sprints (`6`, `3`, `all`) or weeks (`w6`, `w12`), which drives R
 - **Unthemed** comes last, marked "not judged": it has no status and no verdict. It counts every unthemed point except Went well.
 - The Status and Last change headings have tooltips, and each status chip explains itself.
 
+### With sprints off
+
+- Insights offers only the week ranges and opens on 6 weeks. A sprint range is answered as `w6`. The address keeps it, so it works again when sprints are back on.
+- Search has no sprint filters. It works out Recurring from weeks, as Insights does.
+- A retro keeps the sprint it was written in, shown as plain text.
+- A new retro on a work item or Feature takes its sprint only when that sprint was closed. Otherwise it has none. If sprints are turned on again, it counts under No sprint.
+
 ## Verdicts
 
 - **Mentions:** went-badly plus not-in-plan points per theme, per sprint in sprint mode or per week in week mode (a point's week is the one it was logged in).

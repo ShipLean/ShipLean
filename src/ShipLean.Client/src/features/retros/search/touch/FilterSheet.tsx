@@ -2,6 +2,7 @@ import { RETRO_CATEGORIES } from '@shiplean/core/api/retros';
 import type { RetroSearchQuery } from '@shiplean/core/api/retrosApi';
 import { Sheet } from '../../../../touch/Sheet';
 import { retroCategoryColours, retroCategoryLabels } from '../../../retroShared/retroCategories';
+import { useSprintsEnabled } from '../../../shell/useSprintsEnabled';
 import { retrosTestIds as ids } from '../../testIds';
 import { decisions, levels, roles } from '../SearchFilters';
 import type { RetrosSearchSlotProps } from '../SearchSlotProps';
@@ -98,7 +99,7 @@ function Switch({
 
 /**
  * The Filter sheet (D3): choice chips for Category, Level, Written by and Decision, native selects for Sprint and Theme,
- * switches for No sprint, Unthemed and Recurring themes only. Each change goes to the address at once; the foot has Clear
+ * switches for No sprint, Unthemed and Recurring themes only (no Sprint or No sprint without sprints). Each change goes to the address at once; the foot has Clear
  * (the filters, not the search text) and Show n points, which closes the sheet.
  */
 export function FilterSheet({
@@ -109,6 +110,7 @@ export function FilterSheet({
   change,
 }: RetrosSearchSlotProps & { open: boolean; onClose: () => void }) {
   const set = (patch: Partial<RetroSearchQuery>) => change(patch);
+  const sprintsOn = useSprintsEnabled();
   return (
     <Sheet
       open={open}
@@ -148,22 +150,24 @@ export function FilterSheet({
           current={query.category}
           onPick={(category) => set({ category })}
         />
-        <label className="grid gap-1.5 text-[length:var(--text-sm)] font-medium text-ink-muted">
-          Sprint
-          <select
-            data-testid={ids.retrosFilterSprint}
-            className="field touch:h-10"
-            value={query.sprint ?? ''}
-            onChange={(event) => set({ sprint: event.target.value || undefined })}
-          >
-            <option value="">Any sprint</option>
-            {[...search.sprints].reverse().map((sprint) => (
-              <option key={sprint.id} value={sprint.id}>
-                {sprint.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {sprintsOn ? (
+          <label className="grid gap-1.5 text-[length:var(--text-sm)] font-medium text-ink-muted">
+            Sprint
+            <select
+              data-testid={ids.retrosFilterSprint}
+              className="field touch:h-10"
+              value={query.sprint ?? ''}
+              onChange={(event) => set({ sprint: event.target.value || undefined })}
+            >
+              <option value="">Any sprint</option>
+              {[...search.sprints].reverse().map((sprint) => (
+                <option key={sprint.id} value={sprint.id}>
+                  {sprint.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label className="grid gap-1.5 text-[length:var(--text-sm)] font-medium text-ink-muted">
           Theme
           <select
@@ -208,13 +212,15 @@ export function FilterSheet({
         />
         <div className="grid">
           <span className="pb-1 text-[length:var(--text-sm)] font-medium text-ink-muted">Only</span>
-          <Switch
-            testId={ids.retrosFilterNosprint}
-            label="No sprint"
-            description="Only retros logged outside a sprint"
-            on={query.noSprint === true}
-            onChange={(on) => set({ noSprint: on || undefined })}
-          />
+          {sprintsOn ? (
+            <Switch
+              testId={ids.retrosFilterNosprint}
+              label="No sprint"
+              description="Only retros logged outside a sprint"
+              on={query.noSprint === true}
+              onChange={(on) => set({ noSprint: on || undefined })}
+            />
+          ) : null}
           <Switch
             testId={ids.retrosFilterUnthemed}
             label="Unthemed"

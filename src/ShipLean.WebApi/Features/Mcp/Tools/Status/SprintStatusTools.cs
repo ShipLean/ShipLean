@@ -26,16 +26,18 @@ internal sealed class SprintStatusTools(
     IAgentAddresses addresses,
     ISprintDemoStates demoStates,
     ITokenEstimates estimates,
+    ISprintsGate gate,
     TimeProvider clock)
 {
     [McpServerTool(Name = "sprint_status"), McpScope(McpScopes.Read)]
-    [Description("The stand-up picture for a sprint: goal, dates, days left, points committed, completed and remaining against the team's capacity (its velocity, working days and each member's days), the burndown trend, every item by state with who has it, the blocked items (tagged Blocked or waiting on an open blocked-by link), tasks with no story, and the sprint's demo status (none, closable, requested, working, ready, failed or blocked; ready means it has its video). A token project has no points, capacity, velocity, burndown or trend; it reports the sprint's token total and what is left, and each item's estimate. Use it for 'how is the sprint going?'.")]
+    [Description("The stand-up picture for a sprint: goal, dates, days left, points committed, completed and remaining against the team's capacity (its velocity, working days and each member's days), the burndown trend, every item by state with who has it, the blocked items (tagged Blocked or waiting on an open blocked-by link), tasks with no story, and the sprint's demo status (none, closable, requested, working, ready, failed or blocked; ready means it has its video). A token project has no points, capacity, velocity, burndown or trend; it reports the sprint's token total and what is left, and each item's estimate. Use it for 'how is the sprint going?'. Refused with sprints_disabled when the project has sprints off.")]
     public async Task<CallToolResult> SprintStatus(
         [Description("The project key, such as SHIP. Leave out for the most recent project.")] string? project = null,
         [Description("current, next, or a sprint name. Defaults to current.")] string sprint = "current",
         CancellationToken cancellationToken = default)
     {
         var resolvedProject = await projects.ResolveAsync(project, forWrite: false, cancellationToken);
+        await gate.RequireEnabledAsync(resolvedProject.Id, cancellationToken);
         var resolvedSprint = await sprints.ResolveAsync(resolvedProject.Id, sprint, cancellationToken: cancellationToken);
         var head = await reads.HeadAsync(resolvedSprint.Id, cancellationToken);
         var items = await reads.ItemsAsync(resolvedSprint.Id, cancellationToken);

@@ -32,15 +32,24 @@ public sealed class PublishedVideoVisibility(NpgsqlDataSource dataSource, IYouTu
         WHERE sprint_id = @sprintId AND youtube_video_id = @videoId AND youtube_state = 'published'
         """;
 
+    private const string FeatureDemoSql =
+        """
+        UPDATE feature_demo SET youtube_privacy = @privacy
+        WHERE feature_id = @rowId AND youtube_video_id = @videoId AND youtube_state = 'published'
+        """;
+
+    private const string ReplacedFeatureDemoSql =
+        """
+        UPDATE feature_demo_replaced_video SET youtube_privacy = @privacy
+        WHERE feature_id = @featureId AND youtube_video_id = @videoId AND youtube_state = 'published'
+        """;
+
     public async Task<YouTubeVisibility> SetAsync(PublishedVideo video, YouTubeVisibility visibility, CancellationToken cancellationToken = default)
     {
         var accessToken = await access.OpenAsync(video.ProjectId, cancellationToken);
         var given = await ChangeAsync(accessToken, video.YouTubeVideoId, visibility);
         await RecordAsync(video, given);
-        ProjectEvent changed = video.SprintId is { } sprintId
-            ? new SprintDemoChanged(video.ProjectId, sprintId)
-            : new AttachmentsChanged(video.ProjectId, video.ItemId);
-        await events.PublishAsync(changed);
+        await events.PublishAsync(PublishedVideoChange.Of(video));
         return given;
     }
 
@@ -59,17 +68,23 @@ public sealed class PublishedVideoVisibility(NpgsqlDataSource dataSource, IYouTu
 
     private async Task RecordAsync(PublishedVideo video, YouTubeVisibility given)
     {
-        var values = new { rowId = video.RowId, sprintId = video.SprintId, videoId = video.YouTubeVideoId, privacy = given.ToString().ToLowerInvariant() };
+        var values = new { rowId = video.RowId, sprintId = video.SprintId, featureId = video.FeatureId, videoId = video.YouTubeVideoId, privacy = given.ToString().ToLowerInvariant() };
         await using var connection = await dataSource.OpenConnectionAsync(CancellationToken.None);
         var saved = video.Source switch
         {
             PublishedVideoSource.ItemVideo => await connection.ExecuteAsync(ItemVideoSql, values),
             PublishedVideoSource.SprintDemo => await connection.ExecuteAsync(SprintDemoSql, values),
+            PublishedVideoSource.FeatureDemo => await connection.ExecuteAsync(FeatureDemoSql, values),
             _ => 0,
         };
         if (saved == 0 && video.SprintId is not null)
         {
             saved = await connection.ExecuteAsync(ReplacedDemoSql, values);
+        }
+
+        if (saved == 0 && video.FeatureId is not null)
+        {
+            saved = await connection.ExecuteAsync(ReplacedFeatureDemoSql, values);
         }
 
         if (saved == 0)

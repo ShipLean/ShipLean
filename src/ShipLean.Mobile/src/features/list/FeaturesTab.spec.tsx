@@ -378,3 +378,28 @@ describe('Features tab', () => {
     expect(screen.getByTestId(uiIds.errorStateAction)).toBeOnTheScreen();
   });
 });
+
+describe('Features tab progress and the sprints setting', () => {
+  it('FeatureRow_WhenSprintsOff_ShouldShowWorkInProgressAndNoSprintSegment', async () => {
+    const rollups = [
+      {
+        type: 'story' as const,
+        open: 4,
+        closed: 1,
+        inCurrentSprint: 2,
+        inOtherSprint: 1,
+        inProgress: 2,
+      },
+    ];
+    await renderTab({
+      overview: anOverview([
+        aFeatureGroup('inProgress', [aFeatureRow({ key: 'SHIP-1', rollups })]),
+      ]),
+      table: { 'GET /api/projects': [aProject({ sprintsEnabled: false })] },
+    });
+
+    expect(await screen.findByTestId(primitiveIds.progressStarted)).toBeOnTheScreen();
+    expect(screen.queryByTestId(primitiveIds.progressCurrent)).toBeNull();
+    expect(screen.queryByTestId(primitiveIds.progressOther)).toBeNull();
+  });
+});

@@ -30,6 +30,23 @@ public class WorkTreeReadyTests : WorkTreeReadsTestBase
     }
 
     [Test]
+    public async Task Ready_WhenNoSprintIsGiven_ShouldListBacklogOrder()
+    {
+        var project = await ArrangeProjectAsync();
+        var sprint = await AddSprintAsync(project, "S1");
+        var second = await AddAsync(project, "bug", b => b.WithBacklogOrder("2"));
+        var first = await AddAsync(project, "story", b => b.WithBacklogOrder("1"));
+        var scheduled = await AddAsync(project, "story", b => b.WithSprint(sprint).WithBacklogOrder("15"));
+        await AddAsync(project, "bau", b => b.WithBacklogOrder("0"));
+        await AddAsync(project, "story", b => b.WithBacklogOrder("0").WithAssignee(SeedIds.Users.Joel));
+        await AddAsync(project, "story", b => b.WithBacklogOrder("0").WithState(Active(project, "story")));
+
+        var ready = await Reads.ReadyAsync(project.ProjectId, null, null, null);
+
+        ready.Select(i => i.Id).ShouldBe([first, scheduled, second]);
+    }
+
+    [Test]
     public async Task Ready_WhenParentIsEpic_ShouldIncludeWorkUnderItsFeatures()
     {
         var project = await ArrangeProjectAsync();

@@ -414,7 +414,7 @@
     ],
     "builtInOnly": [
       {
-        "name": "Sprint demo inserted parts (14 files: tools, models, ffmpeg, level, start, intro and return, each for handover and session)",
+        "name": "Demo inserted parts (15 files: tools, models, ffmpeg, level, start, intro and return, each for handover and session, and the Feature demo’s own tools)",
         "why": "They depend on where the agent runs, so they stay built-in."
       },
       {

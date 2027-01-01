@@ -42,6 +42,32 @@ internal static class WorkItemChecks
         }
     }
 
+    // With sprints off an item's sprint can be cleared or left as it is, never set. This says whether the write sets one.
+    public static bool SetsSprint(WorkItemSnapshot? before, ProposedChange after)
+        => after.SprintId is not null && after.SprintId != before?.SprintId;
+
+    // Not part of ValidateAsync: an import still brings sprints in. The setting is read at most once per write, on the write's own
+    // connection, not through ISprintsGate, which opens another one.
+    public static async Task CheckSprintAssignmentAsync(WriteScope scope, WorkItemSnapshot? before, ProposedChange after, CancellationToken cancellationToken)
+    {
+        if (!SetsSprint(before, after))
+        {
+            return;
+        }
+
+        if (!scope.SprintsEnabled.TryGetValue(after.ProjectId, out var enabled))
+        {
+            enabled = await scope.Connection.QuerySingleAsync<bool>(new CommandDefinition(
+                "SELECT sprints_enabled FROM project WHERE id = @projectId", new { projectId = after.ProjectId }, scope.Transaction, cancellationToken: cancellationToken));
+            scope.SprintsEnabled[after.ProjectId] = enabled;
+        }
+
+        if (!enabled)
+        {
+            throw ApiException.SprintsDisabled();
+        }
+    }
+
     // Returns the parent's type (null without a parent), which the row stores beside parent_id.
     public static async Task<WorkItemTypeId?> ValidateAsync(WriteScope scope, ProposedChange change, CancellationToken cancellationToken)
     {

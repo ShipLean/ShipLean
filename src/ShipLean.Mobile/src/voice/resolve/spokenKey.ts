@@ -42,7 +42,7 @@ const TENS: Record<string, number> = {
 
 const JOINERS = new Set(['dash', 'hyphen', 'minus']);
 
-const isNumberWord = (t: string) =>
+export const isNumberWord = (t: string) =>
   /^\d+$/.test(t) || t in UNITS || t in TEENS || t in TENS || t === 'hundred';
 
 // "ship906" splits into "ship" and "906"; hyphens and spaces separate words.

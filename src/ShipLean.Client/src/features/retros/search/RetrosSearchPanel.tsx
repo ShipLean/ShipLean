@@ -5,6 +5,7 @@ import type { RetroDecision } from '@shiplean/core/api/retros';
 import type { RetroSearchQuery } from '@shiplean/core/api/retrosApi';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import { RetroActionDialogProvider } from '../../retroShared/actionDialog/RetroActionDialogProvider';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { pagesTestIds } from '../../pages/testIds';
 import { RetroQueryState } from '../RetroQueryState';
 import { retrosTestIds as ids } from '../testIds';
@@ -57,7 +58,12 @@ function paramsOf(query: RetroSearchQuery, rest: URLSearchParams): URLSearchPara
  */
 export function RetrosSearchPanel({ project }: { project: ProjectDto }) {
   const [params, setParams] = useSearchParams();
-  const query = queryOf(params);
+  const sprintsOn = useSprintsEnabled();
+  // Without sprints the sprint filters are neither shown nor asked for. The address keeps them, so they work again once
+  // sprints are back on.
+  const query = sprintsOn
+    ? queryOf(params)
+    : { ...queryOf(params), sprint: undefined, noSprint: undefined };
   const { touch } = useTouchShell();
   const result = useRetroSearch(project.id, query);
 

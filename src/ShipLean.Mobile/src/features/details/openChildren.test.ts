@@ -8,6 +8,7 @@ const rollup = (type: RollupCountDto['type'], open: number, closed = 0): RollupC
   closed,
   inCurrentSprint: 0,
   inOtherSprint: 0,
+  inProgress: 0,
 });
 
 describe('openChildren', () => {

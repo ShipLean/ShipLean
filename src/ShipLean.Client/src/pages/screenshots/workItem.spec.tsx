@@ -6,8 +6,9 @@ import { agentPanelTestIds } from '../../features/agentPanel/testIds';
 import { componentTestIds } from '../../components/testIds';
 import { featureTestIds } from '../../features/feature/testIds';
 import { workItemTestIds } from '../../features/workItem/testIds';
+import { shellTestIds } from '../../features/shell/testIds';
 import { projectSettings, storiesBoardSettings } from './fixtures/workItemSettings';
-import { stubShell, PEOPLE, SHELL_MEMBERS, SHELL_SPRINTS } from './shellStub';
+import { stubShell, stubSprintsOff, PEOPLE, SHELL_MEMBERS, SHELL_SPRINTS } from './shellStub';
 import {
   actionItem,
   attachments,
@@ -251,5 +252,22 @@ pageShots([
       await stubJob(page, finishedJob, logLines, errorRows);
     },
     ready: (page) => expect(page.getByTestId(importTestIds.runErrorRow).first()).toBeVisible(),
+  },
+]);
+
+// Sprints off (SHIP-810): the story has no Sprint field or pill.
+pageShots([
+  {
+    name: 'work-item-sprintless',
+    route: '/p/SHIP/items/SHIP-141',
+    shell: true,
+    arrange: async (page) => {
+      await stubItem(page, savedCardStory);
+      await stubSprintsOff(page);
+    },
+    ready: async (page) => {
+      await itemReady(page);
+      await expect(page.getByTestId(shellTestIds.sideMenu)).toContainText('Task boards');
+    },
   },
 ]);

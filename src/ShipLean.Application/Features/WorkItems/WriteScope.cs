@@ -33,6 +33,9 @@ internal sealed class WriteScope(NpgsqlConnection connection, NpgsqlTransaction 
     // The estimate unit of each project this write has had to check.
     public IDictionary<Guid, EstimateUnit> Units { get; } = new Dictionary<Guid, EstimateUnit>();
 
+    // Whether sprints are on, for each project this write has had to check.
+    public IDictionary<Guid, bool> SprintsEnabled { get; } = new Dictionary<Guid, bool>();
+
     private readonly List<ProjectEvent> _events = [];
 
     public IReadOnlyList<ProjectEvent> Events => _events;

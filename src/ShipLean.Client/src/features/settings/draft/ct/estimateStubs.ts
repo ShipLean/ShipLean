@@ -12,7 +12,7 @@ const joel = {
   photoUrl: null,
 };
 
-const settings = (estimateUnit: EstimateUnit): ProjectSettingsDto => ({
+const settings = (estimateUnit: EstimateUnit, sprintsEnabled: boolean): ProjectSettingsDto => ({
   general: {
     key: 'SHIP',
     name: 'Storefront',
@@ -26,6 +26,7 @@ const settings = (estimateUnit: EstimateUnit): ProjectSettingsDto => ({
     bugSeverityWeights: { 1: 8, 2: 4, 3: 2, 4: 1 },
     uiSourceFolders: [],
     meetingsEnabled: false,
+    sprintsEnabled,
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
@@ -55,9 +56,15 @@ export async function stubEstimates(
     unit = 'points',
     counts = { taggedTasks: 412, pointedItems: 96 },
     hold = false,
-  }: { unit?: EstimateUnit; counts?: EstimateSwitchDto | null; hold?: boolean } = {},
+    sprintsEnabled = true,
+  }: {
+    unit?: EstimateUnit;
+    counts?: EstimateSwitchDto | null;
+    hold?: boolean;
+    sprintsEnabled?: boolean;
+  } = {},
 ) {
-  let saved = settings(unit);
+  let saved = settings(unit, sprintsEnabled);
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;

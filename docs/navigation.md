@@ -18,13 +18,16 @@ The address of every screen is in `src/ShipLean.Client/src/routes.ts` (ids, path
 | Project | `workItemAttachment` | `/p/:key/items/:itemKey/attachments/:attachmentId` | |
 | Project | `featureBoard` | `/p/:key/items/:itemKey/board` | `?settings=` |
 | Project | `featureTimeline` | `/p/:key/items/:itemKey/timeline` | `group`, `zoom`, `deps`, `cp`, `select`, `view`, `from` |
+| Project | `featureDemo` | `/p/:key/items/:itemKey/demo` | |
+| Project | `taskBoards` | `/p/:key/task-boards` | |
+| Project | `noFeatureBoard` | `/p/:key/task-boards/none` | `?settings=` |
 | Project | `storiesBoard`, `featuresBoard`, `epicsBoard` | `/p/:key/boards/{stories,features,epics}` | `settings` |
 | Project | `sprints` | `/p/:key/sprints` | |
 | Project | `sprintBacklog`, `capacity`, `sprintRetro`, `sprintDemo` | `/p/:key/sprints/:sprintId/{backlog,capacity,retro,demo}` | `sprintRetro` takes `decide` (open), `point`, `view` (category, item) and `writtenBy` (all, agents, people) |
-| Project | `retros` | `/p/:key/retros` | `q`, `sprint`, `category`, `theme`, `level`, `role`, `recurring`, `selected`, `noSprint`, `decision`, `unthemed` (the search filters and the open retro) |
+| Project | `retros` | `/p/:key/retros` | `q`, `sprint`, `category`, `theme`, `level`, `role`, `recurring`, `selected`, `noSprint`, `decision`, `unthemed` (the search filters and the open retro). With sprints off, `sprint` and `noSprint` stay in the address and are not used |
 | Project | `retroFeatures` | `/p/:key/retros/features` | `show` (open, waiting), `q` |
 | Project | `retroItem` | `/p/:key/retros/items/:itemKey` | `retro` (the open retro), `decide` (open), `point` (the point to highlight) |
-| Project | `retroInsights` | `/p/:key/retros/insights` | `view` (themes, actions, impact), `range` (6, 3, all, w6, w12) |
+| Project | `retroInsights` | `/p/:key/retros/insights` | `view` (themes, actions, impact), `range` (6, 3, all, w6, w12). With sprints off only w6 and w12 are offered, and 6, 3 and all are read as w6 |
 | Project | `designOverview` | `/p/:key/design` | `tier` (DS1 to DS4), `item`. The tier and checks of the repository's design system. Only when the project has Design on; otherwise the page shows "Design is off" |
 | Project | `designTokens` | `/p/:key/design/tokens` | `item`. Colours, logo and type of the design system. Same gate |
 | Project | `designMockups` | `/p/:key/design/mockups` | `label` (proposed, inProgress, shipped, dropped; all when absent). Only when the project has Design on (Settings › General); otherwise the page shows "Design is off" |
@@ -40,6 +43,14 @@ The address of every screen is in `src/ShipLean.Client/src/routes.ts` (ids, path
 | Project | `projectSettings` | `/p/:key/settings/:tab` (general, states, members, sprints, integrations, demos, inspection, rituals) | `demos` takes `youtube` (pending, denied, error): where the browser lands after Google's consent screen, which the panel reads once and then removes |
 
 An unknown address (under `/p/:key` or anywhere else, such as `/nowhere`), an unknown or inaccessible project key, a sprint id the project does not have and a tab that does not exist all show the not-found state (`pagesTestIds.notFound`).
+
+## Projects without sprints
+
+A project can have sprints turned off in its settings. Its side menu then has Task boards where Sprints was, below Boards. The Task boards list (`taskBoards`), the No Feature board (`noFeatureBoard`) and each Feature board (`featureBoard`) sit under that item: it is the one highlighted there, and their crumbs start with Task boards. With sprints on, the Feature board sits under Backlogs.
+
+The sprint screens (`sprints` and everything under `/p/:key/sprints/:sprintId/`) redirect to Task boards, keeping an item open in the modal (`features/shell/SprintScreensOnly.tsx`). The redirect replaces the address, so Back skips the sprint screen. If sprints are turned off while a sprint screen is open and a form on it has unsaved changes, the screen stays until the changes are saved, discarded or closed.
+
+The browser remembers each project's setting in local storage, so the menu and the sprint screens don't wait for the project list on the next page load. The redirect does wait for it. The list wins when it arrives.
 
 ## Pages
 
@@ -116,11 +127,11 @@ The five work item slots read the item through the query key `['projects', proje
   - An item opens in the item modal (`?item=KEY`) over the screen you are on. On a Backlogs page it opens in the modal too (Stories in every mode, Features, Epics), so Ctrl+P results there keep the list behind them. It opens its full item page instead for an item of another project, and on an install-level page (profile, instance settings, new project, import start, authorize). The rule is `features/itemPeek/opensInModal.ts`, shared with `ItemLink`.
   - A sprint opens its taskboard.
   - A project opens its backlog.
-- **The actions.** Create epic, Create feature, Create story, Create bug and Create action item open the matching backlog with the new item row (for a feature, the New feature dialog) open and the type picked, through `?new=` (`newItemPath` in `routes.ts`). The stories backlog opens in list mode. Go to Backlogs, Go to Boards and Go to Sprints open that page of the open project. Toggle theme switches between light and dark and saves the choice to your profile; it is hidden until your account (`/api/me`) has loaded, because the saved theme is not known before then. The project actions are left out when no project is open. There is no Create task, nor a generic Create work item: a task is always created under a parent, so create it from its parent's item page.
+- **The actions.** Create epic, Create feature, Create story, Create bug and Create action item open the matching backlog with the new item row (for a feature, the New feature dialog) open and the type picked, through `?new=` (`newItemPath` in `routes.ts`). The stories backlog opens in list mode. Go to Backlogs, Go to Boards and Go to Sprints open that page of the open project; Go to Sprints is left out while the project's sprints are off. Toggle theme switches between light and dark and saves the choice to your profile; it is hidden until your account (`/api/me`) has loaded, because the saved theme is not known before then. The project actions are left out when no project is open. There is no Create task, nor a generic Create work item: a task is always created under a parent, so create it from its parent's item page.
 
 ## The project picker
 
-The picker opens only from the project button in the side menu (tooltip "Switch project"). Ctrl/⌘+P opens quick search, not the picker, and opening quick search closes the picker. Picking a project in the top bar goes to the same screen in that project (`features/shell/sameScreenIn.ts`): the route id, its params and its query are kept, with the new key. Inspection keeps its view, range and split and drops the open sprint and task (a sprint's view goes to Lead time). Five screens belong to one project's sprint or item, so they fall back: the Sprint taskboard, the Sprint backlog, Capacity and Retro go to All sprints (`sprints`), and a work item goes to the Stories backlog. Retrospectives Search keeps its filters in the query, but switching project drops them (a theme or sprint of one project means nothing in another). An install-level page (profile, instance settings, new project, import start, authorize) or an unknown address also goes to the Stories backlog.
+The picker opens only from the project button in the side menu (tooltip "Switch project"). Ctrl/⌘+P opens quick search, not the picker, and opening quick search closes the picker. Picking a project in the top bar goes to the same screen in that project (`features/shell/sameScreenIn.ts`): the route id, its params and its query are kept, with the new key. Inspection keeps its view, range and split and drops the open sprint and task (a sprint's view goes to Lead time). Screens that belong to one project's sprint or item fall back: the sprint's pages go to All sprints (`sprints`), and a work item, its Feature board, timeline or demo goes to the Stories backlog. Sprint screens and task boards stand in for each other: from a sprint screen, a project without sprints opens its Task boards, and from Task boards or the No Feature board, a project with sprints opens All sprints. Retrospectives Search keeps its filters in the query, but switching project drops them (a theme or sprint of one project means nothing in another). An install-level page (profile, instance settings, new project, import start, authorize) or an unknown address also goes to the Stories backlog.
 
 ## Testing
 

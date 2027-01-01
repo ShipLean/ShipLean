@@ -104,7 +104,7 @@ export function designFeatures(): BacklogRowDto[] {
 }
 
 const taskRollup = (open: number, closed: number): RollupCountDto[] => [
-  { type: 'task', open, closed, inCurrentSprint: open, inOtherSprint: 0 },
+  { type: 'task', open, closed, inCurrentSprint: open, inOtherSprint: 0, inProgress: 0 },
 ];
 
 // The Stories level of the design, with each story's task rollups.

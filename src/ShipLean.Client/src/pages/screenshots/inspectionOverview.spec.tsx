@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { InspectionMetricsViewDto } from '@shiplean/core/api/views';
+import { AppRoutes } from '../../AppRoutes';
+import { realtimeTestIds } from '../../features/realtime/testIds';
+import { stubShell, stubSprintsOff } from './shellStub';
 import {
   routeInspectionMetrics,
+  stubWeeks,
   stubLowCoverage,
   stubNoFinishedSprint,
   stubView,
@@ -76,4 +80,28 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(root).toHaveScreenshot(`${shot.name}.${theme}.png`, { animations: 'disabled' });
     });
   }
+}
+
+// Sprints off (SHIP-810, mock-up sprintless-mode, 7): the whole page, counting by week.
+for (const theme of ['light', 'dark'] as const) {
+  test(`InspectionOverview_WhenSprintsOff_ShouldMatchItsScreenshot_inspection-overview-sprintless_${theme}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await stubShell(page);
+    await stubSprintsOff(page);
+    await routeInspectionMetrics(page, stubWeeks());
+    await mount(<AppRoutes />, {
+      hooksConfig: { fullWindow: true, route: '/p/SHIP/inspection' },
+    });
+    await expect(page.getByTestId(ids.chartBar).first()).toBeVisible();
+    const liveDot = page.getByTestId(realtimeTestIds.liveDot);
+    await expect(liveDot).toHaveAttribute('data-state', 'offline');
+    await expect(page).toHaveScreenshot(`inspection-overview-sprintless.${theme}.png`, {
+      animations: 'disabled',
+      mask: [liveDot],
+    });
+  });
 }

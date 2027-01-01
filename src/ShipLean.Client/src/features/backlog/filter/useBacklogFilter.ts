@@ -16,6 +16,7 @@ import {
   useBacklogView,
   type ColumnSpec,
 } from '../backlogApi';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { filterParamOf, isFiltering, NO_CRITERIA, triageCriteria } from './filterParam';
 import { useFilterLists } from './useFilterLists';
 
@@ -67,7 +68,7 @@ export function useBacklogFilter(
   const whole = filterParamOf(criteria);
   const sent = criteria.clauses.length === 0 ? '' : whole === '' ? filter : whole;
   if (sent !== filter) setFilter(sent);
-  const filtering = isFiltering(criteria);
+  const filtering = isFiltering(criteria, useSprintsEnabled());
   const lists = useFilterLists(project.id, level);
   const view = useBacklogView(level, columns);
   const backlog = useBacklog({

@@ -1,0 +1,482 @@
+{
+  "boardId": "00000007-0000-4000-8001-000000000004",
+  "summary": {
+    "storiesClosed": 0,
+    "storiesInProgress": 0,
+    "storiesTotal": 1,
+    "pointsDone": 0,
+    "pointsInProgress": 0,
+    "pointsTotal": 2,
+    "looseTasks": 2,
+    "tokens": null
+  },
+  "columns": [
+    {
+      "state": {
+        "id": "00000003-0000-4000-8001-000000000501",
+        "name": "New",
+        "category": "proposed"
+      },
+      "count": 1
+    },
+    {
+      "state": {
+        "id": "00000003-0000-4000-8001-000000000502",
+        "name": "Active",
+        "category": "inProgress"
+      },
+      "count": 1
+    },
+    {
+      "state": {
+        "id": "00000003-0000-4000-8001-000000000503",
+        "name": "In review",
+        "category": "resolved"
+      },
+      "count": 0
+    },
+    {
+      "state": {
+        "id": "00000003-0000-4000-8001-000000000504",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "count": 0
+    }
+  ],
+  "rows": [
+    {
+      "parent": {
+        "id": "00000005-0000-4000-8001-000000000190",
+        "key": "SHIP-190",
+        "type": {
+          "id": "bug",
+          "name": "Bug"
+        },
+        "title": "Favicon missing on receipts",
+        "state": {
+          "id": "00000003-0000-4000-8001-000000000401",
+          "name": "New",
+          "category": "proposed"
+        },
+        "assignee": null,
+        "points": 2,
+        "childPoints": null,
+        "sumWarn": false,
+        "parent": null,
+        "tags": [],
+        "rollups": [],
+        "offerDone": false,
+        "styleRuleId": null,
+        "extraFields": [],
+        "revision": 1,
+        "health": null,
+        "tokens": null,
+        "stateLock": null
+      },
+      "offerResolve": false,
+      "cells": [
+        {
+          "stateId": "00000003-0000-4000-8001-000000000501",
+          "tasks": []
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000502",
+          "tasks": []
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000503",
+          "tasks": []
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000504",
+          "tasks": []
+        }
+      ]
+    },
+    {
+      "parent": null,
+      "offerResolve": false,
+      "cells": [
+        {
+          "stateId": "00000003-0000-4000-8001-000000000501",
+          "tasks": [
+            {
+              "id": "00000005-0000-4000-8001-000000000182",
+              "key": "SHIP-182",
+              "type": {
+                "id": "task",
+                "name": "Task"
+              },
+              "title": "Rotate staging TLS certificates",
+              "state": {
+                "id": "00000003-0000-4000-8001-000000000501",
+                "name": "New",
+                "category": "proposed"
+              },
+              "assignee": null,
+              "points": null,
+              "childPoints": null,
+              "sumWarn": false,
+              "parent": null,
+              "tags": [
+                {
+                  "name": "Tech debt",
+                  "colour": "muted"
+                }
+              ],
+              "rollups": [],
+              "offerDone": false,
+              "styleRuleId": null,
+              "extraFields": [],
+              "revision": 1,
+              "health": null,
+              "tokens": null,
+              "stateLock": null
+            }
+          ]
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000502",
+          "tasks": [
+            {
+              "id": "00000005-0000-4000-8001-000000000183",
+              "key": "SHIP-183",
+              "type": {
+                "id": "task",
+                "name": "Task"
+              },
+              "title": "Update the on-call runbook",
+              "state": {
+                "id": "00000003-0000-4000-8001-000000000502",
+                "name": "Active",
+                "category": "inProgress"
+              },
+              "assignee": {
+                "id": "00000001-0000-4000-8000-000000000003",
+                "name": "Tom Okafor",
+                "initials": "TO",
+                "avatarColour": "#16a089",
+                "photoUrl": null
+              },
+              "points": null,
+              "childPoints": null,
+              "sumWarn": false,
+              "parent": null,
+              "tags": [],
+              "rollups": [],
+              "offerDone": false,
+              "styleRuleId": null,
+              "extraFields": [],
+              "revision": 1,
+              "health": null,
+              "tokens": null,
+              "stateLock": null
+            }
+          ]
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000503",
+          "tasks": []
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000504",
+          "tasks": []
+        }
+      ]
+    }
+  ],
+  "peopleRows": [
+    {
+      "person": null,
+      "taskCount": 1,
+      "cells": [
+        {
+          "stateId": "00000003-0000-4000-8001-000000000501",
+          "tasks": [
+            {
+              "id": "00000005-0000-4000-8001-000000000182",
+              "key": "SHIP-182",
+              "type": {
+                "id": "task",
+                "name": "Task"
+              },
+              "title": "Rotate staging TLS certificates",
+              "state": {
+                "id": "00000003-0000-4000-8001-000000000501",
+                "name": "New",
+                "category": "proposed"
+              },
+              "assignee": null,
+              "points": null,
+              "childPoints": null,
+              "sumWarn": false,
+              "parent": null,
+              "tags": [
+                {
+                  "name": "Tech debt",
+                  "colour": "muted"
+                }
+              ],
+              "rollups": [],
+              "offerDone": false,
+              "styleRuleId": null,
+              "extraFields": [],
+              "revision": 1,
+              "health": null,
+              "tokens": null,
+              "stateLock": null
+            }
+          ]
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000502",
+          "tasks": []
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000503",
+          "tasks": []
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000504",
+          "tasks": []
+        }
+      ]
+    },
+    {
+      "person": {
+        "id": "00000001-0000-4000-8000-000000000003",
+        "name": "Tom Okafor",
+        "initials": "TO",
+        "avatarColour": "#16a089",
+        "photoUrl": null
+      },
+      "taskCount": 1,
+      "cells": [
+        {
+          "stateId": "00000003-0000-4000-8001-000000000501",
+          "tasks": []
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000502",
+          "tasks": [
+            {
+              "id": "00000005-0000-4000-8001-000000000183",
+              "key": "SHIP-183",
+              "type": {
+                "id": "task",
+                "name": "Task"
+              },
+              "title": "Update the on-call runbook",
+              "state": {
+                "id": "00000003-0000-4000-8001-000000000502",
+                "name": "Active",
+                "category": "inProgress"
+              },
+              "assignee": {
+                "id": "00000001-0000-4000-8000-000000000003",
+                "name": "Tom Okafor",
+                "initials": "TO",
+                "avatarColour": "#16a089",
+                "photoUrl": null
+              },
+              "points": null,
+              "childPoints": null,
+              "sumWarn": false,
+              "parent": null,
+              "tags": [],
+              "rollups": [],
+              "offerDone": false,
+              "styleRuleId": null,
+              "extraFields": [],
+              "revision": 1,
+              "health": null,
+              "tokens": null,
+              "stateLock": null
+            }
+          ]
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000503",
+          "tasks": []
+        },
+        {
+          "stateId": "00000003-0000-4000-8001-000000000504",
+          "tasks": []
+        }
+      ]
+    }
+  ],
+  "parentStates": [
+    {
+      "type": "story",
+      "states": [
+        {
+          "id": "00000003-0000-4000-8001-000000000301",
+          "name": "New",
+          "category": "proposed"
+        },
+        {
+          "id": "00000003-0000-4000-8001-000000000302",
+          "name": "Active",
+          "category": "inProgress"
+        },
+        {
+          "id": "00000003-0000-4000-8001-000000000303",
+          "name": "Resolved",
+          "category": "resolved"
+        },
+        {
+          "id": "00000003-0000-4000-8001-000000000304",
+          "name": "Closed",
+          "category": "completed"
+        },
+        {
+          "id": "00000003-0000-4000-8001-000000000305",
+          "name": "Removed",
+          "category": "removed"
+        }
+      ]
+    },
+    {
+      "type": "bug",
+      "states": [
+        {
+          "id": "00000003-0000-4000-8001-000000000401",
+          "name": "New",
+          "category": "proposed"
+        },
+        {
+          "id": "00000003-0000-4000-8001-000000000402",
+          "name": "Triaged",
+          "category": "proposed"
+        },
+        {
+          "id": "00000003-0000-4000-8001-000000000403",
+          "name": "Active",
+          "category": "inProgress"
+        },
+        {
+          "id": "00000003-0000-4000-8001-000000000404",
+          "name": "Resolved",
+          "category": "resolved"
+        },
+        {
+          "id": "00000003-0000-4000-8001-000000000405",
+          "name": "Closed",
+          "category": "completed"
+        },
+        {
+          "id": "00000003-0000-4000-8001-000000000406",
+          "name": "Removed",
+          "category": "removed"
+        }
+      ]
+    }
+  ],
+  "styleRules": [
+    {
+      "id": "rule-blocked",
+      "name": "Blocked",
+      "enabled": true,
+      "colour": "danger",
+      "bold": false,
+      "italic": false,
+      "underline": false,
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "tags",
+            "op": "contains",
+            "value": "Blocked"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rule-priority-1",
+      "name": "Priority 1",
+      "enabled": true,
+      "colour": "warn",
+      "bold": true,
+      "italic": false,
+      "underline": false,
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rule-waiting-on-review",
+      "name": "Waiting on review",
+      "enabled": false,
+      "colour": "info",
+      "bold": false,
+      "italic": false,
+      "underline": false,
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "stateCategory",
+            "op": "=",
+            "value": "resolved"
+          },
+          {
+            "field": "assignee",
+            "op": "=",
+            "value": "@me"
+          }
+        ]
+      }
+    }
+  ],
+  "cardFields": [
+    {
+      "type": "task",
+      "showKey": true,
+      "showAssignee": true,
+      "showTags": true,
+      "showPoints": false,
+      "showEmptyFields": false,
+      "extraFields": [
+        "parent"
+      ]
+    },
+    {
+      "type": "story",
+      "showKey": true,
+      "showAssignee": true,
+      "showTags": false,
+      "showPoints": true,
+      "showEmptyFields": false,
+      "extraFields": [
+        "state"
+      ]
+    },
+    {
+      "type": "bug",
+      "showKey": true,
+      "showAssignee": true,
+      "showTags": false,
+      "showPoints": true,
+      "showEmptyFields": false,
+      "extraFields": [
+        "state"
+      ]
+    }
+  ],
+  "annotations": {
+    "tasks": true,
+    "stories": false,
+    "bugs": false,
+    "features": false
+  }
+}

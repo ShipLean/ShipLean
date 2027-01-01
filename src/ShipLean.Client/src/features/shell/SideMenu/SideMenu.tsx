@@ -9,6 +9,7 @@ import { useTouchShell } from '../../../touch/useTouchShell';
 import { shellTestIds as ids } from '../testIds';
 import { UserMenu } from '../UserMenu/UserMenu';
 import { useShellProject } from '../useShellProject';
+import { useSprintsEnabled } from '../useSprintsEnabled';
 import { LevelsSubmenu } from './LevelsSubmenu';
 import { NavItem } from './NavItem';
 import { ProjectButton } from './ProjectButton';
@@ -21,6 +22,7 @@ import {
   retrosRoutes,
   ritualsRoutes,
   sprintsRoutes,
+  taskBoardsRoutes,
 } from './sections';
 import { InspectionSubmenu } from './InspectionSubmenu';
 import { inspectionMetricsTestIds } from '../../inspectionMetrics/testIds';
@@ -85,6 +87,10 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
   const label = shortcutLabel();
   const is = (ids_: readonly string[]) => route !== undefined && ids_.includes(route.id);
   const shows = (ids_: readonly string[]) => touch || is(ids_);
+  const sprintsOn = useSprintsEnabled();
+  const backlogs = sprintsOn
+    ? backlogsRoutes
+    : backlogsRoutes.filter((id) => id !== 'featureBoard');
 
   return (
     <aside
@@ -127,11 +133,11 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
             icon="☰"
             testId={ids.navBacklogs}
             to={routePath('storiesBacklog', { key })}
-            active={is(backlogsRoutes)}
+            active={is(backlogs)}
           >
             Backlogs
           </NavItem>
-          {shows(backlogsRoutes) ? (
+          {shows(backlogs) ? (
             <LevelsSubmenu section="backlogs" projectKey={key} route={route} />
           ) : null}
           <NavItem
@@ -158,17 +164,30 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
               {shows(designRoutes) ? <DesignSubmenu projectKey={key} route={route} /> : null}
             </>
           ) : null}
-          <NavItem
-            icon="◷"
-            testId={ids.navSprints}
-            to={routePath('sprints', { key })}
-            active={is(sprintsRoutes)}
-          >
-            Sprints
-          </NavItem>
-          {project && shows(sprintsRoutes) ? (
-            <SprintsSubmenu projectId={project.id} projectKey={key} route={route} />
-          ) : null}
+          {sprintsOn ? (
+            <>
+              <NavItem
+                icon="◷"
+                testId={ids.navSprints}
+                to={routePath('sprints', { key })}
+                active={is(sprintsRoutes)}
+              >
+                Sprints
+              </NavItem>
+              {project && shows(sprintsRoutes) ? (
+                <SprintsSubmenu projectId={project.id} projectKey={key} route={route} />
+              ) : null}
+            </>
+          ) : (
+            <NavItem
+              icon="▤"
+              testId={ids.navTaskBoards}
+              to={routePath('taskBoards', { key })}
+              active={is(taskBoardsRoutes)}
+            >
+              Task boards
+            </NavItem>
+          )}
           <NavItem
             icon="↺"
             testId={ids.navRetrospectives}

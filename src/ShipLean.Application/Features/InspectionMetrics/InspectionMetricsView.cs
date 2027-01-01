@@ -6,12 +6,14 @@ using ShipLean.Application.Features.InspectionMetrics.Periods;
 using ShipLean.Application.Features.InspectionMetrics.Quality;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Inspection;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Views.InspectionMetrics;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Features.InspectionMetrics;
 
-// A project's Inspection lead time (K2, K3): member access first, then the query is validated against the project's sprints, the
+// A project's Inspection lead time (K2, K3): member access first, then the periods (the project's sprints, or with sprints off its
+// weeks from its first measured work), the query is validated against them, the
 // range becomes a window, the facts in that window are read, each task is measured and the aggregator builds the view in the
 // viewer's zone; then the quality facts over the same days are read and the quality aggregator adds escaping bugs to it (QK3-QK5).
 // Last comes cost (CK3): null when Inspection (agent runs) is off for the instance or the project, with no token read; otherwise the
@@ -20,6 +22,7 @@ namespace ShipLean.Application.Features.InspectionMetrics;
 public sealed class InspectionMetricsView(
     IProjectAccess access,
     InspectionSprintsReader sprintsReader,
+    ISprintsGate sprintsGate,
     ILeadTimeFactsReader factsReader,
     ITaskLeadTimeMeasure measure,
     ILeadTimeAggregator aggregator,
@@ -35,11 +38,24 @@ public sealed class InspectionMetricsView(
     {
         await access.RequireAsync(projectId, ProjectRole.Member, ct);
         var sprints = await sprintsReader.ReadAsync(projectId, ct);
-        var selection = InspectionMetricsSelection.Parse(query, sprints.Sprints);
-
         var now = clock.GetUtcNow();
         var zone = viewerZone.Zone;
-        var window = InspectionWindow.For(selection.Range, sprints.Sprints, DisplayDate.Today(now, zone), selection.Period);
+        var today = DisplayDate.Today(now, zone);
+        if (!await sprintsGate.IsEnabledAsync(projectId, ct))
+        {
+            var firstEnd = await sprintsReader.ReadFirstEndAsync(projectId, ct);
+            sprints = sprints with
+            {
+                Sprints = firstEnd is { } first ? InspectionWeeks.Since(DisplayDate.DayOf(first, zone), today) : [],
+                Cadence = InspectionCadence.Weeks,
+            };
+        }
+        var selection = InspectionMetricsSelection.Parse(query, sprints.Sprints, sprints.Cadence);
+        var window = InspectionWindow.For(selection.Range, sprints.Sprints, today, selection.Period);
+        if (sprints.Cadence == InspectionCadence.Weeks)
+        {
+            window = InspectionWeeks.Widen(window, today);
+        }
         var facts = await factsReader.ReadAsync(projectId, window.From, window.To, ct);
         var measured = facts.Tasks.Select(task => measure.Measure(task, facts)).OfType<TaskLeadTime>().ToList();
         var view = aggregator.Build(sprints, window, facts, measured, selection, now, zone);
@@ -50,7 +66,7 @@ public sealed class InspectionMetricsView(
             return view;
         }
 
-        var started = InspectionPeriods.Started(sprints.Sprints, DisplayDate.Today(now, zone));
+        var started = InspectionPeriods.Started(sprints.Sprints, today);
         var touched = started.Where(sprint => sprint.EndDate >= window.From && sprint.StartDate <= window.To).Select(sprint => sprint.Id).ToHashSet();
         var placed = measured
             .Where(task => task.Start is not null && InspectionPeriods.SprintOf(started, task.End, zone) is { } sprint && touched.Contains(sprint.Id))

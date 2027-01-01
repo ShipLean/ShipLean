@@ -112,7 +112,7 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
             {
                 // Their agents have no tools, so they always get the text itself.
                 PromptKey.IssueProposal or PromptKey.Design => (PromptFilesBlock.Inline(files, agent), "The files\u2019 text goes with the prompt."),
-                PromptKey.SprintDemo => (await FileListAsync(projectId, key, version, files, cancellationToken),
+                PromptKey.SprintDemo or PromptKey.FeatureDemo => (await FileListAsync(projectId, key, version, files, cancellationToken),
                     "Your own agent gets this list. A demo ShipLean starts gets the files\u2019 text until its relay can open them."),
                 _ => (await FileListAsync(projectId, key, version, files, cancellationToken),
                     "Only this list goes with the prompt. The agent opens each file by its name."),

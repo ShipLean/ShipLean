@@ -178,7 +178,8 @@
                   "open": 2,
                   "closed": 0,
                   "inCurrentSprint": 0,
-                  "inOtherSprint": 0
+                  "inOtherSprint": 0,
+                  "inProgress": 0
                 }
               ],
               "offerDone": false,
@@ -248,14 +249,16 @@
                   "open": 5,
                   "closed": 3,
                   "inCurrentSprint": 0,
-                  "inOtherSprint": 0
+                  "inOtherSprint": 0,
+                  "inProgress": 0
                 },
                 {
                   "type": "bug",
                   "open": 1,
                   "closed": 1,
                   "inCurrentSprint": 0,
-                  "inOtherSprint": 0
+                  "inOtherSprint": 0,
+                  "inProgress": 0
                 }
               ],
               "offerDone": false,
@@ -368,14 +371,16 @@
                   "open": 6,
                   "closed": 1,
                   "inCurrentSprint": 0,
-                  "inOtherSprint": 0
+                  "inOtherSprint": 0,
+                  "inProgress": 0
                 },
                 {
                   "type": "bug",
                   "open": 1,
                   "closed": 0,
                   "inCurrentSprint": 0,
-                  "inOtherSprint": 0
+                  "inOtherSprint": 0,
+                  "inProgress": 0
                 }
               ],
               "offerDone": false,
@@ -470,7 +475,8 @@
                   "open": 2,
                   "closed": 0,
                   "inCurrentSprint": 0,
-                  "inOtherSprint": 0
+                  "inOtherSprint": 0,
+                  "inProgress": 0
                 }
               ],
               "offerDone": false,
@@ -528,14 +534,16 @@
                   "open": 2,
                   "closed": 0,
                   "inCurrentSprint": 0,
-                  "inOtherSprint": 0
+                  "inOtherSprint": 0,
+                  "inProgress": 0
                 },
                 {
                   "type": "feature",
                   "open": 1,
                   "closed": 0,
                   "inCurrentSprint": 0,
-                  "inOtherSprint": 0
+                  "inOtherSprint": 0,
+                  "inProgress": 0
                 }
               ],
               "offerDone": false,
@@ -641,7 +649,8 @@
                   "open": 1,
                   "closed": 1,
                   "inCurrentSprint": 0,
-                  "inOtherSprint": 0
+                  "inOtherSprint": 0,
+                  "inProgress": 0
                 }
               ],
               "offerDone": false,

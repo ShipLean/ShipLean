@@ -12,7 +12,8 @@ export function countUnder(row: BacklogRowDto, ...types: WorkItemTypeId[]) {
 
 /**
  * Open and closed items at story level (stories, bugs, action items) under a row, with the open ones planned into the current
- * sprint and into another sprint. The server decides which sprint is current; the rest of open is in no sprint.
+ * sprint and into another sprint, and the open ones that are started. The server decides which sprint is current and what is
+ * started; the rest of open is in no sprint, or not started.
  */
 export function countStoryLevelUnder(row: BacklogRowDto) {
   const types = row.rollups.map((r) => r.type).filter(isStoryLevel);
@@ -21,5 +22,6 @@ export function countStoryLevelUnder(row: BacklogRowDto) {
     ...countUnder(row, ...types),
     current: entries.reduce((sum, r) => sum + r.inCurrentSprint, 0),
     other: entries.reduce((sum, r) => sum + r.inOtherSprint, 0),
+    inProgress: entries.reduce((sum, r) => sum + r.inProgress, 0),
   };
 }

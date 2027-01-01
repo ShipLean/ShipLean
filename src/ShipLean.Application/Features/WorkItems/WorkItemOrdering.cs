@@ -16,7 +16,8 @@ internal enum OrderKind
 }
 
 // The set of cards one order key is placed among: the project's backlog (every item, Removed included, so a restore never
-// collides), one Doing or Done half of a board column at one level, or one Taskboard cell (the tasks of one state under one parent).
+// collides), one Doing or Done half of a board column at one level, or one Taskboard cell (the tasks of one state under one parent; a Removed
+// parent counts as none, so those tasks share the cell of the parentless ones, as they share the loose tasks row).
 internal sealed record OrderScope(OrderKind Kind, Guid ProjectId, string? ColumnId, bool Done, Guid? StateId, Guid? ParentId, string? Level)
 {
     public static OrderScope Backlog(Guid projectId) => new(OrderKind.Backlog, projectId, null, false, null, null, null);
@@ -67,13 +68,27 @@ internal static class WorkItemOrdering
         ORDER BY column_order NULLS LAST, id
         """;
 
+    // The cell under a live parent.
     private const string CellPeers =
         """
         SELECT id, column_order AS orderKey FROM work_item
-        WHERE project_id = @ProjectId AND board_column_id IS NULL AND state_id = @StateId AND parent_id IS NOT DISTINCT FROM @ParentId
+        WHERE project_id = @ProjectId AND board_column_id IS NULL AND state_id = @StateId AND parent_id = @ParentId
           AND type = 'task' AND id <> @itemId
         ORDER BY column_order NULLS LAST, id
         """;
+
+    // The cell of the tasks with no parent or a Removed one. The Removed parents are read once, from this project.
+    private const string LooseCellPeers =
+        """
+        SELECT id, column_order AS orderKey FROM work_item
+        WHERE project_id = @ProjectId AND board_column_id IS NULL AND state_id = @StateId AND type = 'task' AND id <> @itemId
+          AND (parent_id IS NULL OR parent_id IN (
+              SELECT p.id FROM work_item p JOIN state ps ON ps.id = p.state_id WHERE p.project_id = @ProjectId AND ps.category = 'removed'))
+        ORDER BY column_order NULLS LAST, id
+        """;
+
+    private const string LiveParent =
+        "SELECT EXISTS (SELECT 1 FROM work_item p JOIN state ps ON ps.id = p.state_id WHERE p.id = @parentId AND ps.category <> 'removed')";
 
     private const string RenumberBacklog = "UPDATE work_item w SET backlog_order = v.key FROM unnest(@ids, @keys) AS v(id, key) WHERE w.id = v.id";
 
@@ -141,7 +156,7 @@ internal static class WorkItemOrdering
         {
             OrderKind.Backlog => BacklogPeers,
             OrderKind.Column => ColumnPeers,
-            _ => CellPeers,
+            _ => await CellPeersSqlAsync(scope, orderScope.ParentId, cancellationToken),
         };
         var types = Enum.GetValues<WorkItemTypeId>().Where(t => WorkItemTypes.BoardLevel(t) == orderScope.Level).Select(WorkItemTypes.Db).ToArray();
         var parameters = new DynamicParameters(orderScope);
@@ -151,6 +166,12 @@ internal static class WorkItemOrdering
             sql, parameters, scope.Transaction, cancellationToken: cancellationToken));
         return [.. peers];
     }
+
+    private static async Task<string> CellPeersSqlAsync(WriteScope scope, Guid? parentId, CancellationToken cancellationToken)
+        => parentId is { } id && await scope.Connection.QuerySingleAsync<bool>(new CommandDefinition(
+            LiveParent, new { parentId = id }, scope.Transaction, cancellationToken: cancellationToken))
+            ? CellPeers
+            : LooseCellPeers;
 
     // Spreads the scope's cards over evenly spaced 12-digit keys in their current order. Position only: no revision, no event.
     private static async Task<IReadOnlyList<Peer>> RenumberAsync(WriteScope scope, OrderScope orderScope, IReadOnlyList<Peer> peers, CancellationToken cancellationToken)

@@ -168,7 +168,16 @@ describe.each(['light', 'dark'] as const)('Backlog tab (%s)', (scheme) => {
         aBacklogRow({
           key: 'SHIP-707',
           type: { id: 'feature', name: 'Feature' },
-          rollups: [{ type: 'story', open: 5, closed: 9, inCurrentSprint: 3, inOtherSprint: 0 }],
+          rollups: [
+            {
+              type: 'story',
+              open: 5,
+              closed: 9,
+              inCurrentSprint: 3,
+              inOtherSprint: 0,
+              inProgress: 0,
+            },
+          ],
         }),
       ],
     });
@@ -506,7 +515,14 @@ describe('Backlog tab', () => {
     const epic = {
       ...anEpic('SHIP-3', 'Mobile'),
       rollups: [
-        { type: 'feature' as const, open: 3, closed: 2, inCurrentSprint: 0, inOtherSprint: 0 },
+        {
+          type: 'feature' as const,
+          open: 3,
+          closed: 2,
+          inCurrentSprint: 0,
+          inOtherSprint: 0,
+          inProgress: 0,
+        },
       ],
     };
     makeApi({ epics: [epic] });
@@ -542,5 +558,46 @@ describe('Backlog tab', () => {
       onView()({ kind: 'screen', command: 'filter', args: { chip: 'needsMe' } });
     });
     expect(screen.getByTestId(backlogIds.chipNeedsMe)).toBeSelected();
+  });
+});
+
+describe('Backlog progress and the sprints setting', () => {
+  it('BacklogRow_WhenSprintsOff_ShouldShowWorkInProgressAndNoSprintSegment', async () => {
+    const rollups = [
+      {
+        type: 'story' as const,
+        open: 4,
+        closed: 1,
+        inCurrentSprint: 2,
+        inOtherSprint: 1,
+        inProgress: 2,
+      },
+    ];
+    makeApi(
+      {
+        features: [
+          aBacklogRow({ key: 'SHIP-707', type: { id: 'feature', name: 'Feature' }, rollups }),
+        ],
+      },
+      { 'GET /api/projects': [aProject({ sprintsEnabled: false })] },
+    );
+    // signedInApi's list is replaced after the backlog's table.
+    await renderBacklog();
+
+    expect(await screen.findByTestId(primitiveIds.progressStarted)).toBeOnTheScreen();
+    expect(screen.queryByTestId(primitiveIds.progressCurrent)).toBeNull();
+    expect(screen.queryByTestId(primitiveIds.progressOther)).toBeNull();
+  });
+});
+
+describe('Backlog voice and the sprints setting', () => {
+  it('BacklogScreen_WhenSprintsOff_ShouldNotOfferSprintPlanning', async () => {
+    makeApi({}, { 'GET /api/projects': [aProject({ sprintsEnabled: false })] });
+    await renderBacklog();
+
+    await waitFor(() => {
+      const spec = mockVoice.mock.calls.at(-1)![0] as { actions: { name: string }[] };
+      expect(spec.actions.map((a) => a.name)).not.toContain('plan_sprint');
+    });
   });
 });

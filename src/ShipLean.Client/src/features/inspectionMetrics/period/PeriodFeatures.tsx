@@ -3,6 +3,7 @@ import type { InspectionPeriodFeatureDto } from '@shiplean/core/api/views';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { routePath } from '../../../routes';
 import { SPLIT_COLOURS } from '../leadtime/SplitBar';
+import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { PartsBar } from './PartsBar';
 import { noTasksText } from './PeriodTasks';
@@ -41,7 +42,7 @@ export function PeriodFeatures({
 }: {
   features: readonly InspectionPeriodFeatureDto[];
   projectKey: string;
-  unit: string;
+  unit: PeriodUnit;
   inProgress: boolean;
 }) {
   const max = Math.max(0, ...features.map((f) => f.leadTime.meanHours ?? 0));
@@ -65,7 +66,7 @@ export function PeriodFeatures({
           {features.length === 0 && (
             <tr>
               <td colSpan={6} className={`${cell} text-ink-muted`}>
-                {noTasksText(inProgress)}
+                {noTasksText(inProgress, unit)}
               </td>
             </tr>
           )}
@@ -137,8 +138,9 @@ export function PeriodFeatures({
         </tbody>
       </table>
       <p className="m-0 px-3 py-2 text-[length:var(--text-sm)] text-ink-muted">
-        Features don&apos;t belong to sprints. A Feature shows here when any of its tasks ended in
-        this {unit}; the bar is how much of it had ended before (pale) and during this {unit}.
+        {unit === 'sprint' && <>Features don&apos;t belong to sprints. </>}A Feature shows here when
+        any of its tasks ended in this {unit}; the bar is how much of it had ended before (pale) and
+        during this {unit}.
       </p>
     </>
   );

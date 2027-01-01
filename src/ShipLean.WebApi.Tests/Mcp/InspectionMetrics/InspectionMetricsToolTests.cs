@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ShipLean.Contracts.Inspection;
@@ -104,5 +105,57 @@ public class InspectionMetricsCostToolTests : McpFixture
         var cost = JsonNode.Parse(reply.Structured().GetRawText()).ShouldNotBeNull()["cost"].ShouldNotBeNull().AsObject();
         cost.Select(p => p.Key).ShouldBe(CostKeys, ignoreOrder: true);
         cost["headline"].ShouldNotBeNull().AsObject().Select(p => p.Key).ShouldBe(["finished", "so_far", "quarter_to_date", "last_quarter"], ignoreOrder: true);
+    }
+}
+
+// inspection_metrics with sprints off in the empty project, which has no measured work yet: weeks, and no sprint by id.
+[TestFixture]
+public class InspectionMetricsSprintsOffToolTests : McpFixture
+{
+    protected override bool WithProbeTools => false;
+
+    [OneTimeSetUp]
+    public async Task TurnSprintsOff()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("UPDATE project SET sprints_enabled = false WHERE id = @id", new { id = SeedIds.Projects.Empt });
+    }
+
+    // Mutation: drop the tool's sprint check (the read answers validation instead).
+    [Test]
+    public async Task Call_WhenSprintsOffAndPeriodIsASprint_ShouldReturnSprintsDisabled()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+
+        var reply = await CallToolAsync(token, "inspection_metrics", $$"""{"project":"EMPT","period":"{{SeedIds.Sprints.Sprint20}}"}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.SprintsDisabled);
+    }
+
+    // A week's id passes the tool's check and is judged by the read. Mutation: refuse every period while sprints are off.
+    [Test]
+    public async Task Call_WhenSprintsOffAndPeriodIsAWeek_ShouldNotRefuseItAsASprint()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+
+        var reply = await CallToolAsync(token, "inspection_metrics", $$"""{"project":"EMPT","period":"{{InspectionWeek.IdOf(new DateOnly(2026, 11, 2))}}"}""");
+
+        reply.IsToolError().ShouldBeTrue(reply.Body);
+        reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.Validation);
+    }
+
+    // Mutation: throw on a project with no first measured work.
+    [Test]
+    public async Task Call_WhenSprintsOffAndNoMeasuredWork_ShouldReturnNoWeeks()
+    {
+        var token = await TokenAsync(TestUser.Joel, ReadOnly);
+
+        var reply = await CallToolAsync(token, "inspection_metrics", """{"project":"EMPT"}""");
+
+        reply.IsToolError().ShouldBeFalse(reply.Body);
+        reply.Structured().GetProperty("cadence").GetString().ShouldBe("weeks");
+        reply.Structured().GetProperty("periods").GetArrayLength().ShouldBe(0);
+        reply.Body.ShouldContain("EMPT inspection: 0 weeks");
     }
 }

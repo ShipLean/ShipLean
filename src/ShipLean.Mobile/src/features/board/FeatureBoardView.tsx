@@ -144,6 +144,7 @@ function Stories({ view, projectKey }: StoriesProps) {
   const theme = useTheme();
   const router = useRouter();
   const sections = sectionLayout(view);
+  const { sprintsOn } = useProject(projectKey);
   if (view.rows.length === 0) {
     return <EmptyState title="No stories or bugs yet." />;
   }
@@ -185,7 +186,13 @@ function Stories({ view, projectKey }: StoriesProps) {
         {group.folded
           ? null
           : group.rows.map((row) => (
-              <StoryRow key={row.parent.id} view={view} row={row} onOpen={open} />
+              <StoryRow
+                key={row.parent.id}
+                view={view}
+                row={row}
+                onOpen={open}
+                sprintsOn={sprintsOn}
+              />
             ))}
       </View>
     ));

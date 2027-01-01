@@ -32,8 +32,9 @@ export function verdictWording(verdict: RetroVerdict, mode: RetroInsightsMode): 
   }
 }
 
-export function statusHeadIntro(mode: RetroInsightsMode): string {
-  return `Worked out from every ${unit(mode)}, not only the ones shown. No sprint points never count.`;
+export function statusHeadIntro(mode: RetroInsightsMode, sprintsOn: boolean): string {
+  const intro = `Worked out from every ${unit(mode)}, not only the ones shown.`;
+  return sprintsOn ? `${intro} No sprint points never count.` : intro;
 }
 
 export const verdictHeadIntro = 'What happened to a theme after its last action item closed.';

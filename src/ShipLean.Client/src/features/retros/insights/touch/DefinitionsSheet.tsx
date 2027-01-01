@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Chip } from '../../../../components/Chip';
 import type { RetroInsightsMode } from '@shiplean/core/api/retros';
 import { Sheet } from '../../../../touch/Sheet';
+import { useSprintsEnabled } from '../../../shell/useSprintsEnabled';
 import { retrosTestIds as ids } from '../../testIds';
 import { STATUS } from '../recurring/StatusChip';
 import { VERDICT } from '../recurring/VerdictChip';
@@ -59,6 +60,7 @@ export function DefinitionsSheet({
   onClose: () => void;
 }) {
   const body = useRef<HTMLDivElement>(null);
+  const sprintsOn = useSprintsEnabled();
   useLayoutEffect(() => {
     const target = body.current?.querySelector(
       `[data-entry="${entry ?? ''}"], [data-group="${entry ?? ''}"]`,
@@ -71,7 +73,7 @@ export function DefinitionsSheet({
         <div data-group="status" className={GROUP}>
           Status
         </div>
-        <p className={HINT}>{statusHeadIntro(mode)}</p>
+        <p className={HINT}>{statusHeadIntro(mode, sprintsOn)}</p>
         {STATUS_ORDER.map((id) => (
           <Entry
             key={id}

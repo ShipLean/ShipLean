@@ -10,6 +10,7 @@ const project = (key: string, name: string): ProjectSummaryDto => ({
   memberCount: 3,
   isOnlyAdmin: false,
   meetingsEnabled: false,
+  sprintsEnabled: true,
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled: false,

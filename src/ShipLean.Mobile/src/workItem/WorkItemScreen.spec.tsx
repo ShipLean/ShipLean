@@ -23,6 +23,18 @@ jest.mock('expo-router', () => ({
 }));
 const mockPush = jest.fn();
 
+const mockSpec = jest.fn();
+jest.mock('./voiceSpec', () => {
+  const actual = jest.requireActual('./voiceSpec');
+  return {
+    ...actual,
+    workItemVoiceSpec: (ctx: unknown) => {
+      mockSpec(ctx);
+      return actual.workItemVoiceSpec(ctx);
+    },
+  };
+});
+
 const projectId = aProject().id;
 const BY_KEY = (key: string) => `GET /api/projects/${projectId}/work-items/by-key/${key}`;
 
@@ -486,3 +498,33 @@ function stateChange(item: WorkItemDto) {
     fromStateName: 'New',
   };
 }
+
+describe('Work item screen progress and the sprints setting', () => {
+  it('WorkItemScreen_WhenSprintsOff_ShouldShowDoneInProgressAndNotStarted', async () => {
+    const feature = aFeatureItem({
+      projectId,
+      rollups: [
+        { type: 'story', open: 5, closed: 1, inCurrentSprint: 2, inOtherSprint: 1, inProgress: 3 },
+      ],
+    });
+    const api = workItemApi(
+      { 'GET /api/projects': [aProject({ sprintsEnabled: false })] },
+      { projectId, items: [feature] },
+    );
+    await open('SHIP-906', api, 'light');
+
+    expect(await screen.findByTestId(ids.progressLegendId('done'))).toHaveTextContent('Done 1');
+    expect(screen.getByTestId(ids.progressLegendId('inProgress'))).toHaveTextContent(
+      'In progress 3',
+    );
+    expect(screen.getByTestId(ids.progressLegendId('notStarted'))).toHaveTextContent(
+      'Not started 2',
+    );
+    for (const part of ['current', 'other', 'notPlanned'] as const)
+      expect(screen.queryByTestId(ids.progressLegendId(part))).toBeNull();
+    // The header's bar and the card's.
+    expect(screen.getAllByTestId(primitiveIds.progressStarted)).toHaveLength(2);
+    expect(screen.queryByTestId(primitiveIds.progressCurrent)).toBeNull();
+    expect(mockSpec.mock.calls.at(-1)![0]).toMatchObject({ sprintsOn: false });
+  });
+});

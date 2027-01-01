@@ -11,7 +11,7 @@ using ShipLean.WebApi.Features.Prompts;
 
 namespace ShipLean.WebApi.Tests.Prompts;
 
-// P5: the startup snapshot of the 13 built-ins. The host has already started, so the first read here is the first request after start.
+// P5: the startup snapshot of the 14 built-ins. The host has already started, so the first read here is the first request after start.
 [TestFixture]
 public class PromptSnapshotTests : ApiFixture
 {
@@ -31,9 +31,9 @@ public class PromptSnapshotTests : ApiFixture
     }
 
     [Test]
-    public async Task Startup_ShouldStoreThirteenBuiltIns()
+    public async Task Startup_ShouldStoreFourteenBuiltIns()
     {
-        (await RowsAsync()).ShouldBe(13);
+        (await RowsAsync()).ShouldBe(14);
     }
 
     [Test]
@@ -43,7 +43,7 @@ public class PromptSnapshotTests : ApiFixture
 
         await snapshotter.StartAsync(CancellationToken.None);
 
-        (await RowsAsync()).ShouldBe(13);
+        (await RowsAsync()).ShouldBe(14);
     }
 
     [Test]
@@ -55,8 +55,8 @@ public class PromptSnapshotTests : ApiFixture
         var withFiles = await connection.QueryAsync<string>("SELECT prompt FROM prompt_built_in WHERE files <> '[]' ORDER BY prompt");
 
         PromptFileRules.FromJson(stored).ShouldBe([new PromptFile("shipped.md", "One.\nTwo.")]);
-        // The demo prompt ships with files of its own; no other built-in does.
-        withFiles.ShouldBe(["retro", "sprintDemo"]);
+        // The two demo prompts ship with files of their own; retro's are this fixture's.
+        withFiles.ShouldBe(["featureDemo", "retro", "sprintDemo"]);
     }
 
     [Test]
@@ -65,6 +65,6 @@ public class PromptSnapshotTests : ApiFixture
         using var response = await Api.GetAsync($"api/projects/{SeedIds.Projects.Ship}/prompts");
 
         response.IsSuccessStatusCode.ShouldBeTrue();
-        (await RowsAsync()).ShouldBe(13);
+        (await RowsAsync()).ShouldBe(14);
     }
 }

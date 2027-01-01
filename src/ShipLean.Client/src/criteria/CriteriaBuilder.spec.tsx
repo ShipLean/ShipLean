@@ -5,6 +5,7 @@ import { criteriaTestIds as ids } from '../features/criteria/testIds';
 import { CriteriaBuilderHarness } from './ct/CriteriaBuilderHarness';
 import { criteriaHarnessTestIds as harness } from './ct/harnessIds';
 import { CriteriaChips } from './CriteriaChips';
+import { stubSprintsOff } from '../features/shell/shellFixtures';
 
 const priority = { field: 'priority', op: '=', value: 1 } as const;
 const tag = { field: 'tags', op: 'contains', value: 'Blocked' } as const;
@@ -293,4 +294,23 @@ test('CriteriaBuilder_WhenFirstClauseRemoved_ShouldKeepTheSecondRowsElement', as
 
   await expect(page.getByTestId(ids.clause)).toHaveCount(1);
   await expect(page.getByTestId(ids.clause)).toHaveAttribute('data-marker', 'kept');
+});
+
+test('CriteriaBuilder_WhenSprintsOff_ShouldOfferNoSprintAndNoteASavedOne', async ({
+  mount,
+  page,
+}) => {
+  await stubSprintsOff(page);
+  await mount(
+    <CriteriaBuilderHarness
+      initial={{ match: 'all', clauses: [{ field: 'sprint', op: 'isEmpty', value: null }] }}
+    />,
+  );
+
+  await expect(page.getByTestId(ids.hiddenNote)).toHaveText('Ignored while sprints are off.');
+  const field = page.getByTestId(ids.field);
+  await expect(field).toHaveValue('sprint');
+  await field.selectOption('priority');
+  await expect(field.locator('option[value="sprint"]')).toHaveCount(0);
+  await expect(page.getByTestId(ids.hiddenNote)).toHaveCount(0);
 });

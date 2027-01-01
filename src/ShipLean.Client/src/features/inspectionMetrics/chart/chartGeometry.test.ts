@@ -66,3 +66,39 @@ describe('leadTimeLayout', () => {
     expect(layout.bars[0].top).toBeNull();
   });
 });
+
+const many = (count: number): InspectionPeriodDto[] =>
+  Array.from({ length: count }, (_, i) => ({
+    ...PERIODS[0],
+    id: `week-${i}`,
+    quarter: `Q${(Math.floor(i / 13) % 4) + 1} ${2016 + Math.floor(i / 52)}`,
+    inProgress: i === count - 1,
+  }));
+
+describe('leadTimeLayout with weeks', () => {
+  it('leadTimeLayout_WhenFewWeeks_ShouldLayThemOutAsSprints', () => {
+    expect(leadTimeLayout(PERIODS, 900, CHART_HEIGHT, true)).toEqual(leadTimeLayout(PERIODS, 900));
+  });
+
+  it('leadTimeLayout_WhenTenYearsOfWeeks_ShouldLabelAFewFarEnoughApart', () => {
+    const layout = leadTimeLayout(many(520), 900, CHART_HEIGHT, true);
+    const labels = layout.bars.filter((bar) => bar.labelled).map((bar) => bar.labelX);
+    expect(layout.bars.at(-1)!.labelled).toBe(true);
+    expect(labels.length).toBeGreaterThan(5);
+    labels.slice(1).forEach((x, i) => expect(x - labels[i]).toBeGreaterThanOrEqual(36));
+    expect(labels[0]).toBeGreaterThanOrEqual(layout.left + 18);
+    expect(labels.at(-1)).toBeLessThanOrEqual(900 - 18);
+    const quarters = layout.quarters.filter((quarter) => quarter.shown).map((q) => q.x);
+    quarters.slice(1).forEach((x, i) => expect(x - quarters[i]).toBeGreaterThanOrEqual(52));
+    expect(quarters.at(-1)).toBeLessThanOrEqual(900 - 46);
+    expect(Math.min(...layout.bars.map((bar) => bar.hitWidth))).toBeGreaterThan(0);
+    expect(Math.max(...layout.bars.map((bar) => bar.width + 2 * bar.cap))).toBeLessThan(2);
+  });
+
+  it('leadTimeLayout_WhenManySprints_ShouldLabelEveryOne', () => {
+    const layout = leadTimeLayout(many(60), 900);
+    expect(layout.bars.every((bar) => bar.labelled && bar.labelX === bar.cx)).toBe(true);
+    expect(layout.quarters.every((quarter) => quarter.shown)).toBe(true);
+    expect(layout.compact).toBe(false);
+  });
+});

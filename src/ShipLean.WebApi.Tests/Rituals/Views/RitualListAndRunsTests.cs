@@ -250,8 +250,9 @@ public class RitualListAndRunsTests : RitualViewsFixture
     // The Bangkok date of an instant the way a short day reads: "13 Mar" in this year, with the year in another.
     private static string ShortDay(DateTimeOffset value)
     {
-        var day = TimeZoneInfo.ConvertTime(value, TimeZoneInfo.FindSystemTimeZoneById(ViewerZoneTestData.BangkokId));
-        return day.ToString(day.Year == TimeProvider.System.GetUtcNow().Year ? "d MMM" : "d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        var bangkok = TimeZoneInfo.FindSystemTimeZoneById(ViewerZoneTestData.BangkokId);
+        var day = TimeZoneInfo.ConvertTime(value, bangkok);
+        return day.ToString(day.Year == TimeZoneInfo.ConvertTime(TimeProvider.System.GetUtcNow(), bangkok).Year ? "d MMM" : "d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private async Task SeedRitualsAsync(Arranged project, int count)

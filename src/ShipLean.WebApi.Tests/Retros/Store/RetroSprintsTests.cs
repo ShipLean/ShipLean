@@ -1,3 +1,4 @@
+using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Retros.Store;
 using ShipLean.TestSupport.Builders;
@@ -74,6 +75,42 @@ public sealed class RetroSprintsTests : ApiFixture
 
         (await ResolveAsync(connection, feature, null)).ShouldBeNull();
     }
+
+    // With sprints off (D30). The sprints-on side of each is above: its sprints were never closed.
+    [TestCase("story", null, false)]
+    [TestCase("story", "pending", false)]
+    [TestCase("story", "decided", true)]
+    [TestCase("feature", null, false)]
+    [TestCase("feature", "decided", true)]
+    public async Task Resolve_WhenSprintsOff_ShouldGiveOnlyAClosedSprint(string type, string? rolloverStatus, bool given)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var project = await ArrangedProject.CreateAsync(connection);
+        var sprint = await RetroArrangement.SprintAsync(connection, project.Id, "S1", Start, End);
+        var feature = await RetroHistory.CreateAsync(connection, new WorkItemBuilder(project.Id).WithType("feature"));
+        var story = await RetroHistory.CreateAsync(connection, new WorkItemBuilder(project.Id).WithType("story").WithParent(feature));
+        await RetroHistory.MoveToSprintAsync(connection, story, sprint, RetroArrangement.Noon(2026, 3, 2));
+        await RetroHistory.CompleteAsync(connection, story, RetroArrangement.Noon(2026, 3, 5));
+        await TurnSprintsOffAsync(connection, project.Id, sprint, rolloverStatus);
+
+        (await ResolveAsync(connection, type == "story" ? story : feature, null)).ShouldBe(given ? sprint : null);
+    }
+
+    [Test]
+    public async Task Resolve_WhenSprintsOffAndSprintId_ShouldGiveItself()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var project = await ArrangedProject.CreateAsync(connection);
+        var sprint = await RetroArrangement.SprintAsync(connection, project.Id, "S1", Start, End);
+        await TurnSprintsOffAsync(connection, project.Id, sprint, null);
+
+        (await ResolveAsync(connection, null, sprint)).ShouldBe(sprint);
+    }
+
+    private static Task TurnSprintsOffAsync(NpgsqlConnection connection, Guid projectId, Guid sprintId, string? rolloverStatus)
+        => connection.ExecuteAsync(
+            "UPDATE project SET sprints_enabled = false WHERE id = @projectId; UPDATE sprint SET rollover_status = @rolloverStatus WHERE id = @sprintId",
+            new { projectId, sprintId, rolloverStatus });
 
     private static Task<Guid?> ResolveAsync(NpgsqlConnection connection, Guid? workItemId, Guid? sprintId)
         => RetroSprints.ResolveAsync(connection, workItemId, sprintId, CancellationToken.None);

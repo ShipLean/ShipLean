@@ -9,11 +9,12 @@ test('placeRequest_WhenListIsSortedByAColumn_ShouldPutRowsBeforeTheNextRowInRank
     itemRow({ key: 'SHIP-3', rank: 3 }),
   ];
   // Shown sorted by a column: SHIP-1 is focused and SHIP-3 is shown right under it.
-  const context = placeContext(backlogView(rows), 'id-SHIP-1', [
+  const context = placeContext(
+    backlogView(rows),
     'id-SHIP-1',
-    'id-SHIP-3',
-    'id-SHIP-2',
-  ]);
+    ['id-SHIP-1', 'id-SHIP-3', 'id-SHIP-2'],
+    true,
+  );
 
   expect(placeRequest('below', context).placement).toEqual({
     slot: 'before',

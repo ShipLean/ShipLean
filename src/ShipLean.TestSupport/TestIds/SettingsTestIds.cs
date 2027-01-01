@@ -66,6 +66,11 @@ public static class SettingsTestIds
     public const string VelocityWindow = "settings-velocity-window";
     public const string VelocityOverride = "settings-velocity-override";
     public const string VelocityClear = "settings-velocity-clear";
+    public const string SprintsSwitchPanel = "settings-sprints-switch-panel";
+    public const string SprintsEnabled = "settings-sprints-enabled";
+    public const string SprintStop = "settings-sprint-stop";
+    public const string SprintStopCancel = "settings-sprint-stop-cancel";
+    public const string SprintStopClose = "settings-sprint-stop-close";
     public const string EstimatesPanel = "settings-estimates-panel";
     public const string EstimatePoints = "settings-estimate-points";
     public const string EstimateTokens = "settings-estimate-tokens";
@@ -163,6 +168,7 @@ public static class SettingsTestIds
     public const string NewProjectMemberAdd = "settings-newproject-member-add";
     public const string NewProjectMemberRemove = "settings-newproject-member-remove";
     public const string NewProjectMemberError = "settings-newproject-member-error";
+    public const string NewProjectSprintsEnabled = "settings-newproject-sprints-enabled";
     public const string NewProjectSprintToggle = "settings-newproject-sprint-toggle";
     public const string NewProjectSprintStart = "settings-newproject-sprint-start";
     public const string NewProjectSprintEnd = "settings-newproject-sprint-end";

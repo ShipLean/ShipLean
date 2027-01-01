@@ -12,6 +12,8 @@ public static class InspectionMetricsTestIds
     public const string Error = "inspection-metrics-error";
     public const string ErrorRetry = "inspection-metrics-error-retry";
     public const string Empty = "inspection-metrics-empty";
+    public const string NoWork = "inspection-metrics-no-work";
+    public const string NoWeeksInRange = "inspection-metrics-no-weeks-in-range";
     public const string ViewTabs = "inspection-metrics-view-tabs";
     public const string ViewTab = "inspection-metrics-view-tab";
     public const string RangePicker = "inspection-metrics-range-picker";
@@ -41,11 +43,13 @@ public static class InspectionMetricsTestIds
     public const string ChartDot = "inspection-metrics-chart-dot";
     public const string ChartDotLabel = "inspection-metrics-chart-dot-label";
     public const string ChartSoFar = "inspection-metrics-chart-so-far";
+    public const string ChartAxisName = "inspection-metrics-chart-axis-name";
     public const string ChartEmpty = "inspection-metrics-chart-empty";
 
     // Lead time
     public const string LeadTime = "inspection-metrics-lead-time";
     public const string LeadTimeRule = "inspection-metrics-lead-time-rule";
+    public const string LeadTimeRuleDrawing = "inspection-metrics-lead-time-rule-drawing";
     public const string Longest = "inspection-metrics-longest";
     public const string LongestRow = "inspection-metrics-longest-row";
     public const string PeriodRows = "inspection-metrics-period-rows";
@@ -56,6 +60,7 @@ public static class InspectionMetricsTestIds
     public const string CutTable = "inspection-metrics-cut-table";
     public const string CutRow = "inspection-metrics-cut-row";
     public const string CutCell = "inspection-metrics-cut-cell";
+    public const string CutName = "inspection-metrics-cut-name";
     public const string LeftOut = "inspection-metrics-left-out";
     public const string LeftOutRow = "inspection-metrics-left-out-row";
 
@@ -119,6 +124,7 @@ public static class InspectionMetricsTestIds
     public const string OverviewQualityEmpty = "inspection-metrics-overview-quality-empty";
     // QT5 append: one severity's part of a sprint's bar
     public const string QualityChartSegment = "inspection-metrics-quality-chart-segment";
+    public const string QualityLegendFound = "inspection-metrics-quality-legend-found";
 
     // Cost (CT0, SHIP-1398 CK4): the Cost view, the Overview tokens card and the menu item
     public const string MenuCost = "inspection-metrics-menu-cost";

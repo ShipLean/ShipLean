@@ -28,7 +28,7 @@ export function CloseSprint({
   onClose,
 }: {
   project: ProjectDto;
-  sprint: SprintDto;
+  sprint: Pick<SprintDto, 'id' | 'name' | 'status' | 'rolloverStatus'>;
   open?: boolean;
   onClose?: () => void;
 }) {

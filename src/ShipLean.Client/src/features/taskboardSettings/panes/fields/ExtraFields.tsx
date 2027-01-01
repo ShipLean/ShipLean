@@ -11,6 +11,7 @@ import {
   removeExtra,
 } from '../../../boardSettings/panes/fields/fieldEdits';
 import { taskboardSettingsTestIds as ids } from '../../testIds';
+import { useSprintsEnabled } from '../../../shell/useSprintsEnabled';
 
 /** The extra fields of a card: ordered, at most ten, each added from the fields this type can show. */
 export function ExtraFields({
@@ -23,8 +24,12 @@ export function ExtraFields({
   onChange(next: CardFieldSettingJson): void;
 }) {
   const full = isFull(setting);
+  const sprintsOn = useSprintsEnabled();
   const left = extraFieldsFor(setting.type).filter(
-    (f) => !setting.extraFields.includes(f.id) && !(setting.type === 'task' && f.id === 'state'),
+    (f) =>
+      !setting.extraFields.includes(f.id) &&
+      !(setting.type === 'task' && f.id === 'state') &&
+      (sprintsOn || f.id !== 'sprint'),
   );
   return (
     <fieldset className="m-0 grid gap-1.5 rounded-panel border border-edge p-3">
@@ -57,6 +62,11 @@ export function ExtraFields({
         >
           <span className="w-3 text-[length:var(--text-xs)] text-ink-muted">{index + 1}</span>
           <span>{fieldLabel(id)}</span>
+          {sprintsOn || id !== 'sprint' ? null : (
+            <span className="text-[length:var(--text-xs)] text-ink-muted">
+              · ignored while sprints are off
+            </span>
+          )}
           <span className="flex-1" />
           <button
             type="button"

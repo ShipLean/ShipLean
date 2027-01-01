@@ -36,7 +36,7 @@ public sealed class LeadTimeAggregator : ILeadTimeAggregator
         var run = new Run(sprints, window, facts, tasks, now, zone);
         return new InspectionMetricsViewDto(
             sprints.Project,
-            InspectionCadence.Sprints,
+            sprints.Cadence,
             selection.Range,
             selection.Cut,
             InspectionAggregate.Mean,
@@ -130,7 +130,7 @@ public sealed class LeadTimeAggregator : ILeadTimeAggregator
                 return new InspectionPeriodDto(
                     sprint.Id,
                     sprint.Name,
-                    ShortName(sprint),
+                    sprint.ShortName,
                     sprint.StartDate,
                     sprint.EndDate,
                     SprintLabels.Dates(sprint.StartDate, sprint.EndDate, _today),
@@ -194,8 +194,8 @@ public sealed class LeadTimeAggregator : ILeadTimeAggregator
                 period.Name,
                 SprintLabels.Dates(period.StartDate, period.EndDate, _today),
                 InspectionPeriods.QuarterLabel(InspectionPeriods.QuarterOf(period)),
-                previous is null ? null : new InspectionPeriodRefDto(previous.Id, ShortName(previous)),
-                next is null ? null : new InspectionPeriodRefDto(next.Id, ShortName(next)),
+                previous is null ? null : new InspectionPeriodRefDto(previous.Id, previous.ShortName),
+                next is null ? null : new InspectionPeriodRefDto(next.Id, next.ShortName),
                 IsRunning(period),
                 PeriodStats(period),
                 [.. slowest.Select(TaskDto)],
@@ -339,9 +339,5 @@ public sealed class LeadTimeAggregator : ILeadTimeAggregator
             var lead = LeadTimeStats.Round(task.LeadHours);
             return new InspectionDotDto(task.Key, task.Fact.Title, lead, DisplayDate.Duration(lead), task.Lead.EndedBy, lead > OverTwoDaysHours, longest);
         }
-
-        // "Sprint 23" reads "S23"; any other name stays as it is.
-        private static string ShortName(InspectionSprint sprint)
-            => sprint.Name.StartsWith("Sprint ", StringComparison.Ordinal) ? $"S{sprint.Name["Sprint ".Length..]}" : sprint.Name;
     }
 }

@@ -32,6 +32,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
             DesignEnabled = input.DesignEnabled ?? before.DesignEnabled,
             DesignReviewEnabled = input.DesignReviewEnabled ?? before.DesignReviewEnabled,
             RitualsEnabled = input.RitualsEnabled ?? before.RitualsEnabled,
+            SprintsEnabled = input.SprintsEnabled ?? before.SprintsEnabled,
             // As the save writes them, so the preview shows the folders that will be saved and a restated list is no change.
             UiSourceFolders = input.UiSourceFolders is { } folders ? settings.AsSavedFolders(folders) : before.UiSourceFolders,
         };
@@ -44,6 +45,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
         changes.Add("design_enabled", before.DesignEnabled, after.DesignEnabled == true);
         changes.Add("design_review_enabled", before.DesignReviewEnabled, after.DesignReviewEnabled == true);
         changes.Add("rituals_enabled", before.RitualsEnabled, after.RitualsEnabled == true);
+        changes.Add("sprints_enabled", before.SprintsEnabled, after.SprintsEnabled == true);
         changes.Add("bug_severity_weights", Weights(before.BugSeverityWeights), Weights(after.BugSeverityWeights));
         changes.Add("repo_url", before.RepoUrl, after.RepoUrl);
         changes.Add("ui_source_folders", Folders(before.UiSourceFolders), Folders(after.UiSourceFolders));
@@ -86,7 +88,7 @@ public sealed class DocumentSettingsPlans(IProjectSettings settings)
 
     public static ProjectGeneralPut Kept(ProjectGeneralSettings general) => new(
         general.Name, general.Description, general.WorkingDays, general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry,
-        ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.UiSourceFolders);
+        ProvidedAgentFields.All, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.SprintsEnabled, general.UiSourceFolders);
 
     // An item that already has an estimate keeps it and only loses the tag.
     private static string[] TagsNotes(int tagged) => tagged switch

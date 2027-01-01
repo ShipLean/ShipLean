@@ -6,6 +6,7 @@ import { aProject } from '../../test-support/builders';
 import { apiError, restoreFetch } from '../../test-support/fakeApi';
 import { designInsights, designRetroFeatures, retroApi } from '../../test-support/retro';
 import { renderScreen } from '../../test-support/renderScreen';
+import { themes } from '../../theme';
 import type { Scheme } from '../../theme/themes';
 import { uiIds } from '../../ui/testIds';
 import {
@@ -42,12 +43,17 @@ const FEATURES = `GET /api/projects/${project.id}/retros/features`;
 async function renderView(
   scheme: Scheme,
   table: Parameters<typeof retroApi>[0] = {},
-  opts: { insights?: RetroInsightsDto; features?: ReturnType<typeof designRetroFeatures> } = {},
+  opts: {
+    insights?: RetroInsightsDto;
+    features?: ReturnType<typeof designRetroFeatures>;
+    sprintsOn?: boolean;
+  } = {},
 ) {
   const insights = opts.insights ?? designInsights();
   const features = opts.features ?? designRetroFeatures();
   const fake = retroApi(table, { projectId: project.id, insights, features });
-  const rendered = await renderScreen(<RetroFeaturesView projectId={project.id} />, { scheme });
+  const view = <RetroFeaturesView projectId={project.id} sprintsOn={opts.sprintsOn} />;
+  const rendered = await renderScreen(view, { scheme });
   return { ...rendered, fake, insights, features };
 }
 
@@ -160,6 +166,19 @@ describe.each<Scheme>(['light', 'dark'])('Retro Features view (%s)', (scheme) =>
     );
     expect(screen.getByTestId(retroFeatureNoRetroId('SHIP-108'))).toBeTruthy();
     expect(screen.queryByTestId(retroFeatureNoRetroId('SHIP-101'))).toBeNull();
+  });
+
+  it('RetroFeatures_WhenSprintsOff_ShouldCountUndecidedInTheMutedStyle', async () => {
+    const features = designRetroFeatures();
+    const saved = features.features[3];
+    features.features[3] = { ...saved, totals: { ...saved.totals, toDecide: 0 } };
+    await renderView(scheme, {}, { features, sprintsOn: false });
+    await screen.findByTestId(retroFeatureRowId('SHIP-101'));
+
+    const undecided = screen.getByTestId(retroFeatureToDecideId('SHIP-101'));
+    expect(undecided).toHaveTextContent('6 undecided');
+    expect(undecided).toHaveStyle({ color: themes[scheme].colors.muted });
+    expect(screen.queryByText(/to decide$/)).toHaveTextContent('nothing to decide');
   });
 
   it('lists loose stories and bugs after the Features', async () => {

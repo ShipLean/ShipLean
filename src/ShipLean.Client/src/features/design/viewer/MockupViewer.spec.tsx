@@ -3,6 +3,7 @@ import type { Page } from 'playwright';
 import type { FeatureMockupsDto, MockupFrameDto, MockupLabel } from '@shiplean/core/api/design';
 import { AppRoutes } from '../../../AppRoutes';
 import { stubShell } from '../../../pages/screenshots/shellStub';
+import { pagesTestIds } from '../../pages/testIds';
 import { designOnShell } from '../ct/designShell';
 import { designTestIds as ids } from '../testIds';
 
@@ -39,6 +40,7 @@ function feature(label: MockupLabel, extra: Partial<FeatureMockupsDto> = {}): Fe
     ],
     screens: [shot('home')],
     lastAddedLabel: '17 Dec',
+    demo: null,
     ...extra,
   };
 }
@@ -175,6 +177,40 @@ test('Viewer_OpenInATab_ShouldPointAtTheFramedFile', async ({ mount, page }) => 
   await expect(link).toHaveAttribute('href', '/api/mockups/tok/dash%20board.html');
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener');
+});
+
+const demo = { pageUrl: '/p/SHIP/items/SHIP-104/demo', durationLabel: '4:12' };
+
+test('MockupViewer_WhenFeatureHasADemo_ShouldOfferWatchDemo', async ({ mount, page }) => {
+  await open(page, mount, feature('shipped', { demo }));
+  const button = page.getByTestId(ids.mockupWatchDemo);
+  await expect(button).toHaveText('Watch demo');
+  await expect(button).toHaveAttribute('href', '/p/SHIP/items/SHIP-104/demo');
+  await expect(button).toHaveAccessibleName('Watch demo, Dashboard widgets');
+
+  const before = page.url();
+  const tab = page.context().waitForEvent('page');
+  await button.click({ button: 'middle' });
+  await expect(await tab).toHaveURL(/\/p\/SHIP\/items\/SHIP-104\/demo$/);
+  expect(page.url()).toBe(before);
+
+  await button.click();
+  await expect(page.getByTestId(pagesTestIds.featureDemoPage)).toBeVisible();
+});
+
+test('MockupViewer_WhenThereIsNoDemo_ShouldDrawNoButton', async ({ mount, page }) => {
+  await open(page, mount, feature('shipped'));
+  await expect(page.getByTestId(ids.mockupOpenItem)).toBeVisible();
+  await expect(page.getByTestId(ids.mockupWatchDemo)).toHaveCount(0);
+});
+
+test('MockupViewer_WhenFeatureHasNoMockups_ShouldSayWhatItSaysToday', async ({ mount, page }) => {
+  await open(page, mount, feature('shipped', { pages: [], screens: [], demo }));
+  await expect(page.getByTestId(ids.mockupNoFiles)).toHaveText(
+    'This Feature has no screen mock-ups.',
+  );
+  await expect(page.getByTestId(ids.mockupOpenItem)).toBeVisible();
+  await expect(page.getByTestId(ids.mockupWatchDemo)).toHaveCount(0);
 });
 
 test.describe('phone', () => {

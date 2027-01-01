@@ -15,7 +15,9 @@ const feature = (over: Partial<BacklogRowDto> = {}) =>
     key: 'SHIP-707',
     title: 'Mobile web',
     type: { id: 'feature', name: 'Feature' },
-    rollups: [{ type: 'story', open: 5, closed: 9, inCurrentSprint: 3, inOtherSprint: 0 }],
+    rollups: [
+      { type: 'story', open: 5, closed: 9, inCurrentSprint: 3, inOtherSprint: 0, inProgress: 0 },
+    ],
     ...over,
   });
 

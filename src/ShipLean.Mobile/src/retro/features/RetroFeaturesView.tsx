@@ -42,17 +42,20 @@ import {
 
 export interface RetroFeaturesViewProps {
   projectId: string;
+  // Off for a project without sprints: the themes are then counted by week.
+  sprintsOn?: boolean;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-// retro.html state `features`: recurring themes over the last six sprints as heat strips, then the Features with
-// retros. Read only: a tap opens the item. Each read fails, retries and is empty on its own.
-export function RetroFeaturesView({ projectId }: RetroFeaturesViewProps) {
+// retro.html state `features`: recurring themes over the last six sprints (six weeks without
+// sprints) as heat strips, then the Features with retros. Read only: a tap opens the item. Each read
+// fails, retries and is empty on its own.
+export function RetroFeaturesView({ projectId, sprintsOn = true }: RetroFeaturesViewProps) {
   const theme = useTheme();
   const router = useRouter();
   const { key: projectKey } = useLocalSearchParams<{ key: string }>();
-  const insights = useRetroInsightsQuery(projectId, '6');
+  const insights = useRetroInsightsQuery(projectId, sprintsOn ? '6' : 'w6');
   const features = useRetroFeaturesQuery(projectId);
   const open = (itemKey: string) => router.push(links.item(projectKey, itemKey));
   const refreshing =
@@ -92,7 +95,7 @@ export function RetroFeaturesView({ projectId }: RetroFeaturesViewProps) {
         ) : insights.data === undefined ? (
           <Skeleton rows={3} />
         ) : (
-          <RecurringList insights={insights.data} onOpen={open} />
+          <RecurringList insights={insights.data} onOpen={open} sprintsOn={sprintsOn} />
         )}
       </View>
       <SectionHeading title="Features with retros" />
@@ -111,7 +114,7 @@ export function RetroFeaturesView({ projectId }: RetroFeaturesViewProps) {
         ) : features.data === undefined ? (
           <Skeleton rows={4} />
         ) : (
-          <FeatureList rows={featureRows(features.data)} onOpen={open} />
+          <FeatureList rows={featureRows(features.data)} onOpen={open} sprintsOn={sprintsOn} />
         )}
       </View>
     </ScrollView>
@@ -164,15 +167,19 @@ function SectionHeading({
 function RecurringList({
   insights,
   onOpen,
+  sprintsOn,
 }: {
   insights: RetroInsightsDto;
   onOpen: (key: string) => void;
+  sprintsOn: boolean;
 }) {
   const themes = recurringThemes(insights);
   if (themes.length === 0) {
     return (
       <View testID={retroFeaturesIds.recurringEmpty}>
-        <EmptyState title="No recurring themes in the last six sprints." />
+        <EmptyState
+          title={`No recurring themes in the last six ${sprintsOn ? 'sprints' : 'weeks'}.`}
+        />
       </View>
     );
   }
@@ -187,8 +194,8 @@ function RecurringList({
   );
 }
 
-// retro.html .heat-card: the name, one cell per sprint shaded by count, the first and last column labels, then the
-// action items.
+// retro.html .heat-card: the name, one cell per column (sprint or week) shaded by count, the first
+// and last column labels, then the action items.
 function HeatCard({
   insights,
   row,
@@ -325,9 +332,11 @@ function HeatCard({
 function FeatureList({
   rows,
   onOpen,
+  sprintsOn,
 }: {
   rows: RetroFeatureRowDto[];
   onOpen: (key: string) => void;
+  sprintsOn: boolean;
 }) {
   if (rows.length === 0) {
     return (
@@ -340,7 +349,7 @@ function FeatureList({
     <>
       <Legend />
       {rows.map((row) => (
-        <FeatureRow key={row.item.id} row={row} onOpen={onOpen} />
+        <FeatureRow key={row.item.id} row={row} onOpen={onOpen} sprintsOn={sprintsOn} />
       ))}
     </>
   );
@@ -387,7 +396,15 @@ function Legend() {
 }
 
 // retro.html .frr: type, key, state, when; the title; the category bar and counts; what is left to decide.
-function FeatureRow({ row, onOpen }: { row: RetroFeatureRowDto; onOpen: (key: string) => void }) {
+function FeatureRow({
+  row,
+  onOpen,
+  sprintsOn,
+}: {
+  row: RetroFeatureRowDto;
+  onOpen: (key: string) => void;
+  sprintsOn: boolean;
+}) {
   const theme = useTheme();
   const { colors } = theme;
   const colour = useCategoryColours();
@@ -473,13 +490,17 @@ function FeatureRow({ row, onOpen }: { row: RetroFeatureRowDto; onOpen: (key: st
         {toDecide(row) ? (
           <Text
             testID={retroFeatureToDecideId(key)}
-            style={{
-              fontSize: theme.font.size.sm,
-              fontWeight: theme.font.weight.semibold,
-              color: colors.accent,
-            }}
+            style={
+              sprintsOn
+                ? {
+                    fontSize: theme.font.size.sm,
+                    fontWeight: theme.font.weight.semibold,
+                    color: colors.accent,
+                  }
+                : small
+            }
           >
-            {row.totals.toDecide} to decide
+            {row.totals.toDecide} {sprintsOn ? 'to decide' : 'undecided'}
           </Text>
         ) : (
           <Text style={small}>nothing to decide</Text>

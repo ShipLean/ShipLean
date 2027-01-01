@@ -4,6 +4,7 @@ using ShipLean.Application.Sprints;
 using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.Contracts.WorkItems.Reads.Tree;
 using ShipLean.Core;
@@ -11,7 +12,7 @@ using ShipLean.Core;
 namespace ShipLean.Application.Features.WorkItems.Reads.Tree;
 
 // The tree reads over Postgres. Definitions of open, closed and stack order live in TreeSql.
-public sealed class WorkTreeReads(NpgsqlDataSource dataSource, ICriteriaEvaluator criteria, TimeProvider time) : IWorkTreeReads
+public sealed class WorkTreeReads(NpgsqlDataSource dataSource, ICriteriaEvaluator criteria, ISprintsGate sprints, TimeProvider time) : IWorkTreeReads
 {
     private const string FilterAlias = "w";
 
@@ -48,11 +49,12 @@ public sealed class WorkTreeReads(NpgsqlDataSource dataSource, ICriteriaEvaluato
                    count(*) FILTER (WHERE {TreeSql.OpenInOtherSprint})::int AS openInOtherSprint,
                    sum(w.story_points) FILTER (WHERE {TreeSql.Open}) AS openPoints,
                    sum(w.story_points) AS totalPoints,
-                   count(*) FILTER (WHERE w.story_points IS NULL)::int AS unestimated
+                   count(*) FILTER (WHERE w.story_points IS NULL)::int AS unestimated,
+                   count(*) FILTER (WHERE {TreeSql.InProgress})::int AS inProgress
             FROM tree t JOIN work_item w ON w.id = t.id
             JOIN state s ON s.id = w.state_id
             LEFT JOIN sprint sp ON sp.id = w.sprint_id
-            WHERE {TreeSql.Live}{FilterSql(filter, parameters)}
+            WHERE {TreeSql.Live}{await FilterSqlAsync(projectId, filter, parameters, cancellationToken)}
             GROUP BY t.root_id, w.type
             ORDER BY t.root_id, w.type
             """;
@@ -68,22 +70,23 @@ public sealed class WorkTreeReads(NpgsqlDataSource dataSource, ICriteriaEvaluato
             FROM work_item w
             {TreeSql.ItemJoins}
             WHERE w.project_id = @projectId AND w.type = ANY(@types) AND {TreeSql.Live}
-              {(includeCompleted ? string.Empty : $"AND NOT ({TreeSql.Closed})")}{FilterSql(filter, parameters)}
+              {(includeCompleted ? string.Empty : $"AND NOT ({TreeSql.Closed})")}{await FilterSqlAsync(projectId, filter, parameters, cancellationToken)}
             ORDER BY {TreeSql.StackOrder}
             """;
         return await ItemsAsync(sql, parameters, row => row.ToStackRow(SprintLabels.Today(time)), cancellationToken);
     }
 
-    public async Task<IReadOnlyList<WorkTreeItemDto>> ReadyAsync(Guid projectId, Guid sprintId, WorkItemTypeId? type, Guid? parentId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<WorkTreeItemDto>> ReadyAsync(Guid projectId, Guid? sprintId, WorkItemTypeId? type, Guid? parentId, CancellationToken cancellationToken = default)
     {
-        var sql =
+        const string sql =
             $"""
             {TreeSql.DescendantsCte}
             SELECT {TreeSql.ItemColumns}, coalesce(t.depth, 0) AS depth
             FROM work_item w
             {TreeSql.ItemJoins}
             LEFT JOIN tree t ON t.id = w.id
-            WHERE w.project_id = @projectId AND w.sprint_id = @sprintId AND w.assigned_to IS NULL AND s.category = 'proposed'
+            WHERE w.project_id = @projectId AND (@sprintId::uuid IS NULL OR w.sprint_id = @sprintId) AND w.assigned_to IS NULL AND s.category = 'proposed'
+              AND {WorkItemTypeRules.NotHiddenSql}
               AND (@type::text IS NULL OR w.type = @type) AND (@parentId::uuid IS NULL OR t.id IS NOT NULL)
             ORDER BY {TreeSql.StackOrder}
             """;
@@ -100,14 +103,14 @@ public sealed class WorkTreeReads(NpgsqlDataSource dataSource, ICriteriaEvaluato
     };
 
     // " AND (<fragment>)" with the fragment's parameters added, or nothing without a filter. Values are never in the text.
-    private string FilterSql(CriteriaJson? filter, DynamicParameters parameters)
+    private async Task<string> FilterSqlAsync(Guid projectId, CriteriaJson? filter, DynamicParameters parameters, CancellationToken cancellationToken)
     {
         if (filter is null)
         {
             return string.Empty;
         }
 
-        var sql = criteria.ToSql(filter, FilterAlias);
+        var sql = criteria.ToSql(filter, FilterAlias, await sprints.IsEnabledAsync(projectId, cancellationToken));
         foreach (var (name, value) in sql.Parameters)
         {
             parameters.Add(name, value);
@@ -127,8 +130,8 @@ public sealed class WorkTreeReads(NpgsqlDataSource dataSource, ICriteriaEvaluato
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var rows = await connection.QueryAsync<RollupRow>(new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
-        return [.. rows.Select(r => new WorkTreeRollupDto(r.ParentId, WorkItemTypes.Parse(r.Type), r.Open, r.Closed, r.OpenPoints, r.TotalPoints, r.Unestimated, r.OpenInCurrentSprint, r.OpenInOtherSprint))];
+        return [.. rows.Select(r => new WorkTreeRollupDto(r.ParentId, WorkItemTypes.Parse(r.Type), r.Open, r.Closed, r.OpenPoints, r.TotalPoints, r.Unestimated, r.OpenInCurrentSprint, r.OpenInOtherSprint, r.InProgress))];
     }
 
-    private sealed record RollupRow(Guid ParentId, string Type, int Open, int Closed, int OpenInCurrentSprint, int OpenInOtherSprint, decimal? OpenPoints, decimal? TotalPoints, int Unestimated);
+    private sealed record RollupRow(Guid ParentId, string Type, int Open, int Closed, int OpenInCurrentSprint, int OpenInOtherSprint, decimal? OpenPoints, decimal? TotalPoints, int Unestimated, int InProgress);
 }

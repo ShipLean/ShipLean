@@ -25,7 +25,7 @@ internal sealed record SprintDemoRow(
     string? YouTubePrivacy,
     string? YouTubeFailure,
     DateTimeOffset? YouTubeDeletedAt,
-    string? YouTubeDeletedByName)
+    string? YouTubeDeletedByName) : IDemoRow
 {
     public const string Columns =
         """

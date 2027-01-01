@@ -82,6 +82,7 @@ A removed item's own rows are dropped. Its comment and attachment rows are not: 
 - Attachments without `search_text` (images, binary files).
 - Revisions, link cards, user names and emails, board settings.
 - Anything of a project the caller is not a member of is never returned: every candidate query joins `project_member`.
+- The sprints of a project with sprints off (`project.sprints_enabled`) are never returned, in the web search and the MCP `search` tool, for one project or several. Both sprint queries, lexical and semantic, join `project` before their limits. The rows stay in the index, so the sprints are found again when sprints are turned on.
 
 ## Pieces
 

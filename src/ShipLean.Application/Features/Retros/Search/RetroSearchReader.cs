@@ -6,6 +6,7 @@ using ShipLean.Application.Sprints;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Retros;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Core;
 
 namespace ShipLean.Application.Features.Retros.Search;
@@ -13,11 +14,13 @@ namespace ShipLean.Application.Features.Retros.Search;
 // Retrospectives > Search: one row per live point of a live retro, best match first (newest first without a query). The query
 // matches a point's text and root cause, its theme's name, its retro's work item key and title, and the retro's raw failure log.
 // Recurring is the project-wide rule of the sprint view and Insights (RetroRecurringThemes). A removed action item is already left off the point by RetroCards.
-public sealed class RetroSearchReader(NpgsqlDataSource dataSource, TimeProvider clock, IRetroCards cards) : IRetroSearchReader
+public sealed class RetroSearchReader(NpgsqlDataSource dataSource, TimeProvider clock, IRetroCards cards, ISprintsGate sprintsGate) : IRetroSearchReader
 {
     public async Task<RetroSearchDto> SearchAsync(Guid projectId, RetroSearchQuery query, CancellationToken cancellationToken = default)
     {
         Check(query);
+        // Without sprints the recurring rule runs over weeks, as Insights does then.
+        var weeks = !await sprintsGate.IsEnabledAsync(projectId, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var today = SprintLabels.Today(clock);
         var sprints = (await connection.QueryAsync<SprintRow>(new CommandDefinition(RetroSearchSql.Sprints, new { projectId }, cancellationToken: cancellationToken)))
@@ -26,7 +29,7 @@ public sealed class RetroSearchReader(NpgsqlDataSource dataSource, TimeProvider 
         var themes = (await connection.QueryAsync<ThemeRow>(new CommandDefinition(RetroSearchSql.Themes, new { projectId }, cancellationToken: cancellationToken)))
             .Select(row => new SearchTheme(row.Id, row.ThemeName, Enum.Parse<RetroTone>(row.Tone, ignoreCase: true)))
             .ToList();
-        var recurring = await RetroRecurringThemes.LoadAsync(connection, projectId, sprints, themes, cancellationToken);
+        var recurring = await RetroRecurringThemes.LoadAsync(connection, projectId, weeks ? null : sprints, themes, today, cancellationToken);
 
         var text = query.Q?.Trim() ?? string.Empty;
         var parameters = new

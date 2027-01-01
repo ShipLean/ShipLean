@@ -30,6 +30,7 @@ export const primitiveIds = {
   progressDone: 'progress-done',
   progressCurrent: 'progress-current',
   progressOther: 'progress-other',
+  progressStarted: 'progress-started',
   statePill: 'state-pill',
   healthPill: 'health-pill',
   needsPill: 'needs-pill',

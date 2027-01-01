@@ -231,7 +231,7 @@ public sealed partial class SearchRanker(
         var rows = await connection.QueryAsync<ItemRow>(new CommandDefinition(
             """
             SELECT w.id, w.key, w.title, w.type, s.name AS state, s.category AS stateCategory, p.key AS projectKey,
-                   u.name AS assignee, sp.name AS sprint, w.story_points AS points, w.tags AS tags, w.project_id AS projectId
+                   u.name AS assignee, CASE WHEN p.sprints_enabled THEN sp.name END AS sprint, w.story_points AS points, w.tags AS tags, w.project_id AS projectId
             FROM work_item w
             JOIN state s ON s.id = w.state_id
             JOIN project p ON p.id = w.project_id

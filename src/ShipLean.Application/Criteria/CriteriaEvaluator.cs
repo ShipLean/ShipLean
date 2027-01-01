@@ -27,21 +27,27 @@ public sealed partial class CriteriaEvaluator(ICurrentUser currentUser) : ICrite
         return criteria.Clauses.Select((clause, index) => CriteriaClauseCheck.Check(index, clause)).OfType<CriteriaValidationError>().ToList();
     }
 
-    public bool Matches(CriteriaJson criteria, IFieldValues item)
+    public bool Matches(CriteriaJson criteria, IFieldValues item, bool sprintsOn = true)
     {
         Require(criteria);
-        return CriteriaMatcher.Matches(criteria, item, Me(criteria));
+        var applied = SprintClauses.Applied(criteria, sprintsOn);
+        return applied.Clauses.Count == 0 || CriteriaMatcher.Matches(applied, item, Me(applied));
     }
 
-    public CriteriaSql ToSql(CriteriaJson criteria, string alias)
+    public CriteriaSql ToSql(CriteriaJson criteria, string alias, bool sprintsOn = true)
     {
         Require(criteria);
         if (!AliasPattern().IsMatch(alias))
         {
             throw new ArgumentException("The alias must be a plain identifier.", nameof(alias));
         }
+        var applied = SprintClauses.Applied(criteria, sprintsOn);
+        if (applied.Clauses.Count == 0)
+        {
+            return new CriteriaSql("(true)", new Dictionary<string, object?>());
+        }
         var prefix = $"c{Interlocked.Increment(ref _calls)}_";
-        return CriteriaSqlBuilder.Build(criteria, alias, prefix, Me(criteria));
+        return CriteriaSqlBuilder.Build(applied, alias, prefix, Me(applied));
     }
 
     private void Require(CriteriaJson criteria)

@@ -85,6 +85,24 @@ public sealed class RetroInsightsReaderTests : ApiFixture
         result.ActionItems.Single().Impact.ShouldBe(RetroVerdict.Helped);
     }
 
+    [TestCase(RetroRange.Last6, "w6", 6)]
+    [TestCase(RetroRange.Last3, "w6", 6)]
+    [TestCase(RetroRange.All, "w6", 6)]
+    [TestCase(RetroRange.Weeks12, "w12", 12)]
+    public async Task Insights_WhenSprintsOff_ShouldDefaultToSixWeeks(RetroRange asked, string answered, int weeks)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var world = await WorldAsync(connection, 4);
+        await connection.ExecuteAsync("UPDATE project SET sprints_enabled = false WHERE id = @id", new { id = world.Project.Id });
+
+        var result = await Reader.GetAsync(world.Project.Id, asked, CancellationToken.None);
+
+        result.Range.ShouldBe(answered);
+        result.Mode.ShouldBe(RetroInsightsMode.Week);
+        result.Sprints.ShouldBeEmpty();
+        result.Columns.Count.ShouldBe(weeks);
+    }
+
     [Test]
     public async Task Get_WhenNoSprintSinceClose_ShouldBeTooEarly()
     {

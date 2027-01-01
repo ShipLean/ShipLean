@@ -1,3 +1,4 @@
+import type { FeatureDemoLinkDto } from './featureDemos';
 import { api } from './client';
 import type { AttachmentDto } from './attachments';
 import type { DesignVersionDto } from './designReview';
@@ -58,6 +59,8 @@ export interface DesignMockupFeatureDto {
   designCount: number;
   /** Its designs, one chip each; null when design review is off. */
   designs: DesignMockupLinkDto[] | null;
+  /** The Feature's demo; null when it has no video. */
+  demo: FeatureDemoLinkDto | null;
 }
 
 export interface DesignMockupCountsDto {
@@ -83,6 +86,8 @@ export interface FeatureMockupsDto {
   pages: MockupPageDto[];
   screens: MockupScreenDto[];
   lastAddedLabel: string | null;
+  /** The Feature's demo; null when it has no video. */
+  demo: FeatureDemoLinkDto | null;
 }
 
 /** Where a Feature's HTML mock-ups are served from: `/api/mockups/<token>/` (relative, trailing slash). */

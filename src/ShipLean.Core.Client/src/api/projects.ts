@@ -2,7 +2,7 @@
 // omitted: absent values are null.
 import type { EstimateUnit } from './estimates';
 import { api } from './client';
-import type { StateCategory, UserRef, WorkItemTypeId } from './refs';
+import type { SprintStatus, StateCategory, UserRef, WorkItemTypeId } from './refs';
 import type { SprintCreate } from './sprints';
 import type { UserStatus } from './users';
 
@@ -31,6 +31,8 @@ export interface ProjectSummaryDto {
   designReviewEnabled: boolean;
   /** Rituals is turned on for the project (C#: ProjectSummaryDto.RitualsEnabled). */
   ritualsEnabled: boolean;
+  /** The project plans in sprints (C#: ProjectSummaryDto.SprintsEnabled). */
+  sprintsEnabled: boolean;
   estimateUnit?: EstimateUnit;
 }
 
@@ -99,6 +101,8 @@ export interface ProjectGeneralSettings {
   designReviewEnabled: boolean;
   /** The project's Rituals switch. Turning it on needs a live agent connection. */
   ritualsEnabled: boolean;
+  /** The project's sprints switch. */
+  sprintsEnabled: boolean;
 }
 
 /** How the project names the sprints it makes by default; changing it renames nothing. */
@@ -111,6 +115,16 @@ export interface ProjectForecastSettings {
   sprintNaming?: SprintNaming;
   /** Always present on a read; a save that leaves it out keeps the saved value. */
   estimateUnit?: EstimateUnit;
+}
+
+/**
+ * A sprint to close before sprints can be turned off: started, not closed, and still running by its dates or holding
+ * unfinished items (C#: SprintToCloseDto).
+ */
+export interface SprintToCloseDto {
+  id: string;
+  name: string;
+  status: SprintStatus;
 }
 
 export interface ProjectSettingsDto {
@@ -139,6 +153,8 @@ export interface ProjectGeneralPut {
   designReviewEnabled?: boolean | null;
   /** Null (or left out) keeps the saved switch. */
   ritualsEnabled?: boolean | null;
+  /** Null (or left out) keeps the saved switch. */
+  sprintsEnabled?: boolean | null;
   /** Null (or left out) keeps the saved folders; an empty list clears them. */
   uiSourceFolders?: string[] | null;
 }
@@ -164,6 +180,8 @@ export interface ProjectCreate {
   workingDays: number[];
   /** Null = no Sprint 1. */
   firstSprint: SprintCreate | null;
+  /** False = the project plans without sprints, and `firstSprint` must be null. Null (or left out) is on. */
+  sprintsEnabled?: boolean | null;
 }
 
 export interface KeyCheckDto {

@@ -378,6 +378,7 @@ export async function stubReview(
     ],
     screens: [],
     lastAddedLabel: '17 Dec',
+    demo: null,
   };
   await page.route(`**/api/projects/${REVIEW_PROJECT}/design/mockups/${REVIEW_ITEM}`, (route) =>
     route.fulfill(json(mockups)),

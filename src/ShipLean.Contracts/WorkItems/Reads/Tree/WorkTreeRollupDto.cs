@@ -17,5 +17,8 @@ namespace ShipLean.Contracts.WorkItems.Reads.Tree;
 // OpenInCurrentSprint and OpenInOtherSprint split the open items by where they are planned (both <= Open; the rest of Open is
 // in no sprint or an archived one). The rule is TreeSql's: the current sprint has started and has not ended, or has ended
 // and its end is not decided yet; another sprint is any other live one.
+//
+// InProgress counts the items that are started and not closed (<= Open). Started is the state category InProgress or
+// Resolved, so the rest of Open is not started (Proposed).
 public sealed record WorkTreeRollupDto(
-    Guid ParentId, WorkItemTypeId Type, int Open, int Closed, decimal? OpenPoints, decimal? TotalPoints, int Unestimated, int OpenInCurrentSprint, int OpenInOtherSprint);
+    Guid ParentId, WorkItemTypeId Type, int Open, int Closed, decimal? OpenPoints, decimal? TotalPoints, int Unestimated, int OpenInCurrentSprint, int OpenInOtherSprint, int InProgress);

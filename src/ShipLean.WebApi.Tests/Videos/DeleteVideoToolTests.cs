@@ -9,6 +9,7 @@ using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Demos;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Identity;
 using ShipLean.TestSupport.Usage;
@@ -268,6 +269,37 @@ public class DeleteVideoToolTests : McpFixture
         row.State.ShouldBe("deleted");
         row.DeletedBy.ShouldBe(SeedIds.Users.Joel);
         row.DeletedAt.ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task DeleteVideo_WhenFeatureDemo_ShouldMarkItDeleted()
+    {
+        var arranged = await ArrangeAsync();
+        var (oldId, currentId) = (await OnYouTubeAsync(), await OnYouTubeAsync());
+        await using var database = await OpenDatabaseAsync();
+        var feature = await FeatureDemoRows.ReadyAsync(database, await FeatureDemoRows.FinishedFeatureAsync(database, arranged.ProjectId));
+        await database.ExecuteAsync(
+            "UPDATE feature_demo SET youtube_state = 'published', youtube_video_id = @currentId, youtube_privacy = 'unlisted', youtube_attempted_at = now() WHERE feature_id = @FeatureId",
+            new { currentId, feature.FeatureId });
+        await FeatureDemoRows.ReplacedVideoAsync(database, feature, oldId);
+        var itemKey = await database.ExecuteScalarAsync<string>("SELECT key FROM work_item WHERE id = @ItemId", new { feature.ItemId });
+        var item = arranged with { ItemId = feature.ItemId!.Value, Key = itemKey! };
+
+        var older = await CallAsync(item, Naming(oldId));
+        older.ResultText().ShouldContain("This is an older video of the demo, replaced when it was remade.");
+        await OkAsync(item, Naming(oldId), older.Structured().GetProperty("plan").GetString());
+        var current = await CallAsync(item, Naming(currentId));
+        current.ResultText().ShouldContain("This is the Feature's current demo.");
+        await OkAsync(item, Naming(currentId), current.Structured().GetProperty("plan").GetString());
+
+        const string Marked = "SELECT youtube_state || ' ' || (youtube_deleted_at IS NOT NULL) || ' ' || youtube_deleted_by FROM ";
+        var expected = $"deleted true {SeedIds.Users.Joel}";
+        (await database.ExecuteScalarAsync<string>($"{Marked} feature_demo WHERE youtube_video_id = @currentId", new { currentId })).ShouldBe(expected);
+        (await database.ExecuteScalarAsync<string>($"{Marked} feature_demo_replaced_video WHERE youtube_video_id = @oldId", new { oldId })).ShouldBe(expected);
+        ((RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>()).Events
+            .Where(e => e.Name == UsageEventNames.ItemVideoYouTubeDeleted && e.ProjectId == arranged.ProjectId)
+            .Select(e => e.Properties[UsageProps.VideoKind])
+            .ShouldBe(["featureDemo", "featureDemo"]);
     }
 
     [Test]

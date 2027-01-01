@@ -98,6 +98,7 @@ public sealed partial class WorkItemStore(
         }
 
         var parentType = await WorkItemChecks.ValidateAsync(scope, amended, cancellationToken);
+        await WorkItemChecks.CheckSprintAssignmentAsync(scope, before, amended, cancellationToken);
         if (before is not null && amended.StateId != before.StateId)
         {
             await MoveStateAsync(scope, before, amended, cancellationToken);

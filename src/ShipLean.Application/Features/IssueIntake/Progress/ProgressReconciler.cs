@@ -456,7 +456,8 @@ public sealed class ProgressReconciler(
                    to_char(sp.start_date, 'YYYY-MM-DD') AS sprintStart, to_char(sp.end_date, 'YYYY-MM-DD') AS sprintEnd
             FROM work_item w
             JOIN state s ON s.id = w.state_id
-            LEFT JOIN sprint sp ON sp.id = w.sprint_id AND sp.archived_at IS NULL
+            JOIN project p ON p.id = w.project_id
+            LEFT JOIN sprint sp ON sp.id = w.sprint_id AND sp.archived_at IS NULL AND p.sprints_enabled
             WHERE w.id = @workItemId
             """,
             new { workItemId },

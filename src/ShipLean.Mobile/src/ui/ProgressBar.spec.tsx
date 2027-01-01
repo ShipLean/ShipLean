@@ -10,9 +10,23 @@ describe.each(['light', 'dark'] as const)('ProgressBar (%s)', (scheme) => {
     await renderScreen(
       <ProgressBar
         rollups={[
-          { type: 'story', open: 6, closed: 2, inCurrentSprint: 3, inOtherSprint: 1 },
-          { type: 'bug', open: 2, closed: 0, inCurrentSprint: 1, inOtherSprint: 0 },
-          { type: 'feature', open: 5, closed: 5, inCurrentSprint: 5, inOtherSprint: 5 },
+          {
+            type: 'story',
+            open: 6,
+            closed: 2,
+            inCurrentSprint: 3,
+            inOtherSprint: 1,
+            inProgress: 0,
+          },
+          { type: 'bug', open: 2, closed: 0, inCurrentSprint: 1, inOtherSprint: 0, inProgress: 0 },
+          {
+            type: 'feature',
+            open: 5,
+            closed: 5,
+            inCurrentSprint: 5,
+            inOtherSprint: 5,
+            inProgress: 0,
+          },
         ]}
       />,
       { scheme },
@@ -31,6 +45,7 @@ describe.each(['light', 'dark'] as const)('ProgressBar (%s)', (scheme) => {
       width: '10%',
       backgroundColor: colors.progressOtherSprint,
     });
+    expect(screen.getByTestId(primitiveIds.progressBar).props.accessibilityLabel).toBeUndefined();
   });
 
   it('shows only the track when there is no story-level work', async () => {
@@ -42,5 +57,43 @@ describe.each(['light', 'dark'] as const)('ProgressBar (%s)', (scheme) => {
     expect(screen.queryByTestId(primitiveIds.progressDone)).toBeNull();
     expect(screen.queryByTestId(primitiveIds.progressCurrent)).toBeNull();
     expect(screen.queryByTestId(primitiveIds.progressOther)).toBeNull();
+  });
+
+  it('ProgressBar_WhenSprintsOff_ShouldShowThreeSegments', async () => {
+    await renderScreen(
+      <ProgressBar
+        sprintsOn={false}
+        rollups={[
+          {
+            type: 'story',
+            open: 8,
+            closed: 2,
+            inCurrentSprint: 3,
+            inOtherSprint: 1,
+            inProgress: 4,
+          },
+        ]}
+      />,
+      { scheme },
+    );
+
+    // Done, in progress, and the bare track for the four of ten not started.
+    const theme = themes[scheme];
+    expect(screen.getByTestId(primitiveIds.progressDone)).toHaveStyle({
+      width: '20%',
+      backgroundColor: theme.colors.ok,
+    });
+    expect(screen.getByTestId(primitiveIds.progressStarted)).toHaveStyle({
+      width: '40%',
+      backgroundColor: theme.stateCategory.inProgress,
+    });
+    expect(screen.queryByTestId(primitiveIds.progressCurrent)).toBeNull();
+    expect(screen.queryByTestId(primitiveIds.progressOther)).toBeNull();
+    expect(screen.getByTestId(primitiveIds.progressBar)).toHaveStyle({
+      backgroundColor: theme.colors.surface2,
+    });
+    expect(
+      screen.getByLabelText('2 done and 4 in progress of 10 stories and bugs'),
+    ).toBeOnTheScreen();
   });
 });

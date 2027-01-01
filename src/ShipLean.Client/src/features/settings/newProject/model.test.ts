@@ -97,6 +97,20 @@ describe('toCreate', () => {
   });
 });
 
+describe('a project without sprints', () => {
+  const off: NewProjectForm = { ...ready, sprintsEnabled: false };
+
+  test('blocker_WhenSprintsOff_ShouldNeedNoDates', () => {
+    expect(blocker({ ...off, start: '', end: '' }, true, undefined)).toBeNull();
+    expect(blocker({ ...off, end: '2026-10-01' }, true, 'Sprint 1')).toBeNull();
+  });
+  test('toCreate_WhenSprintsOff_ShouldSaySoAndCarryNoSprint', () => {
+    const create = toCreate(off, 'Sprint 1');
+    expect(create.sprintsEnabled).toBe(false);
+    expect(create.firstSprint).toBeNull();
+  });
+});
+
 describe('withSprintDefaults', () => {
   const defaults = {
     name: 'Sprint 1',
