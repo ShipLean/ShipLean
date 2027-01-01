@@ -74,6 +74,21 @@ public class ShipLeanBackupConfigReaderTests
             "30 3 * * *", 7, false, "the passphrase", 4, new DateTimeOffset(2026, 10, 24, 9, 0, 0, TimeSpan.Zero)));
     }
 
+    // No keys saved: the server's default AWS credentials are used.
+    [Test]
+    public async Task ConfigReader_WhenNoSecretKeyIsSaved_ShouldReadNone()
+    {
+        await SaveAsync(includeAttachments: false);
+        await using var connection = await _dataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("UPDATE backup_settings SET destination_secret = NULL, destination = destination - 'accessKeyId'");
+
+        var config = await Reader(BlobStoreKind.File, Elsewhere).ReadAsync(CancellationToken.None);
+
+        var destination = config.ShouldNotBeNull().Destination.S3.ShouldNotBeNull();
+        destination.AccessKeyId.ShouldBeNull();
+        destination.SecretKey.ShouldBeNull();
+    }
+
     [Test]
     public async Task ConfigReader_WhenNothingIsSaved_ShouldReturnNull()
     {
