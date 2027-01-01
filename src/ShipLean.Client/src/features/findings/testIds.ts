@@ -1,7 +1,10 @@
 // Findings' test ids (SHIP-3260), pinned to TestSupport/TestIds/FindingsTestIds.cs by TestIdPinTests.
 export const findingsTestIds = {
   page: 'findings-page',
+  header: 'findings-header',
+  title: 'findings-title',
   installations: 'findings-installations',
+  installationButton: 'findings-installation-button',
   installationSelect: 'findings-installation-select',
   names: 'findings-names',
   nameRow: 'findings-name-row',
@@ -10,6 +13,7 @@ export const findingsTestIds = {
   agents: 'findings-agents',
   agentRow: 'findings-agent-row',
   empty: 'findings-empty',
+  off: 'findings-off',
   error: 'findings-error',
   retry: 'findings-retry',
   menuItem: 'findings-menu-item',
