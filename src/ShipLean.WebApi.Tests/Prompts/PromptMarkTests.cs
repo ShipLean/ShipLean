@@ -63,11 +63,12 @@ public class PromptMarkTests : ApiFixture
     {
         var project = await ProjectAsync();
         await BehindAsync(project, PromptKey.Guide);
-        await new PromptVersionBuilder(project, PromptKey.Brief).InUse().InsertAsync(ConnectionString);
+        await BehindAsync(project, PromptKey.Brief);
+        await new PromptVersionBuilder(project, PromptKey.Work).InUse().InsertAsync(ConnectionString);
 
         var count = await CountAsync(project);
 
-        count.ShouldBe(1);
+        count.ShouldBe(2);
     }
 
     [Test]
