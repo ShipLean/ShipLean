@@ -149,6 +149,8 @@ export async function stubShell(page: Page, overrides: ShellOverrides = {}) {
     if (path === `/api/projects/by-key/${project.key}`) return json(project);
     if (path === `/api/projects/${project.id}/sprints`) return json(sprints);
     if (path === `/api/projects/${project.id}/members`) return json(members);
+    // The menu's count on Ways of working; a spec may list the project under another id.
+    if (/^\/api\/projects\/[^/]+\/prompts\/mark$/.test(path)) return json({ count: 0 });
     if (path.startsWith('/api/me/preferences/')) {
       const key = decodeURIComponent(path.slice('/api/me/preferences/'.length));
       return key in preferences
