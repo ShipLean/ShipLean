@@ -178,7 +178,7 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldShowTheInterfaceOfWorkWithNoScreen(string channel)
     {
-        ChannelSource(channel).ShouldContain("### Work with no screen");
+        ChannelSource(channel).ShouldContain("### Show an API or a job as code");
         ChannelSource(channel).ShouldContain("**Read the interface from the code**");
         ChannelSource(channel).ShouldContain("**One slide per tool or endpoint**, as a coloured code block (step 9, Code)");
         ChannelSource(channel).ShouldContain("Show only fields that exist in the code.");
@@ -254,9 +254,11 @@ public class SprintDemoPromptTests
 
     [TestCase("handover")]
     [TestCase("session")]
-    public void Prompt_ShouldSayOnTheTitleSlideThatThePresentersAreSyntheticVoices(string channel)
+    public void Prompt_ShouldSayOnlyInSmallTextThatTheVoicesAreSyntheticAndTheClipsShowSampleData(string channel)
     {
-        ChannelSource(channel).ShouldContain("The title slide says the presenters are synthetic voices.");
+        ChannelSource(channel).ShouldContain("one line of small text, which is never read out: \"Synthetic voices. Clips show sample data.\"");
+        ChannelSource(channel).ShouldContain("They never say that their voices are synthetic");
+        ChannelSource(channel).ShouldNotContain("say in one line that they come from a separate local copy");
     }
 
     // K11 item 3
@@ -414,7 +416,7 @@ public class SprintDemoPromptTests
     {
         var chapter = Section(ChannelSource(channel), "### How earlier Features are doing", "## 2. ");
 
-        chapter.ShouldContain("**When `earlierResults` is null,** leave the chapter out and say in one sentence of the intro that there are no earlier results to show.");
+        chapter.ShouldContain("**When `earlierResults` is null,** leave the chapter out and say nothing about it.");
         chapter.ShouldContain("The analytics check in step 5 still runs, and `chapters.json` still gets `analytics`.");
     }
 
@@ -488,9 +490,9 @@ public class SprintDemoPromptTests
 
     [TestCase("handover")]
     [TestCase("session")]
-    public void Prompt_ShouldSayWhenThereAreNoRetroPoints(string channel)
+    public void Prompt_WhenACategoryHasNoRetroPoints_ShouldLeaveItOut(string channel)
     {
-        ChannelSource(channel).ShouldContain("If a section has no points, say so in one sentence.");
+        ChannelSource(channel).ShouldContain("Leave out a category with no points.");
     }
 
     // K11 item 5
@@ -606,7 +608,7 @@ public class SprintDemoPromptTests
     [TestCase("session")]
     public void Prompt_ShouldSkipABeforeItCannotShow(string channel)
     {
-        ChannelSource(channel).ShouldContain("Only if no copy can show it, say so in one sentence and skip it.");
+        ChannelSource(channel).ShouldContain("Only if no copy can show it, describe it in one sentence, without saying why there is no clip.");
     }
 
     // K11 item 9
@@ -846,10 +848,10 @@ public class SprintDemoPromptTests
 
     [TestCase("handover")]
     [TestCase("session")]
-    public void Prompt_WhenAScreenIsNew_ShouldSayItIsNewWithNoBefore(string channel)
+    public void Prompt_WhenAScreenIsNew_ShouldShowItWithNoBefore(string channel)
     {
         ChannelSource(channel).ShouldContain("A changed screen always gets its before");
-        ChannelSource(channel).ShouldContain("A new screen gets one plain sentence that it is new: no before clip, nothing invented.");
+        ChannelSource(channel).ShouldContain("A new screen gets no before clip and nothing invented: show what it does, without saying that it is new.");
         ChannelSource(channel).ShouldContain("Changed screens: record the before on the before copy");
         ChannelSource(channel).ShouldContain("every changed screen has its before, and no new screen has one.");
     }
@@ -871,7 +873,7 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("how long each wave took");
         ChannelSource(channel).ShouldContain("**Why each big delay happened**, on a slide and in the narration, with or without `plan.timing`.");
         ChannelSource(channel).ShouldContain("say what waited (`kind` and `evidence`), how long (`label`) and `shareOfBuild` as a % of the build time.");
-        ChannelSource(channel).ShouldContain("With no `delays`, say in one sentence that nothing big held it up.");
+        ChannelSource(channel).ShouldContain("With no `delays`, say nothing about delays.");
     }
 
     [TestCase("handover")]
@@ -929,7 +931,7 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("then one line from `delaySummary`: \"`explained` of `total` big delays have a cause and a proposed change\", and `waitingHours` as a % of `buildHours`.");
         ChannelSource(channel).ShouldContain("Never call the other delays unknown: some have a cause and no change yet.");
         ChannelSource(channel).ShouldContain("When `previous` isn't null, name its `sprint` and give its waiting %. When it is null, compare with nothing.");
-        ChannelSource(channel).ShouldContain("With `total` 0, say there were no big delays. With `buildHours` 0, leave out the %.");
+        ChannelSource(channel).ShouldContain("With `total` 0, leave the line out. With `buildHours` 0, leave out the %.");
     }
 
     [TestCase("handover")]
@@ -974,6 +976,16 @@ public class SprintDemoPromptTests
         ChannelSource(channel).ShouldContain("Every line read out and every line on a slide follows these rules, from the unslop skill");
         ChannelSource(channel).ShouldContain("No em dashes, en dashes, or hyphens used as dashes");
         ChannelSource(channel).ShouldContain("Every narrated line and slide line passes the Write plainly rules (step 7)");
+    }
+
+    // The voices said things a viewer can see or hear: that they are synthetic, that there is no screen for this.
+    [TestCase("handover")]
+    [TestCase("session")]
+    public void Prompt_ShouldTalkAboutTheProductNotTheVideo(string channel)
+    {
+        ChannelSource(channel).ShouldContain("### Talk about the product, not the video");
+        ChannelSource(channel).ShouldContain("Go straight to the code, and never say that there is no screen.");
+        ChannelSource(channel).ShouldContain("No line in `script.md` talks about the video instead of the product (step 7).");
     }
 
     [TestCase("handover")]
@@ -1182,7 +1194,7 @@ public class SprintDemoPromptTests
         var blank = Render(Data("  "));
         var set = Render(Data("Run the app with make dev."));
 
-        blank.ShouldContain("Build the demo from slides alone, and say so in the intro and in your closing comment.");
+        blank.ShouldContain("Build the demo from slides alone, and say so in your closing comment.");
         set.ShouldNotContain("Build the demo from slides alone");
         set.ShouldContain("Run the app with make dev.");
     }
@@ -1283,7 +1295,6 @@ public class SprintDemoPromptTests
     public void Prompt_ShouldSayTheClipShowsTheLocalCopyNotTheData(string channel)
     {
         ChannelSource(channel).ShouldContain("**The clip shows the local copy, not the data above.**");
-        ChannelSource(channel).ShouldContain("say in one line that they come from a separate local copy with sample data");
         ChannelSource(channel).ShouldContain("never read them out");
     }
 
@@ -1508,7 +1519,7 @@ public class SprintDemoPromptTests
     [Test]
     public void Render_WhenSessionAndEnvironmentBlank_ShouldSayBuildFromSlides()
     {
-        Session(Data("  ")).ShouldContain("Build the demo from slides alone, and say so in the intro and in your closing comment.");
+        Session(Data("  ")).ShouldContain("Build the demo from slides alone, and say so in your closing comment.");
     }
 
     // SHIP-2679 C6: the three asset blocks. A prompt without assets is the same text as before, byte for byte, on both channels.
