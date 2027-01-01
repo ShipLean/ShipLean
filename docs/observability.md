@@ -57,11 +57,16 @@ The `ShipLean` meter:
 | `shiplean.realtime.presence_screens` | observable gauge | |
 | `shiplean.backup.runs` | counter | `outcome` (`succeeded` or `failed`) |
 
+The backup engine is the [ShipLean.Backups](https://github.com/ShipLean/backups) package. It records
+`shiplean.backup.runs`, one count for each run that ended, on the `ShipLean` meter.
+
 Tag cardinality is kept bounded: no item keys, user ids or free text. The project key is the most specific tag allowed.
 
 ## Logs
 
 Logs go over OTLP through Serilog, in addition to the console and Seq sinks, using the same endpoint, protocol, headers and resource. Each log record written during a request carries that request's `TraceId` and `SpanId`, so a log line links to its trace in the backend (and in Seq).
+
+The backup package's log categories start with `ShipLean.Backups.`.
 
 ## Deliberately left out
 
