@@ -7,9 +7,11 @@ import { PROMPTS_OPENED_URL, PROMPTS_URL, adminPage, adminProject } from './ct/p
 import {
   BUILT_IN_REF,
   filesOnlyWaiting,
+  newFileWaiting,
   guideOf,
   pausedAndWaiting,
   waitingNamed,
+  withPrompt,
 } from './ct/promptVariants';
 import { promptsTestIds as ids } from './testIds';
 
@@ -22,6 +24,27 @@ type Mount = (
   component: ReactElement,
   options: { hooksConfig: { route: string } },
 ) => Promise<unknown>;
+
+/** The page as it reads after a newer built-in shipped: other refs, a later custom version, nothing waiting. */
+const movedOn = (base: PromptsPageDto, key: string) =>
+  withPrompt(base, key, (p) => ({
+    ...p,
+    name: 'Renamed meanwhile',
+    builtInRef: 'built-in@99999999',
+    inUseRef: 'built-in@99999999',
+    custom: { ...p.custom!, number: 5, waiting: null },
+  }));
+
+const promptOf = (base: PromptsPageDto, key: string) =>
+  base.stages.flatMap((s) => s.prompts).find((p) => p.key === key)!;
+
+// Refetches as a focused tab does, and waits until the renamed page is drawn.
+async function refetch(page: Page) {
+  const refetched = page.waitForResponse('**/api/projects/*/prompts');
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await refetched;
+  await expect(page.getByTestId(ids.detailName)).toHaveText('Renamed meanwhile');
+}
 
 async function load(
   page: Page,
@@ -117,34 +140,113 @@ test('Editor_WhenTicked_ShouldSendTheBuiltInRef', async ({ mount, page }) => {
 
 test('Editor_WhenThePageReloadsUnderIt_ShouldKeepWhatItOpenedWith', async ({ mount, page }) => {
   let served = guidePage;
-  let reads = 0;
-  const posts = await edit(page, mount, 'guide', () => {
-    reads++;
-    return served;
-  });
-  // A newer built-in has shipped, and nothing waits any more.
-  served = {
-    ...guidePage,
-    stages: guidePage.stages.map((stage) => ({
-      ...stage,
-      prompts: stage.prompts.map((p) =>
-        p.key === 'guide'
-          ? { ...p, builtInRef: 'built-in@99999999', custom: { ...p.custom!, waiting: null } }
-          : p,
-      ),
-    })),
-  };
-  const before = reads;
-  const reloaded = page.waitForResponse((r) => r.url().endsWith('/prompts'));
-  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-  await (await reloaded).finished();
-  expect(reads).toBeGreaterThan(before);
+  const posts = await edit(page, mount, 'guide', () => served);
+  served = movedOn(guidePage, 'guide');
+  await refetch(page);
 
   await page.getByTestId(ids.editorTookInTick).check();
   await page.getByTestId(ids.editorSave).click();
 
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({ tookInBuiltIn: BUILT_IN_REF });
+});
+
+test('Editor_WhenThePageReloadsUnderAPausedEdit_ShouldKeepItsVersionAndRef', async ({
+  mount,
+  page,
+}) => {
+  let served = pausedAndWaiting(adminPage);
+  const posts = await edit(page, mount, 'issueProposal', () => served);
+  served = movedOn(served, 'issueProposal');
+  await refetch(page);
+
+  await page.getByTestId(ids.editorTookInTick).check();
+  await page.getByTestId(ids.editorSave).click();
+
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({
+    fromVersion: 1,
+    tookInBuiltIn: BUILT_IN_REF,
+    basedOn: BUILT_IN_REF,
+  });
+});
+
+test('Editor_WhenTickedOnThePausedCustom_ShouldSendTheWholeSave', async ({ mount, page }) => {
+  const served = pausedAndWaiting(adminPage);
+  const custom = promptOf(served, 'issueProposal').custom!;
+  const posts = await edit(page, mount, 'issueProposal', () => served);
+
+  await page.getByTestId(ids.editorTookInTick).check();
+  await page.getByTestId(ids.editorSave).click();
+
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toEqual({
+    text: custom.text,
+    note: '',
+    source: 'editor',
+    files: custom.files,
+    basedOn: BUILT_IN_REF,
+    tookInBuiltIn: BUILT_IN_REF,
+    fromVersion: 1,
+  });
+});
+
+test('Editor_WhenThePausedCustomHasNothingWaiting_ShouldStillSendItsVersion', async ({
+  mount,
+  page,
+}) => {
+  const served = withPrompt(pausedAndWaiting(adminPage), 'issueProposal', (p) => ({
+    ...p,
+    custom: { ...p.custom!, waiting: null },
+  }));
+  const posts = await edit(page, mount, 'issueProposal', () => served);
+  await expect(page.getByTestId(ids.editorSave)).toBeEnabled();
+  await expect(page.getByTestId(ids.editorTookIn)).toHaveCount(0);
+
+  await page.getByTestId(ids.editorSave).click();
+
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ fromVersion: 1 });
+  expect(posts[0]).not.toHaveProperty('tookInBuiltIn');
+});
+
+test('Editor_WhenThePausedCustomWaits_ShouldSayAnUntickedSaveCountsItAgain', async ({
+  mount,
+  page,
+}) => {
+  await edit(page, mount, 'issueProposal', () => pausedAndWaiting(adminPage));
+
+  await expect(page.getByTestId(ids.editorTookInSentence)).toHaveText(
+    'The built-in changed on 20 Nov. Unticked, your save puts this prompt back in the count.',
+  );
+});
+
+test('Editor_WhenTheBoxShows_ShouldTieItsSentenceAndNameTheChange', async ({ mount, page }) => {
+  await edit(page, mount);
+  const see = page.getByTestId(ids.editorTookInSee);
+  await expect(page.getByTestId(ids.editorTookInTick)).toHaveAccessibleDescription(
+    'The built-in changed on 20 Nov. Unticked, your save keeps this prompt in the count.',
+  );
+  await expect(see).not.toHaveAttribute('aria-controls');
+
+  await see.click();
+
+  const change = page.getByTestId(ids.editorTookInChange);
+  await expect(change).toHaveRole('region');
+  await expect(change).toHaveAccessibleName('What changed in the built-in');
+  await expect(see).toHaveAttribute('aria-controls', (await change.getAttribute('id'))!);
+});
+
+test('Editor_WhenABuiltInFileIsNew_ShouldShowItClosedAsNew', async ({ mount, page }) => {
+  await edit(page, mount, 'guide', () => newFileWaiting(guidePage));
+  await page.getByTestId(ids.editorTookInSee).click();
+  const change = page.getByTestId(ids.editorTookInChange);
+
+  await expect(change.getByTestId(ids.fileChangeKind)).toHaveText('New file');
+  await expect(change.getByTestId(ids.fileNeedsYouChip)).toHaveCount(0);
+  await expect(change.getByTestId(ids.fileChangeDiff)).toHaveCount(0);
+  await change.getByTestId(ids.fileToggle).click();
+  await expect(change.getByTestId(ids.fileChangeDiff)).toContainText('new results');
 });
 
 test('Editor_WhenTickedWithNothingChanged_ShouldEnableSave', async ({ mount, page }) => {
@@ -187,6 +289,9 @@ test('Editor_WhenSeeWhatChanged_ShouldKeepTheEdits', async ({ mount, page }) => 
   await edit(page, mount);
   await page.getByTestId(ids.editorText).fill('# Mine\n');
   await page.getByTestId(ids.editorNote).fill('Merged by hand');
+  await page.getByTestId(ids.filesAdd).click();
+  await page.getByTestId(ids.fileNameInput).fill('notes.md');
+  await page.getByTestId(ids.editorTookInTick).check();
   await expect(page.getByTestId(ids.editorTookInChange)).toHaveCount(0);
 
   await page.getByTestId(ids.editorTookInSee).click();
@@ -194,6 +299,8 @@ test('Editor_WhenSeeWhatChanged_ShouldKeepTheEdits', async ({ mount, page }) => 
   await expect(page.getByTestId(ids.editorTookInDiff)).toContainText('line three, reworded');
   await expect(page.getByTestId(ids.editorText)).toHaveValue('# Mine\n');
   await expect(page.getByTestId(ids.editorNote)).toHaveValue('Merged by hand');
+  await expect(page.getByTestId(ids.fileNameInput)).toHaveValue('notes.md');
+  await expect(page.getByTestId(ids.editorTookInTick)).toBeChecked();
 
   await page.getByTestId(ids.editorTookInSee).click();
   await expect(page.getByTestId(ids.editorTookInChange)).toHaveCount(0);

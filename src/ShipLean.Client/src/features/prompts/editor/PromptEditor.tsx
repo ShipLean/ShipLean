@@ -327,7 +327,12 @@ export function PromptEditor(props: {
         className="sticky bottom-0 z-10 grid gap-1 border-t border-edge bg-canvas px-3 py-2"
       >
         {waiting === null ? null : (
-          <TookInBox waiting={waiting} ticked={tookIn} onTick={setTookIn} />
+          <TookInBox
+            waiting={waiting}
+            ticked={tookIn}
+            paused={fromVersion !== null}
+            onTick={setTookIn}
+          />
         )}
         <div className="flex flex-wrap items-center gap-2">
           <input
