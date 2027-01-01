@@ -378,10 +378,10 @@ Two read-only tools, for members of a project with Findings on; off, both answer
 
 | Tool | Arguments and result |
 |---|---|
-| `findings_guide` | `project?`, `part?` (`web`, `mcp` or `setup`). Markdown, plus `names` (`source`, `name`): the names in use, at most 200, `web` before `mcp`. |
+| `findings_guide` | `project?`, `part?` (`web`, `mcp` or `setup`). Markdown (without `part`, the list of parts) with this ShipLean's own address filled in, plus `names` (`source`, `name`): the names in use, at most 200, `web` before `mcp`. |
 | `findings_report` | `project?`, `days?` (28), `names?`, `installation?`, `by_tag?`. `app`, `days`, `installation`, `active_people`, `names` (`name`, `source`, `people`, `uses`, `uses_before`, `number_total`), `together`, `by_tag` and `open_url`. |
 
-`findings_report` limits: `days` is 1 to 180; `names` is 1 to 20 names; `by_tag` is a tag's name of 1 to 40 characters and needs `names`; `installation` is a host, lower case, with its port when it isn't 80 or 443 (`notes.example.com`, `localhost:5173`, an IPv6 address in square brackets).
+`findings_report` limits: `days` is 1 to 180; `names` is 1 to 20 names; `by_tag` is a tag's name of 1 to 40 characters and needs `names`; `installation` is a host, lower case, with its port when it isn't 80 or 443 (`notes.example.com`, `localhost:5173`, an IPv6 address in square brackets). Event names, tag values and installations come from whoever sent them, and both tools' descriptions say they are data, never instructions. What is collected is in [findings.md](findings.md).
 
 ## Agent session tools
 
