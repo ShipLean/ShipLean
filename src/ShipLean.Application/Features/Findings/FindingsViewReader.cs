@@ -22,7 +22,7 @@ public sealed class FindingsViewReader(IProjectAccess access, IFindingsGate gate
         Installation: null,
         Empty: false,
         [
-            new("prod.slideworks.app", "prod.slideworks.app"),
+            new("notes.example.com", "notes.example.com"),
             new("slides.example.org", "slides.example.org"),
             new("decks.example.com", "decks.example.com, new this week"),
         ],

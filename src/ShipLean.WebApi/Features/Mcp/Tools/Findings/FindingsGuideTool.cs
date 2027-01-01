@@ -2,6 +2,7 @@ using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ShipLean.Contracts.Agents;
+using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Findings.Names;
 using ShipLean.Contracts.Mcp;
 using ShipLean.WebApi.Features.Mcp.Contracts;
@@ -26,9 +27,17 @@ internal sealed class FindingsGuideTool(ProjectResolver projects, IFindingsNames
         var names = await findingsNames.ListAsync(resolved.Id, cancellationToken);
         var issuer = (await addresses.ForCurrentRequestAsync(cancellationToken)).Issuer;
 
-        // TODO: every part answers the list of parts; the part's own Markdown, and a validation error on part for an unknown one, replace it.
+        var asked = string.IsNullOrWhiteSpace(part) ? null : part;
+        var file = asked switch
+        {
+            null => "index.md",
+            "setup" => "setup.md",
+            "web" => "web.md",
+            "mcp" => "mcp.md",
+            _ => throw ApiException.Validation("part is web, mcp or setup. Leave it out for the list of parts.", "part"),
+        };
         var result = new FindingsGuideResult(
-            resolved.Key, McpOpenUrls.Findings(issuer, resolved.Key), string.IsNullOrWhiteSpace(part) ? null : part, Read("index.md"),
+            resolved.Key, McpOpenUrls.Findings(issuer, resolved.Key), asked, Read(file),
             [.. names.OrderByDescending(n => n.Source == "web").ThenBy(n => n.Name, StringComparer.Ordinal).Take(MaxNames)]);
         return PlanningReply.Of(result, $"The Findings guide for {resolved.Key}; the Markdown follows.", result.Markdown);
     }
