@@ -75,6 +75,25 @@ public class GuideRulesTests
     }
 
     [Test]
+    public void Guide_WhenPlanning_ShouldStartWithTheSimplestThing()
+    {
+        var section = Between(Part(PlanGuidePart.Guide), "## Start with the simplest thing that can possibly work", "## Where state lives");
+
+        section.ShouldContain("a merge to main, and an automatic publish or deploy");
+        section.ShouldContain("**Complexity needs a problem you have today.**");
+        section.ShouldContain("Keep the tests, security and backups");
+        section.ShouldContain("The project's own instructions win where they ask for more");
+    }
+
+    [Test]
+    public void PlanReviewer_WhenPlanAddsUnneededProcess_ShouldReportIt()
+    {
+        var reviewer = Part(PlanGuidePart.PlanReviewer);
+
+        Between(reviewer, "\n15. ", "Return your findings").ShouldContain("that no problem of today needs");
+    }
+
+    [Test]
     public void Guide_WhenSizingTasks_ShouldCountTheStartingContext()
     {
         var step2 = Between(Part(PlanGuidePart.Guide), "## Step 2", "## Step 3");
