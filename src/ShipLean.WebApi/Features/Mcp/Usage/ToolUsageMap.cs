@@ -89,5 +89,7 @@ public static class ToolUsageMap
         ["set_video_visibility"] = UsageEventNames.ItemVideoVisibilityCalled,
         ["list_meetings"] = UsageEventNames.MeetingsListed,
         ["update_meeting"] = UsageEventNames.MeetingUpdated,
+        ["findings_guide"] = UsageEventNames.FindingsGuideRead,
+        ["findings_report"] = UsageEventNames.FindingsReportRead,
     };
 }

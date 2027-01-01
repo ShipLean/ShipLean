@@ -287,6 +287,8 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `item_video.visibility_called` | `set_video_visibility` | (preview and apply) |
 | `inspection_metrics.tool_read` | `inspection_metrics` |  |
 | `inspection_metrics.commit_times_backfilled` | `backfill_commit_times` (temporary) |  |
+| `findings.guide_read` | `findings_guide` | read against `findings.report_read` over the same weeks |
+| `findings.report_read` | `findings_report` |  |
 | `changes.viewed` | `whats_changed_since` |  |
 | `search.performed` | `search` | `Search.Get` |
 | `comment.added` | `comment` | `WorkItemComments.Add` |
