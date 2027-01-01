@@ -309,6 +309,21 @@ public class ItemVideoTests : McpFixture
         _client.Inner.ThumbnailOf(sent.VideoId).ShouldNotBeNull();
     }
 
+    [Test]
+    public async Task Forward_WhenTheHostStopsWhileTheVideoIsChecked_ShouldStillRecordTheVideo()
+    {
+        var arranged = await ArrangeAsync();
+        await UploadedAsync(await PublishAsync(arranged, """{"title":"Saved cards"}"""));
+        using var stopping = new CancellationTokenSource();
+        _client.BeforeReadBack = stopping.Cancel;
+
+        await Should.ThrowAsync<OperationCanceledException>(() => Publisher().PublishDueAsync(stopping.Token));
+
+        var sent = _client.Inner.Uploads.ShouldHaveSingleItem();
+        var row = (await RowsAsync(arranged.ItemId)).ShouldHaveSingleItem();
+        (row.State, row.VideoId).ShouldBe(("published", sent.VideoId));
+    }
+
     // The link is given back on a refused thumbnail, so the agent can send the right file on the same link.
     [Test]
     public async Task UploadThumbnail_WhenNotAPngOrJpeg_ShouldRefuseItAndKeepTheLinkLive()

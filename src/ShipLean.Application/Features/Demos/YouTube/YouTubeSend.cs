@@ -58,9 +58,10 @@ internal static class YouTubeSend
             throw new YouTubeFailureException(YouTubeFailureKind.Rejected, goneMessage);
         }
 
+        // The video is up: a stopping host still finishes the check, or the next run would send the video again. The client has its own limit.
         try
         {
-            return new Sent(videoId, await client.ReadPrivacyAsync(accessToken, videoId, cancellationToken), accessToken);
+            return new Sent(videoId, await client.ReadPrivacyAsync(accessToken, videoId, CancellationToken.None), accessToken);
         }
         catch (YouTubeFailureException readBack)
         {

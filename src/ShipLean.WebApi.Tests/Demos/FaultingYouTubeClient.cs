@@ -11,6 +11,9 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
     // Thrown by ReadPrivacyAsync when set.
     public Exception? ReadBackThrows { get; set; }
 
+    // Runs before ReadPrivacyAsync when set, so a test can stop the host while a sent video is checked.
+    public Action? BeforeReadBack { get; set; }
+
     // Thrown by DeleteAsync when set; the video then stays in the fake.
     public Exception? DeleteThrows { get; set; }
 
@@ -37,8 +40,12 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
     public Task<string> UploadAsync(string accessToken, YouTubeUpload upload, Stream content, long length, CancellationToken cancellationToken)
         => Inner.UploadAsync(accessToken, upload, content, length, cancellationToken);
 
-    public Task<YouTubeVisibility> ReadPrivacyAsync(string accessToken, string videoId, CancellationToken cancellationToken)
-        => ReadBackThrows is { } failure ? Task.FromException<YouTubeVisibility>(failure) : Inner.ReadPrivacyAsync(accessToken, videoId, cancellationToken);
+    public async Task<YouTubeVisibility> ReadPrivacyAsync(string accessToken, string videoId, CancellationToken cancellationToken)
+    {
+        BeforeReadBack?.Invoke();
+        cancellationToken.ThrowIfCancellationRequested();
+        return ReadBackThrows is { } failure ? throw failure : await Inner.ReadPrivacyAsync(accessToken, videoId, cancellationToken);
+    }
 
     public Task DeleteAsync(string accessToken, string videoId, CancellationToken cancellationToken)
         => DeleteThrows is { } failure ? Task.FromException(failure) : Inner.DeleteAsync(accessToken, videoId, cancellationToken);
