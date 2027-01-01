@@ -2,7 +2,7 @@ import type { FindingsViewDto } from '@shiplean/core/api/findings';
 
 // The page's view as SHIP-3260 K6 draws it.
 export const findingsSample: FindingsViewDto = {
-  appName: 'SlideWorks',
+  appName: 'Notes App',
   periodLabel: 'Last 28 days, compared with the 28 before',
   installationsLabel: 'all 3 installations',
   activePeopleLabel: '84 active people',
@@ -10,12 +10,12 @@ export const findingsSample: FindingsViewDto = {
   empty: false,
   installations: [
     { name: 'notes.example.com', label: 'notes.example.com' },
-    { name: 'slides.example.org', label: 'slides.example.org' },
-    { name: 'decks.example.com', label: 'decks.example.com, new this week' },
+    { name: 'notes.example.org', label: 'notes.example.org' },
+    { name: 'team.example.net', label: 'team.example.net, new this week' },
   ],
   names: [
     {
-      name: 'check_layout',
+      name: 'check_note',
       source: 'mcp',
       sourceLabel: 'MCP tool',
       peopleLabel: '19 (23%)',
@@ -35,7 +35,7 @@ export const findingsSample: FindingsViewDto = {
       changeLabel: '+2%',
     },
     {
-      name: 'deck.created',
+      name: 'note.created',
       source: 'web',
       sourceLabel: 'Web',
       peopleLabel: '47 (56%)',
@@ -45,7 +45,7 @@ export const findingsSample: FindingsViewDto = {
       changeLabel: '+25%',
     },
     {
-      name: 'create_deck',
+      name: 'create_note',
       source: 'mcp',
       sourceLabel: 'MCP tool',
       peopleLabel: '14 (17%)',
@@ -55,7 +55,7 @@ export const findingsSample: FindingsViewDto = {
       changeLabel: '+23%',
     },
     {
-      name: 'deck.exported',
+      name: 'note.exported',
       source: 'web',
       sourceLabel: 'Web',
       peopleLabel: '31 (37%)',
@@ -75,7 +75,7 @@ export const findingsSample: FindingsViewDto = {
       changeLabel: '+2%',
     },
     {
-      name: 'poll.opened',
+      name: 'note.opened',
       source: 'web',
       sourceLabel: 'Web',
       peopleLabel: '11 (13%)',
@@ -85,7 +85,7 @@ export const findingsSample: FindingsViewDto = {
       changeLabel: '+143%',
     },
     {
-      name: 'open_poll',
+      name: 'open_note',
       source: 'mcp',
       sourceLabel: 'MCP tool',
       peopleLabel: '3 (4%)',
