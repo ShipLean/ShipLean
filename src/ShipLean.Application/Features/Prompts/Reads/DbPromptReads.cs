@@ -64,6 +64,26 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
             stages, customCount, role == ProjectRole.Admin, admins, [.. PromptAgents.All.Select(id => new PromptAgentDto(id, PromptAgents.Label(id)))], builtIns.BuiltInOnly, PromptTextRules.Rules);
     }
 
+    public async Task<PromptMarkDto> MarkAsync(Guid projectId, ProjectRole role, CancellationToken cancellationToken = default)
+    {
+        if (role != ProjectRole.Admin)
+        {
+            return new PromptMarkDto(0);
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var inUse = (await connection.QueryAsync<PromptMarkRow>(new CommandDefinition(
+            """
+            SELECT p.prompt, v.base_hash AS BaseHash, p.kept_built_in_hash AS KeptBuiltInHash
+            FROM project_prompt p
+            JOIN prompt_version v ON v.id = p.in_use_version_id
+            WHERE p.project_id = @projectId
+            """,
+            new { projectId }, cancellationToken: cancellationToken))).ToDictionary(row => row.Prompt);
+        return new PromptMarkDto(builtIns.All.Count(facts => inUse.TryGetValue(PromptKeys.ToWire(facts.Key), out var row)
+            && PromptWaitingRule.IsBehind(row.BaseHash, row.KeptBuiltInHash, builtIns.Hash(facts.Key))));
+    }
+
     public async Task<PromptHistoryDto> HistoryAsync(Guid projectId, PromptKey key, CancellationToken cancellationToken = default)
     {
         var rows = await ProjectVersionsAsync(projectId, key, cancellationToken);
@@ -204,9 +224,15 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
         var files = PromptFileRules.FromJson(shown.Files);
         var baseFiles = PromptFileRules.FromJson(shown.BaseFiles);
         yourFileChanges = PromptFileDiff.Changes(baseFiles, files);
+        PromptWaitingDto? waiting = null;
+        if (PromptWaitingRule.IsBehind(shown.BaseHash, pointer?.KeptBuiltInHash, currentHash))
+        {
+            var changedAt = builtInRows[(PromptKeys.ToWire(facts.Key), currentHash)].FirstSeenAt;
+            waiting = new PromptWaitingDto(Day(changedAt, zone), PromptDiff.Patch(shown.BaseText, currentText), PromptFileDiff.Changes(baseFiles, currentFiles));
+        }
         var custom = new PromptCustomDto(shown.Number, shown.Text, inUse is not null, shown.By ?? "ShipLean", Label(shown.CreatedAt, zone), shown.Note,
             BaseLabel(shown.BaseFirstSeen, zone), shown.BaseText,
-            FileDtos(files), FileDtos(baseFiles));
+            FileDtos(files), FileDtos(baseFiles), waiting);
         var patch = PromptDiff.Patch(shown.BaseText, shown.Text);
         var errors = AgentSections.Check(shown.Text).Count
             + files.Where(file => file.Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase)).Sum(file => AgentSections.Check(file.Text).Count);
@@ -214,18 +240,18 @@ public sealed class DbPromptReads(NpgsqlDataSource dataSource, IBuiltInPrompts b
         {
             return Build(PromptStatus.UsingBuiltIn, custom, patch, null, errors);
         }
-        if (inUse.BaseHash == currentHash || pointer?.KeptBuiltInHash == currentHash)
+        // In use, so it is the shown version.
+        if (waiting is null)
         {
             return Build(PromptStatus.Custom, custom, patch, null, errors);
         }
-        var changedAt = builtInRows[(PromptKeys.ToWire(facts.Key), currentHash)].FirstSeenAt;
         var merge = PromptMerge.Merge(inUse.BaseText, inUse.Text, currentText);
         // In use, so the shown version's files are the ones to merge.
         var fileMerge = PromptFileMerge.Merge(baseFiles, files, currentFiles);
         // A clean text merge can still be refused by the save. A conflicted one is the person's to edit.
         var problem = (merge.Clean ? TextProblem(merge.Text) : null) ?? fileMerge.Problem;
-        var update = new PromptUpdateDto(Day(changedAt, zone), BaseLabel(inUse.BaseFirstSeen, zone),
-            PromptDiff.Patch(inUse.BaseText, currentText), merge.Clean && fileMerge.Clean && problem is null, merge.Text,
+        var update = new PromptUpdateDto(waiting.ChangedLabel, BaseLabel(inUse.BaseFirstSeen, zone),
+            waiting.Patch, merge.Clean && fileMerge.Clean && problem is null, merge.Text,
             fileMerge.FileChanges, FileDtos(fileMerge.Files), merge.Clean, problem);
         return Build(PromptStatus.BuiltInUpdated, custom, patch, update, errors);
     }

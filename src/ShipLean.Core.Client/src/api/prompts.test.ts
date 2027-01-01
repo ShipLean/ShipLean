@@ -4,6 +4,7 @@ import filledPage from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt
 import history from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-history.json';
 import assembled from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-assembled.json';
 import saved from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-saved.json';
+import mark from '../../../ShipLean.TestSupport/DtoFixtures/prompts/prompt-mark.json';
 import {
   PROMPT_FILE_CHANGES,
   PROMPT_FILE_NEEDS_YOU,
@@ -14,6 +15,7 @@ import {
   PROMPT_VERSION_SOURCES,
   getPromptAssembled,
   getPromptHistory,
+  getPromptMark,
   getPrompts,
   keepPromptMine,
   savePromptVersion,
@@ -21,6 +23,7 @@ import {
   usePromptVersion,
   type PromptAssembledDto,
   type PromptHistoryDto,
+  type PromptMarkDto,
   type PromptSavedDto,
   type PromptsPageDto,
 } from './prompts';
@@ -62,6 +65,7 @@ test('prompts_ShouldRoundTripEachFixture', () => {
   typed<PromptHistoryDto>()(history);
   const typedAssembled = typed<PromptAssembledDto>()(assembled);
   typed<PromptSavedDto>()(saved);
+  typed<PromptMarkDto>()(mark);
 
   const prompts = typedPage.stages.flatMap((stage) => stage.prompts);
   expect(typedPage.stages.map((stage) => stage.id)).toEqual(
@@ -106,6 +110,7 @@ test('prompts_ShouldListTheFilesLayerAfterTheAgentSections', () => {
 
 test('prompts_ShouldEncodeThePromptKeyInUrls', async () => {
   const calls = [
+    [() => getPromptMark('p/1'), '/api/projects/p%2F1/prompts/mark', 'GET', mark],
     [
       () => getPromptHistory('p/1', 'planReviewer'),
       '/api/projects/p%2F1/prompts/planReviewer/history',

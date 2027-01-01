@@ -1,3 +1,3 @@
 namespace ShipLean.Contracts.Prompts;
 
-public enum PromptWarningKind { PlaceholderMissing, PlaceholderUnknown, UnknownTag, PlaceholderInFile }
+public enum PromptWarningKind { PlaceholderMissing, PlaceholderUnknown, UnknownTag, PlaceholderInFile, UpdateWaiting }

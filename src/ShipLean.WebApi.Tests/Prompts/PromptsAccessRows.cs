@@ -11,6 +11,7 @@ public sealed class PromptsAccessRows : IAccessSweepRows
     public IEnumerable<AccessSweepRow> Rows =>
     [
         new("GET", "api/projects/{id:guid}/prompts", ProjectRole.Member),
+        new("GET", "api/projects/{id:guid}/prompts/mark", ProjectRole.Member),
         new("GET", "api/projects/{id:guid}/prompts/{prompt}/history", ProjectRole.Member, Url: $"api/projects/{SeedIds.Projects.Ship}/prompts/guide/history"),
         new("GET", "api/projects/{id:guid}/prompts/{prompt}/assembled", ProjectRole.Member, Url: $"api/projects/{SeedIds.Projects.Ship}/prompts/guide/assembled?agent=other"),
         new("POST", "api/projects/{id:guid}/prompts/{prompt}/versions", ProjectRole.Admin, Body: """{"text":"Custom text.","note":"A change.","source":"editor"}""", Url: $"api/projects/{SeedIds.Projects.Ship}/prompts/guide/versions"),

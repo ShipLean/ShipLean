@@ -121,6 +121,7 @@ export const customWithFiles: PromptDto = {
     baseText: sprintDemo.builtInText,
     files: customFiles,
     baseFiles,
+    waiting: null,
   },
   yourChangesPatch: textChange.patch,
   yourFileChanges,
@@ -144,7 +145,21 @@ export const updateWithFiles: PromptDto = {
   ...customWithFiles,
   status: 'builtInUpdated',
   builtInFiles: updateBuiltIn,
-  custom: { ...customWithFiles.custom!, files: updateYours, baseFiles: updateBase },
+  custom: {
+    ...customWithFiles.custom!,
+    files: updateYours,
+    baseFiles: updateBase,
+    waiting: {
+      changedLabel: '14 Jan',
+      patch: patch(3, 1),
+      fileChanges: [
+        change('results.md', 'added', 38, 0),
+        change('slides-and-branding.md', 'changed', 6, 2),
+        change('audio-and-assembly.md', 'changed', 2, 2),
+        change('phone-frames.md', 'changed', 5, 1),
+      ],
+    },
+  },
   // Still 214 added and 61 removed in 4 files: here the removed file is phone-frames.md.
   yourFileChanges: [
     change('stage.py', 'added', 198, 0),

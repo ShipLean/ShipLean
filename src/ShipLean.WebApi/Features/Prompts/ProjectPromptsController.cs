@@ -19,6 +19,13 @@ public sealed class ProjectPromptsController(
     public async Task<PromptsPageDto> Page(Guid id, CancellationToken cancellationToken)
         => await reads.PageAsync(id, await access.RequireAsync(id, ProjectRole.Member, cancellationToken), cancellationToken);
 
+    // The menu's dot: how many prompts wait on this person.
+    [HttpGet("mark")]
+    [ProducesResponseType<PromptMarkDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    public async Task<PromptMarkDto> Mark(Guid id, CancellationToken cancellationToken)
+        => await reads.MarkAsync(id, await access.RequireAsync(id, ProjectRole.Member, cancellationToken), cancellationToken);
+
     [HttpGet("{prompt}/history")]
     [ProducesResponseType<PromptHistoryDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
