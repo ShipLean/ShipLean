@@ -18,7 +18,10 @@ export function WaysOfWorkingMenuItem({
   projectKey: string;
   active: boolean;
 }) {
-  const count = usePromptMark(project?.id ?? '', project?.role === 'admin').data?.count ?? 0;
+  const admin = project?.role === 'admin';
+  const mark = usePromptMark(project?.id ?? '', admin);
+  // A read that is switched off still holds its last answer: someone made a member must not go on seeing it.
+  const count = admin ? (mark.data?.count ?? 0) : 0;
   const label = count > 0 ? words(count) : undefined;
   return (
     <NavItem

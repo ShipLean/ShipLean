@@ -8,5 +8,7 @@ export function usePromptMark(projectId: string, enabled: boolean) {
   return useQuery({
     queryKey: [...promptsRootKey(projectId), 'mark'],
     queryFn: enabled ? () => getPromptMark(projectId) : skipToken,
+    // A write on the page waits for the reads it invalidates, so a failing count must not sit through retries.
+    retry: false,
   });
 }

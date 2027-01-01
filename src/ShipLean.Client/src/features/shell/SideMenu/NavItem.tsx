@@ -17,6 +17,7 @@ export function NavItem({
   active: boolean;
   sub?: boolean;
   testId: string;
+  // A tooltip that repeats words already in the link's content.
   title?: string;
   children: ReactNode;
 }) {
@@ -33,6 +34,8 @@ export function NavItem({
       to={to}
       data-testid={testId}
       title={title}
+      // A title is also read out as the link's description: an empty one of its own stops the words being heard twice.
+      aria-description={title === undefined ? undefined : ''}
       aria-current={active ? 'page' : undefined}
       className={`flex flex-none items-center gap-2 rounded-control px-2 no-underline ${shape} ${state}`}
     >
