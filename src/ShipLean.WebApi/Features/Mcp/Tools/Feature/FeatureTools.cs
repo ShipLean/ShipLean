@@ -64,7 +64,7 @@ internal sealed class FeatureTools(
     }
 
     [McpServerTool(Name = "create_feature"), McpScope(McpScopes.Write), McpPayload]
-    [Description("Create a Feature when an idea first comes up, before any research: search first, then use this with a goal. Optionally set its one-line status, health (onTrack, atRisk or blocked), state, epic and slug. The slug is its short name in addresses; it defaults to one made from the title and can't be changed later. Name the project when the user is in more than one. When the arguments are already in a file or are over about 20 KB, upload them with create_payload_upload (curl -T) and pass payload.")]
+    [Description("Create a Feature when an idea first comes up, before any research: search first, then use this with a goal. Optionally set its one-line status, health (onTrack, atRisk or blocked), state, epic, slug and measure. The slug is its short name in addresses; it defaults to one made from the title and can't be changed later. The measure is how the Feature will be judged; an idea can go without one, but capture_plan needs it. Name the project when the user is in more than one. When the arguments are already in a file or are over about 20 KB, upload them with create_payload_upload (curl -T) and pass payload.")]
     public async Task<CallToolResult> CreateFeature(
         [Description("The Feature's title.")] string title,
         [Description("The goal: what the Feature is for.")] string goal,
@@ -74,6 +74,7 @@ internal sealed class FeatureTools(
         [Description("The one-line status. Stamps it verified now, by you.")] string? status = null,
         [Description("Start the Feature in this state, by name.")] string? state = null,
         [Description(HealthDescription)] string? health = null,
+        [Description("How the Feature is measured: what, today, target, by and source, all five, such as {\"what\":\"Checkouts finished in two taps\",\"today\":\"0 a week\",\"target\":\"50 a week\",\"by\":\"30 Nov 2026\",\"source\":\"the checkout analytics dashboard\"}. Change it later with refine_work_item.")] MeasureInput? measure = null,
         [Description(McpPayloadTargets.ArgumentDescription)] string? payload = null,
         CancellationToken cancellationToken = default)
     {
@@ -91,7 +92,7 @@ internal sealed class FeatureTools(
 
         var create = new WorkItemCreate(
             resolved.Id, WorkItemTypeId.Feature, title.Trim(), parent?.Id, null,
-            InitialChanges(target?.Id, parsedHealth))
+            InitialChanges(target?.Id, parsedHealth, measure?.Over(null)))
         {
             Goal = goal ?? string.Empty,
             StatusLine = hasStatus ? status! : string.Empty,
@@ -110,9 +111,9 @@ internal sealed class FeatureTools(
 
     private static FieldSet<Guid>? MovedTo(Guid? target, Guid current) => target is { } id && id != current ? new FieldSet<Guid>(id) : null;
 
-    private static WorkItemChanges? InitialChanges(Guid? stateId, FeatureHealth? health)
+    private static WorkItemChanges? InitialChanges(Guid? stateId, FeatureHealth? health, FeatureMeasure? measure)
     {
-        if (stateId is null && health is null)
+        if (stateId is null && health is null && measure is null)
         {
             return null;
         }
@@ -121,6 +122,7 @@ internal sealed class FeatureTools(
         {
             State = stateId is { } id ? new FieldSet<Guid>(id) : null,
             Health = health is { } h ? new FieldSet<FeatureHealth?>(h) : null,
+            Measure = measure is null ? null : new FieldSet<FeatureMeasure?>(measure),
         };
     }
 
