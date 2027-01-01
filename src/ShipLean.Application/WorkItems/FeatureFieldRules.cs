@@ -96,7 +96,7 @@ public static partial class FeatureFieldRules
 
         if (type != WorkItemTypeId.Feature)
         {
-            throw MeasureError("Only a Feature has a measure.");
+            throw ApiException.Validation("Only a Feature has a measure.", "measure");
         }
 
         CheckMeasurePart("what", measure.What, MeasureWhatMaxLength);
@@ -109,30 +109,35 @@ public static partial class FeatureFieldRules
             return;
         }
 
-        CheckMeasurePart("result value", result.Value, MeasurePartMaxLength);
+        CheckMeasurePart("result.value", result.Value, MeasurePartMaxLength);
         if (result.On == default)
         {
-            throw MeasureError("The measure's result needs the day it was read (on).");
+            throw MeasureError("result.on", "The measure's result needs the day it was read (on).");
         }
     }
 
-    private static void CheckMeasurePart(string part, string text, int maxLength)
+    // path: where the part is in the measure's JSON. The error's field carries it, so a caller knows which part to fix.
+    private static void CheckMeasurePart(string path, string text, int maxLength)
     {
+        var part = path.Replace('.', ' ');
         if (text.Length == 0)
         {
-            throw MeasureError($"The measure needs its {part}.");
+            throw MeasureError(path, $"The measure needs its {part}.");
         }
 
-        if (text.Length > maxLength || text.Any(char.IsControl))
+        if (text.Length > maxLength || text.Any(BreaksTheLine))
         {
-            throw MeasureError($"The measure's {part} is one line of at most {maxLength:N0} characters.");
+            throw MeasureError(path, $"The measure's {part} is one line of at most {maxLength:N0} characters.");
         }
 
         if (IsPlaceholder(text))
         {
-            throw MeasureError($"The measure's {part} can't be \"{text}\". Decide it now; the owner can change it later.");
+            throw MeasureError(path, $"The measure's {part} can't be \"{text}\". Decide it now; the owner can change it later.");
         }
     }
+
+    // The line and paragraph separators (U+2028, U+2029) are not control characters.
+    private static bool BreaksTheLine(char c) => char.IsControl(c) || c is '\u2028' or '\u2029';
 
     private static bool IsPlaceholder(string text)
         => ToConfirm().IsMatch(text)
@@ -140,9 +145,10 @@ public static partial class FeatureFieldRules
 
     private static string Trimmed(string? text) => text?.Trim() ?? "";
 
-    private static ApiException MeasureError(string message) => ApiException.Validation(message, "measure");
+    private static ApiException MeasureError(string path, string message) => ApiException.Validation(message, $"measure.{path}");
 
-    [GeneratedRegex(@"\bto\s+(?:confirm|be\s+confirmed)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // "To confirm" puts the decision off only where a part starts or ends with it: "Time to confirm an order" is a real measure.
+    [GeneratedRegex(@"^\W*to\s+confirm\b|\bto\s+confirm\W*$|\bto\s+be\s+confirmed\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ToConfirm();
 
     // The slug and start day a create asks for. Uniqueness is the store's: it needs the project's other Features.

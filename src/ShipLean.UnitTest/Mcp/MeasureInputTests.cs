@@ -55,11 +55,31 @@ public class MeasureInputTests
     }
 
     [Test]
-    public void Over_WhenPartOfAResultIsGiven_ShouldKeepTheRestOfTheStoredResult()
+    public void Over_WhenTheResultsValueIsLeftOutOrUnchanged_ShouldKeepTheRestOfTheStoredResult()
     {
-        Read("""{"result":{"value":"6 a week"}}""").Over(Stored).ShouldBe(Stored with { Result = StoredResult with { Value = "6 a week" } });
+        Read("""{"result":{"value":" 4 a week "}}""").Over(Stored).Result.ShouldBe(StoredResult with { Value = " 4 a week " });
         Read("""{"result":{"on":"2027-01-27"}}""").Over(Stored).ShouldBe(Stored with { Result = StoredResult with { On = new DateOnly(2027, 1, 27) } });
         Read("""{"result":{"met":true}}""").Over(Stored).ShouldBe(Stored with { Result = StoredResult with { Met = true } });
+    }
+
+    [Test]
+    public void Over_WhenTheResultsValueIsNew_ShouldNotKeepTheStoredVerdict()
+    {
+        Read("""{"result":{"value":"6 a week","on":"2027-01-27"}}""").Over(Stored)
+            .ShouldBe(Stored with { Result = new FeatureMeasureResult("6 a week", new DateOnly(2027, 1, 27), null) });
+        Read("""{"result":{"value":"6 a week","on":"2027-01-27","met":true}}""").Over(Stored)
+            .ShouldBe(Stored with { Result = new FeatureMeasureResult("6 a week", new DateOnly(2027, 1, 27), true) });
+    }
+
+    [Test]
+    public void Over_WhenTheResultsValueIsNewWithoutItsDay_ShouldBeRefusedByTheRules()
+    {
+        var measure = Read("""{"result":{"value":"6 a week"}}""").Over(Stored);
+
+        var error = Should.Throw<ApiException>(() => FeatureFieldRules.CheckMeasure(WorkItemTypeId.Feature, measure));
+
+        error.Message.ShouldBe("The measure's result needs the day it was read (on).");
+        error.Field.ShouldBe("measure.result.on");
     }
 
     [TestCase("27 Jan 2027")]
@@ -72,7 +92,7 @@ public class MeasureInputTests
         var error = Should.Throw<ApiException>(() => input.Over(Stored));
 
         error.Message.ShouldBe("The measure's result needs the day it was read (on) as yyyy-MM-dd.");
-        error.Field.ShouldBe("measure");
+        error.Field.ShouldBe("measure.result.on");
     }
 
     private static MeasureInput Read(string json) => JsonSerializer.Deserialize<MeasureInput>(json)!;
