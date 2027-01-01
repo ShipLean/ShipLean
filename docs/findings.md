@@ -2,7 +2,7 @@
 
 Findings counts what people and agents use in the apps built with ShipLean. It measures those apps, not ShipLean; ShipLean's own use is in [analytics.md](analytics.md).
 
-This page is for people who work on ShipLean. How to turn it on, what an app sends, the answers the collector gives and how to add the libraries are in the public guide, <https://docs.shiplean.app/ui/findings/>. The two libraries, `@shiplean/findings` and `ShipLean.Findings.Mcp`, live in <https://github.com/ShipLean/findings>.
+This page is for people who work on ShipLean. How to turn it on and add the libraries is in the public guide, <https://docs.shiplean.app/ui/findings/>; what an app sends and the collector's answers are in <https://docs.shiplean.app/ui/findings-api/>. The two libraries, `@shiplean/findings` and `ShipLean.Findings.Mcp`, live in <https://github.com/ShipLean/findings>.
 
 ## Turning it on
 
@@ -14,7 +14,7 @@ Project settings › General, or `update_project_settings` with `findings_enable
 
 ## What is stored, and what never is
 
-A row of `finding` holds the project, the time, `web` or `mcp`, the installation (a host), the event's name, number, tags and the library's version. A tool call also has its outcome, duration and the agent's name; a web event the browser, system, kind of device and language, each reduced to a word from the headers (`FindingsClient`, `FindingsAgentName`).
+A row of `finding` holds the project, the time of the use and of its arrival, `web` or `mcp`, the installation (a host), the event's name, number, tags and the library's version. A tool call also has its outcome, duration and the agent's name, worked out from what the batch says of the client (`FindingsAgentName`); a web event the browser, system, kind of device and language, each reduced to a word from the request's headers (`FindingsClient`).
 
 A person is stored as a SHA-256 of the project's salt, the installation and the id the app sent (`FindingsPersonHash`), so the same id on the same installation is one person, from the page or from an agent. The raw id, the IP address and the `Origin`, `User-Agent` and `Accept-Language` headers as sent are not stored. The collector logs nothing of a request (a failure logs the exception's type and the Postgres error code), and `/v1/findings` is not traced.
 
@@ -31,11 +31,11 @@ Names, tags and installations come from whoever sends them. Anything that hands 
 | Names in a project | 500 for `web`, 500 for `mcp`, for good | the event is left out, the rest stored |
 | Installations in a project | 1,000, for good | the same |
 
-The field rules of a batch are in `FindingsRules`. The sender's address is the connection's after the forwarded headers, as every other limit reads it; there is no forward key. Every count is kept in the server's memory, so each copy of the server counts its own.
+The field rules of a batch are in `FindingsRules`. The sender's address is the connection's after the forwarded headers, as every other limit reads it; there is no forward key. The limits per minute and on batches at once are counted in the server's memory, so each copy of the server counts its own. Names and installations are counted in the database, for all copies together.
 
 ## Retention
 
-Single events are kept for 13 months. `FindingsRetentionService` runs at startup and then daily, and deletes older rows for good, the one exception to "nothing is hard-deleted". The names and installations stay.
+Single events are kept for 13 months. `FindingsRetentionService` runs at startup and then daily (not in test hosts, see `HostProfiles`), and deletes older rows for good, the one exception to "nothing is hard-deleted". The names and installations stay.
 
 ## The page and the tools
 

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Npgsql;
 using ShipLean.AcceptanceTests.Harness;
+using ShipLean.AcceptanceTests.Pages.Design;
 using ShipLean.AcceptanceTests.Pages.Findings;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
@@ -64,6 +65,8 @@ public class FindingsJourneyTests : SeededAcceptanceTest
         (await FindingsSamples.SendWebAsync(BaseUrl, App, name)).ShouldBe(HttpStatusCode.NotFound);
         await findings.OpenAsync();
         await Expect(findings.Off).ToBeVisibleAsync();
+        // The menu reads the project list, which may answer after the page does: Design is in it once it has.
+        await Expect(new DesignShell(Page).MenuItem).ToBeVisibleAsync();
         await Expect(findings.MenuItem).ToHaveCountAsync(0);
         await Expect(findings.NameRows).ToHaveCountAsync(0);
 

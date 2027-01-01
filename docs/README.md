@@ -30,6 +30,7 @@ Working documentation for ShipLean that is too long for `AGENTS.md`. One file pe
 | `backup-file-format.md` | The `SLBK1` encrypted file format, byte by byte, for anyone writing their own decrypter. |
 | `meetings.md` | Meetings: the hidden work item behind a meeting, the project setting, attendee matching, source and external ID, redaction and history, the code map and the tools. |
 | `task-changes.md` | Task changes: commits on a Task or Bug, the diff review and code comments, the code hosts and the 24 hour patch cache, the commit queue and its retry schedule, the card migration and the code map. |
+| `findings.md` | Findings, the counts other apps send: the endpoint, what is stored and what never is, limits and retention. |
 | `inspection-metrics.md` | Inspection: lead time per task, escaped bugs and tokens per task, where each number comes from and what it can't say. |
 | `local-environment.md` | `ShipLean.LocalHost`: a seeded ShipLean on your machine with one command, for F5, people and agents. |
 | `agent-lsp.md` | C# compiler and analyzer errors for Cursor agents after each edit: the hooks, what gets installed, when it says nothing, and troubleshooting. |
