@@ -21,8 +21,8 @@
         "state": "New",
         "url": "/p/PIN/items/PIN-3",
         "goal": "One step",
-        "why": "Shoppers drop out.\n\n- **Measure (to confirm):** Completion rate.",
-        "measure": "Completion rate. (to confirm)",
+        "why": "Shoppers drop out.",
+        "measure": null,
         "stories": [
           {
             "key": "PIN-4",
@@ -307,8 +307,8 @@
         "state": "New",
         "url": "/p/PIN/items/PIN-3",
         "goal": "One step",
-        "why": "Shoppers drop out.\n\n- **Measure (to confirm):** Completion rate.",
-        "measure": "Completion rate. (to confirm)",
+        "why": "Shoppers drop out.",
+        "measure": null,
         "stories": [
           {
             "key": "PIN-4",
@@ -410,7 +410,18 @@
         "goal": "",
         "why": null,
         "measure": null,
-        "stories": [],
+        "stories": [
+          {
+            "key": "PIN-10",
+            "type": "story",
+            "title": "Coupon box",
+            "state": "New",
+            "points": null,
+            "summary": null,
+            "criteria": [],
+            "tasks": []
+          }
+        ],
         "plan": {
           "waves": 1,
           "stories": 1,
@@ -437,7 +448,7 @@
         },
         "attachmentNames": [],
         "pullRequests": [],
-        "storiesOmitted": 1,
+        "storiesOmitted": 0,
         "delays": []
       }
     ],
@@ -676,8 +687,8 @@
         "state": "New",
         "url": "/p/PIN/items/PIN-3",
         "goal": "One step",
-        "why": "Shoppers drop out.\n\n- **Measure (to confirm):** Completion rate.",
-        "measure": "Completion rate. (to confirm)",
+        "why": "Shoppers drop out.",
+        "measure": null,
         "stories": [
           {
             "key": "PIN-4",
@@ -901,8 +912,8 @@
         "state": "New",
         "url": "/p/PIN/items/PIN-3",
         "goal": "One step",
-        "why": "Shoppers drop out.\n\n- **Measure (to confirm):** Completion rate.",
-        "measure": "Completion rate. (to confirm)",
+        "why": "Shoppers drop out.",
+        "measure": null,
         "stories": [
           {
             "key": "PIN-4",

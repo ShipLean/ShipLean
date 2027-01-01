@@ -63,11 +63,31 @@ public class FeatureDemoDataReaderTests : ApiFixture
         part.Stories[0].Criteria.ShouldBe(["It opens"]);
         part.Stories[0].Tasks.ShouldBe([new SprintDemoTaskLine("Build it", "Closed")]);
         part.Goal.ShouldBe("Numbers without asking");
-        part.Why.ShouldBe("Finance asks by hand.\n\n- **Measure:** Requests a week.");
+        part.Why.ShouldBe("Finance asks by hand.");
         part.Measure.ShouldBe("Requests a week.");
         data.Feature.ShouldBe(new FeatureDemoFeature(part.Key, "Reporting", $"/p/{world.Project.Key}/items/{part.Key}", new DateOnly(2026, 10, 24)));
         data.Project.ShouldBe(new SprintDemoProject(world.Project.Key, $"Project {world.Project.Key}", null, null, string.Empty));
         data.Truncated.ShouldBeFalse();
+    }
+
+    [TestCase(DemoMeasures.FieldOnly)]
+    [TestCase(DemoMeasures.DescriptionOnly)]
+    [TestCase(DemoMeasures.Both)]
+    [TestCase(DemoMeasures.SuggestedOnly)]
+    [TestCase(DemoMeasures.UsageToConfirm)]
+    [TestCase(DemoMeasures.Neither)]
+    public async Task Read_ShouldTakeTheMeasureFromTheFieldElseTheDescriptionAndNeverAPlaceholder(string source)
+    {
+        var (description, field, expected) = DemoMeasures.Case(source);
+        await using var world = await WorldAsync();
+        var feature = await world.ItemAsync("feature", "Reporting", state: "Closed", description: description);
+        await DemoMeasures.SaveAsync(Host.Services, feature, field);
+
+        var data = await ReadAsync(feature);
+
+        var part = data.Parts.ShouldHaveSingleItem();
+        part.Measure.ShouldBe(expected);
+        part.Why.ShouldBe(DemoMeasures.ExpectedWhy);
     }
 
     [Test]

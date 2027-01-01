@@ -25,7 +25,7 @@ internal static class SprintDemoEarlierResults
         )
         SELECT two.name AS Sprint, to_char(two.end_date + 1, 'YYYY-MM-DD') AS NumbersFrom, to_char(cur.end_date, 'YYYY-MM-DD') AS NumbersTo,
                p.key AS ProjectKey, w.key AS Key, w.title AS Title, COALESCE(w.goal, '') AS Goal, w.description AS Description,
-               to_char(finished.day, 'YYYY-MM-DD') AS FinishedOn
+               w.measure::text AS MeasureJson, to_char(finished.day, 'YYYY-MM-DD') AS FinishedOn
         FROM cur
         JOIN project p ON p.id = cur.project_id
         JOIN earlier two ON two.back = 2
@@ -48,13 +48,13 @@ internal static class SprintDemoEarlierResults
 
         var cut = false;
         var features = rows.Select(row => new SprintDemoResultsFeature(
-            row.Key, row.Title, $"/p/{row.ProjectKey}/items/{row.Key}", Limit(row.Goal, ref cut), Measure(row.Description, ref cut), Date(row.FinishedOn))).ToList();
+            row.Key, row.Title, $"/p/{row.ProjectKey}/items/{row.Key}", Limit(row.Goal, ref cut), Measure(row.Description, row.MeasureJson, ref cut), Date(row.FinishedOn))).ToList();
         return (new SprintDemoResults(rows[0].Sprint, Date(rows[0].NumbersFrom), Date(rows[0].NumbersTo), features), cut);
     }
 
-    private static string? Measure(string description, ref bool cut)
+    private static string? Measure(string description, string? measureJson, ref bool cut)
     {
-        var measure = DemoWhy.Extract(description).Measure;
+        var measure = DemoWhy.Extract(description, measureJson).Measure;
         return measure is null ? null : Limit(measure, ref cut);
     }
 
@@ -71,5 +71,5 @@ internal static class SprintDemoEarlierResults
 
     private static DateOnly Date(string day) => DateOnly.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private sealed record Row(string Sprint, string NumbersFrom, string NumbersTo, string ProjectKey, string Key, string Title, string Goal, string Description, string FinishedOn);
+    private sealed record Row(string Sprint, string NumbersFrom, string NumbersTo, string ProjectKey, string Key, string Title, string Goal, string Description, string? MeasureJson, string FinishedOn);
 }

@@ -52,13 +52,34 @@ public class SprintDemoDataTests : ApiFixture
         data.Features.Select(f => f.Title).ShouldBe(["Checkout", "Coupons"]);
         var first = data.Features[0];
         first.Goal.ShouldBe("One step");
-        first.Why.ShouldBe("Shoppers drop out.\n\n- **Measure (to confirm):** Completion rate.");
-        first.Measure.ShouldBe("Completion rate. (to confirm)");
+        first.Why.ShouldBe("Shoppers drop out.");
+        first.Measure.ShouldBeNull();
         first.State.ShouldBe("New");
         first.Url.ShouldBe($"/p/{world.Project.Key}/items/{data.Features[0].Key}");
         first.Stories.Select(s => (s.Title, s.Points)).ShouldBe([("Pay", (decimal?)3m)]);
         data.Sprint.ShouldBe(new SprintDemoSprint("Demo sprint", "Ship it", new DateOnly(2026, 2, 16), new DateOnly(2026, 3, 1), true));
         data.Truncated.ShouldBeFalse();
+    }
+
+    [TestCase(DemoMeasures.FieldOnly)]
+    [TestCase(DemoMeasures.DescriptionOnly)]
+    [TestCase(DemoMeasures.Both)]
+    [TestCase(DemoMeasures.SuggestedOnly)]
+    [TestCase(DemoMeasures.UsageToConfirm)]
+    [TestCase(DemoMeasures.Neither)]
+    public async Task Measure_ShouldBeTheFieldElseTheDescriptionsAndNeverAPlaceholder(string source)
+    {
+        var (description, field, expected) = DemoMeasures.Case(source);
+        await using var world = await WorldAsync();
+        var feature = await world.FeatureAsync("Reporting", description: description);
+        await world.ItemAsync("story", parent: feature, sprint: world.Sprint);
+        await DemoMeasures.SaveAsync(Host.Services, feature, field);
+
+        var data = await world.ReadAsync();
+
+        var part = data.Features.ShouldHaveSingleItem();
+        part.Measure.ShouldBe(expected);
+        part.Why.ShouldBe(DemoMeasures.ExpectedWhy);
     }
 
     [Test]
