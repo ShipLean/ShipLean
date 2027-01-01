@@ -159,6 +159,8 @@ Every tool, one line each. The scope is the one the call needs ([Scopes](#scopes
 | `create_ritual` | plan | Saves a new ritual, a prompt an agent runs on a schedule (previews first; [rituals.md](rituals.md)). |
 | `check_youtube_channel` | plan | Checks a project's YouTube channel or changes its visibility, with a real test upload (previews first). |
 | `inspection_metrics` | read | A project's lead time per task, as on the Inspection page ([inspection-metrics.md](inspection-metrics.md)). |
+| `findings_guide` | read | How to add Findings to an app, and the names already in use ([below](#findings-tools)). |
+| `findings_report` | read | What people and agents used in the project's app ([below](#findings-tools)). |
 | `agent_setup` | read | The files that make one agent send telemetry tagged with a work item. |
 | `list_runs` | read | Lists the agent runs linked to an item. |
 | `get_run` | read | Reads one run, errors first, a page at a time. |
@@ -369,6 +371,17 @@ Six tools take a `payload` argument for large arguments: `capture_plan`, `captur
 - Behind a proxy, skip both paths like the other `/api/uploads/` and `/api/downloads/` paths ([`auth.md`](auth.md#paths-the-proxy-must-skip)).
 
 **Retrospective tools.** `log_retrospective` and `list_retrospectives` carry the learning-from-failure text first, then say what to log: every agent logs on its own story when it stops, with a raw failure log; the conductor compiles the Feature's retro with `compiled_from`. `decide_retro_actions` follows it as a `planning_guide` step; it is never automatic. For many points at once, `export_retro_points`, `record_retro_analysis` and `get_retro_analysis` run an aggregate analysis, and the `retro_analysis` part of `planning_guide` is its method (see [retrospectives.md](retrospectives.md#aggregate-analysis)). It is run only when asked or when a plan says to. The server instructions mention them in one sentence, and the planning guide's `work`, `guide`, `report` and `lead` parts say the same. What the points mean, the theme modes and how verdicts are computed are in [retrospectives.md](retrospectives.md).
+
+## Findings tools
+
+Two read-only tools, for members of a project with Findings on; off, both answer `findings_disabled`, and a non-member gets `not_found`. Code: `Features/Mcp/Tools/Findings/`.
+
+| Tool | Arguments and result |
+|---|---|
+| `findings_guide` | `project?`, `part?` (`web`, `mcp` or `setup`). Markdown, plus `names` (`source`, `name`): the names in use, at most 200, `web` before `mcp`. |
+| `findings_report` | `project?`, `days?` (28), `names?`, `installation?`, `by_tag?`. `app`, `days`, `installation`, `active_people`, `names` (`name`, `source`, `people`, `uses`, `uses_before`, `number_total`), `together`, `by_tag` and `open_url`. |
+
+`findings_report` limits: `days` is 1 to 180; `names` is 1 to 20 names; `by_tag` is a tag's name of 1 to 40 characters and needs `names`; `installation` is a host, lower case, with its port when it isn't 80 or 443 (`notes.example.com`, `localhost:5173`, an IPv6 address in square brackets).
 
 ## Agent session tools
 

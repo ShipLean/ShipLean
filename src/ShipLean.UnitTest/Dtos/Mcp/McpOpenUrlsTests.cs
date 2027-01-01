@@ -61,6 +61,13 @@ public class McpOpenUrlsTests
         McpOpenUrls.FeatureDemo(Base, "SHIP", "SHIP-141").ShouldBe("https://planner.example.com/p/SHIP/items/SHIP-141/demo");
     }
 
+    // TODO: pinned here until routes.ts declares the page; then it joins the routes check above.
+    [Test]
+    public void OpenUrls_WhenFindings_ShouldBeThePageAddress()
+    {
+        McpOpenUrls.Findings(Base, "SHIP").ShouldBe("https://planner.example.com/p/SHIP/findings");
+    }
+
     [Test]
     public void Prompts_WhenWireKey_ShouldPointAtWaysOfWorking()
     {
