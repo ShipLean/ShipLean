@@ -1,12 +1,13 @@
+using System.Diagnostics;
 using Dapper;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
-using ShipLean.Application.Cron;
 using ShipLean.Application.Features.Backups.Config;
 using ShipLean.Application.Features.Backups.Runs;
 using ShipLean.Application.Identity;
 using ShipLean.Application.Storage;
 using ShipLean.Backups;
+using ShipLean.Backups.Rules;
 using ShipLean.Backups.Schedule;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Backups.Dtos;
@@ -15,6 +16,7 @@ using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Core;
 using BackupHealth = ShipLean.Contracts.Backups.Dtos.BackupHealth;
+using BackupHealthRule = ShipLean.Backups.Rules.BackupHealthRule;
 using BackupRunState = ShipLean.Backups.BackupRunState;
 
 namespace ShipLean.Application.Features.Backups.Admin;
@@ -26,7 +28,8 @@ public sealed class BackupAdmin(
     BackupSettingsRows rows,
     IBackupRunStore runStore,
     IBackupLock backupLock,
-    ICronSchedule schedule,
+    IBackupCron cron,
+    BackupSettingsRules rules,
     BackupSecrets secrets,
     IBackupDestinationFactory destinations,
     IBackupTrigger trigger,
@@ -52,7 +55,7 @@ public sealed class BackupAdmin(
     public async Task<BackupSettingsDto> SaveAsync(BackupSaveDto body, Guid userId, CancellationToken cancellationToken)
     {
         var s3 = BackupSaveRules.Destination(body.Destination);
-        var cron = BackupSaveRules.Cron(body.Cron, schedule);
+        var expression = BackupSaveRules.Cron(body.Cron, rules);
         var keepCount = BackupSaveRules.KeepCount(body.KeepCount);
 
         var saved = await rows.ReadAsync(cancellationToken);
@@ -70,7 +73,7 @@ public sealed class BackupAdmin(
             Stored(s3).ToJson(),
             protectedSecret,
             secretLast4,
-            cron,
+            expression,
             keepCount,
             body.IncludeAttachments,
             protectedPassphrase,
@@ -137,14 +140,15 @@ public sealed class BackupAdmin(
         var lastSuccess = await runStore.LastSuccessAsync(cancellationToken);
         var leaseHeld = recent.Count > 0 && recent[0].State == BackupRunState.Running && await backupLock.IsHeldAsync(cancellationToken);
         var users = await UsersAsync(recent, cancellationToken);
-        var health = BackupHealthRule.Compute(row, recent, leaseHeld, lastSuccess, schedule, time.GetUtcNow());
-        var cron = row?.Cron ?? DefaultCron;
+        var state = row is null ? null : new BackupScheduleState(row.Enabled, row.Cron, row.UpdatedAt);
+        var health = Health(BackupHealthRule.Compute(state, recent, leaseHeld, lastSuccess, cron, time.GetUtcNow()));
+        var expression = row?.Cron ?? DefaultCron;
         var lastSuccessAt = lastSuccess?.FinishedAt;
         return new BackupSettingsDto(
             Enabled: row?.Enabled ?? false,
             Destination: row?.Destination is null ? null : Present(row),
-            Cron: cron,
-            Schedule: Preview(cron),
+            Cron: expression,
+            Schedule: Preview(expression),
             KeepCount: row?.KeepCount ?? DefaultKeepCount,
             IncludeAttachments: row?.IncludeAttachments ?? false,
             AttachmentStore: new BackupAttachmentStoreDto(BackupAttachmentStore.Kind(blobStore.Kind), BackupAttachmentStore.InDatabase(blobStore, configuration)),
@@ -169,9 +173,21 @@ public sealed class BackupAdmin(
                 row.DestinationSecret is null ? null : row.SecretLast4));
     }
 
-    private CronPreviewDto Preview(string cron)
+    // Runs happen in this process, so none is ever queued and no worker can be late.
+    private static BackupHealth Health(ShipLean.Backups.BackupHealth health) => health switch
     {
-        var preview = schedule.Preview(cron, time.GetUtcNow());
+        ShipLean.Backups.BackupHealth.NotConfigured => BackupHealth.NotConfigured,
+        ShipLean.Backups.BackupHealth.Running => BackupHealth.Running,
+        ShipLean.Backups.BackupHealth.Failing => BackupHealth.Failing,
+        ShipLean.Backups.BackupHealth.Overdue => BackupHealth.Overdue,
+        ShipLean.Backups.BackupHealth.NeverRun => BackupHealth.NeverRun,
+        ShipLean.Backups.BackupHealth.Ok => BackupHealth.Ok,
+        _ => throw new UnreachableException($"ShipLean queues no backups, so its health can't be {health}."),
+    };
+
+    private CronPreviewDto Preview(string expression)
+    {
+        var preview = cron.Preview(expression, time.GetUtcNow());
         return new CronPreviewDto(preview.Valid, preview.Error, preview.Description, [.. preview.NextRuns.Select(at => new CronRunDto(at, DisplayDate.Format(at)))]);
     }
 

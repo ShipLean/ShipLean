@@ -4,8 +4,8 @@ using ShipLean.Contracts.Refs;
 namespace ShipLean.Contracts.Backups.Dtos;
 
 // One run in the history, and the 202 body of POST /api/instance/backups/run. StartedBy is null for a scheduled run.
-// The object and size fields are null until the run succeeds. DurationLabel is null while running and for an abandoned
-// run, whose FinishedAt is when another instance marked it.
+// The object key and database size are null until the database is uploaded, and the attachment fields until the run
+// succeeds. DurationLabel is null while running and for an abandoned run, whose FinishedAt is when it was marked.
 public sealed record BackupRunDto(
     Guid Id,
     BackupRunTrigger Trigger,
