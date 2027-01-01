@@ -35,7 +35,8 @@ The address of every screen is in `src/ShipLean.Client/src/routes.ts` (ids, path
 | Project | `inspectionMetrics` | `/p/:key/inspection` (desktop only, in `TouchExemptRoutes`) | `view` (overview, leadtime, period, json; overview when absent), `range` (last6, quarter, lastQuarter, all), `cut` (none, feature, who), `p` (the open sprint's id), `select` (a task key in that sprint), `tab` (tasks, features); `features/inspectionMetrics/inspectionMetricsQuery.ts` reads and writes them |
 | Project | `taskboard` | `/p/:key/sprints/:sprintId/taskboard` | `settings` |
 | Project | `jiraImport` | `/p/:key/import` | |
-| Project | `waysOfWorking` | `/p/:key/ways-of-working` (side menu, under Inspection and above Jira import; `/p/:key/settings/prompts` redirects here, keeping `prompt`) | `prompt` (a prompt key, `guide`, `planReviewer`…): the prompt open, set by picking a stage or chip, default the first |
+| Project | `findings` | `/p/:key/findings` (side menu, between Inspection and Ways of working, only while the project has Findings on) | `installation` (the one installation shown, by its host; all when absent). Picking another project drops it |
+| Project | `waysOfWorking` | `/p/:key/ways-of-working` (side menu, under Inspection, and Findings when it is on, and above Jira import; `/p/:key/settings/prompts` redirects here, keeping `prompt`) | `prompt` (a prompt key, `guide`, `planReviewer`…): the prompt open, set by picking a stage or chip, default the first |
 | Project | `rituals` | `/p/:key/rituals` (side menu, only while the project has Rituals on; the item carries the mark for runs that need an admin, see [rituals.md](rituals.md#the-mark-in-the-side-menu)) | |
 | Project | `ritualNew` | `/p/:key/rituals/new` | `starter` (the starter that fills the form) |
 | Project | `ritual` | `/p/:key/rituals/:ritualId` | `run` (the run open) |
@@ -69,6 +70,8 @@ The browser remembers each project's setting in local storage, so the menu and t
 - Work item: `form` is the page frame (header and fields strip across the full width, then the main column beside the rail, as `work-item.html` draws it). The page passes it `links`, `tasks`, `discussion` and `side` as elements; the frame puts Links at the top of the rail, then Side, and Tasks and Discussion in the main column.
 - Instance settings: each tab mounts its own slot, with the `tab`.
 - Inspection: the page reads the view model itself (`GET api/projects/{id}/inspection-metrics`, one request per screen, for the range, split and sprint in the address; a sprint and task only on the period view), shows `InspectionHeader` (title, the server's caveat, the Overview and Lead time tabs) over it, and mounts one slot, the view `?view=` names (`inspectionMetricsSlots`). While the read is pending it shows `inspectionMetricsTestIds.loading`; when it fails (404 or 500) `inspectionMetricsTestIds.error` with Retry. It posts `usage/inspection-metrics-viewed` once per view opened. What the views show and how the numbers are read: [inspection-metrics.md](inspection-metrics.md); the commit-time backfill: [runbooks/backfill-commit-times.md](runbooks/backfill-commit-times.md).
+
+- Findings: `FindingsPage` is the frame and owns the address; the title band (`FindingsHeader`) belongs to the view. The page mounts `FindingsView` with `{ project, installation, onInstallation(installation) }`: `installation` is `?installation=` or null for all, and `onInstallation` writes it, keeping `item` and replacing the history entry. The view reads `GET api/projects/{id}/findings` and owns the header and the loading, error and turned-off states.
 
 ## Slots
 

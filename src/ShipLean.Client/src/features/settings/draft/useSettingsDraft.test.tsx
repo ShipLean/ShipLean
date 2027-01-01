@@ -43,6 +43,8 @@ const loaded: ProjectSettingsDto = {
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
+    findingsAppName: null,
   },
   members: [{ user: user('joel'), email: 'joel@x', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null, sprintNaming: 'number' },
@@ -257,4 +259,19 @@ test('rebase_WhenTheSaveOfALostAnswerWentThrough_ShouldTakeTheMessagesAway', asy
   expect(seen.hook?.changes).toEqual([]);
   expect(seen.hook?.saveError).toBeUndefined();
   expect(seen.hook?.stale).toBe(false);
+});
+
+test('save_WhenServerRefusesTheAppName_ShouldPutTheErrorOnItsField', async () => {
+  mountProbe(loaded);
+  act(() => seen.hook?.setDraft((d) => ({ ...d, findingsEnabled: true })));
+  refusal = refused('findingsAppName');
+  await act(async () => {
+    await seen.hook?.save();
+  });
+  refusal = undefined;
+
+  expect(seen.hook?.errors).toEqual([
+    { tab: 'general', field: 'findingsAppName', message: 'Rituals need an agent connection.' },
+  ]);
+  expect(seen.hook?.saveError).toBeUndefined();
 });

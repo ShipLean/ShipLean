@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using ShipLean.Application.Integrations;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts;
@@ -24,6 +25,7 @@ public sealed partial class ProjectSettingsService
 {
     private const decimal LargestOverride = 999999.99m;
     private const int LockedKeysNamed = 10;
+    private const string FindingsNameTaken = "Another project already collects findings for this app name.";
 
     // Saves every section or none. attemptedKey is the key the body carried, if any: it must equal the current key, because
     // a key is chosen at creation and never changes. Throws ApiException.Validation (blank name, no working day, a key
@@ -71,6 +73,7 @@ public sealed partial class ProjectSettingsService
     private async Task<ReadyChange> PrepareAsync(Guid projectId, ProjectRow current, ProjectSettingsChange change, IReadOnlyList<MemberPut>? members, CancellationToken cancellationToken)
     {
         var general = await CheckHolidayCountryAsync(await CheckRitualsAsync(await CheckAgentAsync(CheckDesignReview(KeepUnprovided(CheckGeneral(change.General), current), current), current.AgentConnectionId, cancellationToken), current, cancellationToken), current.HolidayCountry, cancellationToken);
+        general = await CheckFindingsAsync(projectId, general, current, cancellationToken);
         CheckForecast(change.Sprints);
         // A unit the project already has is left out, so a save that repeats it can't undo a switch committed since the read.
         var sprints = change.Sprints with
@@ -137,6 +140,11 @@ public sealed partial class ProjectSettingsService
             TrackSprintsSetting(projectId, general.SprintsEnabled ?? current.SprintsEnabled, surface);
         }
 
+        if (general.FindingsEnabled != current.FindingsEnabled)
+        {
+            TrackFindingsSetting(projectId, general.FindingsEnabled ?? current.FindingsEnabled, surface);
+        }
+
         if (!general.UiSourceFolders!.SequenceEqual(current.UiSourceFolders, StringComparer.Ordinal))
         {
             TrackUiSourceFoldersSetting(projectId, general.UiSourceFolders!.Count, surface);
@@ -159,6 +167,11 @@ public sealed partial class ProjectSettingsService
         => usage.Track(new UsageEvent(
             UsageEventNames.UiSourceFoldersSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
             surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Count] = folders }));
+
+    private void TrackFindingsSetting(Guid projectId, bool enabled, UsageSurface surface)
+        => usage.Track(new UsageEvent(
+            UsageEventNames.FindingsSettingChanged, surface, UsageActor.ForUser(currentUser.Id), projectId, 1, UsageOutcome.Ok, null, null,
+            surface == UsageSurface.Mcp ? "tool:update_project_settings" : "api:ProjectSettings.Put", clock.GetUtcNow(), new Dictionary<string, object> { [UsageProps.Enabled] = enabled }));
 
     private void TrackRitualsSetting(Guid projectId, bool enabled, UsageSurface surface)
         => usage.Track(new UsageEvent(
@@ -238,7 +251,16 @@ public sealed partial class ProjectSettingsService
                 }
             })
         { Bulk = true };
-        var outcome = await workItems.PatchManyAsync(moves.Patches, options, cancellationToken);
+        WriteManyOutcome outcome;
+        try
+        {
+            outcome = await workItems.PatchManyAsync(moves.Patches, options, cancellationToken);
+        }
+        catch (PostgresException taken) when (taken.SqlState == PostgresErrorCodes.UniqueViolation && taken.ConstraintName == "ux_project_findings_app_name")
+        {
+            throw FindingsAppName.Refused(FindingsNameTaken);
+        }
+
         if (outcome.Conflicts is { Count: > 0 } stale)
         {
             throw ApiException.Conflict($"These items changed since the settings were loaded: {string.Join(", ", stale.Select(c => c.Current.Key))}. Nothing was saved.");
@@ -344,7 +366,7 @@ public sealed partial class ProjectSettingsService
         }
 
         return new ProjectGeneralPut(
-            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.SprintsEnabled, general.UiSourceFolders is { } folders ? ProjectAgentRules.UiSourceFolders(folders) : null);
+            general.Name.Trim(), general.Description ?? string.Empty, days, general.AgentConnectionId, ProjectAgentRules.RepoUrl(general.RepoUrl), ProjectAgentRules.BaseBranch(general.RepoBaseBranch), general.HolidayCountry, general.Provided, general.BugSeverityWeights, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.SprintsEnabled, general.UiSourceFolders is { } folders ? ProjectAgentRules.UiSourceFolders(folders) : null, general.FindingsEnabled, general.FindingsAppName);
     }
 
     // Design review needs Design on: turning it on while Design is off is refused. A review switch left on when Design is turned off stays saved but inert.
@@ -365,6 +387,27 @@ public sealed partial class ProjectSettingsService
         var live = general.AgentConnectionId is { } id && await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
             "SELECT EXISTS (SELECT 1 FROM agent_connection WHERE id = @id AND archived_at IS NULL)", new { id }, cancellationToken: cancellationToken));
         return live ? general : throw ApiException.Validation("Rituals need an agent connection. Pick one first.", "ritualsEnabled");
+    }
+
+    // One app name has one project with Findings on. This answers a check and most saves; ux_project_findings_app_name
+    // settles two saves at once.
+    private async Task<ProjectGeneralPut> CheckFindingsAsync(Guid projectId, ProjectGeneralPut general, ProjectRow current, CancellationToken cancellationToken)
+    {
+        var enabled = general.FindingsEnabled == true;
+        var name = FindingsAppName.AsSaved(general.FindingsAppName, current.FindingsAppName, enabled, general.Name);
+        if (enabled)
+        {
+            await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+            var taken = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+                "SELECT EXISTS (SELECT 1 FROM project WHERE id <> @projectId AND findings_enabled AND lower(findings_app_name) = lower(@name))",
+                new { projectId, name }, cancellationToken: cancellationToken));
+            if (taken)
+            {
+                throw FindingsAppName.Refused(FindingsNameTaken);
+            }
+        }
+
+        return general with { FindingsAppName = name };
     }
 
     // Exactly the severities 1 (critical) to 4 (low), each a positive whole number: Inspection's weighted count reads all four.
@@ -401,6 +444,7 @@ public sealed partial class ProjectSettingsService
             DesignReviewEnabled = general.DesignReviewEnabled ?? current.DesignReviewEnabled,
             RitualsEnabled = general.RitualsEnabled ?? current.RitualsEnabled,
             SprintsEnabled = general.SprintsEnabled ?? current.SprintsEnabled,
+            FindingsEnabled = general.FindingsEnabled ?? current.FindingsEnabled,
             UiSourceFolders = general.UiSourceFolders ?? current.UiSourceFolders,
         };
 
@@ -614,13 +658,14 @@ public sealed partial class ProjectSettingsService
                                velocity_window = @window, velocity_override = @override, sprint_naming = @naming, estimate_unit = COALESCE(@unit, estimate_unit), updated_at = @now,
                                agent_connection_id = @agentConnectionId, repo_url = @repoUrl, repo_base_branch = @repoBaseBranch, holiday_country = @holidayCountry::char(2),
                                bug_severity_weights = @weights::jsonb, meetings_enabled = @meetingsEnabled, design_enabled = @designEnabled, design_review_enabled = @designReviewEnabled, rituals_enabled = @ritualsEnabled, sprints_enabled = @sprintsEnabled,
+                               findings_enabled = @findingsEnabled, findings_app_name = @findingsAppName,
                                ui_source_folders = @uiSourceFolders
             WHERE id = @projectId
             """,
             new { projectId, name = general.Name, description = general.Description, days = general.WorkingDays.ToArray(), window = forecast.VelocityWindow, @override = forecast.VelocityOverride,
                 naming = forecast.SprintNaming == SprintNaming.YearQuarterNumber ? "yearQuarterNumber" : "number",
                 unit = forecast.EstimateUnit?.ToString().ToLowerInvariant(),
-                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.SprintsEnabled, now = clock.GetUtcNow(),
+                general.AgentConnectionId, general.RepoUrl, general.RepoBaseBranch, general.HolidayCountry, general.MeetingsEnabled, general.DesignEnabled, general.DesignReviewEnabled, general.RitualsEnabled, general.SprintsEnabled, general.FindingsEnabled, general.FindingsAppName, now = clock.GetUtcNow(),
                 uiSourceFolders = general.UiSourceFolders!.ToArray(),
                 weights = JsonSerializer.Serialize(general.BugSeverityWeights!.ToDictionary(w => w.Key.ToString(CultureInfo.InvariantCulture), w => w.Value)) },
             transaction, cancellationToken: cancellationToken));

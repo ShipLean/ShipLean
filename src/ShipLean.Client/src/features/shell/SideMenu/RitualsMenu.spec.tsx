@@ -20,6 +20,7 @@ const summary = (ritualsEnabled: boolean): ProjectSummaryDto => ({
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled,
+  findingsEnabled: false,
 });
 
 test('SideMenu_WhenRitualsOn_ShouldShowRitualsAfterWaysOfWorkingWithTheCount', async ({

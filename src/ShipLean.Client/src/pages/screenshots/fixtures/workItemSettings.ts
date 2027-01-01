@@ -43,6 +43,8 @@ export const projectSettings: ProjectSettingsDto = {
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
+    findingsAppName: null,
   },
   members: SHELL_MEMBERS,
   sprints: { velocityWindow: 3, velocityOverride: null },

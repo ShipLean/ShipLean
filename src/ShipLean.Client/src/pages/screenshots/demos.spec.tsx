@@ -39,6 +39,7 @@ const SHELL_SUMMARY = {
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled: false,
+  findingsEnabled: false,
 };
 
 // ---- The Demo tab: one shot per status (design/screens/sprint-demo*.png) ----
