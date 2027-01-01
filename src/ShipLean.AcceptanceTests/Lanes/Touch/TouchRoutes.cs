@@ -59,6 +59,7 @@ public static class TouchRoutes
             _ => "/mobile/sign-in?challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&state=touch-sweep&device=Sweep%20phone",
             [MobileSignInTestIds.SignIn]),
         ["projectSettingsIndex"] = new(_ => $"/p/{Project}/settings", [SettingsTestIds.SettingsIndexRow]),
+        ["findings"] = new(_ => $"/p/{Project}/findings", ["findings-page"]),
         ["waysOfWorking"] = new(_ => Links.WaysOfWorking(Project, "brief"), [PromptsTestIds.DetailName]),
         // The shell's page wrappers until the Meetings pages fill their slots (SHIP-2339), which then name a ready id each.
         ["meetings"] = new(_ => MeetingsShell.ListPath(Project), [MeetingsTestIds.MeetingsPage]),

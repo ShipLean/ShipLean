@@ -13,6 +13,7 @@ import { FeatureDemoPage } from './pages/FeatureDemoPage';
 import { NoFeatureBoardPage } from './pages/NoFeatureBoardPage';
 import { TaskBoardsPage } from './pages/TaskBoardsPage';
 import { FeatureTimelinePage } from './pages/FeatureTimelinePage';
+import { FindingsPage } from './pages/FindingsPage';
 import { ImportPage } from './pages/ImportPage';
 import { InspectionMetricsPage } from './pages/InspectionMetricsPage';
 import { InstanceSettingsPage } from './pages/InstanceSettingsPage';
@@ -114,6 +115,7 @@ export function AppRoutes() {
           <Route path={routePattern('designMockups')} element={<DesignMockupsPage />} />
           <Route path={routePattern('designMockup')} element={<DesignMockupPage />} />
           <Route path={routePattern('inspectionMetrics')} element={<InspectionMetricsPage />} />
+          <Route path={routePattern('findings')} element={<FindingsPage />} />
           <Route path={routePattern('waysOfWorking')} element={<WaysOfWorkingPage />} />
           <Route path={routePattern('jiraImport')} element={<ImportPage />} />
           <Route path={oldPromptsSettingsPattern} element={<OldPromptsSettingsRedirect />} />

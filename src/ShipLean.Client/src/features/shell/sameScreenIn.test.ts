@@ -133,3 +133,9 @@ test('sameScreenIn_WhenSprintRouteAndTargetHasNoSprints_ShouldOpenItsTaskBoards'
     expect(sameScreenIn(matchRoute(path), 'PAY', false)).toBe('/p/PAY/task-boards');
   }
 });
+
+test('sameScreenIn_WhenOnFindings_ShouldDropTheInstallation', () => {
+  const route = matchRoute('/p/SHIP/findings', '?installation=a.example');
+  expect(route?.query.installation).toBe('a.example');
+  expect(sameScreenIn(route, 'PAY')).toBe('/p/PAY/findings');
+});

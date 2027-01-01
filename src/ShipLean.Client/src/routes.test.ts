@@ -259,6 +259,12 @@ const samples: {
     path: '/p/SHIP/inspection?view=period&range=quarter&cut=who&p=s-23&select=SHIP-194&tab=features',
     crumbs: ['SHIP', 'Inspection', 'Lead time'],
   },
+  findings: {
+    params: project,
+    query: { installation: 'a.example' },
+    path: '/p/SHIP/findings?installation=a.example',
+    crumbs: ['SHIP', 'Findings'],
+  },
   waysOfWorking: {
     params: project,
     query: { prompt: 'planReviewer' },
