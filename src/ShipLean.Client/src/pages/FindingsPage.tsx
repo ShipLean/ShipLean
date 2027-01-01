@@ -5,16 +5,16 @@ import { findingsViewProps } from './findingsViewProps';
 import { pageRouteIds } from './pageRouteIds';
 import { ProjectScreen } from './ProjectScreen';
 
-// Findings (SHIP-3260): the title over the view. The page owns the address; the view owns the read and what it shows.
+// Findings (SHIP-3260). The page owns the address; the view owns the read and what it shows. Its header band runs edge to
+// edge under the top bar, so the screen's gutter is cancelled around it.
 export function FindingsPage() {
   const [params, setParams] = useSearchParams();
   return (
     <ProjectScreen routeId={pageRouteIds.findings} testId={findingsTestIds.page}>
       {(project) => (
-        <>
-          <h1 className="page-title mb-3">Findings</h1>
+        <div className="-m-4">
           <FindingsView {...findingsViewProps(project, params, setParams)} />
-        </>
+        </div>
       )}
     </ProjectScreen>
   );
