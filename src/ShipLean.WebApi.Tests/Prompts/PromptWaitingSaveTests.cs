@@ -170,6 +170,21 @@ public class PromptWaitingSaveTests : ApiFixture
         (await RowsAsync(project)).Versions.ShouldBe(1);
     }
 
+    // The page keeps the ref it opened with, so it is told to reload; an agent is told to read again.
+    [TestCase("v1", "The built-in changed since you opened this prompt. Copy what you need, then reload.")]
+    [TestCase(null, "The built-in changed since you read it. Read the prompt again, then retry.")]
+    public async Task Save_WhenTickedRefIsStale_ShouldSayWhatTheCallerCanDo(string? basedOn, string message)
+    {
+        var project = await ProjectAsync();
+        await SeedAsync(project);
+
+        using var response = await Api.PostJsonAsync(
+            Route(project, "versions"), new { text = "Merged by hand.", note = "A change.", source = "editor", basedOn, tookInBuiltIn = OlderRef });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ApiClient.ReadApiErrorAsync(response)).Error.ShouldBe(message);
+    }
+
     [TestCase("")]
     [TestCase("built-in")]
     [TestCase("v1")]
@@ -208,6 +223,19 @@ public class PromptWaitingSaveTests : ApiFixture
         saved.ShouldBe(new PromptSavedDto(PromptKey.Brief, PromptStatus.BuiltInUpdated, 2));
         (await RowsAsync(project)).NewestBase.ShouldBe(PromptHash.Of(Older));
         (await WaitingAsync(project)).ShouldBe(1);
+    }
+
+    [TestCase(true, 0)]
+    [TestCase(false, 1)]
+    public async Task Save_WhenPausedTextUnedited_ShouldFollowTheTick(bool ticked, int waiting)
+    {
+        var project = await ProjectAsync();
+        await SeedAsync(project, inUse: false);
+
+        var saved = await SavedAsync(project, Mine, ticked ? NewerRef : null, fromVersion: 1);
+
+        saved.InUseVersion.ShouldBe(2);
+        (await WaitingAsync(project)).ShouldBe(waiting);
     }
 
     [TestCase(false)]

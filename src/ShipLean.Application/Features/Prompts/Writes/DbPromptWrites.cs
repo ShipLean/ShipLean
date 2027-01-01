@@ -61,7 +61,7 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
         }
 
         // An applied update takes the built-in in by itself, so the tick and the started-from version mean nothing to it.
-        var ticked = !isUpdate && PromptTextRules.TookIn(save.TookInBuiltIn, PromptVersionRef.OfBuiltIn(current).ToString());
+        var ticked = !isUpdate && PromptTextRules.TookIn(save.TookInBuiltIn, PromptVersionRef.OfBuiltIn(current).ToString(), fromPage: save.BasedOn is not null);
         // The base of the version the text started from: the one in use, else the one the caller names (D7), else the built-in itself.
         var startedFrom = state.InUseBaseHash;
         if (!isUpdate && state.InUseId is null && save.FromVersion is { } from)
@@ -135,7 +135,7 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
         var current = builtIns.Hash(key);
         if (builtIn is not null)
         {
-            PromptTextRules.CurrentBuiltIn(builtIn, PromptVersionRef.OfBuiltIn(current).ToString(), "builtIn");
+            PromptTextRules.CurrentBuiltIn(builtIn, PromptVersionRef.OfBuiltIn(current).ToString(), "builtIn", fromPage: false);
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);

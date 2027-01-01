@@ -156,7 +156,7 @@ An update is **waiting** while the version in use did not start from the current
 
 **Use vN** on a version that never took the update brings it back, unless that update was kept.
 
-A save names the ticked built-in as `tookInBuiltIn` (`built-in@<hash>`), and the version the text came from, while the built-in is in use, as `fromVersion`. A `tookInBuiltIn` of another form is a validation error, one that is no longer current is a conflict, and an unknown `fromVersion` is not found. `update/keep` checks a built-in it is given the same way.
+A save names the ticked built-in as `tookInBuiltIn` (`built-in@<hash>`), and the version the text came from, while the built-in is in use, as `fromVersion`. A `tookInBuiltIn` of another form is a validation error, one that is no longer current is a conflict, and an unknown `fromVersion` is not found.
 
 The page says **Applies cleanly** when the merge needs no help. Otherwise the merged text carries conflict markers (`<<<<<<< yours`, `=======`, `>>>>>>> built-in`) to resolve in the editor.
 

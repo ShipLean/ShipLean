@@ -7,7 +7,7 @@ using ShipLean.Contracts.Prompts;
 namespace ShipLean.Application.Features.Prompts.Writes;
 
 // The rules a save checks, shared by DbPromptWrites and DbPromptSavePreview so both throw the same errors in the same order (C2, C3):
-// Note (only its length: a blank note is allowed, D20), Text, Expected, then Changed.
+// Note (only its length: a blank note is allowed, D20), Text, Expected, the ticked built-in (TookIn), then Changed.
 internal static class PromptTextRules
 {
     private const int MaxTextBytes = 65_536;
@@ -114,19 +114,19 @@ internal static class PromptTextRules
     }
 
     // Whether the save was ticked as having taken the built-in in; an unticked save names none.
-    public static bool TookIn(string? builtInRef, string currentRef)
+    public static bool TookIn(string? builtInRef, string currentRef, bool fromPage)
     {
         if (builtInRef is null)
         {
             return false;
         }
 
-        CurrentBuiltIn(builtInRef, currentRef, "tookInBuiltIn");
+        CurrentBuiltIn(builtInRef, currentRef, "tookInBuiltIn", fromPage);
         return true;
     }
 
-    // The built-in a caller names: a built-in@ ref, and the current one.
-    public static void CurrentBuiltIn(string builtInRef, string currentRef, string field)
+    // The built-in a caller names: a built-in@ ref, and the current one. The page keeps the ref it opened with, so only a reload helps it.
+    public static void CurrentBuiltIn(string builtInRef, string currentRef, string field, bool fromPage)
     {
         if (!PromptVersionRef.TryParse(builtInRef, out var parsed) || parsed.BuiltIn is null)
         {
@@ -135,7 +135,8 @@ internal static class PromptTextRules
 
         if (builtInRef != currentRef)
         {
-            throw ApiException.Conflict("The built-in changed since you read it. Read the prompt again, then retry.");
+            var since = fromPage ? "opened this prompt. Copy what you need, then reload." : "read it. Read the prompt again, then retry.";
+            throw ApiException.Conflict($"The built-in changed since you {since}");
         }
     }
 
