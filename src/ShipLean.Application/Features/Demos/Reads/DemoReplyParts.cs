@@ -112,8 +112,9 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
         return text is null ? null : renderer.RenderFile(text).Html;
     }
 
-    // TODO: Warning stays null until the YouTube warning column is written and read.
-    public SprintDemoYouTubeDto YouTube(IDemoRow row)
+    // ready: the page calls the demo ready. Not while a remake is working or has failed over an old video, and only for a video that is up (a deleted one
+    // keeps its warning in the row).
+    public SprintDemoYouTubeDto YouTube(IDemoRow row, bool ready)
     {
         var state = Enum.Parse<YouTubeDemoState>(row.YouTubeState, ignoreCase: true);
         // No watch or embed address, so the page plays the kept file.
@@ -135,7 +136,8 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
             $"https://www.youtube.com/watch?v={id}",
             privacy == YouTubeVisibility.Private ? null : $"https://www.youtube-nocookie.com/embed/{id}",
             privacy,
-            null);
+            null,
+            Warning: ready ? row.YouTubeWarning : null);
     }
 
     private string RequestedLabel(DateTimeOffset? requestedAt, bool sayJustNow)

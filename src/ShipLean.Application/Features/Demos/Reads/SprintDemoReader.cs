@@ -57,8 +57,9 @@ public sealed class SprintDemoReader(
         var parts = new DemoReplyParts(attachments, renderer, viewerZone.Zone, now);
         var chaptersFile = await parts.ChaptersFileAsync(row, files, cancellationToken);
         var chapters = DemoReplyParts.ChaptersOf(chaptersFile);
-        // Not while a remake is working or has failed over an old video: the warning is about the demo the tab calls ready.
-        var analyticsUnreadable = status == SprintDemoStatus.Ready && chaptersFile?.Analytics == DemoAnalytics.Unreachable;
+        // Not while a remake is working or has failed over an old video: the warnings are about the demo the tab calls ready.
+        var ready = status == SprintDemoStatus.Ready;
+        var analyticsUnreadable = ready && chaptersFile?.Analytics == DemoAnalytics.Unreachable;
         var video = parts.Video(row, files);
         return new SprintDemoDto(
             row.Id,
@@ -70,7 +71,7 @@ public sealed class SprintDemoReader(
             DemoReplyParts.ChapterDtos(chapters),
             await FeaturesAsync(row, chapters, cancellationToken),
             await parts.ScriptAsync(row, files, cancellationToken),
-            parts.YouTube(row),
+            parts.YouTube(row, ready),
             await ActionsAsync(row, live, cancellationToken),
             await NumbersAsync(row.Id, cancellationToken),
             SprintDemoStatusRule.Said(facts, now),

@@ -653,6 +653,67 @@ public class YouTubePublishTests : ApiFixture
         Fake.ThumbnailOf(row.VideoId!).ShouldNotBeNull();
     }
 
+    // The first runner never gets past the thumbnail, as when its process is killed there, and its lease runs out.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Publish_WhenTheProcessDiesDuringTheThumbnail_ShouldNotSendTheVideoAgain(bool ofFeature)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var client = new FaultingYouTubeClient();
+        client.DuringThumbnail = () =>
+        {
+            client.DuringThumbnail = null;
+            reached.SetResult();
+            return dead.Task;
+        };
+        _client = client;
+        var (id, _) = await ArrangeThumbnailAsync(ofFeature);
+        var died = Publisher().PublishDueAsync();
+        await reached.Task;
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync(
+                ofFeature
+                    ? "UPDATE feature_demo SET youtube_attempted_at = '2000-01-01T00:00:00Z' WHERE feature_id = @id"
+                    : "UPDATE sprint SET demo_youtube_attempted_at = '2000-01-01T00:00:00Z' WHERE id = @id",
+                new { id });
+        }
+
+        var sentAgain = await Publisher().PublishDueAsync();
+        var row = await OutcomeAsync(ofFeature, id);
+        dead.SetResult();
+        await died;
+
+        sentAgain.ShouldBe(0);
+        (row.State, row.VideoId).ShouldBe(("published", Fake.Uploads.ShouldHaveSingleItem().VideoId));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Publish_WhenTheDemoIsRemadeDuringTheThumbnail_ShouldNotWarnOnTheNewOne(bool ofFeature)
+    {
+        var client = new FaultingYouTubeClient();
+        _client = client;
+        var (id, _) = await ArrangeThumbnailAsync(ofFeature);
+        client.Inner.RefuseThumbnails = true;
+        // What a delivery writes; attempted_at keeps this pass from claiming the new video.
+        client.DuringThumbnail = async () =>
+        {
+            await using var database = await OpenDatabaseAsync();
+            await database.ExecuteAsync(
+                ofFeature
+                    ? "UPDATE feature_demo SET youtube_state = 'pending', youtube_video_id = NULL, youtube_attempted_at = now() WHERE feature_id = @id"
+                    : "UPDATE sprint SET demo_youtube_state = 'pending', demo_youtube_video_id = NULL, demo_youtube_attempted_at = now() WHERE id = @id",
+                new { id });
+        };
+
+        await Publisher().PublishDueAsync();
+
+        (await OutcomeAsync(ofFeature, id)).State.ShouldBe("pending");
+        (await WarningAsync(ofFeature, id)).ShouldBeNull();
+    }
+
     [Test]
     public async Task Publish_WhenTheSendFails_ShouldCountAnError()
     {

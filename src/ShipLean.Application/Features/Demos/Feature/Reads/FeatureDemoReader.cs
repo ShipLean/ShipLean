@@ -59,7 +59,9 @@ public sealed class FeatureDemoReader(
         var run = parts.Run(row, session, sayJustNow: true);
         var video = parts.Video(row, files);
         var chaptersFile = await parts.ChaptersFileAsync(row, files, cancellationToken);
-        var youTube = parts.YouTube(row);
+        // Not while a remake is working or has failed over an old video: the warnings are about the demo the page calls ready.
+        var ready = status == FeatureDemoStatus.Ready;
+        var youTube = parts.YouTube(row, ready);
 
         var refused = FeatureDemoEligibility.ForButton(new FeatureDemoEligibilityFacts(
             sprintsEnabled, row.Completed, live, await sessions.PlanProjectAsync(projectId, null, cancellationToken), !string.IsNullOrWhiteSpace(baseUrl), false));
@@ -89,8 +91,7 @@ public sealed class FeatureDemoReader(
             youTube,
             actions,
             said,
-            // Not while a remake is working or has failed over an old video: the warning is about the demo the page calls ready.
-            status == FeatureDemoStatus.Ready && chaptersFile?.Analytics == DemoAnalytics.Unreachable ? SprintDemoLabels.AnalyticsUnreadable : null,
+            ready && chaptersFile?.Analytics == DemoAnalytics.Unreachable ? SprintDemoLabels.AnalyticsUnreadable : null,
             row.Completed ? DisplayDate.ShortDay(row.StateChangedAt, now, zone) : null,
             await BuiltInAsync(row, cancellationToken),
             stories.Count(s => s.State.Category == StateCategory.Completed),

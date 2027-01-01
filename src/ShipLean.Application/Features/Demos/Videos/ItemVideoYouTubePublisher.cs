@@ -134,8 +134,9 @@ public sealed class ItemVideoYouTubePublisher(
         try
         {
             var sent = await YouTubeSend.SendAsync(scope.ServiceProvider, time, channel, upload, claimed.AttachmentId!.Value, size, VideoGone, cancellationToken);
-            var extras = await ExtrasAsync(scope.ServiceProvider, claimed, sent, cancellationToken);
-            await FinishAsync(claimed, "published", null, sent.VideoId, sent.Privacy.ToString().ToLowerInvariant(), extras, cancellationToken);
+            // The video is up, so a stopping host still records it: given back, it would be sent a second time. The client's own limit bounds each extra.
+            var extras = await ExtrasAsync(scope.ServiceProvider, claimed, sent);
+            await FinishAsync(claimed, "published", null, sent.VideoId, sent.Privacy.ToString().ToLowerInvariant(), extras, CancellationToken.None);
             logger.LogInformation("Item video {VideoId} was forwarded to YouTube as {YouTubeVideoId}", claimed.Id, sent.VideoId);
             return true;
         }
@@ -148,7 +149,7 @@ public sealed class ItemVideoYouTubePublisher(
     }
 
     // The thumbnail and the playlist, after the video is up; the warning says what didn't stick, for the person to see, and is null when everything did.
-    private async Task<Extras> ExtrasAsync(IServiceProvider services, Claimed claimed, YouTubeSend.Sent sent, CancellationToken cancellationToken)
+    private async Task<Extras> ExtrasAsync(IServiceProvider services, Claimed claimed, YouTubeSend.Sent sent)
     {
         var client = services.GetRequiredService<IYouTubeClient>();
         var warnings = new List<string>();
@@ -156,7 +157,7 @@ public sealed class ItemVideoYouTubePublisher(
         var playlist = false;
         if (claimed.ThumbnailAttachmentId is { } thumbnailId)
         {
-            var refused = await YouTubeThumbnail.SetAsync(services, sent, thumbnailId, logger, cancellationToken);
+            var refused = await YouTubeThumbnail.SetAsync(services, sent, thumbnailId, logger, CancellationToken.None);
             thumbnail = refused is null;
             warnings.Add(refused ?? string.Empty);
         }
@@ -169,7 +170,7 @@ public sealed class ItemVideoYouTubePublisher(
         {
             try
             {
-                await client.AddToPlaylistAsync(sent.AccessToken, playlistId, sent.VideoId, cancellationToken);
+                await client.AddToPlaylistAsync(sent.AccessToken, playlistId, sent.VideoId, CancellationToken.None);
                 playlist = true;
             }
             catch (YouTubeFailureException failure)

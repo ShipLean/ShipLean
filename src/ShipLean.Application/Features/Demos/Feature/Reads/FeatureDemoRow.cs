@@ -33,6 +33,7 @@ internal sealed record FeatureDemoRow(
     string? YouTubeVideoId,
     string? YouTubePrivacy,
     string? YouTubeFailure,
+    string? YouTubeWarning,
     DateTimeOffset? YouTubeDeletedAt,
     string? YouTubeDeletedByName) : IDemoRow
 {
@@ -44,7 +45,7 @@ internal sealed record FeatureDemoRow(
         d.duration_seconds AS durationSeconds, d.requested_at AS requestedAt, d.upload_expires_at AS uploadExpiresAt, d.delivered_at AS deliveredAt,
         d.blocked_message AS blockedMessage, COALESCE(d.waits_for_analysis, false) AS waitsForAnalysis,
         COALESCE(d.youtube_state, 'none') AS youTubeState, d.youtube_video_id AS youTubeVideoId, d.youtube_privacy AS youTubePrivacy,
-        d.youtube_failure AS youTubeFailure, d.youtube_deleted_at AS youTubeDeletedAt, x.name AS youTubeDeletedByName
+        d.youtube_failure AS youTubeFailure, d.youtube_warning AS youTubeWarning, d.youtube_deleted_at AS youTubeDeletedAt, x.name AS youTubeDeletedByName
         """;
 
     public const string From =

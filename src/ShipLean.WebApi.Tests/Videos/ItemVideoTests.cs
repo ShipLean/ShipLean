@@ -286,6 +286,29 @@ public class ItemVideoTests : McpFixture
         counted.Properties[UsageProps.Thumbnail].ShouldBe(false);
     }
 
+    // Given back instead, the video would be sent again by the next host, and the channel would have it twice.
+    [Test]
+    public async Task Forward_WhenTheHostStopsDuringTheThumbnail_ShouldStillRecordTheVideo()
+    {
+        var arranged = await ArrangeAsync();
+        var applied = await PublishAsync(arranged, """{"title":"Saved cards","thumbnail":true}""");
+        await UploadedAsync(applied);
+        using (var thumbnail = await UploadThumbnailAsync(applied, Png()))
+        {
+            thumbnail.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using var stopping = new CancellationTokenSource();
+        _client.BeforeThumbnail = stopping.Cancel;
+
+        await Should.ThrowAsync<OperationCanceledException>(() => Publisher().PublishDueAsync(stopping.Token));
+
+        var sent = _client.Inner.Uploads.ShouldHaveSingleItem();
+        var row = (await RowsAsync(arranged.ItemId)).ShouldHaveSingleItem();
+        (row.State, row.VideoId).ShouldBe(("published", sent.VideoId));
+        _client.Inner.ThumbnailOf(sent.VideoId).ShouldNotBeNull();
+    }
+
     // The link is given back on a refused thumbnail, so the agent can send the right file on the same link.
     [Test]
     public async Task UploadThumbnail_WhenNotAPngOrJpeg_ShouldRefuseItAndKeepTheLinkLive()

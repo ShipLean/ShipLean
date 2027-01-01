@@ -37,6 +37,8 @@ internal interface IDemoRow
 
     string? YouTubeFailure { get; }
 
+    string? YouTubeWarning { get; }
+
     DateTimeOffset? YouTubeDeletedAt { get; }
 
     string? YouTubeDeletedByName { get; }

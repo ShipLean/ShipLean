@@ -24,6 +24,7 @@ internal sealed record SprintDemoRow(
     string? YouTubeVideoId,
     string? YouTubePrivacy,
     string? YouTubeFailure,
+    string? YouTubeWarning,
     DateTimeOffset? YouTubeDeletedAt,
     string? YouTubeDeletedByName) : IDemoRow
 {
@@ -35,7 +36,7 @@ internal sealed record SprintDemoRow(
         s.demo_duration_seconds AS durationSeconds, s.demo_requested_at AS requestedAt, s.demo_upload_expires_at AS uploadExpiresAt,
         s.demo_delivered_at AS deliveredAt, s.demo_blocked_message AS blockedMessage,
         s.demo_youtube_state AS youTubeState, s.demo_youtube_video_id AS youTubeVideoId, s.demo_youtube_privacy AS youTubePrivacy, s.demo_youtube_failure AS youTubeFailure,
-        s.demo_youtube_deleted_at AS youTubeDeletedAt, d.name AS youTubeDeletedByName
+        s.demo_youtube_warning AS youTubeWarning, s.demo_youtube_deleted_at AS youTubeDeletedAt, d.name AS youTubeDeletedByName
         """;
 
     public const string From = "FROM sprint s JOIN project p ON p.id = s.project_id LEFT JOIN work_item i ON i.id = s.demo_work_item_id LEFT JOIN app_user u ON u.id = s.demo_requested_by LEFT JOIN app_user d ON d.id = s.demo_youtube_deleted_by";
