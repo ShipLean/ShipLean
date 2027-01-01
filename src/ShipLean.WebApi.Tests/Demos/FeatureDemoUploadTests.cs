@@ -92,18 +92,19 @@ public class FeatureDemoUploadTests : ApiFixture
     }
 
     // listed are the keys with an entry in the features list; featureKey is the chapter's.
-    private async Task<HttpResponseMessage> UploadAsync(string token, IEnumerable<string> listed, string? featureKey = null)
+    private async Task<HttpResponseMessage> UploadAsync(string token, IEnumerable<string> listed, string? featureKey = null, byte[]? thumbnail = null, int thumbnails = 1)
     {
         var features = string.Join(", ", listed.Select(key => $$"""{"key": "{{key}}", "screensChanged": true, "clips": 1}"""));
         var chapter = featureKey is null ? string.Empty : $", \"featureKey\": \"{featureKey}\"";
         var chapters = $$"""{"durationSeconds": 142.6, "chapters": [{"title": "Intro", "startSeconds": 0{{chapter}}}], "analytics": "read", "features": [{{features}}]}""";
+        string[] order = thumbnail is null ? ["chapters", "script", "video"] : ["chapters", "script", .. Enumerable.Repeat("thumbnail", thumbnails), "video"];
         return await Client.PostAsync(
-            $"api/uploads/demo?token={Uri.EscapeDataString(token)}", DemoUploadArrange.Form(chapters, "# The demo", DemoUploadArrange.Mp4()));
+            $"api/uploads/demo?token={Uri.EscapeDataString(token)}", DemoUploadArrange.Form(chapters, "# The demo", DemoUploadArrange.Mp4(), thumbnail ?? [], order));
     }
 
-    private async Task<DemoUploadedDto> DeliveredAsync(FeatureDemoArranged demo, string? featureKey = null)
+    private async Task<DemoUploadedDto> DeliveredAsync(FeatureDemoArranged demo, string? featureKey = null, byte[]? thumbnail = null)
     {
-        using var response = await UploadAsync(await TokenAsync(demo), featureKey is null ? [demo.FeatureKey] : [demo.FeatureKey, featureKey], featureKey);
+        using var response = await UploadAsync(await TokenAsync(demo), featureKey is null ? [demo.FeatureKey] : [demo.FeatureKey, featureKey], featureKey, thumbnail);
         var text = await response.Content.ReadAsStringAsync();
         response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
         return JsonSerializer.Deserialize<DemoUploadedDto>(text, Wire)!;
@@ -348,7 +349,7 @@ public class FeatureDemoUploadTests : ApiFixture
         await using var database = await OpenDatabaseAsync();
         var demo = await FeatureDemoRows.ReadyAsync(database, await ArrangeAsync(database));
         await database.ExecuteAsync(
-            "UPDATE feature_demo SET youtube_state = 'failed', youtube_failure = 'No quota.', youtube_attempted_at = now() WHERE feature_id = @FeatureId",
+            "UPDATE feature_demo SET youtube_state = 'failed', youtube_failure = 'No quota.', youtube_warning = 'YouTube did not take it.', youtube_attempted_at = now() WHERE feature_id = @FeatureId",
             new { demo.FeatureId });
 
         using var response = await Api.ActingAs(TestUser.Joel).PostJsonAsync($"{Url(demo)}/youtube/retry");
@@ -356,9 +357,9 @@ public class FeatureDemoUploadTests : ApiFixture
         var text = await response.Content.ReadAsStringAsync();
         response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
         JsonSerializer.Deserialize<FeatureDemoDto>(text, Wire)!.YouTube.State.ShouldBe(YouTubeDemoState.Pending);
-        var row = await database.QuerySingleAsync<(string State, string? Failure, DateTime? Attempted)>(
-            "SELECT youtube_state, youtube_failure, youtube_attempted_at FROM feature_demo WHERE feature_id = @FeatureId", new { demo.FeatureId });
-        row.ShouldBe(("pending", null, null));
+        var row = await database.QuerySingleAsync<(string State, string? Failure, string? Warning, DateTime? Attempted)>(
+            "SELECT youtube_state, youtube_failure, youtube_warning, youtube_attempted_at FROM feature_demo WHERE feature_id = @FeatureId", new { demo.FeatureId });
+        row.ShouldBe(("pending", null, null, null));
     }
 
     [TestCase("pending", true)]
@@ -381,5 +382,75 @@ public class FeatureDemoUploadTests : ApiFixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict, await response.Content.ReadAsStringAsync());
         (await DemoAsync(demo.FeatureId)).YouTubeState.ShouldBe(state);
+    }
+
+    private async Task<(Guid? ThumbnailId, string? Warning)> ThumbnailAsync(Guid featureId)
+    {
+        await using var database = await OpenDatabaseAsync();
+        return await database.QuerySingleAsync<(Guid?, string?)>(
+            "SELECT thumbnail_attachment_id, youtube_warning FROM feature_demo WHERE feature_id = @featureId", new { featureId });
+    }
+
+    [Test]
+    public async Task Upload_WhenItHasAThumbnail_ShouldStoreItAndPointTheFeatureAtIt()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ArrangeAsync(database);
+
+        await DeliveredAsync(demo, thumbnail: DemoUploadArrange.PngOfSize(64));
+
+        var stored = (await LiveAsync(demo.ItemId!.Value)).Single(f => f.Name == "feature-demo-thumbnail.png");
+        (await ThumbnailAsync(demo.FeatureId)).ThumbnailId.ShouldBe(stored.Id);
+    }
+
+    [Test]
+    public async Task Upload_WhenARemakeHasNoThumbnail_ShouldClearTheOldOneAndItsWarning()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ArrangeAsync(database);
+        await DeliveredAsync(demo, thumbnail: DemoUploadArrange.PngOfSize(64));
+        await database.ExecuteAsync("UPDATE feature_demo SET youtube_warning = 'YouTube did not take it.' WHERE feature_id = @FeatureId", new { demo.FeatureId });
+
+        await DeliveredAsync(demo);
+
+        (await ThumbnailAsync(demo.FeatureId)).ShouldBe((null, null));
+        (await LiveAsync(demo.ItemId!.Value)).Select(f => f.Name).ShouldBe(["feature-demo-chapters.json", "feature-demo-script.md", VideoName]);
+    }
+
+    [Test]
+    public async Task Upload_WhenTheDemosOwnFeatureWasRemoved_ShouldStillLand()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ArrangeAsync(database);
+        await database.ExecuteAsync(
+            """
+            UPDATE work_item w SET state_changed_at = now(), state_id = (
+                SELECT s.id FROM state s WHERE s.project_id = w.project_id AND s.type = 'feature' AND s.category = 'removed' LIMIT 1)
+            WHERE w.id = @FeatureId
+            """,
+            new { demo.FeatureId });
+
+        await DeliveredAsync(demo);
+
+        (await DemoAsync(demo.FeatureId)).VideoId.ShouldNotBeNull();
+    }
+
+    [TestCase(1, 0, "thumbnail", "The thumbnail must be a PNG or a JPEG.")]
+    [TestCase(2, 64, "video", "Expected the video part next but found thumbnail:")]
+    public async Task Upload_WhenTheThumbnailIsEmptyOrSentTwice_ShouldBeRefusedAndRetryable(int count, int size, string field, string message)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ArrangeAsync(database);
+        var token = await TokenAsync(demo);
+        var image = size == 0 ? [] : DemoUploadArrange.PngOfSize(size);
+
+        using var refused = await UploadAsync(token, [demo.FeatureKey], thumbnail: image, thumbnails: count);
+
+        var error = await ApiClient.ReadApiErrorAsync(refused, HttpStatusCode.BadRequest);
+        (error.Code, error.Field).ShouldBe((ApiErrorCodes.Validation, field));
+        error.Error.ShouldStartWith(message);
+        (await DemoAsync(demo.FeatureId)).VideoId.ShouldBeNull();
+        using var landed = await UploadAsync(token, [demo.FeatureKey]);
+        landed.StatusCode.ShouldBe(HttpStatusCode.OK, await landed.Content.ReadAsStringAsync());
     }
 }

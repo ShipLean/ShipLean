@@ -15,11 +15,13 @@ using ShipLean.Application.Integrations;
 using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Demos;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Logging;
+using ShipLean.TestSupport.Usage;
 using ShipLean.WebApi.Tests.AgentDispatch;
 
 namespace ShipLean.WebApi.Tests.Demos;
@@ -44,7 +46,12 @@ public class YouTubePublishTests : ApiFixture
         services.AddSingleton<ILoggerFactory>(_logs);
     };
 
-    private FakeYouTubeClient Fake => _client as FakeYouTubeClient ?? ((GatedYouTubeClient)_client).Inner;
+    private FakeYouTubeClient Fake => _client switch
+    {
+        FaultingYouTubeClient faulting => faulting.Inner,
+        GatedYouTubeClient gated => gated.Inner,
+        _ => (FakeYouTubeClient)_client,
+    };
 
     private sealed record Arranged(Guid ProjectId, string ProjectName, Guid SprintId, Guid ItemId, Guid VideoId, Guid ChaptersId, byte[] Video);
 
@@ -294,6 +301,7 @@ public class YouTubePublishTests : ApiFixture
     public async Task Retry_WhenFailed_ShouldSetPending()
     {
         var demo = await ArrangeAsync(state: "failed", failure: "YouTube's daily upload quota for this project is used up. Try again tomorrow.");
+        await WarnAsync(demo.SprintId);
         var changes = Channel.CreateUnbounded<Guid>();
         using var subscription = SubscribeToDemoChanges(demo.ProjectId, changes.Writer);
 
@@ -308,6 +316,7 @@ public class YouTubePublishTests : ApiFixture
         row.State.ShouldBe("pending");
         row.Failure.ShouldBeNull();
         row.AttemptedAt.ShouldBeNull();
+        (await WarningAsync(false, demo.SprintId)).ShouldBeNull();
         (await LiveAsync(demo.VideoId)).ShouldBeTrue();
         await ShouldArriveAsync(changes.Reader, demo.SprintId);
 
@@ -524,5 +533,136 @@ public class YouTubePublishTests : ApiFixture
         mine.ShouldContain(e => e.StartsWith("Warning", StringComparison.Ordinal));
         mine.ShouldNotContain(e => e.Contains("access-", StringComparison.Ordinal) || e.Contains("refresh-", StringComparison.Ordinal) || e.Contains("client-secret", StringComparison.Ordinal));
         _ = quota;
+    }
+
+    private const string RefusedWarning =
+        "YouTube didn't take the thumbnail, so it picked a frame: YouTube refused the thumbnail. A channel can use custom thumbnails once its phone number is verified on YouTube. Set it in YouTube Studio.";
+
+    private static readonly byte[] Thumbnail = [0x89, 0x50, 0x4E, 0x47, 1, 2, 3];
+
+    private async Task WarnAsync(Guid sprintId)
+    {
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync("UPDATE sprint SET demo_youtube_warning = 'An old warning.' WHERE id = @sprintId", new { sprintId });
+    }
+
+    private async Task<string?> WarningAsync(bool ofFeature, Guid id)
+    {
+        await using var database = await OpenDatabaseAsync();
+        return await database.ExecuteScalarAsync<string?>(
+            ofFeature ? "SELECT youtube_warning FROM feature_demo WHERE feature_id = @id" : "SELECT demo_youtube_warning FROM sprint WHERE id = @id", new { id });
+    }
+
+    // A pending demo of either kind, with a thumbnail unless told otherwise. Id is the sprint's or the Feature's.
+    private async Task<(Guid Id, Guid ProjectId)> ArrangeThumbnailAsync(bool ofFeature, bool thumbnail = true)
+    {
+        await using var database = await OpenDatabaseAsync();
+        if (ofFeature)
+        {
+            var (_, feature) = await ArrangeFeatureAsync();
+            Guid? image = thumbnail ? await AddFileAsync(feature.ItemId!.Value, "feature-demo-thumbnail.png", "image/png", Thumbnail) : null;
+            await database.ExecuteAsync("UPDATE feature_demo SET thumbnail_attachment_id = @image WHERE feature_id = @FeatureId", new { image, feature.FeatureId });
+            return (feature.FeatureId, feature.ProjectId);
+        }
+
+        var demo = await ArrangeAsync();
+        Guid? picture = thumbnail ? await AddFileAsync(demo.ItemId, "sprint-demo-thumbnail.png", "image/png", Thumbnail) : null;
+        await database.ExecuteAsync("UPDATE sprint SET demo_thumbnail_attachment_id = @picture WHERE id = @SprintId", new { picture, demo.SprintId });
+        return (demo.SprintId, demo.ProjectId);
+    }
+
+    private Task<Stored> OutcomeAsync(bool ofFeature, Guid id) => ofFeature ? FeatureStoredAsync(id) : StoredAsync(id);
+
+    private UsageEvent SentEvent(bool ofFeature, Guid projectId)
+        => ((RecordingUsageEvents)Host.Services.GetRequiredService<IUsageEvents>()).Events
+            .Single(e => e.ProjectId == projectId && e.Name == (ofFeature ? UsageEventNames.FeatureDemoYouTubeSent : UsageEventNames.SprintDemoYouTubeSent));
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Publish_WhenTheDemoHasAThumbnail_ShouldSetItOnTheVideo(bool ofFeature)
+    {
+        var (id, projectId) = await ArrangeThumbnailAsync(ofFeature);
+
+        await Publisher().PublishDueAsync();
+
+        var row = await OutcomeAsync(ofFeature, id);
+        row.State.ShouldBe("published");
+        var set = Fake.ThumbnailOf(row.VideoId!).ShouldNotBeNull();
+        (set.ContentType, Convert.ToHexString(set.Content.ToArray())).ShouldBe(("image/png", Convert.ToHexString(Thumbnail)));
+        (await WarningAsync(ofFeature, id)).ShouldBeNull();
+        var sent = SentEvent(ofFeature, projectId);
+        (sent.Outcome, sent.Properties[UsageProps.Thumbnail]).ShouldBe((UsageOutcome.Ok, true));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Publish_WhenYouTubeRefusesTheThumbnail_ShouldPublishAndKeepTheWarning(bool ofFeature)
+    {
+        var (id, projectId) = await ArrangeThumbnailAsync(ofFeature);
+        Fake.RefuseThumbnails = true;
+
+        await Publisher().PublishDueAsync();
+
+        var row = await OutcomeAsync(ofFeature, id);
+        (row.State, row.Failure, row.VideoId).ShouldBe(("published", null, Fake.Uploads.Single().VideoId));
+        (await WarningAsync(ofFeature, id)).ShouldBe(RefusedWarning);
+        var sent = SentEvent(ofFeature, projectId);
+        (sent.Outcome, sent.Properties[UsageProps.Thumbnail]).ShouldBe((UsageOutcome.Ok, false));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Publish_WhenTheDemoHasNoThumbnail_ShouldNotAskYouTubeAndWarnNothing(bool ofFeature)
+    {
+        var asked = 0;
+        _client = new FaultingYouTubeClient { BeforeThumbnail = () => asked++ };
+        var (id, projectId) = await ArrangeThumbnailAsync(ofFeature, thumbnail: false);
+
+        await Publisher().PublishDueAsync();
+
+        (await OutcomeAsync(ofFeature, id)).State.ShouldBe("published");
+        asked.ShouldBe(0);
+        (await WarningAsync(ofFeature, id)).ShouldBeNull();
+        SentEvent(ofFeature, projectId).Properties[UsageProps.Thumbnail].ShouldBe(false);
+    }
+
+    [Test]
+    public async Task Publish_WhenTheThumbnailFailsInAnotherWay_ShouldStillPublish()
+    {
+        _client = new FaultingYouTubeClient { BeforeThumbnail = () => throw new IOException("The disk is gone.") };
+        var (id, _) = await ArrangeThumbnailAsync(ofFeature: false);
+
+        await Publisher().PublishDueAsync();
+
+        (await StoredAsync(id)).State.ShouldBe("published");
+        (await WarningAsync(false, id)).ShouldBe("ShipLean could not send the thumbnail, so YouTube picked a frame. Set it in YouTube Studio.");
+    }
+
+    // Given back instead, the demo would be sent again by the next host, and the channel would have it twice.
+    [Test]
+    public async Task Publish_WhenTheHostStopsDuringTheThumbnail_ShouldStillRecordTheVideo()
+    {
+        using var stopping = new CancellationTokenSource();
+        _client = new FaultingYouTubeClient { BeforeThumbnail = stopping.Cancel };
+        var (id, _) = await ArrangeThumbnailAsync(ofFeature: false);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => Publisher().PublishDueAsync(stopping.Token));
+
+        var row = await StoredAsync(id);
+        (row.State, row.VideoId).ShouldBe(("published", Fake.Uploads.Single().VideoId));
+        Fake.ThumbnailOf(row.VideoId!).ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task Publish_WhenTheSendFails_ShouldCountAnError()
+    {
+        var (id, projectId) = await ArrangeThumbnailAsync(ofFeature: false);
+        Fake.FailWith(YouTubeFailureKind.Quota);
+
+        await Publisher().PublishDueAsync();
+
+        (await StoredAsync(id)).State.ShouldBe("failed");
+        var sent = SentEvent(ofFeature: false, projectId);
+        (sent.Outcome, sent.Properties.ContainsKey(UsageProps.Thumbnail)).ShouldBe((UsageOutcome.Error, false));
     }
 }

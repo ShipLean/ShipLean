@@ -351,7 +351,7 @@ public class DemoUploadApiTests : ApiFixture
 
         var error = await ExpectValidationAsync(response);
         error.Field.ShouldBe("chapters");
-        error.Error.ShouldStartWith("The chapters name SHIP-99999999, which is not an item of this project.");
+        error.Error.ShouldStartWith("SHIP-99999999 is not a live item of this project. Take it out of the features list, and take the featureKey off any chapter that names it.");
         error.Error.ShouldContain("\"screensChanged\": true, \"clips\": 2");
         _delivery.Entered.ShouldBe(0);
         (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);

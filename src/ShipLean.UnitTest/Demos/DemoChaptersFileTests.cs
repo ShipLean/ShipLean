@@ -347,4 +347,14 @@ public class DemoChaptersFileTests
     }
 
     private static string WithReason(string reason) => $$"""{"key":"SHIP-101","screensChanged":true,"clips":0,"noClipsReason":"{{reason}}"}""";
+
+    [Test]
+    public void Parse_WhenAChaptersFeatureKeyIsLowerCaseWithSpaces_ShouldStoreItAsTheFeaturesListDoes()
+    {
+        var file = DemoChaptersFile.Parse(Json(Doc(
+            """{"title":"A","startSeconds":0,"featureKey":" ship-101 "}""", features: """{"key":"ship-101","screensChanged":true,"clips":2}""")));
+
+        file.Chapters.Single().FeatureKey.ShouldBe("SHIP-101");
+        file.Features!.Single().Key.ShouldBe("SHIP-101");
+    }
 }

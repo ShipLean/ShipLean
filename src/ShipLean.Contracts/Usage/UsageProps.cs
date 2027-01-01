@@ -98,7 +98,7 @@ public static class UsageProps
     public const string ScreenMockup = "screen_mockup";
 
     // Whether a video published with publish_video got its custom thumbnail, and whether it was added to its playlist, on item_video.youtube_sent
-    // (published sends only; false also when none was asked for).
+    // (published sends only; false also when none was asked for). Thumbnail is on sprint_demo.youtube_sent and feature_demo.youtube_sent too.
     public const string Thumbnail = "thumbnail";
     public const string Playlist = "playlist";
 
