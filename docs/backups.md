@@ -195,9 +195,13 @@ history carry over. File names and the file format are unchanged. After the upgr
 1. Check that the key has all five permissions in [the table](#permissions-the-key-needs). Backups now need
    `s3:GetObject` on every run, and `s3:ListBucket` to prune. **Test connection** does not test `s3:ListBucket` or
    `s3:AbortMultipartUpload`.
-2. Delete any database files that the earlier engine left behind. A run of that engine that uploaded the dump and then
-   failed did not record the file, so it was never pruned and still isn't. The file is in `database/`, and the run
-   history shows no size for its run. The history lists only the newest 20 runs, so ask the database for all of them:
+2. Optional tidying: delete the database files that the earlier engine left behind. A run of that engine that uploaded
+   the dump and then failed did not record the file, so it was never pruned and still isn't. **Do this only after a new
+   backup has succeeded since the upgrade, and never delete a backup you restored from.** Until then, one of these files
+   can be a good backup you need. The run that made a dump shows as failed after you restore that dump, and if your
+   recent runs all failed while copying attachments, your only recent database copies are among them.
+
+   The history lists only the newest 20 runs, so ask the database for every run that may have left a file:
 
    ```sql
    SELECT to_char(started_at AT TIME ZONE 'UTC', 'YYYYMMDD"T"HH24MISS"Z"') AS time, right(id::text, 8) AS id8
@@ -206,8 +210,8 @@ history carry over. File names and the file format are unchanged. After the upgr
    ORDER BY started_at;
    ```
 
-   A file named `shiplean-<time>-<id8>-g<n>.dump.slbk` that matches a row is one of these. A row with no file is a run
-   that failed before the upload. Delete the files by hand.
+   The file such a run left is named `shiplean-<time>-<id8>-g<n>.dump.slbk`, in `database/`. A row with no file is a run
+   that failed before the upload.
 
 What the run history shows differently:
 
@@ -217,9 +221,9 @@ What the run history shows differently:
 ## Restore runbook
 
 You need: Docker, the AWS CLI, the passphrase (the one for the generation in the file name), the bucket's access, and a Postgres 18
-server or newer that you can reach. Everything below runs in a shell, from an empty working folder, except the two
-`docker compose` commands (steps 1 and 6). Their path is relative to the ShipLean repo root, so run them there, or give
-the path to your own compose file.
+server or newer that you can reach. Everything below runs in a shell, from an empty working folder, except the
+`docker compose` commands (steps 1, 4 and 6). Their path is relative to the ShipLean repo root, so run them there, or
+give the path to your own compose file.
 
 ### 1. Stop ShipLean
 
@@ -247,6 +251,11 @@ echo "passphrase generation $GEN"
 
 `GEN` is the generation. You need that passphrase. If this backup is damaged or newer than you want, pick an older
 name from `aws s3 ls` and set `DUMP_FILE` to it before the `aws s3 cp`.
+
+If you restore attachments too, the newest dump may not be the one you want. It can come from a run whose attachment
+copy failed: its database is good, but `attachments/g<n>/` can lack files, above all just after a new passphrase, and
+`restore-blobs` still exits 0. If you have the old server's log, pick a file named in a line
+`Backup run <id> succeeded: <key>`. Without the log, carry on with the newest one; step 4 shows how to check.
 
 ### 3. Decrypt the dump
 
@@ -290,6 +299,12 @@ DATABASE_URL=postgresql://postgres:secret@postgres:5432/shiplean
 
 Use your own user and password. The password in the compose file in `src/` is `postgres`.
 
+If Postgres isn't running, as on a new server, start it without ShipLean:
+
+```bash
+docker compose -f src/docker-compose.yml up -d postgres
+```
+
 Restore into an **empty** database. The dump has no `DROP` statements, so a database that already has ShipLean tables
 (ShipLean started once and migrated it) fails with "already exists" errors. If it has, drop it first:
 
@@ -317,6 +332,31 @@ owners and no privileges (it was made with `--no-owner --no-privileges`), so the
 `DATABASE_URL`, and no `GRANT` is replayed: give a different application user its rights yourself.
 
 Use `pg_restore` 18 or newer. An older one refuses the file.
+
+**Check the dump's attachments** (skip this if you restore none, or picked the dump from the server log). The restored
+database holds the run history:
+
+```bash
+docker run --rm --network "$NETWORK" postgres:18 psql "$DATABASE_URL" -c \
+  "SELECT started_at, state, database_object_key FROM backup_run WHERE state <> 'skipped' ORDER BY started_at DESC LIMIT 10"
+```
+
+The top row is the run that made this dump. It shows as `running` because the dump was taken in the middle of it, so it
+can't say how that run ended. The newest `succeeded` row below it names, at the end of its `database_object_key`, the
+newest dump that is known to have had all attachments copied. To use that one instead and lose what changed since, set
+`DUMP_FILE` to that name, run the last four lines of step 2, remove `shiplean.dump`, decrypt again as in step 3, then
+drop, create and restore the database as above.
+
+**Switch the backup schedule off, before ShipLean starts on this database.** Do it again if you restore the database
+again:
+
+```bash
+docker run --rm --network "$NETWORK" postgres:18 psql "$DATABASE_URL" -c "UPDATE backup_settings SET enabled = false"
+```
+
+With the schedule on, ShipLean can make a missed backup within a minute of starting, into the place you restored from.
+That place can hold files newer than the restored database: a new passphrase could get a generation number already used
+there, and a run would then skip attachments that were encrypted with the other passphrase.
 
 ### 5. Restore attachments (only if you backed them up)
 
@@ -354,8 +394,8 @@ docker run --rm -v "$PWD:/work:ro" -v "$BLOBS_VOLUME:/data/blobs" \
 
 **Postgres in another database (`SHIPLEAN_BLOB_DB_CONNECTION`).** Only needed when the blobs are in a different
 database from the app's. The command never starts ShipLean and never runs migrations, so that database **must already
-have the `blob` table**. On a new database, start ShipLean once with `SHIPLEAN_DB_MIGRATE` on and the same
-`SHIPLEAN_BLOB_DB_CONNECTION` (it creates the table), stop it, then run:
+have the `blob` table**. On a new database, with the backup schedule switched off (end of step 4), start ShipLean once
+with `SHIPLEAN_DB_MIGRATE` on and the same `SHIPLEAN_BLOB_DB_CONNECTION` (it creates the table), stop it, then run:
 
 ```bash
 BLOB_DB_CONNECTION="Host=postgres;Port=5432;Database=shiplean_blobs;Username=postgres;Password=secret"
@@ -383,18 +423,9 @@ If the setting is wrong the command exits 1 with `blob store from SHIPLEAN_BLOB_
 three set it uses the default folder inside the container, which is thrown away when the command ends: always set one.
 If more than one is set, S3 wins, then Postgres, then the folder, the same rule as the app.
 
-### 6. Switch the schedule off, start ShipLean and check
+### 6. Start ShipLean and check
 
-Before ShipLean starts, switch the backup schedule off in the restored database. Otherwise it can make a missed backup
-within a minute, into the place you restored from. That place can hold files newer than the restored database: a new
-passphrase could get a generation number already used there, and a run would then skip attachments that were
-encrypted with the other passphrase.
-
-```bash
-docker run --rm --network "$NETWORK" postgres:18 psql "$DATABASE_URL" -c "UPDATE backup_settings SET enabled = false"
-```
-
-Then start it:
+The backup schedule is still off, from the end of step 4.
 
 ```bash
 docker compose -f src/docker-compose.yml up -d shiplean
@@ -405,8 +436,20 @@ curl -fsS http://127.0.0.1:8080/health
 still there, with its secret key (the Data Protection keys came back with the dump). If you restored to a different
 host, check the setting there: **Test connection** proves the key can write, read and delete.
 
-Before you switch the schedule on again, set a new, empty prefix or bucket and save. Run **Back up now**, and once
-it has succeeded, delete the old backups by hand. Keep them until then.
+Leave the schedule off until backups go to a new, empty place:
+
+1. Choose a new bucket, or a new prefix beside the old one, such as `shiplean/second-prod/` after `shiplean/prod/`. It
+   must not be inside the old prefix, because deleting the old backups would delete the new ones with them. With no old
+   prefix, use a new bucket.
+2. Change the key's policy first, or the new place answers `AccessDenied`. The policy under [Amazon S3](#amazon-s3)
+   names the bucket and prefix in both of its statements; change both. On another store, give the key the same rights on
+   the new place.
+3. In **Instance settings › Backups**, set the new bucket or prefix and save. Press **Test connection**, then switch the
+   schedule on, save, and press **Back up now**. If the run fails with `File '<key>' is listed but can't be read`, an
+   attachment or photo the database lists is not in the store: delete it in ShipLean or upload it again, and back up
+   again.
+4. Keep the old backups until a run has succeeded in the new place and you are sure everything you need is back. Then
+   delete them by hand. ShipLean no longer prunes them.
 
 Now delete the decrypted file: `shred -u shiplean.dump` (or `rm`). It holds the keys and every item in plain text.
 
