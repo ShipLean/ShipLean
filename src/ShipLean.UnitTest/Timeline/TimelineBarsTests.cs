@@ -388,6 +388,126 @@ public class TimelineBarsTests
         return f;
     }
 
+    private static (DateTimeOffset? End, double? Hours, string? Label) BuiltOf(TimelineFactsBuilder f)
+    {
+        var execution = Build(f).Execution;
+        return (execution.BuiltEnd, execution.BuiltHours, execution.BuiltLabel);
+    }
+
+    // SHIP-2 is worked on from 9 to 11 and the Feature is closed a week after that.
+    private static TimelineFactsBuilder ClosedAWeekLater()
+    {
+        var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed);
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 11);
+        f.WithMove("SHIP-99", T0.AddHours(11 + (7 * 24)), "Done", StateCategory.Completed);
+        return f;
+    }
+
+    // SW-1392's shape: about 2 hours of work in a Feature closed 7 days later. Mutation: end the build at the finish.
+    [Test]
+    public void Built_WhenClosedAWeekAfterTwoHoursOfWork_ShouldBeTwoHoursAsTheBarsAre()
+    {
+        var f = ClosedAWeekLater();
+
+        BuiltOf(f).ShouldBe((T0.AddHours(11), 2, "2 h"));
+        OnlyBar(Build(f)).DurationLabel.ShouldBe("2 h");
+        SplitOf(f).ShouldBe((2, 0, 0, 168));
+        Build(f).Execution.CalendarDays.ShouldBe(7.1);
+    }
+
+    [Test]
+    public void Built_WhenTheLastMergeIsAfterTheLastTask_ShouldEndAtTheMerge()
+    {
+        var f = ClosedAWeekLater().WithMerge(T0.AddHours(13.5)).WithMerge(T0.AddHours(12));
+
+        BuiltOf(f).ShouldBe((T0.AddHours(13.5), 4.5, "4.5 h"));
+    }
+
+    [Test]
+    public void Built_WhenTheLastMergeIsBeforeTheLastTaskEnded_ShouldEndAtTheTask()
+    {
+        var f = ClosedAWeekLater().WithMerge(T0.AddHours(10));
+
+        BuiltOf(f).ShouldBe((T0.AddHours(11), 2, "2 h"));
+    }
+
+    // D2: a pull request merged after the close is still work. Mutation: leave out what is after the finish.
+    [Test]
+    public void Built_WhenAMergeIsAfterTheFinish_ShouldEndAtTheMerge()
+    {
+        var f = ClosedAWeekLater().WithMerge(T0.AddHours(9 + (8 * 24)));
+
+        BuiltOf(f).ShouldBe((T0.AddHours(9 + (8 * 24)), 192, "8 days"));
+    }
+
+    // SHIP-3 was resolved at 14; SHIP-2 never left Active, but was approved at 16. Mutation: drop ApprovedEnd.
+    [Test]
+    public void Built_WhenAnApprovedTaskIsLeftActive_ShouldEndAtTheApproval()
+    {
+        var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed).WithTask("SHIP-3", "SHIP-1");
+        Active(f, "SHIP-2", 9);
+        Active(f, "SHIP-3", 10);
+        Resolved(f, "SHIP-3", 14);
+        f.WithReview("SHIP-2", T0.AddHours(16), ReviewVerdict.Approved, Tom);
+        f.WithMove("SHIP-99", T0.AddHours(200), "Done", StateCategory.Completed);
+
+        BuiltOf(f).ShouldBe((T0.AddHours(16), 7, "7 h"));
+    }
+
+    // Mutation: count the close of a task nobody started as work.
+    [Test]
+    public void Built_WhenANeverStartedTaskIsClosedInACleanUp_ShouldLeaveItsCloseOut()
+    {
+        var f = ClosedAWeekLater().WithTask("SHIP-3", "SHIP-1");
+        f.WithMove("SHIP-3", T0.AddHours(178), "Closed", StateCategory.Completed);
+
+        BuiltOf(f).ShouldBe((T0.AddHours(11), 2, "2 h"));
+    }
+
+    // Nothing says when the work ended, so the build runs to the finish, as the split's building does. Mutation: give no build time.
+    [Test]
+    public void Built_WhenNoTaskIsFinishedAndNothingMerged_ShouldEndAtTheFinish()
+    {
+        var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed).WithMerge(T0.AddHours(8));
+        Active(f, "SHIP-2", 9);
+        f.WithMove("SHIP-99", T0.AddHours(14), "Done", StateCategory.Completed);
+
+        BuiltOf(f).ShouldBe((T0.AddHours(14), 5, "5 h"));
+        SplitOf(f).ShouldBe((5, 0, 0, 0));
+    }
+
+    // Mutation: drop the check against the start, which makes the build time negative.
+    [Test]
+    public void Built_WhenTheOnlyTaskStartedAfterTheFinish_ShouldBeNull()
+    {
+        var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed);
+        f.WithMove("SHIP-99", T0.AddHours(8), "Done", StateCategory.Completed);
+        Active(f, "SHIP-2", 9);
+
+        BuiltOf(f).ShouldBe((null, null, null));
+    }
+
+    // Every task is done and merged, but the Feature is open. Mutation: give a build time without a finish.
+    [Test]
+    public void Built_WhenTheFeatureIsStillOpen_ShouldBeNull()
+    {
+        var f = Facts().WithMerge(T0.AddHours(12));
+        Active(f, "SHIP-2", 9);
+        Resolved(f, "SHIP-2", 11);
+
+        BuiltOf(f).ShouldBe((null, null, null));
+    }
+
+    [Test]
+    public void Built_WhenNothingStarted_ShouldBeNull()
+    {
+        var f = Facts().WithFeature("SHIP-99", "F", "Done", StateCategory.Completed).WithMerge(T0.AddHours(12));
+        f.WithMove("SHIP-99", T0.AddHours(14), "Done", StateCategory.Completed);
+
+        BuiltOf(f).ShouldBe((null, null, null));
+    }
+
     [Test]
     public void Build_WhenStoryAllNotStarted_ShouldHaveNullBracket()
     {

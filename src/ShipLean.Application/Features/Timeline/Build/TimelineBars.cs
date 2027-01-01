@@ -63,10 +63,14 @@ public static class TimelineBars
         var execEnd = dates[3].At;
         var calendarDays = execStart is { } s0 ? TimelineLens.Round(((execEnd ?? asOf) - s0).TotalDays) : (double?)null;
 
+        var builtEnd = BuiltEnd(facts, traced, execStart, execEnd);
+        var builtHours = (builtEnd - execStart)?.TotalHours;
+
         return new TimelineBarsPart(
             header, finish is not null, dates, TimelineKeyDates.Gaps(lens, dates),
-            // TODO: BuiltEnd, BuiltHours and BuiltLabel stay null until the build time (first task active to last work done) is computed here.
-            new TimelineExecutionDto(execStart, execEnd, calendarDays, execStart is { } s1 ? Split(facts, parents, traces, s1, execEnd ?? asOf).Split : null),
+            new TimelineExecutionDto(
+                execStart, execEnd, calendarDays, execStart is { } s1 ? Split(facts, parents, traces, s1, execEnd ?? asOf).Split : null,
+                builtEnd, builtHours is { } h ? TimelineLens.Round(h) : null, builtHours is { } h2 ? DisplayDate.Duration(h2) : null),
             scale, ordered, barList, notStarted);
     }
 
@@ -161,6 +165,31 @@ public static class TimelineBars
         return lastCommit > newest.At ? lastCommit : newest.At;
     }
 
+    // When a task's work ended, for the split and the build time; null while it goes on, or when nothing says that there was work.
+    private static DateTimeOffset? TaskEnd(TimelineFacts facts, TimelineTaskFact task, TaskTrace trace)
+    {
+        var lastCommit = LastCommit(facts, task.Key);
+        return WorkEnd(trace, lastCommit) ?? ApprovedEnd(facts, task, trace, lastCommit);
+    }
+
+    // SHIP-3340: a finished Feature was built when its last work was done, the last task's end or the last merge, whichever is later. It may
+    // be closed long after that, or a pull request may merge after the close. When no task ended and nothing merged, the work went on
+    // to the finish, as in the split. Null while the Feature is open, when nothing started, and when it finished before its work started.
+    private static DateTimeOffset? BuiltEnd(
+        TimelineFacts facts, List<(TimelineTaskFact Task, TaskTrace Trace)> traced, DateTimeOffset? start, DateTimeOffset? finish)
+    {
+        if (finish is null)
+        {
+            return null;
+        }
+
+        var lastWork = traced.Select(t => TaskEnd(facts, t.Task, t.Trace))
+            .Concat((facts.Merges ?? []).Select(merge => (DateTimeOffset?)merge.At))
+            .Where(at => at >= start)
+            .Max();
+        return lastWork ?? (finish >= start ? finish : null);
+    }
+
     // A finished story's never-started tasks are leftovers, not work to come.
     private static bool IsFinished(TimelineStoryFact story) => story.StateCategory is StateCategory.Resolved or StateCategory.Completed;
 
@@ -175,8 +204,7 @@ public static class TimelineBars
                 continue;
             }
 
-            var lastCommit = LastCommit(facts, task.Key);
-            var end = WorkEnd(trace, lastCommit) ?? ApprovedEnd(facts, task, trace, lastCommit);
+            var end = TaskEnd(facts, task, trace);
             if ((trace.Start ?? end) is { } from)
             {
                 work.Add((from, end ?? stop, task.Key));
