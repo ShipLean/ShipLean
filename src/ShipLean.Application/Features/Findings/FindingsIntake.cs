@@ -22,9 +22,7 @@ public sealed class FindingsIntake(NpgsqlDataSource dataSource, TimeProvider clo
         PermitLimit = StoredAtOnce, QueueLimit = Waiting, QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
     });
 
-    private readonly PartitionedRateLimiter<Guid> _projects = PartitionedRateLimiter.Create<Guid, Guid>(
-        projectId => RateLimitPartition.GetFixedWindowLimiter(
-            projectId, _ => new FixedWindowRateLimiterOptions { PermitLimit = EventsAMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    private readonly FindingsEventLimit _events = new(clock, EventsAMinute);
 
     public async Task<FindingsIntakeResult> StoreAsync(FindingsBatchDto batch, FindingsSender sender, CancellationToken cancellationToken)
     {
@@ -42,8 +40,7 @@ public sealed class FindingsIntake(NpgsqlDataSource dataSource, TimeProvider clo
             return FindingsIntakeResult.UnknownApp;
         }
 
-        using var events = _projects.AttemptAcquire(project.Id, checkedBatch.Events.Count);
-        if (!events.IsAcquired)
+        if (!_events.TryTake(project.Id, checkedBatch.Events.Count))
         {
             return FindingsIntakeResult.TooMany;
         }
@@ -57,7 +54,7 @@ public sealed class FindingsIntake(NpgsqlDataSource dataSource, TimeProvider clo
     public void Dispose()
     {
         _queue.Dispose();
-        _projects.Dispose();
+        _events.Dispose();
     }
 
     // How long before it was sent the event happened, on the sender's clock, so that a wrong clock doesn't matter.

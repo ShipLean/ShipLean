@@ -42,15 +42,18 @@ internal static partial class FindingsAgentName
 
     private static string? Own(string text)
     {
-        var end = text.AsSpan().IndexOfAny('/', '(');
-        var beforeVersion = end < 0 ? text : text[..end];
+        // An npm name is "@scope/client": the scope is not the client's name, and its "/" starts no version.
+        var named = text.StartsWith('@') ? text[(text.IndexOf('/', StringComparison.Ordinal) + 1)..] : text;
+        var end = named.AsSpan().IndexOfAny('/', '(');
+        var beforeVersion = end < 0 ? named : named[..end];
         var kept = string.Concat(beforeVersion.Where(c => char.IsLetterOrDigit(c) || c is ' ' or '.' or '_' or '-')).Trim();
         var name = TrailingVersion().Replace(kept, string.Empty);
         name = name[..Math.Min(name.Length, LongestName)].Trim();
         return name.Length > 0 ? name : null;
     }
 
-    // "name 1.2.3", "name-v2.0-beta": a version is what has a dot between two numbers.
-    [GeneratedRegex(@"[ _-]+v?[0-9]+\.[0-9]+[A-Za-z0-9._-]*\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    // The last part after a space when it starts with a digit, or v and a digit ("name 2"), and, after any separator, what
+    // has a dot between two numbers ("name-v2.0-beta"). A name that is only such a part has nothing before it to cut at.
+    [GeneratedRegex(@"( +v?[0-9][^ ]*|[ _-]+v?[0-9]+\.[0-9]+[A-Za-z0-9._-]*)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex TrailingVersion();
 }
