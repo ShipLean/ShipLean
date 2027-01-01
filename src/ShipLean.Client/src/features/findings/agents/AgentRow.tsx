@@ -5,7 +5,7 @@ export function AgentRow({ row }: { row: FindingsAgentRowDto }) {
   return (
     <li
       data-testid={ids.agentRow}
-      className="grid grid-cols-[104px_minmax(0,1fr)_84px] items-center gap-2.5 px-3 py-[5px] text-[length:var(--text-sm)] phone:grid-cols-[88px_minmax(0,1fr)_78px]"
+      className="grid grid-cols-[104px_minmax(0,1fr)_112px] items-center gap-2.5 px-3 py-[5px] text-[length:var(--text-sm)] phone:grid-cols-[88px_minmax(0,1fr)_112px]"
     >
       <span className="[overflow-wrap:anywhere]">{row.name}</span>
       <i

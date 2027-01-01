@@ -7,7 +7,7 @@ export function AgentsPanel({ agents }: { agents: FindingsAgentsDto }) {
   return (
     <section data-testid={ids.agents} className="rounded-panel border border-edge bg-panel">
       <h2 className="m-0 border-b border-edge px-3 py-[9px] text-[length:var(--text-md)] font-semibold">
-        Agents
+        Agents{' '}
         <span className="ml-1.5 text-[length:var(--text-sm)] font-normal text-ink-muted">
           {agents.totalLabel}
         </span>

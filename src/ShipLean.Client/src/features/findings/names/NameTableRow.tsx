@@ -7,7 +7,9 @@ const number = `${cell} text-right whitespace-nowrap`;
 export function NameTableRow({ row }: { row: FindingsNameRowDto }) {
   return (
     <tr data-testid={ids.nameRow} className="border-b border-edge last:border-b-0">
-      <td className={`${cell} [overflow-wrap:anywhere]`}>{row.name}</td>
+      <th scope="row" className={`${cell} text-left font-normal [overflow-wrap:anywhere]`}>
+        {row.name}
+      </th>
       <td className={`${cell} whitespace-nowrap`}>{row.sourceLabel}</td>
       <td className={number}>{row.peopleLabel}</td>
       <td className={number}>{row.usesLabel}</td>

@@ -7,6 +7,9 @@ import {
   edgeNames,
   emptyFindings,
   FINDINGS_ROUTE,
+  LONG_HOST,
+  longHost,
+  manyCalls,
   sevenInstallations,
   stubFindingsShell,
 } from './fixtures/findings';
@@ -24,12 +27,18 @@ test('Findings_WhenOpened_ShouldShowEveryNameWithItsNumbers', async ({ mount, pa
 
   await mount(<FindingsHarness />, at());
 
+  const rows = page.getByTestId(ids.nameRow);
   await expect(page.getByTestId(ids.title)).toHaveText('Findings');
   expect(await page.getByTestId(ids.title).evaluate((title) => title.tagName)).toBe('H1');
+  await expect(page.getByTestId(ids.installations)).toHaveAttribute('role', 'group');
+  await expect(page.getByTestId(ids.installations)).toHaveAccessibleName('Installation');
+  await expect(page.getByTestId(ids.agents).locator('h2')).toHaveText(
+    'Agents 575 tool calls in the same 28 days',
+  );
+  await expect(rows.locator('th[scope="row"]')).toHaveCount(8);
   await expect(page.getByTestId(ids.header)).toContainText(
     'Last 28 days, compared with the 28 before · all 3 installations · 84 active people',
   );
-  const rows = page.getByTestId(ids.nameRow);
   await expect(rows).toHaveCount(8);
   await expect(rows).toHaveText(
     findingsSample.names.map((row) =>
@@ -46,8 +55,8 @@ test('Findings_WhenOpened_ShouldShowEveryNameWithItsNumbers', async ({ mount, pa
   await expect(page.getByTestId(ids.installationButton)).toHaveText([
     'All 3',
     'notes.example.com',
-    'slides.example.org',
-    'decks.example.com, new this week',
+    'notes.example.org',
+    'team.example.net, new this week',
   ]);
   await expect(page.getByTestId(ids.agents)).toContainText('575 tool calls in the same 28 days');
   const agents = page.getByTestId(ids.agentRow);
@@ -78,11 +87,11 @@ test('Findings_WhenAnInstallationIsPicked_ShouldAskForItAndKeepItInTheAddress', 
   await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true');
   expect(installationOf(requests[0])).toBeNull();
 
-  await buttons.filter({ hasText: 'slides.example.org' }).click();
+  await buttons.filter({ hasText: 'notes.example.org' }).click();
 
-  await expect(address).toHaveText('/p/SHIP/findings?installation=slides.example.org');
-  await expect.poll(() => installationOf(requests.at(-1)!)).toBe('slides.example.org');
-  await expect(buttons.filter({ hasText: 'slides.example.org' })).toHaveAttribute(
+  await expect(address).toHaveText('/p/SHIP/findings?installation=notes.example.org');
+  await expect.poll(() => installationOf(requests.at(-1)!)).toBe('notes.example.org');
+  await expect(buttons.filter({ hasText: 'notes.example.org' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -93,6 +102,80 @@ test('Findings_WhenAnInstallationIsPicked_ShouldAskForItAndKeepItInTheAddress', 
   await expect(address).toHaveText('/p/SHIP/findings');
   await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true');
   expect(requests.filter((url) => url.endsWith('installation='))).toEqual([]);
+});
+
+test('Findings_WhileAnotherInstallationLoads_ShouldKeepTheLastAnswerAndSayItIsBusy', async ({
+  mount,
+  page,
+}) => {
+  await stubFindingsShell(page);
+  await stubFindings(page);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/findings\?installation=/, async (route) => {
+    await held;
+    await route.fulfill({
+      json: { ...findingsSample, installationsLabel: 'notes.example.org', agents: null },
+    });
+  });
+  await mount(<FindingsHarness />, at());
+  const content = page.getByTestId(ids.content);
+  await expect(page.getByTestId(ids.nameRow)).toHaveCount(8);
+  await expect(content).toHaveAttribute('aria-busy', 'false');
+  const button = page.getByTestId(ids.installationButton).filter({ hasText: 'notes.example.org' });
+
+  await button.click();
+
+  await expect(content).toHaveAttribute('aria-busy', 'true');
+  await expect(content).toHaveCSS('opacity', '0.6');
+  await expect(page.getByTestId(ids.nameRow)).toHaveCount(8);
+  await expect(page.getByTestId(ids.header)).toContainText('all 3 installations');
+  await expect(button).toBeFocused();
+
+  answer();
+
+  await expect(content).toHaveAttribute('aria-busy', 'false');
+  await expect(content).toHaveCSS('opacity', '1');
+  await expect(page.getByTestId(ids.header)).toContainText('notes.example.org');
+  await expect(page.getByTestId(ids.agents)).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+test('Findings_OnATablet_WhenAHostIsLong_ShouldNotScrollSideways', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await stubFindingsShell(page);
+  await stubFindings(page, longHost);
+
+  await mount(<FindingsHarness />, at(`${FINDINGS_ROUTE}?installation=${LONG_HOST}`));
+
+  expect(LONG_HOST).toHaveLength(118);
+  await expect(page.getByTestId(ids.header)).toContainText(LONG_HOST);
+  const button = page.getByTestId(ids.installationButton).filter({ hasText: LONG_HOST });
+  await expect(button).toHaveAttribute('title', LONG_HOST);
+  await expect(button).toHaveAccessibleName(LONG_HOST);
+  expect((await button.boundingBox())!.width).toBeLessThanOrEqual(320);
+  const sizes = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+});
+
+test('Findings_WhenCallsRunToMillions_ShouldKeepTheLabelsInTheirColumn', async ({
+  mount,
+  page,
+}) => {
+  await stubFindingsShell(page);
+  await stubFindings(page, manyCalls);
+
+  await mount(<FindingsHarness />, at());
+
+  const rows = page.getByTestId(ids.agentRow);
+  await expect(rows).toHaveCount(2);
+  const overflow = await rows.evaluateAll((items) =>
+    items.map((item) => item.lastElementChild!.scrollWidth - item.lastElementChild!.clientWidth),
+  );
+  expect(overflow).toEqual([0, 0]);
 });
 
 test('Findings_WhenTheAddressNamesTheOnlyInstallation_ShouldAskForItAndOfferAll', async ({
@@ -108,10 +191,7 @@ test('Findings_WhenTheAddressNamesTheOnlyInstallation_ShouldAskForItAndOfferAll'
 
   await mount(<FindingsHarness />, at(`${FINDINGS_ROUTE}?installation=notes.example.com`));
 
-  await expect(page.getByTestId(ids.installationButton)).toHaveText([
-    'All 1',
-    'notes.example.com',
-  ]);
+  await expect(page.getByTestId(ids.installationButton)).toHaveText(['All 1', 'notes.example.com']);
   expect(requests.map(installationOf)).toEqual(['notes.example.com']);
 });
 
@@ -138,12 +218,12 @@ test('Findings_WhenThereAreSevenInstallations_ShouldShowASelect', async ({ mount
   await expect(select.locator('option').first()).toHaveText('All 7 installations');
   await expect(page.getByTestId(ids.installationButton)).toHaveCount(0);
 
-  await select.selectOption('decks3.example.com');
+  await select.selectOption('team3.example.com');
 
   await expect(page.getByTestId(findingsHarnessIds.location)).toHaveText(
-    '/p/SHIP/findings?installation=decks3.example.com',
+    '/p/SHIP/findings?installation=team3.example.com',
   );
-  await expect.poll(() => installationOf(requests.at(-1)!)).toBe('decks3.example.com');
+  await expect.poll(() => installationOf(requests.at(-1)!)).toBe('team3.example.com');
 
   await select.selectOption('');
 
@@ -170,7 +250,7 @@ test('Findings_WhenNothingHasArrived_ShouldSayHowToStart', async ({ mount, page 
   await mount(<FindingsHarness />, at());
 
   const empty = page.getByTestId(ids.empty);
-  await expect(empty).toContainText('Nothing has arrived from SlideWorks yet');
+  await expect(empty).toContainText('Nothing has arrived from Notes App yet');
   await expect(empty).toContainText('ask your coding agent to read findings_guide.');
   await expect(page.getByTestId(ids.header)).toHaveText('Findings');
   await expect(page.getByTestId(ids.installations)).toHaveCount(0);

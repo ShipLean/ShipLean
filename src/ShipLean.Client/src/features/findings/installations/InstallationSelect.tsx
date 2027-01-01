@@ -14,7 +14,7 @@ export function InstallationSelect({
     <select
       data-testid={ids.installationSelect}
       aria-label="Installation"
-      className="field min-w-0 phone:w-full touch:min-h-(--touch-target)"
+      className="field max-w-full min-w-0 phone:w-full touch:min-h-(--touch-target)"
       value={selected ?? ''}
       onChange={(event) => onSelect(event.target.value || null)}
     >

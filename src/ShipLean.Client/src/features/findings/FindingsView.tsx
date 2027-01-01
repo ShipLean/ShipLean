@@ -6,6 +6,7 @@ import { FindingsContent } from './FindingsContent';
 import { FindingsDisabled } from './FindingsDisabled';
 import { FindingsHeader } from './FindingsHeader';
 import { FindingsLoadError } from './FindingsLoadError';
+import { findingsTestIds as ids } from './testIds';
 
 export interface FindingsViewProps {
   project: ProjectDto;
@@ -25,8 +26,10 @@ export function FindingsView({ project, installation, onInstallation }: Findings
   if (view.error instanceof ApiRequestError && view.error.code === 'findings_disabled') {
     return <FindingsDisabled projectKey={project.key} />;
   }
+  // The last answer stays while the next one loads, faded and marked busy.
+  const stale = view.isPlaceholderData;
   return (
-    <>
+    <div data-testid={ids.content} aria-busy={stale} className={stale ? 'opacity-60' : undefined}>
       <FindingsHeader view={view.data} />
       {view.data !== undefined ? (
         <FindingsContent
@@ -39,6 +42,6 @@ export function FindingsView({ project, installation, onInstallation }: Findings
       ) : (
         <p className="m-0 p-4 text-ink-muted">Loading Findings…</p>
       )}
-    </>
+    </div>
   );
 }

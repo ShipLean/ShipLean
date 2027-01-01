@@ -42,12 +42,12 @@ export const sevenInstallations: FindingsViewDto = {
   ...findingsSample,
   installationsLabel: 'all 7 installations',
   installations: Array.from({ length: 7 }, (_, n) => ({
-    name: `decks${n + 1}.example.com`,
-    label: `decks${n + 1}.example.com`,
+    name: `team${n + 1}.example.com`,
+    label: `team${n + 1}.example.com`,
   })),
 };
 
-export const LONG_NAME = `slides.${'reordered_by_dragging_'.repeat(4)}once`;
+export const LONG_NAME = `note.${'reordered_by_dragging_'.repeat(4)}once`;
 
 // A name that is new and carries no person, and one long enough to need wrapping.
 export const edgeNames: FindingsViewDto = {
@@ -67,4 +67,26 @@ export const edgeNames: FindingsViewDto = {
     findingsSample.names[0],
   ],
   namesNote: '200 of 340 names',
+};
+
+// A host of 118 characters with no hyphen to break at, chosen.
+export const LONG_HOST = `${'a'.repeat(106)}.example.com`;
+
+export const longHost: FindingsViewDto = {
+  ...findingsSample,
+  installationsLabel: LONG_HOST,
+  installation: LONG_HOST,
+  installations: [{ name: LONG_HOST, label: LONG_HOST }, ...findingsSample.installations],
+};
+
+// Call counts in the hundreds of thousands and more.
+export const manyCalls: FindingsViewDto = {
+  ...findingsSample,
+  agents: {
+    totalLabel: '1,234,567 tool calls in the same 28 days',
+    rows: [
+      { name: 'Claude Code', label: '839,505 (68%)', barPercent: 100 },
+      { name: 'Cursor', label: '1,234,567 (100%)', barPercent: 50 },
+    ],
+  },
 };

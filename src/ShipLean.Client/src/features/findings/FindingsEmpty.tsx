@@ -7,7 +7,7 @@ export function FindingsEmpty({ appName }: { appName: string }) {
       data-testid={ids.empty}
       className="m-3 rounded-panel border border-edge bg-panel px-5 py-7"
     >
-      <h2 className="m-0 text-[length:var(--text-md)] font-semibold">
+      <h2 className="m-0 text-[length:var(--text-md)] font-semibold [overflow-wrap:anywhere]">
         Nothing has arrived from {appName} yet
       </h2>
       <p className="mt-1.5 mb-0 text-ink-muted">

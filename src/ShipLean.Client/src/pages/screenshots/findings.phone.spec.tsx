@@ -3,7 +3,15 @@ import { stubFindings } from '../../features/findings/ct/stubFindings';
 import { FindingsHarness } from '../../features/findings/ct/FindingsHarness';
 import { findingsHarnessIds } from '../../features/findings/ct/harnessIds';
 import { findingsTestIds as ids } from '../../features/findings/testIds';
-import { edgeNames, FINDINGS_ROUTE, LONG_NAME, stubFindingsShell } from './fixtures/findings';
+import {
+  edgeNames,
+  FINDINGS_ROUTE,
+  LONG_HOST,
+  LONG_NAME,
+  longHost,
+  manyCalls,
+  stubFindingsShell,
+} from './fixtures/findings';
 import { phonePageShots } from './shootPhone';
 
 // The Findings page on a phone (390×844): two-line rows and a select. The wide page is findings.spec.tsx.
@@ -18,8 +26,10 @@ test('Findings_OnAPhone_ShouldShowRowsWithoutSidewaysScrolling', async ({ mount,
 
   const rows = page.getByTestId(ids.nameRow);
   await expect(rows).toHaveCount(8);
-  await expect(rows.first()).toHaveText('check_layoutMCP tool · 19 people (23%)412+37% from 301');
-  await expect(page.getByTestId(ids.title)).toBeHidden();
+  await expect(rows.first()).toHaveText('check_noteMCP tool · 19 people (23%)412+37% from 301');
+  // The top bar names the screen; the title stays for screen readers, in a box of one pixel.
+  await expect(page.getByTestId(ids.title)).toHaveText('Findings');
+  expect((await page.getByTestId(ids.title).boundingBox())!.width).toBeLessThanOrEqual(1);
   await expect(page.getByTestId(ids.header)).toHaveText(
     'FindingsLast 28 days, compared with the 28 before · all 3 installations · 84 active people',
   );
@@ -37,10 +47,10 @@ test('Findings_OnAPhone_ShouldShowRowsWithoutSidewaysScrolling', async ({ mount,
     .evaluate((names) => ({ scroll: names.scrollWidth, client: names.clientWidth }));
   expect(panel.scroll).toBeLessThanOrEqual(panel.client);
 
-  await select.selectOption('slides.example.org');
+  await select.selectOption('notes.example.org');
 
   await expect(page.getByTestId(findingsHarnessIds.location)).toHaveText(
-    '/p/SHIP/findings?installation=slides.example.org',
+    '/p/SHIP/findings?installation=notes.example.org',
   );
 });
 
@@ -62,6 +72,41 @@ test('Findings_OnAPhone_WhenANameIsNewAndLong_ShouldSayNewAloneWithinTheWidth', 
     .getByTestId(ids.names)
     .evaluate((names) => ({ scroll: names.scrollWidth, client: names.clientWidth }));
   expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+});
+
+test('Findings_OnAPhone_WhenAHostIsLong_ShouldNotScrollSideways', async ({ mount, page }) => {
+  await stubFindingsShell(page);
+  await stubFindings(page, longHost);
+
+  await mount(<FindingsHarness />, {
+    hooksConfig: { fullWindow: true, route: `${FINDINGS_ROUTE}?installation=${LONG_HOST}` },
+  });
+
+  await expect(page.getByTestId(ids.header)).toContainText(LONG_HOST);
+  await expect(page.getByTestId(ids.installationSelect)).toHaveValue(LONG_HOST);
+  const sizes = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(sizes.client).toBe(390);
+  expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+});
+
+test('Findings_OnAPhone_WhenCallsRunToMillions_ShouldKeepTheLabelsInTheirColumn', async ({
+  mount,
+  page,
+}) => {
+  await stubFindingsShell(page);
+  await stubFindings(page, manyCalls);
+
+  await mount(<FindingsHarness />, at);
+
+  const rows = page.getByTestId(ids.agentRow);
+  await expect(rows).toHaveCount(2);
+  const overflow = await rows.evaluateAll((items) =>
+    items.map((item) => item.lastElementChild!.scrollWidth - item.lastElementChild!.clientWidth),
+  );
+  expect(overflow).toEqual([0, 0]);
 });
 
 phonePageShots([

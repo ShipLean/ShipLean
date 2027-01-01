@@ -4,6 +4,7 @@ namespace ShipLean.TestSupport.TestIds;
 public static class FindingsTestIds
 {
     public const string Page = "findings-page";
+    public const string Content = "findings-content";
     public const string Header = "findings-header";
     public const string Title = "findings-title";
     public const string Installations = "findings-installations";

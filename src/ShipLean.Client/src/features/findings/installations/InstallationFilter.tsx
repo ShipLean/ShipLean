@@ -23,7 +23,12 @@ export function InstallationFilter({
   const choice = { installations, selected, onSelect };
   if (phone) {
     return (
-      <div data-testid={ids.installations} className="grid">
+      <div
+        data-testid={ids.installations}
+        role="group"
+        aria-label="Installation"
+        className="grid grid-cols-[minmax(0,1fr)]"
+      >
         <InstallationSelect {...choice} />
       </div>
     );
@@ -31,6 +36,8 @@ export function InstallationFilter({
   return (
     <div
       data-testid={ids.installations}
+      role="group"
+      aria-label="Installation"
       className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border border-edge bg-panel px-3 py-[9px]"
     >
       <span>Installation</span>

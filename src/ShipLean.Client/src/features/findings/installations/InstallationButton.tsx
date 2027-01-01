@@ -4,10 +4,13 @@ import { findingsTestIds as ids } from '../testIds';
 export function InstallationButton({
   pressed,
   onPress,
+  title,
   children,
 }: {
   pressed: boolean;
   onPress: () => void;
+  /** The whole text, for a label the button's width cuts off. */
+  title?: string;
   children: ReactNode;
 }) {
   return (
@@ -15,10 +18,11 @@ export function InstallationButton({
       type="button"
       data-testid={ids.installationButton}
       aria-pressed={pressed}
-      className={`${pressed ? 'btn-signal border border-signal touch:min-h-(--touch-target)' : 'btn'} font-semibold`}
+      title={title}
+      className={`${pressed ? 'btn-signal border border-signal touch:min-h-(--touch-target)' : 'btn'} max-w-[320px] min-w-0 font-semibold`}
       onClick={onPress}
     >
-      {children}
+      <span className="truncate">{children}</span>
     </button>
   );
 }

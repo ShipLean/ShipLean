@@ -18,6 +18,7 @@ export function InstallationButtons({
       {installations.map((installation) => (
         <InstallationButton
           key={installation.name}
+          title={installation.label}
           pressed={selected === installation.name}
           onPress={() => onSelect(installation.name)}
         >
