@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -230,6 +231,50 @@ public class FindingsReportToolTests : McpFixture
         refusal.ShouldBe((ApiErrorCodes.Validation, "installation"));
     }
 
+    [Test]
+    public async Task FindingsReport_WhenTheInstallationHoldsANul_ShouldRefuseOnInstallation()
+    {
+        var project = await ProjectAsync();
+
+        var refusal = await RefusalAsync(project, new { installation = "notes\0.example.com" });
+
+        refusal.ShouldBe((ApiErrorCodes.Validation, "installation"));
+    }
+
+    // The report waits for the lock on finding_name after it has begun to read; the event stored meanwhile is in none of its numbers.
+    [Test]
+    public async Task FindingsReport_WhenAnEventArrivesWhileItIsRead_ShouldLeaveItOutOfEveryNumber()
+    {
+        var project = await ProjectAsync();
+        await project.SentAsync("deck.created");
+        await using var writer = await OpenDatabaseAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        await writer.ExecuteAsync("LOCK TABLE finding_name IN ACCESS EXCLUSIVE MODE");
+        var asked = ReportAsync(project, new { names = new[] { "deck.created" } });
+        await UntilWaitingForFindingNameAsync(asked);
+        await project.On(writer).SentAsync("deck.created", person: "a");
+        await transaction.CommitAsync();
+
+        var (report, summary) = await asked;
+
+        Rows(report).ShouldBe(["deck.created web null 1 0 null"]);
+        report.GetProperty("active_people").ValueKind.ShouldBe(JsonValueKind.Null);
+        report.GetProperty("together").GetRawText().ShouldBe("""{"people":null,"people_share_percent":null,"uses":1,"uses_before":0,"change_percent":null}""");
+        summary.ShouldBe($"deck.created in {project.Key}: 1 use in 28 days, 0 in the 28 before.");
+    }
+
+    private async Task UntilWaitingForFindingNameAsync(Task asked)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var waiting = new CommandDefinition(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname = current_database() AND l.relation = 'finding_name'::regclass AND NOT l.granted)",
+            cancellationToken: limit.Token);
+        while (!await _connection.ExecuteScalarAsync<bool>(waiting))
+        {
+            asked.IsCompleted.ShouldBeFalse("The report answered without waiting for the lock.");
+        }
+    }
+
     [TestCase(181)]
     [TestCase(0)]
     public async Task FindingsReport_WhenDaysIsOver180_ShouldRefuseOnDays(int days)
@@ -259,6 +304,19 @@ public class FindingsReportToolTests : McpFixture
 
         Rows(report).ShouldBe(["deck.created web null 2 4 null"]);
         summary.ShouldBe($"deck.created in {project.Key}: 2 uses in 7 days, 4 in the 7 before (\u221250%).");
+    }
+
+    [Test]
+    public async Task FindingsReport_WhenThePeriodIsOneDay_ShouldSayDayWithoutANumber()
+    {
+        var project = await ProjectAsync();
+        await project.SentAsync("deck.created", daysAgo: 0.5);
+
+        var (_, listed) = await ReportAsync(project, new { days = 1, names = new[] { "deck.created" } });
+        var (_, all) = await ReportAsync(project, new { days = 1 });
+
+        listed.ShouldBe($"deck.created in {project.Key}: 1 use in the last day, 0 in the day before.");
+        all.ShouldBe($"1 name in {project.Key} in the last day.");
     }
 
     [Test]
@@ -306,6 +364,24 @@ public class FindingsReportToolTests : McpFixture
 
         report.GetProperty("names").GetArrayLength().ShouldBe(50);
         summary.ShouldBe($"At least 50 names in {project.Key} in the last 28 days.");
+    }
+
+    [Test]
+    public async Task FindingsReport_WhenTheFiftiethRowWasNotUsedInThePeriod_ShouldCountTheNamesExactly()
+    {
+        var project = await ProjectAsync();
+        for (var i = 10; i < 59; i++)
+        {
+            await project.SentAsync($"name.{i}");
+        }
+
+        await project.SentAsync("gone.a", daysAgo: 30);
+        await project.SentAsync("gone.b", daysAgo: 30);
+
+        var (report, summary) = await ReportAsync(project);
+
+        report.GetProperty("names").GetArrayLength().ShouldBe(50);
+        summary.ShouldBe($"49 names in {project.Key} in the last 28 days.");
     }
 
     // Anyone may send the largest number there is, and two of them overflow a plain sum.

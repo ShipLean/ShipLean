@@ -25,6 +25,11 @@ internal static class FindingsReportArguments
             throw ApiException.Validation("by_tag is a tag's name of 1 to 40 characters.", "by_tag");
         }
 
+        if (query.Installation?.Contains('\0') == true)
+        {
+            throw UnknownInstallation();
+        }
+
         return query.ByTag is not null && query.Names is null
             ? throw ApiException.Validation("by_tag splits the listed names: give names too.", "by_tag")
             : query with { Names = query.Names?.Distinct(StringComparer.Ordinal).ToArray(), Installation = query.Installation?.ToLowerInvariant() };

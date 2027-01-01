@@ -18,6 +18,9 @@ internal sealed class ReportedProject(NpgsqlConnection connection, ArrangedProje
 
     public string AppName => $"App {project.Key}";
 
+    // The same project written through another connection, such as one that holds a lock.
+    public ReportedProject On(NpgsqlConnection other) => new(other, project, now);
+
     public static async Task<ReportedProject> CreateAsync(NpgsqlConnection connection, DateTimeOffset now, params (Guid UserId, ProjectRole Role)[] members)
     {
         var project = new ReportedProject(connection, await ArrangedProject.CreateAsync(connection, members), now);

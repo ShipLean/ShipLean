@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Findings.Report;
@@ -25,6 +26,9 @@ public sealed class FindingsReportReader(IProjectAccess access, IFindingsGate ga
         CommandDefinition Command(string sql) => new(sql, parameters, cancellationToken: cancellationToken);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        // One snapshot for the whole report: events that arrive while it is read would otherwise be in some numbers and not in others.
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        await connection.ExecuteAsync(Command("SET TRANSACTION READ ONLY"));
         if (asked.Installation is not null && !await connection.ExecuteScalarAsync<bool>(Command(FindingsReportSql.InstallationExists)))
         {
             throw FindingsReportArguments.UnknownInstallation();

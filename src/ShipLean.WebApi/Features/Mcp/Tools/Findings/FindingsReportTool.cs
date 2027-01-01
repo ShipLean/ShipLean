@@ -42,22 +42,23 @@ internal sealed class FindingsReportTool(ProjectResolver projects, IFindingsRepo
     private static string AllNames(FindingsReportDto report, string where)
     {
         var used = report.Names.Where(row => row.Uses > 0).Select(row => row.Name).Distinct(StringComparer.Ordinal).Count();
-        // Only the 50 most used rows are listed, so a full list may leave names out.
-        var atLeast = report.Names.Count == 50 ? "At least " : "";
+        // Only the 50 most used rows are listed, most used first: more names were used only if the list is full and its last row was.
+        var atLeast = report.Names is { Count: 50 } rows && rows[^1].Uses > 0 ? "At least " : "";
         var people = report.ActivePeople switch
         {
             null => "",
             1 => ", 1 active person",
             { } active => $", {Number(active)} active people",
         };
-        return $"{atLeast}{Number(used)} {(used == 1 ? "name" : "names")} in {where} in the last {Days(report.Days)}{people}.";
+        return $"{atLeast}{Number(used)} {(used == 1 ? "name" : "names")} in {where} in the last {(report.Days == 1 ? "day" : Days(report.Days))}{people}.";
     }
 
     private static string Listed(FindingsReportDto report, string where, string[] names)
     {
         var together = report.Together!;
         var list = names.Length == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
-        var uses = $"{Number(together.Uses)} {(together.Uses == 1 ? "use" : "uses")} in {Days(report.Days)}";
+        var (period, before) = report.Days == 1 ? ("the last day", "day") : (Days(report.Days), Number(report.Days));
+        var uses = $"{Number(together.Uses)} {(together.Uses == 1 ? "use" : "uses")} in {period}";
         var change = together.ChangePercent switch
         {
             null => "",
@@ -65,12 +66,14 @@ internal sealed class FindingsReportTool(ProjectResolver projects, IFindingsRepo
             < 0 and { } down => $" (\u2212{Number(-down)}%)",
             _ => " (0%)",
         };
-        var active = report.ActivePeople == 1 ? "active person" : "active people";
-        var people = together.People is { } some ? $", by {Number(some)} of {Number(report.ActivePeople!.Value)} {active}" : "";
-        return $"{list} in {where}: {uses}, {Number(together.UsesBefore)} in the {Number(report.Days)} before{change}{people}.";
+        var noun = report.ActivePeople == 1 ? "person" : "people";
+        var people = together.People is { } some && report.ActivePeople is { } active
+            ? $", by {Number(some)} of {Number(active)} active {noun}"
+            : "";
+        return $"{list} in {where}: {uses}, {Number(together.UsesBefore)} in the {before} before{change}{people}.";
     }
 
-    private static string Days(int days) => days == 1 ? "1 day" : $"{Number(days)} days";
+    private static string Days(int days) => $"{Number(days)} days";
 
     private static string Number(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 }
