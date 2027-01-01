@@ -35,6 +35,7 @@ public class ApiErrorCodesTests
     [TestCase(ApiErrorCodes.NotADesign, 400)]
     [TestCase(ApiErrorCodes.DesignAgentBusy, 409)]
     [TestCase(ApiErrorCodes.RitualsDisabled, 403)]
+    [TestCase(ApiErrorCodes.FindingsDisabled, 403)]
     [TestCase(ApiErrorCodes.SprintsDisabled, 403)]
     [TestCase(ApiErrorCodes.StateLocked, 409, TestName = "ApiErrorCodes_WhenStateLocked_ShouldBeConflict")]
     public void StatusFor_WhenANarrowedCode_ShouldMatchItsParent(string code, int status)

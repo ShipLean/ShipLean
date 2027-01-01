@@ -1,12 +1,15 @@
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using Dapper;
 using Npgsql;
 using ShipLean.AcceptanceTests.Harness;
+using ShipLean.AcceptanceTests.Journeys.Findings;
 using ShipLean.AcceptanceTests.Lanes.Design;
 using ShipLean.AcceptanceTests.Lanes.WorkItem.Side;
 using ShipLean.Contracts.Usage;
 using ShipLean.TestSupport;
+using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
 
 namespace ShipLean.AcceptanceTests.Lanes.Touch;
@@ -38,6 +41,22 @@ public partial class TouchRouteSweepTests : DesignSeededTest
         _markdownAttachment = await connection.QuerySingleAsync<Guid>(
             "SELECT id FROM attachment WHERE work_item_id = @itemId AND name = @name AND archived_at IS NULL",
             new { itemId = SeedIds.WorkItems.Ship101, name = AttachmentName });
+    }
+
+    // Findings on for SHIP, with rows from two installations, so the sweep sees the filter, the names and the agents. The
+    // long name and host are what a phone has least room for.
+    [OneTimeSetUp]
+    public async Task TurnOnFindingsAsync()
+    {
+        const string app = "Notes App";
+        const string longHost = "a-very-long-installation-name.notes.example.com:8443";
+        await using (var connection = new NpgsqlConnection(ConnectionString))
+        {
+            await ProjectFindings.SetEnabledAsync(connection, SeedIds.Projects.Ship, app);
+        }
+
+        (await FindingsSamples.SendWebAsync(BaseUrl, app, "note.exported_as_a_document_with_every_attachment")).ShouldBe(HttpStatusCode.NoContent);
+        (await FindingsSamples.SendToolCallAsync(BaseUrl, app, installation: longHost)).ShouldBe(HttpStatusCode.NoContent);
     }
 
     [TestCaseSource(nameof(SweptRoutes))]

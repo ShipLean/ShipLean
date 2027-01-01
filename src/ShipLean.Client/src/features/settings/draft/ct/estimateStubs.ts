@@ -30,6 +30,8 @@ const settings = (estimateUnit: EstimateUnit, sprintsEnabled: boolean): ProjectS
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
+    findingsAppName: null,
   },
   members: [{ user: joel, email: 'sam@shiplean.local', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: 21.5, sprintNaming: 'number', estimateUnit },

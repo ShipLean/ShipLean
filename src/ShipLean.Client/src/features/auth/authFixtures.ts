@@ -37,6 +37,7 @@ export function projectSummary(key: string): ProjectSummaryDto {
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
   };
 }
 

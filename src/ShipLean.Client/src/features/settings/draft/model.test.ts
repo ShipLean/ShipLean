@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectSettingsDto, StateDto } from '@shiplean/core/api/projects';
 import { WORK_ITEM_TYPE_IDS } from '@shiplean/core/api/refs';
-import { changesBetween, parse, pickUnit, rebase, toDraft, toPut, validate } from './model';
+import {
+  appNameFrom,
+  changesBetween,
+  parse,
+  pickUnit,
+  rebase,
+  toDraft,
+  toPut,
+  validate,
+} from './model';
 
 const user = { id: 'u1', name: 'Joel', initials: 'J', avatarColour: '#5b6b8c', photoUrl: null };
 const statesOf = (): StateDto[] =>
@@ -41,6 +50,8 @@ const saved: ProjectSettingsDto = {
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
+    findingsAppName: null,
   },
   members: [{ user, email: 'joel@x.test', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null, sprintNaming: 'number' },
@@ -493,5 +504,67 @@ describe('settings draft model', () => {
     const latest = { ...saved, general: { ...saved.general, name: 'Theirs' } };
     const next = rebase(latest, base, { ...base, sprintsEnabled: false }, saved.states);
     expect(next.draft.sprintsEnabled).toBe(false);
+  });
+});
+
+describe('Findings settings', () => {
+  it('toPut_WhenFindingsIsTurnedOn_ShouldSendTheSwitchAndTheTrimmedName', () => {
+    const draft = { ...toDraft(saved), findingsEnabled: true, findingsAppName: '  Notes App ' };
+    const result = parse(draft, saved.states);
+    if ('errors' in result) throw new Error('refused');
+
+    const { general } = toPut(draft, result.parsed, 'points');
+
+    expect(general.findingsEnabled).toBe(true);
+    expect(general.findingsAppName).toBe('Notes App');
+  });
+
+  it('toPut_WhenTheAppNameIsBlank_ShouldSendNullToKeepTheSavedOne', () => {
+    const draft = { ...toDraft(saved), findingsAppName: '   ' };
+    const result = parse(draft, saved.states);
+    if ('errors' in result) throw new Error('refused');
+
+    expect(toPut(draft, result.parsed, 'points').general.findingsAppName).toBeNull();
+  });
+
+  it('changesBetween_WhenFindingsAndItsNameChange_ShouldNameBoth', () => {
+    const base = toDraft(saved);
+    const draft = { ...base, findingsEnabled: true, findingsAppName: 'Notes App' };
+
+    expect(changesBetween(base, draft, saved.states)).toEqual([
+      { tab: 'general', label: 'Findings' },
+      { tab: 'general', label: 'App name' },
+    ]);
+  });
+
+  it('rebase_WhenATeammateSaved_ShouldKeepMyFindingsEdits', () => {
+    const base = toDraft(saved);
+    const mine = { ...base, findingsEnabled: true, findingsAppName: 'Notes App' };
+
+    const { draft } = rebase(saved, base, mine, saved.states);
+
+    expect(draft.findingsEnabled).toBe(true);
+    expect(draft.findingsAppName).toBe('Notes App');
+  });
+
+  it('rebase_WhenATeammateTurnedFindingsOff_ShouldDropMyUnsavedName', () => {
+    const on = {
+      ...saved,
+      general: { ...saved.general, findingsEnabled: true, findingsAppName: 'Notes App' },
+    };
+    const off = { ...on, general: { ...on.general, findingsEnabled: false } };
+    const base = toDraft(on);
+
+    const { draft } = rebase(off, base, { ...base, findingsAppName: 'ExampleApp' }, on.states);
+
+    expect(draft.findingsEnabled).toBe(false);
+    expect(draft.findingsAppName).toBe('Notes App');
+  });
+
+  it('appNameFrom_WhenTheNameIsLongOrHasControlCharacters_ShouldCutItAsTheServerDoes', () => {
+    expect(appNameFrom(' Notes\u0007 App ')).toBe('Notes App');
+    expect(appNameFrom('a'.repeat(70))).toBe('a'.repeat(60));
+    expect(appNameFrom(`${'a'.repeat(59)}😀`)).toBe('a'.repeat(59));
+    expect(appNameFrom(`${'a'.repeat(59)} b`)).toBe('a'.repeat(59));
   });
 });

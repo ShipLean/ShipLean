@@ -1,0 +1,4 @@
+{"project":"NA","app":"Notes App","days":28,"installation":null,"active_people":84,
+ "names":[{"name":"note.created","source":"web","people":47,"uses":140,"uses_before":112,"number_total":null},{"name":"create_note","source":"mcp","people":14,"uses":96,"uses_before":78,"number_total":1152}],
+ "together":{"people":58,"people_share_percent":69,"uses":236,"uses_before":190,"change_percent":24},
+ "by_tag":null,"open_url":"https://…/p/NA/findings"}

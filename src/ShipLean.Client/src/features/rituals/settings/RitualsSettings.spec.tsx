@@ -29,6 +29,7 @@ const summary = (ritualsEnabled: boolean): ProjectSummaryDto => ({
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled,
+  findingsEnabled: false,
 });
 
 // Every type keeps a Proposed and a Completed state, so Save has nothing to refuse.

@@ -430,6 +430,55 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
     }
 
     [Test]
+    public async Task UpdateProjectSettings_WhenFindingsIsTurnedOn_ShouldSaveItAndTrackTheChange()
+    {
+        var project = await ProjectAsync();
+        var name = (await SettingsAsync(project, "general")).GetProperty("name").GetString();
+
+        var applied = await PreviewAndApplyAsync(project, """{"general":{"findings_enabled":true}}""");
+
+        Fields(applied).ShouldBe(["findings_enabled", "findings_app_name"]);
+        Change(applied, "findings_app_name").ShouldBe(("none", name));
+        var general = await SettingsAsync(project, "general");
+        general.GetProperty("findings_enabled").GetBoolean().ShouldBeTrue();
+        general.GetProperty("findings_app_name").GetString().ShouldBe(name);
+        var tracked = await Usage.WaitForAsync(e => e.Name == UsageEventNames.FindingsSettingChanged && e.ProjectId == project.Id, Wait);
+        (tracked.Surface, tracked.Source).ShouldBe((UsageSurface.Mcp, "tool:update_project_settings"));
+        tracked.Properties[UsageProps.Enabled].ShouldBe(true);
+        tracked.Properties.Count.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task UpdateProjectSettings_WhenTheFindingsAppNameIsTaken_ShouldRefuseThePreviewAndWriteNothing()
+    {
+        var other = await ProjectAsync();
+        var project = await ProjectAsync();
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await ProjectFindings.SetEnabledAsync(database, other.Id, $"Taken {other.Key}");
+        }
+
+        var before = await StoredAsync(project);
+
+        var preview = Error(await CallAsync(Tool, project, $$$"""{"general":{"findings_enabled":true,"findings_app_name":"taken {{{other.Key}}}"}}"""));
+
+        (preview.Code, preview.Field).ShouldBe((ApiErrorCodes.Validation, "findingsAppName"));
+        (await StoredAsync(project)).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task UpdateProjectSettings_WhenTheProjectNameIsBlankAndFindingsIsTurnedOn_ShouldRefuseTheProjectName()
+    {
+        var project = await ProjectAsync();
+        var before = await StoredAsync(project);
+
+        var preview = Error(await CallAsync(Tool, project, """{"general":{"name":"  ","findings_enabled":true}}"""));
+
+        preview.ShouldBe((ApiErrorCodes.Validation, (string?)null, "A project needs a name."));
+        (await StoredAsync(project)).ShouldBe(before);
+    }
+
+    [Test]
     public async Task UpdateProjectSettings_WhenASprintHasToBeClosed_ShouldRefuseSprintsOffAndWriteNothing()
     {
         var project = await ProjectAsync();
