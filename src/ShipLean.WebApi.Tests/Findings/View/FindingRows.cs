@@ -26,7 +26,7 @@ internal sealed class FindingRows(NpgsqlConnection connection, Guid projectId)
         await AddInstallationAsync(installation, at);
     }
 
-    // The earliest first_at wins unless the installation is already there.
+    // The first row inserted wins: a later one for the same installation keeps its first_at.
     public Task AddInstallationAsync(string installation, DateTimeOffset firstAt) => connection.ExecuteAsync(
         "INSERT INTO finding_installation (project_id, installation, first_at) VALUES (@projectId, @installation, @firstAt) ON CONFLICT DO NOTHING",
         new { projectId, installation, firstAt });

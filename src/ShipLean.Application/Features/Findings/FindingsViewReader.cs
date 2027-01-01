@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Findings.View;
@@ -29,7 +30,10 @@ public sealed class FindingsViewReader(IProjectAccess access, IFindingsGate gate
             from = now.AddDays(-2 * PeriodDays),
         };
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        CommandDefinition Command(string sql, object parameters) => new(sql, parameters, cancellationToken: cancellationToken);
+        // One snapshot for every read, so an event stored while the page loads is in all of its numbers or in none.
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(FindingsViewSql.ReadOnly, transaction: transaction, cancellationToken: cancellationToken));
+        CommandDefinition Command(string sql, object parameters) => new(sql, parameters, transaction, cancellationToken: cancellationToken);
 
         // Postgres text can't hold a NUL, so no installation has one.
         var project = chosen?.Contains('\0') == true

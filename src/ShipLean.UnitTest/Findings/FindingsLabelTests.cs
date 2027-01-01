@@ -34,6 +34,14 @@ public class FindingsLabelTests
         labels.ShouldBe((expected, expectedLong));
     }
 
+    [Test]
+    public void People_WhenThereAreNoActivePeople_ShouldSayZeroPercent()
+    {
+        var labels = (FindingsLabels.People(1, 0), FindingsLabels.PeopleLong(1, 0));
+
+        labels.ShouldBe(("1 (0%)", "1 person (0%)"));
+    }
+
     [TestCase(0, null)]
     [TestCase(1, "1 active person")]
     [TestCase(1204, "1,204 active people")]
@@ -44,6 +52,7 @@ public class FindingsLabelTests
         label.ShouldBe(expected);
     }
 
+    [TestCase(0, null, "no installations")]
     [TestCase(1, null, "1 installation")]
     [TestCase(3, null, "all 3 installations")]
     [TestCase(3, "slides.example.org", "slides.example.org")]

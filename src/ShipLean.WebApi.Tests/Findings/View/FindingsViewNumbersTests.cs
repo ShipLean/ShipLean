@@ -36,7 +36,7 @@ public class FindingsViewNumbersTests : FindingsViewFixture
         // One person for each call, so the 9 people of set_notes are the same 9 across its three agents.
         await rows.AddAsync("set_notes", now, 15, "mcp", Prod, people: 9, agent: "Codex CLI");
         await rows.AddAsync("set_notes", now, 40, "mcp", Prod, people: 9, agent: "Cursor");
-        await rows.AddAsync("set_notes", now, 6, "mcp", Prod, people: 9);
+        await rows.AddAsync("set_notes", now, 6, "mcp", Prod, people: 9, agent: "Unknown");
         await rows.AddAsync("poll.opened", now, 34, "web", Prod, people: 11);
         await rows.AddAsync("open_poll", now, 6, "mcp", Decks, people: 3, agent: "Unknown");
 
@@ -67,6 +67,7 @@ public class FindingsViewNumbersTests : FindingsViewFixture
         view.Empty.ShouldBeTrue();
         view.AppName.ShouldBe("Notes App");
         view.Installations.ShouldBeEmpty();
+        view.InstallationsLabel.ShouldBe("no installations");
         view.Names.ShouldBeEmpty();
         view.NamesNote.ShouldBeNull();
         view.ActivePeopleLabel.ShouldBeNull();
@@ -84,7 +85,7 @@ public class FindingsViewNumbersTests : FindingsViewFixture
         view.Empty.ShouldBeFalse();
         view.Names.ShouldBeEmpty();
         view.Installations.ShouldBeEmpty();
-        view.InstallationsLabel.ShouldBe("all 0 installations");
+        view.InstallationsLabel.ShouldBe("no installations");
         view.ActivePeopleLabel.ShouldBeNull();
         view.Agents.ShouldBeNull();
     }
@@ -190,6 +191,22 @@ public class FindingsViewNumbersTests : FindingsViewFixture
         view.Names[0].Name.ShouldBe("name.200");
         view.Names[1].Name.ShouldBe("name.000");
         view.Names[^1].Name.ShouldBe("name.198");
+    }
+
+    [Test]
+    public async Task FindingsView_WhenThereAreMoreThan10Agents_ShouldListTheLargest10()
+    {
+        await using var project = await ArrangeAsync();
+        for (var i = 1; i <= 11; i++)
+        {
+            await project.Rows.AddAsync("create_note", DaysAgo(1), i, "mcp", agent: $"Agent {i:00}");
+        }
+
+        var view = await ViewAsync(project);
+
+        var agents = view.Agents.ShouldNotBeNull();
+        agents.TotalLabel.ShouldBe("66 tool calls in the same 28 days");
+        agents.Rows.Select(agent => agent.Name).ShouldBe(Enumerable.Range(2, 10).Reverse().Select(i => $"Agent {i:00}"));
     }
 
     [Test]

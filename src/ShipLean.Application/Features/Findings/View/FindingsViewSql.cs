@@ -8,6 +8,9 @@ internal static class FindingsViewSql
     private const string InReach = "project_id = @projectId AND at >= @from AND at <= @now";
     private const string Chosen = "(CAST(@installation AS text) IS NULL OR installation = @installation)";
 
+    // Run first in the page's transaction.
+    public const string ReadOnly = "SET TRANSACTION READ ONLY";
+
     // The app's name, whether anything has ever arrived, and whether the chosen installation is one of the project's.
     public const string Project =
         """
@@ -40,16 +43,22 @@ internal static class FindingsViewSql
         WHERE {InReach} AND at >= @currentFrom AND {Chosen}
         """;
 
-    // One row per name and source, with how many there are before the cut.
+    // One row per name and source, with how many there are before the cut. Grouped by person first: counting distinct persons
+    // over the events themselves sorts them all.
     public const string Names =
         $"""
         SELECT name, source,
-               (count(*) FILTER (WHERE at >= @currentFrom))::int AS uses,
-               (count(*) FILTER (WHERE at < @currentFrom))::int AS usesBefore,
-               (count(DISTINCT person) FILTER (WHERE at >= @currentFrom))::int AS people,
+               (sum(uses))::int AS uses,
+               (sum(usesBefore))::int AS usesBefore,
+               (count(person) FILTER (WHERE uses > 0))::int AS people,
                (count(*) OVER ())::int AS total
-        FROM finding
-        WHERE {InReach} AND {Chosen}
+        FROM (
+            SELECT name, source, person,
+                   count(*) FILTER (WHERE at >= @currentFrom) AS uses,
+                   count(*) FILTER (WHERE at < @currentFrom) AS usesBefore
+            FROM finding
+            WHERE {InReach} AND {Chosen}
+            GROUP BY name, source, person) by_person
         GROUP BY name, source
         ORDER BY uses DESC, name, source
         LIMIT @limit
@@ -58,10 +67,10 @@ internal static class FindingsViewSql
     // The tool calls of the last 28 days by agent, with the total over every agent.
     public const string Agents =
         $"""
-        SELECT coalesce(agent, 'Unknown') AS name, count(*)::int AS calls, (sum(count(*)) OVER ())::int AS total
+        SELECT agent AS name, count(*)::int AS calls, (sum(count(*)) OVER ())::int AS total
         FROM finding
         WHERE {InReach} AND at >= @currentFrom AND source = 'mcp' AND {Chosen}
-        GROUP BY 1
+        GROUP BY agent
         ORDER BY calls DESC, name
         LIMIT @limit
         """;

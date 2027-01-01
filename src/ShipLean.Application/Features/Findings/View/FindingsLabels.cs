@@ -14,7 +14,12 @@ internal static class FindingsLabels
 
     public static string Installations(int count, string? chosen) => chosen ?? AllInstallations(count);
 
-    private static string AllInstallations(int count) => count == 1 ? "1 installation" : $"all {Number(count)} installations";
+    private static string AllInstallations(int count) => count switch
+    {
+        0 => "no installations",
+        1 => "1 installation",
+        _ => $"all {Number(count)} installations",
+    };
 
     public static string Installation(string name, bool isNew) => isNew ? $"{name}, new this week" : name;
 
@@ -59,5 +64,6 @@ internal static class FindingsLabels
     // Against the largest row, one decimal.
     public static double BarPercent(int calls, int largest) => (double)Math.Round(100m * calls / largest, 1, MidpointRounding.AwayFromZero);
 
-    private static int Percent(int part, int whole) => (int)Math.Round(100m * part / whole, MidpointRounding.AwayFromZero);
+    // Nothing of nothing is 0%.
+    private static int Percent(int part, int whole) => whole == 0 ? 0 : (int)Math.Round(100m * part / whole, MidpointRounding.AwayFromZero);
 }
