@@ -4,9 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using ShipLean.Application.Features.Demos.YouTube;
-using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Demos;
-using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Usage;
 
@@ -158,7 +156,7 @@ public sealed class ItemVideoYouTubePublisher(
         var playlist = false;
         if (claimed.ThumbnailAttachmentId is { } thumbnailId)
         {
-            var refused = await ThumbnailAsync(services, client, sent, thumbnailId, cancellationToken);
+            var refused = await YouTubeThumbnail.SetAsync(services, sent, thumbnailId, logger, cancellationToken);
             thumbnail = refused is null;
             warnings.Add(refused ?? string.Empty);
         }
@@ -183,30 +181,6 @@ public sealed class ItemVideoYouTubePublisher(
 
         var said = warnings.Where(w => w.Length > 0).ToList();
         return new Extras(thumbnail, playlist, said.Count == 0 ? null : string.Join(' ', said));
-    }
-
-    private async Task<string?> ThumbnailAsync(IServiceProvider services, IYouTubeClient client, YouTubeSend.Sent sent, Guid thumbnailId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var (attachment, content) = await services.GetRequiredService<IAttachmentStore>().OpenAsync(thumbnailId, cancellationToken);
-            await using (content.Content)
-            {
-                await client.SetThumbnailAsync(sent.AccessToken, sent.VideoId, content.Content, attachment.SizeBytes, attachment.ContentType, cancellationToken);
-            }
-
-            return null;
-        }
-        catch (ApiException gone) when (gone.Code == ApiErrorCodes.NotFound)
-        {
-            return "The thumbnail is no longer on the work item, so YouTube picked a frame.";
-        }
-        catch (YouTubeFailureException failure)
-        {
-            logger.LogWarning(failure, "Setting the thumbnail of YouTube video {YouTubeVideoId} failed ({Kind})", sent.VideoId, failure.Kind);
-            var hint = failure.Kind == YouTubeFailureKind.Rejected ? " A channel can use custom thumbnails once its phone number is verified on YouTube." : string.Empty;
-            return $"YouTube didn't take the thumbnail, so it picked a frame: {failure.Message}{hint} Set it in YouTube Studio.";
-        }
     }
 
     // The size of the video's live file on its own item; null when it was replaced or removed since the upload.

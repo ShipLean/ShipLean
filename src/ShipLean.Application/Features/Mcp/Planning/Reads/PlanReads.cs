@@ -1,10 +1,13 @@
+using System.Text.Json;
 using Dapper;
 using Npgsql;
 using ShipLean.Application.Features.Mcp.Planning.Tree;
 using ShipLean.Application.Features.WorkItems.Reads.Tree;
 using ShipLean.Application.Plans;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
+using ShipLean.Contracts.WorkItems;
 
 namespace ShipLean.Application.Features.Mcp.Planning.Reads;
 
@@ -27,7 +30,7 @@ public sealed class PlanReads(NpgsqlDataSource dataSource) : IPlanReads
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var head = await connection.QuerySingleOrDefaultAsync<FeatureRow>(new CommandDefinition(
-            "SELECT w.id, w.project_id AS projectId, p.key AS projectKey, w.key, w.title, COALESCE(w.goal, '') AS goal, w.description, w.type, w.shared_branch AS sharedBranch, s.category AS stateCategory FROM work_item w JOIN project p ON p.id = w.project_id JOIN state s ON s.id = w.state_id WHERE w.id = @featureId",
+            "SELECT w.id, w.project_id AS projectId, p.key AS projectKey, w.key, w.title, COALESCE(w.goal, '') AS goal, w.description, w.type, w.shared_branch AS sharedBranch, w.measure::text AS measureJson, s.category AS stateCategory FROM work_item w JOIN project p ON p.id = w.project_id JOIN state s ON s.id = w.state_id WHERE w.id = @featureId",
             new { featureId }, cancellationToken: cancellationToken))
             ?? throw ApiException.NotFound("No work item with that key was found.");
         if (head.Type != "feature")
@@ -58,7 +61,8 @@ public sealed class PlanReads(NpgsqlDataSource dataSource) : IPlanReads
             .ToDictionary(row => row.Id, row => row.Tokens);
         var tasksByStory = taskRows.ToLookup(row => row.ParentId);
 
-        var feature = new PlanFeature(head.Id, head.ProjectKey, head.Key, head.Title, head.Goal, head.Description, head.SharedBranch);
+        var feature = new PlanFeature(head.Id, head.ProjectKey, head.Key, head.Title, head.Goal, head.Description, head.SharedBranch,
+            head.MeasureJson is { } measure ? JsonSerializer.Deserialize<FeatureMeasure>(measure, PersistedJson.Options) : null);
         var planStories = stories
             .OrderBy(s => s.Tags.Wave!) // a stable sort: stories of one wave stay in rank order
             .Select(s => new PlanStory(
@@ -139,7 +143,7 @@ public sealed class PlanReads(NpgsqlDataSource dataSource) : IPlanReads
 
     private static StateCategory Category(PlanItemRow row) => Enum.Parse<StateCategory>(row.StateCategory, ignoreCase: true);
 
-    private sealed record FeatureRow(Guid Id, Guid ProjectId, string ProjectKey, string Key, string Title, string Goal, string Description, string Type, string? SharedBranch, string StateCategory);
+    private sealed record FeatureRow(Guid Id, Guid ProjectId, string ProjectKey, string Key, string Title, string Goal, string Description, string Type, string? SharedBranch, string? MeasureJson, string StateCategory);
 
     private sealed record Lineage(string Key, string Type, Guid? ParentId, string? ParentType, Guid? GrandparentId, string? GrandparentType);
 }

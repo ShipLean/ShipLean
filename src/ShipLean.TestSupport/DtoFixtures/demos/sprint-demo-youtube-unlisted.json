@@ -20,7 +20,8 @@
     "sizeBytes": 50841,
     "durationSeconds": 8,
     "durationLabel": "0:08",
-    "deliveredLabel": "Delivered today at 10:40"
+    "deliveredLabel": "Delivered today at 10:40",
+    "posterUrl": null
   },
   "chapters": [
     {
@@ -65,7 +66,8 @@
     "embedUrl": "https://www.youtube-nocookie.com/embed/abc123XYZ_-",
     "privacy": "unlisted",
     "failureMessage": null,
-    "deletedLabel": null
+    "deletedLabel": null,
+    "warning": null
   },
   "actions": {
     "canCreate": true,
@@ -79,5 +81,6 @@
     "featuresMoved": 3
   },
   "agentSaid": null,
-  "analyticsWarning": null
+  "analyticsWarning": null,
+  "notices": []
 }

@@ -38,4 +38,5 @@ public sealed record ProposedChange(
     DateTimeOffset? HealthSetAt = null,
     bool FoundBeforeRelease = false,
     long? EstimateTokens = null,
-    string? SharedBranch = null);
+    string? SharedBranch = null,
+    FeatureMeasure? Measure = null);

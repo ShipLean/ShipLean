@@ -86,6 +86,9 @@
     "start": "2026-10-05T09:10:00+00:00",
     "end": "2026-10-21T10:05:00+00:00",
     "calendarDays": 16,
+    "builtEnd": "2026-10-20T16:00:00+00:00",
+    "builtHours": 366.8,
+    "builtLabel": "15.3 days",
     "split": {
       "building": {
         "hours": 204,

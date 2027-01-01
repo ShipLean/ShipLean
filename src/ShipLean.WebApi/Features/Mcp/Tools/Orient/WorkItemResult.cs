@@ -1,12 +1,13 @@
 using System.Text.Json.Serialization;
 using ShipLean.Contracts.Automations;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.WorkItems;
 using ShipLean.WebApi.Features.Mcp.Tools.Code;
 using ShipLean.WebApi.Features.Mcp.Tools.Feature;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Orient;
 
-// Goal, Status, Verified, Slug, Started and SharedBranch are a Feature's and are left out of the JSON for any other type (Started is the day, as the app labels it).
+// Goal, Status, Verified, Slug, Started, SharedBranch and Measure are a Feature's and are left out of the JSON for any other type (Started is the day, as the app labels it).
 // commits and open_code_comments are a Task's or Bug's; both are empty for any other type.
 // found_before_release is a Bug's (SHIP-1398 QK2) and is left out of the JSON for any other type.
 // meetings are the meetings linked to the item (title, date, summary; never a transcript): an empty list when none, and left out of
@@ -54,7 +55,8 @@ public sealed record WorkItemResult(
     [property: JsonPropertyName("queued_commits")] IReadOnlyList<QueuedCommitLine>? QueuedCommits = null,
     [property: JsonPropertyName("state_lock"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] WorkItemResult.StateLockView? StateLock = null,
     [property: JsonPropertyName("estimate")] McpEstimate? Estimate = null,
-    [property: JsonPropertyName("shared_branch")] string? SharedBranch = null) : McpResult(Project, OpenUrl)
+    [property: JsonPropertyName("shared_branch")] string? SharedBranch = null,
+    [property: JsonPropertyName("measure")] WorkItemResult.MeasureView? Measure = null) : McpResult(Project, OpenUrl)
 {
     public sealed record Criterion(
         [property: JsonPropertyName("text")] string Text,
@@ -162,6 +164,29 @@ public sealed record WorkItemResult(
         [property: JsonPropertyName("end_text")] string? EndText,
         [property: JsonPropertyName("state_locked")] bool StateLocked,
         [property: JsonPropertyName("automation_result")] AutomationResultLine? AutomationResult);
+
+    // The same names as the measure argument of create_feature and refine_work_item, so what is read can be sent back.
+    public sealed record MeasureView(
+        [property: JsonPropertyName("what")] string What,
+        [property: JsonPropertyName("today")] string Today,
+        [property: JsonPropertyName("target")] string Target,
+        [property: JsonPropertyName("by")] string By,
+        [property: JsonPropertyName("source")] string Source,
+        [property: JsonPropertyName("result")] MeasureResultView? Result)
+    {
+        public static MeasureView? From(FeatureMeasure? measure) => measure is null
+            ? null
+            : new(measure.What, measure.Today, measure.Target, measure.By, measure.Source, MeasureResultView.From(measure.Result));
+    }
+
+    // met is left out while it is not known.
+    public sealed record MeasureResultView(
+        [property: JsonPropertyName("value")] string Value,
+        [property: JsonPropertyName("on")] DateOnly On,
+        [property: JsonPropertyName("met")] bool? Met)
+    {
+        public static MeasureResultView? From(FeatureMeasureResult? result) => result is null ? null : new(result.Value, result.On, result.Met);
+    }
 
     // Who holds the item's state now: since is when the agent's run began, in UTC, and session is null until its session exists.
     public sealed record StateLockView(

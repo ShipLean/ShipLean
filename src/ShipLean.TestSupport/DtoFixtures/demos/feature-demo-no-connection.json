@@ -22,7 +22,8 @@
     "embedUrl": null,
     "privacy": null,
     "failureMessage": null,
-    "deletedLabel": null
+    "deletedLabel": null,
+    "warning": null
   },
   "actions": {
     "canCreate": false,
@@ -111,5 +112,6 @@
       "url": "/p/SHIP/items/SHIP-139",
       "featureKey": "SHIP-99"
     }
-  ]
+  ],
+  "notices": []
 }

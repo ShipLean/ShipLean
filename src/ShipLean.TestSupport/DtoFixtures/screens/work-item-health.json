@@ -138,6 +138,7 @@
     "decisions": 2,
     "onChildren": true
   },
+  "measure": null,
   "inspectionEnabled": false,
   "tokens": null,
   "stateLock": null

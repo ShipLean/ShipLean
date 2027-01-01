@@ -54,7 +54,8 @@ internal sealed record WorkItemRow(
     Guid? HealthSetBy,
     string? HealthSetAgent,
     bool FoundBeforeRelease,
-    string? SharedBranch)
+    string? SharedBranch,
+    string? MeasureJson)
 {
     public const string Select =
         """
@@ -70,7 +71,7 @@ internal sealed record WorkItemRow(
                w.status_verified_by AS statusVerifiedBy, w.status_verified_agent AS statusVerifiedAgent, w.status_verified_via AS statusVerifiedVia,
                w.slug, to_char(w.started_on, 'YYYY-MM-DD') AS startedOnText,
                w.health, w.health_set_at AS healthSetAt, w.health_set_by AS healthSetBy, w.health_set_agent AS healthSetAgent,
-               w.found_before_release AS foundBeforeRelease, w.shared_branch AS sharedBranch
+               w.found_before_release AS foundBeforeRelease, w.shared_branch AS sharedBranch, w.measure::text AS measureJson
         FROM work_item w
         """;
 
@@ -84,10 +85,12 @@ internal sealed record WorkItemRow(
 
     public FeatureHealth? HealthValue => WorkItemFieldView.ParseHealth(Health);
 
+    public FeatureMeasure? Measure => MeasureJson is null ? null : JsonSerializer.Deserialize<FeatureMeasure>(MeasureJson, PersistedJson.Options);
+
     public WorkItemSnapshot ToSnapshot(IReadOnlyList<LinkSnapshot> links) => new(
         Id, ProjectId, Number, Key, WorkItemTypes.Parse(Type), Title, Description, Criteria, ReproSteps, Severity, StateId, AssigneeId,
         SprintId, Priority, WorkItemPoints.Normalise(Points), BacklogOrder, ParentId, ParentType is null ? null : WorkItemTypes.Parse(ParentType),
         Tags, ColumnId, ColumnDone, LaneId, ColumnOrder, Original, Revision, CreatedBy, CreatedAt, ChangedBy, ChangedAt, StateChangedAt, links,
         Goal, StatusLine, StatusVerifiedAt, StatusVerifiedBy, StatusVerifiedAgent, StatusVerifiedVia, Slug, StartedOn,
-        HealthValue, HealthSetAt, HealthSetBy, HealthSetAgent, FoundBeforeRelease, EstimateTokens, SharedBranch);
+        HealthValue, HealthSetAt, HealthSetBy, HealthSetAgent, FoundBeforeRelease, EstimateTokens, SharedBranch, Measure);
 }

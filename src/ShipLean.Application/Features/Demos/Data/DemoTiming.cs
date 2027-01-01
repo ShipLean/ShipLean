@@ -26,7 +26,8 @@ internal static class DemoTiming
         var cut = groups.Count > MaxWaves || groups.Any(group => group.Keys.Count > MaxStoryKeysPerWave);
         var waves = groups.Take(MaxWaves).Select(group => Wave(group.Label, group.Keys, stories)).ToList();
 
-        var execution = new SprintDemoExecution(timeline.Execution.Start, timeline.Execution.End, timeline.Execution.CalendarDays, timeline.Execution.Split);
+        var ran = timeline.Execution;
+        var execution = new SprintDemoExecution(ran.Start, ran.BuiltEnd, ran.BuiltHours, ran.BuiltLabel, ran.Split);
         return (new SprintDemoTiming(execution, waves, timeline.Links.Ui), cut);
     }
 

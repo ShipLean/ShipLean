@@ -57,7 +57,7 @@ internal sealed class GetWorkItemTool(
     private const int ChangeTextLength = 200;
 
     [McpServerTool(Name = "get_work_item"), McpScope(McpScopes.Read)]
-    [Description("Everything about one work item by key, like SHIP-123: its fields, revision, the parents above it, its children with their states, links, its attachments, the last 5 comments (or the 5 before comments_before) and the last 10 history entries (with the agent's name when an agent made the change) and its 5 newest agent sessions (agent_sessions: state and why each ended; get_agent_session reads one). state_lock names the agent holding the state now, or is null. Keep the revision if you mean to change the item.")]
+    [Description("Everything about one work item by key, like SHIP-123: its fields, revision, the parents above it, its children with their states, links, its attachments, the last 5 comments (or the 5 before comments_before) and the last 10 history entries (with the agent's name when an agent made the change) and its 5 newest agent sessions (agent_sessions: state and why each ended; get_agent_session reads one). state_lock names the agent holding the state now, or is null. A Feature also has its measure (what, today, target, by, source and, once someone has looked, result); it is left out when none is set. Keep the revision if you mean to change the item.")]
     public async Task<CallToolResult> GetWorkItemAsync(
         [Description("The work item key, like SHIP-123.")] string key,
         [Description("ISO 8601 time of the oldest comment you already have; returns the 5 comments before it.")] string? comments_before = null,
@@ -139,7 +139,8 @@ internal sealed class GetWorkItemTool(
             await ItemCodeReads.QueuedAsync(taskCommits, snapshot.Type, item.Id, cancellationToken),
             StateLockOf(locks.GetValueOrDefault(item.Id)),
             McpEstimate.From(tokens?[item.Id]),
-            snapshot.SharedBranch);
+            snapshot.SharedBranch,
+            WorkItemResult.MeasureView.From(snapshot.Measure));
         return OrientReply.Of(result, $"{result.Key} {result.Title}: {result.State}, revision {result.Revision}, {result.Children.Count} children, {result.Attachments.Count} attachments, {result.Comments.Count} recent comments{AsksSuffix(itemAsks)}.");
     }
 

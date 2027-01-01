@@ -29,7 +29,8 @@
     "sizeBytes": 18874368,
     "durationSeconds": 252,
     "durationLabel": "4:12",
-    "deliveredLabel": "Delivered today at 10:40"
+    "deliveredLabel": "Delivered today at 10:40",
+    "posterUrl": null
   },
   "chapters": [
     {
@@ -88,7 +89,8 @@
     "embedUrl": null,
     "privacy": null,
     "failureMessage": null,
-    "deletedLabel": null
+    "deletedLabel": null,
+    "warning": null
   },
   "actions": {
     "canCreate": false,
@@ -177,5 +179,6 @@
       "url": "/p/SHIP/items/SHIP-139",
       "featureKey": "SHIP-99"
     }
-  ]
+  ],
+  "notices": []
 }

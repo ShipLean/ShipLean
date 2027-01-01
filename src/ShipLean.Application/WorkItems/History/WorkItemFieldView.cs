@@ -1,6 +1,7 @@
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.Screens;
+using ShipLean.Contracts.WorkItems;
 
 namespace ShipLean.Application.WorkItems.History;
 
@@ -27,7 +28,8 @@ public sealed record WorkItemFieldView(
     string? Health = null,
     bool FoundBeforeRelease = false,
     long? EstimateTokens = null,
-    string? SharedBranch = null)
+    string? SharedBranch = null,
+    string? Measure = null)
 {
     public static WorkItemFieldView Blank { get; } = new(null, null, null, null, null, null, [], null, null, null, null, [], null, []);
 
@@ -47,6 +49,9 @@ public sealed record WorkItemFieldView(
     // The words history shows for a stored health ("On track", "At risk", "Blocked"): the health field's values in FieldIds.
     public static string? HealthLabel(string value)
         => FieldIds.All.Single(f => f.Id == FieldIds.Health).Values!.FirstOrDefault(v => v.Value.GetString() == value)?.Label;
+
+    // History holds the measure as its one line, so a change to any part is one change of the field.
+    public static string? MeasureLine(FeatureMeasure? measure) => measure is null ? null : FeatureMeasureText.Line(measure);
 
     // An instant as history stores it: ISO 8601 UTC with a Z, the fraction only when there is one.
     public static string? Instant(DateTimeOffset? value)

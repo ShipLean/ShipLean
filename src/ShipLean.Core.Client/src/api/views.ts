@@ -427,12 +427,18 @@ export interface TimelineSplitDto {
   leftOpen: TimelineSpanDto;
 }
 
-/** split is null until something started. */
+/**
+ * split is null until something started. The built* fields are the build time, from start to the last work done; null while the
+ * Feature is open or when nothing started.
+ */
 export interface TimelineExecutionDto {
   start: string | null;
   end: string | null;
   calendarDays: number | null;
   split: TimelineSplitDto | null;
+  builtEnd: string | null;
+  builtHours: number | null;
+  builtLabel: string | null;
 }
 
 /** One calendar day in the viewer's zone; a daylight-saving day is 23 or 25 hours long. */

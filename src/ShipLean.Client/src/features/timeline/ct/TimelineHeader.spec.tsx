@@ -26,7 +26,7 @@ test('TimelineHeader_Finished_ShouldShowCaptionAndFourKpis', async ({ mount, pag
   await expect(kpis).toHaveCount(4);
   await expect(kpis.nth(0)).toContainText('64');
   await expect(kpis.nth(0)).toContainText('Lead time, Added → Finished');
-  await expect(kpis.nth(1)).toContainText('Execution');
+  await expect(kpis.nth(1)).toHaveText('15.3 daysExecution');
   await expect(kpis.nth(2)).toContainText('8 of 9 tasks');
   await expect(kpis.nth(2)).toContainText('started · 1 with no start');
   await expect(kpis.nth(3)).toContainText('9 reviews');

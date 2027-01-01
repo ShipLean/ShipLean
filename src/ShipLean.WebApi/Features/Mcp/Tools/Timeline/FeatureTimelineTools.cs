@@ -7,6 +7,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Mcp;
 using ShipLean.Contracts.Views.Timeline;
+using ShipLean.Core;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Resolve;
 using ShipLean.WebApi.Features.Mcp.Transport;
@@ -51,7 +52,25 @@ internal sealed class FeatureTimelineTools(ItemResolver items, IFeatureTimeline 
             return $"{key} timeline: not started";
         }
 
+        var tasks = $"{key} timeline: {view.Bars.Count} {(view.Bars.Count == 1 ? "task" : "tasks")}";
+        if (view.Finished)
+        {
+            return $"{tasks}{Built(view.Execution)}, finished";
+        }
+
         var days = view.Execution.CalendarDays is { } d ? Math.Round(d, 1) : 0;
-        return $"{key} timeline: {view.Bars.Count} tasks over {days.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} days, {(view.Finished ? "finished" : "running")}";
+        return $"{tasks} over {days.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} days, running";
+    }
+
+    // The build time of a finished Feature, and how long it then stayed open when that is more than a few minutes.
+    private static string Built(TimelineExecutionDto execution)
+    {
+        if (execution.BuiltLabel is not { } built)
+        {
+            return string.Empty;
+        }
+
+        var open = (execution.End - execution.BuiltEnd)?.TotalHours ?? 0;
+        return Math.Round(open, 1) > 0 ? $" over {built}, then open for {DisplayDate.Duration(open)}" : $" over {built}";
     }
 }

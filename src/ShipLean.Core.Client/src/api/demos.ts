@@ -65,6 +65,8 @@ export interface SprintDemoVideoDto {
   durationSeconds: number;
   durationLabel: string;
   deliveredLabel: string;
+  /** The thumbnail that came with the video; null when none did. */
+  posterUrl: string | null;
 }
 
 export interface SprintDemoChapterDto {
@@ -89,6 +91,14 @@ export interface SprintDemoYouTubeDto {
   failureMessage: string | null;
   /** When the video was deleted from YouTube and by whom; set only when the state is `deleted`. */
   deletedLabel: string | null;
+  /** What YouTube did not take for a video that is up, such as its thumbnail; null otherwise. */
+  warning: string | null;
+}
+
+/** Something a person should know about a delivered demo: a sentence, and the lines under it. */
+export interface DemoNoticeDto {
+  text: string;
+  lines: string[];
 }
 
 export interface SprintDemoActionsDto {
@@ -117,6 +127,8 @@ export interface SprintDemoDto {
   agentSaid: SprintDemoAgentSaidDto | null;
   /** The sentence to show on a Ready demo that could not read the project's analytics; null otherwise. */
   analyticsWarning: string | null;
+  /** Empty when there is nothing to say. */
+  notices: DemoNoticeDto[];
 }
 
 export interface DemoAgentCheckDto {
@@ -245,12 +257,22 @@ export interface DemoChapterJson {
   featureKey: string | null;
 }
 
+/** What the video shows of one Feature. `clips` counts recordings of its screens running. */
+export interface DemoFeatureScreensJson {
+  key: string;
+  screensChanged: boolean | null;
+  clips: number | null;
+  noClipsReason: string | null;
+}
+
 /** The `sprint-demo-chapters.json` shape. */
 export interface DemoChaptersJson {
   durationSeconds: number;
   chapters: DemoChapterJson[];
   /** Whether the agent could read the project's analytics; absent or null when it did not say. */
   analytics?: 'read' | 'unreachable' | 'notSetUp' | null;
+  /** One entry for each Feature the video has a chapter about; absent or null in a file stored before uploads carried it. */
+  features?: DemoFeatureScreensJson[] | null;
 }
 
 /** What the prompt and `create_sprint_demo` carry (server side only; pinned here by its fixtures). */
