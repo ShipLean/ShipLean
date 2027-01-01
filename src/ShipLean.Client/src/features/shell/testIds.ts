@@ -15,6 +15,7 @@ export const shellTestIds = {
   navRetrosInsights: 'shell-nav-retros-insights',
   navRetrosInsightsCount: 'shell-nav-retros-insights-count',
   navWaysOfWorking: 'shell-nav-ways-of-working',
+  navWaysOfWorkingMark: 'shell-nav-ways-of-working-mark',
   navJiraImport: 'shell-nav-jira-import',
   navSettings: 'shell-nav-settings',
   userButton: 'shell-user-button',

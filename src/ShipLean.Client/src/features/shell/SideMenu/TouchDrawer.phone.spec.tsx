@@ -70,6 +70,21 @@ test('TouchDrawer_WhenProject_ShouldShowWaysOfWorkingBetweenInspectionAndJiraImp
   ]);
 });
 
+test('TouchDrawer_WhenPromptsWaiting_ShouldShowTheCount', async ({ mount, page }) => {
+  await stubShell(page);
+  await page.route('**/api/projects/p1/prompts/mark', (route) =>
+    route.fulfill({ json: { count: 2 } }),
+  );
+  await mount(<ShellHarness />, { hooksConfig: { route: '/p/SHIP/backlogs/stories' } });
+  await page.getByTestId(touch.topBarMenu).tap();
+
+  const item = page.getByTestId(touch.drawer).getByTestId(ids.navWaysOfWorking);
+  const mark = item.getByTestId(ids.navWaysOfWorkingMark);
+  await expect(mark).toHaveText('2');
+  await expect(mark).toHaveAccessibleName('2 prompts have a ShipLean update');
+  await expect(item).toHaveAttribute('title', '2 prompts have a ShipLean update');
+});
+
 test('TouchDrawer_WhenUserButtonTapped_ShouldOpenMenuUpwards', async ({ mount, page }) => {
   const drawer = await openDrawer({ mount, page }, '/p/SHIP/backlogs/stories');
   const user = drawer.getByTestId(ids.userButton);

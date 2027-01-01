@@ -34,6 +34,7 @@ import { MeetingsIcon } from './MeetingsIcon';
 import { RetrosSubmenu } from './RetrosSubmenu';
 import { RitualsMenuItem } from './RitualsMenuItem';
 import { SprintsSubmenu } from './SprintsSubmenu';
+import { WaysOfWorkingMenuItem } from './WaysOfWorkingMenuItem';
 
 // The frame's left side: the ShipLean mark, the project button and its picker, the sections of the project and the
 // signed-in user. At 900px and below it is the touch drawer's body: every section's sub-pages show whichever section you
@@ -223,14 +224,11 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
             Inspection
           </NavItem>
           {shows(inspectionRoutes) ? <InspectionSubmenu projectKey={key} route={route} /> : null}
-          <NavItem
-            icon="✎"
-            testId={ids.navWaysOfWorking}
-            to={routePath('waysOfWorking', { key })}
+          <WaysOfWorkingMenuItem
+            project={project}
+            projectKey={key}
             active={route?.id === 'waysOfWorking'}
-          >
-            Ways of working
-          </NavItem>
+          />
           {project?.ritualsEnabled ? (
             <RitualsMenuItem projectId={project.id} projectKey={key} active={is(ritualsRoutes)} />
           ) : null}

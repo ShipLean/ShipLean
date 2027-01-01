@@ -119,6 +119,7 @@ export async function stubShell(page: StubbablePage, stubs: ShellStubs = {}) {
       body: JSON.stringify({ error: 'No such project.', code: 'not_found' }),
     });
   });
+  await page.route('**/api/projects/*/prompts/mark', (route) => json(route, { count: 0 }));
   await page.route('**/api/projects/*/sprints', (route) =>
     json(route, stubs.sprints ?? [sprint()]),
   );
