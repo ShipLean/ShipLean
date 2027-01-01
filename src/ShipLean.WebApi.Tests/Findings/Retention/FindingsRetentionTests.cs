@@ -8,7 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using ShipLean.Application.Features.Findings.Retention;
 using ShipLean.TestSupport.Fixtures;
-using ShipLean.WebApi.Tests.Backups.Schedule;
+using ShipLean.WebApi.Tests.Infrastructure;
 
 namespace ShipLean.WebApi.Tests.Findings.Retention;
 
