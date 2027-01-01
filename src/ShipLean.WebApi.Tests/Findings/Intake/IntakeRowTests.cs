@@ -47,7 +47,7 @@ public class IntakeRowTests : IntakeFixture
     [Test]
     public async Task Intake_WhenABrowserBatchArrives_ShouldStoreTheRowOfTheSample()
     {
-        var (project, _) = await ArrangeAsync("SlideWorks");
+        var (project, _) = await ArrangeAsync("Notes App");
 
         var result = await StoreAsync(
             await SampleAsync("batch-js.json"), new FindingsSender("https://Notes.Example.com:443", ChromeOnMac, "en-au,en;q=0.9"));
@@ -59,7 +59,7 @@ public class IntakeRowTests : IntakeFixture
         row.At.ShouldBe(row.ReceivedAt.AddMilliseconds(-3100));
         row.Source.ShouldBe("web");
         row.Installation.ShouldBe("notes.example.com");
-        row.Name.ShouldBe("deck.exported");
+        row.Name.ShouldBe("note.exported");
         row.Number.ShouldBe(12);
         row.Outcome.ShouldBeNull();
         row.DurationMs.ShouldBeNull();

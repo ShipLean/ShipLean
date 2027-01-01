@@ -1,3 +1,4 @@
+using ShipLean.Application.Features.Findings.Intake;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Findings.Report;
 
@@ -6,7 +7,7 @@ namespace ShipLean.Application.Features.Findings.Report;
 // The rules of findings_report's arguments. A refusal names the argument.
 internal static class FindingsReportArguments
 {
-    // The query with repeated names folded, and the installation in the lower case it is stored in.
+    // The query with repeated names folded, and the installation in the one form it is stored in.
     public static FindingsReportQuery Checked(FindingsReportQuery query)
     {
         if (query.Days is < 1 or > 180)
@@ -25,14 +26,12 @@ internal static class FindingsReportArguments
             throw ApiException.Validation("by_tag is a tag's name of 1 to 40 characters.", "by_tag");
         }
 
-        if (query.Installation?.Contains('\0') == true)
-        {
-            throw UnknownInstallation();
-        }
+        // What isn't a host can't have sent anything.
+        var installation = query.Installation is null ? null : FindingsInstallation.FromHost(query.Installation) ?? throw UnknownInstallation();
 
         return query.ByTag is not null && query.Names is null
             ? throw ApiException.Validation("by_tag splits the listed names: give names too.", "by_tag")
-            : query with { Names = query.Names?.Distinct(StringComparer.Ordinal).ToArray(), Installation = query.Installation?.ToLowerInvariant() };
+            : query with { Names = query.Names?.Distinct(StringComparer.Ordinal).ToArray(), Installation = installation };
     }
 
     public static ApiException UnknownInstallation()

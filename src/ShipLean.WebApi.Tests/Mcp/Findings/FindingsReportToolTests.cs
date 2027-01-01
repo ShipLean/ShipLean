@@ -231,6 +231,19 @@ public class FindingsReportToolTests : McpFixture
         refusal.ShouldBe((ApiErrorCodes.Validation, "installation"));
     }
 
+    [TestCase("notes.example.com:443")]
+    [TestCase("Notes.Example.com:80")]
+    public async Task FindingsReport_WhenTheInstallationHasADefaultPort_ShouldCountTheOneWithoutIt(string installation)
+    {
+        var project = await ProjectAsync();
+        await project.SentAsync("deck.created", installation: "notes.example.com");
+
+        var (report, _) = await ReportAsync(project, new { installation });
+
+        report.GetProperty("installation").GetString().ShouldBe("notes.example.com");
+        Rows(report).Length.ShouldBe(1);
+    }
+
     [Test]
     public async Task FindingsReport_WhenTheInstallationHoldsANul_ShouldRefuseOnInstallation()
     {
