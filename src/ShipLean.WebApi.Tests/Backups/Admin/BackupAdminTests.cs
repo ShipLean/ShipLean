@@ -55,6 +55,30 @@ public class BackupAdminTests
     }
 
     [Test]
+    public async Task Save_WhenValuesNeedNormalising_ShouldStoreThemNormalised()
+    {
+        var body = SaveBody();
+        var s3 = body["destination"]!["s3"]!;
+        s3["endpointUrl"] = null;
+        s3["region"] = " us-east-1 ";
+        s3["bucket"] = " shiplean-backups ";
+        s3["prefix"] = " nightly ";
+        s3["forcePathStyle"] = false;
+        s3["accessKeyId"] = "   ";
+        s3["secretKey"] = "";
+
+        await SaveAsync(body);
+
+        var stored = (await ReadConfigAsync())!.Destination.S3!;
+        stored.ShouldSatisfyAllConditions(
+            () => stored.Region.ShouldBe("us-east-1"),
+            () => stored.Bucket.ShouldBe("shiplean-backups"),
+            () => stored.Prefix.ShouldBe("nightly/"),
+            () => stored.ForcePathStyle.ShouldBeFalse(),
+            () => stored.AccessKeyId.ShouldBeNull());
+    }
+
+    [Test]
     public async Task Save_WhenFirstWithoutPassphrase_ShouldFailOnPassphrase()
     {
         var body = SaveBody();
