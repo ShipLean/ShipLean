@@ -23,9 +23,6 @@ public class FindingsRetentionTests : ApiFixture
     // Postgres keeps microseconds.
     private static readonly TimeSpan Tick = TimeSpan.FromMicroseconds(1);
 
-    protected override Action<IServiceCollection>? ConfigureTestServices
-        => services => services.Remove(services.Single(service => service.ImplementationType == typeof(FindingsRetentionService)));
-
     // A test that fails may leave its trigger behind, and the next one would fail for it.
     [SetUp]
     public async Task EmptyTheFindingsAsync()

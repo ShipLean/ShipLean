@@ -8,10 +8,11 @@ namespace ShipLean.Application.Features.Findings.Retention;
 public sealed class FindingsRetentionSweeper(NpgsqlDataSource dataSource, TimeProvider clock)
 {
     // Each chunk is a statement, and so a transaction, of its own. SKIP LOCKED: two copies of the server take different rows
-    // instead of waiting for each other.
+    // instead of waiting for each other. An array, not IN: Postgres then finds the rows by their id instead of reading the
+    // whole table for every chunk.
     private const string DeleteChunk = """
         DELETE FROM finding
-        WHERE id IN (SELECT id FROM finding WHERE at < @limit ORDER BY at LIMIT @chunkSize FOR UPDATE SKIP LOCKED)
+        WHERE id = ANY(ARRAY(SELECT id FROM finding WHERE at < @limit ORDER BY at LIMIT @chunkSize FOR UPDATE SKIP LOCKED))
         """;
 
     // Returns how many findings it deleted.
