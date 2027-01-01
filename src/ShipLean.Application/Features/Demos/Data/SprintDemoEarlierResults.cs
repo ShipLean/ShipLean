@@ -55,7 +55,8 @@ internal static class SprintDemoEarlierResults
     private static string? Measure(string description, string? measureJson, ref bool cut)
     {
         var measure = DemoWhy.Extract(description, measureJson).Measure;
-        return measure is null ? null : Limit(measure, ref cut);
+        // The stored field has limits of its own, and its result comes last, so it is never cut.
+        return measure is null || measureJson is not null ? measure : Limit(measure, ref cut);
     }
 
     private static string Limit(string text, ref bool cut)

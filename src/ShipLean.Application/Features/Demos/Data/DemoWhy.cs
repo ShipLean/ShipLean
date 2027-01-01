@@ -10,8 +10,9 @@ namespace ShipLean.Application.Features.Demos.Data;
 // Reads a Feature description's "## Why" section (K7). The section runs from the heading to the next "## " heading or the end;
 // headings inside a code fence don't count, either as the start or as the end. The measure is the Feature's Measure field when it is
 // set. Without one it is the text after "**Measure" in that section: its line and the lines that continue it, up to a blank line or
-// the next bullet; one that says "to confirm" or "to be confirmed" is no measure. The "**Measure" lines are taken out of the why,
-// so the measure is said once and a placeholder never reaches the agent.
+// the next bullet or heading. It is no measure when it was never decided: "(to confirm)" in its label or text, or a sentence the
+// field itself would refuse as a placeholder. The "**Measure" lines are taken out of the why, so the measure is said once and a
+// placeholder never reaches the agent.
 public static partial class DemoWhy
 {
     // measureJson is work_item.measure as it is stored.
@@ -50,8 +51,9 @@ public static partial class DemoWhy
                 body.Append(line).Append('\n');
             }
         }
-        var text = body.ToString().Trim();
-        return found && text.Length > 0 ? text : null;
+        // Only blank lines go from the start: the first line's indent says what is under it.
+        var text = body.ToString().TrimEnd();
+        return found && text.Length > 0 ? LeadingBlankLines().Replace(text, string.Empty) : null;
     }
 
     private static string? Measure(string section)
@@ -76,20 +78,32 @@ public static partial class DemoWhy
                 rest.Append(' ').Append(lines[next].Trim());
             }
             var measure = $"{match.Groups["text"].Value.Trim()}{rest}".Trim();
-            return measure.Length > 0 && !NotDecided().IsMatch($"{match.Value}{rest}") ? measure : null;
+            return IsDecided(match.Groups["label"].Value, measure) ? measure : null;
         }
         return null;
     }
 
-    // The section without its measures: each "**Measure" line, the lines that continue it and any indented further than it.
+    private static bool IsDecided(string label, string measure)
+        => measure.Length > 0 && !ToConfirmNote().IsMatch(label) && !ToConfirmNote().IsMatch(measure)
+            && !SentenceEnd().Split(measure).Any(FeatureFieldRules.IsPlaceholder);
+
+    // The section without its measures: each "**Measure", the lines that continue it and any indented further than it. What stands
+    // before it on the same line stays.
     private static string? WithoutMeasure(string section)
     {
         var kept = new StringBuilder();
         var inFence = false;
         int? measureIndent = null;
+        var afterBlank = false;
         foreach (var line in section.Split('\n'))
         {
-            if (measureIndent is { } indent && (IsContinuation(line) || (Indent(line) > indent && line.Trim().Length > 0)))
+            if (line.Trim().Length == 0)
+            {
+                afterBlank = true;
+                kept.Append('\n');
+                continue;
+            }
+            if (measureIndent is { } indent && (Indent(line) > indent || (!afterBlank && IsContinuation(line))))
             {
                 continue;
             }
@@ -98,9 +112,15 @@ public static partial class DemoWhy
             {
                 inFence = !inFence;
             }
-            else if (!inFence && MeasureLine().IsMatch(line))
+            else if (!inFence && MeasureStart().Match(line) is { Success: true } measure)
             {
                 measureIndent = Indent(line);
+                afterBlank = false;
+                var before = line[..measure.Index].TrimEnd();
+                if (!BulletAlone().IsMatch(before))
+                {
+                    kept.Append(before).Append('\n');
+                }
                 continue;
             }
             kept.Append(line).Append('\n');
@@ -123,15 +143,23 @@ public static partial class DemoWhy
     [GeneratedRegex(@"^##\s+Why\s*#*\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex WhyHeading();
 
-    [GeneratedRegex(@"\*\*Measure\b", RegexOptions.IgnoreCase)]
-    private static partial Regex MeasureLine();
+    [GeneratedRegex(@"\A(?:[^\S\n]*\n)+")]
+    private static partial Regex LeadingBlankLines();
 
-    [GeneratedRegex(@"\bto\s+(be\s+)?confirm(ed)?\b", RegexOptions.IgnoreCase)]
-    private static partial Regex NotDecided();
+    [GeneratedRegex(@"\(\s*(?:to\s+confirm|to\s+be\s+confirmed|tbc|tbd)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ToConfirmNote();
 
-    [GeneratedRegex(@"\*\*Measure(\s*\(to confirm\))?\s*(?::\s*\*\*|\*\*\s*:?)(?<text>.*)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<=[.;!?])\s+")]
+    private static partial Regex SentenceEnd();
+
+    // A label: "**Measure:**", "**Measure (to confirm):**", "**Measure**:" or a bare "**Measure**". Other bold words need the colon,
+    // so "**measure twice**" in a sentence is not one.
+    [GeneratedRegex(@"\*\*Measure\b(?:(?<label>[^*:]*)(?::\s*\*\*|\*\*\s*:)|(?<label>\s*(?:\([^)*]*\)\s*)?)\*\*)(?<text>.*)$", RegexOptions.IgnoreCase)]
     private static partial Regex MeasureStart();
 
-    [GeneratedRegex(@"^\s*([-*+]\s|\*\*|\d+\.\s)")]
+    [GeneratedRegex(@"^\s*(?:[-*+]|\d+\.)?$")]
+    private static partial Regex BulletAlone();
+
+    [GeneratedRegex(@"^\s*([-*+]\s|\*\*|\d+\.\s|#{1,6}\s)")]
     private static partial Regex BulletOrBold();
 }

@@ -22,7 +22,7 @@
         "url": "/p/PIN/items/PIN-3",
         "goal": "One step",
         "why": "Shoppers drop out.",
-        "measure": null,
+        "measure": "Completion rate.",
         "stories": [
           {
             "key": "PIN-4",
@@ -308,7 +308,7 @@
         "url": "/p/PIN/items/PIN-3",
         "goal": "One step",
         "why": "Shoppers drop out.",
-        "measure": null,
+        "measure": "Completion rate.",
         "stories": [
           {
             "key": "PIN-4",
@@ -688,7 +688,7 @@
         "url": "/p/PIN/items/PIN-3",
         "goal": "One step",
         "why": "Shoppers drop out.",
-        "measure": null,
+        "measure": "Completion rate.",
         "stories": [
           {
             "key": "PIN-4",
@@ -913,7 +913,7 @@
         "url": "/p/PIN/items/PIN-3",
         "goal": "One step",
         "why": "Shoppers drop out.",
-        "measure": null,
+        "measure": "Completion rate.",
         "stories": [
           {
             "key": "PIN-4",

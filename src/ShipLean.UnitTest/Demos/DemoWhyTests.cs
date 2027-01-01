@@ -66,11 +66,33 @@ public class DemoWhyTests
     [TestCase("- **Measure:** Videos made a week. Usage measure to confirm.")]
     [TestCase("- **Measure:** Completion rate (TO BE CONFIRMED).")]
     [TestCase("- **Measure:** Completion rate, still to\n  confirm.")]
+    [TestCase("- **Measure:** TBD.")]
+    [TestCase("- **Measure (TBC):** Completion rate.")]
+    [TestCase("- **Measure:** To confirm.\n\n  Perhaps decks a week, to confirm.")]
+    [TestCase("- **Measure:** To confirm.\r\n  Suggested: orders.")]
     public void Extract_WhenMeasureSaysToConfirm_ShouldBeNoMeasureAndLeaveTheLineOut(string line)
     {
         var parts = DemoWhy.Extract($"## Why\n\nBecause.\n\n{line}");
 
         parts.ShouldBe(new DemoWhyParts("Because.", null));
+    }
+
+    [TestCase("- **Measure:** Seconds to confirm a booking, from the events.", "Seconds to confirm a booking, from the events.")]
+    [TestCase("- **Measure (proposed):** Orders a week.", "Orders a week.")]
+    [TestCase("- **Measure**: Orders a week.", "Orders a week.")]
+    public void Extract_WhenTheMeasureIsDecided_ShouldGiveItAndLeaveTheLineOut(string line, string measure)
+    {
+        DemoWhy.Extract($"## Why\n\nBecause.\n\n{line}").ShouldBe(new DemoWhyParts("Because.", measure));
+    }
+
+    [TestCase("**Problem:** Slow. **Who:** Buyers. **Measure:** Orders a week.", "**Problem:** Slow. **Who:** Buyers.", "Orders a week.")]
+    [TestCase("We **measure twice** and cut once.", "We **measure twice** and cut once.", null)]
+    [TestCase("  - **Measure:** Orders a week.\n  - **Who:** Buyers.", "- **Who:** Buyers.", "Orders a week.")]
+    [TestCase("- **Measure:** Orders a week.\r\n- **Who:** Buyers.", "- **Who:** Buyers.", "Orders a week.")]
+    [TestCase("**Measure:** Orders a week.\n### Risks\nNone.", "### Risks\nNone.", "Orders a week.")]
+    public void Extract_WhenTheMeasureStandsBesideOtherText_ShouldKeepTheRestOfTheWhy(string section, string why, string? measure)
+    {
+        DemoWhy.Extract($"## Why\n\n{section}").ShouldBe(new DemoWhyParts(why, measure));
     }
 
     [Test]

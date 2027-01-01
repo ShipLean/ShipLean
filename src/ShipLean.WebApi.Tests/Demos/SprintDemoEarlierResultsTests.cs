@@ -165,6 +165,22 @@ public class SprintDemoEarlierResultsTests : ApiFixture
         data.EarlierResults.ShouldNotBeNull().Features.ShouldHaveSingleItem().Measure.ShouldBe($"{DemoMeasures.FieldLine} · result 7 a week on 2026-02-20, met");
     }
 
+    // The result is the last part of the line, so a cut would lose the one thing this chapter is for.
+    [Test]
+    public async Task EarlierResults_WhenTheFieldIsLong_ShouldKeepItsResult()
+    {
+        await using var world = await WorldWithThreeSprintsBackAsync();
+        var feature = await world.FinishedAsync("Reporting", At(1, 28));
+        var measure = new FeatureMeasure(
+            new string('w', 300), new string('d', 200), new string('t', 200), "30 Nov 2026", new string('s', 200), new FeatureMeasureResult("7 a week", new DateOnly(2026, 2, 20), true));
+        await DemoMeasures.SaveAsync(Host.Services, feature, measure);
+
+        var data = await world.ReadAsync();
+
+        data.EarlierResults.ShouldNotBeNull().Features.ShouldHaveSingleItem().Measure.ShouldNotBeNull().ShouldEndWith(" · result 7 a week on 2026-02-20, met");
+        data.Truncated.ShouldBeFalse();
+    }
+
     [Test]
     public async Task EarlierResults_WhenThereIsNoSprintTwoBack_ShouldBeNull()
     {

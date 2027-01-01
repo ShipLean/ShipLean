@@ -139,7 +139,8 @@ public static partial class FeatureFieldRules
     // The line and paragraph separators (U+2028, U+2029) are not control characters.
     private static bool BreaksTheLine(char c) => char.IsControl(c) || c is '\u2028' or '\u2029';
 
-    private static bool IsPlaceholder(string text)
+    // Whether a text puts the decision off instead of making it. The demo reads a description's measure by the same rule.
+    public static bool IsPlaceholder(string text)
         => ToConfirm().IsMatch(text)
             || text.TrimStart([.. Brackets]).TrimEnd([.. Brackets, .. EndPunctuation]).ToUpperInvariant() is "TBC" or "TBD" or "UNKNOWN" or "N/A";
 
