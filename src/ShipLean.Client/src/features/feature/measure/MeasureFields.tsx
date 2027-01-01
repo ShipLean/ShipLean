@@ -62,7 +62,24 @@ export function MeasureFields({
     onChange(withResult(measure, patch, stored));
   return (
     <div className="mt-2 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-x-3 gap-y-2.5 touch:grid-cols-[minmax(0,1fr)]">
-      {text('what', 'What we measure', ids.measureWhat, fullClass)}
+      {/* It can be 300 characters, so it wraps as it is typed; it is still one line, without breaks. */}
+      <label className={fullClass}>
+        What we measure
+        <textarea
+          data-testid={ids.measureWhat}
+          aria-invalid={invalid('measure.what')}
+          rows={1}
+          className={`${inputClass} field-sizing-content h-auto! resize-none py-1 leading-[18px] touch:leading-[22px]`}
+          value={parts.what}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.preventDefault();
+          }}
+          onChange={(event) =>
+            onChange(withPart(measure, 'what', event.target.value.replace(/[\r\n]+/g, ' ')))
+          }
+        />
+        <Message refusal={error} at="measure.what" />
+      </label>
       {text('today', 'Today', ids.measureToday, labelClass)}
       {text('target', 'Target', ids.measureTarget, labelClass)}
       {text('by', 'By', ids.measureBy, labelClass)}

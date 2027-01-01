@@ -142,3 +142,14 @@ test('MeasureSection_WhenAPartIsRefused_ShouldShowTheMessageAtThatPart', async (
   await expect(screen.getByTestId(ids.measureTarget)).toHaveAttribute('aria-invalid', 'true');
   await expect(screen.getByTestId(ids.measureToday)).toHaveAttribute('aria-invalid', 'false');
 });
+
+test('MeasureSection_WhenWhatHasALineBreak_ShouldStayOneLine', async ({ mount, page }) => {
+  await stubMeasurePage(page, checkoutMeasure);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+  await screen.getByTestId(ids.measureEdit).click();
+
+  await screen.getByTestId(ids.measureWhat).fill('Talks with\na question');
+  await screen.getByTestId(ids.measureWhat).press('Enter');
+
+  await expect(screen.getByTestId(ids.measureWhat)).toHaveValue('Talks with a question');
+});
