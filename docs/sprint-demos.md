@@ -98,14 +98,22 @@ A `create_sprint_demo` prompt lists the files, and the agent opens each with `pr
 The prompt ends with one `curl`:
 
 ```bash
-curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@demo.mp4 '<upload url>'
+curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F thumbnail=@thumbnail.png -F video=@demo.mp4 '<upload url>'
 ```
 
-- **`POST /api/uploads/demo?token=`**, `multipart/form-data`, three file parts **in this order**, so the small ones are checked before the large one is read.
+- **`POST /api/uploads/demo?token=`**, `multipart/form-data`, file parts **in this order**: `chapters`, `script`, `thumbnail` (optional), `video`. The small ones are checked before the large one is read, and nothing is read after the video, so a thumbnail sent last is ignored.
 - **The link** is one-time, valid for 24 hours, and covers that one demo and nothing else. A new `create_sprint_demo` or `create_feature_demo` call revokes the old link and issues a new one. Create demo does the same when it starts the agent; while a request waits for the analysis, the old link still works. The token is in the query string, not the path, because the path is logged by the error handler and by ASP.NET's request scope and the query string is not.
-- **`chapters`**, at most 1 MiB, JSON: `{ "durationSeconds": 142.6, "analytics": "read", "chapters": [ { "title": "Intro", "startSeconds": 0 }, { "title": "Checkout v2", "startSeconds": 15.2, "featureKey": "SHIP-101" } ] }`. `durationSeconds` above 0; 1 to 200 chapters; the first starts at 0; starts strictly ascending and each below the duration; titles 1 to 200 characters with no control characters; a `featureKey` must be a live item of the demo's project.
+- **`chapters`**, at most 1 MiB, JSON: `{ "durationSeconds": 142.6, "analytics": "read", "chapters": [ { "title": "Intro", "startSeconds": 0 }, { "title": "Checkout v2", "startSeconds": 15.2, "featureKey": "SHIP-101" } ], "features": [ { "key": "SHIP-101", "screensChanged": true, "clips": 2 } ] }`. `durationSeconds` above 0; 1 to 200 chapters; the first starts at 0; starts strictly ascending and each below the duration; titles 1 to 200 characters with no control characters; a `featureKey` must be a live item of the demo's project.
   - **`analytics`** is optional and says what happened when the agent checked the analytics. `read`: they answered, with or without matching events. `unreachable`: the environment text gives a way to read them and every try failed. `notSetUp`: the environment text gives no way to read them. Left out or `null`, it counts as not reported. Any other value is a 400: `The chapters' analytics must be "read", "unreachable" or "notSetUp".` The usage event `sprint_demo.delivered` records the value, or `notReported`.
+  - **`features`** is required, with one entry for each Feature the video has a chapter about. An empty list is fine when there is none. A Feature demo always lists its own Feature, even when no chapter has a `featureKey`. Each entry says:
+    - `key`: a live item of the demo's project, listed once. Spaces around it and lower case are accepted.
+    - `screensChanged`: whether the Feature changed a screen.
+    - `clips`: how many recordings of that Feature's screens running the video has, 0 or more. A screenshot, a mock-up or a code slide is not a clip.
+    - `noClipsReason`: one line of at most 300 characters. Required when `screensChanged` is true and `clips` is 0, such as "The phone app can't run here."
+
+    Anything else is a 400 that shows the shape to send, so an agent with an older prompt can fix its file and use the same link again.
 - **`script`**, Markdown, valid UTF-8, not blank, at most 100,000 characters (the limit of the Markdown renderer the Demo tab uses). A 30-minute script is about 30 KB.
+- **`thumbnail`**, optional, a PNG or JPEG by its bytes, whatever its name says. At most 2 MB.
 - **`video`**, an MP4: the first 12 bytes must carry `ftyp` at offset 4. At most `SHIPLEAN_DEMO_MAX_BYTES`, default 200 MiB, about 80 minutes at 720p. 1080p is untested.
 - **All or nothing.** The three files and the sprint's or Feature's pointers are committed together. If anything fails, the old files and pointers stay, and the same link can be tried again until it expires. Replacing a video frees its space against the work item's attachment total (`SHIPLEAN_ATTACHMENT_MAX_ITEM_BYTES`). The files are kept as `sprint-demo.mp4`, `sprint-demo-script.md` and `sprint-demo-chapters.json` on the BAU item (a Feature demo's names are under [The hidden item](#the-hidden-item)).
 - **Answers.** 404 "That upload link is not valid." for every link that isn't live: unknown, expired, spent, replaced by a retry, a person who has left the project, a revoked agent authorization, a disabled user. 400 names the part that is missing, out of order, too big or invalid; after a 400 the link is live again. The route is rate limited per client address like other uploads (60 a minute).
