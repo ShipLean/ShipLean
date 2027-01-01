@@ -26,11 +26,19 @@ public class FindingsRetentionTests : ApiFixture
     protected override Action<IServiceCollection>? ConfigureTestServices
         => services => services.Remove(services.Single(service => service.ImplementationType == typeof(FindingsRetentionService)));
 
+    // A test that fails may leave its trigger behind, and the next one would fail for it.
     [SetUp]
     public async Task EmptyTheFindingsAsync()
     {
         await using var connection = await OpenDatabaseAsync();
-        await connection.ExecuteAsync("TRUNCATE finding, finding_name, finding_installation");
+        await connection.ExecuteAsync(
+            """
+            DROP TRIGGER IF EXISTS note_chunk ON finding;
+            DROP TRIGGER IF EXISTS refuse_delete ON finding;
+            DROP FUNCTION IF EXISTS note_chunk(), refuse_delete();
+            DROP TABLE IF EXISTS deleted_chunk;
+            TRUNCATE finding, finding_name, finding_installation;
+            """);
     }
 
     [Test]
@@ -92,20 +100,14 @@ public class FindingsRetentionTests : ApiFixture
                 'BEGIN INSERT INTO deleted_chunk SELECT count(*), txid_current() FROM gone; RETURN NULL; END';
             CREATE TRIGGER note_chunk AFTER DELETE ON finding REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION note_chunk();
             """);
-        try
-        {
-            var deleted = await Sweeper().SweepAsync(3, CancellationToken.None);
 
-            deleted.ShouldBe(7);
-            (await NamesAsync(connection)).ShouldBe(["kept"]);
-            var chunks = (await connection.QueryAsync<(int Size, long Transaction)>("SELECT size, transaction FROM deleted_chunk WHERE size > 0")).ToList();
-            chunks.Select(chunk => chunk.Size).ShouldBe([3, 3, 1]);
-            chunks.Select(chunk => chunk.Transaction).Distinct().Count().ShouldBe(3);
-        }
-        finally
-        {
-            await connection.ExecuteAsync("DROP TRIGGER note_chunk ON finding; DROP FUNCTION note_chunk(); DROP TABLE deleted_chunk");
-        }
+        var deleted = await Sweeper().SweepAsync(3, CancellationToken.None);
+
+        deleted.ShouldBe(7);
+        (await NamesAsync(connection)).ShouldBe(["kept"]);
+        var chunks = (await connection.QueryAsync<(int Size, long Transaction)>("SELECT size, transaction FROM deleted_chunk WHERE size > 0")).ToList();
+        chunks.Select(chunk => chunk.Size).ShouldBe([3, 3, 1]);
+        chunks.Select(chunk => chunk.Transaction).Distinct().Count().ShouldBe(3);
     }
 
     [Test]
