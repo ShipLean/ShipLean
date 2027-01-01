@@ -44,7 +44,7 @@ public sealed partial class SprintDemoPrompt : ISprintDemoPrompt
             ["upload_url"] = InUrl(facts.UploadUrl),
             ["upload_expires"] = facts.UploadExpiresAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture),
             ["max_video_mb"] = (facts.MaxVideoBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture),
-            ["curl_command"] = $"curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@demo.mp4 '{InUrl(facts.UploadUrl)}'",
+            ["curl_command"] = $"curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F thumbnail=@thumbnail.png -F video=@demo.mp4 '{InUrl(facts.UploadUrl)}'",
             ["demo_item"] = InText(facts.ItemKey),
             ["demo_image"] = DemoImage.Reference,
             ["environment_block"] = EnvironmentBlock(facts.Environment, channel),

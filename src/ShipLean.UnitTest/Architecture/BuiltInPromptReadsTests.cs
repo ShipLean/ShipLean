@@ -21,6 +21,7 @@ public class BuiltInPromptReadsTests
         new("slides-and-branding.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("code-and-diagrams.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("audio-and-assembly.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
+        new("thumbnail.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("IssueIntakeSettingsService.DefaultInstructions", ["ShipLean.Application/Features/IssueIntake/Settings/IssueIntakeSettingsService.cs", "ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
     ];
 

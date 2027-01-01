@@ -54,7 +54,7 @@ public class CreateSprintDemoShapeTests : McpFixture
         result.GetProperty("upload_expires_at").GetDateTimeOffset().ShouldBe(FakeSprintDemos.Expires);
         result.GetProperty("max_video_bytes").GetInt64().ShouldBe(157286400);
         result.GetProperty("command").GetString().ShouldBe(
-            "curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@demo.mp4 'https://demo.example/api/uploads/demo?token=up123'");
+            "curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F thumbnail=@thumbnail.png -F video=@demo.mp4 'https://demo.example/api/uploads/demo?token=up123'");
         var brand = result.GetProperty("brand");
         brand.GetProperty("logo_is_default").GetBoolean().ShouldBeFalse();
         brand.GetProperty("logo_url").GetString().ShouldBe("https://demo.example/api/downloads/demo-logo?token=abc");

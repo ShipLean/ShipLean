@@ -9,7 +9,7 @@ Work through the numbered steps in order. Commands are meant to be pasted. Every
 One video: an intro, then one chapter per Feature in the data, then an **Other work** chapter when `otherWork` has items, then one chapter on how earlier Features are doing when `earlierResults` isn't null and the analytics outcome isn't `notSetUp` (below), then a short **Also this sprint** section to close. There is no closing round of this sprint's measures: each Feature's measure ends its own chapter.
 
 - **Intro:** the sprint name and goal, the dates and the presenters (step 2). Mention `otherWork` in one line: how many stories and bugs have no Feature. The slides and narration use the real sprint data, so never say the data is made up. The title slide has one line of small text, which is never read out: "Synthetic voices. Clips show sample data." With no clips, it is only "Synthetic voices."
-- **Each Feature**, in this order: why, a before and after for each of its capabilities (below), a walkthrough clip, the implementation, how the agents built it (below), its measure. After the measure, say in one sentence that its results come in the demo two sprints after the Feature is finished. Leave that sentence out when `measure` is null, the analytics outcome is `notSetUp`, or the Feature is also in `earlierResults`. A Feature's chapter shows no results and never says "no results yet" or "not read". A Feature's retro points go in the sprint-wide retro themes (step 4), not in its own chapter.
+- **Each Feature**, in this order: why, a before and after for each of its capabilities (below), a walkthrough clip, the implementation, how the agents built it (below), its measure. After the measure, say in one sentence that its results come in the demo two sprints after the Feature is finished. Leave that sentence out when `measure` is null or already holds a result, the analytics outcome is `notSetUp`, or the Feature is also in `earlierResults`. A Feature's chapter shows no results, except one recorded in its `measure` (step 3), and never says "no results yet" or "not read". A Feature's retro points go in the sprint-wide retro themes (step 4), not in its own chapter.
 - **Showing what happened takes most of the time.** In each Feature's chapter, the before and after and the walkthrough clip take more than half of its running time; aim for about two thirds. Keep the why, the implementation and how the agents built it to a slide or two each. A Feature with nothing to show gets a short chapter, not a padded one.
 - **A Feature with more than one item in its `stories` opens with its own title slide**: the Feature's title and key, alone on the slide, before its why.
 - **Other work:** for `otherWork`, after the Features and before the chapter on how earlier Features are doing and Also this sprint. Group it by theme: a theme that changed something a user can see gets one before and after, and everything else is covered in one or two spoken lines in all, never one line per item.
@@ -34,8 +34,10 @@ Demo outcomes, not tickets. For each Feature, work out what someone who uses the
 
 Time first, then volume.
 
-- From `plan.timing.execution` and `plan.timing.waves`: how long the Feature took end to end, and how long each wave took, as a simple timeline slide (one HTML bar per wave, labelled with its duration). A wave whose `durationLabel` is "still open" has no bar: write "still open" beside its name. Then the counts (stories, tasks, review rounds, pull requests) in one line.
-- From `plan.timing.execution.split`, when it is there: say where the time went, as building, waiting for merge, between tasks and left open after the work was done, each with its `label`. Leave out a part of 0 hours. Never call "left open" building time.
+- **The headline is the build time:** `plan.timing.execution.builtLabel` with the day of `builtEnd`, such as "Built in 2 hours on 17 December". It runs from the first task going active to the last work done. When it is null, give no headline time.
+- **Under it, how long each wave took,** from `plan.timing.waves`: one HTML bar per wave, labelled with its duration. A wave whose `durationLabel` is "still open" has no bar: write "still open" beside its name. Then the counts (stories, tasks, review rounds, pull requests) in one line.
+- **The headline and the bars must agree.** When the bars don't add up to the headline, a line on the slide says what fills the gap, such as "3 hours waiting for merge" or "waves 1 and 2 ran at the same time".
+- From `plan.timing.execution.split`, when it is there: say where the time went, as building, waiting for merge and between tasks, each with its `label`. Leave out a part of 0 hours. `leftOpen` is time after the work was done, so it is never part of the build time: say it in a sentence of its own, or leave it out.
 - **Why each big delay happened**, on a slide and in the narration, with or without `plan.timing`. For each of `delays`, say what waited (`kind` and `evidence`), how long (`label`) and `shareOfBuild` as a % of the build time. Then:
   - `cause` and `proposedChange`: say both.
   - `cause` only: say it, then that no change is proposed yet.
@@ -47,7 +49,9 @@ Time first, then volume.
 
 ### Show an API or a job as code
 
-For MCP tools, an API, webhooks or a background job, show the interface as code. Go straight to the code, and never say that there is no screen. This is its before and after and its clip, and it takes the same share of the chapter.
+**Only for a Feature that changed no screen** (`screens.md`, step 5): MCP tools, an API, webhooks or a background job. Show the interface as code. Go straight to the code, and never say that there is no screen. This is its before and after and its clip, and it takes the same share of the chapter.
+
+A Feature with both a screen and an API changed a screen: show the screen working. After its clip, one short code slide is allowed.
 
 - **Read the interface from the code**, in the repository checkout you run in (or the project's repository in the data): the tool or endpoint name, its parameters with types and defaults, and what it returns.
 - **One slide per tool or endpoint**, as a coloured code block (step 9, Code): the signature, then an example call and a trimmed response, with the points about it on the left. Show only fields that exist in the code. Label an example you built from the code as an example; if the local copy runs, a real call to it with `curl` is better.
@@ -83,9 +87,11 @@ Each presenter introduces themselves once, the first time they speak ("I'm Keith
 
 ## 3. Be honest
 
-Narrate the why and the stated measure. A Feature in `features` with no `why` gets the sentence "This feature has no recorded why" and nothing invented. A measure marked `(to confirm)` is said to be to confirm. A Feature whose `measure` is null gets "No measure is recorded" in its own section, or on its line of the shared slide when it is in `earlierResults`.
+Narrate the why and the stated measure. A Feature in `features` with no `why` gets the sentence "This feature has no recorded why" and nothing invented. A Feature whose `measure` is null gets "No measure is recorded" in its own section, or on its line of the shared slide when it is in `earlierResults`.
 
-**Measure results only from the analytics.** Results go only in the chapter on how earlier Features are doing (step 1). If step 5 gives a way to read the project's analytics, read the events that each measure in `earlierResults` names and show what they say: always over time (per day or week from `numbersFrom` to `numbersTo`, or to today when that is earlier) and against something to compare with, never a bare count.
+**The measure is a fact.** `measure` says what is measured, today's value, the target, the date and where the number comes from. Say it that way: "We're measuring X. Today it's A, and we want B by this date." When it holds a result, show that too: the value, its date, and whether the target was met when it says so. An older measure may hold fewer parts: say those and invent none. Never say that a measure isn't decided, and leave out any note in it that says so.
+
+**Measure results only from the analytics.** The one exception is a result recorded in `measure`. Results from the analytics go only in the chapter on how earlier Features are doing (step 1). If step 5 gives a way to read the project's analytics, read the events that each measure in `earlierResults` names and show what they say: always over time (per day or week from `numbersFrom` to `numbersTo`, or to today when that is earlier) and against something to compare with, never a bare count.
 
 Use the comparison the measure names. When the Feature is an alternative to something that already exists, show the two side by side over the same days, as well as over time. When the measure names no comparison and the Feature is not an alternative, compare with the same number of days before `finishedOn`. If the events of such a Feature clearly began long before `finishedOn`, it was in use before it was closed and has no true before: say so and show the events over time only. These dates and comparisons win over any others in the environment steps.
 
@@ -137,12 +143,16 @@ Before you record or screenshot, add sample data so the screens look like a busy
 
 ### Give every screen the data it shows
 
-A Feature's own screen often needs data that nothing else does. Before you record or narrate, make a list with one row for each screen you will show: the Feature, the page's address, the project you will open it in, and the data it needs to show the change. A chart needs finished tasks, a player needs a video file.
+**Write `screens.md` before the narration.** `recording-clips.md` has its shape: read it now. Every Feature the video has a chapter about has a row that says whether it changed a screen, and every new or changed screen has a row with its frame (phone or window), the data it needs and its clip. Work out the screens from the stories and the code of the pull requests, not from the title.
+
+**A Feature that changed a screen gets a clip of that screen working,** with data in it. "Hard to set up" is not a reason to leave a screen out, and neither is time. A reason names what you tried and the error you got.
+
+A screen often needs data that nothing else does: a chart needs finished tasks, a player needs a video file, a live page needs people on it.
 
 - **Look in the seed first.** It may hold the data in one project only, so search the seed files and open the page in each project before you decide that something is missing.
 - **Then add what is missing.** A setting counts as data: turn the Feature on, and fill in the settings its page reads. When it needs a public repository, use the one checked out here.
 - **Look at each page once its data is in,** in the project you will record. After a change of project or data, look again.
-- **An empty screen shows nothing.** A page that says "nothing here yet", "not set" or "no results" is not a demo of the Feature, unless the empty page is what changed. If the data can't be added, leave that screen out, and say in your closing comment what you tried.
+- **An empty screen shows nothing.** A page that says "nothing here yet", "not set" or "no results" is not a demo of the Feature, unless the empty page is what changed. If the data can't be added, leave that screen out, and give the reason in `screens.md` and in your closing comment.
 
 ## 6. Tools
 
@@ -235,7 +245,7 @@ Every line read out and every line on a slide follows these rules, from the unsl
 
 ### The audio
 
-Write the narration before anything else: one text per segment, a WAV per segment, and `durations.json` (segment id to seconds), so timing follows speech. Then level every WAV to the same loudness, because the voices differ.
+Write the narration before you record or make a slide, from `screens.md`: one text per segment, a WAV per segment, and `durations.json` (segment id to seconds), so timing follows speech. Then level every WAV to the same loudness, because the voices differ.
 
 The script is in `audio-and-assembly.md`. Before you make the audio, read it. Its `D =` line is this one:
 
@@ -257,23 +267,21 @@ for f in s*.wav; do $FF -hide_banner -v error -y -i "$f" -af loudnorm=I=-16:TP=-
 
 ## 8. The clip
 
-For each Feature, and for Other work, record one walkthrough.
-
-Before you record, read `recording-clips.md`. Before you take a screenshot or make a slide, read `slides-and-branding.md`.
+Record every clip that `screens.md` names, and one walkthrough for Other work. A Feature's clips together are its walkthrough. Before you record, read `recording-clips.md`.
 
 - **The clip shows the local copy, not the data above.** The copy holds the standard seed, so a clip can lack what the data lists or hold more. Narrate only what the clip shows. Never say that the local copy has none of something unless you looked at that page in the project you recorded. Names of people shown in the app are sample seed data: never read them out.
 
-### Mobile changes are shown on a phone
+### The frame follows the screen
 
-A capability is a **mobile change** when its Feature or stories are about the phone or touch layout, a mobile app or small screens: its title, summary, criteria or tags say so. Show it at phone size inside a phone frame, **never in a desktop or tablet window**, and never by narrowing a desktop window.
+Pick the frame for each screen, not for the Feature: one Feature can have a big screen in a window and a phone page beside it. **Anything that belongs on a phone goes in a phone casing**, whether it is a recording, a screenshot or a mock-up: a phone layout, a mobile app, or a page people open on their phone. It is at phone size, **never in a desktop or tablet window**, and never a narrowed desktop window. This wins over every rule about windows, here and in the files.
 
-When a Feature or Other work has a mobile change, read `phone-frames.md`.
+Before you show a phone screen, read `phone-frames.md`.
 
 ## 9. Slides
 
 Before you take a screenshot or make a slide, read `slides-and-branding.md`. When you explain how three or more parts connect, draw a small diagram instead of saying it. When a slide has code or a diagram, read `code-and-diagrams.md`.
 
-**Before and after side by side.** When a capability has both a before and an after screen, put them on one slide next to each other, so the change is easy to see: the before on the left and the after on the right, each labelled ("Before", "After") above its frame, in the same frame and at the same scale (two phones for a mobile change). The points shrink to one short line under each frame. This slide follows the before and after clips, and stays up while Keith says what changed.
+**Before and after side by side.** When a capability has both a before and an after screen, put them on one slide next to each other, so the change is easy to see: the before on the left and the after on the right, each labelled ("Before", "After") above its frame, in the same frame and at the same scale (two phones for a phone screen). The points shrink to one short line under each frame. This slide follows the before and after clips, and stays up while Keith says what changed.
 
 ## 10. Branding
 
@@ -297,36 +305,44 @@ How to use the logo and the tokens is in `slides-and-branding.md`.
 
 ## 11. Assembly
 
-The segment and join commands are in `audio-and-assembly.md`. Before you build the first segment, read it. For mobile clip segments, read `phone-frames.md`.
+The segment and join commands are in `audio-and-assembly.md`. Before you build the first segment, read it. For a clip of a phone screen, read `phone-frames.md`.
 
 If `demo.mp4` is over 200 MB, raise `-crf` on the segments (28, then 32) and join again. Output is H.264 and AAC, `yuv420p`, 720p, `+faststart`.
+
+**The thumbnail.** When `demo.mp4` is done, read `thumbnail.md` and make `thumbnail.png`, the picture people see before they press play. Its title is the sprint's name and "demo", such as "Sprint 12 demo", and the line under it is the short name of the biggest Feature. If it can't be made, carry on without it and say why in your closing comment.
 
 Write `chapters.json` with the same chapters:
 
 ```json
-{ "durationSeconds": 142.6, "analytics": "read", "chapters": [ { "title": "Intro", "startSeconds": 0 }, { "title": "A Feature's title", "startSeconds": 15.2, "featureKey": "KEY-1" } ] }
+{ "durationSeconds": 142.6, "analytics": "read", "chapters": [ { "title": "Intro", "startSeconds": 0 }, { "title": "A Feature's title", "startSeconds": 15.2, "featureKey": "KEY-1" } ], "features": [ { "key": "KEY-1", "screensChanged": true, "clips": 2 }, { "key": "KEY-2", "screensChanged": true, "clips": 0, "noClipsReason": "The start script failed: port 5130 is in use." } ] }
 ```
 
-`analytics` is the outcome from step 5: `read`, `unreachable` or `notSetUp`. The first chapter starts at 0, starts ascend strictly, each is below `durationSeconds`, titles are 1 to 200 characters, and a Feature's chapter carries its `featureKey`. The Other work chapter has no `featureKey`, and there are no chapters per story or bug. The chapter on how earlier Features are doing has no `featureKey` either. `script.md` holds every narrated line under its chapter, with the presenter's name on each. Inside a chapter, each capability or bug with its own lines gets a heading naming it, followed by a line listing the story and bug keys it covers.
+`analytics` is the outcome from step 5: `read`, `unreachable` or `notSetUp`. The first chapter starts at 0, starts ascend strictly, each is below `durationSeconds`, titles are 1 to 200 characters, and a Feature's chapter carries its `featureKey`. The Other work chapter has no `featureKey`, and there are no chapters per story or bug. The chapter on how earlier Features are doing has no `featureKey` either.
+
+`features` has one entry for each `featureKey`, taken from `screens.md`; the upload is refused without it. `clips` counts the recordings of that Feature's screens working. A screenshot, a mock-up or a code slide is not a clip. With `screensChanged` true and 0 clips, `noClipsReason` is required: one line, at most 300 characters, with what you tried and the error. People read it beside the video.
+
+`script.md` holds every narrated line under its chapter, with the presenter's name on each. Inside a chapter, each capability or bug with its own lines gets a heading naming it, followed by a line listing the story and bug keys it covers.
 
 ## 12. Check before you upload
 
+- **Compare `screens.md` with the finished video, row by row.** Every clip it names is in the video, in the frame it names. Every Feature that changed a screen has a clip, or a reason with what you tried and the error. If you haven't tried, record it now. `features` in `chapters.json` says the same.
 - The duration of `demo.mp4` matches `durationSeconds`.
 - `analytics` in `chapters.json` matches what the video says. When it is `unreachable`, the intro says so once, the chapter on how earlier Features are doing, when there is one, says "not read" beside each measure, and "no results yet" appears nowhere. When it is `notSetUp`, the intro says so once, that chapter is left out and no Feature is promised results.
 - Extract a frame per chapter and look at it: `ffmpeg -hide_banner -v error -y -ss SECONDS -i demo.mp4 -frames:v 1 frame-N.png`. The logo is on each, bottom right.
 - Extract a frame from the middle of every clip segment and read it next to that segment's narration. What the voice says is there is on the screen, and what it says is missing is not.
 - No clip, frame or slide shows an empty page of the app (step 5), unless the empty page is what the Feature changed.
 - No segment overran: no narration is cut, and no screen moves during a handover.
-- Every mobile clip and screenshot is at phone size inside the phone frame, never a desktop or tablet window.
+- Every phone screen, in a clip, a screenshot or a mock-up, is at phone size in a phone casing, never a desktop or tablet window.
 - In each Feature's chapter with something to show, the before and after and the clip take more than half its time.
 - Every limit, timeout, retry or default you mention has its value.
 - The narration says every choice's name and value before it asks whether they are right.
 - Every screen in a clip stays up about 10 seconds; code is coloured; every changed screen has its before, and no new screen has one.
 - Every narrated line and slide line passes the Write plainly rules (step 7).
 - No line in `script.md` talks about the video instead of the product (step 7). Search it for "synthetic", "no screen", "sample data", "local copy" and "as you can see". Cut each line that does, and make its segment again.
-- Each Feature's how-the-agents-built-it gives its times and delay causes, and Features are spoken by name, not key.
+- Each Feature's how-the-agents-built-it gives its times and delay causes, its headline and bars agree, and Features are spoken by name, not key.
 - No chapter walks through its stories one by one, and no scaffolding story (skeleton, contracts, tests, docs) has its own before and after or its own narration.
 - No leftover placeholder (a pair of opening curly braces) appears in the script, the slides or the chapters.
+- `thumbnail.png` passes the checks in `thumbnail.md`.
 - No raw failure log or stack trace appears anywhere, and no person or agent named in the sprint and retro data appears by name. Only the presenters are named.
 
 ## 13. Return
@@ -334,8 +350,10 @@ Write `chapters.json` with the same chapters:
 Upload once, with this command (the order of the parts matters):
 
 ```bash
-curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@demo.mp4 'https://sl.example/api/uploads/demo?token=UPLOADSENTINEL'
+curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F thumbnail=@thumbnail.png -F video=@demo.mp4 'https://sl.example/api/uploads/demo?token=UPLOADSENTINEL'
 ```
+
+With no `thumbnail.png`, take `-F thumbnail=@thumbnail.png` out of the command, or `curl` fails.
 
 The link is valid until 2026-11-05 09:30 UTC and works once. On a 400 answer, fix the part it names and retry the same link. **Never write the upload link, or the logo link, in a comment, an activity, a slide or the script.**
 
@@ -346,6 +364,6 @@ Then `comment` on `BAU-7` with the duration, the size, anything you left out, an
 ## Data
 
 ```json
-{"sprint":{"name":"Sprint 24","goal":"Coupons v2","startDate":"2026-10-20","endDate":"2026-11-02","closed":true},"project":{"key":"KEY","name":"Shop","repoUrl":"https://example.com/shop","baseBranch":"main","environment":"Run the app with make dev."},"features":[{"key":"KEY-1","title":"Checkout v2","state":"Done","url":"/p/KEY/items/KEY-1","goal":"One-step checkout","why":"Shoppers drop out.","measure":"Completion rate (to confirm)","stories":[{"key":"KEY-11","type":"story","title":"One-step payment","state":"Done","points":3,"summary":"A short summary.","criteria":["Criterion 0ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],"tasks":[{"title":"Task 0tttttttttttttttttttttttttttttttttt","state":"Done"}]}],"plan":{"waves":2,"stories":3,"tasks":9,"reviewRounds":2,"pullRequests":[],"timing":null},"retro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"attachmentNames":[],"pullRequests":[],"storiesOmitted":0,"delays":[]}],"otherWork":[],"sprintRetro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"actionItems":[{"key":"KEY-9","title":"Tidy the fixtures","state":"Open"}],"truncated":false,"delaySummary":{"total":0,"explained":0,"waitingHours":0,"buildHours":0,"previous":null},"earlierResults":null}
+{"sprint":{"name":"Sprint 24","goal":"Coupons v2","startDate":"2026-10-20","endDate":"2026-11-02","closed":true},"project":{"key":"KEY","name":"Shop","repoUrl":"https://example.com/shop","baseBranch":"main","environment":"Run the app with make dev."},"features":[{"key":"KEY-1","title":"Checkout v2","state":"Done","url":"/p/KEY/items/KEY-1","goal":"One-step checkout","why":"Shoppers drop out.","measure":"Completed checkouts \u00B7 today 61% \u00B7 target 70% \u00B7 by 30 November \u00B7 from the checkout events","stories":[{"key":"KEY-11","type":"story","title":"One-step payment","state":"Done","points":3,"summary":"A short summary.","criteria":["Criterion 0ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],"tasks":[{"title":"Task 0tttttttttttttttttttttttttttttttttt","state":"Done"}]}],"plan":{"waves":2,"stories":3,"tasks":9,"reviewRounds":2,"pullRequests":[],"timing":null},"retro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"attachmentNames":[],"pullRequests":[],"storiesOmitted":0,"delays":[]}],"otherWork":[],"sprintRetro":{"wentWell":[],"wentBadly":[],"improve":[],"notInPlan":[]},"actionItems":[{"key":"KEY-9","title":"Tidy the fixtures","state":"Open"}],"truncated":false,"delaySummary":{"total":0,"explained":0,"waitingHours":0,"buildHours":0,"previous":null},"earlierResults":null}
 ```
 

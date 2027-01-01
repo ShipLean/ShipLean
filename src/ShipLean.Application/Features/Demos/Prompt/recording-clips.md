@@ -1,6 +1,25 @@
-# The clip (step 8)
+# The screens and the clips (steps 5 and 8)
 
-For each Feature, and for Other work, record one walkthrough with Playwright (`recordVideo`, 1280x720, or phone size for a mobile change, `phone-frames.md`) against the local instance from step 5, scripted from the Feature's page and its stories (and their criteria, if any). Sign in before you start recording:
+## The list of screens: `screens.md`
+
+Write it before the narration. One row for each new or changed screen, and one row for a Feature that changed none:
+
+| Feature | Changed a screen | Screen | Frame | Data it needs | Clip |
+|---|---|---|---|---|---|
+| KEY-1 Live polls | yes | New: results on the big screen | window | a live poll, 30 answers coming in | `clip-1a.webm` |
+| KEY-1 Live polls | yes | New: the answer page guests open | phone | the same poll | `clip-1b.webm` |
+| KEY-2 Webhooks | no | | | | |
+| KEY-3 Offline mode | yes | Changed: the start page | phone | a saved deck | none: ran the start script twice, "port 5130 is in use" |
+
+- **Look for screens in the code** of the Feature's pull requests, as well as in its stories. A Feature with a screen and an API changed a screen.
+- **The frame is the one the screen is used in,** so one Feature can have both.
+- **Clip** names a recording of that screen working, with its data in it. "none" needs what you tried and the error. "Hard to set up" is not a reason. With no local copy at all, the reason is why there is none.
+- **Use the project's own tools first.** If the repository or the steps for the local copy have a script that makes sample data or plays guests, run it before you write your own.
+- Keep the list up to date while you record. You compare it with the finished video before the upload.
+
+## Recording
+
+Record each clip in `screens.md` with Playwright (`recordVideo`, 1280x720, or phone size for a phone screen, `phone-frames.md`) against the local instance from step 5, scripted from the Feature's page and its stories (and their criteria, if any). Sign in before you start recording:
 
 - An init script draws a visible cursor. Slow every action down. Zoom only at key moments.
 - Each segment acts, then waits out its narration (from `durations.json`), and writes its start time to `marks.json`, in seconds since the recording page was created. That number is the `-ss` of its clip segment in step 11.

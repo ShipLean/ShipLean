@@ -17,7 +17,7 @@ public sealed partial class BuiltInPrompts : IBuiltInPrompts
 
     // The demo prompts' files, which the sprint and Feature demo share, in the order an agent gets to them.
     private static readonly IReadOnlyList<string> DemoFileNames =
-        ["recording-clips.md", "phone-frames.md", "slides-and-branding.md", "code-and-diagrams.md", "audio-and-assembly.md"];
+        ["recording-clips.md", "phone-frames.md", "slides-and-branding.md", "code-and-diagrams.md", "audio-and-assembly.md", "thumbnail.md"];
 
     // The parts both demo prompts insert for the channel they are served to.
     private static readonly IReadOnlyList<string> DemoInsertedParts = ["intro", "tools", "models", "level", "ffmpeg", "return", "start"];
