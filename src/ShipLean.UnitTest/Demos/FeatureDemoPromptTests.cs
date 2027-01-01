@@ -126,7 +126,8 @@ public partial class FeatureDemoPromptTests
 
     // A demo starts soon after its Feature finishes, so these sentences decide what most demos say about results.
     [TestCase("A part is finished when its `state` is the same as `parts[0].state`.")]
-    [TestCase("Give its measure alone and say that the Feature is still being worked on.")]
+    [TestCase("Give its measure and any result, and say that the Feature is still being worked on.")]
+    [TestCase("A measure naming no event is given alone.")]
     [TestCase("Counting starts the day after `finishedOn` and ends yesterday.")]
     [TestCase("So the number of full days is today's date minus `finishedOn`, minus 1.")]
     [TestCase("Each measure needs 7 full days, or the period it names when that is longer.")]
@@ -134,7 +135,7 @@ public partial class FeatureDemoPromptTests
     [TestCase("Show the numbers from before as the starting point:")]
     [TestCase("Say what will be measured, and the day it can be judged: `finishedOn` plus the days the measure needs, plus 1.")]
     [TestCase("Show no numbers from `finishedOn` or later. Draw no conclusion, no trend and no fall to zero.")]
-    [TestCase("The comparison before is always the same number of full days")]
+    [TestCase("The comparison before has as many full days as since `finishedOn`.")]
     [TestCase("Nothing since the finish is not a fall to zero")]
     [TestCase("A measure that is too early to tell (step 3) has only the numbers from before.")]
     [TestCase("**When no part has a `measure`, the introduction says nothing about the analytics.**")]

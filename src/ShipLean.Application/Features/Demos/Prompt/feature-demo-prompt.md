@@ -100,9 +100,9 @@ Narrate the why and the stated measure.
 
 **The measure is a fact.** `measure` says what is measured, today's value, the target, the date and where the number comes from. Say it that way: "We're measuring X. Today it's A, and we want B by this date." When it holds a result, show that too: the value, its date, and whether the target was met when it says so. An older measure may hold fewer parts: say those and invent none. Never say that a measure isn't decided, and leave out any note in it that says so. Once there is a result to show, say "It was A" in place of "Today it's A".
 
-**Measure results only from the analytics.** The one exception is a result recorded in `measure`: show it, also when the part isn't finished, don't read its events, and never call that measure "too early to tell", "no results yet" or "not read". For every other measure of a finished part, when step 5 gives a way to read the analytics, read the events it names and show what they say with that measure, as below.
+**Measure results only from the analytics.** The one exception is a result recorded in `measure`: show it, also when the part isn't finished, don't read its events, and never call that measure "too early to tell", "no results yet" or "not read". For every other measure of a finished part, when step 5 gives a way to read the analytics, read the events it names and show what they say with that measure, as below. A measure naming no event is given alone.
 
-**A part that isn't finished gets no results from the analytics.** A part is finished when its `state` is the same as `parts[0].state`. For a part in any other state, don't read its events. Give its measure alone and say that the Feature is still being worked on.
+**A part that isn't finished gets no results from the analytics.** A part is finished when its `state` is the same as `parts[0].state`. For a part in any other state, don't read its events. Give its measure and any result, and say that the Feature is still being worked on.
 
 **Count full days only, in UTC.** `feature.finishedOn` is a UTC date. Use it for every finished part. Counting starts the day after `finishedOn` and ends yesterday. So the number of full days is today's date minus `finishedOn`, minus 1.
 
@@ -112,7 +112,7 @@ Narrate the why and the stated measure.
 - Say what will be measured, and the day it can be judged: `finishedOn` plus the days the measure needs, plus 1.
 - Say "it is too early to tell". Show no numbers from `finishedOn` or later. Draw no conclusion, no trend and no fall to zero.
 
-**With enough full days, show the results** over time (per day, or per whole week) and against something to compare with, never a bare count. The comparison before is always the same number of full days. When the events are too few to tell, say "too few to tell". Nothing since the finish is not a fall to zero: say "no results yet", show the numbers from before as the starting point when there are any, and draw no conclusion.
+**With enough full days, show the results** over time (per day, or per whole week) and against something to compare with, never a bare count. The comparison before has as many full days as since `finishedOn`. When the events are too few to tell, say "too few to tell". Nothing since the finish is not a fall to zero: say "no results yet", show the numbers from before as the starting point when there are any, and draw no conclusion.
 
 Use the comparison the measure names. When the Feature is an alternative to something that already exists, show the two side by side over the same full days, as well as over time. When the measure names no comparison and the Feature is not an alternative, compare with the days before `finishedOn`. If the events of such a Feature clearly began long before `finishedOn`, it was in use before it was closed and has no true before: say so and show the events over time only. These dates and comparisons win over any others in the environment steps.
 
