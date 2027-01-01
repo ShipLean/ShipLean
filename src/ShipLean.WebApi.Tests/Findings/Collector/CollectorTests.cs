@@ -9,6 +9,7 @@ using ShipLean.TestSupport.Fixtures;
 using ShipLean.TestSupport.Hosting;
 using ShipLean.TestSupport.Logging;
 using ShipLean.WebApi.Features.Findings.Collector;
+using ShipLean.WebApi.Tests.Auth;
 
 namespace ShipLean.WebApi.Tests.Findings.Collector;
 
@@ -131,7 +132,11 @@ public class CollectorTests : ApiFixture
     [Test]
     public async Task Collector_WhenThePathOnlyStartsTheSame_ShouldLeaveItAlone()
     {
-        using var response = await Client.PostAsync(FindingsCollectorPipeline.Path + "/more", new StringContent("{}", Encoding.UTF8, "text/plain"));
+        // A client that follows no redirect: signed out, this path is answered with one.
+        using var client = AuthClient.Create(Host, sendClientHeader: false);
+        using var content = new StringContent(CollectorRequests.Batch, Encoding.UTF8, "text/plain");
+
+        using var response = await client.PostAsync(FindingsCollectorPipeline.Path + "/more", content);
 
         CollectorRequests.AllowedOrigin(response).ShouldBeNull();
     }
