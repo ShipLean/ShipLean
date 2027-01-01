@@ -43,6 +43,8 @@ const loaded: ProjectSettingsDto = {
     designEnabled: false,
     designReviewEnabled: false,
     ritualsEnabled: false,
+    findingsEnabled: false,
+    findingsAppName: null,
   },
   members: [{ user: user('joel'), email: 'joel@x', role: 'admin', status: 'active' }],
   sprints: { velocityWindow: 3, velocityOverride: null, sprintNaming: 'number' },

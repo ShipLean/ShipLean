@@ -37,6 +37,7 @@ export const MY_PROJECTS: ProjectSummaryDto[] = [
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled: false,
+  findingsEnabled: false,
 }));
 
 export async function stubPhoto(page: Page) {
