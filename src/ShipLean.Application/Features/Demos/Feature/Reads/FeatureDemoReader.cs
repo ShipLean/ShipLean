@@ -98,8 +98,7 @@ public sealed class FeatureDemoReader(
             stories.Count,
             row.FromBeforeReopen,
             covered,
-            // TODO: filled from the chapters file's features and the thumbnail column once delivery stores the thumbnail.
-            []);
+            ready ? await DemoReplyParts.NoticesAsync(dataSource, row, chaptersFile, cancellationToken) : []);
     }
 
     private static string CreateLabel(FeatureDemoStatus status, SprintDemoVideoDto? video)

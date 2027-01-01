@@ -21,7 +21,7 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
     // Only live files of the demo's own item: a pointer to an archived file, or to another item's, reads as no file.
     public static async Task<IReadOnlyDictionary<Guid, DemoFileRow>> FilesAsync(NpgsqlConnection connection, IDemoRow row, CancellationToken cancellationToken)
     {
-        Guid[] ids = [.. new[] { row.VideoAttachmentId, row.ScriptAttachmentId, row.ChaptersAttachmentId }.OfType<Guid>()];
+        Guid[] ids = [.. new[] { row.VideoAttachmentId, row.ScriptAttachmentId, row.ChaptersAttachmentId, row.ThumbnailAttachmentId }.OfType<Guid>()];
         if (row.DemoWorkItemId is not { } itemId || ids.Length == 0)
         {
             return new Dictionary<Guid, DemoFileRow>();
@@ -78,8 +78,7 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
             duration,
             SprintDemoLabels.Duration(duration),
             row.DeliveredAt is { } delivered ? $"Delivered {DisplayDate.DayAt(delivered, now, zone)}" : string.Empty,
-            // TODO: the content address of the thumbnail column's attachment, once delivery stores the thumbnail.
-            null);
+            row.ThumbnailAttachmentId is { } thumbnail && files.ContainsKey(thumbnail) ? $"/api/attachments/{thumbnail}/content" : null);
     }
 
     // A missing, archived or unreadable chapters file is no chapters and no analytics value, not an error.
@@ -105,6 +104,50 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
 
     public static IReadOnlyList<SprintDemoChapterDto> ChapterDtos(IReadOnlyList<DemoChapterJson> chapters)
         => [.. chapters.Select(c => new SprintDemoChapterDto(c.Title, c.StartSeconds, SprintDemoLabels.Duration(c.StartSeconds), c.FeatureKey))];
+
+    // What the demo says it leaves out, for a demo the page calls ready. A file stored before uploads said so has no features, and gets no notices.
+    public static async Task<IReadOnlyList<DemoNoticeDto>> NoticesAsync(NpgsqlDataSource dataSource, IDemoRow row, DemoChaptersJson? file, CancellationToken cancellationToken)
+    {
+        if (file?.Features is not { } features)
+        {
+            return [];
+        }
+
+        var notices = new List<DemoNoticeDto>();
+        var lines = await LeftOutAsync(dataSource, row.ProjectId, [.. features.Where(f => f is { ScreensChanged: true, Clips: 0 })], cancellationToken);
+        if (lines.Count > 0)
+        {
+            notices.Add(new DemoNoticeDto(SprintDemoLabels.ScreensLeftOut(lines.Count), lines));
+        }
+
+        // The pointer, not the file: a thumbnail deleted since did come with the demo.
+        if (row.ThumbnailAttachmentId is null)
+        {
+            notices.Add(new DemoNoticeDto(SprintDemoLabels.NoThumbnail, []));
+        }
+
+        return notices;
+    }
+
+    // One line for each Feature, in the file's order, by the title it has now; an item in a removed state is left out.
+    private static async Task<IReadOnlyList<string>> LeftOutAsync(
+        NpgsqlDataSource dataSource, Guid projectId, IReadOnlyList<DemoFeatureScreensJson> leftOut, CancellationToken cancellationToken)
+    {
+        if (leftOut.Count == 0)
+        {
+            return [];
+        }
+
+        string[] keys = [.. leftOut.Select(f => f.Key)];
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var titles = (await connection.QueryAsync<(string Key, string Title)>(new CommandDefinition(
+            """
+            SELECT w.key, w.title FROM work_item w JOIN state st ON st.id = w.state_id
+            WHERE w.project_id = @projectId AND w.key = ANY(@keys) AND st.category <> 'removed'
+            """,
+            new { projectId, keys }, cancellationToken: cancellationToken))).ToDictionary(t => t.Key, t => t.Title);
+        return [.. leftOut.Where(f => titles.ContainsKey(f.Key)).Select(f => $"{titles[f.Key]}: {f.NoClipsReason}")];
+    }
 
     public async Task<string?> ScriptAsync(IDemoRow row, IReadOnlyDictionary<Guid, DemoFileRow> files, CancellationToken cancellationToken)
     {

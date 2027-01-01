@@ -41,6 +41,13 @@ The first match wins, in this order: blocked, working, ready, failed (the link e
 
 A Ready demo whose analytics could not be read shows a warning on the tab: "This demo could not read the project's analytics, so it shows no measure results. Remake it once the analytics can be reached." The agent's closing comment on the demo item starts with the reason: `The analytics could not be read: ` and the last error. The warning is not shown while a remake is working or after one failed.
 
+A Ready demo also says what it leaves out, on the tab and on a Feature's Demo page (`notices` in the reply):
+
+- "This demo leaves out the screens of 2 Features:", with one line for each Feature that changed a screen and has no clip, by its title now, and the reason the agent gave. The upload's [`features` list](#the-upload) says which. A Feature removed since is left out.
+- "This demo came without a thumbnail."
+
+A demo delivered before uploads carried the `features` list gets neither. Like the analytics warning, these notices and the YouTube warning about a thumbnail it didn't take are not shown while a remake is working or after one failed. The thumbnail itself is the player's poster as long as its video is shown (`video.posterUrl`), and only members of the project can open it.
+
 ## What an agent gets
 
 The prompt, as Markdown, plus a one-time upload link. There are two ways an agent receives it:

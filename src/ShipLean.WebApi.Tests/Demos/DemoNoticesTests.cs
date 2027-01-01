@@ -28,7 +28,10 @@ public class DemoNoticesTests : ApiFixture
     private sealed record Arranged(bool OfFeature, Guid ProjectId, Guid OwnerId, Guid ItemId, string Path);
 
     // What both replies carry.
-    private sealed record Reply(string Status, SprintDemoVideoDto? Video, SprintDemoYouTubeDto YouTube, IReadOnlyList<DemoNoticeDto> Notices);
+    private sealed record Reply(string Status, SprintDemoVideoDto? Video, SprintDemoYouTubeDto YouTube, IReadOnlyList<DemoNoticeDto> Notices)
+    {
+        public IReadOnlyList<(string Text, string Lines)> Said => [.. Notices.Select(n => (n.Text, string.Join('\n', n.Lines)))];
+    }
 
     private async Task<Guid> AddFileAsync(Guid itemId, string name, string contentType, byte[] bytes)
     {
@@ -149,5 +152,154 @@ public class DemoNoticesTests : ApiFixture
         var reply = await ReadAsync(demo);
 
         (reply.Status, reply.YouTube.State, reply.YouTube.Warning).ShouldBe(("failed", YouTubeDemoState.Published, null));
+    }
+
+    // Three Features of the project: Coupons and Gift cards changed screens the demo doesn't show, and Search has a clip.
+    private static async Task<string?> TwoLeftOut(NpgsqlConnection database, Guid projectId)
+    {
+        var coupons = await FeatureDemoRows.FinishedFeatureAsync(database, projectId, "Coupons");
+        var search = await FeatureDemoRows.FinishedFeatureAsync(database, projectId, "Search");
+        var gifts = await FeatureDemoRows.FinishedFeatureAsync(database, projectId, "Gift cards");
+        return $$"""
+            [{"key":"{{gifts.FeatureKey}}","screensChanged":true,"clips":0,"noClipsReason":"The phone app can't run here."},
+             {"key":"{{search.FeatureKey}}","screensChanged":true,"clips":2},
+             {"key":"{{coupons.FeatureKey}}","screensChanged":true,"clips":0,"noClipsReason":"It needs a live shop."}]
+            """;
+    }
+
+    // Coupons is left out; Billing changed no screen, so there is nothing of it to show.
+    private static async Task<string?> OneLeftOut(NpgsqlConnection database, Guid projectId)
+    {
+        var coupons = await FeatureDemoRows.FinishedFeatureAsync(database, projectId, "Coupons");
+        var billing = await FeatureDemoRows.FinishedFeatureAsync(database, projectId, "Billing");
+        return $$"""
+            [{"key":"{{billing.FeatureKey}}","screensChanged":false,"clips":0},
+             {"key":"{{coupons.FeatureKey}}","screensChanged":true,"clips":0,"noClipsReason":"It needs a live shop."}]
+            """;
+    }
+
+    private const string NoThumbnail = "This demo came without a thumbnail.";
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Get_WhenOneFeaturesScreensAreLeftOut_ShouldNameItAndSayWhy(bool ofFeature)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ReadyAsync(database, ofFeature, projectId => OneLeftOut(database, projectId));
+
+        var reply = await ReadAsync(demo);
+
+        reply.Said.ShouldBe([("This demo leaves out the screens of 1 Feature:", "Coupons: It needs a live shop.")]);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Get_WhenTwoFeaturesScreensAreLeftOut_ShouldNameBothInTheFilesOrder(bool ofFeature)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ReadyAsync(database, ofFeature, projectId => TwoLeftOut(database, projectId), thumbnail: false);
+
+        var reply = await ReadAsync(demo);
+
+        reply.Said.ShouldBe(
+        [
+            ("This demo leaves out the screens of 2 Features:", "Gift cards: The phone app can't run here.\nCoupons: It needs a live shop."),
+            (NoThumbnail, string.Empty),
+        ]);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Get_WhenALeftOutFeatureWasRemovedOrRenamedSince_ShouldFollowTheItems(bool ofFeature)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ReadyAsync(database, ofFeature, projectId => TwoLeftOut(database, projectId));
+        await database.ExecuteAsync(
+            """
+            UPDATE work_item w SET state_id = (
+                SELECT s.id FROM state s WHERE s.project_id = w.project_id AND s.type = 'feature' AND s.category = 'removed' LIMIT 1)
+            WHERE w.project_id = @ProjectId AND w.title = 'Gift cards'
+            """,
+            new { demo.ProjectId });
+        await database.ExecuteAsync("UPDATE work_item SET title = 'Vouchers' WHERE project_id = @ProjectId AND title = 'Coupons'", new { demo.ProjectId });
+
+        var reply = await ReadAsync(demo);
+
+        reply.Said.ShouldBe([("This demo leaves out the screens of 1 Feature:", "Vouchers: It needs a live shop.")]);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Get_WhenNoThumbnailCame_ShouldSaySoAndHaveNoPoster(bool ofFeature)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ReadyAsync(database, ofFeature, Nothing, thumbnail: false);
+
+        var reply = await ReadAsync(demo);
+
+        reply.Said.ShouldBe([(NoThumbnail, string.Empty)]);
+        reply.Video.ShouldNotBeNull().PosterUrl.ShouldBeNull();
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Get_WhenAThumbnailCame_ShouldGiveAPosterOnlyMembersCanOpen(bool ofFeature)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ReadyAsync(database, ofFeature, Nothing);
+
+        var reply = await ReadAsync(demo);
+
+        reply.Notices.ShouldBeEmpty();
+        var poster = reply.Video.ShouldNotBeNull().PosterUrl.ShouldNotBeNull().TrimStart('/');
+        using var member = await Api.ActingAs(TestUser.Joel).GetAsync(poster);
+        (member.StatusCode, member.Content.Headers.ContentType?.MediaType).ShouldBe((HttpStatusCode.OK, "image/png"));
+        (await member.Content.ReadAsByteArrayAsync()).ShouldBe(Png);
+        using var stranger = await Api.ActingAs(TestUser.Mei).GetAsync(poster);
+        stranger.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    // It did come with one, so the demo doesn't say that it came without.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Get_WhenTheThumbnailWasDeletedSince_ShouldHaveNoPosterAndNoNotice(bool ofFeature)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ReadyAsync(database, ofFeature, Nothing);
+        await database.ExecuteAsync("UPDATE attachment SET archived_at = now() WHERE work_item_id = @ItemId AND name = 'thumbnail.png'", new { demo.ItemId });
+
+        var reply = await ReadAsync(demo);
+
+        reply.Video.ShouldNotBeNull().PosterUrl.ShouldBeNull();
+        reply.Notices.ShouldBeEmpty();
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Get_WhenTheFileIsFromBeforeTheFeaturesList_ShouldHaveNoNotices(bool ofFeature)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ReadyAsync(database, ofFeature, _ => Task.FromResult<string?>(null), thumbnail: false);
+
+        var reply = await ReadAsync(demo);
+
+        reply.Status.ShouldBe("ready");
+        reply.Notices.ShouldBeEmpty();
+    }
+
+    // The old video still plays, with its poster.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Get_WhenARemakeFailed_ShouldHaveNoNoticesAndKeepThePoster(bool ofFeature)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ReadyAsync(database, ofFeature, projectId => TwoLeftOut(database, projectId));
+        await FailARemakeAsync(database, demo);
+
+        var reply = await ReadAsync(demo);
+
+        reply.Status.ShouldBe("failed");
+        reply.Notices.ShouldBeEmpty();
+        reply.Video.ShouldNotBeNull().PosterUrl.ShouldNotBeNull();
     }
 }
