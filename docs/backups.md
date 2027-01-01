@@ -302,7 +302,7 @@ Use your own user and password. The password in the compose file in `src/` is `p
 If Postgres isn't running, as on a new server, start it without ShipLean:
 
 ```bash
-docker compose -f src/docker-compose.yml up -d postgres
+docker compose -f src/docker-compose.yml up -d --wait postgres
 ```
 
 Restore into an **empty** database. The dump has no `DROP` statements, so a database that already has ShipLean tables
@@ -394,8 +394,14 @@ docker run --rm -v "$PWD:/work:ro" -v "$BLOBS_VOLUME:/data/blobs" \
 
 **Postgres in another database (`SHIPLEAN_BLOB_DB_CONNECTION`).** Only needed when the blobs are in a different
 database from the app's. The command never starts ShipLean and never runs migrations, so that database **must already
-have the `blob` table**. On a new database, with the backup schedule switched off (end of step 4), start ShipLean once
-with `SHIPLEAN_DB_MIGRATE` on and the same `SHIPLEAN_BLOB_DB_CONNECTION` (it creates the table), stop it, then run:
+have the `blob` table**. On a new server, create the database first, with your own name for it:
+
+```bash
+docker run --rm --network "$NETWORK" postgres:18 psql "$ADMIN_URL" -c "CREATE DATABASE shiplean_blobs"
+```
+
+Then, with the backup schedule switched off (end of step 4), start ShipLean once with `SHIPLEAN_DB_MIGRATE` on and the
+same `SHIPLEAN_BLOB_DB_CONNECTION` (it creates the table), stop it, and run:
 
 ```bash
 BLOB_DB_CONNECTION="Host=postgres;Port=5432;Database=shiplean_blobs;Username=postgres;Password=secret"
@@ -445,10 +451,11 @@ Leave the schedule off until backups go to a new, empty place:
    names the bucket and prefix in both of its statements; change both. On another store, give the key the same rights on
    the new place.
 3. In **Instance settings › Backups**, set the new bucket or prefix and save. Press **Test connection**, then switch the
-   schedule on, save, and press **Back up now**. If the run fails with `File '<key>' is listed but can't be read`, an
-   attachment or photo the database lists is not in the store: delete it in ShipLean or upload it again, and back up
-   again.
-4. Keep the old backups until a run has succeeded in the new place and you are sure everything you need is back. Then
+   schedule on, save, and press **Back up now**. If the run fails with `File '<key>' is listed but can't be read`, a
+   file went away while the backup ran: press **Back up now** again.
+4. Open some items that have attachments and check that the files open. A backup copies the files that are in the store,
+   so a run succeeds even when the restore missed some.
+5. Keep the old backups until a run has succeeded in the new place and you are sure everything you need is back. Then
    delete them by hand. ShipLean no longer prunes them.
 
 Now delete the decrypted file: `shred -u shiplean.dump` (or `rm`). It holds the keys and every item in plain text.
