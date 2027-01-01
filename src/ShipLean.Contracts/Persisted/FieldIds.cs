@@ -30,6 +30,7 @@ public static class FieldIds
     public const string StatusVerifiedAt = "statusVerifiedAt";
     public const string Health = "health";
     public const string SharedBranch = "sharedBranch";
+    public const string Measure = "measure";
     public const string Links = "links";
     public const string Commits = "commits";
     public const string Review = "review";
@@ -67,6 +68,7 @@ public static class FieldIds
         new(StatusVerifiedAt, "Status verified", FieldKind.Date, [WorkItemTypeId.Feature], true, [FieldUse.History], [], null),
         new(Health, "Health", FieldKind.Text, [WorkItemTypeId.Feature], true, [FieldUse.History], [], [new(Str("onTrack"), "On track"), new(Str("atRisk"), "At risk"), new(Str("blocked"), "Blocked")]),
         new(SharedBranch, "Shared branch", FieldKind.Text, [WorkItemTypeId.Feature], true, [FieldUse.History], [], null),
+        new(Measure, "Measure", FieldKind.Text, [WorkItemTypeId.Feature], true, [FieldUse.History], [], null),
         new(Links, "Links", FieldKind.Links, [WorkItemTypeId.Epic, WorkItemTypeId.Feature, WorkItemTypeId.Story, WorkItemTypeId.Bug, WorkItemTypeId.Task, WorkItemTypeId.Action, WorkItemTypeId.Bau, WorkItemTypeId.Meeting], false, [FieldUse.History], [], null),
         new(Commits, "Commits", FieldKind.Text, [WorkItemTypeId.Bug, WorkItemTypeId.Task], false, [FieldUse.History], [], null),
         new(Review, "Review", FieldKind.Text, [WorkItemTypeId.Bug, WorkItemTypeId.Task], false, [FieldUse.History], [], null),

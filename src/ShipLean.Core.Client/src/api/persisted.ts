@@ -534,6 +534,16 @@ export const FIELD_IDS = [
     values: null,
   },
   {
+    id: 'measure',
+    label: 'Measure',
+    kind: 'text',
+    appliesTo: ['feature'],
+    nullable: true,
+    usedIn: ['history'],
+    ops: [],
+    values: null,
+  },
+  {
     id: 'links',
     label: 'Links',
     kind: 'links',

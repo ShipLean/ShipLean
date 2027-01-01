@@ -168,6 +168,34 @@ export interface WorkItemDto {
   // Always sent by the server (null when the state is free). The state lock's members, here and on the other shapes, are optional
   // so the many hand-written fixtures of the web and phone apps keep compiling.
   stateLock?: StateLockDto | null;
+  /** A Feature's measure; null when it has none and on other types. The server always sends it; optional like stateLock. */
+  measure?: FeatureMeasureDto | null;
+}
+
+/** How a Feature is measured. `result` is null until someone has looked. */
+export interface FeatureMeasure {
+  what: string;
+  today: string;
+  target: string;
+  by: string;
+  source: string;
+  result: FeatureMeasureResult | null;
+}
+
+/** What the measure came to. `on` is yyyy-MM-dd; `met` is null when it is not known whether that meets the target. */
+export interface FeatureMeasureResult {
+  value: string;
+  on: string;
+  met: boolean | null;
+}
+
+/** A FeatureMeasure as the screens read it, with the result's day labelled. */
+export interface FeatureMeasureDto extends FeatureMeasure {
+  result: FeatureMeasureResultDto | null;
+}
+
+export interface FeatureMeasureResultDto extends FeatureMeasureResult {
+  onLabel: string;
 }
 
 /** When a Feature's status line was last written or confirmed. `stale` is the server's call: older than 14 days. `agent` and `via` are null for a change made in the app. */
@@ -207,6 +235,8 @@ export interface WorkItemChanges {
   statusLine?: FieldSet<string> | null;
   /** Feature only. The git branch its plan's agents push to; `{ value: null }` clears it. */
   sharedBranch?: FieldSet<string | null> | null;
+  /** Feature only. The whole measure is written at once; `{ value: null }` clears it. */
+  measure?: FieldSet<FeatureMeasure | null> | null;
   confirmStatus?: boolean;
   /** Feature only. `{ value: null }` clears the health. */
   health?: FieldSet<FeatureHealth | null> | null;

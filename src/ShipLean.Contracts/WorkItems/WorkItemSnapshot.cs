@@ -51,4 +51,5 @@ public sealed record WorkItemSnapshot(
     string? HealthSetAgent = null,
     bool FoundBeforeRelease = false,
     long? EstimateTokens = null,
-    string? SharedBranch = null);
+    string? SharedBranch = null,
+    FeatureMeasure? Measure = null);

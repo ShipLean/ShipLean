@@ -6,6 +6,7 @@ using ShipLean.Application.Features.WorkItems.Reads.Estimates;
 using ShipLean.Application.Identity;
 using ShipLean.Application.Markdown;
 using ShipLean.Application.Sprints;
+using ShipLean.Application.WorkItems;
 using ShipLean.Application.WorkItems.History;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Attachments;
@@ -256,6 +257,7 @@ public sealed class WorkItemReads(NpgsqlDataSource dataSource, MarkdownRenderer 
             row.StartedOn is { } started ? DisplayDate.ShortDay(DisplayDate.StartOfDay(started, viewerZone.Zone), time.GetUtcNow(), viewerZone.Zone) : null,
             row.HealthValue,
             row.HealthSetAt is { } healthSet ? new HealthSetDto(healthSet, DisplayDate.Relative(healthSet, time.GetUtcNow(), viewerZone.Zone), Lookup(users, row.HealthSetBy), row.HealthSetAgent) : null,
+            FeatureMeasureView.Of(row.Measure, time.GetUtcNow(), viewerZone.Zone),
             // TODO: roll up the children's counts and count open asks for NeedsYou.
             [],
             null,
