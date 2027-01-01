@@ -12,11 +12,14 @@ namespace ShipLean.WebApi.Features.Findings.Collector;
 
 // The collector the two packages send to (K1, K2): POST /v1/findings, outside /api like the OAuth routes. Anonymous.
 [AllowAnonymous]
-[Route("v1/findings")]
+[Route(FindingsCollectorPipeline.Path)]
 [EnableRateLimiting(FindingsCollectorServices.RateLimit)]
-public sealed class FindingsCollectorController(IFindingsIntake intake) : ApiControllerBase
+public sealed class FindingsCollectorController(IFindingsIntake intake, TimeProvider clock) : ApiControllerBase
 {
     private const string NotABatch = "The body is not a findings batch.";
+
+    // As long as a library waits for its answer (K2), so a body still arriving then has no one to tell.
+    public static TimeSpan BodyPatience { get; } = TimeSpan.FromSeconds(10);
 
     // The body is read by hand: a browser sends it as text/plain, so that it never causes a preflight. StreamedUpload keeps
     // MVC from reading it first when a sender calls it a form.
@@ -25,6 +28,8 @@ public sealed class FindingsCollectorController(IFindingsIntake intake) : ApiCon
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status408RequestTimeout)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status413PayloadTooLarge)]
     [ProducesResponseType<ApiError>(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Post(CancellationToken cancellationToken)
     {
@@ -39,25 +44,31 @@ public sealed class FindingsCollectorController(IFindingsIntake intake) : ApiCon
         };
     }
 
-    // Without this, a GET would reach the single-page app's fallback.
-    [HttpGet, HttpHead, HttpPut, HttpPatch, HttpDelete, HttpOptions]
-    [ProducesResponseType(StatusCodes.Status405MethodNotAllowed)]
-    public IActionResult Refuse()
-    {
-        Response.Headers.Allow = HttpMethods.Post;
-        return StatusCode(StatusCodes.Status405MethodNotAllowed);
-    }
-
     private async Task<FindingsBatchDto> ReadBatchAsync(CancellationToken cancellationToken)
     {
+        using var patience = new CancellationTokenSource(BodyPatience, clock);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, patience.Token);
         try
         {
-            return await JsonSerializer.DeserializeAsync<FindingsBatchDto>(Request.Body, JsonSerializerOptions.Web, cancellationToken)
+            // One byte more than a batch may have, to see that there is one.
+            var body = new byte[FindingsCollectorPipeline.LargestBody + 1];
+            var length = await Request.Body.ReadAtLeastAsync(body, body.Length, throwOnEndOfStream: false, either.Token);
+            if (length > FindingsCollectorPipeline.LargestBody)
+            {
+                throw new BadHttpRequestException("The body is too large.", StatusCodes.Status413PayloadTooLarge);
+            }
+
+            using var json = new MemoryStream(body, 0, length, writable: false);
+            return await JsonSerializer.DeserializeAsync<FindingsBatchDto>(json, JsonSerializerOptions.Web, either.Token)
                 ?? throw ApiException.Validation(NotABatch);
         }
         catch (JsonException)
         {
             throw ApiException.Validation(NotABatch);
+        }
+        catch (OperationCanceledException) when (patience.IsCancellationRequested)
+        {
+            throw new BadHttpRequestException("The body took too long to arrive.", StatusCodes.Status408RequestTimeout);
         }
     }
 
