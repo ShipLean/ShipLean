@@ -1,10 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
-using ShipLean.Application.Features.Backups.Runs;
+using ShipLean.Backups;
+using ShipLean.Backups.Runs;
 using ShipLean.Contracts.Backups.Dtos;
 using ShipLean.Contracts.Refs;
 using ShipLean.Core;
-using RunState = ShipLean.Application.Features.Backups.Runs.BackupRunState;
+using RunState = ShipLean.Backups.BackupRunState;
 
 namespace ShipLean.Application.Features.Backups.Admin;
 
@@ -12,7 +13,7 @@ namespace ShipLean.Application.Features.Backups.Admin;
 // abandoned run, whose finish time is when another instance marked it, not when it stopped.
 public static class BackupRunLabels
 {
-    public static BackupRunDto ToDto(BackupRunRow row, UserRef? startedBy, TimeProvider time, TimeZoneInfo zone) => new(
+    public static BackupRunDto ToDto(BackupRun row, UserRef? startedBy, TimeProvider time, TimeZoneInfo zone) => new(
         row.Id,
         row.Trigger switch
         {
@@ -35,15 +36,15 @@ public static class BackupRunLabels
         row.PassphraseGeneration,
         row.DatabaseObjectKey,
         row.DatabaseBytes,
-        row.AttachmentsCopied,
-        row.AttachmentsBytes,
+        row.FilesCopied,
+        row.FilesBytes,
         row.Error,
         row.PrunedAt is not null);
 
     // "47s", "3m 05s", "1h 02m". Whole seconds, rounded down.
-    public static string? Duration(BackupRunRow row)
+    public static string? Duration(BackupRun row)
     {
-        if (row.FinishedAt is not { } finished || string.Equals(row.Error, BackupRunLog.AbandonedError, StringComparison.Ordinal))
+        if (row.FinishedAt is not { } finished || string.Equals(row.Error, AbandonedRuns.Error, StringComparison.Ordinal))
         {
             return null;
         }

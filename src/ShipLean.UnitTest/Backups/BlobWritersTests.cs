@@ -21,8 +21,6 @@ public class BlobWritersTests
 
     private static readonly Dictionary<string, string> NotNewKeyBlobWriters = new()
     {
-        ["AttachmentMirror"] = "puts to the backup destination, not the blob store",
-        ["BackupJob"] = "puts to the backup destination, not the blob store",
         ["ShipLeanFileTarget"] = "writes keys back exactly as they were",
         ["StateProvisioner"] = "calls a non-blob PutAsync",
     };
