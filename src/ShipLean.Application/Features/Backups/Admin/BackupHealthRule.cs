@@ -1,8 +1,9 @@
-using ShipLean.Application.Cron;
-using ShipLean.Contracts.Cron;
 using ShipLean.Application.Features.Backups.Runs;
+using ShipLean.Backups;
 using ShipLean.Contracts.Backups.Dtos;
-using BackupRunState = ShipLean.Application.Features.Backups.Runs.BackupRunState;
+using ShipLean.Contracts.Cron;
+using BackupHealth = ShipLean.Contracts.Backups.Dtos.BackupHealth;
+using BackupRunState = ShipLean.Backups.BackupRunState;
 
 namespace ShipLean.Application.Features.Backups.Admin;
 
@@ -19,9 +20,9 @@ public static class BackupHealthRule
     // (or changed) is not overdue for occurrences before it.
     public static BackupHealth Compute(
         BackupSettingsRow? settings,
-        IReadOnlyList<BackupRunRow> recent,
+        IReadOnlyList<BackupRun> recent,
         bool leaseHeld,
-        BackupRunRow? lastSuccess,
+        BackupRun? lastSuccess,
         ICronSchedule schedule,
         DateTimeOffset now)
     {

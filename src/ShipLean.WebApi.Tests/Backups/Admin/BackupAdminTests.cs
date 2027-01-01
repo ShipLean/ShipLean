@@ -6,10 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using ShipLean.Application.Features.Backups.Admin;
-using ShipLean.Application.Features.Backups.Engine;
 using ShipLean.Application.Features.Backups.Runs;
 using ShipLean.Application.Storage;
-using ShipLean.Contracts.Backups;
+using ShipLean.Backups;
 using ShipLean.Contracts.Errors;
 using ShipLean.LocalEnvironment.Database;
 using ShipLean.TestSupport;
@@ -352,7 +351,8 @@ public class BackupAdminTests
 
         store["kind"]!.GetValue<string>().ShouldBe("postgres");
         store["inDatabaseBackup"]!.GetValue<bool>().ShouldBeTrue();
-        (await ReadConfigAsync())!.AttachmentsInDatabase.ShouldBeTrue();
+        (await ReadRowAsync())!.IncludeAttachments.ShouldBeTrue();
+        (await ReadConfigAsync())!.IncludeFiles.ShouldBeFalse();
     }
 
     [Test]
@@ -459,7 +459,7 @@ public class BackupAdminTests
     public async Task Save_WhenEndpointEndsInSlash_ShouldKeepOneDestinationId()
     {
         await SaveAsync(SaveBody());
-        var before = (await ReadConfigAsync())!.DestinationId;
+        var before = BackupDestinationId.Of((await ReadConfigAsync())!.Destination);
         _clock.Advance(TimeSpan.FromMinutes(1));
         var slashed = SaveBody();
         slashed["destination"]!["s3"]!["endpointUrl"] = "https://ceph.example.internal:7480/";
@@ -467,7 +467,7 @@ public class BackupAdminTests
         var settings = await SaveAsync(slashed);
 
         settings["destination"]!["s3"]!["endpointUrl"]!.GetValue<string>().ShouldBe("https://ceph.example.internal:7480");
-        (await ReadConfigAsync())!.DestinationId.ShouldBe(before);
+        BackupDestinationId.Of((await ReadConfigAsync())!.Destination).ShouldBe(before);
     }
 
     [Test]
@@ -481,14 +481,14 @@ public class BackupAdminTests
         var expected = new BackupDestinationConfig("s3", new S3DestinationConfig(
             "us-east-1", "https://ceph.example.internal:7480", "shiplean-backups", "shiplean/", true, AccessKeyId, Secret));
         config.Destination.ShouldBe(expected);
-        config.DestinationId.ShouldBe(BackupDestinationId.Of(expected));
+        BackupDestinationId.Of(config.Destination).ShouldBe(BackupDestinationId.Of(expected));
         config.Passphrase.ShouldBe(Passphrase);
         config.PassphraseGeneration.ShouldBe(1);
         config.Enabled.ShouldBeTrue();
         config.Cron.ShouldBe("0 2 * * *");
         config.KeepCount.ShouldBe(14);
-        config.IncludeAttachments.ShouldBeTrue();
-        config.AttachmentsInDatabase.ShouldBeFalse();
+        (await ReadRowAsync())!.IncludeAttachments.ShouldBeTrue();
+        config.IncludeFiles.ShouldBeTrue();
         config.UpdatedAt.ShouldBe(Start);
     }
 
