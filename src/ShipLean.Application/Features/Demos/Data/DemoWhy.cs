@@ -85,7 +85,7 @@ public static partial class DemoWhy
 
     private static bool IsDecided(string label, string measure)
         => measure.Length > 0 && !ToConfirmNote().IsMatch(label) && !ToConfirmNote().IsMatch(measure)
-            && !SentenceEnd().Split(measure).Any(FeatureFieldRules.IsPlaceholder);
+            && !SentenceEnd().Split(measure).Any(sentence => FeatureFieldRules.IsPlaceholder(sentence.Trim('*', '_', '`', ' ')));
 
     // The section without its measures: each "**Measure", the lines that continue it and any indented further than it. What stands
     // before it on the same line stays.
@@ -152,9 +152,9 @@ public static partial class DemoWhy
     [GeneratedRegex(@"(?<=[.;!?])\s+")]
     private static partial Regex SentenceEnd();
 
-    // A label: "**Measure:**", "**Measure (to confirm):**", "**Measure**:" or a bare "**Measure**". Other bold words need the colon,
-    // so "**measure twice**" in a sentence is not one.
-    [GeneratedRegex(@"\*\*Measure\b(?:(?<label>[^*:]*)(?::\s*\*\*|\*\*\s*:)|(?<label>\s*(?:\([^)*]*\)\s*)?)\*\*)(?<text>.*)$", RegexOptions.IgnoreCase)]
+    // A label: "**Measure:**", "**Measure (to confirm):**" or "**Measure**:" anywhere on the line, and a bare "**Measure**" only where
+    // a line or a bullet starts, so "We can't **measure** this" is not one.
+    [GeneratedRegex(@"(?:\*\*Measure\b(?<label>[^*:]*)(?::\s*\*\*|\*\*\s*:)|(?<=^\s*(?:[-*+]\s+|\d+\.\s+)?)\*\*Measure\b(?<label>\s*(?:\([^)*]*\)\s*)?)\*\*)(?<text>.*)$", RegexOptions.IgnoreCase)]
     private static partial Regex MeasureStart();
 
     [GeneratedRegex(@"^\s*(?:[-*+]|\d+\.)?$")]

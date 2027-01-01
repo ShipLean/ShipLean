@@ -67,6 +67,8 @@ public class DemoWhyTests
     [TestCase("- **Measure:** Completion rate (TO BE CONFIRMED).")]
     [TestCase("- **Measure:** Completion rate, still to\n  confirm.")]
     [TestCase("- **Measure:** TBD.")]
+    [TestCase("- **Measure:** _To confirm._")]
+    [TestCase("- **Measure:** *TBD*")]
     [TestCase("- **Measure (TBC):** Completion rate.")]
     [TestCase("- **Measure:** To confirm.\n\n  Perhaps decks a week, to confirm.")]
     [TestCase("- **Measure:** To confirm.\r\n  Suggested: orders.")]
@@ -80,6 +82,7 @@ public class DemoWhyTests
     [TestCase("- **Measure:** Seconds to confirm a booking, from the events.", "Seconds to confirm a booking, from the events.")]
     [TestCase("- **Measure (proposed):** Orders a week.", "Orders a week.")]
     [TestCase("- **Measure**: Orders a week.", "Orders a week.")]
+    [TestCase("1. **Measure** Orders a week.", "Orders a week.")]
     public void Extract_WhenTheMeasureIsDecided_ShouldGiveItAndLeaveTheLineOut(string line, string measure)
     {
         DemoWhy.Extract($"## Why\n\nBecause.\n\n{line}").ShouldBe(new DemoWhyParts("Because.", measure));
@@ -87,6 +90,7 @@ public class DemoWhyTests
 
     [TestCase("**Problem:** Slow. **Who:** Buyers. **Measure:** Orders a week.", "**Problem:** Slow. **Who:** Buyers.", "Orders a week.")]
     [TestCase("We **measure twice** and cut once.", "We **measure twice** and cut once.", null)]
+    [TestCase("We can't **measure** this.\n\n- **Measure:** Orders a week.", "We can't **measure** this.", "Orders a week.")]
     [TestCase("  - **Measure:** Orders a week.\n  - **Who:** Buyers.", "- **Who:** Buyers.", "Orders a week.")]
     [TestCase("- **Measure:** Orders a week.\r\n- **Who:** Buyers.", "- **Who:** Buyers.", "Orders a week.")]
     [TestCase("**Measure:** Orders a week.\n### Risks\nNone.", "### Risks\nNone.", "Orders a week.")]
