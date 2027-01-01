@@ -46,6 +46,9 @@ export interface SettingsDraft {
   designReviewEnabled: boolean;
   ritualsEnabled: boolean;
   sprintsEnabled: boolean;
+  findingsEnabled: boolean;
+  /** The name the project's app sends with its findings; empty when none is saved. */
+  findingsAppName: string;
   members: DraftMember[];
   velocityWindow: string;
   velocityOverride: string;
@@ -68,6 +71,7 @@ export type DraftField =
   | 'holidayCountry'
   | 'designReviewEnabled'
   | 'ritualsEnabled'
+  | 'findingsAppName'
   | `bugSeverityWeight-${SeverityKey}`
   | 'velocityWindow'
   | 'velocityOverride'
@@ -114,6 +118,8 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
     ritualsEnabled: settings.general.ritualsEnabled,
     // A server from before this field, met during a rolling deploy, sends none.
     sprintsEnabled: settings.general.sprintsEnabled !== false,
+    findingsEnabled: settings.general.findingsEnabled,
+    findingsAppName: settings.general.findingsAppName ?? '',
     members: settings.members.map((m) => ({
       email: m.email,
       user: m.user,
@@ -128,6 +134,17 @@ export function toDraft(settings: ProjectSettingsDto): SettingsDraft {
     estimateUnit: settings.sprints.estimateUnit ?? 'points',
     states: noStateChanges(),
   };
+}
+
+/**
+ * The app name a project gets when Findings is turned on without one, as the server makes it: the project's name
+ * without control characters, cut to 60, never in the middle of a surrogate pair.
+ */
+export function appNameFrom(projectName: string): string {
+  const name = projectName.replace(/\p{Cc}/gu, '').trim();
+  const cut = name.slice(0, 60);
+  // A lone high surrogate is what a cut through a pair leaves at the end.
+  return cut.replace(/[\uD800-\uDBFF]$/, '').trimEnd();
 }
 
 const OVERRIDE_PATTERN = /^\d+(\.\d{1,2})?$/;
@@ -281,6 +298,9 @@ export function toPut(
       designReviewEnabled: draft.designReviewEnabled,
       ritualsEnabled: draft.ritualsEnabled,
       sprintsEnabled: draft.sprintsEnabled,
+      findingsEnabled: draft.findingsEnabled,
+      // Null keeps the saved name; with none saved, the server takes the project's.
+      findingsAppName: draft.findingsAppName.trim() === '' ? null : draft.findingsAppName.trim(),
       uiSourceFolders: draft.uiSourceFolders
         .split('\n')
         .map((line) => line.trim())
@@ -340,6 +360,9 @@ export function rebase(
     designReviewEnabled: mine('designReviewEnabled'),
     ritualsEnabled: mine('ritualsEnabled'),
     sprintsEnabled: mine('sprintsEnabled'),
+    findingsEnabled: mine('findingsEnabled'),
+    // With Findings off the name's field is hidden, so it goes back as it was saved.
+    findingsAppName: mine('findingsEnabled') ? mine('findingsAppName') : next.findingsAppName,
     // With sprints saved as off the Sprints & forecast tab is gone, so its values go back as they were saved.
     velocityWindow: next.sprintsEnabled ? mine('velocityWindow') : next.velocityWindow,
     velocityOverride: next.sprintsEnabled ? mine('velocityOverride') : next.velocityOverride,
@@ -389,6 +412,12 @@ export function changesBetween(
   }
   if (base.designReviewEnabled !== draft.designReviewEnabled) {
     changes.push({ tab: 'general', label: 'Design review' });
+  }
+  if (base.findingsEnabled !== draft.findingsEnabled) {
+    changes.push({ tab: 'general', label: 'Findings' });
+  }
+  if (base.findingsAppName !== draft.findingsAppName) {
+    changes.push({ tab: 'general', label: 'App name' });
   }
   if (base.sprintsEnabled !== draft.sprintsEnabled) {
     changes.push({ tab: 'general', label: 'Sprints' });

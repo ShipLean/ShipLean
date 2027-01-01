@@ -260,3 +260,18 @@ test('rebase_WhenTheSaveOfALostAnswerWentThrough_ShouldTakeTheMessagesAway', asy
   expect(seen.hook?.saveError).toBeUndefined();
   expect(seen.hook?.stale).toBe(false);
 });
+
+test('save_WhenServerRefusesTheAppName_ShouldPutTheErrorOnItsField', async () => {
+  mountProbe(loaded);
+  act(() => seen.hook?.setDraft((d) => ({ ...d, findingsEnabled: true })));
+  refusal = refused('findingsAppName');
+  await act(async () => {
+    await seen.hook?.save();
+  });
+  refusal = undefined;
+
+  expect(seen.hook?.errors).toEqual([
+    { tab: 'general', field: 'findingsAppName', message: 'Rituals need an agent connection.' },
+  ]);
+  expect(seen.hook?.saveError).toBeUndefined();
+});

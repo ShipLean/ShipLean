@@ -257,6 +257,8 @@ test('Draft_WhenAgentFieldsEdited_ShouldSendThemWithGeneral', async ({ mount, pa
     designReviewEnabled: false,
     ritualsEnabled: false,
     sprintsEnabled: true,
+    findingsEnabled: false,
+    findingsAppName: null,
   });
 });
 
