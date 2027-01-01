@@ -103,6 +103,10 @@ public class IntakeLimitTests : IntakeFixture
     {
         var (project, app) = await ArrangeAsync();
         await SeedNamesAsync(project, 499);
+        // The installation is there already, so that the two batches meet only at the limit.
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync(
+            "INSERT INTO finding_installation (project_id, installation, first_at) VALUES (@project, 'notes.example.com', now())", new { project });
 
         await RaceAsync(Web(app, Event("one")), Web(app, Event("two")));
 
