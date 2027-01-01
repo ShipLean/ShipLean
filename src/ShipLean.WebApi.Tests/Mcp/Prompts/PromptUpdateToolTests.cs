@@ -142,6 +142,52 @@ public class PromptUpdateToolTests : McpFixture
     }
 
     [Test]
+    public async Task Prompts_WhenMember_ShouldReturnTheUpdate()
+    {
+        var project = await ProjectAsync();
+
+        var reply = await CallAsync("prompts", new() { ["project"] = project.Key, ["prompt"] = "brief" }, TestUser.Priya);
+
+        reply.Structured().GetProperty("can_edit").GetBoolean().ShouldBeFalse();
+        reply.Structured().GetProperty("update").GetProperty("built_in").GetString().ShouldBe(CurrentRef);
+    }
+
+    // The text merges by itself and the 21 files can't be saved; the built-in arrived on a fixed day, long after the project's own base.
+    [Test]
+    public async Task Prompts_WhenTheMergedFilesCantBeSaved_ShouldSayWhyAndNotApplyCleanly()
+    {
+        var project = await ProjectAsync(behind: false);
+        var older = "The built-in before a fixed day.";
+        await new PromptVersionBuilder(project.Id, PromptKey.Brief).WithText(older).WithBuiltInText(older)
+            .WithCreatedAt(new DateTimeOffset(2025, 3, 3, 12, 0, 0, TimeSpan.Zero))
+            .WithFiles([.. Enumerable.Range(1, 21).Select(n => new PromptFile($"file{n}.md", "Text."))])
+            .InUse().InsertAsync(ConnectionString);
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync(
+            "UPDATE prompt_built_in SET first_seen_at = @arrived WHERE prompt = 'brief' AND hash = @hash",
+            new { arrived = new DateTime(2025, 5, 5, 12, 0, 0, DateTimeKind.Utc), hash = BuiltIns.Hash(PromptKey.Brief) });
+
+        var update = (await ReadAsync(project)).GetProperty("update");
+
+        update.GetProperty("changed_on").GetString().ShouldNotBeNull().ShouldStartWith("5 May");
+        update.GetProperty("merged_text").GetString().ShouldNotBeNull().ShouldNotContain("<<<<<<<");
+        update.GetProperty("applies_cleanly").GetBoolean().ShouldBeFalse();
+        update.GetProperty("problem").GetString().ShouldNotBeNull().ShouldContain("20");
+    }
+
+    [Test]
+    public async Task KeepPrompt_WhenNothingIsWaiting_ShouldConflict()
+    {
+        var project = await ProjectAsync(behind: false);
+
+        var reply = await CallAsync("keep_prompt", Keep(project, CurrentRef));
+
+        Error(reply).Code.ShouldBe("conflict");
+        reply.Structured().GetProperty("error").GetProperty("message").GetString().ShouldBe("There is no built-in change to keep.");
+        (await RowsAsync(project)).Kept.ShouldBeNull();
+    }
+
+    [Test]
     public async Task KeepPrompt_WhenAdmin_ShouldClearTheUpdate()
     {
         var project = await ProjectAsync();
@@ -247,6 +293,56 @@ public class PromptUpdateToolTests : McpFixture
         WarningKinds(preview).ShouldBeEmpty();
         var saved = await Usage.WaitForAsync(e => e.Name == UsageEventNames.PromptSaved, Wait);
         saved.Properties.ContainsKey(UsageProps.TookIn).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task SavePrompt_WhenTheBehindVersionIsPaused_ShouldNotWarn()
+    {
+        var project = await ProjectAsync(behind: false);
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync("UPDATE project_prompt SET in_use_version_id = NULL WHERE project_id = @project", new { project = project.Id });
+        }
+
+        await new PromptVersionBuilder(project.Id, PromptKey.Brief).WithText(Mine).WithBuiltInText(Older).InsertAsync(ConnectionString);
+        var arguments = Save(project);
+        arguments["based_on"] = "built-in";
+        var preview = await OkAsync("save_prompt", arguments);
+        arguments["plan"] = preview.GetProperty("plan").GetString()!;
+
+        var applied = await OkAsync("save_prompt", arguments);
+
+        WarningKinds(preview).ShouldBeEmpty();
+        WarningKinds(applied).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task SavePrompt_WhenTheUpdateWasKept_ShouldNotWarn()
+    {
+        var project = await ProjectAsync();
+        (await CallAsync("keep_prompt", Keep(project, CurrentRef))).IsToolError().ShouldBeFalse();
+        var preview = await OkAsync("save_prompt", Save(project));
+
+        var applied = await OkAsync("save_prompt", Save(project, plan: preview.GetProperty("plan").GetString()));
+
+        WarningKinds(preview).ShouldBeEmpty();
+        WarningKinds(applied).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Tools_WhenListed_ShouldSayHowToTakeInAnUpdatesFiles()
+    {
+        var listed = await PostAsync(await TokenAsync(TestUser.Joel, ReadOnly), """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""");
+
+        var tools = listed.Json().GetProperty("result").GetProperty("tools").EnumerateArray().ToList();
+        var save = tools.Single(t => t.GetProperty("name").GetString() == "save_prompt");
+        var descriptions = new[]
+        {
+            tools.Single(t => t.GetProperty("name").GetString() == "prompts").GetProperty("description").GetString()!,
+            save.GetProperty("description").GetString()!,
+            save.GetProperty("inputSchema").GetProperty("properties").GetProperty("took_in_built_in").GetProperty("description").GetString()!,
+        };
+        descriptions.ShouldAllBe(d => d.Contains("`merged_text` in `files`") && d.Contains("`remove_files`") && d.Contains("conflict marker") && d.Contains("`needs_you`"));
     }
 
     [TestCase(null, "current")]

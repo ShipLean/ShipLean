@@ -10,6 +10,14 @@ internal static class PromptArgs
 {
     public const string BuiltIn = "built-in";
 
+    // How an agent takes a waiting update in with save_prompt, said in the descriptions of the tools it reads. A file left out of the save is
+    // kept, so a description that only mentioned merged_text would lose the built-in's file changes.
+    public const string HowToTakeIn =
+        "To take an update in: first settle every conflict marker in the merged texts and every `update.files` entry with a `needs_you`. Then call "
+        + "save_prompt with `update.merged_text` as `text`, each `update.files` entry's `merged_text` in `files` under its name, and `update.built_in` "
+        + "as `took_in_built_in`. An entry whose `merged_text` is null is a file to drop: put its name in `remove_files` if the version in use has it. "
+        + "A file you leave out of all of these is kept as it is.";
+
     public static string ValidKeys { get; } = string.Join(", ", Enum.GetValues<PromptKey>().Select(PromptKeys.ToWire));
 
     public static PromptKey Key(string? prompt)
