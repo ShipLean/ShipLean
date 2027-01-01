@@ -45,6 +45,7 @@ export const pageRouteIds = {
   designMockups: 'designMockups',
   designMockup: 'designMockup',
   inspectionMetrics: 'inspectionMetrics',
+  findings: 'findings',
   waysOfWorking: 'waysOfWorking',
   importIntoProject: 'jiraImport',
   importWithoutProject: 'importStart',

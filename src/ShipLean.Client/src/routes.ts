@@ -38,6 +38,8 @@
 //     /p/:key/design/mockups     Design › Mock-ups: every Feature's marked screens  ?label=proposed|inProgress|shipped|dropped (only when the project has Design on)
 //     /p/:key/design/mockups/:itemKey   one Feature's mock-ups  ?file=<name>&view=page|pictures
 //     /p/:key/inspection          Inspection (desktop only)  ?view=overview|leadtime|period|quality|json&range=&cut=&p=&select=&tab=tasks|features
+//     /p/:key/findings            Findings: what people and agents use in the project's apps  ?installation=<host> (all when absent; the
+//                                 menu item only while the project has Findings on)
 //     /p/:key/ways-of-working     Ways of working: the project's agent prompts  ?prompt=<key> (the prompt open, like planReviewer)
 //     /p/:key/import              Jira import
 //     /p/:key/settings/:tab       tab: general | states | members | sprints | integrations | demos | inspection | rituals
@@ -148,6 +150,7 @@ export interface RouteParams {
   designMockups: ProjectParams;
   designMockup: ProjectParams & { itemKey: string };
   inspectionMetrics: ProjectParams;
+  findings: ProjectParams;
   waysOfWorking: ProjectParams;
   jiraImport: ProjectParams;
   projectSettings: ProjectParams & { tab: ProjectSettingsTab };
@@ -223,6 +226,8 @@ export interface RouteQuery {
   cut?: string;
   p?: string;
   tab?: string;
+  // Findings: the one installation shown (its host, like a.example or a.example:8443); all when absent.
+  installation?: string;
   // Ways of working: the prompt open (its key, like planReviewer).
   prompt?: string;
   // The Meetings list's filters (from, above, is the start; the others are text the list validates).
@@ -522,6 +527,12 @@ const routeDefs: { [I in RouteId]: RouteDef<I> } = {
             ? 'Cost'
             : 'Overview',
     ],
+  },
+  findings: {
+    pattern: '/p/:key/findings',
+    query: ['installation', 'item'],
+    installLevel: false,
+    crumbs: () => ['Findings'],
   },
   // Ways of working (SHIP-2280): the project's agent prompts, the open one in ?prompt=.
   waysOfWorking: {

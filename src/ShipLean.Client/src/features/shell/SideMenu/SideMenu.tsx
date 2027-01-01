@@ -17,6 +17,7 @@ import {
   backlogsRoutes,
   boardsRoutes,
   designRoutes,
+  findingsRoutes,
   inspectionRoutes,
   meetingsRoutes,
   retrosRoutes,
@@ -29,6 +30,7 @@ import { inspectionMetricsTestIds } from '../../inspectionMetrics/testIds';
 import { DesignIcon } from '../../design/DesignIcon';
 import { designTestIds } from '../../design/testIds';
 import { DesignSubmenu } from './DesignSubmenu';
+import { findingsTestIds } from '../../findings/testIds';
 import { meetingsTestIds } from '../../meetings/testIds';
 import { MeetingsIcon } from './MeetingsIcon';
 import { RetrosSubmenu } from './RetrosSubmenu';
@@ -223,6 +225,16 @@ export function SideMenu({ wordmarkEnd }: { wordmarkEnd?: ReactNode } = {}) {
             Inspection
           </NavItem>
           {shows(inspectionRoutes) ? <InspectionSubmenu projectKey={key} route={route} /> : null}
+          {project?.findingsEnabled ? (
+            <NavItem
+              icon="◎"
+              testId={findingsTestIds.menuItem}
+              to={routePath('findings', { key })}
+              active={is(findingsRoutes)}
+            >
+              Findings
+            </NavItem>
+          ) : null}
           <NavItem
             icon="✎"
             testId={ids.navWaysOfWorking}
