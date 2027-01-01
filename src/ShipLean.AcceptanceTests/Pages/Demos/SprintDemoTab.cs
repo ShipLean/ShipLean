@@ -29,6 +29,14 @@ public sealed class SprintDemoTab(IPage page)
     // The warning on a Ready demo that could not read the project's analytics.
     public ILocator AnalyticsWarning => page.GetByTestId(DemosTestIds.DemoAnalyticsWarning);
 
+    // What a Ready demo leaves out, such as a Feature's screens or the thumbnail, one line each.
+    public ILocator Notice => page.GetByTestId(DemosTestIds.DemoNotice);
+
+    public ILocator NoticeLines => page.GetByTestId(DemosTestIds.DemoNoticeLine);
+
+    // YouTube has the video but didn't take its thumbnail.
+    public ILocator YoutubeWarning => page.GetByTestId(DemosTestIds.DemoYoutubeWarning);
+
     public ILocator ItemLink => page.GetByTestId(DemosTestIds.DemoItemLink);
 
     public ILocator Player => page.GetByTestId(DemosTestIds.DemoPlayer);
