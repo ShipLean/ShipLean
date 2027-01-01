@@ -2,6 +2,7 @@ using System.Text;
 using ShipLean.Application.Features.Demos.Upload;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
+using ShipLean.TestSupport;
 
 namespace ShipLean.UnitTest.Demos;
 
@@ -13,7 +14,7 @@ public class DemoChaptersFileTests
 
     private const string FeaturesShape =
         """
-        "features": [{"key": "SHIP-101", "screensChanged": true, "clips": 2}, {"key": "SHIP-102", "screensChanged": true, "clips": 0, "noClipsReason": "The phone app can't run here."}]
+        "features": [{"key": "SHIP-101", "screensChanged": true, "screens": 2, "clips": 2, "pictures": 0}, {"key": "SHIP-102", "screensChanged": true, "screens": 1, "clips": 0, "pictures": 1, "noClipsReason": "The phone app can't run here."}]
         """;
 
     private static string Doc(string chapters, string duration = "142.6", string features = "")
@@ -35,7 +36,7 @@ public class DemoChaptersFileTests
     [Test]
     public void Parse_WhenValid_ShouldKeepEveryChapter()
     {
-        var file = DemoChaptersFile.Parse(Json(Doc("""{"title":"Intro","startSeconds":0},{"title":"Checkout v2","startSeconds":15.2,"featureKey":"SHIP-101"}""", features: """{"key":"SHIP-101","screensChanged":true,"clips":2}""")));
+        var file = DemoChaptersFile.Parse(Json(Doc("""{"title":"Intro","startSeconds":0},{"title":"Checkout v2","startSeconds":15.2,"featureKey":"SHIP-101"}""", features: """{"key":"SHIP-101","screensChanged":true,"screens":2,"clips":2,"pictures":0}""")));
 
         file.DurationSeconds.ShouldBe(142.6m);
         file.Chapters.Select(c => c.Title).ShouldBe(["Intro", "Checkout v2"]);
@@ -227,11 +228,13 @@ public class DemoChaptersFileTests
     {
         var file = DemoChaptersFile.Parse(Json(Doc(
             """{"title":"A","startSeconds":0,"featureKey":"SHIP-101"}""",
-            features: """{"key":" ship-101 ","screensChanged":true,"clips":2},{"key":"SHIP-102","screensChanged":true,"clips":0,"noClipsReason":" No phone. "},{"key":"SHIP-103","screensChanged":false,"clips":0}""")));
+            features: """{"key":" ship-101 ","screensChanged":true,"screens":2,"clips":2,"pictures":0},{"key":"SHIP-102","screensChanged":true,"screens":1,"clips":0,"pictures":1,"noClipsReason":" No phone. "},{"key":"SHIP-103","screensChanged":false,"clips":0}""")));
 
         file.Features.ShouldBe(
         [
-            new DemoFeatureScreensJson("SHIP-101", true, 2), new DemoFeatureScreensJson("SHIP-102", true, 0, "No phone."), new DemoFeatureScreensJson("SHIP-103", false, 0),
+            new DemoFeatureScreensJson("SHIP-101", true, 2, 2, 0),
+            new DemoFeatureScreensJson("SHIP-102", true, 1, 0, 1, "No phone."),
+            new DemoFeatureScreensJson("SHIP-103", false, null, 0, null),
         ]);
     }
 
@@ -285,7 +288,7 @@ public class DemoChaptersFileTests
     [Test]
     public void Parse_WhenAChaptersFeatureHasNoEntry_ShouldRefuseShowingTheShape()
     {
-        var error = Refused(Doc("""{"title":"A","startSeconds":0,"featureKey":"ship-102"}""", features: """{"key":"SHIP-101","screensChanged":true,"clips":2}"""));
+        var error = Refused(Doc("""{"title":"A","startSeconds":0,"featureKey":"ship-102"}""", features: """{"key":"SHIP-101","screensChanged":true,"screens":2,"clips":2,"pictures":0}"""));
 
         error.Message.ShouldStartWith("A chapter names SHIP-102, which has no entry in the features list.");
         error.Message.ShouldContain(FeaturesShape);
@@ -294,7 +297,7 @@ public class DemoChaptersFileTests
     [Test]
     public void Parse_WhenAKeyIsTwice_ShouldRefuseShowingTheShape()
     {
-        var error = Refused(WithFeatures("""{"key":"SHIP-101","screensChanged":true,"clips":2},{"key":"ship-101","screensChanged":false,"clips":0}"""));
+        var error = Refused(WithFeatures("""{"key":"SHIP-101","screensChanged":true,"screens":2,"clips":2,"pictures":0},{"key":"ship-101","screensChanged":false,"clips":0}"""));
 
         error.Message.ShouldStartWith("The features list has SHIP-101 twice.");
         error.Message.ShouldContain(FeaturesShape);
@@ -309,8 +312,8 @@ public class DemoChaptersFileTests
         error.Message.ShouldContain(FeaturesShape);
     }
 
-    [TestCase("""{"key":"SHIP-101","screensChanged":true,"clips":0}""")]
-    [TestCase("""{"key":"SHIP-101","screensChanged":true,"clips":0,"noClipsReason":"  "}""")]
+    [TestCase("""{"key":"SHIP-101","screensChanged":true,"screens":1,"clips":0,"pictures":1}""")]
+    [TestCase("""{"key":"SHIP-101","screensChanged":true,"screens":1,"clips":0,"pictures":1,"noClipsReason":"  "}""")]
     public void Parse_WhenScreensChangedWithNoClipsAndNoReason_ShouldRefuseShowingTheShape(string entry)
     {
         var error = Refused(WithFeatures(entry));
@@ -346,13 +349,101 @@ public class DemoChaptersFileTests
         DemoChaptersFile.Parse(Json(WithFeatures(WithReason(reason)))).Features!.Single().NoClipsReason.ShouldBe(reason);
     }
 
-    private static string WithReason(string reason) => $$"""{"key":"SHIP-101","screensChanged":true,"clips":0,"noClipsReason":"{{reason}}"}""";
+    private static string Entry(string answers) => $$"""{"key":"SHIP-101",{{answers}},"noClipsReason":"No phone."}""";
+
+    [TestCase(""" "screensChanged":true,"clips":2,"pictures":0 """, "2 clips but no screens (how many new or changed screens the Feature has). Every")]
+    [TestCase(""" "screensChanged":true,"screens":2,"clips":1 """, "1 clip but no pictures (how many of its screens a still picture shows). Every")]
+    [TestCase(""" "screensChanged":true,"screens":null,"clips":0,"pictures":null """, "0 clips but no screens (how many new or changed screens the Feature has) and no pictures (how many")]
+    public void Parse_WhenScreensChangedAndACountIsLeftOut_ShouldRefuseNamingIt(string answers, string missing)
+    {
+        var error = Refused(WithFeatures(Entry(answers)));
+
+        error.Message.ShouldStartWith($"SHIP-101 changed a screen, and its entry has {missing}");
+        error.Message.ShouldContain(FeaturesShape);
+    }
+
+    [Test]
+    public void Parse_WhenScreensChangedWith0Screens_ShouldRefuseShowingTheShape()
+    {
+        var error = Refused(WithFeatures(Entry(""" "screensChanged":true,"screens":0,"clips":1,"pictures":0 """)));
+
+        error.Message.ShouldStartWith("SHIP-101 says screensChanged true but 0 screens.");
+        error.Message.ShouldContain(FeaturesShape);
+    }
+
+    [TestCase(6, 0, 0, "6 new or changed screens, but the video shows only 0: 0 clips and 0 pictures.")]
+    [TestCase(6, 4, 1, "6 new or changed screens, but the video shows only 5: 4 clips and 1 picture.")]
+    [TestCase(1, 0, 0, "1 new or changed screen, but the video shows only 0: 0 clips and 0 pictures.")]
+    public void Parse_WhenFewerScreensAreShownThanChanged_ShouldRefuseSayingHowToShowThem(int screens, int clips, int pictures, string numbers)
+    {
+        var error = Refused(WithFeatures(Entry($$""" "screensChanged":true,"screens":{{screens}},"clips":{{clips}},"pictures":{{pictures}} """)));
+
+        error.Message.ShouldStartWith($"SHIP-101 has {numbers} Every new or changed screen must be seen in the video, and a card, a diagram or text doesn't count.");
+        foreach (var source in new[] { "a clip of the screen working", "a screenshot of the running local copy", "git ls-files '*-snapshots/*.png'", "mock-up, tagged \"Mock-up\"" })
+        {
+            error.Message.ShouldContain(source);
+        }
+
+        error.Message.ShouldContain(FeaturesShape);
+    }
+
+    [TestCase(6, 6, 0)]
+    [TestCase(6, 0, 6)]
+    [TestCase(6, 4, 2)]
+    [TestCase(1, 3, 0)]
+    [TestCase(2147483647, 2147483647, 2147483647)]
+    public void Parse_WhenEveryScreenIsShown_ShouldKeepTheNumbers(int screens, int clips, int pictures)
+    {
+        var file = DemoChaptersFile.Parse(Json(WithFeatures(Entry($$""" "screensChanged":true,"screens":{{screens}},"clips":{{clips}},"pictures":{{pictures}} """))));
+
+        file.Features.ShouldBe([new DemoFeatureScreensJson("SHIP-101", true, screens, clips, pictures, "No phone.")]);
+    }
+
+    [Test]
+    public void Parse_WhenNoScreenChangedButScreensAreCounted_ShouldRefuseShowingTheShape()
+    {
+        var error = Refused(WithFeatures("""{"key":"SHIP-101","screensChanged":false,"screens":2,"clips":0}"""));
+
+        error.Message.ShouldStartWith("SHIP-101 says screensChanged false but has 2 screens.");
+        error.Message.ShouldContain(FeaturesShape);
+    }
+
+    [Test]
+    public void Parse_WhenNoScreenChangedWith0Screens_ShouldBeValid()
+    {
+        var file = DemoChaptersFile.Parse(Json(WithFeatures("""{"key":"SHIP-101","screensChanged":false,"screens":0,"clips":0}""")));
+
+        file.Features.ShouldBe([new DemoFeatureScreensJson("SHIP-101", false, 0, 0, null)]);
+    }
+
+    [TestCase("screens")]
+    [TestCase("pictures")]
+    public void Parse_WhenACountIsBelow0_ShouldRefuseShowingTheShape(string count)
+    {
+        var error = Refused(WithFeatures($$"""{"key":"SHIP-101","screensChanged":false,"clips":0,"{{count}}":-1}"""));
+
+        error.Message.ShouldStartWith($"SHIP-101's {count} can't be below 0.");
+        error.Message.ShouldContain(FeaturesShape);
+    }
+
+    // A real agent's file, cut to three Features, with made-up keys and titles: two changed screens, and the video shows one of them only as text cards.
+    [Test]
+    public void Parse_WhenTheFileIsOneWhoseVideoShowedTextForScreens_ShouldRefuseNamingTheFirstSuchFeature()
+    {
+        var error = Refused(File.ReadAllText(Path.Combine(RepoPaths.Root, "src", "ShipLean.UnitTest", "Demos", "Fixtures", "chapters-text-for-screens.json")));
+
+        error.Message.ShouldStartWith("SHIP-201 changed a screen, and its entry has 0 clips but no screens (how many new or changed screens the Feature has) and no pictures");
+        error.Message.ShouldContain("a card, a diagram or text doesn't count");
+        error.Message.ShouldContain(FeaturesShape);
+    }
+
+    private static string WithReason(string reason) => $$"""{"key":"SHIP-101","screensChanged":true,"screens":1,"clips":0,"pictures":1,"noClipsReason":"{{reason}}"}""";
 
     [Test]
     public void Parse_WhenAChaptersFeatureKeyIsLowerCaseWithSpaces_ShouldStoreItAsTheFeaturesListDoes()
     {
         var file = DemoChaptersFile.Parse(Json(Doc(
-            """{"title":"A","startSeconds":0,"featureKey":" ship-101 "}""", features: """{"key":"ship-101","screensChanged":true,"clips":2}""")));
+            """{"title":"A","startSeconds":0,"featureKey":" ship-101 "}""", features: """{"key":"ship-101","screensChanged":true,"screens":2,"clips":2,"pictures":0}""")));
 
         file.Chapters.Single().FeatureKey.ShouldBe("SHIP-101");
         file.Features!.Single().Key.ShouldBe("SHIP-101");

@@ -178,6 +178,21 @@ public class DemoNoticesTests : ApiFixture
             """;
     }
 
+    // Gift cards and Coupons are shown in pictures, Search is filmed, and Billing is as a file from before uploads counted pictures says it.
+    private static async Task<string?> PicturesAndOneLeftOut(NpgsqlConnection database, Guid projectId)
+    {
+        var gifts = await FeatureDemoRows.FinishedFeatureAsync(database, projectId, "Gift cards");
+        var coupons = await FeatureDemoRows.FinishedFeatureAsync(database, projectId, "Coupons");
+        var search = await FeatureDemoRows.FinishedFeatureAsync(database, projectId, "Search");
+        var billing = await FeatureDemoRows.FinishedFeatureAsync(database, projectId, "Billing");
+        return $$"""
+            [{"key":"{{gifts.FeatureKey}}","screensChanged":true,"screens":2,"clips":0,"pictures":2,"noClipsReason":"The phone app can't run here."},
+             {"key":"{{billing.FeatureKey}}","screensChanged":true,"clips":0,"noClipsReason":"It needs a bank."},
+             {"key":"{{search.FeatureKey}}","screensChanged":true,"screens":3,"clips":2,"pictures":1},
+             {"key":"{{coupons.FeatureKey}}","screensChanged":true,"screens":1,"clips":0,"pictures":1,"noClipsReason":"It needs a live shop."}]
+            """;
+    }
+
     private const string NoThumbnail = "This demo came without a thumbnail.";
 
     [TestCase(false)]
@@ -205,6 +220,22 @@ public class DemoNoticesTests : ApiFixture
         [
             ("This demo leaves out the screens of 2 Features:", "Gift cards: The phone app can't run here.\nCoupons: It needs a live shop."),
             (NoThumbnail, string.Empty),
+        ]);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Get_WhenFeaturesAreShownInPicturesOnly_ShouldSaySoAndNotThatTheirScreensAreLeftOut(bool ofFeature)
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ReadyAsync(database, ofFeature, projectId => PicturesAndOneLeftOut(database, projectId));
+
+        var reply = await ReadAsync(demo);
+
+        reply.Said.ShouldBe(
+        [
+            ("2 Features are shown in pictures only, not filmed:", "Gift cards: The phone app can't run here.\nCoupons: It needs a live shop."),
+            ("This demo leaves out the screens of 1 Feature:", "Billing: It needs a bank."),
         ]);
     }
 

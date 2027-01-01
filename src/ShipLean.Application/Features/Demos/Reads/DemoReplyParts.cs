@@ -105,7 +105,7 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
     public static IReadOnlyList<SprintDemoChapterDto> ChapterDtos(IReadOnlyList<DemoChapterJson> chapters)
         => [.. chapters.Select(c => new SprintDemoChapterDto(c.Title, c.StartSeconds, SprintDemoLabels.Duration(c.StartSeconds), c.FeatureKey))];
 
-    // What the demo says it leaves out, for a demo the page calls ready. A file stored before uploads said so has no features, and gets no notices.
+    // What the demo says it leaves out or shows only in pictures, for a demo the page calls ready. A file stored before uploads said so has no features, and gets no notices.
     public static async Task<IReadOnlyList<DemoNoticeDto>> NoticesAsync(NpgsqlDataSource dataSource, IDemoRow row, DemoChaptersJson? file, CancellationToken cancellationToken)
     {
         if (file?.Features is not { } features)
@@ -114,10 +114,18 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
         }
 
         var notices = new List<DemoNoticeDto>();
-        var lines = await LeftOutAsync(dataSource, row.ProjectId, [.. features.Where(f => f is { ScreensChanged: true, Clips: 0 })], cancellationToken);
-        if (lines.Count > 0)
+        var notFilmed = features.Where(f => f is { ScreensChanged: true, Clips: 0 }).ToLookup(f => f.Pictures > 0);
+        var inPictures = await NotFilmedAsync(dataSource, row.ProjectId, [.. notFilmed[true]], cancellationToken);
+        if (inPictures.Count > 0)
         {
-            notices.Add(new DemoNoticeDto(SprintDemoLabels.ScreensLeftOut(lines.Count), lines));
+            notices.Add(new DemoNoticeDto(SprintDemoLabels.PicturesOnly(inPictures.Count), inPictures));
+        }
+
+        // Only a file stored before uploads had to show every screen.
+        var leftOut = await NotFilmedAsync(dataSource, row.ProjectId, [.. notFilmed[false]], cancellationToken);
+        if (leftOut.Count > 0)
+        {
+            notices.Add(new DemoNoticeDto(SprintDemoLabels.ScreensLeftOut(leftOut.Count), leftOut));
         }
 
         // The pointer, not the file: a thumbnail deleted since did come with the demo.
@@ -130,15 +138,15 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
     }
 
     // One line for each Feature, in the file's order, by the title it has now; an item in a removed state is left out.
-    private static async Task<IReadOnlyList<string>> LeftOutAsync(
-        NpgsqlDataSource dataSource, Guid projectId, IReadOnlyList<DemoFeatureScreensJson> leftOut, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<string>> NotFilmedAsync(
+        NpgsqlDataSource dataSource, Guid projectId, IReadOnlyList<DemoFeatureScreensJson> notFilmed, CancellationToken cancellationToken)
     {
-        if (leftOut.Count == 0)
+        if (notFilmed.Count == 0)
         {
             return [];
         }
 
-        string[] keys = [.. leftOut.Select(f => f.Key)];
+        string[] keys = [.. notFilmed.Select(f => f.Key)];
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var titles = (await connection.QueryAsync<(string Key, string Title)>(new CommandDefinition(
             """
@@ -146,7 +154,7 @@ internal sealed class DemoReplyParts(IAttachmentStore attachments, MarkdownRende
             WHERE w.project_id = @projectId AND w.key = ANY(@keys) AND st.category <> 'removed'
             """,
             new { projectId, keys }, cancellationToken: cancellationToken))).ToDictionary(t => t.Key, t => t.Title);
-        return [.. leftOut.Where(f => titles.ContainsKey(f.Key)).Select(f => $"{titles[f.Key]}: {f.NoClipsReason}")];
+        return [.. notFilmed.Where(f => titles.ContainsKey(f.Key)).Select(f => $"{titles[f.Key]}: {f.NoClipsReason}")];
     }
 
     public async Task<string?> ScriptAsync(IDemoRow row, IReadOnlyDictionary<Guid, DemoFileRow> files, CancellationToken cancellationToken)

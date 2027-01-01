@@ -16,8 +16,15 @@ public static class DemoChaptersFile
     public const string Part = "chapters";
 
     private const string FeaturesShape =
-        "\"features\": [{\"key\": \"SHIP-101\", \"screensChanged\": true, \"clips\": 2}, "
-        + "{\"key\": \"SHIP-102\", \"screensChanged\": true, \"clips\": 0, \"noClipsReason\": \"The phone app can't run here.\"}]";
+        "\"features\": [{\"key\": \"SHIP-101\", \"screensChanged\": true, \"screens\": 2, \"clips\": 2, \"pictures\": 0}, "
+        + "{\"key\": \"SHIP-102\", \"screensChanged\": true, \"screens\": 1, \"clips\": 0, \"pictures\": 1, \"noClipsReason\": \"The phone app can't run here.\"}]";
+
+    // All that an agent with an older prompt needs to fix its video.
+    private const string EveryScreenIsSeen =
+        "Every new or changed screen must be seen in the video, and a card, a diagram or text doesn't count. "
+        + "Show each one with the first of these that works: a clip of the screen working with its data in it, a screenshot of the running local copy, "
+        + "the repository's own screenshot of that screen, such as a test baseline (git ls-files '*-snapshots/*.png'), or the Feature's mock-up, tagged \"Mock-up\". "
+        + "If the video leaves a screen out, put it in the video first: changing the numbers alone doesn't show it. Then send it again with the same link.";
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
@@ -117,10 +124,48 @@ public static class DemoChaptersFile
             throw FeaturesRefused($"{key}'s noClipsReason must be one line of at most {MaxReasonLength} characters.");
         }
 
+        if (entry.Screens < 0 || entry.Pictures < 0)
+        {
+            throw FeaturesRefused($"{key}'s {(entry.Screens < 0 ? "screens" : "pictures")} can't be below 0.");
+        }
+
+        if (screensChanged)
+        {
+            CheckEveryScreenIsSeen(key, entry.Screens, clips, entry.Pictures);
+        }
+        else if (entry.Screens > 0)
+        {
+            throw FeaturesRefused($"{key} says screensChanged false but has {Count(entry.Screens.Value, "screen")}. With a new or changed screen, screensChanged is true.");
+        }
+
         return screensChanged && clips == 0 && reason is null
             ? throw FeaturesRefused($"{key} changed a screen but the video has 0 clips of it, so its entry needs a noClipsReason.")
-            : new DemoFeatureScreensJson(key, screensChanged, clips, reason);
+            : new DemoFeatureScreensJson(key, screensChanged, entry.Screens, clips, entry.Pictures, reason);
     }
+
+    private static void CheckEveryScreenIsSeen(string key, int? screens, int clips, int? pictures)
+    {
+        if (screens is null || pictures is null)
+        {
+            var noScreens = screens is null ? "no screens (how many new or changed screens the Feature has)" : null;
+            var noPictures = pictures is null ? "no pictures (how many of its screens a still picture shows)" : null;
+            var missing = string.Join(" and ", new[] { noScreens, noPictures }.OfType<string>());
+            throw FeaturesRefused($"{key} changed a screen, and its entry has {Count(clips, "clip")} but {missing}. {EveryScreenIsSeen}");
+        }
+
+        if (screens == 0)
+        {
+            throw FeaturesRefused($"{key} says screensChanged true but 0 screens. Count each new or changed screen of the Feature. {EveryScreenIsSeen}");
+        }
+
+        if ((long)clips + pictures.Value < screens)
+        {
+            throw FeaturesRefused(
+                $"{key} has {Count(screens.Value, "new or changed screen")}, but the video shows only {clips + pictures.Value}: {Count(clips, "clip")} and {Count(pictures.Value, "picture")}. {EveryScreenIsSeen}");
+        }
+    }
+
+    private static string Count(int number, string thing) => number == 1 ? $"1 {thing}" : $"{number} {thing}s";
 
     private static string KeyOf(string key) => key.Trim().ToUpperInvariant();
 

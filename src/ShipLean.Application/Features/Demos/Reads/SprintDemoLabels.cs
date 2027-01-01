@@ -11,6 +11,9 @@ internal static class SprintDemoLabels
     // The notice of a demo that arrived without its own picture.
     public const string NoThumbnail = "This demo came without a thumbnail.";
 
+    // The notice over the Features whose changed screens the demo shows without a recording, one line each.
+    public static string PicturesOnly(int features) => features == 1 ? "1 Feature is shown in pictures only, not filmed:" : $"{features} Features are shown in pictures only, not filmed:";
+
     // The notice over the Features whose changed screens the demo doesn't show, one line each.
     public static string ScreensLeftOut(int features) => $"This demo leaves out the screens of {features} {(features == 1 ? "Feature" : "Features")}:";
 

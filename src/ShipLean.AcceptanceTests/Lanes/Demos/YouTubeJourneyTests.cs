@@ -34,7 +34,7 @@ public class YouTubeJourneyTests : SeededAcceptanceTest
 
     private const string Script = "## Introduction\n\n**Ann:** Welcome to the Sprint 24 demo.\n";
 
-    private const string Chapters = "{\"durationSeconds\":8,\"chapters\":[{\"title\":\"Introduction\",\"startSeconds\":0},{\"title\":\"Checkout v2\",\"startSeconds\":4,\"featureKey\":\"SHIP-101\"}],\"features\":[{\"key\":\"SHIP-101\",\"screensChanged\":true,\"clips\":1}]}";
+    private const string Chapters = "{\"durationSeconds\":8,\"chapters\":[{\"title\":\"Introduction\",\"startSeconds\":0},{\"title\":\"Checkout v2\",\"startSeconds\":4,\"featureKey\":\"SHIP-101\"}],\"features\":[{\"key\":\"SHIP-101\",\"screensChanged\":true,\"screens\":1,\"clips\":1,\"pictures\":0}]}";
 
     // The fake's authorization URL points here: not Google, and the test answers it.
     private const string ConsentHost = "accounts.example.test";

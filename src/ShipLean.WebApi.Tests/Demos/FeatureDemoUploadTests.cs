@@ -94,7 +94,7 @@ public class FeatureDemoUploadTests : ApiFixture
     // listed are the keys with an entry in the features list; featureKey is the chapter's.
     private async Task<HttpResponseMessage> UploadAsync(string token, IEnumerable<string> listed, string? featureKey = null, byte[]? thumbnail = null, int thumbnails = 1)
     {
-        var features = string.Join(", ", listed.Select(key => $$"""{"key": "{{key}}", "screensChanged": true, "clips": 1}"""));
+        var features = string.Join(", ", listed.Select(key => $$"""{"key": "{{key}}", "screensChanged": true, "screens": 1, "clips": 1, "pictures": 0}"""));
         var chapter = featureKey is null ? string.Empty : $", \"featureKey\": \"{featureKey}\"";
         var chapters = $$"""{"durationSeconds": 142.6, "chapters": [{"title": "Intro", "startSeconds": 0{{chapter}}}], "analytics": "read", "features": [{{features}}]}""";
         string[] order = thumbnail is null ? ["chapters", "script", "video"] : ["chapters", "script", .. Enumerable.Repeat("thumbnail", thumbnails), "video"];
@@ -276,7 +276,7 @@ public class FeatureDemoUploadTests : ApiFixture
         var error = await ApiClient.ReadApiErrorAsync(refused, HttpStatusCode.BadRequest);
         (error.Code, error.Field).ShouldBe((ApiErrorCodes.Validation, "chapters"));
         error.Error.ShouldStartWith($"The features list has no entry for {demo.FeatureKey}, the Feature this demo is about.");
-        error.Error.ShouldContain("\"screensChanged\": true, \"clips\": 2");
+        error.Error.ShouldContain("\"screensChanged\": true, \"screens\": 2, \"clips\": 2, \"pictures\": 0");
         landed.StatusCode.ShouldBe(HttpStatusCode.OK, await landed.Content.ReadAsStringAsync());
     }
 

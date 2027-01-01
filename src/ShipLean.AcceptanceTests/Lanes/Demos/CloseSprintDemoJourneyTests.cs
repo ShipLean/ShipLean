@@ -337,7 +337,7 @@ public partial class CloseSprintDemoJourneyTests : SeededAcceptanceTest
             chapters.Add(count == 2 ? Named(i) : new JsonObject { ["title"] = $"Chapter {i + 1}", ["startSeconds"] = i * 0.2 });
         }
 
-        var features = new JsonArray(new JsonObject { ["key"] = "SHIP-101", ["screensChanged"] = true, ["clips"] = 1 });
+        var features = new JsonArray(new JsonObject { ["key"] = "SHIP-101", ["screensChanged"] = true, ["screens"] = 1, ["clips"] = 1, ["pictures"] = 0 });
         return new JsonObject { ["durationSeconds"] = 8, ["chapters"] = chapters, ["features"] = features }.ToJsonString();
     }
 

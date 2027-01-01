@@ -1,0 +1,21 @@
+{
+  "durationSeconds": 1728.833,
+  "chapters": [
+    { "title": "Intro", "startSeconds": 0.0, "featureKey": null },
+    { "title": "More kinds of question for the audience", "startSeconds": 38.92, "featureKey": "SHIP-201" },
+    { "title": "Guides for agents", "startSeconds": 1001.1, "featureKey": "SHIP-202" },
+    { "title": "Folders for a long list", "startSeconds": 1378.973, "featureKey": "SHIP-203" },
+    { "title": "Also this sprint", "startSeconds": 1513.54, "featureKey": null }
+  ],
+  "analytics": "notSetUp",
+  "features": [
+    {
+      "key": "SHIP-201",
+      "screensChanged": true,
+      "clips": 0,
+      "noClipsReason": "Guests, polls and the presenter view need sample slides, which are added only over MCP, and there was not time to set that up."
+    },
+    { "key": "SHIP-202", "screensChanged": false, "clips": 0, "noClipsReason": "The guides are MCP tools with no screen, shown as code." },
+    { "key": "SHIP-203", "screensChanged": true, "clips": 1, "noClipsReason": null }
+  ]
+}

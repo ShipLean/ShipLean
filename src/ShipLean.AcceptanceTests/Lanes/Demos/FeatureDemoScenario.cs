@@ -223,8 +223,8 @@ public abstract class FeatureDemoScenario : SeededAcceptanceTest
                 new JsonObject { ["title"] = TopTitle, ["startSeconds"] = 0, ["featureKey"] = world.Top.Key },
                 new JsonObject { ["title"] = ChildTitle, ["startSeconds"] = 4, ["featureKey"] = world.Child.Key }),
             ["features"] = new JsonArray(
-                new JsonObject { ["key"] = world.Top.Key, ["screensChanged"] = true, ["clips"] = 1 },
-                new JsonObject { ["key"] = world.Child.Key, ["screensChanged"] = true, ["clips"] = 1 }),
+                new JsonObject { ["key"] = world.Top.Key, ["screensChanged"] = true, ["screens"] = 1, ["clips"] = 1, ["pictures"] = 0 },
+                new JsonObject { ["key"] = world.Child.Key, ["screensChanged"] = true, ["screens"] = 1, ["clips"] = 1, ["pictures"] = 0 }),
         };
         using var form = new MultipartFormDataContent
         {

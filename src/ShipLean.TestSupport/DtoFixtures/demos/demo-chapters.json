@@ -17,13 +17,17 @@
     {
       "key": "SHIP-101",
       "screensChanged": true,
+      "screens": 2,
       "clips": 2,
+      "pictures": 0,
       "noClipsReason": null
     },
     {
       "key": "SHIP-102",
       "screensChanged": true,
+      "screens": 1,
       "clips": 0,
+      "pictures": 1,
       "noClipsReason": "The phone app can't run here."
     }
   ]
