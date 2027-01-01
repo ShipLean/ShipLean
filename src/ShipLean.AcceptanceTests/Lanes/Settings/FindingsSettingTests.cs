@@ -5,7 +5,7 @@ using ShipLean.TestSupport.TestIds;
 
 namespace ShipLean.AcceptanceTests.Lanes.Settings;
 
-// The admin of Storefront (SHIP, seeded with Findings off) turns Findings on. The class changes the project, so it has
+// The admin of Storefront (SHIP, seeded with Findings off) turns Findings on and off again. The class changes the project, so it has
 // the seeded database to itself.
 [TestFixture]
 public class FindingsSettingTests : SeededAcceptanceTest
@@ -28,5 +28,9 @@ public class FindingsSettingTests : SeededAcceptanceTest
         await Expect(menuItem).ToBeVisibleAsync();
         await Page.ReloadAsync();
         await Expect(appName).ToHaveValueAsync(projectName);
+
+        await Page.GetByTestId(FindingsTestIds.SettingsEnabled).UncheckAsync();
+        (await settings.SaveAsync()).Ok.ShouldBeTrue();
+        await Expect(menuItem).ToHaveCountAsync(0);
     }
 }

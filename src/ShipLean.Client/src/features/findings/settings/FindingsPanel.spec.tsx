@@ -55,6 +55,20 @@ const stub = async (page: Page, dto: ProjectSettingsDto = saved()) => {
   });
 };
 
+const refuseTheName = async (page: Page) => {
+  await stub(page);
+  await page.route(`**/api/projects/${PROJECT_ID}/settings`, async (r) => {
+    if (r.request().method() !== 'PUT') {
+      await r.fulfill({ json: saved() });
+      return;
+    }
+    await r.fulfill({
+      status: 400,
+      json: { error: TAKEN, code: 'validation', field: 'findingsAppName' },
+    });
+  });
+};
+
 const general = { hooksConfig: { route: '/p/SHIP/settings/general' } };
 
 test('FindingsPanel_WhenTurnedOnWithoutAName_ShouldFillInTheProjectsName', async ({
@@ -91,17 +105,7 @@ test('FindingsPanel_WhenTheNameIsTaken_ShouldShowTheRefusalUnderTheField', async
   mount,
   page,
 }) => {
-  await stub(page);
-  await page.route(`**/api/projects/${PROJECT_ID}/settings`, async (r) => {
-    if (r.request().method() !== 'PUT') {
-      await r.fulfill({ json: saved() });
-      return;
-    }
-    await r.fulfill({
-      status: 400,
-      json: { error: TAKEN, code: 'validation', field: 'findingsAppName' },
-    });
-  });
+  await refuseTheName(page);
   const view = await mount(<SettingsDraftHarness role="admin" />, general);
   await view.getByTestId(ids.settingsEnabled).check();
   const name = view.getByTestId(ids.settingsAppName);
@@ -116,6 +120,37 @@ test('FindingsPanel_WhenTheNameIsTaken_ShouldShowTheRefusalUnderTheField', async
   const refusal = await error.boundingBox();
   expect(refusal!.y).toBeGreaterThanOrEqual(field!.y + field!.height);
   await expect(view.getByTestId(settingsTestIds.saveError)).toHaveCount(0);
+});
+
+test('FindingsPanel_WhenTheBoxOrTheNameChangesAfterARefusal_ShouldDropIt', async ({
+  mount,
+  page,
+}) => {
+  await refuseTheName(page);
+  const view = await mount(<SettingsDraftHarness role="admin" />, general);
+  const box = view.getByTestId(ids.settingsEnabled);
+  const error = view.getByTestId(ids.settingsAppNameError);
+  const save = view.getByTestId(settingsTestIds.save);
+  // A change of its own, so Save and Discard still have something to do once the box is unticked.
+  await view.getByTestId(settingsTestIds.generalDescription).fill('Notes');
+  await box.check();
+  await save.click();
+  await expect(save).toHaveText('Fix 1 error');
+
+  await box.uncheck();
+  await expect(save).toHaveText('Save');
+  await expect(save).toBeEnabled();
+  await expect(view.getByTestId(settingsTestIds.discard)).toBeEnabled();
+
+  await box.check();
+  await expect(view.getByTestId(ids.settingsAppName)).toHaveValue('Notes App');
+  await expect(error).toHaveCount(0);
+
+  await save.click();
+  await expect(error).toHaveText(TAKEN);
+  await view.getByTestId(ids.settingsAppName).fill('ExampleApp');
+  await expect(error).toHaveCount(0);
+  await expect(save).toHaveText('Save');
 });
 
 test('FindingsPanel_WhenNotAnAdmin_ShouldBeReadOnly', async ({ mount, page }) => {

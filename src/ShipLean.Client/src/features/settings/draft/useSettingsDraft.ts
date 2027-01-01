@@ -13,6 +13,7 @@ import {
   toPut,
   validate,
   type FieldError,
+  type SettingsDraft,
 } from './model';
 
 function isRefusalOf(body: unknown, field: string): boolean {
@@ -58,6 +59,17 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
   // The server refuses the Rituals switch without a live agent connection, and an app name another project uses, with a
   // `validation` error on that field: it is shown at the field, with the errors Save finds itself.
   const [serverErrors, setServerErrors] = useState<FieldError[]>([]);
+  // The draft a refused app name was sent from. The refusal is about that switch and that name, so it goes when either
+  // changes: otherwise unticking the box would leave an error with no field to fix it in.
+  const [refusedName, setRefusedName] = useState<SettingsDraft>();
+  if (
+    refusedName !== undefined &&
+    (refusedName.findingsEnabled !== draft.findingsEnabled ||
+      refusedName.findingsAppName !== draft.findingsAppName)
+  ) {
+    setRefusedName(undefined);
+    setServerErrors([]);
+  }
   const errors = [...(showErrors ? validate(draft, settings.states) : []), ...serverErrors];
   // The unit a save would switch to, which is asked about first. A draft Save would refuse shows its errors instead.
   const unitSwitch =
@@ -80,6 +92,7 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
     if (inFlight.current) return { ok: false, errors: [] };
     setSaveError(undefined);
     setServerErrors([]);
+    setRefusedName(undefined);
     const result = parse(draft, settings.states);
     setShowErrors(true);
     if ('errors' in result) return { ok: false, errors: result.errors };
@@ -123,6 +136,7 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
           { tab: 'general', field: 'findingsAppName', message: failure.message },
         ];
         setServerErrors(refused);
+        setRefusedName(draft);
         return { ok: false, errors: refused };
       }
       setSaveError(failure.message);
