@@ -65,6 +65,7 @@ public static class TimelineBars
 
         return new TimelineBarsPart(
             header, finish is not null, dates, TimelineKeyDates.Gaps(lens, dates),
+            // TODO: BuiltEnd, BuiltHours and BuiltLabel stay null until the build time (first task active to last work done) is computed here.
             new TimelineExecutionDto(execStart, execEnd, calendarDays, execStart is { } s1 ? Split(facts, parents, traces, s1, execEnd ?? asOf).Split : null),
             scale, ordered, barList, notStarted);
     }

@@ -5,6 +5,7 @@ namespace ShipLean.Contracts.Demos;
 // A Feature's demo as the Demo page and section show it. Band, the labels and the messages are whole sentences made by the server. Run, Video, Chapters,
 // YouTube and AgentSaid have the sprint demo's shapes. FinishedLabel is the day the Feature finished (null while it isn't finished), BuiltInLabel
 // how long it took (null when nobody started work). Closed and Total count Covered: the Feature's stories and bugs.
+// Notices is empty when there is nothing to say.
 public sealed record FeatureDemoDto(
     string FeatureKey,
     string FeatureTitle,
@@ -25,4 +26,5 @@ public sealed record FeatureDemoDto(
     int Closed,
     int Total,
     bool FromBeforeReopen,
-    IReadOnlyList<FeatureDemoCoveredDto> Covered);
+    IReadOnlyList<FeatureDemoCoveredDto> Covered,
+    IReadOnlyList<DemoNoticeDto> Notices);

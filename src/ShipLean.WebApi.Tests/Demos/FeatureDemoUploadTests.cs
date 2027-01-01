@@ -91,17 +91,19 @@ public class FeatureDemoUploadTests : ApiFixture
         return issued.Token;
     }
 
-    private async Task<HttpResponseMessage> UploadAsync(string token, string? featureKey = null)
+    // listed are the keys with an entry in the features list; featureKey is the chapter's.
+    private async Task<HttpResponseMessage> UploadAsync(string token, IEnumerable<string> listed, string? featureKey = null)
     {
+        var features = string.Join(", ", listed.Select(key => $$"""{"key": "{{key}}", "screensChanged": true, "clips": 1}"""));
         var chapter = featureKey is null ? string.Empty : $", \"featureKey\": \"{featureKey}\"";
-        var chapters = $$"""{"durationSeconds": 142.6, "chapters": [{"title": "Intro", "startSeconds": 0{{chapter}}}], "analytics": "read"}""";
+        var chapters = $$"""{"durationSeconds": 142.6, "chapters": [{"title": "Intro", "startSeconds": 0{{chapter}}}], "analytics": "read", "features": [{{features}}]}""";
         return await Client.PostAsync(
             $"api/uploads/demo?token={Uri.EscapeDataString(token)}", DemoUploadArrange.Form(chapters, "# The demo", DemoUploadArrange.Mp4()));
     }
 
     private async Task<DemoUploadedDto> DeliveredAsync(FeatureDemoArranged demo, string? featureKey = null)
     {
-        using var response = await UploadAsync(await TokenAsync(demo), featureKey);
+        using var response = await UploadAsync(await TokenAsync(demo), featureKey is null ? [demo.FeatureKey] : [demo.FeatureKey, featureKey], featureKey);
         var text = await response.Content.ReadAsStringAsync();
         response.StatusCode.ShouldBe(HttpStatusCode.OK, text);
         return JsonSerializer.Deserialize<DemoUploadedDto>(text, Wire)!;
@@ -207,7 +209,7 @@ public class FeatureDemoUploadTests : ApiFixture
         var token = await TokenAsync(demo);
         _blobs.FailOnContentType("video/mp4");
 
-        using var failed = await UploadAsync(token);
+        using var failed = await UploadAsync(token, [demo.FeatureKey]);
 
         failed.IsSuccessStatusCode.ShouldBeFalse();
         (await DemoAsync(demo.FeatureId)).ShouldBe(old);
@@ -215,7 +217,7 @@ public class FeatureDemoUploadTests : ApiFixture
         (await LiveAsync(demo.ItemId!.Value)).Select(f => f.Id).ShouldContain(old.VideoId!.Value);
 
         _blobs.Heal();
-        using var landed = await UploadAsync(token);
+        using var landed = await UploadAsync(token, [demo.FeatureKey]);
 
         landed.StatusCode.ShouldBe(HttpStatusCode.OK, await landed.Content.ReadAsStringAsync());
         var row = await DemoAsync(demo.FeatureId);
@@ -261,6 +263,23 @@ public class FeatureDemoUploadTests : ApiFixture
     }
 
     [Test]
+    public async Task Upload_WhenTheDemosOwnFeatureHasNoEntry_ShouldBeRefusedShowingTheShapeAndRetryable()
+    {
+        await using var database = await OpenDatabaseAsync();
+        var demo = await ArrangeAsync(database);
+        var token = await TokenAsync(demo);
+
+        using var refused = await UploadAsync(token, []);
+        using var landed = await UploadAsync(token, [demo.FeatureKey]);
+
+        var error = await ApiClient.ReadApiErrorAsync(refused, HttpStatusCode.BadRequest);
+        (error.Code, error.Field).ShouldBe((ApiErrorCodes.Validation, "chapters"));
+        error.Error.ShouldStartWith($"The features list has no entry for {demo.FeatureKey}, the Feature this demo is about.");
+        error.Error.ShouldContain("\"screensChanged\": true, \"clips\": 2");
+        landed.StatusCode.ShouldBe(HttpStatusCode.OK, await landed.Content.ReadAsStringAsync());
+    }
+
+    [Test]
     public async Task Upload_WhenTheLinkWasReplaced_ShouldBeRefusedAndKeepTheOldVideo()
     {
         await using var database = await OpenDatabaseAsync();
@@ -277,7 +296,7 @@ public class FeatureDemoUploadTests : ApiFixture
         // The delivery was under way when the link was replaced; a later request with the link never gets that far.
         var refused = await Should.ThrowAsync<ApiException>(() => scope.ServiceProvider.GetRequiredService<IDemoDelivery>().DeliverAsync(
             new DemoDeliveryParts(grant, token, chapters, "# Demo", new MemoryStream(DemoUploadArrange.Mp4()))));
-        using var after = await UploadAsync(token);
+        using var after = await UploadAsync(token, [demo.FeatureKey]);
 
         refused.Code.ShouldBe(ApiErrorCodes.NotFound);
         after.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -291,7 +310,7 @@ public class FeatureDemoUploadTests : ApiFixture
         await using var database = await OpenDatabaseAsync();
         var upload = await DemoUploadArrange.NewAsync(database, Host.Services, SeedIds.Users.Joel);
 
-        using var response = await UploadAsync(upload.Token);
+        using var response = await UploadAsync(upload.Token, []);
 
         var text = await response.Content.ReadAsStringAsync();
         response.StatusCode.ShouldBe(HttpStatusCode.OK, text);

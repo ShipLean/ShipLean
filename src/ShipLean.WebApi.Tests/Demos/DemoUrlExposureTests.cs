@@ -89,7 +89,7 @@ public class DemoUrlExposureTests : ApiFixture
     [SetUp]
     public void ResetDelivery() => _delivery.Reset();
 
-    private const string Chapters = """{"durationSeconds": 60, "chapters": [{"title": "Intro", "startSeconds": 0}]}""";
+    private const string Chapters = """{"durationSeconds": 60, "chapters": [{"title": "Intro", "startSeconds": 0}], "features": []}""";
 
     private async Task<DemoUploadArrange.Arranged> NewAsync(Guid? userId = null)
     {

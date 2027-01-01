@@ -22,6 +22,7 @@ public class DemoUploadApiTests : ApiFixture
 {
     private const string NotValid = "That upload link is not valid.";
     private const long FileLimit = 1024 * 1024;
+    private const int MaxThumbnailBytes = 2 * 1024 * 1024;
     private readonly RecordingDemoDelivery _delivery = new();
     private string _featureKey = string.Empty;
 
@@ -48,7 +49,10 @@ public class DemoUploadApiTests : ApiFixture
     public void ResetDelivery() => _delivery.Reset();
 
     private string Chapters(string? featureKey = null)
-        => $$"""{"durationSeconds": 142.6, "chapters": [{"title": "Intro", "startSeconds": 0}, {"title": "Checkout v2", "startSeconds": 15.2, "featureKey": "{{featureKey ?? _featureKey}}"}]}""";
+        => $$"""{"durationSeconds": 142.6, "chapters": [{"title": "Intro", "startSeconds": 0}, {"title": "Checkout v2", "startSeconds": 15.2, "featureKey": "{{featureKey ?? _featureKey}}"}], "features": [{{Entry(featureKey)}}]}""";
+
+    private string Entry(string? featureKey = null, string answers = "\"screensChanged\": true, \"clips\": 2")
+        => $$"""{"key": "{{featureKey ?? _featureKey}}", {{answers}}}""";
 
     private async Task<DemoUploadArrange.Arranged> NewAsync(Guid? userId = null, Guid? authorizationId = null)
     {
@@ -106,6 +110,8 @@ public class DemoUploadApiTests : ApiFixture
         delivered.Chapters.DurationSeconds.ShouldBe(142.6m);
         delivered.Chapters.Chapters.Select(c => c.Title).ShouldBe(["Intro", "Checkout v2"]);
         delivered.Chapters.Chapters[1].FeatureKey.ShouldBe(_featureKey);
+        delivered.Chapters.Features.ShouldBe([new DemoFeatureScreensJson(_featureKey, true, 2)]);
+        delivered.Thumbnail.ShouldBeNull();
     }
 
     [Test]
@@ -333,6 +339,102 @@ public class DemoUploadApiTests : ApiFixture
         (await ExpectValidationAsync(response)).Error.ShouldContain("SHIP-99999999");
         _delivery.Entered.ShouldBe(0);
     }
+
+    // The chapter names nothing, so the key that is refused is the entry's own.
+    [Test]
+    public async Task Upload_WhenAnEntryNamesNoItem_ShouldBeValidationShowingTheShapeAndRetryable()
+    {
+        var upload = await NewAsync();
+        var chapters = $$"""{"durationSeconds": 60, "chapters": [{"title": "Intro", "startSeconds": 0}], "features": [{{Entry("SHIP-99999999")}}]}""";
+
+        using var response = await Client.PostAsync(upload.Path, DemoUploadArrange.Form(chapters, "# The demo", DemoUploadArrange.Mp4()));
+
+        var error = await ExpectValidationAsync(response);
+        error.Field.ShouldBe("chapters");
+        error.Error.ShouldStartWith("The chapters name SHIP-99999999, which is not an item of this project.");
+        error.Error.ShouldContain("\"screensChanged\": true, \"clips\": 2");
+        _delivery.Entered.ShouldBe(0);
+        (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Upload_WhenAnEntryLeavesAnAnswerOut_ShouldBeValidationShowingTheShapeAndRetryable()
+    {
+        var upload = await NewAsync();
+        var chapters = $$"""{"durationSeconds": 60, "chapters": [{"title": "Intro", "startSeconds": 0}], "features": [{{Entry(answers: "\"screensChanged\": true")}}]}""";
+
+        using var response = await Client.PostAsync(upload.Path, DemoUploadArrange.Form(chapters, "# The demo", DemoUploadArrange.Mp4()));
+
+        var error = await ExpectValidationAsync(response);
+        error.Field.ShouldBe("chapters");
+        error.Error.ShouldStartWith($"{_featureKey}'s entry in the features list doesn't say clips");
+        error.Error.ShouldContain("\"screensChanged\": true, \"clips\": 2");
+        _delivery.Entered.ShouldBe(0);
+        (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Upload_WhenAThumbnailComesBeforeTheVideo_ShouldHandBothToDelivery()
+    {
+        var png = await NewAsync();
+        var jpeg = await NewAsync();
+        var largest = DemoUploadArrange.PngOfSize(MaxThumbnailBytes);
+        byte[] photo = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+
+        using var first = await PostWithThumbnailAsync(png, largest);
+        using var second = await PostWithThumbnailAsync(jpeg, photo);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        second.StatusCode.ShouldBe(HttpStatusCode.OK);
+        _delivery.Calls.Select(c => c.Thumbnail!.ContentType).ShouldBe(["image/png", "image/jpeg"]);
+        _delivery.Calls[0].Thumbnail!.Content.ToArray().ShouldBe(largest);
+        _delivery.Calls[1].Thumbnail!.Content.ToArray().ShouldBe(photo);
+        _delivery.Calls.ShouldAllBe(c => c.Video.SequenceEqual(DemoUploadArrange.Mp4()));
+    }
+
+    [Test]
+    public async Task Upload_WhenAThumbnailComesAfterTheVideo_ShouldBeAcceptedWithoutIt()
+    {
+        var upload = await NewAsync();
+
+        using var response = await PostWithThumbnailAsync(upload, DemoUploadArrange.PngOfSize(1000), "chapters", "script", "video", "thumbnail");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var delivered = _delivery.Calls.Single();
+        delivered.Thumbnail.ShouldBeNull();
+        delivered.Video.ShouldBe(DemoUploadArrange.Mp4());
+    }
+
+    [Test]
+    public async Task Upload_WhenTheThumbnailIsOver2Mb_ShouldBeValidationAndRetryable()
+    {
+        var upload = await NewAsync();
+
+        using var response = await PostWithThumbnailAsync(upload, DemoUploadArrange.PngOfSize(MaxThumbnailBytes + 1));
+
+        var error = await ExpectValidationAsync(response);
+        (error.Field, error.Error).ShouldBe(("thumbnail", "The thumbnail can be at most 2 MB."));
+        _delivery.Entered.ShouldBe(0);
+        (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    // The form names the part's file thumbnail.png whatever its bytes are.
+    [Test]
+    public async Task Upload_WhenTheThumbnailIsTextNamedPng_ShouldBeValidationAndRetryable()
+    {
+        var upload = await NewAsync();
+
+        using var response = await PostWithThumbnailAsync(upload, "not an image"u8.ToArray());
+
+        var error = await ExpectValidationAsync(response);
+        (error.Field, error.Error).ShouldBe(("thumbnail", "The thumbnail must be a PNG or a JPEG."));
+        _delivery.Entered.ShouldBe(0);
+        (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private Task<HttpResponseMessage> PostWithThumbnailAsync(DemoUploadArrange.Arranged upload, byte[] thumbnail, params string[] order)
+        => Client.PostAsync(upload.Path, DemoUploadArrange.Form(
+            Chapters(), "# The demo", DemoUploadArrange.Mp4(), thumbnail, order.Length == 0 ? ["chapters", "script", "thumbnail", "video"] : order));
 
     [Test]
     public async Task Upload_WhenScriptTooLong_ShouldBeValidation()
