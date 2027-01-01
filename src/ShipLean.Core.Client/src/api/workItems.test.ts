@@ -103,7 +103,9 @@ test('workItems_FeatureFixture_ShouldCarryTheFeatureFields', () => {
   expect(item.slug).toBe('checkout-v2');
   expect(item.startedOn).toBe('2026-10-12');
   expect(item.statusVerified).toMatchObject({ stale: false, via: 'set_status' });
+  expect(item.measure).toMatchObject({ target: '50 a week', result: { onLabel: '20 Nov' } });
   for (const other of [story, bug]) {
+    expect(other.measure).toBeNull();
     expect(other.goal).toBe('');
     expect(other.statusVerified).toBeNull();
     expect(other.slug).toBeNull();
