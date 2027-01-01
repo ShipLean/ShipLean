@@ -11,7 +11,7 @@ import type { ProjectDto } from '@shiplean/core/api/projects';
 import type { SprintDto } from '@shiplean/core/api/sprints';
 import { componentTestIds } from '../../components/testIds';
 import { DemoPanelHarness } from './ct/DemoPanelHarness';
-import { analyticsUnreadableDemo } from './ct/fixtures';
+import { analyticsUnreadableDemo, longReasonDemo, thumbnailRefusedDemo } from './ct/fixtures';
 import { demosTestIds as ids } from './testIds';
 
 // The Demo tab's body on a phone (SHIP-889, L889a) in the CT phone project: one column, the player at 16:9, the action
@@ -300,4 +300,32 @@ test('DemoStatusBand_WhenAnalyticsWarningSetOnAPhone_ShouldSitBetweenTheMessageA
   const item = (await page.getByTestId(ids.demoItemLink).boundingBox())!;
   expect(line.y).toBeGreaterThanOrEqual(message.y + message.height);
   expect(line.y + line.height).toBeLessThanOrEqual(item.y);
+});
+
+test('SprintDemoPanel_WhenAReasonIs300CharactersOnAPhone_ShouldNotScrollSideways', async ({
+  mount,
+  page,
+}) => {
+  await stubDemo(page, longReasonDemo);
+  await mount(view);
+  const line = page.getByTestId(ids.demoNoticeLine);
+  await expect(line).toHaveText(longReasonDemo.notices[0]!.lines[0]!);
+
+  const box = (await line.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('SprintDemoPanel_WhenYouTubeRefusedTheThumbnailOnAPhone_ShouldWrapTheWarning', async ({
+  mount,
+  page,
+}) => {
+  await stubDemo(page, thumbnailRefusedDemo);
+  await mount(view);
+  const warning = page.getByTestId(ids.demoYoutubeWarning);
+  await expect(warning).toBeVisible();
+
+  const box = (await warning.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

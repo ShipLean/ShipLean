@@ -17,6 +17,7 @@ const buttonClass =
  * the width; a disabled action keeps its place, the line above says why.
  * A demo that could not read the analytics gets the server's warning on a line of its own: under the row on the desktop,
  * under the message on a phone.
+ * What the server says the video leaves out or came without follows it the same way, each notice with its lines as a list.
  */
 export function DemoStatusBand({
   status,
@@ -32,6 +33,7 @@ export function DemoStatusBand({
   blockedLabel,
   createWarning,
   analyticsWarning,
+  notices,
 }: DemoStatusBandProps) {
   const { touch } = useTouchShell();
   const { pathname } = useLocation();
@@ -151,6 +153,24 @@ export function DemoStatusBand({
           {analyticsWarning}
         </p>
       )}
+      {notices.map((notice) => (
+        <div
+          key={notice.text}
+          data-testid={ids.demoNotice}
+          className="basis-full text-[length:var(--text-sm)] text-caution [overflow-wrap:anywhere] touch:order-1 touch:col-span-2"
+        >
+          <p className="m-0">{notice.text}</p>
+          {notice.lines.length > 0 && (
+            <ul className="m-0 list-disc pl-[18px]">
+              {notice.lines.map((line, index) => (
+                <li key={`${index} ${line}`} data-testid={ids.demoNoticeLine}>
+                  {line}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

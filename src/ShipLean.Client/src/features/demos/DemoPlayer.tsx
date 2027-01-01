@@ -16,8 +16,8 @@ function embedSource(embedUrl: string, start: number | null): string {
 }
 
 /**
- * The 16:9 frame: the YouTube embed when there is one, else the file ShipLean kept. Under it, the watch link, the note
- * for a private video and the file's facts. Nothing when the demo has no video.
+ * The 16:9 frame: the YouTube embed when there is one, else the file ShipLean kept, showing its thumbnail until it
+ * plays. Under it, the watch link, what YouTube didn't take, the note for a private video and the file's facts. Nothing when the demo has no video.
  */
 export function DemoPlayer({ video, youTube, title, player, notice }: DemoPlayerProps) {
   const embedUrl = youTube.embedUrl;
@@ -52,6 +52,7 @@ export function DemoPlayer({ video, youTube, title, player, notice }: DemoPlayer
             ref={bind}
             data-testid={ids.demoVideo}
             src={video.contentUrl}
+            poster={video.posterUrl ?? undefined}
             controls
             onTimeUpdate={(event) => reportTime(player, event.currentTarget.currentTime)}
             className="size-full bg-sunken"
@@ -77,6 +78,14 @@ export function DemoPlayer({ video, youTube, title, player, notice }: DemoPlayer
           <span className="text-ink-muted">Unlisted: anyone with the link can watch.</span>
         )}
       </div>
+      {youTube.warning !== null && (
+        <p
+          data-testid={ids.demoYoutubeWarning}
+          className="m-0 mt-2 text-[length:var(--text-sm)] text-caution [overflow-wrap:anywhere]"
+        >
+          {youTube.warning}
+        </p>
+      )}
       {youTube.state === 'published' && youTube.privacy === 'private' && (
         <p
           data-testid={ids.demoPrivateNote}

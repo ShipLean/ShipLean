@@ -5,7 +5,12 @@ import working from '../../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-d
 import type { SprintDemoDto } from '@shiplean/core/api/demos';
 import { componentTestIds } from '../../components/testIds';
 import { DemoBandHarness } from './ct/DemoBandHarness';
-import { analyticsUnreadableDemo } from './ct/fixtures';
+import {
+  analyticsUnreadableDemo,
+  longReasonDemo,
+  oneLeftOutDemo,
+  twoLeftOutDemo,
+} from './ct/fixtures';
 import { demosTestIds as ids } from './testIds';
 
 const base = none as unknown as SprintDemoDto;
@@ -216,6 +221,57 @@ test('DemoStatusBand_WhenAnalyticsWarningIsLong_ShouldWrapInsideTheBand', async 
     .getByTestId(ids.demoAnalyticsWarning)
     .evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('DemoStatusBand_WhenOneFeatureIsLeftOut_ShouldNameItInAList', async ({ mount }) => {
+  const component = await mount(<DemoBandHarness demo={oneLeftOutDemo} />);
+
+  await expect(component.getByTestId(ids.demoNotice)).toContainText(
+    'This demo leaves out the screens of 1 Feature:',
+  );
+  await expect(component.getByTestId(ids.demoNoticeLine)).toHaveText([
+    "Coupons: The phone app can't run here.",
+  ]);
+});
+
+test('DemoStatusBand_WhenTwoAreLeftOutWithNoThumbnail_ShouldShowBothNotices', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<DemoBandHarness demo={twoLeftOutDemo} />);
+
+  const notices = component.getByTestId(ids.demoNotice);
+  await expect(notices).toHaveCount(2);
+  await expect(notices.nth(0)).toContainText('This demo leaves out the screens of 2 Features:');
+  await expect(component.getByTestId(ids.demoNoticeLine)).toHaveText(
+    twoLeftOutDemo.notices[0]!.lines,
+  );
+  await expect(notices.nth(1)).toHaveText('This demo came without a thumbnail.');
+  const caution = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-warn)';
+    document.body.append(probe);
+    return getComputedStyle(probe).color;
+  });
+  await expect(notices.nth(0)).toHaveCSS('color', caution);
+});
+
+test('DemoStatusBand_WhenThereAreNoNotices_ShouldShowNone', async ({ mount }) => {
+  const component = await mount(<DemoBandHarness demo={readyDemo} />);
+
+  await expect(component.getByTestId(ids.demoStatusMessage)).toBeVisible();
+  await expect(component.getByTestId(ids.demoNotice)).toHaveCount(0);
+});
+
+test('DemoStatusBand_WhenAReasonIs300Characters_ShouldWrapInsideTheBand', async ({ mount }) => {
+  const component = await mount(<DemoBandHarness demo={longReasonDemo} />);
+
+  const line = component.getByTestId(ids.demoNoticeLine);
+  await expect(line).toHaveText(longReasonDemo.notices[0]!.lines[0]!);
+  const box = (await line.boundingBox())!;
+  const band = (await component.getByTestId(ids.demoStatusBand).boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(band.x + band.width);
+  expect(await line.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 const bands = {
