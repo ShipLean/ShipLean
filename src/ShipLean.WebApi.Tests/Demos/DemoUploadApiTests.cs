@@ -351,7 +351,7 @@ public class DemoUploadApiTests : ApiFixture
 
         var error = await ExpectValidationAsync(response);
         error.Field.ShouldBe("chapters");
-        error.Error.ShouldStartWith("The chapters name SHIP-99999999, which is not an item of this project.");
+        error.Error.ShouldStartWith("SHIP-99999999 is not a live item of this project. Take it out of the features list, and take the featureKey off any chapter that names it.");
         error.Error.ShouldContain("\"screensChanged\": true, \"clips\": 2");
         _delivery.Entered.ShouldBe(0);
         (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -428,6 +428,33 @@ public class DemoUploadApiTests : ApiFixture
 
         var error = await ExpectValidationAsync(response);
         (error.Field, error.Error).ShouldBe(("thumbnail", "The thumbnail must be a PNG or a JPEG."));
+        _delivery.Entered.ShouldBe(0);
+        (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Upload_WhenTheThumbnailIsEmpty_ShouldBeValidationAndRetryable()
+    {
+        var upload = await NewAsync();
+
+        using var response = await PostWithThumbnailAsync(upload, []);
+
+        var error = await ExpectValidationAsync(response);
+        (error.Field, error.Error).ShouldBe(("thumbnail", "The thumbnail must be a PNG or a JPEG."));
+        _delivery.Entered.ShouldBe(0);
+        (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Upload_WhenThereAreTwoThumbnails_ShouldBeValidationAndRetryable()
+    {
+        var upload = await NewAsync();
+
+        using var response = await PostWithThumbnailAsync(upload, DemoUploadArrange.PngOfSize(64), "chapters", "script", "thumbnail", "thumbnail", "video");
+
+        var error = await ExpectValidationAsync(response);
+        error.Field.ShouldBe("video");
+        error.Error.ShouldStartWith("Expected the video part next but found thumbnail:");
         _delivery.Entered.ShouldBe(0);
         (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }

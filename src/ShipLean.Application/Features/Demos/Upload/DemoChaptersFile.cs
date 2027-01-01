@@ -5,7 +5,8 @@ using ShipLean.Contracts.Errors;
 namespace ShipLean.Application.Features.Demos.Upload;
 
 // K8's chapters part: the rules a chapters.json must meet, as a pure parse. The checks that need the database are the upload's: that each key
-// is a live item, and that a Feature demo lists its own Feature. The features come back with their keys trimmed and upper-cased.
+// is a live item, and that a Feature demo lists its own Feature. The keys of the features and of the chapters
+// come back trimmed and upper-cased.
 public static class DemoChaptersFile
 {
     public const int MaxBytes = 1024 * 1024;
@@ -57,7 +58,11 @@ public static class DemoChaptersFile
             Check(file, i);
         }
 
-        return file with { Features = FeaturesOf(file) };
+        return file with
+        {
+            Chapters = [.. file.Chapters.Select(c => c.FeatureKey is { } key ? c with { FeatureKey = KeyOf(key) } : c)],
+            Features = FeaturesOf(file),
+        };
     }
 
     // A refusal of the features list. It shows the shape, so an agent with an older prompt can fix its file and send it again.

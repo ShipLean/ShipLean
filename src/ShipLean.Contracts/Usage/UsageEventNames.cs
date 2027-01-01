@@ -210,12 +210,16 @@ public static class UsageEventNames
 
     // The system event of a delivered demo, one per committed delivery, so deliveries compare with sprint_demo.created over the same weeks.
     public const string SprintDemoDelivered = "sprint_demo.delivered";
+
+    // The publisher's system event, one per send of a demo to YouTube, Ok or Error, as item_video.youtube_sent is for a video published from a work item.
+    public const string SprintDemoYouTubeSent = "sprint_demo.youtube_sent";
     public const string SprintDemoYouTubeRetried = "sprint_demo.youtube_retried";
 
-    // A finished Feature's demo, the same four moments as a sprint's, so the two compare over the same weeks.
+    // A finished Feature's demo, the same moments as a sprint's, so the two compare over the same weeks.
     public const string FeatureDemoCreated = "feature_demo.created";
     public const string FeatureDemoHeldForAnalysis = "feature_demo.held_for_analysis";
     public const string FeatureDemoDelivered = "feature_demo.delivered";
+    public const string FeatureDemoYouTubeSent = "feature_demo.youtube_sent";
     public const string FeatureDemoYouTubeRetried = "feature_demo.youtube_retried";
     public const string FeatureDemosListed = "feature_demo.listed";
 

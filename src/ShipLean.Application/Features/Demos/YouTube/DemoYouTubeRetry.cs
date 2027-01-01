@@ -17,7 +17,7 @@ public sealed class DemoYouTubeRetry(NpgsqlDataSource dataSource, ISprintDemoRea
             var projectId = await connection.ExecuteScalarAsync<Guid?>(new CommandDefinition(
                 """
                 UPDATE sprint SET demo_youtube_state = 'pending', demo_youtube_failure = NULL, demo_youtube_video_id = NULL,
-                                  demo_youtube_privacy = NULL, demo_youtube_attempted_at = NULL
+                                  demo_youtube_privacy = NULL, demo_youtube_warning = NULL, demo_youtube_attempted_at = NULL
                 WHERE id = @sprintId AND archived_at IS NULL AND demo_youtube_state = 'failed' AND demo_video_attachment_id IS NOT NULL
                 RETURNING project_id
                 """,

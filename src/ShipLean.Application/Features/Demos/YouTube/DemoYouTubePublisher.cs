@@ -7,15 +7,18 @@ using ShipLean.Contracts.Attachments;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Events;
+using ShipLean.Contracts.Usage;
 
 namespace ShipLean.Application.Features.Demos.YouTube;
 
 // The hosted loop that forwards kept demo videos to YouTube, every 30 seconds (K12). A pass claims one pending sprint demo or Feature demo at a time with FOR UPDATE SKIP LOCKED
 // and stamps its attempt, so a second runner skips it; the lock lasts only as long as the claim, not the upload, so nothing else waits on the row. A stamp
 // older than the lease means the runner that took it died, and the demo is claimed again. A pass that fails is logged rather than allowed to stop the host.
+// The demo's thumbnail, when it has one, follows the video; what goes wrong with it is a warning on the published demo, never a failed send.
 // This has been exercised against the fake and the stub, not against Google.
 public sealed class DemoYouTubePublisher(
-    NpgsqlDataSource dataSource, IServiceScopeFactory scopes, IProjectEvents events, TimeProvider time, ILogger<DemoYouTubePublisher> logger) : BackgroundService
+    NpgsqlDataSource dataSource, IServiceScopeFactory scopes, IProjectEvents events, IUsageEvents usage, TimeProvider time, ILogger<DemoYouTubePublisher> logger)
+    : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(30);
@@ -24,14 +27,19 @@ public sealed class DemoYouTubePublisher(
     private const string VideoGone = "The demo video is no longer on the work item, so there is nothing to send to YouTube. Upload the demo again.";
 
     // Id is the sprint's, or the Feature's for a Feature demo; Name is its name or title.
-    private sealed record Claimed(bool OfFeature, Guid Id, Guid ProjectId, string ProjectName, string Name, Guid? ItemId, Guid? VideoId, Guid? ChaptersId)
+    private sealed record Claimed(bool OfFeature, Guid Id, Guid ProjectId, string ProjectName, string Name, Guid? ItemId, Guid? VideoId, Guid? ChaptersId, Guid? ThumbnailId)
     {
         public string Owner => OfFeature ? "Feature" : "sprint";
+
+        public string SentEvent => OfFeature ? UsageEventNames.FeatureDemoYouTubeSent : UsageEventNames.SprintDemoYouTubeSent;
 
         public ProjectEvent Changed => OfFeature ? new FeatureDemoChanged(ProjectId, Id) : new SprintDemoChanged(ProjectId, Id);
     }
 
     private sealed record File(Guid Id, long SizeBytes);
+
+    // How a claim ended, for the demo's row. Thumbnail is whether the published video got the demo's.
+    private sealed record Outcome(string State, string? Failure = null, string? VideoId = null, string? Privacy = null, string? Warning = null, bool Thumbnail = false);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -72,7 +80,7 @@ public sealed class DemoYouTubePublisher(
             {
                 // Whatever went wrong, the demo must not be picked up again by itself: it ends failed, and a person retries it.
                 logger.LogError(failed, "Forwarding the demo of {Owner} {OwnerId} to YouTube failed", claimed.Owner, claimed.Id);
-                await FinishAsync(claimed, "failed", UnknownFailure, null, null, cancellationToken);
+                await FinishAsync(claimed, new Outcome("failed", UnknownFailure), cancellationToken);
             }
         }
 
@@ -110,7 +118,8 @@ public sealed class DemoYouTubePublisher(
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED)
             RETURNING false AS OfFeature, s.id, s.project_id AS ProjectId, (SELECT p.name FROM project p WHERE p.id = s.project_id) AS ProjectName, s.name AS Name,
-                      s.demo_work_item_id AS ItemId, s.demo_video_attachment_id AS VideoId, s.demo_chapters_attachment_id AS ChaptersId
+                      s.demo_work_item_id AS ItemId, s.demo_video_attachment_id AS VideoId, s.demo_chapters_attachment_id AS ChaptersId,
+                      s.demo_thumbnail_attachment_id AS ThumbnailId
             """;
 
     // A removed Feature's demo waits, as an archived sprint's does.
@@ -126,20 +135,20 @@ public sealed class DemoYouTubePublisher(
             FOR UPDATE OF d SKIP LOCKED)
         RETURNING true AS OfFeature, f.feature_id AS Id, f.project_id AS ProjectId, (SELECT p.name FROM project p WHERE p.id = f.project_id) AS ProjectName,
                   (SELECT w.title FROM work_item w WHERE w.id = f.feature_id) AS Name, f.work_item_id AS ItemId, f.video_attachment_id AS VideoId,
-                  f.chapters_attachment_id AS ChaptersId
+                  f.chapters_attachment_id AS ChaptersId, f.thumbnail_attachment_id AS ThumbnailId
         """;
 
     private const string FinishSprintSql =
         """
         UPDATE sprint SET demo_youtube_state = @state, demo_youtube_failure = @failure, demo_youtube_video_id = @videoId,
-                          demo_youtube_privacy = @privacy, demo_youtube_attempted_at = @now
+                          demo_youtube_privacy = @privacy, demo_youtube_warning = @warning, demo_youtube_attempted_at = @now
         WHERE id = @id AND demo_youtube_state = 'pending' AND demo_video_attachment_id IS NOT DISTINCT FROM @attachmentId
         """;
 
     private const string FinishFeatureSql =
         """
         UPDATE feature_demo SET youtube_state = @state, youtube_failure = @failure, youtube_video_id = @videoId,
-                                youtube_privacy = @privacy, youtube_attempted_at = @now
+                                youtube_privacy = @privacy, youtube_warning = @warning, youtube_attempted_at = @now
         WHERE feature_id = @id AND youtube_state = 'pending' AND video_attachment_id IS NOT DISTINCT FROM @attachmentId
         """;
 
@@ -152,7 +161,7 @@ public sealed class DemoYouTubePublisher(
         var channel = await YouTubeSend.ChannelAsync(dataSource, claimed.ProjectId, cancellationToken);
         if (channel is null)
         {
-            await FinishAsync(claimed, "none", null, null, null, cancellationToken);
+            await FinishAsync(claimed, new Outcome("none"), cancellationToken);
             return false;
         }
 
@@ -160,21 +169,28 @@ public sealed class DemoYouTubePublisher(
         var files = await FilesAsync(claimed, cancellationToken);
         if (claimed.VideoId is not { } videoId || !files.TryGetValue(videoId, out var video))
         {
-            await FinishAsync(claimed, "failed", VideoGone, null, null, cancellationToken);
+            await FinishAsync(claimed, new Outcome("failed", VideoGone), cancellationToken);
             return false;
         }
 
         try
         {
             var sent = await SendAsync(scope.ServiceProvider, claimed, channel, video, files, cancellationToken);
-            await FinishAsync(claimed, "published", null, sent.VideoId, sent.Privacy.ToString().ToLowerInvariant(), cancellationToken);
+            // The video is up, so a stopping host still records it: given back, the demo would be sent a second time. The client's own limit bounds the thumbnail.
+            var warning = claimed.ThumbnailId is { } thumbnailId
+                ? await YouTubeThumbnail.SetAsync(scope.ServiceProvider, sent, thumbnailId, logger, CancellationToken.None)
+                : null;
+            await FinishAsync(
+                claimed,
+                new Outcome("published", null, sent.VideoId, sent.Privacy.ToString().ToLowerInvariant(), warning, claimed.ThumbnailId is not null && warning is null),
+                CancellationToken.None);
             logger.LogInformation("The demo of {Owner} {OwnerId} was forwarded to YouTube as {YouTubeVideoId}", claimed.Owner, claimed.Id, sent.VideoId);
             return true;
         }
         catch (YouTubeFailureException failure)
         {
             logger.LogWarning(failure, "Forwarding the demo of {Owner} {OwnerId} to YouTube failed ({Kind})", claimed.Owner, claimed.Id, failure.Kind);
-            await FinishAsync(claimed, "failed", failure.Message, null, null, cancellationToken);
+            await FinishAsync(claimed, new Outcome("failed", failure.Message), cancellationToken);
             return false;
         }
     }
@@ -225,18 +241,31 @@ public sealed class DemoYouTubePublisher(
     }
 
     // Writes the outcome, only while the demo still waits on the file this pass sent: a delivery that replaced it meanwhile has set its own state.
-    private async Task FinishAsync(Claimed claimed, string state, string? failure, string? videoId, string? privacy, CancellationToken cancellationToken)
+    private async Task FinishAsync(Claimed claimed, Outcome outcome, CancellationToken cancellationToken)
     {
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
             var saved = await connection.ExecuteAsync(new CommandDefinition(
                 claimed.OfFeature ? FinishFeatureSql : FinishSprintSql,
-                new { claimed.Id, state, failure, videoId, privacy, now = time.GetUtcNow(), attachmentId = claimed.VideoId }, cancellationToken: cancellationToken));
+                new
+                {
+                    claimed.Id, outcome.State, outcome.Failure, outcome.VideoId, outcome.Privacy, outcome.Warning, now = time.GetUtcNow(), attachmentId = claimed.VideoId,
+                },
+                cancellationToken: cancellationToken));
             if (saved == 0)
             {
-                logger.LogWarning("The demo of {Owner} {OwnerId} changed while it was being forwarded to YouTube, so the outcome ({State}) was not recorded", claimed.Owner, claimed.Id, state);
+                logger.LogWarning("The demo of {Owner} {OwnerId} changed while it was being forwarded to YouTube, so the outcome ({State}) was not recorded", claimed.Owner, claimed.Id, outcome.State);
                 return;
             }
+        }
+
+        if (outcome.State is "published" or "failed")
+        {
+            var published = outcome.State == "published";
+            usage.Track(new UsageEvent(
+                claimed.SentEvent, UsageSurface.System, UsageActor.System, claimed.ProjectId, 1, published ? UsageOutcome.Ok : UsageOutcome.Error,
+                null, null, $"system:{nameof(DemoYouTubePublisher)}", time.GetUtcNow(),
+                published ? new Dictionary<string, object> { [UsageProps.Thumbnail] = outcome.Thumbnail } : new Dictionary<string, object>()));
         }
 
         await events.PublishAsync(claimed.Changed);

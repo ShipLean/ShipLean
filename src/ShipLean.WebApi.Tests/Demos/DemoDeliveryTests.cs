@@ -81,7 +81,8 @@ public class DemoDeliveryTests : ApiFixture
     }
 
     private async Task<DemoUploadedDto> DeliverAsync(
-        Arranged demo, string script = "# Demo", int videoBytes = 300, byte fill = 1, AttachmentLimits? limits = null, string? token = null, DemoChaptersJson? chapters = null)
+        Arranged demo, string script = "# Demo", int videoBytes = 300, byte fill = 1, AttachmentLimits? limits = null, string? token = null, DemoChaptersJson? chapters = null,
+        DemoThumbnail? thumbnail = null)
     {
         using var scope = Host.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -96,7 +97,7 @@ public class DemoDeliveryTests : ApiFixture
             store, services.GetRequiredService<ITransferTokens>(), services.GetRequiredService<IProjectEvents>(), effective,
             services.GetRequiredService<IUsageEvents>(), TimeProvider.System, services.GetRequiredService<NpgsqlDataSource>());
         return await delivery.DeliverAsync(
-            new DemoDeliveryParts(grant, token, chapters ?? Chapters(), script, new MemoryStream(Enumerable.Repeat(fill, videoBytes).ToArray())), CancellationToken.None);
+            new DemoDeliveryParts(grant, token, chapters ?? Chapters(), script, new MemoryStream(Enumerable.Repeat(fill, videoBytes).ToArray()), thumbnail), CancellationToken.None);
     }
 
     private async Task<Pointers> PointersAsync(Guid sprintId)
@@ -507,5 +508,69 @@ public class DemoDeliveryTests : ApiFixture
         var live = await LiveAsync(demo.ItemId);
         live.Count.ShouldBe(3);
         live.ShouldAllBe(a => a.AgentName == "Claude Code" && a.Via == "create_sprint_demo");
+    }
+
+    private async Task<(Guid? ThumbnailId, string? Warning)> ThumbnailAsync(Guid sprintId)
+    {
+        await using var database = await OpenDatabaseAsync();
+        return await database.QuerySingleAsync<(Guid?, string?)>(
+            "SELECT demo_thumbnail_attachment_id, demo_youtube_warning FROM sprint WHERE id = @sprintId", new { sprintId });
+    }
+
+    [TestCase("image/png", "sprint-demo-thumbnail.png")]
+    [TestCase("image/jpeg", "sprint-demo-thumbnail.jpg")]
+    public async Task Deliver_WhenItHasAThumbnail_ShouldStoreItAndPointTheSprintAtIt(string contentType, string name)
+    {
+        var demo = await ArrangeAsync();
+        byte[] image = [4, 5, 6];
+
+        await DeliverAsync(demo, thumbnail: new DemoThumbnail(contentType, image));
+
+        var (thumbnailId, _) = await ThumbnailAsync(demo.SprintId);
+        var stored = (await LiveAsync(demo.ItemId)).Single(a => a.Name == name);
+        (stored.Id, stored.ContentType).ShouldBe((thumbnailId!.Value, contentType));
+        (await BytesAsync(stored.Id)).ShouldBe(image);
+    }
+
+    [Test]
+    public async Task Deliver_WhenARemakeHasNoThumbnail_ShouldClearTheOldOneAndItsWarning()
+    {
+        var demo = await ArrangeAsync();
+        await DeliverAsync(demo, thumbnail: new DemoThumbnail("image/png", new byte[] { 4 }));
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync("UPDATE sprint SET demo_youtube_warning = 'YouTube did not take it.' WHERE id = @SprintId", new { demo.SprintId });
+
+        await DeliverAsync(demo);
+
+        (await ThumbnailAsync(demo.SprintId)).ShouldBe((null, null));
+        (await LiveAsync(demo.ItemId)).Select(a => a.Name).Order().ShouldBe(["sprint-demo-chapters.json", "sprint-demo-script.md", "sprint-demo.mp4"]);
+    }
+
+    [Test]
+    public async Task Deliver_WhenARemakesThumbnailIsTheOtherImageType_ShouldKeepOnlyTheNewOne()
+    {
+        var demo = await ArrangeAsync();
+        await DeliverAsync(demo, thumbnail: new DemoThumbnail("image/png", new byte[] { 4 }));
+
+        await DeliverAsync(demo, thumbnail: new DemoThumbnail("image/jpeg", new byte[] { 5 }));
+
+        var kept = (await LiveAsync(demo.ItemId)).Where(a => a.Name.Contains("thumbnail", StringComparison.Ordinal)).ToList();
+        kept.Select(a => a.Name).ShouldBe(["sprint-demo-thumbnail.jpg"]);
+        (await ThumbnailAsync(demo.SprintId)).ThumbnailId.ShouldBe(kept[0].Id);
+    }
+
+    [Test]
+    public async Task Deliver_WhenTheThumbnailCantBeStored_ShouldLeaveOldFilesAndPointersLive()
+    {
+        var demo = await ArrangeAsync();
+        var old = await DeliverAsync(demo, thumbnail: new DemoThumbnail("image/png", new byte[] { 4 }));
+        var oldPointers = await PointersAsync(demo.SprintId);
+        var oldThumbnail = await ThumbnailAsync(demo.SprintId);
+        _blobs.FailOnContentType("image/png");
+
+        await Should.ThrowAsync<IOException>(() => DeliverAsync(demo, fill: 2, thumbnail: new DemoThumbnail("image/png", new byte[] { 5 })));
+
+        await AssertOldSetLiveAsync(demo, old, oldPointers, expectedLive: 4);
+        (await ThumbnailAsync(demo.SprintId)).ShouldBe(oldThumbnail);
     }
 }

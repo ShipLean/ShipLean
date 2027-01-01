@@ -186,9 +186,11 @@ public sealed class DemoUploads(ITransferTokens tokens, IProjectAccess access, I
         var live = (await connection.QueryAsync<string>(new CommandDefinition(
             "SELECT w.key FROM work_item w JOIN state s ON s.id = w.state_id JOIN work_item demo ON demo.project_id = w.project_id WHERE demo.id = @workItemId AND w.key = ANY(@keys) AND s.category <> 'removed'",
             new { workItemId, keys }, cancellationToken: cancellationToken))).ToHashSet();
-        if (keys.FirstOrDefault(key => !live.Contains(key)) is { } missing)
+        // The demo's own Feature must be listed even when it was removed after the demo was asked for, so it is never refused here.
+        if (keys.FirstOrDefault(key => key != own && !live.Contains(key)) is { } missing)
         {
-            throw DemoChaptersFile.FeaturesRefused($"The chapters name {missing}, which is not an item of this project.");
+            throw DemoChaptersFile.FeaturesRefused(
+                $"{missing} is not a live item of this project. Take it out of the features list, and take the featureKey off any chapter that names it.");
         }
     }
 }
