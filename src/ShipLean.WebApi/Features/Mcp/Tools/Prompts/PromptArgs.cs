@@ -40,6 +40,20 @@ internal static class PromptArgs
         }
     }
 
+    // A built-in a caller names: a built-in@ ref, and the current one. The write checks it again; this names the MCP argument in the error.
+    public static void CurrentBuiltIn(string builtIn, string currentHash, string argument)
+    {
+        if (!PromptVersionRef.TryParse(builtIn, out var parsed) || parsed.BuiltIn is null)
+        {
+            throw ApiException.Validation($"{argument} names a built-in as built-in@ and 8 characters, such as built-in@1a2b3c4d: pass update.built_in from prompts.", argument);
+        }
+
+        if (builtIn != PromptVersionRef.OfBuiltIn(currentHash).ToString())
+        {
+            throw ApiException.Conflict("The built-in changed since you read it. Read the prompt again with prompts, then retry.", argument);
+        }
+    }
+
     // "v3", or built-in for null.
     public static string Label(int? version) => version is { } number ? $"v{number}" : BuiltIn;
 

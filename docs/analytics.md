@@ -274,11 +274,12 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `prompt.update_applied` |  | self-emitted: ProjectPrompts.SaveVersion when the source is `builtInUpdate`, a built-in change merged into a custom version (`prompt`) |
 | `prompt.built_in_used` |  | `ProjectPrompts.UseBuiltIn` (`prompt`) |
 | `prompt.version_restored` |  | `ProjectPrompts.UseVersion` (an earlier version put back in use; `prompt`) |
-| `prompt.update_kept` |  | `ProjectPrompts.KeepMine` (a built-in change declined, the project's own text kept; `prompt`) |
+| `prompt.update_kept` |  | `ProjectPrompts.KeepMine` (a built-in change declined, the project's own text kept; `prompt`); also self-emitted by `keep_prompt` with surface `mcp` |
 | `prompts.mcp_read` | `prompts` |  |
 | `prompt.file_opened` | `prompt_file` | (no extra properties: it does not say which prompt or file) |
-| `prompt.mcp_save_called` | `save_prompt` | (preview and apply; an applied save also self-emits `prompt.saved` with `prompt`, `has_files` and surface `mcp`) |
+| `prompt.mcp_save_called` | `save_prompt` | (preview and apply; an applied save also self-emits `prompt.saved` with `prompt`, `has_files`, `took_in` when an update was waiting, and surface `mcp`) |
 | `prompt.mcp_version_used` | `use_prompt_version` | (an applied move also self-emits `prompt.built_in_used` or `prompt.version_restored` with `prompt` and surface `mcp`) |
+| `prompt.mcp_keep_called` | `keep_prompt` | (a keep that succeeds also self-emits `prompt.update_kept` with `prompt` and surface `mcp`) |
 | `project_settings.mcp_read` | `project_settings` |  |
 | `project_settings.mcp_update_called` | `update_project_settings` | (preview and apply; an applied change also self-emits its section's event with surface `mcp`: `project.settings_changed`, `issue_intake.settings_changed`, `project_demo.settings_changed` or `project_demo.brand_changed`) |
 | `project_youtube.mcp_check_called` | `check_youtube_channel` | (preview and apply; a check that ran also self-emits `project_youtube.changed` with surface `mcp`) |
