@@ -3,6 +3,7 @@ import type {
   ProjectDto,
   ProjectSettingsDto,
 } from '@shiplean/core/api/projects';
+import { FindingsPanel } from '../../findings/settings/FindingsPanel';
 import { settingsTestIds } from '../testIds';
 import { DesignPanel } from './DesignPanel';
 import { EstimatesPanel } from './EstimatesPanel';
@@ -169,6 +170,7 @@ export function GeneralTab({
         }
         {...tab}
       />
+      <FindingsPanel projectKey={project.key} savedName={saved.general.findingsAppName} {...tab} />
       <Panel title="Meetings" badge="Admins only" testId={settingsTestIds.meetingsPanel}>
         <div className="grid gap-1 text-[length:var(--text-sm)]">
           <label className="flex items-center gap-2 font-medium text-ink">

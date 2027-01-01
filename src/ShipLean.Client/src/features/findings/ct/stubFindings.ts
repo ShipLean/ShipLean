@@ -9,7 +9,7 @@ export const findingsSample: FindingsViewDto = {
   installation: null,
   empty: false,
   installations: [
-    { name: 'prod.slideworks.app', label: 'prod.slideworks.app' },
+    { name: 'notes.example.com', label: 'notes.example.com' },
     { name: 'slides.example.org', label: 'slides.example.org' },
     { name: 'decks.example.com', label: 'decks.example.com, new this week' },
   ],

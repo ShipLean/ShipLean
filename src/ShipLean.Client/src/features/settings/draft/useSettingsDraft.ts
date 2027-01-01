@@ -55,8 +55,8 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
     }
   }
 
-  // The server refuses the Rituals switch without a live agent connection with a `validation` error on that field: it is
-  // shown at the field, with the errors Save finds itself.
+  // The server refuses the Rituals switch without a live agent connection, and an app name another project uses, with a
+  // `validation` error on that field: it is shown at the field, with the errors Save finds itself.
   const [serverErrors, setServerErrors] = useState<FieldError[]>([]);
   const errors = [...(showErrors ? validate(draft, settings.states) : []), ...serverErrors];
   // The unit a save would switch to, which is asked about first. A draft Save would refuse shows its errors instead.
@@ -114,6 +114,13 @@ export function useSettingsDraft(projectId: string, settings: ProjectSettingsDto
       if (failure.code === 'validation' && isRefusalOf(failure.body, 'ritualsEnabled')) {
         const refused: FieldError[] = [
           { tab: 'rituals', field: 'ritualsEnabled', message: failure.message },
+        ];
+        setServerErrors(refused);
+        return { ok: false, errors: refused };
+      }
+      if (failure.code === 'validation' && isRefusalOf(failure.body, 'findingsAppName')) {
+        const refused: FieldError[] = [
+          { tab: 'general', field: 'findingsAppName', message: failure.message },
         ];
         setServerErrors(refused);
         return { ok: false, errors: refused };
