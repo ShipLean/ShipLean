@@ -547,6 +547,20 @@ describe('Findings settings', () => {
     expect(draft.findingsAppName).toBe('Notes App');
   });
 
+  it('rebase_WhenATeammateTurnedFindingsOff_ShouldDropMyUnsavedName', () => {
+    const on = {
+      ...saved,
+      general: { ...saved.general, findingsEnabled: true, findingsAppName: 'Notes App' },
+    };
+    const off = { ...on, general: { ...on.general, findingsEnabled: false } };
+    const base = toDraft(on);
+
+    const { draft } = rebase(off, base, { ...base, findingsAppName: 'ExampleApp' }, on.states);
+
+    expect(draft.findingsEnabled).toBe(false);
+    expect(draft.findingsAppName).toBe('Notes App');
+  });
+
   it('appNameFrom_WhenTheNameIsLongOrHasControlCharacters_ShouldCutItAsTheServerDoes', () => {
     expect(appNameFrom(' Notes\u0007 App ')).toBe('Notes App');
     expect(appNameFrom('a'.repeat(70))).toBe('a'.repeat(60));

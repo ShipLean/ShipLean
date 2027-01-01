@@ -361,7 +361,8 @@ export function rebase(
     ritualsEnabled: mine('ritualsEnabled'),
     sprintsEnabled: mine('sprintsEnabled'),
     findingsEnabled: mine('findingsEnabled'),
-    findingsAppName: mine('findingsAppName'),
+    // With Findings off the name's field is hidden, so it goes back as it was saved.
+    findingsAppName: mine('findingsEnabled') ? mine('findingsAppName') : next.findingsAppName,
     // With sprints saved as off the Sprints & forecast tab is gone, so its values go back as they were saved.
     velocityWindow: next.sprintsEnabled ? mine('velocityWindow') : next.velocityWindow,
     velocityOverride: next.sprintsEnabled ? mine('velocityOverride') : next.velocityOverride,

@@ -1,4 +1,6 @@
 import { expect } from '@playwright/experimental-ct-react';
+import { WORK_ITEM_TYPE_IDS } from '@shiplean/core/api/refs';
+import { findingsTestIds } from '../../features/findings/testIds';
 import { settingsTestIds as ids } from '../../features/settings/testIds';
 import { projectSettings } from './fixtures/workItemSettings';
 import { stubShell, stubSprintsOff } from './shellStub';
@@ -29,6 +31,52 @@ pageShots([
     ready: async (page) => {
       await expect(page.getByTestId(ids.generalUiSourceFolders)).toHaveValue('web/src\nmobile/src');
       await page.getByTestId(ids.generalUiSourceFolders).scrollIntoViewIfNeeded();
+    },
+  },
+]);
+
+// Save checks every type's states before it asks the server, so the refused shot needs a whole set.
+const savable = WORK_ITEM_TYPE_IDS.flatMap((type) =>
+  (['proposed', 'completed'] as const).map((category, order) => ({
+    id: `${type}-${category}`,
+    type,
+    name: category === 'proposed' ? 'New' : 'Done',
+    category,
+    order,
+    itemCount: 0,
+  })),
+);
+
+// Findings (SHIP-3283, mock-up findings-screens, "Turning it on"): the box ticked, and the name refused by the server.
+pageShots([
+  {
+    name: 'project-settings-general-findings-refused',
+    route: '/p/SHIP/settings/general',
+    shell: true,
+    arrange: async (page) => {
+      await stubShell(page);
+      await page.route('**/api/holidays/countries', (route) =>
+        route.fulfill({ json: [{ code: 'AU', name: 'Australia' }] }),
+      );
+      await page.route('**/api/projects/p1/settings', (route) =>
+        route.request().method() === 'PUT'
+          ? route.fulfill({
+              status: 400,
+              json: {
+                error: 'Another project already collects findings for this app name.',
+                code: 'validation',
+                field: 'findingsAppName',
+              },
+            })
+          : route.fulfill({ json: { ...projectSettings, states: savable } }),
+      );
+    },
+    ready: async (page) => {
+      await page.getByTestId(findingsTestIds.settingsEnabled).check();
+      await page.getByTestId(findingsTestIds.settingsAppName).fill('Notes App');
+      await page.getByTestId(ids.save).click();
+      await expect(page.getByTestId(findingsTestIds.settingsAppNameError)).toBeVisible();
+      await page.getByTestId(findingsTestIds.settingsPanel).scrollIntoViewIfNeeded();
     },
   },
 ]);
