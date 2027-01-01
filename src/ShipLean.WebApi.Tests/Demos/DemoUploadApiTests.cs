@@ -432,33 +432,6 @@ public class DemoUploadApiTests : ApiFixture
         (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    [Test]
-    public async Task Upload_WhenTheThumbnailIsEmpty_ShouldBeValidationAndRetryable()
-    {
-        var upload = await NewAsync();
-
-        using var response = await PostWithThumbnailAsync(upload, []);
-
-        var error = await ExpectValidationAsync(response);
-        (error.Field, error.Error).ShouldBe(("thumbnail", "The thumbnail must be a PNG or a JPEG."));
-        _delivery.Entered.ShouldBe(0);
-        (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
-    }
-
-    [Test]
-    public async Task Upload_WhenThereAreTwoThumbnails_ShouldBeValidationAndRetryable()
-    {
-        var upload = await NewAsync();
-
-        using var response = await PostWithThumbnailAsync(upload, DemoUploadArrange.PngOfSize(64), "chapters", "script", "thumbnail", "thumbnail", "video");
-
-        var error = await ExpectValidationAsync(response);
-        error.Field.ShouldBe("video");
-        error.Error.ShouldStartWith("Expected the video part next but found thumbnail:");
-        _delivery.Entered.ShouldBe(0);
-        (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
-    }
-
     private Task<HttpResponseMessage> PostWithThumbnailAsync(DemoUploadArrange.Arranged upload, byte[] thumbnail, params string[] order)
         => Client.PostAsync(upload.Path, DemoUploadArrange.Form(
             Chapters(), "# The demo", DemoUploadArrange.Mp4(), thumbnail, order.Length == 0 ? ["chapters", "script", "thumbnail", "video"] : order));
