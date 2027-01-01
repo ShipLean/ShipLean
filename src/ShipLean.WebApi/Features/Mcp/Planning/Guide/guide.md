@@ -68,6 +68,16 @@ Example: an endpoint between a page and a service. Agent 0 ships the controller 
 
 Call `planning_guide` with the `project` key. Its `lessons` list holds the "What to change next time" text of each past retro, with the Feature and retro it came from. Apply anything relevant to this plan and say which lesson you applied. It also holds the "Can be improved" points of the newest feature retrospectives logged with `log_retrospective`, labelled with their Feature; treat them the same way.
 
+## How are we measuring this?
+
+Answer it for every Feature before you break the work down. Propose one measure, set it on the Feature and go with it; the owner can change it.
+
+- Send it as `feature.measure` in `capture_plan`, which refuses a Feature that has none, or set it earlier with `create_feature` or `refine_work_item`.
+- It has five parts, each one line: `what` is counted, where it stands `today`, the `target`, `by` when, and the `source` the number comes from. Decide all five now: a placeholder is refused.
+- When the number needs tracking that isn't there yet, adding that tracking is a task in the plan, and `source` names where it will show.
+- Work with no usage to count, such as a refactor or docs, gets a yes or no check: `what` "The build takes under 5 minutes", `today` "No", `target` "Yes", with its date and where you look.
+- When an existing Feature only has a Measure line in its description, start from that line and set the field.
+
 ## Step 1: Size the work and pick a mode
 
 | Mode | Use when | Shape in ShipLean |
@@ -165,7 +175,7 @@ Run these checks and fix what they find:
 Write the plan, then put it in the backlog with `capture_plan`. The plan review sits between the preview and the apply, because `capture_plan` refuses a Feature that already has plan stories: there is no second capture.
 
 - `feature`: an existing Feature by `key`, or a new one with a `title`. Put what the Feature is for in `goal`, in a sentence or two, at most 1,000 characters. That is the Feature's Goal field; never write a Goal heading in the description. Put the contracts in `description`, in a section headed exactly "## Contracts".
-- The Feature's `description` opens with a `## Why` section of four bullets: Problem, Who, We believe and Measure. A measure not yet agreed says "to confirm". `create_sprint_demo` narrates this section; create_feature_demo is the one for a project without sprints.
+- The Feature's `description` opens with a `## Why` section of three bullets: Problem, Who and We believe. The measure is not one of them: it goes in `feature.measure` (see "How are we measuring this?"). `create_sprint_demo` narrates this section; create_feature_demo is the one for a project without sprints.
 - `shared_branch`: the one branch every agent pushes to.
 - `common_brief`: what every agent reads before its own brief: the repository, environment, test tiers, banned patterns, git rules (including which push variant of Step 6 applies), the contract rule and the report rule.
 - `plan_markdown`: the whole plan document, attached to the Feature.
@@ -174,7 +184,7 @@ Write the plan, then put it in the backlog with `capture_plan`. The plan review 
 A plan has at most 150 items (stories plus tasks, plus the Feature when it is new). A task brief is at most 10 KB, the common brief at most 64 KB and `plan_markdown` at most 200 KB. `context_k` over 150 is an error and over 100 a warning. A wave without lanes holds one Story, and lane names are unique within a wave. An error in the preview names the field; fix it and preview again.
 
 1. Call `capture_plan` without `plan`. That is a preview: it shows the stories, the item count and any warnings about the plan's shape, and it returns a `plan` token that expires after `expires_in_minutes`. The token is the `plan` value in the result's JSON: copy it verbatim.
-2. Have a reviewer from a different model family than the author review the plan, using the `plan_reviewer` part. Give it the plan document, the common brief, the task briefs, the preview and the mock-ups the briefs name. Apply its findings, note which you rejected and why, and preview again after any change. If no model from another family is available in this session, use the strongest other model you can launch (a different model, or a fresh session of your own with no context of the plan), say which in the `Review · ` comment, and flag it in the retro under `went_badly`. The same fallback applies to code review in Step 7.
+2. Have a reviewer from a different model family than the author review the plan, using the `plan_reviewer` part. Give it the plan document, the common brief, the task briefs, the preview, the measure and the mock-ups the briefs name. Apply its findings, note which you rejected and why, and preview again after any change. If no model from another family is available in this session, use the strongest other model you can launch (a different model, or a fresh session of your own with no context of the plan), say which in the `Review · ` comment, and flag it in the retro under `went_badly`. The same fallback applies to code review in Step 7.
 3. Apply by calling `capture_plan` with exactly the same arguments plus that `plan`. Changed arguments are refused, so change nothing between the last preview and the apply.
 
 **A large plan goes by payload.** When the plan is already in a file or is over about 20 KB, write the `capture_plan` arguments to a JSON file, call `create_payload_upload` with tool `capture_plan`, and run the `curl -T` it returns. Preview with `payload` in place of the arguments, then apply with the same `payload` plus `plan`. With no shell, send the arguments inline and keep each call small.

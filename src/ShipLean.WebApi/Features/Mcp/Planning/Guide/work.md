@@ -43,7 +43,9 @@ Keep four blocks in the description (plain Markdown):
 3. **Next** — the very next step for whoever picks this up.
 4. **Open questions** — ask each with `ask` on the Feature (add up to 6 `options` for a pick-one question); the owner answers on the item, and the next session reads the answer with `get_work_item`. Never wait for it.
 
-A new Feature's description opens with a `## Why` section of four bullets: Problem, Who, We believe and Measure (a measure not yet agreed says "to confirm"). `create_sprint_demo` narrates it; create_feature_demo is the one for a project without sprints.
+A new Feature's description opens with a `## Why` section of three bullets: Problem, Who and We believe. `create_sprint_demo` narrates it; create_feature_demo is the one for a project without sprints.
+
+How the Feature is measured is a field of its own, not a bullet: `measure` on `create_feature` and `refine_work_item`, with `what`, `today`, `target`, `by` and `source`. An idea may have none yet. When you have a suggestion, put it in the field with all five parts, never a placeholder; the owner can change it. Planning the Feature needs one.
 
 Update the body as you learn; attachments hold the long form.
 
