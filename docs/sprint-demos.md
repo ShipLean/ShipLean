@@ -179,6 +179,12 @@ A Feature demo needs a retro analysis of that Feature, saved since the Feature w
 
 A Feature with no Features under it gets a video about that Feature alone, with chapters such as Why we built it, Walkthrough and What we learned. With Features under it, the video has a chapter for the Feature, then one for every Feature under it that isn't Removed, at any depth, in backlog order. A Feature under it with no closed stories or bugs gets a short chapter that says so. A video covers at most 40 Features and names the rest in its introduction. Work with no Feature is never in a Feature demo.
 
+It follows the same rules as a sprint demo ([What an agent gets](#what-an-agent-gets)) for the list of screens, phone casings, the build time, the measure and the thumbnail. Where it differs:
+
+- **The `features` list** in `chapters.json` has an entry for the Feature itself and for every Feature under it that has a chapter. A video about one Feature has no `featureKey` on its chapters, but still lists that Feature.
+- **The thumbnail's title** is a short name for the Feature and "demo", on two lines, such as "Retro themes demo". A long Feature title is shortened, never copied. The line under it says what people can do now.
+- **The measure** is shown with its recorded result when it has one. Without one, the numbers come from the project's analytics, and the video says "it is too early to tell" until the measure has had enough full days. A Feature with no measure has no measure chapter.
+
 ### Remaking and reopening
 
 **Remake demo**, on the Demo page, asks again. The old video stays and plays until the new one arrives.

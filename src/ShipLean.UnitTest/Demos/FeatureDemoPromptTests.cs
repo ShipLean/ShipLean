@@ -1,7 +1,9 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ShipLean.Application.Features.Demos.Feature.Prompt;
 using ShipLean.Application.Features.Demos.Prompt;
+using ShipLean.Application.Features.Demos.Upload;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Demos.Assets;
 using ShipLean.Contracts.Prompts;
@@ -101,7 +103,7 @@ public partial class FeatureDemoPromptTests
             var text = Render(Fixture("feature-demo-data-over-limit.json"), channel, assets);
 
             (text + FileTexts).ShouldNotContain("{{");
-            text.ShouldContain($"-F video=@demo.mp4 '{UploadUrl}'");
+            text.ShouldContain($"-F chapters=@chapters.json -F script=@script.md -F thumbnail=@thumbnail.png -F video=@demo.mp4 '{UploadUrl}'");
             text.ShouldContain("over 200 MB");
             text.ShouldContain("`BAU-7`");
             text.ShouldContain("<svg id=\"default-logo\"/>");
@@ -143,6 +145,62 @@ public partial class FeatureDemoPromptTests
         Render(OneFeature()).ShouldContain(sentence);
     }
 
+    // The six things Joel asked both demos for (SHIP-3322). The shared sections are held to the sprint prompt's words below.
+    [TestCase("**Write `screens.md` before the narration.**")]
+    [TestCase("**A Feature that changed a screen gets a clip of that screen working,**")]
+    [TestCase("Write the narration before you record or make a slide, from `screens.md`")]
+    [TestCase("Record every clip that `screens.md` names.")]
+    [TestCase("**Compare `screens.md` with the finished video, row by row.**")]
+    [TestCase("Every new or changed screen has its own clip, or a reason with what you tried and the error.")]
+    [TestCase("**Anything that belongs on a phone goes in a phone casing**, whether it is a recording, a screenshot or a mock-up")]
+    [TestCase("`plan.timing.execution.builtLabel` with the day of `builtEnd`, with the unit as a word: \"Built in 2 hours on 17 December\"")]
+    [TestCase("**The headline and the bars must agree.**")]
+    [TestCase("`leftOpen` is time after the work was done, so it is never part of the build time")]
+    [TestCase("\"We're measuring X. Today it's A, and we want B by this date.\"")]
+    [TestCase("When it holds a result, show that too")]
+    [TestCase("The one exception is a result recorded in `measure`")]
+    [TestCase("read `thumbnail.md` and make `thumbnail.png`. Its title is the Feature's short name and \"demo\", on two lines of at most 12 characters each.")]
+    [TestCase("The biggest Feature is the part with the most clips, or else the most stories.")]
+    [TestCase("With no `thumbnail.png`, take `-F thumbnail=@thumbnail.png` out of the command, or `curl` fails.")]
+    [TestCase("`features` has one entry for each part, taken from `screens.md`; the upload is refused without it. With one part, it still has one entry, for `feature.key`.")]
+    [TestCase("`clips` counts the recordings of its new or changed screens working, never a before.")]
+    public void Render_ShouldAskForWhatTheSprintDemoAsksFor(string sentence)
+    {
+        Render(OneFeature()).ShouldContain(sentence);
+    }
+
+    [TestCase("to confirm")]
+    [TestCase("calendarDays")]
+    [TestCase("end to end")]
+    [TestCase("mobile change")]
+    [TestCase("phone frame")]
+    public void Template_ShouldNotSay(string words)
+    {
+        (Template + FileTexts).ShouldNotContain(words, Case.Insensitive);
+    }
+
+    [Test]
+    public void Template_ShouldBeUnderThirtyTwoKilobytes()
+    {
+        var bytes = Encoding.UTF8.GetByteCount(Template);
+
+        bytes.ShouldBeGreaterThan(8 * 1024);
+        bytes.ShouldBeLessThan(32 * 1024);
+    }
+
+    // The code that reads the upload reads the prompt's example, so a field name can't drift from it.
+    [Test]
+    public void Template_WhenItShowsChaptersJson_ShouldBeAFileTheUploadAccepts()
+    {
+        var example = Template.Split('\n').Single(line => line.StartsWith("{ \"durationSeconds\"", StringComparison.Ordinal));
+
+        var file = DemoChaptersFile.Parse(Encoding.UTF8.GetBytes(example));
+
+        file.Features.ShouldNotBeNull().Select(feature => feature.Key).ShouldBe(["KEY-1", "KEY-2"]);
+        file.Chapters.Select(chapter => chapter.FeatureKey).ShouldBe([null, "KEY-1", "KEY-2"]);
+        Template.ShouldContain($"at most {DemoChaptersFile.MaxReasonLength} characters");
+    }
+
     [Test]
     public void Template_ShouldNameOnlyFieldsTheDataHas()
     {
@@ -159,7 +217,8 @@ public partial class FeatureDemoPromptTests
 
     // Backquoted words shaped like a field name that are not one: voices, outcomes, commands, file and chapters.json names.
     private static readonly string[] NotDataFields =
-        ["analytics", "anna", "cosette", "curl", "notSetUp", "page.request", "read", "stuart_bell", "unreachable", "yuv420p", "durationSeconds", "featureKey"];
+        ["analytics", "anna", "cosette", "curl", "notSetUp", "page.request", "read", "stuart_bell", "unreachable", "yuv420p", "durationSeconds", "featureKey",
+         "features", "screensChanged", "clips", "noClipsReason"];
 
     // The names the text gives in backquotes that the serialized data does not hold. A dotted name is a path, from the data or from a part.
     private static List<string> MissingFields(string text)
@@ -262,6 +321,8 @@ public partial class FeatureDemoPromptTests
     [TestCase("### Talk about the product, not the video", "### The audio")]
     [TestCase("### Make the local copy look lived in", "## 6. Tools")]
     [TestCase("### Show an API or a job as code", "### Be specific")]
+    [TestCase("- **The headline is the build time:**", "- **Why each big delay happened**")]
+    [TestCase("### The frame follows the screen", "## 9. Slides")]
     [TestCase("## 10. Branding", "## 11. Assembly")]
     public void Template_ShouldKeepTheSharedSectionsInTheSprintsWords(string from, string to)
     {
