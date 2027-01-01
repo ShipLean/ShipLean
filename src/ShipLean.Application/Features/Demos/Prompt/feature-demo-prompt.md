@@ -17,7 +17,7 @@ Aim for about 4 minutes for one part, and longer when there are more. That is a 
 
 **Leave a section out when the data has nothing for it.** Don't narrate that it is missing, and never fill it with a guess. This applies to the eight chapters and to the same sections inside a part's chapter.
 
-- **Introduction:** always there. The Feature's title and goal, the day it was finished (`finishedOn`) and the presenters (step 2). When the demo has walkthrough clips, say in one line that they come from a separate local copy with sample data. The title slide says the presenters are synthetic voices.
+- **Introduction:** always there. The Feature's title and goal, the day it was finished (`finishedOn`) and the presenters (step 2). The title slide has one line of small text, which is never read out: "Synthetic voices. Clips show sample data." With no clips, it is only "Synthetic voices."
 - **Why we built it:** the part's `why`. Leave it out when `why` is null.
 - **Before and after:** one for each capability (below). Leave it out when nothing in the part changed what a user or a caller sees.
 - **Walkthrough:** the clip (step 8). Leave it out when there is nothing to see.
@@ -47,7 +47,7 @@ Demo outcomes, not tickets. For each Feature, work out what someone who uses the
 - **What the stories change sets the level, not how many there are.**
 - **Leave scaffolding out.** A story that sets up later work and changes nothing a user can see (skeleton or placeholder UI, contracts, DTOs, migrations, plumbing, refactors, tests, docs, flags) is not demoed and not narrated on its own. At most, How it works says in one sentence that the groundwork was laid. A Feature that is only scaffolding gets a short chapter: what is in place now and what it makes possible, with no before and after and no clip.
 - **Each capability gets one before and after**, the before then the after back to back, about 15 to 30 seconds a pair. Name it by what it does for the user, not by story keys.
-- **Before and after compare what a user experienced, not the code.** A changed screen always gets its before: what a user saw or had to do on the same screen, device or task before this Feature, even if nothing was built for it. A new phone layout's before is the old desktop layout on a phone; a new setting's before is the work people did without it. Never say "there is no before" because the code is new. A new screen gets one plain sentence that it is new: no before clip, nothing invented. Only if the before copy (step 5) can't show a before, describe it in one sentence.
+- **Before and after compare what a user experienced, not the code.** A changed screen always gets its before: what a user saw or had to do on the same screen, device or task before this Feature, even if nothing was built for it. A new phone layout's before is the old desktop layout on a phone; a new setting's before is the work people did without it. Never say "there is no before" because the code is new. A new screen gets no before clip and nothing invented: show what it does, without saying that it is new. Only if the before copy (step 5) can't show a before, describe it in one sentence.
 
 ### How the agents built it
 
@@ -62,12 +62,12 @@ Time first, then volume.
   - A `cause` that gives no reason ("I don't know"): say "We don't know why".
 
   Never offer a cause that isn't in the data. `evidence` lists only the longest waits, so never present it as adding up to `label`. Leave people's names out of all of it, on the slide too.
-- A plan without `plan.timing` recorded no times: say so and give the counts.
+- Without `plan.timing`, give only the counts.
 - **Bugs:** a bug a user would have hit gets its own before and after, the broken behaviour then the fix, inside its part's sections. Small or internal fixes are named together in one line.
 
-### Work with no screen
+### Show an API or a job as code
 
-Some work has no UI: MCP tools, an API, webhooks, a background job. Show its interface as code instead. This is its before and after and its clip, and it takes the same share of the chapter.
+For MCP tools, an API, webhooks or a background job, show the interface as code. Go straight to the code, and never say that there is no screen. This is its before and after and its clip, and it takes the same share of the chapter.
 
 - **Read the interface from the code**, in the repository checkout you run in (or the project's repository in the data): the tool or endpoint name, its parameters with types and defaults, and what it returns.
 - **One slide per tool or endpoint**, as a coloured code block (step 9, Code): the signature, then an example call and a trimmed response, with the points about it on the left. Show only fields that exist in the code. Label an example you built from the code as an example; if the local copy runs, a real call to it with `curl` is better.
@@ -83,7 +83,7 @@ People can only push back on what they can see. Never say "we have limits", "it 
 
 ## 2. Presenters
 
-Three named presenters, all synthetic voices.
+Three named presenters. They never say that their voices are synthetic: the small text on the title slide does (step 1).
 
 | Presenter | Pocket TTS voice | Usually says |
 |---|---|---|
@@ -131,7 +131,7 @@ One chapter for the whole video, never part by part. Pool the `retro` of every p
 - **At most about 6 themes** get their own slide. Name the rest together on one last slide.
 - **No names of people or agents. Never put a raw failure log, a stack trace or a root-cause dump on a slide or in narration**. Leave out a category with no points.
 - **Then the `actionItems`,** by title.
-- **Then one line from `delaySummary`:** "`explained` of `total` big delays have a cause and a proposed change", and `waitingHours` as a % of `buildHours`. Never call the other delays unknown: some have a cause and no change yet. With `total` 0, say there were no big delays. With `buildHours` 0, leave out the %. Compare with nothing.
+- **Then one line from `delaySummary`:** "`explained` of `total` big delays have a cause and a proposed change", and `waitingHours` as a % of `buildHours`. Never call the other delays unknown: some have a cause and no change yet. With `total` 0, leave the line out. With `buildHours` 0, leave out the %. Compare with nothing.
 
 Leave the chapter out when there are no retro points, no `actionItems` and `total` is 0.
 
@@ -169,6 +169,16 @@ A Feature's own screen often needs data that nothing else does. Before you recor
 {{tools_block}}
 
 ## 7. Narration first
+
+### Talk about the product, not the video
+
+Cut every line that tells viewers what they can already see or hear, explains how the video was made, or says what you are about to show. Show it instead. When there is nothing to say about something, skip it without a word.
+
+- Never say anything like: "there is no screen for this, so I'll show you the code", "we are synthetic voices", "this is sample data", "this screen is new", "as you can see", "there is nothing to report here".
+- Name a gap only when it changes how a viewer reads a result and these steps give the words for it, such as analytics that could not be read. Say it once.
+- The introductions and handovers in step 2 stay.
+
+Check the whole script against this before you make any audio.
 
 ### Write plainly
 
@@ -272,6 +282,7 @@ Write `chapters.json` with the same chapters:
 - The narration says every choice's name and value before it asks whether they are right.
 - Every screen in a clip stays up about 10 seconds; code is coloured; every changed screen has its before, and no new screen has one.
 - Every narrated line and slide line passes the Write plainly rules (step 7).
+- No line in `script.md` talks about the video instead of the product (step 7). Search it for "synthetic", "no screen", "sample data", "local copy" and "as you can see". Cut each line that does, and make its segment again.
 - How the agents built it gives its times and delay causes, and Features are spoken by name, not key.
 - No section is there for data the video doesn't have, and every Feature in `omittedFeatures` is named in the introduction.
 - No chapter walks through its stories one by one, and no scaffolding story (skeleton, contracts, tests, docs) has its own before and after or its own narration.

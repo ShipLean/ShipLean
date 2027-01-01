@@ -7,7 +7,7 @@ For each Feature, and for Other work, record one walkthrough with Playwright (`r
 - **Wait until the app answers before you act** (a known search returns results). Never act on a blank page.
 - Use `data-testid` locators. Opening an item can lay its page over the one underneath, so scope each locator to the part you mean.
 - **Let people see each screen.** Hold every screen still for about 10 seconds while it is talked about, longer than the narration if need be. If a page scrolls, scroll slowly down and back up. Never flick through screens.
-- Changed screens: record the before on the before copy (step 5), at the same size and on the same device as the after. Only if no copy can show it, say so in one sentence and skip it. Record a capability's or bug's before and after as consecutive segments.
+- Changed screens: record the before on the before copy (step 5), at the same size and on the same device as the after. Only if no copy can show it, describe it in one sentence, without saying why there is no clip. Record a capability's or bug's before and after as consecutive segments.
 
 ```js
 // Pass this string to context.addInitScript (any language) before any page loads. It runs itself: a bare function would only be defined.

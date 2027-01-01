@@ -259,9 +259,9 @@ public partial class FeatureDemoPromptTests
     }
 
     // The writing rules and the tool steps are the sprint demo's: a change to one is made to both.
-    [TestCase("### Write plainly", "### The audio")]
+    [TestCase("### Talk about the product, not the video", "### The audio")]
     [TestCase("### Make the local copy look lived in", "## 6. Tools")]
-    [TestCase("### Work with no screen", "### Be specific")]
+    [TestCase("### Show an API or a job as code", "### Be specific")]
     [TestCase("## 10. Branding", "## 11. Assembly")]
     public void Template_ShouldKeepTheSharedSectionsInTheSprintsWords(string from, string to)
     {
