@@ -65,7 +65,7 @@ install() {
     # with the same id and pinned version.
     tmp=$(mktemp -d) || return 1
     printf '<configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>\n' >"$tmp/nuget.config"
-    "$dn" tool update --global claude-roslyn-lsp --version "$VERSION" --allow-downgrade --configfile "$tmp/nuget.config"
+    "$dn" tool update --tool-path "$HOME/.dotnet/tools" claude-roslyn-lsp --version "$VERSION" --allow-downgrade --configfile "$tmp/nuget.config"
     local rc=$?
     rm -rf "$tmp"
     [ "$rc" -eq 0 ] || return "$rc"
