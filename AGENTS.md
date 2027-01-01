@@ -49,9 +49,7 @@ shiplean-test src/ShipLean.AcceptanceTests --filter "FullyQualifiedName~ShipLean
 cd src/ShipLean.Client && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm test && pnpm run test-ct
 ```
 
-**C# language server.** `.claude/settings.json` enables the `roslyn-adapter` plugin ([lahma/claude-roslyn-lsp](https://github.com/lahma/claude-roslyn-lsp)): Microsoft's Roslyn language server, so analyzer errors (S2094, AG0009, …) come back to you after an Edit or Write, about 30 s after the first one while the solution loads. The official `csharp-lsp` plugin (`csharp-ls`) reports no analyzer diagnostics and is turned off. Headless sessions (`claude -p`) skip marketplaces declared only in project settings, so install it once per machine: `claude plugin marketplace add lahma/claude-roslyn-lsp && claude plugin install roslyn-adapter@claude-roslyn-lsp`. It needs the .NET 10 SDK (`dnx`) on PATH. `CLAUDE_ROSLYN_LSP_SHARE=off` stays set: with sharing on, the LSP attaches to the Roslyn of the plugin's MCP server and loses the solution when that one restarts. Check a machine with `dnx claude-roslyn-lsp@1.1.0 --yes doctor`.
-
-**Cursor** gets the same errors from a hook (`.cursor/hooks.json`): after you write a `.cs` file, its compiler and analyzer errors come back. Nothing back does not mean the file is clean, so still build. Set it up once per machine with `bash scripts/agent-lsp.sh` (`--check` shows what is missing); `docs/agent-lsp.md` has the rest.
+**C# language server.** This repo uses one. After editing C#, call the `roslyn` server's `getDiagnostics` with `includeAnalyzers: true` and fix what it reports before you build. If you don't have that tool, or your session wasn't started inside this repo, read [docs/agent-lsp.md](docs/agent-lsp.md) first.
 
 To check your work in a running app: `dotnet run --project src/ShipLean.LocalHost -- --database shiplean_<name> --port 0` (a name of your own, lowercase letters, digits and `_` only) and wait for `SHIPLEAN_LOCAL_URL=`.
 

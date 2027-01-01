@@ -1,0 +1,127 @@
+{
+  "destination": {
+    "id": "a5c03413cab9fbac79867269c41e8777f5cd85c3c1091ee41c3f5c52b44c7d41",
+    "provider": "s3",
+    "region": "us-east-1",
+    "endpointUrl": "http://127.0.0.1:56905",
+    "bucket": "shiplean-test-306feb5c1c90439a9a8ac028f4",
+    "prefix": "backups/e2e/",
+    "forcePathStyle": true
+  },
+  "generations": [
+    {
+      "generation": 1,
+      "passphrase": "legacy test passphrase, generation one",
+      "database": {
+        "object": "backups/e2e/database/shiplean-20261231T042516Z-597e7e50-g1.dump.slbk",
+        "sha256": "ed0f15af8c99df0befe814991a929056a58ddfc1c41e9ea90f990c4557a401e4"
+      },
+      "rows": {
+        "work_item": 87,
+        "attachment": 11,
+        "app_user": 12,
+        "project": 8,
+        "backup_settings": 1
+      },
+      "attachmentNames": [
+        "dashboard-dark.png",
+        "dashboard-light.png",
+        "dashboard-tour.mp4",
+        "dashboard.css",
+        "dashboard.html",
+        "empty.bin",
+        "large.bin",
+        "old-notes.txt",
+        "review.html",
+        "r\u00E9sum\u00E9-\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01-\u5907\u4EFD.txt",
+        "wallet-scope.txt"
+      ],
+      "attachments": [
+        {
+          "object": "backups/e2e/attachments/g1/attachments/1738ec4c24a74df4a47debe0c5afcfed.slbk",
+          "sha256": "997620f4b4c37d9bbd52839f86f67b015eb7c97e5c6ad19961645c7065546473",
+          "key": "attachments/1738ec4c24a74df4a47debe0c5afcfed",
+          "contentType": "text/plain; charset=utf-8",
+          "contentSha256": "76ad43618b1047e712f41cfb1e3ab374879ace94305931adea61af546df4ce3b"
+        },
+        {
+          "object": "backups/e2e/attachments/g1/attachments/dda022096cd54207a8154a43a1a8c288.slbk",
+          "sha256": "386af3bde73915831eb20a79bce20d5df74270bc81fe03b81ac4570c9eebb6ca",
+          "key": "attachments/dda022096cd54207a8154a43a1a8c288",
+          "contentType": "application/octet-stream",
+          "contentSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "object": "backups/e2e/attachments/g1/attachments/f7534e14282d40b6aa57301475fff1ee.slbk",
+          "sha256": "9cd9d1b48a94dc0ce3943659f33b777f40d7c1ecac53c00203f7ad3dfd54b59f",
+          "key": "attachments/f7534e14282d40b6aa57301475fff1ee",
+          "contentType": "application/octet-stream",
+          "contentSha256": "356f915525488c169ecce74136800c27e443b3ec0231dfa63793c0c0955dd072"
+        }
+      ]
+    },
+    {
+      "generation": 2,
+      "passphrase": "legacy test passphrase, generation two",
+      "database": {
+        "object": "backups/e2e/database/shiplean-20261231T042518Z-d8f5590b-g2.dump.slbk",
+        "sha256": "1581298b0edeff8fd56e41510c6e7b20abb2a114ab0acc22ae8701f633e63c8b"
+      },
+      "rows": {
+        "work_item": 88,
+        "attachment": 11,
+        "app_user": 12,
+        "project": 8,
+        "backup_settings": 1
+      },
+      "attachmentNames": [
+        "dashboard-dark.png",
+        "dashboard-light.png",
+        "dashboard-tour.mp4",
+        "dashboard.css",
+        "dashboard.html",
+        "empty.bin",
+        "large.bin",
+        "old-notes.txt",
+        "review.html",
+        "r\u00E9sum\u00E9-\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01-\u5907\u4EFD.txt",
+        "wallet-scope.txt"
+      ],
+      "attachments": [
+        {
+          "object": "backups/e2e/attachments/g2/attachments/1738ec4c24a74df4a47debe0c5afcfed.slbk",
+          "sha256": "997620f4b4c37d9bbd52839f86f67b015eb7c97e5c6ad19961645c7065546473",
+          "key": "attachments/1738ec4c24a74df4a47debe0c5afcfed",
+          "contentType": "text/plain; charset=utf-8",
+          "contentSha256": "76ad43618b1047e712f41cfb1e3ab374879ace94305931adea61af546df4ce3b"
+        },
+        {
+          "object": "backups/e2e/attachments/g2/attachments/dda022096cd54207a8154a43a1a8c288.slbk",
+          "sha256": "386af3bde73915831eb20a79bce20d5df74270bc81fe03b81ac4570c9eebb6ca",
+          "key": "attachments/dda022096cd54207a8154a43a1a8c288",
+          "contentType": "application/octet-stream",
+          "contentSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "object": "backups/e2e/attachments/g2/attachments/f7534e14282d40b6aa57301475fff1ee.slbk",
+          "sha256": "9cd9d1b48a94dc0ce3943659f33b777f40d7c1ecac53c00203f7ad3dfd54b59f",
+          "key": "attachments/f7534e14282d40b6aa57301475fff1ee",
+          "contentType": "application/octet-stream",
+          "contentSha256": "356f915525488c169ecce74136800c27e443b3ec0231dfa63793c0c0955dd072"
+        }
+      ]
+    }
+  ],
+  "secrets": [
+    {
+      "name": "s3SecretKey",
+      "protected": "CfDJ8Pqw9r_IrpZOptb2qzZh7XpafOMs6T2L8w4IwweB2zFzVMntecF5K0K_fGSEtIGgLEniJkcWFlcxO9XK1grYZ9RXFWfJ4Dmd7d7AJqxq28DtrZLtdwkJwR_i6NovjgJqyA",
+      "plain": "shiplean-secret"
+    },
+    {
+      "name": "passphrase",
+      "protected": "CfDJ8Pqw9r_IrpZOptb2qzZh7XqFGTC7PfhgZtNFsqrQFqNZ4F7wCGbtFyT0aEoPdh8uoo7t1XEnkazHtmeP-K_D6HSSyjW0H1NEn9eFA7IW4HmD3nCEw2FCxDUCE3cT9KGL1NgYmdd7NuXSuNJEGnzl1sSN1EbSNMqNfJnP2WMeNaRt",
+      "plain": "legacy test passphrase, generation two"
+    }
+  ]
+}

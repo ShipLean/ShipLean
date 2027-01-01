@@ -1,18 +1,23 @@
-using ShipLean.Contracts;
+using System.Diagnostics;
 using Dapper;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using ShipLean.Application.Features.Backups.Config;
-using ShipLean.Application.Cron;
-using ShipLean.Contracts.Cron;
 using ShipLean.Application.Features.Backups.Runs;
 using ShipLean.Application.Identity;
 using ShipLean.Application.Storage;
-using ShipLean.Contracts.Backups;
+using ShipLean.Backups;
+using ShipLean.Backups.Rules;
+using ShipLean.Backups.Schedule;
+using ShipLean.Contracts;
 using ShipLean.Contracts.Backups.Dtos;
+using ShipLean.Contracts.Cron;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Refs;
 using ShipLean.Core;
+using BackupHealth = ShipLean.Contracts.Backups.Dtos.BackupHealth;
+using BackupHealthRule = ShipLean.Backups.Rules.BackupHealthRule;
+using BackupRunState = ShipLean.Backups.BackupRunState;
 
 namespace ShipLean.Application.Features.Backups.Admin;
 
@@ -21,8 +26,10 @@ namespace ShipLean.Application.Features.Backups.Admin;
 // out only as the secret key's last four; the passphrase never comes out.
 public sealed class BackupAdmin(
     BackupSettingsRows rows,
-    IBackupRunLog runLog,
-    ICronSchedule schedule,
+    IBackupRunStore runStore,
+    IBackupLock backupLock,
+    IBackupCron cron,
+    BackupSettingsRules rules,
     BackupSecrets secrets,
     IBackupDestinationFactory destinations,
     IBackupTrigger trigger,
@@ -37,15 +44,8 @@ public sealed class BackupAdmin(
     public const int HistoryRuns = 20;
     public const string ConflictMessage = "Backup settings changed while you were editing. Reload and try again.";
     public const string NothingSaved = "Set up backups first: save a destination, a schedule and a passphrase.";
-
-    // Some session in this database holds the backup lease (BackupLeaseLock's two-int key shows as objsubid 2).
-    private const string LeaseHeldSql =
-        """
-        SELECT EXISTS (
-            SELECT 1 FROM pg_locks l JOIN pg_database d ON d.oid = l.database
-            WHERE l.locktype = 'advisory' AND l.classid = @namespace AND l.objid = @key AND l.objsubid = 2 AND l.granted
-              AND d.datname = current_database())
-        """;
+    public const string BusyMessage = "A backup is already running.";
+    public const string NotConfiguredMessage = "Backups are not set up. Save the backup settings first.";
 
     private const string UsersSql = "SELECT " + UserRefs.Columns + " FROM app_user u WHERE u.id = ANY(@ids)";
 
@@ -55,7 +55,7 @@ public sealed class BackupAdmin(
     public async Task<BackupSettingsDto> SaveAsync(BackupSaveDto body, Guid userId, CancellationToken cancellationToken)
     {
         var s3 = BackupSaveRules.Destination(body.Destination);
-        var cron = BackupSaveRules.Cron(body.Cron, schedule);
+        var expression = BackupSaveRules.Cron(body.Cron, rules);
         var keepCount = BackupSaveRules.KeepCount(body.KeepCount);
 
         var saved = await rows.ReadAsync(cancellationToken);
@@ -73,7 +73,7 @@ public sealed class BackupAdmin(
             Stored(s3).ToJson(),
             protectedSecret,
             secretLast4,
-            cron,
+            expression,
             keepCount,
             body.IncludeAttachments,
             protectedPassphrase,
@@ -99,7 +99,8 @@ public sealed class BackupAdmin(
         BackupProbeResult probe;
         try
         {
-            probe = await destinations.Create(config).ProbeAsync(cancellationToken);
+            await using var target = destinations.Create(config);
+            probe = await target.ProbeAsync(cancellationToken);
         }
         catch (BackupDestinationException e)
         {
@@ -118,26 +119,36 @@ public sealed class BackupAdmin(
         {
             throw ApiException.NotConfigured(NothingSaved);
         }
-        var result = await trigger.RequestAsync(BackupTriggerKind.Manual, userId, null, cancellationToken);
-        var run = result.Run ?? throw new InvalidOperationException($"A manual backup was refused ({result.Refusal}) without an error.");
+        var result = await trigger.RequestAsync(BackupTriggerKind.Manual, userId.ToString(), null, cancellationToken);
+        var run = result.Run ?? throw Refused(result.Refusal);
         var users = await UsersAsync([run], cancellationToken);
         return BackupRunLabels.ToDto(run, StartedBy(run, users), time, viewerZone.Zone);
     }
 
+    // The package refuses without throwing; these are the errors the API has always answered with.
+    private static Exception Refused(BackupRefusal? refusal) => refusal switch
+    {
+        BackupRefusal.Busy => ApiException.Conflict(BusyMessage),
+        BackupRefusal.NotConfigured => ApiException.NotConfigured(NotConfiguredMessage),
+        BackupRefusal.Stopping => new InvalidOperationException(InProcessBackupTrigger.WorkerStoppedError),
+        _ => new InvalidOperationException($"A manual backup was refused ({refusal})."),
+    };
+
     private async Task<BackupSettingsDto> PresentAsync(BackupSettingsRow? row, CancellationToken cancellationToken)
     {
-        var recent = await runLog.RecentAsync(HistoryRuns, cancellationToken);
-        var lastSuccess = await runLog.LastSuccessAsync(cancellationToken);
-        var leaseHeld = recent.Count > 0 && recent[0].State == Runs.BackupRunState.Running && await LeaseHeldAsync(cancellationToken);
+        var recent = await runStore.RecentAsync(HistoryRuns, cancellationToken);
+        var lastSuccess = await runStore.LastSuccessAsync(cancellationToken);
+        var leaseHeld = recent.Count > 0 && recent[0].State == BackupRunState.Running && await backupLock.IsHeldAsync(cancellationToken);
         var users = await UsersAsync(recent, cancellationToken);
-        var health = BackupHealthRule.Compute(row, recent, leaseHeld, lastSuccess, schedule, time.GetUtcNow());
-        var cron = row?.Cron ?? DefaultCron;
+        var state = row is null ? null : new BackupScheduleState(row.Enabled, row.Cron, row.UpdatedAt);
+        var health = Health(BackupHealthRule.Compute(state, recent, leaseHeld, lastSuccess, cron, time.GetUtcNow()));
+        var expression = row?.Cron ?? DefaultCron;
         var lastSuccessAt = lastSuccess?.FinishedAt;
         return new BackupSettingsDto(
             Enabled: row?.Enabled ?? false,
             Destination: row?.Destination is null ? null : Present(row),
-            Cron: cron,
-            Schedule: Preview(cron),
+            Cron: expression,
+            Schedule: Preview(expression),
             KeepCount: row?.KeepCount ?? DefaultKeepCount,
             IncludeAttachments: row?.IncludeAttachments ?? false,
             AttachmentStore: new BackupAttachmentStoreDto(BackupAttachmentStore.Kind(blobStore.Kind), BackupAttachmentStore.InDatabase(blobStore, configuration)),
@@ -162,9 +173,21 @@ public sealed class BackupAdmin(
                 row.DestinationSecret is null ? null : row.SecretLast4));
     }
 
-    private CronPreviewDto Preview(string cron)
+    // Runs happen in this process, so none is ever queued and no worker can be late.
+    private static BackupHealth Health(ShipLean.Backups.BackupHealth health) => health switch
     {
-        var preview = schedule.Preview(cron, time.GetUtcNow());
+        ShipLean.Backups.BackupHealth.NotConfigured => BackupHealth.NotConfigured,
+        ShipLean.Backups.BackupHealth.Running => BackupHealth.Running,
+        ShipLean.Backups.BackupHealth.Failing => BackupHealth.Failing,
+        ShipLean.Backups.BackupHealth.Overdue => BackupHealth.Overdue,
+        ShipLean.Backups.BackupHealth.NeverRun => BackupHealth.NeverRun,
+        ShipLean.Backups.BackupHealth.Ok => BackupHealth.Ok,
+        _ => throw new UnreachableException($"ShipLean queues no backups, so its health can't be {health}."),
+    };
+
+    private CronPreviewDto Preview(string expression)
+    {
+        var preview = cron.Preview(expression, time.GetUtcNow());
         return new CronPreviewDto(preview.Valid, preview.Error, preview.Description, [.. preview.NextRuns.Select(at => new CronRunDto(at, DisplayDate.Format(at)))]);
     }
 
@@ -228,18 +251,13 @@ public sealed class BackupAdmin(
         _ => throw new InvalidOperationException($"A failed probe named no known step ({step})."),
     };
 
-    private static UserRef? StartedBy(BackupRunRow run, IReadOnlyDictionary<Guid, UserRef> users)
-        => run.StartedBy is { } id && users.TryGetValue(id, out var user) ? user : null;
+    // RequestedBy is the app_user id the run was started with.
+    private static UserRef? StartedBy(BackupRun run, IReadOnlyDictionary<Guid, UserRef> users)
+        => run.RequestedBy is { } id && users.TryGetValue(Guid.Parse(id), out var user) ? user : null;
 
-    private async Task<bool> LeaseHeldAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<Guid, UserRef>> UsersAsync(IReadOnlyList<BackupRun> runs, CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(LeaseHeldSql, BackupLeaseLock.Parameters, cancellationToken: cancellationToken));
-    }
-
-    private async Task<IReadOnlyDictionary<Guid, UserRef>> UsersAsync(IReadOnlyList<BackupRunRow> runs, CancellationToken cancellationToken)
-    {
-        var ids = runs.Where(r => r.StartedBy is not null).Select(r => r.StartedBy!.Value).Distinct().ToArray();
+        var ids = runs.Where(r => r.RequestedBy is not null).Select(r => Guid.Parse(r.RequestedBy!)).Distinct().ToArray();
         if (ids.Length == 0)
         {
             return new Dictionary<Guid, UserRef>();

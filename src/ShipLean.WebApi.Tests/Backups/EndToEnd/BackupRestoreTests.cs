@@ -1,6 +1,5 @@
 using System.Net;
 using ShipLean.Contracts.Backups.Dtos;
-using ShipLean.Contracts.Backups;
 using ShipLean.TestSupport;
 
 namespace ShipLean.WebApi.Tests.Backups.EndToEnd;

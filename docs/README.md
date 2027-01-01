@@ -27,12 +27,12 @@ Working documentation for ShipLean that is too long for `AGENTS.md`. One file pe
 | `observability.md` | OpenTelemetry: turning it on, the spans, metrics and log fields emitted, what is deliberately left out, and the local Aspire dashboard profile. |
 | `backups.md` | Scheduled backups: what is and isn't backed up, the bucket layout, setup in Instance settings › Backups, S3 permissions, passphrase generations, the restore runbook and troubleshooting. |
 | `mobile-release.md` | Releasing the phone app: building for testers, grabbing the built files, changing the store listing, the Play closed test, going live, version bumps and failed runs, each with copy-paste `gh` commands. |
-| `backup-file-format.md` | The `SLBK1` encrypted file format, byte by byte, for anyone writing their own decrypter. |
+| `backup-file-format.md` | Where the `SLBK1` encrypted file format is described, for anyone writing their own decrypter. |
 | `meetings.md` | Meetings: the hidden work item behind a meeting, the project setting, attendee matching, source and external ID, redaction and history, the code map and the tools. |
 | `task-changes.md` | Task changes: commits on a Task or Bug, the diff review and code comments, the code hosts and the 24 hour patch cache, the commit queue and its retry schedule, the card migration and the code map. |
 | `inspection-metrics.md` | Inspection: lead time per task, escaped bugs and tokens per task, where each number comes from and what it can't say. |
 | `local-environment.md` | `ShipLean.LocalHost`: a seeded ShipLean on your machine with one command, for F5, people and agents. |
-| `agent-lsp.md` | C# compiler and analyzer errors for Cursor agents after each edit: the hooks, what gets installed, when it says nothing, and troubleshooting. |
+| `agent-lsp.md` | C# compiler and analyzer errors for Claude Code and Cursor agents without a build: setup, sessions started outside the repo, when it says nothing, and troubleshooting. |
 | `mobile.md` | Mobile web: what supporting mobile means for new work, the shared rules, and checking new UI at 390×844. |
 | `third-party-notices.md` | Third-party notices: where ShipLean adapts text from another project, such as the sprint demo prompt's plain-writing rules. |
 | `runbooks/` | Runbooks for one-off operations. Today one: `backfill-commit-times.md`, filling commit times on old commit links with the temporary `backfill_commit_times` tool. |

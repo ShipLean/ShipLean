@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using ShipLean.Contracts.Backups;
-using ShipLean.TestSupport.Backups;
+using ShipLean.Backups;
+using ShipLean.Backups.Testing.Copying;
 
 namespace ShipLean.WebApi.Tests.Backups.Admin;
 

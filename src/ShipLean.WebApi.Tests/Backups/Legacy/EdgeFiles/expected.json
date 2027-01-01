@@ -1,0 +1,83 @@
+{
+  "passphrase": "edge caf\u00E9 cafe\u0301 \u00DF \u5BC6\u7801 \u0E1A\u0E31\u0E19 \uD83D\uDD11",
+  "passphraseForm": "Holds \u00E9 twice: composed (U\u002B00E9, as in NFC) and decomposed (e followed by U\u002B0301, as in NFD). NFC and NFD both change it.",
+  "prefix": "backups/e2e/",
+  "oneRecordObject": "backups/e2e/attachments/g1/attachments/e92e86f626034cdbbfa75fd97b151a68.slbk",
+  "database": {
+    "object": "backups/e2e/database/shiplean-20261231T051440Z-e67b8536-g1.dump.slbk",
+    "sha256": "9ee3c4846da9b70521257253603e52349d6033cf83a8bf713dc30ff39f561ebd"
+  },
+  "rows": {
+    "work_item": 1,
+    "attachment": 6,
+    "app_user": 1,
+    "project": 1,
+    "backup_settings": 1
+  },
+  "attachmentNames": [
+    "data.jsonld",
+    "drawing.svg",
+    "odd.xml",
+    "one-mebibyte.bin",
+    "one-record.bin",
+    "quoted.txt"
+  ],
+  "attachments": [
+    {
+      "object": "backups/e2e/attachments/g1/attachments/001805f8303545e49b79958cce4b6e95.slbk",
+      "sha256": "8fc02b156522c7d4ff0e7632e4c32ad00605a812a06ebfab617720e408072f41",
+      "key": "attachments/001805f8303545e49b79958cce4b6e95",
+      "contentType": "application/ld\u002Bjson; charset=utf-8",
+      "contentSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "object": "backups/e2e/attachments/g1/attachments/88d1bea6cbe5414c807a8890b64e30ea.slbk",
+      "sha256": "055b9cbd27c39ff5183747054c12a3a426bbcac370d107afa2089cf12484b52a",
+      "key": "attachments/88d1bea6cbe5414c807a8890b64e30ea",
+      "contentType": "text/plain; charset=\u0022utf-8\u0022",
+      "contentSha256": "4b275a7ff785c295bde0dfd798e3f0bd59ac6c9ed64c7518a103351692f37560"
+    },
+    {
+      "object": "backups/e2e/attachments/g1/attachments/98b532aa3afa40d49a3f1a88212d9553.slbk",
+      "sha256": "62b62576b4d006e275849b7d69485d71287e31634387c4cd3cb92a6257bf3d7e",
+      "key": "attachments/98b532aa3afa40d49a3f1a88212d9553",
+      "contentType": "application/x-r\u0026d\u0027s\u002Bxml",
+      "contentSha256": "154037571a471adb62d6c30e614964a24b7abf30fe044d04cb88bb7d9a0fd2c2"
+    },
+    {
+      "object": "backups/e2e/attachments/g1/attachments/cbec67b20b994e1fb46e421609c7ff9a.slbk",
+      "sha256": "232cbca44943397b33ec27e2c306cf4084c623963aa10df8bbe098bff362b60a",
+      "key": "attachments/cbec67b20b994e1fb46e421609c7ff9a",
+      "contentType": "image/svg\u002Bxml",
+      "contentSha256": "f5ec4d95771b2da24efd9bf6c18b3ba988e4332c03adc3812d4325fd96a7c6f1"
+    },
+    {
+      "object": "backups/e2e/attachments/g1/attachments/e92e86f626034cdbbfa75fd97b151a68.slbk",
+      "sha256": "7722ce9a6118cd7173f73775b9022d49162b2e400f290951c2aff7007497818d",
+      "key": "attachments/e92e86f626034cdbbfa75fd97b151a68",
+      "contentType": "application/octet-stream",
+      "contentSha256": "5309996bd6ee1ad04d2a5a7698671772f9091540117b1b579224a658b1c6180d"
+    },
+    {
+      "object": "backups/e2e/attachments/g1/attachments/f427b3cfc3f4453fb53130cb304d7051.slbk",
+      "sha256": "a49d9d3814d4fb73f559c57914d2b4de20fe6feb2c856e6fad9d0e94c7cbadc5",
+      "key": "attachments/f427b3cfc3f4453fb53130cb304d7051",
+      "contentType": "application/octet-stream",
+      "contentSha256": "46c8c25b9b45aa4892399302ee381379122bec146b6eddd8ce887c0940245629"
+    },
+    {
+      "object": "backups/e2e/attachments/g1/avatars/01a2ca85593e7fd1b944eed898c756f5/0c53710386cd4933b1106eb319b5517e.slbk",
+      "sha256": "59e062a9619bf6477be1849f59ac21a9346c692a65eeb15875617c1e0034bda9",
+      "key": "avatars/01a2ca85593e7fd1b944eed898c756f5/0c53710386cd4933b1106eb319b5517e",
+      "contentType": "image/png",
+      "contentSha256": "f52e39a580708fc4cdf163a4967f4e27878dbbd70e506a8bd5fbe7c4f104a597"
+    },
+    {
+      "object": "backups/e2e/attachments/g1/link-previews/dd21568a328977425f0d8d782b5ebaa0fdc32d36d52186e5c4e42987f5a55791.slbk",
+      "sha256": "c4eec71ebe06b3c8f8df41447113bec71e66fabddd63ba56203c880014ba604b",
+      "key": "link-previews/dd21568a328977425f0d8d782b5ebaa0fdc32d36d52186e5c4e42987f5a55791",
+      "contentType": "image/png",
+      "contentSha256": "dd21568a328977425f0d8d782b5ebaa0fdc32d36d52186e5c4e42987f5a55791"
+    }
+  ]
+}

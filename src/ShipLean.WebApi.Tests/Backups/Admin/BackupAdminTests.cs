@@ -1,15 +1,15 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Dapper;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using ShipLean.Application.Features.Backups.Admin;
-using ShipLean.Application.Features.Backups.Engine;
 using ShipLean.Application.Features.Backups.Runs;
 using ShipLean.Application.Storage;
-using ShipLean.Contracts.Backups;
+using ShipLean.Backups;
 using ShipLean.Contracts.Errors;
 using ShipLean.LocalEnvironment.Database;
 using ShipLean.TestSupport;
@@ -20,7 +20,7 @@ using ShipLean.TestSupport.Identity;
 
 namespace ShipLean.WebApi.Tests.Backups.Admin;
 
-// BackupAdmin and BackupConfigReader over the real backup_settings row and run log. Each test gets its own database
+// BackupAdmin and BackupConfigReader over the real backup_settings and backup_run rows. Each test gets its own database
 // and host, because the settings row and the run log are one per instance.
 [TestFixture]
 public class BackupAdminTests
@@ -52,6 +52,30 @@ public class BackupAdminTests
     {
         await StopHostOnlyAsync();
         await _database.DisposeAsync();
+    }
+
+    [Test]
+    public async Task Save_WhenValuesNeedNormalising_ShouldStoreThemNormalised()
+    {
+        var body = SaveBody();
+        var s3 = body["destination"]!["s3"]!;
+        s3["endpointUrl"] = null;
+        s3["region"] = " us-east-1 ";
+        s3["bucket"] = " shiplean-backups ";
+        s3["prefix"] = " nightly ";
+        s3["forcePathStyle"] = false;
+        s3["accessKeyId"] = "   ";
+        s3["secretKey"] = "";
+
+        await SaveAsync(body);
+
+        var stored = (await ReadConfigAsync())!.Destination.S3!;
+        stored.ShouldSatisfyAllConditions(
+            () => stored.Region.ShouldBe("us-east-1"),
+            () => stored.Bucket.ShouldBe("shiplean-backups"),
+            () => stored.Prefix.ShouldBe("nightly/"),
+            () => stored.ForcePathStyle.ShouldBeFalse(),
+            () => stored.AccessKeyId.ShouldBeNull());
     }
 
     [Test]
@@ -271,20 +295,17 @@ public class BackupAdminTests
     public async Task Get_WhenLastRunFailed_ShouldBeFailing()
     {
         await SaveAsync(SaveBody());
-        var log = _host.Services.GetRequiredService<IBackupRunLog>();
-        var succeeded = await StartManualAsync(log);
-        await using (succeeded)
+        await using (var succeeded = await StartManualAsync())
         {
-            (await log.SucceedAsync(succeeded.Run.Id, new BackupOutcome("shiplean/database/one.dump.slbk", 10, 0, 0))).ShouldBeTrue();
+            (await succeeded.SucceedAsync()).ShouldBeTrue();
         }
         (await GetAsync())["health"]!.GetValue<string>().ShouldBe("ok");
         _clock.Advance(TimeSpan.FromMinutes(1));
-        var failed = await StartManualAsync(log);
-        await using (failed)
+        await using (var failed = await StartManualAsync())
         {
             (await GetAsync())["health"]!.GetValue<string>().ShouldBe("running");
             _clock.Advance(TimeSpan.FromSeconds(9));
-            (await log.FailAsync(failed.Run.Id, "The bucket refused the upload: Access Denied (403).")).ShouldBeTrue();
+            (await failed.FailAsync("The bucket refused the upload: Access Denied (403).")).ShouldBeTrue();
         }
 
         var settings = await GetAsync();
@@ -355,7 +376,8 @@ public class BackupAdminTests
 
         store["kind"]!.GetValue<string>().ShouldBe("postgres");
         store["inDatabaseBackup"]!.GetValue<bool>().ShouldBeTrue();
-        (await ReadConfigAsync())!.AttachmentsInDatabase.ShouldBeTrue();
+        (await ReadRowAsync())!.IncludeAttachments.ShouldBeTrue();
+        (await ReadConfigAsync())!.IncludeFiles.ShouldBeFalse();
     }
 
     [Test]
@@ -462,7 +484,7 @@ public class BackupAdminTests
     public async Task Save_WhenEndpointEndsInSlash_ShouldKeepOneDestinationId()
     {
         await SaveAsync(SaveBody());
-        var before = (await ReadConfigAsync())!.DestinationId;
+        var before = BackupDestinationId.Of((await ReadConfigAsync())!.Destination);
         _clock.Advance(TimeSpan.FromMinutes(1));
         var slashed = SaveBody();
         slashed["destination"]!["s3"]!["endpointUrl"] = "https://ceph.example.internal:7480/";
@@ -470,7 +492,7 @@ public class BackupAdminTests
         var settings = await SaveAsync(slashed);
 
         settings["destination"]!["s3"]!["endpointUrl"]!.GetValue<string>().ShouldBe("https://ceph.example.internal:7480");
-        (await ReadConfigAsync())!.DestinationId.ShouldBe(before);
+        BackupDestinationId.Of((await ReadConfigAsync())!.Destination).ShouldBe(before);
     }
 
     [Test]
@@ -484,14 +506,14 @@ public class BackupAdminTests
         var expected = new BackupDestinationConfig("s3", new S3DestinationConfig(
             "us-east-1", "https://ceph.example.internal:7480", "shiplean-backups", "shiplean/", true, AccessKeyId, Secret));
         config.Destination.ShouldBe(expected);
-        config.DestinationId.ShouldBe(BackupDestinationId.Of(expected));
+        BackupDestinationId.Of(config.Destination).ShouldBe(BackupDestinationId.Of(expected));
         config.Passphrase.ShouldBe(Passphrase);
         config.PassphraseGeneration.ShouldBe(1);
         config.Enabled.ShouldBeTrue();
         config.Cron.ShouldBe("0 2 * * *");
         config.KeepCount.ShouldBe(14);
-        config.IncludeAttachments.ShouldBeTrue();
-        config.AttachmentsInDatabase.ShouldBeFalse();
+        (await ReadRowAsync())!.IncludeAttachments.ShouldBeTrue();
+        config.IncludeFiles.ShouldBeTrue();
         config.UpdatedAt.ShouldBe(Start);
     }
 
@@ -500,10 +522,9 @@ public class BackupAdminTests
     public async Task BackupRuns_WhenViewerIsInBangkok_ShouldDateARunByTheBangkokDay()
     {
         await SaveAsync(SaveBody());
-        var log = _host.Services.GetRequiredService<IBackupRunLog>();
-        await using (var run = await StartManualAsync(log))
+        await using (var run = await StartManualAsync())
         {
-            (await log.SucceedAsync(run.Run.Id, new BackupOutcome("shiplean/database/one.dump.slbk", 10, 0, 0))).ShouldBeTrue();
+            (await run.SucceedAsync()).ShouldBeTrue();
         }
         await using (var connection = await _database.OpenAsync())
         {
@@ -526,6 +547,218 @@ public class BackupAdminTests
         var utcDay = ViewerZoneTestData.LateEveningUtc.ToOffset(TimeSpan.Zero).ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
         bangkokDay.ShouldNotBe(utcDay);
         label.ShouldBe(bangkokDay);
+    }
+
+    private const string DestinationCases = nameof(DestinationRules);
+    private const string SaveOnlyCases = nameof(SaveOnlyRules);
+
+    // Each change is merged into the pinned save body: objects merge, anything else (null included) replaces.
+    private static IEnumerable<TestCaseData> DestinationRules()
+    {
+        yield return Rule("no S3 settings", """{"destination":{"s3":null}}""", "destination.s3", "Enter the S3 settings.");
+        yield return Rule("bucket", """{"destination":{"s3":{"bucket":" "}}}""", "destination.s3.bucket", "Enter the bucket name.");
+        yield return Rule("endpoint", """{"destination":{"s3":{"endpointUrl":"ceph"}}}""", "destination.s3.endpointUrl",
+            "The endpoint must be an absolute http or https address.");
+        yield return Rule("region", """{"destination":{"s3":{"endpointUrl":null,"region":null}}}""", "destination.s3.region",
+            "Choose an AWS region, or enter the endpoint of an S3-compatible store.");
+        yield return Rule("prefix", """{"destination":{"s3":{"prefix":"/a"}}}""", "destination.s3.prefix",
+            "The prefix is at most 256 characters, doesn't start with / and has no empty folder (//).");
+        yield return Rule("access key ID", """{"destination":{"s3":{"accessKeyId":"a b"}}}""", "destination.s3.accessKeyId",
+            "The access key ID must be one line of at most 256 characters with no spaces.");
+        yield return Rule("secret key", """{"destination":{"s3":{"secretKey":"a b"}}}""", "destination.s3.secretKey",
+            "The secret key must be one line of at most 256 characters with no spaces.");
+        yield return Rule("secret without ID", """{"destination":{"s3":{"accessKeyId":null}}}""", "destination.s3.accessKeyId",
+            "Enter the access key ID that goes with this secret key.");
+        yield return Rule("cleared secret with ID", """{"destination":{"s3":{"secretKey":""}}}""", "destination.s3.accessKeyId",
+            "Remove the access key ID too: with no keys, the AWS default credential chain is used.");
+        yield return Rule("bucket before endpoint", """{"destination":{"s3":{"bucket":"ab","endpointUrl":"ceph"}}}""", "destination.s3.bucket",
+            "A bucket name is 3 to 63 lowercase letters, digits, dots and hyphens, and starts and ends with a letter or digit.");
+        yield return Rule("region before prefix", """{"destination":{"s3":{"endpointUrl":null,"region":"x","prefix":"/a"}}}""",
+            "destination.s3.region", "Choose an AWS region, or enter the endpoint of an S3-compatible store.");
+        yield return Rule("kept secret, none saved", """{"destination":{"s3":{"secretKey":null}}}""", "destination.s3.secretKey",
+            "Enter the secret key for this access key ID.");
+    }
+
+    // Test connection sends the destination itself, so a missing one is a Save case only. An unknown provider has no
+    // case: the request body is refused before any rule sees it.
+    private static IEnumerable<TestCaseData> SaveOnlyRules()
+    {
+        yield return Rule("no destination", """{"destination":null}""", "destination", "Choose where backups go.");
+        yield return Rule("no cron", """{"cron":null}""", "cron", "Enter 5 fields: minute, hour, day of month, month and day of week.");
+        yield return Rule("bad cron", """{"cron":"61 * * * *"}""", "cron",
+            "Check each field: minute 0-59, hour 0-23, day of month 1-31, month 1-12 and day of week 0-6.");
+        yield return Rule("keep count", """{"keepCount":0}""", "keepCount", "Keep between 1 and 365 backups.");
+        yield return Rule("no passphrase", """{"passphrase":null}""", "passphrase", "Set a passphrase: every backup is encrypted with it.");
+        yield return Rule("short passphrase", """{"passphrase":"short"}""", "passphrase", "The passphrase must be 12 to 256 characters.");
+        yield return Rule("destination before cron", """{"destination":{"s3":{"bucket":""}},"cron":"x"}""",
+            "destination.s3.bucket", "Enter the bucket name.");
+        yield return Rule("cron before keep count", """{"cron":"*/30 * * * *","keepCount":0}""", "cron", "Runs must be at least 1 hour apart.");
+        yield return Rule("keep count before passphrase", """{"keepCount":0,"passphrase":"x"}""", "keepCount", "Keep between 1 and 365 backups.");
+        yield return Rule("passphrase before kept secret", """{"passphrase":"x","destination":{"s3":{"secretKey":null}}}""",
+            "passphrase", "The passphrase must be 12 to 256 characters.");
+    }
+
+    [TestCaseSource(DestinationCases)]
+    [TestCaseSource(SaveOnlyCases)]
+    public async Task Save_WhenARuleFails_ShouldNameTodaysField(string change, string field, string message)
+    {
+        var body = SaveBody();
+        Merge(body, JsonNode.Parse(change)!.AsObject());
+
+        var error = await SaveErrorAsync(body);
+
+        error.Field.ShouldBe(field);
+        error.Error.ShouldBe(message);
+        (await ReadRowAsync()).ShouldBeNull();
+    }
+
+    [TestCaseSource(DestinationCases)]
+    public async Task Test_WhenARuleFails_ShouldNameTodaysField(string change, string field, string message)
+    {
+        var body = SaveBody();
+        Merge(body, JsonNode.Parse(change)!.AsObject());
+
+        using var response = await _api.PostJsonAsync("api/instance/backups/test", body["destination"]?.DeepClone());
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        error.Field.ShouldBe(field);
+        error.Error.ShouldBe(message);
+        _destinations.Configs.ShouldBeEmpty();
+    }
+
+    // A saved secret that can't be read doesn't stop a save that keeps it, so the other rules answer as they would anyway.
+    [Test]
+    public async Task Save_WhenARuleFailsAndTheSavedSecretIsUnreadable_ShouldNameTodaysField()
+    {
+        await SaveAsync(SaveBody());
+        await MakeSavedSecretsUnreadableAsync();
+        var body = SaveBody();
+        body["destination"]!["s3"]!["secretKey"] = null;
+        body["cron"] = "x";
+
+        var error = await SaveErrorAsync(body);
+
+        error.Field.ShouldBe("cron");
+    }
+
+    [TestCase("bucket", "destination.s3.bucket")]
+    [TestCase("accessKeyId", "destination.s3.accessKeyId")]
+    public async Task Test_WhenARuleFailsAndTheSavedSecretIsUnreadable_ShouldNameTodaysField(string property, string field)
+    {
+        await SaveAsync(SaveBody());
+        await MakeSavedSecretsUnreadableAsync();
+        var destination = SaveBody()["destination"]!.DeepClone();
+        destination["s3"]!["secretKey"] = null;
+        destination["s3"]![property] = property == "bucket" ? "" : null;
+
+        using var response = await _api.PostJsonAsync("api/instance/backups/test", destination);
+
+        var error = await ApiClient.ReadApiErrorAsync(response, HttpStatusCode.BadRequest);
+        error.Field.ShouldBe(field);
+    }
+
+    [TestCase("notConfigured")]
+    [TestCase("neverRun")]
+    [TestCase("running")]
+    [TestCase("failing")]
+    [TestCase("abandoned")]
+    [TestCase("ok")]
+    [TestCase("overdue")]
+    [TestCase("switched off")]
+    public async Task Get_WhenHealthIsX_ShouldSendTodaysValue(string situation)
+    {
+        if (situation != "notConfigured")
+        {
+            var body = SaveBody();
+            body["enabled"] = situation != "switched off";
+            await SaveAsync(body);
+        }
+        await using var run = situation is "running" or "failing" or "ok" or "overdue" or "switched off" ? await StartManualAsync() : null;
+        if (situation is "ok" or "overdue" or "switched off")
+        {
+            (await run!.SucceedAsync()).ShouldBeTrue();
+        }
+        if (situation == "failing")
+        {
+            (await run!.FailAsync("The bucket refused the upload.")).ShouldBeTrue();
+        }
+        if (situation == "abandoned")
+        {
+            await using var connection = await _database.OpenAsync();
+            await connection.ExecuteAsync(
+                "INSERT INTO backup_run (id, trigger, state, started_at, started_by, destination_id) VALUES (@id, 'manual', 'running', @at, @by, 'gone')",
+                new { id = Guid.NewGuid(), at = Start, by = SeedIds.Users.Joel });
+        }
+        if (situation is "overdue" or "switched off")
+        {
+            _clock.Advance(TimeSpan.FromDays(3));
+        }
+
+        var settings = await GetAsync();
+
+        var expected = situation switch { "abandoned" => "failing", "switched off" => "ok", _ => situation };
+        settings["health"]!.GetValue<string>().ShouldBe(expected);
+    }
+
+    // The engine is the backup package: ShipLean encrypts, dumps and uploads nothing itself.
+    [Test]
+    public void Repository_WhenScanned_ShouldHoldNoSecondBackupEngine()
+    {
+        var folders = Directory.GetDirectories(Path.Combine(RepoPaths.Root, "src"))
+            .Select(project => Path.Combine(project, "Features", "Backups"))
+            .Where(Directory.Exists)
+            .ToList();
+        var planted = Directory.CreateTempSubdirectory("second-engine-");
+        string[] engine =
+        [
+            "using var aes = new AesGcm(key, 16);", "new ProcessStartInfo(\"pg_dump\")", "Process.Start(tool);", "var tool = \"pg_dump\";",
+            "client.PutObjectAsync(request)", "new TransferUtility(client)", "client.InitiateMultipartUploadAsync(request)",
+        ];
+        try
+        {
+            foreach (var (line, index) in engine.Select((line, index) => (line, index)))
+            {
+                File.WriteAllText(Path.Combine(planted.FullName, $"{index}.cs"), line);
+            }
+
+            EngineFiles([planted.FullName]).Count.ShouldBe(engine.Length);
+        }
+        finally
+        {
+            planted.Delete(recursive: true);
+        }
+
+        folders.SelectMany(Sources).ShouldContain(file => file.EndsWith("BackupAdmin.cs", StringComparison.Ordinal));
+        EngineFiles(folders).ShouldBeEmpty();
+    }
+
+    private static IEnumerable<string> Sources(string folder) => Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories);
+
+    private static List<string> EngineFiles(IEnumerable<string> folders)
+        => folders.SelectMany(Sources)
+            .Where(file => Regex.IsMatch(
+                File.ReadAllText(file),
+                """AesGcm|ProcessStartInfo|Process\.Start|"pg_dump|PutObject(Async|Request)|TransferUtility|MultipartUpload""",
+                RegexOptions.CultureInvariant,
+                TimeSpan.FromSeconds(5)))
+            .ToList();
+
+    private static TestCaseData Rule(string name, string change, string field, string message)
+        => new TestCaseData(change, field, message).SetArgDisplayNames(name);
+
+    private static void Merge(JsonObject into, JsonObject change)
+    {
+        foreach (var (key, value) in change)
+        {
+            if (value is JsonObject inner && into[key] is JsonObject target)
+            {
+                Merge(target, inner);
+            }
+            else
+            {
+                into[key] = value?.DeepClone();
+            }
+        }
     }
 
     private static JsonObject SaveBody()
@@ -589,9 +822,5 @@ public class BackupAdminTests
 
     private Task<BackupConfig?> ReadConfigAsync() => _host.Services.GetRequiredService<IBackupConfigReader>().ReadAsync(CancellationToken.None);
 
-    private static async Task<BackupLease> StartManualAsync(IBackupRunLog log)
-    {
-        var started = await log.TryStartAsync(new BackupStart(BackupTriggerKind.Manual, SeedIds.Users.Joel, null, 1, "destination"));
-        return started.Lease ?? throw new InvalidOperationException($"The run was refused: {started.Refusal}.");
-    }
+    private Task<BackupRunRows> StartManualAsync() => BackupRunRows.StartManualAsync(_database.ConnectionString, _clock);
 }
