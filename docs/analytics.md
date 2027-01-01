@@ -240,6 +240,9 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `work_item.viewed` | `get_work_item` | `ProjectWorkItems.ByKey` |
 | `description.ticket_opened` |  | self-emitted: ProjectUsage.DescriptionTicketOpened (a same-project ticket key opened from a story or task description; no key and no text) |
 | `work_item.updated` | `refine_work_item` | `WorkItems.Patch` |
+| `feature.goal_saved` |  | `WorkItems.Patch`, when the save set a Feature's goal |
+| `feature.measure_saved` |  | `WorkItems.Patch`, when the save set a Feature's measure |
+| `feature.measure_result_saved` |  | `WorkItems.Patch`, when the save set or changed the measure's result |
 | `work_item.status_set` | `set_status` |  |
 | `work_item.status_confirmed` |  | `WorkItemStatus.Confirm` |
 | `work_item.progress_updated` | `update_progress` |  |
@@ -450,6 +453,10 @@ A copy of the current maps. `UsageEventNames` and the two maps are the source of
 | `design_review.read` | `design_review` | from SHIP-2551: an agent reading a design under review over MCP; read it next to `design_review.batch_sent` for how much review happens outside the relay |
 | `design_review.replied` | `reply_to_design` | from SHIP-2551: an agent answering the comments on a design over MCP, with no relay; read it next to `design_review.read` and `design_review.version_returned` |
 | `design_review.session_ended` |  | from SHIP-2551: someone ended a design's agent session; read it next to `design_review.batch_sent` |
+
+What to compare on the Feature page:
+
+- **Measures written on the Feature page:** `feature.measure_saved` against `feature.goal_saved` per week, on the same `surface`. Both are the same save on the same page, so the ratio shows whether people keep the measure as they keep the goal. `feature.measure_result_saved` against `feature.measure_saved` per month shows how many measures are read back. Agents' writes are `tool:` events and are not in these three.
 
 `DesignSystem.Get` (Design › Overview and Tokens' read) is untracked: the screen views already count it. `TaskChanges.Section` (the Task page's Changes section) is untracked: the Task page view already counts it. `task_commits.added` also counts commits sent by `report_task` once that tool adds them through the same writer.
 

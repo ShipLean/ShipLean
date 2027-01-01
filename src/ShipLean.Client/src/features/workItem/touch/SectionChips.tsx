@@ -68,6 +68,7 @@ function chipsOf(item: WorkItemDto, draft: Draft, counts: ReturnType<typeof useC
   if (item.type.id === 'feature') {
     return [
       { id: 'goal', label: 'Goal', testId: featureTestIds.goal },
+      { id: 'measure', label: 'Measure', testId: featureTestIds.measure },
       { id: 'description', label: 'Description', testId: ids.description },
       {
         id: 'mockups',

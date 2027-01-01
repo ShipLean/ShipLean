@@ -241,4 +241,43 @@ describe('draft', () => {
     expect(changedFields(draftOf(estimated), draft)).toEqual(['estimateTokens']);
     expect(changesOf(draftOf(estimated), draft).estimateTokens).toBeNull();
   });
+
+  const measured = {
+    ...feature,
+    measure: {
+      what: 'Checkouts finished in two taps',
+      today: '0 a week',
+      target: '50 a week',
+      by: '30 Nov 2026',
+      source: 'the checkout analytics dashboard',
+      result: { value: '62 a week', on: '2026-11-20', onLabel: '20 Nov', met: true },
+    },
+  };
+
+  it('changesOf_WhenMeasureUntouched_ShouldSendNull', () => {
+    expect(changesOf(draftOf(measured), draftOf(measured)).measure).toBeNull();
+  });
+
+  it('changesOf_WhenMeasureCleared_ShouldSendNullValue', () => {
+    const changes = changesOf(draftOf(measured), { ...draftOf(measured), measure: null });
+
+    expect(changes.measure).toEqual({ value: null });
+  });
+
+  it('changesOf_WhenResultHasNoDay_ShouldLeaveTheDayOut', () => {
+    const base = draftOf(measured);
+    const measure = { ...base.measure!, result: { value: '70 a week', on: '', met: null } };
+
+    const changes = changesOf(base, { ...base, measure });
+
+    expect(changes.measure?.value?.result).toStrictEqual({ value: '70 a week', met: null });
+  });
+
+  it('draftOf_ShouldLeaveTheDaysLabelOutOfTheMeasure', () => {
+    expect(draftOf(measured).measure?.result).toStrictEqual({
+      value: '62 a week',
+      on: '2026-11-20',
+      met: true,
+    });
+  });
 });

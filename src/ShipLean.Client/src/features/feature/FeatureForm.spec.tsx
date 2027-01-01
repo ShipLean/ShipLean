@@ -47,6 +47,7 @@ test('FeatureForm_ShouldRenderRegionsInOrder', async ({ mount, page }) => {
     ids.strip,
     ids.statusBand,
     ids.goal,
+    ids.measure,
     workItemTestIds.description,
     ids.links,
     ids.storiesAndBugs,
@@ -193,5 +194,5 @@ test('FeatureForm_WhenFeature_ShouldPlaceSectionAfterGoal', async ({ mount, page
   const previous = await section.evaluate(
     (element) => element.previousElementSibling?.getAttribute('data-testid') ?? null,
   );
-  expect(previous).toBe(ids.goal);
+  expect(previous).toBe(ids.measure);
 });
