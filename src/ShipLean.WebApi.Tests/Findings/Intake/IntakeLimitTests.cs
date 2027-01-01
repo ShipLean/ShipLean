@@ -152,6 +152,11 @@ public class IntakeLimitTests : IntakeFixture
         (await StoreAsync(Web(otherApp, Event()))).ShouldBe(FindingsIntakeResult.Stored);
         (await CountAsync("finding", project)).ShouldBe(1000);
         (await CountAsync("finding", other)).ShouldBe(1);
+
+        Clock.Advance(TimeSpan.FromSeconds(59));
+        (await StoreAsync(Of(1))).ShouldBe(FindingsIntakeResult.TooMany);
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        (await StoreAsync(Of(100))).ShouldBe(FindingsIntakeResult.Stored);
     }
 
     [Test]

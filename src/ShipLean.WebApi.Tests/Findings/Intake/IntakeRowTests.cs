@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Dapper;
+using Npgsql;
 using ShipLean.Contracts.Findings;
 using ShipLean.TestSupport;
 
@@ -47,7 +48,6 @@ public class IntakeRowTests : IntakeFixture
     public async Task Intake_WhenABrowserBatchArrives_ShouldStoreTheRowOfTheSample()
     {
         var (project, _) = await ArrangeAsync("SlideWorks");
-        var before = TimeProvider.System.GetUtcNow().UtcDateTime.AddSeconds(-1);
 
         var result = await StoreAsync(
             await SampleAsync("batch-js.json"), new FindingsSender("https://Notes.Example.com:443", ChromeOnMac, "en-au,en;q=0.9"));
@@ -55,7 +55,7 @@ public class IntakeRowTests : IntakeFixture
         result.ShouldBe(FindingsIntakeResult.Stored);
         var row = await ReadRowAsync(project);
         row.Id.ShouldBeGreaterThan(0);
-        row.ReceivedAt.ShouldBeInRange(before, TimeProvider.System.GetUtcNow().UtcDateTime.AddSeconds(1));
+        row.ReceivedAt.ShouldBe(Clock.GetUtcNow().UtcDateTime);
         row.At.ShouldBe(row.ReceivedAt.AddMilliseconds(-3100));
         row.Source.ShouldBe("web");
         row.Installation.ShouldBe("notes.example.com");
@@ -162,13 +162,33 @@ public class IntakeRowTests : IntakeFixture
     public async Task Intake_WhenTheSendersClockIsADayWrong_ShouldUseTheServersTime(long wrongBy, long age, long storedAge)
     {
         var (project, app) = await ArrangeAsync();
-        var before = TimeProvider.System.GetUtcNow().UtcDateTime.AddSeconds(-1);
 
         await StoreAsync(Web(app, Event() with { At = Sent + wrongBy - age }) with { Sent = Sent + wrongBy });
 
         var row = await ReadRowAsync(project);
-        row.ReceivedAt.ShouldBeInRange(before, TimeProvider.System.GetUtcNow().UtcDateTime.AddSeconds(1));
+        row.ReceivedAt.ShouldBe(Clock.GetUtcNow().UtcDateTime);
         row.At.ShouldBe(row.ReceivedAt.AddMilliseconds(-storedAge));
+    }
+
+    [Test]
+    public async Task Intake_WhenAnEventCanNotBeInserted_ShouldStoreNothingOfTheBatch()
+    {
+        var (project, app) = await ArrangeAsync();
+        var batch = Web(app, Event("goes.in"), Event("cannot.go.in"));
+        await using var connection = await OpenDatabaseAsync();
+        await connection.ExecuteAsync("ALTER TABLE finding ADD CONSTRAINT refuse_one CHECK (name <> 'cannot.go.in')");
+
+        var failure = await Should.ThrowAsync<PostgresException>(() => StoreAsync(batch));
+
+        failure.ConstraintName.ShouldBe("refuse_one");
+        (await CountAsync("finding", project)).ShouldBe(0);
+        (await CountAsync("finding_name", project)).ShouldBe(0);
+        (await CountAsync("finding_installation", project)).ShouldBe(0);
+        await connection.ExecuteAsync("ALTER TABLE finding DROP CONSTRAINT refuse_one");
+        await StoreAsync(batch);
+        (await CountAsync("finding", project)).ShouldBe(2);
+        (await CountAsync("finding_name", project)).ShouldBe(2);
+        (await CountAsync("finding_installation", project)).ShouldBe(1);
     }
 
     [Test]

@@ -1,6 +1,10 @@
 using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using ShipLean.Application.Features.Findings;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Findings;
 using ShipLean.TestSupport;
@@ -19,6 +23,14 @@ public abstract class IntakeFixture : ApiFixture
     protected const long Sent = 1798695670100;
 
     protected static readonly FindingsSender Browser = new(Origin, null, null);
+
+    // The intake's own clock, which moves only when a test moves it. The rest of the host keeps the real one. It starts on a
+    // whole second, so that the database's microseconds hold it exactly.
+    protected FakeTimeProvider Clock { get; } = new(DateTimeOffset.FromUnixTimeSeconds(TimeProvider.System.GetUtcNow().ToUnixTimeSeconds()));
+
+    protected override Action<IServiceCollection>? ConfigureTestServices
+        => services => services.Replace(ServiceDescriptor.Singleton<IFindingsIntake>(
+            provider => new FindingsIntake(provider.GetRequiredService<NpgsqlDataSource>(), Clock)));
 
     protected IFindingsIntake Intake => Host.Services.GetRequiredService<IFindingsIntake>();
 
