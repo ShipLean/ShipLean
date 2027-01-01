@@ -58,6 +58,8 @@ export async function stubProjectApi(
     if (path === '/api/me') return json(meDto());
     if (path === '/api/usage/web-vitals/config') return json({ enabled: false });
     if (path === '/api/projects') return json([]);
+    // The menu's count on Ways of working, for a spec that lists the project as one an admin.
+    if (path.endsWith('/prompts/mark')) return json({ count: 0 });
     if (path === `/api/projects/by-key/${key}`) return json(projectDto(key));
     if (path.startsWith('/api/projects/by-key/'))
       return json({ error: 'Not found.', code: 'not_found' }, 404);
