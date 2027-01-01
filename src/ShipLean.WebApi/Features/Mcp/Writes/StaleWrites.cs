@@ -106,6 +106,7 @@ public sealed class StaleWrites(IWorkItemStore store, IStateLockReads stateLocks
         Add(changes.Goal is not null, FieldIds.Goal);
         Add(changes.StatusLine is not null, FieldIds.StatusLine);
         Add(changes.SharedBranch is not null, FieldIds.SharedBranch);
+        Add(changes.Measure is not null, FieldIds.Measure);
         Add(changes.AcceptanceCriteria is not null, FieldIds.AcceptanceCriteria);
         Add(changes.ReproSteps is not null, FieldIds.ReproSteps);
         Add(changes.AddLinks.Count + changes.RemoveLinkIds.Count > 0, FieldIds.Links);
