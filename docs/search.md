@@ -43,7 +43,7 @@ Weight D is Postgres' default and is not printed in the `tsvector` text.
 |---|---|---|---|
 | item | `title` | The title (one chunk, no prefix). | Item not removed (`state.category <> 'removed'`). |
 | item | `tags` | The tags joined with a space. | At least one tag. |
-| item | `body` | Description, then each acceptance criterion, then repro steps, as Markdown source with blank lines between. | Non-blank. |
+| item | `body` | Description, then a Feature's measure as one line, then each acceptance criterion, then repro steps, as Markdown source with blank lines between. | Non-blank. |
 | comment | `comment` | The comment body. | Not archived, on an item that qualifies. |
 | attachment | `attachment` | `attachment.search_text`. | `search_text IS NOT NULL`, not archived, on an item that qualifies. |
 | project | `project` | Key, a space, name, a newline, then the description (`SHIP ShipLean\n<description>`), so a key-only query matches the project group. | Always (projects have no `archived_at`). |
