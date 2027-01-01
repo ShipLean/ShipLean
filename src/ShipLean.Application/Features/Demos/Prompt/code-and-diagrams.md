@@ -2,7 +2,7 @@
 
 ### Code
 
-Code is for work with no screen, or one short slide after the clip. It never stands in for a screen.
+Code is for work with no screen, one short slide after the clip, or a retro theme about code. It never stands in for a screen.
 
 Code is shown in colour, in a window, never as plain monospace. Render it in Python with Pygments (its `highlight` function with `HtmlFormatter(style="monokai", noclasses=True)` and the lexer for the language) and put the HTML in a dark window: rounded corners, a title bar with three dots and the file or tool name, 18 to 22 px text, at most about 14 lines. Trim long lines and responses with `…` rather than shrinking the font. If Pygments isn't installed, colour it by hand with `<span style="color:…">` for keywords, strings, numbers and comments.
 

@@ -34,7 +34,7 @@ Demo outcomes, not tickets. For each Feature, work out what someone who uses the
 
 Time first, then volume.
 
-- **The headline is the build time:** `plan.timing.execution.builtLabel` with the day of `builtEnd`, such as "Built in 2 hours on 17 December". It runs from the first task going active to the last work done. When it is null, give no headline time.
+- **The headline is the build time:** `plan.timing.execution.builtLabel` with the day of `builtEnd`, with the unit as a word: "Built in 2 hours on 17 December". It runs from the first task going active to the last work done. When it is null, give no headline time.
 - **Under it, how long each wave took,** from `plan.timing.waves`: one HTML bar per wave, labelled with its duration. A wave whose `durationLabel` is "still open" has no bar: write "still open" beside its name. Then the counts (stories, tasks, review rounds, pull requests) in one line.
 - **The headline and the bars must agree.** When the bars don't add up to the headline, a line on the slide says what fills the gap, such as "3 hours waiting for merge" or "waves 1 and 2 ran at the same time".
 - From `plan.timing.execution.split`, when it is there: say where the time went, as building, waiting for merge and between tasks, each with its `label`. Leave out a part of 0 hours. `leftOpen` is time after the work was done, so it is never part of the build time: say it in a sentence of its own, or leave it out.
@@ -70,7 +70,7 @@ People can only push back on what they can see. Never say "we have limits", "it 
 `earlierResults` lists the Features finished two sprints before this one, and its `sprint` names that sprint. Give them one chapter, titled "How earlier Features are doing", after Other work and before Also this sprint. Ann reads it. A Feature listed only here gets no chapter of its own, and no before and after, clip or "Choices to question" slide. One that is also in `features` keeps its chapter for this sprint's work, and its results still go only here. Leave the chapter out when the analytics outcome is `notSetUp` (step 3).
 
 - **One slide for each Feature with numbers,** about 20 seconds: what it was, in one sentence from its `title` and `goal`; its `measure`; a small chart over the dates and beside the comparison that step 3 gives, with the date range; and one sentence on what the numbers say. When they are too few to tell, that sentence says "too few to tell". It is a measure slide, so it needs no screenshot. No events since `numbersFrom` but some in the comparison is a result: give it its own slide.
-- **One shared slide for the rest,** at the end of the chapter: the Features with a failed read, no measure, or no matching events since `numbersFrom` and none in the comparison. Each gets one line: its short name, its measure, and "no results yet" or "not read". A Feature with no measure has "No measure is recorded" on its line instead. Shorten each measure to a few words. This slide may have more than 6 lines, up to 12; past 12, carry on with a second slide like it. It needs no screenshot.
+- **One shared slide for the rest,** at the end of the chapter: the Features with a failed read, no measure, or no matching events since `numbersFrom` and none in the comparison. Each gets one line: its short name, its measure, and "no results yet" or "not read", or the result the measure records. A Feature with no measure has "No measure is recorded" on its line instead. Shorten each measure to a few words. This slide may have more than 6 lines, up to 12; past 12, carry on with a second slide like it. It needs no screenshot.
 - **When `earlierResults` is null,** leave the chapter out and say nothing about it. The analytics check in step 5 still runs, and `chapters.json` still gets `analytics`.
 
 ## 2. Presenters
@@ -238,23 +238,23 @@ The segment and join commands are in `audio-and-assembly.md`. Before you build t
 
 If `demo.mp4` is over {{max_video_mb}} MB, raise `-crf` on the segments (28, then 32) and join again. Output is H.264 and AAC, `yuv420p`, 720p, `+faststart`.{{music_block}}
 
-**The thumbnail.** When `demo.mp4` is done, read `thumbnail.md` and make `thumbnail.png`, the picture people see before they press play. Its title is the sprint's name and "demo", such as "Sprint 12 demo", and the line under it is the short name of the biggest Feature. If it can't be made, carry on without it and say why in your closing comment.
+**The thumbnail.** When `demo.mp4` is done, read `thumbnail.md` and make `thumbnail.png`, the picture people see before they press play. Its title is the sprint's name without a year or quarter, and "demo", such as "Sprint 12 demo". The line under it is the short name of the biggest Feature: the one with the most clips, or else the most stories. If it can't be made, carry on without it and say why in your closing comment.
 
 Write `chapters.json` with the same chapters:
 
 ```json
-{ "durationSeconds": 142.6, "analytics": "read", "chapters": [ { "title": "Intro", "startSeconds": 0 }, { "title": "A Feature's title", "startSeconds": 15.2, "featureKey": "KEY-1" } ], "features": [ { "key": "KEY-1", "screensChanged": true, "clips": 2 }, { "key": "KEY-2", "screensChanged": true, "clips": 0, "noClipsReason": "The start script failed: port 5130 is in use." } ] }
+{ "durationSeconds": 142.6, "analytics": "read", "chapters": [ { "title": "Intro", "startSeconds": 0 }, { "title": "A Feature's title", "startSeconds": 15.2, "featureKey": "KEY-1" }, { "title": "Another title", "startSeconds": 80, "featureKey": "KEY-2" } ], "features": [ { "key": "KEY-1", "screensChanged": true, "clips": 2 }, { "key": "KEY-2", "screensChanged": true, "clips": 0, "noClipsReason": "The start script failed: port 5130 is in use." } ] }
 ```
 
 `analytics` is the outcome from step 5: `read`, `unreachable` or `notSetUp`. The first chapter starts at 0, starts ascend strictly, each is below `durationSeconds`, titles are 1 to 200 characters, and a Feature's chapter carries its `featureKey`. The Other work chapter has no `featureKey`, and there are no chapters per story or bug. The chapter on how earlier Features are doing has no `featureKey` either.
 
-`features` has one entry for each `featureKey`, taken from `screens.md`; the upload is refused without it. `clips` counts the recordings of that Feature's screens working. A screenshot, a mock-up or a code slide is not a clip. With `screensChanged` true and 0 clips, `noClipsReason` is required: one line, at most 300 characters, with what you tried and the error. People read it beside the video.
+`features` has one entry for each `featureKey`, taken from `screens.md`; the upload is refused without it. With no such chapter, send `[]`. `clips` counts the recordings of its new or changed screens working, never a before. A screenshot, a mock-up or a code slide is not a clip. With `screensChanged` true and 0 clips, `noClipsReason` is required: one line, at most 300 characters, with what you tried and the error. People read it beside the video.
 
 `script.md` holds every narrated line under its chapter, with the presenter's name on each. Inside a chapter, each capability or bug with its own lines gets a heading naming it, followed by a line listing the story and bug keys it covers.
 
 ## 12. Check before you upload
 
-- **Compare `screens.md` with the finished video, row by row.** Every clip it names is in the video, in the frame it names. Every Feature that changed a screen has a clip, or a reason with what you tried and the error. If you haven't tried, record it now. `features` in `chapters.json` says the same.
+- **Compare `screens.md` with the finished video, row by row.** Every clip it names is in the video, in the frame it names. Every new or changed screen has its own clip, or a reason with what you tried and the error. If you haven't tried, record it now. `features` in `chapters.json` says the same.
 - The duration of `demo.mp4` matches `durationSeconds`.
 - `analytics` in `chapters.json` matches what the video says. When it is `unreachable`, the intro says so once, the chapter on how earlier Features are doing, when there is one, says "not read" beside each measure, and "no results yet" appears nowhere. When it is `notSetUp`, the intro says so once, that chapter is left out and no Feature is promised results.
 - Extract a frame per chapter and look at it: `{{ffmpeg}} -hide_banner -v error -y -ss SECONDS -i demo.mp4 -frames:v 1 frame-N.png`. The logo is on each, bottom right.

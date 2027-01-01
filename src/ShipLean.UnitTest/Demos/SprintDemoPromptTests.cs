@@ -407,7 +407,7 @@ public class SprintDemoPromptTests
         chapter.ShouldContain("**One shared slide for the rest,** at the end of the chapter: the Features with a failed read, no measure, or no matching events since `numbersFrom` and none in the comparison.");
         chapter.ShouldContain("No events since `numbersFrom` but some in the comparison is a result: give it its own slide.");
         chapter.ShouldContain("Shorten each measure to a few words. This slide may have more than 6 lines, up to 12; past 12, carry on with a second slide like it. It needs no screenshot.");
-        chapter.ShouldContain("Each gets one line: its short name, its measure, and \"no results yet\" or \"not read\".");
+        chapter.ShouldContain("Each gets one line: its short name, its measure, and \"no results yet\" or \"not read\", or the result the measure records.");
         chapter.ShouldContain("A Feature with no measure has \"No measure is recorded\" on its line instead.");
     }
 
@@ -509,7 +509,7 @@ public class SprintDemoPromptTests
     {
         var source = ChannelSource(channel);
 
-        source.ShouldContain("`plan.timing.execution.builtLabel` with the day of `builtEnd`, such as \"Built in 2 hours on 17 December\"");
+        source.ShouldContain("`plan.timing.execution.builtLabel` with the day of `builtEnd`, with the unit as a word: \"Built in 2 hours on 17 December\"");
         source.ShouldContain("**The headline and the bars must agree.**");
         source.ShouldContain("`leftOpen` is time after the work was done, so it is never part of the build time");
         source.ShouldNotContain("calendarDays");
@@ -533,7 +533,8 @@ public class SprintDemoPromptTests
         var source = ChannelSource(channel);
 
         source.ShouldContain("read `thumbnail.md` and make `thumbnail.png`");
-        source.ShouldContain("such as \"Sprint 12 demo\", and the line under it is the short name of the biggest Feature.");
+        source.ShouldContain("Its title is the sprint's name without a year or quarter, and \"demo\", such as \"Sprint 12 demo\".");
+        source.ShouldContain("go smaller until each line fits the column, but not under 80 px");
         source.ShouldContain("Make one HTML page at 1280x720");
         source.ShouldContain("**Never code, JSON, a terminal");
         source.ShouldContain("**Keep the bottom right corner clear,**");
