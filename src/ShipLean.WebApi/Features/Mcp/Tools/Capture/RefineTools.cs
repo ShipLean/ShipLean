@@ -32,7 +32,7 @@ internal sealed class RefineTools(ItemResolver itemResolver, IWorkItemStore stor
         [Description("A bug's severity, 1 (critical) to 4 (low).")] int? severity = null,
         [Description("A bug only: true when it was found before the release it belonged to went out (for example by your own review), false when it escaped.")] bool? found_before_release = null,
         [Description("A Feature only: the git branch its plan's agents push to, which their briefs name. Empty clears it.")] string? shared_branch = null,
-        [Description("A Feature only: how it is measured. Parts left out keep their value, so {\"result\":{\"value\":\"62 a week\",\"on\":\"2026-11-30\",\"met\":true}} alone adds the result. An empty what clears the whole measure.")] MeasureInput? measure = null,
+        [Description("A Feature only: how it is measured. Parts left out keep their value, so {\"result\":{\"value\":\"62 a week\",\"on\":\"2026-11-30\",\"met\":true}} alone adds the result. A Feature without a measure needs all five parts: what, today, target, by and source. A new what or target drops an old met. An empty what clears the whole measure, whatever else is sent with it. A refusal's field names the part, such as measure.target.")] MeasureInput? measure = null,
         [Description("The parent's key, or none to detach it.")] string? parent = null,
         [Description("The revision you read. A stale write is refused as a conflict.")] int? expected_revision = null,
         [Description("Why you changed it. Added as a comment after the change.")] string? note = null,

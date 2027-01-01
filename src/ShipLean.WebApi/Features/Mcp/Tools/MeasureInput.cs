@@ -28,11 +28,18 @@ public sealed record MeasureInput
 
     // A patch writes the measure whole, so the parts left out come from the stored one. With nothing stored they stay empty, which
     // CheckMeasure refuses.
-    public FeatureMeasure Over(FeatureMeasure? stored) => new(
-        What ?? stored?.What ?? "",
-        Today ?? stored?.Today ?? "",
-        Target ?? stored?.Target ?? "",
-        By ?? stored?.By ?? "",
-        Source ?? stored?.Source ?? "",
-        Result?.Over(stored?.Result) ?? stored?.Result);
+    public FeatureMeasure Over(FeatureMeasure? stored)
+    {
+        var measure = new FeatureMeasure(
+            What ?? stored?.What ?? "",
+            Today ?? stored?.Today ?? "",
+            Target ?? stored?.Target ?? "",
+            By ?? stored?.By ?? "",
+            Source ?? stored?.Source ?? "",
+            Result?.Over(stored?.Result) ?? stored?.Result);
+
+        // The stored verdict was about the old target, so a new one never keeps it.
+        var sameGoal = measure.What.Trim() == stored?.What && measure.Target.Trim() == stored.Target;
+        return sameGoal || measure.Result is null ? measure : measure with { Result = measure.Result with { Met = Result?.Met } };
+    }
 }

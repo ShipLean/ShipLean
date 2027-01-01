@@ -40,11 +40,18 @@ public class MeasureInputTests
     public void Over_WhenOneIsStored_ShouldKeepThePartsLeftOut()
     {
         new MeasureInput().Over(Stored).ShouldBe(Stored);
-        new MeasureInput { What = "New" }.Over(Stored).ShouldBe(Stored with { What = "New" });
         new MeasureInput { Today = "New" }.Over(Stored).ShouldBe(Stored with { Today = "New" });
-        new MeasureInput { Target = "New" }.Over(Stored).ShouldBe(Stored with { Target = "New" });
+        new MeasureInput { What = " Demos watched ", Target = " 5 a week " }.Over(Stored).Result.ShouldBe(StoredResult);
         new MeasureInput { By = "New" }.Over(Stored).ShouldBe(Stored with { By = "New" });
         new MeasureInput { Source = "New" }.Over(Stored).ShouldBe(Stored with { Source = "New" });
+    }
+
+    [Test]
+    public void Over_WhenWhatOrTargetIsNew_ShouldKeepTheResultWithoutItsVerdict()
+    {
+        new MeasureInput { What = "New" }.Over(Stored).ShouldBe(Stored with { What = "New", Result = StoredResult with { Met = null } });
+        new MeasureInput { Target = "New" }.Over(Stored).ShouldBe(Stored with { Target = "New", Result = StoredResult with { Met = null } });
+        Read("""{"target":"New","result":{"met":true}}""").Over(Stored).ShouldBe(Stored with { Target = "New", Result = StoredResult with { Met = true } });
     }
 
     [Test]
