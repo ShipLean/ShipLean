@@ -83,6 +83,7 @@ public sealed class DemoDelivery(
     }
 
     // Stages the three files and commits them with the owner's pointers. Returns the video.
+    // TODO: parts.Thumbnail is ignored until it is staged here too and the owner's thumbnail column points at it.
     private async Task<StagedAttachment> LandAsync(DemoDeliveryParts parts, FileNames names, Point point, CancellationToken cancellationToken)
     {
         var grant = parts.Grant;

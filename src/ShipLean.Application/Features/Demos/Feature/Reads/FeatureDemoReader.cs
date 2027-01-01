@@ -96,7 +96,9 @@ public sealed class FeatureDemoReader(
             stories.Count(s => s.State.Category == StateCategory.Completed),
             stories.Count,
             row.FromBeforeReopen,
-            covered);
+            covered,
+            // TODO: filled from the chapters file's features and the thumbnail column once delivery stores the thumbnail.
+            []);
     }
 
     private static string CreateLabel(FeatureDemoStatus status, SprintDemoVideoDto? video)

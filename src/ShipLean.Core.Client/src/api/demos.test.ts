@@ -3,6 +3,7 @@ import none from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-no
 import working from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-working.json';
 import ready from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-ready.json';
 import unreachable from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-ready-analytics-unreachable.json';
+import notices from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-ready-notices.json';
 import unlisted from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-unlisted.json';
 import priv from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-private.json';
 import failed from '../../../ShipLean.TestSupport/DtoFixtures/demos/sprint-demo-youtube-failed.json';
@@ -68,6 +69,7 @@ test('demoFixtures_ShouldTypeEverySprintDemo', () => {
     typed<SprintDemoDto>()(working),
     typed<SprintDemoDto>()(ready),
     typed<SprintDemoDto>()(unreachable),
+    typed<SprintDemoDto>()(notices),
     typed<SprintDemoDto>()(unlisted),
     typed<SprintDemoDto>()(priv),
     typed<SprintDemoDto>()(failed),
@@ -97,6 +99,7 @@ test('demoFixtures_ShouldTypeADeletedYouTubeVideo', () => {
     privacy: null,
     failureMessage: null,
     deletedLabel: '29 Dec at 13:05 by Alexandria Montgomery-Fitzgerald',
+    warning: null,
   });
 });
 

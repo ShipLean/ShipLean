@@ -12,5 +12,19 @@
       "featureKey": "SHIP-101"
     }
   ],
-  "analytics": "read"
+  "analytics": "read",
+  "features": [
+    {
+      "key": "SHIP-101",
+      "screensChanged": true,
+      "clips": 2,
+      "noClipsReason": null
+    },
+    {
+      "key": "SHIP-102",
+      "screensChanged": true,
+      "clips": 0,
+      "noClipsReason": "The phone app can't run here."
+    }
+  ]
 }

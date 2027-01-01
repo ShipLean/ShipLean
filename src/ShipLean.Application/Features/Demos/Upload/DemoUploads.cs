@@ -6,22 +6,27 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
 using Npgsql;
+using ShipLean.Application.Images;
 using ShipLean.Application.Markdown;
 using ShipLean.Application.Uploads;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
+using ShipLean.Contracts.Videos;
 
 namespace ShipLean.Application.Features.Demos.Upload;
 
-// K8's protocol: POST api/uploads/demo?token= with chapters, script and video in that order. Any token that is not live, a member who is no longer one
-// and a delivery that lost to a retry all answer the same 404. The token is claimed after the membership check and before a byte of the body is read,
-// and given back on any failure so the URL can be retried until it expires. The token is never logged or put in an error: it is only ever an argument.
+// K8's protocol: POST api/uploads/demo?token= with chapters, script, thumbnail (optional) and video in that order. Nothing after the video is
+// read. Any token that is not live, a member who is no longer one and a delivery that lost to a retry all answer the same 404. The token is claimed after
+// the membership check and before a byte of the body is read, and given back on any failure so the URL can be retried until it expires. The token is never
+// logged or put in an error: it is only ever an argument.
 public sealed class DemoUploads(ITransferTokens tokens, IProjectAccess access, IDemoDelivery delivery, NpgsqlDataSource dataSource) : IDemoUploads
 {
     private const string ScriptPart = "script";
+    private const string ThumbnailPart = "thumbnail";
     private const string VideoPart = "video";
+    private const string Order = "send chapters, script, thumbnail (optional) and video, in that order.";
     private const int MaxScriptBytes = MarkdownRenderer.MaxLength * 4;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
@@ -74,11 +79,20 @@ public sealed class DemoUploads(ITransferTokens tokens, IProjectAccess access, I
         var chapters = DemoChaptersFile.Parse(await ReadPartAsync(reader, DemoChaptersFile.Part, DemoChaptersFile.MaxBytes, cancellationToken));
         await RequireFeaturesAsync(grant.WorkItemId, chapters, cancellationToken);
         var script = ScriptOf(await ReadPartAsync(reader, ScriptPart, MaxScriptBytes, cancellationToken));
-        var section = await NextSectionAsync(reader, VideoPart, cancellationToken);
+        // The reader only goes forward, so what comes after the script is read once and then taken as the thumbnail or as the video.
+        var next = await NextSectionAsync(reader, cancellationToken);
+        DemoThumbnail? thumbnail = null;
+        if (next is not null && NameOf(next) == ThumbnailPart)
+        {
+            thumbnail = await ThumbnailOfAsync(next.Body, cancellationToken);
+            next = await NextSectionAsync(reader, cancellationToken);
+        }
+
+        var section = Required(next, VideoPart);
         var video = await Mp4Sniff.CheckedAsync(section.Body, cancellationToken);
         try
         {
-            return await delivery.DeliverAsync(new DemoDeliveryParts(grant, token, chapters, script, video), cancellationToken);
+            return await delivery.DeliverAsync(new DemoDeliveryParts(grant, token, chapters, script, video, thumbnail), cancellationToken);
         }
         catch (ApiException superseded) when (superseded.Code == ApiErrorCodes.NotFound)
         {
@@ -88,17 +102,25 @@ public sealed class DemoUploads(ITransferTokens tokens, IProjectAccess access, I
 
     private static async Task<byte[]> ReadPartAsync(MultipartReader reader, string name, int limit, CancellationToken cancellationToken)
     {
-        var section = await NextSectionAsync(reader, name, cancellationToken);
+        var section = Required(await NextSectionAsync(reader, cancellationToken), name);
         return await MultipartUpload.ReadAllAsync(section.Body, limit, ApiException.Validation($"The {name} part is too large.", name), cancellationToken);
     }
 
-    // The next part, which must be the one named. A missing part and a part out of order are both named in the answer.
-    private static async Task<MultipartSection> NextSectionAsync(MultipartReader reader, string name, CancellationToken cancellationToken)
+    private static async Task<DemoThumbnail> ThumbnailOfAsync(Stream body, CancellationToken cancellationToken)
     {
-        MultipartSection? section;
+        var tooLarge = ApiException.Validation($"The thumbnail can be at most {ItemVideoText.MaxThumbnailBytes / (1024 * 1024)} MB.", ThumbnailPart);
+        var image = await MultipartUpload.ReadAllAsync(body, ItemVideoText.MaxThumbnailBytes, tooLarge, cancellationToken);
+        return PhotoFormat.Sniff(image) is ("image/png" or "image/jpeg") and { } contentType
+            ? new DemoThumbnail(contentType, image)
+            : throw ApiException.Validation("The thumbnail must be a PNG or a JPEG.", ThumbnailPart);
+    }
+
+    // The next part, or null when the body has no more.
+    private static async Task<MultipartSection?> NextSectionAsync(MultipartReader reader, CancellationToken cancellationToken)
+    {
         try
         {
-            section = await reader.ReadNextSectionAsync(cancellationToken);
+            return await reader.ReadNextSectionAsync(cancellationToken);
         }
         catch (InvalidDataException)
         {
@@ -108,18 +130,23 @@ public sealed class DemoUploads(ITransferTokens tokens, IProjectAccess access, I
         {
             throw MultipartUpload.Unreadable();
         }
+    }
 
+    private static string? NameOf(MultipartSection section)
+        => ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition) ? HeaderUtilities.RemoveQuotes(disposition.Name).Value : null;
+
+    // The part, which must be the one named. A missing part and a part out of order are both named in the answer.
+    private static MultipartSection Required(MultipartSection? section, string name)
+    {
         if (section is null)
         {
-            throw ApiException.Validation($"The {name} part is missing: send chapters, script and video, in that order.", name);
+            throw ApiException.Validation($"The {name} part is missing: {Order}", name);
         }
 
-        var found = ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition)
-            ? HeaderUtilities.RemoveQuotes(disposition.Name).Value
-            : null;
+        var found = NameOf(section);
         return found == name
             ? section
-            : throw ApiException.Validation($"Expected the {name} part next but found {found ?? "an unnamed part"}: send chapters, script and video, in that order.", name);
+            : throw ApiException.Validation($"Expected the {name} part next but found {found ?? "an unnamed part"}: {Order}", name);
     }
 
     private static string ScriptOf(byte[] bytes)
@@ -146,19 +173,22 @@ public sealed class DemoUploads(ITransferTokens tokens, IProjectAccess access, I
 
     private async Task RequireFeaturesAsync(Guid workItemId, DemoChaptersJson chapters, CancellationToken cancellationToken)
     {
-        var keys = chapters.Chapters.Where(c => c.FeatureKey is not null).Select(c => c.FeatureKey!.Trim().ToUpperInvariant()).Distinct().ToArray();
-        if (keys.Length == 0)
+        // Every chapter's featureKey has an entry here, so these are all the keys the file names.
+        string[] keys = [.. chapters.Features!.Select(f => f.Key)];
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var own = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "SELECT f.key FROM feature_demo d JOIN work_item f ON f.id = d.feature_id WHERE d.work_item_id = @workItemId", new { workItemId }, cancellationToken: cancellationToken));
+        if (own is not null && !keys.Contains(own))
         {
-            return;
+            throw DemoChaptersFile.FeaturesRefused($"The features list has no entry for {own}, the Feature this demo is about.");
         }
 
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var live = (await connection.QueryAsync<string>(new CommandDefinition(
             "SELECT w.key FROM work_item w JOIN state s ON s.id = w.state_id JOIN work_item demo ON demo.project_id = w.project_id WHERE demo.id = @workItemId AND w.key = ANY(@keys) AND s.category <> 'removed'",
             new { workItemId, keys }, cancellationToken: cancellationToken))).ToHashSet();
         if (keys.FirstOrDefault(key => !live.Contains(key)) is { } missing)
         {
-            throw ApiException.Validation($"The chapters name {missing}, which is not an item of this project.", DemoChaptersFile.Part);
+            throw DemoChaptersFile.FeaturesRefused($"The chapters name {missing}, which is not an item of this project.");
         }
     }
 }

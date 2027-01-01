@@ -82,6 +82,9 @@
     "start": "2026-09-22T10:00:00+00:00",
     "end": null,
     "calendarDays": 32.2,
+    "builtEnd": null,
+    "builtHours": null,
+    "builtLabel": null,
     "split": {
       "building": {
         "hours": 154.5,
