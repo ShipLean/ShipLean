@@ -1,0 +1,1 @@
+{"app":"ScribeWorks","library":"mcp-dotnet/0.1.0","sent":1798695670100,"events":[{"name":"create_note","number":3,"tags":{"template":"q3"},"at":1798695667000,"installation":"notes.example.com","person":"5d0c9c1e-6a3b-4c55-8f0e-2b7f7f3f9a21","outcome":"ok","durationMs":412,"agent":{"clientInfo":null,"originator":null,"userAgent":"claude-code/2.1.0 (cli)"}}]}
