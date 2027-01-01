@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { componentTestIds } from '../../../components/testIds';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 import { story } from '../../workItem/ct/fixtures';
 import { backlogView, itemRow } from '../ct/fixtures';
 import { BulkOutcomeHarness } from '../ct/BulkOutcomeHarness';
@@ -390,4 +391,24 @@ test('Bulk_WhenUndoMeetsALock_ShouldNameTheRowInTheSameStrip', async ({ mount, p
     `id-SHIP-3 wasn't changed: ${AGENT} is working on it.`,
   );
   await expect(page.getByTestId(ids.bulkIncludeAnyway)).toHaveCount(0);
+});
+
+test('Undo_when_sprints_are_off_and_only_the_sprint_changed_says_there_is_nothing_to_undo', async ({
+  mount,
+  page,
+}) => {
+  const server = await start(page);
+  await stubSprintsOff(page);
+  await mount(<BulkOutcomeHarness />, route);
+  await ready(page, server);
+  await page.getByTestId('select-all').click();
+  await page.getByTestId('run-sprint').click();
+
+  await page.getByTestId(ids.undo).click();
+
+  await expect(page.getByTestId(componentTestIds.toast)).toContainText(
+    'Nothing to undo while sprints are off.',
+  );
+  await expect(page.getByTestId(ids.undo)).toHaveCount(0);
+  expect(server.bulks).toHaveLength(1);
 });

@@ -2,28 +2,39 @@ import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import { settingsTestIds } from '../testIds';
 import { Panel } from './Panel';
 
-const choices: { unit: EstimateUnit; testId: string; title: string; text: string }[] = [
+// A project without sprints has no velocity, capacity or burndown to speak of.
+const choices: {
+  unit: EstimateUnit;
+  testId: string;
+  title: string;
+  text: string;
+  withoutSprints: string;
+}[] = [
   {
     unit: 'points',
     testId: settingsTestIds.estimatePoints,
     title: 'Story points',
     text: 'With velocity, capacity and burndown.',
+    withoutSprints: 'Stories and bugs are sized in points.',
   },
   {
     unit: 'tokens',
     testId: settingsTestIds.estimateTokens,
     title: 'Tokens',
     text: 'Task estimates add up to Stories, Features and Epics. Sprints have no capacity or velocity.',
+    withoutSprints: 'Task estimates add up to Stories, Features and Epics.',
   },
 ];
 
 /** What the project estimates in. Picking only changes the draft; Save asks before it switches. */
 export function EstimatesPanel({
   unit,
+  sprintsOn,
   readOnly,
   onPick,
 }: {
   unit: EstimateUnit;
+  sprintsOn: boolean;
   readOnly: boolean;
   onPick(unit: EstimateUnit): void;
 }) {
@@ -47,7 +58,9 @@ export function EstimatesPanel({
             />
             <span className="grid gap-0.5">
               <b className="font-medium text-ink">{choice.title}</b>
-              <span className="text-ink-muted">{choice.text}</span>
+              <span className="text-ink-muted">
+                {sprintsOn ? choice.text : choice.withoutSprints}
+              </span>
             </span>
           </label>
         ))}

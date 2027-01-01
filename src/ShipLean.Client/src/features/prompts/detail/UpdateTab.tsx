@@ -90,7 +90,7 @@ export function UpdateTab(props: {
     <button
       type="button"
       data-testid={ids.updateKeep}
-      className="btn-plain"
+      className="btn"
       disabled={busy}
       onClick={keepMine}
     >

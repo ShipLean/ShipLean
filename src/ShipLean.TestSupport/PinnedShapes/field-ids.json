@@ -49,6 +49,7 @@
     { "value": "atRisk", "label": "At risk" },
     { "value": "blocked", "label": "Blocked" }
   ] },
+  { "id": "sharedBranch", "label": "Shared branch", "kind": "text", "appliesTo": ["feature"], "nullable": true, "usedIn": ["history"], "ops": [], "values": null },
   { "id": "links", "label": "Links", "kind": "links", "appliesTo": ["epic", "feature", "story", "bug", "task", "action", "bau", "meeting"], "nullable": false, "usedIn": ["history"], "ops": [], "values": null },
   { "id": "commits", "label": "Commits", "kind": "text", "appliesTo": ["bug", "task"], "nullable": false, "usedIn": ["history"], "ops": [], "values": null },
   { "id": "review", "label": "Review", "kind": "text", "appliesTo": ["bug", "task"], "nullable": false, "usedIn": ["history"], "ops": [], "values": null },

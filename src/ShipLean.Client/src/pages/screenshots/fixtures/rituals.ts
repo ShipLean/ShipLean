@@ -136,6 +136,7 @@ export const projectWithRituals = (ritualsEnabled: boolean, role: 'admin' | 'mem
       memberCount: 5,
       isOnlyAdmin: false,
       meetingsEnabled: false,
+      sprintsEnabled: true,
       designEnabled: false,
       designReviewEnabled: false,
       ritualsEnabled,

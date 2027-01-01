@@ -43,6 +43,6 @@ internal sealed class RecordingDemoDelivery : IDemoDelivery
         using var video = new MemoryStream();
         await parts.Video.CopyToAsync(video, cancellationToken);
         _calls.Enqueue(new Delivered(parts.Grant.WorkItemId, parts.Token, parts.Chapters, parts.Script, video.ToArray()));
-        return new DemoUploadedDto("Sprint 23", Guid.NewGuid(), video.Length, parts.Chapters.Chapters.Count, "https://planner.example.com/open");
+        return new DemoUploadedDto("Sprint 23", null, null, Guid.NewGuid(), video.Length, parts.Chapters.Chapters.Count, "https://planner.example.com/open");
     }
 }

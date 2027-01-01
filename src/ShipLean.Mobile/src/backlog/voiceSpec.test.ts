@@ -694,3 +694,13 @@ describe('a Backlog row builder', () => {
     expect(f.kind).toBe('noMatch');
   });
 });
+
+describe('backlog voice without sprints', () => {
+  it('leaves sprint planning out of what voice offers', () => {
+    const spec = backlogVoiceSpec(context('features', { sprintsOn: false }));
+
+    expect(spec.actions.map((a) => a.name)).toEqual(
+      BACKLOG_ACTIONS.map((a) => a.name).filter((n) => n !== 'plan_sprint'),
+    );
+  });
+});

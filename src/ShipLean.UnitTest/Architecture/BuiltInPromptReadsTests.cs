@@ -15,6 +15,7 @@ public class BuiltInPromptReadsTests
     [
         new("PlanGuide.Read(", ["ShipLean.WebApi/Features/Prompts/PlanGuide.cs", "ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("sprint-demo/sprint-demo-prompt.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
+        new("sprint-demo/feature-demo-prompt.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("recording-clips.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("phone-frames.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),
         new("slides-and-branding.md", ["ShipLean.WebApi/Features/Prompts/BuiltInPrompts.cs"]),

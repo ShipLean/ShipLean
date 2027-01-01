@@ -1,5 +1,6 @@
 import type { InspectionCoverageDto } from '@shiplean/core/api/views';
 import { LOW_COVERAGE_PERCENT } from '../coverage';
+import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 
 /** The warning that many tasks end at Resolved because they have no commit time (design ?coverage=low). */
@@ -8,7 +9,7 @@ export function CoverageBanner({
   unit,
 }: {
   coverage: InspectionCoverageDto;
-  unit: 'sprint' | 'week';
+  unit: PeriodUnit;
 }) {
   if (coverage.percent === null || coverage.percent >= LOW_COVERAGE_PERCENT) return null;
   const without = coverage.tasks - coverage.withCommitTime;

@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/experimental-ct-react';
+import { expect, test, type ComponentFixtures } from '@playwright/experimental-ct-react';
 import type { BoardViewDto } from '@shiplean/core/api/views';
-import { Link } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router-dom';
 import { BoardHarness } from '../ct/BoardHarness';
 import { BoardFilterHistoryHarness } from './ct/BoardFilterHistoryHarness';
 import { filterHistoryIds as hids } from './ct/filterHistoryIds';
@@ -8,8 +8,10 @@ import { LocationProbe } from '../ct/LocationProbe';
 import { TOM, column, featuresBoard, storiesBoard } from '../ct/fixtures';
 import { stubBoard } from '../ct/stubApi';
 import { boardTestIds as ids } from '../testIds';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 
 type Page = Parameters<Parameters<typeof test>[2]>[0]['page'];
+type Mount = ComponentFixtures['mount'];
 
 // Stops the page's clock where it is, so a typing pause ends only when the spec fast-forwards it. Animation frames
 // stop with it, so a click after this one is forced (Playwright waits for a frame before it clicks otherwise).
@@ -319,11 +321,12 @@ test('Board_WhenTheAddressDropsAKeywordTheBoxSent_ShouldNotBringItBack', async (
   await page.getByTestId(ids.filterKeyword).pressSequentially('abc');
   await page.clock.fastForward(1000);
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=abc`);
+  await expect.poll(() => server.reads.at(-1)).toBe('?q=abc');
   await page.getByTestId('go-bare').click();
   await page.clock.fastForward(2000);
   await expect(page.getByTestId(ids.filterKeyword)).toHaveValue('');
   await expect(page.getByTestId(ids.locationProbe)).toHaveText(PATH);
-  expect(server.reads.at(-1)).toBe('');
+  await expect.poll(() => server.reads.at(-1)).toBe('');
 });
 
 for (const [level, board, words] of [
@@ -425,4 +428,104 @@ test('Board_WhenTheBoardFailsWithNoFilter_ShouldNotOfferToClear', async ({ mount
   await mount(<BoardHarness />, at(''));
   await expect(page.getByTestId(ids.loadFailed)).toBeVisible();
   await expect(page.getByTestId(ids.loadFailedClear)).toHaveCount(0);
+});
+
+test('Board_WhenSprintsOffAndTheAddressHasASprint_ShouldNotFilterByIt', async ({ mount, page }) => {
+  const server = await stubBoard(page, storiesBoard());
+  // After the board's stubs, which answer every preference: the later route wins.
+  await stubSprintsOff(page);
+  await mount(<BoardHarness />, at('?q=login&sprint=sprint-24'));
+
+  await expect.poll(() => server.reads.at(-1)).toBe('?q=login');
+  await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter (1)');
+});
+
+test('BoardFilter_WhenSprintsOff_ShouldOfferNoSprint', async ({ mount, page }) => {
+  await stubBoard(page, storiesBoard());
+  await stubSprintsOff(page);
+  await mount(<BoardHarness />, at(''));
+
+  await page.getByTestId(ids.filterToggle).click();
+
+  await expect(page.getByTestId(ids.filterKeyword)).toBeVisible();
+  await expect(page.getByTestId(ids.filterSprint)).toHaveCount(0);
+});
+
+test('StoriesBoard_WhenSprintsOffAndAddressHasASprint_ShouldShowEveryStoryAndDropItFromTheAddress', async ({
+  mount,
+  page,
+}) => {
+  const server = await stubBoard(page, storiesBoard());
+  await stubSprintsOff(page);
+  await mount(
+    <>
+      <BoardHarness />
+      <LocationProbe />
+    </>,
+    at('?sprint=sprint-24&item=SHIP-1'),
+  );
+
+  await expect(page.getByTestId(ids.locationProbe)).not.toContainText('sprint=');
+  await expect(page.getByTestId(ids.locationProbe)).toContainText('item=SHIP-1');
+  await expect.poll(() => server.reads.at(-1)).toBe('');
+  await expect(page.getByTestId(ids.card).first()).toBeVisible();
+  await expect(page.getByTestId(ids.filterToggle)).toHaveText('Filter');
+});
+
+// The list is held on a /p/:key route, so only what this browser remembers ("off") can answer until it is let go.
+async function mountRememberedOff(mount: Mount, page: Page, listed: boolean) {
+  const server = await stubBoard(page, storiesBoard());
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/projects', async (route) => {
+    await held;
+    await route.fulfill({
+      json: [{ id: 'p1', key: 'SHIP', name: 'Shipping', sprintsEnabled: listed }],
+    });
+  });
+  await page.evaluate(() => localStorage.setItem('shiplean.sprints.SHIP', 'off'));
+  await mount(
+    <Routes>
+      <Route
+        path="/p/:key/boards/stories"
+        element={
+          <>
+            <BoardHarness />
+            <LocationProbe />
+          </>
+        }
+      />
+    </Routes>,
+    at('?sprint=sprint-24'),
+  );
+  return { server, answer: () => answer() };
+}
+
+test('StoriesBoard_WhenRememberedOffButListSaysOn_ShouldKeepTheSprintAndFilterByIt', async ({
+  mount,
+  page,
+}) => {
+  const { server, answer } = await mountRememberedOff(mount, page, true);
+  // Drawn from what is remembered: no sprint asked for, and typing doesn't take it from the address.
+  await expect.poll(() => server.reads.at(-1)).toBe('');
+  await page.getByTestId(ids.filterToggle).click();
+  await expect(page.getByTestId(ids.filterSprint)).toHaveCount(0);
+  await page.getByTestId(ids.filterKeyword).fill('login');
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=login&sprint=sprint-24`);
+
+  answer();
+
+  await expect(page.getByTestId(ids.filterSprint)).toBeVisible();
+  await expect.poll(() => server.reads.at(-1)).toBe('?q=login&sprint=sprint-24');
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?q=login&sprint=sprint-24`);
+});
+
+test('StoriesBoard_WhenTheHeldListSaysOff_ShouldThenDropTheSprint', async ({ mount, page }) => {
+  const { server, answer } = await mountRememberedOff(mount, page, false);
+  await expect.poll(() => server.reads.at(-1)).toBe('');
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(`${PATH}?sprint=sprint-24`);
+
+  answer();
+
+  await expect(page.getByTestId(ids.locationProbe)).toHaveText(PATH);
 });

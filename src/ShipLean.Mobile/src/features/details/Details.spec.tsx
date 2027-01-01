@@ -264,8 +264,8 @@ describe.each(['light', 'dark'] as const)('Expanded Feature (%s)', (scheme) => {
     const shown = feature({
       revision: 6,
       rollups: [
-        { type: 'story', open: 3, closed: 1, inCurrentSprint: 3, inOtherSprint: 0 },
-        { type: 'bug', open: 2, closed: 0, inCurrentSprint: 0, inOtherSprint: 2 },
+        { type: 'story', open: 3, closed: 1, inCurrentSprint: 3, inOtherSprint: 0, inProgress: 0 },
+        { type: 'bug', open: 2, closed: 0, inCurrentSprint: 0, inOtherSprint: 2, inProgress: 0 },
       ],
     });
     const { runner } = await renderDetails({ scheme, row: shown });

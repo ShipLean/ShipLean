@@ -8,6 +8,7 @@ import type { VelocityDto } from '@shiplean/core/api/sprints';
 import { BULK_MAX_ROWS } from '@shiplean/core/api/backlogWrites';
 import type { SheetAction } from '../../../touch/ActionSheet';
 import { MoreButton } from '../../../touch/MoreButton';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { backlogTestIds as ids } from '../testIds';
 import { BulkParentSheet } from './BulkParentSheet';
 import { BulkPointsSheet } from './BulkPointsSheet';
@@ -54,6 +55,7 @@ export function TouchBulkBar(props: TouchBulkBarProps) {
   const { count, selected, targets, velocity, unit } = props;
   const tokens = unit === 'tokens';
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const sprintsOn = useSprintsEnabled();
   const close = () => setSheet(null);
   const tooMany = count > BULK_MAX_ROWS;
   const unestimated = selected.filter(isUnestimated).length;
@@ -122,15 +124,17 @@ export function TouchBulkBar(props: TouchBulkBarProps) {
         >
           {tokens ? 'Estimate' : 'Points'}
         </button>
-        <button
-          type="button"
-          data-testid={ids.bulkTouchSprint}
-          disabled={tooMany}
-          className={barButtonClass}
-          onClick={() => setSheet('sprint')}
-        >
-          Sprint
-        </button>
+        {sprintsOn ? (
+          <button
+            type="button"
+            data-testid={ids.bulkTouchSprint}
+            disabled={tooMany}
+            className={barButtonClass}
+            onClick={() => setSheet('sprint')}
+          >
+            Sprint
+          </button>
+        ) : null}
         <MoreButton actions={moreActions} label="More for the selection" />
       </div>
       {sheet === 'state' ? (

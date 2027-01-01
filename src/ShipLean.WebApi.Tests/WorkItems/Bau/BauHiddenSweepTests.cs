@@ -9,6 +9,7 @@ using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Demos;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.LocalEnvironment.Blobs;
 using ShipLean.TestSupport.Hosting;
@@ -232,6 +233,18 @@ public class BauHiddenSweepTests : McpFixture
             body.ShouldContain($"\"key\":\"{control}\"", Case.Sensitive, $"{tool} {arguments}");
             AssertHidden(body);
         }
+    }
+
+    [Test]
+    public async Task McpFeatureDemoList_ShouldNotListBau()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var finished = await FeatureDemoRows.FinishedFeatureAsync(connection, SeedIds.Projects.Ship, $"Finished {TitleWord} feature");
+
+        var body = await McpAsync("list_feature_demos", """{"project":"SHIP"}""");
+
+        body.ShouldContain($"\"key\":\"{finished.FeatureKey}\"");
+        AssertHidden(body);
     }
 
     [Test]

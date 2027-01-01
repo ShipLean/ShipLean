@@ -3,7 +3,7 @@ import caseFile from '../../../ShipLean.TestSupport/Contracts/Criteria/criteria-
 import type { CriteriaJson } from '@shiplean/core/api/persisted';
 import { CRITERIA_FIELDS } from './fieldDefinition';
 import type { CardDto } from '@shiplean/core/api/views';
-import { fieldValuesOf, matches } from './matches';
+import { fieldValuesOf, matches, ruleMatches } from './matches';
 import { checkCriteria } from './validate';
 
 interface Case {
@@ -12,6 +12,8 @@ interface Case {
   item: Record<string, unknown>;
   valid: boolean;
   matches: boolean | null;
+  sprintsOn?: boolean;
+  ruleMatches?: boolean;
 }
 
 const cases = caseFile.cases as Case[];
@@ -22,7 +24,14 @@ describe('criteria case file', () => {
     'matches: %s',
     (_name, c) => {
       expect(checkCriteria(asCriteria(c))).toEqual([]);
-      expect(matches(asCriteria(c), c.item, caseFile.me)).toBe(c.matches);
+      expect(matches(asCriteria(c), c.item, caseFile.me, c.sprintsOn)).toBe(c.matches);
+    },
+  );
+
+  test.each(cases.filter((c) => c.ruleMatches !== undefined).map((c) => [c.name, c] as const))(
+    'matches as a rule: %s',
+    (_name, c) => {
+      expect(ruleMatches(asCriteria(c), c.item, caseFile.me, c.sprintsOn)).toBe(c.ruleMatches);
     },
   );
 

@@ -72,6 +72,7 @@ export const taskboardTestIds = {
   assigneeOption: 'taskboard-task-assignee-option',
   address: 'taskboard-address',
   addTask: 'taskboard-add-task',
+  showAll: 'taskboard-show-all',
   taskBox: 'taskboard-task-box',
   taskTitle: 'taskboard-task-title',
   taskError: 'taskboard-task-error',

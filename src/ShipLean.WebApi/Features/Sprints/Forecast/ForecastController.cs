@@ -8,7 +8,7 @@ using ShipLean.WebApi.Infrastructure;
 namespace ShipLean.WebApi.Features.Sprints.Forecast;
 
 [Route("api/projects/{id:guid}/forecast")]
-public sealed class ForecastController(VelocityOverrides overrides, IProjectAccess access) : ApiControllerBase
+public sealed class ForecastController(VelocityOverrides overrides, IProjectAccess access, ISprintsGate sprints) : ApiControllerBase
 {
     [HttpPut]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -17,6 +17,7 @@ public sealed class ForecastController(VelocityOverrides overrides, IProjectAcce
     public async Task<NoContentResult> PutOverride(Guid id, VelocityOverridePut put, CancellationToken cancellationToken)
     {
         await access.RequireAsync(id, ProjectRole.Member, cancellationToken);
+        await sprints.RequireEnabledAsync(id, cancellationToken);
         return await NoContentAfter(overrides.PutAsync(id, put, cancellationToken));
     }
 }

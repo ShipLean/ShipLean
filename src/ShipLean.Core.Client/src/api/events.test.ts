@@ -18,6 +18,7 @@ import {
   type StateLockChanged,
   type SprintClosed,
   type SprintDemoChanged,
+  type FeatureDemoChanged,
   type ProjectChanged,
   type ProjectEvent,
   type SprintChanged,
@@ -86,6 +87,7 @@ const examples = {
   designReviewChanged: typed<DesignReviewChanged>()(events.designReviewChanged),
   ritualChanged: typed<RitualChanged>()(events.ritualChanged),
   stateLockChanged: typed<StateLockChanged>()(events.stateLockChanged),
+  featureDemoChanged: typed<FeatureDemoChanged>()(events.featureDemoChanged),
 };
 
 // Compile-time: every union member is covered by a case, so a new event type fails the typecheck until it is handled.
@@ -115,6 +117,7 @@ function typeOf(event: ProjectEvent): string {
     case 'designReviewChanged':
     case 'ritualChanged':
     case 'stateLockChanged':
+    case 'featureDemoChanged':
       return event.type;
   }
 }

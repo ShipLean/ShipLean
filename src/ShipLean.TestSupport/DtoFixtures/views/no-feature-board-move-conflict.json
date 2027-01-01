@@ -1,0 +1,108 @@
+{
+  "error": "This work item was changed by someone else.",
+  "code": "conflict",
+  "current": {
+    "id": "00000005-0000-4000-8001-000000000182",
+    "projectId": "00000002-0000-4000-8000-000000000001",
+    "key": "SHIP-182",
+    "number": 182,
+    "type": {
+      "id": "task",
+      "name": "Task"
+    },
+    "title": "Rotate staging TLS certificates",
+    "description": "",
+    "descriptionHtml": "",
+    "acceptanceCriteria": [],
+    "reproSteps": "",
+    "reproStepsHtml": "",
+    "severity": null,
+    "foundBeforeRelease": false,
+    "state": {
+      "id": "00000003-0000-4000-8001-000000000502",
+      "name": "Active",
+      "category": "inProgress"
+    },
+    "assignee": {
+      "id": "00000001-0000-4000-8000-000000000002",
+      "name": "Priya Shah",
+      "initials": "PS",
+      "avatarColour": "#2f7fd8",
+      "photoUrl": "/api/users/00000001-0000-4000-8000-000000000002/photo?v=1"
+    },
+    "createdBy": {
+      "id": "00000001-0000-4000-8000-000000000006",
+      "name": "Ana Costa",
+      "initials": "AC",
+      "avatarColour": "#b83d7a",
+      "photoUrl": null
+    },
+    "changedBy": {
+      "id": "00000001-0000-4000-8000-000000000004",
+      "name": "Mei Lin",
+      "initials": "ML",
+      "avatarColour": "#7b4fc9",
+      "photoUrl": null
+    },
+    "sprint": null,
+    "priority": 2,
+    "points": null,
+    "parent": null,
+    "tags": [],
+    "position": {
+      "columnId": null,
+      "done": false,
+      "laneId": null,
+      "columnOrder": "00000001"
+    },
+    "backlogOrder": "00000012",
+    "links": [],
+    "caused": [],
+    "children": [],
+    "originalSystem": null,
+    "revision": 7,
+    "createdAt": "2026-10-09T14:00:00+00:00",
+    "createdAtLabel": "9 Oct",
+    "changedAt": "2026-10-23T16:02:00+00:00",
+    "changedAtLabel": "Yesterday",
+    "goal": "",
+    "statusLine": "",
+    "statusVerified": null,
+    "slug": null,
+    "startedOn": null,
+    "startedLabel": null,
+    "health": null,
+    "healthSet": null,
+    "rollups": [],
+    "needsYou": null,
+    "inspectionEnabled": false,
+    "tokens": null,
+    "stateLock": null
+  },
+  "theirChanges": [
+    {
+      "rev": 7,
+      "changedBy": {
+        "id": "00000001-0000-4000-8000-000000000004",
+        "name": "Mei Lin",
+        "initials": "ML",
+        "avatarColour": "#7b4fc9",
+        "photoUrl": null
+      },
+      "changedAt": "2026-10-23T16:02:00+00:00",
+      "changedAtLabel": "Yesterday",
+      "origin": "user",
+      "changes": [
+        {
+          "field": "state",
+          "from": "00000003-0000-4000-8001-000000000501",
+          "to": "00000003-0000-4000-8001-000000000502",
+          "fromLabel": "New",
+          "toLabel": "Active"
+        }
+      ],
+      "agentName": "Claude Code (claude.ai)",
+      "webhook": null
+    }
+  ]
+}

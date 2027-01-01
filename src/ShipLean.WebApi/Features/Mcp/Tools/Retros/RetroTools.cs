@@ -4,6 +4,7 @@ using System.Text.Json;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ShipLean.Application.Features.Mcp.Planning.Lessons;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
@@ -16,7 +17,7 @@ using ShipLean.WebApi.Features.Mcp.Tools.Planning;
 namespace ShipLean.WebApi.Features.Mcp.Tools.Retros;
 
 [McpServerToolType]
-internal sealed class RetroTools(ItemResolver items, ProjectResolver projects, SprintResolver sprints, IProjectAccess access, CaptureSupport support, IRetroLog log, FeatureKind features)
+internal sealed class RetroTools(ItemResolver items, ProjectResolver projects, SprintResolver sprints, IProjectAccess access, CaptureSupport support, IRetroLog log, FeatureKind features, ISprintsGate gate)
 {
     [McpServerTool(Name = "log_retrospective"), McpScope(McpScopes.Write)]
     [Description(RetroDescriptions.LogRetrospective)]
@@ -57,7 +58,7 @@ internal sealed class RetroTools(ItemResolver items, ProjectResolver projects, S
     [Description(RetroDescriptions.ListRetrospectives)]
     public async Task<CallToolResult> ListRetrospectives(
         [Description("The project key, such as SHIP. Leave out for the most recent project.")] string? project = null,
-        [Description("current, next, or a sprint name.")] string? sprint = null,
+        [Description("current, next, or a sprint name. Refused with sprints_disabled in a project with sprints off.")] string? sprint = null,
         [Description("A Feature's key: only points about that Feature.")] string? feature = null,
         [Description("went_well, went_badly, improve or not_in_plan.")] string? category = null,
         [Description("A theme name.")] string? theme = null,
@@ -71,6 +72,11 @@ internal sealed class RetroTools(ItemResolver items, ProjectResolver projects, S
         if (no_sprint == true && !string.IsNullOrWhiteSpace(sprint))
         {
             throw ApiException.Validation("no_sprint and sprint cannot be combined.", "no_sprint");
+        }
+
+        if (!string.IsNullOrWhiteSpace(sprint))
+        {
+            await gate.RequireEnabledAsync(resolvedProject.Id, cancellationToken);
         }
 
         var resolvedSprint = string.IsNullOrWhiteSpace(sprint) ? null : await sprints.ResolveAsync(resolvedProject.Id, sprint, cancellationToken: cancellationToken);

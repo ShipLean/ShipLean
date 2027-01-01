@@ -1,0 +1,274 @@
+{
+  "feature": {
+    "key": "SHIP-101",
+    "title": "Reporting",
+    "url": "/p/SHIP/items/SHIP-101",
+    "finishedOn": "2026-10-24"
+  },
+  "project": {
+    "key": "SHIP",
+    "name": "ShipLean",
+    "repoUrl": "https://github.com/example/shop",
+    "baseBranch": "main",
+    "environment": "Run the app with make dev."
+  },
+  "parts": [
+    {
+      "key": "SHIP-101",
+      "title": "Reporting",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-101",
+      "goal": "A finance lead gets the numbers without asking an engineer",
+      "why": "Finance asks for the same report by hand every week.",
+      "measure": "Report requests to engineers per week (to confirm)",
+      "stories": [
+        {
+          "key": "SHIP-111",
+          "type": "story",
+          "title": "Monthly spend report",
+          "state": "Done",
+          "points": 3,
+          "summary": "The month's spend is on one page.",
+          "criteria": [
+            "A finance lead can open last month's report"
+          ],
+          "tasks": [
+            {
+              "title": "Query the month's spend",
+              "state": "Done"
+            },
+            {
+              "title": "Build the report page",
+              "state": "Done"
+            }
+          ]
+        },
+        {
+          "key": "SHIP-112",
+          "type": "story",
+          "title": "Filter the report by team",
+          "state": "Done",
+          "points": 2,
+          "summary": "The report narrows to one team.",
+          "criteria": [
+            "Picking a team changes the totals"
+          ],
+          "tasks": [
+            {
+              "title": "Add the team filter",
+              "state": "Done"
+            }
+          ]
+        },
+        {
+          "key": "SHIP-113",
+          "type": "story",
+          "title": "Totals for each cost code",
+          "state": "Done",
+          "points": 3,
+          "summary": "Each cost code has its own total.",
+          "criteria": [
+            "The cost code totals add up to the month's total"
+          ],
+          "tasks": [
+            {
+              "title": "Group the totals by cost code",
+              "state": "Done"
+            }
+          ]
+        }
+      ],
+      "plan": {
+        "waves": 2,
+        "stories": 3,
+        "tasks": 4,
+        "reviewRounds": 2,
+        "pullRequests": [
+          "https://github.com/example/shop/pull/12"
+        ],
+        "timing": {
+          "execution": {
+            "start": "2026-10-20T09:00:00+00:00",
+            "end": "2026-10-24T17:00:00+00:00",
+            "calendarDays": 4.3,
+            "split": {
+              "building": {
+                "hours": 70,
+                "label": "2.9 days"
+              },
+              "waitingForMerge": {
+                "hours": 30,
+                "label": "1.3 days"
+              },
+              "betweenTasks": {
+                "hours": 4,
+                "label": "4 h"
+              },
+              "leftOpen": {
+                "hours": 0,
+                "label": "0 min"
+              }
+            }
+          },
+          "waves": [
+            {
+              "label": "1",
+              "storyKeys": [
+                "SHIP-111",
+                "SHIP-112"
+              ],
+              "start": "2026-10-20T09:00:00+00:00",
+              "end": "2026-10-21T15:00:00+00:00",
+              "hours": 30,
+              "durationLabel": "1.3 days"
+            },
+            {
+              "label": "2",
+              "storyKeys": [
+                "SHIP-113"
+              ],
+              "start": "2026-10-22T09:00:00+00:00",
+              "end": "2026-10-24T17:00:00+00:00",
+              "hours": 56,
+              "durationLabel": "2.3 days"
+            }
+          ],
+          "timelinePath": "/p/SHIP/items/SHIP-101/timeline"
+        }
+      },
+      "retro": {
+        "wentWell": [
+          {
+            "theme": "Planning",
+            "text": "Small slices merged quickly."
+          }
+        ],
+        "wentBadly": [
+          {
+            "theme": "Testing",
+            "text": "A flaky screenshot cost a review round."
+          }
+        ],
+        "improve": [
+          {
+            "theme": "Testing",
+            "text": "Pin screenshots to the CI image."
+          }
+        ],
+        "notInPlan": [
+          {
+            "theme": null,
+            "text": "Finance asked for cost code totals in a second currency."
+          }
+        ]
+      },
+      "attachmentNames": [
+        "report-layout.png"
+      ],
+      "pullRequests": [
+        "https://github.com/example/shop/pull/12"
+      ],
+      "storiesOmitted": 0,
+      "delays": [
+        {
+          "kind": "waitingForMerge",
+          "hours": 30,
+          "label": "1.3 days",
+          "shareOfBuild": 0.29,
+          "evidence": [
+            "https://github.com/example/shop/pull/12 waited 1.3 days"
+          ],
+          "cause": "Nobody was asked to merge.",
+          "proposedChange": "Ask for the merge when the pull request is ready.",
+          "actionKey": "SHIP-130"
+        }
+      ]
+    },
+    {
+      "key": "SHIP-140",
+      "title": "CSV export",
+      "state": "Done",
+      "url": "/p/SHIP/items/SHIP-140",
+      "goal": "Download a report as CSV",
+      "why": null,
+      "measure": null,
+      "stories": [
+        {
+          "key": "SHIP-141",
+          "type": "story",
+          "title": "Download the report",
+          "state": "Done",
+          "points": 2,
+          "summary": "A report downloads as a CSV file.",
+          "criteria": [
+            "The file opens in a spreadsheet"
+          ],
+          "tasks": [
+            {
+              "title": "Write the export",
+              "state": "Done"
+            }
+          ]
+        }
+      ],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    },
+    {
+      "key": "SHIP-150",
+      "title": "Scheduled reports",
+      "state": "New",
+      "url": "/p/SHIP/items/SHIP-150",
+      "goal": "Send a report on a schedule",
+      "why": null,
+      "measure": null,
+      "stories": [],
+      "plan": null,
+      "retro": {
+        "wentWell": [],
+        "wentBadly": [],
+        "improve": [],
+        "notInPlan": []
+      },
+      "attachmentNames": [],
+      "pullRequests": [],
+      "storiesOmitted": 0,
+      "delays": []
+    }
+  ],
+  "retro": {
+    "wentWell": [
+      {
+        "theme": "Communication",
+        "text": "Finance tried each report as soon as it was up."
+      }
+    ],
+    "wentBadly": [],
+    "improve": [],
+    "notInPlan": []
+  },
+  "actionItems": [
+    {
+      "key": "SHIP-130",
+      "title": "Ask for the merge when the pull request is ready",
+      "state": "New"
+    }
+  ],
+  "delaySummary": {
+    "total": 1,
+    "explained": 1,
+    "waitingHours": 34,
+    "buildHours": 104
+  },
+  "omittedFeatures": [],
+  "truncated": false
+}

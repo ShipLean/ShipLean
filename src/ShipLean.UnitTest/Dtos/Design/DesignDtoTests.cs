@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Design;
 using ShipLean.TestSupport;
 using Shouldly;
@@ -31,6 +32,23 @@ public class DesignDtoTests
 
         JsonNode.DeepEquals(fixture["populated"], JsonSerializer.SerializeToNode(populated, Options)).ShouldBeTrue();
         JsonNode.DeepEquals(fixture["empty"], JsonSerializer.SerializeToNode(empty, Options)).ShouldBeTrue();
+    }
+
+    [Test]
+    public void MockupsDtos_WhenDemoIsSetOrNull_ShouldRoundTrip()
+    {
+        var list = Fixture("design-mockups.json");
+        var features = Fixture("feature-mockups.json");
+
+        var listed = list.Deserialize<DesignMockupsDto>(Options)!;
+        var without = features["populated"].Deserialize<FeatureMockupsDto>(Options)!;
+        var with = features["shipped"].Deserialize<FeatureMockupsDto>(Options)!;
+
+        listed.Features.Select(f => f.Demo).ShouldBe([null, new FeatureDemoLinkDto("/p/SHIP/items/SHIP-105/demo", "4:12")]);
+        (without.Demo, with.Demo).ShouldBe((null, new FeatureDemoLinkDto("/p/SHIP/items/SHIP-105/demo", "4:12")));
+        JsonNode.DeepEquals(list, JsonSerializer.SerializeToNode(listed, Options)).ShouldBeTrue();
+        JsonNode.DeepEquals(features["populated"], JsonSerializer.SerializeToNode(without, Options)).ShouldBeTrue();
+        JsonNode.DeepEquals(features["shipped"], JsonSerializer.SerializeToNode(with, Options)).ShouldBeTrue();
     }
 
     [Test]

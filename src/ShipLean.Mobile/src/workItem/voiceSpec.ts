@@ -23,6 +23,8 @@ export interface WorkItemVoiceContext {
   asks: ItemAsksDto | null;
   states: StateDto[];
   members: MemberDto[];
+  // Off for a project without sprints: the web item page then has no sprint to edit.
+  sprintsOn?: boolean;
 }
 
 export const STATUS_MAX = 500;
@@ -126,6 +128,16 @@ export const WORK_ITEM_ACTIONS: VoiceActionSpec[] = [
     webOnly: 'Moving tasks: the web task board',
   },
 ];
+
+const SPRINTLESS_WORK_ITEM_ACTIONS: VoiceActionSpec[] = WORK_ITEM_ACTIONS.map((a) =>
+  a.name === 'edit_fields'
+    ? {
+        ...a,
+        description: 'Edit title, description, criteria, points or links.',
+        webOnly: 'Title, description, criteria, points or links: on the web item page',
+      }
+    : a,
+);
 
 interface Done {
   actions: WorkItemAction[];
@@ -346,7 +358,7 @@ export function workItemVoiceSpec(ctx: WorkItemVoiceContext): ScreenVoiceSpec<Wo
 
   return {
     screen: 'workItem',
-    actions: WORK_ITEM_ACTIONS,
+    actions: ctx.sprintsOn === false ? SPRINTLESS_WORK_ITEM_ACTIONS : WORK_ITEM_ACTIONS,
     context: () => ({
       // The keys the correction sheets read: the items on screen in display order, the states this item can be
       // set to and the focused item.

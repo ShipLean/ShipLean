@@ -67,7 +67,7 @@ public class AnalyticsDtoTests
             new[]
             {
                 "surface", "actor_kind", "user_id", "agent_id", "agent_name", "agent_host", "agent_verified",
-                "project_id", "project_key", "project_count", "outcome", "error_code", "duration_ms", "source",
+                "project_id", "project_key", "project_count", "sprints_enabled", "outcome", "error_code", "duration_ms", "source",
                 "shiplean_version", "instance_host",
             }.Order());
     }

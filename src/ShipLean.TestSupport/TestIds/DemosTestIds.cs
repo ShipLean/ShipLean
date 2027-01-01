@@ -30,6 +30,7 @@ public static class DemosTestIds
     public const string DemoSettingsAutomaticBlocked = "demo-settings-automatic-blocked";
     public const string DemoSettingsEnvironment = "demo-settings-environment";
     public const string DemoSettingsSave = "demo-settings-save";
+    public const string DemoSettingsSprintless = "demo-settings-sprintless";
     public const string DemoBrandPanel = "demo-brand-panel";
     public const string DemoLogoPreview = "demo-logo-preview";
     public const string DemoLogoDefault = "demo-logo-default";

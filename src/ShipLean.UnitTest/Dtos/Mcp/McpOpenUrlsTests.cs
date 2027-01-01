@@ -31,6 +31,8 @@ public class McpOpenUrlsTests
             ["taskboard"] = McpOpenUrls.Taskboard(Base, "SHIP", Sprint),
             ["sprintDemo"] = McpOpenUrls.SprintDemo(Base, "SHIP", Sprint),
             ["featureBoard"] = McpOpenUrls.FeatureBoard(Base, "SHIP", "SHIP-141"),
+            ["taskBoards"] = McpOpenUrls.TaskBoards(Base, "SHIP"),
+            ["featureDemo"] = McpOpenUrls.FeatureDemo(Base, "SHIP", "SHIP-141"),
             ["inspectionMetrics"] = McpOpenUrls.InspectionMetrics(Base, "SHIP"),
             ["waysOfWorking"] = McpOpenUrls.Prompts(Base, "SHIP"),
             ["rituals"] = McpOpenUrls.Rituals(Base, "SHIP"),
@@ -51,6 +53,12 @@ public class McpOpenUrlsTests
             var expected = values.Aggregate(patterns[routeId], (path, kv) => path.Replace(kv.Key, kv.Value, StringComparison.Ordinal));
             url.ShouldBe("https://planner.example.com" + expected);
         }
+    }
+
+    [Test]
+    public void OpenUrls_WhenFeatureDemo_ShouldBeItsPageAddress()
+    {
+        McpOpenUrls.FeatureDemo(Base, "SHIP", "SHIP-141").ShouldBe("https://planner.example.com/p/SHIP/items/SHIP-141/demo");
     }
 
     [Test]

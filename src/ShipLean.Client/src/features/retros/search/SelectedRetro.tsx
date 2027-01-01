@@ -11,6 +11,7 @@ import { retrosTestIds as ids } from '../testIds';
 import { highlightedRow } from './parts/matches';
 import { OpenRetroView } from './touch/OpenRetroView';
 import { useTouchShell } from '../../../touch/useTouchShell';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import type { RetroActionScope } from '../../retroShared/actionDialog/RetroActionScope';
 import type { AddTarget } from '../../retroShared/board/AddTarget';
 import type { RetroCardDto } from '@shiplean/core/api/retros';
@@ -19,6 +20,7 @@ import type { RetrosSearchSlotProps } from './SearchSlotProps';
 /** The whole retro of the selected point as a board of the same notes and buttons as everywhere else, the clicked point highlighted, and the raw log open when that point matched only there. */
 export function SelectedRetro({ project, query, search, pointId }: RetrosSearchSlotProps) {
   const { touch } = useTouchShell();
+  const sprintsOn = useSprintsEnabled();
   const selected = search.selected;
   // A retro is of an item or of a sprint (K4); a card with neither cannot exist, so it gets no board.
   const target = selected ? boardTarget(selected) : undefined;
@@ -48,7 +50,7 @@ export function SelectedRetro({ project, query, search, pointId }: RetrosSearchS
     >
       {card && target ? (
         <div className="grid gap-2">
-          {card.workItem || card.sprint ? (
+          {card.workItem || (sprintsOn && card.sprint) ? (
             <div className="flex flex-wrap gap-2">
               {card.workItem ? (
                 <ItemLink
@@ -59,13 +61,22 @@ export function SelectedRetro({ project, query, search, pointId }: RetrosSearchS
                   Open {card.workItem.key}
                 </ItemLink>
               ) : null}
-              {card.sprint ? (
+              {sprintsOn && card.sprint ? (
                 <Link
                   className="btn-ghost"
                   to={routePath('sprintRetro', { key: project.key, sprintId: card.sprint.id })}
                 >
                   Sprint retro
                 </Link>
+              ) : null}
+              {/* A sprint's own retro names it in the header already. */}
+              {!sprintsOn && card.workItem && card.sprint ? (
+                <span
+                  data-testid={ids.retroSprintName}
+                  className="self-center text-[length:var(--text-sm)] text-ink-muted"
+                >
+                  {card.sprint.name}
+                </span>
               ) : null}
             </div>
           ) : null}

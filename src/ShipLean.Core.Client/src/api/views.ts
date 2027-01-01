@@ -33,6 +33,8 @@ export interface RollupCountDto {
   closed: number;
   inCurrentSprint: number;
   inOtherSprint: number;
+  /** The open ones that are started: state category inProgress or resolved. The rest of open is not started. */
+  inProgress: number;
 }
 
 /** colour is null for a tag the board gives no colour. */
@@ -229,6 +231,54 @@ export interface FeatureBoardViewDto {
   columns: TaskboardColumnDto[];
   sections: FeatureBoardSectionDto[];
   rows: FeatureBoardRowDto[];
+  peopleRows: TaskboardPersonRowDto[];
+  parentStates: BoardTypeStatesDto[];
+  styleRules: StyleRuleJson[];
+  cardFields: CardFieldSettingJson[];
+  annotations: CardAnnotationsJson;
+}
+
+/** One unfinished Feature with no unfinished Feature above it; a Removed parent counts as no parent. The counts cover the Features under it and are of stories and bugs, in progress being category inProgress or resolved; points are theirs, null when none of them has any. */
+export interface TaskBoardFeatureDto {
+  key: string;
+  title: string;
+  state: StateRef;
+  featuresUnder: number;
+  storiesClosed: number;
+  storiesInProgress: number;
+  storiesTotal: number;
+  pointsDone: number | null;
+  pointsInProgress: number | null;
+  pointsTotal: number | null;
+  /** Filled in a token project, where the points are null. */
+  tokens?: TokenTotalDto | null;
+}
+
+/** The work with no Feature: stories and bugs with no live Feature above them at any depth (counts, points and tokens) and looseTasks, the tasks with no parent or a Removed one. Nothing Removed or in an intake (Triage) state, and no action items. In progress is category inProgress or resolved. */
+export interface NoFeatureSummaryDto {
+  storiesClosed: number;
+  storiesInProgress: number;
+  storiesTotal: number;
+  pointsDone: number | null;
+  pointsInProgress: number | null;
+  pointsTotal: number | null;
+  looseTasks: number;
+  /** Filled in a token project, where the points are null. */
+  tokens?: TokenTotalDto | null;
+}
+
+/** GET of the Task boards list. */
+export interface TaskBoardsDto {
+  features: TaskBoardFeatureDto[];
+  noFeature: NoFeatureSummaryDto;
+}
+
+/** GET of the No Feature board: the Taskboard over the parentless work. The row with a null parent holds the parentless tasks; it is always there and last, even when empty. */
+export interface NoFeatureBoardViewDto {
+  boardId: string;
+  summary: NoFeatureSummaryDto;
+  columns: TaskboardColumnDto[];
+  rows: TaskboardRowDto[];
   peopleRows: TaskboardPersonRowDto[];
   parentStates: BoardTypeStatesDto[];
   styleRules: StyleRuleJson[];

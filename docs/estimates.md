@@ -1,6 +1,6 @@
 # Estimates
 
-A project estimates in one of two units: story points, which is the default, or tokens, how much context an agent is expected to use for the work. A project admin picks it under **Estimates** in the project's Sprints & forecast settings, or an agent does with `update_project_settings` ([MCP](mcp.md#estimates)).
+A project estimates in one of two units: story points, which is the default, or tokens, how much context an agent is expected to use for the work. A project admin picks it under **Estimates** in Settings › General, or an agent does with `update_project_settings` ([MCP](mcp.md#estimates)).
 
 A points project has velocity, capacity and burndown. The rest of this page is about token projects.
 

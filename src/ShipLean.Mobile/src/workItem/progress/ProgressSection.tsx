@@ -19,16 +19,21 @@ import { SectionCard } from './SectionCard';
 export interface ProgressSectionProps {
   item: WorkItemDto;
   projectId: string;
+  sprintsOn?: boolean;
 }
 
 // The Progress card: the full bar with its legend, then the Stories and Tasks counts. The bar and the stories come from
 // the item's roll-ups; the task total and the blocked tasks come from the Feature's board. An Epic reads no board.
-export const ProgressSection: FC<ProgressSectionProps> = ({ item, projectId }) => {
+export const ProgressSection: FC<ProgressSectionProps> = ({
+  item,
+  projectId,
+  sprintsOn = true,
+}) => {
   const theme = useTheme();
   const { colors } = theme;
-  const { closed, current, other, total } = countStoryLevelUnder(item.rollups);
+  const { closed, current, other, inProgress, total } = countStoryLevelUnder(item.rollups);
   const legend = (
-    id: 'done' | 'current' | 'other' | 'notPlanned',
+    id: Parameters<typeof progressLegendId>[0],
     colour: string,
     label: string,
     count: number,
@@ -47,14 +52,28 @@ export const ProgressSection: FC<ProgressSectionProps> = ({ item, projectId }) =
   return (
     <View testID={progressSectionId}>
       <SectionCard title="Progress">
-        <ProgressBar rollups={item.rollups} />
+        <ProgressBar rollups={item.rollups} sprintsOn={sprintsOn} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 }}>
           {legend('done', colors.ok, 'Done', closed)}
-          {legend('current', colors.progressCurrentSprint, 'In the current sprint', current)}
-          {other > 0
-            ? legend('other', colors.progressOtherSprint, 'In another sprint', other)
-            : null}
-          {legend('notPlanned', colors.surface2, 'Not planned', total - closed - current - other)}
+          {sprintsOn ? (
+            <>
+              {legend('current', colors.progressCurrentSprint, 'In the current sprint', current)}
+              {other > 0
+                ? legend('other', colors.progressOtherSprint, 'In another sprint', other)
+                : null}
+              {legend(
+                'notPlanned',
+                colors.surface2,
+                'Not planned',
+                total - closed - current - other,
+              )}
+            </>
+          ) : (
+            <>
+              {legend('inProgress', theme.stateCategory.inProgress, 'In progress', inProgress)}
+              {legend('notStarted', colors.surface2, 'Not started', total - closed - inProgress)}
+            </>
+          )}
         </View>
         <Tally row="stories" label="Stories" value={`${closed}/${total}`} />
         {item.type.id === 'feature' ? <TaskTally item={item} projectId={projectId} /> : null}

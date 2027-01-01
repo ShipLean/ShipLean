@@ -12,6 +12,7 @@ import {
   moveExtraUp,
   removeExtra,
 } from './fieldEdits';
+import { useSprintsEnabled } from '../../../shell/useSprintsEnabled';
 
 /** The extra fields of a card: ordered, at most ten, each added from the fields this type can show. */
 export function ExtraFields({
@@ -24,7 +25,8 @@ export function ExtraFields({
   onChange(next: CardFieldSettingJson): void;
 }) {
   const full = isFull(setting);
-  const left = addableFields(setting);
+  const sprintsOn = useSprintsEnabled();
+  const left = addableFields(setting).filter((f) => sprintsOn || f.id !== 'sprint');
   return (
     <fieldset className="m-0 grid gap-1.5 rounded-panel border border-edge p-3">
       <legend className="flex items-center gap-1.5 px-1 text-[length:var(--text-sm)] font-semibold">
@@ -61,6 +63,11 @@ export function ExtraFields({
               · {ALWAYS_DRAWN_FIELDS[id]}
             </span>
           ) : null}
+          {sprintsOn || id !== 'sprint' ? null : (
+            <span className="text-[length:var(--text-xs)] text-ink-muted">
+              · ignored while sprints are off
+            </span>
+          )}
           <span className="flex-1" />
           <button
             type="button"

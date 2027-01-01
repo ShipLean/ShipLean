@@ -168,5 +168,11 @@
     "clientId": null,
     "workItemId": "00000005-0000-4000-8001-000000000141",
     "locked": true
+  },
+  "featureDemoChanged": {
+    "type": "featureDemoChanged",
+    "projectId": "00000002-0000-4000-8000-000000000001",
+    "clientId": null,
+    "featureId": "00000005-0000-4000-8001-000000000103"
   }
 }

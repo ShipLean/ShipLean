@@ -4,7 +4,8 @@ using ShipLean.Contracts.Screens;
 
 namespace ShipLean.Application.Features.Boards.View;
 
-// The board's filter query parameters, parsed. A card the filter hides stays on the board's counts.
+// The board's filter query parameters, parsed. A card the filter hides stays on the board's counts. While sprints are off
+// the sprint parameter is ignored, so an old link with one in it still shows every card.
 public sealed class BoardFilter
 {
     private readonly string? _text;
@@ -15,18 +16,18 @@ public sealed class BoardFilter
     private readonly HealthMatch? _health;
     private readonly TagMatch? _tags;
 
-    private BoardFilter(BoardViewQuery query)
+    private BoardFilter(BoardViewQuery query, bool sprintsOn)
     {
         _text = string.IsNullOrWhiteSpace(query.Q) ? null : query.Q.Trim();
         _assignee = IdMatch.Parse(query.Assignee, "assignee");
         _owner = IdMatch.Parse(query.Owner, "owner");
-        _sprint = IdMatch.Parse(Single(query.Sprint), "sprint");
+        _sprint = sprintsOn ? IdMatch.Parse(Single(query.Sprint), "sprint") : null;
         _epic = IdMatch.Parse(Single(query.Epic), "epic");
         _health = HealthMatch.Parse(query.Health);
         _tags = TagMatch.Parse(query.Tag, query.Untagged == true, query.Match);
     }
 
-    public static BoardFilter From(BoardViewQuery query) => new(query);
+    public static BoardFilter From(BoardViewQuery query, bool sprintsOn) => new(query, sprintsOn);
 
     public bool Shows(BoardCardRow card, Guid? epicId)
         => (_text is null || card.Key.Contains(_text, StringComparison.OrdinalIgnoreCase) || card.Title.Contains(_text, StringComparison.OrdinalIgnoreCase))

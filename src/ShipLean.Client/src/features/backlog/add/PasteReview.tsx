@@ -11,13 +11,13 @@ import type { EstimateUnit } from '@shiplean/core/api/estimates';
 import type { WorkItemTypeId } from '@shiplean/core/api/refs';
 import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import { Dialog } from '../../../components/Dialog';
-import type { BacklogViewDto } from '@shiplean/core/api/views';
 import { showToast } from '../../../components/toastStore';
-import { backlogRootKey } from '../../../queries/backlogKeys';
 import { useBacklogAdd, useDuplicateCheck } from '../bulk/useBacklogAdd';
 import { useSelection } from '../selection/useSelection';
 import { backlogTestIds as ids } from '../testIds';
+import { newestBacklogView } from './newestBacklogView';
 import { estimateFields, parsePaste, pointsError, type PasteRow as Row } from './pasteParse';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { defaultPlace, placeContext, placeOptions, placeRequest } from './pastePlace';
 import { PasteRow } from './PasteRow';
 
@@ -67,19 +67,16 @@ export function PasteReview({
   const check = useDuplicateCheck(projectId);
   const selection = useSelection();
   const queryClient = useQueryClient();
+  const sprintsOn = useSprintsEnabled();
   // The rows and sprints come from the backlog already read; opening the review asks for nothing.
-  const [where] = useState(() => {
-    const newest = queryClient
-      .getQueryCache()
-      .findAll({ queryKey: backlogRootKey(projectId) })
-      .filter((query) => query.state.data !== undefined)
-      .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0];
-    return placeContext(
-      newest?.state.data as BacklogViewDto | undefined,
+  const [where] = useState(() =>
+    placeContext(
+      newestBacklogView(queryClient, projectId, sprintsOn),
       selection.focusedId,
       selection.orderedIds,
-    );
-  });
+      sprintsOn,
+    ),
+  );
   const [place, setPlace] = useState(() => defaultPlace(where));
 
   // Asks about the titles not asked yet. A failed check only means no flags; it never blocks creating.

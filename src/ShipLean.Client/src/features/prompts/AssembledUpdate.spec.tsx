@@ -197,11 +197,12 @@ test('UpdateTab_WhenApplyAndEdit_ShouldCallOnApplyAndEdit', async ({ mount, page
   await expect(page.getByTestId(ids.editor)).toHaveAttribute('data-source', 'builtInUpdate');
 });
 
-test('UpdateTab_KeepMine_ShouldBeBorderless', async ({ mount, page }) => {
+test('UpdateTab_KeepMine_ShouldHaveAButtonBorder', async ({ mount, page }) => {
   await openByPageJson(mount, page, 'guide');
   await page.getByTestId(ids.tabUpdate).click();
 
-  await expect(page.getByTestId(ids.updateKeep)).toHaveCSS('border-top-width', '0px');
+  await expect(page.getByTestId(ids.updateKeep)).toHaveCSS('border-top-width', '1px');
+  await expect(page.getByTestId(ids.updateBannerKeep)).toHaveCSS('border-top-width', '1px');
 });
 
 test('UpdateTab_WhenKept_ShouldPostKeep', async ({ mount, page }) => {

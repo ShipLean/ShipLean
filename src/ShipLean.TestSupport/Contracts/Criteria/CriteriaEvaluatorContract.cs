@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ShipLean.Application.Criteria;
 using ShipLean.Contracts.Criteria;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Persisted;
@@ -55,7 +56,12 @@ public abstract class CriteriaEvaluatorContract
 
         if (testCase.Criteria.Clauses.All(c => MatchedOperators.Contains(c.Op)))
         {
-            Evaluator.Matches(testCase.Criteria, new JsonFieldValues(testCase.Item)).ShouldBe(testCase.Matches!.Value, name);
+            Evaluator.Matches(testCase.Criteria, new JsonFieldValues(testCase.Item), testCase.SprintsOn).ShouldBe(testCase.Matches!.Value, name);
+            if (testCase.RuleMatches is { } rule)
+            {
+                var holds = !SprintClauses.RuleIsOff(testCase.Criteria, testCase.SprintsOn) && Evaluator.Matches(testCase.Criteria, new JsonFieldValues(testCase.Item), testCase.SprintsOn);
+                holds.ShouldBe(rule, $"{name} (rule)");
+            }
         }
         else
         {
@@ -63,7 +69,7 @@ public abstract class CriteriaEvaluatorContract
         }
         if (SupportsSql)
         {
-            var sql = Evaluator.ToSql(testCase.Criteria, "w");
+            var sql = Evaluator.ToSql(testCase.Criteria, "w", testCase.SprintsOn);
             if (RunsSql)
             {
                 (await MatchesInSqlAsync(sql, testCase.Item)).ShouldBe(testCase.Matches!.Value, $"{name} (SQL)");
@@ -78,6 +84,7 @@ public abstract class CriteriaEvaluatorContract
 
         operators.ShouldBe(Enum.GetValues<CriteriaOp>(), ignoreOrder: true);
         Cases.Cases.Count(c => !c.Valid).ShouldBeGreaterThan(5);
+        Cases.Cases.Count(c => !c.SprintsOn && c.RuleMatches is not null).ShouldBeGreaterThan(10);
     }
 
     [Test]
@@ -114,6 +121,50 @@ public abstract class CriteriaEvaluatorContract
 
         Evaluator.Matches(criteria, item).ShouldBeFalse();
     }
+
+    // The default lives on each signature (a call takes the one of the type it is made through), so both are checked.
+    [Test]
+    public void Matches_WhenSprintsParameterIsLeftOut_ShouldBehaveAsToday()
+    {
+        var sprint = Guid.NewGuid().ToString();
+        var criteria = Criteria(FieldIds.Sprint, CriteriaOp.Equal, sprint);
+        var item = new JsonFieldValues(JsonSerializer.SerializeToElement(new Dictionary<string, string> { [FieldIds.Sprint] = sprint }));
+
+        Evaluator.Matches(criteria, item).ShouldBeTrue();
+        foreach (var type in new[] { typeof(ICriteriaEvaluator), Evaluator.GetType() })
+        {
+            type.GetMethod(nameof(ICriteriaEvaluator.Matches))!.GetParameters()[2].DefaultValue.ShouldBe(true, type.Name);
+            type.GetMethod(nameof(ICriteriaEvaluator.ToSql))!.GetParameters()[2].DefaultValue.ShouldBe(true, type.Name);
+        }
+    }
+
+    [Test]
+    public void Matches_WhenSprintsOffAndFilterUsesSprint_ShouldIgnoreThatClause()
+    {
+        var criteria = new CriteriaJson(CriteriaMatch.All, [SprintClause(Guid.NewGuid()), PriorityOne]);
+
+        Evaluator.Matches(criteria, Item(priority: 1), sprintsOn: false).ShouldBeTrue();
+        Evaluator.Matches(criteria, Item(priority: 2), sprintsOn: false).ShouldBeFalse();
+        Evaluator.Matches(criteria, Item(priority: 1)).ShouldBeFalse();
+    }
+
+    [Test]
+    public void Matches_WhenSprintsOffAndAnOrGroupHasASprint_ShouldKeepTheOtherClauses()
+    {
+        var sprint = Guid.NewGuid();
+        var criteria = new CriteriaJson(CriteriaMatch.Any, [SprintClause(sprint), PriorityOne]);
+        var inSprint = new JsonFieldValues(JsonSerializer.SerializeToElement(new { sprint, priority = 2 }));
+
+        Evaluator.Matches(criteria, Item(priority: 1), sprintsOn: false).ShouldBeTrue();
+        Evaluator.Matches(criteria, inSprint, sprintsOn: false).ShouldBeFalse();
+        Evaluator.Matches(criteria, inSprint).ShouldBeTrue();
+    }
+
+    private static CriteriaClause PriorityOne => new(FieldIds.Priority, CriteriaOp.Equal, JsonSerializer.SerializeToElement(1));
+
+    private static CriteriaClause SprintClause(Guid sprint) => new(FieldIds.Sprint, CriteriaOp.Equal, JsonSerializer.SerializeToElement(sprint));
+
+    private static JsonFieldValues Item(int priority) => new(JsonSerializer.SerializeToElement(new { priority }));
 
     [Test]
     public void Sql_WhenValueGiven_ShouldBeParameterised()

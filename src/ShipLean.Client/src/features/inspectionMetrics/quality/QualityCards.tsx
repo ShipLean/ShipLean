@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { InspectionHeadlineDto, InspectionQualityStatsDto } from '@shiplean/core/api/views';
 import { OVERLINE } from '../overview/overviewStyles';
+import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { per100 } from './severity';
 
@@ -50,13 +51,15 @@ const prs = (n: number | null) =>
 export function QualityCards({
   headline,
   range,
+  unit,
 }: {
   headline: InspectionHeadlineDto;
   range: InspectionQualityStatsDto;
+  unit: PeriodUnit;
 }) {
   const { finished, quarterToDate, lastQuarter } = headline;
   const last = finished?.quality ?? null;
-  const name = finished?.name ?? 'no finished sprint yet';
+  const name = finished?.name ?? `no finished ${unit} yet`;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
       <Card kind="escaping" title="Escaping bugs" value={last?.escaping ?? '—'} of={name}>

@@ -8,12 +8,12 @@ Work through the numbered steps in order. Commands are meant to be pasted. Every
 
 One video: an intro, then one chapter per Feature in the data, then an **Other work** chapter when `otherWork` has items, then one chapter on how earlier Features are doing when `earlierResults` isn't null and the analytics outcome isn't `notSetUp` (below), then a short **Also this sprint** section to close. There is no closing round of this sprint's measures: each Feature's measure ends its own chapter.
 
-- **Intro:** the sprint name and goal, the dates and the presenters (step 2). Mention `otherWork` in one line: how many stories and bugs have no Feature. The slides and narration use the real sprint data, so never say the data is made up. When the demo has walkthrough clips, say in one line that they come from a separate local copy with sample data. The title slide says the presenters are synthetic voices.
+- **Intro:** the sprint name and goal, the dates and the presenters (step 2). Mention `otherWork` in one line: how many stories and bugs have no Feature. The slides and narration use the real sprint data, so never say the data is made up. The title slide has one line of small text, which is never read out: "Synthetic voices. Clips show sample data." With no clips, it is only "Synthetic voices."
 - **Each Feature**, in this order: why, a before and after for each of its capabilities (below), a walkthrough clip, the implementation, how the agents built it (below), its measure. After the measure, say in one sentence that its results come in the demo two sprints after the Feature is finished. Leave that sentence out when `measure` is null, the analytics outcome is `notSetUp`, or the Feature is also in `earlierResults`. A Feature's chapter shows no results and never says "no results yet" or "not read". A Feature's retro points go in the sprint-wide retro themes (step 4), not in its own chapter.
 - **Showing what happened takes most of the time.** In each Feature's chapter, the before and after and the walkthrough clip take more than half of its running time; aim for about two thirds. Keep the why, the implementation and how the agents built it to a slide or two each. A Feature with nothing to show gets a short chapter, not a padded one.
 - **A Feature with more than one item in its `stories` opens with its own title slide**: the Feature's title and key, alone on the slide, before its why.
 - **Other work:** for `otherWork`, after the Features and before the chapter on how earlier Features are doing and Also this sprint. Group it by theme: a theme that changed something a user can see gets one before and after, and everything else is covered in one or two spoken lines in all, never one line per item.
-- **Also this sprint:** the retro themes of the whole sprint (step 4), then the `actionItems`, then one line from `delaySummary`: "`explained` of `total` big delays have a cause and a proposed change", and `waitingHours` as a % of `buildHours`. Never call the other delays unknown: some have a cause and no change yet. When `previous` isn't null, name its `sprint` and give its waiting %. When it is null, compare with nothing. With `total` 0, say there were no big delays. With `buildHours` 0, leave out the %.
+- **Also this sprint:** the retro themes of the whole sprint (step 4), then the `actionItems`, then one line from `delaySummary`: "`explained` of `total` big delays have a cause and a proposed change", and `waitingHours` as a % of `buildHours`. Never call the other delays unknown: some have a cause and no change yet. When `previous` isn't null, name its `sprint` and give its waiting %. When it is null, compare with nothing. With `total` 0, leave the line out. With `buildHours` 0, leave out the %.
 - **Say Features by name, not by key.** Say a short name a listener knows ("backups"), never "SHIP 707". The key can be on the slide. In a list of Features, speak only the big ones and let the slide carry the rest. Speaking a key is fine for one specific task or story.
 
 **The data is enough: work from it.** If you open an item anyway, its comments, reports and any failure log are raw working material and never go in the script, a chapter, a slide or the narration.
@@ -28,7 +28,7 @@ Demo outcomes, not tickets. For each Feature, work out what someone who uses the
 - **What the stories change sets the level, not how many there are.**
 - **Leave scaffolding out.** A story that sets up later work and changes nothing a user can see (skeleton or placeholder UI, contracts, DTOs, migrations, plumbing, refactors, tests, docs, flags) is not demoed and not narrated on its own. At most, the implementation says in one sentence that the groundwork was laid. A Feature that is only scaffolding this sprint gets a short chapter: what is in place now and what it makes possible, with no before and after and no clip.
 - **Each capability gets one before and after**, the before then the after back to back, about 15 to 30 seconds a pair. Name it by what it does for the user, not by story keys.
-- **Before and after compare what a user experienced, not the code.** A changed screen always gets its before: what a user saw or had to do on the same screen, device or task before this sprint, even if nothing was built for it. A new phone layout's before is the old desktop layout on a phone; a new setting's before is the work people did without it. Never say "there is no before" because the code is new. A new screen gets one plain sentence that it is new: no before clip, nothing invented. Only if the before copy (step 5) can't show a before, describe it in one sentence.
+- **Before and after compare what a user experienced, not the code.** A changed screen always gets its before: what a user saw or had to do on the same screen, device or task before this sprint, even if nothing was built for it. A new phone layout's before is the old desktop layout on a phone; a new setting's before is the work people did without it. Never say "there is no before" because the code is new. A new screen gets no before clip and nothing invented: show what it does, without saying that it is new. Only if the before copy (step 5) can't show a before, describe it in one sentence.
 
 ### How the agents built it
 
@@ -41,13 +41,13 @@ Time first, then volume.
   - `cause` only: say it, then that no change is proposed yet.
   - No `cause`, or one that gives no reason ("I don't know"): say "We don't know why" and go to the next delay.
 
-  Never offer a cause that isn't in the data. `evidence` lists only the longest waits, so never present it as adding up to `label`. Leave people's names out of all of it, on the slide too. With no `delays`, say in one sentence that nothing big held it up.
-- Without `plan.timing`, say the plan recorded no times and give the counts.
+  Never offer a cause that isn't in the data. `evidence` lists only the longest waits, so never present it as adding up to `label`. Leave people's names out of all of it, on the slide too. With no `delays`, say nothing about delays.
+- Without `plan.timing`, give only the counts.
 - **Bugs:** a bug a user would have hit gets its own before and after, the broken behaviour then the fix, inside its Feature's chapter or under Other work when it has no Feature. Small or internal fixes are named together in one line.
 
-### Work with no screen
+### Show an API or a job as code
 
-Some work has no UI: MCP tools, an API, webhooks, a background job. Show its interface as code instead. This is its before and after and its clip, and it takes the same share of the chapter.
+For MCP tools, an API, webhooks or a background job, show the interface as code. Go straight to the code, and never say that there is no screen. This is its before and after and its clip, and it takes the same share of the chapter.
 
 - **Read the interface from the code**, in the repository checkout you run in (or the project's repository in the data): the tool or endpoint name, its parameters with types and defaults, and what it returns.
 - **One slide per tool or endpoint**, as a coloured code block (step 9, Code): the signature, then an example call and a trimmed response, with the points about it on the left. Show only fields that exist in the code. Label an example you built from the code as an example; if the local copy runs, a real call to it with `curl` is better.
@@ -67,11 +67,11 @@ People can only push back on what they can see. Never say "we have limits", "it 
 
 - **One slide for each Feature with numbers,** about 20 seconds: what it was, in one sentence from its `title` and `goal`; its `measure`; a small chart over the dates and beside the comparison that step 3 gives, with the date range; and one sentence on what the numbers say. When they are too few to tell, that sentence says "too few to tell". It is a measure slide, so it needs no screenshot. No events since `numbersFrom` but some in the comparison is a result: give it its own slide.
 - **One shared slide for the rest,** at the end of the chapter: the Features with a failed read, no measure, or no matching events since `numbersFrom` and none in the comparison. Each gets one line: its short name, its measure, and "no results yet" or "not read". A Feature with no measure has "No measure is recorded" on its line instead. Shorten each measure to a few words. This slide may have more than 6 lines, up to 12; past 12, carry on with a second slide like it. It needs no screenshot.
-- **When `earlierResults` is null,** leave the chapter out and say in one sentence of the intro that there are no earlier results to show. The analytics check in step 5 still runs, and `chapters.json` still gets `analytics`.
+- **When `earlierResults` is null,** leave the chapter out and say nothing about it. The analytics check in step 5 still runs, and `chapters.json` still gets `analytics`.
 
 ## 2. Presenters
 
-Three named presenters, all synthetic voices.
+Three named presenters. They never say that their voices are synthetic: the small text on the title slide does (step 1).
 
 | Presenter | Pocket TTS voice | Usually says |
 |---|---|---|
@@ -97,7 +97,7 @@ Step 5's check gives one outcome, and this rule wins over any other wording in t
 
 **Never make up data.** No invented numbers, names, dates, quotes, before states, results or stories, on a slide or in the narration. Everything comes from the data above, an item you read, or the project's code. The one exception is the sample data you add to the local copy (step 5): it may be invented, because it only appears in clips and screenshots, and it is never narrated as the sprint's work.
 
-Where the data holds nothing for a section (no `summary` or `criteria` for before and after or the implementation, no `plan` numbers), say so in one sentence and describe what the data does hold (stories, estimates, states, tasks). Quote the `plan` numbers as what the plan recorded, and don't reconcile them with the stories listed.
+Where the data holds nothing for a section (no `summary` or `criteria` for before and after or the implementation, no `plan` numbers), describe what the data does hold (stories, estimates, states, tasks), without saying what is missing. Quote the `plan` numbers as what the plan recorded, and don't reconcile them with the stories listed.
 
 ## 4. Retro themes for the whole sprint
 
@@ -107,13 +107,13 @@ The retro is summarised once, for the whole sprint, in Also this sprint, never F
 - **A theme about code gets a code example** where it helps: the kind of line that tripped a build, or the pattern that worked, as a short coloured code block (step 9, Code).
 - Keep it general: each Feature's delays are in its own chapter.
 - **At most about 6 themes** get their own slide. Name the rest together on one last slide.
-- **No names of people or agents. Never put a raw failure log, a stack trace or a root-cause dump on a slide or in narration**. If a section has no points, say so in one sentence.
+- **No names of people or agents. Never put a raw failure log, a stack trace or a root-cause dump on a slide or in narration**. Leave out a category with no points.
 
 ## 5. Environment
 
 **Check the analytics first**, before you start a copy or write any narration. If the steps below give a way to read the analytics, make the first read now. Add `--fail-with-body --retry 4 --retry-delay 15 --retry-all-errors --retry-connrefused -m 10` to the `curl` they give, in place of any `-f`, `--fail` or `-m` it has. If the read takes more than one call, use these flags on each, one call per command. Any answer that isn't 2xx is a failed try. A read you may not run (a command you are not allowed, or one with a variable) counts as `unreachable`, with the command's name as the reason. Decide the outcome once, `read`, `unreachable` or `notSetUp` (step 3), and don't try again later. When it is `unreachable`, keep the last error for your closing comment, carry on and make the video.
 
-No way to start a local instance is recorded for this project. Build the demo from slides alone, and say so in the intro and in your closing comment.
+No way to start a local instance is recorded for this project. Build the demo from slides alone, and say so in your closing comment.
 
 **Never record against production, or against the instance this data came from.** Only a local seeded instance, whose data is sample data.
 
@@ -159,6 +159,16 @@ Any other command is refused here, so:
 If a check fails, end your run with the exact failure as your final response. Don't install anything or work around it.
 
 ## 7. Narration first
+
+### Talk about the product, not the video
+
+Cut every line that tells viewers what they can already see or hear, explains how the video was made, or says what you are about to show. Show it instead. When there is nothing to say about something, skip it without a word.
+
+- Never say anything like: "there is no screen for this, so I'll show you the code", "we are synthetic voices", "this is sample data", "this screen is new", "as you can see", "there is nothing to report here".
+- Name a gap only when it changes how a viewer reads a result and these steps give the words for it, such as analytics that could not be read. Say it once.
+- The introductions and handovers in step 2 stay.
+
+Check the whole script against this before you make any audio.
 
 ### Write plainly
 
@@ -270,6 +280,7 @@ Write `chapters.json` with the same chapters:
 - The narration says every choice's name and value before it asks whether they are right.
 - Every screen in a clip stays up about 10 seconds; code is coloured; every changed screen has its before, and no new screen has one.
 - Every narrated line and slide line passes the Write plainly rules (step 7).
+- No line in `script.md` talks about the video instead of the product (step 7). Search it for "synthetic", "no screen", "sample data", "local copy" and "as you can see". Cut each line that does, and make its segment again.
 - Each Feature's how-the-agents-built-it gives its times and delay causes, and Features are spoken by name, not key.
 - No chapter walks through its stories one by one, and no scaffolding story (skeleton, contracts, tests, docs) has its own before and after or its own narration.
 - No leftover placeholder (a pair of opening curly braces) appears in the script, the slides or the chapters.

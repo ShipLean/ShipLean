@@ -7,7 +7,7 @@ using ShipLean.WebApi.Infrastructure;
 namespace ShipLean.WebApi.Features.Sprints.Capacity;
 
 [Route("api/sprints/{id:guid}/capacity")]
-public sealed class SprintCapacityController(ISprintStore store, IProjectAccess access) : ApiControllerBase
+public sealed class SprintCapacityController(ISprintStore store, IProjectAccess access, ISprintsGate sprints) : ApiControllerBase
 {
     [HttpGet]
     [ProducesResponseType<SprintCapacityDto>(StatusCodes.Status200OK)]
@@ -24,7 +24,8 @@ public sealed class SprintCapacityController(ISprintStore store, IProjectAccess 
     [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
     public async Task<SprintCapacityDto> Put(Guid id, SprintCapacityPut capacities, CancellationToken cancellationToken)
     {
-        await access.RequireAsync(ProjectItem.Sprint, id, ProjectRole.Member, cancellationToken);
+        var (projectId, _) = await access.RequireAsync(ProjectItem.Sprint, id, ProjectRole.Member, cancellationToken);
+        await sprints.RequireEnabledAsync(projectId, cancellationToken);
         return await store.PutCapacityAsync(id, capacities, cancellationToken);
     }
 }

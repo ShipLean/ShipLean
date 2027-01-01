@@ -1,7 +1,7 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Chip } from '../../components/Chip';
 import { formatSize } from '../workItem/side/fileSize';
-import type { DemoProps } from './DemoProps';
+import type { DemoPlayerProps } from './DemoPlayerProps';
 import { bindEmbed, bindVideo, reportTime } from './playerHandle';
 import { demosTestIds as ids } from './testIds';
 
@@ -19,8 +19,7 @@ function embedSource(embedUrl: string, start: number | null): string {
  * The 16:9 frame: the YouTube embed when there is one, else the file ShipLean kept. Under it, the watch link, the note
  * for a private video and the file's facts. Nothing when the demo has no video.
  */
-export function DemoPlayer({ demo, player, notice }: DemoProps & { notice?: ReactNode }) {
-  const { video, youTube } = demo;
+export function DemoPlayer({ video, youTube, title, player, notice }: DemoPlayerProps) {
   const embedUrl = youTube.embedUrl;
   const [start, setStart] = useState<number | null>(null);
   const bind = useCallback(
@@ -41,7 +40,7 @@ export function DemoPlayer({ demo, player, notice }: DemoProps & { notice?: Reac
         {embedUrl !== null ? (
           <iframe
             data-testid={ids.demoEmbed}
-            title={`${demo.sprintName} demo on YouTube`}
+            title={`${title} demo on YouTube`}
             src={embedSource(embedUrl, start)}
             referrerPolicy="strict-origin-when-cross-origin"
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"

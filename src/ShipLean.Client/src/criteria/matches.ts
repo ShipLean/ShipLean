@@ -92,10 +92,37 @@ function clauseMatches(clause: CriteriaClause, item: FieldValues, me: string): b
   }
 }
 
-/** Whether the item satisfies valid criteria; `me` is the id `@me` stands for. The twin of the server's evaluator. */
-export function matches(criteria: CriteriaJson, item: FieldValues, me: string): boolean {
+/**
+ * Whether the item satisfies valid criteria; `me` is the id `@me` stands for. While sprints are off the sprint clauses are
+ * not applied, and criteria with nothing left match everything, as a filter does. The twin of the server's evaluator.
+ */
+export function matches(
+  criteria: CriteriaJson,
+  item: FieldValues,
+  me: string,
+  sprintsOn = true,
+): boolean {
+  const clauses = sprintsOn
+    ? criteria.clauses
+    : criteria.clauses.filter((clause) => clause.field !== 'sprint');
   const test = (clause: CriteriaClause) => clauseMatches(clause, item, me);
-  return criteria.match === 'all' ? criteria.clauses.every(test) : criteria.clauses.some(test);
+  return criteria.match === 'all' || clauses.length === 0
+    ? clauses.every(test)
+    : clauses.some(test);
+}
+
+/** `matches` for a card style or swimlane rule: one left with nothing to apply matches nothing. */
+export function ruleMatches(
+  criteria: CriteriaJson,
+  item: FieldValues,
+  me: string,
+  sprintsOn = true,
+): boolean {
+  const off =
+    !sprintsOn &&
+    criteria.clauses.length > 0 &&
+    criteria.clauses.every((clause) => clause.field === 'sprint');
+  return !off && matches(criteria, item, me, sprintsOn);
 }
 
 function isWorkItem(dto: WorkItemDto | CardDto): dto is WorkItemDto {

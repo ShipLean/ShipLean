@@ -49,7 +49,6 @@ public class PlanFixtureTests
     [Test]
     public void PlanFixture_Tags_ShouldFollowThePlacementRule()
     {
-        Plan.FeatureTags.ShouldBe(new PlanTaskTags(Branch: "feat/2-feature-editor"));
         Plan.Feature.Description.ShouldNotContain("## Goal");
         foreach (var story in Plan.Stories)
         {

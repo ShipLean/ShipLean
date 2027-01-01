@@ -152,6 +152,7 @@ const NO_VALID_ACTION_WHY: Record<NoValidActionReason, string> = {
   notAllowed: 'That can’t be done here.',
   invalidArgs: 'Couldn’t work out what to change.',
   none: 'Couldn’t work out what to change.',
+  sprintsOff: 'Sprints are off here. Name an item by its key.',
 };
 
 function whyRejected(failure: VoiceFailure): string {

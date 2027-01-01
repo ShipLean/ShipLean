@@ -29,6 +29,7 @@ internal sealed class BacklogReviewTools(
     BacklogReads reads,
     IAgentAddresses addresses,
     ITokenEstimates estimates,
+    ISprintsGate gate,
     TimeProvider clock)
 {
     private const int MaxTop = 100;
@@ -83,7 +84,7 @@ internal sealed class BacklogReviewTools(
     }
 
     [McpServerTool(Name = "sprint_review"), McpScope(McpScopes.Read)]
-    [Description("What the sprint review and the retro need: points completed against committed (the sprint metrics' numbers), the stories carried over unfinished, the ones added after the sprint began, the velocity of the last few ended sprints, and how the features the sprint worked on are doing. A token project gets token totals and what is left, with no committed points or velocity. Comes as data and as plain text sections to paste into a doc.")]
+    [Description("What the sprint review and the retro need: points completed against committed (the sprint metrics' numbers), the stories carried over unfinished, the ones added after the sprint began, the velocity of the last few ended sprints, and how the features the sprint worked on are doing. A token project gets token totals and what is left, with no committed points or velocity. Comes as data and as plain text sections to paste into a doc. Refused with sprints_disabled when the project has sprints off.")]
     public async Task<CallToolResult> SprintReview(
         [Description("The project key, such as SHIP. Leave out for the most recent project.")] string? project = null,
         [Description("current, next, or a sprint name. Defaults to current; name the sprint that just ended to review it.")] string sprint = "current",
@@ -91,6 +92,7 @@ internal sealed class BacklogReviewTools(
         CancellationToken cancellationToken = default)
     {
         var resolved = await projects.ResolveAsync(project, forWrite: false, cancellationToken);
+        await gate.RequireEnabledAsync(resolved.Id, cancellationToken);
         if (velocity_sprints is < 1 or > 12)
         {
             throw ApiException.Validation("velocity_sprints must be between 1 and 12.", "velocity_sprints");

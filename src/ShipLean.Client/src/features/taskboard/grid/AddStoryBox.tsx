@@ -20,7 +20,7 @@ const types = WORK_ITEM_TYPE_IDS.filter(isStoryLevel).map((id) => ({
   phoneLabel: PHONE_LABELS[id] ?? typeName(id),
 }));
 
-/** "+ Add story or bug": creates the item into this sprint and stays open for the next one. Esc closes it on desktop; at touch a ✕ button does. */
+/** "+ Add story or bug": creates the item on this board and stays open for the next one. Esc closes it on desktop; at touch a ✕ button does. */
 export function AddStoryBox({
   projectId,
   scope,
@@ -29,10 +29,12 @@ export function AddStoryBox({
 }: {
   projectId: string;
   scope: TaskboardScope;
-  /** What the helper line names at touch: the Feature key on the Feature board, the sprint name on the Taskboard. */
+  /** What the helper line names at touch: the Feature key on the Feature board, the sprint name on the Taskboard. The No Feature board's line names neither. */
   destination: string;
   onClose: () => void;
 }) {
+  // Action items are on the Stories board, not the No Feature board: one added there would never show.
+  const offered = scope.kind === 'noFeature' ? types.filter((t) => t.id !== 'action') : types;
   const [type, setType] = useState<WorkItemTypeId>('story');
   const [title, setTitle] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -72,7 +74,7 @@ export function AddStoryBox({
           onChange={(event) => setType(event.target.value as WorkItemTypeId)}
           onKeyDown={onKeyDown}
         >
-          {types.map((option) => (
+          {offered.map((option) => (
             <option key={option.id} value={option.id}>
               {touch ? option.phoneLabel : option.label}
             </option>
@@ -87,9 +89,11 @@ export function AddStoryBox({
           placeholder={
             touch
               ? 'Title of the story or bug'
-              : scope.kind === 'sprint'
-                ? 'Title, then Enter to add to this sprint'
-                : 'Title, then Enter to add under this Feature'
+              : {
+                  sprint: 'Title, then Enter to add to this sprint',
+                  feature: 'Title, then Enter to add under this Feature',
+                  noFeature: 'Title, then Enter to add with no Feature',
+                }[scope.kind]
           }
           value={title}
           onChange={(event) => setTitle(event.target.value)}
@@ -118,9 +122,13 @@ export function AddStoryBox({
           data-testid={ids.addStoryHelp}
           className="m-0 text-[length:var(--text-2xs)] text-ink-muted"
         >
-          {scope.kind === 'sprint'
-            ? `Adds it to ${destination}, at the bottom. Stays open for the next one.`
-            : `Adds it under ${destination}, in the Backlog. Stays open for the next one.`}
+          {
+            {
+              sprint: `Adds it to ${destination}, at the bottom. Stays open for the next one.`,
+              feature: `Adds it under ${destination}, in the Backlog. Stays open for the next one.`,
+              noFeature: 'Adds it with no Feature. Stays open for the next one.',
+            }[scope.kind]
+          }
         </p>
       ) : null}
       {create.error ? (

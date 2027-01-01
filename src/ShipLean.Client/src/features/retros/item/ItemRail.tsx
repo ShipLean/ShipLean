@@ -9,6 +9,7 @@ import { retroFixOptions } from '../../retroShared/actionDialog/retroFixTypes';
 import { AuthorChip } from '../../retroShared/AuthorChip';
 import { ItemLink } from '../../itemPeek/ItemLink';
 import { retrosTestIds as ids } from '../testIds';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 
 const roleLabels = { conductor: 'Conductor', subAgent: 'Sub-agent', person: 'Person' } as const;
 
@@ -29,8 +30,20 @@ export function compiledFrom(item: RetroItemDto) {
   ];
 }
 
+/** What the action items are. While sprints are off there is no pulling into a sprint to speak of. */
+export function ActionsBlurb({ className }: { className: string }) {
+  return (
+    <p className={className}>
+      {useSprintsEnabled()
+        ? 'Raised from these points. Each starts in New with no sprint; pulling it into a sprint is the approval.'
+        : 'Raised from these points. Each starts in New.'}
+    </p>
+  );
+}
+
 /** The item's action items. `sheet` leaves out the overline and the blurb: the sheet's title says it. */
 export function RailActions({ item, sheet }: { item: RetroItemDto; sheet?: boolean }) {
+  const sprintsOn = useSprintsEnabled();
   return (
     <section
       data-testid={sheet ? ids.retroItemSheetActions : ids.retroItemRailActions}
@@ -39,10 +52,7 @@ export function RailActions({ item, sheet }: { item: RetroItemDto; sheet?: boole
       {sheet ? null : (
         <>
           <Overline>Action items</Overline>
-          <p className="m-0 text-[length:var(--text-xs)] text-ink-muted">
-            Raised from these points. Each starts in New with no sprint; pulling it into a sprint is
-            the approval.
-          </p>
+          <ActionsBlurb className="m-0 text-[length:var(--text-xs)] text-ink-muted" />
         </>
       )}
       {item.actions.length === 0 ? (
@@ -72,7 +82,9 @@ export function RailActions({ item, sheet }: { item: RetroItemDto; sheet?: boole
                   {action.key}
                 </ItemLink>
                 <StateDot category={action.state.category} name={action.state.name} />
-                <span data-planned="">· {action.sprint?.name ?? 'No sprint'}</span>
+                {sprintsOn ? (
+                  <span data-planned="">· {action.sprint?.name ?? 'No sprint'}</span>
+                ) : null}
                 {fix ? <span>· {fix.label}</span> : null}
               </div>
             </div>
@@ -116,6 +128,9 @@ export function RailCompiled({
 
 /** Who wrote each retro. */
 export function RailWriters({ item, sheet }: { item: RetroItemDto; sheet?: boolean }) {
+  const sprintsOn = useSprintsEnabled();
+  // The sprint a retro was written in is a record and stays; with sprints off, having none says nothing.
+  const noSprint = sprintsOn ? ' · No sprint' : '';
   return (
     <section
       data-testid={sheet ? ids.retroItemSheetWriters : ids.retroItemRailWriters}
@@ -129,7 +144,8 @@ export function RailWriters({ item, sheet }: { item: RetroItemDto; sheet?: boole
             <Chip>{roleLabels[card.author.role]}</Chip>
           </div>
           <div className="text-[length:var(--text-xs)] text-ink-muted">
-            {card.createdAtLabel} · {card.sprint?.name ?? 'No sprint'}
+            {card.createdAtLabel}
+            {card.sprint ? ` · ${card.sprint.name}` : noSprint}
           </div>
         </div>
       ))}

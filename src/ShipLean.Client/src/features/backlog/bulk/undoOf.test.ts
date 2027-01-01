@@ -217,3 +217,27 @@ test('leaves_an_included_rows_estimate_alone_when_the_teammates_is_unknown', () 
 
   expect(undo.items).toEqual([]);
 });
+
+test('puts_no_sprint_back_while_sprints_are_off', () => {
+  const inSprint = [{ ...rows[2], sprint: OTHER }];
+  const before = backlogView([rows[0], rows[1], ...inSprint, rows[3], rows[4]]);
+  const moved = {
+    ...outcome(moveToBacklogEdgePlan(inSprint, 'first'), 'C'),
+    viewBefore: before,
+  };
+
+  const undo = undoOf(before, moved, new Map(), true);
+
+  // The row still goes back to its place; only the sprint is left out.
+  expect(undo.items.map((i) => [i.changes, i.placement])).toEqual([
+    [null, { slot: 'before', beforeItemId: 'id-D' }],
+  ]);
+});
+
+test('has_nothing_to_put_back_when_the_sprint_was_all_that_changed_and_sprints_are_off', () => {
+  const plan = moveToSprintPlan(pick('A', 'B'), SPRINT);
+
+  const undo = undoOf(view, outcome(plan, 'A', 'B'), new Map(), true);
+
+  expect(undo.items).toEqual([]);
+});

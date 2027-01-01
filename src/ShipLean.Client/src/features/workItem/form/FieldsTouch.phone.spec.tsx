@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 import { touchTestIds } from '../../../touch/testIds';
 import { story } from '../ct/fixtures';
 import { stubApi } from '../ct/stubApi';
@@ -65,6 +66,27 @@ test('FieldsStrip_WhenTouchAndEpic_ShouldPutTheBoardLinkBesideStoryPoints', asyn
     32,
   );
 });
+
+for (const type of [
+  { id: 'story', name: 'User Story' },
+  { id: 'task', name: 'Task' },
+] as const) {
+  test(`FieldsStrip_WhenTouchAndSprintsOff_ShouldGiveStoryPointsTheWholeRow_${type.id}`, async ({
+    mount,
+    page,
+  }) => {
+    await stubApi(page, { ...story, type });
+    await stubSprintsOff(page);
+    const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
+    const fields = screen.getByTestId(ids.fields);
+    await expect(screen.getByTestId(ids.points)).toBeVisible();
+    await expect(screen.getByTestId(ids.sprint)).toHaveCount(0);
+
+    const strip = await boxOf(fields);
+    const points = await boxOf(fields.locator('[data-field="points"]'));
+    expect(points.width).toBeGreaterThan(strip.width - 2);
+  });
+}
 
 test('AssigneeField_WhenTouch_ShouldOpenSheetWithCloseOnRight', async ({ mount, page }) => {
   await stubApi(page, story);
@@ -220,4 +242,17 @@ test('TaskParentSheet_ShouldNotGroupUnderANoEpicHeading', async ({ mount, page }
   await expect(sheet.getByTestId(touchTestIds.actionSheetFooter)).toHaveText(
     'A task sits under a user story, bug or action item.',
   );
+});
+
+test('FieldsStrip_WhenTouchAndAnEpicWithSprintsOff_ShouldKeepTheBoardLinkBesideStoryPoints', async ({
+  mount,
+  page,
+}) => {
+  await stubApi(page, { ...story, type: { id: 'epic', name: 'Epic' }, sprint: null });
+  await stubSprintsOff(page);
+  const screen = await mount(<WorkItemFormHarness itemKey="SHIP-141" />, route);
+  const tile = (field: string) => screen.getByTestId(ids.fields).locator(`[data-field="${field}"]`);
+  await expect(screen.getByTestId(ids.featuresBoardLink)).toBeVisible();
+
+  expect((await boxOf(tile('features'))).y).toBe((await boxOf(tile('points'))).y);
 });

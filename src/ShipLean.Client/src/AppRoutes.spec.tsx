@@ -83,6 +83,9 @@ const scaffolds: Record<RouteId, { path: string; testId: string }> = {
     path: '/p/SHIP/items/SHIP-99/timeline',
     testId: pagesTestIds.featureTimelinePage,
   },
+  featureDemo: { path: '/p/SHIP/items/SHIP-99/demo', testId: pagesTestIds.featureDemoPage },
+  taskBoards: { path: '/p/SHIP/task-boards', testId: pagesTestIds.taskBoardsPage },
+  noFeatureBoard: { path: '/p/SHIP/task-boards/none', testId: pagesTestIds.noFeatureBoardPage },
   storiesBoard: { path: '/p/SHIP/boards/stories', testId: pagesTestIds.boardPage },
   featuresBoard: { path: '/p/SHIP/boards/features', testId: pagesTestIds.boardPage },
   epicsBoard: { path: '/p/SHIP/boards/epics', testId: pagesTestIds.boardPage },
@@ -125,6 +128,16 @@ for (const [id, scaffold] of Object.entries(scaffolds)) {
     await stubProjectApi(page);
     await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: scaffold.path } });
     await expect(page.getByTestId(scaffold.testId)).toBeVisible();
+  });
+}
+
+// A shell has no size until its screen fills it, so it is attached rather than visible.
+for (const id of ['taskBoards', 'noFeatureBoard', 'featureDemo'] as const) {
+  test(`Routes_WhenEachNewUrlIsOpened_ShouldShowItsShell_${id}`, async ({ mount, page }) => {
+    await stubProjectApi(page);
+    await mount(<AppRoutes />, { hooksConfig: { fullWindow: true, route: scaffolds[id].path } });
+    await expect(page.getByTestId(scaffolds[id].testId)).toBeAttached();
+    await expect(page.getByTestId(pagesTestIds.notFound)).toHaveCount(0);
   });
 }
 

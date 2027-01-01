@@ -121,6 +121,9 @@ export interface RouteParams {
   taskChanges: ProjectParams & { itemKey: string };
   featureBoard: ProjectParams & { itemKey: string };
   featureTimeline: ProjectParams & { itemKey: string };
+  featureDemo: ProjectParams & { itemKey: string };
+  taskBoards: ProjectParams;
+  noFeatureBoard: ProjectParams;
   storiesBoard: ProjectParams;
   featuresBoard: ProjectParams;
   epicsBoard: ProjectParams;
@@ -328,6 +331,24 @@ const routeDefs: { [I in RouteId]: RouteDef<I> } = {
     query: ['group', 'zoom', 'deps', 'cp', 'select', 'view', 'from'],
     installLevel: false,
     crumbs: (p) => ['Backlogs', p.itemKey, 'Timeline'],
+  },
+  featureDemo: {
+    pattern: '/p/:key/items/:itemKey/demo',
+    query: [],
+    installLevel: false,
+    crumbs: (p) => ['Backlogs', p.itemKey, 'Demo'],
+  },
+  taskBoards: {
+    pattern: '/p/:key/task-boards',
+    query: ['item'],
+    installLevel: false,
+    crumbs: () => ['Task boards'],
+  },
+  noFeatureBoard: {
+    pattern: '/p/:key/task-boards/none',
+    query: ['settings', 'item'],
+    installLevel: false,
+    crumbs: (_p, q) => withSettings(['Task boards', 'No Feature'], q),
   },
   storiesBoard: {
     pattern: '/p/:key/boards/stories',

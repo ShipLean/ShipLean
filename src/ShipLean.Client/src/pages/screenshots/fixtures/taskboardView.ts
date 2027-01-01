@@ -41,7 +41,7 @@ function card(key: string, type: TypeRef, state: StateRef, over: Partial<CardDto
 
 const parentOf = (p: CardDto) => ({ id: p.id, key: p.key, type: p.type, title: p.title });
 const rollup = (open: number, closed: number) => [
-  { type: 'task' as const, open, closed, inCurrentSprint: 0, inOtherSprint: 0 },
+  { type: 'task' as const, open, closed, inCurrentSprint: 0, inOtherSprint: 0, inProgress: 0 },
 ];
 
 const saved = card('SHIP-141', STORY, PS_ACTIVE, {

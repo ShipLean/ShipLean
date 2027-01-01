@@ -13,6 +13,12 @@ phone tests work is in [`docs/testing.md` › Phone tests](testing.md#phone-test
   moves while you build the touch layout means the change leaked upwards.
 - Every new screen meets the rules below, and its route is in the route sweep (below) and passes it.
 
+## Projects without sprints
+
+On the web at phone width, **Task boards** is a list of panels, one per Feature on the list and one for work with no Feature, and each opens its board. The route sweep covers it, the No Feature board and a Feature's Demo page.
+
+The phone app follows the setting too. It hides sprint chips and sprint progress, a progress bar shows done and in progress, and the Retro tab has only Features. It has no Feature demo screens.
+
 ## The state lock
 
 The mobile web layout shows [the state lock](agents.md#the-state-lock) on cards, rows and the item page.

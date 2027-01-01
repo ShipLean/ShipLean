@@ -35,9 +35,9 @@ internal sealed class SetVideoVisibilityTool(
     private const string Source = "tool:set_video_visibility";
 
     [McpServerTool(Name = "set_video_visibility"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
-    [Description("Change who can watch a video on YouTube: public, unlisted or private. Only when the person you work for asks. It reaches only videos ShipLean published from the named work item: publish_video videos and sprint demos (by the demo's own item), a demo video that a remade demo replaced included. Only a project admin can run it. Without `plan` it only previews and changes nothing. Call again with the same arguments and the `plan` it returned to change it. Making a video private is the step that can be undone: do that before delete_video, which can't be undone. If the video is scheduled in YouTube Studio, changing its visibility removes the schedule.")]
+    [Description("Change who can watch a video on YouTube: public, unlisted or private. Only when the person you work for asks. It reaches only videos ShipLean published from the named work item: publish_video videos, sprint demos and Feature demos (by the demo's own item), a demo video that a remade demo replaced included. Only a project admin can run it. Without `plan` it only previews and changes nothing. Call again with the same arguments and the `plan` it returned to change it. Making a video private is the step that can be undone: do that before delete_video, which can't be undone. If the video is scheduled in YouTube Studio, changing its visibility removes the schedule.")]
     public async Task<CallToolResult> SetVideoVisibility(
-        [Description("The key of the item the video was published from, such as SHIP-12. For a sprint demo, the demo's own item.")] string key,
+        [Description("The key of the item the video was published from, such as SHIP-12. For a sprint demo or a Feature demo, the demo's own item.")] string key,
         [Description("public, unlisted or private.")] string visibility,
         [Description("Which video, when the item has more than one: its YouTube link or id, or its file name.")] string? video = null,
         [Description("The plan a preview returned. Pass it with the same arguments to change the visibility.")] string? plan = null,
@@ -101,14 +101,15 @@ internal sealed class SetVideoVisibilityTool(
         }
 
         const string Private = "Private: only the channel's owner can watch it. If the video is scheduled in YouTube Studio, the schedule is removed.";
-        if (video.Source != PublishedVideoSource.SprintDemo)
+        if (video.Source is not (PublishedVideoSource.SprintDemo or PublishedVideoSource.FeatureDemo))
         {
             return Private;
         }
 
+        var shownOn = video.Source == PublishedVideoSource.SprintDemo ? "Demo tab" : "Demo page";
         return video.FileKept
-            ? $"{Private} A private demo no longer plays from YouTube on the Demo tab: the file ShipLean kept plays instead."
-            : $"{Private} A private demo no longer plays from YouTube on the Demo tab.";
+            ? $"{Private} A private demo no longer plays from YouTube on the {shownOn}: the file ShipLean kept plays instead."
+            : $"{Private} A private demo no longer plays from YouTube on the {shownOn}.";
     }
 
     // One youtube_visibility_changed per applied call that set out to reach YouTube, ok or error.
@@ -116,7 +117,7 @@ internal sealed class SetVideoVisibilityTool(
     {
         var properties = new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            [UsageProps.VideoKind] = video.Source == PublishedVideoSource.ItemVideo ? "itemVideo" : "sprintDemo",
+            [UsageProps.VideoKind] = VideoKinds.Of(video.Source),
         };
         YouTubeVisibility given;
         try

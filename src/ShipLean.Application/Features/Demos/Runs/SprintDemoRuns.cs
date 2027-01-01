@@ -85,7 +85,7 @@ public sealed class SprintDemoRuns(
     }
 
     private static ApiException Refusal(AgentStartBlock block) => block == AgentStartBlock.LiveSession
-        ? ApiException.Conflict("An agent session is already making this demo.")
+        ? ApiException.Conflict(DemoRunSteps.LiveSessionMessage)
         : ApiException.Validation(AgentStartMessages.For(block));
 
     private async Task<string?> BaseUrlAsync(CancellationToken cancellationToken)

@@ -32,6 +32,10 @@ public static class TouchRoutes
         ["taskChanges"] = new(_ => Links.TaskChanges(Project, "SHIP-172"), [TaskChangesTestIds.NarrowNotice]),
         ["featureBoard"] = new(_ => Links.FeatureBoard(Project, "SHIP-101"), [TaskboardTestIds.Card]),
         ["featureTimeline"] = new(_ => $"{Links.WorkItem(Project, "SHIP-101")}/timeline", [PagesTestIds.FeatureTimelinePage]),
+        // The seeded SHIP-101 has no video, so its Demo page is the header and the band under it, both from the demo's read.
+        ["featureDemo"] = new(_ => $"{Links.WorkItem(Project, "SHIP-101")}/demo", [FeatureDemoTestIds.FeatureDemoPanel]),
+        ["taskBoards"] = new(_ => Links.TaskBoards(Project), [TaskBoardsTestIds.Row, TaskBoardsTestIds.NoFeature]),
+        ["noFeatureBoard"] = new(_ => $"{Links.TaskBoards(Project)}/none", [TaskboardTestIds.Card]),
         ["storiesBoard"] = new(_ => Links.Board(Project, "stories"), [BoardTestIds.Card]),
         ["featuresBoard"] = new(_ => Links.Board(Project, "features"), [BoardTestIds.Card]),
         ["epicsBoard"] = new(_ => Links.Board(Project, "epics"), [BoardTestIds.Card]),

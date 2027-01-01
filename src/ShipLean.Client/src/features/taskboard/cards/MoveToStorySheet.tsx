@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SprintRef } from '@shiplean/core/api/refs';
 import type { CardDto, FeatureBoardRowDto } from '@shiplean/core/api/views';
 import { TypeIcon } from '../../../components/TypeIcon';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import {
   ActionSheetGroupHeading,
   ActionSheetRowFace,
@@ -17,7 +18,7 @@ function sprintOf(row: object): SprintRef | null | undefined {
   return 'sprint' in row ? (row as Pick<FeatureBoardRowDto, 'sprint'>).sprint : undefined;
 }
 
-/** Picks the story or bug a task moves to. The task keeps its state, and the sprint never changes. */
+/** Picks the story or bug a task moves to. The task keeps its state, and the sprint never changes. Sprints are named only while the project plans in them. */
 export function MoveToStorySheet({
   card,
   rowId,
@@ -30,6 +31,10 @@ export function MoveToStorySheet({
   onBack: () => void;
 }) {
   const { view, reparent, scope } = useTaskboardMoves();
+  const sprintsOn = useSprintsEnabled();
+  const noFeature = scope.kind === 'noFeature';
+  // The boards with a row for tasks that have no story: the Taskboard's Unparented, the No Feature board's Loose tasks.
+  const canHaveNoParent = scope.kind === 'sprint' || noFeature;
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
   const stories = view.rows
@@ -84,7 +89,7 @@ export function MoveToStorySheet({
                 icon: <TypeIcon type={story.type.id} />,
                 hint: [
                   story.key,
-                  sprint === undefined ? null : (sprint?.name ?? 'Backlog'),
+                  !sprintsOn || sprint === undefined ? null : (sprint?.name ?? 'Backlog'),
                   story.state.name,
                 ]
                   .filter(Boolean)
@@ -95,8 +100,8 @@ export function MoveToStorySheet({
           </button>
         );
       })}
-      {scope.kind === 'sprint' ? <ActionSheetGroupHeading label="" divider /> : null}
-      {scope.kind === 'sprint' ? (
+      {canHaveNoParent ? <ActionSheetGroupHeading label="" divider /> : null}
+      {canHaveNoParent ? (
         <button
           type="button"
           data-testid={ids.storyNoParent}
@@ -110,8 +115,9 @@ export function MoveToStorySheet({
           <ActionSheetRowFace
             face={{
               label: 'No parent',
-              hint:
-                card.tokens != null
+              hint: noFeature
+                ? 'Goes with the loose tasks'
+                : card.tokens != null
                   ? "Unparented: not in the sprint's total"
                   : 'Unparented: carries no sprint points',
               checked: !card.parent,
@@ -119,9 +125,11 @@ export function MoveToStorySheet({
           />
         </button>
       ) : null}
-      <p className="m-0 px-2 py-2 text-[length:var(--text-xs)] text-ink-muted">
-        Moving a task never changes its sprint.
-      </p>
+      {sprintsOn && !noFeature ? (
+        <p className="m-0 px-2 py-2 text-[length:var(--text-xs)] text-ink-muted">
+          Moving a task never changes its sprint.
+        </p>
+      ) : null}
     </Sheet>
   );
 }

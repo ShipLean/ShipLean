@@ -22,6 +22,7 @@ public static class UmamiPayload
         AnalyticsProps.ProjectId,
         AnalyticsProps.ProjectKey,
         AnalyticsProps.ProjectCount,
+        AnalyticsProps.SprintsEnabled,
         AnalyticsProps.Outcome,
         AnalyticsProps.ErrorCode,
         AnalyticsProps.DurationMs,

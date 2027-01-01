@@ -15,6 +15,8 @@ namespace ShipLean.WebApi.Tests.Mcp.Settings;
 public class UpdateProjectSettingsToolTests : SettingsToolFixture
 {
     private const string Tool = "update_project_settings";
+    private const string SprintsOffAutomatic =
+        "Sprints are turned off for this project, so no sprint closes and demos.automatic can't be changed. Leave it out. To make demos on a schedule, use a ritual. To make one now, call create_feature_demo with a Feature's key.";
 
     private static string[] Fields(JsonElement result) => [.. result.GetProperty("changes").EnumerateArray().Select(c => c.GetProperty("field").GetString()!)];
 
@@ -276,6 +278,63 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
         Error(await CallAsync(Tool, await ProjectAsync(), $$$"""{"demos":{"environment":"{{{new string('x', 4001)}}}"}}""")).Field.ShouldBe("environment");
     }
 
+    private async Task SetDemosAsync(ArrangedProject project, bool automatic, bool sprintsEnabled)
+    {
+        await using var database = await OpenDatabaseAsync();
+        await database.ExecuteAsync(
+            """
+            UPDATE project SET sprints_enabled = @sprintsEnabled WHERE id = @id;
+            INSERT INTO project_demo_settings (project_id, automatic) VALUES (@id, @automatic)
+            ON CONFLICT (project_id) DO UPDATE SET automatic = @automatic
+            """,
+            new { id = project.Id, automatic, sprintsEnabled });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Demos_WhenSprintsOffAndAutomaticChanges_ShouldRefuseThePreviewAndWriteNothing(bool stored)
+    {
+        var project = await ProjectAsync();
+        var arguments = $$$"""{"demos":{"automatic":{{{(stored ? "false" : "true")}}},"environment":"docker compose up"}}""";
+        await SetDemosAsync(project, stored, sprintsEnabled: false);
+        var before = await StoredAsync(project);
+
+        var preview = Error(await CallAsync(Tool, project, arguments));
+
+        preview.ShouldBe((ApiErrorCodes.SprintsDisabled, (string?)null, SprintsOffAutomatic));
+        (await StoredAsync(project)).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task Demos_WhenSprintsAreTurnedOffAfterThePreview_ShouldRefuseTheApply()
+    {
+        var project = await ProjectAsync();
+        const string arguments = """{"demos":{"automatic":false}}""";
+        await SetDemosAsync(project, automatic: true, sprintsEnabled: true);
+        var plan = await PlanAsync(Tool, project, arguments);
+        await SetDemosAsync(project, automatic: true, sprintsEnabled: false);
+        var before = await StoredAsync(project);
+
+        Error(await CallAsync(Tool, project, arguments, plan: plan)).ShouldBe((ApiErrorCodes.SprintsDisabled, (string?)null, SprintsOffAutomatic));
+        (await StoredAsync(project)).ShouldBe(before);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Demos_WhenSprintsOffAndAutomaticAsStored_ShouldSaveTheEnvironment(bool stored)
+    {
+        var project = await ProjectAsync();
+        await SetDemosAsync(project, stored, sprintsEnabled: false);
+
+        var applied = await PreviewAndApplyAsync(
+            project, $$$"""{"demos":{"automatic":{{{(stored ? "true" : "false")}}},"environment":"docker compose up"}}""");
+
+        Fields(applied).ShouldBe(["environment"]);
+        var demos = await SettingsAsync(project, "demos");
+        demos.GetProperty("automatic").GetBoolean().ShouldBe(stored);
+        demos.GetProperty("environment").GetString().ShouldBe("docker compose up");
+    }
+
     [Test]
     public async Task DemoBrand_WhenTokensRefused_ShouldRefuseThePreview()
     {
@@ -355,6 +414,43 @@ public class UpdateProjectSettingsToolTests : SettingsToolFixture
         saved.Actor.ShouldBe(UsageActor.ForUser(SeedIds.Users.Joel));
         var meetings = await Usage.WaitForAsync(e => e.Name == UsageEventNames.MeetingsSettingChanged && e.ProjectId == project.Id, Wait);
         (meetings.Surface, meetings.Source).ShouldBe((UsageSurface.Mcp, "tool:update_project_settings"));
+    }
+
+    [Test]
+    public async Task UpdateProjectSettings_WhenSprintsEnabledFalse_ShouldSaveIt()
+    {
+        var project = await ProjectAsync();
+
+        var applied = await PreviewAndApplyAsync(project, """{"general":{"sprints_enabled":false}}""");
+
+        Fields(applied).ShouldBe(["sprints_enabled"]);
+        (await SettingsAsync(project, "general")).GetProperty("sprints_enabled").GetBoolean().ShouldBeFalse();
+        var sprints = await Usage.WaitForAsync(e => e.Name == UsageEventNames.SprintsSettingChanged && e.ProjectId == project.Id, Wait);
+        (sprints.Surface, sprints.Source).ShouldBe((UsageSurface.Mcp, "tool:update_project_settings"));
+    }
+
+    [Test]
+    public async Task UpdateProjectSettings_WhenASprintHasToBeClosed_ShouldRefuseSprintsOffAndWriteNothing()
+    {
+        var project = await ProjectAsync();
+        const string arguments = """{"general":{"name":"Renamed","sprints_enabled":false}}""";
+        var plan = await PlanAsync(Tool, project, arguments);
+        await using (var database = await OpenDatabaseAsync())
+        {
+            await database.ExecuteAsync(
+                "INSERT INTO sprint (id, project_id, name, start_date, end_date) VALUES (gen_random_uuid(), @Id, 'Sprint 2', current_date - 3, current_date + 3)",
+                new { project.Id });
+        }
+
+        var before = await StoredAsync(project);
+
+        var preview = Error(await CallAsync(Tool, project, arguments));
+        var apply = Error(await CallAsync(Tool, project, arguments, plan: plan));
+
+        var refused = (ApiErrorCodes.Conflict, (string?)"sprintsEnabled", "Sprint 2 is still running. Close it, then turn sprints off.");
+        preview.ShouldBe(refused);
+        apply.ShouldBe(refused);
+        (await StoredAsync(project)).ShouldBe(before);
     }
 
     [Test]

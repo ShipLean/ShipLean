@@ -15,6 +15,7 @@ import { SprintField } from './SprintField';
 import { StateField } from './StateField';
 import { TagsField } from './TagsField';
 import { isStoryLevel } from '@shiplean/core/api/workItemTypes';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 
 // Above 900px a row of cells (work-item.html .fields); at touch a two-column grid of tiles, packed so an Epic's Features
 // tile fills the space beside Story points (an Epic has no Sprint).
@@ -25,6 +26,9 @@ const touchStripClass =
 // In a token project the Estimate, the Sprint and an Epic's Features each take a whole row, so no half row is left empty.
 const touchTokenClass =
   'touch:[&>[data-field=estimateTokens]]:col-span-2 touch:[&>[data-field=sprint]]:col-span-2 touch:[&>[data-field=features]]:col-span-2';
+
+// With no Sprint tile beside it, Story points takes a whole row. An Epic's stays beside its Features tile.
+const touchNoSprintClass = 'touch:[&>[data-field=points]]:col-span-2';
 
 // State, Assignee, Sprint, Story points (the Estimate in a token project), Priority, Parent and Tags across the full width. At 900px and below they are
 // always open as a two-column grid of tiles (SHIP-714 D5); Priority, Parent and Tags take a whole row. An Epic also has
@@ -45,11 +49,17 @@ export function FieldsStrip({
   const { touch } = useTouchShell();
   const isChanged = (field: DraftField) => changed.includes(field);
   const tokens = item.tokens;
+  const sprintsOn = useSprintsEnabled();
+  const widePoints = !sprintsOn && item.type.id !== 'epic';
   return (
     <div
       data-testid={ids.fields}
       aria-label="Fields"
-      className={touch ? `${touchStripClass} ${tokens ? touchTokenClass : ''}` : stripClass}
+      className={
+        touch
+          ? `${touchStripClass} ${tokens ? touchTokenClass : ''} ${widePoints ? touchNoSprintClass : ''}`
+          : stripClass
+      }
     >
       <StateField
         projectId={item.projectId}
@@ -64,7 +74,7 @@ export function FieldsStrip({
         changed={isChanged('assignee')}
         onChange={(assignee) => onChange({ assignee })}
       />
-      {isStoryLevel(item.type.id) || item.type.id === 'task' ? (
+      {sprintsOn && (isStoryLevel(item.type.id) || item.type.id === 'task') ? (
         <SprintField
           projectId={item.projectId}
           value={draft.sprint}

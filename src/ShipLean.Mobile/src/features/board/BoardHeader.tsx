@@ -9,6 +9,7 @@ import { webUrl } from '../../links';
 import { useTheme } from '../../theme';
 import { HealthPill } from '../../ui/HealthPill';
 import { layout } from '../../ui/layout';
+import { useProject } from '../../shell/useProject';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { StatePill } from '../../ui/StatePill';
 import { featureBoardIds } from '../testIds';
@@ -46,6 +47,7 @@ export function BoardHeader({
   overviewSettled,
 }: BoardHeaderProps) {
   const theme = useTheme();
+  const { sprintsOn } = useProject(projectKey);
   const { colors } = theme;
   const verified = item?.statusVerified ?? null;
   const stale = verified?.stale === true;
@@ -185,7 +187,7 @@ export function BoardHeader({
       </View>
       <View style={{ marginTop: theme.space[2] }}>
         {row !== undefined ? (
-          <ProgressBar rollups={row.rollups} />
+          <ProgressBar rollups={row.rollups} sprintsOn={sprintsOn} />
         ) : overviewSettled ? (
           // A Closed Feature is folded out of the overview: draw the web header's percent instead.
           <View

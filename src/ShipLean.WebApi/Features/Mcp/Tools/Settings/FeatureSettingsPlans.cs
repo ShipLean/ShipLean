@@ -4,6 +4,7 @@ using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Inspection;
 using ShipLean.Contracts.IssueIntake;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Usage;
 using ShipLean.WebApi.Features.Mcp.Resolve;
 
@@ -11,7 +12,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Settings;
 
 // The sections that save on their own: GitHub issue intake, Demos, the demo brand and Inspection, each through the service its tab uses.
 [RegisterPerRequest]
-public sealed class FeatureSettingsPlans(IProjectIssueIntake intake, IDemoSettings demos, IDemoBrand brand, IInspectionProjectSettings inspection, MemberResolver members)
+public sealed class FeatureSettingsPlans(IProjectIssueIntake intake, IDemoSettings demos, IDemoBrand brand, IInspectionProjectSettings inspection, ISprintsGate sprints, MemberResolver members)
 {
     public async Task<PlannedSettings> IssueIntakeAsync(Guid projectId, IssueIntakeSettingsInput input, CancellationToken cancellationToken)
     {
@@ -37,6 +38,13 @@ public sealed class FeatureSettingsPlans(IProjectIssueIntake intake, IDemoSettin
     public async Task<PlannedSettings> DemosAsync(Guid projectId, DemoSettingsInput input, CancellationToken cancellationToken)
     {
         var before = await demos.GetAsync(projectId, cancellationToken);
+        // The save keeps the stored value with sprints off, so a preview of a change would promise what isn't saved.
+        if (input.Automatic is { } automatic && automatic != before.Automatic && !await sprints.IsEnabledAsync(projectId, cancellationToken))
+        {
+            throw ApiException.SprintsDisabled(
+                "Sprints are turned off for this project, so no sprint closes and demos.automatic can't be changed. Leave it out. To make demos on a schedule, use a ritual. To make one now, call create_feature_demo with a Feature's key.");
+        }
+
         var put = new ProjectDemoSettingsPut(input.Automatic ?? before.Automatic, input.Environment ?? before.Environment);
         var changes = new SettingChanges();
         changes.Add("automatic", before.Automatic, put.Automatic);

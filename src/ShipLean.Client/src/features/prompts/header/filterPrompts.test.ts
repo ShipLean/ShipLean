@@ -7,7 +7,7 @@ const keys = (query: string) =>
 
 describe('filterPrompts', () => {
   it('keeps every prompt when nothing is asked', () => {
-    expect(keys('')).toHaveLength(12);
+    expect(keys('')).toHaveLength(13);
   });
 
   it('matches the name, case-insensitively', () => {

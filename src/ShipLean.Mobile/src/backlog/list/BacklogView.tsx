@@ -57,7 +57,7 @@ export function BacklogView(props: BacklogViewProps) {
   const { projectKey } = props;
   const theme = useTheme();
   const router = useRouter();
-  const { project } = useProject(projectKey);
+  const { project, sprintsOn } = useProject(projectKey);
   const projectId = project?.id;
 
   const [level, setLevel] = useState(() => openingLevel(props.level, props.epic, props.feature));
@@ -113,6 +113,7 @@ export function BacklogView(props: BacklogViewProps) {
 
   useScreenVoice(
     backlogVoiceSpec({
+      sprintsOn,
       projectId: projectId ?? '',
       level,
       rows: visible,
@@ -283,6 +284,7 @@ export function BacklogView(props: BacklogViewProps) {
             level={level}
             highlight={moves.get(item.key) ?? null}
             showAsks={needsMe}
+            sprintsOn={sprintsOn}
             onMove={filtering ? undefined : setMoving}
             onOpen={(row) => router.push(links.item(projectKey, row.key))}
           />

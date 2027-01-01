@@ -18,8 +18,8 @@ Working documentation for ShipLean that is too long for `AGENTS.md`. One file pe
 | `optional-features.md` | Every feature an admin turns on, what turns it on and how to tell, and how to find which version an instance runs. |
 | `retrospectives.md` | Retrospectives: what agents log and when, themes, action items, and how verdicts are computed. |
 | `design-review.md` | Design review: the project setting, the design mark, the review frame and its policy, the panel messages, answers, comments, the Send to agent loop and its contract with agent-relay, and the four measures. |
-| `sprint-demos.md` | Sprint demos: what a person and an agent do, BAU explained, the project's logo and tokens, the upload and its limit, playback, YouTube and the live-spike steps (the YouTube check is not proven against Google yet). |
-| `prompts.md` | Prompts: Ways of working (a side-menu page), the 13 prompts, versions, agent-specific sections and how the agent is recognised, placeholders, built-in updates, what the agent gets, runs, and the code map. |
+| `sprint-demos.md` | Sprint demos: what a person and an agent do, BAU explained, the project's logo and tokens, the upload and its limit, playback, YouTube and the live-spike steps (the YouTube check is not proven against Google yet). Also Feature demos, the video of a finished Feature in a project with sprints off. |
+| `prompts.md` | Prompts: Ways of working (a side-menu page), the 14 prompts, versions, agent-specific sections and how the agent is recognised, placeholders, built-in updates, what the agent gets, runs, and the code map. |
 | `search.md` | Advanced search: the `search_doc` row contract (fields, weights, chunking, staleness, what is never indexed) and the embedder, index and ranker pieces. |
 | `tours.md` | Guided tours: when one runs, adding and changing one, steps, seen state, tests and look. |
 | `navigation.md` | Routes, the shell, pages and their slots, and how screens link to each other. |

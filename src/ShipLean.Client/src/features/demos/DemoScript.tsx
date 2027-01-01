@@ -1,10 +1,8 @@
 import { Markdown } from '../../components/Markdown';
-import type { DemoProps } from './DemoProps';
 import { demosTestIds as ids } from './testIds';
 
 /** What the agent said, by chapter: the server's sanitised HTML, or a line saying there is none. */
-export function DemoScript({ demo }: DemoProps) {
-  const { scriptHtml } = demo;
+export function DemoScript({ scriptHtml }: { scriptHtml: string | null }) {
   return (
     <section aria-label="Script" className="min-w-0 rounded-panel border border-edge bg-panel">
       <header className="flex min-h-9 items-center gap-2 border-b border-edge px-3">

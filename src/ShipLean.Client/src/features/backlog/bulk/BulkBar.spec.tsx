@@ -3,8 +3,9 @@ import type { Page } from 'playwright';
 import type { StateDto } from '@shiplean/core/api/projects';
 import type { BacklogViewDto } from '@shiplean/core/api/views';
 import { ToastHost } from '../../../components/ToastHost';
+import { stubSprintsOff } from '../../shell/shellFixtures';
 import { bug, story } from '../../workItem/ct/fixtures';
-import { backlogView, itemRow, PROJECT, planningManyView } from '../ct/fixtures';
+import { backlogView, itemRow, PROJECT, planningManyView, planningSprints } from '../ct/fixtures';
 import { BulkBarHarness } from '../ct/BulkBarHarness';
 import { stubBacklog } from '../ct/stubApi';
 import { ListMode } from '../list/ListMode';
@@ -432,4 +433,48 @@ test('Move_with_a_stale_row_leaves_only_that_row_selected', async ({ mount, page
   await expect(page.getByTestId(ids.bulkCount)).toHaveText('1 selected');
   await expect(box(page, 'SHIP-182')).toBeChecked();
   await expect(box(page, 'SHIP-180')).not.toBeChecked();
+});
+
+// A row can still be in a sprint planned before sprints were turned off.
+const SPRINTLESS_ROWS = [
+  itemRow({
+    key: 'SHIP-160',
+    rank: 1,
+    sprint: { id: 'sp24', name: 'Sprint 24', status: 'current' },
+  }),
+  itemRow({ key: 'SHIP-161', rank: 2 }),
+];
+
+test('BulkBar_WhenSprintsOff_ShouldOfferNoMoveToSprint', async ({ mount, page }) => {
+  const server = await stubBacklog(page, backlogView(SPRINTLESS_ROWS), {
+    sprints: planningSprints(),
+  });
+  await stubSprintsOff(page);
+  await mount(
+    <>
+      <ToastHost />
+      <ListMode project={PROJECT} />
+    </>,
+    list,
+  );
+  await expect(page.getByTestId(ids.columnHeader).first()).toBeVisible();
+  await expect(
+    page.locator(`[data-testid="${ids.columnHeader}"][data-column="sprint"]`),
+  ).toHaveCount(0);
+  await select(page, 'SHIP-160');
+
+  await expect(page.getByTestId(ids.bulkMoveTop)).toBeVisible();
+  await expect(page.getByTestId(ids.bulkMoveSprint)).toHaveCount(0);
+  // M then 1 is the first sprint's key: there is none to move to.
+  await box(page, 'SHIP-160').focus();
+  await page.keyboard.press('m');
+  await page.keyboard.press('1');
+  await page.getByTestId(ids.bulkMoveBottom).click();
+
+  await expect.poll(() => server.bulks.length).toBe(1);
+  expect(server.bulks[0].items.map((i) => i.changes)).toEqual([null]);
+  // Undo puts the place back and sends no sprint either.
+  await page.getByTestId(ids.undo).click();
+  await expect.poll(() => server.bulks.length).toBe(2);
+  expect(server.bulks[1].items.map((i) => i.changes)).toEqual([null]);
 });

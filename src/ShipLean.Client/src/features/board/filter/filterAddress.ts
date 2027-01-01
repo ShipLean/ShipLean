@@ -22,10 +22,14 @@ const isHealth = (value: string): value is NonNullable<BoardFilterQuery['health'
   value === 'none' || (FEATURE_HEALTHS as readonly string[]).includes(value);
 
 /**
- * The filter the address holds, for this level's board. What the level has no control for, an unknown health, blank
- * values, and No tags beside All are left out.
+ * The filter the address holds, for this level's board. What the level has no control for, a sprint while sprints are
+ * off, an unknown health, blank values, and No tags beside All are left out.
  */
-export function readFilter(params: URLSearchParams, level: Level): BoardFilterQuery {
+export function readFilter(
+  params: URLSearchParams,
+  level: Level,
+  sprintsOn = true,
+): BoardFilterQuery {
   const filter: BoardFilterQuery = {};
   const one = (name: string) => filled(params.getAll(name)).at(0);
   const many = (name: string) => {
@@ -47,7 +51,7 @@ export function readFilter(params: URLSearchParams, level: Level): BoardFilterQu
   if (assignee) filter.assignee = assignee;
   const owner = level === 'stories' ? undefined : many('owner');
   if (owner) filter.owner = owner;
-  const sprint = level === 'stories' ? one('sprint') : undefined;
+  const sprint = level === 'stories' && sprintsOn ? one('sprint') : undefined;
   if (sprint) filter.sprint = sprint;
   const epic = level === 'features' ? one('epic') : undefined;
   if (epic) filter.epic = epic;

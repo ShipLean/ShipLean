@@ -429,3 +429,23 @@ describe.each(['light', 'dark'] as const)('One Feature board in a token project 
     expect(percent.props.accessibilityValue).toEqual({ min: 0, max: 100, now: 55 });
   });
 });
+
+describe('One Feature board and the sprints setting', () => {
+  it('StoryRow_WhenSprintsOff_ShouldShowNoSprintChip', async () => {
+    await renderBoard({ table: { 'GET /api/projects': [aProject({ sprintsEnabled: false })] } });
+
+    expect(await screen.findByTestId(featureBoardStoryId('SHIP-141'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(featureBoardSprintId('SHIP-141'))).toBeNull();
+    // The header's bar too: no sprint segment.
+    await screen.findByTestId(primitiveIds.progressBar);
+    expect(screen.queryByTestId(primitiveIds.progressCurrent)).toBeNull();
+  });
+
+  it('StoryRow_WhenAnOlderServerSendsNoSetting_ShouldShowTheSprintChip', async () => {
+    const older = JSON.parse(JSON.stringify({ ...aProject(), sprintsEnabled: undefined }));
+    expect(older).not.toHaveProperty('sprintsEnabled');
+    await renderBoard({ table: { 'GET /api/projects': [older] } });
+
+    expect(await screen.findByTestId(featureBoardSprintId('SHIP-141'))).toBeOnTheScreen();
+  });
+});

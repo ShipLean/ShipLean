@@ -7,7 +7,8 @@ namespace ShipLean.Application.Features.Search.Ranking.Groups;
 
 // The project and sprint matches beside the items. Projects match lexically on their `project` row ("KEY Name\ndescription"). Sprints
 // match lexically on `sprint_name` and `sprint_goal`, and semantically on `sprint_goal` when the query has a vector and the row was
-// embedded by the loaded model; the two lists are fused by reciprocal rank. Access (project_member) and archived sprints are in the SQL.
+// embedded by the loaded model; the two lists are fused by reciprocal rank. Access (project_member), archived sprints and
+// the project's sprints setting are in the SQL: a project with sprints off has no sprint matches, though its sprints stay indexed.
 public sealed class SearchGroups(
     NpgsqlDataSource dataSource,
     ICurrentUser currentUser,
@@ -88,6 +89,7 @@ public sealed class SearchGroups(
             CROSS JOIN q
             JOIN project_member m ON m.project_id = d.project_id AND m.user_id = @me AND m.archived_at IS NULL
             JOIN sprint s ON s.id = d.source_id AND s.project_id = d.project_id AND s.archived_at IS NULL
+            JOIN project p ON p.id = s.project_id AND p.sprints_enabled
             WHERE d.source_kind = 'sprint' AND d.field IN ('sprint_name', 'sprint_goal') AND d.project_id = ANY(@projectIds) AND d.tsv @@ q.query
             GROUP BY s.id
             ORDER BY max(ts_rank_cd({Weights}, d.tsv, q.query)) DESC, s.id
@@ -108,6 +110,7 @@ public sealed class SearchGroups(
             FROM search_doc d
             JOIN project_member m ON m.project_id = d.project_id AND m.user_id = @me AND m.archived_at IS NULL
             JOIN sprint s ON s.id = d.source_id AND s.project_id = d.project_id AND s.archived_at IS NULL
+            JOIN project p ON p.id = s.project_id AND p.sprints_enabled
             WHERE d.source_kind = 'sprint' AND d.field = 'sprint_goal' AND d.project_id = ANY(@projectIds)
               AND d.embedding IS NOT NULL AND d.embedding_model = @model
             """,

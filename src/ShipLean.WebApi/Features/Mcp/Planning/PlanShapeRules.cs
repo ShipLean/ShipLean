@@ -23,7 +23,7 @@ public sealed partial class PlanShapeRules : IPlanShapeRules
     public const decimal MaxPoints = 9999.99m;
     public const int MaxTitleLength = 255;
     public const int MaxTagValueLength = 64;
-    public const int MaxBranchLength = 200;
+    public const int MaxBranchLength = GitBranchName.MaxLength;
 
     public IReadOnlyList<PlanFinding> Check(CapturePlanInput plan)
     {
@@ -45,9 +45,9 @@ public sealed partial class PlanShapeRules : IPlanShapeRules
         {
             findings.Add(Error("shared_branch", "A branch name can't contain whitespace."));
         }
-        else if (!IsSafeBranch(plan.SharedBranch))
+        else if (!GitBranchName.IsPlain(plan.SharedBranch))
         {
-            findings.Add(Error("shared_branch", $"\"{Shorten(plan.SharedBranch)}\" is not a plain git branch name: use letters, digits, '.', '_', '-' and '/' only, at most {MaxBranchLength} characters, not starting with '-', '.' or '/', with no '..' or '//', and not ending with '/', '.' or '.lock'."));
+            findings.Add(Error("shared_branch", $"\"{Shorten(plan.SharedBranch)}\" is not a plain git branch name: {GitBranchName.Rule}."));
         }
         CheckSize("plan_markdown", plan.PlanMarkdown, MaxPlanMarkdownBytes, "The plan document", findings);
 
@@ -310,23 +310,10 @@ public sealed partial class PlanShapeRules : IPlanShapeRules
         }
     }
 
-    // A branch name every brief puts in git commands: plain characters only, and git's own ref rules for them.
-    private static bool IsSafeBranch(string branch)
-        => branch.Length <= MaxBranchLength
-            && BranchCharacters().IsMatch(branch)
-            && branch[0] is not ('-' or '.' or '/')
-            && !branch.Contains("..", StringComparison.Ordinal)
-            && !branch.Contains("//", StringComparison.Ordinal)
-            && !branch.Contains("/.", StringComparison.Ordinal)
-            && !branch.EndsWith('/') && !branch.EndsWith('.') && !branch.EndsWith(".lock", StringComparison.Ordinal);
-
     private static string Shorten(string text) => text.Length <= 40 ? text : text[..40] + "…";
 
     [GeneratedRegex("^[A-Za-z0-9._-]+$")]
     private static partial Regex TagValue();
-
-    [GeneratedRegex("^[A-Za-z0-9._/-]+$")]
-    private static partial Regex BranchCharacters();
 
     private static PlanFinding Error(string field, string message) => new(PlanFindingSeverity.Error, field, message);
 }

@@ -39,6 +39,7 @@ public static class ActionUsageMap
         Add(ActionUsage.Track(UsageEventNames.WorkItemStatusConfirmed), "WorkItemStatus.Confirm");
         Add(ActionUsage.Track(UsageEventNames.WorkItemMoved, board: "board"), "BoardView.Move");
         Add(ActionUsage.Track(UsageEventNames.WorkItemMoved, board: "feature_board"), "FeatureBoard.Move");
+        Add(ActionUsage.Track(UsageEventNames.WorkItemMoved, board: "no_feature_board"), "NoFeatureBoard.Move");
         Add(ActionUsage.Track(UsageEventNames.WorkItemMoved, board: "taskboard"), "Taskboard.Move");
         Add(ActionUsage.Track(UsageEventNames.WorkItemReordered), "WorkItems.Reorder");
         Add(ActionUsage.Track(UsageEventNames.WorkItemRemoved), "WorkItems.Remove");
@@ -113,6 +114,9 @@ public static class ActionUsageMap
         Add(ActionUsage.Untracked("A read: the Profile page's screen view already counts it."), "Profile.TimeZones");
         Add(ActionUsage.Track(UsageEventNames.SprintDemoCreated), "SprintDemo.Create");
         Add(ActionUsage.Track(UsageEventNames.SprintDemoYouTubeRetried), "SprintDemo.RetryYouTube");
+        Add(ActionUsage.Track(UsageEventNames.FeatureDemoCreated), "FeatureDemo.Create");
+        Add(ActionUsage.Track(UsageEventNames.FeatureDemoYouTubeRetried), "FeatureDemo.RetryYouTube");
+        Add(ActionUsage.Untracked("A read: the Demo page's screen view counts it."), "FeatureDemo.Get");
         Add(ActionUsage.Track(UsageEventNames.ItemVideoYouTubeRetried), "AttachmentYouTube.Retry");
         Add(ActionUsage.Track(UsageEventNames.ProjectDemoSettingsChanged), "ProjectDemoSettings.Put");
         Add(ActionUsage.Track(UsageEventNames.IssueIntakeSettingsChanged), "IssueIntakeSettings.Put");
@@ -237,7 +241,7 @@ public static class ActionUsageMap
             "DesignFrameFiles.Serve",
             "LinkCardImages.Favicon",
             "LinkCardImages.Image");
-        Add(ActionUsage.Untracked("Anonymous, one-time upload token: the delivery that follows publishes SprintDemoChanged and is counted by sprint_demo.delivered, and the demo's creation is counted by SprintDemo.Create."), "DemoUpload.Upload");
+        Add(ActionUsage.Untracked("Anonymous, one-time upload token: the delivery that follows publishes SprintDemoChanged or FeatureDemoChanged and is counted by sprint_demo.delivered or feature_demo.delivered, and the demo's creation is counted by SprintDemo.Create or FeatureDemo.Create."), "DemoUpload.Upload");
         Add(ActionUsage.Untracked("Anonymous, one-time upload token: the link's issue is counted by publish_video, and the send that follows by the publisher's item_video.youtube_sent."), "ItemVideoUpload.Upload");
         Add(ActionUsage.Untracked("Anonymous, one-time upload token: the thumbnail link's issue is counted by publish_video, and whether YouTube took it by the thumbnail property of item_video.youtube_sent."), "ItemVideoUpload.UploadThumbnail");
         Add(ActionUsage.Untracked("Anonymous, one-time upload token: the upload URL's issue is counted by create_payload_upload, and the call that uses the payload by its own tool."), "PayloadUploads.Upload");
@@ -270,6 +274,8 @@ public static class ActionUsageMap
             "ConnectedAgents.List",
             "Consent.Get",
             "FeatureBoardRead.Get",
+            "NoFeatureBoardRead.Get",
+            "TaskBoards.Get",
             "FeatureTimeline.Get",
             "Holidays.Countries",
             "ImportJobs.Errors",
@@ -301,6 +307,7 @@ public static class ActionUsageMap
             "Projects.States",
             "EstimateSwitch.Get",
             "ProjectSettings.Get",
+            "ProjectSettings.SprintsToClose",
             "ProjectSprints.Next",
             "ProjectVelocity.Get",
             "ProjectWorkItems.List",

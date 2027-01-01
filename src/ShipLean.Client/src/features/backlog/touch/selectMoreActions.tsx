@@ -3,6 +3,7 @@ import { useMatch } from 'react-router-dom';
 import type { BacklogReviewDto } from '@shiplean/core/api/backlogWrites';
 import { useEstimateUnit } from '../../../components/estimate/useEstimateUnit';
 import type { SheetAction } from '../../../touch/ActionSheet';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { useProjectByKey } from '../../../realtime/useProjectByKey';
 import type { CheckQueue } from '../strip/useCheckQueue';
 import { estimateIcon, selectIcon } from '../toolbar/moreIcons';
@@ -25,13 +26,16 @@ export function useSelectMoreActions(
     [review],
   );
   const count = unestimated.length;
+  const sprintsOn = useSprintsEnabled();
   return useMemo(
     () => [
       {
         id: 'select',
         label: 'Select',
         icon: selectIcon,
-        hint: `Then change state, ${tokens ? 'estimate' : 'points'} or sprint for many at once`,
+        hint: sprintsOn
+          ? `Then change state, ${tokens ? 'estimate' : 'points'} or sprint for many at once`
+          : `Then change state or ${tokens ? 'estimate' : 'points'} for many at once`,
         onSelect: start,
         disabled: selecting,
       },
@@ -47,6 +51,6 @@ export function useSelectMoreActions(
             },
           ]),
     ],
-    [selecting, start, queue, count, unestimated, tokens],
+    [selecting, start, queue, count, unestimated, tokens, sprintsOn],
   );
 }

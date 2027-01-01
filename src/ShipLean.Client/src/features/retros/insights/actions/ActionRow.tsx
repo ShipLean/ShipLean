@@ -18,12 +18,14 @@ export function ActionRow({
   projectId,
   row,
   next,
+  sprintsOn,
   recurring,
   mode,
 }: {
   projectId: string;
   row: RetroActionRowDto;
   next: SprintDto | undefined;
+  sprintsOn: boolean;
   recurring: boolean;
   mode: RetroInsightsMode;
 }) {
@@ -79,15 +81,17 @@ export function ActionRow({
       <td data-cell="state" className="px-3 py-2">
         <StateDot category={action.state.category} name={action.state.name} />
       </td>
-      <td data-cell="sprint" className="px-3 py-2">
-        {action.sprint ? (
-          action.sprint.name
-        ) : open && next ? (
-          <PullButton projectId={projectId} itemKey={action.key} sprint={next} />
-        ) : (
-          NONE
-        )}
-      </td>
+      {sprintsOn ? (
+        <td data-cell="sprint" className="px-3 py-2">
+          {action.sprint ? (
+            action.sprint.name
+          ) : open && next ? (
+            <PullButton projectId={projectId} itemKey={action.key} sprint={next} />
+          ) : (
+            NONE
+          )}
+        </td>
+      ) : null}
       <td data-cell="points" className="px-3 py-2 text-right tabular-nums">
         {row.tokens != null ? (
           <EstimateMark tokens={row.tokens} type="action" />

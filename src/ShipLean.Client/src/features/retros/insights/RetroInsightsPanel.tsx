@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTouchShell } from '../../../touch/useTouchShell';
 import type { ProjectDto } from '@shiplean/core/api/projects';
 import { RetroActionDialogProvider } from '../../retroShared/actionDialog/RetroActionDialogProvider';
+import { useSprintsEnabled } from '../../shell/useSprintsEnabled';
 import { pagesTestIds } from '../../pages/testIds';
 import { RetroQueryState } from '../RetroQueryState';
 import { retrosTestIds as ids } from '../testIds';
@@ -51,7 +52,8 @@ function InsightBody({ view, ...props }: RetroInsightsSlotProps & { view: Insigh
 export function RetroInsightsPanel({ project }: { project: ProjectDto }) {
   const [params, setParams] = useSearchParams();
   const view = viewOf(params);
-  const range = rangeOf(params.get('range'));
+  const sprintsOn = useSprintsEnabled();
+  const range = rangeOf(params.get('range'), sprintsOn);
   const query = useRetroInsights(project.id, range);
   const set = (name: 'view' | 'range', value: string) => {
     const next = new URLSearchParams(params);
@@ -121,7 +123,7 @@ export function RetroInsightsPanel({ project }: { project: ProjectDto }) {
         {sheet?.kind === 'defs' ? (
           <DefinitionsSheet
             entry={sheet.entry}
-            mode={query.data?.mode ?? 'sprint'}
+            mode={query.data?.mode ?? (sprintsOn ? 'sprint' : 'week')}
             onClose={closeSheet}
           />
         ) : null}

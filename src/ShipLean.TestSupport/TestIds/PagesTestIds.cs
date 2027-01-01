@@ -14,6 +14,9 @@ public static class PagesTestIds
     public const string TaskboardPage = "page-taskboard";
     public const string FeatureBoardPage = "page-feature-board";
     public const string FeatureTimelinePage = "page-feature-timeline";
+    public const string FeatureDemoPage = "page-feature-demo";
+    public const string TaskBoardsPage = "page-task-boards";
+    public const string NoFeatureBoardPage = "page-no-feature-board";
     public const string CapacityPage = "page-capacity";
     public const string SprintRetroPage = "page-sprint-retro";
     public const string SprintDemoPage = "page-sprint-demo";
@@ -70,6 +73,7 @@ public static class PagesTestIds
     public const string SlotRetroSearchFilters = "slot-retroSearchFilters";
     public const string SlotRetroChangesImpact = "slot-retroChangesImpact";
     public const string SlotFeatureBoard = "slot-featureBoard";
+    public const string SlotNoFeatureBoard = "slot-noFeatureBoard";
     public const string SlotFeatureTimeline = "slot-featureTimeline";
     public const string SlotTaskboard = "slot-taskboard";
     public const string SlotTaskboardSettings = "slot-taskboardSettings";

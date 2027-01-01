@@ -25,6 +25,7 @@ const feature: FeatureMockupsDto = {
   ],
   screens: [],
   lastAddedLabel: '17 Dec',
+  demo: null,
 };
 const frame: MockupFrameDto = { baseUrl: '/api/mockups/tok/' };
 

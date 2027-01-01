@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { InspectionBugDto, InspectionPeriodDto } from '@shiplean/core/api/views';
 import { TypeIcon } from '../../../components/TypeIcon';
 import { routePath } from '../../../routes';
+import type { PeriodUnit } from '../periodWords';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import { SEVERITY_FILLS, severityPart } from './severity';
 
@@ -33,14 +34,18 @@ export function QualityBugs({
   projectKey,
   bugs,
   periods,
+  unit,
 }: {
   projectKey: string;
   bugs: readonly InspectionBugDto[];
   periods: readonly InspectionPeriodDto[];
+  unit: PeriodUnit;
 }) {
   const newestFirst = [...bugs].reverse();
   const found = bugs.filter((bug) => bug.foundBeforeRelease).length;
-  const shortName = (periodId: string) => periods.find((p) => p.id === periodId)?.shortName;
+  // A week's short name is a date, which beside the filed date reads as a second one, so a week gives its whole name.
+  const periodName = (periodId: string) =>
+    periods.find((p) => p.id === periodId)?.[unit === 'week' ? 'name' : 'shortName'];
   return (
     <section className="rounded-md border border-edge bg-panel">
       <header className="flex flex-wrap items-baseline gap-2 border-b border-edge px-3 py-2">
@@ -50,7 +55,7 @@ export function QualityBugs({
         </span>
       </header>
       {bugs.length === 0 ? (
-        <p className="m-0 px-3 py-3 text-ink-muted">No bugs were filed in these sprints.</p>
+        <p className="m-0 px-3 py-3 text-ink-muted">No bugs were filed in these {unit}s.</p>
       ) : (
         <div className="overflow-x-auto">
           <table data-testid={ids.qualityBugRows} className="w-full border-collapse">
@@ -89,8 +94,8 @@ export function QualityBugs({
                   </td>
                   <td className={`${cell} text-[length:var(--text-sm)]`}>
                     {bug.filedLabel}
-                    {shortName(bug.periodId) !== undefined && (
-                      <span className="text-ink-muted"> · {shortName(bug.periodId)}</span>
+                    {periodName(bug.periodId) !== undefined && (
+                      <span className="text-ink-muted"> · {periodName(bug.periodId)}</span>
                     )}
                   </td>
                   <td className={cell}>

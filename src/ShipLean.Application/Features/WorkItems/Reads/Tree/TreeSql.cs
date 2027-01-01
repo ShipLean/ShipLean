@@ -12,6 +12,9 @@ internal static class TreeSql
 
     public const string Open = "s.category NOT IN ('completed', 'removed')";
 
+    // Started and not closed; the open items that are not started are Proposed.
+    public const string InProgress = "s.category IN ('inProgress', 'resolved')";
+
     // Where open work is planned, with `sp` the item's sprint (LEFT JOIN on w.sprint_id) and @today the UTC day
     // (SprintLabels.Today). The current sprint is a live one that has started and has not ended, or has ended but whose
     // end is not decided yet (rollover_status). Another sprint is any other live one. No sprint, or an archived one, is

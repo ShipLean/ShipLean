@@ -4,7 +4,7 @@ ShipLean tells agents how to plan, brief, review and report through built-in Mar
 
 ## Where it is
 
-**Ways of working** is a side-menu item under Inspection, at `/p/:key/ways-of-working?prompt=<key>`; the old `/p/:key/settings/prompts` address redirects there. The prompts follow the workflow's stages (Intake, Shape, Plan, Build, Review, Retro, Sprint demo). One prompt is open at a time, full width. Each one shows when it runs, which tool serves it, who reads it, the placeholders ShipLean fills in, the Markdown source and a rendered view.
+**Ways of working** is a side-menu item under Inspection, at `/p/:key/ways-of-working?prompt=<key>`; the old `/p/:key/settings/prompts` address redirects there. The prompts follow the workflow's stages (Intake, Shape, Plan, Build, Review, Retro, Sprint demo, Feature demo). One prompt is open at a time, full width. Each one shows when it runs, which tool serves it, who reads it, the placeholders ShipLean fills in, the Markdown source and a rendered view.
 
 To find a prompt:
 
@@ -19,7 +19,7 @@ Moving to another prompt with unsaved edits in the editor asks first.
 - On a phone the page is readable. Editing is meant for a desktop.
 - The purple "N custom" pill in the page header is hidden at 0. It counts prompts that are Custom or Built-in updated, not ones that are Using built-in.
 
-## The 13 prompts
+## The 14 prompts
 
 | Stage | Prompt (key) | Served by | Read by |
 |---|---|---|---|
@@ -36,8 +36,9 @@ Moving to another prompt with unsaved edits in the editor asks first.
 | Retro | Run retro (`retro`) | `planning_guide` part `retro` | the conductor |
 | Retro | Analyse retros (`retroAnalysis`) | `planning_guide` part `retro_analysis` | the agent running an aggregate retro analysis |
 | Sprint demo | Sprint demo video (`sprintDemo`) | `create_sprint_demo` (the caller gets its own sections) and the demo session ShipLean starts (untagged text only) | the demo agent |
+| Feature demo | Feature demo video (`featureDemo`) | `create_feature_demo` (the caller gets its own sections) and the demo session ShipLean starts (untagged text only) | the demo agent |
 
-Two things stay built-in, and the page lists them as such: the 14 inserted parts of the sprint demo (they depend on where the agent runs), and the server instructions (sent when the agent connects, before it picks a project).
+Two things stay built-in, and the page lists them as such: the 14 inserted parts of the sprint and Feature demo prompts (they depend on where the agent runs), and the server instructions (sent when the agent connects, before it picks a project).
 
 ## Versions
 
@@ -49,7 +50,7 @@ Two things stay built-in, and the page lists them as such: the 14 inserted parts
 
 ## Files
 
-A prompt can have files next to its text, such as Markdown notes or a script. The text tells the agent to open one by its name. The agent then reads it at the step that needs it, not at the start. The built-in Sprint demo video prompt has five ([sprint-demos.md](sprint-demos.md#what-is-in-which-file)). The other built-ins have none.
+A prompt can have files next to its text, such as Markdown notes or a script. The text tells the agent to open one by its name. The agent then reads it at the step that needs it, not at the start. The built-in Sprint demo video and Feature demo video prompts have the same five ([sprint-demos.md](sprint-demos.md#what-is-in-which-file)). The other built-ins have none.
 
 Project admins edit the files under the prompt's text in Ways of working, one at a time: **+ Add file**, rename, edit and Remove. Members read them. One save covers the text and the files, so **Use vN** and **Use built-in** bring back that version's files too.
 
@@ -71,7 +72,7 @@ The agent gets the text, then a `## Files` section that ShipLean adds. So the te
 
 | Who is served | `## Files` holds |
 |---|---|
-| `planning_guide`, `get_brief`, `create_sprint_demo` | the list |
+| `planning_guide`, `get_brief`, `create_sprint_demo`, `create_feature_demo` | the list |
 | A demo session ShipLean starts | the text, until `SHIPLEAN_DEMO_PROMPT_FILE_TOOL` is `true` ([configuration.md](configuration.md)), then the list |
 | The issue intake round and design review sessions | the text |
 
@@ -132,11 +133,11 @@ The match is self-reported. It picks sections and labels. It is never used for a
 
 ## Placeholders
 
-Three prompts carry placeholders that ShipLean fills when it serves them:
+Four prompts carry placeholders that ShipLean fills when it serves them:
 
 - Task brief: `{{common_brief}}`, `{{task_key}}`, `{{task_title}}`, `{{task_brief}}`, `{{shared_branch}}`, `{{report_template}}`.
 - Lead brief: `{{feature_key}}`, `{{story_key}}`, `{{wave}}`, `{{lane}}`, `{{tasks}}`, `{{contracts}}`, `{{shared_branch}}`.
-- The Sprint demo prompt has its own `{{name}}` tokens and the seven inserted parts (intro, tools, models, level, ffmpeg, return, start).
+- The Sprint demo and Feature demo prompts have their own `{{name}}` tokens and the seven inserted parts (intro, tools, models, level, ffmpeg, return, start).
 
 The editor checks them. If a placeholder is missing, it warns and offers **Put back**. The version still saves: the admin may mean to drop it.
 
@@ -193,6 +194,7 @@ Each time ShipLean serves a prompt, it writes a `prompt_serving` row: project, p
   | `RoundJobWorker` | the intake round | text |
   | `DesignBatchCommands` | a design review session | text |
   | `DemoRunStarter` | the sprint demo | list for `create_sprint_demo`; text for a session ShipLean starts while the setting is off |
+  | `FeatureDemoRunStarter` | the Feature demo | list for `create_feature_demo`; text for a session ShipLean starts while the setting is off |
 
 - `PromptFilesBlock` writes the `## Files` section. `prompt_file` is `PromptFileTools`, which reads through `IPromptFileReads`.
 - `IConnectedAgent` (`RequestConnectedAgent`) is the one place that names the agent. Resolution off a request takes the person from `PromptRequest.UserId`.

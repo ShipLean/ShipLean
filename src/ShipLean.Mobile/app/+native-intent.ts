@@ -20,6 +20,10 @@ function isAppRedirect(path: string): boolean {
   return startsWithRoute(path, APP_REDIRECT) || startsWithRoute(path, REDIRECT_PATH);
 }
 
+// A link to a sprint, such as a web address with the app's scheme. The phone has no sprint screen, whatever the
+// project's setting, so it opens the project's Features.
+const SPRINT_LINK = /^(?:shiplean:\/\/)?\/?p\/([^/?#]+)\/sprints(?:[/?#]|$)/;
+
 // expo-router's NativeIntent.redirectSystemPath.
 export function redirectSystemPath({
   path,
@@ -28,6 +32,7 @@ export function redirectSystemPath({
   path: string;
   initial: boolean;
 }): string | null {
-  if (!isAppRedirect(path)) return path;
-  return initial ? links.signIn().pathname : null;
+  if (isAppRedirect(path)) return initial ? links.signIn().pathname : null;
+  const projectKey = SPRINT_LINK.exec(path)?.[1];
+  return projectKey === undefined ? path : `/p/${projectKey}/features`;
 }

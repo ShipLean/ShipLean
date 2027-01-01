@@ -23,7 +23,7 @@ export interface TaskboardMoves {
   /** The board's states, stories and people, for the task actions. */
   view: TaskboardGridView;
   grouping: TaskboardGrouping;
-  /** Which board this is: only the sprint Taskboard has a No parent row to move a task to. */
+  /** Which board this is: the sprint Taskboard and the No Feature board have a row for tasks with no parent. */
   scope: TaskboardScope;
 }
 

@@ -12,6 +12,7 @@ using ShipLean.Contracts.Events;
 using ShipLean.Contracts.Videos;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
+using ShipLean.TestSupport.Demos;
 using ShipLean.TestSupport.Fixtures;
 using ShipLean.WebApi.Tests.Demos;
 using ShipLean.WebApi.Tests.ProjectSettings.Api;
@@ -99,6 +100,48 @@ public class PublishedVideoVisibilityTests : ApiFixture
 
         (await PrivacyAsync(ReplacedSql, old)).ShouldBe("private");
         (await PrivacyAsync("SELECT demo_youtube_privacy FROM sprint WHERE demo_youtube_video_id = @videoId", remade)).ShouldBe("unlisted");
+    }
+
+    [Test]
+    public async Task SetVisibility_WhenFeatureDemo_ShouldChangeIt()
+    {
+        var arranged = await ArrangeAsync();
+        var (old, current) = (await UploadAsync(), await UploadAsync());
+        await using var database = await OpenDatabaseAsync();
+        var feature = await FeatureDemoRows.ReadyAsync(database, await FeatureDemoRows.FinishedFeatureAsync(database, arranged.ProjectId));
+        await database.ExecuteAsync(
+            "UPDATE feature_demo SET youtube_state = 'published', youtube_video_id = @current, youtube_privacy = 'unlisted', youtube_attempted_at = now() WHERE feature_id = @FeatureId",
+            new { current, feature.FeatureId });
+        await FeatureDemoRows.ReplacedVideoAsync(database, feature, old);
+        var events = new RecordingProjectEvents();
+
+        await SetAsync(await PickAsync(feature.ItemId!.Value, current), events);
+        await SetAsync(await PickAsync(feature.ItemId.Value, old), events);
+
+        (await PrivacyAsync("SELECT youtube_privacy FROM feature_demo WHERE youtube_video_id = @videoId", current)).ShouldBe("private");
+        (await PrivacyAsync("SELECT youtube_privacy FROM feature_demo_replaced_video WHERE youtube_video_id = @videoId", old)).ShouldBe("private");
+        var changed = new FeatureDemoChanged(arranged.ProjectId, feature.FeatureId);
+        events.Published.ShouldBe([changed, changed]);
+    }
+
+    [Test]
+    public async Task Set_WhenTheFeatureDemoWasRemadeMeanwhile_ShouldRecordItOnTheReplacedVideo()
+    {
+        var arranged = await ArrangeAsync();
+        var (old, remade) = (await UploadAsync(), await UploadAsync());
+        await using var database = await OpenDatabaseAsync();
+        var feature = await FeatureDemoRows.ReadyAsync(database, await FeatureDemoRows.FinishedFeatureAsync(database, arranged.ProjectId));
+        await database.ExecuteAsync(
+            "UPDATE feature_demo SET youtube_state = 'published', youtube_video_id = @old, youtube_privacy = 'unlisted', youtube_attempted_at = now() WHERE feature_id = @FeatureId",
+            new { old, feature.FeatureId });
+        var picked = await PickAsync(feature.ItemId!.Value, old);
+        await FeatureDemoRows.ReplacedVideoAsync(database, feature, old);
+        await database.ExecuteAsync("UPDATE feature_demo SET youtube_video_id = @remade WHERE feature_id = @FeatureId", new { remade, feature.FeatureId });
+
+        await SetAsync(picked, new RecordingProjectEvents());
+
+        (await PrivacyAsync("SELECT youtube_privacy FROM feature_demo_replaced_video WHERE youtube_video_id = @videoId", old)).ShouldBe("private");
+        (await PrivacyAsync("SELECT youtube_privacy FROM feature_demo WHERE youtube_video_id = @videoId", remade)).ShouldBe("unlisted");
     }
 
     [Test]

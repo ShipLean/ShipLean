@@ -16,10 +16,11 @@ namespace ShipLean.Application.Features.Retros.Analysis.Record;
 // Apply does the same, runs the actions through the planner (each creates its own work item, so this is not one transaction with the analysis), then stores the analysis in one
 // transaction. A point decided since the preview is skipped by the planner and the analysis is still stored. Between the two, each new action item gets its pick-one question and
 // each extended one its comment. Those and the store ignore cancellation: a retry finds the points decided, so an item left without its question would never get one.
-// A sprint's unexplained delays are asked about before the store, which keeps each question's id; after it, the demo that waits for the analysis is released.
+// A sprint's unexplained delays are asked about before the store, which keeps each question's id; after it, the sprint's or Feature's demo that waits for the analysis is released.
 internal sealed class RetroAnalysisWriter(
     DecideScopeReader scopeReader, RetroAnalysisReads reads, RetroAnalysisStore store, IRetroDecidePlanner planner,
     IQuestionWrites questions, ICommentStore comments, RetroDelayCheck delayCheck, IDelayQuestions delayQuestions, ISprintDemoGate demoGate,
+    IFeatureDemoGate featureDemoGate,
     ILogger<RetroAnalysisWriter> logger) : IRetroAnalysisWriter
 {
     private const int MaxListedPoints = 20;
@@ -62,6 +63,11 @@ internal sealed class RetroAnalysisWriter(
         if (request.Scope.SprintId is { } sprintId)
         {
             await demoGate.ReleaseAsync(projectId, sprintId, CancellationToken.None);
+        }
+
+        if (request.Scope.FeatureId is { } featureId)
+        {
+            await featureDemoGate.ReleaseAsync(projectId, featureId, CancellationToken.None);
         }
 
         return new RetroAnalysisOutcome(

@@ -1,0 +1,124 @@
+{
+  "featureKey": "SHIP-99",
+  "featureTitle": "Guest checkout",
+  "state": {
+    "id": "00000003-0000-4000-8000-000000000003",
+    "name": "Closed",
+    "category": "completed"
+  },
+  "show": true,
+  "status": "requested",
+  "band": {
+    "headline": "The demo is requested.",
+    "detail": "Requested today at 09:52 by Priya Shah"
+  },
+  "run": {
+    "itemKey": "SHIP-200",
+    "itemUrl": "/p/SHIP/items/SHIP-200",
+    "sessionState": null,
+    "requestedLabel": "Requested today at 09:52",
+    "uploadExpiresLabel": "Link valid until tomorrow at 09:52",
+    "itemTitle": "Guest checkout demo",
+    "itemType": "bau",
+    "requestedByLabel": "Requested today at 09:52 by Priya Shah"
+  },
+  "video": null,
+  "chapters": [],
+  "scriptHtml": null,
+  "youTube": {
+    "state": "none",
+    "watchUrl": null,
+    "embedUrl": null,
+    "privacy": null,
+    "failureMessage": null,
+    "deletedLabel": null
+  },
+  "actions": {
+    "canCreate": true,
+    "createLabel": "Create demo",
+    "createBlockedMessage": null,
+    "createWarning": null,
+    "canRetryYouTube": false
+  },
+  "agentSaid": null,
+  "analyticsWarning": null,
+  "finishedLabel": "21 Oct",
+  "builtInLabel": "16 days",
+  "closed": 6,
+  "total": 6,
+  "fromBeforeReopen": false,
+  "covered": [
+    {
+      "key": "SHIP-131",
+      "title": "Pay with only an email address",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-131",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-132",
+      "title": "Receipt by email for guests",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-132",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-134",
+      "title": "Turn a guest order into an account afterwards",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-134",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-137",
+      "title": "Guest basket lost after signing in",
+      "type": "bug",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-137",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-138",
+      "title": "Guest orders in the back office",
+      "type": "story",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-138",
+      "featureKey": "SHIP-99"
+    },
+    {
+      "key": "SHIP-139",
+      "title": "Wrong VAT for guests outside the EU",
+      "type": "bug",
+      "state": {
+        "id": "00000003-0000-4000-8000-000000000003",
+        "name": "Closed",
+        "category": "completed"
+      },
+      "url": "/p/SHIP/items/SHIP-139",
+      "featureKey": "SHIP-99"
+    }
+  ]
+}

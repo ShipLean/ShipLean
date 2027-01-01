@@ -27,7 +27,8 @@ public interface IWorkTreeReads
     // Throws ApiException.Validation (the criteria are invalid).
     Task<IReadOnlyList<StackRowDto>> StackAsync(Guid projectId, StackLevel level, CriteriaJson? filter, bool includeCompleted, CancellationToken cancellationToken = default);
 
-    // Items in the sprint that nobody is assigned to and whose state is in the Proposed category, in stack order. The parent
-    // filter matches at any depth: an Epic finds the stories under its Features, a Feature the tasks under its stories.
-    Task<IReadOnlyList<WorkTreeItemDto>> ReadyAsync(Guid projectId, Guid sprintId, WorkItemTypeId? type, Guid? parentId, CancellationToken cancellationToken = default);
+    // Items in the sprint that nobody is assigned to and whose state is in the Proposed category, in stack order. A null sprint
+    // asks for them whatever sprint they are in, or none, in backlog order. The parent filter matches at any depth: an Epic
+    // finds the stories under its Features, a Feature the tasks under its stories. Hidden types (BAU, meeting) are never listed.
+    Task<IReadOnlyList<WorkTreeItemDto>> ReadyAsync(Guid projectId, Guid? sprintId, WorkItemTypeId? type, Guid? parentId, CancellationToken cancellationToken = default);
 }

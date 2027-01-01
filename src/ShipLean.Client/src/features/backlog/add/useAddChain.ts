@@ -56,6 +56,7 @@ interface Session {
 
 /** What the provider hands the store on every render: the write, the newest backlog read and focus. */
 export interface AddStoreInputs {
+  sprintsOn: boolean;
   add: (request: BacklogAddRequest) => Promise<BacklogAddResult>;
   view: () => BacklogViewDto | undefined;
   focus: (id: string) => void;
@@ -85,7 +86,12 @@ export function createAddStore() {
     if (current === null) throw new Error('The add store has no inputs bound.');
     const view = current.view();
     // The order the view shows, not the selection's: that one catches up a render after the row made is read.
-    const context = placeContext(view, anchorId, view?.rows.map((row) => row.id) ?? []);
+    const context = placeContext(
+      view,
+      anchorId,
+      view?.rows.map((row) => row.id) ?? [],
+      current.sprintsOn,
+    );
     return placeRequest(defaultPlace(context), context);
   }
 

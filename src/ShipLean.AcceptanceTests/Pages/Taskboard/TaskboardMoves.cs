@@ -3,7 +3,7 @@ using ShipLean.TestSupport.TestIds;
 
 namespace ShipLean.AcceptanceTests.Pages.Taskboard;
 
-// Moving cards on the sprint Taskboard or a Feature board (same grid, its own moves endpoint): drag, Pick up, Move to Resolved, and the toast a refused move leaves.
+// Moving cards on the sprint Taskboard, a Feature board or the No Feature board (same grid, each its own moves endpoint): drag, Pick up, Move to Resolved, and the toast a refused move leaves.
 public sealed class TaskboardMoves(IPage page)
 {
     // The column of each Task state in the seeded Storefront project, left to right.
@@ -15,7 +15,8 @@ public sealed class TaskboardMoves(IPage page)
     private static bool IsMovePost(IResponse r) =>
         r.Request.Method == "POST"
         && (new Uri(r.Url).AbsolutePath.EndsWith("/taskboard/moves", StringComparison.Ordinal)
-            || new Uri(r.Url).AbsolutePath.EndsWith("/feature-board/moves", StringComparison.Ordinal));
+            || new Uri(r.Url).AbsolutePath.EndsWith("/feature-board/moves", StringComparison.Ordinal)
+            || new Uri(r.Url).AbsolutePath.EndsWith("/no-feature-board/moves", StringComparison.Ordinal));
 
     public ILocator Toasts => page.GetByTestId(ComponentTestIds.ToastHost).GetByTestId(ComponentTestIds.Toast);
 

@@ -143,6 +143,52 @@ public class SearchGroupsApiTests : ApiFixture
         root.GetProperty("sprints").GetArrayLength().ShouldBe(0);
     }
 
+    // The words match both goals, and no row is embedded, so only the lexical sprint query can answer.
+    [Test]
+    public async Task Search_WhenOneProjectHasSprintsOff_ShouldLeaveOutItsSprintsByWords()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        foreach (var (project, name) in new[] { (SeedIds.Projects.Ship, "Sprint Shown"), (SeedIds.Projects.Empt, "Sprint Unused") })
+        {
+            var sprint = await ArrangeSprintAsync(connection, project, name, "Polish the gizmotron");
+            await ArrangeRowsAsync(connection, project, sprint, name, "Polish the gizmotron");
+        }
+
+        await SetSprintsAsync(connection, SeedIds.Projects.Empt, enabled: false);
+        var off = await SearchAsync("gizmotron");
+        await SetSprintsAsync(connection, SeedIds.Projects.Empt, enabled: true);
+        var on = await SearchAsync("gizmotron");
+
+        SprintNames(off).ShouldBe(["Sprint Shown"]);
+        SprintNames(on).ShouldBe(["Sprint Shown", "Sprint Unused"], ignoreOrder: true);
+    }
+
+    // "removal" is not a form of "delete", so only the semantic sprint query can answer.
+    [Test]
+    public async Task Search_WhenOneProjectHasSprintsOff_ShouldLeaveOutItsSprintsBySemantics()
+    {
+        await using var connection = await OpenDatabaseAsync();
+        var embedder = Host.Services.GetRequiredService<IEmbedder>();
+        foreach (var (project, name) in new[] { (SeedIds.Projects.Ship, "Sprint Seen"), (SeedIds.Projects.Empt, "Sprint Kept") })
+        {
+            var sprint = await ArrangeSprintAsync(connection, project, name, "Delete narwhal");
+            await ArrangeRowsAsync(connection, project, sprint, name, "Delete narwhal", embedder);
+        }
+
+        await SetSprintsAsync(connection, SeedIds.Projects.Empt, enabled: false);
+        var off = await SearchAsync("removal narwhal");
+        await SetSprintsAsync(connection, SeedIds.Projects.Empt, enabled: true);
+        var on = await SearchAsync("removal narwhal");
+
+        SprintNames(off).ShouldBe(["Sprint Seen"]);
+        SprintNames(on).ShouldBe(["Sprint Seen", "Sprint Kept"], ignoreOrder: true);
+    }
+
+    private static string[] SprintNames(JsonElement root) => [.. root.GetProperty("sprints").EnumerateArray().Select(s => s.GetProperty("name").GetString()!)];
+
+    private static Task SetSprintsAsync(NpgsqlConnection connection, Guid projectId, bool enabled)
+        => connection.ExecuteAsync("UPDATE project SET sprints_enabled = @enabled WHERE id = @projectId", new { enabled, projectId });
+
     // The database is shared across tests, so replace the SHIP project row rather than insert a duplicate.
     private static async Task ArrangeShipProjectRowAsync(NpgsqlConnection connection)
     {

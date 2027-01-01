@@ -10,7 +10,7 @@ test('DemoCreateWarning_WhenTheLastDeliveryFailed_ShouldShowTheWarningText', asy
   mount,
   page,
 }) => {
-  await mount(<DemoCreateWarning actions={actionsWithWarning} />);
+  await mount(<DemoCreateWarning warning={createWarning} />);
 
   await expect(page.getByTestId(ids.demoCreateWarning)).toHaveText(createWarning);
 
@@ -25,7 +25,7 @@ test('DemoCreateWarning_WhenTheLastDeliveryFailed_ShouldShowTheWarningText', asy
 });
 
 test('DemoCreateWarning_WhenThereIsNoWarning_ShouldRenderNothing', async ({ mount, page }) => {
-  await mount(<DemoCreateWarning actions={{ ...actionsWithWarning, createWarning: null }} />);
+  await mount(<DemoCreateWarning warning={null} />);
 
   await expect(page.getByTestId(ids.demoCreateWarning)).toHaveCount(0);
   expect(await page.locator('#root').innerHTML()).toBe('');

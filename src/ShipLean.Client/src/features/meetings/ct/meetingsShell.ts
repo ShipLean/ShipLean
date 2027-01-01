@@ -30,6 +30,7 @@ export const meetingsOnShell: ShellOverrides = {
       memberCount: SHELL_PROJECT.memberCount,
       isOnlyAdmin: false,
       meetingsEnabled: true,
+      sprintsEnabled: true,
       designEnabled: false,
       designReviewEnabled: false,
       ritualsEnabled: false,

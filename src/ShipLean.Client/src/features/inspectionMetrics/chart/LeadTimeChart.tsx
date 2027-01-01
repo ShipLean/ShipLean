@@ -1,7 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { inspectionMetricsTestIds as ids } from '../testIds';
 import type { LeadTimeChartProps } from './LeadTimeChartProps';
-import { CHART_HEIGHT, FALLBACK_WIDTH, leadTimeLayout, type ChartDot } from './chartGeometry';
+import { CHART_HEIGHT, leadTimeLayout, type ChartDot } from './chartGeometry';
+import { useWidth } from './useWidth';
 
 const TEXT = { fontSize: 10.5, fill: 'var(--color-muted)', fontFamily: 'var(--font-sans)' };
 const VALUE = { ...TEXT, fill: 'var(--color-text)', fontWeight: 600 };
@@ -12,24 +13,6 @@ const HALO = {
   strokeWidth: 4,
   strokeLinejoin: 'round',
 } as const;
-
-/** The chart's own width, so the columns divide what is really there. */
-function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(FALLBACK_WIDTH);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el === null) return;
-    const measure = () => {
-      if (el.clientWidth > 0) setWidth(el.clientWidth);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width];
-}
 
 const onActivate = (act: () => void) => (event: React.KeyboardEvent) => {
   if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -44,14 +27,17 @@ const dotTitle = (dot: ChartDot) =>
 export function LeadTimeChart({
   periods,
   height = CHART_HEIGHT,
+  unit = 'sprint',
   onPeriod,
   onDot,
 }: LeadTimeChartProps) {
   const [ref, available] = useWidth();
+  const weeks = unit === 'week';
   const layout = useMemo(
-    () => leadTimeLayout(periods, available, height),
-    [periods, available, height],
+    () => leadTimeLayout(periods, available, height, weeks),
+    [periods, available, height, weeks],
   );
+  const counted = weeks && periods.length === 1 ? unit : `${unit}s`;
 
   // One outer div in both branches: useWidth observes it once, so it must survive a change between empty and periods.
   if (layout.empty) {
@@ -62,7 +48,7 @@ export function LeadTimeChart({
           className="grid place-items-center text-[length:var(--text-sm)] text-ink-muted"
           style={{ height }}
         >
-          No sprints in this range yet.
+          No {unit}s in this range yet.
         </div>
       </div>
     );
@@ -74,7 +60,7 @@ export function LeadTimeChart({
       <div data-testid={ids.chart}>
         <svg
           role="img"
-          aria-label={`Mean lead time per sprint with one dot per task, over ${periods.length} sprints`}
+          aria-label={`Mean lead time per ${unit} with one dot per task, over ${periods.length} ${counted}`}
           viewBox={`0 0 ${width} ${height}`}
           width="100%"
           height={height}
@@ -101,13 +87,16 @@ export function LeadTimeChart({
                   x1={quarter.x - 4}
                   x2={quarter.x - 4}
                   y1={top - 6}
-                  y2={height - 4}
+                  // Dense weeks have their names under other columns, where a divider would cross them.
+                  y2={layout.dense ? layout.baseY : height - 4}
                   style={{ stroke: 'var(--color-muted)', strokeDasharray: '2 3' }}
                 />
               )}
-              <text x={quarter.x} y={top - 2} style={TEXT}>
-                {quarter.label}
-              </text>
+              {quarter.shown && (
+                <text x={quarter.x} y={top - 2} style={TEXT}>
+                  {quarter.label}
+                </text>
+              )}
             </g>
           ))}
           {layout.bars.map((bar) => (
@@ -118,7 +107,7 @@ export function LeadTimeChart({
               data-in-progress={bar.inProgress || undefined}
               role="button"
               tabIndex={0}
-              aria-label={`${bar.name}: mean ${bar.meanLabel ?? 'none'} over ${bar.tasks} tasks. Open the sprint.`}
+              aria-label={`${bar.name}: mean ${bar.meanLabel ?? 'none'} over ${bar.tasks} tasks. Open the ${unit}.`}
               style={{ cursor: 'pointer' }}
               onClick={() => onPeriod(bar.periodId)}
               onKeyDown={onActivate(() => onPeriod(bar.periodId))}
@@ -131,7 +120,19 @@ export function LeadTimeChart({
                 height={height - top - 4}
                 style={{ fill: 'transparent' }}
               />
-              {bar.top !== null && (
+              {bar.top !== null && layout.dense && (
+                <rect
+                  x={bar.x}
+                  y={bar.top}
+                  width={bar.width}
+                  height={bar.bottom - bar.top}
+                  style={{
+                    fill: 'color-mix(in srgb, var(--chart-completed) 55%, transparent)',
+                    fillOpacity: bar.inProgress ? 0.4 : 1,
+                  }}
+                />
+              )}
+              {bar.top !== null && !layout.dense && (
                 <>
                   <rect
                     x={bar.x}
@@ -149,26 +150,37 @@ export function LeadTimeChart({
                     }}
                   />
                   <line
-                    x1={bar.x - 3}
-                    x2={bar.x + bar.width + 3}
+                    x1={bar.x - bar.cap}
+                    x2={bar.x + bar.width + bar.cap}
                     y1={bar.top}
                     y2={bar.top}
                     style={{ stroke: 'var(--chart-completed)', strokeWidth: 2.4 }}
                   />
                 </>
               )}
-              <text
-                x={bar.cx}
-                y={layout.periodLabelY}
-                textAnchor="middle"
-                style={{ ...VALUE, fontWeight: 500 }}
-              >
-                {bar.shortName}
-              </text>
-              <text x={bar.cx} y={layout.tasksLabelY} textAnchor="middle" style={TEXT}>
-                {`${bar.tasks} task${bar.tasks === 1 ? '' : 's'}`}
-                {bar.inProgress && <tspan data-testid={ids.chartSoFar}> · so far</tspan>}
-              </text>
+              {bar.labelled && (
+                <>
+                  <text
+                    x={bar.labelX}
+                    y={layout.periodLabelY}
+                    textAnchor="middle"
+                    style={{ ...VALUE, fontWeight: 500 }}
+                  >
+                    {bar.shortName}
+                  </text>
+                  {bar.inProgress && layout.compact ? (
+                    // No room for the count beside it: the running week reads "so far", ending at the edge.
+                    <text x={width} y={layout.tasksLabelY} textAnchor="end" style={TEXT}>
+                      <tspan data-testid={ids.chartSoFar}>so far</tspan>
+                    </text>
+                  ) : (
+                    <text x={bar.labelX} y={layout.tasksLabelY} textAnchor="middle" style={TEXT}>
+                      {`${bar.tasks} task${bar.tasks === 1 ? '' : 's'}`}
+                      {bar.inProgress && <tspan data-testid={ids.chartSoFar}> · so far</tspan>}
+                    </text>
+                  )}
+                </>
+              )}
             </g>
           ))}
           {layout.dots.map((dot) => (
@@ -178,7 +190,8 @@ export function LeadTimeChart({
               data-key={dot.taskKey}
               data-over={dot.over || undefined}
               role="button"
-              tabIndex={0}
+              // Years of weeks would be thousands of stops; a week's bar opens the table that lists its tasks.
+              tabIndex={layout.dense ? -1 : 0}
               aria-label={dotTitle(dot)}
               cx={dot.cx}
               cy={dot.cy}
@@ -199,10 +212,12 @@ export function LeadTimeChart({
           ))}
           {layout.bars.map(
             (bar) =>
-              bar.top !== null && (
+              bar.top !== null &&
+              bar.labelled &&
+              !layout.dense && (
                 <text
                   key={bar.periodId}
-                  x={bar.cx}
+                  x={bar.labelX}
                   y={bar.top - 6}
                   textAnchor="middle"
                   pointerEvents="none"
@@ -213,7 +228,7 @@ export function LeadTimeChart({
               ),
           )}
           {layout.dots
-            .filter((dot) => dot.longest)
+            .filter((dot) => dot.longest && !layout.compact)
             .map((dot) => (
               <text
                 key={dot.taskKey}

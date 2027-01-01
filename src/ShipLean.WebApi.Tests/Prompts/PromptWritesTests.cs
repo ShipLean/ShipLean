@@ -85,6 +85,21 @@ public class PromptWritesTests : ApiFixture
         => await new PromptVersionBuilder(project, key).WithText(text).WithBuiltInText("The old built-in.").WithCreatedBy(SeedIds.Users.Joel).InUse().InsertAsync(ConnectionString);
 
     [Test]
+    public async Task SavePrompt_WhenFeatureDemo_ShouldKeepTheSprintDemoTextUnchanged()
+    {
+        var project = await ArrangeProjectAsync();
+        await SavedAsync(project, "sprintDemo", "The sprint demo text.");
+
+        await SavedAsync(project, "featureDemo", "The Feature demo text.");
+
+        using var response = await Api.GetAsync($"api/projects/{project}/prompts");
+        var page = JsonSerializer.Deserialize<PromptsPageDto>(await response.Content.ReadAsStringAsync(), Wire)!;
+        var texts = page.Stages.SelectMany(stage => stage.Prompts)
+            .Where(prompt => prompt.Key is PromptKey.SprintDemo or PromptKey.FeatureDemo).Select(prompt => prompt.Custom?.Text);
+        texts.ShouldBe(["The sprint demo text.", "The Feature demo text."]);
+    }
+
+    [Test]
     public async Task Save_WhenAdmin_ShouldMakeV1ThenV2()
     {
         var project = await ArrangeProjectAsync();

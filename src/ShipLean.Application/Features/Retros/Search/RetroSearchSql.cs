@@ -18,22 +18,24 @@ internal static class RetroSearchSql
         ORDER BY lower(name), id
         """;
 
-    // Live points of live retros that sit in a sprint and a theme: retrospective.sprint_id is the only sprint attribution.
+    // Live points of live retros, for the recurring rule. In sprints (@weeks false) only those in a sprint and a theme:
+    // retrospective.sprint_id is the only sprint attribution. In weeks every one, as Insights takes them: any can start the series.
     public const string Mentions = """
-        SELECT p.theme_id AS themeId, r.sprint_id AS sprintId, p.category
+        SELECT p.theme_id AS themeId, r.sprint_id AS sprintId, p.category, p.created_at AS createdAt
         FROM retro_point p
         JOIN retrospective r ON r.id = p.retrospective_id
         WHERE r.project_id = @projectId AND r.archived_at IS NULL AND p.archived_at IS NULL
-          AND p.theme_id IS NOT NULL AND r.sprint_id IS NOT NULL
+          AND (@weeks OR (p.theme_id IS NOT NULL AND r.sprint_id IS NOT NULL))
         """;
 
-    // The closed action items on themes; a removed one is not closed.
+    // The closed action items on live themes; a removed one is not closed.
     public const string ClosedActions = """
         SELECT ra.work_item_id AS itemId, ra.theme_id AS themeId
         FROM retro_action ra
+        JOIN retro_theme t ON t.id = ra.theme_id AND t.archived_at IS NULL AND t.merged_into_id IS NULL
         JOIN work_item w ON w.id = ra.work_item_id
         JOIN state st ON st.id = w.state_id
-        WHERE ra.project_id = @projectId AND ra.theme_id IS NOT NULL AND st.category = 'completed'
+        WHERE ra.project_id = @projectId AND st.category = 'completed'
         """;
 
     public const string LiveRetro = "SELECT id FROM retrospective WHERE id = @selected AND project_id = @projectId AND archived_at IS NULL";

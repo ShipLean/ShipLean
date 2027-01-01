@@ -5,7 +5,7 @@ using ShipLean.WebApi.Infrastructure;
 
 namespace ShipLean.WebApi.Features.InspectionMetrics;
 
-// Inspection's lead time for a project (K3): ?range=last6|quarter|lastQuarter|all&cut=none|feature|who&period=<sprintId>&select=<taskKey>.
+// Inspection's lead time for a project (K3): ?range=last6|quarter|lastQuarter|all&cut=none|feature|who&period=<sprintId or week id>&select=<taskKey>.
 [Route("api/projects/{projectId:guid}/inspection-metrics")]
 public sealed class InspectionMetricsController(IInspectionMetrics metrics) : ApiControllerBase
 {

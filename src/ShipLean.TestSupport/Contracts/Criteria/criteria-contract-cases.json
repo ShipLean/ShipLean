@@ -5236,6 +5236,560 @@
       },
       "valid": true,
       "matches": true
+    },
+    {
+      "name": "sprints on, and: the sprint clause is left out",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025",
+        "priority": 1
+      },
+      "valid": true,
+      "matches": false
+    },
+    {
+      "name": "sprints off, and: the sprint clause is left out",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025",
+        "priority": 1
+      },
+      "valid": true,
+      "matches": true,
+      "sprintsOn": false,
+      "ruleMatches": true
+    },
+    {
+      "name": "sprints on, and: the other clause still has to hold",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000024",
+        "priority": 2
+      },
+      "valid": true,
+      "matches": false
+    },
+    {
+      "name": "sprints off, and: the other clause still has to hold",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000024",
+        "priority": 2
+      },
+      "valid": true,
+      "matches": false,
+      "sprintsOn": false,
+      "ruleMatches": false
+    },
+    {
+      "name": "sprints on, or: the sprint clause no longer matches",
+      "criteria": {
+        "match": "any",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000025"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025",
+        "priority": 2
+      },
+      "valid": true,
+      "matches": true
+    },
+    {
+      "name": "sprints off, or: the sprint clause no longer matches",
+      "criteria": {
+        "match": "any",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000025"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025",
+        "priority": 2
+      },
+      "valid": true,
+      "matches": false,
+      "sprintsOn": false,
+      "ruleMatches": false
+    },
+    {
+      "name": "sprints on, or: the other clause still matches",
+      "criteria": {
+        "match": "any",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025",
+        "priority": 1
+      },
+      "valid": true,
+      "matches": true
+    },
+    {
+      "name": "sprints off, or: the other clause still matches",
+      "criteria": {
+        "match": "any",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025",
+        "priority": 1
+      },
+      "valid": true,
+      "matches": true,
+      "sprintsOn": false,
+      "ruleMatches": true
+    },
+    {
+      "name": "sprints on, negated: only <> is left empty",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "<>",
+            "value": "00000004-0000-4000-8001-000000000025"
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025"
+      },
+      "valid": true,
+      "matches": false
+    },
+    {
+      "name": "sprints off, negated: only <> is left empty",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "<>",
+            "value": "00000004-0000-4000-8001-000000000025"
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025"
+      },
+      "valid": true,
+      "matches": true,
+      "sprintsOn": false,
+      "ruleMatches": false
+    },
+    {
+      "name": "sprints on, negated: <> in an and group is left out",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "<>",
+            "value": "00000004-0000-4000-8001-000000000025"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025",
+        "priority": 1
+      },
+      "valid": true,
+      "matches": false
+    },
+    {
+      "name": "sprints off, negated: <> in an and group is left out",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "<>",
+            "value": "00000004-0000-4000-8001-000000000025"
+          },
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025",
+        "priority": 1
+      },
+      "valid": true,
+      "matches": true,
+      "sprintsOn": false,
+      "ruleMatches": true
+    },
+    {
+      "name": "sprints on, negated: <> in an or group is dropped",
+      "criteria": {
+        "match": "any",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "<>",
+            "value": "00000004-0000-4000-8001-000000000025"
+          },
+          {
+            "field": "tags",
+            "op": "contains",
+            "value": "Blocked"
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000024",
+        "tags": []
+      },
+      "valid": true,
+      "matches": true
+    },
+    {
+      "name": "sprints off, negated: <> in an or group is dropped",
+      "criteria": {
+        "match": "any",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "<>",
+            "value": "00000004-0000-4000-8001-000000000025"
+          },
+          {
+            "field": "tags",
+            "op": "contains",
+            "value": "Blocked"
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000024",
+        "tags": []
+      },
+      "valid": true,
+      "matches": false,
+      "sprintsOn": false,
+      "ruleMatches": false
+    },
+    {
+      "name": "sprints on, negated: isNotEmpty only is left empty",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "isNotEmpty",
+            "value": null
+          }
+        ]
+      },
+      "item": {
+        "sprint": null
+      },
+      "valid": true,
+      "matches": false
+    },
+    {
+      "name": "sprints off, negated: isNotEmpty only is left empty",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "isNotEmpty",
+            "value": null
+          }
+        ]
+      },
+      "item": {
+        "sprint": null
+      },
+      "valid": true,
+      "matches": true,
+      "sprintsOn": false,
+      "ruleMatches": false
+    },
+    {
+      "name": "sprints on, empty group: one sprint = only",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025"
+      },
+      "valid": true,
+      "matches": false
+    },
+    {
+      "name": "sprints off, empty group: one sprint = only",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000025"
+      },
+      "valid": true,
+      "matches": true,
+      "sprintsOn": false,
+      "ruleMatches": false
+    },
+    {
+      "name": "sprints on, empty group: and of sprint clauses only",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          },
+          {
+            "field": "sprint",
+            "op": "isEmpty",
+            "value": null
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000024"
+      },
+      "valid": true,
+      "matches": false
+    },
+    {
+      "name": "sprints off, empty group: and of sprint clauses only",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000024"
+          },
+          {
+            "field": "sprint",
+            "op": "isEmpty",
+            "value": null
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000024"
+      },
+      "valid": true,
+      "matches": true,
+      "sprintsOn": false,
+      "ruleMatches": false
+    },
+    {
+      "name": "sprints on, empty group: or of sprint clauses only",
+      "criteria": {
+        "match": "any",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "in",
+            "value": [
+              "00000004-0000-4000-8001-000000000024",
+              null
+            ]
+          },
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000025"
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000023"
+      },
+      "valid": true,
+      "matches": false
+    },
+    {
+      "name": "sprints off, empty group: or of sprint clauses only",
+      "criteria": {
+        "match": "any",
+        "clauses": [
+          {
+            "field": "sprint",
+            "op": "in",
+            "value": [
+              "00000004-0000-4000-8001-000000000024",
+              null
+            ]
+          },
+          {
+            "field": "sprint",
+            "op": "=",
+            "value": "00000004-0000-4000-8001-000000000025"
+          }
+        ]
+      },
+      "item": {
+        "sprint": "00000004-0000-4000-8001-000000000023"
+      },
+      "valid": true,
+      "matches": true,
+      "sprintsOn": false,
+      "ruleMatches": false
+    },
+    {
+      "name": "sprints on, no sprint clause: answers as before",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "priority": 2
+      },
+      "valid": true,
+      "matches": false
+    },
+    {
+      "name": "sprints off, no sprint clause: answers as before",
+      "criteria": {
+        "match": "all",
+        "clauses": [
+          {
+            "field": "priority",
+            "op": "=",
+            "value": 1
+          }
+        ]
+      },
+      "item": {
+        "priority": 2
+      },
+      "valid": true,
+      "matches": false,
+      "sprintsOn": false,
+      "ruleMatches": false
     }
   ]
 }

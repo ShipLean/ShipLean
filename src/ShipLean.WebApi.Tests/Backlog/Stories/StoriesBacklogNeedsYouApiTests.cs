@@ -60,9 +60,9 @@ public class StoriesBacklogNeedsYouApiTests : ApiFixture
         var list = await Api.GetBacklogAsync($"{Url}?mode=list");
         var planning = await Api.GetBacklogAsync($"{Url}?mode=planning");
 
-        list.Rows.Single(r => r.Id == story).Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Task, 2, 1, 0, 0)]);
+        list.Rows.Single(r => r.Id == story).Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Task, 2, 1, 0, 0, 0)]);
         list.Rows.Single(r => r.Id == bare).Rollups.ShouldBeEmpty();
-        planning.Sections.SelectMany(s => s.Rows).Single(r => r.Id == story).Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Task, 2, 1, 0, 0)]);
+        planning.Sections.SelectMany(s => s.Rows).Single(r => r.Id == story).Rollups.ShouldBe([new RollupCountDto(WorkItemTypeId.Task, 2, 1, 0, 0, 0)]);
     }
 
     [Test]

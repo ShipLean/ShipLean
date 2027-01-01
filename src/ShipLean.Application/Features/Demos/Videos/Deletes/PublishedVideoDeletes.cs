@@ -32,6 +32,19 @@ public sealed class PublishedVideoDeletes(
         WHERE (id = @rowId OR sprint_id = @rowId) AND youtube_video_id = @videoId AND youtube_state = 'published'
         """;
 
+    private const string MarkFeatureDemoSql =
+        """
+        UPDATE feature_demo SET youtube_state = 'deleted', youtube_deleted_at = @at, youtube_deleted_by = @by, youtube_deleted_agent = @agent
+        WHERE feature_id = @rowId AND youtube_video_id = @videoId AND youtube_state = 'published'
+        """;
+
+    // rowId as above, with the Feature's id for a demo remade after the video was picked.
+    private const string MarkReplacedFeatureDemoSql =
+        """
+        UPDATE feature_demo_replaced_video SET youtube_state = 'deleted', youtube_deleted_at = @at, youtube_deleted_by = @by, youtube_deleted_agent = @agent
+        WHERE (id = @rowId OR feature_id = @rowId) AND youtube_video_id = @videoId AND youtube_state = 'published'
+        """;
+
     public async Task<bool> DeleteAsync(PublishedVideo video, string? agentStamp, CancellationToken cancellationToken = default)
     {
         var token = await access.OpenAsync(video.ProjectId, cancellationToken);
@@ -40,10 +53,7 @@ public sealed class PublishedVideoDeletes(
         var missing = await DeleteOnYouTubeAsync(token, video.YouTubeVideoId);
         var marked = await MarkAsync(video, agentStamp);
 
-        ProjectEvent changed = video.SprintId is { } sprintId
-            ? new SprintDemoChanged(video.ProjectId, sprintId)
-            : new AttachmentsChanged(video.ProjectId, video.ItemId);
-        await events.PublishAsync(changed);
+        await events.PublishAsync(PublishedVideoChange.Of(video));
 
         // No row left to mark: another delete finished first.
         return missing || !marked;
@@ -71,17 +81,20 @@ public sealed class PublishedVideoDeletes(
     {
         await using var connection = await dataSource.OpenConnectionAsync(CancellationToken.None);
         var values = new { rowId = video.RowId, videoId = video.YouTubeVideoId, at = time.GetUtcNow(), by = currentUser.Id, agent = agentStamp };
-        var sql = video.Source switch
+        // remadeSql: a current demo may have been remade since it was picked, which moved the video to the replaced table.
+        var (sql, remadeSql) = video.Source switch
         {
-            PublishedVideoSource.ItemVideo => MarkItemVideoSql,
-            PublishedVideoSource.SprintDemo => MarkSprintDemoSql,
-            _ => MarkReplacedDemoSql,
+            PublishedVideoSource.ItemVideo => (MarkItemVideoSql, null),
+            PublishedVideoSource.SprintDemo => (MarkSprintDemoSql, MarkReplacedDemoSql),
+            PublishedVideoSource.ReplacedSprintDemo => (MarkReplacedDemoSql, null),
+            PublishedVideoSource.FeatureDemo => (MarkFeatureDemoSql, MarkReplacedFeatureDemoSql),
+            _ => (MarkReplacedFeatureDemoSql, (string?)null),
         };
         if (await connection.ExecuteAsync(sql, values) > 0)
         {
             return true;
         }
 
-        return video.Source == PublishedVideoSource.SprintDemo && await connection.ExecuteAsync(MarkReplacedDemoSql, values) > 0;
+        return remadeSql is not null && await connection.ExecuteAsync(remadeSql, values) > 0;
     }
 }

@@ -84,6 +84,18 @@ public class SelfEmittedWebUsageTests : ApiFixture
         tracked.Source.ShouldBe("api:ProjectCreation.Create");
     }
 
+    [TestCase("TRN", null, true)]
+    [TestCase("TRF", false, false)]
+    public async Task CreateProject_WhenSprintsChosen_ShouldSayWhetherItStartedWithThem(string key, bool? chosen, bool expected)
+    {
+        var create = new ProjectCreate($"Tracked {key}", key, null, [], [1, 2, 3, 4, 5], null, chosen);
+
+        using var response = await Api.PostJsonAsync("api/projects", create);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        Recorder.Events.ShouldHaveSingleItem().Properties[UsageProps.SprintsEnabled].ShouldBe(expected);
+    }
+
     [Test]
     public async Task JoinProject_WhenAdminJoins_ShouldTrackProjectJoinedWithProjectId()
     {

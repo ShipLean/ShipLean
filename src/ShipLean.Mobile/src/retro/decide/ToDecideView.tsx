@@ -42,12 +42,13 @@ import {
 export interface ToDecideViewProps {
   projectId: string;
   sprintId: string;
+  onSheetOpenChange?: (open: boolean) => void;
 }
 
 const isMerge = (kind: string) => kind === 'mergeThemes' || kind === 'keepApart';
 
 // The sprint's undecided points by work item, Feature retros first, and the theme merges agents proposed (D10).
-export function ToDecideView({ projectId, sprintId }: ToDecideViewProps) {
+export function ToDecideView({ projectId, sprintId, onSheetOpenChange }: ToDecideViewProps) {
   const theme = useTheme();
   const { colors } = theme;
   const queryClient = useQueryClient();
@@ -55,6 +56,8 @@ export function ToDecideView({ projectId, sprintId }: ToDecideViewProps) {
   const retro = useSprintRetroQuery(sprintId);
   const insights = useRetroInsightsQuery(projectId, '6');
   const [deciding, setDeciding] = useState<RetroPointDto | null>(null);
+  const sheetOpen = deciding !== null;
+  useEffect(() => onSheetOpenChange?.(sheetOpen), [sheetOpen, onSheetOpenChange]);
 
   // A merge or keep-apart that is queued, sent or held hides its card; a failed one shows it again.
   const answered = usePending((p) => p.action.area === 'retro' && isMerge(p.action.kind));

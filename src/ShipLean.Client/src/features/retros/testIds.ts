@@ -51,6 +51,8 @@ export const retrosTestIds = {
   // Search
   retrosSearchPanel: 'retros-search-panel',
   retrosSearchBox: 'retros-search-box',
+  // Without sprints: the sprint a retro was written in, as plain text (rows, the open retro, a quoted point)
+  retroSprintName: 'retro-sprint-name',
   // Search: filters
   retrosFilterSprint: 'retros-filter-sprint',
   retrosFilterCategory: 'retros-filter-category',

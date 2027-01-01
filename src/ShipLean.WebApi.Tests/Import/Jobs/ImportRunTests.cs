@@ -73,6 +73,13 @@ public class ImportRunTests : ImportJobsFixture
     }
 
     [Test]
+    [Order(3)]
+    public async Task Import_WhenNewProject_ShouldPlanInSprints()
+    {
+        (await QueryAsync<bool>("SELECT sprints_enabled FROM project WHERE id = @_projectId", new { _projectId })).ShouldBeTrue();
+    }
+
+    [Test]
     [Order(4)]
     public async Task Import_WhenSprintsHandOverOnOneDay_ShouldLogTheShiftAsAWarning()
     {

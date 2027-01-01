@@ -1,6 +1,7 @@
 using Dapper;
 using Npgsql;
 using ShipLean.Contracts;
+using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Design;
 using ShipLean.Contracts.DesignReview;
 using ShipLean.Contracts.Errors;
@@ -11,7 +12,8 @@ namespace ShipLean.Application.Features.Design;
 
 // Reads Design › Mock-ups by SQL. Live files only (archived_at IS NULL); Features in every state, Removed included (labelled Dropped).
 // Work items have no hidden or BAU flag in this schema, so every Feature of the project is read, as RetroFeaturesReader does.
-public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate gate, IDesignAnswerReads answers, TimeProvider clock, IViewerZone viewerZone) : IDesignMockupReads
+public sealed class DesignMockupReads(
+    NpgsqlDataSource dataSource, IDesignGate gate, IDesignAnswerReads answers, TimeProvider clock, IViewerZone viewerZone, IFeatureDemoStates demos) : IDesignMockupReads
 {
     private const int ListScreens = 8;
 
@@ -62,6 +64,7 @@ public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate g
             toAnswer[(design.FeatureId, design.FileName)] = await ToAnswerAsync(design.FeatureId, design.FileName, cancellationToken);
         }
 
+        var links = await demos.LinksAsync([.. rows.Select(r => r.FeatureId).Distinct()], cancellationToken);
         var features = rows.GroupBy(r => r.FeatureId)
             .Select(group => (Label: MockupLabels.Of(group.First().Category), Newest: group.Max(r => r.CreatedAt), Number: group.First().Number, Group: group))
             .OrderBy(f => f.Label).ThenByDescending(f => f.Newest).ThenBy(f => f.Number)
@@ -73,7 +76,8 @@ public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate g
                     first.FeatureId, first.Key, first.Title, new StateRef(first.StateId, first.StateName, first.Category), f.Label,
                     screens.Count, f.Group.Count(r => IsPage(r)), DisplayDate.ShortDay(f.Newest, now, viewerZone.Zone), [.. screens.Take(ListScreens)],
                     f.Group.Count(r => IsPage(r) && r.Design),
-                    reviewOn ? [.. f.Group.Where(r => IsPage(r) && r.Design).Select(r => new DesignMockupLinkDto(r.FileId, r.FileName, r.OpenComments, toAnswer[(r.FeatureId, r.FileName)]))] : null);
+                    reviewOn ? [.. f.Group.Where(r => IsPage(r) && r.Design).Select(r => new DesignMockupLinkDto(r.FileId, r.FileName, r.OpenComments, toAnswer[(r.FeatureId, r.FileName)]))] : null,
+                    links.GetValueOrDefault(first.FeatureId));
             })
             .ToList();
         var counts = new DesignMockupCountsDto(
@@ -91,11 +95,14 @@ public sealed class DesignMockupReads(NpgsqlDataSource dataSource, IDesignGate g
             ?? throw ApiException.NotFound("There is no such Feature in this project.");
         var files = (await connection.QueryAsync<MarkedRow>(new CommandDefinition(MarkedFilesSql, new { projectId, itemKey }, cancellationToken: cancellationToken))).ToList();
         var category = Enum.Parse<StateCategory>(feature.StateCategory, ignoreCase: true);
+        // A Feature with no marked file is not on Design › Mock-ups, so it gets no link there.
+        var links = await demos.LinksAsync(files.Count == 0 ? [] : [feature.Id], cancellationToken);
         return new FeatureMockupsDto(
             feature.Id, feature.Key, feature.Title, new StateRef(feature.StateId, feature.StateName, category), MockupLabels.Of(category),
             await PagesAsync(files, cancellationToken),
             Screens(files),
-            files.Count == 0 ? null : DisplayDate.ShortDay(files.Max(f => f.CreatedAt), clock.GetUtcNow(), viewerZone.Zone));
+            files.Count == 0 ? null : DisplayDate.ShortDay(files.Max(f => f.CreatedAt), clock.GetUtcNow(), viewerZone.Zone),
+            links.GetValueOrDefault(feature.Id));
     }
 
     public async Task<IReadOnlyList<UnmarkedMockupFilesDto>> UnmarkedAsync(Guid projectId, string? itemKey = null, CancellationToken cancellationToken = default)

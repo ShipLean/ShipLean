@@ -56,6 +56,7 @@ test('design_ShouldTypeEveryFixture', () => {
   const list = typed<DesignMockupsDto>()(designMockups);
   const populated = typed<FeatureMockupsDto>()(featureMockups.populated);
   const empty = typed<FeatureMockupsDto>()(featureMockups.empty);
+  typed<FeatureMockupsDto>()(featureMockups.shipped);
   const mockupFrame = typed<MockupFrameDto>()(frame);
   typed<ScreenMockupRequest>()(request.on);
   typed<ScreenMockupRequest>()(request.off);
@@ -67,6 +68,14 @@ test('design_ShouldTypeEveryFixture', () => {
   expect(empty.lastAddedLabel).toBeNull();
   expect(mockupFrame.baseUrl).toMatch(/^\/api\/mockups\/.+\/$/);
   expect(wire).toEqual(['proposed', 'inProgress', 'shipped', 'dropped']);
+});
+
+test('MockupsDtos_WhenDemoIsSetOrNull_ShouldRoundTrip', () => {
+  const link = { pageUrl: '/p/SHIP/items/SHIP-105/demo', durationLabel: '4:12' };
+
+  expect(designMockups.features.map((feature) => feature.demo)).toEqual([null, link]);
+  expect(featureMockups.populated.demo).toBeNull();
+  expect(featureMockups.shipped.demo).toEqual(link);
 });
 
 test('apiErrorCodes_ShouldIncludeDesignDisabled', () => {

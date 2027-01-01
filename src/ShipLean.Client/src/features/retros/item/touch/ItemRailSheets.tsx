@@ -1,6 +1,6 @@
 import type { RetroItemDto } from '@shiplean/core/api/retros';
 import { Sheet } from '../../../../touch/Sheet';
-import { RailActions, RailCompiled, RailWriters } from '../ItemRail';
+import { ActionsBlurb, RailActions, RailCompiled, RailWriters } from '../ItemRail';
 
 export type RailSheet = 'actions' | 'compiled' | 'writers';
 
@@ -19,10 +19,7 @@ export function ItemRailSheets({
   return (
     <>
       <Sheet open={open === 'actions'} title="Action items" onClose={onClose}>
-        <p className="m-0 pb-1 text-[length:var(--text-xs)] text-ink-muted">
-          Raised from these points. Each starts in New with no sprint; pulling it into a sprint is
-          the approval.
-        </p>
+        <ActionsBlurb className="m-0 pb-1 text-[length:var(--text-xs)] text-ink-muted" />
         <RailActions item={item} sheet />
       </Sheet>
       <Sheet open={open === 'compiled'} title="Compiled from" onClose={onClose}>

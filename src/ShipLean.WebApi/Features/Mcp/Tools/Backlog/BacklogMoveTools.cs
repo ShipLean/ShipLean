@@ -6,6 +6,7 @@ using ShipLean.Contracts;
 using ShipLean.Contracts.Agents;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.WebApi.Features.Mcp.Contracts;
 using ShipLean.WebApi.Features.Mcp.Resolve;
@@ -22,12 +23,13 @@ internal sealed class BacklogMoveTools(
     SprintResolver sprints,
     IWorkItemStore store,
     BacklogReads reads,
-    IAgentAddresses addresses)
+    IAgentAddresses addresses,
+    ISprintsGate gate)
 {
     private const int MaxItems = 25;
 
     [McpServerTool(Name = "move_to_sprint"), McpScope(McpScopes.Plan)]
-    [Description("Move one or a few work items (up to 25) into a sprint, or back to the backlog with sprint \"backlog\". Their place in the backlog order is kept. Send each item's expected_revision from get_work_item to be told if someone changed it meanwhile; a changed item stops the whole move, nothing is moved, and you get the conflict to decide on.")]
+    [Description("Move one or a few work items (up to 25) into a sprint, or back to the backlog with sprint \"backlog\". Their place in the backlog order is kept. Send each item's expected_revision from get_work_item to be told if someone changed it meanwhile; a changed item stops the whole move, nothing is moved, and you get the conflict to decide on. Refused with sprints_disabled when the project has sprints off.")]
     public async Task<CallToolResult> MoveToSprint(
         [Description("The items to move, 1 to 25.")] IReadOnlyList<MoveItem> items_to_move,
         [Description("current, next, a sprint's name, or backlog to take them out of every sprint.")] string sprint,
@@ -38,6 +40,14 @@ internal sealed class BacklogMoveTools(
         var firstKey = items_to_move?.FirstOrDefault()?.Item?.Trim();
         var projectKey = project ?? (firstKey is { } k && k.Contains('-') ? k[..k.LastIndexOf('-')] : null);
         var resolvedProject = await projects.ResolveAsync(projectKey, forWrite: true, cancellationToken);
+        var toBacklog = string.Equals(sprint?.Trim(), "backlog", StringComparison.OrdinalIgnoreCase);
+        if (!await gate.IsEnabledAsync(resolvedProject.Id, cancellationToken))
+        {
+            throw toBacklog
+                ? ApiException.SprintsDisabled("Sprints are turned off for this project, so the item needs no move to the backlog.")
+                : ApiException.SprintsDisabled();
+        }
+
         if (items_to_move is null || items_to_move.Count == 0 || items_to_move.Count > MaxItems)
         {
             throw ApiException.Validation($"Pass 1 to {MaxItems} items.", "items_to_move");
@@ -47,7 +57,6 @@ internal sealed class BacklogMoveTools(
             throw ApiException.Validation("Every item needs a key such as SHIP-123.", "items_to_move");
         }
 
-        var toBacklog = string.Equals(sprint?.Trim(), "backlog", StringComparison.OrdinalIgnoreCase);
         var target = toBacklog ? null : await sprints.ResolveAsync(resolvedProject.Id, sprint ?? string.Empty, cancellationToken: cancellationToken);
 
         var snapshots = new List<(WorkItemSnapshot Item, int Expected)>();

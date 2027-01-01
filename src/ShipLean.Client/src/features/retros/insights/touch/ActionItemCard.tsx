@@ -24,12 +24,14 @@ export function ActionItemCard({
   projectId,
   row,
   next,
+  sprintsOn,
   recurring,
   mode,
 }: {
   projectId: string;
   row: RetroActionRowDto;
   next: SprintDto | undefined;
+  sprintsOn: boolean;
   recurring: boolean;
   mode: RetroInsightsMode;
 }) {
@@ -81,13 +83,13 @@ export function ActionItemCard({
         </div>
       ) : null}
       <div className="text-[length:var(--text-xs)] text-ink-muted">{details.join(' · ')}</div>
-      {!action.sprint && open && next ? (
+      {sprintsOn && !action.sprint && open && next ? (
         <div className="flex min-h-[var(--touch-target)] items-center">
           <PullButton projectId={projectId} itemKey={action.key} sprint={next} touch />
         </div>
       ) : null}
       <div className="flex min-h-[var(--touch-target)] items-center gap-x-3">
-        {action.sprint ? (
+        {sprintsOn && action.sprint ? (
           <span data-testid={ids.retroActionCardSprint} data-cell="sprint">
             {action.sprint.name}
           </span>

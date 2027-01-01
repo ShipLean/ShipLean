@@ -1,112 +1,47 @@
 import { Link, useLocation } from 'react-router-dom';
-import type { SprintDemoDto, SprintDemoStatus } from '@shiplean/core/api/demos';
-import { Chip, type ChipTone } from '../../components/Chip';
-import { showToast } from '../../components/toastStore';
+import { Chip } from '../../components/Chip';
 import { TypeIcon } from '../../components/TypeIcon';
 import { useTouchShell } from '../../touch/useTouchShell';
-import { useCreateSprintDemo } from './demosApi';
 import { DemoCreateWarning } from './DemoCreateWarning';
-import type { DemoProps } from './DemoProps';
+import type { DemoStatusBandProps } from './DemoStatusBandProps';
 import { demosTestIds as ids } from './testIds';
-
-const BAU_NOTE =
-  'It runs as a BAU item (Business As Usual: background work that is never on a sprint)';
-
-interface BandLook {
-  chip: string;
-  tone: ChipTone;
-  edge: string;
-}
-
-const LOOKS: Record<SprintDemoStatus, BandLook> = {
-  closable: { chip: 'Not closed', tone: 'accent', edge: 'border-l-notice' },
-  none: { chip: 'No demo yet', tone: 'accent', edge: 'border-l-notice' },
-  requested: { chip: 'Requested', tone: 'accent', edge: 'border-l-notice' },
-  working: { chip: 'Working', tone: 'accent', edge: 'border-l-notice' },
-  ready: { chip: 'Ready', tone: 'ok', edge: 'border-l-good' },
-  failed: { chip: 'Failed', tone: 'danger', edge: 'border-l-alert' },
-  blocked: { chip: 'Blocked', tone: 'warn', edge: 'border-l-caution' },
-};
-
-function headline(demo: SprintDemoDto): string {
-  if (demo.statusMessage !== null) return demo.statusMessage;
-  switch (demo.status) {
-    case 'closable':
-      return 'Close the sprint to make its demo.';
-    case 'none':
-      return `Make a demo of ${demo.sprintName}.`;
-    case 'requested':
-      return 'The demo is requested.';
-    case 'working':
-      return 'An agent is making the demo.';
-    case 'ready':
-      return `The demo for ${demo.sprintName} is ready.`;
-    case 'failed':
-      return 'The demo did not arrive.';
-    case 'blocked':
-      return 'The demo did not start.';
-  }
-}
-
-// The line under the headline: why Create is off when it is, else what the status needs explaining.
-function detail(demo: SprintDemoDto, tokens: boolean): string | null {
-  if (!demo.actions.canCreate && demo.actions.createBlockedMessage !== null) {
-    return demo.actions.createBlockedMessage;
-  }
-  if (demo.status === 'closable') {
-    return `A demo is a short video of what the sprint finished. It's made by an agent working a BAU item (Business As Usual: background work that is never on a sprint).`;
-  }
-  if (demo.status === 'none') {
-    return `An agent starts a seeded copy of the project, records a walk-through of what this sprint moved, and uploads the video here. ${BAU_NOTE}${tokens ? '.' : ', so it never counts in your velocity.'}`;
-  }
-  return null;
-}
-
-// On a phone the requested label names who asked (SHIP-1810 P2); the desktop band keeps the plain label.
-function runLabels(demo: SprintDemoDto, touch: boolean): string[] {
-  const { run, video } = demo;
-  if (run === null) return [];
-  if (demo.status === 'ready') return video === null ? [] : [video.deliveredLabel];
-  const labels = [touch ? (run.requestedByLabel ?? run.requestedLabel) : run.requestedLabel];
-  if (demo.status === 'working' || demo.status === 'requested') {
-    if (run.sessionState !== null) labels.push(`Agent session: ${run.sessionState}`);
-    if (run.uploadExpiresLabel !== null) labels.push(run.uploadExpiresLabel);
-  }
-  return labels;
-}
-
-function createLabel(status: SprintDemoStatus): string {
-  if (status === 'failed') return 'Create demo again';
-  if (status === 'ready') return 'Remake demo';
-  return 'Create demo';
-}
 
 const buttonClass =
   'h-7 rounded-control bg-signal px-3 text-[length:var(--text-sm)] font-semibold whitespace-nowrap text-signal-ink hover:brightness-[1.08] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100 touch:order-5 touch:col-span-2 touch:h-[var(--touch-target)] touch:w-full';
 
 /**
- * The tab's status band: the status chip, what it means, the run's labels with the BAU item's link, and Create demo.
+ * A demo's status band, for a sprint or a Feature: the status chip, what it means, the run's labels with the BAU item's
+ * link, and Create demo. Every word on it is handed in.
  * On a phone it stacks (SHIP-1810 P2): the chip with the Working pulse at its right, the message, the line under it, what the
  * agent said when its session ended (P5), the BAU item as its own row with its type icon and title, then the action across
  * the width; a disabled action keeps its place, the line above says why.
  * A demo that could not read the analytics gets the server's warning on a line of its own: under the row on the desktop,
  * under the message on a phone.
  */
-export function DemoStatusBand({ demo, tokens }: DemoProps & { tokens: boolean }) {
+export function DemoStatusBand({
+  status,
+  look,
+  headline,
+  detail,
+  labels,
+  reason,
+  run,
+  said,
+  working,
+  create,
+  blockedLabel,
+  createWarning,
+  analyticsWarning,
+}: DemoStatusBandProps) {
   const { touch } = useTouchShell();
   const { pathname } = useLocation();
-  const create = useCreateSprintDemo(demo.sprintId);
-  const look = LOOKS[demo.status];
-  const note = detail(demo, tokens);
-  const labels = runLabels(demo, touch);
-  const { actions, run } = demo;
-  // On a phone the agent's words leave the message for a block of their own (P5); the desktop keeps the one sentence.
-  const said = touch ? demo.agentSaid : null;
-  const blocked = !actions.canCreate && actions.createBlockedMessage !== null;
+  const labelLine = labels.join(' · ');
+  const reasonTestId = (line: string) => (line === reason ? ids.demoCreateReason : undefined);
+  const unsaid = reason !== null && ![headline, detail, labelLine].includes(reason) ? reason : null;
   return (
     <div
       data-testid={ids.demoStatusBand}
-      data-status={demo.status}
+      data-status={status}
       className={`flex flex-wrap items-center gap-3 rounded-panel border border-l-[3px] border-edge bg-panel px-3 py-2 touch:grid touch:grid-cols-[minmax(0,1fr)_auto] touch:justify-items-start touch:gap-2 ${look.edge}`}
     >
       <Chip tone={look.tone}>{look.chip}</Chip>
@@ -115,20 +50,25 @@ export function DemoStatusBand({ demo, tokens }: DemoProps & { tokens: boolean }
           data-testid={ids.demoStatusMessage}
           className="text-[length:var(--text-base)] touch:order-1 touch:col-span-2"
         >
-          {said !== null ? said.message : headline(demo)}
+          {headline}
         </b>
-        {note !== null && (
+        {detail !== null && (
           <span
-            data-testid={blocked ? ids.demoCreateReason : undefined}
+            data-testid={reasonTestId(detail)}
             className="text-ink-muted touch:order-2 touch:col-span-2"
           >
-            {note}
+            {detail}
           </span>
         )}
         {(labels.length > 0 || run !== null) && (
           <span className="flex flex-wrap items-center gap-x-2 text-ink-muted touch:contents">
             {labels.length > 0 && (
-              <span className="touch:order-2 touch:col-span-2">{labels.join(' · ')}</span>
+              <span
+                data-testid={reasonTestId(labelLine)}
+                className="touch:order-2 touch:col-span-2"
+              >
+                {labelLine}
+              </span>
             )}
             {run !== null && (
               <Link
@@ -155,6 +95,14 @@ export function DemoStatusBand({ demo, tokens }: DemoProps & { tokens: boolean }
             )}
           </span>
         )}
+        {unsaid !== null && (
+          <span
+            data-testid={ids.demoCreateReason}
+            className="text-ink-muted touch:order-2 touch:col-span-2"
+          >
+            {unsaid}
+          </span>
+        )}
         {said !== null && (
           <blockquote
             data-testid={ids.demoAgentSaid}
@@ -165,47 +113,42 @@ export function DemoStatusBand({ demo, tokens }: DemoProps & { tokens: boolean }
           </blockquote>
         )}
       </div>
-      {demo.status === 'working' && (
+      {working && (
         <span
           aria-hidden="true"
           className="size-2 shrink-0 animate-pulse rounded-full bg-notice motion-reduce:animate-none touch:col-start-2 touch:row-start-1 touch:self-center"
         />
       )}
-      {actions.canCreate ? (
+      {create !== null ? (
         <button
           type="button"
           data-testid={ids.demoCreate}
-          disabled={create.isPending}
+          disabled={create.busy}
+          aria-busy={create.busy}
           className={buttonClass}
-          onClick={() =>
-            create.mutate(undefined, {
-              onError: (failure) => showToast(failure.message, { tone: 'danger' }),
-            })
-          }
+          onClick={create.onClick}
         >
-          {createLabel(demo.status)}
+          {create.label}
         </button>
       ) : (
-        demo.status !== 'working' &&
-        // A closable sprint's Create stays in place, off, on a phone (P2); the desktop band leaves it out.
-        (demo.status === 'closable' ? touch : actions.createBlockedMessage !== null) && (
+        blockedLabel !== null && (
           <button
             type="button"
             data-testid={ids.demoCreateBlocked}
             disabled
             className={buttonClass}
           >
-            Create demo
+            {blockedLabel}
           </button>
         )
       )}
-      <DemoCreateWarning actions={actions} />
-      {demo.analyticsWarning !== null && (
+      <DemoCreateWarning warning={createWarning} />
+      {analyticsWarning !== null && (
         <p
           data-testid={ids.demoAnalyticsWarning}
           className="m-0 basis-full text-[length:var(--text-sm)] text-caution [overflow-wrap:anywhere] touch:order-1 touch:col-span-2"
         >
-          {demo.analyticsWarning}
+          {analyticsWarning}
         </p>
       )}
     </div>

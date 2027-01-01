@@ -15,6 +15,9 @@ public sealed class DemoSettingsTab(IPage page)
 
     public ILocator AutomaticBlocked => page.GetByTestId(DemosTestIds.DemoSettingsAutomaticBlocked);
 
+    // Drawn in the Automatic switch's place while the project's sprints are off.
+    public ILocator Sprintless => page.GetByTestId(DemosTestIds.DemoSettingsSprintless);
+
     public ILocator Environment => page.GetByTestId(DemosTestIds.DemoSettingsEnvironment);
 
     public ILocator Save => page.GetByTestId(DemosTestIds.DemoSettingsSave);

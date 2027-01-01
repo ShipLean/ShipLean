@@ -1,4 +1,5 @@
 using ShipLean.AcceptanceTests.Harness;
+using ShipLean.AcceptanceTests.Pages.Backlog;
 using ShipLean.AcceptanceTests.Pages.Settings;
 using ShipLean.TestSupport.TestIds;
 
@@ -31,5 +32,27 @@ public class NewProjectCreateTests : SeededAcceptanceTest
         project.Ok.ShouldBeTrue();
         var members = await Page.APIRequest.GetAsync($"/api/projects/{(await project.JsonAsync()).GetValueOrDefault().GetProperty("id").GetGuid()}/members");
         (await members.TextAsync()).ShouldContain("priya@shiplean.local");
+    }
+
+    [Test]
+    public async Task NewProject_WhenSprintsUnticked_ShouldOpenItsBacklogWithNoSprint()
+    {
+        var form = new NewProjectPage(Page);
+        await form.OpenAsync();
+        await form.Name.FillAsync("Flow Only");
+        await form.Key.FillAsync("FLOW");
+        await Expect(form.KeyFree).ToHaveAttributeAsync("data-ok", "true");
+
+        await Page.GetByTestId(SettingsTestIds.NewProjectSprintsEnabled).UncheckAsync();
+        await Expect(Page.GetByTestId(SettingsTestIds.NewProjectSprintToggle)).ToHaveCountAsync(0);
+        await Expect(Page.GetByTestId(SettingsTestIds.NewProjectSprintStart)).ToHaveCountAsync(0);
+        var sprints = await Page.RunAndWaitForResponseAsync(
+            async () => await form.CreateAsync(),
+            response => response.Url.EndsWith("/sprints", StringComparison.Ordinal) && response.Request.Method == "GET");
+
+        (await sprints.TextAsync()).ShouldBe("[]");
+        await Page.WaitForURLAsync(url => url.EndsWith(Links.Backlog("FLOW")));
+        await Expect(new StoriesBacklog(Page).Empty).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId(BacklogTestIds.EmptySprint)).ToHaveCountAsync(0);
     }
 }

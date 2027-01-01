@@ -72,7 +72,7 @@ interface FeaturesListProps {
 function FeaturesList({ projectId, projectKey }: FeaturesListProps) {
   const theme = useTheme();
   const router = useRouter();
-  const { project } = useProject(projectKey);
+  const { project, sprintsOn } = useProject(projectKey);
   const overviewQuery = useFeaturesOverviewQuery(projectId);
   const inbox = useInboxQuery(projectId);
   const states = useFeatureStatesQuery(projectId);
@@ -248,6 +248,7 @@ function FeaturesList({ projectId, projectKey }: FeaturesListProps) {
                 expanded={expandedKey === row.key}
                 onToggle={() => setExpandedKey(expandedKey === row.key ? null : row.key)}
                 highlight={moves.get(row.key) ?? null}
+                sprintsOn={sprintsOn}
               />
             ))}
           </View>

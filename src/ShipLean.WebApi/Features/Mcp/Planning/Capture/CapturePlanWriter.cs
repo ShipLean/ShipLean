@@ -1,7 +1,6 @@
 using Agoda.IoC.Core;
 using ShipLean.Application.Features.Mcp.Planning.Reads;
 using ShipLean.Application.Features.Mcp.Planning.Tree;
-using ShipLean.Application.Plans;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.WorkItems;
 using ShipLean.Contracts.WorkItems.Estimates;
@@ -10,13 +9,13 @@ using ShipLean.WebApi.Features.Mcp.Writes;
 
 namespace ShipLean.WebApi.Features.Mcp.Planning.Capture;
 
-// Applies a previewed plan, at most once per preview. The tree and the claim on the plan id are one transaction; the branch:
-// tag patch and the attachments sit outside it, so the steps are ordered to be safe to retry:
+// Applies a previewed plan, at most once per preview. The tree and the claim on the plan id are one transaction; the
+// Feature patch and the attachments sit outside it, so the steps are ordered to be safe to retry:
 //  - a new Feature: the tree and the claim, then the attachments.
-//  - an existing Feature: the tree and the claim, then the patch (goal, description, branch: tag), then the attachments. The
+//  - an existing Feature: the tree and the claim, then the patch (goal, description, shared branch), then the attachments. The
 //    patch waits for the claim, so a plan the claim refuses (another plan won the Feature) never touches the Feature.
 // A plan id that is already claimed (a retry after a failure part-way, a lost response, a second call at once) writes no tree: it
-// finishes what is missing (the patch when the Feature lacks the plan's branch: tag, the files the Feature lacks), so it never
+// finishes what is missing (the patch when the Feature lacks the plan's shared branch, the files the Feature lacks), so it never
 // overwrites what a person changed since, and returns the plan the first apply wrote.
 [RegisterPerRequest]
 public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore store, StaleWrites stale, CapturePlanAttacher attacher, CapturePlanClaims claims, IPlanReads plans, ITokenEstimates estimates)
@@ -72,16 +71,16 @@ public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore 
             story.Key, story.Title, story.Wave.Text, story.Lane, [.. story.Tasks.Select(task => new CapturedTask(task.Key, task.Title))]))], files);
     }
 
-    // The Feature read as it is now, after the tree: its branch: tag replaced and the person's other tags kept; goal and
-    // description only when given, never the title.
+    // The Feature read as it is now, after the tree: its shared branch replaced; goal and description only
+    // when given, never the title or the tags.
     private async Task PatchFeatureAsync(Guid featureId, CapturePlanInput input, CancellationToken cancellationToken)
     {
         var feature = await store.GetAsync(featureId, cancellationToken);
-        await stale.PatchAsync(feature.Id, feature.Key, FeatureChanges(input, feature.Tags), feature.Revision, false, cancellationToken);
+        await stale.PatchAsync(feature.Id, feature.Key, FeatureChanges(input), feature.Revision, false, cancellationToken);
     }
 
     // The patch the first apply may not have made. A second call at once can find the first one still patching: a conflict is
-    // fine when the Feature now carries the plan's branch: tag, since the first call wrote the same fields.
+    // fine when the Feature now has the plan's shared branch, since the first call wrote the same fields.
     private async Task FinishPatchAsync(Guid featureId, CapturePlanInput input, CancellationToken cancellationToken)
     {
         try
@@ -90,17 +89,17 @@ public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore 
         }
         catch (ApiException conflict) when (conflict.Code == ApiErrorCodes.Conflict)
         {
-            if (PlanTags.Parse((await store.GetAsync(featureId, cancellationToken)).Tags).Branch != input.SharedBranch)
+            if ((await store.GetAsync(featureId, cancellationToken)).SharedBranch != input.SharedBranch)
             {
                 throw;
             }
         }
     }
 
-    private static WorkItemChanges FeatureChanges(CapturePlanInput input, IReadOnlyList<string> tags)
+    private static WorkItemChanges FeatureChanges(CapturePlanInput input)
         => new()
         {
-            Tags = new FieldSet<IReadOnlyList<string>>([.. tags.Where(tag => PlanTags.Parse([tag]).Branch is null), .. PlanTags.Format(new PlanTaskTags(Branch: input.SharedBranch))]),
+            SharedBranch = new FieldSet<string?>(input.SharedBranch),
             Goal = input.Feature!.Goal is { } goal ? new FieldSet<string>(goal) : null,
             Description = input.Feature.Description is { } description ? new FieldSet<string>(description) : null,
         };

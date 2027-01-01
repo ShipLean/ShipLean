@@ -71,6 +71,10 @@ public sealed class ApiException(string code, string message) : Exception(messag
 
     public static ApiException RitualsDisabled(string message) => new(ApiErrorCodes.RitualsDisabled, message);
 
+    public static ApiException SprintsDisabled(string message) => new(ApiErrorCodes.SprintsDisabled, message);
+
+    public static ApiException SprintsDisabled() => SprintsDisabled("Sprints are turned off for this project. A project admin can turn them on in Settings.");
+
     public static ApiException DesignDisabled(string message) => new(ApiErrorCodes.DesignDisabled, message);
 
     public static ApiException DesignReviewDisabled(string message) => new(ApiErrorCodes.DesignReviewDisabled, message);

@@ -34,6 +34,7 @@ const projectOf = (
   memberCount: 3,
   isOnlyAdmin,
   meetingsEnabled: false,
+  sprintsEnabled: true,
   designEnabled: false,
   designReviewEnabled: false,
   ritualsEnabled: false,

@@ -198,3 +198,12 @@ test('previewCard_WhenTokensAndARuleReadsPoints_ShouldStillMatchThePreviewSample
   expect(styled.points).toBeNull();
   expect(styled.styleRuleId).toBe('big');
 });
+
+test('sampleOutcomes_WhenSprintsOffAndARuleIsOnlyAboutTheSprint_ShouldMatchNothing', () => {
+  const s = settings([rule('backlog', 'sprint', 'isEmpty')]);
+  const matched = (sprintsOn: boolean) =>
+    sampleOutcomes(s, 'stories', viewer, 'points', sprintsOn).filter((o) => o.matched.length > 0);
+
+  expect(matched(true).length).toBeGreaterThan(0);
+  expect(matched(false)).toEqual([]);
+});

@@ -5,6 +5,7 @@ using ShipLean.Application.Markdown;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Mcp;
+using ShipLean.Contracts.Sprints;
 using ShipLean.Contracts.Projects;
 using ShipLean.Contracts.Refs;
 using ShipLean.Contracts.WorkItems;
@@ -18,7 +19,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Capture;
 
 [McpServerToolType]
 internal sealed class CaptureTools(
-    ProjectResolver projects, ItemResolver itemResolver, IProjectAccess access, IWorkItemStore store, PlanEnvelope envelope, CaptureSupport support, PlanRecheck recheck, ITokenEstimates estimates)
+    ProjectResolver projects, ItemResolver itemResolver, IProjectAccess access, IWorkItemStore store, PlanEnvelope envelope, CaptureSupport support, PlanRecheck recheck, ITokenEstimates estimates, ISprintsGate sprintsGate)
 {
     private const string PlanKind = "capture_work";
 
@@ -51,6 +52,12 @@ internal sealed class CaptureTools(
         if (items.Count > CaptureSupport.MaxItems)
         {
             throw ApiException.Validation($"Capture at most {CaptureSupport.MaxItems} items at a time; you passed {items.Count}.", "items");
+        }
+
+        // Refused before the sprints are looked up, so that "current" with none running and a preview both say why.
+        if (items.Any(CaptureSupport.NamesSprint))
+        {
+            await sprintsGate.RequireEnabledAsync(resolved.Id, cancellationToken);
         }
 
         var planned = new List<PlannedItem>(items.Count);
@@ -97,7 +104,7 @@ internal sealed class CaptureTools(
     }
 
     [McpServerTool(Name = "break_down"), McpScope(McpScopes.Write), McpPayload]
-    [Description("Split a story, bug or action item into child tasks, or a feature into stories (or an epic into features), from a list of titles with optional points, description (Markdown) and tags. Up to 100 children, created together. They take the parent's sprint; the parent's state is left alone. When the children are already in a file or are over about 20 KB, upload a JSON object holding them, like {\"children\": [...]}, with create_payload_upload (curl -T) and pass payload instead of children.")]
+    [Description("Split a story, bug or action item into child tasks, or a feature into stories (or an epic into features), from a list of titles with optional points, description (Markdown) and tags. Up to 100 children, created together. They take the parent's sprint, or none in a project with sprints off; the parent's state is left alone. When the children are already in a file or are over about 20 KB, upload a JSON object holding them, like {\"children\": [...]}, with create_payload_upload (curl -T) and pass payload instead of children.")]
     public async Task<CallToolResult> BreakDown(
         [Description("The parent's key, such as SHIP-12.")] string parent,
         [Description("The children, 1 to 100.")] IReadOnlyList<BreakDownChild>? children = null,
@@ -136,8 +143,10 @@ internal sealed class CaptureTools(
             _ => throw ApiException.Validation($"{resolved.Key} is a {CaptureSupport.TypeName(snapshot.Type)}; only an epic, feature, story, bug or action item can be broken down.", "parent"),
         };
 
+        // A parent's old sprint is not handed down once sprints are off: the store would refuse the children.
+        var sprintId = await sprintsGate.IsEnabledAsync(snapshot.ProjectId, cancellationToken) ? snapshot.SprintId : null;
         var planned = children
-            .Select((c, i) => new PlannedItem(childType, c.Title!.Trim(), c.Description, [], null, null, c.Points, [.. c.Tags ?? []], null, resolved.Id, resolved.Key, snapshot.SprintId, null,
+            .Select((c, i) => new PlannedItem(childType, c.Title!.Trim(), c.Description, [], null, null, c.Points, [.. c.Tags ?? []], null, resolved.Id, resolved.Key, sprintId, null,
                 EstimateTokens: EstimateArgument.Tokens(c.Estimate, $"children[{i}].estimate")))
             .ToList();
         return await CreateAsync(await support.ProjectOfAsync(resolved, cancellationToken), planned, cancellationToken);

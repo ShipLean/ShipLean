@@ -15,6 +15,7 @@ import { Sheet } from '../../../../touch/Sheet';
 import { ActionChip } from '../../../retroShared/ActionChip';
 import { useRetroActionDialog } from '../../../retroShared/actionDialog/useRetroActionDialog';
 import { retroCategoryLabels } from '../../../retroShared/retroCategories';
+import { useSprintsEnabled } from '../../../shell/useSprintsEnabled';
 import { retrosTestIds as ids } from '../../testIds';
 import { useRetroActionDialogData, useRetroSearch } from '../../useRetroQueries';
 import { heatShade } from '../recurring/heatShade';
@@ -399,6 +400,8 @@ function MentionsPart({
   fallbackTotal: number;
 }) {
   const search = useRetroSearch(project.id, query);
+  // A point's sprint is a record and stays; without sprints, having none says nothing.
+  const noSprint = useSprintsEnabled() ? 'No sprint' : undefined;
   const latest = search.data?.rows.slice(0, MENTIONS_SHOWN) ?? [];
   const total = search.data?.total ?? fallbackTotal;
   return (
@@ -412,8 +415,13 @@ function MentionsPart({
         >
           <span>{point.text}</span>
           <small className="text-[length:var(--text-xs)] text-ink-muted">
-            {retroCategoryLabels[point.category]} · {point.sprint?.name ?? 'No sprint'} ·{' '}
-            {point.author.agentName ?? point.author.user.name}
+            {[
+              retroCategoryLabels[point.category],
+              point.sprint?.name ?? noSprint,
+              point.author.agentName ?? point.author.user.name,
+            ]
+              .filter((part) => part !== undefined)
+              .join(' · ')}
           </small>
         </div>
       ))}
