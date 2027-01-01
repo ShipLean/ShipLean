@@ -15,7 +15,7 @@ builder.Services.AddMcpServer()
     .WithToolsFromAssembly();
 ```
 
-In an app that has these lines, add only `WithFindings`.
+In an app that has these lines, add only `WithFindings`. In the app's configuration, set `Findings:Collector` to `{{shiplean}}/v1/findings`, which is this ShipLean. Without it the counts go to `https://shiplean.app`, not here.
 
 Every tool call is now counted, new tools too: the tool's name, `ok` or `error`, how long it took, the host called, the agent, and the signed-in person's id (kept as a hash). Arguments, results and error texts are never sent. Don't add tracking inside the tools.
 
@@ -32,7 +32,7 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions { ForwardedHeaders = Forward
 ```
 
   Only a proxy on the same machine is trusted; name any other in `KnownProxies` or `KnownIPNetworks`. If the app already forwards headers, add the host to those options.
-- The person's id is the `sub` claim, then the name identifier, sent as it is. If either holds an email address or a user name, or the app keeps the id elsewhere, name another claim that every signed-in user has: `.WithFindings("ExampleApp", personClaim: "user_id")`. A person and their agent count as one only with the same id and the same host as the web app.
+- The person's id is the `sub` claim, then the name identifier, sent as it is. If either holds an email address or a user name, or the app keeps the id elsewhere, name another claim that every signed-in user has: `.WithFindings("ExampleApp", personClaim: "user_id")`. Only that one is used then; a user without it is counted without a person. A person and their agent count as one only with the same id and the same host as the web app.
 - Tell the app's admin it is on. `Findings:Enabled` set to `false` turns it off.
 - Tests must not reach other hosts. Give the server under test `Findings:Collector` set to `http://127.0.0.1:9/v1/findings`, or run it with no way out. A blank value means the public default, `https://shiplean.app/v1/findings`.
 - Not counted: stdio servers, tools whose name has anything but letters, digits and `._:/-`, and servers with sessions and `PerSessionExecutionContext = true`. `CallToolWithAlternateHandler` can't be used with `WithFindings`.

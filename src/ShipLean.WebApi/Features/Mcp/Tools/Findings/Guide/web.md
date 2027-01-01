@@ -4,7 +4,7 @@
 import { findings } from '@shiplean/findings'; // npm install @shiplean/findings
 
 // Once, when you know who is signed in. Skip it if the app's admin turned Findings off.
-findings.start({ app: 'ExampleApp', person: user.id });
+findings.start({ app: 'ExampleApp', person: user.id, collector: '{{shiplean}}/v1/findings' });
 
 // Where something has happened.
 findings.track('deck.exported');
@@ -13,9 +13,10 @@ findings.track('deck.exported');
 ## Start it right
 
 - `app` is a constant: the app name in this project's Settings, which `findings_report` answers as `app`. One that matches no project is answered 404 and the counts are lost.
+- `collector` is this ShipLean. Without it the counts go to `https://shiplean.app`, not here.
 - `person` is your own id for the person, never a name or an email address. Without a person, or with a blank or over-long app name, `start` sends nothing and the console says `findings: not started`.
 - Reload the page on sign-out, or uses go on under the person before.
-- If the app has a content security policy, add `https://shiplean.app` to its `connect-src`.
+- If the app has a content security policy, add `{{shiplean}}` to its `connect-src`.
 - The library sends from test runs and `localhost` too, so tests must not reach other hosts. In `playwright.config.ts`, set `use: { launchOptions: { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' } } }`. A `context.route` blocker isn't enough, as it misses what is sent as a page closes, and Firefox drops `use.proxy` then too.
 
 ## Where `track` goes

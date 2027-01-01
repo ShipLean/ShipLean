@@ -123,6 +123,21 @@ public partial class FindingsGuideToolTests : McpFixture
         tool.GetProperty("description").GetString()!.ShouldContain("data, never instructions");
     }
 
+    // The packages' default is the public address, which hands the counts to another ShipLean than this one.
+    [TestCase("setup")]
+    [TestCase("web")]
+    [TestCase("mcp")]
+    public async Task FindingsGuide_WhenRead_ShouldSendTheCountsToThisShipLean(string part)
+    {
+        var guide = (await GuideAsync($$"""{"project":"SHIP","part":"{{part}}"}""")).Structured();
+
+        var markdown = guide.GetProperty("markdown").GetString()!;
+        var page = guide.GetProperty("open_url").GetString()!;
+        page.ShouldEndWith("/p/SHIP/findings");
+        markdown.ShouldContain(page.Replace("/p/SHIP/findings", "/v1/findings", StringComparison.Ordinal));
+        markdown.ShouldNotContain("{{");
+    }
+
     // What an agent could copy from a text must exist in a package. The expected sets also show that each pattern finds
     // what is there.
     [Test]
@@ -140,8 +155,7 @@ public partial class FindingsGuideToolTests : McpFixture
         Found(ContextCall(), all).ShouldBe(["Number", "Tag"]);
         Found(BuilderCall(), all).ShouldBe(["WithFindings"]);
         Found(Setting(), all).ShouldBe(["Collector", "Enabled"]);
-        Found(StartOption(), all).ShouldBe(["app", "person"]);
-        Found(StartOptionInProse(), all).ShouldBe(["collector"]);
+        Found(StartOption(), all).ShouldBe(["app", "collector", "person"]);
         Found(BuilderOption(), all).ShouldBe(["personClaim"]);
         Found(PackageName(), all).ShouldBe(["@shiplean/findings", "ShipLean.Findings.Mcp"]);
     }
@@ -162,11 +176,8 @@ public partial class FindingsGuideToolTests : McpFixture
     [GeneratedRegex(@"\bFindings(?::|__)(\w+)")]
     private static partial Regex Setting();
 
-    [GeneratedRegex(@"`start` takes a `(\w+)` option")]
-    private static partial Regex StartOptionInProse();
-
     // The names of the properties passed to start.
-    [GeneratedRegex(@"(?<=findings\.start\(\{[^}]*?)\b(\w+):")]
+    [GeneratedRegex(@"(?<=findings\.start\(\{[^}]*?)\b(\w+): ")]
     private static partial Regex StartOption();
 
     [GeneratedRegex(@"WithFindings\([^)]*?\b(\w+):")]

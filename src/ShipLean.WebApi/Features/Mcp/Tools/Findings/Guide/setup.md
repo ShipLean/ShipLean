@@ -21,14 +21,15 @@ import { findings } from '@shiplean/findings';
 
 // Once, when you know who is signed in and what the admin chose.
 if (settings.findingsEnabled) {
-  findings.start({ app: 'ExampleApp', person: user.id });
+  findings.start({ app: 'ExampleApp', person: user.id, collector: '{{shiplean}}/v1/findings' });
 }
 ```
 
+- `collector` is this ShipLean. Without it the counts go to `https://shiplean.app`, not here, and this project's page stays empty.
 - `person` is your own id for the signed-in person, never a name or an email address. The collector keeps only a hash. Without a person, `start` sends nothing.
 - A blank name, or one over 60 characters, sends nothing either. The console says `findings: not started`. A name that matches no project is answered 404, and the counts are lost.
 - Reload the page on sign-out, or uses go on under the person before.
-- If the app has a content security policy, add `https://shiplean.app` to its `connect-src`.
+- If the app has a content security policy, add `{{shiplean}}` to its `connect-src`.
 
 ## MCP server
 
@@ -45,7 +46,9 @@ builder.Services.AddMcpServer()
     .WithToolsFromAssembly();
 ```
 
-In an app that has these lines, add only `WithFindings`. The person's id is the `sub` claim, then the name identifier, sent as it is. If either holds an email address or a user name, name another claim that every signed-in user has: `.WithFindings("ExampleApp", personClaim: "user_id")`.
+In an app that has these lines, add only `WithFindings`. In the app's configuration, set `Findings:Collector` to `{{shiplean}}/v1/findings`, which is this ShipLean; the default is another server.
+
+The person's id is the `sub` claim, then the name identifier, sent as it is. If either holds an email address or a user name, name another claim that every signed-in user has: `.WithFindings("ExampleApp", personClaim: "user_id")`. Only that one is used then; a user without it is counted without a person.
 
 Behind a proxy, take the forwarded host, or every installation shows up under its internal one:
 
@@ -79,8 +82,6 @@ The server reads both settings from its configuration:
 |---|---|---|
 | `Findings:Enabled` | `true` | `false` stops sending |
 | `Findings:Collector` | `https://shiplean.app/v1/findings` | Where the counts go. A blank value means the default |
-
-On the web, `start` takes a `collector` option in place of `Findings:Collector`.
 
 ## The app's own tests
 
