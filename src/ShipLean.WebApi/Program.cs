@@ -8,6 +8,7 @@ using ShipLean.Application.Features.Backups.Cli;
 using ShipLean.Contracts;
 using ShipLean.WebApi;
 using ShipLean.WebApi.Features.Auth;
+using ShipLean.WebApi.Features.Findings.Collector;
 using ShipLean.WebApi.Features.Mcp.Transport;
 using ShipLean.WebApi.Infrastructure;
 
@@ -74,6 +75,7 @@ var app = builder.Build();
 
 // Behind a reverse proxy: the sign-in module configures which forwarded headers to trust.
 app.UseForwardedHeaders();
+app.UseFindingsCollector();
 // SPA assets ship inside wwwroot (built there by src/ShipLean.Client). Served before authorization, so the sign-in
 // page's scripts and styles load without a session.
 app.UseStaticFiles();
