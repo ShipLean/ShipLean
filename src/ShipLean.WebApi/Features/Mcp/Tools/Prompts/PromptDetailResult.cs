@@ -8,7 +8,7 @@ internal sealed record PromptFileLine([property: JsonPropertyName("name")] strin
 
 // prompts with `prompt`: one prompt, the text of one version (TextOf: "v3" or "built-in"), the names of its files and the prompt's
 // versions, newest first. With `file`, OpenedFile names it, Text is that file's text and TextOf says so
-// ("notes.md of v1").
+// ("notes.md of v1"). Update is there only when a newer built-in is waiting (status builtInUpdated).
 internal sealed record PromptDetailResult(
     string? Project,
     string OpenUrl,
@@ -27,4 +27,5 @@ internal sealed record PromptDetailResult(
     [property: JsonPropertyName("versions")] IReadOnlyList<PromptVersionLine> Versions,
     [property: JsonPropertyName("can_edit")] bool CanEdit,
     [property: JsonPropertyName("files")] IReadOnlyList<PromptFileLine> Files,
-    [property: JsonPropertyName("opened_file")] string? OpenedFile) : McpResult(Project, OpenUrl);
+    [property: JsonPropertyName("opened_file")] string? OpenedFile,
+    [property: JsonPropertyName("update"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PromptUpdateLine? Update) : McpResult(Project, OpenUrl);

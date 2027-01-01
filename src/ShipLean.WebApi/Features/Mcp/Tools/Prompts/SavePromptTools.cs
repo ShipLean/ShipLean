@@ -32,6 +32,7 @@ internal sealed class SavePromptTools(
     PlanEnvelope envelope,
     IPromptSavePreview previews,
     IPromptWrites writes,
+    IPromptReads reads,
     IBuiltInPrompts builtIns,
     ICurrentUser currentUser,
     IUsageEvents events,
@@ -41,7 +42,7 @@ internal sealed class SavePromptTools(
     private const string PlanKind = "save_prompt";
 
     [McpServerTool(Name = "save_prompt"), McpScope(McpScopes.Plan, PreviewScope = McpScopes.Read)]
-    [Description("Save a new version of a project prompt, with a note saying what changed; agents get it from then on. A prompt has a text and may have files next to it, which the text tells an agent to open. Send only what changes: `text` is the full new text (leave it out to keep it), `files` adds or replaces files by name, each with its full new text, and `remove_files` removes them. Every file you don't name is kept. Read the prompt with prompts first, with `file` for a file you want to change, and pass the version you read as `based_on`. Without `plan` it only previews: the checks, a diff of the text and of each file against the version in use, and warnings such as a missing placeholder. Call again with the same arguments and the `plan` it returned to save. If someone saved in between, the save is refused: read the prompt again. Only a project admin can save, and only when the person you work for asks.")]
+    [Description("Save a new version of a project prompt, with a note saying what changed; agents get it from then on. A prompt has a text and may have files next to it, which the text tells an agent to open. Send only what changes: `text` is the full new text (leave it out to keep it), `files` adds or replaces files by name, each with its full new text, and `remove_files` removes them. Every file you don't name is kept. Read the prompt with prompts first, with `file` for a file you want to change, and pass the version you read as `based_on`. Without `plan` it only previews: the checks, a diff of the text and of each file against the version in use, and warnings such as a missing placeholder. Call again with the same arguments and the `plan` it returned to save. If someone saved in between, the save is refused: read the prompt again. Only a project admin can save, and only when the person you work for asks. When prompts returns an `update` (a newer ShipLean built-in is waiting), saving does not clear it by itself: without `took_in_built_in` the preview warns that the prompt stays flagged. " + PromptArgs.HowToTakeIn)]
     public async Task<CallToolResult> SavePrompt(
         [Description("A prompt's key, such as guide or work.")] string prompt,
         [Description("What you changed and why, at most 200 characters; it may be empty. It shows in the prompt's history.")] string note,
@@ -51,6 +52,7 @@ internal sealed class SavePromptTools(
         [Description("Names of files to remove.")] IReadOnlyList<string>? remove_files = null,
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("The plan a preview returned. Pass it with the same arguments to save.")] string? plan = null,
+        [Description("Pass `update.built_in` from prompts, such as built-in@1a2b3c4d, once this save holds that ShipLean update: the new version then starts from that built-in and the prompt is no longer flagged. With it, a save may change nothing, for an update that was already merged in. " + PromptArgs.HowToTakeIn)] string? took_in_built_in = null,
         CancellationToken cancellationToken = default)
     {
         var started = time.GetTimestamp();
@@ -65,7 +67,7 @@ internal sealed class SavePromptTools(
         IReadOnlyList<PromptFile>? sent = files is null ? null : [.. files.Select(file => new PromptFile(file?.Name ?? string.Empty, file?.Text ?? string.Empty))];
         var sealedArgs = new SavePromptPlan(
             wire, text is null ? null : PromptHash.Of(text), PromptHash.Of(string.Empty, sent ?? []),
-            PromptHash.Of(JsonSerializer.Serialize(remove_files ?? [])), PromptHash.Of(note), basedOn, builtInHash);
+            PromptHash.Of(JsonSerializer.Serialize(remove_files ?? [])), PromptHash.Of(note), basedOn, builtInHash, took_in_built_in);
         var expected = new PromptBase(basedOn, PromptVersionRef.OfBuiltIn(builtInHash).ToString());
 
         if (plan is not null)
@@ -81,22 +83,37 @@ internal sealed class SavePromptTools(
                 throw ApiException.Conflict("The built-in changed since the preview. Read the prompt again with prompts, then preview.");
             }
 
+            CheckTookIn(took_in_built_in, builtInHash);
             var content = await previews.MergeAsync(resolved.Id, key, text, sent, remove_files, expected, cancellationToken);
             var warnings = Lines(previews.Warnings(key, content.Text, content.Files));
             var saved = await writes.SaveAsync(
-                resolved.Id, key, new PromptSaveDto(content.Text, note, PromptVersionSource.Mcp, content.Files), expected, cancellationToken);
+                resolved.Id, key, new PromptSaveDto(content.Text, note, PromptVersionSource.Mcp, content.Files, TookInBuiltIn: took_in_built_in), expected,
+                cancellationToken);
+            // From what the save left behind, not from a read before it: someone may have kept the project's text in between.
+            if (took_in_built_in is null && saved.Status == PromptStatus.BuiltInUpdated)
+            {
+                warnings.Add(StaysFlagged("A ShipLean update"));
+            }
+
+            var properties = new Dictionary<string, object> { [UsageProps.Prompt] = wire, [UsageProps.HasFiles] = content.Files.Count > 0 };
+            // Set by the save only when an update was waiting. The save is committed by now, so a missing property must not fail it.
+            foreach (var added in scope.Properties.Where(p => p.Key == UsageProps.TookIn))
+            {
+                properties[added.Key] = added.Value;
+            }
+
             SelfEmittedUsage.TrackOk(
-                events, scope, time, started, UsageEventNames.PromptSaved, currentUser.Id, "tool:save_prompt", resolved.Id,
-                new Dictionary<string, object> { [UsageProps.Prompt] = wire, [UsageProps.HasFiles] = content.Files.Count > 0 }, UsageSurface.Mcp);
+                events, scope, time, started, UsageEventNames.PromptSaved, currentUser.Id, "tool:save_prompt", resolved.Id, properties, UsageSurface.Mcp);
             var applied = new SavePromptResult(
                 resolved.Key, openUrl, true, wire, null, null, null, null, saved.InUseVersion, PromptArgs.Wire(saved.Status), warnings, null, null,
                 FileLines(content.Files), null);
             return PlanningReply.Of(applied, $"Saved {wire} v{saved.InUseVersion}; agents get it from now on.{WarningNote(warnings)}");
         }
 
+        CheckTookIn(took_in_built_in, builtInHash);
         var whole = await previews.MergeAsync(resolved.Id, key, text, sent, remove_files, expected, cancellationToken);
-        var preview = await previews.PreviewAsync(resolved.Id, key, whole.Text, note, expected, whole.Files, cancellationToken: cancellationToken);
-        var lines = Lines(preview.Warnings);
+        var preview = await previews.PreviewAsync(resolved.Id, key, whole.Text, note, expected, whole.Files, took_in_built_in, cancellationToken);
+        var lines = await PreviewWarningsAsync(resolved.Id, key, preview.Warnings, took_in_built_in, cancellationToken);
         var changes = preview.FileChanges.Select(c => new PromptFileChangeLine(c.Name, PromptArgs.Wire(c.Change), c.Patch, c.Added, c.Removed)).ToList();
         var result = new SavePromptResult(
             resolved.Key, openUrl, false, wire, PromptArgs.Label(basedOn), preview.NextVersion, preview.Patch, preview.Bytes, null, null, lines,
@@ -105,6 +122,37 @@ internal sealed class SavePromptTools(
             result,
             $"Preview: would save {wire} v{preview.NextVersion} in place of {PromptArgs.Label(preview.InUseVersion)}.{WarningNote(lines)} Nothing was written; call save_prompt again with the same arguments and the `plan` value from the JSON below to save it.",
             Diffs(preview, result.Files));
+    }
+
+    private static void CheckTookIn(string? builtIn, string currentHash)
+    {
+        if (builtIn is not null)
+        {
+            PromptArgs.CurrentBuiltIn(builtIn, currentHash, "took_in_built_in");
+        }
+    }
+
+    private static PromptWarningLine StaysFlagged(string update)
+        => new(
+            PromptArgs.Wire(PromptWarningKind.UpdateWaiting),
+            $"{update} is waiting. It stays flagged after this save. To mark it taken in, merge it and pass took_in_built_in.",
+            null, null, null, null);
+
+    // The preview's warnings: the save's own and, when it does not say it took a waiting built-in update in, that the prompt stays flagged.
+    private async Task<List<PromptWarningLine>> PreviewWarningsAsync(
+        Guid projectId, PromptKey key, IReadOnlyList<PromptWarningDto> warnings, string? tookInBuiltIn, CancellationToken cancellationToken)
+    {
+        var lines = Lines(warnings);
+        if (tookInBuiltIn is null)
+        {
+            var page = await reads.PageAsync(projectId, ProjectRole.Admin, cancellationToken);
+            if (page.Stages.SelectMany(stage => stage.Prompts).Single(p => p.Key == key).Update is { } update)
+            {
+                lines.Add(StaysFlagged($"A ShipLean update from {update.ChangedLabel}"));
+            }
+        }
+
+        return lines;
     }
 
     private static List<PromptFileLine> FileLines(IReadOnlyList<PromptFile> files)

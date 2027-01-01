@@ -1,3 +1,4 @@
+using System.Net;
 using System.Reflection;
 using ModelContextProtocol.Server;
 using ShipLean.Contracts.Prompts;
@@ -9,7 +10,7 @@ using ShipLean.WebApi.Tests.Mcp.Transport;
 
 namespace ShipLean.WebApi.Tests.Mcp.Prompts;
 
-// SHIP-2231 C4: the three prompt tools' scopes and access rules, and the prompt-key check. Joel administers SHIP and is not in PART; Priya is a member of SHIP, not an admin.
+// SHIP-2231 C4: the prompt tools' scopes and access rules, and the prompt-key check. Joel administers SHIP and is not in PART; Priya is a member of SHIP, not an admin.
 // Nothing here writes through the tools: every call is refused, or is a preview, except the use_prompt_version binding test. Binding tests each own a prompt key no other test in the class touches.
 [TestFixture]
 public class PromptToolsContractTests : McpFixture
@@ -52,6 +53,23 @@ public class PromptToolsContractTests : McpFixture
     }
 
     [Test]
+    public void KeepPrompt_WhenRegistered_ShouldNeedWriteScope()
+    {
+        var scope = ScopeOf("keep_prompt");
+
+        scope.Scope.ShouldBe(McpScopes.Write);
+    }
+
+    [Test]
+    public async Task KeepPrompt_WhenTokenIsReadOnly_ShouldBeRefused()
+    {
+        var reply = await CallToolAsync(
+            await TokenAsync(TestUser.Joel, ReadOnly), "keep_prompt", """{"project":"SHIP","prompt":"guide","built_in":"built-in@00000000"}""");
+
+        reply.Status.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
     public async Task Prompts_WhenNotAMember_ShouldBeNotFound()
     {
         var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "prompts", """{"project":"PART"}""");
@@ -90,6 +108,7 @@ public class PromptToolsContractTests : McpFixture
     [TestCase("prompts", """{"project":"SHIP","prompt":"nope"}""")]
     [TestCase("save_prompt", """{"project":"SHIP","prompt":"nope","text":"New text.","note":"A change.","based_on":"built-in"}""")]
     [TestCase("use_prompt_version", """{"project":"SHIP","prompt":"nope","version":"built-in"}""")]
+    [TestCase("keep_prompt", """{"project":"SHIP","prompt":"nope","built_in":"built-in@00000000"}""")]
     public async Task Tool_WhenPromptUnknown_ShouldBeValidationOnPromptListingTheKeys(string tool, string arguments)
     {
         var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadWritePlan), tool, arguments);

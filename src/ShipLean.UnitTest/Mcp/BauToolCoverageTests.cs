@@ -84,6 +84,7 @@ public class BauToolCoverageTests
         ["prompts"] = Kind.NoItems,
         ["save_prompt"] = Kind.NoItems,
         ["use_prompt_version"] = Kind.NoItems,
+        ["keep_prompt"] = Kind.NoItems,
         // Takes an item only to record it on the open; returns none.
         ["prompt_file"] = Kind.NoItems,
         // Counts items per state, and only for the types that are not hidden.

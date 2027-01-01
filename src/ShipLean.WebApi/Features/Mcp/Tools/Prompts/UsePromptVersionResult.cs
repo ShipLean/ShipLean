@@ -3,7 +3,7 @@ using ShipLean.Contracts.Mcp;
 
 namespace ShipLean.WebApi.Features.Mcp.Tools.Prompts;
 
-// The prompt after the move: its status and the custom version now in use (null for the built-in).
+// The prompt after use_prompt_version or keep_prompt: its status and the custom version now in use (null for the built-in).
 internal sealed record UsePromptVersionResult(
     string? Project,
     string OpenUrl,

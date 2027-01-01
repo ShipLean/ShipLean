@@ -19,7 +19,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Prompts;
 internal sealed class PromptsTools(ProjectResolver projects, IProjectAccess access, CaptureSupport support, IPromptReads reads)
 {
     [McpServerTool(Name = "prompts"), McpScope(McpScopes.Read)]
-    [Description("Read the project's prompts: the instructions ShipLean gives agents at each stage (Ways of working). Without `prompt` it lists every prompt with its status, the version in use and how many versions it has. With `prompt` it returns that prompt's details, its versions (newest first, with who saved each and why), the full text of the version in use, or of `version` when given, and the names and sizes of that version's files. A prompt can have files next to its text, which the text tells an agent to open: pass `file` to read one. Read a prompt this way, and each file you want to change, before you change it with save_prompt.")]
+    [Description("Read the project's prompts: the instructions ShipLean gives agents at each stage (Ways of working). Without `prompt` it lists every prompt with its status, the version in use and how many versions it has. With `prompt` it returns that prompt's details, its versions (newest first, with who saved each and why), the full text of the version in use, or of `version` when given, and the names and sizes of that version's files. A prompt can have files next to its text, which the text tells an agent to open: pass `file` to read one. Read a prompt this way, and each file you want to change, before you change it with save_prompt. When a newer ShipLean built-in is waiting (status builtInUpdated), `update` has the built-in's change and the version in use with that change merged in (conflict markers where both changed the same lines); A project admin can take it in with save_prompt, or turn it down with keep_prompt; do either only when the person you work for asks. " + PromptArgs.HowToTakeIn)]
     public async Task<CallToolResult> Prompts(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("A prompt's key, such as guide or work. Leave it out to list every prompt.")] string? prompt = null,
@@ -70,10 +70,12 @@ internal sealed class PromptsTools(ProjectResolver projects, IProjectAccess acce
             resolved.Key, McpOpenUrls.Prompts(baseUrl, resolved.Key, wire), wire, dto.Name, dto.File, dto.WhenRuns, dto.ServedBy, dto.ReadBy,
             PromptArgs.Wire(dto.Status), inUse?.Number, dto.Placeholders, dto.InsertedParts, shown, text,
             history.Versions.Select(v => new PromptVersionLine(v.Number, v.Note, v.By, v.Agent, v.AtLabel, PromptKeys.ToWire(v.Source), v.InUse)).ToList(),
-            role >= ProjectRole.Admin, [.. files.Select(f => new PromptFileLine(f.Name, f.Bytes))], opened?.Name);
+            role >= ProjectRole.Admin, [.. files.Select(f => new PromptFileLine(f.Name, f.Bytes))], opened?.Name,
+            dto.Update is { } update ? PromptUpdateLine.From(dto.BuiltInRef, update) : null);
         var what = opened is null ? $"the text of {textOf}" : shown;
         var listed = opened is null && files.Count > 0 ? $" Its files, to read with `file`: {string.Join(", ", files.Select(f => f.Name))}." : string.Empty;
-        return PlanningReply.Of(detail, $"{wire}: {what} is in the Markdown below.{listed}", text);
+        var waiting = detail.Update is null ? string.Empty : " A ShipLean update is waiting: see `update`.";
+        return PlanningReply.Of(detail, $"{wire}: {what} is in the Markdown below.{listed}{waiting}", text);
     }
 
     private async Task<CallToolResult> ListAsync(ResolvedProject resolved, string baseUrl, PromptsPageDto page, CancellationToken cancellationToken)
