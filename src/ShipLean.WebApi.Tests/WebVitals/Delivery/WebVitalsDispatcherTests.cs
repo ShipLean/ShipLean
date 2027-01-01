@@ -6,8 +6,7 @@ using ShipLean.Contracts.Analytics;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Analytics;
 using ShipLean.TestSupport.Usage;
-using ShipLean.WebApi.Tests.Backups;
-using ShipLean.WebApi.Tests.Backups.Job;
+using ShipLean.WebApi.Tests.Infrastructure;
 
 namespace ShipLean.WebApi.Tests.WebVitals.Delivery;
 
