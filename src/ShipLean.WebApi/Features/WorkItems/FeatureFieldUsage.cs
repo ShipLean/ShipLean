@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ShipLean.Application.WorkItems;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Usage;
 
@@ -11,12 +12,12 @@ public static class FeatureFieldUsage
     public static IReadOnlyList<string> EventsOf(IReadOnlyList<FieldChange> changes)
     {
         var events = new List<string>();
-        if (changes.Any(change => change.Field == "goal" && change.To.ValueKind == JsonValueKind.String && change.To.GetString() != ""))
+        if (changes.Any(change => change.Field == "goal" && TextOf(change.To) is not null))
         {
             events.Add(UsageEventNames.FeatureGoalSaved);
         }
 
-        foreach (var measure in changes.Where(change => change.Field == "measure" && change.To.ValueKind == JsonValueKind.Object))
+        foreach (var measure in changes.Where(change => change.Field == "measure" && TextOf(change.To) is not null))
         {
             events.Add(UsageEventNames.FeatureMeasureSaved);
             if (ResultOf(measure.To) is { } result && result != ResultOf(measure.From))
@@ -28,9 +29,10 @@ public static class FeatureFieldUsage
         return events;
     }
 
-    // The result's JSON text, or null when the measure has none.
+    // A change holds the goal as its text and the measure as its one line (FeatureMeasureText). Null when there is none.
+    private static string? TextOf(JsonElement value)
+        => value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text ? text : null;
+
     private static string? ResultOf(JsonElement measure)
-        => measure.ValueKind == JsonValueKind.Object && measure.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.Object
-            ? result.GetRawText()
-            : null;
+        => TextOf(measure) is { } line ? FeatureMeasureText.ResultIn(line) : null;
 }

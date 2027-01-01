@@ -59,6 +59,37 @@ public class UsageWebTests : ApiFixture
     }
 
     [Test]
+    public async Task PatchWorkItem_WhenAFeaturesGoalAndMeasureAreSaved_ShouldTrackEachField()
+    {
+        Guid id;
+        await using (var connection = await OpenDatabaseAsync())
+        {
+            id = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("feature").WithTitle("Tracked fields").InsertAsync(connection);
+        }
+
+        using var response = await Api.PatchJsonAsync($"api/work-items/{id}", new JsonObject
+        {
+            ["expectedRevision"] = 1,
+            ["changes"] = new JsonObject
+            {
+                ["goal"] = new JsonObject { ["value"] = "Fewer taps" },
+                ["measure"] = new JsonObject
+                {
+                    ["value"] = new JsonObject
+                    {
+                        ["what"] = "Checkouts in two taps", ["today"] = "0 a week", ["target"] = "50 a week", ["by"] = "30 Nov 2026", ["source"] = "the dashboard",
+                        ["result"] = new JsonObject { ["value"] = "62 a week", ["on"] = "2026-11-30", ["met"] = true },
+                    },
+                },
+            },
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        Recorder.Events.Where(e => e.Source == "api:WorkItems.Patch").Select(e => e.Name).ShouldBe(
+            [UsageEventNames.FeatureGoalSaved, UsageEventNames.FeatureMeasureSaved, UsageEventNames.FeatureMeasureResultSaved, UsageEventNames.WorkItemUpdated], ignoreOrder: true);
+    }
+
+    [Test]
     public async Task PatchWorkItem_WhenStaleRevision_ShouldTrackErrorWithConflict()
     {
         var created = await CreateStoryAsync("Tracked stale patch");

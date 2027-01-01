@@ -1,6 +1,8 @@
 using System.Text.Json;
+using ShipLean.Application.WorkItems;
 using ShipLean.Contracts.Persisted;
 using ShipLean.Contracts.Usage;
+using ShipLean.Contracts.WorkItems;
 using ShipLean.WebApi.Features.WorkItems;
 
 namespace ShipLean.UnitTest.Usage;
@@ -8,8 +10,13 @@ namespace ShipLean.UnitTest.Usage;
 [TestFixture]
 public class FeatureFieldUsageTests
 {
-    private const string Measure = """{"what":"w","result":null}""";
-    private const string WithResult = """{"what":"w","result":{"value":"24%","on":"2027-01-31","met":true}}""";
+    private static readonly FeatureMeasure Decided = new("w", "0%", "20%", "31 Jan 2027", "the dashboard", null);
+
+    // As a write records it: the measure's one line, in JSON.
+    private static readonly string Measure = Recorded(Decided);
+    private static readonly string WithResult = Recorded(Decided with { Result = new FeatureMeasureResult("24%", new DateOnly(2027, 1, 31), true) });
+
+    private static string Recorded(FeatureMeasure measure) => JsonSerializer.Serialize(FeatureMeasureText.Line(measure));
 
     private static FieldChange Change(string field, string from, string to)
         => new(field, Json(from), Json(to), null, null);
@@ -35,7 +42,7 @@ public class FeatureFieldUsageTests
     [Test]
     public void EventsOf_WhenTheStoredResultIsWrittenAgain_ShouldNotNameTheResult()
     {
-        var events = FeatureFieldUsage.EventsOf([Change("measure", WithResult, WithResult.Replace("\"w\"", "\"x\"", StringComparison.Ordinal))]);
+        var events = FeatureFieldUsage.EventsOf([Change("measure", WithResult, Recorded(Decided with { What = "x", Result = new FeatureMeasureResult("24%", new DateOnly(2027, 1, 31), true) }))]);
 
         events.ShouldBe([UsageEventNames.FeatureMeasureSaved]);
     }

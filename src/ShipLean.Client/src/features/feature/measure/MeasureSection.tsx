@@ -7,7 +7,14 @@ import { MeasureView } from './MeasureView';
 
 // The Feature's measure, between the goal and the decisions (feature-measure.html). Like the goal it edits the form's
 // draft; Save sends it, and a refusal shows at the part the server named.
-export function MeasureSection({ item, draft, changed, setField, saveError }: FeatureRegionProps) {
+export function MeasureSection({
+  item,
+  base,
+  draft,
+  changed,
+  setField,
+  saveError,
+}: FeatureRegionProps) {
   const [editing, setEditing] = useState(false);
   const error = saveError?.field?.split('.')[0] === 'measure' ? saveError : null;
   return (
@@ -41,7 +48,7 @@ export function MeasureSection({ item, draft, changed, setField, saveError }: Fe
       {editing || error ? (
         <MeasureFields
           measure={draft.measure}
-          stored={item.measure?.result ?? null}
+          stored={base.measure}
           error={error}
           inputClass={`${inputClass} w-full min-w-0 touch:h-[var(--touch-target)]`}
           onChange={(measure) => setField({ measure })}

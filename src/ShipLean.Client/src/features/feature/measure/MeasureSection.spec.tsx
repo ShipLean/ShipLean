@@ -122,6 +122,37 @@ test('MeasureSection_WhenResultValueChanges_ShouldAskForItsOwnDay', async ({ mou
     .toEqual({ value: '31%', met: null });
 });
 
+for (const [part, field, text, stored] of [
+  ['Target', ids.measureTarget, '60%', checkoutMeasure.target],
+  ['What', ids.measureWhat, 'Orders placed from the phone', checkoutMeasure.what],
+] as const) {
+  test(`MeasureSection_When${part}Changes_ShouldDropTheAnswerAndKeepTheResult`, async ({
+    mount,
+    page,
+  }) => {
+    const api = await stubMeasurePage(page, { ...checkoutMeasure, result: measuredResult });
+    const screen = await mount(<WorkItemFormHarness itemKey="SHIP-100" />, route);
+    await screen.getByTestId(ids.measureEdit).click();
+
+    await screen.getByTestId(field).fill(text);
+
+    await expect(screen.getByTestId(ids.measureMet)).toHaveValue('');
+    await expect(screen.getByTestId(ids.measureValue)).toHaveValue(measuredResult.value);
+    await expect(screen.getByTestId(ids.measureOn)).toHaveValue(measuredResult.on);
+    await screen.getByTestId(field).fill(stored);
+    await expect(screen.getByTestId(ids.measureMet)).toHaveValue('met');
+    await expect(screen.getByTestId(workItemTestIds.save)).toBeDisabled();
+
+    await screen.getByTestId(field).fill(text);
+    await screen.getByTestId(ids.measureMet).selectOption('notMet');
+    await screen.getByTestId(field).fill(`${text}!`);
+    await screen.getByTestId(workItemTestIds.save).click();
+    await expect
+      .poll(() => api.patches[0]?.changes.measure?.value?.result)
+      .toEqual({ value: measuredResult.value, on: measuredResult.on, met: false });
+  });
+}
+
 test('MeasureSection_WhenAPartIsRefused_ShouldShowTheMessageAtThatPart', async ({
   mount,
   page,
@@ -140,6 +171,8 @@ test('MeasureSection_WhenAPartIsRefused_ShouldShowTheMessageAtThatPart', async (
 
   await expect(screen.getByTestId(ids.measureError)).toHaveText(message);
   await expect(screen.getByTestId(ids.measureTarget)).toHaveAttribute('aria-invalid', 'true');
+  await expect(screen.getByTestId(ids.measureTarget)).toHaveAccessibleName('Target');
+  await expect(screen.getByTestId(ids.measureTarget)).toHaveAccessibleDescription(message);
   await expect(screen.getByTestId(ids.measureToday)).toHaveAttribute('aria-invalid', 'false');
 });
 

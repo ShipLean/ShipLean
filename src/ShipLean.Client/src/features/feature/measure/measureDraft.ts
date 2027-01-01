@@ -41,29 +41,53 @@ const collapsed = (measure: FeatureMeasure): FeatureMeasure | null => {
 
 export const measureParts = (measure: FeatureMeasure | null): FeatureMeasure => measure ?? blank;
 
-export const withPart = (
+// Whether the measure asks for something else than the stored one: another thing measured, or another target.
+const goalMoved = (measure: FeatureMeasure, stored: FeatureMeasure): boolean =>
+  measure.what.trim() !== stored.what || measure.target.trim() !== stored.target;
+
+/**
+ * One of the five parts changed. The stored answer to "Met the target?" was about the stored target, so the first
+ * keystroke away from it (or from what is measured) drops the answer, as the server does for an agent; typing the stored
+ * text again brings it back. An answer picked after the change stays.
+ */
+export function withPart(
   measure: FeatureMeasure | null,
   part: MeasurePart,
   value: string,
-): FeatureMeasure | null => collapsed({ ...measureParts(measure), [part]: value });
+  stored: FeatureMeasure | null,
+): FeatureMeasure | null {
+  const before = measureParts(measure);
+  const after = { ...before, [part]: value };
+  if (!stored?.result || !after.result) return collapsed(after);
+  const moved = goalMoved(after, stored);
+  if (moved && !goalMoved(before, stored)) {
+    return collapsed({ ...after, result: { ...after.result, met: null } });
+  }
+  const sameResult = after.result.value === stored.result.value && after.result.met === null;
+  if (!moved && goalMoved(before, stored) && sameResult) {
+    return collapsed({ ...after, result: { ...after.result, met: stored.result.met } });
+  }
+  return collapsed(after);
+}
 
 /**
  * One result field changed. A new value needs a day of its own, so the first keystroke away from the stored value drops
- * the stored day and answer; typing the stored value again brings them back.
+ * the stored day and answer; typing the stored value again brings them back (the answer only for the stored target).
  */
 export function withResult(
   measure: FeatureMeasure | null,
   patch: Partial<FeatureMeasureResult>,
-  stored: FeatureMeasureResult | null,
+  stored: FeatureMeasure | null,
 ): FeatureMeasure | null {
   const current = measureParts(measure);
   const before = current.result ?? noResult;
   let result = { ...before, ...patch };
-  if (stored && patch.value !== undefined) {
-    if (before.value === stored.value && patch.value !== stored.value) {
+  if (stored?.result && patch.value !== undefined) {
+    const was = stored.result;
+    if (before.value === was.value && patch.value !== was.value) {
       result = { ...result, on: '', met: null };
-    } else if (patch.value === stored.value && before.on === '') {
-      result = { ...result, on: stored.on, met: stored.met };
+    } else if (patch.value === was.value && before.on === '') {
+      result = { ...result, on: was.on, met: goalMoved(current, stored) ? null : was.met };
     }
   }
 
