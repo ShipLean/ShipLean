@@ -134,14 +134,37 @@ public class CapturePlanMeasureTests : McpFixture
     }
 
     [Test]
-    public async Task CapturePlan_SentMeasureOverOneWithAResult_ShouldReplaceThePartsAndKeepTheResult()
+    public async Task CapturePlan_SentMeasureOverOneWithAResult_ShouldReplaceThePartsAndKeepTheResultWithoutItsVerdict()
     {
         var result = new FeatureMeasureResult("12 a week", new DateOnly(2026, 10, 20), false);
         var key = await CreateFeatureAsync("Measured again", Stored with { Result = result });
 
         await PreviewAndApplyAsync(Args(new JsonObject { ["key"] = key, ["measure"] = Json(Sent) }));
 
-        (await SnapshotAsync(key)).Measure.ShouldBe(Sent with { Result = result });
+        (await SnapshotAsync(key)).Measure.ShouldBe(Sent with { Result = result with { Met = null } });
+    }
+
+    [Test]
+    public async Task CapturePlan_RetryWhenTheFeatureHasTheBranchButNoMeasure_ShouldStoreTheMeasure()
+    {
+        var key = await CreateFeatureAsync("Patch never landed", null);
+        var arguments = Args(new JsonObject { ["key"] = key, ["measure"] = Json(Sent) });
+        var plan = await PlanOfAsync(arguments);
+        (await ApplyAsync(arguments, plan)).IsToolError().ShouldBeFalse();
+        var children = await CountChildrenAsync(key);
+        // As if the Feature already had the plan's branch and the first apply stopped before its patch.
+        var snapshot = await SnapshotAsync(key);
+        using (var scope = Host.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IWorkItemStore>().PatchAsync(
+                snapshot.Id, new WorkItemPatch(snapshot.Revision, new WorkItemChanges { Measure = new FieldSet<FeatureMeasure?>(null) }), WriteOptions.User);
+        }
+
+        var retry = await ApplyAsync(arguments, plan);
+
+        retry.IsToolError().ShouldBeFalse(retry.Body);
+        (await SnapshotAsync(key)).Measure.ShouldBe(Sent);
+        (await CountChildrenAsync(key)).ShouldBe(children);
     }
 
     [Test]
@@ -183,12 +206,16 @@ public class CapturePlanMeasureTests : McpFixture
         var key = await CreateFeatureAsync("Placeholder sent", Stored);
         var measure = Json(Sent with { Target = "40 a week (to confirm)" });
 
-        foreach (var feature in new[] { new JsonObject { ["title"] = "Placeholder" }, new JsonObject { ["key"] = key } })
+        foreach (var (feature, hint) in new[]
+        {
+            (new JsonObject { ["title"] = "Placeholder" }, ""),
+            (new JsonObject { ["key"] = key }, " Send the whole measure, or leave it out to keep the Feature's own."),
+        })
         {
             feature["measure"] = measure.DeepClone();
             var (field, message) = Refusal(await PreviewAsync(Args(feature)));
             field.ShouldBe("feature.measure.target");
-            message.ShouldBe("feature.measure.target: The measure's target can't be \"40 a week (to confirm)\". Decide it now; the owner can change it later.");
+            message.ShouldBe($"feature.measure.target: The measure's target can't be \"40 a week (to confirm)\". Decide it now; the owner can change it later.{hint}");
         }
 
         (await SnapshotAsync(key)).Measure.ShouldBe(Stored);

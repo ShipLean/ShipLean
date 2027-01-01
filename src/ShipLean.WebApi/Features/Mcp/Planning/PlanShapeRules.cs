@@ -146,7 +146,8 @@ public sealed partial class PlanShapeRules : IPlanShapeRules
         }
         catch (ApiException refused) when (refused.Code == ApiErrorCodes.Validation)
         {
-            findings.Add(Error($"feature.{refused.Field}", refused.Message));
+            var keepStored = string.IsNullOrWhiteSpace(feature.Key) ? "" : " Send the whole measure, or leave it out to keep the Feature's own.";
+            findings.Add(Error($"feature.{refused.Field}", refused.Message + keepStored));
         }
     }
 
