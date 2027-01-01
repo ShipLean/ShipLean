@@ -451,8 +451,32 @@ public class SprintDemoDataTests : ApiFixture
         timing.Waves[1].ShouldBe(timing.Waves[1] with { Start = T0.AddHours(36), End = T0.AddHours(46), Hours = 10, DurationLabel = "10 h" });
         timing.Waves[2].ShouldBe(timing.Waves[2] with { Start = null, End = null, Hours = null, DurationLabel = null });
         timing.Execution.Start.ShouldBe(T0);
-        timing.Execution.End.ShouldBeNull();
+        (timing.Execution.BuiltEnd, timing.Execution.BuiltHours, timing.Execution.BuiltLabel).ShouldBe((null, null, null));
         timing.TimelinePath.ShouldBe($"/p/{world.Project.Key}/items/{data.Features.Single().Key}/timeline");
+    }
+
+    // SHIP-3340: a Feature with about 2 hours of work, closed a week later. Mutation: send the finish as the build's end.
+    [Test]
+    public async Task PlanTiming_WhenTheFeatureWasClosedAWeekAfterTheWork_ShouldGiveTheBuildTimeOnly()
+    {
+        await using var world = await WorldAsync();
+        var feature = await world.ItemAsync("feature", title: "Closed late");
+        var closed = world.Project.State(WorkItemTypeId.Feature, "Closed");
+        var story = await world.ItemAsync("story", parent: feature, sprint: world.Sprint);
+        var task = await world.ItemAsync("task", parent: story);
+        await world.MoveAsync(task, 2, T0, "Active");
+        await world.MoveAsync(task, 3, T0.AddHours(2), "Resolved");
+        await new RevisionBuilder(feature).WithRev(2).WithChangedAt(T0.AddDays(7))
+            .WithChanges($$"""[{"field":"state","from":null,"to":"{{closed}}"}]""").InsertAsync(world.Connection);
+        await world.Connection.ExecuteAsync("UPDATE work_item SET state_id = @closed WHERE id = @feature", new { closed, feature });
+
+        var timing = (await world.ReadAsync()).Features.Single().Plan.ShouldNotBeNull().Timing.ShouldNotBeNull();
+
+        var execution = timing.Execution;
+        (execution.Start, execution.BuiltEnd, execution.BuiltHours, execution.BuiltLabel).ShouldBe((T0, T0.AddHours(2), 2, "2 h"));
+        execution.Split.ShouldNotBeNull().LeftOpen.Hours.ShouldBe(166);
+        timing.Waves.ShouldHaveSingleItem().DurationLabel.ShouldBe("2 h");
+        (await world.ReadJsonAsync()).ShouldNotContain("calendarDays");
     }
 
     // A length up to now would read as a delay in the demo. Mutation: give an open wave the hours up to AsOf.

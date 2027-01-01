@@ -73,8 +73,7 @@ public class FeatureTimelineToolTests : McpFixture
         var reply = await CallToolAsync(token, "feature_timeline", $$"""{"key":"{{_featureKey}}"}""");
 
         var summary = reply.ResultText();
-        summary.ShouldStartWith($"{_featureKey} timeline: {FixtureFeatureTimeline.View.Bars.Count} tasks over ");
-        summary.ShouldEndWith(", finished");
+        summary.ShouldBe($"{_featureKey} timeline: {FixtureFeatureTimeline.View.Bars.Count} tasks over 15.3 days, then open for 18.1 h, finished");
     }
 }
 
@@ -103,6 +102,55 @@ public class FeatureTimelineToolTestsRealRead : McpFixture
 
         reply.IsToolError().ShouldBeTrue();
         reply.Structured().GetProperty("error").GetProperty("code").GetString().ShouldBe(ApiErrorCodes.NotFound);
+    }
+
+    // One task worked on for 2 hours in a Feature finished that many minutes after the task's start. Mutations: say "then open for"
+    // after any finish; give a build time to a Feature finished before its work started.
+    [TestCase(7 * 24 * 60, "1 tasks over 2 h, then open for 6.9 days, finished")]
+    [TestCase(121, "1 tasks over 2 h, finished")]
+    [TestCase(-60, "1 tasks over 2 h, finished")]
+    public async Task FeatureTimeline_WhenFinished_ShouldSummariseTheBuildTimeAndHowLongItStayedOpen(int finishedAfterMinutes, string expected)
+    {
+        var key = await FinishedFeatureAsync(finishedAfterMinutes, resolved: true);
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "feature_timeline", $$"""{"key":"{{key}}"}""");
+
+        reply.ResultText().ShouldBe($"{key} timeline: {expected}");
+    }
+
+    [Test]
+    public async Task FeatureTimeline_WhenFinishedBeforeItsWorkStarted_ShouldSummariseNoBuildTime()
+    {
+        var key = await FinishedFeatureAsync(-60, resolved: false);
+
+        var reply = await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "feature_timeline", $$"""{"key":"{{key}}"}""");
+
+        reply.ResultText().ShouldBe($"{key} timeline: 1 tasks, finished");
+    }
+
+    private async Task<string> FinishedFeatureAsync(int finishedAfterMinutes, bool resolved)
+    {
+        var started = new DateTimeOffset(2026, 10, 5, 9, 0, 0, TimeSpan.Zero);
+        await using var connection = await OpenDatabaseAsync();
+        async Task<Guid> StateAsync(string type, string category) => await connection.QuerySingleAsync<Guid>(
+            "SELECT id FROM state WHERE project_id = @Ship AND type = @type AND category = @category ORDER BY sort_order LIMIT 1",
+            new { SeedIds.Projects.Ship, type, category });
+        async Task MoveAsync(Guid item, string type, string category, int revision, DateTimeOffset at) => await new RevisionBuilder(item)
+            .WithRev(revision).WithChangedAt(at).WithChanges($$"""[{"field":"state","from":null,"to":"{{await StateAsync(type, category)}}"}]""").InsertAsync(connection);
+
+        var feature = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("feature").InsertAsync(connection);
+        var story = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("story").WithParent(feature).InsertAsync(connection);
+        var task = await new WorkItemBuilder(SeedIds.Projects.Ship).WithType("task").WithParent(story).InsertAsync(connection);
+        await MoveAsync(task, "task", "inProgress", 2, started);
+        if (resolved)
+        {
+            await MoveAsync(task, "task", "resolved", 3, started.AddHours(2));
+        }
+
+        await MoveAsync(feature, "feature", "completed", 2, started.AddMinutes(finishedAfterMinutes));
+        await connection.ExecuteAsync(
+            "UPDATE work_item SET state_id = @state WHERE id = @feature", new { state = await StateAsync("feature", "completed"), feature });
+        return await TimelineTestKeys.KeyAsync(connection, feature);
     }
 }
 

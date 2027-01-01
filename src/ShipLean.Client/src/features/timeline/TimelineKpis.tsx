@@ -69,8 +69,8 @@ export function TimelineKpis({ view }: TimelineKpisProps) {
         label={`Lead time, Added → ${finished ? 'Finished' : 'now'}`}
       />
       <Kpi
-        value={k.executionDays === null ? DASH : String(k.executionDays)}
-        unit="days"
+        value={k.execution?.value ?? DASH}
+        unit={k.execution?.unit ?? ''}
         label={finished ? 'Execution' : 'Execution so far'}
       />
       <Kpi value={String(k.tasksStarted)} unit={`of ${k.tasksTotal} tasks`} label={startedLabel} />
