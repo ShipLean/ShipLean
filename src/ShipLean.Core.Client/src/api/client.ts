@@ -41,6 +41,7 @@ export const apiErrorCodes = [
   'rituals_disabled',
   'state_locked',
   'sprints_disabled',
+  'findings_disabled',
 ] as const;
 
 export type ApiErrorCode = (typeof apiErrorCodes)[number];

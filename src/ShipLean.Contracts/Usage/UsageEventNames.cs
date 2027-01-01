@@ -283,6 +283,9 @@ public static class UsageEventNames
     public const string RitualRunStopped = "ritual.run_stopped";
     public const string RitualsSettingChanged = "rituals.setting_changed";
 
+    // The project's Findings switch was turned on or off (property enabled).
+    public const string FindingsSettingChanged = "findings.setting_changed";
+
     // The project's sprints switch was turned on or off (property enabled).
     public const string SprintsSettingChanged = "sprints.setting_changed";
 

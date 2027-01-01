@@ -54,13 +54,17 @@ test('projects_ShouldTypeTheFixtures', () => {
   const summaries = typed<ProjectSummaryDto[]>()(projectSummaries);
   expect(summaries).toHaveLength(3);
   expect(summaries.map((s) => typeof s.ritualsEnabled)).toEqual(['boolean', 'boolean', 'boolean']);
+  expect(summaries.map((s) => typeof s.findingsEnabled)).toEqual(['boolean', 'boolean', 'boolean']);
   expect(typed<ProjectDto>()(project).key).toBe('SHIP');
   const settings = typed<ProjectSettingsDto>()(projectSettings);
   expect(settings.general.key).toBe('SHIP');
   expect(typeof settings.general.ritualsEnabled).toBe('boolean');
+  expect(typeof settings.general.findingsEnabled).toBe('boolean');
+  expect(settings.general.findingsAppName).toBeNull();
   const put = typed<ProjectSettingsPut>()(projectSettingsPut);
   expect(put.members).toHaveLength(2);
   expect(put.general.ritualsEnabled).toBe(false);
+  expect(put.general.findingsAppName).toBe('Storefront');
   expect(typed<ProjectCreate>()(projectCreate).firstSprint).not.toBeNull();
   expect(typed<KeyCheckDto>()(keyCheck.taken).reason).toBe('takenByAnotherProject');
   expect(typed<KeyCheckDto>()(keyCheck.free).available).toBe(true);

@@ -33,6 +33,12 @@ public sealed record GeneralSettingsInput
     [JsonPropertyName("sprints_enabled"), Description("Whether the project plans in sprints.")]
     public bool? SprintsEnabled { get; init; }
 
+    [JsonPropertyName("findings_enabled"), Description("Whether the project collects findings: what people and agents use in its app.")]
+    public bool? FindingsEnabled { get; init; }
+
+    [JsonPropertyName("findings_app_name"), Description("The name the app sends with its findings, 1 to 60 characters; one project per name has Findings on. Empty keeps the saved name, and with none saved the project's own name is used.")]
+    public string? FindingsAppName { get; init; }
+
     [JsonPropertyName("bug_severity_weights"), Description("The weight of each bug severity, 1 (critical) to 4 (low), such as {\"1\": 8}. A severity left out keeps its weight.")]
     public IReadOnlyDictionary<int, int>? BugSeverityWeights { get; init; }
 
