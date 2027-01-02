@@ -34,6 +34,12 @@ public partial class FindingsGuideToolTests : McpFixture
             new { id = SeedIds.Projects.Ship });
     }
 
+    private async Task SetFindingsAsync(bool enabled)
+    {
+        await using var connection = await OpenDatabaseAsync();
+        await ProjectFindings.SetEnabledAsync(connection, SeedIds.Projects.Ship, "Ship App", enabled);
+    }
+
     private async Task<McpReply> GuideAsync(string arguments)
         => await CallToolAsync(await TokenAsync(TestUser.Joel, ReadOnly), "findings_guide", arguments);
 
@@ -73,6 +79,28 @@ public partial class FindingsGuideToolTests : McpFixture
         }
 
         Names(guide).ShouldNotBeEmpty();
+    }
+
+    // Findings starts off, and an app without analytics is the one that needs the guide.
+    [Test]
+    public async Task FindingsGuide_WhenFindingsIsOff_ShouldAnswerTheGuideWithoutNames()
+    {
+        (await GuideAsync("""{"project":"SHIP"}""")).Structured().GetProperty("enabled").GetBoolean().ShouldBeTrue();
+        await SetFindingsAsync(enabled: false);
+        try
+        {
+            var reply = await GuideAsync("""{"project":"SHIP","part":"setup"}""");
+
+            var guide = reply.Structured();
+            guide.GetProperty("enabled").GetBoolean().ShouldBeFalse();
+            guide.GetProperty("markdown").GetString()!.ShouldContain("`findings_enabled`");
+            Names(guide).ShouldBeEmpty();
+            reply.Texts()[0].ShouldContain("Findings is off for this project.");
+        }
+        finally
+        {
+            await SetFindingsAsync(enabled: true);
+        }
     }
 
     [Test]

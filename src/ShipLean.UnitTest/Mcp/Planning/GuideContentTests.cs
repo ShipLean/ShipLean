@@ -336,6 +336,17 @@ public class GuideContentTests
         step.ShouldContain("task in the plan");
     }
 
+    // The project's own analytics first, and Findings only where there are none.
+    [Test]
+    public void Guide_WhenMeasuring_ShouldPointToTheProjectsAnalyticsBeforeFindings()
+    {
+        var step = Section(Guide.ReplaceLineEndings("\n"), "## How are we measuring this?", "## Step 1:");
+
+        var notes = step.IndexOf("`AGENTS.md`", StringComparison.Ordinal);
+        notes.ShouldBeGreaterThan(-1);
+        step.IndexOf("`findings_guide`", StringComparison.Ordinal).ShouldBeGreaterThan(notes);
+    }
+
     [Test]
     public void PlanReviewer_ShouldCheckTheMeasureCanBeReadFromItsSource()
     {

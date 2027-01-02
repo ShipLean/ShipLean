@@ -40,9 +40,9 @@ export function FindingsPanel({
         </label>
         <span className="max-w-xl text-ink-muted">
           Adds Findings to the side menu: which features people and agents use in the apps this
-          project makes. Turns on <code className={code}>findings_guide</code> and{' '}
-          <code className={code}>findings_report</code> for agents. Off for every project until an
-          admin turns it on. Turning it off stops collecting and deletes nothing.
+          project makes. Turns on <code className={code}>findings_report</code> for agents. Off for
+          every project until an admin turns it on. Turning it off stops collecting and deletes
+          nothing.
         </span>
         {draft.findingsEnabled ? (
           <>

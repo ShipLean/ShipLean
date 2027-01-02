@@ -6,7 +6,7 @@ This page is for people who work on ShipLean. How to turn it on and add the libr
 
 ## Turning it on
 
-Project settings › General, or `update_project_settings` with `findings_enabled` and `findings_app_name`. It starts off. The app name is how a batch finds its project: names are compared without case, and one name has at most one project with Findings on. Turned on without a name, the project's own name is saved (`FindingsAppName`). Turning it off keeps the name and every row; the collector then answers 404 for that name, and the page, its menu item and the two tools are gone or refused (`findings_disabled`). A batch already being stored at that moment may still be stored.
+Project settings › General, or `update_project_settings` with `findings_enabled` and `findings_app_name`. It starts off. The app name is how a batch finds its project: names are compared without case, and one name has at most one project with Findings on. Turned on without a name, the project's own name is saved (`FindingsAppName`). Turning it off keeps the name and every row; the collector then answers 404 for that name, and the page, its menu item and `findings_report` are gone or refused (`findings_disabled`). `findings_guide` still answers, without names: the planning guide sends agents to it from projects with no analytics. A batch already being stored at that moment may still be stored.
 
 ## The endpoint
 
